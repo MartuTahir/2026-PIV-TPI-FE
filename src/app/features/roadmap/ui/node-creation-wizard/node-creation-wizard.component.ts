@@ -46,6 +46,11 @@ import type { Biome } from '../../data-access/roadmap/biomes';
 import { type RuleCandidate } from '../../domain/unlock-rules';
 import { BIOME_LABEL } from '../labels';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import {
+  CREATABLE_NODE_TYPES,
+  insertionNodesOf,
+  isCreatableNodeType,
+} from './node-creation-wizard.selection';
 
 export type NodeWizardStepId = 'kind' | 'section' | 'type' | 'detail' | 'review' | 'sectionForm';
 
@@ -93,7 +98,7 @@ const STEP_LABEL: Record<NodeWizardStepId, string> = {
   sectionForm: 'nodeWizard.step.sectionForm',
 };
 
-const SELECTABLE_TYPES: NodeType[] = ['theory', 'theoretical-challenge', 'practical-challenge'];
+const SELECTABLE_TYPES: readonly NodeType[] = CREATABLE_NODE_TYPES;
 
 /** Dictionary keys of the labels of the assistant. */
 const TYPE_LABEL: Record<NodeType, string> = {
@@ -838,8 +843,8 @@ export class NodeCreationWizardComponent implements OnInit {
   });
 
   /** Nodes already in the chosen unit, in the order the student walks them. */
-  readonly unitNodes = computed(
-    () => this.sections().find(s => s.id === this.sectionId())?.activities ?? [],
+  readonly unitNodes = computed(() =>
+    insertionNodesOf(this.sections().find(s => s.id === this.sectionId())),
   );
 
   /**
@@ -881,11 +886,7 @@ export class NodeCreationWizardComponent implements OnInit {
     return this.nodeType();
   }
   set nodeTypeValue(value: string | undefined) {
-    if (
-      value === 'theory' ||
-      value === 'theoretical-challenge' ||
-      value === 'practical-challenge'
-    ) {
+    if (isCreatableNodeType(value)) {
       // A challenge belongs to one modality: changing the type drops the chosen one (HU-47).
       if (value !== this.nodeType()) this.challengeId.set('');
       this.nodeType.set(value);

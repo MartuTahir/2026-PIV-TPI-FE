@@ -23,6 +23,11 @@ export const NODE_TYPES = [
   'milestone',
 ] as const satisfies readonly NodeType[];
 
+// Boundary the system creates at each end of a unit (HU-64, backend `NodeType.START`/`END`). It is
+// deliberately NOT a `NodeType`: that catalog is the editable one the wizard, the editor and the XP
+// rules work with, and a boundary is none of those things.
+export type NodeBoundary = 'start' | 'end';
+
 // Lives policy of a challenge node (mirror of the backend's LivesPolicy, T-15.4).
 export type LivesPolicy = 'STANDARD' | 'RECOVERY' | 'LLM';
 
@@ -119,7 +124,9 @@ export function defaultIconKeyOf(type: NodeType): IconKey {
 export interface Activity {
   id: string;
   name: string;
-  type: NodeType;
+  // Editable type of the node. Absent on a boundary node (`boundary`): a start/end is not an
+  // activity of the catalog, so it carries no type to edit, evaluate or award XP for.
+  type?: NodeType;
   isMandatory: boolean;
   allowedRetries: number; // 0-3 (RF-DES-07)
   challengeId?: string;
@@ -157,6 +164,27 @@ export interface Activity {
   biome?: Biome;
   // Only for type 'theory': Courses material linked to the node (HU-04). Absent means none.
   contentId?: string;
+  // Start or end node the system creates per unit (HU-64), with no `type`. A boundary is read-only
+  // for every front flow: it is never created, edited, moved, deleted or connected here. Absent on
+  // every editable node.
+  boundary?: NodeBoundary;
+}
+
+/** Whether a node is a start/end boundary the system owns (HU-64), never an editable activity. */
+export function isBoundaryNode(node: Pick<Activity, 'boundary'>): boolean {
+  return node.boundary === 'start' || node.boundary === 'end';
+}
+
+/**
+ * An activity the front can draw, edit and evaluate: it is not a boundary and it always carries
+ * its catalog type. Every screen that lists, types or indexes nodes works on this shape, so a
+ * boundary cannot reach it.
+ */
+export type EditableActivity = Activity & { type: NodeType };
+
+/** Narrows an activity to one the front may draw or edit; a boundary (or an untyped node) is not. */
+export function isEditableActivity(node: Activity): node is EditableActivity {
+  return !isBoundaryNode(node) && node.type !== undefined;
 }
 
 /** A Courses file a content node can be linked to (HU-04). */

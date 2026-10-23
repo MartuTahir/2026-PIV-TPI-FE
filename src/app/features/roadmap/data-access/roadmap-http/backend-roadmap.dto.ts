@@ -10,7 +10,14 @@ import type { Biome } from '../roadmap/biomes';
 
 /** Node types as the backend names them (plan §3). */
 export type BackendNodeType =
-  'UNIT' | 'CONTENT' | 'THEORETICAL_CHALLENGE' | 'PRACTICAL_CHALLENGE' | 'EXAM';
+  | 'UNIT'
+  | 'CONTENT'
+  | 'THEORETICAL_CHALLENGE'
+  | 'PRACTICAL_CHALLENGE'
+  | 'EXAM'
+  // Start and end of a unit, created by the system (HU-64). They are boundaries, not activities.
+  | 'START'
+  | 'END';
 
 /** Lives policy as the backend names it (T-15.4, T-41.1). */
 export type BackendLivesPolicy = 'STANDARD' | 'RECOVERY' | 'LLM';

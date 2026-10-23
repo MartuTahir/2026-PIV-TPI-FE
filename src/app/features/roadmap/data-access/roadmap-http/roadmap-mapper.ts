@@ -15,6 +15,7 @@ import {
   NodeMaterial,
   NewActivity,
   NodeBlockReason,
+  NodeBoundary,
   NodeDetail,
   MissingRule,
   NodeProgress,
@@ -68,7 +69,15 @@ const FRONT_TO_BACKEND_TYPE: Record<NodeType, BackendNodeType> = {
   milestone: 'UNIT',
 };
 
-const BACKEND_TO_FRONT_TYPE: Record<BackendNodeType, NodeType> = {
+/** Backend types the front can draw and edit: every one but the unit boundaries (HU-64). */
+type EditableBackendNodeType = Exclude<BackendNodeType, 'START' | 'END'>;
+
+/** Whether the backend type belongs to the editable catalog (i.e. it is not a boundary). */
+function isEditableBackendNodeType(type: BackendNodeType): type is EditableBackendNodeType {
+  return type !== 'START' && type !== 'END';
+}
+
+const BACKEND_TO_FRONT_TYPE: Record<EditableBackendNodeType, NodeType> = {
   CONTENT: 'theory',
   THEORETICAL_CHALLENGE: 'theoretical-challenge',
   PRACTICAL_CHALLENGE: 'practical-challenge',
@@ -76,14 +85,28 @@ const BACKEND_TO_FRONT_TYPE: Record<BackendNodeType, NodeType> = {
   UNIT: 'milestone',
 };
 
-/** Front node type -> backend node type. */
+/** Backend boundary type -> the marker the front keeps. The editable catalog has no entry. */
+const BACKEND_TO_BOUNDARY: Record<'START' | 'END', NodeBoundary> = {
+  START: 'start',
+  END: 'end',
+};
+
+/**
+ * Front node type -> backend node type. A `NodeType` is the editable catalog, so this never
+ * produces `START`/`END`: a boundary is created by the system, never by the front (HU-64).
+ */
 export function frontNodeTypeToBackend(type: NodeType): BackendNodeType {
   return FRONT_TO_BACKEND_TYPE[type];
 }
 
-/** Backend node type -> front node type. */
-export function backendNodeTypeToFront(type: BackendNodeType): NodeType {
-  return BACKEND_TO_FRONT_TYPE[type];
+/** Backend node type -> front node type; a boundary (`START`/`END`) has none. */
+export function backendNodeTypeToFront(type: BackendNodeType): NodeType | undefined {
+  return isEditableBackendNodeType(type) ? BACKEND_TO_FRONT_TYPE[type] : undefined;
+}
+
+/** Backend boundary type -> front marker; an editable node has none. */
+export function backendNodeTypeToBoundary(type: BackendNodeType): NodeBoundary | undefined {
+  return isEditableBackendNodeType(type) ? undefined : BACKEND_TO_BOUNDARY[type];
 }
 
 const FRONT_TO_BACKEND_ICON_KEY: Record<IconKey, BackendIconKey> = {
@@ -121,12 +144,28 @@ export function backendIconKeyToFront(iconKey: BackendIconKey | undefined): Icon
 /**
  * Backend node -> front activity. Editor fields (T-41.2) come from the backend;
  * only `allowedRetries` stays mock-local (retries belong to the Motor, P-23).
+ *
+ * A `START`/`END` node (HU-64) becomes a boundary: it keeps its id, name and place, and carries no
+ * `type`, no rules and no challenge, because it is not an activity of the catalog.
  */
 export function backendNodeToActivity(node: BackendNodeResponse): Activity {
+  if (!isEditableBackendNodeType(node.type)) {
+    return {
+      id: node.id,
+      name: node.name,
+      boundary: BACKEND_TO_BOUNDARY[node.type],
+      isMandatory: node.mandatory,
+      allowedRetries: 0,
+      positionX: node.positionX ?? 0,
+      positionY: node.positionY ?? 0,
+      sortOrder: node.sortOrder,
+      available: node.available ?? true,
+    };
+  }
   return {
     id: node.id,
     name: node.name,
-    type: backendNodeTypeToFront(node.type),
+    type: BACKEND_TO_FRONT_TYPE[node.type],
     isMandatory: node.mandatory,
     allowedRetries: 0,
     challengeId: node.challengeId,
@@ -517,7 +556,8 @@ export function backendNodeDetailToNodeDetail(dto: BackendNodeDetail): NodeDetai
     id: dto.id,
     status: 'unlocked',
     title: dto.title ?? '',
-    type: backendNodeTypeToFront(dto.type ?? 'CONTENT'),
+    // The endpoint only serves content nodes, so a boundary (or an absent type) reads as content.
+    type: (dto.type ? backendNodeTypeToFront(dto.type) : undefined) ?? 'theory',
     isMandatory: dto.mandatory ?? false,
     readByMe: dto.readByMe ?? false,
   };

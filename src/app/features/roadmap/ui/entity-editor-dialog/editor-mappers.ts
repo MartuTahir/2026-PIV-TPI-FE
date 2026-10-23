@@ -1,7 +1,7 @@
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
 import type { Biome as RoadmapBiome } from '../../data-access/roadmap/biomes';
 import type {
-  Activity,
+  EditableActivity,
   IconKey,
   LivesPolicy,
   NewActivity,
@@ -82,9 +82,10 @@ export function newNodeFromEditor(r: EditorResult): NewActivity {
 
 /**
  * Edited node: the dialog changes name, type, description, link, mandatory and, for a challenge,
- * its difficulty; the rest is kept.
+ * its difficulty; the rest is kept. Only an {@link EditableActivity} can be edited — a start/end
+ * boundary (HU-64) is owned by the system and the dialog never opens on one.
  */
-export function editedNodeFromEditor(r: EditorResult, current: Activity): NewActivity {
+export function editedNodeFromEditor(r: EditorResult, current: EditableActivity): NewActivity {
   const nodeType = r.nodeType ?? current.type;
   const livesPolicy: LivesPolicy = isChallengeType(nodeType)
     ? (r.livesPolicy ?? current.livesPolicy ?? 'STANDARD')

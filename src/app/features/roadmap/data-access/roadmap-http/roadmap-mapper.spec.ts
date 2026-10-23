@@ -11,6 +11,7 @@ import {
   backendSectionToSection,
   backendRulesToNodeRules,
   backendNodeTypeToFront,
+  backendNodeTypeToBoundary,
   frontIconKeyToBackend,
   frontNodeTypeToBackend,
   fromBackendBiome,
@@ -25,6 +26,7 @@ import {
   toNodeBlockReason,
 } from './roadmap-mapper';
 import type { NodeBlockReason } from '../roadmap/roadmap.models';
+import { NODE_TYPES } from '../roadmap/roadmap.models';
 import {
   BackendBiome,
   BackendMissingRule,
@@ -66,6 +68,52 @@ describe('roadmap-mapper', () => {
     expect(backendNodeTypeToFront('UNIT')).toBe('milestone');
   });
 
+  it('reads the unit boundaries of the wire as boundaries, never as activities (HU-64)', () => {
+    const start = backendNodeToActivity({
+      id: 'start-1',
+      type: 'START',
+      name: 'Bienvenidos',
+      sortOrder: 0,
+      mandatory: true,
+    });
+    const end = backendNodeToActivity({
+      id: 'end-1',
+      type: 'END',
+      name: 'Fin de la unidad',
+      sortOrder: 9,
+      mandatory: true,
+      available: false,
+    });
+
+    expect(start).toMatchObject({
+      id: 'start-1',
+      name: 'Bienvenidos',
+      boundary: 'start',
+      positionX: 0,
+      positionY: 0,
+      sortOrder: 0,
+    });
+    expect(end).toMatchObject({ boundary: 'end', available: false });
+
+    // A boundary is not an activity: no catalog type, no rule, no challenge, no retries.
+    expect(start.type).toBeUndefined();
+    expect(end.type).toBeUndefined();
+    expect(start.prerequisiteMode).toBeUndefined();
+    expect(start.challengeId).toBeUndefined();
+  });
+
+  it('keeps the editable types free of boundaries in both directions', () => {
+    for (const type of NODE_TYPES) {
+      expect(frontNodeTypeToBackend(type)).not.toBe('START');
+      expect(frontNodeTypeToBackend(type)).not.toBe('END');
+    }
+    expect(backendNodeTypeToFront('START')).toBeUndefined();
+    expect(backendNodeTypeToFront('END')).toBeUndefined();
+    expect(backendNodeTypeToBoundary('START')).toBe('start');
+    expect(backendNodeTypeToBoundary('END')).toBe('end');
+    expect(backendNodeTypeToBoundary('CONTENT')).toBeUndefined();
+  });
+
   it('maps a backend node to a front activity with backend defaults', () => {
     const activity = backendNodeToActivity({
       id: 'n-1',
@@ -91,6 +139,8 @@ describe('roadmap-mapper', () => {
       livesPolicy: 'RECOVERY',
       available: true,
     });
+    // An editable node is never a boundary (HU-64).
+    expect(activity.boundary).toBeUndefined();
   });
 
   it('keeps the backend availability flag when present', () => {

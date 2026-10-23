@@ -141,7 +141,7 @@ export class SectionResourcesContainerComponent {
   /** Line under the challenge name: only its kind of challenge, never its difficulty or XP. */
   challengeDetails(node: Activity): string {
     this.i18n.lang();
-    return this.i18n.t(NODE_TYPE_LABEL[node.type]);
+    return node.type ? this.i18n.t(NODE_TYPE_LABEL[node.type]) : '';
   }
   readonly contentsResource = this.contentService.listSectionContents(
     () => this.courseCohortId(),

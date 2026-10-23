@@ -11,6 +11,7 @@ import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import type { Activity, NodeType, Roadmap } from '../../data-access/roadmap/roadmap.models';
+import { isEditableActivity } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { SaveFeedbackService } from '../../data-access/feedback/save-feedback.service';
 import { I18nPort } from '../../../../core/i18n';
@@ -51,7 +52,7 @@ let graphFails = false;
  */
 function graphWireOf(roadmap: Roadmap | null, roadmapId: string): BackendGraphView {
   const nodes: BackendGraphViewNode[] = (roadmap?.sections ?? []).flatMap(section =>
-    section.activities.map(activity => ({
+    section.activities.filter(isEditableActivity).map(activity => ({
       id: activity.id,
       sectionId: section.id,
       type: WIRE_NODE_TYPE[activity.type],
@@ -955,6 +956,39 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       expect((fixture.nativeElement as HTMLElement).textContent).toContain(
         'Este nodo lo crea el sistema',
       );
+    });
+
+    it('never lets the map move, remove or connect a boundary card', async () => {
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const unit = component.sections()[0];
+      if (!unit) throw new Error('seed without sections');
+      wireNodes = [
+        ...wireOf(component).nodes,
+        {
+          id: 'start-1',
+          sectionId: unit.id,
+          type: 'START',
+          name: 'Bienvenidos',
+          sortOrder: 0,
+          mandatory: true,
+          available: true,
+          x: null,
+          y: null,
+        },
+      ];
+
+      await readAgain(fixture);
+      const editable = component.nodes().find(node => node.kind === 'node' && !node.boundary);
+      if (!editable) throw new Error('no editable node to connect');
+
+      component.select('start-1');
+      component.moveSelected(1);
+      component.requestRemoveSelected();
+
+      expect(component.removeTarget()).toBeNull();
+      expect(component.canConnect(editable.id, 'start-1')).toBe(false);
+      expect(component.canConnect('start-1', editable.id)).toBe(false);
     });
   });
 });

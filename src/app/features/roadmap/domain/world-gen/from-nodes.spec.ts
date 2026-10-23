@@ -6,7 +6,7 @@ import type {
   Section,
 } from '../../data-access/roadmap/roadmap.models';
 import { prerequisiteRuleMetOf } from '../world-unlock';
-import { isContentStretch, worldBiomeOf, worldSectionOf } from './from-nodes';
+import { drawableConnections, isContentStretch, worldBiomeOf, worldSectionOf } from './from-nodes';
 import { fogNodeOf } from './fog-spots';
 import { genSectionWorld } from './world-gen';
 
@@ -20,6 +20,19 @@ function node(id: string, type: NodeType, extra: Partial<Activity> = {}): Activi
     positionX: 0,
     positionY: 0,
     ...extra,
+  };
+}
+
+/** A start/end boundary as the backend sends it (HU-64): no type, no content of its own. */
+function boundary(id: string, kind: 'start' | 'end'): Activity {
+  return {
+    id,
+    name: `Frontera ${id}`,
+    boundary: kind,
+    isMandatory: true,
+    allowedRetries: 0,
+    positionX: 0,
+    positionY: 0,
   };
 }
 
@@ -124,6 +137,46 @@ describe('worldSectionOf (nodes → towers and chests)', () => {
 
   it('leaves an empty section without towers', () => {
     expect(worldSectionOf(section([])).modules).toEqual([]);
+  });
+
+  it('never draws a unit boundary as a chest or as a tower (HU-64)', () => {
+    const world = worldSectionOf(
+      section([
+        boundary('start-1', 'start'),
+        node('a', 'theory'),
+        node('d1', 'practical-challenge'),
+        boundary('end-1', 'end'),
+      ]),
+    );
+
+    expect(world.modules.map(m => m.id)).toEqual(['d1']);
+    expect(world.modules[0].attachments.map(x => x.id)).toEqual(['a']);
+    // Neither one reaches the layout: no chest, no tower, no id of a boundary anywhere.
+    expect(JSON.stringify(world)).not.toContain('start-1');
+    expect(JSON.stringify(world)).not.toContain('end-1');
+  });
+
+  it('draws nothing at all for a unit that only carries its boundaries', () => {
+    const world = worldSectionOf(section([boundary('start-1', 'start'), boundary('end-1', 'end')]));
+
+    expect(world.modules).toEqual([]);
+  });
+
+  it('does not gate a node on an edge of a boundary (the backend wires START to the first node)', () => {
+    const unit = section([
+      boundary('start-1', 'start'),
+      node('a', 'theory'),
+      node('d1', 'practical-challenge'),
+    ]);
+    const connections = [edge('start-1', 'a'), edge('a', 'd1')];
+
+    const world = worldSectionOf(unit, { connections });
+
+    // Only the real prerequisite stays: a boundary is never something the student completes.
+    expect(drawableConnections([unit], connections)).toEqual([edge('a', 'd1')]);
+    expect(world.modules[0].prerequisites).toEqual(['a']);
+    // The chest does not inherit the boundary edge either.
+    expect(world.modules[0].attachments[0].prerequisites).toBeUndefined();
   });
 
   it('derives the chest type from the resource type and never carries the local link (T-42.3)', () => {

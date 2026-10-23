@@ -5,14 +5,14 @@ import {
   toEditorBiome,
   toRoadmapBiome,
 } from './editor-mappers';
-import type { Activity } from '../../data-access/roadmap/roadmap.models';
+import type { EditableActivity } from '../../data-access/roadmap/roadmap.models';
 import type { EditorResult } from './entity-editor-dialog.component';
 
 function result(overrides: Partial<EditorResult> = {}): EditorResult {
   return { title: 'Título', description: '', ...overrides };
 }
 
-function activity(overrides: Partial<Activity> = {}): Activity {
+function activity(overrides: Partial<EditableActivity> = {}): EditableActivity {
   return {
     id: 'n-1',
     name: 'Nodo',

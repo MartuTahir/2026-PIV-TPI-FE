@@ -8,6 +8,7 @@ import { InMemoryRoadmapAdapter } from './in-memory-roadmap.adapter';
 import {
   Activity,
   CONTENT_LINK_FAILED,
+  isEditableActivity,
   NewActivity,
   Roadmap,
   RuleGroup,
@@ -1270,7 +1271,8 @@ describe('RoadmapStore', () => {
     it('shows the edit that was saved and keeps the form open to pick the material again', () => {
       store.open(COURSE_SEED_ID);
       const section = store.sections()[0];
-      const node = section.activities[0];
+      const node = section.activities.find(isEditableActivity);
+      if (!node) throw new Error('the seed has no editable node');
       const update = port.updateActivity.bind(port);
       vi.spyOn(port, 'updateActivity').mockImplementation((course, sectionId, nodeId, dto) =>
         update(course, sectionId, nodeId, dto).pipe(switchMap(() => throwError(linkFailure))),

@@ -53,6 +53,7 @@ import { type NodeDraft, NodeDraftStorage } from '../../data-access/node-draft/n
 import type {
   Activity,
   Difficulty,
+  EditableActivity,
   IconKey,
   LivesPolicy,
   NewActivity,
@@ -62,7 +63,11 @@ import type {
   RuleNode,
   Section,
 } from '../../data-access/roadmap/roadmap.models';
-import { prerequisiteModeOf, XP_BY_DIFFICULTY } from '../../data-access/roadmap/roadmap.models';
+import {
+  isEditableActivity,
+  prerequisiteModeOf,
+  XP_BY_DIFFICULTY,
+} from '../../data-access/roadmap/roadmap.models';
 import {
   combinedRuleOf,
   describeRuleTree,
@@ -137,7 +142,7 @@ interface Editing {
  * first time it is edited or given rules.
  */
 type NodeRow =
-  | { readonly kind: 'node'; readonly node: Activity; readonly resource?: SectionResource }
+  | { readonly kind: 'node'; readonly node: EditableActivity; readonly resource?: SectionResource }
   | { readonly kind: 'resource'; readonly resource: SectionResource };
 
 /** A prerequisite of the node in focus, in course order, with the unit it lives in. */
@@ -306,11 +311,12 @@ export class RoadmapSectionNodesComponent {
 
   /**
    * Nodes of the unit in their order, each with the resource it reads, followed by the resources
-   * that are not a node yet.
+   * that are not a node yet. The start/end boundaries a unit may carry (HU-64) are left out: they
+   * are created by the system, the map draws them read-only, and this list only edits nodes.
    */
   readonly rows = computed<NodeRow[]>(() => {
     const resources = this.resources();
-    const nodes = this.unit()?.activities ?? [];
+    const nodes = (this.unit()?.activities ?? []).filter(isEditableActivity);
     const used = new Set<string>();
     const rows: NodeRow[] = nodes.map(node => {
       const resource = resources.find(r => readsResource(node, r));
@@ -1274,6 +1280,8 @@ export class RoadmapSectionNodesComponent {
   }
 
   editNode(sectionId: string, node: Activity): void {
+    // A start/end boundary has no editable type and the backend refuses its edit (HU-64).
+    if (!isEditableActivity(node)) return;
     this.editing.set({
       isNew: false,
       sectionId,
@@ -1515,7 +1523,8 @@ export class RoadmapSectionNodesComponent {
     } else if (e.nodeId) {
       const nodeId: string = e.nodeId;
       const current = this.store.sectionById(e.sectionId)?.activities.find(a => a.id === nodeId);
-      if (!current) return;
+      // A boundary has no editable type and the backend refuses its edit (HU-64).
+      if (!current || !isEditableActivity(current)) return;
       const dto = editedNodeFromEditor(r, current);
       // Availability travels on its own endpoint (T-41.3, PATCH /nodes/{id}/availability),
       // chained after the edit: if the edit fails, availability stays untouched.

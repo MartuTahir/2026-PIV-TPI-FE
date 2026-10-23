@@ -27,7 +27,7 @@ import type {
   PrerequisiteMode,
   RuleGroup,
 } from '../../data-access/roadmap/roadmap.models';
-import { prerequisiteModeOf } from '../../data-access/roadmap/roadmap.models';
+import { isEditableActivity, prerequisiteModeOf } from '../../data-access/roadmap/roadmap.models';
 import { combinedRuleOf } from '../../domain/rule-tree';
 import { nodeRuleCandidates, prerequisitesOf, type RuleCandidate } from '../../domain/unlock-rules';
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
@@ -469,6 +469,8 @@ export class CourseMapPageComponent {
         label: activity.name,
         sectionId: section.id,
         type: activity.type,
+        // A boundary from the roadmap sections (HU-64) stays a boundary on the fallback map too.
+        boundary: activity.boundary,
         x: null,
         y: null,
         sortOrder: activity.sortOrder,
@@ -1070,7 +1072,7 @@ export class CourseMapPageComponent {
     // A boundary node is created and owned by the system: the backend rejects every edit.
     if (s?.kind !== 'node' || !s.sectionId || s.boundary) return;
     const a = this.store.sectionById(s.sectionId)?.activities.find(x => x.id === s.id);
-    if (!a) return;
+    if (!a || !isEditableActivity(a)) return;
     this.dlg.set({
       isNew: false,
       sectionId: s.sectionId,
@@ -1106,7 +1108,7 @@ export class CourseMapPageComponent {
     }
     const nodeId = d.nodeId;
     const current = this.store.sectionById(d.sectionId)?.activities.find(x => x.id === nodeId);
-    if (!nodeId || !current) return;
+    if (!nodeId || !current || !isEditableActivity(current)) return;
     const close = (): void => this.dlg.set(null);
     const availabilityChanged =
       r.available !== undefined && r.available !== (current.available ?? true);
@@ -1151,7 +1153,8 @@ export class CourseMapPageComponent {
 
   moveSelected(dir: -1 | 1): void {
     const s = this.selected();
-    if (s?.kind !== 'node' || !s.sectionId) return;
+    // A boundary has no place of its own in the unit: the system keeps it at the start or the end.
+    if (s?.kind !== 'node' || !s.sectionId || s.boundary) return;
     this.store.moveActivity(s.sectionId, s.id, dir === -1 ? 'up' : 'down');
   }
 
@@ -1198,6 +1201,8 @@ export class CourseMapPageComponent {
     const src = all.find(n => n.id === sourceId);
     const dst = all.find(n => n.id === targetId);
     if (!src || !dst || src.kind !== 'node' || dst.kind !== 'node') return false;
+    // A start/end boundary is wired by the system: it is never the source or the target of a link.
+    if (src.boundary || dst.boundary) return false;
     return validateGraphConnection(sourceId, targetId, all, this.relationLinks(), relationType);
   }
 
@@ -1486,7 +1491,7 @@ export class CourseMapPageComponent {
 }
 
 function nodeDetail(i18n: I18nPort, a: Activity): string {
-  const parts = [i18n.t(NODE_TYPE_LABEL[a.type])];
+  const parts = a.type ? [i18n.t(NODE_TYPE_LABEL[a.type])] : [];
   if (a.description) parts.push(a.description);
   if (a.resourceUrl) parts.push(a.resourceUrl);
   return parts.join(' â€” ');
