@@ -63,4 +63,23 @@ describe('challengeErrorMessage', () => {
   it('hides the engine placeholder detail behind the fallback', () => {
     expect(challengeErrorMessage(apiError(409), 'fallback')).toBe('fallback');
   });
+
+  it('shows the agreed message of a known error type', () => {
+    const error = new ApiError(
+      { ...apiError(503).problem, type: 'https://tpi.utn.frc/errors/service-unavailable' },
+      'service-unavailable',
+    );
+    expect(challengeErrorMessage(error, 'fallback')).toBe(error.message);
+  });
+
+  it('never shows a raw backend detail', () => {
+    const raw = new ApiError({ ...apiError(500).problem, detail: 'NPE at Foo.java:12' }, null);
+    expect(challengeErrorMessage(raw, 'fallback')).toBe('fallback');
+    expect(
+      challengeErrorMessage(
+        new HttpErrorResponse({ status: 500, error: { detail: 'Internal stack trace' } }),
+        'fallback',
+      ),
+    ).toBe('fallback');
+  });
 });

@@ -1,7 +1,7 @@
 import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
-import { ApiError } from '../../../core/models/problem-details.model';
+import { ApiError, hasAgreedMessage } from '../../../core/models/problem-details.model';
 
 /** Fixed engine placeholders: they hide the real cause, so they never reach the user. */
 const GENERIC_DETAILS = new Set([
@@ -15,32 +15,15 @@ export function isGenericProblemDetail(detail: string): boolean {
   return GENERIC_DETAILS.has(detail);
 }
 
-/** Server detail carried by an error shape, when it adds information. */
-function serverDetail(error: unknown): string {
-  if (!error || typeof error !== 'object') {
-    return '';
-  }
-  const body = (error as { error?: unknown }).error;
-  if (!body || typeof body !== 'object') {
-    return '';
-  }
-  const record = body as Record<string, unknown>;
-  const detail = record['detail'] ?? record['message'];
-  return typeof detail === 'string' && !GENERIC_DETAILS.has(detail) ? detail : '';
-}
-
 /**
- * Detail to show inline for a failed challenge request.
+ * Message to show inline for a failed challenge request.
  *
- * The HTTP interceptor replaces problem responses with `ApiError`, so its
- * slug-based message wins; a raw response body is still read for failures that
- * never reached the interceptor.
+ * Only the agreed, translated copy of a known error type (`errors.byType.<slug>`) reaches the
+ * user. Engine placeholders, raw backend details and failures that never reached the
+ * interceptor are never shown, so the caller's localized `fallback` stands in for them.
  */
 export function challengeErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof ApiError && error.message && !GENERIC_DETAILS.has(error.message)) {
-    return error.message;
-  }
-  return serverDetail(error) || fallback;
+  return error instanceof ApiError && hasAgreedMessage(error.slug) ? error.message : fallback;
 }
 
 /**

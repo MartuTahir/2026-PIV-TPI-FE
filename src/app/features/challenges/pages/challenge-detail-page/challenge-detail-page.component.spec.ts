@@ -891,7 +891,7 @@ describe('ChallengeDetailPageComponent', () => {
 
       const root = fixture.nativeElement as HTMLElement;
       expect(root.querySelector('[role="alert"]')?.textContent).toContain(
-        'No se pudo actualizar el estado.',
+        'No pudimos publicar el desafío. Revisá los datos o volvé a intentar.',
       );
       expect(component.resolvedChallenge()?.status).toBe('DRAFT');
       expect(component.canPublish()).toBe(true);

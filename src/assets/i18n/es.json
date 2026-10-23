@@ -683,10 +683,10 @@
     },
     "errors": {
       "invalidId": "Identificador de desafío no válido.",
-      "create": "Ocurrió un error al intentar crear el desafío en el servidor.",
-      "update": "Ocurrió un error al intentar actualizar el desafío.",
-      "delete": "Ocurrió un error al intentar archivar el desafío. Por favor, reintentá.",
-      "publish": "Ocurrió un error al intentar publicar el desafío."
+      "create": "No pudimos crear el desafío. Revisá los datos o volvé a intentar.",
+      "update": "No pudimos actualizar el desafío. Revisá los datos o volvé a intentar.",
+      "delete": "No pudimos archivar el desafío. Volvé a intentar.",
+      "publish": "No pudimos publicar el desafío. Revisá los datos o volvé a intentar."
     },
     "saveSuccess": "Los cambios se guardaron exitosamente.",
     "saveBlocked": "Para guardar, corregí los campos marcados.",
@@ -17507,6 +17507,10 @@
     "versionAria": "Versión {{ version }}",
     "namesUnavailableTitle": "Nombres no disponibles",
     "namesUnavailableMessage": "No pudimos cargar la nómina del curso, así que ves legajos o identificadores en lugar de los nombres. Los intentos se muestran igual.",
+    "enrollmentsUnavailableTitle": "Alumnos inscriptos no disponibles",
+    "enrollmentsUnavailableMessage": "No pudimos consultar los alumnos inscriptos en este curso. Reintentá la consulta.",
+    "rosterUnavailableTitle": "Padrón no disponible",
+    "rosterUnavailableMessage": "No pudimos obtener el padrón de alumnos del curso. Reintentá la carga.",
     "late": "Entrega tardía",
     "baseScoreAbbr": "base: {{ score }}",
     "durationMinutes": "{{ count }} min",
