@@ -2757,7 +2757,7 @@
       "signIn": "Iniciá sesión normalmente",
       "errors": {
         "title": "No se pudo validar la invitación",
-        "invalid": "El enlace de invitación no es válido o venció.",
+        "invalid": "El enlace de invitación no es válido o venció. Pedile una nueva invitación a quien te la envió.",
         "firstNames": "Ingresá tu nombre.",
         "lastNames": "Ingresá tu apellido.",
         "password": "Usá al menos 12 caracteres con mayúscula, minúscula y número.",
@@ -9211,7 +9211,7 @@
       "intro": "Recibiste una invitación para matricularte en un curso. Presioná el botón para verla; no se consume nada al consultarla.",
       "loading": "Revisando…",
       "continue": "Continuar con mi invitación",
-      "invalidLink": "El enlace no tiene un token de invitación válido.",
+      "invalidLink": "El enlace de invitación está incompleto. Abrí el enlace completo del correo o pedile una nueva invitación a quien te la envió.",
       "peekFailed": "No pudimos leer la invitación. Probá de nuevo en unos minutos.",
       "kind": {
         "new": "Todavía no tenés cuenta en la plataforma. Completá tus datos y subí una foto para crearla y matricularte.",

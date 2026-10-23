@@ -2757,7 +2757,7 @@
       "signIn": "Sign in normally",
       "errors": {
         "title": "We couldn't validate the invitation",
-        "invalid": "The invitation link is invalid or expired.",
+        "invalid": "The invitation link is invalid or has expired. Ask whoever sent it to you for a new invitation.",
         "firstNames": "Enter your first name.",
         "lastNames": "Enter your last name.",
         "password": "Use at least 12 characters with uppercase, lowercase, and a number.",
@@ -9211,7 +9211,7 @@
       "intro": "You received an invitation to enroll in a cohort. Select the button to view it; viewing it does not use it.",
       "loading": "Checking…",
       "continue": "Continue with my invitation",
-      "invalidLink": "The link does not have a valid invitation token.",
+      "invalidLink": "The invitation link is incomplete. Open the full link from the email or ask whoever sent it to you for a new invitation.",
       "peekFailed": "We couldn't read the invitation. Please try again in a few minutes.",
       "kind": {
         "new": "You don't have an account on the platform yet. Fill in your details and upload a photo to create one and enroll.",
