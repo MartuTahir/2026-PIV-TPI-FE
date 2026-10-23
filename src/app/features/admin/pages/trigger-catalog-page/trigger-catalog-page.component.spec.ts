@@ -59,6 +59,7 @@ class NotificationTriggerServiceStub {
   updatePayload: UpdateNotificationTriggerRequest | undefined;
   shouldFail = false;
   failureCode?: string;
+  failureMessage?: string;
 
   createTrigger(_payload: unknown): Observable<NotificationTrigger> {
     return of({} as NotificationTrigger);
@@ -72,7 +73,7 @@ class NotificationTriggerServiceStub {
     this.updatePayload = payload;
     if (this.shouldFail) {
       return throwError(() => ({
-        error: { code: this.failureCode },
+        error: { code: this.failureCode, message: this.failureMessage },
         status: 400,
       }));
     }
@@ -116,13 +117,13 @@ describe('TriggerCatalogPageComponent', () => {
 
     const firstRowText = rows[0]?.textContent ?? '';
     expect(firstRowText).toContain('Nuevo Curso Creado');
-    expect(firstRowText).toContain('CURSO_NUEVO');
-    expect(firstRowText).toContain('TPL_CURSO_V2');
+    expect(firstRowText).not.toContain('CURSO_NUEVO');
+    expect(firstRowText).toContain('Asignada');
     expect(firstRowText).toContain('ACTIVO');
     expect(firstRowText).toContain('Configurable');
 
     const secondRowText = rows[1]?.textContent ?? '';
-    expect(secondRowText).toContain('RANKING_P10_ALERTA');
+    expect(secondRowText).not.toContain('RANKING_P10_ALERTA');
     expect(secondRowText).toContain('INACTIVO');
     expect(secondRowText).toContain('Protegido');
   });
@@ -136,6 +137,15 @@ describe('TriggerCatalogPageComponent', () => {
     expect(loading?.getAttribute('aria-busy')).toBe('true');
     expect(loading?.querySelector('generic-skeleton')).not.toBeNull();
     expect(loading?.textContent).toContain('Cargando catálogo de disparadores...');
+  });
+
+  it('does not show the technical ids of the triggers or their templates', () => {
+    const text = compiled.textContent ?? '';
+
+    expect(text).not.toContain('CURSO_NUEVO');
+    expect(text).not.toContain('RANKING_P10_ALERTA');
+    expect(text).not.toContain('TPL_P10');
+    expect(text).toContain('Asignada');
   });
 
   it('keeps the table while the catalog reloads', () => {
@@ -258,6 +268,19 @@ describe('TriggerCatalogPageComponent', () => {
       });
       expect(component.statusDialogTrigger()).toBeNull();
       expect(serviceStub.reloadCalled).toBe(true);
+    });
+
+    it('never shows the raw message of the backend when the status update fails', () => {
+      const trigger = serviceStub.triggersSignal()![0];
+      serviceStub.shouldFail = true;
+      serviceStub.failureCode = 'UNEXPECTED';
+      serviceStub.failureMessage = 'Trigger 3fa85f64-5717-4562-b3fc-2c963f66afa6 not found';
+
+      component.onOpenStatusDialog(trigger);
+      component.onConfirmStatusChange('Intento desactivar');
+
+      expect(component.operationError()).toBe('Revisá los datos ingresados.');
+      expect(component.operationError()).not.toContain('3fa85f64');
     });
 
     it('sets operationError banner when status update fails with SYSTEM_TRIGGER_CANNOT_BE_DISABLED', () => {
