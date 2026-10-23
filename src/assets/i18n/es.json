@@ -8520,7 +8520,6 @@
         "colScope": "Alcance",
         "scopePlatform": "Plataforma / Global",
         "scopeUnknown": "Sin dato",
-        "courseIdHint": "Id del curso: {{ id }}",
         "noSourcesTitle": "Sin fuentes de ingesta",
         "noSourcesDescription": "El backend no informó ninguna fuente de eventos.",
         "summaryCaption": "Resumen de fuentes de ingesta",
