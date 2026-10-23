@@ -758,14 +758,10 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
       if (!Number.isInteger(page) || !Number.isInteger(size) || page < 0 || size < 1 || size > 100)
         return problem(res, 400, 'validation_error', 'Paginación inválida.');
       // Newest first, without the course id, as llm-service answers it.
-      const filterState = req.query.state;
-      let runs = [...state.runs]
+      const runs = [...state.runs]
         .reverse()
         .map(runView)
         .map(({ course_id: _course, ...run }) => run);
-      if (filterState && filterState !== 'ALL') {
-        runs = runs.filter(run => run.state === filterState);
-      }
       return send(res, 200, {
         items: runs.slice(page * size, page * size + size),
         page,

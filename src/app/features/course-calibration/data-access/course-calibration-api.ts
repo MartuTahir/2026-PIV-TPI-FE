@@ -400,26 +400,18 @@ export class CourseCalibrationRunsService {
 
   /** Every run of the course, newest first, one zero-based page at a time. */
   historyResource(
-    query: () => { courseId: string; page: number; size: number; state?: string } | undefined,
+    query: () => { courseId: string; page: number; size: number } | undefined,
   ): CalibrationResource<HistoryPage> {
     return safe(
       this.http.resource<HistoryPage>(() => {
         const value = query();
-        if (!value) {
-          return undefined;
-        }
-        const params: Record<string, string | number> = {
-          page: value.page,
-          size: value.size,
-        };
-        if (value.state) {
-          params['state'] = value.state;
-        }
-        return {
-          url: `${coursePath(value.courseId)}/calibration-history`,
-          params,
-          context: WIRE.context,
-        };
+        return value
+          ? {
+              url: `${coursePath(value.courseId)}/calibration-history`,
+              params: { page: value.page, size: value.size },
+              context: WIRE.context,
+            }
+          : undefined;
       }),
     );
   }

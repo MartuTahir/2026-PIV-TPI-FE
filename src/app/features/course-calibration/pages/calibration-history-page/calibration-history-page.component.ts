@@ -66,8 +66,8 @@ const shortId = (id: string | undefined): string => (id ? id.slice(0, 8) : '—'
  * Calibration history of a course (`/courses/:cohortId/settings/calibration/history`).
  *
  * Every run of the course, newest first and one page at a time, with its state, its PAR-14
- * numbers and a link to its detail. The state filter is sent to the backend and narrows the history.
- * Changing the filter returns to the first page.
+ * numbers and a link to its detail. The state filter only narrows the page on screen: the backend
+ * pages the whole history and does not filter it.
  */
 @Component({
   selector: 'app-calibration-history-page',
@@ -113,15 +113,7 @@ export class CalibrationHistoryPageComponent {
 
   readonly history = this.runs.historyResource(() => {
     const courseId = this.courseId();
-    const filter = this.filter();
-    return courseId
-      ? {
-          courseId,
-          page: this.page(),
-          size: this.pageSize,
-          ...(filter !== 'ALL' ? { state: filter } : {}),
-        }
-      : undefined;
+    return courseId ? { courseId, page: this.page(), size: this.pageSize } : undefined;
   });
 
   readonly items = computed(() => this.history.value()?.items ?? []);
@@ -179,7 +171,6 @@ export class CalibrationHistoryPageComponent {
   setFilter(value: string): void {
     if ((HISTORY_FILTERS as readonly string[]).includes(value)) {
       this.filter.set(value as HistoryFilter);
-      this.page.set(0);
     }
   }
 
