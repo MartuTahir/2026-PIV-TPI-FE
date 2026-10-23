@@ -12,7 +12,8 @@
       class="back-to-course-btn"
       [routerLink]="courseLink()"
     >
-      ← {{ 'courseEditor.backToCourse' | t }}
+      <generic-icon name="arrow-left" [size]="16" />
+      {{ 'courseEditor.backToCourse' | t }}
     </a>
     <ul class="map-legend" [attr.aria-label]="'courseMap.legendRelationTypes' | t">
       @for (item of relationLegend(); track item.type) {
@@ -41,10 +42,11 @@
         <generic-button
           variant="ghost"
           size="sm"
-          [attr.aria-label]="'courseMap.cancelConnect' | t"
+          iconOnly
+          [ariaLabel]="'courseMap.cancelConnect' | t"
           (click)="cancelConnectMode()"
         >
-          ✕
+          <generic-icon name="close" [size]="16" />
         </generic-button>
       </div>
     }
@@ -485,10 +487,11 @@
           <generic-button
             variant="ghost"
             size="sm"
-            [attr.aria-label]="'courseMap.closePanel' | t"
+            iconOnly
+            [ariaLabel]="'courseMap.closePanel' | t"
             (click)="selectedEdgeId.set(null)"
           >
-            ✕
+            <generic-icon name="close" [size]="16" />
           </generic-button>
         </div>
 
@@ -570,10 +573,11 @@
           <generic-button
             variant="ghost"
             size="sm"
-            [attr.aria-label]="'courseMap.closePanel' | t"
+            iconOnly
+            [ariaLabel]="'courseMap.closePanel' | t"
             (click)="select('')"
           >
-            ✕
+            <generic-icon name="close" [size]="16" />
           </generic-button>
         </div>
 
@@ -699,6 +703,29 @@
             <generic-button variant="gold" size="sm" class="wide" (click)="openNewNode(s.id)">
               {{ 'courseMap.newNodeHere' | t }}
             </generic-button>
+            @if (subsectionsOf(s.id); as subsections) {
+              <!-- Subsections of the unit (HU-58): a challenge can go straight into one of them. -->
+              <ul class="side-subsections wide" [attr.aria-label]="'courseMap.subsections' | t">
+                @for (sub of subsections; track sub.id) {
+                  <li class="side-subsection">
+                    <span class="side-text">
+                      {{
+                        'courseMap.subsectionNodes'
+                          | t: { name: sub.name, n: sub.activities.length }
+                      }}
+                    </span>
+                    <generic-button
+                      variant="secondary"
+                      size="sm"
+                      [ariaLabel]="'courseMap.newNodeInSubsectionOf' | t: { name: sub.name }"
+                      (click)="openNewNode(sub.id)"
+                    >
+                      {{ 'courseMap.newNodeInSubsection' | t }}
+                    </generic-button>
+                  </li>
+                }
+              </ul>
+            }
             <generic-button variant="ghost" size="sm" class="wide" (click)="toggleCollapse(s.id)">
               {{ (isCollapsed(s.id) ? 'courseMap.expandBranch' : 'courseMap.collapseBranch') | t }}
             </generic-button>
@@ -784,6 +811,11 @@
       [initialIconKey]="d.iconKey"
       [initialContentId]="d.contentId"
       [initialDifficulty]="d.difficulty"
+      [initialAvailableFrom]="d.availableFrom"
+      [initialAvailableUntil]="d.availableUntil"
+      [initialAllowedRetries]="d.allowedRetries"
+      [initialTimeLimitMinutes]="d.timeLimitMinutes"
+      [initialLivesPolicy]="d.livesPolicy ?? 'STANDARD'"
       [initialUsesAi]="d.usesAi ?? false"
       [aiEnabled]="aiEnabled()"
       [initialItemEffects]="d.itemEffects"

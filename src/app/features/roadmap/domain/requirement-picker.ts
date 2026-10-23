@@ -4,7 +4,7 @@ import type {
   RuleNode,
   Section,
 } from '../data-access/roadmap/roadmap.models';
-import { isEditableActivity } from '../data-access/roadmap/roadmap.models';
+import { isEditableActivity, withSubsections } from '../data-access/roadmap/roadmap.models';
 import { isRuleGroup, isValidMinXp, parseMinXp } from './rule-tree';
 
 /**
@@ -59,6 +59,7 @@ export function requirementCanvasOf(
   owner: RequirementOwner,
   ownerId: string,
 ): RequirementCanvas | null {
+  sections = withSubsections(sections);
   if (owner === 'section') {
     const index = sections.findIndex(section => section.id === ownerId);
     if (index < 0) return null;
@@ -498,7 +499,10 @@ export function requirementSummary(
     return xp === undefined ? text : `${text} · ${words.xp(xp)}`;
   };
   const parts = draft.operands.map(operand => render(operand, 1));
-  if (parts.length === 0) return '';
+  if (parts.length === 0) {
+    const xp = draftMinXp(draft.minXpText);
+    return xp === undefined ? '' : words.xp(xp);
+  }
   const joined = parts.join(` ${draft.op === 'OR' ? words.or : words.and} `);
   const xp = draftMinXp(draft.minXpText);
   return xp === undefined ? joined : `${joined} · ${words.xp(xp)}`;

@@ -1,4 +1,3 @@
-import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -14,8 +13,6 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { finalize } from 'rxjs';
-
 import {
   GenericButton,
   GenericCallout,
@@ -26,6 +23,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
+import { contentPreviewKindOf } from '../../data-access/content-preview';
 import { CourseContent } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -62,7 +60,6 @@ import { NODE_TYPE_LABEL } from '../../../roadmap/ui/labels';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SectionResourcesContainerComponent {
-  private readonly document = inject(DOCUMENT);
   private readonly contentService = inject(CourseContentService);
   private readonly sectionsService = inject(SectionsService, { optional: true });
   private readonly i18n = inject(I18nPort);
@@ -104,6 +101,18 @@ export class SectionResourcesContainerComponent {
         !!node.challengeId,
     ),
   );
+
+  /** Completed roadmap nodes do not open a new attempt until the student chooses to repeat them. */
+  readonly completedNodeIds = computed(() => this.store?.completedNodeIds() ?? new Set<string>());
+
+  isCompleted(node: Activity): boolean {
+    return this.completedNodeIds().has(node.id);
+  }
+
+  /** Opens the student's attempt history without starting or resuming an attempt. */
+  viewAttempts(): void {
+    void this.router.navigate(['/attempts']);
+  }
 
   /**
    * Opens the challenge attempt from the simplified view. The unit travels with the attempt so the
@@ -243,7 +252,6 @@ export class SectionResourcesContainerComponent {
     const content = this.contents().find(item => item.id === contentId);
     if (content) this.openFile(content);
   }
-  readonly openingContentId = signal<string | null>(null);
   readonly fileOpenError = signal('');
 
   constructor() {
@@ -262,26 +270,15 @@ export class SectionResourcesContainerComponent {
     });
   }
 
+  /**
+   * Opens a file, or a YouTube or Vimeo video, in the viewer page of the course, with the way back
+   * to this page. The viewer shows it inside the page when the browser can, and offers the new tab
+   * and the download.
+   */
   openFile(content: CourseContent): void {
-    if (content.type !== 'FILE' || this.openingContentId()) return;
-    const popup = this.document.defaultView?.open('', '_blank');
-    if (!popup) {
-      this.fileOpenError.set(this.i18n.t('courses.resources.popupBlocked'));
-      return;
-    }
-    popup.opener = null;
-    popup.document.title = this.i18n.t('courses.resources.opening');
-    this.fileOpenError.set('');
-    this.openingContentId.set(content.id);
-    this.contentService
-      .getDownloadUrl(content.id, true)
-      .pipe(finalize(() => this.openingContentId.set(null)))
-      .subscribe({
-        next: download => popup.location.replace(download.url),
-        error: () => {
-          popup.close();
-          this.fileOpenError.set(this.i18n.t('courses.resources.accessError'));
-        },
-      });
+    if (content.type !== 'FILE' && contentPreviewKindOf(content) !== 'video') return;
+    void this.router.navigate(['/courses', this.courseCohortId(), 'files', content.id], {
+      queryParams: { sectionId: content.courseSectionId ?? undefined, returnUrl: this.router.url },
+    });
   }
 }

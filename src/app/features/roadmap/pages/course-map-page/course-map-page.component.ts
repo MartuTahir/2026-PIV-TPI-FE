@@ -1,6 +1,7 @@
 import {
   Component,
   ElementRef,
+  Injector,
   afterNextRender,
   computed,
   inject,
@@ -10,7 +11,7 @@ import {
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
-import { catchError, distinctUntilChanged, of, switchMap } from 'rxjs';
+import { catchError, distinctUntilChanged, of, startWith, switchMap } from 'rxjs';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -18,7 +19,7 @@ import { LoggerService } from '../../../../core/logger/logger.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { injectCourseName } from '../../data-access/course-name';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
-import type { MaterialChoices } from '../../data-access/roadmap/roadmap.models';
+import type { MaterialChoices, Section } from '../../data-access/roadmap/roadmap.models';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import type {
   Activity,
@@ -28,7 +29,11 @@ import type {
   PrerequisiteMode,
   RuleGroup,
 } from '../../data-access/roadmap/roadmap.models';
-import { isEditableActivity, prerequisiteModeOf } from '../../data-access/roadmap/roadmap.models';
+import {
+  isEditableActivity,
+  prerequisiteModeOf,
+  withSubsections,
+} from '../../data-access/roadmap/roadmap.models';
 import type { ItemEffect } from '../../data-access/roadmap/roadmap.models';
 import {
   CatalogManageService,
@@ -109,6 +114,7 @@ import {
   GenericConfirmModal,
   GenericEmptyState,
   GenericInput,
+  GenericIcon,
   GenericModal,
   GenericPageLoading,
   GenericSelect,
@@ -226,7 +232,10 @@ interface NodeDraft {
   mandatory?: boolean;
 }
 
-interface Dlg {
+interface Dlg extends Pick<
+  EditorResult,
+  'availableFrom' | 'availableUntil' | 'allowedRetries' | 'timeLimitMinutes' | 'livesPolicy'
+> {
   isNew: boolean;
   sectionId: string;
   nodeId?: string;
@@ -337,6 +346,7 @@ function linesFor(s: string, untitled: string): string[] {
     GenericConfirmModal,
     GenericEmptyState,
     GenericInput,
+    GenericIcon,
     GenericModal,
     GenericPageLoading,
     GenericSelect,
@@ -350,6 +360,7 @@ function linesFor(s: string, untitled: string): string[] {
 export class CourseMapPageComponent {
   protected readonly kindLabel = ENTITY_KIND_LABEL;
   private readonly i18n = inject(I18nPort);
+  private readonly injector = inject(Injector);
   readonly store = inject(RoadmapStore);
 
   readonly materialsOf = (sectionId: string): MaterialChoices =>
@@ -410,7 +421,7 @@ export class CourseMapPageComponent {
 
   /** Roadmap picked in the header; empty hides the selector when the course has only one. */
   readonly roadmapOptions = computed<GenericSelectOption[]>(() =>
-    (this.roadmapList.value() ?? []).map(roadmap => ({
+    (this.roadmapList.error() ? [] : (this.roadmapList.value() ?? [])).map(roadmap => ({
       value: roadmap.roadmapId,
       label: roadmap.name,
     })),
@@ -487,15 +498,12 @@ export class CourseMapPageComponent {
    */
   private readonly graphTick = signal(0);
 
-  private readonly graphRevision = computed(() => {
-    const roadmap = this.store.roadmap();
-    if (!roadmap) return '';
-    const units = roadmap.sections
-      .map(section => `${section.id}:${section.activities.map(node => node.id).join(',')}`)
-      .join('|');
-    const relations = (roadmap.relations ?? []).map(relation => relation.id).join(',');
-    return `${units}#${roadmap.connections.map(connection => connection.id).join(',')}#${relations}#${this.graphTick()}`;
-  });
+  // Reloads can change names, availability, positions or relation metadata without changing ids.
+  // A new snapshot must therefore invalidate the graph even when its structure is unchanged.
+  private readonly graphRevision = computed(() => ({
+    snapshot: this.store.roadmap(),
+    tick: this.graphTick(),
+  }));
 
   /**
    * What the graph read depends on. The structural revision is part of it because every edit
@@ -531,6 +539,8 @@ export class CourseMapPageComponent {
           ? this.graphViewService.readRoadmapGraph(request.roadmapId, request.groupId)
           : this.graphViewService.readCourseGraph(request.courseCohortId, request.groupId);
         return read.pipe(
+          // Do not show or edit the previous roadmap's graph while the new one is loading.
+          startWith(null),
           catchError((error: unknown) => {
             this.logger.warn(
               'The roadmap graph could not be read; drawing it from the roadmap sections',
@@ -556,7 +566,7 @@ export class CourseMapPageComponent {
             visible: group.visible !== false,
             sortOrder: group.sortOrder,
           }))
-      : this.store.sections().map(section => ({
+      : withSubsections(this.store.sections()).map(section => ({
           id: section.id,
           name: section.name,
           visible: section.visible !== false,
@@ -595,7 +605,7 @@ export class CourseMapPageComponent {
         mandatory: node.mandatory,
       }));
     }
-    return this.store.sections().flatMap(section =>
+    return withSubsections(this.store.sections()).flatMap(section =>
       section.activities.map(activity => ({
         id: activity.id,
         label: activity.name,
@@ -775,7 +785,7 @@ export class CourseMapPageComponent {
           nodeType: type,
           boundary: member.boundary,
           url: activity?.resourceUrl,
-          available: member.available ?? activity?.available ?? true,
+          available: (member.available ?? true) && (activity?.available ?? true),
           challengeUnavailable: activity?.challengeUnavailable ?? false,
           visited: done.has(member.id),
           passed: passed.has(member.id),
@@ -1459,10 +1469,7 @@ export class CourseMapPageComponent {
 
   /** Challenge behind a node, when the roadmap linked one. */
   challengeIdOf(nodeId: string): string | undefined {
-    return this.store
-      .sections()
-      .flatMap(section => section.activities)
-      .find(activity => activity.id === nodeId)?.challengeId;
+    return this.allActivities().find(activity => activity.id === nodeId)?.challengeId;
   }
 
   /**
@@ -1534,7 +1541,7 @@ export class CourseMapPageComponent {
   }
 
   nodeCandidates(nodeId: string): RuleCandidate[] {
-    return nodeRuleCandidates(this.sections(), this.store.connections(), nodeId);
+    return nodeRuleCandidates(withSubsections(this.sections()), this.store.connections(), nodeId);
   }
 
   savedPrerequisitesOf(nodeId: string): string[] {
@@ -1552,7 +1559,7 @@ export class CourseMapPageComponent {
   }
 
   private allActivities(): Activity[] {
-    return this.sections().flatMap(section => section.activities);
+    return withSubsections(this.sections()).flatMap(section => section.activities);
   }
 
   /** Where the requirements picker goes back to: this map, as it is now. */
@@ -1619,6 +1626,12 @@ export class CourseMapPageComponent {
   reset(): void {
     this.zoom.set(1);
     this.pan.set({ x: 0, y: 0 });
+  }
+
+  /** Subsections of a unit (HU-58), or null when it has none: each gets its own button. */
+  subsectionsOf(sectionId: string): Section[] | null {
+    const subsections = this.store.sectionById(sectionId)?.subsections;
+    return subsections?.length ? subsections : null;
   }
 
   openNewNode(sectionId: string): void {
@@ -1691,6 +1704,11 @@ export class CourseMapPageComponent {
       contentId: a.contentId,
       isMandatory: a.isMandatory,
       difficulty: a.difficulty,
+      availableFrom: a.availableFrom,
+      availableUntil: a.availableUntil,
+      allowedRetries: a.allowedRetries,
+      timeLimitMinutes: a.timeLimitMinutes,
+      livesPolicy: a.livesPolicy,
       itemEffects: a.allowedItemEffects,
       available: a.available,
       challengeUnavailable: a.challengeUnavailable,
@@ -1837,11 +1855,14 @@ export class CourseMapPageComponent {
     this.connectRelationType.set(DEFAULT_RELATION_TYPE);
     this.liveAnnouncement.set(this.i18n.t('courseMap.connecting'));
     // The banner opens with the type selector: by keyboard it is the next thing to choose.
-    afterNextRender(() => {
-      this.connectTypeSelect()
-        ?.nativeElement.querySelector<HTMLElement>('select, input, button')
-        ?.focus();
-    });
+    afterNextRender(
+      () => {
+        this.connectTypeSelect()
+          ?.nativeElement.querySelector<HTMLElement>('select, input, button')
+          ?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   cancelConnectMode(): void {

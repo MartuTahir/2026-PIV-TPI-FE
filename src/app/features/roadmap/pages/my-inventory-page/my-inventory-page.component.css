@@ -11,7 +11,7 @@
 }
 
 .bar-title {
-  font-size: 0.875rem;
+  font-size: var(--fs-ui);
   letter-spacing: 0.05em;
 }
 

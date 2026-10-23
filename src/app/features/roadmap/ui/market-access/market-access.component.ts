@@ -32,41 +32,7 @@ export type MarketAccessMode = 'enter-shop' | 'open-market';
       </generic-button>
     </aside>
   `,
-  styles: `
-    .market-access {
-      position: absolute;
-      bottom: 1.5rem;
-      left: 50%;
-      z-index: 30;
-      display: flex;
-      align-items: center;
-      gap: var(--space-3);
-      padding: var(--space-3) var(--space-4);
-      border: 1px solid color-mix(in srgb, var(--accent-primary-fill) 40%, transparent);
-      border-radius: var(--radius-card);
-      background: var(--tpi-surface);
-      box-shadow: var(--shadow-card);
-      color: var(--tpi-text);
-      transform: translateX(-50%);
-    }
-
-    .market-access-icon {
-      font-size: var(--fs-h1);
-    }
-
-    .market-access-hint {
-      margin: 0;
-      font-size: var(--fs-small);
-    }
-
-    .market-access-key {
-      padding: 0.1rem 0.4rem;
-      border: 1px solid var(--accent-primary);
-      border-radius: 0.25rem;
-      font-family: var(--font-ui);
-      color: var(--accent-primary);
-    }
-  `,
+  styleUrl: './market-access.component.css',
 })
 export class MarketAccessComponent {
   /** World entrance (`enter-shop`) or prompt inside the shop (`open-market`). */

@@ -288,6 +288,34 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     });
   });
 
+  it('never shows the id of a challenge without title: the list, the selector and the hint use a neutral text', async () => {
+    const id = '33333333-3333-3333-3333-333333333333';
+    await openChallenge(
+      {
+        ...CHALLENGE_POOL,
+        THEORETICAL: {
+          status: 'ready',
+          challenges: [{ ...CHALLENGE_POOL.THEORETICAL.challenges[0], challengeId: id, title: '' }],
+        },
+      },
+      'theoretical-challenge',
+      id,
+    );
+
+    expect(component.challengeOptions().map(option => option.label)).not.toContain(id);
+    expect(component.selectedChallengeLabel()).toBe(es.challengePool.untitled);
+    expect(text()).toContain(es.challengePool.untitled);
+    expect(text()).not.toContain(id);
+  });
+
+  it('never shows the id of the linked challenge when the catalog does not have it', async () => {
+    const id = '44444444-4444-4444-4444-444444444444';
+    await openChallenge(CHALLENGE_POOL, 'theoretical-challenge', id);
+
+    expect(component.selectedChallengeLabel()).toBe(es.challengePool.currentMissing);
+    expect(text()).not.toContain(id);
+  });
+
   it('lists the challenges of both types, ordered by type, with their type', async () => {
     await openChallenge(CHALLENGE_POOL);
 
@@ -332,18 +360,22 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     expect(component.challengeId()).toBe('11111111-1111-1111-1111-111111111111');
   });
 
-  it('takes the difficulty from the chosen challenge, without a selector, and shows its XP', async () => {
+  it('starts with the challenge difficulty, then allows editing it in configuration', async () => {
     await openChallenge(CHALLENGE_POOL, 'practical-challenge');
-    expect(text()).toContain(es.entityEditor.difficultyPending);
+    component.activeTab.set('availability');
+    fixture.detectChanges();
 
     // A challenge node is only saved with its challenge (canSave).
     component.selectChallenge(CHALLENGE_POOL.PRACTICAL.challenges[0]);
     fixture.detectChanges();
 
-    expect(text()).toContain('Media. Al superarlo da 250 XP.');
+    expect(text()).toContain('250 XP');
     expect(component.difficultyXp()).toBe(250);
     const res = saved();
     expect(res.difficulty).toBe('MEDIUM');
+    component.difficultyValue = 'ADVANCED';
+    fixture.detectChanges();
+    expect(saved().difficulty).toBe('ADVANCED');
     // Only what the backend stores leaves the dialog: no XP, coins, items, dates nor retries.
     for (const key of ['baseXp', 'rewardCoins', 'allowedItems', 'startDate', 'endDate', 'isExam']) {
       expect(key in res).toBe(false);
@@ -352,6 +384,8 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
 
   it('offers making a challenge optional, mandatory by default', async () => {
     await openChallenge(CHALLENGE_POOL, 'practical-challenge');
+    component.activeTab.set('availability');
+    fixture.detectChanges();
     component.challengeId.set('11111111-1111-1111-1111-111111111111');
 
     expect(text()).toContain('Desafío obligatorio');
@@ -506,6 +540,7 @@ describe('EntityEditorDialogComponent — challenge archived by the Motor (HU-01
 
   it('drops the notice once another challenge is picked and reminds to turn the node on', async () => {
     await openArchived();
+    component.activeTab.set('availability');
 
     component.challengeId.set('11111111-1111-1111-1111-111111111111');
     fixture.detectChanges();
@@ -673,6 +708,8 @@ describe('EntityEditorDialogComponent — node whose rule has groups (HU-59)', (
 
   it('lists the prerequisites to tick when the rule is flat', async () => {
     await openNode(false);
+    component.activeTab.set('rules');
+    fixture.detectChanges();
 
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelectorAll('.rules-field generic-checkbox').length).toBe(2);
@@ -681,6 +718,8 @@ describe('EntityEditorDialogComponent — node whose rule has groups (HU-59)', (
 
   it('leaves the rule alone and points to the rules editor when it has groups', async () => {
     await openNode(true);
+    component.activeTab.set('rules');
+    fixture.detectChanges();
 
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelectorAll('.rules-field generic-checkbox').length).toBe(0);
@@ -964,6 +1003,8 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
 
   it('turns the AI off and locks the switch when the course has it disabled', async () => {
     await openChallenge({ aiEnabled: false, initialUsesAi: true });
+    component.activeTab.set('availability');
+    fixture.detectChanges();
 
     expect(component.aiAllowed()).toBe(false);
     expect(component.usesAi()).toBe(false);

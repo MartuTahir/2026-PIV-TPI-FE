@@ -35,6 +35,7 @@ import {
   GenericSelect,
   type GenericSelectOption,
   GenericTitle,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -113,7 +114,10 @@ import {
 } from '../../ui/rules-wizard/rules-wizard.component';
 import type { SectionResource } from './section-resource';
 
-interface Editing {
+interface Editing extends Pick<
+  EditorResult,
+  'availableFrom' | 'availableUntil' | 'allowedRetries' | 'timeLimitMinutes' | 'allowedItemEffects'
+> {
   isNew: boolean;
   sectionId: string;
   nodeId?: string;
@@ -225,6 +229,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
     GenericModal,
     GenericSelect,
     GenericTitle,
+    GenericTooltip,
     TPipe,
   ],
   // Row events are delegated here: a list item takes no handlers of its own (it is not focusable).
@@ -1202,8 +1207,11 @@ export class RoadmapSectionNodesComponent {
         ...(this.store.courseCohortId() ? { courseCohortId: this.store.courseCohortId() } : {}),
         ...(this.courseSectionId() ? { sectionId: this.courseSectionId() } : {}),
         nodeUnitId: sectionId,
-        // The node already chose the modality, so the authoring form starts locked to it.
-        type: r.nodeType === 'practical-challenge' ? 'PRACTICAL' : 'THEORETICAL',
+        // A new node has no modality yet: the authoring form lets the author pick it. An existing
+        // node already has one, so the form starts locked to it.
+        ...(e?.isNew
+          ? {}
+          : { type: r.nodeType === 'practical-challenge' ? 'PRACTICAL' : 'THEORETICAL' }),
         returnUrl,
       },
     });
@@ -1326,6 +1334,11 @@ export class RoadmapSectionNodesComponent {
       iconKey: node.iconKey,
       contentId: node.contentId,
       difficulty: node.difficulty,
+      availableFrom: node.availableFrom,
+      availableUntil: node.availableUntil,
+      allowedRetries: node.allowedRetries,
+      timeLimitMinutes: node.timeLimitMinutes,
+      allowedItemEffects: node.allowedItemEffects,
       usesAi: node.usesAi ?? false,
     });
     this.loadRetriesFromMotor(node.challengeId);
@@ -1570,10 +1583,23 @@ export class RoadmapSectionNodesComponent {
       };
       const saveRules = (): void => {
         if (r.ruleIds === undefined) {
+          saveEffects();
+          return;
+        }
+        this.store.updateRules(nodeId, r.ruleMode ?? 'AND', [...r.ruleIds], saveEffects);
+      };
+      const saveEffects = (): void => {
+        const effects = r.allowedItemEffects;
+        const currentEffects = current.allowedItemEffects ?? [];
+        if (
+          effects === undefined ||
+          (effects.length === currentEffects.length &&
+            effects.every(effect => currentEffects.includes(effect)))
+        ) {
           saveAi();
           return;
         }
-        this.store.updateRules(nodeId, r.ruleMode ?? 'AND', [...r.ruleIds], saveAi);
+        this.store.updateItemEffects(nodeId, effects, saveAi);
       };
       const saveAvailability = (): void => {
         if (availabilityChanged && r.available !== undefined) {

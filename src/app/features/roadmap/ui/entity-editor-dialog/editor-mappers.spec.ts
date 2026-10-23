@@ -26,6 +26,15 @@ function activity(overrides: Partial<EditableActivity> = {}): EditableActivity {
 }
 
 describe('newNodeFromEditor', () => {
+  it('passes selected item effects to the post-creation save', () => {
+    const dto = newNodeFromEditor(
+      result({
+        nodeType: 'practical-challenge',
+        allowedItemEffects: ['ABSORB_FAILURE'],
+      }),
+    );
+    expect(dto.allowedItemEffects).toEqual(['ABSORB_FAILURE']);
+  });
   it('reads isMandatory from the dialog for a content node', () => {
     const dto = newNodeFromEditor(result({ nodeType: 'theory', isMandatory: false }));
     expect(dto.isMandatory).toBe(false);

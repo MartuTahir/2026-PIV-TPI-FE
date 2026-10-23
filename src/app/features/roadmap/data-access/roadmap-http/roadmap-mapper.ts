@@ -310,6 +310,9 @@ export function backendSectionToSection(section: BackendSectionResponse): Sectio
     ...(tree ? { rule: tree } : {}),
     ...availabilityOf(section),
     activities: section.nodes.map(backendNodeToActivity),
+    ...(section.subsections?.length
+      ? { subsections: section.subsections.map(backendSectionToSection) }
+      : {}),
   };
 }
 
@@ -325,7 +328,8 @@ export function backendRoadmapToRoadmap(
 ): Roadmap {
   const sections = dto.sections.map(backendSectionToSection);
   const connections: Connection[] = [];
-  for (const section of dto.sections) {
+  // The nodes of the subsections too (HU-58): their prerequisites are edges like any other
+  for (const section of dto.sections.flatMap(root => [root, ...(root.subsections ?? [])])) {
     for (const node of section.nodes) {
       const rule = fromBackendRule(node.rule);
       // A nested rule may list in its flat field only the top-level nodes: the graph draws every leaf.

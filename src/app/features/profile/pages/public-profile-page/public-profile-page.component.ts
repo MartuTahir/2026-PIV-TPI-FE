@@ -95,7 +95,8 @@ export class PublicProfilePageComponent {
   private readonly permissions = inject(PermissionsService);
   private readonly adminUsersService = inject(AdminUsersService, { optional: true });
 
-  readonly id = input.required<string>();
+  /** What the URL carries: the opaque public reference of the account (the id is accepted too). */
+  readonly ref = input.required<string>();
 
   protected readonly avatarError = signal(false);
   protected readonly bannerError = signal(false);
@@ -106,15 +107,15 @@ export class PublicProfilePageComponent {
   );
 
   protected readonly profile = toSignal(
-    toObservable(this.id).pipe(
-      switchMap(id => {
+    toObservable(this.ref).pipe(
+      switchMap(ref => {
         this.avatarError.set(false);
         this.bannerError.set(false);
         // Staff get the full profile; a STUDENT is refused it by design, so it is not even asked.
         const publicReq = this.viewerIsStudent()
           ? of(null)
-          : this.profileService.getPublicProfile(id).pipe(catchError(() => of(null)));
-        const miniReq = this.miniProfiles.get(id).pipe(catchError(() => of(null)));
+          : this.profileService.getPublicProfile(ref).pipe(catchError(() => of(null)));
+        const miniReq = this.miniProfiles.get(ref).pipe(catchError(() => of(null)));
         const adminReq =
           this.adminUsersService && !this.viewerIsStudent()
             ? this.adminUsersService.listUsers().pipe(catchError(() => of([])))
@@ -124,7 +125,7 @@ export class PublicProfilePageComponent {
           map(({ publicProfile, mini, adminUsers }) => {
             const base = publicProfile ?? (mini ? publicProfileFromMini(mini) : null);
             if (!base) return null;
-            const adminUser = adminUsers.find(u => u.id === id);
+            const adminUser = adminUsers.find(u => u.publicRef === ref || u.id === ref);
             return {
               ...base,
               bannerUrl: mini?.bannerUrl ?? null,

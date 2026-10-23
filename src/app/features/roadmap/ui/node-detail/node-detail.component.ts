@@ -15,30 +15,7 @@ import type { NodeDetail, UnlockedNodeDetail } from '../../data-access/roadmap/r
   selector: 'app-node-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [GenericBadge, GenericCallout, TPipe],
-  styles: `
-    .node-detail {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-2);
-      margin: 0 0 var(--space-4);
-      color: var(--text-primary);
-    }
-    .node-detail-title {
-      margin: 0;
-      font-size: 0.95rem;
-      font-weight: 600;
-      line-height: 1.35;
-      text-align: center;
-      /* Long titles (file names) wrap inside the panel instead of overflowing it */
-      overflow-wrap: anywhere;
-    }
-    .node-detail-badges {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: var(--space-1);
-    }
-  `,
+  styleUrl: './node-detail.component.css',
   template: `
     @if (unlocked(); as d) {
       <section class="node-detail">

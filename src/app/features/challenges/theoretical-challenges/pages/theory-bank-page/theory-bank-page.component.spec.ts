@@ -1,6 +1,8 @@
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { Location } from '@angular/common';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import {
   ActivatedRoute,
   convertToParamMap,
@@ -22,11 +24,16 @@ import { TheoryBankService } from '../../data-access/theory-bank.service';
 import { ItemCategory } from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import { ApiError } from '../../../../../core/models/problem-details.model';
+import { ToastService } from '../../../../../core/services/toast.service';
+import { TheoryBankTableComponent } from '../../ui/theory-bank-table/theory-bank-table.component';
 
 import {
   ALL_TYPES,
   DEFAULT_SORT,
+  CAPACITY_DELAY_MS,
+  SEARCH_DELAY_MS,
   TheoryBankPageComponent,
+  VIEW_KEY,
   parseSortOption,
 } from './theory-bank-page.component';
 
@@ -102,7 +109,13 @@ describe('TheoryBankPageComponent', () => {
     pathFromRoot: [{ paramMap: of(convertToParamMap(cohortId ? { cohortId } : {})) }],
   });
 
+  const getItem = vi.fn();
+  const deleteItem = vi.fn();
+  const toastStub = { success: vi.fn(), error: vi.fn() };
+
   const serviceStub = {
+    getItem,
+    deleteItem,
     selectedType,
     currentPage,
     search,
@@ -116,6 +129,10 @@ describe('TheoryBankPageComponent', () => {
     selectedCategory,
     filterByCategory,
     reload,
+    pageSize: signal(8),
+    pageSizeMeasured: signal(true),
+    cohortId: signal<string | undefined>(undefined),
+    setPageSize: vi.fn(),
     items: {
       value,
       hasValue: (): boolean => value() !== undefined,
@@ -127,11 +144,19 @@ describe('TheoryBankPageComponent', () => {
 
   let fixture: ComponentFixture<TheoryBankPageComponent>;
 
-  const render = (): TheoryBankPageComponent => {
+  const render = (query: Record<string, string> = {}): TheoryBankPageComponent => {
     fixture = TestBed.createComponent(TheoryBankPageComponent);
+    for (const [name, value] of Object.entries(query)) {
+      fixture.componentRef.setInput(name, value);
+    }
     fixture.detectChanges();
     return fixture.componentInstance;
   };
+
+  /** The table of the bank, presentational, as the page renders it. */
+  const table = (): TheoryBankTableComponent =>
+    fixture.debugElement.query(By.directive(TheoryBankTableComponent))
+      .componentInstance as TheoryBankTableComponent;
 
   const pageText = (): string =>
     (fixture.nativeElement as HTMLElement).textContent?.replace(/\s+/g, ' ') ?? '';
@@ -151,6 +176,9 @@ describe('TheoryBankPageComponent', () => {
     resetFilters.mockClear();
     reload.mockClear();
     useCourse.mockClear();
+    serviceStub.pageSizeMeasured.set(true);
+    serviceStub.cohortId.set(undefined);
+    serviceStub.setPageSize.mockClear();
     selectedCategory.set(undefined);
     filterByCategory.mockClear();
     categories.set([]);
@@ -158,12 +186,17 @@ describe('TheoryBankPageComponent', () => {
     categoryStub.rename.mockReset();
     categoryStub.delete.mockReset();
     categoryStub.assign.mockReset();
+    getItem.mockReset();
+    deleteItem.mockReset();
+    toastStub.success.mockReset();
+    toastStub.error.mockReset();
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
         { provide: TheoryBankService, useValue: serviceStub },
         { provide: ItemCategoryService, useValue: categoryStub },
+        { provide: ToastService, useValue: toastStub },
         // HU111: the bank is opened from the tab of a course.
         { provide: ActivatedRoute, useValue: courseRoute('course-1') },
       ],
@@ -207,17 +240,23 @@ describe('TheoryBankPageComponent', () => {
     expect(pageText()).toContain('25 preguntas');
   });
 
-  it('shows the page the backend sent and asks it for another one', () => {
-    value.set(bankPage([question(25), question(24)], 0, 25, 3));
-    render();
+  it('pages with the kit pagination and asks the backend for another page', () => {
+    value.set(bankPage([question(25), question(24)], 0, 25, 4));
+    const page = render();
 
-    expect(pageText()).toContain('Página 1 de 3');
-    const next = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
-    ).find(button => button.textContent?.includes('Siguiente'));
-    next?.click();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('generic-pagination'),
+    ).not.toBeNull();
+    page.goToPage(1);
 
     expect(goToPage).toHaveBeenCalledWith(1);
+  });
+
+  it('hides the pagination when every question fits in one page', () => {
+    value.set(bankPage([question(2), question(1)]));
+    render();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-pagination')).toBeNull();
   });
 
   it('moves to the last page when the current one is past the end', () => {
@@ -241,59 +280,92 @@ describe('TheoryBankPageComponent', () => {
       vi.useRealTimers();
     });
 
-    const typeSearch = (text: string): void => {
-      const box = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
-        'input[type="search"]',
-      );
-      if (!box) {
-        throw new Error('Search box not found');
-      }
-      box.value = text;
-      box.dispatchEvent(new Event('input'));
-      fixture.detectChanges();
-    };
+    it('searches as the professor types, once the typing stops', () => {
+      vi.useFakeTimers();
+      const page = render();
 
-    it('does not search while typing until clicking Buscar or pressing Enter', () => {
-      render();
-
-      typeSearch('encap');
+      page.onSearchInput('encap');
       expect(searchStatements).not.toHaveBeenCalled();
 
-      const host = fixture.nativeElement as HTMLElement;
-      const searchBtn = Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find(btn =>
-        btn.textContent?.includes('Buscar'),
-      );
-      searchBtn?.click();
-
+      vi.advanceTimersByTime(SEARCH_DELAY_MS);
       expect(searchStatements).toHaveBeenCalledWith('encap');
     });
 
-    it('searches immediately when pressing Enter on search input', () => {
-      render();
+    it('waits for two letters before searching on its own', () => {
+      vi.useFakeTimers();
+      const page = render();
 
-      typeSearch('polimorfismo');
+      page.onSearchInput('e');
+      vi.advanceTimersByTime(SEARCH_DELAY_MS);
+
       expect(searchStatements).not.toHaveBeenCalled();
+    });
 
-      const box = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
-        'input[type="search"]',
-      );
-      box?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-      fixture.detectChanges();
+    it('searches each pause once, not once per letter', () => {
+      vi.useFakeTimers();
+      const page = render();
 
+      page.onSearchInput('poli');
+      vi.advanceTimersByTime(SEARCH_DELAY_MS / 2);
+      page.onSearchInput('polimorfismo');
+      vi.advanceTimersByTime(SEARCH_DELAY_MS);
+
+      expect(searchStatements).toHaveBeenCalledTimes(1);
       expect(searchStatements).toHaveBeenCalledWith('polimorfismo');
     });
 
-    it('says nothing matched the search and offers to clear it', () => {
+    it('searches at once with Enter, without waiting', () => {
+      vi.useFakeTimers();
+      const page = render();
+
+      page.onSearchInput('p');
+      page.applySearch();
+
+      expect(searchStatements).toHaveBeenCalledWith('p');
+    });
+
+    it('lists the whole bank at once when the search box is emptied', () => {
       search.set('herencia');
+      const page = render();
+
+      page.onSearchInput('');
+
+      expect(searchStatements).toHaveBeenCalledWith('');
+    });
+
+    it('says nothing matched the search and offers to clear the filters', () => {
+      search.set('herencia');
+      selectedType.set('NUMERIC');
       value.set(bankPage([]));
       const page = render();
 
       expect(page.emptyTitle()).toBe('Ninguna pregunta coincide con «herencia»');
-      expect(pageText()).toContain('Limpiar búsqueda');
+      expect(pageText()).toContain('Limpiar filtros');
 
-      page.clearSearch();
+      page.clearFilters();
       expect(page.searchInput()).toBe('');
       expect(searchStatements).toHaveBeenCalledWith('');
+      expect(filterByType).toHaveBeenCalledWith(undefined);
+      expect(filterByCategory).toHaveBeenCalledWith(undefined);
+      expect(sortBy).not.toHaveBeenCalled();
+    });
+
+    it('counts the search and the filters on the clear button, but not the order', () => {
+      search.set('herencia');
+      selectedCategory.set('7');
+      sort.set({ field: 'statement', direction: 'asc' });
+      value.set(bankPage([question(1)]));
+      const page = render();
+
+      expect(page.activeFilterCount()).toBe(2);
+      expect(pageText()).toContain('Limpiar filtros (2)');
+    });
+
+    it('offers no clear button when nothing narrows the list', () => {
+      value.set(bankPage([question(1)]));
+      render();
+
+      expect(pageText()).not.toContain('Limpiar filtros');
     });
 
     it('applies the order chosen and shows it selected', () => {
@@ -316,14 +388,12 @@ describe('TheoryBankPageComponent', () => {
           expect(parseSortOption(option.value)).toBeDefined();
         }
       }
+      // One direction of each order: the opposite one is rarely what is looked for.
       expect(page.sortOptions().map(option => option.value)).toEqual([
         'item_id,desc',
-        'item_id,asc',
         'updated_at,desc',
-        'updated_at,asc',
+        'item_id,asc',
         'statement,asc',
-        'statement,desc',
-        'version_number,desc',
       ]);
       expect(parseSortOption('itemId,asc')).toBeUndefined();
       expect(parseSortOption('updatedAt,desc')).toBeUndefined();
@@ -337,8 +407,8 @@ describe('TheoryBankPageComponent', () => {
       render();
       const host = fixture.nativeElement as HTMLElement;
 
-      expect(host.querySelectorAll('input[type="search"]').length).toBe(1);
-      expect(host.querySelector('generic-table .search')).toBeNull();
+      expect(host.querySelectorAll('generic-search-field').length).toBe(1);
+      expect(host.querySelector('generic-table .tpi-search-bar')).toBeNull();
     });
   });
 
@@ -350,9 +420,7 @@ describe('TheoryBankPageComponent', () => {
     const page = render();
 
     expect(useCourse).toHaveBeenCalledWith('course-1');
-
-    page.goToCreateQuestion();
-    expect(navigateSpy).toHaveBeenCalledWith([
+    expect(page.newQuestionLink()).toEqual([
       '/courses',
       'course-1',
       'question-bank',
@@ -360,7 +428,7 @@ describe('TheoryBankPageComponent', () => {
       'new',
     ]);
 
-    page.onRowClick({ itemId: 42 });
+    page.onRowAction({ id: 'edit', item: question(42) });
     expect(navigateSpy).toHaveBeenCalledWith([
       '/courses',
       'course-1',
@@ -370,13 +438,14 @@ describe('TheoryBankPageComponent', () => {
       'edit',
     ]);
 
-    page.goToGenerator();
-    expect(navigateSpy).toHaveBeenCalledWith(['/challenges/theoretical/generator'], {
-      queryParams: { course: 'course-1' },
-    });
+    page.onRowAction({ id: 'duplicate', item: question(42) });
+    expect(navigateSpy).toHaveBeenCalledWith(
+      ['/courses', 'course-1', 'question-bank', 'questions', 'new'],
+      { queryParams: { from: 42 } },
+    );
   });
 
-  it('HU111 - outside a course it lists the whole bank and offers no way to create', () => {
+  it('HU111 - the bank is always that of a course: before the course is read it creates nothing', () => {
     TestBed.overrideProvider(ActivatedRoute, { useValue: courseRoute(null) });
     const router = TestBed.inject(Router);
     const navigateSpy = vi
@@ -384,15 +453,23 @@ describe('TheoryBankPageComponent', () => {
       .mockImplementation(() => Promise.resolve(true));
     const page = render();
 
-    expect(useCourse).toHaveBeenCalledWith(undefined);
     expect(pageText()).not.toContain('Nueva pregunta');
-    expect(pageText()).toContain('Las preguntas se crean desde el banco de cada curso.');
+    expect(page.newQuestionLink()).toEqual(['/courses']);
 
-    page.goToCreateQuestion();
-    expect(navigateSpy).not.toHaveBeenCalled();
+    page.onRowAction({ id: 'duplicate', item: question(42) });
+    expect(navigateSpy).not.toHaveBeenCalledWith(
+      expect.arrayContaining(['new']),
+      expect.anything(),
+    );
+    expect(toastStub.error).toHaveBeenCalledWith(
+      'Abrí el banco desde un curso para duplicar la pregunta.',
+    );
+  });
 
-    page.onRowClick({ itemId: 42 });
-    expect(navigateSpy).toHaveBeenCalledWith(['/challenges/theoretical/questions', '42', 'edit']);
+  it('offers to duplicate every question of the course bank', () => {
+    const page = render();
+
+    expect(page.rowActions().find(action => action.id === 'duplicate')?.hidden).toBeFalsy();
   });
 
   it('keeps the header to the title, the count and the actions', () => {
@@ -404,32 +481,177 @@ describe('TheoryBankPageComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-subtitle')).toBeNull();
   });
 
-  it('shows a success banner when created query param is present and lets user dismiss it', () => {
-    const router = TestBed.inject(Router);
-    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+  it('lists a question just created without filters and marks it, with no banner to close', () => {
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    value.set(bankPage([question(42), question(41)]));
 
-    fixture = TestBed.createComponent(TheoryBankPageComponent);
-    fixture.componentRef.setInput('created', '42');
-    fixture.detectChanges();
+    const page = render({ created: '42' });
 
-    expect(pageText()).toContain('Pregunta #42 creada');
-    expect(pageText()).not.toContain('ya está guardada');
     expect(resetFilters).toHaveBeenCalled();
     expect(reload).toHaveBeenCalled();
+    expect(page.markedId()).toBe(42);
+    expect(table().selectedKey()).toBe('42');
+    expect(pageText()).not.toContain('Cerrar');
+  });
 
-    const host = fixture.nativeElement as HTMLElement;
-    const dismissBtn = Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find(btn =>
-      btn.textContent?.includes('Cerrar'),
-    );
-    expect(dismissBtn).toBeDefined();
-    dismissBtn?.click();
-    fixture.detectChanges();
+  it('marks a question just saved and keeps the filters the professor had', () => {
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    search.set('herencia');
+    value.set(bankPage([question(7)]));
 
-    expect(pageText()).not.toContain('Pregunta #42 creada');
-    expect(navigateSpy).toHaveBeenCalledWith([], {
-      queryParams: { created: null },
-      queryParamsHandling: 'merge',
-      replaceUrl: true,
+    const page = render({ highlight: '7' });
+
+    expect(resetFilters).not.toHaveBeenCalled();
+    expect(page.markedId()).toBe(7);
+  });
+
+  describe('the state of the list lives in the URL', () => {
+    it('opens the search, filters, order and page the URL carries', () => {
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      render({ q: 'herencia', type: 'NUMERIC', category: '7', sort: 'statement,asc', page: '3' });
+
+      expect(searchStatements).toHaveBeenCalledWith('herencia');
+      expect(filterByType).toHaveBeenCalledWith('NUMERIC');
+      expect(filterByCategory).toHaveBeenCalledWith('7');
+      expect(sortBy).toHaveBeenCalledWith({ field: 'statement', direction: 'asc' });
+      expect(goToPage).toHaveBeenLastCalledWith(2);
+    });
+
+    it('ignores a type the bank does not know', () => {
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      render({ type: 'NOT_A_TYPE' });
+
+      expect(filterByType).toHaveBeenCalledWith(undefined);
+    });
+
+    it('keeps the list as the professor left it when the URL carries nothing', () => {
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      search.set('herencia');
+
+      const page = render();
+
+      expect(searchStatements).not.toHaveBeenCalled();
+      expect(page.searchInput()).toBe('herencia');
+    });
+
+    it('writes the list into the URL, replacing the entry instead of navigating', async () => {
+      // A navigation would make the layout take the focus out of the search box on every search.
+      const navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const replaceState = vi.spyOn(TestBed.inject(Location), 'replaceState');
+      search.set('herencia');
+      currentPage.set(1);
+
+      render();
+      await fixture.whenStable();
+
+      expect(replaceState).toHaveBeenLastCalledWith('/?q=herencia&page=2');
+      expect(navigateSpy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a question at a glance, without leaving the list', () => {
+    beforeEach(() => {
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    });
+
+    it('opens the question of a row in the side panel and reads its content', async () => {
+      getItem.mockReturnValue(
+        of({ ...question(4), payload: { options: ['A', 'B'] }, criterion: { correctIndex: 0 } }),
+      );
+      value.set(bankPage([question(4)]));
+      const page = render();
+
+      page.openPreview(question(4));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(getItem).toHaveBeenCalledWith(4);
+      expect(page.markedId()).toBe(4);
+      expect(page.previewData().map(datum => datum.label)).toEqual([
+        'Versión',
+        'Uso',
+        'Categorías',
+        'Última edición',
+      ]);
+    });
+
+    it('titles the preview panel without the internal number of the question', () => {
+      value.set(bankPage([question(4)]));
+      const page = render();
+
+      page.openPreview(question(4));
+      fixture.detectChanges();
+
+      expect(pageText()).not.toContain('Pregunta #4');
+    });
+
+    it('a click on a row opens the panel instead of the editor', () => {
+      value.set(bankPage([question(4)]));
+      const page = render();
+
+      table().rowClick.emit(question(4));
+
+      expect(page.previewing()?.itemId).toBe(4);
+    });
+
+    it('"Ver" in the row menu opens the panel too, for keyboard users', () => {
+      const page = render();
+
+      page.onRowAction({ id: 'view', item: question(4) });
+
+      expect(page.previewing()?.itemId).toBe(4);
+    });
+
+    it('retires a question from its row after the confirmation, and says so', () => {
+      deleteItem.mockReturnValue(of(undefined));
+      const page = render();
+      page.openPreview(question(4));
+
+      page.onRowAction({ id: 'discard', item: question(4) });
+      expect(page.discarding()?.itemId).toBe(4);
+      expect(deleteItem).not.toHaveBeenCalled();
+
+      page.confirmDiscard();
+
+      expect(deleteItem).toHaveBeenCalledWith(4);
+      expect(page.previewing()).toBeNull();
+      expect(categoryStub.reload).toHaveBeenCalled();
+      expect(toastStub.success).toHaveBeenCalledWith('Pregunta dada de baja');
+    });
+
+    it('says why a question could not be retired', () => {
+      deleteItem.mockReturnValue(throwError(() => new Error('El servicio no respondió')));
+      const page = render();
+
+      page.askDiscard(question(4));
+      page.confirmDiscard();
+
+      expect(toastStub.error).toHaveBeenCalledWith('El servicio no respondió');
+      expect(toastStub.success).not.toHaveBeenCalled();
+      expect(page.discardBusy()).toBe(false);
+    });
+
+    it('does not ask to retire another question while one is being retired', () => {
+      deleteItem.mockReturnValue(new Observable<void>());
+      const page = render();
+
+      page.askDiscard(question(4));
+      page.confirmDiscard();
+      page.askDiscard(question(5));
+
+      expect(page.discarding()).toBeNull();
+    });
+
+    it('opens the categories of the open question, closing its panel', () => {
+      const page = render();
+      page.openPreview(question(4));
+
+      page.openCategories(question(4));
+
+      expect(page.previewing()).toBeNull();
+      expect(page.assigning()?.itemId).toBe(4);
     });
   });
 
@@ -498,6 +720,101 @@ describe('TheoryBankPageComponent', () => {
     expect(nowrapSpans).toContain('Usada en 11 cuestionarios');
     expect(nowrapSpans.length).toBe(2);
   });
+  describe('the view and the frame of the bank', () => {
+    beforeEach(() => {
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      try {
+        localStorage.removeItem(VIEW_KEY);
+      } catch {
+        // Without storage the default view is used.
+      }
+    });
+
+    it('shows the table by default and remembers the cards once chosen', () => {
+      value.set(bankPage([question(2), question(1)]));
+      const page = render();
+      const host = fixture.nativeElement as HTMLElement;
+      expect(page.viewMode()).toBe('list');
+      expect(host.querySelector('app-theory-bank-table')).not.toBeNull();
+
+      page.setViewMode('cards');
+      fixture.detectChanges();
+
+      expect(host.querySelector('app-theory-bank-cards')).not.toBeNull();
+      expect(host.querySelector('app-theory-bank-table')).toBeNull();
+      expect(localStorage.getItem(VIEW_KEY)).toBe('cards');
+    });
+
+    it('shows no counters on top of the bank', () => {
+      render();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('generic-stat')).toBeNull();
+    });
+
+    it('lists as many questions as fit the window, in as many columns as fit', () => {
+      serviceStub.pageSizeMeasured.set(false);
+      const page = render();
+
+      page.onCapacity({ columns: 3, rows: 2, pageSize: 6 });
+
+      expect(serviceStub.setPageSize).toHaveBeenLastCalledWith(6);
+      expect(page.cardColumns()).toBe(3);
+    });
+
+    it('asks for a new size once the window settles, not on every step of a resize', () => {
+      vi.useFakeTimers();
+      const page = render();
+      serviceStub.setPageSize.mockClear();
+
+      page.onCapacity({ columns: 1, rows: 5, pageSize: 5 });
+      page.onCapacity({ columns: 1, rows: 6, pageSize: 6 });
+      expect(serviceStub.setPageSize).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(CAPACITY_DELAY_MS);
+      expect(serviceStub.setPageSize.mock.calls).toEqual([[6]]);
+      vi.useRealTimers();
+    });
+
+    it('never shows the questions of another course while the new one loads', () => {
+      serviceStub.cohortId.set('course-1');
+      value.set(bankPage([question(1)]));
+      const page = render();
+      expect(page.pageItems().length).toBe(1);
+
+      serviceStub.cohortId.set('course-2');
+      value.set(undefined);
+
+      expect(page.pageItems()).toEqual([]);
+    });
+
+    it('says a one-letter search is too short, as the list keeps the last search', () => {
+      const page = render();
+
+      page.onSearchInput('a');
+      fixture.detectChanges();
+
+      expect(pageText()).toContain('Escribí al menos 2 letras para buscar.');
+    });
+
+    it('opens the categories as a dialog', () => {
+      render();
+      const button = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          '.bank-header-actions button',
+        ),
+      ).find(candidate => candidate.textContent?.trim() === 'Categorías');
+
+      expect(button?.getAttribute('aria-haspopup')).toBe('dialog');
+      expect(button?.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('has no tab bar of the theory challenges on top: the breadcrumb places it', () => {
+      render();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-theory-nav')).toBeNull();
+    });
+  });
+
   describe('HU110 - categories of the bank', () => {
     const signals: ItemCategory = { id: 7, name: 'Angular moderno – signals', itemCount: 8 };
     const subjects: ItemCategory = { id: 8, name: 'Angular moderno – subjects', itemCount: 1 };
@@ -536,12 +853,13 @@ describe('TheoryBankPageComponent', () => {
       value.set(
         bankPage([{ ...question(1), categories: [{ id: 7, name: signals.name }] }, question(2)]),
       );
-      const page = render();
+      render();
 
-      expect(page.tableRows().map(row => row['categories'])).toEqual([
-        signals.name,
-        'Sin categoría',
-      ]);
+      expect(
+        table()
+          .rows()
+          .map(row => row['categories']),
+      ).toEqual([signals.name, 'Sin categoría']);
     });
 
     it('Escenario 3 - a category filter with no questions does not invite to start the bank', () => {
@@ -605,11 +923,12 @@ describe('TheoryBankPageComponent', () => {
 
     it('CA2 - the categories of a row are chosen from its action and saved without the editor', () => {
       categories.set([signals, subjects]);
-      value.set(bankPage([{ ...question(4), categories: [{ id: 7, name: signals.name }] }]));
+      const item = { ...question(4), categories: [{ id: 7, name: signals.name }] };
+      value.set(bankPage([item]));
       categoryStub.assign.mockReturnValue(of([]));
       const page = render();
 
-      page.onRowAction({ id: 'categories', label: 'Categorías' }, { itemId: 4 });
+      page.onRowAction({ id: 'categories', item });
       expect(page.assigning()?.itemId).toBe(4);
       expect(page.assignedIds()).toEqual([7]);
 
@@ -619,6 +938,19 @@ describe('TheoryBankPageComponent', () => {
       expect(categoryStub.assign).toHaveBeenCalledWith(4, [7, 8]);
       expect(page.assigning()).toBeNull();
       expect(reload).toHaveBeenCalled();
+    });
+
+    it('titles the categories dialog without the internal number of the question', () => {
+      categories.set([signals, subjects]);
+      const item = question(4);
+      value.set(bankPage([item]));
+      const page = render();
+
+      page.onRowAction({ id: 'categories', item });
+      fixture.detectChanges();
+
+      expect(pageText()).toContain('Categorías de la pregunta');
+      expect(pageText()).not.toContain('pregunta #4');
     });
   });
 });

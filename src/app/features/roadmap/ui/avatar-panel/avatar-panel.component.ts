@@ -16,6 +16,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
   GenericButton,
   GenericButtonStyle,
+  GenericIcon,
   GenericSelect,
   type GenericSelectOption,
   type GenericTabItem,
@@ -229,7 +230,7 @@ const GROUPS: readonly Group[] = [
 @Component({
   selector: 'app-avatar-panel',
   standalone: true,
-  imports: [GenericButton, GenericButtonStyle, GenericSelect, GenericTabs, TPipe],
+  imports: [GenericButton, GenericButtonStyle, GenericIcon, GenericSelect, GenericTabs, TPipe],
   template: `
     <div class="panel-grid">
       <aside class="stage" [attr.aria-label]="'avatarPanel.previewAria' | t">
@@ -279,7 +280,7 @@ const GROUPS: readonly Group[] = [
                       [attr.aria-label]="'avatarPanel.previous' | t: { label: row.label | t }"
                       (click)="step(row, -1)"
                     >
-                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>
+                      <generic-icon name="arrow-left" [size]="18" />
                     </button>
                     <generic-select
                       class="row-select"
@@ -296,7 +297,7 @@ const GROUPS: readonly Group[] = [
                       [attr.aria-label]="'avatarPanel.next' | t: { label: row.label | t }"
                       (click)="step(row, 1)"
                     >
-                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+                      <generic-icon name="arrow-right" [size]="18" />
                     </button>
                   </div>
 
@@ -336,148 +337,7 @@ const GROUPS: readonly Group[] = [
       </section>
     </div>
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-
-    .panel-grid {
-      display: grid;
-      gap: var(--space-5);
-      align-items: stretch;
-      max-width: 64rem;
-      margin: 3rem auto 0;
-    }
-
-    .stage {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-2);
-      padding: var(--space-3);
-      border-radius: var(--radius-card, 12px);
-      background: var(--bg-surface-alt);
-    }
-
-    .stage-canvas {
-      flex: 1;
-      width: 100%;
-      min-height: 24rem;
-      border: 0;
-      border-radius: var(--radius-control, 8px);
-      background: var(--tpi-surface);
-      touch-action: none;
-      cursor: grab;
-      display: block;
-    }
-
-    .stage-canvas:active {
-      cursor: grabbing;
-    }
-
-    .stage-canvas:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
-
-    .stage-fallback {
-      margin: 0;
-      padding: var(--space-3) var(--space-4);
-      border-radius: var(--radius-control, 8px);
-      background: var(--bg-surface);
-      color: var(--text-muted);
-      font-size: var(--fs-small);
-      text-align: center;
-      border: 1px dashed var(--border-subtle);
-    }
-
-    .stage-note {
-      margin: 0;
-      font-size: var(--fs-small);
-      color: var(--text-muted);
-    }
-
-    .controls {
-      display: grid;
-      gap: 1.75rem;
-    }
-
-    .group {
-      display: grid;
-      gap: var(--space-3);
-    }
-
-    .group[hidden] {
-      display: none;
-    }
-
-    .group-rows {
-      display: grid;
-    }
-
-    .row {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 11rem;
-      gap: var(--space-2) var(--space-4);
-      align-items: end;
-      padding: 0.875rem 0;
-      border-bottom: 1px solid var(--border-subtle);
-    }
-
-    .stepper {
-      display: flex;
-      align-items: flex-end;
-      gap: 0.375rem;
-    }
-
-    .stepper svg {
-      width: 1rem;
-      height: 1rem;
-      fill: none;
-      stroke: currentcolor;
-      stroke-width: 2;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-    }
-
-    .row-select {
-      flex: 1;
-      min-width: 0;
-    }
-
-    .extra {
-      display: flex;
-      align-items: flex-end;
-      gap: var(--space-2);
-    }
-
-    .actions {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-      gap: var(--space-3);
-      margin-top: var(--space-2);
-    }
-
-    .dot {
-      flex: none;
-      width: 1.25rem;
-      height: 1.25rem;
-      border: 1px solid var(--border-subtle);
-      border-radius: 50%;
-    }
-
-    @media (width <= 40rem) {
-      .row {
-        grid-template-columns: minmax(0, 1fr);
-      }
-    }
-
-    @media (width >= 56rem) {
-      .panel-grid {
-        grid-template-columns: minmax(18rem, 22rem) minmax(0, 1fr);
-      }
-    }
-  `,
+  styleUrl: './avatar-panel.component.css',
 })
 export class AvatarPanelComponent implements AfterViewInit, OnDestroy {
   readonly closed = output<void>();

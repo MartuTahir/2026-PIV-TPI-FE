@@ -169,6 +169,49 @@ describe('DirectConversationViewComponent', () => {
     expect(fixture.componentInstance.draft()).toBe('');
   });
 
+  describe('emojis the chat accepts', () => {
+    function field(): HTMLInputElement {
+      return (fixture.nativeElement as HTMLElement).querySelector('generic-input input')!;
+    }
+
+    function typeIn(text: string): void {
+      field().value = text;
+      field().dispatchEvent(new Event('input', { bubbles: true }));
+      fixture.detectChanges();
+    }
+
+    it('takes a refused emoji out of what is typed and says why', () => {
+      fixture.detectChanges();
+
+      typeIn('hola 🦄');
+
+      expect(field().value).toBe('hola ');
+      expect(fixture.componentInstance.draft()).toBe('hola ');
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+        'Solo se permiten los emojis del selector',
+      );
+    });
+
+    it('keeps an emoji of the agreed list', () => {
+      fixture.detectChanges();
+
+      typeIn('hola 👍');
+
+      expect(fixture.componentInstance.draft()).toBe('hola 👍');
+    });
+
+    it('sends the text without a refused emoji even when it reached the draft some other way', () => {
+      fixture.detectChanges();
+      const emitted = vi.fn();
+      fixture.componentInstance.send.subscribe(emitted);
+      fixture.componentInstance.draft.set('hola 🦄');
+
+      fixture.componentInstance.submit();
+
+      expect(emitted).toHaveBeenCalledWith('hola');
+    });
+  });
+
   // ── Presence of the counterpart (HU3/18 T07) ───────────────────────────────
 
   describe('peer presence', () => {

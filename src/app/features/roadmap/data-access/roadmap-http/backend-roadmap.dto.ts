@@ -124,6 +124,8 @@ export interface BackendSectionResponse {
   /** Availability window end (`available_until` on the wire); null or absent means no upper bound. */
   availableUntil?: string | null;
   nodes: BackendNodeResponse[];
+  /** Subsections of the unit (HU-58), nested; empty or absent for a subsection and older backends. */
+  subsections?: BackendSectionResponse[] | null;
 }
 
 /**

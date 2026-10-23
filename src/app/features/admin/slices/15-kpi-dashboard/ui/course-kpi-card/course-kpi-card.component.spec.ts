@@ -108,6 +108,42 @@ describe('CourseKpiCardComponent', () => {
     expect(text(host(), '.kpi-notice')).toContain('Disponible al cierre del curso');
   });
 
+  describe('notice from the status of the KPI', () => {
+    it('states the insufficient sample from the status alone, without the flag', () => {
+      fixture.componentRef.setInput('kpi', {
+        ...HIDDEN_KPI,
+        insufficientSample: false,
+        status: 'INSUFFICIENT_SAMPLE',
+      });
+      fixture.detectChanges();
+
+      expect(text(host(), '.kpi-notice')).toContain('Muestra insuficiente');
+    });
+
+    it('states the wait for the close from the status alone, without the flag', () => {
+      fixture.componentRef.setInput('kpi', {
+        ...HIDDEN_KPI,
+        insufficientSample: false,
+        status: 'AVAILABLE_AFTER_COURSE_CLOSE',
+      });
+      fixture.detectChanges();
+
+      expect(text(host(), '.kpi-notice')).toContain('Disponible al cierre del curso');
+    });
+
+    it('follows the status when a flag says otherwise', () => {
+      fixture.componentRef.setInput('kpi', {
+        ...HIDDEN_KPI,
+        status: 'AVAILABLE_AFTER_COURSE_CLOSE',
+      });
+      fixture.detectChanges();
+
+      expect(host().querySelectorAll('.kpi-notice').length).toBe(1);
+      expect(text(host(), '.kpi-notice')).toContain('Disponible al cierre del curso');
+      expect(host().textContent).not.toContain('Muestra insuficiente');
+    });
+  });
+
   describe('KPI download (HU22)', () => {
     const menu = (): HTMLElement | null => host().querySelector<HTMLElement>('app-kpi-export-menu');
 

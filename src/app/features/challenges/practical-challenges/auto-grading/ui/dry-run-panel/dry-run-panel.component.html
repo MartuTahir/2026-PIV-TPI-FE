@@ -20,8 +20,8 @@
       {{ (inFlight() ? 'autoGrading.dryRun.starting' : 'autoGrading.dryRun.start') | t }}
     </button>
     @if (reasonKey(); as key) {
-      <generic-text size="sm" data-testid="dry-run-reason" [id]="reasonId">
-        {{ key | t }}
+      <generic-text size="sm" data-testid="dry-run-reason" [id]="reasonId" aria-live="polite">
+        {{ key | t: reasonParams() }}
       </generic-text>
     }
   </div>

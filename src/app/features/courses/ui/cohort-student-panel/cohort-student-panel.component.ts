@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericButtonStyle, GenericIcon, GenericProgress } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericIcon, GenericProgress, GenericTooltip } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
@@ -17,7 +17,7 @@ import {
 @Component({
   selector: 'app-cohort-student-panel',
   standalone: true,
-  imports: [RouterLink, GenericButtonStyle, GenericIcon, GenericProgress, TPipe],
+  imports: [RouterLink, GenericButtonStyle, GenericIcon, GenericProgress, GenericTooltip, TPipe],
   templateUrl: './cohort-student-panel.component.html',
   styleUrl: './cohort-student-panel.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

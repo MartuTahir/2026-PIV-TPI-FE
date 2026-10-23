@@ -340,6 +340,11 @@ describe('requirementSummary', () => {
   it('is empty when nothing is required', () => {
     expect(requirementSummary(emptyRequirementDraft(), names, WORDS)).toBe('');
   });
+
+  it('shows a unit minimum XP even when no other unit is required', () => {
+    const draft = setDraftMinXp(emptyRequirementDraft(), 0, '200');
+    expect(requirementSummary(draft, names, WORDS)).toBe('200 XP');
+  });
 });
 
 describe('requirementGroupViews', () => {
@@ -386,5 +391,20 @@ describe('isInternalUrl', () => {
     expect(isInternalUrl('//evil.test/path')).toBe(false);
     expect(isInternalUrl('https://evil.test')).toBe(false);
     expect(isInternalUrl(null)).toBe(false);
+  });
+});
+
+describe('subsection requirement candidates', () => {
+  it('finds a node in a subsection and only offers earlier siblings', () => {
+    const parent = unit('parent');
+    parent.subsections = [unit('sub', [node('a'), node('b'), node('c')])];
+    const canvas = requirementCanvasOf([parent], 'node', 'b');
+    expect(canvas?.ownerUnitId).toBe('sub');
+    expect(
+      canvas &&
+        requirementItemsOf(canvas)
+          .filter(item => item.eligible)
+          .map(item => item.id),
+    ).toEqual(['a']);
   });
 });

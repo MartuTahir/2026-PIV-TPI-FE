@@ -17,8 +17,8 @@ export interface HistoryUser {
 export interface HistoryAuthorInfo {
   displayName: string;
   email?: string;
-  /** Original identifier of the author, for audit traceability. */
-  tooltip: string;
+  /** Job of a write made by the platform itself (`SYSTEM_ALIGN`); never the id of an account. */
+  tooltip?: string;
 }
 
 /** A version of the history with its author already resolved for display. */

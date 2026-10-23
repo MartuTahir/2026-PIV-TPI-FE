@@ -158,6 +158,9 @@ export function newNodeFromEditor(r: EditorResult): NewActivity {
     ...limitsOf(nodeType, r),
     // The AI flag is not part of the node body: the store saves it on its own endpoint.
     usesAi: r.usesAi ?? false,
+    ...(isChallengeType(nodeType) && r.allowedItemEffects !== undefined
+      ? { allowedItemEffects: [...r.allowedItemEffects] }
+      : {}),
   };
 }
 

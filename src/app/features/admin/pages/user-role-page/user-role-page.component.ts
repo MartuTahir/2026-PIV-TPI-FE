@@ -17,7 +17,7 @@ import { Role } from '../../../../core/models/auth.model';
 import { AdminUsersService } from '../../data-access/admin-users.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { ApiError } from '../../../../core/models/problem-details.model';
+import { ErrorCopy, userFacingErrorMessage } from '../../data-access/user-facing-error';
 import {
   GenericButton,
   GenericCallout,
@@ -26,6 +26,15 @@ import {
   GenericRadioOption,
   GenericTitle,
 } from '@2026-p4-fe/ui';
+
+const ROLE_ERROR_COPY: ErrorCopy = {
+  bySlug: {
+    'last-admin': 'No se puede quitar el rol ADMIN al último administrador.',
+    'invalid-transition': 'Ese cambio de rol no está permitido.',
+    'user-not-found': 'Ese usuario ya no existe. Actualizá la lista.',
+  },
+  fallback: 'No pudimos cambiar el rol. Probá de nuevo.',
+};
 
 @Component({
   selector: 'app-user-role-page',
@@ -102,15 +111,7 @@ export class UserRolePageComponent {
       },
       error: (error: unknown) => {
         this.loading.set(false);
-        if (error instanceof ApiError && error.slug === 'last-admin') {
-          this.errorMessage.set('No se puede quitar el rol ADMIN al último administrador.');
-        } else if (error instanceof ApiError && error.slug === 'invalid-transition') {
-          this.errorMessage.set('Ese cambio de rol no está permitido.');
-        } else if (error instanceof ApiError) {
-          this.errorMessage.set(error.message);
-        } else {
-          this.errorMessage.set('No pudimos cambiar el rol. Probá de nuevo.');
-        }
+        this.errorMessage.set(userFacingErrorMessage(error, ROLE_ERROR_COPY));
       },
     });
   }

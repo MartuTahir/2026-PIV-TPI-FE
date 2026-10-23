@@ -7,6 +7,7 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
   untracked,
 } from '@angular/core';
@@ -32,7 +33,7 @@ import type {
   RuleGroup,
   Section,
 } from '../../data-access/roadmap/roadmap.models';
-import { prerequisiteModeOf } from '../../data-access/roadmap/roadmap.models';
+import { prerequisiteModeOf, withSubsections } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { combinedRuleOf, needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
 import {
@@ -127,6 +128,11 @@ export class RequirementsPickerPageComponent {
 
   readonly ownerId = computed(() => this.query().get('id') ?? '');
 
+  /** Route reuse must never carry a draft into another node, unit or course. */
+  private readonly ownerKey = computed(() =>
+    JSON.stringify([this.courseCohortId(), this.owner(), this.ownerId()]),
+  );
+
   /** Where `Volver` goes: the editor that opened the screen, never another site. */
   readonly returnUrl = computed(() => {
     const given = this.query().get('returnUrl');
@@ -166,11 +172,9 @@ export class RequirementsPickerPageComponent {
 
   private readonly ownerElement = computed<Activity | Section | undefined>(() => {
     const id = this.ownerId();
-    if (this.owner() === 'section') return this.store.sections().find(section => section.id === id);
-    return this.store
-      .sections()
-      .flatMap(section => section.activities)
-      .find(node => node.id === id);
+    const sections = withSubsections(this.store.sections());
+    if (this.owner() === 'section') return sections.find(section => section.id === id);
+    return sections.flatMap(section => section.activities).find(node => node.id === id);
   });
 
   /** The rule as it is saved, flat fields included: the starting point of the draft. */
@@ -218,7 +222,10 @@ export class RequirementsPickerPageComponent {
   });
 
   /** What the teacher changed; `null` means the draft still mirrors the saved rule. */
-  private readonly edited = signal<RequirementDraft | null>(null);
+  private readonly edited = linkedSignal({
+    source: this.ownerKey,
+    computation: (): RequirementDraft | null => null,
+  });
   readonly draft = computed(() => this.edited() ?? this.initial().draft);
   readonly droppedCount = computed(() => this.initial().dropped.length);
   readonly leafIds = computed(() => draftLeafIds(this.draft()));
@@ -258,7 +265,10 @@ export class RequirementsPickerPageComponent {
   });
 
   /** Groups the teacher marked to wrap them in a new one, which is how groups nest. */
-  readonly markedGroups = signal<number[]>([]);
+  readonly markedGroups = linkedSignal({
+    source: this.ownerKey,
+    computation: (): number[] => [],
+  });
 
   /** Root and groups, flattened with their depth for the group list. */
   readonly groupViews = computed(() => {
@@ -274,9 +284,9 @@ export class RequirementsPickerPageComponent {
   readonly canGroup = computed(() => this.groupingRefs().length > 0);
 
   /** A group minimum the teacher typed wrong; saving waits until it is fixed. */
-  private readonly invalidGroup = signal(-1);
+  private readonly invalidGroup = linkedSignal({ source: this.ownerKey, computation: () => -1 });
   readonly saving = signal(false);
-  readonly saveError = signal('');
+  readonly saveError = linkedSignal({ source: this.ownerKey, computation: () => '' });
 
   /** Text for screen readers when something is picked, grouped or removed. */
   readonly announcement = signal('');
@@ -412,15 +422,18 @@ export class RequirementsPickerPageComponent {
       ...(needsRuleTree(rule) ? { rule } : {}),
     };
     const id = this.ownerId();
-    if (!id) return;
+    if (!id || !this.canvas() || !this.ownerElement()) return;
+    const ownerKey = this.ownerKey();
     this.saveError.set('');
     this.saving.set(true);
     const onOk = (): void => {
       this.saving.set(false);
+      if (this.ownerKey() !== ownerKey) return;
       this.leave(true);
     };
     const onError = (): void => {
       this.saving.set(false);
+      if (this.ownerKey() !== ownerKey) return;
       this.saveError.set(this.i18n.t('requirementsPicker.saveError'));
     };
     if (this.owner() === 'node') this.store.saveRules(id, choice, onOk, onError);

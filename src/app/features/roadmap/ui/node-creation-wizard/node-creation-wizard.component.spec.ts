@@ -46,6 +46,7 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
   async function create(
     sections: Section[] = UNITS,
     initialSectionId = '',
+    pool: ChallengePoolCatalog = POOL,
   ): Promise<ComponentFixture<NodeCreationWizardComponent>> {
     await TestBed.configureTestingModule({
       imports: [NodeCreationWizardComponent],
@@ -53,7 +54,7 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     }).compileComponents();
     const fixture = TestBed.createComponent(NodeCreationWizardComponent);
     fixture.componentRef.setInput('sections', sections);
-    fixture.componentRef.setInput('challengePool', POOL);
+    fixture.componentRef.setInput('challengePool', pool);
     if (initialSectionId) fixture.componentRef.setInput('initialSectionId', initialSectionId);
     fixture.detectChanges();
     return fixture;
@@ -162,6 +163,35 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     component.challengeId.set('22222222-2222-2222-2222-222222222222');
 
     expect(component.challengeTitle()).toBe('Quiz de memoria');
+  });
+
+  it('never shows the id of a challenge that is not in the pool', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    component.nodeTypeValue = 'theoretical-challenge';
+    component.challengeId.set('99999999-9999-9999-9999-999999999999');
+
+    expect(component.challengeTitle()).toBe(es.challengePool.currentMissing);
+    expect(component.challengeTitle()).not.toContain('9999');
+  });
+
+  it('labels a challenge without title with a neutral text, in the selector and in the review', async () => {
+    const id = '33333333-3333-3333-3333-333333333333';
+    const fixture = await create(UNITS, '', {
+      ...POOL,
+      THEORETICAL: {
+        status: 'ready',
+        challenges: [{ ...POOL.THEORETICAL.challenges[0], challengeId: id, title: '' }],
+      },
+    });
+    const component = fixture.componentInstance;
+    component.nodeTypeValue = 'theoretical-challenge';
+    component.challengeId.set(id);
+
+    expect(component.challengeOptions().map(option => option.label)).toEqual([
+      es.challengePool.untitled,
+    ]);
+    expect(component.challengeTitle()).toBe(es.challengePool.untitled);
   });
 
   it('announces the loading, empty and error states with aria-live', async () => {

@@ -290,7 +290,7 @@ describe('GroupProgressPageComponent', () => {
     expect(rows[1].textContent).toContain('0 de 6 nodos');
   });
 
-  it('falls back to a short id when Courses does not bring the name of a student', async () => {
+  it('falls back to a neutral label when Courses does not bring the name of a student', async () => {
     const { fixture } = create({
       answer: () =>
         progressOf(G_2W1, [
@@ -300,7 +300,7 @@ describe('GroupProgressPageComponent', () => {
 
     await pick(fixture, G_2W1.id);
 
-    expect(text(fixture)).toContain('Estudiante abcdef12');
+    expect(text(fixture)).toContain('Estudiante sin identificar');
   });
 
   it('says there are no nodes instead of drawing an empty bar', async () => {

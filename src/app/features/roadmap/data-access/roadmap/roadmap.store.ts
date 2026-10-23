@@ -36,6 +36,7 @@ import {
   SectionMaterials,
   SectionSyncState,
   sortOrderOf,
+  withSubsections,
 } from './roadmap.models';
 import {
   asFlatRule,
@@ -710,8 +711,9 @@ export class RoadmapStore {
     });
   }
 
+  /** A unit or one of its subsections (HU-58), by id. */
   sectionById(sectionId: string): Section | undefined {
-    return this.sections().find(u => u.id === sectionId);
+    return withSubsections(this.sections()).find(u => u.id === sectionId);
   }
 
   /**
@@ -842,6 +844,18 @@ export class RoadmapStore {
                 : [created.id, ...nextCurrentPrereqs];
             rules.push(
               this.port.updateRules(courseCohortId, nextId, nextMode, [...new Set(nextPrereqs)]),
+            );
+          }
+          if (dto.allowedItemEffects?.length) {
+            rules.push(
+              this.port.updateItemEffects(courseCohortId, created.id, dto.allowedItemEffects).pipe(
+                catchError((err: unknown) => {
+                  this.feedback.error(
+                    this.message(err, this.i18n.t('roadmapStore.itemEffectsFailed')),
+                  );
+                  return of(undefined);
+                }),
+              ),
             );
           }
           // The AI flag has its own endpoint; a backend that does not offer it yet must not undo

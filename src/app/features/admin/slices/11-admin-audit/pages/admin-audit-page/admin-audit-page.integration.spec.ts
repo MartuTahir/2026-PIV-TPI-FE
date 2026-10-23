@@ -87,6 +87,21 @@ describe('AdminAuditPageComponent with the real filters and service (cross-testi
     expect(request.request.params.get('offset')).toBe('0');
   });
 
+  it('firstLoad_asksOnceForTheLast7DaysTheFilterBarShows', () => {
+    // GIVEN the page just opened, with "Últimos 7 días" in the bar
+
+    // WHEN
+    const request = answerAudit();
+
+    // THEN one request, bounded to the week on screen (answerAudit expects exactly one)
+    const from = new Date(request.request.params.get('from') ?? '');
+    const to = new Date(request.request.params.get('to') ?? '');
+    const days = (to.getTime() - from.getTime()) / 86_400_000;
+    expect(filters.period()).toBe('7d');
+    expect(days).toBeGreaterThan(7);
+    expect(days).toBeLessThan(8);
+  });
+
   it('themeOnly_parameters_sendsEveryEventTypeOfTheGroupInOneParameter', () => {
     // GIVEN
     answerAudit();
@@ -94,7 +109,7 @@ describe('AdminAuditPageComponent with the real filters and service (cross-testi
     filters.period.set('any');
 
     // WHEN
-    filters.apply();
+    fixture.detectChanges();
     const request = answerAudit();
 
     // THEN
@@ -110,7 +125,7 @@ describe('AdminAuditPageComponent with the real filters and service (cross-testi
     filters.period.set('any');
 
     // WHEN
-    filters.apply();
+    fixture.detectChanges();
     const request = answerAudit();
 
     // THEN
@@ -125,7 +140,7 @@ describe('AdminAuditPageComponent with the real filters and service (cross-testi
     filters.period.set('any');
 
     // WHEN
-    filters.apply();
+    fixture.detectChanges();
     const request = answerAudit();
 
     // THEN: the parameter event does not travel with the security theme
@@ -143,7 +158,7 @@ describe('AdminAuditPageComponent with the real filters and service (cross-testi
     // WHEN
     filters.setEntity('credentials');
     filters.period.set('any');
-    filters.apply();
+    fixture.detectChanges();
     const request = answerAudit();
 
     // THEN
@@ -156,7 +171,7 @@ describe('AdminAuditPageComponent with the real filters and service (cross-testi
     answerAudit();
     filters.setEntity('system');
     filters.period.set('any');
-    filters.apply();
+    fixture.detectChanges();
     answerAudit();
 
     // WHEN

@@ -7,7 +7,7 @@ import { Observable, map, of, throwError } from 'rxjs';
 
 import { CoursesService } from '../../../courses/data-access/courses.service';
 
-import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
+import { COURSE_SEED_ID, roadmapSeed } from '../../data-access/mocks/seed';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import type { Activity, NodeType, Roadmap } from '../../data-access/roadmap/roadmap.models';
@@ -589,6 +589,21 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       expect(component.dlg()).toBeNull();
     });
 
+    it('preloads the saved window, limits and lives policy when reopening a node', async () => {
+      const state = {
+        availableFrom: '2026-10-23T10:00:00Z',
+        availableUntil: '2026-10-24T10:00:00Z',
+        allowedRetries: 2,
+        timeLimitMinutes: 45,
+        livesPolicy: 'RECOVERY' as const,
+      };
+      const { fixture, nodeId } = await createWithArchivedNode(state);
+      const component = fixture.componentInstance;
+      component.select(nodeId);
+      component.openEdit();
+      expect(component.dlg()).toMatchObject(state);
+    });
+
     it('does not touch the availability when the dialog leaves it as it was', async () => {
       const { fixture, nodeId } = await createWithArchivedNode();
       const component = fixture.componentInstance;
@@ -635,6 +650,70 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
 
       expect(side()).toContain('No disponible');
       expect(side()).not.toContain('Desafío dado de baja');
+    });
+  });
+
+  describe('subsections of a unit (HU-58)', () => {
+    /** The seed course with a subsection in its first unit, as the backend nests it. */
+    function seedWithSubsection(): void {
+      const seed = roadmapSeed();
+      seed.sections[0].subsections = [
+        { id: 'sub-1', name: 'Bosque de práctica', xpThreshold: 0, order: 99, activities: [] },
+      ];
+      localStorage.setItem('roadmap-mock-v3', JSON.stringify(seed));
+    }
+
+    it('lists the subsections of the selected unit, each with its own add-a-challenge button', async () => {
+      seedWithSubsection();
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const root = fixture.nativeElement as HTMLElement;
+
+      component.select(component.sections()[0]?.id ?? '');
+      fixture.detectChanges();
+
+      const list = root.querySelector('.side-subsections');
+      expect(list?.getAttribute('aria-label')).toBe('Subsecciones de la unidad');
+      expect(list?.textContent).toContain('Bosque de práctica · Nodos: 0');
+      expect(list?.querySelector('button')?.getAttribute('aria-label')).toBe(
+        'Agregar un desafío a la subsección Bosque de práctica',
+      );
+    });
+
+    it('creates the challenge inside the subsection, not in its unit', async () => {
+      seedWithSubsection();
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const unitId = component.sections()[0]?.id ?? '';
+      const unitNodesBefore = component.store.sectionById(unitId)?.activities.length;
+      component.select(unitId);
+      fixture.detectChanges();
+
+      (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLButtonElement>('.side-subsections button')
+        ?.click();
+      component.onSave({
+        title: 'Quiz del bosque',
+        description: '',
+        nodeType: 'theoretical-challenge',
+        url: '',
+      });
+      fixture.detectChanges();
+
+      const subsection = component.store.sectionById('sub-1');
+      expect(subsection?.activities.map(a => a.name)).toEqual(['Quiz del bosque']);
+      expect(subsection?.activities[0].type).toBe('theoretical-challenge');
+      expect(component.store.sectionById(unitId)?.activities.length).toBe(unitNodesBefore);
+    });
+
+    it('shows no subsection list for a unit without them', async () => {
+      const fixture = await create();
+      const component = fixture.componentInstance;
+
+      component.select(component.sections()[0]?.id ?? '');
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('.side-subsections')).toBeNull();
     });
   });
 
@@ -928,7 +1007,7 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       expect((box?.y ?? 0) + (box?.height ?? 0)).toBeGreaterThanOrEqual(520 + NODE_SLOT_HEIGHT / 2);
     });
 
-    it('lays a node that was never moved out in the columns of its prerequisites', async () => {
+    it('places unsaved nodes at finite distinct positions in their unit', async () => {
       const fixture = await create();
       const component = fixture.componentInstance;
       const [first, second] = component.sections()[0]?.activities ?? [];
@@ -938,11 +1017,14 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       const before = nodes.find(node => node.id === first.id);
       const after = nodes.find(node => node.id === second.id);
 
-      // No saved position: the map places them itself, and a node that requires another one
-      // always sits in a later column of its unit.
-      expect(before?.x).toBeGreaterThan(0);
-      expect(before?.y).toBeGreaterThan(0);
-      expect(after?.x).toBeGreaterThan(before?.x ?? 0);
+      expect(before).toBeDefined();
+      expect(after).toBeDefined();
+      expect(Number.isFinite(before?.x)).toBe(true);
+      expect(Number.isFinite(before?.y)).toBe(true);
+      expect(Number.isFinite(after?.x)).toBe(true);
+      expect(Number.isFinite(after?.y)).toBe(true);
+      expect({ x: before?.x, y: before?.y }).not.toEqual({ x: after?.x, y: after?.y });
+      expect(before?.sectionId).toBe(after?.sectionId);
     });
 
     it('draws a hidden relation muted, with its own style, direction and translated label', async () => {

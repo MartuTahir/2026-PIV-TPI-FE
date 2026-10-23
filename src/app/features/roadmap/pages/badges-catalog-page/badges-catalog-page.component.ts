@@ -30,6 +30,7 @@ import {
   GenericText,
   GenericTextarea,
   GenericTitle,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -120,6 +121,7 @@ function createErrorKey(err: unknown, editing = false): string {
     GenericText,
     GenericTextarea,
     GenericTitle,
+    GenericTooltip,
     TPipe,
   ],
   templateUrl: './badges-catalog-page.component.html',

@@ -97,9 +97,9 @@
   align-items: center;
   justify-content: center;
   aspect-ratio: 1;
-  padding: 0.125rem;
+  padding: calc(var(--space-1) * 1.5);
   border: 2px solid var(--border-subtle);
-  border-radius: 0.25rem;
+  border-radius: var(--radius-control);
   background: var(--bg-surface);
   cursor: pointer;
 }
@@ -120,7 +120,7 @@
   height: 2rem;
   padding: 0;
   border: 1px solid var(--border-subtle);
-  border-radius: 0.25rem;
+  border-radius: var(--radius-control);
   background: transparent;
   cursor: pointer;
 }
@@ -267,7 +267,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-2);
-  padding: 0.75rem 1.25rem;
+  padding: var(--space-3) calc(var(--space-4) + var(--space-1));
 }
 
 /* Saving is blocked by a field of another tab: the reason travels with the action. */

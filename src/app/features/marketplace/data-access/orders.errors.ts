@@ -273,7 +273,8 @@ export function purchaseFailureDetails(error: unknown): PurchaseFailureDetails {
       slug: error.slug ?? undefined,
       code: raw.code ?? raw.error,
       requestId: error.problem.requestId,
-      message: error.message,
+      // Only logged: the backend text helps to trace the purchase, but it never reaches the screen.
+      message: error.problem.detail || error.message,
     };
   }
   if (error instanceof HttpErrorResponse) {

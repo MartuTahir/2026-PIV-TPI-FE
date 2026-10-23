@@ -17,8 +17,7 @@
   gap: var(--space-4);
 }
 
-.page-description,
-.view-description {
+.page-description {
   margin: var(--space-1) 0 0;
   font-size: var(--fs-ui);
   color: var(--tpi-text-secondary);
@@ -30,6 +29,15 @@
   align-items: center;
   gap: var(--space-3);
   min-height: 2.5rem;
+}
+
+/* A heading and its help, side by side: the button is beside the heading, never in it. */
+.title-row {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
 }
 
 .view-age {
