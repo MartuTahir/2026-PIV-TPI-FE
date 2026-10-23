@@ -2988,10 +2988,9 @@
   "auth": {
     "session": {
       "alreadySignedIn": "You are already signed in to the platform.",
-      "expired": "Your session expired due to inactivity. Please sign in again to continue.",
+      "expired": "Your session is no longer valid. Please sign in again to continue.",
       "restoreFailed": "We could not restore your session. Check your internet connection and reload the page.",
       "renewFailed": "We could not renew your session. Check your internet connection.",
-      "renewRejected": "Your session is no longer valid. Please sign in again to continue.",
       "logoutNotConfirmed": "We could not revoke the session on the server, but we signed you out on this device."
     },
     "passwordStrength": {

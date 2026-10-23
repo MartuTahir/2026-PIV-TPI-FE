@@ -11,6 +11,7 @@ import { BOOT_SESSION_CHECK, SKIP_ERROR_TOAST } from '../interceptors/auth.inter
 import { MeResponse, Role } from '../models/auth.model';
 import { ToastService } from '../services/toast.service';
 import { AuthService } from './auth.service';
+import { SessionNoticeService } from './session-notice.service';
 
 const APPEARANCE_KEY = 'generic-ui-appearance';
 
@@ -340,67 +341,145 @@ describe('AuthService session warnings', () => {
   const HINT_KEY = 'fu-session-hint';
   const unauthorized = { status: 401, statusText: 'Unauthorized' };
   const unavailable = { status: 503, statusText: 'Unavailable' };
+  const dictionary = {
+    'auth.session.expired': 'expired',
+    'auth.session.renewFailed': 'renewFailed',
+    'auth.session.logoutNotConfirmed': 'logoutNotConfirmed',
+  };
   let httpMock: HttpTestingController;
   let auth: AuthService;
   let warning: ReturnType<typeof vi.spyOn>;
 
-  beforeEach(() => {
-    localStorage.clear();
+  function setup(i18nProvider = provideFakeI18n(dictionary)): void {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideFakeI18n()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), i18nProvider],
     });
     httpMock = TestBed.inject(HttpTestingController);
     auth = TestBed.inject(AuthService);
     warning = vi.spyOn(TestBed.inject(ToastService), 'warning');
-  });
+  }
+
+  beforeEach(() => localStorage.clear());
 
   afterEach(() => {
+    vi.useRealTimers();
     localStorage.clear();
     TestBed.resetTestingModule();
   });
 
-  function failRestore(status: { status: number; statusText: string }): void {
-    auth.restoreSession().subscribe({ error: () => undefined });
+  function failBootRestore(status: { status: number; statusText: string }): void {
+    auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
     httpMock.expectOne(API.me).flush({}, status);
     httpMock.expectOne(API.refresh).flush({}, status);
   }
 
-  it('tells a person who had a session that it expired', () => {
-    localStorage.setItem(HINT_KEY, '1');
+  /** Signs in through a refresh and leaves the background refresh timer armed. */
+  function armSilentRefresh(): void {
+    auth.refresh({ silent: true }).subscribe({ error: () => undefined });
+    httpMock.expectOne(API.refresh).flush({ expiresIn: 61 });
+    httpMock.expectOne(API.me).flush(meFor('STUDENT'));
+  }
 
-    failRestore(unauthorized);
+  describe('session lost at boot', () => {
+    beforeEach(() => setup());
 
-    expect(warning).toHaveBeenCalledWith('auth.session.expired');
+    it('records an expired session for a person who had one, without a toast', () => {
+      localStorage.setItem(HINT_KEY, '1');
+
+      failBootRestore(unauthorized);
+
+      expect(TestBed.inject(SessionNoticeService).lossReason()).toBe('session-expired');
+      expect(warning).not.toHaveBeenCalled();
+    });
+
+    it('records a failed restore when the backend was unreachable', () => {
+      localStorage.setItem(HINT_KEY, '1');
+
+      failBootRestore(unavailable);
+
+      expect(TestBed.inject(SessionNoticeService).lossReason()).toBe('session-restore-failed');
+    });
+
+    it('records nothing for a first visit with no earlier session', () => {
+      failBootRestore(unauthorized);
+
+      expect(TestBed.inject(SessionNoticeService).lossReason()).toBeNull();
+    });
+
+    it('records nothing when another flow restores the session (invitations handle their own failure)', () => {
+      localStorage.setItem(HINT_KEY, '1');
+
+      auth.restoreSession().subscribe({ error: () => undefined });
+      httpMock.expectOne(API.me).flush({}, unauthorized);
+      httpMock.expectOne(API.refresh).flush({}, unauthorized);
+
+      expect(TestBed.inject(SessionNoticeService).lossReason()).toBeNull();
+    });
+
+    it('forgets the loss once a session is established again', () => {
+      localStorage.setItem(HINT_KEY, '1');
+      failBootRestore(unauthorized);
+
+      armSilentRefresh();
+
+      expect(TestBed.inject(SessionNoticeService).lossReason()).toBeNull();
+    });
   });
 
-  it('stays quiet for a first visit with no earlier session', () => {
-    failRestore(unauthorized);
+  describe('logout', () => {
+    beforeEach(() => setup());
 
-    expect(warning).not.toHaveBeenCalled();
+    it('warns that the server did not confirm it, and still clears the local session', () => {
+      auth.logout().subscribe({ error: () => undefined });
+      const req = httpMock.expectOne(API.logout);
+      expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      req.flush({}, unavailable);
+
+      expect(warning).toHaveBeenCalledWith('logoutNotConfirmed');
+      expect(auth.isAuthenticated()).toBe(false);
+    });
+
+    it('does not warn when the session was already gone', () => {
+      auth.logout().subscribe({ error: () => undefined });
+      httpMock.expectOne(API.logout).flush({}, unauthorized);
+
+      expect(warning).not.toHaveBeenCalled();
+    });
   });
 
-  it('tells a person who had a session when the restore failed for another reason', () => {
-    localStorage.setItem(HINT_KEY, '1');
+  describe('scheduled renewal', () => {
+    beforeEach(() => {
+      setup();
+      vi.useFakeTimers();
+    });
 
-    failRestore(unavailable);
+    it('tells the person the session is no longer valid when the server rejects the renewal', () => {
+      armSilentRefresh();
 
-    expect(warning).toHaveBeenCalledWith('auth.session.restoreFailed');
+      vi.advanceTimersByTime(5000);
+      httpMock.expectOne(API.refresh).flush({}, unauthorized);
+
+      expect(warning).toHaveBeenCalledWith('expired');
+    });
+
+    it('asks to check the connection when the renewal fails for another reason', () => {
+      armSilentRefresh();
+
+      vi.advanceTimersByTime(5000);
+      httpMock.expectOne(API.refresh).flush({}, unavailable);
+
+      expect(warning).toHaveBeenCalledWith('renewFailed');
+    });
   });
 
-  it('warns that the server did not confirm the logout, and still clears the local session', () => {
-    auth.logout().subscribe({ error: () => undefined });
-    const req = httpMock.expectOne(API.logout);
-    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
-    req.flush({}, unavailable);
+  describe('dictionary still loading', () => {
+    it('shows no toast instead of a raw key', () => {
+      setup(provideFakeI18n());
 
-    expect(warning).toHaveBeenCalledWith('auth.session.logoutNotConfirmed');
-    expect(auth.isAuthenticated()).toBe(false);
-  });
+      auth.logout().subscribe({ error: () => undefined });
+      httpMock.expectOne(API.logout).flush({}, unavailable);
 
-  it('does not warn about the logout when the session was already gone', () => {
-    auth.logout().subscribe({ error: () => undefined });
-    httpMock.expectOne(API.logout).flush({}, unauthorized);
-
-    expect(warning).not.toHaveBeenCalled();
+      expect(warning).not.toHaveBeenCalled();
+    });
   });
 });

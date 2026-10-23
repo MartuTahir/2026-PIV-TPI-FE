@@ -23,6 +23,7 @@ import {
   SKIP_ERROR_TOAST,
 } from '../interceptors/auth.interceptor';
 import { clearDevGatewayIdentity, publishDevGatewayIdentity } from './dev-gateway-identity';
+import { SessionNoticeService } from './session-notice.service';
 import {
   ActivateAccountRequest,
   AlternateCodeRequest,
@@ -78,6 +79,7 @@ export class AuthService {
   private readonly launchHandoff = inject(PracticalLaunchHandoff);
   private readonly toast = inject(ToastService);
   private readonly logger = inject(LoggerService);
+  private readonly sessionNotice = inject(SessionNoticeService);
   // Optional: without the i18n layer the session warnings are skipped, never shown as raw keys.
   private readonly i18n = inject(I18nPort, { optional: true });
 
@@ -178,6 +180,7 @@ export class AuthService {
   /** Loads account claims after a session is established. */
   private populateClaims(session: SessionResponse): Observable<SessionResponse> {
     this.tokenStore.markSessionEstablished();
+    this.sessionNotice.lossReason.set(null);
     return this.me().pipe(
       tap(me => this.storeCurrentUser(me)),
       map(() => session),
@@ -197,16 +200,19 @@ export class AuthService {
         error: (error: unknown) => {
           const status = httpStatusOf(error);
           this.logger.warn('Scheduled session refresh failed', { status });
-          this.warnUser(status === 401 ? 'auth.session.renewRejected' : 'auth.session.renewFailed');
+          this.warnUser(status === 401 ? 'auth.session.expired' : 'auth.session.renewFailed');
         },
       });
     }, fireInMilliseconds);
   }
 
-  /** Shows a translated warning toast; nothing when the i18n layer is not available. */
+  /**
+   * Shows a translated warning toast. Nothing when the i18n layer is missing or the dictionary is
+   * still loading, because t() would answer with the raw key.
+   */
   private warnUser(key: string): void {
-    const message = this.i18n?.t(key);
-    if (message) this.toast.warning(message);
+    if (!this.i18n?.has(key)) return;
+    this.toast.warning(this.i18n.t(key));
   }
 
   logout(): Observable<void> {
@@ -243,7 +249,9 @@ export class AuthService {
    * restoreSession()) must do the same, or mark the session established, before the next boot.
    */
   restoreSessionOnBoot(): Observable<void> {
-    return this.tokenStore.sessionHint() === 'signed-out' ? of(undefined) : this.restoreSession();
+    return this.tokenStore.sessionHint() === 'signed-out'
+      ? of(undefined)
+      : this.restoreSession({ reportLoss: true });
   }
 
   /**
@@ -251,9 +259,10 @@ export class AuthService {
    * server counts as "no session": a network error or 5xx leaves the hint alone, so the next load
    * tries again once the backend is back.
    */
-  restoreSession(): Observable<void> {
+  restoreSession(options: { reportLoss?: boolean } = {}): Observable<void> {
     const context = new HttpContext().set(SILENT_AUTH_CHECK, true).set(BOOT_SESSION_CHECK, true);
-    // Only a person who had a session earns an explanation; a first visit is not an expiry.
+    // Only a person who had a session earns an explanation; a first visit is not an expiry. Only the
+    // app boot reports it: other callers (invitations) handle their own failure.
     const hadSession = this.tokenStore.sessionHint() === 'signed-in';
     return this.http.get<MeResponse>(API.me, { context }).pipe(
       tap(me => this.storeCurrentUser(me)),
@@ -274,8 +283,10 @@ export class AuthService {
           catchError((refreshError: unknown) => {
             const status = httpStatusOf(refreshError);
             this.clearLocalSession({ broadcast: false, keepHint: status !== 401 });
-            if (hadSession) {
-              this.warnUser(status === 401 ? 'auth.session.expired' : 'auth.session.restoreFailed');
+            if (hadSession && options.reportLoss) {
+              this.sessionNotice.lossReason.set(
+                status === 401 ? 'session-expired' : 'session-restore-failed',
+              );
             }
             return of(undefined);
           }),

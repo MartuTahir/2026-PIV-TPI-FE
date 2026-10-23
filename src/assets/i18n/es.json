@@ -2988,10 +2988,9 @@
   "auth": {
     "session": {
       "alreadySignedIn": "Ya iniciaste sesión en la plataforma.",
-      "expired": "Tu sesión ha expirado por inactividad. Por favor, iniciá sesión nuevamente para continuar.",
+      "expired": "Tu sesión ya no es válida. Iniciá sesión nuevamente para continuar.",
       "restoreFailed": "No pudimos restaurar tu sesión. Comprobá tu conexión a internet y recargá la página.",
       "renewFailed": "No pudimos renovar tu sesión. Comprobá tu conexión a internet.",
-      "renewRejected": "Tu sesión ya no es válida. Iniciá sesión nuevamente para continuar.",
       "logoutNotConfirmed": "No pudimos revocar la sesión en el servidor, pero cerramos tu sesión en este dispositivo."
     },
     "passwordStrength": {
