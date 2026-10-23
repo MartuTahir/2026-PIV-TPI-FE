@@ -2,9 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 
 import {
   GenericBadge,
-  GenericDropdown,
-  GenericMenuItem,
   GenericTable,
+  GenericTableAction,
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
@@ -23,12 +22,13 @@ export interface KeyFundsRequest {
 
 /**
  * The approximate balance of each global and course key, and what it spent in the period of the
- * page, one row per key, ordered by provider so the keys of an account sit together. Each row's ⋮ menu asks to top up or correct that key; the
- * page opens the form.
+ * page, one row per key, ordered by provider so the keys of an account sit together. Each row's
+ * ⋮ menu (the table's own row actions) asks to top up or correct that key; the page opens the
+ * form.
  */
 @Component({
   selector: 'app-key-funds-table',
-  imports: [GenericBadge, GenericDropdown, GenericTable, GenericTableCell, TPipe],
+  imports: [GenericBadge, GenericTable, GenericTableCell, TPipe],
   template: `
     <generic-table
       [columns]="columns()"
@@ -37,6 +37,11 @@ export interface KeyFundsRequest {
       [pageSize]="100"
       [caption]="'admin.aiConsumption.keys.tableCaption' | t"
       [emptyMessage]="'admin.aiConsumption.keys.empty' | t"
+      [actionsHeader]="'admin.aiConsumption.keys.columns.actions' | t"
+      actionsMode="menu"
+      actionsLabelKey="displayName"
+      [actions]="menuItems()"
+      (actionClick)="onAction($event.row, $event.action)"
     >
       <ng-template genericTableCell="key" let-row>
         <div class="key-cell">
@@ -77,18 +82,6 @@ export interface KeyFundsRequest {
           <span class="muted">{{ 'admin.aiConsumption.keys.notLoaded' | t }}</span>
         }
       </ng-template>
-
-      <ng-template genericTableCell="actions" let-row>
-        <div class="actions-cell">
-          <generic-dropdown
-            iconOnly
-            align="right"
-            [label]="'admin.aiConsumption.keys.rowActionsAria' | t: { key: row['displayName'] }"
-            [items]="menuItems()"
-            (itemSelect)="pick(row.id, $event.id)"
-          />
-        </div>
-      </ng-template>
     </generic-table>
   `,
   styleUrl: './key-funds-table.component.css',
@@ -101,7 +94,7 @@ export class KeyFundsTableComponent {
 
   readonly loadRequest = output<KeyFundsRequest>();
 
-  readonly menuItems = computed<GenericMenuItem[]>(() => {
+  readonly menuItems = computed<GenericTableAction[]>(() => {
     this.i18n.lang();
     return [
       { id: 'TOP_UP', label: this.i18n.t('admin.aiConsumption.keys.topUp') },
@@ -120,7 +113,6 @@ export class KeyFundsTableComponent {
       { key: 'consumedPct', header: header('consumedPct'), align: 'right', width: '9%' },
       { key: 'periodSpent', header: header('periodSpent'), align: 'right', width: '11%' },
       { key: 'lastMovement', header: header('lastMovement'), width: '16%' },
-      { key: 'actions', header: header('actions'), align: 'right', width: '7%' },
     ];
   });
 
@@ -146,6 +138,16 @@ export class KeyFundsTableComponent {
         lastMovement: item.lastMovement ? this.movementText(item, locale) : null,
       }));
   });
+
+  /**
+   * An entry of a row's ⋮ menu.
+   *
+   * @param row the key's row
+   * @param action the picked entry
+   */
+  onAction(row: GenericTableRow, action: GenericTableAction): void {
+    this.pick(String(row['id']), action.id);
+  }
 
   /**
    * @param credentialId the row's key

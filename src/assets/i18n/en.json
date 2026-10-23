@@ -7707,7 +7707,6 @@
         "notLoaded": "Not loaded",
         "topUp": "Add funds",
         "correct": "Correct balance",
-        "rowActionsAria": "Actions for {{ key }}",
         "columns": {
           "key": "Key",
           "funded": "Loaded",

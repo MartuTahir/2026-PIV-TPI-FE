@@ -79,6 +79,25 @@ describe('KeyFundsTableComponent', () => {
     expect(host.textContent).toContain('Curso');
   });
 
+  it('rowActions_areTheTablesOwnMenu_andAskForThatLoadOnThatKey', () => {
+    const host = render([GROQ_B]);
+    const asked: KeyFundsRequest[] = [];
+    fixture.componentInstance.loadRequest.subscribe(request => asked.push(request));
+
+    expect(host.querySelector('.actions-cell')).toBeNull();
+    expect(host.querySelectorAll('generic-dropdown').length).toBe(1);
+    expect(fixture.componentInstance.menuItems().map(action => action.id)).toEqual([
+      'TOP_UP',
+      'SET',
+    ]);
+    fixture.componentInstance.onAction(
+      fixture.componentInstance.rows()[0],
+      fixture.componentInstance.menuItems()[1],
+    );
+
+    expect(asked).toEqual([{ credential: GROQ_B, kind: 'SET' }]);
+  });
+
   it('pick_topUpOrCorrect_asksForThatLoadOnThatKey', () => {
     render([GROQ_B, GROQ_A]);
     const asked: KeyFundsRequest[] = [];

@@ -38,8 +38,3 @@
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
 }
-
-.actions-cell {
-  display: flex;
-  justify-content: flex-end;
-}

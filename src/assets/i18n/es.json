@@ -7707,7 +7707,6 @@
         "notLoaded": "Sin cargar",
         "topUp": "Agregar saldo",
         "correct": "Corregir saldo",
-        "rowActionsAria": "Acciones de {{ key }}",
         "columns": {
           "key": "Key",
           "funded": "Cargado",
