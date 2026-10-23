@@ -269,6 +269,19 @@ describe('CourseCohortFormModalComponent', () => {
     });
   });
 
+  it('titles the visibility switch above it and keeps an accessible name on the switch', () => {
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const group = host.querySelector('[role="group"][aria-labelledby="visible-to-students-label"]');
+    expect(host.querySelector('#visible-to-students-label')?.textContent?.trim()).toBe(
+      'Visible para los alumnos',
+    );
+    const switchInput = group?.querySelector('input[role="switch"]');
+    expect(switchInput?.closest('label')?.textContent?.trim()).toBe(
+      'Si está apagado, solo lo ven profesores.',
+    );
+  });
+
   it('maps the visible-to-students switch to the course visibility', () => {
     component.onVisibleToStudentsChange(true);
     expect(component.visibility()).toBe('PUBLIC');

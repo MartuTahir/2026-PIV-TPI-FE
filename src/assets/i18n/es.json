@@ -10123,7 +10123,7 @@
       "aiSwitch": "Usar IA en este curso",
       "aiBlocked": "La IA no puede activarse porque la materia no cuenta con calibración aprobada.",
       "visibleToStudents": "Visible para los alumnos",
-      "visibleToStudentsHint": "Si lo apagás, solo lo ven los profesores.",
+      "visibleToStudentsHint": "Si está apagado, solo lo ven profesores.",
       "tags": "Etiquetas / Tags (separados por coma, opcional)",
       "tagsPlaceholder": "Ej. turno-noche, react, utn",
       "staffLabel": "Cuerpo Docente Asignado",

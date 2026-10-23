@@ -10123,7 +10123,7 @@
       "aiSwitch": "Use AI in this course",
       "aiBlocked": "AI can't be enabled because the subject has no approved calibration.",
       "visibleToStudents": "Visible to students",
-      "visibleToStudentsHint": "When off, only teachers can see it.",
+      "visibleToStudentsHint": "When off, only teachers see it.",
       "tags": "Tags (comma separated, optional)",
       "tagsPlaceholder": "E.g. night-shift, react, utn",
       "staffLabel": "Assigned Teaching Staff",
