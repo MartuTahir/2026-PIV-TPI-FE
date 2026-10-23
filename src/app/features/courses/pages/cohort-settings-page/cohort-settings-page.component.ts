@@ -34,8 +34,9 @@ import { cohortReadOnlyReasonKey } from '../../data-access/cohort-read-only';
 import { CourseBaseResponse } from '../../data-access/course-base.models';
 import { CloneCourseCohortRequest, CourseCohortItem } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
+import { errorCodeMessageKey } from '../../../../core/models/problem-details.model';
 import {
-  errorCode,
+  courseCodeMessage,
   errorDetail,
   errorStatus,
   nameConflictOf,
@@ -96,21 +97,17 @@ function activationErrorKey(error: HttpErrorResponse): string {
   return 'courses.settings.activationErrors.generic';
 }
 
-/** Configuration rules the backend reports with a specific `code`. */
-const CONFIGURATION_CODE_KEYS: Readonly<Record<string, string>> = {
-  COURSE_ENROLLMENT_PERIOD_INVALID: 'courses.settings.configErrors.enrollmentPeriod',
-  COURSE_MAX_STUDENTS_BELOW_ENROLLED: 'courses.settings.configErrors.maxStudents',
-  COURSE_COHORT_NAME_TAKEN: 'courses.settings.configErrors.duplicateName',
-};
-
 /**
- * Maps a failed configuration update to the i18n key of a message the user can act on. The
- * `code` decides; the backend detail is only matched (never shown) for deployments that do not
- * send the code yet.
+ * Message for a failed configuration update. The backend `code` decides, through the shared
+ * dictionary (`errors.byCode`); for deployments that do not send the code yet, the detail is only
+ * matched (never shown) to pick a key.
  */
+function configurationErrorMessage(error: unknown, i18n: I18nPort): string {
+  return courseCodeMessage(error, i18n) ?? i18n.t(configurationErrorKey(error));
+}
+
+/** Key for a configuration failure without a known code, by status and legacy detail wording. */
 function configurationErrorKey(error: unknown): string {
-  const byCode = CONFIGURATION_CODE_KEYS[errorCode(error) ?? ''];
-  if (byCode) return byCode;
   const detail = errorDetail(error, '');
   switch (errorStatus(error)) {
     case 400:
@@ -124,7 +121,7 @@ function configurationErrorKey(error: unknown): string {
         return 'courses.settings.configErrors.calibration';
       }
       if (nameConflictOf(error) === 'COURSE_COHORT_NAME_TAKEN') {
-        return 'courses.settings.configErrors.duplicateName';
+        return errorCodeMessageKey('COURSE_COHORT_NAME_TAKEN');
       }
       return detail.includes('maxStudents')
         ? 'courses.settings.configErrors.maxStudents'
@@ -818,7 +815,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
           void this.router.navigate(['/courses', cloned.id, 'general']);
         },
         error: (error: unknown) => {
-          this.cloneError.set(this.i18n.t(configurationErrorKey(error)));
+          this.cloneError.set(configurationErrorMessage(error, this.i18n));
         },
       });
   }
@@ -868,7 +865,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
           this.saveSuccess.set(true);
         },
         error: (error: unknown) => {
-          this.saveError.set(this.i18n.t(configurationErrorKey(error)));
+          this.saveError.set(configurationErrorMessage(error, this.i18n));
         },
       });
   }

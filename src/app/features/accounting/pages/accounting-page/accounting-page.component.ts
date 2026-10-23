@@ -56,6 +56,7 @@ import type {
 } from '../../data-access/accounting-error';
 import type { CourseRef } from '../../data-access/accounting.models';
 import { CourseAccountingService } from '../../data-access/course-accounting.service';
+import { courseSwitcherNames } from '../../data-access/course-switcher-names';
 import {
   MovementItemService,
   matchPurchaseOrders,
@@ -150,10 +151,13 @@ export class AccountingPageComponent {
   /** Enrollments of the student in Course: the list of courses the page offers. */
   protected readonly enrollments = this.data.enrollments;
 
-  /** Section of the route: the wallet, the full list of movements or the inventory. */
+  /**
+   * Section of the route: the wallet, the full list of movements or the inventory. One route
+   * matches all three (`accountingViewMatcher`), so switching tabs keeps this page and its data.
+   */
   protected readonly view = toSignal(
-    this.route.data.pipe(
-      map((data): AccountingView => (data['view'] as AccountingView | undefined) ?? 'wallet'),
+    this.route.paramMap.pipe(
+      map((params): AccountingView => (params.get('view') as AccountingView | null) ?? 'wallet'),
     ),
     { initialValue: 'wallet' },
   );
@@ -206,10 +210,24 @@ export class AccountingPageComponent {
     effect(() => this.logLoadError('courses', this.coursesError()));
     effect(() => this.logLoadError('course', this.courseError()));
   }
-  protected readonly period = signal<MovementPeriod>('3');
+  /**
+   * Period of the full list. The wallet reads its latest movements and auctions from the same
+   * query, so it goes back to three months whenever the tab changes; the page is kept across
+   * tabs, and the period picked in Movimientos would otherwise narrow the wallet too.
+   */
+  protected readonly period = linkedSignal<AccountingView, MovementPeriod>({
+    source: this.view,
+    computation: () => '3',
+  });
   /** Days of the custom period (`yyyy-mm-dd`), only used while the period is `custom`. */
-  protected readonly rangeFrom = signal('');
-  protected readonly rangeTo = signal('');
+  protected readonly rangeFrom = linkedSignal<AccountingView, string>({
+    source: this.view,
+    computation: () => '',
+  });
+  protected readonly rangeTo = linkedSignal<AccountingView, string>({
+    source: this.view,
+    computation: () => '',
+  });
   /** The course lives in the URL (`?course=`) so wallet and inventory share it and links keep it. */
   private readonly courseParam = toSignal(
     this.route.queryParamMap.pipe(map(params => params.get('course'))),
@@ -231,9 +249,12 @@ export class AccountingPageComponent {
 
   /** True while the last equipment selection is being saved. */
   protected readonly savingEquipment = signal(false);
-  /** Message key of the last save that did not go through; cleared when the course changes. */
-  protected readonly equipmentError = linkedSignal<string | undefined, string | null>({
-    source: this.courseId,
+  /** Message key of the last save that did not go through; cleared when the course or tab changes. */
+  protected readonly equipmentError = linkedSignal<
+    { courseId: string | undefined; view: AccountingView },
+    string | null
+  >({
+    source: () => ({ courseId: this.courseId(), view: this.view() }),
     computation: () => null,
   });
 
@@ -260,10 +281,17 @@ export class AccountingPageComponent {
     computation: ({ resource }) => resource,
   });
 
-  /** Courses of the picker, in the shape the shared course switcher takes. */
-  protected readonly switchableCourses = computed((): SwitchableCourse[] =>
-    this.data.courses().map(c => ({ id: c.courseId, name: c.courseName })),
-  );
+  /** Courses of the picker, with the dates of the cohorts that share a subject name. */
+  protected readonly switchableCourses = computed((): SwitchableCourse[] => {
+    this.i18n.lang();
+    return courseSwitcherNames(this.i18n, this.data.courses());
+  });
+
+  /** Name of the picked course in the picker: the same one its menu entry shows. */
+  protected readonly switcherName = computed(() => {
+    const id = this.selected()?.courseId;
+    return this.switchableCourses().find(course => course.id === id)?.name ?? '';
+  });
 
   /** Window of the custom range, or why it cannot be asked for yet; undefined for a fixed period. */
   private readonly customRange = computed(() => {

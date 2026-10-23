@@ -1,4 +1,4 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { Location } from '@angular/common';
 import { ChangeDetectorRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -27,6 +27,20 @@ const CURRENT_TERMS: TermsOfServiceDocument = {
   },
   upcoming: null,
 };
+
+function serverError(status: number): ApiError {
+  return new ApiError(
+    {
+      type: 'https://tpi.utn.frc/errors/service-unavailable',
+      title: 'Service unavailable',
+      status,
+      detail: 'Service unavailable',
+      instance: '/staff-invitations',
+      requestId: 'req-1',
+    },
+    'service-unavailable',
+  );
+}
 
 function stubTermsService(
   doc: TermsOfServiceDocument | undefined = CURRENT_TERMS,
@@ -309,6 +323,135 @@ describe('StaffInvitationComponent', () => {
     expect(api.peek).not.toHaveBeenCalled();
     continueFromLink();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('no es válido o venció');
+  });
+
+  it('keeps the link step and offers a retry when the network fails on peek', () => {
+    create();
+    api.peek.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+    continueFromLink();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.textContent).toContain('problema de conexión o del servidor');
+    expect(host.textContent).not.toContain('no es válido o venció');
+    expect(host.textContent).toContain('Continuar');
+
+    api.peek.mockReturnValue(
+      of({
+        role: 'GESTOR',
+        nextStep: 'register',
+        expiresAt: '2026-10-16T00:00:00Z',
+        email: 'staff@example.edu',
+      }),
+    );
+    continueFromLink();
+    expect(host.textContent).toContain('staff@example.edu');
+    expect(host.textContent).not.toContain('problema de conexión o del servidor');
+  });
+
+  it('keeps the filled form when the server fails on registration', () => {
+    create();
+    continueFromLink();
+    api.register.mockReturnValue(throwError(() => serverError(503)));
+    const component = fixture.componentInstance as unknown as {
+      form: { setValue(value: unknown): void };
+      submitRegistration(): void;
+    };
+    component.form.setValue({
+      firstNames: 'Ana',
+      lastNames: 'Paz',
+      password: 'StrongPassword42',
+      passwordConfirmation: 'StrongPassword42',
+      acceptedTerms: true,
+    });
+    component.submitRegistration();
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.textContent).toContain('problema de conexión o del servidor');
+    expect(host.textContent).not.toContain('no es válido o venció');
+    expect(host.querySelector('form')).not.toBeNull();
+  });
+
+  it.each([0, 500, 503])(
+    'offers sign-in without losing the code after verification status %s',
+    status => {
+      create();
+      continueFromLink();
+      api.verifyOtp.mockReturnValue(throwError(() => new HttpErrorResponse({ status })));
+      const component = fixture.componentInstance as unknown as {
+        form: { setValue(value: unknown): void };
+        submitRegistration(): void;
+        otpForm: { controls: { code: { setValue(value: string): void } } };
+        verifyOtp(): void;
+      };
+      component.form.setValue({
+        firstNames: 'Ana',
+        lastNames: 'Paz',
+        password: 'StrongPassword42',
+        passwordConfirmation: 'StrongPassword42',
+        acceptedTerms: true,
+      });
+      component.submitRegistration();
+      component.otpForm.controls.code.setValue('123456');
+      component.verifyOtp();
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.textContent).toContain('Verificá tu correo');
+      expect(host.textContent).toContain('No pudimos confirmar si se completó la verificación');
+      expect(host.querySelector('a[href="/login"]')).not.toBeNull();
+      expect(host.querySelector<HTMLInputElement>('input')?.value).toBe('123456');
+
+      // The first request may have activated the account before losing its response.
+      api.verifyOtp.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+      component.verifyOtp();
+      fixture.detectChanges();
+
+      expect(host.textContent).not.toContain('no es válido o venció');
+      expect(host.textContent).toContain('No pudimos confirmar si se completó la verificación');
+      expect(host.querySelector('a[href="/login"]')).not.toBeNull();
+    },
+  );
+
+  it('lets an unprocessed verification be retried successfully after a lost response', () => {
+    create();
+    const component = fixture.componentInstance as unknown as {
+      state: { set(value: string): void };
+      otpForm: { controls: { code: { setValue(value: string): void } } };
+      verifyOtp(): void;
+    };
+    component.state.set('otp');
+    component.otpForm.controls.code.setValue('123456');
+    api.verifyOtp.mockReturnValueOnce(throwError(() => serverError(500)));
+
+    component.verifyOtp();
+    fixture.detectChanges();
+    component.verifyOtp();
+    fixture.detectChanges();
+
+    expect(api.verifyOtp).toHaveBeenCalledTimes(2);
+    expect(adoptSession).toHaveBeenCalledWith({ expiresIn: 600 });
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Ir al portal');
+  });
+
+  it('offers sign-in when verification succeeded but adopting its session fails', () => {
+    create();
+    const component = fixture.componentInstance as unknown as {
+      state: { set(value: string): void };
+      otpForm: { controls: { code: { setValue(value: string): void } } };
+      verifyOtp(): void;
+    };
+    component.state.set('otp');
+    component.otpForm.controls.code.setValue('123456');
+    adoptSession.mockReturnValue(throwError(() => new Error('unavailable')));
+
+    component.verifyOtp();
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelector('a[href="/login"]')).not.toBeNull();
+    expect(host.textContent).toContain('Iniciá sesión con tu correo para continuar');
+    expect(host.textContent).not.toContain('no es válido o venció');
   });
 
   it('handles malformed fragment encoding without sending a request', () => {

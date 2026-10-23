@@ -57,6 +57,22 @@ describe('CoursePoolsComponent', () => {
     expect(text()).not.toContain(MOCK_COURSE_POOL.courseCohortId.slice(0, 8));
   });
 
+  it('render_courseNameResolved_cardLabelNamesTheCourseAndNeverThePlaceholder', () => {
+    // GIVEN
+    fixture.componentRef.setInput(
+      'courseNames',
+      new Map([[MOCK_COURSE_POOL.courseCohortId, 'Curso test']]),
+    );
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    expect(host().querySelector('generic-card')?.getAttribute('aria-label')).toBe(
+      'Fijar el total del curso Curso test',
+    );
+  });
+
   it('render_listView_showsTheSameDataAndActionAsATable', () => {
     // GIVEN
     fixture.componentRef.setInput('view', 'list');

@@ -83,7 +83,7 @@ interface ProgressLine {
           [title]="'groupProgress.groupsErrorTitle' | t"
           [description]="'groupProgress.retryHint' | t"
         >
-          <generic-button action variant="secondary" size="sm" (click)="groups.reload()">
+          <generic-button action variant="ghost" size="sm" (click)="groups.reload()">
             {{ 'groupProgress.retry' | t }}
           </generic-button>
         </generic-empty-state>
@@ -121,7 +121,7 @@ interface ProgressLine {
               [title]="'groupProgress.progressErrorTitle' | t"
               [description]="'groupProgress.retryHint' | t"
             >
-              <generic-button action variant="secondary" size="sm" (click)="progress.reload()">
+              <generic-button action variant="ghost" size="sm" (click)="progress.reload()">
                 {{ 'groupProgress.retry' | t }}
               </generic-button>
             </generic-empty-state>
@@ -173,6 +173,7 @@ interface ProgressLine {
 
         <generic-callout tone="info" [title]="'groupProgress.rankingNoteTitle' | t">
           <p class="note">{{ 'groupProgress.rankingNote' | t }}</p>
+          <!-- A text link inside the note, not a button: it keeps the primary color of the page. -->
           <a class="note-link" [routerLink]="['/ranking', courseId]">
             {{ 'groupProgress.rankingLink' | t }}
           </a>

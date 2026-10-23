@@ -8,7 +8,7 @@ import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.mo
 import { CohortRole, CourseCohortResponse, MembershipRole } from './course-cohort.models';
 import { CohortFacade } from './cohort.facade';
 import { CoursesService } from './courses.service';
-import { errorStatus, userErrorMessage } from './http-error.utils';
+import { courseCodeMessage, errorStatus, userErrorMessage } from './http-error.utils';
 
 /**
  * Facade managing the active cohort context for the professor layout.
@@ -274,6 +274,8 @@ export class CohortContextFacade {
 
   /** Why the cohort could not be loaded, in words the user can act on; never the backend text. */
   private loadErrorMessage(err: unknown): string {
+    const specific = courseCodeMessage(err, this.i18n);
+    if (specific) return specific;
     switch (errorStatus(err)) {
       case 403:
         return this.i18n.t('courses.layout.loadForbidden');

@@ -404,6 +404,30 @@ export class EntityEditorDialogComponent {
     return { status: failed ? 'error' : 'empty', challenges };
   });
 
+  /**
+   * What the hidden live line reads when a notice appears (missing material, catalog failed or
+   * empty). The line is always in the dialog, so the change is announced; the callouts are not
+   * live regions themselves (RM-07), since they are created already filled.
+   */
+  readonly liveNotice = computed(() => {
+    this.i18n.lang();
+    const read = (title: string, body: string): string =>
+      `${this.i18n.t(title)} ${this.i18n.t(body)}`;
+    if (this.kind() !== 'node') return '';
+    if (this.nodeType() === 'theory' && this.linkNotice() === 'missing') {
+      return read('entityEditor.missingResourceTitle', 'entityEditor.missingResourceBody');
+    }
+    if (!this.isChallengeType()) return '';
+    switch (this.challengeCatalog().status) {
+      case 'error':
+        return read('challengePool.errorTitle', 'challengePool.errorKeep');
+      case 'empty':
+        return read('challengePool.emptyTitle', 'entityEditor.challengeList.emptyBody');
+      default:
+        return '';
+    }
+  });
+
   /** Challenges that pass the filters, ordered by type and then by name. */
   readonly filteredChallenges = computed(() => {
     const query = this.challengeSearch().trim().toLowerCase();
