@@ -137,8 +137,8 @@ describe('toExportFilters', () => {
     expect(exportFilters).toEqual({
       resource: 'PAR-13',
       eventType: ['PARAMETER_CHANGED', 'PARAMETER_DEFINITION_CREATED'],
-      from: toIsoInstant('2026-10-15T00:00'),
-      to: toIsoInstant('2026-10-22T23:59', true),
+      from: toIsoInstant('2026-10-15T00:00')!,
+      to: toIsoInstant('2026-10-22T23:59', true)!,
     });
   });
 
