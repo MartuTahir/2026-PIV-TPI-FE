@@ -3,10 +3,10 @@ import { afterEach, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
-import { RoadmapWorld } from '../../data-access/roadmap-world';
+import { RoadmapWorld, ROADMAP_WORLDS } from '../../data-access/roadmap-world';
 import { StudentQuestion } from '../../data-access/student-attempt.models';
 import { PET_KINDS, StudentPet } from '../../data-access/student-pet';
-import { PET_ART } from './pet-art';
+import { PET_ART, petArt } from './pet-art';
 import { QuestionOutcome } from './question-outcome';
 import { ARCADE_SCENES, SceneArt, sceneArt } from './arcade-scenes';
 import {
@@ -546,6 +546,41 @@ describe('ArcadeWalkwayComponent', () => {
       expect(PET_ART.DEMON?.ground).toBe(0);
       expect(PET_ART.DEMON_WALK?.idle.image).toContain('/demon-idle');
       expect(PET_ART.OVNI?.idle.image).toContain('flying_alien-idle');
+    });
+
+    it('plays every pet in every world, sized to that scene and standing as its sheet says', () => {
+      fixture = TestBed.createComponent(ArcadeWalkwayComponent);
+      fixture.componentRef.setInput('questions', questions);
+      walkway = fixture.componentInstance;
+      const host = fixture.nativeElement as HTMLElement;
+      const variants: StudentPet[] = [
+        ...PET_KINDS.map(kind => ({ kind })),
+        { kind: 'CHICKEN', color: 'B' },
+        { kind: 'ROBOT', color: 'B' },
+      ];
+
+      // Every mismatch is named, so a failure says which world and which pet.
+      const wrong: string[] = [];
+      for (const world of ROADMAP_WORLDS) {
+        for (const pet of variants) {
+          fixture.componentRef.setInput('world', world);
+          fixture.componentRef.setInput('pet', pet);
+          fixture.detectChanges();
+          const player = host.querySelector<HTMLElement>('.player')!;
+          const art = petArt(pet)!;
+          const image = player.querySelector<HTMLElement>('.sprite')?.style.backgroundImage ?? '';
+          const size = player.style.getPropertyValue('--sprite');
+          const ground = player.style.getPropertyValue('--ground');
+
+          const fits =
+            image.includes(art.idle.image) &&
+            size === `${sceneArt(world).petSize}cqh` &&
+            ground === String(art.ground);
+          if (!fits) wrong.push(`${world} / ${pet.kind}${pet.color ?? ''}`);
+        }
+      }
+
+      expect(wrong).toEqual([]);
     });
 
     it("falls back to the scene's character without a pet", () => {

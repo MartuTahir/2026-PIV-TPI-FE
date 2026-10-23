@@ -20,6 +20,7 @@ import {
 } from '../../data-access/engine-closure';
 import { ARCADE_ENABLED } from '../../data-access/presentation-features';
 import { ChallengeWorldService } from '../../data-access/roadmap-world';
+import { StudentPetService } from '../../data-access/student-pet';
 import { ArcadeWalkwayComponent } from '../../ui/arcade-walkway/arcade-walkway.component';
 import { AttemptLinesComponent } from '../../ui/attempt-lines/attempt-lines.component';
 import { AttemptResult } from '../../data-access/student-attempt.models';
@@ -137,6 +138,24 @@ describe('AttemptPageComponent', () => {
             record: vi.fn(),
             markCopied: vi.fn(),
             wasCopied: vi.fn(),
+          },
+        },
+        // Roadmap answers at once, so the arcade draws as soon as the attempt loads: the specs
+        // that are about the wait replace these answers.
+        {
+          provide: ChallengeWorldService,
+          useFactory: (): ChallengeWorldService => {
+            const worlds = new ChallengeWorldService();
+            vi.spyOn(worlds, 'resolve').mockReturnValue(of(null));
+            return worlds;
+          },
+        },
+        {
+          provide: StudentPetService,
+          useFactory: (): StudentPetService => {
+            const pets = new StudentPetService();
+            vi.spyOn(pets, 'load').mockReturnValue(of(undefined));
+            return pets;
           },
         },
         provideFakeI18n(spanishSubset('attemptResult')),
@@ -1389,6 +1408,21 @@ describe('AttemptPageComponent', () => {
       expect(host().querySelector('app-arcade-walkway')).not.toBeNull();
       expect(host().querySelectorAll('.npc').length).toBe(2);
       expect(pageText()).not.toContain('theoretical.attempt.stepper.submit');
+    });
+
+    it("waits for roadmap's world and pet before drawing the walkway, but never longer than the wait", () => {
+      const pending = new Subject<string | null>();
+      vi.spyOn(TestBed.inject(ChallengeWorldService), 'resolve').mockReturnValue(pending);
+      const page = render();
+
+      expect(page.sceneReady()).toBe(false);
+      expect(host().querySelector('app-arcade-walkway')).toBeNull();
+
+      vi.advanceTimersByTime(3000);
+      fixture.detectChanges();
+
+      expect(page.sceneReady()).toBe(true);
+      expect(host().querySelector('app-arcade-walkway')).not.toBeNull();
     });
 
     it('saves what the student answers in a dialog', () => {
