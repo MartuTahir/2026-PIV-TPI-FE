@@ -1,16 +1,7 @@
-// @vitest-environment jsdom
-import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { provideRouter } from '@angular/router';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-try {
-  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
-} catch {
-  // Already initialized
-}
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseGradeBreakdown, GradebookColumn } from '../../data-access/cohort-grades.models';
@@ -65,8 +56,6 @@ const breakdown: CourseGradeBreakdown = {
       attemptsUsed: 2,
       attemptsLeft: 0,
       pendingCorrection: false,
-      xp: 100,
-      coins: 50,
       attempts: [
         {
           attemptId: 'a1',
@@ -81,8 +70,8 @@ const breakdown: CourseGradeBreakdown = {
           submittedAt: null,
           completedAt: null,
           evaluatedAt: null,
-          durationMinutes: 20,
-          resolutionDurationSeconds: 1200,
+          durationMinutes: null,
+          resolutionDurationSeconds: null,
         },
         {
           attemptId: 'a2',
@@ -94,11 +83,11 @@ const breakdown: CourseGradeBreakdown = {
           late: true,
           closureReason: null,
           startedAt: null,
-          submittedAt: '2026-06-15T14:30:00.000Z',
+          submittedAt: null,
           completedAt: null,
           evaluatedAt: null,
-          durationMinutes: 45,
-          resolutionDurationSeconds: 2700,
+          durationMinutes: null,
+          resolutionDurationSeconds: null,
         },
         {
           attemptId: 'a3',
@@ -123,12 +112,8 @@ const breakdown: CourseGradeBreakdown = {
 
 describe('CohortGradeBreakdownComponent', () => {
   let fixture: ComponentFixture<CohortGradeBreakdownComponent>;
-  const scrollIntoView = vi.fn();
 
   beforeEach(async () => {
-    scrollIntoView.mockClear();
-    // jsdom has no scrolling; the component asks the browser to bring the card into view.
-    Element.prototype.scrollIntoView = scrollIntoView;
     await TestBed.configureTestingModule({
       imports: [CohortGradeBreakdownComponent],
       providers: [provideSpanishI18n(), provideRouter([])],
@@ -137,193 +122,66 @@ describe('CohortGradeBreakdownComponent', () => {
   });
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
-  const text = (element: Element | null | undefined): string =>
+  const text = (element: Element | null): string =>
     (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
-  const challengeCards = (): HTMLElement[] =>
-    Array.from(host().querySelectorAll<HTMLElement>('.challenge'));
-  const card = (title: string): HTMLElement | undefined =>
-    challengeCards().find(element => text(element.querySelector('.challenge-title')) === title);
-  const attemptRows = (): HTMLElement[] =>
-    Array.from(host().querySelectorAll<HTMLElement>('.attempt'));
-  const facts = (attempt: HTMLElement): Record<string, string> =>
-    Object.fromEntries(
-      Array.from(attempt.querySelectorAll('.attempt-fact')).map(fact => [
-        text(fact.querySelector('dt')),
-        text(fact.querySelector('dd')),
-      ]),
-    );
-  const setReady = (): void => {
+
+  it('shows the outcome, the policy and the challenges in gradebook order', () => {
     fixture.componentRef.setInput('state', 'ready');
     fixture.componentRef.setInput('breakdown', breakdown);
     fixture.componentRef.setInput('columns', [column('c1'), column('c2')]);
     fixture.detectChanges();
-  };
-
-  it('shows the outcome, the policy and one card per challenge in gradebook order', () => {
-    setReady();
 
     expect(text(host().querySelector('.final'))).toBe('75,5');
     expect(text(host().querySelector('.outcome'))).toContain('Aprobado');
     expect(text(host().querySelector('.policy'))).toContain(
       'promedio de los desafíos obligatorios',
     );
-    expect(
-      challengeCards().map(element => text(element.querySelector('.challenge-title'))),
-    ).toEqual(['Loops TP', 'Extra quiz']);
+    const groups = Array.from(host().querySelectorAll('generic-disclosure')).map(text);
+    expect(groups[0]).toContain('Loops TP');
+    expect(groups[1]).toContain('Extra quiz');
   });
 
-  it('shows the counted attempt in plain sight and folds the history into one disclosure', () => {
-    setReady();
-    const loops = card('Loops TP');
-    expect(loops).toBeDefined();
-
-    const primary = loops?.querySelector<HTMLElement>(':scope > .attempt');
-    expect(primary?.classList.contains('counted')).toBe(true);
-    expect(text(primary?.querySelector('.attempt-title') ?? null)).toContain('Intento 2');
-    expect(text(primary)).toContain('Cuenta para la nota');
-    expect(text(primary)).toContain('Entregado tarde');
-    expect(text(primary?.querySelector('.attempt-score-value') ?? null)).toBe('75,5 / 100');
-    expect(primary?.querySelector('.attempt-score')?.classList.contains('passed')).toBe(true);
-
-    const disclosure = loops?.querySelector<HTMLDetailsElement>('generic-disclosure details');
-    expect(disclosure?.open).toBe(false);
-    expect(text(loops?.querySelector('generic-disclosure') ?? null)).toContain(
-      'Intentos anteriores (2)',
-    );
-
-    const history = Array.from(
-      loops?.querySelectorAll<HTMLElement>('generic-disclosure .attempt') ?? [],
-    );
-    expect(history).toHaveLength(2);
-    expect(text(history[0].querySelector('.attempt-title'))).toContain('Intento 1');
-    expect(history[0].classList.contains('counted')).toBe(false);
-    expect(text(history[0])).not.toContain('Cuenta para la nota');
-    expect(text(history[0].querySelector('.attempt-score-value'))).toBe('40 / 100');
-    expect(history[0].querySelector('.attempt-score')?.classList.contains('failed')).toBe(true);
-    expect(facts(primary!)).toMatchObject({
-      Duración: '45 min',
-    });
-    expect(facts(history[0])).toMatchObject({
-      Categoría: 'Normal',
-      Estado: 'Corregido',
-      Resultado: 'Desaprobado',
-      Duración: '20 min',
-    });
-    expect(text(loops?.querySelector('.challenge-attempts'))).toBe('2 de 2 intentos');
-    expect(text(loops?.querySelector('.challenge-flags'))).toContain('+100 XP');
-    expect(text(loops?.querySelector('.challenge-flags'))).toContain('+50 monedas');
-    expect(text(history[0].querySelector('.attempt-facts'))).not.toContain('·');
-
-    expect(text(history[1].querySelector('.attempt-title'))).toContain('Intento extra');
-    expect(facts(history[1])).toMatchObject({ Categoría: 'Recuperación' });
-    expect(facts(history[1])).toMatchObject({ Estado: 'Vencido' });
-    expect(history[1].querySelector('.attempt-score')).toBeNull();
-  });
-
-  it('shows the submission date only when the attempt has one', () => {
-    setReady();
-
-    const attempts = attemptRows();
-    expect(attempts).toHaveLength(3);
-    expect(facts(attempts[0])['Entrega']).not.toBe('');
-    expect(facts(attempts[1])).not.toHaveProperty('Entrega');
-  });
-
-  it('states the challenge header once, outside the attempt it grades', () => {
-    setReady();
-    const loops = card('Loops TP');
-    const primary = loops?.querySelector<HTMLElement>(':scope > .attempt');
-
-    expect(text(loops?.querySelector('.challenge-score') ?? null)).toBe('75,5 / 100');
-    expect(text(loops?.querySelector('.challenge-state') ?? null)).toBe('Aprobado');
-    expect(text(loops?.querySelector('.challenge-meta') ?? null)).toBe('Práctico · Obligatorio');
-    expect(text(loops?.querySelector('.challenge-note') ?? null)).toBe('Aprueba con más de 60');
-    expect(primary?.querySelector('.challenge-meta')).toBeNull();
-    expect(primary?.querySelector('.challenge-score')).toBeNull();
-  });
-
-  it('shows the score in the primary attempt even when it is the only attempt', () => {
+  it('explains every attempt and names the one that counts', () => {
     fixture.componentRef.setInput('state', 'ready');
-    fixture.componentRef.setInput('breakdown', {
-      ...breakdown,
-      challenges: [
-        {
-          ...breakdown.challenges[1],
-          attempts: [breakdown.challenges[1].attempts[1]],
-        },
-      ],
-    });
-    fixture.componentRef.setInput('columns', [column('c1')]);
+    fixture.componentRef.setInput('breakdown', breakdown);
+    fixture.componentRef.setInput('columns', [column('c1'), column('c2')]);
     fixture.detectChanges();
 
-    const loops = card('Loops TP');
-    expect(text(loops?.querySelector('.challenge-score') ?? null)).toBe('75,5 / 100');
-    const primary = loops?.querySelector<HTMLElement>(':scope > .attempt');
-    expect(primary?.querySelector('.attempt-score')).not.toBeNull();
-    expect(text(primary?.querySelector('.attempt-score-value') ?? null)).toBe('75,5 / 100');
-    expect(text(primary?.querySelector('.attempt-title') ?? null)).toContain('Intento 2');
-    expect(text(primary)).toContain('Cuenta para la nota');
-    expect(facts(primary!)).toMatchObject({ Resultado: 'Aprobado' });
-  });
-
-  it('marks the challenge requested by the route without hiding any other', () => {
-    fixture.componentRef.setInput('expandedChallengeId', 'c1');
-    setReady();
-
-    const cards = challengeCards();
-    expect(cards).toHaveLength(2);
-    expect(cards[0].classList.contains('current')).toBe(true);
-    expect(cards[1].classList.contains('current')).toBe(false);
-    expect(text(cards[0].querySelector('.challenge-flags generic-badge'))).toBe(
-      'Desafío consultado',
-    );
-    expect(cards[1].querySelector('.challenge-flags generic-badge')).toBeNull();
-    expect(text(cards[1].querySelector('.challenge-score') ?? null)).toBe('');
-    expect(host().querySelector('.challenges-toolbar')).toBeNull();
-    expect(host().querySelectorAll('generic-disclosure')).toHaveLength(1);
-  });
-
-  it('brings the deep-linked challenge into view once its card exists', () => {
-    fixture.componentRef.setInput('expandedChallengeId', 'c1');
-    setReady();
-    // The effect schedules the scroll for the render that just drew the cards.
-    fixture.detectChanges();
-
-    expect(scrollIntoView).toHaveBeenCalledTimes(1);
-    expect(scrollIntoView.mock.contexts[0]).toBe(card('Loops TP'));
-    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'nearest' });
-  });
-
-  it('does not scroll when the route names no challenge', () => {
-    setReady();
-    fixture.detectChanges();
-
-    expect(scrollIntoView).not.toHaveBeenCalled();
+    const attempts = Array.from(host().querySelectorAll('li.attempt')).map(text);
+    expect(attempts).toHaveLength(3);
+    expect(attempts[0]).toContain('Intento 1');
+    expect(attempts[0]).toContain('Nota: 40');
+    expect(attempts[0]).not.toContain('Cuenta para la nota');
+    expect(attempts[1]).toContain('Cuenta para la nota');
+    expect(attempts[1]).toContain('Entregado tarde');
+    expect(attempts[2]).toContain('Intento extra');
+    expect(attempts[2]).toContain('Recuperación');
+    expect(attempts[2]).toContain('Vencido');
   });
 
   it('does not claim a challenge is mandatory when Motor does not know', () => {
-    setReady();
-    const extra = card('Extra quiz');
+    fixture.componentRef.setInput('state', 'ready');
+    fixture.componentRef.setInput('breakdown', breakdown);
+    fixture.detectChanges();
 
+    const extra = Array.from(host().querySelectorAll('generic-disclosure')).find(group =>
+      text(group).includes('Extra quiz'),
+    );
     expect(text(extra ?? null)).not.toContain('Obligatorio');
     expect(text(extra ?? null)).toContain('Todavía no hay intentos.');
-    expect(extra?.querySelector('.challenge-note')).toBeNull();
-    expect(extra?.querySelector('generic-disclosure')).toBeNull();
   });
 
-  it('shows a loading list and a retry through the shared error state', () => {
+  it('shows a busy placeholder while loading and a retry when it fails', () => {
     fixture.componentRef.setInput('state', 'loading');
     fixture.detectChanges();
     expect(host().querySelector('[aria-busy="true"]')).not.toBeNull();
-    expect(host().querySelectorAll('generic-skeleton').length).toBeGreaterThan(1);
 
     const retry = vi.fn();
     fixture.componentInstance.retry.subscribe(retry);
     fixture.componentRef.setInput('state', 'error');
     fixture.detectChanges();
-    expect(host().querySelector('app-error-state')).not.toBeNull();
     expect(text(host())).toContain('No pudimos cargar el desglose');
-    host().querySelector<HTMLButtonElement>('app-error-state generic-button button')?.click();
+    host().querySelector<HTMLButtonElement>('generic-button button')?.click();
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
@@ -332,10 +190,10 @@ describe('CohortGradeBreakdownComponent', () => {
     fixture.componentRef.setInput('breakdown', breakdown);
     fixture.componentRef.setInput('cohortId', 'cohort-1');
     fixture.detectChanges();
-    const links = Array.from(host().querySelectorAll<HTMLAnchorElement>('.attempt a'));
+    const links = Array.from(host().querySelectorAll<HTMLAnchorElement>('li.attempt a'));
     expect(links.map(link => link.getAttribute('href'))).toEqual([
-      '/challenges/practical/attempts/a2/evidence?cohortId=cohort-1&studentId=u1&challengeId=c1',
       '/challenges/practical/attempts/a1/evidence?cohortId=cohort-1&studentId=u1&challengeId=c1',
+      '/challenges/practical/attempts/a2/evidence?cohortId=cohort-1&studentId=u1&challengeId=c1',
       '/challenges/practical/attempts/a3/evidence?cohortId=cohort-1&studentId=u1&challengeId=c1',
     ]);
     expect(links.every(link => link.classList.contains('tpi-btn-primary'))).toBe(true);
@@ -353,47 +211,7 @@ describe('CohortGradeBreakdownComponent', () => {
       })),
     });
     fixture.detectChanges();
-    expect(host().querySelectorAll('.attempt a')).toHaveLength(0);
-  });
-
-  it('offers manual correction link for theoretical attempts awaiting teacher correction', () => {
-    fixture.componentRef.setInput('state', 'ready');
-    fixture.componentRef.setInput('cohortId', 'cohort-1');
-    fixture.componentRef.setInput('breakdown', {
-      ...breakdown,
-      challenges: [
-        {
-          ...breakdown.challenges[0],
-          contentType: 'THEORETICAL',
-          pendingCorrection: true,
-          attempts: [
-            {
-              attemptId: 'at-1',
-              attemptNumber: 1,
-              category: 'NORMAL',
-              status: 'PENDING_MANUAL',
-              score: null,
-              verdict: 'PENDING',
-              late: false,
-              closureReason: null,
-              startedAt: null,
-              submittedAt: null,
-              completedAt: null,
-              evaluatedAt: null,
-              durationMinutes: null,
-              resolutionDurationSeconds: null,
-            },
-          ],
-        },
-      ],
-    });
-    fixture.detectChanges();
-    const link = host().querySelector<HTMLAnchorElement>('.attempt a');
-    expect(link?.getAttribute('href')).toBe('/courses/cohort-1/grades/corrections');
-    expect(text(link)).toBe('Corregir entrega');
-    const extra = card('Extra quiz');
-    expect(text(extra?.querySelector('.challenge-meta') ?? null)).toContain('Teórico');
-    expect(text(extra?.querySelector('.attempt-facts') ?? null)).toContain('Pendiente');
+    expect(host().querySelectorAll('li.attempt a')).toHaveLength(0);
   });
 
   it('offers existing student feedback only for corrected attempts, never teacher telemetry', () => {
@@ -402,11 +220,11 @@ describe('CohortGradeBreakdownComponent', () => {
     fixture.componentRef.setInput('studentView', true);
     fixture.componentRef.setInput('cohortId', 'cohort-1');
     fixture.detectChanges();
-    const links = Array.from(host().querySelectorAll<HTMLAnchorElement>('.attempt a'));
+    const links = Array.from(host().querySelectorAll<HTMLAnchorElement>('li.attempt a'));
     expect(links).toHaveLength(2);
     expect(links.every(link => link.classList.contains('tpi-btn-primary'))).toBe(true);
     expect(links[0].getAttribute('href')).toBe(
-      '/attempts/a2/review?challengeId=c1&courseId=cohort-1',
+      '/attempts/a1/review?challengeId=c1&courseId=cohort-1',
     );
     expect(text(host())).not.toContain('Ver telemetría');
   });

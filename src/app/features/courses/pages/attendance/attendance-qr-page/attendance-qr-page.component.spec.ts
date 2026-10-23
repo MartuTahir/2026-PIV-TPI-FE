@@ -292,13 +292,13 @@ describe('AttendanceQrPageComponent', () => {
     expect(rows[1].textContent).not.toContain('Sin marcar');
   });
 
-  it('explains the roster in a "?" next to its title and not in a paragraph', async () => {
+  it('explains the roster in a "?" next to the status labels and not in a paragraph', async () => {
     create();
     await advance(0);
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
 
-    expect(host.querySelector('section.roster .title-row app-attendance-help')).not.toBeNull();
+    expect(host.querySelector('section.roster .legend-group app-attendance-help')).not.toBeNull();
     expect(host.querySelector('section.roster p.hint')).toBeNull();
     expect(host.textContent).not.toContain('Letras:');
   });

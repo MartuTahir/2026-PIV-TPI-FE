@@ -346,6 +346,25 @@ describe('ChallengeCalibrationPanelComponent', () => {
     expect(panel.overlay()).toBeNull();
   });
 
+  it('onlyTheRunningActionShowsItsBusyTextWhileTheOthersWait', () => {
+    render({ source: 'COURSE', calibration_run_id: ACTIVE_RUN });
+    const pending = new Subject<ChallengeOverlay>();
+    api['createDraft'].mockReturnValue(pending);
+
+    panel.useOwn();
+
+    expect(panel.busy()).toBe(true);
+    expect(panel.running('draft')).toBe(true);
+    expect(panel.running('goldenSet')).toBe(false);
+    expect(panel.running('activate')).toBe(false);
+
+    pending.next(overlay());
+    pending.complete();
+
+    expect(panel.busy()).toBe(false);
+    expect(panel.running('draft')).toBe(false);
+  });
+
   it('dropsAnAnswerThatArrivesAfterMovingToAnotherChallenge', () => {
     render({ source: 'COURSE', calibration_run_id: ACTIVE_RUN });
     const pending = new Subject<ChallengeOverlay>();

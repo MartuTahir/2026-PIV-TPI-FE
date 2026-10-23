@@ -27,9 +27,9 @@ describe('EconomyNavComponent', () => {
   });
 
   it('links the wallet and the inventory of Economía in order, without a market tab', () => {
-    expect(links().map(link => link.textContent?.trim())).toEqual(['Billetera', 'Inventario']);
-    expect(hrefOf('Billetera')).toBe('/accounting');
-    expect(hrefOf('Inventario')).toBe('/accounting/inventory');
+    expect(links().map(link => link.textContent?.trim())).toEqual(['Inventario', 'Equipamiento']);
+    expect(hrefOf('Inventario')).toBe('/accounting');
+    expect(hrefOf('Equipamiento')).toBe('/accounting/inventory');
   });
 
   it('marks only the current section with aria-current', () => {
@@ -37,15 +37,15 @@ describe('EconomyNavComponent', () => {
     fixture.detectChanges();
 
     const current = links().filter(link => link.getAttribute('aria-current') === 'page');
-    expect(current.map(link => link.textContent?.trim())).toEqual(['Inventario']);
+    expect(current.map(link => link.textContent?.trim())).toEqual(['Equipamiento']);
   });
 
   it('carries the course in the wallet and inventory links', () => {
     fixture.componentRef.setInput('course', 'course-node-api');
     fixture.detectChanges();
 
-    expect(hrefOf('Billetera')).toBe('/accounting?course=course-node-api');
-    expect(hrefOf('Inventario')).toBe('/accounting/inventory?course=course-node-api');
+    expect(hrefOf('Inventario')).toBe('/accounting?course=course-node-api');
+    expect(hrefOf('Equipamiento')).toBe('/accounting/inventory?course=course-node-api');
   });
 
   it('names the nav and its sections in the language the student picked', () => {
@@ -62,6 +62,6 @@ describe('EconomyNavComponent', () => {
     fixture.detectChanges();
 
     expect(host.querySelector('nav')?.getAttribute('aria-label')).toBe('Economy sections');
-    expect(links().map(link => link.textContent?.trim())).toEqual(['Wallet', 'Inventory']);
+    expect(links().map(link => link.textContent?.trim())).toEqual(['Inventory', 'Equipment']);
   });
 });

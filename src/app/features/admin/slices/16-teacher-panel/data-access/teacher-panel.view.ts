@@ -15,7 +15,12 @@ import {
   CohortStatus,
   MyCohortSummary,
 } from '../../../../courses/data-access/course-cohort.models';
-import { RiskLevel, StudentActivitySummary } from '../../../data-access/reports.models';
+import {
+  LivesConfig,
+  LivesConfigSource,
+  RiskLevel,
+  StudentActivitySummary,
+} from '../../../data-access/reports.models';
 import { RISK_LEVEL_LABELS } from '../../../data-access/risk-labels';
 
 import {
@@ -147,7 +152,6 @@ export function countedText(count: number, singular: string, plural: string): st
   return `${count} ${count === 1 ? singular : plural}`;
 }
 
-/** One student of the table, with everything the screen prints already worked out. */
 /** Visual state of one heart icon representing a student's lives pool. */
 export interface HeartLifeView {
   filled: boolean;
@@ -160,13 +164,73 @@ export function buildHeartLives(lives: number, maxLives: number): HeartLifeView[
   return Array.from({ length: total }, (_, i) => ({ filled: i < active }));
 }
 
+/**
+ * Most hearts drawn in a row. A maximum above it (PAR-12 has no upper bound on this side) is shown
+ * as one heart and the numbers, so a cell never grows into an endless row of icons.
+ */
+export const MAX_DRAWN_HEARTS = 10;
+
+/** How the lives of a student are drawn: the hearts, and what does not fit in them. */
+export interface LivesHeartsView {
+  current: number;
+  max: number;
+  /** One per life of the maximum, the first `min(current, max)` filled. Empty when compact. */
+  hearts: HeartLifeView[];
+  /** Lives above the maximum (kept when PAR-12 was lowered); 0 when there are none. */
+  extra: number;
+  /** True when the maximum is too large to draw: one heart and the numbers instead. */
+  compact: boolean;
+}
+
+/**
+ * The hearts of `current` lives out of `max`: `current` filled and the rest empty. Lives above the
+ * maximum are never cut: the maximum is drawn full and the rest is counted apart, as `extra`.
+ */
+export function livesHeartsView(current: number, max: number): LivesHeartsView {
+  const lives = Math.max(0, current);
+  const pool = Math.max(1, max);
+  const compact = pool > MAX_DRAWN_HEARTS;
+  return {
+    current: lives,
+    max: pool,
+    hearts: compact ? [] : buildHeartLives(lives, pool),
+    extra: Math.max(0, lives - pool),
+    compact,
+  };
+}
+
+/** Notes that say where the maximum of lives comes from when the cohort has no PAR-12 of its own. */
+const LIVES_SOURCE_NOTES: Readonly<Partial<Record<LivesConfigSource, string>>> = {
+  GLOBAL: 'admin.teacherPanel.lives.sourceGlobal',
+  FACTORY_DEFAULT: 'admin.teacherPanel.lives.sourceFactoryDefault',
+};
+
+/**
+ * i18n key of the note that says the hearts follow a maximum that is not the cohort's own (the
+ * global PAR-12, or the factory default). Null for the cohort's own configuration or none at all.
+ */
+export function livesSourceNoteKey(source: LivesConfigSource | null | undefined): string | null {
+  return (source ? LIVES_SOURCE_NOTES[source] : undefined) ?? null;
+}
+
+/** A count of lives the panel can draw: a whole number, 0 or more. */
+const asLives = (value: number | null | undefined): number | null =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null;
+
+/** A maximum of lives the panel can draw: a whole number, 1 or more. */
+const asMaxLives = (value: number | null | undefined): number | null => {
+  const lives = asLives(value);
+  return lives !== null && lives > 0 ? lives : null;
+};
+
+/** One student of the table, with everything the screen prints already worked out. */
 export interface StudentRowView {
   studentId: string;
   /** Name of the account, or a notice that the account is unknown. */
   name: string;
-  /** Email of the account; for an unknown account, the id, so the student can still be found. */
+  /** Email of the account; empty when it is unknown or private. The student id is never shown. */
   email: string;
-  /** False when the users directory does not know the account: the id is then all there is. */
+  /** False when the users directory does not know the account. */
   hasAccount: boolean;
   legajo: string;
   /** Risk in words only, e.g. "Riesgo alto"; the semaphore emoji is never part of it. */
@@ -194,9 +258,15 @@ export interface StudentRowView {
   level: number | null;
   currentXp: number | null;
   levelXp: number | null;
+  /**
+   * Lives the student has now (T08), or null without a balance. Hearts are drawn only when both
+   * this and `maxLives` are known; otherwise the panel keeps showing the times they ran out.
+   */
   lives: number | null;
+  /** Effective PAR-12 maximum of the cohort, or null when the panel did not report it. */
   maxLives: number | null;
-  livesHearts: HeartLifeView[];
+  /** Where `maxLives` was resolved from; null when it did not come from the cohort config. */
+  livesSource: LivesConfigSource | null;
   coins: number | null;
   actions: StudentActionItem[];
 }
@@ -204,7 +274,8 @@ export interface StudentRowView {
 /**
  * Rows of the student table, in the order given. The panel carries ids and no names, so each row
  * takes its name, email and legajo from the users directory; a student the directory does not know
- * keeps its id where the email goes, so the teacher can still tell who it is.
+ * reads as a student without account data, with no email and no legajo. Its id is an internal code
+ * that tells a teacher nothing, so it is never shown.
  *
  * @param students students as the panel lists them
  * @param identities users directory indexed by account id; empty when it could not be read
@@ -307,20 +378,31 @@ export function buildStudentActions(
   return actions;
 }
 
+/**
+ * @param livesConfig effective PAR-12 of the cohort, as the panel reports it (HU24); without it no
+ *   hearts are drawn and the panel keeps showing the times the lives ran out
+ */
 export function toStudentRows(
   students: readonly StudentActivitySummary[],
   identities: ReadonlyMap<string, StudentIdentity>,
   i18n?: I18nPort,
+  livesConfig?: LivesConfig | null,
 ): StudentRowView[] {
+  const configMaxLives = asMaxLives(livesConfig?.maxLives);
   return students.map(student => {
     const identity = identities.get(student.studentId);
     const name = identity?.name ?? '';
     const factorList = describeRiskFactors(student.riskFactors);
     // Gamification fields: only use verified contract values provided by the backend.
     // Never fabricate arbitrary balances or fallback curves when omitted by the backend.
-    const lives = student.lives ?? null;
-    const maxLives = student.maxLives ?? null;
-    const livesHearts = lives !== null && maxLives !== null ? buildHeartLives(lives, maxLives) : [];
+    // Lives: the balance of T08 and the maximum of the cohort PAR-12 (HU24); the older per-student
+    // fields only stand in when the new ones are missing.
+    // A null balance is T08 saying it has none: only an absent field falls back to the older one.
+    const lives = asLives(
+      student.currentLives !== undefined ? student.currentLives : student.lives,
+    );
+    const maxLives = configMaxLives ?? asMaxLives(student.maxLives);
+    const livesSource = configMaxLives !== null ? (livesConfig?.source ?? null) : null;
 
     const level: number | null = student.level ?? null;
     const currentXp: number | null = student.currentXp ?? null;
@@ -346,7 +428,7 @@ export function toStudentRows(
     return {
       studentId: student.studentId,
       name: name === '' ? UNKNOWN_STUDENT_NAME : name,
-      email: identity?.email ?? student.studentId,
+      email: identity?.email ?? '',
       hasAccount: identity !== undefined,
       legajo: identity?.legajo ?? NO_LEGAJO_LABEL,
       riskWords: riskWords(student.riskLevel),
@@ -371,7 +453,7 @@ export function toStudentRows(
       levelXp,
       lives,
       maxLives,
-      livesHearts,
+      livesSource,
       coins,
       actions,
     };
@@ -494,7 +576,7 @@ export function toTableRows(rows: readonly StudentRowView[]): GenericTableRow[] 
     return {
       id: row.studentId,
       legajo: row.legajo,
-      student: `${row.name} · ${row.email}`,
+      student: row.email ? `${row.name} · ${row.email}` : row.name,
       challenges: `${row.passed}/${row.attempts} · ${row.passedText} · ${row.failedText}`,
       status: row.riskWords,
       gamification: gamificationSegments.length > 0 ? gamificationSegments.join(' · ') : '—',

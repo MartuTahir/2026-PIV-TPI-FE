@@ -14,8 +14,24 @@ export type NodeStatus = 'locked' | 'enabled' | 'completed' | 'failed';
 export type NodeType =
   'theory' | 'theoretical-challenge' | 'practical-challenge' | 'boss' | 'milestone';
 
+/** Runtime values of {@link NodeType}, for validating untrusted data. */
+export const NODE_TYPES = [
+  'theory',
+  'theoretical-challenge',
+  'practical-challenge',
+  'boss',
+  'milestone',
+] as const satisfies readonly NodeType[];
+
 // Lives policy of a challenge node (mirror of the backend's LivesPolicy, T-15.4).
 export type LivesPolicy = 'STANDARD' | 'RECOVERY' | 'LLM';
+
+/** Runtime values of {@link LivesPolicy}, for validating untrusted data. */
+export const LIVES_POLICIES = [
+  'STANDARD',
+  'RECOVERY',
+  'LLM',
+] as const satisfies readonly LivesPolicy[];
 
 // Closed catalog of icons a challenge can show (HU-43, P-15): same keys as GENERIC_ICONS
 // (ui/badge-icons/generic-icons.ts) — kept as plain strings here so this data-access layer
@@ -30,6 +46,18 @@ export type IconKey =
   | 'generic_key'
   | 'generic_skull';
 
+/** Runtime values of {@link IconKey}, for validating untrusted data. */
+export const ICON_KEYS = [
+  'generic_star',
+  'generic_gem',
+  'generic_sword',
+  'generic_book',
+  'generic_lightning',
+  'generic_medal',
+  'generic_key',
+  'generic_skull',
+] as const satisfies readonly IconKey[];
+
 // Type of external resource the teacher uploads for a 'theory' node — the project has no
 // file-upload backend, so the "content" is always a link (YouTube,
 // Google Drive, OneDrive, etc.), never a file of its own.
@@ -37,6 +65,12 @@ export type ResourceTheoryType = 'pdf' | 'video' | 'ppt';
 
 // PAR-01: base XP by difficulty (100 / 250 / 500). Mirror of the backend's Difficulty.
 export type Difficulty = 'BASIC' | 'MEDIUM' | 'ADVANCED';
+/** Runtime values of {@link Difficulty}, for validating untrusted data. */
+export const DIFFICULTIES = [
+  'BASIC',
+  'MEDIUM',
+  'ADVANCED',
+] as const satisfies readonly Difficulty[];
 // Single source of truth for XP by difficulty — used both by the editor (to show the
 // teacher how much the challenge will be worth) and by the student's map (to actually award it).
 export const XP_BY_DIFFICULTY: Record<Difficulty, number> = {
@@ -273,6 +307,14 @@ export interface Section {
   // The same rule as a tree, only when it says more than mode + units: a minimum XP (HU-58).
   // Absent for no rule or a flat one, which is read from the two fields above.
   rule?: RuleGroup;
+  // Subsections of the unit (HU-58), nested as the backend sends them; one level, so a
+  // subsection has none. Absent when the unit has no subsections.
+  subsections?: Section[];
+}
+
+/** The units and, after each one, its subsections (HU-58): every section that can hold nodes. */
+export function withSubsections(sections: readonly Section[]): Section[] {
+  return sections.flatMap(section => [section, ...(section.subsections ?? [])]);
 }
 
 export interface Roadmap {

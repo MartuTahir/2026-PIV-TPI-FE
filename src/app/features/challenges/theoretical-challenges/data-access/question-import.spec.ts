@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+import { ApiError } from '../../../../core/models/problem-details.model';
 
 import { DraftQuestion, DraftView } from './question-generator.models';
 import {
@@ -161,7 +162,7 @@ describe('summarizeImport and importFailureReason (HU87 CA4)', () => {
     });
   });
 
-  it('shows why the bank rejected a question', () => {
+  it('answers with generic copy when the 400 rejection code is not cataloged (UUID-015)', () => {
     expect(
       importFailureReason(
         new HttpErrorResponse({
@@ -169,11 +170,38 @@ describe('summarizeImport and importFailureReason (HU87 CA4)', () => {
           error: { message: 'statement: item.statement.too_long' },
         }),
       ),
-    ).toBe('El banco la rechazó: statement: item.statement.too_long');
+    ).toBe(
+      'El banco rechazó la pregunta y no pudimos identificar el motivo. Revisá su contenido e intentá de nuevo.',
+    );
   });
 
   const rejection = (status: number, message?: string): HttpErrorResponse =>
     new HttpErrorResponse({ status, error: message === undefined ? null : { message } });
+
+  it('HU92 - reads the rejection behind authInterceptor, which wraps the bank problem+json', () => {
+    const bankProblem = (status: number, message: string): ApiError =>
+      new ApiError(
+        {
+          type: 'about:blank',
+          title: 'Error',
+          detail: message,
+          instance: '/api/theoretical-challenge/items',
+          requestId: '',
+          status,
+          message,
+        } as never,
+        null,
+      );
+
+    expect(importFailureReason(bankProblem(403, 'cohortId: item.course.not_teacher'))).toBe(
+      'Para importar tenés que ser docente de este curso con permiso de escritura.',
+    );
+    expect(
+      importFailureReason(
+        bankProblem(400, 'criterion.answers: item.criterion.short_answer.answers_min_size'),
+      ),
+    ).toBe('El banco la rechazó: Debe ingresar al menos una respuesta válida');
+  });
 
   it('HU111 - a 403 says that importing needs a teacher of the course with write access', () => {
     expect(importFailureReason(rejection(403, 'cohortId: item.course.not_teacher'))).toBe(

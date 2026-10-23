@@ -31,6 +31,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
 
@@ -40,7 +41,7 @@ import {
   UpdateParameterPayload,
 } from '../../../02-parameter-mutation/data-access/parameter-mutation.models';
 import { ParameterMutationService } from '../../../02-parameter-mutation/data-access/parameter-mutation.service';
-import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
+import { ExportService } from '../../../../../../core/services/export.service';
 import { ParameterEditModalComponent } from '../../../02-parameter-mutation/ui/parameter-edit-modal/parameter-edit-modal.component';
 import {
   EXTERNAL_PARAMETERS,
@@ -54,6 +55,7 @@ import {
 } from '../../data-access/parameter-export';
 import { ParametersService } from '../../data-access/parameters.service';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
+import { userErrorMessage } from '../../../../utils/user-error-message.util';
 import { ParameterHistoryService } from '../../../04-parameter-history/data-access/parameter-history.service';
 import {
   historyAuthorIds,
@@ -63,6 +65,7 @@ import { ParameterHistoryPanelComponent } from '../../../04-parameter-history/ui
 import { ParameterCreateDrawerComponent } from '../../ui/parameter-create-drawer/parameter-create-drawer.component';
 import { ParameterValueComponent } from '../../ui/parameter-value/parameter-value.component';
 import { ParameterDefinitionRequest } from '../../data-access/parameter-definition-creation.models';
+import { PARAMETER_CATALOG_HELP_TOPICS } from '../../help-topics';
 
 /** Rows per page of the catalog table. */
 const PAGE_SIZE = 10;
@@ -92,6 +95,7 @@ const COLUMNS: GenericTableColumn[] = [
     GenericTable,
     GenericTableCell,
     GenericTitle,
+    HelpHintComponent,
     ParameterCreateDrawerComponent,
     ParameterEditModalComponent,
     ParameterHistoryPanelComponent,
@@ -116,6 +120,9 @@ export class ParameterCatalogPageComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
+
+  /** Help beside the page heading (HC-05). */
+  protected readonly help = PARAMETER_CATALOG_HELP_TOPICS;
 
   readonly parametersResource = this.parametersService.parametersResource();
 
@@ -195,24 +202,29 @@ export class ParameterCatalogPageComponent {
     this.userLookup.request(historyAuthorIds(this.historyEntries()));
   });
   /** Newest version first with its author; the first one is the value in force. */
-  readonly historyVersions = computed(() =>
-    withHistoryAuthors(this.historyEntries(), {
-      users: this.userLookup.users(),
-      unknown: this.userLookup.unknown(),
-      failed: this.userLookup.failed(),
-    }),
-  );
+  readonly historyVersions = computed(() => {
+    this.i18n.lang();
+    return withHistoryAuthors(
+      this.historyEntries(),
+      {
+        users: this.userLookup.users(),
+        unknown: this.userLookup.unknown(),
+        failed: this.userLookup.failed(),
+      },
+      {
+        loading: this.i18n.t('admin.backoffice.parameters.history.authorLoading'),
+        unknown: this.i18n.t('admin.backoffice.parameters.history.authorUnknown'),
+      },
+    );
+  });
   readonly historyError = computed(() => {
     // t() translates once: reading the language makes the fallback follow a language switch.
     this.i18n.lang();
-    const error = this.historyResource.error();
-    if (!error) {
+    if (!this.historyResource.error()) {
       return null;
     }
-    const body = error instanceof HttpErrorResponse ? (error.error as { message?: unknown }) : null;
-    return typeof body?.message === 'string' && body.message
-      ? body.message
-      : this.i18n.t('admin.backoffice.parameters.history.loadError');
+    // Never the backend message: it is written for developers and can carry ids.
+    return this.i18n.t('admin.backoffice.parameters.history.loadError');
   });
 
   /** Key of the parameter open in a drawer, to edit or to read; marks its row in the table. */
@@ -374,11 +386,6 @@ export class ParameterCatalogPageComponent {
               msg = this.i18n.t('admin.backoffice.parameters.create.forbidden');
             } else if (error.status === 409) {
               msg = this.i18n.t('admin.backoffice.parameters.create.conflict');
-            } else {
-              const body = error.error as { message?: unknown } | null;
-              if (typeof body?.message === 'string' && body.message) {
-                msg = body.message;
-              }
             }
           }
           this.createError.set(msg);
@@ -494,16 +501,10 @@ export function matchesQuery(param: GlobalParameter, query: string): boolean {
   );
 }
 
-/** Message for the admin: the backend ErrorApi message when present, a fixed text otherwise. */
+/** Message for the admin: a fixed text per status, never the message the backend sent. */
 function describeError(error: unknown, fallback: string): string {
-  if (error instanceof HttpErrorResponse) {
-    if (error.status === 403) {
-      return 'No tenés permisos para modificar parámetros.';
-    }
-    const body = error.error as { message?: unknown } | null;
-    if (typeof body?.message === 'string' && body.message) {
-      return body.message;
-    }
-  }
-  return fallback;
+  return userErrorMessage(error, fallback, {
+    403: 'No tenés permisos para modificar parámetros.',
+    422: 'El valor ingresado no es válido para este parámetro.',
+  });
 }

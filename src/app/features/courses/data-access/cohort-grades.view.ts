@@ -6,7 +6,6 @@ import {
   CourseGradeMatrixCell,
   CourseGradeStatus,
   GradeCellState,
-  GradeContentType,
   GradebookCell,
   GradebookColumn,
   GradebookFilters,
@@ -24,21 +23,6 @@ const nonBlank = (value: string | null | undefined): string | null => {
 const byOrder = <T extends { sortOrder?: number | null }>(a: T, b: T): number =>
   (a.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? Number.MAX_SAFE_INTEGER);
 
-/** Maps a roadmap node type to Motor's challenge content type when known. */
-export function roadmapNodeContentType(type: string | null | undefined): GradeContentType | null {
-  switch (type?.trim().toUpperCase()) {
-    case 'PRACTICAL_CHALLENGE':
-    case 'PRACTICAL':
-      return 'PRACTICAL';
-    case 'THEORETICAL_CHALLENGE':
-    case 'THEORETICAL':
-    case 'EXAM':
-      return 'THEORETICAL';
-    default:
-      return null;
-  }
-}
-
 /**
  * Challenge columns of a cohort, in roadmap order (section, then node). A challenge placed in
  * several nodes keeps its first position and is mandatory when any of its nodes is.
@@ -51,21 +35,19 @@ export function gradebookColumns(roadmap: GradebookRoadmapDto | null): Gradebook
       if (!challengeId) {
         continue;
       }
-      const contentType = roadmapNodeContentType(node.type);
       const known = columns.get(challengeId);
       if (known) {
         known.mandatory ||= node.mandatory === true;
-        known.contentType ??= contentType;
         continue;
       }
       columns.set(challengeId, {
         challengeId,
-        title: nonBlank(node.name) ?? challengeId,
+        // Never the id: a nameless node is named "untitled challenge" by gradedColumns.
+        title: nonBlank(node.name) ?? '',
         sectionId: section.id,
         sectionName: section.name?.trim() ?? '',
         mandatory: node.mandatory === true,
         approvalThreshold: null,
-        ...(contentType ? { contentType } : {}),
       });
     }
   }
@@ -74,11 +56,12 @@ export function gradebookColumns(roadmap: GradebookRoadmapDto | null): Gradebook
 
 /**
  * Columns Motor can grade. Motor drops drafts and challenges it cannot show, so a roadmap
- * node pointing to one of those is not a column; Motor's title, content type and threshold win.
+ * node pointing to one of those is not a column; Motor's title and threshold win.
  */
 export function gradedColumns(
   columns: GradebookColumn[],
   matrix: CourseGradeMatrix | null,
+  untitled: string,
 ): GradebookColumn[] {
   if (!matrix) {
     return [];
@@ -88,12 +71,10 @@ export function gradedColumns(
     .filter(column => graded.has(column.challengeId))
     .map(column => {
       const challenge = graded.get(column.challengeId);
-      const contentType = challenge?.contentType ?? column.contentType ?? null;
       return {
         ...column,
-        title: nonBlank(challenge?.title) ?? column.title,
+        title: nonBlank(challenge?.title) ?? nonBlank(column.title) ?? untitled,
         approvalThreshold: challenge?.approvalThreshold ?? null,
-        ...(contentType ? { contentType } : {}),
       };
     });
 }

@@ -77,8 +77,16 @@ describe('cohortMembershipGuard', () => {
     expect((result as UrlTree).toString()).toBe(ACCESS_DENIED_PATH);
   });
 
-  it('redirects to access-denied on an unexpected error', async () => {
+  it('lets a server failure through so the cohort explains it, instead of denying access', async () => {
     membershipService.nextResponse = throwError(() => new HttpErrorResponse({ status: 500 }));
+
+    const result = await runGuard({ cohortId: 'cohort-1' });
+
+    expect(result).toBe(true);
+  });
+
+  it('redirects to access-denied when the cohort does not exist', async () => {
+    membershipService.nextResponse = throwError(() => new HttpErrorResponse({ status: 404 }));
 
     const result = await runGuard({ cohortId: 'cohort-1' });
 

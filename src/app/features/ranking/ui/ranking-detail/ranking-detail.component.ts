@@ -10,6 +10,7 @@ import {
   GenericBadgeShowcase,
   GenericButton,
   GenericEmptyState,
+  GenericProgress,
   GenericStat,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -63,6 +64,7 @@ function isIdentified(f: DetailRow): f is RankingRow {
     GenericBadgeShowcase,
     GenericButton,
     GenericEmptyState,
+    GenericProgress,
     GenericStat,
     GenericAvatar,
     GenericTitle,
@@ -86,6 +88,20 @@ export class RankingDetailComponent {
    * lives are then shown alone, never against a made-up maximum.
    */
   readonly maxLives = input<number | null>(null);
+
+  /** Coins of the student (RF-RNK-07), from their account; null shows a dash (anonymous rows). */
+  readonly coins = input<number | null>(null);
+
+  /**
+   * Lives and the course maximum (PAR-12), drawn as hearts like the course card. Null while either
+   * is unknown: then the number alone, never hearts out of a made-up maximum.
+   */
+  protected readonly livesKnown = computed<{ lives: number; max: number } | null>(() => {
+    const lives = this.row().lives;
+    const max = this.maxLives();
+    if (lives === null || lives === undefined || max === null) return null;
+    return { lives, max: Math.max(max, lives) };
+  });
 
   /** Distance to the position above, measured by the page over the whole list. */
   readonly gap = input<PositionGap | null>(null);
@@ -154,9 +170,8 @@ export class RankingDetailComponent {
     if (!courseId || !f || !this.canSeeBadges()) {
       return null;
     }
-    // Own row: the session id (the fixture id may differ). Staff: the id of the row they opened.
-    const studentId = this.isMe() ? (this.auth.currentUser()?.id ?? f.studentId) : f.studentId;
-    return { courseId, studentId };
+    // `isMe` already matched the row with the session, so its id serves for both own and staff.
+    return { courseId, studentId: f.studentId };
   });
 
   protected readonly reloadCount = signal(0);
@@ -280,8 +295,10 @@ export class RankingDetailComponent {
     return f ? promotionChecklist(f, this.total()) : null;
   });
 
-  protected toneOf(state: CheckState): 'success' | 'gold' | 'neutral' {
-    return state === 'ok' ? 'success' : state === 'pending' ? 'gold' : 'neutral';
+  protected toneOf(state: CheckState): 'success' | 'gold' | 'danger' | 'neutral' {
+    if (state === 'ok') return 'success';
+    if (state === 'pending') return 'gold';
+    return state === 'failed' ? 'danger' : 'neutral';
   }
 
   protected stateLabel(state: CheckState): string {

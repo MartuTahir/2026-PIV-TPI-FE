@@ -40,6 +40,7 @@ import type {
   MovementResourceFilter,
   WalletMovement,
 } from '../../data-access/accounting-movements';
+import type { MovementItem } from '../../data-access/movement-item';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
@@ -62,8 +63,8 @@ interface DayView extends MovementDayGroup {
 /**
  * Wallet movements of one course: filters (name, resource, period or a from/to range), the totals
  * of the whole period and the filtered movements grouped by day, one numbered page at a time. Each
- * movement opens a detail with its full date and time, its amount and whether it was reverted
- * (its title already names its kind and origin); no id is ever shown. The resource, period and range
+ * movement opens a detail with its full date and time, its amount, whether it was reverted and,
+ * for a purchase, the item bought (its title already names its kind and origin); no id is ever shown. The resource, period and range
  * are models so the page can drive them (shortcuts of the stats strip, fetch window).
  */
 @Component({
@@ -106,8 +107,14 @@ export class WalletMovementsComponent {
   /** Last day of the custom range (`yyyy-mm-dd`), included. */
   readonly rangeTo = model('');
 
+  /** Item the open purchase bought; null while it loads or when it could not be read. */
+  readonly openItem = input<MovementItem | null>(null);
+  readonly openItemLoading = input(false);
+
   /** Emitted when "Reintentar" of the error state is pressed. */
   readonly retry = output<void>();
+  /** Emitted with the movement whose detail the student opens, or null when they close it. */
+  readonly opened = output<WalletMovement | null>();
 
   /** Definition of the movements, in the help button beside the title. */
   protected readonly help = ACCOUNTING_HELP_TOPICS;
@@ -213,7 +220,9 @@ export class WalletMovementsComponent {
   }
 
   protected toggle(movement: WalletMovement): void {
-    this.openId.set(this.openId() === movement.id ? null : movement.id);
+    const open = this.openId() === movement.id ? null : movement;
+    this.openId.set(open?.id ?? null);
+    this.opened.emit(open);
   }
 
   protected format(value: number): string {

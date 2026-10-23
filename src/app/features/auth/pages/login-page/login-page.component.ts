@@ -71,9 +71,8 @@ export class LoginPageComponent {
   });
 
   protected readonly loading = signal(false);
-  /** i18n key of the error to show, or `detail` to show the backend's own message. */
+  /** i18n key of the error to show. */
   protected readonly errorKey = signal<string | null>(null);
-  protected readonly errorDetail = signal('');
   protected readonly retryAfter = signal<number | null>(null);
   private readonly queryParams = toSignal(this.route.queryParamMap);
   protected readonly banner = computed(() => {
@@ -165,8 +164,7 @@ export class LoginPageComponent {
               this.errorKey.set('auth.login.errors.validation');
               break;
             default:
-              this.errorDetail.set(error.message);
-              this.errorKey.set('detail');
+              this.errorKey.set('auth.login.errors.generic');
           }
         },
       });

@@ -1,5 +1,6 @@
 <app-statement-view
   class="sign-statement"
+  data-integrity-statement
   [prefix]="view().index + 1 + '. '"
   [statement]="view().statement"
 />
@@ -77,5 +78,18 @@
         }
       }
     </p>
+    @if (content.choices?.length) {
+      <ul class="sign-choices">
+        @for (entry of content.choices; track $index) {
+          <li [class.near]="entry.near" [class.chosen]="entry.chosen">
+            <span class="sign-letter">{{ entry.letter }}</span>
+            {{ entry.label }}
+            @if (entry.chosen) {
+              <span class="sign-mark">{{ 'arcadeWalkway.yourChoice' | t }}</span>
+            }
+          </li>
+        }
+      </ul>
+    }
   }
 }

@@ -16,6 +16,7 @@ import { NotificationTrigger } from '../../data-access/notification-trigger.mode
 import { NotificationTriggerService } from '../../data-access/notification-trigger.service';
 import { TriggerFormModalComponent } from '../../ui/trigger-form-modal/trigger-form-modal.component';
 import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/trigger-status-dialog.component';
+import { userErrorMessage } from '../../utils/user-error-message.util';
 
 /**
  * ADMIN page component for managing the Notification Trigger Catalog.
@@ -119,12 +120,15 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
             @let trigger = triggerOf(row);
             <div class="trigger-info-cell">
               <span class="trigger-name">{{ trigger.triggerName }}</span>
-              <code class="trigger-id">{{ trigger.triggerId }}</code>
             </div>
           </ng-template>
 
           <ng-template genericTableCell="templateId" let-row>
-            <code class="template-id">{{ triggerOf(row).templateId }}</code>
+            @if (triggerOf(row).templateId) {
+              <span class="template-state">Asignada</span>
+            } @else {
+              <span class="template-state">Sin plantilla</span>
+            }
           </ng-template>
 
           <ng-template genericTableCell="type" let-row>
@@ -268,17 +272,6 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
       .trigger-name {
         font-weight: 600;
         color: var(--tpi-text, #111827);
-      }
-
-      .trigger-id,
-      .template-id {
-        font-family: monospace;
-        font-size: 0.75rem;
-        background: var(--tpi-bg-subtle, #f3f4f6);
-        padding: 0.125rem 0.375rem;
-        border-radius: 0.25rem;
-        color: var(--tpi-text-secondary, #374151);
-        width: fit-content;
       }
 
       .channel-label {
@@ -456,15 +449,12 @@ export class TriggerCatalogPageComponent {
         },
         error: (err: unknown) => {
           this.statusDialogTrigger.set(null);
-          const errorPayload = err as
-            { error?: { code?: string; message?: string }; message?: string } | undefined;
+          const errorPayload = err as { error?: { code?: string } } | undefined;
           const serverCode = errorPayload?.error?.code;
           const msg =
             serverCode === 'SYSTEM_TRIGGER_CANNOT_BE_DISABLED'
               ? 'El disparador es obligatorio para el sistema y no puede ser desactivado.'
-              : (errorPayload?.error?.message ??
-                errorPayload?.message ??
-                'Ocurrió un error al cambiar el estado del disparador.');
+              : userErrorMessage(err, 'Ocurrió un error al cambiar el estado del disparador.');
           this.operationError.set(msg);
           this.triggerService.reload();
           this.restoreActiveElement();

@@ -1,7 +1,7 @@
 import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
-import { ApiError, hasAgreedMessage } from '../../../core/models/problem-details.model';
+import { ApiError, ERROR_MESSAGES } from '../../../core/models/problem-details.model';
 
 /** Fixed engine placeholders: they hide the real cause, so they never reach the user. */
 const GENERIC_DETAILS = new Set([
@@ -16,14 +16,23 @@ export function isGenericProblemDetail(detail: string): boolean {
 }
 
 /**
- * Message to show inline for a failed challenge request.
+ * Message to show inline for a failed challenge request (UUID-011).
  *
- * Only the agreed, translated copy of a known error type (`errors.byType.<slug>`) reaches the
- * user. Engine placeholders, raw backend details and failures that never reached the
- * interceptor are never shown, so the caller's localized `fallback` stands in for them.
+ * The HTTP interceptor replaces problem responses with `ApiError`, so its
+ * slug-based message wins, unless it stands in for a backend text that was left
+ * out (then the fallback is used); a raw response body is still read for failures
+ * that never reached the interceptor.
  */
 export function challengeErrorMessage(error: unknown, fallback: string): string {
-  return error instanceof ApiError && hasAgreedMessage(error.slug) ? error.message : fallback;
+  if (
+    error instanceof ApiError &&
+    !error.hidesServerDetail &&
+    error.message &&
+    !GENERIC_DETAILS.has(error.message)
+  ) {
+    return error.message;
+  }
+  return fallback;
 }
 
 /**

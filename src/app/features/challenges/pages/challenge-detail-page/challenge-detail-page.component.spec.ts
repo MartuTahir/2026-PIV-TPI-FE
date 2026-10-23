@@ -890,8 +890,9 @@ describe('ChallengeDetailPageComponent', () => {
       await fixture.whenStable();
 
       const root = fixture.nativeElement as HTMLElement;
+      // UUID-011: the raw PATCH detail is not rendered; the localized publish copy is.
       expect(root.querySelector('[role="alert"]')?.textContent).toContain(
-        'No pudimos publicar el desafío. Revisá los datos o volvé a intentar.',
+        'Ocurrió un error al intentar publicar el desafío.',
       );
       expect(component.resolvedChallenge()?.status).toBe('DRAFT');
       expect(component.canPublish()).toBe(true);

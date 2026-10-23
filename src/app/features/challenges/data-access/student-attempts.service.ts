@@ -150,7 +150,7 @@ export class StudentAttemptsService {
    * is deliberately surfaced as-is instead of falling back to the user's
    * cohorts, so the view can show its empty state. Names are enriched on a
    * best-effort basis from the user's cohorts: when Courses is unavailable the
-   * assignments survive with a shortened UUID label. Roadmap failures remain
+   * assignments survive without a courseName so the view falls back cleanly. Roadmap failures remain
    * errors so the view never mistakes an outage for an unassigned challenge.
    */
   getChallengeAssignedCourses(challengeId: string): Observable<ChallengeCourseAssignment[]> {
@@ -177,22 +177,18 @@ export class StudentAttemptsService {
           map(cohorts => {
             const nameMap = new Map<string, string>();
             for (const cohort of cohorts) {
-              nameMap.set(cohort.id, cohort.courseBaseName || cohort.id.slice(0, 8));
+              const baseName = cohort.courseBaseName?.trim();
+              if (baseName) {
+                nameMap.set(cohort.id, baseName);
+              }
             }
-            return parsed.map(assignment => ({
-              ...assignment,
-              courseName: nameMap.get(assignment.courseId) ?? assignment.courseId.slice(0, 8),
-            }));
+            return parsed.map(assignment => {
+              const courseName = nameMap.get(assignment.courseId);
+              return courseName ? { ...assignment, courseName } : assignment;
+            });
           }),
-          // Courses unavailable: keep the assignments with a shortened UUID label.
-          catchError(() =>
-            of<ChallengeCourseAssignment[]>(
-              parsed.map(assignment => ({
-                ...assignment,
-                courseName: assignment.courseId.slice(0, 8),
-              })),
-            ),
-          ),
+          // Courses unavailable: keep the assignments without courseName so the view falls back cleanly.
+          catchError(() => of<ChallengeCourseAssignment[]>(parsed)),
         );
       }),
     );

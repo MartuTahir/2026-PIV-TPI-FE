@@ -1,8 +1,9 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 import { API } from '../../../../../core/config/api.config';
 import {
@@ -26,7 +27,8 @@ function toWireBody(body: AdminTermsVersionRequest): Record<string, unknown> {
     sections: body.sections,
     change_summary: body.changeSummary,
   };
-  if (body.versionCode !== undefined) {
+  // A draft has no code until it is scheduled: the backend wants the field absent, not `""`.
+  if (body.versionCode?.trim()) {
     wire['version_code'] = body.versionCode;
   }
   return wire;
@@ -91,24 +93,38 @@ export class AdminTermsService {
     );
   }
 
-  /** `200 OK` with no response body. */
+  /** `200 OK` with no response body. The page shows the failure, so no global toast. */
   schedule(id: string, body: ScheduleTermsVersionRequest): Observable<void> {
     return this.http.post<void, ScheduleTermsVersionRequest>(
       API.adminTermsVersionSchedule(id),
       body,
+      { context: quietContext() },
     );
   }
 
-  /** `200 OK` with no response body. */
+  /** `200 OK` with no response body. The page shows the failure, so no global toast. */
   cancel(id: string): Observable<void> {
-    return this.http.post<void, Record<string, never>>(API.adminTermsVersionCancel(id), {});
+    return this.http.post<void, Record<string, never>>(
+      API.adminTermsVersionCancel(id),
+      {},
+      { context: quietContext() },
+    );
   }
 
+  /** The page shows the failure, so no global toast. */
   deleteDraft(id: string): Observable<void> {
-    return this.http.delete<void>(API.adminTermsVersion(id));
+    return this.http.delete<void>(API.adminTermsVersion(id), { context: quietContext() });
   }
 
   updateSettings(body: Partial<LegalSettings>): Observable<LegalSettings> {
     return this.http.patch<LegalSettings, Partial<LegalSettings>>(API.adminLegalSettings, body);
   }
+}
+
+/**
+ * Context of a mutation whose failure the page explains inline. A new one per request, because
+ * the interceptor writes its retry mark into the context it receives.
+ */
+function quietContext(): HttpContext {
+  return new HttpContext().set(SKIP_ERROR_TOAST, true);
 }

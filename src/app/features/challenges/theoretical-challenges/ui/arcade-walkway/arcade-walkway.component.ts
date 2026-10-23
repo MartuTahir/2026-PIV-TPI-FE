@@ -109,6 +109,7 @@ import {
   ArcadeQuestionSignComponent,
   ArcadeQuestionSignView,
 } from './arcade-question-sign.component';
+import { IntegrityCaptureDirective } from '../integrity-capture.directive';
 import { ArcadeActorComponent } from './arcade-actor.component';
 import { ArcadeHudComponent } from './arcade-hud.component';
 import { gapColor } from './gap-colors';
@@ -117,12 +118,16 @@ import { ArcadeSentMarkComponent } from './arcade-sent-mark.component';
 import { ArcadeSealView, ArcadeSealsComponent } from './arcade-seals.component';
 import {
   gapOfSpot,
+  HOLE_SPAN,
   maxWalkX,
   nearbyCharacter,
   nearbySpotAt,
   nextWalkTarget,
   npcXAt,
   pendingQuestions,
+  plankSpanOf,
+  spanOfSpot,
+  spotOffsetsOf,
   spotXAt,
   START_X,
   TALK_RANGE,
@@ -277,7 +282,7 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
  * on the floor as crates, to carry each one to the pedestal of its right
  * element. A short answer, a numeric one and an open answer put a typewriter, a
  * calculator and a lectern on the walkway: using one opens it in front of the scene,
- * with the question on top. A text with blanks (`CLOZE`, up to four) lays the spots of each
+ * with the question on top. A text with blanks (`CLOZE`) lays the spots of each
  * blank in a row, one after the other, and each spot answers its own blank: the question
  * closes when every blank has its answer.
  * The question shows on a sign while the player is near.
@@ -301,6 +306,7 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
     ArcadeChoiceDoorComponent,
     ArcadeDeskComponent,
     ArcadeQuestionSignComponent,
+    IntegrityCaptureDirective,
     ArcadeActorComponent,
     ArcadeHudComponent,
     ArcadePromptComponent,
@@ -646,12 +652,27 @@ export class ArcadeWalkwayComponent {
   /** The fixed positions of the walkway: the characters, the door and the spots. */
   private readonly layout = computed<WalkLayout>(() => {
     const spotCounts = this.stations().map(station => station?.spots.length ?? 0);
+    // A hole takes the room of a whole bridge, so the planks of the next gap lie past its end.
+    const spotOffsets = this.stations().map(station =>
+      spotOffsetsOf(
+        (station?.spots ?? []).map(spot =>
+          spot.kind === 'plank'
+            ? plankSpanOf(spot.label, this.spotGap(), this.viewportHeight() / 100)
+            : spanOfSpot(spot),
+        ),
+        this.spotGap(),
+      ),
+    );
     return {
-      slots: walkwaySlots(this.spacing(), this.spotGap(), spotCounts),
+      slots: walkwaySlots(this.spacing(), this.spotGap(), spotCounts, spotOffsets),
       spotGap: this.spotGap(),
       spotCounts,
+      spotOffsets,
     };
   });
+
+  /** How wide the stretch of bridge of a hole is, in px. */
+  readonly bridgeWidth = computed(() => this.spotGap() * HOLE_SPAN);
 
   /** Where the door is: one spacing after the last character (and its spots). */
   readonly doorX = computed(() => this.npcX(this.questions().length));
@@ -818,7 +839,9 @@ export class ArcadeWalkwayComponent {
       (station, i) =>
         station !== null &&
         x >= this.npcX(i) - TALK_RANGE &&
-        x <= this.spotX(i, station.spots.length - 1) + this.spotGap() / 2,
+        x <=
+          this.spotX(i, station.spots.length - 1) +
+            (this.spotGap() * spanOfSpot(station.spots[station.spots.length - 1])) / 2,
     );
   });
 
@@ -924,9 +947,42 @@ export class ArcadeWalkwayComponent {
               : (this.blankText(index, segment.blankIndex, segment.blank) ?? '___'),
           near: segment.blankIndex !== undefined && this.nearBlank(index, segment.blankIndex),
         })),
+        choices: this.blankChoices(index, question, spots),
       },
     };
   });
+
+  /**
+   * The answers the doors of the blank the player stands at give, so each letter says what it
+   * answers. Nothing for a blank that is answered at a machine, or when no blank is near.
+   * @param index the question, from 0
+   * @param question the question
+   * @param spots the spots of its station
+   * @returns the doors of that blank, with their letter and answer
+   */
+  private blankChoices(
+    index: number,
+    question: StudentQuestion,
+    spots: readonly Spot[],
+  ): readonly { letter: string; label: string; near: boolean; chosen: boolean }[] {
+    const near = this.nearbySpot();
+    const gap = near?.question === index ? blankOf(spots[near.spot]) : undefined;
+    if (gap === undefined) {
+      return [];
+    }
+    return spots.flatMap((spot, spotIndex) =>
+      spot.kind === 'door' && spot.gap === gap
+        ? [
+            {
+              letter: spot.letter,
+              label: spot.label,
+              near: this.isNear(index, spotIndex),
+              chosen: this.isChosen(spot, this.answers()[question.itemVersionId]),
+            },
+          ]
+        : [],
+    );
+  }
 
   readonly worldWidth = computed(() => worldWidthFor(this.doorX()));
 
@@ -1891,8 +1947,8 @@ export class ArcadeWalkwayComponent {
     const carried = this.carried();
     if (spot.kind === 'door') {
       return isChosen(spot, response)
-        ? say('doorChosen', { letter: spot.letter })
-        : say('doorEnter', { letter: spot.letter });
+        ? say('doorChosen', { letter: spot.letter, label: spot.label })
+        : say('doorEnter', { letter: spot.letter, label: spot.label });
     }
     if (spot.kind === 'plank') {
       return this.carriesPlank(index, spot.gap, spot.option)

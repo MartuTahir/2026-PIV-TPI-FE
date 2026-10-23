@@ -1,7 +1,9 @@
 import { Injectable, inject } from '@angular/core';
+import { HttpContext } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { MyAttemptsWirePage } from '../../data-access/my-attempts.models';
 
 import { pollEngineClosure } from './engine-closure';
@@ -54,6 +56,18 @@ export class StudentAttemptService {
     return this.httpService.put<DraftSaved, SaveDraftRequest>(attemptEndpoint(attemptId, 'draft'), {
       answers: [...answers],
     });
+  }
+
+  /**
+   * Sends a bounded batch of facts observed while answering an attempt. A lost batch must not
+   * interrupt the student, so its errors never raise the global toast.
+   */
+  sendTelemetry(attemptId: string, events: readonly unknown[]): Observable<{ accepted: number }> {
+    return this.httpService.post<{ accepted: number }, { events: readonly unknown[] }>(
+      attemptEndpoint(attemptId, 'telemetry'),
+      { events },
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+    );
   }
 
   /**

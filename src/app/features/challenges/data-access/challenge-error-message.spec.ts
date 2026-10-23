@@ -1,7 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 
-import { ApiError } from '../../../core/models/problem-details.model';
+import {
+  ApiError,
+  ERROR_MESSAGES,
+  ErrorTypeSlug,
+  ProblemDetails,
+} from '../../../core/models/problem-details.model';
 import {
   challengeErrorMessage,
   challengeErrorReason,
@@ -21,6 +26,19 @@ function apiError(status: number, extensions: Record<string, unknown> = {}): Api
   };
   // Extension members ride along as they do on the wire; ProblemDetails only names the standard ones.
   return new ApiError(problem, null);
+}
+
+/** A problem the interceptor resolved to a slug, so the closed catalog can answer for it. */
+function apiErrorWithSlug(slug: ErrorTypeSlug, detail: string): ApiError {
+  const problem: ProblemDetails = {
+    type: `https://tpi.utn.frc/errors/${slug}`,
+    title: 'Backend title',
+    status: 404,
+    detail,
+    instance: '/api/engine-challenge/challenges/c1',
+    requestId: 'request-1',
+  };
+  return new ApiError(problem, slug);
 }
 
 describe('challengeErrorStatus', () => {
@@ -64,22 +82,29 @@ describe('challengeErrorMessage', () => {
     expect(challengeErrorMessage(apiError(409), 'fallback')).toBe('fallback');
   });
 
-  it('shows the agreed message of a known error type', () => {
-    const error = new ApiError(
-      { ...apiError(503).problem, type: 'https://tpi.utn.frc/errors/service-unavailable' },
-      'service-unavailable',
-    );
-    expect(challengeErrorMessage(error, 'fallback')).toBe(error.message);
+  it('answers with the agreed copy of the catalog for a covered slug (UUID-011)', () => {
+    const error = apiErrorWithSlug('challenge-not-found', 'Challenge c1 does not exist');
+
+    expect(challengeErrorMessage(error, 'fallback')).toBe(ERROR_MESSAGES['challenge-not-found']);
   });
 
-  it('never shows a raw backend detail', () => {
-    const raw = new ApiError({ ...apiError(500).problem, detail: 'NPE at Foo.java:12' }, null);
+  it('lets a field validation detail through: it names the offending field (UUID-011)', () => {
+    const error = apiErrorWithSlug('validation', 'El campo title es obligatorio');
+
+    expect(challengeErrorMessage(error, 'fallback')).toBe('El campo title es obligatorio');
+  });
+
+  it('never renders the message of a raw response body (UUID-011)', () => {
+    const raw = new HttpErrorResponse({
+      status: 500,
+      error: { detail: 'Error al archivar desafío en el servidor.' },
+    });
+    const rawMessage = new HttpErrorResponse({
+      status: 409,
+      error: { message: 'El intento ya se entregó' },
+    });
+
     expect(challengeErrorMessage(raw, 'fallback')).toBe('fallback');
-    expect(
-      challengeErrorMessage(
-        new HttpErrorResponse({ status: 500, error: { detail: 'Internal stack trace' } }),
-        'fallback',
-      ),
-    ).toBe('fallback');
+    expect(challengeErrorMessage(rawMessage, 'fallback')).toBe('fallback');
   });
 });

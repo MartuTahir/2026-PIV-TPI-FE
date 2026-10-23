@@ -1,5 +1,12 @@
-<fieldset class="form-section">
-  <legend class="section-legend">{{ 'theoryForm.matchingColumns' | t }}</legend>
+<fieldset class="form-section" aria-labelledby="theory-matching-title">
+  <legend class="section-legend">
+    <span id="theory-matching-title">{{ 'theoryForm.matchingColumns' | t }}</span>
+    <app-help-hint
+      [iconSize]="20"
+      [title]="'theoryForm.matchingColumns' | t"
+      [steps]="['theoryForm.matchingHelp' | t]"
+    />
+  </legend>
   @if (error('payload')) {
     <generic-callout class="field-error-banner" tone="danger" density="compact">
       <p>{{ error('payload') }}</p>
@@ -98,9 +105,12 @@
               (change)="pairChanged.emit({ left: leftItem, right: $any($event.target).value })"
             >
               <option value="">{{ 'theoryForm.selectMatch' | t }}</option>
+              <!-- Each option marks itself: the select's own [value] runs before its options exist. -->
               @for (rightItem of right(); track $index) {
                 @if (rightItem.trim()) {
-                  <option [value]="rightItem">{{ rightItem }}</option>
+                  <option [value]="rightItem" [selected]="matchedRight(leftItem) === rightItem">
+                    {{ rightItem }}
+                  </option>
                 }
               }
             </select>
