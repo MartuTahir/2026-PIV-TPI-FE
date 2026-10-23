@@ -1,0 +1,11 @@
+@if (showAvatar()) {
+  <generic-avatar
+    size="sm"
+    [name]="displayName()"
+    [src]="avatarUrl() ?? undefined"
+    aria-hidden="true"
+  />
+}
+<generic-text size="sm" class="name-slot">
+  <span class="author-name">{{ displayName() }}</span>
+</generic-text>

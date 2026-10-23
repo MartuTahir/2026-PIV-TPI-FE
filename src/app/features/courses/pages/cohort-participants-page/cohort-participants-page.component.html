@@ -103,16 +103,13 @@
           <generic-button
             variant="ghost"
             size="sm"
-            [disabled]="isExporting()"
+            [disabled]="totalElements() === 0"
             [attr.aria-label]="'courses.participants.exportAria' | t"
             (click)="exportCsv()"
           >
             <span class="filter-btn-content">
               <generic-icon name="folder" [size]="14" label="" />
-              {{
-                (isExporting() ? 'courses.participants.exporting' : 'courses.participants.export')
-                  | t
-              }}
+              {{ 'courses.participants.export' | t }}
             </span>
           </generic-button>
         </div>
@@ -225,7 +222,7 @@
       <generic-modal
         [open]="true"
         [title]="'courses.participants.withdrawTitle' | t"
-        tone="red"
+        tone="danger"
         size="md"
         [dismissable]="!isSubmittingStatus()"
         (closed)="closeStatusModal()"
@@ -327,6 +324,14 @@
   }
 
   <!-- Modal de Carga de Padrón (CSV + Manual) -->
+  @if (isExportModalOpen()) {
+    <app-participants-export-modal
+      [count]="totalElements()"
+      (exported)="exportParticipants($event)"
+      (cancelled)="closeExportModal()"
+    />
+  }
+
   @if (isImportModalOpen()) {
     <app-roster-upload-modal
       [cohortId]="effectiveCohortId()"

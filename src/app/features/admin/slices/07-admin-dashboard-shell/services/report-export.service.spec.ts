@@ -140,6 +140,44 @@ describe('ReportExportService', () => {
       req.flush(wire(job({ format })));
     });
 
+    it('sends the filters of the parameters audit by their wire names', () => {
+      service
+        .request({
+          exportType: 'PARAMETERS_AUDIT',
+          format: 'PDF',
+          filters: {
+            resource: 'PAR-13',
+            actorId: 'usr-1',
+            eventType: ['PARAMETER_CHANGED'],
+            from: '2026-10-15T03:00:00.000Z',
+          },
+        })
+        .subscribe();
+
+      const req = httpTesting.expectOne(URL);
+      expect(req.request.body).toEqual({
+        export_type: 'PARAMETERS_AUDIT',
+        format: 'PDF',
+        filters: {
+          resource: 'PAR-13',
+          actor_id: 'usr-1',
+          event_type: ['PARAMETER_CHANGED'],
+          from: '2026-10-15T03:00:00.000Z',
+        },
+      });
+      req.flush(wire(job({ exportType: 'PARAMETERS_AUDIT', format: 'PDF', courseId: null })));
+    });
+
+    it('never sends filters with a report that is not the parameters audit', () => {
+      service
+        .request({ exportType: 'DYNAMIC_METRICS', filters: { resource: 'PAR-13' } })
+        .subscribe();
+
+      const req = httpTesting.expectOne(URL);
+      expect(req.request.body).toEqual({ export_type: 'DYNAMIC_METRICS', format: 'CSV' });
+      req.flush(wire(job()));
+    });
+
     it('never sends a course for a platform-only report, even if one is given', () => {
       service.request({ exportType: 'PARAMETERS_AUDIT', courseId: 'X' }).subscribe();
 

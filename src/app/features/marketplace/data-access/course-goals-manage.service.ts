@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 
 import { Observable } from 'rxjs';
 
@@ -7,6 +7,7 @@ import { I18nPort } from '../../../core/i18n';
 import { HttpGenericService } from '../../../core/http';
 import { snakeToCamel } from '../../../core/utils/case-converter.util';
 import { extractMarketSlug, marketErrorMessage, marketProblemOf } from './market-api-error';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import {
   GoalContributors,
   GoalCreateRequest,
@@ -212,7 +213,11 @@ export class CourseGoalsManageService {
       if (currentStatus) {
         params['status'] = currentStatus;
       }
-      return { url: this.goalsBasePath(id), params };
+      return {
+        url: this.goalsBasePath(id),
+        params,
+        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      };
     });
   }
 
@@ -226,7 +231,12 @@ export class CourseGoalsManageService {
     return this.httpService.resource<GoalProfessorView>(() => {
       const id = courseId();
       const gid = goalId();
-      return id && gid ? `${this.goalsBasePath(id)}/${gid}` : undefined;
+      return id && gid
+        ? {
+            url: `${this.goalsBasePath(id)}/${gid}`,
+            context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+          }
+        : undefined;
     });
   }
 
@@ -240,7 +250,12 @@ export class CourseGoalsManageService {
     return this.httpService.resource<GoalContributors>(() => {
       const id = courseId();
       const gid = goalId();
-      return id && gid ? `${this.goalsBasePath(id)}/${gid}/contributors` : undefined;
+      return id && gid
+        ? {
+            url: `${this.goalsBasePath(id)}/${gid}/contributors`,
+            context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+          }
+        : undefined;
     });
   }
 

@@ -24,10 +24,10 @@
   min-width: 0;
 }
 
-/* A heading and its help, side by side: the button is beside the heading, never inside it. */
+/* A heading and its help, side by side: the button is beside the heading, never inside it.
+   The title may wrap at narrow widths, so the help never falls off the screen. */
 .title-row {
   display: flex;
-  flex-shrink: 0;
   align-items: center;
   gap: var(--space-1);
   min-width: 0;
@@ -39,13 +39,6 @@
   margin: 0;
   color: var(--tpi-text);
   line-height: 1.2;
-}
-
-.page-subtitle {
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
-  margin: 0;
-  line-height: 1.35;
 }
 
 .header-actions {

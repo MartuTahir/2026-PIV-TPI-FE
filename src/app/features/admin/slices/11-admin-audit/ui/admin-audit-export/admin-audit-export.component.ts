@@ -6,15 +6,16 @@ import { TPipe } from '../../../../../../core/i18n';
 
 import { AuditExportFormat, MAX_EXPORT_ROWS } from '../../data-access/admin-audit.models';
 
-/** Formats the history can be downloaded in, as the parameter catalog offers them. */
+/** Formats the history can be downloaded in: JSON and CSV as the parameter catalog, and PDF. */
 const EXPORT_FORMATS: GenericMenuItem[] = [
   { id: 'json', label: 'JSON' },
   { id: 'csv', label: 'CSV' },
+  { id: 'pdf', label: 'PDF' },
 ];
 
 /**
- * Export menu of the audit screen (FX-02): one "Exportar" dropdown with JSON and CSV, the same
- * control the parameter catalog uses. Presentational: it only emits the format the ADMIN picked;
+ * Export menu of the audit screen (FX-02, #11866): one "Exportar" dropdown with JSON, CSV and PDF,
+ * the same control the parameter catalog uses. Presentational: it only emits the format the ADMIN picked;
  * the page reads the filtered history and saves the file. The dropdown has no disabled state, so
  * a disabled button takes its place while there is nothing to export or an export is running.
  */

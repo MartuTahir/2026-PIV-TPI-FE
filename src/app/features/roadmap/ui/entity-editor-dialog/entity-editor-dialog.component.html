@@ -4,6 +4,8 @@
   [title]="heading() || ('entityEditor.defaultHeading' | t)"
   (closed)="cancelled.emit()"
 >
+  <!-- Always present, so a notice that appears later is announced; the callouts are not live. -->
+  <p class="tpi-sr-only" aria-live="polite">{{ liveNotice() }}</p>
   <fieldset class="editor-section">
     <legend>{{ 'entityEditor.sections.general' | t }}</legend>
     <!-- ui-kit#161: GenericInput has no minlength; the minimum is checked in titleError(). -->
@@ -86,8 +88,12 @@
       <fieldset class="editor-section">
         <legend>{{ 'entityEditor.sections.theoryContent' | t }}</legend>
         @if (linkNotice() === 'missing') {
-          <div class="field-full" aria-live="polite" role="status">
-            <generic-callout tone="warning" [title]="'entityEditor.missingResourceTitle' | t">
+          <div class="field-full">
+            <generic-callout
+              tone="warning"
+              [live]="false"
+              [title]="'entityEditor.missingResourceTitle' | t"
+            >
               {{ 'entityEditor.missingResourceBody' | t }}
               <generic-button action variant="ghost" size="sm" (click)="retryMaterials.emit()">
                 {{ 'entityEditor.refreshList' | t }}
@@ -97,13 +103,26 @@
         }
         @if (offerResourceChoice()) {
           <div class="field-full">
-            <generic-option-cards
-              name="material-source"
-              [label]="'entityEditor.materialSourceLabel' | t"
-              [options]="materialSourceOptions()"
-              [value]="materialSource()"
-              (valueChange)="setMaterialSource($event)"
-            />
+            <!-- Three small actions of the same weight; each one explains itself in its tooltip. -->
+            <div class="material-source" role="group" aria-labelledby="material-source-label">
+              <p class="material-source-label" id="material-source-label">
+                {{ 'entityEditor.materialSourceLabel' | t }}
+              </p>
+              <div class="material-source-actions">
+                @for (option of materialSourceOptions(); track option.value) {
+                  <generic-tooltip class="material-source-tip" [text]="option.description">
+                    <generic-button
+                      size="sm"
+                      [variant]="option.value === materialSource() ? 'primary' : 'secondary'"
+                      (click)="setMaterialSource(option.value)"
+                    >
+                      <generic-icon [name]="option.icon" [size]="16" />
+                      {{ option.title }}
+                    </generic-button>
+                  </generic-tooltip>
+                }
+              </div>
+            </div>
           </div>
         }
         <div class="field-full">
@@ -133,6 +152,7 @@
                 [error]="materialError()"
                 [value]="contentId()"
                 (valueChange)="pickMaterial($event)"
+                (focusout)="materialTouched.set(true)"
               />
             }
           }
@@ -175,34 +195,38 @@
               </div>
             }
             @case ('error') {
-              <div aria-live="polite" role="status">
-                <generic-callout tone="danger" [title]="'challengePool.errorTitle' | t">
-                  {{ 'challengePool.errorKeep' | t }}
-                  <generic-button
-                    action
-                    variant="ghost"
-                    size="sm"
-                    (click)="retryChallengePool.emit()"
-                  >
-                    {{ 'challengePool.retry' | t }}
-                  </generic-button>
-                </generic-callout>
-              </div>
+              <generic-callout
+                tone="danger"
+                [live]="false"
+                [title]="'challengePool.errorTitle' | t"
+              >
+                {{ 'challengePool.errorKeep' | t }}
+                <generic-button
+                  action
+                  variant="ghost"
+                  size="sm"
+                  (click)="retryChallengePool.emit()"
+                >
+                  {{ 'challengePool.retry' | t }}
+                </generic-button>
+              </generic-callout>
             }
             @case ('empty') {
-              <div aria-live="polite" role="status">
-                <generic-callout tone="warning" [title]="'challengePool.emptyTitle' | t">
-                  {{ 'entityEditor.challengeList.emptyBody' | t }}
-                  <generic-button
-                    action
-                    variant="ghost"
-                    size="sm"
-                    (click)="retryChallengePool.emit()"
-                  >
-                    {{ 'challengePool.reload' | t }}
-                  </generic-button>
-                </generic-callout>
-              </div>
+              <generic-callout
+                tone="warning"
+                [live]="false"
+                [title]="'challengePool.emptyTitle' | t"
+              >
+                {{ 'entityEditor.challengeList.emptyBody' | t }}
+                <generic-button
+                  action
+                  variant="ghost"
+                  size="sm"
+                  (click)="retryChallengePool.emit()"
+                >
+                  {{ 'challengePool.reload' | t }}
+                </generic-button>
+              </generic-callout>
             }
             @default {
               <div class="challenge-filters">
@@ -264,7 +288,7 @@
                         (click)="selectChallenge(challenge)"
                       >
                         <strong class="item-name">
-                          {{ challenge.title || ('challengePool.untitled' | t) }}
+                          {{ challenge.title || ('entityEditor.challengeList.untitled' | t) }}
                         </strong>
                         <span class="item-badge">
                           <generic-badge tone="neutral" appearance="soft" size="sm">

@@ -178,12 +178,7 @@
             <p>{{ copy.body | t }}</p>
           </generic-callout>
           @if (copy.retryable) {
-            <generic-button
-              variant="primary"
-              size="sm"
-              class="hud-btn"
-              (click)="inventory.reload()"
-            >
+            <generic-button variant="ghost" size="sm" class="hud-btn" (click)="inventory.reload()">
               {{ 'hexWorld.retry' | t }}
             </generic-button>
           }
@@ -235,12 +230,7 @@
           <generic-callout tone="danger" [title]="'hexWorld.contentsErrorTitle' | t">
             {{ 'hexWorld.tryAgainSoon' | t }}
           </generic-callout>
-          <generic-button
-            variant="primary"
-            size="sm"
-            class="hud-btn"
-            (click)="unitContent.reload()"
-          >
+          <generic-button variant="ghost" size="sm" class="hud-btn" (click)="unitContent.reload()">
             {{ 'hexWorld.retry' | t }}
           </generic-button>
         } @else if (unitContent.hasValue()) {
@@ -385,6 +375,64 @@
           }
         </div>
       </aside>
+    } @else if (feedback(); as fb) {
+      <aside
+        class="hud-panel hud-panel-center"
+        aria-live="polite"
+        [attr.aria-busy]="fb.status === 'loading'"
+      >
+        <generic-title [level]="2" class="hud-title">
+          {{ 'hexWorld.feedback.title' | t }}
+        </generic-title>
+        @if (fb.status === 'loading') {
+          <div aria-busy="true">
+            <span class="visually-hidden">{{ 'hexWorld.feedback.loading' | t }}</span>
+            <generic-skeleton variant="text" [lines]="3" />
+          </div>
+        } @else if (fb.status === 'error') {
+          <generic-callout tone="danger" [title]="'hexWorld.feedback.error' | t" />
+          <generic-button variant="secondary" size="sm" (click)="viewFeedback(fb.tower)">
+            {{ 'hexWorld.feedback.retryRead' | t }}
+          </generic-button>
+        } @else if (fb.counted; as counted) {
+          @if (counted.state === 'COUNTED') {
+            <p>{{ 'hexWorld.feedback.score' | t }}: {{ counted.countedScore ?? '—' }}</p>
+            @if (counted.verdict === 'PASSED' || counted.verdict === 'FAILED') {
+              <p>{{ feedbackVerdictKey(counted.verdict) | t }}</p>
+            }
+            @if (fb.summary?.feedbackState === 'AVAILABLE') {
+              <ul>
+                @for (item of fb.summary.summaryItems.slice(0, 3); track findingTrackKey(item)) {
+                  <li>
+                    {{ item.severity }}: {{ item.message }}
+                    @if (item.file) {
+                      · {{ item.file }}
+                      @if (item.line) {
+                        :{{ item.line }}
+                      }
+                    }
+                  </li>
+                }
+              </ul>
+            } @else if (fb.summary) {
+              <p>{{ feedbackStateKey(fb.summary.feedbackState) | t }}</p>
+            }
+          } @else {
+            <p>{{ feedbackStateKey(counted.state) | t }}</p>
+          }
+          @if (counted.state === 'COUNTED' && counted.countedAttemptId) {
+            <generic-button variant="primary" size="sm" (click)="openReview()">
+              {{ 'hexWorld.feedback.fullReview' | t }}
+            </generic-button>
+          }
+          <generic-button variant="secondary" size="sm" (click)="viewAttempts()">
+            {{ 'hexWorld.feedback.allAttempts' | t }}
+          </generic-button>
+        }
+        <generic-button variant="link" size="sm" (click)="closeFeedback()">
+          {{ 'hexWorld.feedback.close' | t }}
+        </generic-button>
+      </aside>
     } @else if (challenge()) {
       <aside class="hud-panel hud-panel-center" aria-live="polite">
         <p class="hud-icon">
@@ -427,7 +475,7 @@
           }
           <p class="hud-hint">{{ 'hexWorld.previewNotice' | t }}</p>
         }
-        <generic-button variant="link" size="sm" (click)="challenge.set(null)">
+        <generic-button variant="ghost" size="sm" (click)="challenge.set(null)">
           {{ 'hexWorld.keepExploring' | t }}
         </generic-button>
       </aside>
@@ -509,14 +557,14 @@
     } @else if (nearTower()) {
       <aside class="hud-panel hud-panel-center" aria-live="polite">
         <p class="hud-icon">
-          @if (towerPassed(nearTower()!.moduleId)) {
+          @if (towerDisplayState(nearTower()!.moduleId) === 'passed') {
             ✅
           } @else {
             <app-icon-3d [iconKey]="towerIcon(nearTower()!.moduleId)" [size]="40" />
           }
         </p>
         <generic-title [level]="2" class="hud-title">{{ nearTower()!.title }}</generic-title>
-        @if (!towerPassed(nearTower()!.moduleId)) {
+        @if (towerDisplayState(nearTower()!.moduleId) !== 'passed') {
           @if (!isStudentSession()) {
             <generic-button
               variant="primary"
@@ -527,6 +575,38 @@
               {{ 'hexWorld.viewDetail' | t }}
             </generic-button>
             <p class="hud-hint">{{ 'hexWorld.previewNotice' | t }}</p>
+          } @else if (towerDisplayState(nearTower()!.moduleId) === 'pending') {
+            <div role="status">
+              <generic-callout tone="info">
+                {{ 'hexWorld.feedback.state.PENDING_CORRECTION' | t }}
+              </generic-callout>
+            </div>
+            <generic-button variant="secondary" size="sm" class="hud-btn" (click)="viewAttempts()">
+              {{ 'hexWorld.viewAttempts' | t }}
+            </generic-button>
+          } @else if (towerDisplayState(nearTower()!.moduleId) === 'failed') {
+            <generic-callout tone="warning">
+              {{ 'hexWorld.failedScore' | t: { score: countedScore(nearTower()!) ?? '—' } }}
+            </generic-callout>
+            <generic-button variant="secondary" size="sm" class="hud-btn" (click)="viewAttempts()">
+              {{ 'hexWorld.viewAttempts' | t }}
+            </generic-button>
+            @if (attemptsLeft(nearTower()!) === 0) {
+              <generic-button class="hud-btn" size="sm" [disabled]="true">
+                {{ 'hexWorld.challengeBtn' | t }}
+              </generic-button>
+              <p class="hud-hint">{{ 'hexWorld.noAttemptsLeft' | t }}</p>
+            } @else {
+              <generic-button
+                variant="primary"
+                size="sm"
+                class="hud-btn"
+                [disabled]="isChallengeLocked(nearTower()!.moduleId)"
+                (click)="openChallenge(nearTower()!)"
+              >
+                {{ 'hexWorld.repeat' | t }}
+              </generic-button>
+            }
           } @else if (canChallenge(nearTower()!.moduleId)) {
             <generic-button
               variant="primary"
@@ -561,14 +641,82 @@
           }
         } @else {
           <p class="hud-ok">{{ 'hexWorld.towerPassed' | t }}</p>
-          <generic-button
-            variant="gold"
-            size="sm"
-            class="hud-btn"
-            (click)="openChallenge(nearTower()!, true)"
-          >
-            {{ 'hexWorld.repeat' | t }}
-          </generic-button>
+          @if (activityOf(nearTower()!.moduleId); as activity) {
+            @if (
+              activity.type === 'practical-challenge' && activity.challengeId && isStudentSession()
+            ) {
+              <generic-button
+                variant="primary"
+                size="sm"
+                class="hud-btn"
+                (click)="viewFeedback(nearTower()!)"
+              >
+                {{ 'hexWorld.feedback.title' | t }}
+              </generic-button>
+              @if (attemptsLeft(nearTower()!) !== 0) {
+                <generic-button
+                  variant="gold"
+                  size="sm"
+                  class="hud-btn"
+                  (click)="openChallenge(nearTower()!, true)"
+                >
+                  {{ 'hexWorld.repeat' | t }}
+                </generic-button>
+              }
+            } @else if (
+              activity.type === 'theoretical-challenge' &&
+              activity.challengeId &&
+              isStudentSession()
+            ) {
+              @if (hasCountedAttemptId(nearTower()!)) {
+                <generic-button
+                  variant="primary"
+                  size="sm"
+                  class="hud-btn"
+                  (click)="viewTheoreticalReview(nearTower()!)"
+                >
+                  {{ 'hexWorld.viewReview' | t }}
+                </generic-button>
+              }
+              @if (
+                towerDisplayState(nearTower()!.moduleId) === 'passed' &&
+                countedAttemptState(nearTower()!) === 'COUNTED'
+              ) {
+                <generic-button
+                  variant="secondary"
+                  size="sm"
+                  class="hud-btn"
+                  (click)="viewAttempts()"
+                >
+                  {{ 'hexWorld.viewAttempts' | t }}
+                </generic-button>
+              }
+              @if (attemptsLeft(nearTower()!) !== 0) {
+                <generic-button
+                  variant="gold"
+                  size="sm"
+                  class="hud-btn"
+                  (click)="openChallenge(nearTower()!, true)"
+                >
+                  {{ 'hexWorld.repeat' | t }}
+                </generic-button>
+              } @else {
+                <generic-button class="hud-btn" size="sm" [disabled]="true">
+                  {{ 'hexWorld.repeat' | t }}
+                </generic-button>
+                <p class="hud-hint">{{ 'hexWorld.noAttemptsLeft' | t }}</p>
+              }
+            } @else {
+              <generic-button
+                variant="gold"
+                size="sm"
+                class="hud-btn"
+                (click)="openChallenge(nearTower()!, true)"
+              >
+                {{ 'hexWorld.repeat' | t }}
+              </generic-button>
+            }
+          }
         }
       </aside>
     } @else if (nearNpc(); as npc) {
@@ -603,7 +751,7 @@
         <generic-callout tone="danger" [title]="'hexWorld.worldErrorTitle' | t">
           {{ error() }}
         </generic-callout>
-        <generic-button variant="primary" size="sm" (click)="reload()">
+        <generic-button variant="ghost" size="sm" (click)="reload()">
           {{ 'hexWorld.retry' | t }}
         </generic-button>
       </div>

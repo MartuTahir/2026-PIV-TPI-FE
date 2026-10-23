@@ -27,6 +27,7 @@ import { Router } from '@angular/router';
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericDropdown,
   GenericIcon,
   type GenericIconName,
@@ -202,6 +203,9 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
  * roadmap unit named after it (HU-36); the `RoadmapStore` must already be open on the cohort,
  * which `RoadmapCourseStatusComponent` does once for the whole page.
  */
+/** What the teacher leaves to make for a new reading: a file, or an HTML page. */
+export type ResourceTarget = 'file' | 'html';
+
 @Component({
   selector: 'app-roadmap-section-nodes',
   standalone: true,
@@ -213,6 +217,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
     RulesWizardComponent,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericDropdown,
     GenericIcon,
     GenericModal,
@@ -250,8 +255,11 @@ export class RoadmapSectionNodesComponent {
   readonly canLeaveToCreate = input(false);
   /** Courses section these nodes belong to, so the page reopens it on the way back. */
   readonly courseSectionId = input('');
-  /** The teacher leaves to upload the resource of a new reading; the draft waits for them. */
-  readonly addResource = output<void>();
+  /**
+   * The teacher leaves to make the resource of a new reading, a file or an HTML page; the draft
+   * waits for them.
+   */
+  readonly addResource = output<ResourceTarget>();
 
   /** Whether the user can edit nodes: false for students (read-only without actions or drag). */
   readonly canWrite = input(true);
@@ -273,6 +281,8 @@ export class RoadmapSectionNodesComponent {
 
   /** A material of the section that is not a node yet is removed from Courses (not the roadmap). */
   readonly removeResource = output<string>();
+  /** The code of an HTML page of the section is edited in its own page: emits its content id. */
+  readonly editHtmlPage = output<string>();
 
   /** Roadmap unit of the section; undefined until the sync brings it, or if the name is ambiguous. */
   readonly unit = computed(() => this.store.unitOfCourseSection(this.sectionTitle()));
@@ -1205,7 +1215,7 @@ export class RoadmapSectionNodesComponent {
    * The dialog sends the teacher to upload the resource of a new reading: keep what was typed,
    * with the files listed now so the uploaded one can be told apart, and let the page go.
    */
-  leaveToAddResource(r: EditorResult): void {
+  leaveToAddResource(r: EditorResult, target: ResourceTarget = 'file'): void {
     const e = this.editing();
     if (!e?.isNew) return;
     this.drafts.save({
@@ -1224,7 +1234,7 @@ export class RoadmapSectionNodesComponent {
       },
     });
     this.cancelEditing();
-    this.addResource.emit();
+    this.addResource.emit(target);
   }
 
   /** The resource uploaded meanwhile got linked: a short floating confirmation, like the errors. */

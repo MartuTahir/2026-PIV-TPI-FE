@@ -5,6 +5,7 @@ import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { environment } from '../../../../../environments/environment';
 
 import {
   AttendanceAlertLevel,
@@ -161,6 +162,21 @@ export class AttendanceService {
       `${this.classUrl(classId)}/close`,
       {},
     );
+  }
+
+  /**
+   * Closes a class while the page is being left. The usual request would be cancelled with the
+   * page, so this one is sent with keepalive and the session cookie; nobody waits for its answer.
+   */
+  closeClassOnExit(classId: string): void {
+    if (typeof fetch !== 'function') return;
+    fetch(`${environment.apiUrl}${this.classUrl(classId)}/close`, {
+      method: 'POST',
+      keepalive: true,
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    }).catch(() => undefined);
   }
 
   reopenClass(classId: string): Observable<AttendanceClass> {

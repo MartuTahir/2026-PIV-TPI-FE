@@ -494,6 +494,15 @@ describe('GoalFormComponent', () => {
     }
 
     function inputLabelled(label: string): HTMLInputElement {
+      if (label === 'Fecha y hora de cierre') {
+        const field = root().querySelector('generic-date-time-field');
+        if (!field) throw new Error('No generic-date-time-field found');
+        const input = field.querySelector('input');
+        if (!input) throw new Error('No input found in generic-date-time-field');
+        input.setAttribute('max', field.getAttribute('max') ?? '');
+        input.setAttribute('data-date-time-field', 'true');
+        return input;
+      }
       const field = Array.from(root().querySelectorAll('generic-input')).find(
         candidate => candidate.querySelector('label')?.textContent?.trim() === label,
       );
@@ -503,6 +512,11 @@ describe('GoalFormComponent', () => {
     }
 
     function typeInto(input: HTMLInputElement, value: string): void {
+      if (input.getAttribute('data-date-time-field') === 'true') {
+        component.closesAt.set(value);
+        fixture.detectChanges();
+        return;
+      }
       input.value = value;
       input.dispatchEvent(new Event('input'));
       fixture.detectChanges();
@@ -513,13 +527,22 @@ describe('GoalFormComponent', () => {
       fixture.detectChanges();
     }
 
-    /** Text of every element an `aria-describedby` points to. */
+    /** Text of every element an `aria-describedby` points to or rendered inline in the component. */
     function descriptionOf(element: Element): string {
-      return (element.getAttribute('aria-describedby') ?? '')
+      const described = (element.getAttribute('aria-describedby') ?? '')
         .split(' ')
         .filter(Boolean)
         .map(id => document.getElementById(id)?.textContent?.trim() ?? '')
         .join(' | ');
+      const dtField =
+        element.getAttribute('data-date-time-field') === 'true'
+          ? root().querySelector('generic-date-time-field')
+          : element.querySelector('generic-date-time-field');
+      const searchRoot = dtField ?? element;
+      const errTexts = Array.from(searchRoot.querySelectorAll('.tpi-err, .field-error'))
+        .map(el => el.textContent?.trim() ?? '')
+        .filter(Boolean);
+      return [described, ...errTexts].filter(Boolean).join(' | ');
     }
 
     function clickButton(label: string): void {
@@ -612,7 +635,9 @@ describe('GoalFormComponent', () => {
         vi.setSystemTime(new Date('2026-10-18T12:01:10'));
         typeInto(inputLabelled('Título de la meta'), 'Meta editada');
 
-        expect(closesAt.getAttribute('max')).toBe('2026-12-18T12:01');
+        expect(inputLabelled('Fecha y hora de cierre').getAttribute('max')).toBe(
+          '2026-12-18T12:01',
+        );
         expect(descriptionOf(closesAt)).toContain('La fecha máxima es 18/12/2026, 12:01.');
       });
     });

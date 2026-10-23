@@ -284,7 +284,7 @@
             [style.bottom]="
               'calc(' + screenLift(spotX(i, k), levelOf(spotX(i, k))) + ' - var(--deck))'
             "
-            [style.width.px]="spotGap()"
+            [style.width.px]="bridgeWidth()"
             [style.--pit]="screenLift(spotX(i, k), levelOf(spotX(i, k)))"
             [style.--slot]="holeHalf() * 2 + 'px'"
             [style.--deck-image]="prop('plank')"
@@ -552,8 +552,11 @@
       aria-labelledby="finish-sign-title"
       [class.art]="art().sign.art !== undefined"
       [score]="correctCount()"
-      [total]="questions().length"
+      [total]="signTotal()"
       [grade]="gradeLabel()"
+      [awaitingReview]="awaitingReview()"
+      [pendingCount]="reviewPendingCount()"
+      [canGoBack]="canGoBack()"
       [style.--sign-board]="art().sign.board"
       [style.--sign-edge]="art().sign.edge"
       [style.--sign-ink]="art().sign.ink"
@@ -562,8 +565,23 @@
       [style.--sign-accent-ink]="art().sign.accentInk"
       [style.--sign-art-board]="signArt('board')"
       [style.--sign-art-ribbon]="signArt('ribbon')"
-      (detail)="detail.emit()"
+      (detail)="seeDetail()"
+      (back)="backToRoadmap.emit()"
     ></section>
+  }
+  @if (pixelPhase() !== 'idle') {
+    <!-- The pixel exit: blocks cover the scene, the page moves to the detail, the blocks clear. -->
+    <div
+      class="pixel-exit"
+      [class.reveal]="pixelPhase() === 'reveal'"
+      [style.--cols]="pixelColumns"
+      [style.--rows]="pixelRows"
+      aria-hidden="true"
+    >
+      @for (cell of pixelCells; track $index) {
+        <span [style.--delay]="cell.delay"></span>
+      }
+    </div>
   }
 </div>
 

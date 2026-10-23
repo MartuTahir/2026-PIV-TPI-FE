@@ -16,6 +16,9 @@ import {
   CodeCommentInput,
   CodeReview,
   CodeReviewList,
+  GradeAdjustment,
+  GradeAdjustments,
+  GradeChange,
   GradingFeedback,
   GradingFeedbackCommentInput,
   GradingFeedbackDraft,
@@ -61,11 +64,21 @@ function kindOf(status: number | undefined): ReviewFailureKind {
   }
 }
 
+/** The 409 the back answers for an attempt the teacher grades in the Motor (grading mode MANUAL or MIXED). */
+function isManualGradingProblem(type: unknown): boolean {
+  return typeof type === 'string' && type.endsWith('/grade-adjustment-manual-grading');
+}
+
 /** Maps a failed review request to the error the screen explains (fields from `errors[].field`). */
 export function toReviewError(action: ReviewAction, error: unknown): ReviewError {
   const failure = error instanceof HttpErrorResponse ? error : null;
-  const kind = kindOf(failure?.status);
-  const body = failure?.error as { errors?: { field?: unknown }[] } | null | undefined;
+  const body = failure?.error as
+    { type?: unknown; errors?: { field?: unknown }[] } | null | undefined;
+  const baseKind = kindOf(failure?.status);
+  const kind =
+    action === 'adjust' && baseKind === 'conflict' && isManualGradingProblem(body?.type)
+      ? 'manualGrading'
+      : baseKind;
   const fields = (body?.errors ?? [])
     .map(item => item.field)
     .filter((field): field is string => typeof field === 'string');
@@ -130,6 +143,37 @@ export class CodeReviewService {
         { context: inlineErrors() },
       )
       .pipe(catchError(error => throwError(() => toReviewError('regrade', error))));
+  }
+
+  /**
+   * Confirmed grade revisions of the attempt (teacher only). Not toasted: the screen explains a
+   * failed read itself.
+   */
+  gradeAdjustments(attemptId: () => string | undefined): ResourceRef<GradeAdjustments | undefined> {
+    return rxResource({
+      params: attemptId,
+      stream: ({ params }) =>
+        this.http.get<GradeAdjustments>(this.adjustmentsBase(params), {
+          context: inlineErrors(),
+        }),
+    });
+  }
+
+  /**
+   * Confirms a grade for the attempt. It is NOT idempotent: every call appends a revision, so the
+   * caller must never retry it on its own; after a failure it reads the revisions first.
+   */
+  adjustGrade(
+    attemptId: string,
+    change: GradeChange & { readonly codeReviewId: string | null },
+  ): Observable<GradeAdjustment> {
+    return this.http
+      .post<GradeAdjustment, GradeChange & { codeReviewId: string | null }>(
+        this.adjustmentsBase(attemptId),
+        change,
+        { context: inlineErrors() },
+      )
+      .pipe(catchError(error => throwError(() => toReviewError('adjust', error))));
   }
 
   /** Adds a comment to the caller's draft; the first comment creates the draft. */
@@ -258,6 +302,10 @@ export class CodeReviewService {
         context: inlineErrors(),
       })
       .pipe(catchError(error => throwError(() => toReviewError('feedbackDiscard', error))));
+  }
+
+  private adjustmentsBase(attemptId: string): string {
+    return `${PRACTICAL_CHALLENGE_API_PATH}/assessment/attempts/${encode(attemptId)}/grade-adjustments`;
   }
 
   private regradesBase(attemptId: string): string {
