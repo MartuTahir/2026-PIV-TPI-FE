@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+﻿import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
@@ -40,10 +40,12 @@ const GRAPH = {
   layout: { sections: [], hiddenTypes: [] },
 };
 
+/** The API answers the graph inside the standard envelope (`$.data`), like every single-item read. */
+const ENVELOPE = { data: GRAPH, success: true, timestamp: '2026-10-23T00:00:00Z' };
+
 describe('RoadmapGraphViewService', () => {
   let service: RoadmapGraphViewService;
   let http: HttpTestingController;
-
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting(), provideFakeI18n()],
@@ -73,7 +75,7 @@ describe('RoadmapGraphViewService', () => {
 
     const request = http.expectOne('/api/roadmap/roadmaps/r-1/graph');
     expect(request.request.method).toBe('GET');
-    request.flush(GRAPH);
+    request.flush(ENVELOPE);
 
     expect(nodeCount).toBe(1);
     expect(unlockEdge).toBe(true);
@@ -85,7 +87,7 @@ describe('RoadmapGraphViewService', () => {
     const request = http.expectOne(
       req => req.url === '/api/roadmap/courses/c-1/graph' && req.params.get('group_id') === 'g-9',
     );
-    request.flush({ ...GRAPH, nodes: [], edges: [] });
+    request.flush({ ...ENVELOPE, data: { ...GRAPH, nodes: [], edges: [] } });
   });
 
   it('omits group_id when the caller has a single commission', () => {
@@ -93,7 +95,7 @@ describe('RoadmapGraphViewService', () => {
 
     const request = http.expectOne('/api/roadmap/courses/c-1/graph');
     expect(request.request.params.has('group_id')).toBe(false);
-    request.flush({ ...GRAPH, nodes: [], edges: [] });
+    request.flush({ ...ENVELOPE, data: { ...GRAPH, nodes: [], edges: [] } });
   });
 
   it('turns a problem+json into RoadmapApiError, keeping the code and the traceId', () => {

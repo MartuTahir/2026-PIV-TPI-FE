@@ -4,6 +4,7 @@ import { catchError, map, type Observable, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import { I18nPort } from '../../../../core/i18n/i18n.port';
+import type { ApiResponse } from '../../../../core/models/api-response.model';
 import type { RoadmapGraphView } from '../roadmap/generic-graph.models';
 import type { BackendGraphView } from './backend-graph-view.dto';
 import { backendGraphViewToRoadmapGraphView } from './graph-view.mapper';
@@ -47,11 +48,11 @@ export class RoadmapGraphViewService {
     operation: string,
   ): Observable<RoadmapGraphView> {
     return this.http
-      .get<BackendGraphView>(`${ROADMAP_API_PREFIX}${path}`, {
+      .get<ApiResponse<BackendGraphView>>(`${ROADMAP_API_PREFIX}${path}`, {
         params: groupId ? { group_id: groupId } : undefined,
       })
       .pipe(
-        map(dto => backendGraphViewToRoadmapGraphView(dto, key => this.i18n.t(key))),
+        map(response => backendGraphViewToRoadmapGraphView(response.data, key => this.i18n.t(key))),
         catchError((error: unknown) => throwError(() => toRoadmapApiError(operation, error))),
       );
   }
