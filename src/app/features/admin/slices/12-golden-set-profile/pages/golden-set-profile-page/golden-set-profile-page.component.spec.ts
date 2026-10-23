@@ -269,7 +269,7 @@ describe('GoldenSetProfilePageComponent', () => {
       expect(calloutOf(fixture).tone()).toBe('warning');
       expect(host(fixture).textContent).toContain('Calibración no disponible');
       expect(host(fixture).textContent).toContain(
-        'La calibración no está disponible ahora: falta la política de presupuesto del evaluador o el proveedor no responde.',
+        'No se pudo cargar la información de calibración. Intentá de nuevo.',
       );
       expect(host(fixture).textContent).not.toContain(
         'No hay política de presupuesto para EVALUATOR',
