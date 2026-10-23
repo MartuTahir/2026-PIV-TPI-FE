@@ -15,7 +15,9 @@ import { GradingFeedbackComponent } from '../../ui/grading-feedback/grading-feed
 import { CODE_TOKENIZER } from '../../ui/submission-code-viewer/submission-code-viewer.component';
 import { PracticalReviewPageComponent } from './practical-review-page.component';
 
-const MOTOR = (id: string): string => `/api/engine-challenge/challenges/c1/intentos/${id}`;
+const REVIEW = (id: string): string => `/api/engine-challenge/attempts/${id}/review`;
+const COUNTED = (node: string): string =>
+  `/api/engine-challenge/courses/course/students/me/nodes/${node}/challenges/c1/counted-attempt`;
 const PRACTICAL = (id: string, tail: string): string =>
   `/api/practical-challenge/attempts/${id}/${tail}`;
 const STUDENT_REVIEWS = '/api/practical-challenge/assessment/attempts/a1/code-reviews/published';
@@ -78,16 +80,17 @@ const listRow = (
   },
 });
 
-const correction = (attemptId = 'a1'): Record<string, unknown> => ({
-  attempt_id: attemptId,
+/** Technical detail of the correction, as Motor composes it inside its review. */
+const correction = (): Record<string, unknown> => ({
   status: 'COMPLETED',
-  quality: 0,
+  technical_verdict: 'FAILED',
+  technical_quality: 0,
+  score_max: 100,
   feedback_items: [
     {
       severity: 'ERROR',
       dimension: 'CORRECTNESS',
       message: 'texto del back',
-      message_key: 'feedback.case.failed',
       code: 'PRACTICAL_FEEDBACK_CASE_FAILED',
       params: { caseName: 'empty' },
     },
@@ -105,6 +108,32 @@ const correction = (attemptId = 'a1'): Record<string, unknown> => ({
   rubric: null,
   evaluated_at: '2026-10-09T12:00:00Z',
 });
+
+/**
+ * Motor's composed review of an attempt. Its feedback state follows the result: not corrected,
+ * withheld while the grade is hidden, else available with the technical detail.
+ */
+const review = (
+  patch: Record<string, unknown> = {},
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> => {
+  const result = motor(patch);
+  const state =
+    result['status'] !== 'COMPLETED'
+      ? 'NOT_CORRECTED'
+      : result['score'] === null || result['verdict'] === null
+        ? 'WITHHELD_BY_POLICY'
+        : 'AVAILABLE';
+  return {
+    attempt_id: result['attempt_id'],
+    challenge_id: result['challenge_id'],
+    correction_id: state === 'AVAILABLE' ? 'corr-1' : null,
+    feedback_state: state,
+    result,
+    correction: state === 'AVAILABLE' ? correction() : null,
+    ...overrides,
+  };
+};
 
 describe('PracticalReviewPageComponent', () => {
   let http: HttpTestingController;
@@ -129,10 +158,11 @@ describe('PracticalReviewPageComponent', () => {
   };
 
   const open = async (
-    query: Record<string, string> = { challengeId: 'c1' },
+    query: Record<string, string> = {},
     data: Record<string, unknown> = {},
+    attemptId = 'a1',
   ): Promise<void> => {
-    attemptParam = new BehaviorSubject(convertToParamMap({ attemptId: 'a1' }));
+    attemptParam = new BehaviorSubject(convertToParamMap({ attemptId }));
     TestBed.configureTestingModule({
       providers: [
         {
@@ -149,7 +179,7 @@ describe('PracticalReviewPageComponent', () => {
           provide: ActivatedRoute,
           useValue: {
             snapshot: {
-              paramMap: convertToParamMap({ attemptId: 'a1' }),
+              paramMap: convertToParamMap({ attemptId }),
               queryParamMap: convertToParamMap(query),
               data,
             },
@@ -189,9 +219,12 @@ describe('PracticalReviewPageComponent', () => {
   };
 
   /** Opens the page with a visible grade and answers the Motor reads. */
-  const openReady = async (rows: unknown[] = []): Promise<void> => {
+  const openReady = async (
+    rows: unknown[] = [],
+    body: Record<string, unknown> = review(),
+  ): Promise<void> => {
     await open();
-    http.expectOne(MOTOR('a1')).flush(motor());
+    http.expectOne(REVIEW('a1')).flush(body);
     await answerList(rows);
     await tick();
   };
@@ -207,7 +240,7 @@ describe('PracticalReviewPageComponent', () => {
   /** The teacher route: the same page, with the cohort the tracking was opened for. */
   const openTeacher = async (patch: Record<string, unknown> = DELIVERED): Promise<void> => {
     await open({ challengeId: 'c1', cohortId: 'cohort-1' }, { reviewMode: 'teacher' });
-    http.expectOne(MOTOR('a1')).flush(motor(patch));
+    http.expectOne(REVIEW('a1')).flush(review(patch));
     await answerTeacherReads();
     await tick();
   };
@@ -254,7 +287,6 @@ describe('PracticalReviewPageComponent', () => {
 
   /** Answers the Practical reads of a delivered attempt. */
   const answerDelivery = async (): Promise<void> => {
-    http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
     http
       .expectOne(PRACTICAL('a1', 'submission'))
       .flush({ attempt_id: 'a1', files_available: true });
@@ -398,7 +430,7 @@ describe('PracticalReviewPageComponent', () => {
 
     it('requests no history and no progress when the result names no student', async () => {
       await open({ challengeId: 'c1', cohortId: 'cohort-1' }, { reviewMode: 'teacher' });
-      http.expectOne(MOTOR('a1')).flush(motor({ student_id: null }));
+      http.expectOne(REVIEW('a1')).flush(review({ student_id: null }));
       await tick();
 
       http.expectNone(
@@ -415,7 +447,6 @@ describe('PracticalReviewPageComponent', () => {
 
   it('keeps the student tabs and no telemetry for the student route', async () => {
     await openReady();
-    http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
     http
       .expectOne(PRACTICAL('a1', 'submission'))
       .flush({ attempt_id: 'a1', files_available: true });
@@ -428,7 +459,7 @@ describe('PracticalReviewPageComponent', () => {
 
   it('reads the own attempt list, the progress without a student and the mark in student mode', async () => {
     await open();
-    http.expectOne(MOTOR('a1')).flush(motor());
+    http.expectOne(REVIEW('a1')).flush(review());
     await tick();
     http
       .expectOne(req => req.url.includes('/attempts/me?page=0'))
@@ -439,7 +470,6 @@ describe('PracticalReviewPageComponent', () => {
     http
       .expectOne(req => req.url.endsWith('/review-mark'))
       .flush(null, { status: 204, statusText: 'No Content' });
-    http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
     http
       .expectOne(PRACTICAL('a1', 'submission'))
       .flush({ attempt_id: 'a1', files_available: true });
@@ -453,7 +483,6 @@ describe('PracticalReviewPageComponent', () => {
     expect(
       http.match(req => req.url.includes('/evidence/summary') || req.url.includes('/participants')),
     ).toHaveLength(0);
-    http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
     http
       .expectOne(PRACTICAL('a1', 'submission'))
       .flush({ attempt_id: 'a1', files_available: true });
@@ -461,7 +490,7 @@ describe('PracticalReviewPageComponent', () => {
 
   it('provides three associated panels and preserves the code selection when switching tabs', async () => {
     await openReady();
-    http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
+
     http
       .expectOne(PRACTICAL('a1', 'submission'))
       .flush({ attempt_id: 'a1', files_available: true });
@@ -504,7 +533,7 @@ describe('PracticalReviewPageComponent', () => {
 
   it('loads AI evaluation on disclosure, retries failures and resets it on another attempt', async () => {
     await openReady();
-    http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
+
     http
       .expectOne(PRACTICAL('a1', 'submission'))
       .flush({ attempt_id: 'a1', files_available: false });
@@ -546,15 +575,15 @@ describe('PracticalReviewPageComponent', () => {
     expect(fixture.componentInstance.detailsOpen()).toBe(false);
     expect(text()).not.toContain('Preguntas precisas');
     http
-      .expectOne(MOTOR('a2'))
-      .flush(motor({ attempt_id: 'a2', status: 'IN_PROGRESS', score: null, verdict: null }));
+      .expectOne(REVIEW('a2'))
+      .flush(review({ attempt_id: 'a2', status: 'IN_PROGRESS', score: null, verdict: null }));
     await answerList();
     http.expectNone(PRACTICAL('a2', 'ai-evaluation'));
   });
 
   it('does not present a missing or foreign-course evaluation as a zero grade', async () => {
     await openReady();
-    http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
+
     http
       .expectOne(PRACTICAL('a1', 'submission'))
       .flush({ attempt_id: 'a1', files_available: false });
@@ -580,7 +609,7 @@ describe('PracticalReviewPageComponent', () => {
 
   it('places the approved review and grade help beside, not inside, their headings', async () => {
     await openReady();
-    http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
+
     http
       .expectOne(PRACTICAL('a1', 'submission'))
       .flush({ attempt_id: 'a1', files_available: true });
@@ -605,7 +634,7 @@ describe('PracticalReviewPageComponent', () => {
 
   it('places rubric and AI-use help beside the detail headings, including an unpublished evaluation', async () => {
     await openReady();
-    http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
+
     http
       .expectOne(PRACTICAL('a1', 'submission'))
       .flush({ attempt_id: 'a1', files_available: true });
@@ -632,7 +661,7 @@ describe('PracticalReviewPageComponent', () => {
     await openReady(
       Array.from({ length: 6 }, (_, index) => listRow(`a${index + 1}`, index + 1, 75)),
     );
-    http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
+
     http
       .expectOne(PRACTICAL('a1', 'submission'))
       .flush({ attempt_id: 'a1', files_available: false });
@@ -644,7 +673,7 @@ describe('PracticalReviewPageComponent', () => {
 
   it('returns to the same course and challenge when opened from its own history', async () => {
     await open({ challengeId: 'c1', courseId: 'course' });
-    http.expectOne(MOTOR('a1')).flush(motor({ score: null, verdict: null }));
+    http.expectOne(REVIEW('a1')).flush(review({ score: null, verdict: null }));
     await answerList();
     await tick();
     expect(fixture.componentInstance.backUrl()).toBe('/courses/course/my-attempts');
@@ -653,21 +682,35 @@ describe('PracticalReviewPageComponent', () => {
 
   it('ignores a return course that does not own the reviewed attempt', async () => {
     await open({ challengeId: 'c1', courseId: 'other-course' });
-    http.expectOne(MOTOR('a1')).flush(motor({ score: null, verdict: null }));
+    http.expectOne(REVIEW('a1')).flush(review({ score: null, verdict: null }));
     await answerList();
     await tick();
     expect(fixture.componentInstance.backUrl()).toBe('/attempts');
     expect(fixture.componentInstance.backQuery()).toBeNull();
   });
 
-  it('shows "not available" and calls nothing when the challenge id is missing', async () => {
+  it('opens with the attempt id alone and takes the challenge from Motor', async () => {
     await open({});
-    http.expectNone(() => true);
-    expect(text()).toContain('practicalReview.states.unavailable.title');
+    http.expectOne(REVIEW('a1')).flush(review({ challenge_id: 'c9' }));
+    await answerList();
+    await tick();
+    expect(fixture.componentInstance.challengeId()).toBe('c9');
+    expect(fixture.componentInstance.view()).toBe('ready');
+    http.match(() => true).forEach(req => req.flush({}));
   });
 
-  it('rejects ids that are not plain tokens without calling anything', async () => {
-    await open({ challengeId: '../admin' });
+  it('ignores a challenge id left in the address by an older link', async () => {
+    await open({ challengeId: 'stale' });
+    http.expectOne(REVIEW('a1')).flush(review());
+    await answerList();
+    await tick();
+    expect(fixture.componentInstance.challengeId()).toBe('c1');
+    http.expectNone(req => req.url.includes('/challenges/stale'));
+    http.match(() => true).forEach(req => req.flush({}));
+  });
+
+  it('rejects attempt ids that are not plain tokens without calling anything', async () => {
+    await open({}, {}, '../admin');
     http.expectNone(() => true);
     expect(text()).toContain('practicalReview.states.unavailable.title');
   });
@@ -675,7 +718,7 @@ describe('PracticalReviewPageComponent', () => {
   for (const status of [404, 403]) {
     it(`shows the same "not available" state on ${status} and never calls Practical`, async () => {
       await open();
-      http.expectOne(MOTOR('a1')).flush({}, { status, statusText: 'No' });
+      http.expectOne(REVIEW('a1')).flush({}, { status, statusText: 'No' });
       await answerList();
       await tick();
       expect(text()).toContain('practicalReview.states.unavailable.title');
@@ -686,7 +729,7 @@ describe('PracticalReviewPageComponent', () => {
 
   it('does not call Practical while Motor hides the grade', async () => {
     await open();
-    http.expectOne(MOTOR('a1')).flush(motor({ score: null, verdict: null }));
+    http.expectOne(REVIEW('a1')).flush(review({ score: null, verdict: null }));
     await answerList();
     await tick();
     expect(text()).toContain('practicalReview.states.hidden.title');
@@ -695,7 +738,7 @@ describe('PracticalReviewPageComponent', () => {
 
   it('does not call Practical for an attempt that is not corrected', async () => {
     await open();
-    http.expectOne(MOTOR('a1')).flush(motor({ status: 'STARTED', score: null, verdict: null }));
+    http.expectOne(REVIEW('a1')).flush(review({ status: 'STARTED', score: null, verdict: null }));
     await answerList();
     await tick();
     expect(text()).toContain('practicalReview.states.notCorrected.title');
@@ -704,7 +747,7 @@ describe('PracticalReviewPageComponent', () => {
 
   it('does not present the original score as the effective one when the history fails', async () => {
     await open();
-    http.expectOne(MOTOR('a1')).flush(motor({ attempt_number: 2, score: 8 }));
+    http.expectOne(REVIEW('a1')).flush(review({ attempt_number: 2, score: 8 }));
     await tick();
     http
       .match(req => req.url.includes('/attempts/me'))
@@ -719,7 +762,7 @@ describe('PracticalReviewPageComponent', () => {
 
   it('shows the penalized score and the original one when the history loads', async () => {
     await open();
-    http.expectOne(MOTOR('a1')).flush(motor({ attempt_number: 2, score: 8 }));
+    http.expectOne(REVIEW('a1')).flush(review({ attempt_number: 2, score: 8 }));
     await tick();
     const row = listRow('a1', 2, 6.4) as { detail: Record<string, unknown> };
     row.detail['score'] = 8;
@@ -734,7 +777,7 @@ describe('PracticalReviewPageComponent', () => {
 
   it('reads the history and the progress for the course of the reviewed attempt', async () => {
     await open();
-    http.expectOne(MOTOR('a1')).flush(motor({ course_id: 'course-a' }));
+    http.expectOne(REVIEW('a1')).flush(review({ course_id: 'course-a' }));
     await tick();
     const other = { ...(listRow('b1', 1, 2) as object), course_id: 'course-b' };
     const own = { ...(listRow('a1', 1, 5) as object), course_id: 'course-a' };
@@ -756,9 +799,11 @@ describe('PracticalReviewPageComponent', () => {
     http.match(() => true).forEach(req => req.flush({}));
   });
 
-  it('keeps the grade visible when the technical read fails', async () => {
-    await openReady();
-    http.expectOne(PRACTICAL('a1', 'correction')).flush({}, { status: 503, statusText: 'Down' });
+  it('keeps the grade visible when Practical is temporarily unavailable', async () => {
+    await openReady(
+      [],
+      review({}, { feedback_state: 'TEMPORARILY_UNAVAILABLE', correction: null }),
+    );
     http.expectOne(PRACTICAL('a1', 'submission')).flush({
       attempt_id: 'a1',
       files_available: false,
@@ -771,11 +816,19 @@ describe('PracticalReviewPageComponent', () => {
     http.expectNone(req => /\/submission\/(diff|files)$/.test(req.url));
   });
 
+  it('reads the review from Motor in the interface language', async () => {
+    await open();
+    const request = http.expectOne(REVIEW('a1'));
+    expect(request.request.headers.get('Accept-Language')).toBe('es-AR');
+    request.flush(review());
+    await answerList();
+    await tick();
+    http.expectNone(PRACTICAL('a1', 'correction'));
+    http.match(() => true).forEach(req => req.flush({}));
+  });
+
   it('renders findings, breakdown, telemetry and a null rubric from the correction', async () => {
     await openReady();
-    const request = http.expectOne(PRACTICAL('a1', 'correction'));
-    expect(request.request.headers.get('Accept-Language')).toBe('es-AR');
-    request.flush(correction());
     http
       .expectOne(PRACTICAL('a1', 'submission'))
       .flush({ attempt_id: 'a1', files_available: true });
@@ -792,7 +845,6 @@ describe('PracticalReviewPageComponent', () => {
 
     it('reads the published rounds from the student route, never the teacher one', async () => {
       await openReady();
-      http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
       http
         .expectOne(PRACTICAL('a1', 'submission'))
         .flush({ attempt_id: 'a1', files_available: true });
@@ -813,7 +865,6 @@ describe('PracticalReviewPageComponent', () => {
 
     it('keeps the code readable when the student cannot read the comments', async () => {
       await openReady();
-      http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
       http
         .expectOne(PRACTICAL('a1', 'submission'))
         .flush({ attempt_id: 'a1', files_available: true });
@@ -1056,7 +1107,6 @@ describe('PracticalReviewPageComponent', () => {
 
     it('does not read the re-corrections in student mode', async () => {
       await openReady();
-      http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
       http
         .expectOne(PRACTICAL('a1', 'submission'))
         .flush({ attempt_id: 'a1', files_available: true });
@@ -1073,8 +1123,10 @@ describe('PracticalReviewPageComponent', () => {
     const missing = { status: 404, statusText: 'Not Found' };
 
     const openWithoutCorrection = async (): Promise<void> => {
-      await openReady();
-      http.expectOne(PRACTICAL('a1', 'correction')).flush({}, missing);
+      await openReady(
+        [],
+        review({}, { feedback_state: 'NO_HISTORICAL_REFERENCE', correction: null }),
+      );
       http.match(PRACTICAL('a1', 'submission')).forEach(request => request.flush({}, missing));
       await tick();
     };
@@ -1114,7 +1166,6 @@ describe('PracticalReviewPageComponent', () => {
 
     it('does not ask how the attempt was solved when it has a correction', async () => {
       await openReady();
-      http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
       http.match(PRACTICAL('a1', 'submission')).forEach(request => request.flush({}, missing));
       await tick();
 
@@ -1125,7 +1176,7 @@ describe('PracticalReviewPageComponent', () => {
   describe('code section', () => {
     const openCode = async (): Promise<void> => {
       await openReady();
-      http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
+
       http
         .expectOne(PRACTICAL('a1', 'submission'))
         .flush({ attempt_id: 'a1', files_available: true });
@@ -1138,7 +1189,7 @@ describe('PracticalReviewPageComponent', () => {
 
     it('loads the changes only when the section is opened, and the files only on request', async () => {
       await openReady();
-      http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
+
       http
         .expectOne(PRACTICAL('a1', 'submission'))
         .flush({ attempt_id: 'a1', files_available: true });
@@ -1182,7 +1233,7 @@ describe('PracticalReviewPageComponent', () => {
 
   it('drops the previous attempt and reads the new one when the route changes', async () => {
     await openReady([listRow('a1', 1, 4), listRow('a2', 2, 9)]);
-    http.expectOne(PRACTICAL('a1', 'correction')).flush(correction('a1'));
+
     http
       .expectOne(PRACTICAL('a1', 'submission'))
       .flush({ attempt_id: 'a1', files_available: true });
@@ -1193,11 +1244,11 @@ describe('PracticalReviewPageComponent', () => {
     attemptParam.next(convertToParamMap({ attemptId: 'a2' }));
     await tick();
     expect(text()).not.toContain('practicalReview.findings.title');
-    http.expectOne(MOTOR('a2')).flush(motor({ attempt_id: 'a2', attempt_number: 2, score: 9 }));
+    http.expectOne(REVIEW('a2')).flush(review({ attempt_id: 'a2', attempt_number: 2, score: 9 }));
     await tick();
     // A new result brings its own history and progress reads.
     await answerList([listRow('a1', 1, 4), listRow('a2', 2, 9)]);
-    http.expectOne(PRACTICAL('a2', 'correction')).flush(correction('a2'));
+
     http
       .expectOne(PRACTICAL('a2', 'submission'))
       .flush({ attempt_id: 'a2', files_available: true });
@@ -1217,7 +1268,7 @@ describe('PracticalReviewPageComponent', () => {
 
   it('shows selected grade and verdict without duplicate counted grades or nested disclosures', async () => {
     await openReady([listRow('a1', 1, 75), listRow('a2', 2, 60)]);
-    http.expectOne(PRACTICAL('a1', 'correction')).flush(correction('a1'));
+
     http
       .expectOne(PRACTICAL('a1', 'submission'))
       .flush({ attempt_id: 'a1', files_available: true });
@@ -1242,7 +1293,7 @@ describe('PracticalReviewPageComponent', () => {
   it('lets the student select a pending attempt without retaining the previous correction', async () => {
     const rows = [listRow('a1', 1, 75), listRow('a2', 2, null, 'EVALUATING')];
     await openReady(rows);
-    http.expectOne(PRACTICAL('a1', 'correction')).flush(correction('a1'));
+
     http
       .expectOne(PRACTICAL('a1', 'submission'))
       .flush({ attempt_id: 'a1', files_available: false });
@@ -1254,8 +1305,8 @@ describe('PracticalReviewPageComponent', () => {
     await tick();
     expect(text()).not.toContain('practicalReview.findings.title');
     expect(host.querySelector('app-review-metrics')).toBeNull();
-    http.expectOne(MOTOR('a2')).flush(
-      motor({
+    http.expectOne(REVIEW('a2')).flush(
+      review({
         attempt_id: 'a2',
         attempt_number: 2,
         status: 'EVALUATING',
@@ -1271,6 +1322,228 @@ describe('PracticalReviewPageComponent', () => {
     expect(fixture.componentInstance.attemptNumber()).toBe(2);
     http.expectNone(PRACTICAL('a2', 'correction'));
     http.expectNone(PRACTICAL('a2', 'submission'));
+  });
+
+  /** Answers every read still open, including the ones a reload starts again. */
+  const drain = async (): Promise<void> => {
+    for (let round = 0; round < 4; round++) {
+      http.match(() => true).forEach(req => req.flush({}));
+      await tick();
+    }
+  };
+
+  describe('feedback state from Motor', () => {
+    it('lets the student retry the technical feedback when Practical was unavailable', async () => {
+      await openReady(
+        [],
+        review({}, { feedback_state: 'TEMPORARILY_UNAVAILABLE', correction: null }),
+      );
+      http
+        .expectOne(PRACTICAL('a1', 'submission'))
+        .flush({ attempt_id: 'a1', files_available: false });
+      await tick();
+      expect(text()).toContain('practicalReview.technical.failed');
+      fixture.componentInstance.reloadCorrection();
+      await tick();
+      http.expectOne(REVIEW('a1')).flush(review());
+      await tick();
+      expect(text()).not.toContain('practicalReview.technical.failed');
+      expect(text()).toContain('practicalReview.findings.title');
+      await drain();
+    });
+
+    it('says there is no technical feedback for an attempt without a correction reference', async () => {
+      await openReady(
+        [],
+        review({}, { feedback_state: 'NO_HISTORICAL_REFERENCE', correction: null }),
+      );
+      http
+        .expectOne(PRACTICAL('a1', 'submission'))
+        .flush({ attempt_id: 'a1', files_available: false });
+      await tick();
+      // Without a correction the page first asks how the attempt was solved (G05 inline attempts).
+      http.expectOne('/api/practical-challenge/attempts/a1').flush({
+        id: 'a1',
+        practical_challenge_id: 'c1',
+        resolution_mode: 'WORKSPACE',
+      });
+      await tick();
+      expect(text()).toContain('practicalReview.technical.unavailable');
+      expect(text()).not.toContain('practicalReview.technical.failed');
+      expect(text()).toContain('practicalReview.metrics.verdict.PASSED');
+    });
+
+    it('keeps the hidden state while Motor withholds the grade and its feedback', async () => {
+      await open();
+      http.expectOne(REVIEW('a1')).flush(review({ score: null, verdict: null }));
+      await answerList();
+      await tick();
+      expect(fixture.componentInstance.feedbackState()).toBe('WITHHELD_BY_POLICY');
+      expect(fixture.componentInstance.correctionData()).toBeUndefined();
+      expect(text()).toContain('practicalReview.states.hidden.title');
+    });
+
+    it('shows the technical quality of the correction, not the academic grade', async () => {
+      const body = review({ score: 40 });
+      (body['correction'] as Record<string, unknown>)['technical_quality'] = 95;
+      await openReady([], body);
+      http
+        .expectOne(PRACTICAL('a1', 'submission'))
+        .flush({ attempt_id: 'a1', files_available: false });
+      await tick();
+      expect(fixture.componentInstance.quality()).toBe(95);
+      expect(fixture.componentInstance.current()?.score).toBe(40);
+      await drain();
+    });
+
+    it('renders a JavaScript breakdown with dimensions that do not apply', async () => {
+      const body = review();
+      (body['correction'] as Record<string, unknown>)['dimensions'] = [
+        {
+          dimension: 'CORRECTNESS',
+          state: 'COMPLETED',
+          sub_score: 80,
+          weight: 100,
+          contribution: 80,
+        },
+        {
+          dimension: 'PERFORMANCE',
+          state: 'NOT_APPLICABLE',
+          sub_score: null,
+          weight: 0,
+          contribution: null,
+        },
+        {
+          dimension: 'COMPLEXITY',
+          state: 'NOT_APPLICABLE',
+          sub_score: null,
+          weight: 0,
+          contribution: null,
+        },
+        {
+          dimension: 'STYLE',
+          state: 'NOT_APPLICABLE',
+          sub_score: null,
+          weight: 0,
+          contribution: null,
+        },
+      ];
+      await openReady([], body);
+      http
+        .expectOne(PRACTICAL('a1', 'submission'))
+        .flush({ attempt_id: 'a1', files_available: false });
+      await tick();
+      expect(fixture.componentInstance.dimensions()).toHaveLength(4);
+      expect(text()).toContain('practicalReview.breakdown.title');
+      await drain();
+    });
+  });
+
+  describe('attempt that counts for the node', () => {
+    it('does not ask for the counted attempt of an attempt opened without a node', async () => {
+      await openReady();
+      http.expectNone(req => req.url.includes('/counted-attempt'));
+      await drain();
+    });
+
+    it('marks the reviewed attempt as the one that counts for its node', async () => {
+      await open();
+      http.expectOne(REVIEW('a1')).flush(review({ node_id: 'n1' }));
+      await tick();
+      http.expectOne(COUNTED('n1')).flush({
+        state: 'COUNTED',
+        counted_attempt_id: 'a1',
+        counted_score: 8,
+        counted_attempt_rule: 'BEST',
+        attempts_used: 1,
+        attempts_left: 2,
+      });
+      await answerList();
+      await tick();
+      expect(fixture.componentInstance.counted()?.isThisAttempt).toBe(true);
+      const card = (fixture.nativeElement as HTMLElement).querySelector('app-counted-attempt-card');
+      expect(card?.textContent).toContain('practicalReview.countedAttempt.thisOne');
+      expect(card?.textContent).toContain('practicalReview.countedAttempt.rules.BEST');
+      await drain();
+    });
+
+    it('links to the attempt that counts when it is another one', async () => {
+      await open();
+      http.expectOne(REVIEW('a1')).flush(review({ node_id: 'n1' }));
+      await tick();
+      http.expectOne(COUNTED('n1')).flush({
+        state: 'COUNTED',
+        counted_attempt_id: 'a3',
+        counted_attempt_rule: 'LAST',
+        attempts_used: 3,
+        attempts_left: 0,
+      });
+      await answerList();
+      await tick();
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.textContent).toContain('practicalReview.countedAttempt.another');
+      expect(host.querySelector('[data-testid="counted-attempt-link"]')?.getAttribute('href')).toBe(
+        '/attempts/a3/review',
+      );
+      await drain();
+    });
+
+    it('takes the attempts left from the node rather than from the course progress', async () => {
+      await open();
+      http.expectOne(REVIEW('a1')).flush(review({ node_id: 'n1' }));
+      await tick();
+      http.expectOne(COUNTED('n1')).flush({
+        state: 'COUNTED',
+        counted_attempt_id: 'a1',
+        attempts_used: 2,
+        attempts_left: 1,
+      });
+      await tick();
+      http
+        .match(req => req.url.includes('/attempts/me'))
+        .forEach(req => req.flush({ content: [], page: 0, total_pages: 1 }));
+      await tick();
+      http
+        .match(req => req.url.includes('/progress'))
+        .forEach(req =>
+          req.flush({
+            content: [{ challenge_id: 'c1', attempts_used: 2, attempts_left: 5 }],
+            page: 0,
+            total_pages: 1,
+          }),
+        );
+      await tick();
+      expect(fixture.componentInstance.attemptsLeft()).toBe(1);
+      await drain();
+    });
+
+    it('says nothing about the counted attempt while the node has none yet', async () => {
+      await open();
+      http.expectOne(REVIEW('a1')).flush(review({ node_id: 'n1' }));
+      await tick();
+      http
+        .expectOne(COUNTED('n1'))
+        .flush({ state: 'PENDING_CORRECTION', attempts_used: 1, attempts_left: 2 });
+      await answerList();
+      await tick();
+      expect(fixture.componentInstance.counted()).toBeNull();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[data-testid="counted-attempt"]'),
+      ).toBeNull();
+      await drain();
+    });
+
+    it('keeps the review when the counted attempt read fails', async () => {
+      await open();
+      http.expectOne(REVIEW('a1')).flush(review({ node_id: 'n1' }));
+      await tick();
+      http.expectOne(COUNTED('n1')).flush({}, { status: 503, statusText: 'Down' });
+      await answerList();
+      await tick();
+      expect(fixture.componentInstance.view()).toBe('ready');
+      expect(fixture.componentInstance.counted()).toBeNull();
+      await drain();
+    });
   });
 
   describe('automatic grading feedback', () => {
@@ -1336,7 +1609,6 @@ describe('PracticalReviewPageComponent', () => {
 
     /** Answers the Practical reads of the student route before the review tab opens. */
     const answerStudentDelivery = async (): Promise<void> => {
-      http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
       http
         .expectOne(PRACTICAL('a1', 'submission'))
         .flush({ attempt_id: 'a1', files_available: true });
