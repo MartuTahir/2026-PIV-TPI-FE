@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+﻿import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable, map, of, throwError } from 'rxjs';
 import { RoadmapDataPort, type NewTypedRelation } from './roadmap-data.port';
 import { needsRuleTree, ruleLeaves, validateRule, withoutElement } from '../../domain/rule-tree';
@@ -43,7 +43,7 @@ const LS_KEY = 'roadmap-mock-v3';
 const PROGRESS_LS_KEY = 'progress-mock-v3';
 
 // Default position grid for nodes without posicion_x/y (new creations, or old localStorage
-// data from before this editor) — non-overlapping, in columns of 4 (same width
+// data from before this editor) â€” non-overlapping, in columns of 4 (same width
 // the serpentine of `section-map.ts` used before the editor exposed the position).
 const GRID_COLS = 4;
 const GRID_CW = 170;
@@ -81,7 +81,7 @@ class RoadmapApiError extends Error {
 
 /**
  * Implementation of {@link RoadmapDataPort} for Phases 0-2. Starts from the seed, mutates in
- * memory and persists each course's graph in localStorage — survives a refresh without a backend.
+ * memory and persists each course's graph in localStorage â€” survives a refresh without a backend.
  * Returns copies (`structuredClone`) so no component mutates the internal state.
  *
  * One roadmap per course-cohort, like the backend: reading a course without a roadmap fails with
@@ -143,7 +143,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     try {
       localStorage.removeItem(storageKey(courseCohortId));
     } catch {
-      /* localStorage unavailable — it only lived in memory */
+      /* localStorage unavailable â€” it only lived in memory */
     }
     return of(void 0);
   }
@@ -181,7 +181,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     const roadmap = this.roadmapOf(courseCohortId);
     if (!roadmap) return of(void 0);
     // Cascading removal: also the connections touching its nodes (RF-NFR-01, 400/404 of the
-    // openapi for sections — here it is reflected as graph cleanup in the mock).
+    // openapi for sections â€” here it is reflected as graph cleanup in the mock).
     const nodeIds = new Set(this.section(roadmap, sectionId)?.activities.map(a => a.id) ?? []);
     roadmap.sections = roadmap.sections.filter(u => u.id !== sectionId);
     roadmap.connections = roadmap.connections.filter(
@@ -256,7 +256,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     const section = roadmap && this.section(roadmap, sectionId);
     if (roadmap && section) {
       section.activities = section.activities.filter(a => a.id !== activityId);
-      // Logical removal of the node → also the connections touching it (mirrors DELETE /nodos/{id}).
+      // Logical removal of the node â†’ also the connections touching it (mirrors DELETE /nodos/{id}).
       roadmap.connections = roadmap.connections.filter(
         c => c.nodeOriginId !== activityId && c.nodeDestinationId !== activityId,
       );
@@ -320,8 +320,8 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       bySection[section.id] = {
         matched: true,
         materials: [
-          { contentId: `mat-${section.id}-1`, title: `Guía de lectura — ${section.name}` },
-          { contentId: `mat-${section.id}-2`, title: `Apunte teórico — ${section.name}` },
+          { contentId: `mat-${section.id}-1`, title: `GuÃ­a de lectura â€” ${section.name}` },
+          { contentId: `mat-${section.id}-2`, title: `Apunte teÃ³rico â€” ${section.name}` },
         ],
       };
     }
@@ -377,7 +377,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
   ): Observable<Connection> {
     if (nodeOriginId === nodeDestinationId) {
       return throwError(
-        () => new RoadmapApiError('Un nodo no puede ser prerequisito de sí mismo', 400),
+        () => new RoadmapApiError('Un nodo no puede ser prerequisito de sÃ­ mismo', 400),
       );
     }
     const roadmap = this.roadmapOf(courseCohortId);
@@ -397,11 +397,11 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       c => c.nodeOriginId === nodeOriginId && c.nodeDestinationId === nodeDestinationId,
     );
     if (alreadyExists) {
-      return throwError(() => new RoadmapApiError('Ya existe esa conexión', 409));
+      return throwError(() => new RoadmapApiError('Ya existe esa conexiÃ³n', 409));
     }
     if (this.reaches(roadmap.connections, nodeDestinationId, nodeOriginId)) {
       return throwError(
-        () => new RoadmapApiError('Esa conexión cerraría un ciclo de prerequisitos', 400),
+        () => new RoadmapApiError('Esa conexiÃ³n cerrarÃ­a un ciclo de prerequisitos', 400),
       );
     }
     const connection: Connection = {
@@ -509,7 +509,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
 
   /**
    * Mirrors the backend's `GraphService.updateRules`: validates every prerequisite first (same
-   * roadmap → 400 `node.prerequisite-invalid`; no cycle → 409 `node.prerequisite-cycle`) and only
+   * roadmap â†’ 400 `node.prerequisite-invalid`; no cycle â†’ 409 `node.prerequisite-cycle`) and only
    * then saves the mode and leaves exactly the requested prerequisites. Kept edges keep their id.
    */
   updateRules(
@@ -530,7 +530,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     const issue = validateRule(rule)[0];
     if (issue) {
       return throwError(
-        () => new RoadmapApiError(`La regla del nodo ${nodeId} no es válida: ${issue.code}.`, 400),
+        () => new RoadmapApiError(`La regla del nodo ${nodeId} no es vÃ¡lida: ${issue.code}.`, 400),
       );
     }
     return this.applyRules(courseCohortId, nodeId, rule.op, ruleLeaves(rule), rule);
@@ -567,7 +567,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       return throwError(
         () =>
           new RoadmapApiError(
-            `El nodo ${cyclic} no puede ser prerrequisito del nodo ${nodeId}: cerraría un ciclo en el grafo.`,
+            `El nodo ${cyclic} no puede ser prerrequisito del nodo ${nodeId}: cerrarÃ­a un ciclo en el grafo.`,
             409,
           ),
       );
@@ -636,7 +636,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       return throwError(
         () =>
           new RoadmapApiError(
-            `La regla de la unidad ${sectionId} no es válida: ${issue.code}.`,
+            `La regla de la unidad ${sectionId} no es vÃ¡lida: ${issue.code}.`,
             400,
           ),
       );
@@ -680,7 +680,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       return throwError(
         () =>
           new RoadmapApiError(
-            `La unidad ${cyclic} no puede ser requisito de la unidad ${sectionId}: cerraría un ciclo.`,
+            `La unidad ${cyclic} no puede ser requisito de la unidad ${sectionId}: cerrarÃ­a un ciclo.`,
             409,
           ),
       );
@@ -784,7 +784,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
         : throwError(() => new RoadmapApiError('No existe el nodo', 404));
     }
     if (activity.type !== 'theory') {
-      return throwError(() => new RoadmapApiError('El nodo no es contenido teórico', 409));
+      return throwError(() => new RoadmapApiError('El nodo no es contenido teÃ³rico', 409));
     }
     const p = this.loadProgress(DEMO_STUDENT_ID);
     const status = p.nodes.find(item => item.nodeId === nodeId)?.status;
@@ -840,7 +840,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
               nodeId: 'mock-node-1',
               contentId: 'mock-content-1',
               status: 'published',
-              title: 'Guía de la unidad',
+              title: 'GuÃ­a de la unidad',
               type: 'FILE',
               accessUrl: '/mock/materials/mock-content-1',
               accessUrlExpiresAt: expires,
@@ -849,7 +849,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
               nodeId: 'mock-node-2',
               contentId: 'mock-content-2',
               status: 'published',
-              title: 'Repositorio de práctica',
+              title: 'Repositorio de prÃ¡ctica',
               type: 'GITHUB_REPO',
               accessUrl: '/mock/materials/mock-content-2',
               accessUrlExpiresAt: expires,
@@ -882,12 +882,12 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     }
     const activity = this.node(roadmap, nodeId);
     if (activity?.type !== 'theory') {
-      return throwError(() => new RoadmapApiError('El nodo no es contenido teórico', 400));
+      return throwError(() => new RoadmapApiError('El nodo no es contenido teÃ³rico', 400));
     }
     const p = this.loadProgress(studentId);
     const status = p.nodes.find(item => item.nodeId === nodeId)?.status;
     if (status === 'locked') {
-      return throwError(() => new RoadmapApiError('La unidad todavía no está desbloqueada', 403));
+      return throwError(() => new RoadmapApiError('La unidad todavÃ­a no estÃ¡ desbloqueada', 403));
     }
     p.readingsContent ??= [];
     if (!p.readingsContent.some(reading => reading.nodeId === nodeId)) {
@@ -969,10 +969,10 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
 
   /**
    * Keeps only the fields that correspond to the type: any challenge (theoretical, practical or
-   * boss) carries difficulty and a `challengeId` (stub — in production the Challenge
+   * boss) carries difficulty and a `challengeId` (stub â€” in production the Challenge
    * Engine references it, T03); 'milestone' and 'theory' do not, because they are not evaluated. 'theory' instead carries
    * `resourceUrl`/`resourceType` (external link to the material). The description is free for
-   * any type — if the teacher leaves it empty, the student's map uses
+   * any type â€” if the teacher leaves it empty, the student's map uses
    * `defaultDescription()`.
    */
   private normalize(
@@ -985,7 +985,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       name: dto.name.trim(),
       type: dto.type,
       isMandatory: dto.isMandatory,
-      allowedRetries: isChallenge ? Math.max(0, Math.min(3, dto.allowedRetries)) : 0,
+      allowedRetries: isChallenge ? dto.allowedRetries : undefined,
       challengeId: isChallenge
         ? (previous?.challengeId ?? `desafio-ext-${Date.now().toString(36)}`)
         : undefined,
@@ -1015,8 +1015,8 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
   }
 
   /**
-   * Can `toId` be reached from `fromId` following `connections` (DFS)? Connecting origin→destination
-   * closes a cycle exactly when destination already reaches origin — preventive feedback in the
+   * Can `toId` be reached from `fromId` following `connections` (DFS)? Connecting originâ†’destination
+   * closes a cycle exactly when destination already reaches origin â€” preventive feedback in the
    * front before the backend's rejection (`DetectorCiclos`), see the graphic editor prompt.
    */
   private reaches(connections: Connection[], fromId: string, toId: string): boolean {
@@ -1043,7 +1043,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
         if (key?.startsWith(`${LS_KEY}:`)) ids.push(key.slice(LS_KEY.length + 1));
       }
     } catch {
-      /* localStorage unavailable — only the courses in memory are known */
+      /* localStorage unavailable â€” only the courses in memory are known */
     }
     return [...new Set([...ids, ...this.roadmaps.keys()])];
   }
@@ -1057,7 +1057,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       const raw = localStorage.getItem(storageKey(courseCohortId));
       if (raw) return this.migrate(JSON.parse(raw) as Roadmap);
     } catch {
-      /* localStorage unavailable or corrupt — fall back to the seed */
+      /* localStorage unavailable or corrupt â€” fall back to the seed */
     }
     if (courseCohortId !== COURSE_SEED_ID) return this.roadmaps.get(courseCohortId);
     const seed = roadmapSeed();
@@ -1068,7 +1068,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
   /**
    * Compatibility with roadmaps saved before this editor: without `connections` and with
    * nodes without `positionX`/`positionY`. Assigns them the default grid and persists, so the
-   * migration runs only once (checklist: "old nodes → non-overlapping default position").
+   * migration runs only once (checklist: "old nodes â†’ non-overlapping default position").
    */
   private migrate(rm: Roadmap): Roadmap {
     rm.connections ??= [];
@@ -1119,7 +1119,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     try {
       localStorage.setItem(storageKey(rm.courseCohortId), JSON.stringify(rm));
     } catch {
-      /* incognito mode / storage full — the mock keeps working in memory */
+      /* incognito mode / storage full â€” the mock keeps working in memory */
     }
   }
 }

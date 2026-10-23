@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Front <-> backend translation for the roadmap. The ONLY place where front
  * names (`theory`, `isMandatory`, `order`) become backend names (`CONTENT`,
  * `mandatory`, `sortOrder`). Screens, the store and the 3D world keep the
@@ -65,7 +65,7 @@ const FRONT_TO_BACKEND_TYPE: Record<NodeType, BackendNodeType> = {
   'theoretical-challenge': 'THEORETICAL_CHALLENGE',
   'practical-challenge': 'PRACTICAL_CHALLENGE',
   boss: 'EXAM',
-  // Tech-debt D5: group decision per plan §6 table — `milestone` maps to UNIT.
+  // Tech-debt D5: group decision per plan Â§6 table â€” `milestone` maps to UNIT.
   milestone: 'UNIT',
 };
 
@@ -142,8 +142,8 @@ export function backendIconKeyToFront(iconKey: BackendIconKey | undefined): Icon
 }
 
 /**
- * Backend node -> front activity. Editor fields (T-41.2) come from the backend;
- * only `allowedRetries` stays mock-local (retries belong to the Motor, P-23).
+ * Backend node -> front activity. Editor fields (T-41.2) and the challenge parameters
+ * (`allowed_retries`, `time_limit_minutes`) come from the backend.
  *
  * A `START`/`END` node (HU-64) becomes a boundary: it keeps its id, name and place, and carries no
  * `type`, no rules and no challenge, because it is not an activity of the catalog.
@@ -155,7 +155,6 @@ export function backendNodeToActivity(node: BackendNodeResponse): Activity {
       name: node.name,
       boundary: BACKEND_TO_BOUNDARY[node.type],
       isMandatory: node.mandatory,
-      allowedRetries: 0,
       positionX: node.positionX ?? 0,
       positionY: node.positionY ?? 0,
       sortOrder: node.sortOrder,
@@ -167,7 +166,6 @@ export function backendNodeToActivity(node: BackendNodeResponse): Activity {
     name: node.name,
     type: BACKEND_TO_FRONT_TYPE[node.type],
     isMandatory: node.mandatory,
-    allowedRetries: 0,
     challengeId: node.challengeId,
     description: node.description,
     difficulty: node.difficulty,
@@ -184,7 +182,43 @@ export function backendNodeToActivity(node: BackendNodeResponse): Activity {
     iconKey: backendIconKeyToFront(node.iconKey),
     contentId: node.contentId ?? undefined,
     biome: node.biome,
+    ...availabilityOf(node),
+    ...challengeParametersOf(node),
   };
+}
+
+/** Availability window of a unit or a node, as the front keeps it: the ISO-8601 instants verbatim. */
+export interface AvailabilityWindow {
+  availableFrom?: string;
+  availableUntil?: string;
+}
+
+/**
+ * Backend availability window -> front one. Null and absent both mean "no bound", so neither
+ * reaches the screen: the editor must not show an empty field as a configured date.
+ */
+export function availabilityOf(dto: {
+  availableFrom?: string | null;
+  availableUntil?: string | null;
+}): AvailabilityWindow {
+  const window: AvailabilityWindow = {};
+  if (dto.availableFrom) window.availableFrom = dto.availableFrom;
+  if (dto.availableUntil) window.availableUntil = dto.availableUntil;
+  return window;
+}
+
+/**
+ * Challenge parameters of a node -> front ones. Absent means the node sets no override (the Motor
+ * decides), which is why zero is kept and null is dropped: they are different answers.
+ */
+function challengeParametersOf(dto: {
+  allowedRetries?: number | null;
+  timeLimitMinutes?: number | null;
+}): { allowedRetries?: number; timeLimitMinutes?: number } {
+  const parameters: { allowedRetries?: number; timeLimitMinutes?: number } = {};
+  if (typeof dto.allowedRetries === 'number') parameters.allowedRetries = dto.allowedRetries;
+  if (typeof dto.timeLimitMinutes === 'number') parameters.timeLimitMinutes = dto.timeLimitMinutes;
+  return parameters;
 }
 
 /**
@@ -251,6 +285,7 @@ export function backendSectionToSection(section: BackendSectionResponse): Sectio
     ...(mode ? { prerequisiteMode: mode } : {}),
     ...(unitIds.length ? { prerequisiteSectionIds: [...unitIds] } : {}),
     ...(tree ? { rule: tree } : {}),
+    ...availabilityOf(section),
     activities: section.nodes.map(backendNodeToActivity),
   };
 }
@@ -305,15 +340,23 @@ export function backendRoadmapToRoadmap(
 }
 
 /**
- * Front section draft -> backend create/update body. Always carries the biome: the PUT is a
- * full replacement, so leaving it out would turn the section back to meadow.
+ * Front section draft -> backend create/update body. Always carries the biome: the PUT is a full
+ * replacement, so leaving it out would turn the section back to meadow. The availability window
+ * goes the same way, so a caller that knows it must always pass it.
  */
 export function toBackendSectionBody(
   name: string,
   sortOrder: number,
   biome: Biome | undefined,
+  window: AvailabilityWindow = {},
 ): BackendSectionRequest {
-  return { name, sortOrder, biome: toBackendBiome(biome) };
+  return {
+    name,
+    sortOrder,
+    biome: toBackendBiome(biome),
+    ...(window.availableFrom !== undefined ? { availableFrom: window.availableFrom } : {}),
+    ...(window.availableUntil !== undefined ? { availableUntil: window.availableUntil } : {}),
+  };
 }
 
 /** Front activity draft -> backend create body (T-41.2 sends the editor fields). */
@@ -334,6 +377,10 @@ export function toBackendNodeBody(dto: NewActivity, sortOrder: number): BackendN
   if (dto.positionX !== undefined) body.positionX = dto.positionX;
   if (dto.positionY !== undefined) body.positionY = dto.positionY;
   if (dto.biome !== undefined) body.biome = dto.biome;
+  if (dto.availableFrom !== undefined) body.availableFrom = dto.availableFrom;
+  if (dto.availableUntil !== undefined) body.availableUntil = dto.availableUntil;
+  if (dto.allowedRetries !== undefined) body.allowedRetries = dto.allowedRetries;
+  if (dto.timeLimitMinutes !== undefined) body.timeLimitMinutes = dto.timeLimitMinutes;
   return body;
 }
 
@@ -398,8 +445,8 @@ export function toBackendRule(rule: RuleNode): BackendRuleNode {
 
 /**
  * Backend rule tree -> front rule tree, only for the shapes this editor knows (groups of nodes or
- * units, with an optional `min_xp` on a group). Anything else — a leaf asking for XP, a negative or
- * fractional `min_xp` — gives `undefined` so the caller falls back to the flat fields instead of
+ * units, with an optional `min_xp` on a group). Anything else â€” a leaf asking for XP, a negative or
+ * fractional `min_xp` â€” gives `undefined` so the caller falls back to the flat fields instead of
  * showing half a rule.
  */
 export function fromBackendRule(dto: BackendRuleNode | null | undefined): RuleGroup | undefined {

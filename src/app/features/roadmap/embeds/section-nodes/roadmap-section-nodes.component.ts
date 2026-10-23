@@ -1576,7 +1576,6 @@ function readingNodeOf(resource: SectionResource): NewActivity {
     name: resource.title,
     type: 'theory',
     isMandatory: true,
-    allowedRetries: 1,
     resourceUrl: resource.kind === 'FILE' ? undefined : (resource.url ?? undefined),
     contentId: resource.kind === 'FILE' ? resource.id : undefined,
   };

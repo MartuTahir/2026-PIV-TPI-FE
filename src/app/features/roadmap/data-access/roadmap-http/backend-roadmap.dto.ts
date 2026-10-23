@@ -1,8 +1,9 @@
 /**
  * Backend DTOs for the roadmap microservice (`tpi-roadmap`, base `/api/roadmap`).
- * Editor fields (description, difficulty, resourceUrl/Type, positionX/Y, biome)
- * are owned by the backend since T-41.2; only `allowedRetries` stays front-local
- * (retries belong to the Motor, P-23) — see tech-debt D4.
+ * Editor fields (description, difficulty, resourceUrl/Type, positionX/Y, biome) are owned by the
+ * backend since T-41.2. The availability window of units and nodes, and the challenge attempts and
+ * time limit of a node, are owned by the backend too (backend `NodeRequest`/`SectionRequest`):
+ * they travel on create/update only — the PATCH bodies of the backend do not accept them.
  */
 
 import type { PrerequisiteMode } from '../roadmap/roadmap.models';
@@ -81,6 +82,20 @@ export interface BackendNodeResponse {
   positionY?: number;
   /** Visual biome key for the 3D world; absent means the front default. */
   biome?: Biome;
+  /**
+   * Availability window start (`available_from` on the wire), as an ISO-8601 instant the backend
+   * normalizes to UTC. Null or absent means the node has no lower bound.
+   */
+  availableFrom?: string | null;
+  /** Availability window end (`available_until` on the wire); null or absent means no upper bound. */
+  availableUntil?: string | null;
+  /**
+   * Attempts the node's challenge allows (`allowed_retries`). Null or absent means the node sets
+   * no override and the Motor applies its own default (P-23), which is not "zero attempts".
+   */
+  allowedRetries?: number | null;
+  /** Time limit of the node's challenge in minutes (`time_limit_minutes`); null or absent means none. */
+  timeLimitMinutes?: number | null;
 }
 
 /** Single section as returned by the backend (only what the backend owns). */
@@ -97,6 +112,13 @@ export interface BackendSectionResponse {
   rule?: BackendRuleNode | null;
   /** Hidden for the student (mirror of Courses `is_visible`); absent means visible. */
   visible?: boolean;
+  /**
+   * Availability window start (`available_from` on the wire), as an ISO-8601 instant the backend
+   * normalizes to UTC. Null or absent means the unit has no lower bound.
+   */
+  availableFrom?: string | null;
+  /** Availability window end (`available_until` on the wire); null or absent means no upper bound. */
+  availableUntil?: string | null;
   nodes: BackendNodeResponse[];
 }
 
@@ -126,6 +148,12 @@ export interface BackendSectionRequest {
    * meadow, so every section write (rename, reorder) sends it.
    */
   biome: BackendBiome | null;
+  /**
+   * Availability window to keep, as ISO-8601 instants. The PUT replaces it too: a body without
+   * them clears the window, so every section write sends what the front knows.
+   */
+  availableFrom?: string;
+  availableUntil?: string;
 }
 
 /** Body for `POST /sections/{sectionId}/nodes` and `PUT /nodes/{nodeId}` (full). */
@@ -144,9 +172,21 @@ export interface BackendNodeRequest {
   positionX?: number;
   positionY?: number;
   biome?: Biome;
+  /** Availability window start, ISO-8601 instant; absent means no lower bound. */
+  availableFrom?: string;
+  /** Availability window end, ISO-8601 instant; absent means no upper bound. */
+  availableUntil?: string;
+  /** Attempts the node's challenge allows; absent means no override (the Motor decides). */
+  allowedRetries?: number;
+  /** Time limit of the node's challenge in minutes; absent means none. */
+  timeLimitMinutes?: number;
 }
 
-/** Body for `PATCH /nodes/{nodeId}` (T-41.1): partial, absent fields are preserved. */
+/**
+ * Body for `PATCH /nodes/{nodeId}` (T-41.1): partial, absent fields are preserved.
+ * The backend's `NodePatch` carries no availability window, attempts or time limit: those are
+ * written by the full `PUT /nodes/{nodeId}` body only.
+ */
 export interface BackendNodePatch {
   type?: BackendNodeType;
   name?: string;

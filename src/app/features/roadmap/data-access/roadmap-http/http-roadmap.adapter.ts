@@ -63,6 +63,7 @@ import {
   toLinkableMaterials,
 } from './courses-material';
 import {
+  availabilityOf,
   backendCourseMaterialsToCourseMaterials,
   backendNodeDetailToNodeDetail,
   backendLevelToStudentLevel,
@@ -385,6 +386,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           activities: created.nodes.map(backendNodeToActivity),
           // What the backend stored, not what was asked: it is what every student will see
           biome: fromBackendBiome(created.biome),
+          ...availabilityOf(created),
         };
       }),
       this.fail('addSection'),
@@ -407,7 +409,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
         return this.http.put<ApiResponse<BackendSectionResponse>>(
           `${ROADMAP_API_PREFIX}/sections/${sectionId}`,
           // Full replacement: without a biome in the edit, keep the one it has
-          toBackendSectionBody(dto.name, current.order, dto.biome ?? current.biome),
+          toBackendSectionBody(dto.name, current.order, dto.biome ?? current.biome, current),
         );
       }),
       // PUT /sections/{id} returns the updated section itself, not the whole roadmap.
@@ -420,6 +422,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           order: saved.sortOrder,
           activities: saved.nodes.map(backendNodeToActivity),
           biome: fromBackendBiome(saved.biome),
+          ...availabilityOf(saved),
         };
       }),
       this.fail('updateSection'),
@@ -453,7 +456,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           .put<ApiResponse<BackendSectionResponse>>(
             `${ROADMAP_API_PREFIX}/sections/${sectionId}`,
             // A move is a PUT too (full replacement): send the biome so it is not lost
-            toBackendSectionBody(current.name, neighbor.order, current.biome),
+            toBackendSectionBody(current.name, neighbor.order, current.biome, current),
           )
           .pipe(map((): void => undefined));
       }),

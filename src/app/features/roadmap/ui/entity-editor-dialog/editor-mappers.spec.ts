@@ -86,7 +86,10 @@ describe('newNodeFromEditor', () => {
   });
 
   it('never takes the retries from the dialog: they belong to the Motor (P-23)', () => {
-    expect(newNodeFromEditor(result({ nodeType: 'practical-challenge' })).allowedRetries).toBe(1);
+    // Sending 1 here would override the Motor's default for every new node; absent means no override.
+    expect(newNodeFromEditor(result({ nodeType: 'practical-challenge' })).allowedRetries).toBe(
+      undefined,
+    );
   });
 });
 
