@@ -24,7 +24,11 @@ import {
 
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
-import { backofficeErrorStatus, backofficeErrorText } from '../../../08-resilience-error-api';
+import {
+  backofficeErrorStatus,
+  backofficeErrorText,
+  backofficeFieldErrorText,
+} from '../../../08-resilience-error-api';
 import { ParameterValueComponent } from '../../../01-parameters-catalog/ui/parameter-value/parameter-value.component';
 import { createParameterValueDraft } from '../../../02-parameter-mutation/data-access/parameter-value-draft';
 import { ParameterValueEditorComponent } from '../../../02-parameter-mutation/ui/parameter-value-editor/parameter-value-editor.component';
@@ -444,7 +448,10 @@ export class CourseParametersEditorComponent {
           if (this.courseId() !== courseId) return;
           this.validationErrors.set(
             result.errors.length > 0
-              ? result.errors
+              ? result.errors.map(error => ({
+                  field: error.field,
+                  message: backofficeFieldErrorText(error, this.i18n),
+                }))
               : [
                   {
                     field: 'value',

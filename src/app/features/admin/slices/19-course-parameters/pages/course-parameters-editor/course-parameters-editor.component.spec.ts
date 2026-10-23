@@ -285,10 +285,17 @@ describe('CourseParametersEditorComponent', () => {
       expect(text()).toContain('El valor es obligatorio.');
     });
 
-    it('keeps the form open and lists what Backoffice rejects, without saving', async () => {
+    it('keeps the form open and lists what Backoffice rejects in the user words, without saving', async () => {
       validation.answer = of({
         valid: false,
-        errors: [{ field: 'value', message: 'must be between 1 and 10' }],
+        errors: [
+          {
+            field: 'value',
+            code: 'OUT_OF_RANGE',
+            params: { min: 1, max: 10 },
+            message: 'Value for PAR-13 must be between 1 and 10',
+          },
+        ],
         globalVersion: 2,
       });
       await render();
@@ -298,9 +305,24 @@ describe('CourseParametersEditorComponent', () => {
       await click('Guardar cambio');
 
       expect(text()).toContain('El valor no es válido');
-      expect(text()).toContain('must be between 1 and 10');
+      expect(text()).toContain('El valor tiene que estar entre 1 y 10.');
+      expect(text()).not.toContain('must be between');
       expect(port.updates).toEqual([]);
       expect(numberField().value).toBe('50');
+    });
+
+    it('words a rule the front has no text for as an invalid value, never the server text', async () => {
+      validation.answer = of({
+        valid: false,
+        errors: [{ field: 'value', code: 'SOME_NEW_RULE', message: 'XP values must increase' }],
+        globalVersion: 2,
+      });
+      await render();
+      await click('Modificar Máximo de reintentos');
+      await click('Guardar cambio');
+
+      expect(text()).toContain('Hay datos que no son válidos. Revisalos e intentá de nuevo.');
+      expect(text()).not.toContain('XP values must increase');
     });
 
     it('explains a rejection that comes with no detail', async () => {
@@ -709,18 +731,18 @@ describe('CourseParametersEditorComponent', () => {
     it('keeps the errors of the open form when another parameter is restored', async () => {
       validation.answer = of({
         valid: false,
-        errors: [{ field: 'value', message: 'Debe ser menor' }],
+        errors: [{ field: 'value', code: 'OUT_OF_RANGE', params: { max: 3 }, message: 'x' }],
         globalVersion: 2,
       });
       await render();
       await click('Modificar Máximo de reintentos');
       typeInto(numberField(), '5');
       await click('Guardar cambio');
-      expect(text()).toContain('Debe ser menor');
+      expect(text()).toContain('El valor no puede superar 3.');
 
       await click('Restaurar el valor del sistema de Vidas iniciales y máximo');
 
-      expect(text()).toContain('Debe ser menor');
+      expect(text()).toContain('El valor no puede superar 3.');
     });
 
     it('stays in JSON with an error when the JSON cannot be drawn visually', async () => {

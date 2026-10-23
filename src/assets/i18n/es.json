@@ -7734,7 +7734,15 @@
           "BACKOFFICE_LLM_REJECTED": "El servicio de IA rechazó la solicitud. Revisá los datos e intentá de nuevo.",
           "BACKOFFICE_LLM_CREDENTIALS_REJECTED": "El proveedor de IA rechazó las credenciales. Revisá la clave configurada.",
           "BACKOFFICE_CALIBRATION_TOLERANCE_UNREADABLE": "No se pudo leer la tolerancia de calibración configurada. Revisá ese parámetro.",
-          "BACKOFFICE_IDENTITY_REJECTED": "El servicio de usuarios rechazó la solicitud. Intentá de nuevo en unos minutos."
+          "BACKOFFICE_IDENTITY_REJECTED": "El servicio de usuarios rechazó la solicitud. Intentá de nuevo en unos minutos.",
+          "OUT_OF_RANGE": "El valor está fuera de los límites permitidos para este parámetro.",
+          "WRONG_TYPE": "El valor no es del tipo que admite este parámetro.",
+          "NOT_WHOLE_NUMBER": "El valor tiene que ser un número entero.",
+          "EMPTY_VALUE": "El valor no puede quedar vacío.",
+          "INVALID_STRUCTURE": "La estructura del valor no es válida para este parámetro.",
+          "REQUIRED_FIELD_MISSING": "Falta completar un campo obligatorio del valor.",
+          "RULE_VIOLATION": "El valor no cumple una regla de este parámetro. Revisá la ayuda del parámetro.",
+          "BUSINESS_RULE_VIOLATION": "El valor no cumple una regla de este parámetro. Revisá la ayuda del parámetro."
         }
       }
     },

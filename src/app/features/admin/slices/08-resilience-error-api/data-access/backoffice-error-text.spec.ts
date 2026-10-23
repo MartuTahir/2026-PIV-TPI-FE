@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest';
 
 import { englishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../../core/models/problem-details.model';
-import { backofficeErrorStatus, backofficeErrorText } from './backoffice-error-text';
+import {
+  backofficeErrorStatus,
+  backofficeErrorText,
+  backofficeFieldErrorText,
+} from './backoffice-error-text';
 
 /** A Backoffice answer as the auth interceptor hands it on: an ApiError over the problem body. */
 function backofficeError(
@@ -165,6 +169,28 @@ describe('backofficeErrorText', () => {
       title: 'Check the data',
       message: 'The value must be between 1 and 10.',
     });
+  });
+});
+
+describe('backofficeFieldErrorText', () => {
+  const es = spanishI18n();
+
+  it('words a field the validation refused from its code and limits', () => {
+    expect(
+      backofficeFieldErrorText({ code: 'OUT_OF_RANGE', params: { min: 1, max: 10 } }, es),
+    ).toBe('El valor tiene que estar entre 1 y 10.');
+    expect(backofficeFieldErrorText({ code: 'NOT_WHOLE_NUMBER', params: {} }, es)).toBe(
+      'El valor tiene que ser un número entero.',
+    );
+  });
+
+  it('words a code it does not know as an invalid value', () => {
+    expect(backofficeFieldErrorText({ code: 'SOMETHING_NEW' }, es)).toBe(
+      'Hay datos que no son válidos. Revisalos e intentá de nuevo.',
+    );
+    expect(backofficeFieldErrorText({}, es)).toBe(
+      'Hay datos que no son válidos. Revisalos e intentá de nuevo.',
+    );
   });
 });
 

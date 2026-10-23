@@ -42,6 +42,7 @@ const NO_CONTRACT: ContractError = { code: null, params: {}, field: null };
 const RANGE_CODES: ReadonlySet<string> = new Set([
   'BACKOFFICE_PARAMETER_VALUE_OUT_OF_RANGE',
   'VALIDATION_OUT_OF_RANGE',
+  'OUT_OF_RANGE',
 ]);
 
 /**
@@ -81,6 +82,27 @@ export function backofficeErrorText(error: unknown, i18n: I18nPort): BackofficeE
     title: i18n.t(`${KEYS}.titles.${kind}`),
     message: codeMessage(contractOf(error), i18n) ?? i18n.t(`${KEYS}.messages.${kind}`),
   };
+}
+
+/**
+ * What is wrong with one field the Backoffice refused, e.g. an item of the `errors` that
+ * `POST /parameters/{key}/validate` answers. Read from its `code` and `params` ("El valor tiene
+ * que estar entre 1 y 10."); a code with no text of its own reads as an invalid value. The
+ * `message` the server writes is never shown: it is English, for its logs.
+ *
+ * @param error the field error: its code and its params
+ * @param i18n the translation layer
+ */
+export function backofficeFieldErrorText(
+  error: { code?: string | null; params?: Readonly<Record<string, unknown>> | null },
+  i18n: I18nPort,
+): string {
+  const contract: ContractError = {
+    code: error.code ?? null,
+    params: error.params ?? {},
+    field: null,
+  };
+  return codeMessage(contract, i18n) ?? i18n.t(`${KEYS}.messages.invalid`);
 }
 
 function failureKind(status: number | null): FailureKind {

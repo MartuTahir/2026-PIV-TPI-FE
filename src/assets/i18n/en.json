@@ -7734,7 +7734,15 @@
           "BACKOFFICE_LLM_REJECTED": "The AI service rejected the request. Check the data and try again.",
           "BACKOFFICE_LLM_CREDENTIALS_REJECTED": "The AI provider rejected the credentials. Check the configured key.",
           "BACKOFFICE_CALIBRATION_TOLERANCE_UNREADABLE": "The configured calibration tolerance could not be read. Check that parameter.",
-          "BACKOFFICE_IDENTITY_REJECTED": "The users service rejected the request. Try again in a few minutes."
+          "BACKOFFICE_IDENTITY_REJECTED": "The users service rejected the request. Try again in a few minutes.",
+          "OUT_OF_RANGE": "The value is outside the limits allowed for this parameter.",
+          "WRONG_TYPE": "The value is not of the type this parameter accepts.",
+          "NOT_WHOLE_NUMBER": "The value must be a whole number.",
+          "EMPTY_VALUE": "The value cannot be empty.",
+          "INVALID_STRUCTURE": "The structure of the value is not valid for this parameter.",
+          "REQUIRED_FIELD_MISSING": "A required field of the value is missing.",
+          "RULE_VIOLATION": "The value breaks a rule of this parameter. Check the help of the parameter.",
+          "BUSINESS_RULE_VIOLATION": "The value breaks a rule of this parameter. Check the help of the parameter."
         }
       }
     },
