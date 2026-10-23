@@ -14431,6 +14431,7 @@
     "prepareFailedTitle": "The challenge could not be prepared",
     "retry": "Retry",
     "loadFailedTitle": "The challenge could not be loaded",
+    "statusFailedTitle": "The content status could not be checked",
     "loadFailedBody": "A temporary problem occurred. Please try again.",
     "statement": "Statement",
     "statementFailedTitle": "The statement could not be saved",

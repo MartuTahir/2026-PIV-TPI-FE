@@ -132,9 +132,13 @@ describe('ChallengeAuthoringService', () => {
     expect(resourceCallbacks[2]()).toBeUndefined();
 
     challengePresent = true;
-    expect(resourceCallbacks[2]()).toBe(
-      '/practical-challenge/challenges/challenge-1/content/status',
-    );
+    const statusRequest = resourceCallbacks[2]();
+    if (!statusRequest || typeof statusRequest === 'string') {
+      throw new Error('Expected a content status request with an HTTP context');
+    }
+    expect(statusRequest.url).toBe('/practical-challenge/challenges/challenge-1/content/status');
+    // The transient provisioning 409 is not a failure, and the content page owns every error.
+    expect(statusRequest.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('skips the global error toast on both reads that drive the setup redirect', () => {

@@ -14431,6 +14431,7 @@
     "prepareFailedTitle": "No se pudo preparar el desafío",
     "retry": "Reintentar",
     "loadFailedTitle": "No se pudo cargar el desafío",
+    "statusFailedTitle": "No se pudo comprobar el estado del contenido",
     "loadFailedBody": "Ocurrió un problema temporal. Volvé a intentarlo.",
     "statement": "Consigna",
     "statementFailedTitle": "No se pudo guardar la consigna",

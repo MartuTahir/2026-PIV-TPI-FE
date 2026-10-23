@@ -7,6 +7,8 @@
  * the standard `ApiResponse`/`PaginatedResponse` envelopes.
  */
 
+import { HttpErrorResponse } from '@angular/common/http';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { PracticalChallengeDetail, WorkspaceFileDto } from './practical-challenges.models';
 
 /**
@@ -126,3 +128,25 @@ export interface ChallengeProvisioningHint {
 
 /** Problem type slug the backend answers with while the repository is being created. */
 export const CHALLENGE_PROVISIONING_PROBLEM = 'challenge-provisioning';
+
+/** `code` of the same refusal when the body carries no usable `type`. */
+export const CHALLENGE_PROVISIONING_CODE = 'PRACTICAL_CHALLENGE_PROVISIONING';
+
+/**
+ * Whether a failed read is the transient "repository still being created" refusal: a 409 whose
+ * problem `type` ends in `challenge-provisioning` (or whose `code` is the provisioning one). The
+ * error may be the `ApiError` produced by the auth interceptor or a raw `HttpErrorResponse`.
+ */
+export function isChallengeProvisioningError(error: unknown): boolean {
+  const matches = (type: unknown, code: unknown): boolean =>
+    (typeof type === 'string' && type.endsWith(CHALLENGE_PROVISIONING_PROBLEM)) ||
+    code === CHALLENGE_PROVISIONING_CODE;
+  if (error instanceof ApiError) {
+    return error.problem.status === 409 && matches(error.problem.type, error.problem.code);
+  }
+  if (error instanceof HttpErrorResponse) {
+    const body = (error.error ?? {}) as { type?: unknown; code?: unknown };
+    return error.status === 409 && matches(body.type, body.code);
+  }
+  return false;
+}

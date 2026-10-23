@@ -30,6 +30,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
+import { isChallengeProvisioningError } from '../../data-access/challenge-authoring.models';
 import { isValidAuthoringPath } from '../../data-access/authoring-file-templates';
 import { TemplateFileKind, isTestKind } from '../../data-access/java-setup-templates';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
@@ -354,6 +355,15 @@ const writeEditorHeight = (key: string, height: number): void => {
           <h1>{{ detail.title }}</h1>
           <span class="content__id">{{ detail.id }}</span>
         </header>
+
+        @if (statusFailed()) {
+          <generic-callout tone="danger" [title]="'contentPage.statusFailedTitle' | t">
+            <p>{{ 'contentPage.loadFailedBody' | t }}</p>
+            <generic-button variant="ghost" size="sm" (click)="contentStatus.reload()">
+              {{ 'contentPage.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        }
 
         <section class="card">
           <generic-textarea
@@ -1143,6 +1153,17 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   readonly status = computed(() =>
     this.contentStatus.hasValue() ? this.contentStatus.value() : undefined,
   );
+
+  /**
+   * Whether the readiness read failed for a reason the user should know about. The transient 409
+   * `challenge-provisioning` (repository still being created) is an expected state, so it is
+   * treated as pending. This read skips the global error toast, so the page owns every other
+   * failure.
+   */
+  readonly statusFailed = computed(() => {
+    const error = this.contentStatus.error();
+    return !!error && !isChallengeProvisioningError(error);
+  });
 
   /**
    * Friendly sentence of the pieces still missing, shown as a small hint next

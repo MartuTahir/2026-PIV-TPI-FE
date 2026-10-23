@@ -378,6 +378,34 @@ describe('authInterceptor', () => {
       expect(errorResponse).toBeInstanceOf(ApiError);
     });
 
+    it('does not toast the challenge-provisioning refusal when the request skips the toast, but still fails the caller', () => {
+      let failure: unknown;
+      const context = new HttpContext().set(SKIP_ERROR_TOAST, true);
+
+      httpClient.get('/api/challenges/c-1/content/status', { context }).subscribe({
+        error: (err: unknown) => {
+          failure = err;
+        },
+      });
+
+      httpTestingController.expectOne('/api/challenges/c-1/content/status').flush(
+        {
+          type: 'https://tpi.utn.frc/errors/challenge-provisioning',
+          status: 409,
+          title: 'Conflict',
+          detail: 'The template repository of challenge c-1 is still being created; try again',
+          code: 'PRACTICAL_CHALLENGE_PROVISIONING',
+          provisioningStatus: 'PROVISIONING',
+        },
+        { status: 409, statusText: 'Conflict', headers: { 'Retry-After': '3' } },
+      );
+
+      expect(toastSpy.error).not.toHaveBeenCalled();
+      expect(failure).toBeInstanceOf(ApiError);
+      expect((failure as ApiError).problem.status).toBe(409);
+      expect((failure as ApiError).code).toBe('PRACTICAL_CHALLENGE_PROVISIONING');
+    });
+
     it('preserves the business code and params of a problem body', () => {
       let failure: unknown;
       const context = new HttpContext().set(SKIP_ERROR_TOAST, true);

@@ -158,11 +158,18 @@ export class ChallengeAuthoringService {
 
   /**
    * Authoring content readiness of the selected challenge. Disabled while no
-   * challenge id is selected.
+   * challenge id is selected. Right after creation the repository is still being provisioned and
+   * the backend answers a transient 409 `challenge-provisioning`, which is an expected state and
+   * not a failure. The content page owns this read's errors, so it skips the global error toast.
    */
   readonly contentStatus = this.httpService.resource<ChallengeContentStatus>(() => {
     const id = this.challengeId();
-    return id && this.challenge.hasValue() ? contentStatusEndpoint(id) : undefined;
+    return id && this.challenge.hasValue()
+      ? {
+          url: contentStatusEndpoint(id),
+          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        }
+      : undefined;
   });
 
   /**
