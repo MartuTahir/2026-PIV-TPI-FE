@@ -37,6 +37,7 @@ import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
+import { CourseAiTopUpRunStore } from '../../data-access/course-ai-top-up-run.store';
 import {
   COURSE_AI_BULK_LIMIT,
   type CourseAiQuery,
@@ -52,12 +53,6 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 import { IdempotencyKeyTracker } from '../../../admin/slices/17-ai-consumption/data-access/idempotency-key';
 import { formatUsd } from '../../../admin/slices/17-ai-consumption/data-access/decimal-usd';
 
-interface TopUpRun {
-  fingerprint: string;
-  amount: string;
-  keys: ReadonlyMap<string, string>;
-  completed: ReadonlySet<string>;
-}
 type SortKey = 'allocated' | 'consumed' | 'remaining';
 interface Row extends GenericTableRow {
   id: string;
@@ -111,10 +106,11 @@ export class CohortAiConsumptionPageComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly keys = new IdempotencyKeyTracker();
   private cohortGeneration = 0;
-  readonly topUpRun = signal<TopUpRun | null>(null);
+  private readonly topUps = inject(CourseAiTopUpRunStore);
   readonly cohortId = computed(() =>
     this.aiEnabled() && !this.facade.isStudent() ? this.facade.cohort()?.id : undefined,
   );
+  readonly topUpRun = computed(() => this.topUps.runFor(this.cohortId()));
   private readonly table = viewChild<GenericTable>('studentsTable');
   private readonly heading = viewChild<ElementRef<HTMLElement>>('studentHeading');
   private readonly amountControl = viewChild<GenericInput, ElementRef<HTMLElement>>(
@@ -174,7 +170,7 @@ export class CohortAiConsumptionPageComponent {
     if (
       this.editing()?.mode === 'add' &&
       this.topUpRun() &&
-      this.topUpRun()?.fingerprint !== this.batchFingerprint(change.amount)
+      this.topUpRun()?.amount !== change.amount
     )
       return this.t('pendingRunChanged');
     if (change.count > COURSE_AI_BULK_LIMIT) return this.t('tooMany');
@@ -195,7 +191,10 @@ export class CohortAiConsumptionPageComponent {
   readonly amount = signal('');
   readonly formError = signal('');
   readonly confirm = signal(false);
-  readonly saving = signal(false);
+  readonly confirmDiscard = signal(false);
+  private readonly writing = signal(false);
+  /** Absolute writes belong to this page; top-ups keep running in the store after it closes. */
+  readonly saving = computed(() => this.writing() || this.topUps.isRunning(this.cohortId()));
   readonly saved = signal('');
   readonly allRows = computed<Row[]>(() => {
     if (this.studentError() || this.studentLoading()) return [];
@@ -335,13 +334,14 @@ export class CohortAiConsumptionPageComponent {
     const amount = courseAiAllocation(this.amount());
     const edit = this.editing();
     if (amount === null || !edit) return null;
-    const fingerprint = this.batchFingerprint(amount);
-    const completed =
-      this.topUpRun()?.fingerprint === fingerprint ? this.topUpRun()?.completed : undefined;
+    // A pending run of the same amount targets only its own unconfirmed recipients.
+    const run = edit.mode === 'add' && this.topUpRun()?.amount === amount ? this.topUpRun() : null;
     const targets =
       edit.mode === 'single'
         ? this.allRows().filter(row => row.id === edit.id)
-        : this.activeRows().filter(row => edit.mode !== 'add' || !completed?.has(row.id));
+        : this.activeRows().filter(
+            row => !run || (run.keys.has(row.id) && !run.completed.has(row.id)),
+          );
     let delta = 0n;
     let belowMinimum = false;
     for (const row of targets) {
@@ -390,8 +390,7 @@ export class CohortAiConsumptionPageComponent {
       this.cohortGeneration++;
       this.editing.set(null);
       this.confirm.set(false);
-      this.saving.set(false);
-      this.topUpRun.set(null);
+      this.writing.set(false);
       this.keys.reset();
       this.page.set(0);
       this.search.set('');
@@ -572,16 +571,14 @@ export class CohortAiConsumptionPageComponent {
     }
     this.confirm.set(true);
   }
-  // Cohort, normalized amount and recipient set define one intent. Order changes do not.
-  // Reuse each UUID after uncertain responses; successful students never receive it twice.
-  private batchFingerprint(amount: string): string {
-    return JSON.stringify({
-      cohort: this.cohortId(),
-      amount,
-      ids: this.activeRows()
-        .map(row => row.id)
-        .sort(),
-    });
+  /** Drop the pending top-up so another amount can start; confirmed credits stay applied. */
+  discardTopUp(): void {
+    const cohort = this.cohortId();
+    if (!cohort || this.saving()) return;
+    this.topUps.discard(cohort);
+    this.formError.set('');
+    this.submitted.set(false);
+    this.amount.set('');
   }
 
   /** Execute the confirmed command; late responses from a previous cohort are ignored. */
@@ -599,43 +596,25 @@ export class CohortAiConsumptionPageComponent {
         : this.activeRows()
             .map(row => row.id)
             .sort();
-    this.saving.set(true);
     this.formError.set('');
-    // Credits are per student, not atomic as a group. Retain the run until all replies succeed;
-    // closing/reopening shows its progress and resumes only unconfirmed recipients.
+    // Credits are per student, not atomic as a group. The root store keeps the run and its
+    // requests alive across navigation; this page only reflects the outcome while it is open.
     if (edit.mode === 'add') {
-      const fingerprint = this.batchFingerprint(change.amount);
-      const previous = this.topUpRun();
-      const run: TopUpRun =
-        previous?.fingerprint === fingerprint
-          ? previous
-          : {
-              fingerprint,
-              amount: change.amount,
-              keys: new Map(ids.map(id => [id, crypto.randomUUID()])),
-              completed: new Set<string>(),
-            };
-      this.topUpRun.set(run);
-      const commands = ids
-        .filter(id => !run.completed.has(id))
-        .map(studentId => ({ studentId, key: run.keys.get(studentId)! }));
-      this.service
-        .topUpAll(cohort, commands, change.amount, this.t('topUpReason'))
+      this.topUps
+        .execute(cohort, change.amount, ids, this.t('topUpReason'))
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
-          next: results => {
+          next: run => {
             if (this.cohortGeneration !== generation || this.cohortId() !== cohort) return;
-            const completed = new Set(run.completed);
-            for (const result of results) if (result.success) completed.add(result.studentId);
-            this.saving.set(false);
-            if (completed.size === ids.length) {
-              this.topUpRun.set(null);
+            if (!run) {
               this.editing.set(null);
-              this.saved.set(this.t('success', { count: ids.length }));
+              this.saved.set(this.t('success', { count: change.count }));
             } else {
-              this.topUpRun.set({ ...run, completed });
               this.formError.set(
-                this.t('partial', { success: completed.size, failed: ids.length - completed.size }),
+                this.t('partial', {
+                  success: run.completed.size,
+                  failed: run.keys.size - run.completed.size,
+                }),
               );
             }
             this.retryBudget();
@@ -643,12 +622,12 @@ export class CohortAiConsumptionPageComponent {
           },
           error: () => {
             if (this.cohortGeneration !== generation) return;
-            this.saving.set(false);
             this.formError.set(this.t('failed'));
           },
         });
       return;
     }
+    this.writing.set(true);
     const key = this.keys.keyFor({ cohort, ids, amount: change.amount, mode: edit.mode });
     const operation =
       edit.mode === 'single'
@@ -658,7 +637,7 @@ export class CohortAiConsumptionPageComponent {
       next: () => {
         if (this.cohortGeneration !== generation || this.cohortId() !== cohort) return;
         this.keys.reset();
-        this.saving.set(false);
+        this.writing.set(false);
         this.editing.set(null);
         this.saved.set(this.t('success', { count: ids.length }));
         this.retryBudget();
@@ -666,7 +645,7 @@ export class CohortAiConsumptionPageComponent {
       },
       error: (error: unknown) => {
         if (this.cohortGeneration !== generation) return;
-        this.saving.set(false);
+        this.writing.set(false);
         this.formError.set(this.describeError(error));
       },
     });

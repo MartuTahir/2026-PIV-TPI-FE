@@ -625,6 +625,81 @@ describe('CohortAiConsumptionPageComponent', () => {
     expect(page.topUpRun()).toBeNull();
   });
 
+  function partialTopUp(): void {
+    service.topUpAll.mockReturnValueOnce(
+      of([
+        { studentId: 's1', success: true },
+        { studentId: 's2', success: false, status: 503 },
+      ]),
+    );
+    page.edit('add');
+    page.amount.set('2');
+    page.review();
+    page.save();
+  }
+
+  it('resumes a partial top-up after the roster changes, keeping the original keys', () => {
+    partialTopUp();
+    const pendingKey = page.topUpRun()?.keys.get('s2');
+    const current = roster.value();
+    if (!current) throw new Error('Roster fixture missing');
+    roster.value.set({
+      ...current,
+      content: [
+        ...current.content,
+        {
+          id: 'membership-4',
+          userId: 's4',
+          fullName: 'Dana',
+          email: '',
+          role: 'STUDENT',
+          status: 'ACTIVE',
+        },
+      ],
+    });
+    fixture.detectChanges();
+    service.topUpAll.mockReturnValueOnce(of([{ studentId: 's2', success: true }]));
+    page.review();
+    expect(page.amountError()).toBe('');
+    page.save();
+    expect(service.topUpAll.mock.calls[1][1]).toEqual([{ studentId: 's2', key: pendingKey }]);
+    expect(page.topUpRun()).toBeNull();
+  });
+
+  it('discards a pending top-up so another amount can start', () => {
+    partialTopUp();
+    page.confirmDiscard.set(true);
+    page.discardTopUp();
+    expect(page.topUpRun()).toBeNull();
+    page.amount.set('3');
+    page.review();
+    expect(page.amountError()).toBe('');
+  });
+
+  it('keeps the pending keys and the in-flight top-up after leaving the page', async () => {
+    const pending = new Subject<{ studentId: string; success: boolean; status?: number }[]>();
+    service.topUpAll.mockReturnValueOnce(pending);
+    page.edit('add');
+    page.amount.set('2');
+    page.review();
+    page.save();
+    const keys = page.topUpRun()?.keys;
+    fixture.destroy();
+    pending.next([
+      { studentId: 's1', success: true },
+      { studentId: 's2', success: false, status: 503 },
+    ]);
+    pending.complete();
+
+    fixture = TestBed.createComponent(CohortAiConsumptionPageComponent);
+    page = fixture.componentInstance;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(page.topUpRun()?.keys).toBe(keys);
+    expect(page.topUpRun()?.completed.has('s1')).toBe(true);
+    expect(page.saving()).toBe(false);
+  });
+
   it.each([
     { from: '', to: '2026-10-22', field: 'from', index: 0 },
     { from: '2026-10-01', to: '', field: 'to', index: 1 },

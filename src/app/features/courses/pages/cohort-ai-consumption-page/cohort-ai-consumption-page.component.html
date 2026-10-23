@@ -229,7 +229,7 @@
       <generic-callout tone="info">{{ pendingTopUpMessage() }}</generic-callout>
     }
     <generic-drawer
-      [open]="editing() !== null && !confirm()"
+      [open]="editing() !== null && !confirm() && !confirmDiscard()"
       [title]="editTitle()"
       [closeLabel]="t('cancel')"
       [dismissable]="!saving()"
@@ -238,6 +238,14 @@
       <p class="muted">{{ t('requiredLegend') }}</p>
       @if (editing()?.mode === 'add' && pendingTopUpMessage()) {
         <generic-callout tone="info">{{ pendingTopUpMessage() }}</generic-callout>
+        <generic-button
+          size="sm"
+          variant="ghost"
+          [disabled]="saving()"
+          (click)="confirmDiscard.set(true)"
+        >
+          {{ t('discardTopUp') }}
+        </generic-button>
       }
       <div class="amount-field">
         <generic-input
@@ -283,6 +291,14 @@
       [confirmLabel]="t('save')"
       [cancelLabel]="t('cancel')"
       (confirmed)="save()"
+    />
+    <generic-confirm-modal
+      [(open)]="confirmDiscard"
+      [title]="t('discardTopUpTitle')"
+      [message]="t('discardTopUpMessage')"
+      [confirmLabel]="t('discardTopUp')"
+      [cancelLabel]="t('cancel')"
+      (confirmed)="discardTopUp()"
     />
   </section>
 }
