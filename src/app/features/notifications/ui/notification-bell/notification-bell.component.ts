@@ -292,13 +292,9 @@ export class NotificationBellComponent {
         this.service.markAsRead(item.id);
         this.service.fetchNotifications(0, PANEL_PAGE_SIZE);
       },
-      error: (err: HttpErrorResponse) => {
+      error: (_err: HttpErrorResponse) => {
         this.executingActionId.set(null);
-        const detail =
-          typeof err.error === 'object' && err.error !== null && 'detail' in err.error
-            ? String((err.error as { detail?: unknown }).detail)
-            : undefined;
-        this.toast.error(detail ?? this.i18n.t('notifications.actionError'));
+        this.toast.error(this.i18n.t('notifications.actionError'));
       },
     });
   }

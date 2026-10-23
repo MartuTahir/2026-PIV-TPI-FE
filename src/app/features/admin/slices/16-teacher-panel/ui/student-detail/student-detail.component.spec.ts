@@ -124,11 +124,13 @@ describe('TeacherPanelStudentDetailComponent', () => {
     expect(text()).not.toContain('Identificador');
   });
 
-  it('should show the id, and say why, when the account is not in the directory', () => {
-    show(student({ hasAccount: false, name: 'Alumno sin datos de cuenta' }));
+  it('should say the account is not in the directory without ever showing the id', () => {
+    show(student({ hasAccount: false, name: 'Alumno sin datos de cuenta', email: '' }));
 
     expect(text()).toContain('No se encontró la cuenta de este alumno');
-    expect(text()).toContain('3f2b1c00-7d4e-4b8a-9c1d-0e5f6a7b8c00');
+    expect(text()).not.toContain('3f2b1c00');
+    expect(text()).not.toContain('Identificador');
+    expect(dialog()?.outerHTML).not.toContain('3f2b1c00');
   });
 
   it('should use the widest drawer of the kit so the data does not need scrolling', () => {

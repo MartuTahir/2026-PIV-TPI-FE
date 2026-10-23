@@ -34,6 +34,7 @@ import {
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
@@ -52,6 +53,7 @@ import {
   toIdentityMap,
 } from '../../data-access/teacher-panel.models';
 import { TeacherPanelService } from '../../data-access/teacher-panel.service';
+import { TEACHER_PANEL_HELP_TOPICS } from '../../help-topics';
 import {
   DETAIL_ACTION,
   STUDENT_PAGE_SIZE,
@@ -122,6 +124,7 @@ export const SEARCH_MIN_LENGTH = 2;
     GenericTable,
     GenericTableCell,
     GenericTitle,
+    HelpHintComponent,
     TeacherPanelCourseFormComponent,
     TeacherPanelFilterMenuComponent,
     TeacherPanelLivesHeartsComponent,
@@ -137,6 +140,9 @@ export const SEARCH_MIN_LENGTH = 2;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TeacherPanelPageComponent {
+  /** Help of the heading of the page. */
+  protected readonly help = TEACHER_PANEL_HELP_TOPICS;
+
   private readonly router = inject(Router);
   private readonly teacherPanel = inject(TeacherPanelService);
   private readonly userLookup = inject(UserLookupService);

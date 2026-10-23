@@ -5,11 +5,17 @@ import es from '../../../assets/i18n/es.json';
 import { FakeI18nPort } from '../i18n/i18n-testing';
 import {
   ApiError,
+  codeToSlug,
   ERROR_MESSAGES,
   ErrorTypeSlug,
   ProblemDetails,
+  errorCodeMessageKey,
   errorMessageKey,
+  errorStatusMessageKey,
+  resolveErrorMessage,
+  problemSlug,
   problemTypeSlug,
+  toProblemDetails,
   translatedAgreedMessage,
 } from './problem-details.model';
 
@@ -38,6 +44,125 @@ describe('ApiError message', () => {
   it('falls back to the title when there is no detail', () => {
     const p = problem('some-unknown-type', '');
     expect(new ApiError(p, problemTypeSlug(p)).message).toBe('Raw Title');
+  });
+});
+
+describe('toProblemDetails', () => {
+  it('recognises the legacy shape (string type, numeric status) and returns it untouched', () => {
+    const body = { type: 'https://x/errors/validation', status: 400, detail: 'd' };
+    expect(toProblemDetails(body)).toBe(body);
+  });
+
+  it('recognises the common contract without a type and fills in the missing fields', () => {
+    const result = toProblemDetails({
+      status: 409,
+      code: 'MARKET_OFFER_OUT_OF_STOCK',
+      params: { offerId: 34 },
+      detail: 'Sin stock',
+    });
+    expect(result).toMatchObject({
+      type: 'about:blank',
+      status: 409,
+      code: 'MARKET_OFFER_OUT_OF_STOCK',
+      params: { offerId: 34 },
+      detail: 'Sin stock',
+      title: '',
+      errors: [],
+    });
+  });
+
+  it('keeps the field errors of a validation body', () => {
+    const result = toProblemDetails({
+      status: 400,
+      code: 'VALIDATION_ERROR',
+      params: {},
+      errors: [{ field: 'email', code: 'VALIDATION_REQUIRED', params: {} }],
+    });
+    expect(result?.errors).toEqual([{ field: 'email', code: 'VALIDATION_REQUIRED', params: {} }]);
+  });
+
+  it.each([
+    ['a legacy service body with status and code but no params', { status: 409, code: 'CONFLICT' }],
+    ['a body without status', { code: 'X', params: {} }],
+    ['a body whose params is not an object', { status: 400, code: 'X', params: 'nope' }],
+    ['a string', 'boom'],
+    ['null', null],
+  ])('does not recognise %s', (_label, body) => {
+    expect(toProblemDetails(body)).toBeNull();
+  });
+});
+
+describe('codeToSlug', () => {
+  it.each([
+    ['UNAUTHENTICATED', 'not-authenticated'],
+    ['FORBIDDEN', 'access-denied'],
+    ['VALIDATION_ERROR', 'validation'],
+    ['SERVICE_UNAVAILABLE', 'service-unavailable'],
+    ['RATE_LIMITED', 'too-many-attempts'],
+    ['USERS_SESSION_CLOSED', 'session-closed'],
+    ['USERS_PENDING_ACCOUNT', 'pending-account'],
+    ['USERS_PASSWORD_CHANGE_REQUIRED', 'password-change-required'],
+    ['USERS_ONBOARDING_PENDING', 'onboarding-pending'],
+  ])('maps %s to %s', (code, slug) => {
+    expect(codeToSlug(code)).toBe(slug);
+  });
+
+  it.each(['MARKET_OFFER_OUT_OF_STOCK', 'SOMETHING_NEW', '', null, undefined])(
+    'has no legacy slug for %s',
+    code => {
+      expect(codeToSlug(code)).toBeNull();
+    },
+  );
+});
+
+describe('problemSlug', () => {
+  const base = { title: '', status: 401, detail: '', instance: '', requestId: '' };
+
+  it('keeps using the type while a service still sends a real one', () => {
+    const p: ProblemDetails = {
+      ...base,
+      type: 'https://tpi.utn.frc/errors/session-closed',
+      code: 'FORBIDDEN',
+    };
+    expect(problemSlug(p)).toBe('session-closed');
+  });
+
+  it('falls back to the code when the type is about:blank', () => {
+    const p: ProblemDetails = { ...base, type: 'about:blank', code: 'USERS_SESSION_CLOSED' };
+    expect(problemSlug(p)).toBe('session-closed');
+  });
+
+  it('is null when there is neither a usable type nor a known code', () => {
+    const p: ProblemDetails = { ...base, type: 'about:blank', code: 'MARKET_OFFER_EXPIRED' };
+    expect(problemSlug(p)).toBeNull();
+  });
+});
+
+describe('ApiError contract fields', () => {
+  it('exposes code, params and errors from the problem', () => {
+    const p: ProblemDetails = {
+      type: 'about:blank',
+      title: '',
+      status: 400,
+      detail: 'x',
+      instance: '',
+      requestId: '',
+      code: 'VALIDATION_ERROR',
+      params: { max: 5 },
+      errors: [{ field: 'name', code: 'VALIDATION_TOO_LONG', params: { max: 5 } }],
+    };
+    const error = new ApiError(p, problemSlug(p));
+    expect(error.code).toBe('VALIDATION_ERROR');
+    expect(error.params).toEqual({ max: 5 });
+    expect(error.errors).toHaveLength(1);
+  });
+
+  it('defaults to null / empty for a service that has not migrated', () => {
+    const p = problem('validation');
+    const error = new ApiError(p, problemTypeSlug(p));
+    expect(error.code).toBeNull();
+    expect(error.params).toEqual({});
+    expect(error.errors).toEqual([]);
   });
 });
 
@@ -86,5 +211,106 @@ describe('translated agreed messages', () => {
   it('uses the translated message the caller passes over the Spanish one', () => {
     const p = problem('access-denied');
     expect(new ApiError(p, 'access-denied', 'Translated').message).toBe('Translated');
+  });
+});
+
+describe('resolveErrorMessage', () => {
+  const dictionary = {
+    'errors.unexpected': 'Unexpected',
+    'errors.byCode.NOTIFICATIONS_CHAT_RATE_LIMITED': 'Wait {{ retryAfterSeconds }} seconds',
+    'errors.byCode.NOTIFICATIONS_CHAT_NOT_A_MEMBER': 'You are not a member of this chat',
+    'errors.byType.access-denied': 'No permission',
+    'errors.byStatus.403': 'Forbidden text',
+    'errors.byStatus.5xx': 'Server text',
+  };
+  const i18n = new FakeI18nPort(dictionary);
+
+  function contract(
+    code: string,
+    status: number,
+    params: Record<string, unknown> = {},
+  ): ProblemDetails {
+    const body = toProblemDetails({
+      status,
+      code,
+      params,
+      detail: 'The caller is not a member of the channel.',
+    });
+    if (!body) throw new Error('not a problem body');
+    return body;
+  }
+
+  it('builds the keys the dictionaries use', () => {
+    expect(errorCodeMessageKey('A_B')).toBe('errors.byCode.A_B');
+    expect(errorStatusMessageKey(404)).toBe('errors.byStatus.404');
+    expect(errorStatusMessageKey(503)).toBe('errors.byStatus.5xx');
+  });
+
+  it('uses the text of the code and never the backend detail', () => {
+    const p = contract('NOTIFICATIONS_CHAT_NOT_A_MEMBER', 403);
+    expect(resolveErrorMessage(i18n, p, problemSlug(p))).toBe('You are not a member of this chat');
+  });
+
+  it('interpolates the params of the contract', () => {
+    const p = contract('NOTIFICATIONS_CHAT_RATE_LIMITED', 429, { retryAfterSeconds: 7 });
+    expect(resolveErrorMessage(i18n, p, problemSlug(p))).toBe('Wait 7 seconds');
+  });
+
+  it('falls back to the agreed text of the slug', () => {
+    const p = contract('FORBIDDEN', 403);
+    expect(resolveErrorMessage(i18n, p, problemSlug(p))).toBe('No permission');
+  });
+
+  it('falls back to the text of the status for a code without text', () => {
+    const p = contract('SOME_NEW_CODE', 403);
+    expect(resolveErrorMessage(i18n, p, problemSlug(p))).toBe('Forbidden text');
+    const unavailable = contract('SOME_NEW_CODE', 502);
+    expect(resolveErrorMessage(i18n, unavailable, problemSlug(unavailable))).toBe('Server text');
+  });
+
+  it('ends in the unexpected-error text when not even the status has one', () => {
+    const p = contract('SOME_NEW_CODE', 409);
+    expect(resolveErrorMessage(i18n, p, problemSlug(p))).toBe('Unexpected');
+  });
+
+  it('keeps the detail of field validation, which names the field', () => {
+    const p = contract('VALIDATION_ERROR', 400);
+    expect(resolveErrorMessage(i18n, p, problemSlug(p))).toBeUndefined();
+    expect(new ApiError(p, problemSlug(p), undefined).message).toBe(p.detail);
+  });
+
+  it('leaves a legacy body without a code as it was', () => {
+    const p = problem('some-unknown-type', 'Legacy detail');
+    expect(resolveErrorMessage(i18n, p, problemTypeSlug(p))).toBeUndefined();
+  });
+
+  it('gives nothing without the i18n layer', () => {
+    const p = contract('NOTIFICATIONS_CHAT_NOT_A_MEMBER', 403);
+    expect(resolveErrorMessage(null, p, problemSlug(p))).toBeUndefined();
+  });
+});
+
+describe('error code dictionary', () => {
+  const codes = (dict: unknown): Record<string, string> =>
+    (dict as { errors: { byCode: Record<string, string> } }).errors.byCode;
+  const params = (text: string): string[] => [...text.matchAll(/{{\s*(\w+)\s*}}/g)].map(m => m[1]);
+
+  it('uses upper snake case keys, as the backend sends the code', () => {
+    for (const code of Object.keys(codes(es))) expect(code).toMatch(/^[A-Z][A-Z0-9_]+$/);
+  });
+
+  it('interpolates the same params in Spanish and English', () => {
+    for (const [code, text] of Object.entries(codes(es))) {
+      expect(params(codes(en)[code]).sort(), code).toEqual(params(text).sort());
+    }
+  });
+
+  it('has a text for the codes of the chat the user can hit when opening it', () => {
+    expect(Object.keys(codes(es))).toEqual(
+      expect.arrayContaining([
+        'NOTIFICATIONS_CHAT_NOT_A_MEMBER',
+        'NOTIFICATIONS_CHAT_CHANNEL_ACCESS_DENIED',
+      ]),
+    );
   });
 });

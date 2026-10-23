@@ -30,6 +30,8 @@ import {
 } from '../../domain/unlock-rules';
 import { IslandDockCardComponent } from '../../ui/island-card/island-dock-card.component';
 import { IslandHoverCardComponent } from '../../ui/island-card/island-hover-card.component';
+import { LevelHudComponent } from '../../ui/level-hud/level-hud.component';
+import { StreakComponent } from '../../ui/streak/streak.component';
 import {
   Archipelago3dService,
   type ArchipelagoSection,
@@ -39,11 +41,15 @@ import { ArchipelagoDockService } from '../../data-access/session/archipelago-do
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericEmptyState,
+  GenericIcon,
+  GenericIconButton,
   GenericPageLoading,
   GenericSegmented,
   type GenericSegmentedOption,
   GenericSelect,
+  GenericTooltip,
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
@@ -71,39 +77,80 @@ function supportsWebgl(): boolean {
     RouterLink,
     IslandHoverCardComponent,
     IslandDockCardComponent,
+    LevelHudComponent,
+    StreakComponent,
     GenericButton,
+    GenericButtonStyle,
     GenericEmptyState,
+    GenericIcon,
+    GenericIconButton,
     GenericPageLoading,
     GenericSegmented,
     GenericSelect,
+    GenericTooltip,
     TPipe,
   ],
   template: `
     @if (course()) {
       <div class="worlds rm-dark" data-theme="dark">
-        <!-- Top HUD Header -->
-        <header class="worlds-header">
-          <div class="worlds-heading">
-            <a routerLink="/courses" class="worlds-back" [title]="'worldsPage.backTitle' | t">
-              {{ 'worldsPage.back' | t }}
-            </a>
-            <div>
+        <!-- One integrated game band: navigation on the left, student status on the right. It
+             fades into the map instead of drawing two cards over it. -->
+        <header class="worlds-hud-layer">
+          <div class="worlds-hud-left">
+            <div class="worlds-heading">
+              <generic-tooltip [text]="'worldsPage.backTitle' | t">
+                <a
+                  routerLink="/courses"
+                  genericIconButton
+                  size="sm"
+                  class="worlds-back"
+                  [attr.aria-label]="'worldsPage.backTitle' | t"
+                >
+                  <generic-icon name="arrow-left" [size]="18" />
+                </a>
+              </generic-tooltip>
               <h1 class="worlds-title">
-                {{ 'worldsPage.title' | t: { name: courseName() } }}
+                <generic-icon class="worlds-map-icon" name="map" [size]="28" aria-hidden="true" />
+                <span class="worlds-title-label">
+                  {{ 'worldsPage.title' | t: { name: courseName() } }}
+                </span>
               </h1>
             </div>
+            @if (groupOptions().length > 1) {
+              <!-- A student in several groups picks which one to see (HU-44, T-33.1). -->
+              <div class="worlds-group">
+                <generic-select
+                  [label]="'worldsPage.groupLabel' | t"
+                  [options]="groupOptions()"
+                  [value]="store.selectedGroupId() ?? ''"
+                  (valueChange)="store.selectGroup($event)"
+                />
+              </div>
+            }
           </div>
-          @if (groupOptions().length > 1) {
-            <!-- A student in several groups picks which one to see (HU-44, T-33.1). -->
-            <div class="worlds-group">
-              <generic-select
-                [label]="'worldsPage.groupLabel' | t"
-                [options]="groupOptions()"
-                [value]="store.selectedGroupId() ?? ''"
-                (valueChange)="store.selectGroup($event)"
+
+          <div class="worlds-hud-right">
+            <div class="worlds-status">
+              <app-level-hud class="worlds-level" [level]="level()" [xpTotal]="xpTotal()" />
+              @if (store.progress()) {
+                <app-streak class="worlds-streak" [current]="streak()" [max]="maxStreak()" />
+              }
+            </div>
+            <span class="worlds-divider" aria-hidden="true"></span>
+            <div
+              class="worlds-atmosphere"
+              role="toolbar"
+              [attr.aria-label]="'worldsPage.controlsAria' | t"
+            >
+              <generic-segmented
+                size="sm"
+                [label]="'worldsPage.atmosphereAria' | t"
+                [options]="atmosphereOptions()"
+                [value]="atmosphere()"
+                (valueChange)="onAtmosphereChange($event)"
               />
             </div>
-          }
+          </div>
         </header>
 
         <!-- Main Navigation Area -->
@@ -114,21 +161,6 @@ function supportsWebgl(): boolean {
               <canvas #cv3d class="worlds-canvas"></canvas>
               <div class="worlds-hint">
                 {{ 'worldsPage.hint' | t }}
-              </div>
-
-              <!-- Atmosphere Floating Controls HUD -->
-              <div
-                class="worlds-atmosphere-overlay"
-                role="toolbar"
-                [attr.aria-label]="'worldsPage.controlsAria' | t"
-              >
-                <generic-segmented
-                  size="sm"
-                  [label]="'worldsPage.atmosphereAria' | t"
-                  [options]="atmosphereOptions()"
-                  [value]="atmosphere()"
-                  (valueChange)="onAtmosphereChange($event)"
-                />
               </div>
 
               <!-- Glassmorphism Floating Card on Hover over the Island -->
@@ -188,9 +220,9 @@ function supportsWebgl(): boolean {
       </div>
     } @else if (store.roadmapStatus() === 'missing') {
       <generic-empty-state [title]="'worldsPage.notFound' | t">
-        <generic-button action variant="primary" size="sm" routerLink="/courses">
+        <a action genericButton variant="primary" size="sm" routerLink="/courses">
           {{ 'worldsPage.backToClasses' | t }}
-        </generic-button>
+        </a>
       </generic-empty-state>
     } @else if (store.roadmapStatus() === 'error') {
       <generic-empty-state [title]="'worldsPage.loadError' | t">
@@ -202,186 +234,22 @@ function supportsWebgl(): boolean {
       <generic-page-loading [title]="'worldsPage.loading' | t" [level]="1" />
     }
   `,
-  styles: `
-    :host {
-      display: block;
-      flex: 1;
-      width: 100%;
-      height: 100%;
-      min-height: 0;
-    }
-
-    .worlds {
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: var(--tpi-bg);
-      color: var(--tpi-text);
-      user-select: none;
-    }
-
-    .worlds-header {
-      position: relative;
-      z-index: 20;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-3);
-      padding: 0.625rem 1rem;
-      background: color-mix(in srgb, var(--tpi-surface) 90%, transparent);
-      backdrop-filter: blur(12px);
-      border-bottom: 1px solid color-mix(in srgb, var(--tpi-text) 10%, transparent);
-    }
-
-    .worlds-group {
-      min-width: 12rem;
-    }
-
-    .worlds-group-pick {
-      display: grid;
-      gap: 1rem;
-      max-width: 28rem;
-      margin: 0 auto;
-      padding: 3rem 1.5rem;
-    }
-
-    .worlds-heading {
-      display: flex;
-      align-items: center;
-      gap: var(--space-3);
-    }
-
-    .worlds-back {
-      padding: var(--space-1) var(--space-2);
-      border-radius: var(--tpi-radius-sm, 0.25rem);
-      font-family: var(--font-ui);
-      font-size: var(--fs-body-sm);
-      line-height: 1;
-      color: var(--tpi-text-secondary);
-      text-decoration: none;
-    }
-
-    .worlds-back:hover {
-      color: var(--tpi-text);
-      background: color-mix(in srgb, var(--tpi-text) 10%, transparent);
-    }
-
-    .worlds-title {
-      display: flex;
-      align-items: center;
-      gap: 0.375rem;
-      font-family: var(--font-display);
-      font-size: var(--fs-h4);
-      font-weight: 700;
-      color: var(--accent-gold-fill);
-    }
-
-    .worlds-stage {
-      position: relative;
-      flex: 1;
-      min-height: 0;
-      overflow: hidden;
-    }
-
-    .worlds-3d {
-      position: relative;
-      width: 100%;
-      height: 100%;
-    }
-
-    .worlds-canvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-      cursor: crosshair;
-    }
-
-    .worlds-canvas:active {
-      cursor: grabbing;
-    }
-
-    .worlds-hint {
-      position: absolute;
-      top: var(--tpi-space-3, 0.75rem);
-      left: var(--tpi-space-3, 0.75rem);
-      z-index: 10;
-      padding: var(--tpi-space-1, 0.25rem) var(--tpi-space-3, 0.625rem);
-      border-radius: var(--tpi-radius-md, 0.5rem);
-      background: color-mix(in srgb, var(--tpi-bg) 60%, transparent);
-      backdrop-filter: blur(4px);
-      font-family: var(--font-ui);
-      font-size: var(--fs-micro);
-      color: color-mix(in srgb, var(--tpi-text) 80%, transparent);
-      pointer-events: none;
-    }
-
-    .worlds-atmosphere-overlay {
-      position: absolute;
-      top: var(--tpi-space-3, 0.75rem);
-      right: var(--tpi-space-3, 0.75rem);
-      z-index: 20;
-      display: flex;
-      align-items: center;
-      gap: var(--tpi-space-2, 0.5rem);
-      pointer-events: auto;
-    }
-
-    .toast {
-      position: fixed;
-      top: 4rem;
-      left: 50%;
-      z-index: 50;
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-      padding: var(--space-2) var(--space-4);
-      border: 1px solid color-mix(in srgb, var(--tpi-text) 20%, transparent);
-      border-radius: var(--tpi-radius-lg, 0.75rem);
-      background: var(--accent-primary-fill);
-      box-shadow: var(--shadow-card);
-      backdrop-filter: blur(4px);
-      font-size: var(--fs-micro);
-      font-weight: 700;
-      color: var(--text-primary);
-      transform: translateX(-50%);
-      animation: toast-bounce 1s infinite;
-    }
-
-    /* Bounces with a transform so it never triggers layout. Each step repeats the
-       horizontal centering of .toast, which the animation would otherwise replace. */
-    @keyframes toast-bounce {
-      0%,
-      100% {
-        transform: translate(-50%, -0.25rem);
-      }
-      50% {
-        transform: translate(-50%, 0);
-      }
-    }
-    /* The global reduced-motion baseline cannot override the animation shorthand above
-       (WCAG 2.2.2 / 2.3.3). The toast stays centred through its base transform. */
-    @media (prefers-reduced-motion: reduce) {
-      .toast {
-        animation: none;
-      }
-    }
-    @media (min-width: 640px) {
-      .worlds-header {
-        padding-inline: var(--space-5);
-      }
-      .worlds-title {
-        font-size: var(--fs-h3);
-      }
-    }
-  `,
+  styleUrl: './worlds-page.component.css',
 })
 export class WorldsPageComponent implements OnDestroy {
   private readonly i18n = inject(I18nPort);
   readonly store = inject(RoadmapStore);
+  /** Backend-resolved level of the student in this course (HU-38); empty when not available. */
+  protected readonly level = this.store.level;
+  /** Total XP from the progress, used when the level endpoint is not available. */
+  protected readonly xpTotal = computed(() => this.store.progress()?.xpTotal ?? null);
+  /**
+   * Current streak of consecutive days with activity (HU-73, T-73.3), read from the progress the
+   * store already loads. 0 while the progress is not available, so the flame stays inactive.
+   */
+  protected readonly streak = computed(() => this.store.progress()?.currentStreak ?? 0);
+  /** Longest streak reached in the cohort (HU-73, T-73.3); 0 while the progress is not available. */
+  protected readonly maxStreak = computed(() => this.store.progress()?.maxStreak ?? 0);
   /** Groups of the student, as options of the selector (HU-44, T-33.1). */
   protected readonly groupOptions = computed<GenericSelectOption[]>(() =>
     this.store.availableGroups().map(group => ({ value: group.id, label: group.name })),
@@ -696,16 +564,16 @@ export class WorldsPageComponent implements OnDestroy {
   }
 
   protected biomeEmoji(biome: Biome | undefined): string {
-    if (biome === 'desert') return '🏜️';
-    if (biome === 'snow') return '❄️';
-    if (biome === 'lava') return '🌋';
-    if (biome === 'space') return '🚀';
-    if (biome === 'japan') return '⛩️';
-    if (biome === 'zombie') return '🧟';
-    if (biome === 'cyberpunk') return '🌃';
-    if (biome === 'cemetery') return '🪦';
-    if (biome === 'pirate') return '🏝️';
-    return '🌿';
+    if (biome === 'desert') return 'ðŸœï¸';
+    if (biome === 'snow') return 'â„ï¸';
+    if (biome === 'lava') return 'ðŸŒ‹';
+    if (biome === 'space') return 'ðŸš€';
+    if (biome === 'japan') return 'â›©ï¸';
+    if (biome === 'zombie') return 'ðŸ§Ÿ';
+    if (biome === 'cyberpunk') return 'ðŸŒƒ';
+    if (biome === 'cemetery') return 'ðŸª¦';
+    if (biome === 'pirate') return 'ðŸï¸';
+    return 'ðŸŒ¿';
   }
 
   /** Islands as the 3D engine draws them, with the student's current progress. */

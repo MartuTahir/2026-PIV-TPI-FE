@@ -4,7 +4,7 @@ import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { provideFakeI18n } from '../../../../../core/i18n/i18n-testing';
+import { provideFakeI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../core/services/toast.service';
 import {
   FakeResource,
@@ -165,6 +165,15 @@ describe('CalibrationRunsTabComponent', () => {
   }
 
   afterEach(() => vi.useRealTimers());
+
+  it('aChallengeToActivateIsNamedByItsPlaceNeverByAPieceOfItsId', () => {
+    render();
+
+    expect(component.challengeLabel(2)).toBe('courses.calibration.activation.challenge');
+    expect(spanishI18n().t('courses.calibration.activation.challenge', { position: 2 })).toBe(
+      'Desafío 2',
+    );
+  });
 
   it('aCourseWithoutActiveCalibrationExplainsItInsteadOfShowingAnError', () => {
     const host = render({ active: 'none' });

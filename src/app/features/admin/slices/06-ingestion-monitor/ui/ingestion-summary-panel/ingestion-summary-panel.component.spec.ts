@@ -487,6 +487,49 @@ describe('IngestionSummaryPanelComponent', () => {
     expect(rows[0]['errorRatioDisplay']).toBe('—');
   });
 
+  it('summary_statsGiven_hasTheHelpOfTheStatesBesideItOutOfTheLiveLine', () => {
+    // GIVEN
+    fixture.componentRef.setInput('stats', [buildStats()]);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    const element = fixture.nativeElement as HTMLElement;
+    const summary = element.querySelector('.sources-summary');
+    const button = element.querySelector('app-help-hint button[aria-haspopup]');
+    expect(button?.getAttribute('aria-label')).toBe('Ayuda: Estados de los temas');
+    expect(summary?.nextElementSibling?.tagName).toBe('APP-HELP-HINT');
+    expect(summary?.contains(button ?? null)).toBe(false);
+  });
+
+  it('summary_tableView_keepsTheHelpOfTheStates', () => {
+    // GIVEN
+    fixture.componentRef.setInput('stats', [buildStats()]);
+    fixture.componentInstance.viewMode.set('list');
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    const buttons = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      'app-help-hint button[aria-haspopup]',
+    );
+    expect(buttons.length).toBe(1);
+    expect(buttons[0].getAttribute('aria-label')).toBe('Ayuda: Estados de los temas');
+  });
+
+  it('noSources_showsNoHelp', () => {
+    // GIVEN
+    fixture.componentRef.setInput('stats', []);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-help-hint')).toBeNull();
+  });
+
   describe('English localization', () => {
     let enFixture: ComponentFixture<IngestionSummaryPanelComponent>;
 

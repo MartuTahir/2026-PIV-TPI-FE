@@ -154,6 +154,8 @@ describe('TeacherPanelPageComponent', () => {
             'admin.teacherPanel.summary',
             'admin.teacherPanel.courseForm',
             'admin.teacherPanel.lives',
+            'admin.teacherPanel.help',
+            'core.helpHint',
             'common',
           ),
         ),
@@ -380,6 +382,57 @@ describe('TeacherPanelPageComponent', () => {
     fixture.detectChanges();
   }
 
+  describe('help', () => {
+    const helpButtons = (): HTMLButtonElement[] =>
+      Array.from(
+        element().querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'),
+      );
+
+    it('should explain the page with one help beside its heading, never inside it', async () => {
+      await settle();
+
+      const buttons = helpButtons();
+
+      expect(buttons.length).toBe(1);
+      expect(buttons[0].getAttribute('aria-label')).toBe('Ayuda: Panel docente');
+      expect(buttons[0].closest('h1, h2, h3, [role="heading"]')).toBeNull();
+    });
+
+    it('should keep the help while a course is open', async () => {
+      openCourse();
+      await answer(panel());
+
+      expect(helpButtons().length).toBe(1);
+    });
+
+    it('should open the help and read its three steps, the last one closing it', async () => {
+      await settle();
+      helpButtons()[0].click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const steps: string[] = [];
+      for (let index = 0; index < 3; index++) {
+        steps.push(document.querySelector('[role="dialog"] .step')?.textContent?.trim() ?? '');
+        const navigation = document.querySelectorAll<HTMLButtonElement>(
+          '[role="dialog"] .nav button',
+        );
+        navigation[navigation.length - 1]?.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+      }
+
+      expect(steps).toEqual([
+        'El panel lista a los alumnos del curso con su nivel de riesgo académico, para saber a quién acompañar primero.',
+        'El riesgo sube por días sin actividad (desde 5, medio; más de 10, alto) y desafíos fallidos (desde 40 %, medio; más de 60 %, alto).',
+        'Evolución compara el riesgo actual con el de la medición anterior; si no hay una anterior, dice "Primera medición".',
+      ]);
+      expect(document.querySelector('[role="dialog"]')).toBeNull();
+    });
+  });
+
   it('should ask for a course and request nothing when the route has none', async () => {
     await settle();
 
@@ -408,7 +461,7 @@ describe('TeacherPanelPageComponent', () => {
     expect(text).not.toContain('Más de 10 días sin actividad');
   });
 
-  it('should show the id of a student users-service does not know, and still name the others', async () => {
+  it('should never show the id of a student users-service does not know, and still name the others', async () => {
     openCourse();
 
     await answer(panel(), [account('green-01', 'Gabriela', 'Verde')]);
@@ -419,16 +472,18 @@ describe('TeacherPanelPageComponent', () => {
       'Alumno sin datos de cuenta',
       'Gabriela Verde',
     ]);
-    expect(text).toContain('red-0001');
+    expect(text).not.toContain('red-0001');
+    expect(text).not.toContain('yellow01');
     expect(text).not.toContain('No se pudo leer el directorio de usuarios');
   });
 
-  it('should keep working with ids and say so when no account can be read', async () => {
+  it('should keep working without names and say so when no account can be read', async () => {
     openCourse();
 
     await answer(panel(), 403);
 
     expect(element().textContent).toContain('No se pudo leer el directorio de usuarios');
+    expect(element().textContent).not.toContain('red-0001');
     expect(listedNames()).toEqual([
       'Alumno sin datos de cuenta',
       'Alumno sin datos de cuenta',
@@ -522,9 +577,10 @@ describe('TeacherPanelPageComponent', () => {
       privateAccount as unknown as AdminUser,
     ]);
 
-    // THEN: the id stands where the email would go
+    // THEN: the name stands alone, never followed by the id
     const row = element().querySelector('generic-table tbody tr')?.textContent ?? '';
-    expect(row).toContain('Rosa Rojo · red-0001');
+    expect(row).toContain('Rosa Rojo');
+    expect(row).not.toContain('red-0001');
     expect(row).toContain('—');
   });
 

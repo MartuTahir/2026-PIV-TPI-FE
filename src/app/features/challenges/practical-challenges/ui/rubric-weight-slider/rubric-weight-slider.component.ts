@@ -30,7 +30,7 @@ let nextSliderId = 0;
       <div class="weight-head">
         <span class="weight-label" [id]="labelId">{{ label() }}</span>
         <span class="weight-extra"><ng-content /></span>
-        <span class="weight-value">{{ value() }}%</span>
+        <span class="weight-value">{{ share() ?? value() }}%</span>
       </div>
       <p class="weight-description" [id]="descriptionId">{{ description() }}</p>
       <div
@@ -42,7 +42,7 @@ let nextSliderId = 0;
         aria-valuemin="0"
         aria-valuemax="100"
         [attr.aria-valuenow]="value()"
-        [attr.aria-valuetext]="value() + '%'"
+        [attr.aria-valuetext]="valueText() || value() + '%'"
         [attr.aria-disabled]="disabled()"
         [attr.aria-readonly]="disabled() ? 'true' : null"
         [class.track-dragging]="dragging()"
@@ -73,6 +73,10 @@ export class RubricWeightSliderComponent {
   readonly description = input('');
   /** Current position, from 0 to 100. */
   readonly value = input.required<number>();
+  /** Share of the final grade this weight ends up as, shown instead of the position when given. */
+  readonly share = input<number | null>(null);
+  /** Spoken value of the position, for when it differs from the number on screen. */
+  readonly valueText = input('');
   /** Shows the selector as read-only. */
   readonly disabled = input(false);
   /** Emits the chosen position. */

@@ -1,7 +1,11 @@
 <section class="teacher-panel-page">
   <header class="page-header">
     <div>
-      <generic-title [level]="1">{{ 'admin.teacherPanel.page.title' | t }}</generic-title>
+      <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
+      <div class="title-row">
+        <generic-title [level]="1">{{ 'admin.teacherPanel.page.title' | t }}</generic-title>
+        <app-help-hint [topic]="help.teacherPanel" />
+      </div>
       <p class="context">{{ 'admin.teacherPanel.page.context' | t }}</p>
     </div>
     @if (panel()) {

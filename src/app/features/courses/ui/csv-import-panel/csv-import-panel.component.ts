@@ -113,13 +113,13 @@ export function isInstitutionalEmail(value: string): boolean {
 
       <div aria-live="polite" class="status-region">
         @if (selectionError()) {
-          <generic-callout tone="red" [title]="'courses.csvPanel.invalidFileTitle' | t">
+          <generic-callout tone="danger" [title]="'courses.csvPanel.invalidFileTitle' | t">
             <p>{{ selectionError() }}</p>
           </generic-callout>
         }
 
         @if (errorMessage()) {
-          <generic-callout tone="red" [title]="'courses.csvPanel.importErrorTitle' | t">
+          <generic-callout tone="danger" [title]="'courses.csvPanel.importErrorTitle' | t">
             <p>{{ errorMessage() }}</p>
           </generic-callout>
         }

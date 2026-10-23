@@ -1,3 +1,5 @@
+import { AgentCitation } from '../../../shared/agent/agent.models';
+
 /**
  * Community domain models and DTOs according to the backend contracts of tpi-community.
  * Model properties stay camelCase; the caseConverter interceptor maps to snake_case.
@@ -18,6 +20,11 @@ export interface CohortCommunity {
   status: CommunityStatus;
   createdAt: string;
   archivedAt: string | null;
+  /**
+   * `#RRGGBB` color the teacher chose for the cohort in Courses, for the outline of the cards.
+   * The back leaves it out when the cohort has none or Courses does not answer.
+   */
+  cohortColor?: string | null;
 }
 
 /**
@@ -92,7 +99,8 @@ export interface VoteResponse {
 export type PostType = 'QUESTION' | 'CHALLENGE_RESOLUTION';
 
 /** Lifecycle status of a question or resolution post. */
-export type PostStatus = 'OPEN' | 'ANSWERED' | 'SOLVED' | 'LOCKED' | 'DUPLICATE';
+export type PostStatus =
+  'OPEN' | 'ANSWERED' | 'SOLVED' | 'CLOSED' | 'LOCKED' | 'DUPLICATE' | 'HIDDEN';
 
 export interface PostAuthor {
   userId: string;
@@ -146,6 +154,44 @@ export interface AttachmentDownloadUrl {
   expiresAt: string;
 }
 
+/** Request for a short-lived direct upload URL issued by the community API. */
+export interface AttachmentUploadUrlRequest {
+  filename: string;
+  contentType: string;
+  size: number;
+}
+
+/** Signed storage transfer details returned by POST /posts/{postId}/attachments/upload-url. */
+export interface AttachmentUploadUrl {
+  uploadId: string;
+  uploadUrl: string;
+  contentType: string;
+  expiresAt: string;
+  requiredHeaders?: Record<string, string>;
+}
+
+/** Request that makes an uploaded Garage object visible as a post attachment. */
+export interface ConfirmAttachmentUploadRequest {
+  uploadId: string;
+  filename: string;
+}
+
+/** UI state for one selected attachment while it is validated, transferred, and confirmed. */
+export interface AttachmentUploadItem {
+  id: string;
+  file: File;
+  progress: number;
+  status: 'invalid' | 'queued' | 'uploading' | 'confirming' | 'failed';
+  errorKey: string | null;
+  retryable?: boolean;
+}
+
+/** Progress update emitted by the raw storage transfer and confirmation workflow. */
+export interface AttachmentUploadProgress {
+  phase: 'uploading' | 'confirming';
+  percent: number;
+}
+
 /**
  * Resolves the display filename from the attachment filename property.
  */
@@ -165,14 +211,30 @@ export function isImageAttachment(attachment: PostAttachment): boolean {
   return /\.(png|jpe?g|webp|gif)$/i.test(name);
 }
 
+/**
+ * Comment on a question or an answer (`PostCommentResponse`). `contentText` is `null`
+ * when the comment was deleted, or hidden by moderation for a viewer who cannot read it.
+ */
 export interface PostComment {
   id: string;
+  cohortId?: string;
+  postId: string;
+  /** Answer the comment hangs from, or `null` when it comments the question itself. */
+  answerId: string | null;
   authorUserId: string;
   author: PostAuthor;
-  contentMarkdown: string;
+  contentText: string | null;
+  isHidden: boolean;
   isDeleted: boolean;
   createdAt: string;
-  updatedAt: string;
+}
+
+/** Longest comment the backend accepts. */
+export const MAX_COMMENT_LENGTH = 1000;
+
+/** Body of `POST /posts/{postId}/comments` and `POST /answers/{answerId}/comments`. */
+export interface CreateCommentRequest {
+  contentText: string;
 }
 
 export interface ThreadAnswer {
@@ -194,6 +256,65 @@ export interface ThreadAnswer {
   comments?: PostComment[];
 }
 
+/** Statuses of a note of the agent, as community stores them (2026-10-22). */
+export const AGENT_NOTE_STATUSES = [
+  'PENDING',
+  'READY',
+  'BLOCKED',
+  'DISCARDED',
+  'LIMITED',
+  'FAILED',
+] as const;
+
+export type AgentNoteStatus = (typeof AGENT_NOTE_STATUSES)[number];
+
+/**
+ * A note of the course @agente in a thread (2026-10-22): its answer to a post, answer or
+ * comment that mentioned it. It is not an answer: it cannot be voted or accepted.
+ */
+export interface AgentNote {
+  id: string;
+  triggerType: 'POST' | 'ANSWER' | 'COMMENT';
+  triggerId: string;
+  /** Answer it belongs under; absent for the post and its comments. */
+  answerId?: string | null;
+  status: AgentNoteStatus;
+  contentMarkdown?: string | null;
+  citations?: AgentCitation[];
+  isHidden?: boolean;
+  createdAt: string;
+}
+
+/** Id and title of the original question a duplicate points to. */
+export interface CanonicalPostRef {
+  id: string;
+  title: string;
+}
+
+/** One question of the cohort feed, as returned by `GET /cohorts/{cohortId}/posts`. */
+export interface FeedItem {
+  id: string;
+  forumId: string;
+  postType: PostType;
+  title: string;
+  status: PostStatus;
+  author: PostAuthor;
+  tags: PostTag[];
+  score: number;
+  answersCount: number;
+  isFeatured: boolean;
+  hasAcceptedAnswer: boolean;
+  createdAt: string;
+}
+
+/** One page of the cohort feed. */
+export interface FeedPage {
+  items: FeedItem[];
+  page: number;
+  size: number;
+  total: number;
+}
+
 export interface PostDetail {
   id: string;
   cohortId: string;
@@ -206,6 +327,8 @@ export interface PostDetail {
   contentMarkdown: string | null;
   status: PostStatus;
   canonicalPostId?: string | null;
+  /** Original question this one duplicates, or `null`/absent when it is not a duplicate. */
+  canonicalPost?: CanonicalPostRef | null;
   score: number;
   upvotesCount: number;
   downvotesCount: number;
@@ -221,6 +344,8 @@ export interface PostDetail {
   attachments: PostAttachment[];
   comments: PostComment[];
   answers: ThreadAnswer[];
+  /** Notes of the course @agente in the thread; absent on older backends. */
+  agentNotes?: AgentNote[];
   page: number;
   size: number;
   totalAnswers: number;
@@ -257,7 +382,10 @@ export type ReportReason = 'SPAM' | 'OFFENSIVE' | 'DUPLICATE' | 'INAPPROPRIATE' 
 export type ReportStatus = 'PENDING' | 'RESOLVED' | 'DISMISSED';
 
 /** Moderation action applied to a piece of content. */
-export type ModerationAction = 'HIDE' | 'RESTORE';
+export type ModerationAction = 'HIDE' | 'RESTORE' | 'DUPLICATE' | 'FEATURE' | PostModerationAction;
+
+/** Moderation actions that change the state of a question rather than its visibility. */
+export type PostModerationAction = 'CLOSE' | 'REOPEN' | 'LOCK' | 'UNLOCK';
 
 /** One statement a report can be resolved with. */
 export type ReportResolution = Exclude<ReportStatus, 'PENDING'>;
@@ -345,6 +473,8 @@ export interface ModerationActionRequest {
   readonly reason: string;
   /** Report the action closes, or `null` when the action is not tied to one. */
   readonly reportId: string | null;
+  /** Original question; mandatory for `DUPLICATE`, ignored by the other actions. */
+  readonly canonicalPostId?: string;
 }
 
 /** Outcome of a moderation action. */
