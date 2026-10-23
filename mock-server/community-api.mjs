@@ -78,7 +78,8 @@ export function registerCommunityMock(app) {
       forum_id: 'f-general',
       post_type: 'QUESTION',
       title: '¿Cómo implementar ChangeDetectionStrategy.OnPush correctamente con Signals?',
-      content_markdown: 'Buenas gente, estoy refactorizando componentes presentacionales para cumplir con la regla OnPush. Al mutar un Signal en el store del padre, ¿el hijo OnPush siempre reacciona sin invocar markForCheck()?\n\n```typescript\n@Component({\n  selector: \'app-counter\',\n  changeDetection: ChangeDetectionStrategy.OnPush,\n  template: `<p>{{ count() }}</p>`\n})\nexport class CounterComponent {\n  readonly count = input.required<number>();\n}\n```',
+      content_markdown:
+        "Buenas gente, estoy refactorizando componentes presentacionales para cumplir con la regla OnPush. Al mutar un Signal en el store del padre, ¿el hijo OnPush siempre reacciona sin invocar markForCheck()?\n\n```typescript\n@Component({\n  selector: 'app-counter',\n  changeDetection: ChangeDetectionStrategy.OnPush,\n  template: `<p>{{ count() }}</p>`\n})\nexport class CounterComponent {\n  readonly count = input.required<number>();\n}\n```",
       status: 'OPEN',
       author: {
         user_id: 'u-1',
@@ -100,7 +101,8 @@ export function registerCommunityMock(app) {
       forum_id: 'f-practicos',
       post_type: 'QUESTION',
       title: 'TP3: Error de compilación al inyectar HttpGenericService en Zoneless',
-      content_markdown: 'Hola a todos, al ejecutar `npm run test` me tira error de provider en HttpGenericService. ¿Hace falta agregar provideHttpClient() con provideZonelessChangeDetection()? Saludos.',
+      content_markdown:
+        'Hola a todos, al ejecutar `npm run test` me tira error de provider en HttpGenericService. ¿Hace falta agregar provideHttpClient() con provideZonelessChangeDetection()? Saludos.',
       status: 'OPEN',
       author: {
         user_id: 'u-2',
@@ -122,7 +124,8 @@ export function registerCommunityMock(app) {
       forum_id: 'f-teoria',
       post_type: 'QUESTION',
       title: 'Duda sobre complejidad temporal en algoritmos de árbol B+ y hash distribuido',
-      content_markdown: 'Profesor, en el apunte de almacenamiento distribuido dice que la búsqueda en árbol B+ es O(log_B N) mientras que en tabla hash distribuida (DHT tipo Chord) es O(log N). ¿Cuál es la ventaja de B+ para consultas por rango?',
+      content_markdown:
+        'Profesor, en el apunte de almacenamiento distribuido dice que la búsqueda en árbol B+ es O(log_B N) mientras que en tabla hash distribuida (DHT tipo Chord) es O(log N). ¿Cuál es la ventaja de B+ para consultas por rango?',
       status: 'OPEN',
       author: {
         user_id: 'u-3',
@@ -131,7 +134,12 @@ export function registerCommunityMock(app) {
       },
       tags: [
         { id: 't-algoritmos', name: 'Algoritmos', normalized_name: 'algoritmos', usage_count: 8 },
-        { id: 't-estructuras', name: 'Estructuras', normalized_name: 'estructuras', usage_count: 6 },
+        {
+          id: 't-estructuras',
+          name: 'Estructuras',
+          normalized_name: 'estructuras',
+          usage_count: 6,
+        },
       ],
       score: 12,
       answers_count: 0,
@@ -144,7 +152,8 @@ export function registerCommunityMock(app) {
       forum_id: 'f-general',
       post_type: 'CHALLENGE_RESOLUTION',
       title: 'Resolución Desafío 2: Consulta SQL con Window Functions y CTEs optimizadas',
-      content_markdown: 'Les comparto la solución al desafío de ranking ponderado utilizando CTEs recursivas y window function `DENSE_RANK() OVER (PARTITION BY curso_id ORDER BY nota DESC)`. Funciona perfecto con PostgreSQL 16 y pasó todos los tests automáticos.',
+      content_markdown:
+        'Les comparto la solución al desafío de ranking ponderado utilizando CTEs recursivas y window function `DENSE_RANK() OVER (PARTITION BY curso_id ORDER BY nota DESC)`. Funciona perfecto con PostgreSQL 16 y pasó todos los tests automáticos.',
       status: 'OPEN',
       author: {
         user_id: 'u-4',
@@ -165,8 +174,10 @@ export function registerCommunityMock(app) {
       id: 'post-5',
       forum_id: 'f-practicos',
       post_type: 'QUESTION',
-      title: '¿Qué librería de tokens de diseño se debe consumir en los estilos de cada componente?',
-      content_markdown: 'No me pasa el script `npm run check:tokens` porque puse `#3b82f6` directo en el css del botón. ¿Cuáles son las variables css institucionales permitidas?',
+      title:
+        '¿Qué librería de tokens de diseño se debe consumir en los estilos de cada componente?',
+      content_markdown:
+        'No me pasa el script `npm run check:tokens` porque puse `#3b82f6` directo en el css del botón. ¿Cuáles son las variables css institucionales permitidas?',
       status: 'OPEN',
       author: {
         user_id: 'u-5',
@@ -188,7 +199,8 @@ export function registerCommunityMock(app) {
       forum_id: 'f-general',
       post_type: 'QUESTION',
       title: 'Guía de convenciones Git y Conventional Commits para el TPI',
-      content_markdown: 'Recuerden que los commits deben seguir el formato Conventional Commits estricto (`feat:`, `fix:`, `chore:`) y nunca incluir líneas de Co-Authored-By ni atribuciones automáticas. El hook pre-commit y el CI rechazan automáticamente cualquier commit con esas líneas.',
+      content_markdown:
+        'Recuerden que los commits deben seguir el formato Conventional Commits estricto (`feat:`, `fix:`, `chore:`) y nunca incluir líneas de Co-Authored-By ni atribuciones automáticas. El hook pre-commit y el CI rechazan automáticamente cualquier commit con esas líneas.',
       status: 'OPEN',
       author: {
         user_id: 'u-docente',
@@ -210,7 +222,8 @@ export function registerCommunityMock(app) {
       forum_id: 'f-general',
       post_type: 'QUESTION',
       title: 'Duda sobre inyección de dependencias: inject() vs constructor en Angular 22',
-      content_markdown: '¿Por qué la cátedra prohíbe inyectar servicios en el constructor y exige la función `inject()`? ¿Hay ventajas a nivel tipado o tree-shaking?',
+      content_markdown:
+        '¿Por qué la cátedra prohíbe inyectar servicios en el constructor y exige la función `inject()`? ¿Hay ventajas a nivel tipado o tree-shaking?',
       status: 'OPEN',
       author: {
         user_id: 'u-6',
@@ -232,7 +245,8 @@ export function registerCommunityMock(app) {
       forum_id: 'f-practicos',
       post_type: 'QUESTION',
       title: 'Docker Compose: Configuración de Eureka Server, PostgreSQL y Gateway local',
-      content_markdown: 'Para los que tengan problemas con la resolución de nombres entre contenedores en Windows, les dejo la configuración correcta del archivo docker-compose.yml con network bridge y healthchecks.',
+      content_markdown:
+        'Para los que tengan problemas con la resolución de nombres entre contenedores en Windows, les dejo la configuración correcta del archivo docker-compose.yml con network bridge y healthchecks.',
       status: 'OPEN',
       author: {
         user_id: 'u-7',
@@ -254,7 +268,8 @@ export function registerCommunityMock(app) {
       forum_id: 'f-practicos',
       post_type: 'CHALLENGE_RESOLUTION',
       title: 'Resolución Desafío 1: Arquitectura Hexagonal en Spring Boot y DTO mappers',
-      content_markdown: 'Paso el repositorio del Desafío 1 donde desacoplamos el dominio de los adaptadores de infraestructura (JPA y Web) con puertos e interfaces limpias.',
+      content_markdown:
+        'Paso el repositorio del Desafío 1 donde desacoplamos el dominio de los adaptadores de infraestructura (JPA y Web) con puertos e interfaces limpias.',
       status: 'OPEN',
       author: {
         user_id: 'u-8',
@@ -263,7 +278,12 @@ export function registerCommunityMock(app) {
       },
       tags: [
         { id: 't-hexagonal', name: 'Hexagonal', normalized_name: 'hexagonal', usage_count: 10 },
-        { id: 't-spring-boot', name: 'Spring-Boot', normalized_name: 'spring-boot', usage_count: 19 },
+        {
+          id: 't-spring-boot',
+          name: 'Spring-Boot',
+          normalized_name: 'spring-boot',
+          usage_count: 19,
+        },
       ],
       score: 38,
       answers_count: 2,
@@ -276,7 +296,8 @@ export function registerCommunityMock(app) {
       forum_id: 'f-practicos',
       post_type: 'QUESTION',
       title: 'Error 403 Forbidden al enviar cookie de sesión desde el frontend al gateway',
-      content_markdown: 'Al hacer llamadas a través de Nginx/Proxy, la cookie `SameSite=Strict` no viaja cuando navego entre dominios distintos. ¿Conviene usar `SameSite=Lax` para desarrollo?',
+      content_markdown:
+        'Al hacer llamadas a través de Nginx/Proxy, la cookie `SameSite=Strict` no viaja cuando navego entre dominios distintos. ¿Conviene usar `SameSite=Lax` para desarrollo?',
       status: 'OPEN',
       author: {
         user_id: 'u-9',
@@ -298,7 +319,8 @@ export function registerCommunityMock(app) {
       forum_id: 'f-teoria',
       post_type: 'QUESTION',
       title: '¿Cuándo conviene usar optimistic locking con @Version vs pessimistic locking en JPA?',
-      content_markdown: 'Para la inscripción a cursos con cupos limitados, ¿alcanza con un campo @Version o se genera mucha contención si muchos alumnos se inscriben al mismo segundo?',
+      content_markdown:
+        'Para la inscripción a cursos con cupos limitados, ¿alcanza con un campo @Version o se genera mucha contención si muchos alumnos se inscriben al mismo segundo?',
       status: 'OPEN',
       author: {
         user_id: 'u-10',
@@ -307,7 +329,12 @@ export function registerCommunityMock(app) {
       },
       tags: [
         { id: 't-jpa', name: 'JPA', normalized_name: 'jpa', usage_count: 9 },
-        { id: 't-concurrencia', name: 'Concurrencia', normalized_name: 'concurrencia', usage_count: 7 },
+        {
+          id: 't-concurrencia',
+          name: 'Concurrencia',
+          normalized_name: 'concurrencia',
+          usage_count: 7,
+        },
       ],
       score: 16,
       answers_count: 1,
@@ -319,8 +346,10 @@ export function registerCommunityMock(app) {
       id: 'post-12',
       forum_id: 'f-teoria',
       post_type: 'QUESTION',
-      title: 'Preguntas tipo parcial: Consistencia eventual vs ACID en arquitecturas de microservicios',
-      content_markdown: '¿Alguien tiene a mano el resumen del teorema CAP y cómo se implementa el patrón Saga orquestado para compensar transacciones fallidas en el TPI?',
+      title:
+        'Preguntas tipo parcial: Consistencia eventual vs ACID en arquitecturas de microservicios',
+      content_markdown:
+        '¿Alguien tiene a mano el resumen del teorema CAP y cómo se implementa el patrón Saga orquestado para compensar transacciones fallidas en el TPI?',
       status: 'OPEN',
       author: {
         user_id: 'u-11',
@@ -328,7 +357,12 @@ export function registerCommunityMock(app) {
         avatar_url: null,
       },
       tags: [
-        { id: 't-microservicios', name: 'Microservicios', normalized_name: 'microservicios', usage_count: 14 },
+        {
+          id: 't-microservicios',
+          name: 'Microservicios',
+          normalized_name: 'microservicios',
+          usage_count: 14,
+        },
         { id: 't-teoria', name: 'Teoría', normalized_name: 'teoria', usage_count: 20 },
       ],
       score: 29,
@@ -350,7 +384,8 @@ export function registerCommunityMock(app) {
           display_name: 'Prof. Carlos Sánchez',
           avatar_url: null,
         },
-        content_markdown: '¡Exacto Martín! En Angular 22 Zoneless con OnPush, cuando se utiliza un `input()` basado en Signals o un `signal()` leído directamente en el template, Angular marca automáticamente la vista como sucia (dirty) en el grafo de reactividad reactiva pura. No necesitás llamar a `ChangeDetectorRef.markForCheck()`.\n\nLo fundamental es declarar las propiedades como `readonly` y no generar efectos colaterales dentro de `computed()`.',
+        content_markdown:
+          '¡Exacto Martín! En Angular 22 Zoneless con OnPush, cuando se utiliza un `input()` basado en Signals o un `signal()` leído directamente en el template, Angular marca automáticamente la vista como sucia (dirty) en el grafo de reactividad reactiva pura. No necesitás llamar a `ChangeDetectorRef.markForCheck()`.\n\nLo fundamental es declarar las propiedades como `readonly` y no generar efectos colaterales dentro de `computed()`.',
         score: 16,
         upvotes_count: 16,
         downvotes_count: 0,
@@ -371,7 +406,8 @@ export function registerCommunityMock(app) {
           display_name: 'Valentina Cruz',
           avatar_url: null,
         },
-        content_markdown: 'Sumo a lo que dice el profe: si usás NgRx SignalStore con `withState` o `withMethods`, el enlace con el componente es instantáneo y súper fluido. ¡Queda mucho más limpio que con RxJS Subjects!',
+        content_markdown:
+          'Sumo a lo que dice el profe: si usás NgRx SignalStore con `withState` o `withMethods`, el enlace con el componente es instantáneo y súper fluido. ¡Queda mucho más limpio que con RxJS Subjects!',
         score: 8,
         upvotes_count: 8,
         downvotes_count: 0,
@@ -394,7 +430,8 @@ export function registerCommunityMock(app) {
           display_name: 'Prof. Carlos Sánchez',
           avatar_url: null,
         },
-        content_markdown: 'Hola Sofía, sí, en la configuración de tests con TestBed necesitás proveer `provideHttpClient()` y `provideHttpClientTesting()`. Recordá nunca usar Karma ni zone.js, estamos 100% sobre Vitest.',
+        content_markdown:
+          'Hola Sofía, sí, en la configuración de tests con TestBed necesitás proveer `provideHttpClient()` y `provideHttpClientTesting()`. Recordá nunca usar Karma ni zone.js, estamos 100% sobre Vitest.',
         score: 6,
         upvotes_count: 6,
         downvotes_count: 0,
@@ -417,7 +454,8 @@ export function registerCommunityMock(app) {
           display_name: 'Prof. Carlos Sánchez',
           avatar_url: null,
         },
-        content_markdown: '¡Impecable solución Valentina! Excelente aplicación de window functions sin escaneos completos de tabla. Queda convalidada como solución de referencia para la comisión.',
+        content_markdown:
+          '¡Impecable solución Valentina! Excelente aplicación de window functions sin escaneos completos de tabla. Queda convalidada como solución de referencia para la comisión.',
         score: 18,
         upvotes_count: 18,
         downvotes_count: 0,
@@ -440,7 +478,8 @@ export function registerCommunityMock(app) {
           display_name: 'Martín Gómez',
           avatar_url: null,
         },
-        content_markdown: '¡Gracias profe! Para los que tengan commits previos con autores duplicados, pueden hacer `git rebase -i origin/develop` y marcar `reword` para limpiarlos antes de pushear.',
+        content_markdown:
+          '¡Gracias profe! Para los que tengan commits previos con autores duplicados, pueden hacer `git rebase -i origin/develop` y marcar `reword` para limpiarlos antes de pushear.',
         score: 12,
         upvotes_count: 12,
         downvotes_count: 0,
@@ -463,7 +502,8 @@ export function registerCommunityMock(app) {
           display_name: 'Prof. Carlos Sánchez',
           avatar_url: null,
         },
-        content_markdown: 'Buen aporte Mariano. Recuerden que en frontend siempre consumimos `environment.apiUrl` que apunta a `/api`, y el `proxy.conf.json` se encarga de rutear hacia los microservicios sin hardcodear localhost:8080.',
+        content_markdown:
+          'Buen aporte Mariano. Recuerden que en frontend siempre consumimos `environment.apiUrl` que apunta a `/api`, y el `proxy.conf.json` se encarga de rutear hacia los microservicios sin hardcodear localhost:8080.',
         score: 15,
         upvotes_count: 15,
         downvotes_count: 0,
@@ -486,7 +526,8 @@ export function registerCommunityMock(app) {
           display_name: 'Prof. Carlos Sánchez',
           avatar_url: null,
         },
-        content_markdown: 'Excelente división de paquetes Camila: `domain`, `ports.in`, `ports.out`, y `adapters.in.web`, `adapters.out.persistence`. Así es como se construye software mantenible.',
+        content_markdown:
+          'Excelente división de paquetes Camila: `domain`, `ports.in`, `ports.out`, y `adapters.in.web`, `adapters.out.persistence`. Así es como se construye software mantenible.',
         score: 24,
         upvotes_count: 24,
         downvotes_count: 0,
@@ -509,7 +550,8 @@ export function registerCommunityMock(app) {
           display_name: 'Prof. Carlos Sánchez',
           avatar_url: null,
         },
-        content_markdown: 'Hola Lucía. Para microservicios no existe 2PC (Two-Phase Commit) por temas de latencia y disponibilidad. Se aplica consistencia eventual mediante eventos (RabbitMQ / Kafka) y el patrón Saga: cada servicio ejecuta su transacción local y, si alguno falla, se disparan transacciones compensatorias en reversa.',
+        content_markdown:
+          'Hola Lucía. Para microservicios no existe 2PC (Two-Phase Commit) por temas de latencia y disponibilidad. Se aplica consistencia eventual mediante eventos (RabbitMQ / Kafka) y el patrón Saga: cada servicio ejecuta su transacción local y, si alguno falla, se disparan transacciones compensatorias en reversa.',
         score: 22,
         upvotes_count: 22,
         downvotes_count: 0,
@@ -538,9 +580,11 @@ export function registerCommunityMock(app) {
       id: `comm-${cohortId}`,
       cohort_id: cohortId,
       course_base_id: 'course-base-p4',
-      name: cohortId === 'c-active' ? 'Comunidad de Programación IV' : `Comunidad Cohorte ${cohortId}`,
+      name:
+        cohortId === 'c-active' ? 'Comunidad de Programación IV' : `Comunidad Cohorte ${cohortId}`,
       status: readOnly ? 'READ_ONLY' : 'ACTIVE',
-      rules: 'Normas de convivencia: respeto mutuo, código limpio, foco académico y apego a las convenciones institucionales.',
+      rules:
+        'Normas de convivencia: respeto mutuo, código limpio, foco académico y apego a las convenciones institucionales.',
       active_forums_count: forums.filter(f => !f.is_archived).length,
       total_posts_count: posts.length,
       created_at: '2026-10-15T12:00:00Z',
@@ -709,14 +753,16 @@ export function registerCommunityMock(app) {
       author: post.author,
       post_type: post.post_type,
       title: post.title,
-      content_markdown: post.content_markdown || 'Buenas gente, les comparto esta consulta sobre el avance del proyecto.',
+      content_markdown:
+        post.content_markdown ||
+        'Buenas gente, les comparto esta consulta sobre el avance del proyecto.',
       status: post.status,
       score: post.score,
       upvotes_count: Math.max(0, post.score),
       downvotes_count: 0,
       my_vote: post.my_vote || null,
       answers_count: postAnswers.length,
-      views_count: 42 + (post.score * 3),
+      views_count: 42 + post.score * 3,
       is_featured: post.is_featured,
       is_teacher_validated: post.has_accepted_answer,
       is_deleted: false,
@@ -755,7 +801,7 @@ export function registerCommunityMock(app) {
     res.json({
       target_id: postId,
       target_type: 'POST',
-      new_score: post ? post.score : (value === 'UP' ? 1 : -1),
+      new_score: post ? post.score : value === 'UP' ? 1 : -1,
       user_vote: post ? post.my_vote : value,
     });
   });
@@ -774,7 +820,8 @@ export function registerCommunityMock(app) {
         display_name: 'Alumno D.',
         avatar_url: null,
       },
-      content_markdown: req.body?.contentMarkdown || req.body?.content_markdown || 'Respuesta agregada.',
+      content_markdown:
+        req.body?.contentMarkdown || req.body?.content_markdown || 'Respuesta agregada.',
       score: 1,
       upvotes_count: 1,
       downvotes_count: 0,
@@ -859,7 +906,8 @@ export function registerCommunityMock(app) {
       forum_id: forum.id,
       post_type: postType,
       title: req.body?.title || 'Nueva consulta',
-      content_markdown: req.body?.contentMarkdown || req.body?.content_markdown || req.body?.content || '',
+      content_markdown:
+        req.body?.contentMarkdown || req.body?.content_markdown || req.body?.content || '',
       status: 'OPEN',
       author: {
         user_id: 'user-mock-123',
@@ -909,9 +957,7 @@ export function registerCommunityMock(app) {
         display_name: 'Alumno D.',
         avatar_url: null,
       },
-      tags: [
-        { id: 't-general', name: 'General', normalized_name: 'general', usage_count: 10 }
-      ],
+      tags: [{ id: 't-general', name: 'General', normalized_name: 'general', usage_count: 10 }],
       score: 0,
       answers_count: 0,
       is_featured: false,
@@ -1096,7 +1142,7 @@ export function registerCommunityMock(app) {
     res.status(200).set({
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache',
-      'Connection': 'keep-alive',
+      Connection: 'keep-alive',
     });
     res.write(': keep-alive\n\n');
   });
