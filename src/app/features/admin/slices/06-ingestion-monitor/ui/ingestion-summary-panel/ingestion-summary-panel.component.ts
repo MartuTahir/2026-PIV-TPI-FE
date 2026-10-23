@@ -26,33 +26,12 @@ import { SourceHealthStatus, SourceIngestionStats } from '../../data-access/inge
 import { DEFAULT_THRESHOLD_MINUTES } from '../freshness-header-badge/freshness-header-badge.component';
 import {
   attentionRank,
+  describeHealth,
   formatErrorRatio,
   SourceHealthBadgeComponent,
   sourceHealth,
 } from '../source-health-badge/source-health-badge.component';
 import { sourceLabel } from '../../data-access/ingestion-labels';
-
-/** Human-readable event health status label for the "Ver eventos" action (Taiga #11108). */
-export function sourceStatusLabel(health: SourceHealthStatus, i18n?: I18nPort): string {
-  if (i18n) {
-    switch (health) {
-      case 'HEALTHY':
-        return i18n.t('admin.backoffice.ingestion.statusHealthy');
-      case 'DEGRADED':
-        return i18n.t('admin.backoffice.ingestion.statusDegraded');
-      case 'STALE':
-        return i18n.t('admin.backoffice.ingestion.statusStale');
-    }
-  }
-  switch (health) {
-    case 'HEALTHY':
-      return 'Saludable';
-    case 'DEGRADED':
-      return 'Con errores';
-    case 'STALE':
-      return 'Sin actividad';
-  }
-}
 
 /** Stats of a single source enriched with its health, age and rates. */
 export interface SourceSummaryCard {
@@ -389,7 +368,8 @@ export class IngestionSummaryPanelComponent {
           stats,
           name: sourceLabel(stats.sourceTeam),
           health,
-          statusLabel: sourceStatusLabel(health, this.i18n),
+          // The same words as the light of the card, so one state reads the same everywhere.
+          statusLabel: describeHealth(stats, this.i18n).label,
           age: describeAge(stats.minutesSinceLastEvent, this.i18n),
           eventsLastHour:
             published(stats) && typeof stats.eventsLastHour === 'number'
