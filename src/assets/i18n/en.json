@@ -10029,6 +10029,81 @@
       "noMatchTitle": "No activities",
       "noMatchDescription": "No activities match the current filter.",
       "clearFilters": "Clear filters"
+    },
+    "studentProgress": {
+      "title": "My progress",
+      "subtitle": "Your progress, economy and results in this course.",
+      "errorTitle": "We could not load this section",
+      "errorHint": "Try again in a few seconds.",
+      "retry": "Retry",
+      "roadmap": {
+        "title": "Roadmap progress",
+        "xp": "Total XP",
+        "streak": "Current streak",
+        "bestStreak": "Best streak: {{ days }} days",
+        "completed": "Completed nodes",
+        "completion": "Roadmap completion",
+        "locked": "{{ count }} locked nodes",
+        "empty": "There is no roadmap progress yet.",
+        "open": "Open the roadmap"
+      },
+      "level": {
+        "title": "Level and experience",
+        "label": "Level",
+        "xpUnit": "XP",
+        "max": "Maximum level",
+        "next": "{{ xp }} XP left for the next level.",
+        "empty": "Your level is not available yet."
+      },
+      "account": {
+        "title": "Course economy",
+        "coins": "Coins",
+        "lives": "Lives",
+        "empty": "The course account is not available yet."
+      },
+      "grade": {
+        "title": "Grade",
+        "threshold": "Passing score: {{ score }}",
+        "passed": "Passed",
+        "failed": "Failed",
+        "pending": "Pending",
+        "pendingCorrection": "Pending correction",
+        "untitled": "Untitled challenge",
+        "noChallenges": "There are no graded challenges yet.",
+        "empty": "There is no grade for this course yet.",
+        "open": "View my attempts",
+        "statusApproved": "Passed",
+        "statusFailed": "Failed",
+        "statusInProgress": "In progress",
+        "statusNotStarted": "Not started",
+        "verdictPassed": "Passed",
+        "verdictFailed": "Failed",
+        "verdictPending": "Pending",
+        "verdictNone": "Not graded"
+      },
+      "attendance": {
+        "title": "Attendance",
+        "percent": "Attendance",
+        "classes": "Classes given",
+        "absences": "Absences",
+        "flagged": "You reached the course absence threshold.",
+        "empty": "There is no attendance recorded yet.",
+        "open": "View my attendance"
+      },
+      "ranking": {
+        "title": "Ranking",
+        "position": "Position",
+        "percentile": "Percentile",
+        "zoneP90": "Top 10%",
+        "zoneP10": "Bottom 10%",
+        "zoneNone": "No zone",
+        "empty": "The ranking is not available yet.",
+        "open": "View ranking"
+      },
+      "agenda": {
+        "title": "Upcoming challenges",
+        "soon": "Soon you will see your deadlines and submissions here."
+      }
     }
   },
   "courses": {
@@ -10756,6 +10831,7 @@
     },
     "nav": {
       "aria": "Course navigation",
+      "myProgress": "My progress",
       "myAttempts": "My attempts",
       "general": "General",
       "chat": "Chat",
@@ -19899,6 +19975,9 @@
       "attendanceTitle": "Attendance by course",
       "resultsTitle": "Results and attempts",
       "viewAttempts": "View my attempts",
+      "progressTitle": "My progress",
+      "progressPending": "There is no progress data for this course yet.",
+      "progressMeta": "Level {{ level }} · {{ xp }} XP",
       "noCourses": "You have no active courses yet.",
       "noAttempts": "You have no attempts to show yet.",
       "untitled": "Untitled challenge",
