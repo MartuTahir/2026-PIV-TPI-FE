@@ -512,10 +512,30 @@
             <generic-button variant="secondary" size="sm" class="wide" (click)="openRules(s.id)">
               {{ 'courseBuilder.rules' | t }}
             </generic-button>
+            <p class="side-text wide">{{ requirementsSummary('node', s.id) }}</p>
+            <a
+              genericButton
+              variant="secondary"
+              size="sm"
+              class="wide"
+              [routerLink]="requirementsLink('node', s.id)"
+            >
+              {{ 'requirementsPicker.open' | t }}
+            </a>
           }
 
           @if (s.kind === 'section') {
             <p class="side-text wide">{{ 'courseMap.unitInCourses' | t }}</p>
+            <p class="side-text wide">{{ requirementsSummary('section', s.id) }}</p>
+            <a
+              genericButton
+              variant="secondary"
+              size="sm"
+              class="wide"
+              [routerLink]="requirementsLink('section', s.id)"
+            >
+              {{ 'requirementsPicker.open' | t }}
+            </a>
             <generic-button variant="gold" size="sm" class="wide" (click)="openNewNode(s.id)">
               {{ 'courseMap.newNodeHere' | t }}
             </generic-button>
