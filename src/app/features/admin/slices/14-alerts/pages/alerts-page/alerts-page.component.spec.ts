@@ -170,7 +170,7 @@ describe('AlertsPageComponent', () => {
         ),
       );
 
-    it('putsTheHelpBesideThePageHeading_outOfTheHeadingItself', () => {
+    it('render_pageHeading_hasTheHelpBesideItNotInside', () => {
       // GIVEN / WHEN the page is shown
 
       // THEN
@@ -181,7 +181,7 @@ describe('AlertsPageComponent', () => {
       expect(triggers()[0].closest('h1, h2, legend, label, [role="heading"]')).toBeNull();
     });
 
-    it('replacesTheLineUnderTheHeading', () => {
+    it('render_pageHeading_hasNoLineUnderIt', () => {
       // GIVEN / WHEN
       const text = host().textContent ?? '';
 
@@ -190,17 +190,19 @@ describe('AlertsPageComponent', () => {
       expect(text).not.toContain('Configuración de umbrales cuantitativos');
     });
 
-    it('keepsTheHelpOnEveryTab', () => {
-      // GIVEN / WHEN the threshold alerts tab is open
-      component.activeTab.set('alerts');
-      fixture.detectChanges();
+    it('tabs_eachOne_keepsTheOneHelpAboveThem', () => {
+      for (const tab of ['thresholds', 'alerts', 'manual'] as const) {
+        // GIVEN / WHEN each tab is open
+        component.activeTab.set(tab);
+        fixture.detectChanges();
 
-      // THEN the help of the page stays above the tabs
-      expect(triggers().length).toBe(1);
-      expect(triggers()[0].closest('[role="tabpanel"]')).toBeNull();
+        // THEN the help of the page stays above the tabs, alone
+        expect(triggers().length).toBe(1);
+        expect(triggers()[0].closest('[role="tabpanel"]')).toBeNull();
+      }
     });
 
-    it('opensTheHelp_andReadsItsFirstStep', async () => {
+    it('helpTrigger_click_opensOnTheFirstStep', async () => {
       // GIVEN
       const trigger = triggers()[0];
 

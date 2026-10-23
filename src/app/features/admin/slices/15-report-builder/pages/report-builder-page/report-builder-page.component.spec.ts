@@ -244,7 +244,7 @@ describe('ReportBuilderPageComponent', () => {
       expect(titleHelp()).toBeNull();
     });
 
-    it('opensTheHelp_andReadsItsFirstStep', async () => {
+    it('helpTrigger_click_opensOnTheFirstStep', async () => {
       // GIVEN
       await render(true);
 
@@ -258,7 +258,7 @@ describe('ReportBuilderPageComponent', () => {
       const panel = document.querySelector<HTMLElement>('[role="dialog"]');
       expect(panel?.getAttribute('aria-label')).toBe('Reportes dinámicos');
       expect(panel?.querySelector('.step')?.textContent).toContain(
-        'Elegís curso, período y métricas, que son las columnas.',
+        'Elegís período, métricas (las columnas) y curso',
       );
     });
   });

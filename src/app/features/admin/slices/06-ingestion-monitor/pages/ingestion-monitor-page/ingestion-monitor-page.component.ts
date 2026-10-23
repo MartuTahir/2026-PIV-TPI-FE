@@ -20,7 +20,6 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-link.component';
 
-import { INGESTION_MONITOR_HELP_TOPICS } from '../../help-topics';
 import { IngestedEvent, SourceIngestionStats } from '../../data-access/ingestion-event.model';
 import { IngestionMonitorService } from '../../data-access/ingestion-monitor.service';
 import { IngestionEventsTableComponent } from '../../ui/ingestion-events-table/ingestion-events-table.component';
@@ -30,6 +29,7 @@ import {
   IngestionSummaryPanelComponent,
 } from '../../ui/ingestion-summary-panel/ingestion-summary-panel.component';
 import { SourceHealthBadgeComponent } from '../../ui/source-health-badge/source-health-badge.component';
+import { INGESTION_MONITOR_HELP_TOPICS } from '../../help-topics';
 
 /** How often the freshness and the open source's events are reloaded while the page stays open. */
 export const FRESHNESS_REFRESH_MS = 5_000;
