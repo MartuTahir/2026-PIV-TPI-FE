@@ -1,4 +1,6 @@
 import { signal } from '@angular/core';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 
@@ -28,6 +30,9 @@ import {
   TemplateRefExpectation,
 } from '../../data-access/challenge-authoring.models';
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
+import { PracticalAuthoringService } from '../../data-access/practical-authoring.service';
+import { PracticalAuthoringPoller } from '../../data-access/practical-authoring.poller';
+import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
 import { RubricAuthoringService } from '../../data-access/rubric-authoring.service';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
 import { TemplateAuthoringV2PageComponent } from './template-authoring-v2-page.component';
@@ -112,6 +117,22 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     });
   const rubricApi = { profiles: resource(), rubric: resource(), select: vi.fn(), reload: vi.fn() };
   const toast = { info: vi.fn(), error: vi.fn() };
+  const copilotApi = {
+    proposal: resource(),
+    selectProposal: vi.fn(),
+    clearProposal: vi.fn(),
+    reloadProposal: vi.fn(),
+    createOperation: vi.fn(),
+    decideProposal: vi.fn(),
+  };
+  const copilotPoller = {
+    operation: signal(undefined),
+    polling: signal(false),
+    lastError: signal(undefined),
+    proposalId: signal(undefined),
+    observe: vi.fn(),
+    stop: vi.fn(),
+  };
   let fixture: ComponentFixture<TemplateAuthoringV2PageComponent>;
   let storage: MemoryDraftStorage;
 
@@ -184,12 +205,23 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
         removeListener: vi.fn(),
       })),
     });
+    TestBed.overrideComponent(TemplateAuthoringV2PageComponent, {
+      set: {
+        providers: [
+          ChallengeProvisioningPoller,
+          { provide: PracticalAuthoringPoller, useValue: copilotPoller },
+        ],
+      },
+    });
     TestBed.configureTestingModule({
       imports: [TemplateAuthoringV2PageComponent],
       providers: [
         { provide: ToastService, useValue: toast },
         { provide: ChallengeAuthoringService, useValue: api },
+        { provide: PracticalAuthoringService, useValue: copilotApi },
         { provide: RubricAuthoringService, useValue: rubricApi },
+        provideHttpClient(),
+        provideHttpClientTesting(),
         { provide: DRAFT_STORAGE, useValue: storage },
         provideRouter([]),
         provideSpanishI18n(),

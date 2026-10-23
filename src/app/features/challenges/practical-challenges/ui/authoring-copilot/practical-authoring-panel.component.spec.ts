@@ -1,3 +1,4 @@
+import { Component, input } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
@@ -12,6 +13,15 @@ import {
   AuthoringPanelProposal,
   PracticalAuthoringPanelComponent,
 } from './practical-authoring-panel.component';
+
+/** Monaco needs a real browser; the panel spec only checks the comparison inputs. */
+@Component({ selector: 'app-monaco-diff-editor', standalone: true, template: '' })
+class MonacoDiffEditorStubComponent {
+  readonly original = input('');
+  readonly modified = input('');
+  readonly language = input('');
+  readonly theme = input('');
+}
 
 const FILES: readonly AuthoringDraftFile[] = [
   { path: 'src/main/Main.java', content: 'class Main {}' },
@@ -52,6 +62,10 @@ describe('PracticalAuthoringPanelComponent', () => {
     TestBed.configureTestingModule({
       imports: [PracticalAuthoringPanelComponent],
       providers: [provideSpanishI18n()],
+    });
+    TestBed.overrideComponent(PracticalAuthoringPanelComponent, {
+      remove: { imports: [MonacoDiffEditorComponent] },
+      add: { imports: [MonacoDiffEditorStubComponent] },
     });
     fixture = TestBed.createComponent(PracticalAuthoringPanelComponent);
     fixture.componentRef.setInput('open', true);
@@ -152,8 +166,8 @@ describe('PracticalAuthoringPanelComponent', () => {
 
   it('shows the read-only diff of the previewed proposal file', () => {
     setup('ready', { proposal: PROPOSAL });
-    const diff = fixture.debugElement.query(By.directive(MonacoDiffEditorComponent))
-      .componentInstance as MonacoDiffEditorComponent;
+    const diff = fixture.debugElement.query(By.directive(MonacoDiffEditorStubComponent))
+      .componentInstance as MonacoDiffEditorStubComponent;
 
     expect(diff.original()).toBe('class Main {}');
     expect(diff.modified()).toBe('class Main { int value; }');

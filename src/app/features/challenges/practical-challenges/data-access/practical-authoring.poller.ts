@@ -76,7 +76,6 @@ export class PracticalAuthoringPoller {
   private nextDelayMs = PRACTICAL_AUTHORING_POLL_INITIAL_MS;
   private settledVersion = -1;
   private sawLoading = false;
-  private resumePending = false;
   private stopped = true;
   private destroyed = false;
 
@@ -134,7 +133,6 @@ export class PracticalAuthoringPoller {
     this.nextDelayMs = PRACTICAL_AUTHORING_POLL_INITIAL_MS;
     this.settledVersion = -1;
     this.sawLoading = false;
-    this.resumePending = false;
     this.statePolling.set(true);
     this.target.set({ challengeId: operation.challengeId, operationId: operation.operationId });
     this.requestVersion.set(0);
@@ -160,13 +158,14 @@ export class PracticalAuthoringPoller {
     this.requestVersion.set(0);
     this.settledVersion = -1;
     this.sawLoading = false;
-    this.resumePending = false;
   }
 
   private applyOperation(): void {
     const operation = this.operationResource.value();
     if (!operation) {
-      this.finish();
+      // A resolved read without a body is transient: keep the target and retry instead of
+      // stopping polling, so a hidden in-flight read cannot end the resume path.
+      this.scheduleNext(PRACTICAL_AUTHORING_POLL_INITIAL_MS);
       return;
     }
     const target = this.target();
@@ -187,7 +186,6 @@ export class PracticalAuthoringPoller {
       return;
     }
     if (this.resumePending) {
-      this.resumePending = false;
       this.pollNow();
       return;
     }
@@ -210,7 +208,6 @@ export class PracticalAuthoringPoller {
       return;
     }
     if (this.resumePending) {
-      this.resumePending = false;
       this.pollNow();
       return;
     }
@@ -307,11 +304,7 @@ export class PracticalAuthoringPoller {
       this.clearTimer();
       return;
     }
-    if (this.operationResource.isLoading()) {
-      this.resumePending = true;
-      return;
-    }
-    if (this.timer !== undefined) return;
+    this.clearTimer();
     this.pollNow();
   };
 }
