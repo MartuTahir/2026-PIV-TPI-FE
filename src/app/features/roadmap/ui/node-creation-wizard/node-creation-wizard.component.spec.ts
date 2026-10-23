@@ -224,6 +224,8 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     });
     fixture.detectChanges();
     expect(text(fixture)).toContain('No se pudieron cargar los desafíos');
+    expect(text(fixture)).toContain('El servicio de desafíos no respondió');
+    expect(text(fixture)).not.toMatch(/Motor|backend/i);
   });
 
   it('asks to read the challenge pool again from the error message', async () => {
@@ -305,6 +307,20 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     expect(text(fixture)).toContain(es.entityEditor.materialRequired);
     component.goToStep('review');
     expect(component.activeStepId()).toBe('detail');
+  });
+
+  it('words the material load failure for a new node, without Materias nor "modify" (audit ERR-318)', async () => {
+    const fixture = await create();
+    fixture.componentRef.setInput('materialsOf', () => ({ status: 'error', materials: [] }));
+    const component = fixture.componentInstance;
+    component.sectionId.set('u1');
+    component.goToStep('type');
+    component.goToStep('detail');
+    fixture.detectChanges();
+
+    expect(text(fixture)).toContain('No pudimos cargar los materiales disponibles');
+    expect(text(fixture)).toContain('Intentá nuevamente para poder asociar un recurso');
+    expect(text(fixture)).not.toMatch(/Materias|se modifica|Motor/i);
   });
 
   it('does not create a reading when the unit materials could not be listed', async () => {
