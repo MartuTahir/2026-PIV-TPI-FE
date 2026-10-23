@@ -711,7 +711,7 @@ export class CohortParticipantsPageComponent {
         return this.i18n.t('courses.participants.errors.notFound');
       }
     }
-    return userErrorMessage(err, this.i18n.t('courses.participants.errors.generic'));
+    return userErrorMessage(err, this.i18n, this.i18n.t('courses.participants.errors.generic'));
   });
 
   onSearchChange(term: string): void {
@@ -849,10 +849,14 @@ export class CohortParticipantsPageComponent {
           }
           return next;
         });
-        const message = userErrorMessage(err, this.i18n.t('courses.participants.errors.withdraw'));
+        const message = userErrorMessage(
+          err,
+          this.i18n,
+          this.i18n.t('courses.participants.errors.withdraw'),
+        );
         this.statusModalError.set(message);
         this.actionError.set(message);
-        this.toast.show(message, { tone: 'red' });
+        this.toast.show(message, { tone: 'danger' });
       },
     });
   }
@@ -919,10 +923,11 @@ export class CohortParticipantsPageComponent {
         });
         const message = userErrorMessage(
           err,
+          this.i18n,
           this.i18n.t('courses.participants.errors.reactivate'),
         );
         this.actionError.set(message);
-        this.toast.show(message, { tone: 'red' });
+        this.toast.show(message, { tone: 'danger' });
       },
     });
   }
@@ -983,8 +988,13 @@ export class CohortParticipantsPageComponent {
             }
             return next;
           });
-          const message = userErrorMessage(err, this.i18n.t('courses.participants.errors.role'));
+          const message = userErrorMessage(
+            err,
+            this.i18n,
+            this.i18n.t('courses.participants.errors.role'),
+          );
           this.actionError.set(message);
+          this.toast.show(message, { tone: 'red' });
         },
       });
   }
@@ -1040,9 +1050,13 @@ export class CohortParticipantsPageComponent {
           }
           return next;
         });
-        const message = userErrorMessage(err, this.i18n.t('courses.participants.errors.group'));
+        const message = userErrorMessage(
+          err,
+          this.i18n,
+          this.i18n.t('courses.participants.errors.group'),
+        );
         this.actionError.set(message);
-        this.toast.show(message, { tone: 'red' });
+        this.toast.show(message, { tone: 'danger' });
       },
     });
   }
@@ -1115,9 +1129,13 @@ export class CohortParticipantsPageComponent {
           this.toast.show(this.i18n.t('courses.participants.toasts.exported'), { tone: 'green' });
         },
         error: (err: unknown) => {
-          const msg = userErrorMessage(err, this.i18n.t('courses.participants.errors.export'));
+          const msg = userErrorMessage(
+            err,
+            this.i18n,
+            this.i18n.t('courses.participants.errors.export'),
+          );
           this.exportError.set(msg);
-          this.toast.show(msg, { tone: 'red' });
+          this.toast.show(msg, { tone: 'danger' });
         },
       });
   }

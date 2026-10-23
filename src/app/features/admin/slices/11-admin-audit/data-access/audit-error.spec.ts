@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
+import { ApiError } from '../../../../../core/models/problem-details.model';
 import { describeAuditError } from './audit-error';
 
 function backendError(status: number, message: string): HttpErrorResponse {
@@ -9,8 +10,26 @@ function backendError(status: number, message: string): HttpErrorResponse {
   });
 }
 
+/** The same failure as the auth interceptor hands it to the screen. */
+function problemError(status: number, detail: string): ApiError {
+  return new ApiError(
+    {
+      type: 'about:blank',
+      title: 'Bad Request',
+      status,
+      detail,
+      instance: '/api/backoffice/audit',
+      requestId: '',
+      code: 'VALIDATION_ERROR',
+      params: {},
+      errors: [{ field: 'limit', code: 'VALIDATION_OUT_OF_RANGE', params: { min: 1, max: 100 } }],
+    },
+    'validation',
+  );
+}
+
 describe('describeAuditError', () => {
-  it('describeAuditError_400_asksToReviewFiltersWithBackendDetail', () => {
+  it('describeAuditError_400_asksToReviewFiltersWithoutTheBackendText', () => {
     // GIVEN
     const error = backendError(400, 'limit must be between 1 and 100');
 
@@ -19,10 +38,22 @@ describe('describeAuditError', () => {
 
     // THEN
     expect(view).toEqual({
-      message: 'Revisá los filtros de la búsqueda.',
-      detail: 'limit must be between 1 and 100',
+      message:
+        'Algún filtro de la búsqueda no es válido. Revisá las fechas y los demás filtros, y volvé a buscar.',
       retryable: false,
     });
+  });
+
+  it('describeAuditError_400FromTheAuthInterceptor_readsItsStatusAndHidesItsDetail', () => {
+    // GIVEN: what the screen really receives, an ApiError over the problem body
+    const error = problemError(400, 'limit must be between 1 and 100');
+
+    // WHEN
+    const view = describeAuditError(error);
+
+    // THEN
+    expect(view.message).toContain('Algún filtro de la búsqueda no es válido');
+    expect(JSON.stringify(view)).not.toContain('limit must be');
   });
 
   it('describeAuditError_401_reportsInvalidSessionWithoutRetry', () => {
@@ -47,12 +78,11 @@ describe('describeAuditError', () => {
     // THEN
     expect(view).toEqual({
       message: 'No tenés permisos para ver la auditoría administrativa.',
-      detail: null,
       retryable: false,
     });
   });
 
-  it('describeAuditError_502_explainsBackofficeFailureWithDetailAndRetry', () => {
+  it('describeAuditError_502_explainsBackofficeFailureWithRetryAndNoGatewayText', () => {
     // GIVEN
     const error = backendError(502, 'Bad Gateway');
 
@@ -61,8 +91,8 @@ describe('describeAuditError', () => {
 
     // THEN
     expect(view).toEqual({
-      message: 'El Backoffice no pudo devolver el historial de auditoría.',
-      detail: 'Bad Gateway',
+      message:
+        'El Backoffice no pudo devolver el historial de auditoría a tiempo. Reintentá en unos instantes.',
       retryable: true,
     });
   });
@@ -79,7 +109,7 @@ describe('describeAuditError', () => {
     expect(view.retryable).toBe(true);
   });
 
-  it('describeAuditError_networkFailure_treatsItAsUnavailable', () => {
+  it('describeAuditError_networkFailure_asksToCheckTheConnection', () => {
     // GIVEN
     const error = new HttpErrorResponse({ status: 0, statusText: 'Unknown Error' });
 
@@ -87,11 +117,14 @@ describe('describeAuditError', () => {
     const view = describeAuditError(error);
 
     // THEN
-    expect(view.retryable).toBe(true);
-    expect(view.message).toContain('no está disponible');
+    expect(view).toEqual({
+      message:
+        'No pudimos conectarnos con el Backoffice. Revisá tu conexión a internet y reintentá.',
+      retryable: true,
+    });
   });
 
-  it('describeAuditError_unexpectedStatus_showsGenericMessageWithDetail', () => {
+  it('describeAuditError_unexpectedStatus_showsAGenericMessageAndNeverTheBackendText', () => {
     // GIVEN
     const error = backendError(500, 'An internal server error occurred');
 
@@ -100,9 +133,21 @@ describe('describeAuditError', () => {
 
     // THEN
     expect(view).toEqual({
-      message: 'No se pudo cargar la auditoría administrativa.',
-      detail: 'An internal server error occurred',
+      message:
+        'No se pudo cargar la auditoría administrativa. Reintentá en unos instantes; si sigue pasando, avisá al equipo de Backoffice.',
       retryable: true,
     });
+  });
+
+  it('describeAuditError_exceptionInThePage_showsTheGenericMessageAndNeverItsText', () => {
+    // GIVEN
+    const error = new TypeError('Cannot read properties of undefined');
+
+    // WHEN
+    const view = describeAuditError(error);
+
+    // THEN
+    expect(view.message).toContain('No se pudo cargar la auditoría administrativa');
+    expect(JSON.stringify(view)).not.toContain('Cannot read');
   });
 });

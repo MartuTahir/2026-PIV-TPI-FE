@@ -99,6 +99,7 @@
       }
     </div>
   } @else {
+    <!-- ui-review: native <details> kept, its <summary> handles the pointer drag that reorders sections and holds the section menu, which GenericDisclosure does not support. -->
     <details
       class="section-disclosure"
       [open]="sectionExpanded()"

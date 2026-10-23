@@ -44,7 +44,6 @@ import {
   CalculatedPayload,
   CalculatedVariable,
   CalculatedVariableType,
-  CLOZE_BLANK,
   CLOZE_BLANK_TYPES,
   CLOZE_TOTAL_POINTS,
   ClozeBlankKey,
@@ -52,12 +51,13 @@ import {
   ClozeBlankType,
   ClozeCriterion,
   ClozePayload,
-  countClozeBlanks,
+  countTypedBlanks,
   FieldErrors,
   MatchingPair,
   MissingWordCriterion,
   MissingWordPayload,
   MultipleChoiceScoringMode,
+  normalizeTypedBlanks,
   OpenAnswerCriterion,
   OpenAnswerPayload,
   PENALTY_FLOOR,
@@ -274,10 +274,10 @@ const clozeDraftFrom = (
 };
 
 /**
- * Makes the blanks match the `___` of the text: the first ones are kept, the
+ * Makes the blanks match the blank markers of the text: the first ones are kept, the
  * new ones start blank and the extra ones go.
  * @param rows  the blanks the form holds
- * @param count how many `___` the text has
+ * @param count how many blank markers the text has (see `countTypedBlanks`)
  * @returns one draft per blank
  */
 const resizeClozeBlanks = (rows: ClozeBlankDraft[], count: number): ClozeBlankDraft[] =>
@@ -1075,7 +1075,7 @@ export class TheoryItemFormComponent {
         if (text === '') {
           found.push(i18n.t('theoryForm.problem.mwMissingText'));
         }
-        const markers = (text.match(/___/g) ?? []).length;
+        const markers = countTypedBlanks(text);
         if (markers === 0) {
           found.push(i18n.t('theoryForm.problem.mwNoMarker'));
         }
@@ -1126,17 +1126,16 @@ export class TheoryItemFormComponent {
     i18n.lang();
     const found: string[] = [];
     const text = this.clozeText();
-    const count = countClozeBlanks(text);
+    const count = countTypedBlanks(text);
     const rows = this.clozeBlanks();
     if (text.trim() === '') {
       found.push(i18n.t('theoryForm.problem.clozeMissingText'));
     } else if (count === 0) {
-      found.push(i18n.t('theoryForm.problem.clozeNoBlanks', { marker: CLOZE_BLANK }));
+      found.push(i18n.t('theoryForm.problem.clozeNoBlanks'));
     } else if (rows.length !== count) {
       found.push(
         i18n.t('theoryForm.problem.clozeCountMismatch', {
           count,
-          marker: CLOZE_BLANK,
           rows: rows.length,
         }),
       );
@@ -1432,7 +1431,7 @@ export class TheoryItemFormComponent {
    */
   setClozeText(text: string): void {
     this.clozeText.set(text);
-    this.clozeBlanks.update(rows => resizeClozeBlanks(rows, countClozeBlanks(text)));
+    this.clozeBlanks.update(rows => resizeClozeBlanks(rows, countTypedBlanks(text)));
   }
 
   /**
@@ -1607,7 +1606,7 @@ export class TheoryItemFormComponent {
     const current = this.mwText();
     const endsWithSpace = current.endsWith(' ') || current === '';
     this.mwText.set(current + (endsWithSpace ? '___ ' : ' ___ '));
-    const markerCount = (this.mwText().match(/___/g) ?? []).length;
+    const markerCount = countTypedBlanks(this.mwText());
     if (markerCount > this.mwGaps().length) {
       this.addMwGap();
     }
@@ -1747,7 +1746,7 @@ export class TheoryItemFormComponent {
         break;
       case 'MISSING_WORD':
         payload = {
-          text: this.mwText().trim(),
+          text: normalizeTypedBlanks(this.mwText().trim()),
           gaps: this.mwGaps().map(g => ({
             options: g.options.map(o => o.trim()),
           })),
@@ -1784,7 +1783,7 @@ export class TheoryItemFormComponent {
       case 'CLOZE': {
         const rows = this.clozeBlanks();
         payload = {
-          text: this.clozeText().trim(),
+          text: normalizeTypedBlanks(this.clozeText().trim()),
           blanks: rows.map(blank => ({ payload: this.clozePayloadOf(blank) })),
         };
         criterion = {

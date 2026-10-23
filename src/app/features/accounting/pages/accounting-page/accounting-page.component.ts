@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   computed,
+  effect,
   inject,
   linkedSignal,
   signal,
@@ -49,6 +50,10 @@ import {
   equipmentSaveErrorKey,
   toAccountingLoadError,
 } from '../../data-access/accounting-error';
+import type {
+  AccountingLoadError,
+  AccountingLoadErrorKind,
+} from '../../data-access/accounting-error';
 import type { CourseRef } from '../../data-access/accounting.models';
 import { CourseAccountingService } from '../../data-access/course-accounting.service';
 import {
@@ -65,6 +70,7 @@ import { WalletInventoryPanelComponent } from '../../ui/wallet-inventory-panel/w
 import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movements.component';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { LoggerService } from '../../../../core/logger/logger.service';
 import {
   CourseSwitcherComponent,
   SwitchableCourse,
@@ -80,6 +86,13 @@ const MOVEMENTS_PAGE_SIZE = 100;
 
 /** Movements and auctions the wallet shows before "Ver más" leads to the full list. */
 const RECENT_COUNT = 5;
+
+/** Load failures logged as errors: the service failed or the front sent a bad request. */
+const LOGGED_AS_ERROR: ReadonlySet<AccountingLoadErrorKind> = new Set([
+  'unknown',
+  'unavailable',
+  'client-error',
+]);
 
 /** Section of Economía a route of this page shows. */
 type AccountingView = 'wallet' | 'movements' | 'inventory';
@@ -132,6 +145,7 @@ export class AccountingPageComponent {
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly logger = inject(LoggerService);
 
   /** Enrollments of the student in Course: the list of courses the page offers. */
   protected readonly enrollments = this.data.enrollments;
@@ -187,6 +201,10 @@ export class AccountingPageComponent {
       const course = this.selected()?.courseName;
       return [{ label: this.section().label }, ...(course ? [{ label: course }] : [])];
     });
+    // The screen never shows the request id: it goes to the logs, where support finds the case.
+    // The effects run after construction, once the errors below are defined.
+    effect(() => this.logLoadError('courses', this.coursesError()));
+    effect(() => this.logLoadError('course', this.courseError()));
   }
   protected readonly period = signal<MovementPeriod>('3');
   /** Days of the custom period (`yyyy-mm-dd`), only used while the period is `custom`. */
@@ -321,6 +339,17 @@ export class AccountingPageComponent {
     () => !!this.coinsResource.error() || !!this.livesResource.error(),
   );
 
+  /**
+   * Logs a failed read with what support needs to find it in the Accounting logs. Only the
+   * failures nobody expects are errors, the level production emits; the states the page explains
+   * to the student (no account yet, expired session...) are warnings, so they do not flood it.
+   */
+  private logLoadError(read: 'courses' | 'course', error: AccountingLoadError | undefined): void {
+    if (error) {
+      const level = LOGGED_AS_ERROR.has(error.kind) ? 'error' : 'warn';
+      this.logger[level](`[Accounting] The ${read} could not be loaded`, error);
+    }
+  }
   /** Movement whose detail is open in the full list. */
   private readonly openMovement = signal<WalletMovement | null>(null);
   /** True once a purchase was opened: the Mercado orders are only read from then on. */

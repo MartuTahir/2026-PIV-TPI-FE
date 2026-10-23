@@ -127,6 +127,15 @@ function extractCourseId(item: unknown): string {
   return '';
 }
 
+/** Student directory of a course plus which of its sources could not be queried. */
+export interface CourseStudentsResult {
+  directory: Map<string, StudentInfo>;
+  /** The enrollments query failed, so the directory may lack students. */
+  enrollmentsFailed: boolean;
+  /** The roster query failed, so names may be missing. */
+  rosterFailed: boolean;
+}
+
 @Injectable({ providedIn: 'root' })
 export class StudentAttemptsService {
   private readonly httpService = inject(HttpGenericService);
@@ -141,7 +150,7 @@ export class StudentAttemptsService {
    * is deliberately surfaced as-is instead of falling back to the user's
    * cohorts, so the view can show its empty state. Names are enriched on a
    * best-effort basis from the user's cohorts: when Courses is unavailable the
-   * assignments survive with a shortened UUID label. Roadmap failures remain
+   * assignments survive without a courseName so the view falls back cleanly. Roadmap failures remain
    * errors so the view never mistakes an outage for an unassigned challenge.
    */
   getChallengeAssignedCourses(challengeId: string): Observable<ChallengeCourseAssignment[]> {
@@ -168,22 +177,18 @@ export class StudentAttemptsService {
           map(cohorts => {
             const nameMap = new Map<string, string>();
             for (const cohort of cohorts) {
-              nameMap.set(cohort.id, cohort.courseBaseName || cohort.id.slice(0, 8));
+              const baseName = cohort.courseBaseName?.trim();
+              if (baseName) {
+                nameMap.set(cohort.id, baseName);
+              }
             }
-            return parsed.map(assignment => ({
-              ...assignment,
-              courseName: nameMap.get(assignment.courseId) ?? assignment.courseId.slice(0, 8),
-            }));
+            return parsed.map(assignment => {
+              const courseName = nameMap.get(assignment.courseId);
+              return courseName ? { ...assignment, courseName } : assignment;
+            });
           }),
-          // Courses unavailable: keep the assignments with a shortened UUID label.
-          catchError(() =>
-            of<ChallengeCourseAssignment[]>(
-              parsed.map(assignment => ({
-                ...assignment,
-                courseName: assignment.courseId.slice(0, 8),
-              })),
-            ),
-          ),
+          // Courses unavailable: keep the assignments without courseName so the view falls back cleanly.
+          catchError(() => of<ChallengeCourseAssignment[]>(parsed)),
         );
       }),
     );
@@ -257,26 +262,41 @@ export class StudentAttemptsService {
    * Loads the student directory of a course by joining enrollments with the
    * roster on the institutional email, then resolving real names from the
    * users service. Each source degrades gracefully on failure, so the
-   * attempts table is never blocked when Courses or Users is unavailable.
+   * attempts table is never blocked when Courses or Users is unavailable, but a
+   * failed enrollments or roster query is reported in the result instead of being
+   * mistaken for a course with no students.
    */
-  getCourseStudents(courseId: string): Observable<Map<string, StudentInfo>> {
+  getCourseStudents(courseId: string): Observable<CourseStudentsResult> {
     const encoded = encodeURIComponent(courseId);
     const enrollments$ = paginateAll<EnrollmentResponse>(
       this.httpService,
       `/course/course-cohorts/${encoded}/enrollments`,
-    ).pipe(catchError(() => of([] as EnrollmentResponse[])));
+    ).pipe(
+      map(rows => ({ rows, failed: false })),
+      catchError(() => of({ rows: [] as EnrollmentResponse[], failed: true })),
+    );
     const roster$ = paginateAll<RosterStudent>(
       this.httpService,
       COHORT_ROSTER_ENDPOINT.replace('{cohortId}', encoded),
-    ).pipe(catchError(() => of([] as RosterStudent[])));
+    ).pipe(
+      map(rows => ({ rows, failed: false })),
+      catchError(() => of({ rows: [] as RosterStudent[], failed: true })),
+    );
     return forkJoin({ enrollments: enrollments$, roster: roster$ }).pipe(
       switchMap(({ enrollments, roster }) => {
-        const base = buildStudentDirectory(enrollments, roster, courseId);
+        const failures = {
+          enrollmentsFailed: enrollments.failed,
+          rosterFailed: roster.failed,
+        };
+        const base = buildStudentDirectory(enrollments.rows, roster.rows, courseId);
         if (base.size === 0) {
-          return of(base);
+          return of<CourseStudentsResult>({ directory: base, ...failures });
         }
         return this.profiles([...base.keys()]).pipe(
-          map(profiles => buildStudentDirectory(enrollments, roster, courseId, profiles)),
+          map((profiles): CourseStudentsResult => ({
+            directory: buildStudentDirectory(enrollments.rows, roster.rows, courseId, profiles),
+            ...failures,
+          })),
         );
       }),
     );

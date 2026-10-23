@@ -97,13 +97,26 @@
         }
         @if (offerResourceChoice()) {
           <div class="field-full">
-            <generic-option-cards
-              name="material-source"
-              [label]="'entityEditor.materialSourceLabel' | t"
-              [options]="materialSourceOptions()"
-              [value]="materialSource()"
-              (valueChange)="setMaterialSource($event)"
-            />
+            <!-- Three small actions of the same weight; each one explains itself in its tooltip. -->
+            <div class="material-source" role="group" aria-labelledby="material-source-label">
+              <p class="material-source-label" id="material-source-label">
+                {{ 'entityEditor.materialSourceLabel' | t }}
+              </p>
+              <div class="material-source-actions">
+                @for (option of materialSourceOptions(); track option.value) {
+                  <generic-tooltip class="material-source-tip" [text]="option.description">
+                    <generic-button
+                      size="sm"
+                      [variant]="option.value === materialSource() ? 'primary' : 'secondary'"
+                      (click)="setMaterialSource(option.value)"
+                    >
+                      <generic-icon [name]="option.icon" [size]="16" />
+                      {{ option.title }}
+                    </generic-button>
+                  </generic-tooltip>
+                }
+              </div>
+            </div>
           </div>
         }
         <div class="field-full">
@@ -133,6 +146,7 @@
                 [error]="materialError()"
                 [value]="contentId()"
                 (valueChange)="pickMaterial($event)"
+                (focusout)="materialTouched.set(true)"
               />
             }
           }
@@ -264,7 +278,7 @@
                         (click)="selectChallenge(challenge)"
                       >
                         <strong class="item-name">
-                          {{ challenge.title || challenge.challengeId }}
+                          {{ challenge.title || ('entityEditor.challengeList.untitled' | t) }}
                         </strong>
                         <span class="item-badge">
                           <generic-badge tone="neutral" appearance="soft" size="sm">

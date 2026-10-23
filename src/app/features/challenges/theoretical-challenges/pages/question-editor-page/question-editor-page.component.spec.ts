@@ -357,7 +357,7 @@ describe('QuestionEditorPageComponent', () => {
       submitForm();
 
       expect(createItem).toHaveBeenCalledWith(expect.anything(), 'course-1');
-      expect(toastSuccess).toHaveBeenCalledWith('Pregunta #99 creada');
+      expect(toastSuccess).toHaveBeenCalledWith('Pregunta creada');
       expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'course-1', 'question-bank'], {
         queryParams: { created: 99 },
       });
@@ -374,7 +374,7 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(createItem).toHaveBeenCalledTimes(1);
       // Beside the buttons and not in a toast, which would cover them for the next question.
-      expect(query('.created-note').textContent?.trim()).toBe('Pregunta #99 creada');
+      expect(query('.created-note').textContent?.trim()).toBe('Pregunta creada');
       expect(toastSuccess).not.toHaveBeenCalled();
       expect(navigateSpy).not.toHaveBeenCalled();
       expect(form().statement()).toBe('');
@@ -398,7 +398,8 @@ describe('QuestionEditorPageComponent', () => {
       expect(getItem).toHaveBeenCalledWith(7);
       expect(form().statement()).toBe('What does HTTP stand for?');
       expect(page.selectedCategoryIds()).toEqual([8]);
-      expect(pageText()).toContain('Copia de la pregunta #7');
+      expect(pageText()).toContain('Copia de una pregunta existente');
+      expect(pageText()).not.toContain('#7');
       expect(page.hasUnsavedChanges()).toBe(false);
 
       submitForm();
@@ -513,7 +514,7 @@ describe('QuestionEditorPageComponent', () => {
         criterion: { correctIndex: 0 },
       });
       expect(createItem).not.toHaveBeenCalled();
-      expect(toastSuccess).toHaveBeenCalledWith('Pregunta #7 guardada como v2');
+      expect(toastSuccess).toHaveBeenCalledWith('Pregunta guardada como v2');
       expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'course-1', 'question-bank'], {
         queryParams: { highlight: '7' },
       });
@@ -742,7 +743,7 @@ describe('QuestionEditorPageComponent', () => {
       expect(host().querySelector('generic-textarea .tpi-err')).toBeNull();
     });
 
-    it('shows an error without a field as a general message', () => {
+    it('shows an error without a field as generic localized copy, not the raw string (UUID-013)', () => {
       createItem.mockReturnValue(
         throwError(() => new HttpErrorResponse({ status: 500, error: 'Internal failure' })),
       );
@@ -750,7 +751,10 @@ describe('QuestionEditorPageComponent', () => {
 
       submitForm();
 
-      expect(query('generic-callout').textContent).toContain('Internal failure');
+      expect(query('generic-callout').textContent).toContain(
+        'Ocurrió un error inesperado al procesar la solicitud',
+      );
+      expect(query('generic-callout').textContent).not.toContain('Internal failure');
     });
 
     // HU48: the 409s name a field the form has no place for, so they must reach the banner.
@@ -843,7 +847,7 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(dialog()).toBeNull();
       expect(sentRequest(updateItem).recalculationConfirmed).toBeUndefined();
-      expect(toastSuccess).toHaveBeenCalledWith('Pregunta #7 guardada como v2');
+      expect(toastSuccess).toHaveBeenCalledWith('Pregunta guardada como v2');
     });
 
     it('scenario 1: a key change answered by twenty students warns that it recalculates 20 submissions', () => {
@@ -869,7 +873,8 @@ describe('QuestionEditorPageComponent', () => {
         item.textContent?.replace(/\s+/g, ' ').trim(),
       );
       expect(items).toEqual([
-        'Contenido 1 · curso 786b5411 12 entregas',
+        // The cohort id is never shown, not even shortened (UUID-008).
+        'Contenido 1 · curso sin identificar 12 entregas',
         'Contenido 2 · curso sin identificar 8 entregas',
       ]);
     });
@@ -910,7 +915,7 @@ describe('QuestionEditorPageComponent', () => {
         reason: 'la correcta era la B',
       });
       expect(dialog()).toBeNull();
-      expect(toastSuccess).toHaveBeenCalledWith('Pregunta #7 guardada como v2');
+      expect(toastSuccess).toHaveBeenCalledWith('Pregunta guardada como v2');
     });
 
     it('confirming without a reason sends no reason', () => {
@@ -1183,7 +1188,7 @@ describe('QuestionEditorPageComponent', () => {
       expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'course-1', 'question-bank']);
     });
 
-    it('stays on the page and shows the error when the deletion fails', () => {
+    it('stays on the page and shows generic localized copy when the deletion fails (UUID-013)', () => {
       deleteItem.mockReturnValue(
         throwError(() => new HttpErrorResponse({ status: 403, error: 'Forbidden' })),
       );
@@ -1194,7 +1199,10 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(dialog()).toBeNull();
       expect(navigateSpy).not.toHaveBeenCalled();
-      expect(query('generic-callout').textContent).toContain('Forbidden');
+      expect(query('generic-callout').textContent).toContain(
+        'Ocurrió un error inesperado al procesar la solicitud',
+      );
+      expect(query('generic-callout').textContent).not.toContain('Forbidden');
     });
 
     it('does not ask again while the deletion is in progress, and says so on the trigger', () => {
@@ -1622,7 +1630,7 @@ describe('QuestionEditorPageComponent', () => {
         type: 'OPEN_ANSWER',
         payload: { instructions: 'Use an example of your own' },
       });
-      expect(toastSuccess).toHaveBeenCalledWith('Pregunta #7 guardada como v2');
+      expect(toastSuccess).toHaveBeenCalledWith('Pregunta guardada como v2');
     });
 
     it('shows a missing instructions error from the backend under the instructions', () => {
@@ -1872,9 +1880,9 @@ describe('QuestionEditorPageComponent', () => {
       );
       typeInto(query(`textarea[placeholder="${MW_PLACEHOLDER}"]`), 'No markers here');
 
-      expect(form().problems()).toContain('El texto debe contener al menos un marcador «___».');
+      expect(form().problems()).toContain('El texto debe contener al menos un marcador «_».');
       expect(form().problems()).toContain(
-        'La cantidad de marcadores «___» (0) no coincide con los huecos configurados (1).',
+        'La cantidad de marcadores «_» (0) no coincide con los huecos configurados (1).',
       );
     });
 
@@ -1998,7 +2006,7 @@ describe('QuestionEditorPageComponent', () => {
       submitForm();
 
       expect(updateItem).toHaveBeenCalled();
-      expect(page.generalError()).toContain('Pregunta #7 guardada como v2');
+      expect(page.generalError()).toContain('Pregunta guardada como v2');
       expect(page.generalError()).toContain('las categorías no se guardaron');
       expect(navigateSpy).not.toHaveBeenCalled();
     });
@@ -2024,7 +2032,7 @@ describe('QuestionEditorPageComponent', () => {
       expect(updateItem).toHaveBeenCalledTimes(1);
       expect(sentRequest(updateItem)).not.toHaveProperty('categoryIds');
       expect(assign).toHaveBeenCalledWith(7, [7]);
-      expect(toastSuccess).toHaveBeenCalledWith('Pregunta #7 guardada como v2');
+      expect(toastSuccess).toHaveBeenCalledWith('Pregunta guardada como v2');
     });
   });
 });

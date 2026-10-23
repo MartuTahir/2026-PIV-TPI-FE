@@ -30,4 +30,34 @@ describe('ArcadeFinishSignComponent', () => {
     host.querySelector<HTMLButtonElement>('.finish-detail')!.click();
     expect(detail).toHaveBeenCalledTimes(1);
   });
+
+  it('says what is left for the professor, and no score when nothing was graded yet', () => {
+    fixture.componentRef.setInput('awaitingReview', true);
+    fixture.componentRef.setInput('pendingCount', 2);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.finish-title')?.textContent).toContain('¡Cuestionario entregado!');
+    expect(host.querySelector('.finish-review')?.textContent).toContain(
+      'Faltan corregir 2 respuestas abiertas',
+    );
+
+    fixture.componentRef.setInput('total', 0);
+    fixture.detectChanges();
+    expect(host.querySelector('.finish-score')).toBeNull();
+  });
+
+  it('offers the way back only when it can, and emits it once', () => {
+    const back = vi.fn();
+    fixture.componentInstance.back.subscribe(back);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.finish-back')).toBeNull();
+
+    fixture.componentRef.setInput('canGoBack', true);
+    fixture.detectChanges();
+    host.querySelector<HTMLElement>('.finish-back button')!.click();
+
+    expect(back).toHaveBeenCalledTimes(1);
+  });
 });

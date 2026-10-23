@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, NEVER, Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -23,6 +23,10 @@ import {
   ChallengeAuthoringService,
   ChallengeAuthoringWriteError,
 } from '../../data-access/challenge-authoring.service';
+import {
+  TemplateBaselineRead,
+  TemplateRefExpectation,
+} from '../../data-access/challenge-authoring.models';
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import { RubricAuthoringService } from '../../data-access/rubric-authoring.service';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
@@ -83,9 +87,23 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     provisioningHint: (): ChallengeProvisioningHint | undefined => undefined,
     provisioningStatus: vi.fn(),
     retryProvisioning: vi.fn(),
-    readTemplateFiles: vi.fn(),
+    readTemplateBaseline: vi.fn(),
+    adoptBaselineRefs: vi.fn(),
+    templateResourceRefs: vi.fn((): TemplateRefExpectation[] => []),
     syncTemplate: vi.fn(),
   };
+  /** A template read: the files and the refs they were served at. */
+  const readOf = (
+    files: readonly WorkspaceFileDto[],
+    mainSha: string | null = 'main-sha-1',
+  ): Observable<TemplateBaselineRead> =>
+    of({
+      files: [...files],
+      refs: [
+        { ref: 'refs/heads/main', sha: mainSha },
+        { ref: 'refs/heads/tests', sha: null },
+      ],
+    });
   const rubricApi = { profiles: resource(), rubric: resource(), select: vi.fn(), reload: vi.fn() };
   const toast = { info: vi.fn(), error: vi.fn() };
   let fixture: ComponentFixture<TemplateAuthoringV2PageComponent>;
@@ -133,7 +151,11 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     api.templateSource = (): TemplateSource => 'REPOSITORY';
     api.provisioningStatus.mockReset();
     api.retryProvisioning.mockReset();
-    api.readTemplateFiles.mockReset();
+    api.readTemplateBaseline.mockReset();
+    api.readTemplateBaseline.mockReturnValue(NEVER);
+    api.adoptBaselineRefs.mockReset();
+    api.templateResourceRefs.mockReset();
+    api.templateResourceRefs.mockReturnValue([]);
     api.syncTemplate.mockReset();
     storage = new MemoryDraftStorage();
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
@@ -222,7 +244,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
 
   it('clears the banner and enables Save when the repository becomes READY with the same content', () => {
     api.provisioningStatus.mockReturnValue(of(reply('READY', { baselineMatches: true })));
-    api.readTemplateFiles.mockReturnValue(of(snapshot));
+    api.readTemplateBaseline.mockReturnValue(readOf(snapshot));
     render({ source: 'SNAPSHOT' });
     fixture.componentInstance.editContent('class Main { int a; }', MAIN);
     fixture.detectChanges();
@@ -231,7 +253,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     fixture.detectChanges();
 
     expect(api.provisioningStatus).toHaveBeenCalledTimes(1);
-    expect(api.readTemplateFiles).toHaveBeenCalledWith('challenge-1');
+    expect(api.readTemplateBaseline).toHaveBeenCalledWith('challenge-1');
     expect(banner()).toBeNull();
     expect(saveDisabled()).toBe(false);
     expect(fixture.componentInstance.draftFiles().find(f => f.path === MAIN)?.content).toBe(
@@ -242,8 +264,8 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
 
   it('re-applies disjoint local edits on top of a different repository baseline', () => {
     api.provisioningStatus.mockReturnValue(of(reply('READY', { baselineMatches: false })));
-    api.readTemplateFiles.mockReturnValue(
-      of([
+    api.readTemplateBaseline.mockReturnValue(
+      readOf([
         { path: MAIN, content: 'class Main {}' },
         { path: UTIL, content: 'class Util { /* from repo */ }' },
       ]),
@@ -275,8 +297,8 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
 
   it('clears the baseline notice after a successful save', () => {
     api.provisioningStatus.mockReturnValue(of(reply('READY', { baselineMatches: false })));
-    api.readTemplateFiles.mockReturnValue(
-      of([
+    api.readTemplateBaseline.mockReturnValue(
+      readOf([
         { path: MAIN, content: 'class Main {}' },
         { path: UTIL, content: 'class Util { /* from repo */ }' },
       ]),
@@ -289,6 +311,13 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     fixture.detectChanges();
     expect(host().querySelector('#baseline-notice')).not.toBeNull();
 
+    // After the save the repository serves exactly what was saved.
+    api.readTemplateBaseline.mockReturnValue(
+      readOf([
+        { path: MAIN, content: 'class Main { int a; }' },
+        { path: UTIL, content: 'class Util { /* from repo */ }' },
+      ]),
+    );
     fixture.componentInstance.save();
     fixture.detectChanges();
 
@@ -297,8 +326,8 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
 
   it('keeps the draft and lists the files when the repository changed the same path', () => {
     api.provisioningStatus.mockReturnValue(of(reply('READY', { baselineMatches: false })));
-    api.readTemplateFiles.mockReturnValue(
-      of([
+    api.readTemplateBaseline.mockReturnValue(
+      readOf([
         { path: MAIN, content: 'class Main { /* repo */ }' },
         { path: UTIL, content: 'class Util {}' },
       ]),
@@ -328,7 +357,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
 
   it('blocks Save and offers a retry when the repository content cannot be verified', () => {
     api.provisioningStatus.mockReturnValue(of(reply('READY')));
-    api.readTemplateFiles.mockReturnValueOnce(throwError(() => ({ status: 503 })));
+    api.readTemplateBaseline.mockReturnValueOnce(throwError(() => ({ status: 503 })));
     render({ source: 'SNAPSHOT' });
     fixture.componentInstance.editContent('class Main { int a; }', MAIN);
 
@@ -337,7 +366,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
 
     expect(host().textContent).toContain('No pudimos verificar el repositorio');
     expect(saveDisabled()).toBe(true);
-    api.readTemplateFiles.mockReturnValue(of(snapshot));
+    api.readTemplateBaseline.mockReturnValue(readOf(snapshot));
     fixture.componentInstance.verifyBaseline();
     fixture.detectChanges();
     expect(saveDisabled()).toBe(false);
@@ -512,8 +541,8 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
 
   it('keeps the "keep mine" resolution after a reload', () => {
     api.provisioningStatus.mockReturnValue(of(reply('READY', { baselineMatches: false })));
-    api.readTemplateFiles.mockReturnValue(
-      of([
+    api.readTemplateBaseline.mockReturnValue(
+      readOf([
         { path: MAIN, content: 'class Main { /* repo */ }' },
         { path: UTIL, content: 'class Util {}' },
       ]),
@@ -546,8 +575,8 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
 
   it('leaves no conflict behind when the draft is discarded before the reload', () => {
     api.provisioningStatus.mockReturnValue(of(reply('READY', { baselineMatches: false })));
-    api.readTemplateFiles.mockReturnValue(
-      of([
+    api.readTemplateBaseline.mockReturnValue(
+      readOf([
         { path: MAIN, content: 'class Main { /* repo */ }' },
         { path: UTIL, content: 'class Util {}' },
       ]),
@@ -614,7 +643,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
 
     it('verifies the repository after READY and re-bases the edits on a different baseline', () => {
       api.provisioningStatus.mockReturnValue(of(reply('READY', { baselineMatches: false })));
-      api.readTemplateFiles.mockReturnValue(of(repositoryWithUtilChange));
+      api.readTemplateBaseline.mockReturnValue(readOf(repositoryWithUtilChange));
       render({ source: 'REPOSITORY', status: 'PROVISIONING' });
       fixture.componentInstance.editContent('class Main { int a; }', MAIN);
       fixture.detectChanges();
@@ -623,7 +652,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       vi.advanceTimersByTime(1000);
       fixture.detectChanges();
 
-      expect(api.readTemplateFiles).toHaveBeenCalledWith('challenge-1');
+      expect(api.readTemplateBaseline).toHaveBeenCalledWith('challenge-1');
       const draft = fixture.componentInstance.draftFiles();
       expect(draft.find(f => f.path === MAIN)?.content).toBe('class Main { int a; }');
       expect(draft.find(f => f.path === UTIL)?.content).toBe('class Util { /* from repo */ }');
@@ -633,8 +662,8 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
 
     it('lists the conflicting files when the repository changed the edited path', () => {
       api.provisioningStatus.mockReturnValue(of(reply('READY', { baselineMatches: false })));
-      api.readTemplateFiles.mockReturnValue(
-        of([
+      api.readTemplateBaseline.mockReturnValue(
+        readOf([
           { path: MAIN, content: 'class Main { /* repo */ }' },
           { path: UTIL, content: 'class Util {}' },
         ]),
@@ -653,14 +682,14 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
 
     it('compares the content and keeps the baseline when the repository matches the seed', () => {
       api.provisioningStatus.mockReturnValue(of(reply('READY', { baselineMatches: true })));
-      api.readTemplateFiles.mockReturnValue(of(snapshot));
+      api.readTemplateBaseline.mockReturnValue(readOf(snapshot));
       render({ source: 'REPOSITORY', status: 'PROVISIONING' });
       fixture.componentInstance.editContent('class Main { int a; }', MAIN);
 
       vi.advanceTimersByTime(1000);
       fixture.detectChanges();
 
-      expect(api.readTemplateFiles).toHaveBeenCalledTimes(1);
+      expect(api.readTemplateBaseline).toHaveBeenCalledTimes(1);
       expect(host().querySelector('#baseline-notice')).toBeNull();
       expect(fixture.componentInstance.conflictPaths()).toEqual([]);
       expect(saveDisabled()).toBe(false);
@@ -668,7 +697,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
 
     it('also verifies when only the create hint reported the repository as not ready', () => {
       api.provisioningStatus.mockReturnValue(of(reply('READY')));
-      api.readTemplateFiles.mockReturnValue(of(snapshot));
+      api.readTemplateBaseline.mockReturnValue(readOf(snapshot));
       render({
         source: 'REPOSITORY',
         hasDetail: false,
@@ -678,7 +707,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       vi.advanceTimersByTime(1000);
       fixture.detectChanges();
 
-      expect(api.readTemplateFiles).toHaveBeenCalledTimes(1);
+      expect(api.readTemplateBaseline).toHaveBeenCalledTimes(1);
     });
 
     it('re-bases edits instead of discarding them when the detail reports PROVISIONING after the files', () => {
@@ -734,7 +763,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       render({ source: 'REPOSITORY' });
       vi.advanceTimersByTime(30_000);
 
-      expect(api.readTemplateFiles).not.toHaveBeenCalled();
+      expect(api.readTemplateBaseline).not.toHaveBeenCalled();
       expect(api.provisioningStatus).not.toHaveBeenCalled();
     });
   });
@@ -881,7 +910,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
 
     it('does not steal focus when the repository becomes READY', () => {
       api.provisioningStatus.mockReturnValue(of(reply('READY')));
-      api.readTemplateFiles.mockReturnValue(of(snapshot));
+      api.readTemplateBaseline.mockReturnValue(readOf(snapshot));
       render({ status: 'PROVISIONING' });
       const outside = document.createElement('button');
       document.body.append(outside);
@@ -892,6 +921,95 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
 
       expect(document.activeElement).toBe(outside);
       outside.remove();
+    });
+  });
+
+  describe('expected refs of the editor baseline', () => {
+    interface SentSync {
+      files: readonly WorkspaceFileDto[];
+      refs: readonly TemplateRefExpectation[] | undefined;
+    }
+    const refsAt = (mainSha: string | null): TemplateRefExpectation[] => [
+      { ref: 'refs/heads/main', sha: mainSha },
+      { ref: 'refs/heads/tests', sha: null },
+    ];
+    let adopted: readonly TemplateRefExpectation[] | undefined;
+    let sent: SentSync[];
+    const mainShaOf = (index: number): string | null | undefined =>
+      sent[index].refs?.find(ref => ref.ref === 'refs/heads/main')?.sha;
+
+    beforeEach(() => {
+      adopted = undefined;
+      sent = [];
+      // The same contract as the real service: a save carries the refs adopted with the baseline.
+      api.adoptBaselineRefs.mockImplementation((refs: readonly TemplateRefExpectation[]) => {
+        adopted = refs;
+      });
+      api.syncTemplate.mockImplementation((files: readonly WorkspaceFileDto[]) => {
+        sent.push({ files, refs: adopted });
+        return of({ commitSha: 'sha-1', branch: 'main', timestamp: '' });
+      });
+    });
+
+    it('saves against the refs of the repository read after a SNAPSHOT turns READY', () => {
+      api.templateResourceRefs.mockReturnValue(refsAt(null));
+      api.provisioningStatus.mockReturnValue(of(reply('READY', { baselineMatches: true })));
+      api.readTemplateBaseline.mockReturnValue(readOf(snapshot, 'main-sha-ready'));
+      render({ source: 'SNAPSHOT' });
+      fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+
+      fixture.componentInstance.save();
+
+      expect(sent.length).toBe(1);
+      expect(mainShaOf(0)).toBe('main-sha-ready');
+    });
+
+    it('incorporates a concurrent commit before the next save advances the refs', () => {
+      api.templateResourceRefs.mockReturnValue(refsAt('main-sha-0'));
+      render({});
+      fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+      // Another writer committed a change to Util while this save was in flight.
+      api.readTemplateBaseline.mockReturnValue(
+        readOf(
+          [
+            { path: MAIN, content: 'class Main { int a; }' },
+            { path: UTIL, content: 'class Util { /* other writer */ }' },
+          ],
+          'main-sha-1',
+        ),
+      );
+
+      fixture.componentInstance.save();
+
+      expect(mainShaOf(0)).toBe('main-sha-0');
+      expect(fixture.componentInstance.draftFiles().find(f => f.path === UTIL)?.content).toBe(
+        'class Util { /* other writer */ }',
+      );
+      fixture.componentInstance.editContent('class Main { int b; }', MAIN);
+      fixture.componentInstance.save();
+
+      expect(sent.length).toBe(2);
+      expect(mainShaOf(1)).toBe('main-sha-1');
+      expect(sent[1].files.find(f => f.path === UTIL)?.content).toBe(
+        'class Util { /* other writer */ }',
+      );
+    });
+
+    it('keeps the previous refs when the read after a save fails', () => {
+      api.templateResourceRefs.mockReturnValue(refsAt('main-sha-0'));
+      render({});
+      fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+      api.readTemplateBaseline.mockReturnValue(throwError(() => ({ status: 503 })));
+
+      fixture.componentInstance.save();
+      fixture.componentInstance.editContent('class Main { int b; }', MAIN);
+      fixture.componentInstance.save();
+
+      expect(sent.length).toBe(2);
+      expect(mainShaOf(1)).toBe('main-sha-0');
+      expect(fixture.componentInstance.verifyFailed()).toBe(true);
     });
   });
 });

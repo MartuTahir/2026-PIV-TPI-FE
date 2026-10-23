@@ -7,7 +7,7 @@ import { Observable, map, of, throwError } from 'rxjs';
 
 import { CoursesService } from '../../../courses/data-access/courses.service';
 
-import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
+import { COURSE_SEED_ID, roadmapSeed } from '../../data-access/mocks/seed';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import type { Activity } from '../../data-access/roadmap/roadmap.models';
@@ -500,6 +500,70 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
 
       expect(side()).toContain('No disponible');
       expect(side()).not.toContain('Desafío dado de baja');
+    });
+  });
+
+  describe('subsections of a unit (HU-58)', () => {
+    /** The seed course with a subsection in its first unit, as the backend nests it. */
+    function seedWithSubsection(): void {
+      const seed = roadmapSeed();
+      seed.sections[0].subsections = [
+        { id: 'sub-1', name: 'Bosque de práctica', xpThreshold: 0, order: 99, activities: [] },
+      ];
+      localStorage.setItem('roadmap-mock-v3', JSON.stringify(seed));
+    }
+
+    it('lists the subsections of the selected unit, each with its own add-a-challenge button', async () => {
+      seedWithSubsection();
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const root = fixture.nativeElement as HTMLElement;
+
+      component.select(component.sections()[0]?.id ?? '');
+      fixture.detectChanges();
+
+      const list = root.querySelector('.side-subsections');
+      expect(list?.getAttribute('aria-label')).toBe('Subsecciones de la unidad');
+      expect(list?.textContent).toContain('Bosque de práctica · Nodos: 0');
+      expect(list?.querySelector('button')?.getAttribute('aria-label')).toBe(
+        'Agregar un desafío a la subsección Bosque de práctica',
+      );
+    });
+
+    it('creates the challenge inside the subsection, not in its unit', async () => {
+      seedWithSubsection();
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const unitId = component.sections()[0]?.id ?? '';
+      const unitNodesBefore = component.store.sectionById(unitId)?.activities.length;
+      component.select(unitId);
+      fixture.detectChanges();
+
+      (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLButtonElement>('.side-subsections button')
+        ?.click();
+      component.onSave({
+        title: 'Quiz del bosque',
+        description: '',
+        nodeType: 'theoretical-challenge',
+        url: '',
+      });
+      fixture.detectChanges();
+
+      const subsection = component.store.sectionById('sub-1');
+      expect(subsection?.activities.map(a => a.name)).toEqual(['Quiz del bosque']);
+      expect(subsection?.activities[0].type).toBe('theoretical-challenge');
+      expect(component.store.sectionById(unitId)?.activities.length).toBe(unitNodesBefore);
+    });
+
+    it('shows no subsection list for a unit without them', async () => {
+      const fixture = await create();
+      const component = fixture.componentInstance;
+
+      component.select(component.sections()[0]?.id ?? '');
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('.side-subsections')).toBeNull();
     });
   });
 

@@ -3,6 +3,7 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 import { isGenericProblemDetail } from '../../data-access/challenge-error-message';
 
 import { ItemCategorySummary } from './item-category.models';
+import { TheoryTranslate } from './theory-translate';
 
 /**
  * Question types of the theory bank, as the theoretical-challenge service
@@ -285,6 +286,33 @@ export const countClozeBlanks = (text: string): number => text.split(CLOZE_BLANK
  * @returns the text parts, in order
  */
 export const splitClozeText = (text: string): string[] => text.split(CLOZE_BLANK);
+
+/**
+ * A blank as the professor types it: a run of three or more underscores anywhere (the
+ * marker as it always was), or one or two underscores standing alone, with no letter,
+ * digit or underscore touching them. So `_`, `__` and `___` are all one blank, while
+ * `null_answer`, `_id` and `__init__` stay plain text. Only the editor reads this
+ * pattern: the student and the service always get the canonical {@link CLOZE_BLANK}.
+ */
+const TYPED_BLANK_PATTERN = /_{3,}|(?<![\p{L}\p{N}_])_{1,2}(?![\p{L}\p{N}_])/gu;
+
+/**
+ * Number of blanks in a text as the professor typed it: each run of underscores
+ * that {@link TYPED_BLANK_PATTERN} takes for a blank.
+ * @param text the text in the editor
+ * @returns how many blanks it has
+ */
+export const countTypedBlanks = (text: string): number =>
+  (text.match(TYPED_BLANK_PATTERN) ?? []).length;
+
+/**
+ * Rewrites every blank the professor typed to the canonical {@link CLOZE_BLANK}, which is
+ * the only marker the service and the student's view understand.
+ * @param text the text in the editor
+ * @returns the text to send, with one `___` per blank
+ */
+export const normalizeTypedBlanks = (text: string): string =>
+  text.replace(TYPED_BLANK_PATTERN, CLOZE_BLANK);
 
 /** Most variables a calculated question declares (`CalculatedDefinitionRules`). */
 export const CALCULATED_MAX_VARIABLES = 10;
@@ -680,11 +708,40 @@ export const ERROR_CODES: readonly string[] = [
 const ERROR_CODE_SET: ReadonlySet<string> = new Set(ERROR_CODES);
 
 /**
- * Text of a backend problem in the active language: the dictionary text when the message is one
- * of the known keys, the message itself otherwise.
+ * Text of a backend problem in the active language (UUID-013): the dictionary text when the
+ * message is one of the known keys, and a generic localized message otherwise — arbitrary server
+ * strings are never handed to the UI. With no translation port the message comes back untouched:
+ * that is the detection channel (`hasBackendProblem` and the screens that compare against
+ * {@link FORWARD_ONLY_KEY}, {@link WIZARD_ARCADE_KEY} or a `content.points.*` key rely on it).
  */
-const translateProblem = (i18n: I18nPort | null, message: string): string =>
-  i18n && ERROR_CODE_SET.has(message) ? i18n.t(`theoryBank.errors.${message}`) : message;
+const translateProblem = (i18n: I18nPort | null, message: string): string => {
+  if (!i18n) {
+    return message;
+  }
+  return ERROR_CODE_SET.has(message)
+    ? i18n.t(`theoryBank.errors.${message}`)
+    : i18n.t('theoryBank.unexpected');
+};
+
+/**
+ * Translates the known rejection codes of a backend message (UUID-015). The bank answers with
+ * `field: code; field: code`; each code the catalog covers becomes its dictionary text, and codes
+ * outside the catalog are dropped — the raw server string never reaches the user.
+ * @param t translation function, read in the active language
+ * @param message the raw `message` the backend answered with
+ * @returns the translated reasons joined with `; `, or null when no part names a known code
+ */
+export function translateProblemCodes(t: TheoryTranslate, message: string): string | null {
+  const translated: string[] = [];
+  for (const part of message.split(';')) {
+    const colonIndex = part.indexOf(':');
+    const code = (colonIndex > 0 ? part.slice(colonIndex + 1) : part).trim();
+    if (code !== '' && ERROR_CODE_SET.has(code)) {
+      translated.push(t(`theoryBank.errors.${code}`));
+    }
+  }
+  return translated.length > 0 ? translated.join('; ') : null;
+}
 
 /**
  * The 409 of `FORWARD_ONLY` (HU74): the draft changes or drops an answer already saved. It
@@ -796,4 +853,18 @@ function parseProblems(i18n: I18nPort | null, error: unknown): ParsedBackendErro
  */
 export function hasBackendProblem(error: unknown, field: string, key: string): boolean {
   return parseProblems(null, error).fieldErrors[field] === key;
+}
+
+/**
+ * Raw value the backend sent for one `field: value` problem, without translation (UUID-013).
+ *
+ * Some problems carry data the screen computes with — e.g. `sum: 90.00` next to the
+ * `content.points.total_mismatch` key. That value must stay untouched: the translated
+ * view would replace it with generic copy.
+ * @param error the error of the call
+ * @param field the field the problem names, in snake_case as it travels
+ * @returns the raw value, or undefined when the backend did not name that field
+ */
+export function backendProblemValue(error: unknown, field: string): string | undefined {
+  return parseProblems(null, error).fieldErrors[field];
 }

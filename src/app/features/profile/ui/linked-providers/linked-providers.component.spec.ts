@@ -196,6 +196,15 @@ describe('LinkedProvidersComponent', () => {
     expect(toastError).toHaveBeenCalledWith('No pudimos completar la acción. Probá de nuevo.');
   });
 
+  it('does not read an inherited property as a message for a slug like "constructor"', () => {
+    start.mockReturnValue(throwError(() => apiError('constructor' as ErrorTypeSlug)));
+
+    row('GitLab').querySelector('button')?.click();
+    fixture.detectChanges();
+
+    expect(toastError).toHaveBeenCalledWith('No pudimos completar la acción. Probá de nuevo.');
+  });
+
   describe('with a GitLab account linked', () => {
     beforeEach(() => {
       links = [{ provider: 'GITLAB', username: 'ada-gl', linkedAt: '2026-01-01T00:00:00Z' }];

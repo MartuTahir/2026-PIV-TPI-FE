@@ -24,6 +24,7 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CourseContent, contentTypeLabel } from '../../data-access/course-content.models';
+import { isHtmlPage } from '../../data-access/html-page';
 
 export interface ExternalContentFormValue {
   type: 'LINK' | 'VIDEO_EXTERNAL';
@@ -32,6 +33,9 @@ export interface ExternalContentFormValue {
 }
 
 /** Presentational resource manager for a course section. */
+/** What the form adds: a file, a link, an external video, or an HTML page written apart. */
+type ResourceKind = 'FILE' | 'LINK' | 'VIDEO_EXTERNAL' | 'HTML_PAGE';
+
 @Component({
   selector: 'app-section-resources-editor',
   standalone: true,
@@ -85,6 +89,11 @@ export interface ExternalContentFormValue {
               {{ 'courses.resourcesEditor.chooseFile' | t }}
             </generic-button>
             <p class="hint">{{ 'courses.resourcesEditor.fileHint' | t }}</p>
+          } @else if (selectedType() === 'HTML_PAGE') {
+            <p class="hint">{{ 'courses.resourcesEditor.htmlHint' | t }}</p>
+            <generic-button variant="primary" (click)="htmlPageRequested.emit()">
+              {{ 'courses.resourcesEditor.writeHtml' | t }}
+            </generic-button>
           } @else {
             <generic-input
               [label]="'courses.sectionForm.title' | t"
@@ -162,7 +171,7 @@ export interface ExternalContentFormValue {
               <li>
                 <div>
                   <strong>{{ content.title }}</strong>
-                  <span>{{ contentTypeLabel(content.type) | t }} · {{ content.status }}</span>
+                  <span>{{ contentLabel(content) | t }} · {{ content.status }}</span>
                 </div>
                 <div class="resource-actions">
                   @if (content.externalUrl; as url) {
@@ -297,25 +306,37 @@ export class SectionResourcesEditorComponent {
   readonly fileSelected = output<File>();
   readonly externalSubmitted = output<ExternalContentFormValue>();
   readonly deleteRequested = output<string>();
+  /** «Código HTML»: the page that writes an HTML page for the section takes over. */
+  readonly htmlPageRequested = output<void>();
 
   private readonly i18n = inject(I18nPort);
 
   readonly fileModalOpen = signal(false);
   readonly selectedFiles = signal<File[]>([]);
-  readonly selectedType = signal<'FILE' | 'LINK' | 'VIDEO_EXTERNAL'>('FILE');
+  readonly selectedType = signal<ResourceKind>('FILE');
   readonly title = signal('');
   readonly externalUrl = signal('');
   readonly resourceTypeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return (['FILE', 'LINK', 'VIDEO_EXTERNAL'] as const).map(value => ({
-      value,
-      label: this.i18n.t(contentTypeLabel(value)),
-    }));
+    return [
+      ...(['FILE', 'LINK', 'VIDEO_EXTERNAL'] as const).map(value => ({
+        value,
+        label: this.i18n.t(contentTypeLabel(value)),
+      })),
+      { value: 'HTML_PAGE', label: this.i18n.t('courses.resourcesEditor.htmlType') },
+    ];
   });
 
   setSelectedType(value: string): void {
-    if (value === 'FILE' || value === 'LINK' || value === 'VIDEO_EXTERNAL')
+    if (value === 'FILE' || value === 'LINK' || value === 'VIDEO_EXTERNAL' || value === 'HTML_PAGE')
       this.selectedType.set(value);
+  }
+
+  /** i18n key of what a published content is: an HTML page reads as such, not as a file. */
+  contentLabel(content: CourseContent): string {
+    return isHtmlPage(content)
+      ? 'courses.resourcesEditor.htmlType'
+      : contentTypeLabel(content.type);
   }
 
   closeFileModal(): void {
@@ -344,7 +365,7 @@ export class SectionResourcesEditorComponent {
 
   submitExternal(): void {
     const type = this.selectedType();
-    if (type === 'FILE') return;
+    if (type === 'FILE' || type === 'HTML_PAGE') return;
     this.externalSubmitted.emit({
       type,
       title: this.title().trim(),

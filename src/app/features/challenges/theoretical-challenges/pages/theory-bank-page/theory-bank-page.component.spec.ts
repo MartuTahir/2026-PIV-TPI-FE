@@ -577,6 +577,16 @@ describe('TheoryBankPageComponent', () => {
       ]);
     });
 
+    it('titles the preview panel without the internal number of the question', () => {
+      value.set(bankPage([question(4)]));
+      const page = render();
+
+      page.openPreview(question(4));
+      fixture.detectChanges();
+
+      expect(pageText()).not.toContain('Pregunta #4');
+    });
+
     it('a click on a row opens the panel instead of the editor', () => {
       value.set(bankPage([question(4)]));
       const page = render();
@@ -608,17 +618,19 @@ describe('TheoryBankPageComponent', () => {
       expect(deleteItem).toHaveBeenCalledWith(4);
       expect(page.previewing()).toBeNull();
       expect(categoryStub.reload).toHaveBeenCalled();
-      expect(toastStub.success).toHaveBeenCalledWith('Pregunta #4 dada de baja');
+      expect(toastStub.success).toHaveBeenCalledWith('Pregunta dada de baja');
     });
 
-    it('says why a question could not be retired', () => {
+    it('says a generic localized message when the retirement fails, not the raw text (UUID-013)', () => {
       deleteItem.mockReturnValue(throwError(() => new Error('El servicio no respondió')));
       const page = render();
 
       page.askDiscard(question(4));
       page.confirmDiscard();
 
-      expect(toastStub.error).toHaveBeenCalledWith('El servicio no respondió');
+      expect(toastStub.error).toHaveBeenCalledWith(
+        'Ocurrió un error inesperado al procesar la solicitud',
+      );
       expect(toastStub.success).not.toHaveBeenCalled();
       expect(page.discardBusy()).toBe(false);
     });
@@ -928,6 +940,19 @@ describe('TheoryBankPageComponent', () => {
       expect(categoryStub.assign).toHaveBeenCalledWith(4, [7, 8]);
       expect(page.assigning()).toBeNull();
       expect(reload).toHaveBeenCalled();
+    });
+
+    it('titles the categories dialog without the internal number of the question', () => {
+      categories.set([signals, subjects]);
+      const item = question(4);
+      value.set(bankPage([item]));
+      const page = render();
+
+      page.onRowAction({ id: 'categories', item });
+      fixture.detectChanges();
+
+      expect(pageText()).toContain('Categorías de la pregunta');
+      expect(pageText()).not.toContain('pregunta #4');
     });
   });
 });

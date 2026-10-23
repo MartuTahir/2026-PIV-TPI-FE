@@ -1415,8 +1415,9 @@ describe('ComposeQuizPageComponent', () => {
       expect(compose).not.toHaveBeenCalled();
       expect(page.submitting()).toBe(false);
       expect(page.submitError()).toContain('No se pudo guardar la pregunta');
+      // UUID-013: the raw server sentence is replaced by generic localized copy.
       expect(page.draftErrors()).toEqual({
-        [rejectedKey]: { statement: 'El enunciado ya existe' },
+        [rejectedKey]: { statement: 'Ocurrió un error inesperado al procesar la solicitud' },
       });
       expect(page.editor()?.key).toBe(rejectedKey);
       expect(page.selected().map(selection => selection.kind)).toEqual(['bank', 'draft']);

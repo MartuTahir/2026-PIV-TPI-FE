@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  DestroyRef,
   OnDestroy,
   computed,
   effect,
@@ -11,7 +12,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 
@@ -32,6 +33,8 @@ import {
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
 
+import { reconcileBaseline } from '../../data-access/authoring-baseline-reconcile';
+import { isChallengeProvisioningError } from '../../data-access/challenge-authoring.models';
 import { isValidAuthoringPath } from '../../data-access/authoring-file-templates';
 import { TemplateFileKind, isTestKind } from '../../data-access/java-setup-templates';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
@@ -398,6 +401,15 @@ const writeEditorHeight = (key: string, height: number): void => {
         <header class="content__header">
           <h1>{{ detail.title }}</h1>
         </header>
+
+        @if (statusFailed()) {
+          <generic-callout tone="danger" [title]="'contentPage.statusFailedTitle' | t">
+            <p>{{ 'contentPage.loadFailedBody' | t }}</p>
+            <generic-button variant="ghost" size="sm" (click)="contentStatus.reload()">
+              {{ 'contentPage.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        }
 
         <section class="card">
           <generic-textarea
@@ -914,6 +926,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   private readonly route = inject(ActivatedRoute);
 
   private readonly storage = inject(DRAFT_STORAGE);
+  private readonly destroyRef = inject(DestroyRef);
 
   private readonly themeService = inject(ThemeService);
 
@@ -1216,6 +1229,17 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   readonly status = computed(() =>
     this.contentStatus.hasValue() ? this.contentStatus.value() : undefined,
   );
+
+  /**
+   * Whether the readiness read failed for a reason the user should know about. The transient 409
+   * `challenge-provisioning` (repository still being created) is an expected state, so it is
+   * treated as pending. This read skips the global error toast, so the page owns every other
+   * failure.
+   */
+  readonly statusFailed = computed(() => {
+    const error = this.contentStatus.error();
+    return !!error && !isChallengeProvisioningError(error);
+  });
 
   /**
    * Friendly sentence of the pieces still missing, shown as a small hint next
@@ -1726,10 +1750,16 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       this.seededWorkingCopyId = id;
       const serverFiles = this.filesResource.value() ?? [];
       const local = readAuthoringDraft(this.storage, id);
-      const files = [...(local?.files ?? serverFiles)];
+      // A stored draft written against older server files is re-based onto what the server
+      // serves now: the refs adopted below belong to `serverFiles`, so the editor baseline has
+      // to be those files, never the older ones the draft started from.
+      const files = local
+        ? reconcileBaseline(local.originalFiles, serverFiles, local.files).files
+        : [...serverFiles];
       this.draft.set(files);
-      this.originalPaths.set(new Set(local?.originalPaths ?? serverFiles.map(file => file.path)));
-      this.originalFiles.set((local?.originalFiles ?? serverFiles).map(file => ({ ...file })));
+      this.originalPaths.set(new Set(serverFiles.map(file => file.path)));
+      this.originalFiles.set(serverFiles.map(file => ({ ...file })));
+      this.service.adoptBaselineRefs(this.service.templateResourceRefs());
       const first = files.find(file => file.path === this.templatePaths().main) ?? files[0];
       if (first) {
         this.mainTab.set(isLanguageTestPath(first.path, this.language()) ? 'tests' : 'code');
@@ -2059,6 +2089,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
         const id = this.challengeId();
         if (isWellFormedIdentifier(id)) {
           clearAuthoringDraft(this.storage, id);
+          this.refreshBaselineAfterSave(id);
         }
         this.filesResource.reload();
         this.contentStatus.reload();
@@ -2069,6 +2100,29 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
         this.failContent(this.describeWriteError(error, step));
       },
     });
+  }
+
+  /**
+   * Reads what the repository serves after a save and incorporates it into the working copy, so
+   * the refs of the next save never get ahead of the files the editor holds. Changes another
+   * writer committed in between are merged into the draft. When the read fails the previous
+   * refs stay: the next save is rejected as stale instead of overwriting unseen content.
+   */
+  private refreshBaselineAfterSave(id: string): void {
+    this.service
+      .readTemplateBaseline(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: read => {
+          if (id !== this.challengeId()) return;
+          const merged = reconcileBaseline(this.originalFiles(), read.files, this.draft());
+          this.draft.set(merged.files);
+          this.originalPaths.set(new Set(read.files.map(file => file.path)));
+          this.originalFiles.set(read.files.map(file => ({ ...file })));
+          this.service.adoptBaselineRefs(read.refs);
+        },
+        error: () => undefined,
+      });
   }
 
   /**

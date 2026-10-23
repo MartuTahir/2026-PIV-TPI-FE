@@ -1,4 +1,3 @@
-import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -14,8 +13,6 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { finalize } from 'rxjs';
-
 import {
   GenericButton,
   GenericCallout,
@@ -26,15 +23,21 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
+import { contentPreviewKindOf } from '../../data-access/content-preview';
 import { CourseContent } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
+import { isHtmlPage } from '../../data-access/html-page';
 import { SectionsService } from '../../data-access/sections.service';
 import {
   contentDetails,
   contentIconName,
   SectionResourceListComponent,
 } from '../../ui/section-resource-list/section-resource-list.component';
-import { RoadmapSectionNodesComponent, type SectionResource } from '../../../roadmap/embeds';
+import {
+  RoadmapSectionNodesComponent,
+  type ResourceTarget,
+  type SectionResource,
+} from '../../../roadmap/embeds';
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
 import type { Activity } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
@@ -61,7 +64,6 @@ import { NODE_TYPE_LABEL } from '../../../roadmap/ui/labels';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SectionResourcesContainerComponent {
-  private readonly document = inject(DOCUMENT);
   private readonly contentService = inject(CourseContentService);
   private readonly sectionsService = inject(SectionsService, { optional: true });
   private readonly i18n = inject(I18nPort);
@@ -98,6 +100,18 @@ export class SectionResourcesContainerComponent {
         !!node.challengeId,
     ),
   );
+
+  /** Completed roadmap nodes do not open a new attempt until the student chooses to repeat them. */
+  readonly completedNodeIds = computed(() => this.store?.completedNodeIds() ?? new Set<string>());
+
+  isCompleted(node: Activity): boolean {
+    return this.completedNodeIds().has(node.id);
+  }
+
+  /** Opens the student's attempt history without starting or resuming an attempt. */
+  viewAttempts(): void {
+    void this.router.navigate(['/attempts']);
+  }
 
   /**
    * Opens the challenge attempt from the simplified view. The unit travels with the attempt so the
@@ -165,12 +179,38 @@ export class SectionResourcesContainerComponent {
       title: content.title,
       kind: content.type === 'FILE' ? 'FILE' : content.type === 'LINK' ? 'LINK' : 'VIDEO',
       icon: contentIconName(content),
-      detail: contentDetails(this.i18n, content),
+      detail: isHtmlPage(content)
+        ? this.i18n.t('courses.htmlPage.kind')
+        : contentDetails(this.i18n, content),
       url: content.type === 'FILE' ? null : content.externalUrl,
+      ...(isHtmlPage(content) ? { htmlPage: true } : {}),
     }));
   });
 
   private readonly nodes = viewChild(RoadmapSectionNodesComponent);
+
+  /** Opens the editor on a saved page, with its code already loaded. */
+  editHtmlPage(contentId: string): void {
+    this.openHtmlPageEditor(contentId);
+  }
+
+  /**
+   * The HTML page editor of the section: a new page for the reading being created (which waits in
+   * its draft and links the page on the way back), or a saved page to change.
+   */
+  private openHtmlPageEditor(contentId?: string): void {
+    void this.router.navigate(
+      [
+        '/courses',
+        this.courseCohortId(),
+        'general',
+        'sections',
+        this.courseSectionId(),
+        'html-page',
+      ],
+      { queryParams: { ...(contentId ? { contentId } : {}), returnUrl: this.router.url } },
+    );
+  }
 
   /** «Añadir contenido → Desafío»: opens the node dialog of the section's roadmap nodes. */
   addChallenge(): void {
@@ -186,10 +226,15 @@ export class SectionResourcesContainerComponent {
   }
 
   /**
-   * Takes the teacher to the resources of the section to upload the one a new reading needs, with
-   * the way back to this page, where the node dialog opens again with the draft.
+   * Takes the teacher to make the resource a new reading needs, with the way back to this page,
+   * where the node dialog opens again with the draft: the resources of the section to upload a
+   * file, or the HTML page editor.
    */
-  openSectionResources(): void {
+  openSectionResources(target: ResourceTarget = 'file'): void {
+    if (target === 'html') {
+      this.openHtmlPageEditor();
+      return;
+    }
     void this.router.navigate(
       [
         '/courses',
@@ -237,7 +282,6 @@ export class SectionResourcesContainerComponent {
     const content = this.contents().find(item => item.id === contentId);
     if (content) this.openFile(content);
   }
-  readonly openingContentId = signal<string | null>(null);
   readonly fileOpenError = signal('');
 
   constructor() {
@@ -256,26 +300,26 @@ export class SectionResourcesContainerComponent {
     });
   }
 
+  /**
+   * Opens a file, or a YouTube or Vimeo video, in the viewer page of the course, with the way back
+   * to this page. The viewer shows it inside the page when the browser can, and offers the new tab
+   * and the download.
+   */
   openFile(content: CourseContent): void {
-    if (content.type !== 'FILE' || this.openingContentId()) return;
-    const popup = this.document.defaultView?.open('', '_blank');
-    if (!popup) {
-      this.fileOpenError.set(this.i18n.t('courses.resources.popupBlocked'));
+    if (content.type !== 'FILE' && contentPreviewKindOf(content) !== 'video') return;
+    // An HTML page is never opened as a raw file: on the app's origin it would run as the user.
+    if (isHtmlPage(content)) {
+      void this.router.navigate([
+        '/courses',
+        this.courseCohortId(),
+        'general',
+        'pages',
+        content.id,
+      ]);
       return;
     }
-    popup.opener = null;
-    popup.document.title = this.i18n.t('courses.resources.opening');
-    this.fileOpenError.set('');
-    this.openingContentId.set(content.id);
-    this.contentService
-      .getDownloadUrl(content.id, true)
-      .pipe(finalize(() => this.openingContentId.set(null)))
-      .subscribe({
-        next: download => popup.location.replace(download.url),
-        error: () => {
-          popup.close();
-          this.fileOpenError.set(this.i18n.t('courses.resources.accessError'));
-        },
-      });
+    void this.router.navigate(['/courses', this.courseCohortId(), 'files', content.id], {
+      queryParams: { sectionId: content.courseSectionId ?? undefined, returnUrl: this.router.url },
+    });
   }
 }

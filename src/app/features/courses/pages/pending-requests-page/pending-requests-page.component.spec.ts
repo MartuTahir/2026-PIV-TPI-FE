@@ -132,6 +132,20 @@ describe('PendingRequestsPageComponent', () => {
     expect(compiled.textContent).toContain('Legajo 12345');
   });
 
+  it('shows when the request was made but never the id of the student', () => {
+    const studentId = '123e4567-e89b-12d3-a456-426614174000';
+    service.enrollmentsValue.update(page => ({
+      ...page!,
+      content: [pendingRequest({ studentId, studentNumber: undefined })],
+    }));
+    fixture.detectChanges();
+
+    const body = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(body).toContain('Solicitado el');
+    expect(body).not.toContain(studentId);
+    expect(body).not.toContain('ID de alumno');
+  });
+
   it('approves a request sending the mandatory reason', () => {
     const request = pendingRequest();
     component.openDecision(request, 'approve');

@@ -439,13 +439,9 @@ export class NotificationCardComponent {
         this.toast.success(response.message ?? this.i18n.t('notifications.actionSuccess'));
         this.notificationsService.markAsRead(current.id);
       },
-      error: (err: HttpErrorResponse) => {
+      error: (_err: HttpErrorResponse) => {
         this.executingActionId.set(null);
-        const detail =
-          typeof err.error === 'object' && err.error !== null && 'detail' in err.error
-            ? String((err.error as { detail?: unknown }).detail)
-            : undefined;
-        this.toast.error(detail ?? this.i18n.t('notifications.actionError'));
+        this.toast.error(this.i18n.t('notifications.actionError'));
       },
     });
   }
