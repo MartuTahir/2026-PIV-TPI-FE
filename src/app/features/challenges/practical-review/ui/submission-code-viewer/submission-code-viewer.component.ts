@@ -977,7 +977,7 @@ export class SubmissionCodeViewerComponent {
   private errorKey(error: ReviewError): string {
     if (
       error.action === 'adjust' &&
-      ['validation', 'conflict', 'serviceDown', 'failed'].includes(error.kind)
+      ['validation', 'conflict', 'manualGrading', 'serviceDown', 'failed'].includes(error.kind)
     ) {
       return `practicalReview.code.review.errors.adjust.${error.kind}`;
     }

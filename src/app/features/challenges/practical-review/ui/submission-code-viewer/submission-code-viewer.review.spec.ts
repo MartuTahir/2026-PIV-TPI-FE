@@ -502,6 +502,31 @@ describe('SubmissionCodeViewerComponent review', () => {
       expect(component().barNotice()).toBeNull();
     });
 
+    it('explains an attempt the Motor grades by hand and keeps the typed grade', () => {
+      setup(true, withDraft);
+      fixture.componentRef.setInput('adjustAvailable', true);
+      flush();
+      component().openAdjust();
+      typeGrade('72.50', 'Motivo');
+      component().confirmAdjust();
+
+      fixture.componentRef.setInput('reviewBusy', true);
+      flush();
+      fixture.componentRef.setInput('reviewError', {
+        action: 'adjust',
+        kind: 'manualGrading',
+        fields: [],
+      } satisfies ReviewError);
+      fixture.componentRef.setInput('reviewBusy', false);
+      flush();
+
+      expect(component().adjustOpen()).toBe(true);
+      expect(component().adjustQuality()).toBe('72.50');
+      expect(component().adjustNotice()).toBe(
+        'practicalReview.code.review.errors.adjust.manualGrading',
+      );
+    });
+
     it('shows the grade in force only after a teacher confirmed a revision', () => {
       setup(true, withDraft);
       fixture.componentRef.setInput('gradeAdjustments', adjustments(1, 70));

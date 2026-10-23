@@ -49,11 +49,21 @@ function kindOf(status: number | undefined): ReviewFailureKind {
   }
 }
 
+/** The 409 the back answers for an attempt the teacher grades in the Motor (grading mode MANUAL or MIXED). */
+function isManualGradingProblem(type: unknown): boolean {
+  return typeof type === 'string' && type.endsWith('/grade-adjustment-manual-grading');
+}
+
 /** Maps a failed review request to the error the screen explains (fields from `errors[].field`). */
 export function toReviewError(action: ReviewAction, error: unknown): ReviewError {
   const failure = error instanceof HttpErrorResponse ? error : null;
-  const kind = kindOf(failure?.status);
-  const body = failure?.error as { errors?: { field?: unknown }[] } | null | undefined;
+  const body = failure?.error as
+    { type?: unknown; errors?: { field?: unknown }[] } | null | undefined;
+  const baseKind = kindOf(failure?.status);
+  const kind =
+    action === 'adjust' && baseKind === 'conflict' && isManualGradingProblem(body?.type)
+      ? 'manualGrading'
+      : baseKind;
   const fields = (body?.errors ?? [])
     .map(item => item.field)
     .filter((field): field is string => typeof field === 'string');

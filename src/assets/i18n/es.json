@@ -544,7 +544,8 @@
           },
           "adjust": {
             "validation": "Revisá la nota y el motivo.",
-            "conflict": "El intento todavía no tiene una corrección final para ajustar.",
+            "conflict": "No se puede ajustar la nota de este intento: todavía no tiene una corrección final o el curso está cerrado.",
+            "manualGrading": "La nota de este intento la pone el docente en el Motor, así que no se ajusta desde acá.",
             "serviceDown": "El servicio de membresías no responde. Mirá la nota vigente antes de volver a intentar.",
             "failed": "No sabemos si la nota se guardó. Mirá la nota vigente antes de volver a intentar."
           }
@@ -570,8 +571,8 @@
           "none": "Sin nota",
           "regraded": "Nota con las sugerencias",
           "useRegrade": "Usar esta nota",
-          "finalLabel": "Nota final (0 a 100)",
-          "finalHint": "Hasta dos decimales. Dejalo vacío para publicar sin cambiar la nota.",
+          "finalLabel": "Nota de la solución (0 a 100)",
+          "finalHint": "Es la nota antes de las penalizaciones (por ejemplo, entrega tardía). Hasta dos decimales. Dejalo vacío para publicar sin cambiar la nota.",
           "reasonLabel": "Motivo de la nota",
           "held": "La nota queda guardada para este intento, pero todavía no se envía al Motor ni la ve el alumno.",
           "line": "Nota vigente: {{ quality }} (revisión {{ revision }}) · todavía sin enviar al Motor",
@@ -580,7 +581,7 @@
           "confirm": "Confirmar nota",
           "errors": {
             "quality": {
-              "required": "Ingresá la nota final.",
+              "required": "Ingresá la nota de la solución.",
               "invalid": "Ingresá una nota de 0 a 100 con hasta dos decimales."
             },
             "reason": {

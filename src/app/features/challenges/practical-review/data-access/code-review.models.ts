@@ -153,7 +153,7 @@ export type ReviewAction = 'save' | 'publish' | 'delete' | 'regrade' | 'adjust';
 
 /** Failure of a review request, already mapped from the HTTP status. */
 export type ReviewFailureKind =
-  'validation' | 'forbidden' | 'notFound' | 'conflict' | 'serviceDown' | 'failed';
+  'validation' | 'forbidden' | 'notFound' | 'conflict' | 'manualGrading' | 'serviceDown' | 'failed';
 
 export interface ReviewError {
   readonly action: ReviewAction;

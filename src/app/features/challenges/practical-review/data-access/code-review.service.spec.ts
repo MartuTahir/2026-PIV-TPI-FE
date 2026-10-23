@@ -253,6 +253,35 @@ describe('CodeReviewService', () => {
     expect(error).toEqual({ action: 'adjust', kind: 'validation', fields: ['reason'] });
   });
 
+  it('tells a refusal for an attempt graded in the Motor from any other conflict', () => {
+    const errors: unknown[] = [];
+    const adjust = (): void => {
+      service
+        .adjustGrade('a1', { quality: 80, reason: 'Compila.', codeReviewId: null })
+        .subscribe({ error: (value: unknown) => errors.push(value) });
+    };
+
+    adjust();
+    http
+      .expectOne(GRADES)
+      .flush(
+        { type: 'https://tpi.utn.frc/errors/grade-adjustment-manual-grading' },
+        { status: 409, statusText: 'Conflict' },
+      );
+    adjust();
+    http
+      .expectOne(GRADES)
+      .flush(
+        { type: 'https://tpi.utn.frc/errors/grade-adjustment-conflict' },
+        { status: 409, statusText: 'Conflict' },
+      );
+
+    expect(errors).toEqual([
+      { action: 'adjust', kind: 'manualGrading', fields: [] },
+      { action: 'adjust', kind: 'conflict', fields: [] },
+    ]);
+  });
+
   it('does not read anything without an attempt', () => {
     TestBed.runInInjectionContext(() => service.review(() => undefined));
     TestBed.tick();

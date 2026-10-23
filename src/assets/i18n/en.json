@@ -544,7 +544,8 @@
           },
           "adjust": {
             "validation": "Check the grade and the reason.",
-            "conflict": "The attempt has no final correction to adjust yet.",
+            "conflict": "This attempt's grade cannot be adjusted: it has no final correction yet or the course is closed.",
+            "manualGrading": "The teacher sets this attempt's grade in the Motor, so it cannot be adjusted from here.",
             "serviceDown": "The membership service is not responding. Check the grade in force before trying again.",
             "failed": "We do not know if the grade was saved. Check the grade in force before trying again."
           }
@@ -570,8 +571,8 @@
           "none": "Not graded",
           "regraded": "Grade with the suggestions",
           "useRegrade": "Use this grade",
-          "finalLabel": "Final grade (0 to 100)",
-          "finalHint": "Up to two decimals. Leave it empty to publish without changing the grade.",
+          "finalLabel": "Solution grade (0 to 100)",
+          "finalHint": "This is the grade before penalties (for example, late submission). Up to two decimals. Leave it empty to publish without changing the grade.",
           "reasonLabel": "Reason for the grade",
           "held": "The grade is saved for this attempt, but it is not sent to Motor yet and the student does not see it.",
           "line": "Grade in force: {{ quality }} (revision {{ revision }}) · not sent to Motor yet",
@@ -580,7 +581,7 @@
           "confirm": "Confirm grade",
           "errors": {
             "quality": {
-              "required": "Enter the final grade.",
+              "required": "Enter the solution grade.",
               "invalid": "Enter a grade from 0 to 100 with up to two decimals."
             },
             "reason": {
