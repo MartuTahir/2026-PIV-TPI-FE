@@ -86,17 +86,17 @@ describe('describeCalibrationError', () => {
     return new HttpErrorResponse({ status, error: body });
   }
 
-  it('treats a 503 as an expected state, with the detail llm-service sent', () => {
+  it('uses the safe evaluation fallback for a provider failure', () => {
     const notice = describeCalibrationError(
-      http(503, { detail: 'No hay política de presupuesto para EVALUATOR' }),
+      http(503, { detail: 'SQL secret: evaluator policy lookup failed' }),
       i18n,
     );
 
     expect(notice.expected).toBe(true);
     expect(notice.message).toBe(
-      'La calibración no está disponible ahora: falta la política de presupuesto del evaluador o el proveedor no responde.',
+      'No se pudo completar la calibración. El evaluador no respondió como se esperaba. Reintentá más tarde.',
     );
-    expect(notice.detail).toBe('No hay política de presupuesto para EVALUATOR');
+    expect(notice.detail).toBeNull();
   });
 
   it('has no detail for a 503 that carries no text', () => {
@@ -104,32 +104,40 @@ describe('describeCalibrationError', () => {
     expect(describeCalibrationError(http(503, { message: '   ' }), i18n).detail).toBeNull();
   });
 
-  it('tells the ADMIN there is no connection when the request got no answer (status 0)', () => {
-    const notice = describeCalibrationError(http(0), i18n);
+  it('uses the safe evaluation fallback when the request gets no answer', () => {
+    const notice = describeCalibrationError(http(0, { message: 'worker secret' }), i18n);
 
     expect(notice.expected).toBe(false);
     expect(notice.message).toBe(
-      'No hay conexión con el servidor. Revisá tu red e intentá de nuevo.',
+      'No se pudo completar la calibración. El evaluador no respondió como se esperaba. Reintentá más tarde.',
     );
     expect(notice.detail).toBeNull();
   });
 
-  it('shows the detail of the RFC 7807 problem for any other failure', () => {
+  it('does not expose the problem detail for an unexpected failure', () => {
     const notice = describeCalibrationError(
-      http(409, { detail: 'Seleccione un modelo candidato para calibrar', message: 'x' }),
+      http(409, { detail: 'Choose candidate; internal token=secret', message: 'x' }),
       i18n,
     );
 
     expect(notice.expected).toBe(false);
-    expect(notice.message).toBe('Seleccione un modelo candidato para calibrar');
+    expect(notice.message).toBe(
+      'No se pudo completar la calibración. El evaluador no respondió como se esperaba. Reintentá más tarde.',
+    );
     expect(notice.detail).toBeNull();
   });
 
-  it('falls back to the message, and then to the status', () => {
-    expect(describeCalibrationError(http(500, { message: 'Algo falló' }), i18n).message).toBe(
-      'Algo falló',
+  it('uses the same safe evaluation fallback for server errors', () => {
+    expect(
+      describeCalibrationError(http(500, { message: 'database password leaked' }), i18n).message,
+    ).toBe(
+      'No se pudo completar la calibración. El evaluador no respondió como se esperaba. Reintentá más tarde.',
     );
-    expect(describeCalibrationError(http(500), i18n).message).toBe('La solicitud falló (500).');
+    expect(
+      describeCalibrationError(http(500, { detail: 'worker internals' }), englishI18n()).message,
+    ).toBe(
+      'Calibration could not be completed. The evaluator did not respond as expected. Try again later.',
+    );
   });
 
   it('hides JavaScript exception messages behind the localized preparation fallback', () => {

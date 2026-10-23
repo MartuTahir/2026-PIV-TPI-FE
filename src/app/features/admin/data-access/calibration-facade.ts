@@ -14,9 +14,6 @@ const STATUS_UNAVAILABLE = 503;
 /** Status llm-service answers to the profile query while no profile is configured. */
 const STATUS_NO_PROFILE = 409;
 
-/** Status of a request that got no answer at all (no network, CORS, aborted). */
-const STATUS_NO_ANSWER = 0;
-
 /** What a field with no value shows. */
 const EMPTY_VALUE = '—';
 
@@ -119,26 +116,10 @@ function describeHttpError(
   error: HttpErrorResponse,
   i18n: CalibrationTranslator,
 ): CalibrationNotice {
-  const body = isPlainObject(error.error) ? error.error : {};
-  const sent = textOf(body['detail']) ?? textOf(body['message']);
-  if (error.status === STATUS_UNAVAILABLE) {
-    return {
-      message: i18n.t('admin.calibration.errors.unavailable'),
-      detail: sent,
-      expected: true,
-    };
-  }
-  if (error.status === STATUS_NO_ANSWER) {
-    return {
-      message: i18n.t('admin.calibration.errors.noConnection'),
-      detail: null,
-      expected: false,
-    };
-  }
   return {
-    message: sent ?? i18n.t('admin.calibration.errors.failed', { status: error.status }),
+    message: i18n.t('admin.calibration.errors.evaluationFailed'),
     detail: null,
-    expected: false,
+    expected: error.status === STATUS_UNAVAILABLE,
   };
 }
 
@@ -183,16 +164,6 @@ function renderList(list: unknown[]): string {
     return EMPTY_VALUE;
   }
   return list.every(isScalar) ? list.join(', ') : JSON.stringify(list);
-}
-
-/**
- * Reads a text llm-service sent, ignoring a blank one.
- *
- * @param value the value of the body.
- * @returns the trimmed text, or null when it is not a text or is blank.
- */
-function textOf(value: unknown): string | null {
-  return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
 }
 
 /**

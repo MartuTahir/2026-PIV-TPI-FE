@@ -7963,6 +7963,7 @@
         "noConnection": "No hay conexión con el servidor. Revisá tu red e intentá de nuevo.",
         "failed": "La solicitud falló ({{ status }}).",
         "prepareFailed": "Ocurrió un error al preparar la solicitud de calibración. Recargá la página e intentá de nuevo.",
+        "evaluationFailed": "No se pudo completar la calibración. El evaluador no respondió como se esperaba. Reintentá más tarde.",
         "generic": "La solicitud falló.",
         "noRunId": "La corrida no trae identificador; no se puede ver el detalle."
       },
