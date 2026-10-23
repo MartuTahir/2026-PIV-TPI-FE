@@ -1,0 +1,365 @@
+import { describe, expect, it } from 'vitest';
+
+import { sha256Hex } from '../../auto-grading/data-access/dry-run/sha256-hex';
+
+import {
+  AcceptDecisionExpectation,
+  AcceptedProposalResponse,
+  AuthoringContextSnapshot,
+  AuthoringDraftFile,
+  AuthoringFileChange,
+  applyAcceptedDecision,
+  sameAuthoringContext,
+  validateAuthoringAcceptance,
+} from './practical-authoring-acceptance';
+
+const MODIFIED_BEFORE = 'class Main {\r\n  int value = 1;\r\n}\r\n';
+const MODIFIED_AFTER = 'class Main {\r\n  int value = 2; // árbol – ñandú\r\n}\r\n';
+const DELETED = 'old content\n';
+const CREATED = '// nuevo – ñ\r\nclass Nueva {}\r\n';
+const CREATE_PATH = 'src/main/a_B.java';
+
+async function fixtures(): Promise<{
+  changes: AuthoringFileChange[];
+  files: AuthoringDraftFile[];
+}> {
+  return {
+    changes: [
+      {
+        path: 'src/main/Main.java',
+        operation: 'MODIFY',
+        beforeSha256: await sha256Hex(MODIFIED_BEFORE),
+        afterContent: MODIFIED_AFTER,
+      },
+      {
+        path: 'src/old.txt',
+        operation: 'DELETE',
+        beforeSha256: await sha256Hex(DELETED),
+        afterContent: null,
+      },
+      {
+        path: CREATE_PATH,
+        operation: 'CREATE',
+        beforeSha256: null,
+        afterContent: CREATED,
+      },
+    ],
+    files: [
+      { path: 'src/main/Main.java', content: MODIFIED_BEFORE },
+      { path: 'src/old.txt', content: DELETED },
+    ],
+  };
+}
+
+function context(overrides: Partial<AuthoringContextSnapshot> = {}): AuthoringContextSnapshot {
+  return {
+    challengeId: 'challenge-1',
+    operationId: 'operation-1',
+    proposalId: 'proposal-1',
+    userId: 'user-1',
+    editorGeneration: 7,
+    ...overrides,
+  };
+}
+
+function response(
+  operations: readonly AuthoringFileChange[],
+  overrides: Partial<AcceptedProposalResponse> = {},
+): AcceptedProposalResponse {
+  return {
+    challengeId: 'challenge-1',
+    operationId: 'operation-1',
+    proposalId: 'proposal-1',
+    status: 'ACCEPTED',
+    operations,
+    ...overrides,
+  };
+}
+
+function expectation(
+  changes: readonly AuthoringFileChange[],
+  files: readonly AuthoringDraftFile[],
+  selectedPaths: readonly string[],
+  overrides: Partial<AcceptDecisionExpectation> = {},
+): AcceptDecisionExpectation {
+  return {
+    challengeId: 'challenge-1',
+    operationId: 'operation-1',
+    proposalId: 'proposal-1',
+    selectedPaths,
+    proposalChanges: changes,
+    draftFiles: files,
+    requestedContext: context(),
+    currentContext: context(),
+    ...overrides,
+  };
+}
+
+describe('validateAuthoringAcceptance', () => {
+  it('accepts a whole valid selection', async () => {
+    const { changes, files } = await fixtures();
+
+    await expect(
+      validateAuthoringAcceptance(
+        changes,
+        ['src/main/Main.java', 'src/old.txt', CREATE_PATH],
+        files,
+      ),
+    ).resolves.toEqual({ ok: true });
+  });
+
+  it('requires a non-empty, unique and known selection', async () => {
+    const { changes, files } = await fixtures();
+
+    await expect(validateAuthoringAcceptance(changes, [], files)).resolves.toEqual({
+      ok: false,
+      failures: [{ code: 'empty-selection' }],
+    });
+
+    const result = await validateAuthoringAcceptance(
+      changes,
+      ['missing.java', 'missing.java'],
+      files,
+    );
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.failures).toEqual(
+      expect.arrayContaining([
+        { code: 'unknown-path', path: 'missing.java' },
+        { code: 'duplicate-path', path: 'missing.java' },
+      ]),
+    );
+  });
+
+  it('rejects a CREATE whose path already exists or collides with a folder', async () => {
+    const { changes } = await fixtures();
+    const created = changes[2];
+
+    await expect(
+      validateAuthoringAcceptance(
+        [created],
+        [CREATE_PATH],
+        [{ path: CREATE_PATH, content: 'existing' }],
+      ),
+    ).resolves.toEqual({ ok: false, failures: [{ code: 'path-conflict', path: CREATE_PATH }] });
+
+    await expect(
+      validateAuthoringAcceptance(
+        [created],
+        [CREATE_PATH],
+        [{ path: `${CREATE_PATH}/Nested.java`, content: 'nested' }],
+      ),
+    ).resolves.toEqual({ ok: false, failures: [{ code: 'path-conflict', path: CREATE_PATH }] });
+  });
+
+  it('rejects unsafe paths without normalizing them', async () => {
+    const change: AuthoringFileChange = {
+      path: '../escape.java',
+      operation: 'CREATE',
+      beforeSha256: null,
+      afterContent: 'x',
+    };
+
+    await expect(validateAuthoringAcceptance([change], ['../escape.java'], [])).resolves.toEqual({
+      ok: false,
+      failures: [{ code: 'unsafe-path', path: '../escape.java' }],
+    });
+  });
+
+  it('reports every blocking change before applying any of them', async () => {
+    const { changes } = await fixtures();
+    const edited = [{ path: 'src/main/Main.java', content: 'edited after review' }];
+
+    const result = await validateAuthoringAcceptance(
+      changes,
+      ['src/main/Main.java', 'src/old.txt', CREATE_PATH],
+      edited,
+    );
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.failures).toContainEqual({
+      code: 'hash-mismatch',
+      path: 'src/main/Main.java',
+    });
+    expect(result.failures).toContainEqual({ code: 'missing-file', path: 'src/old.txt' });
+  });
+
+  it('rejects malformed operations', async () => {
+    const malformed: AuthoringFileChange[] = [
+      {
+        path: 'created.java',
+        operation: 'CREATE',
+        beforeSha256: 'a'.repeat(64),
+        afterContent: 'x',
+      },
+      { path: 'modified.java', operation: 'MODIFY', beforeSha256: null, afterContent: 'x' },
+      {
+        path: 'deleted.java',
+        operation: 'DELETE',
+        beforeSha256: 'b'.repeat(64),
+        afterContent: 'not-null',
+      },
+    ];
+
+    const result = await validateAuthoringAcceptance(
+      malformed,
+      malformed.map(c => c.path),
+      [
+        { path: 'modified.java', content: 'x' },
+        { path: 'deleted.java', content: 'x' },
+      ],
+    );
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.failures.filter(failure => failure.code === 'invalid-change')).toHaveLength(3);
+  });
+});
+
+describe('applyAcceptedDecision', () => {
+  it('applies exactly the accepted subset and preserves content bytes', async () => {
+    const { changes, files } = await fixtures();
+    const operations = [changes[0], changes[2]];
+
+    const result = await applyAcceptedDecision(
+      response(operations),
+      expectation(
+        changes,
+        files,
+        operations.map(change => change.path),
+      ),
+    );
+
+    expect(result.kind).toBe('applied');
+    if (result.kind !== 'applied') return;
+    expect(result.appliedPaths).toEqual(['src/main/Main.java', CREATE_PATH]);
+    expect(result.files).toEqual([
+      { path: 'src/main/Main.java', content: MODIFIED_AFTER },
+      { path: 'src/old.txt', content: DELETED },
+      { path: CREATE_PATH, content: CREATED },
+    ]);
+    expect(files).toEqual([
+      { path: 'src/main/Main.java', content: MODIFIED_BEFORE },
+      { path: 'src/old.txt', content: DELETED },
+    ]);
+  });
+
+  it('removes deleted paths and leaves the baseline input untouched', async () => {
+    const { changes, files } = await fixtures();
+    const accepted = [changes[1]];
+
+    const result = await applyAcceptedDecision(
+      response(accepted),
+      expectation(changes, files, ['src/old.txt']),
+    );
+
+    expect(result).toEqual({
+      kind: 'applied',
+      files: [{ path: 'src/main/Main.java', content: MODIFIED_BEFORE }],
+      appliedPaths: ['src/old.txt'],
+    });
+    expect(files).toHaveLength(2);
+  });
+
+  it('ignores a late response from another challenge, operation or user', async () => {
+    const { changes, files } = await fixtures();
+    const accepted = [changes[0]];
+    const selected = [changes[0].path];
+
+    await expect(
+      applyAcceptedDecision(
+        response(accepted, { challengeId: 'challenge-2' }),
+        expectation(changes, files, selected),
+      ),
+    ).resolves.toEqual({ kind: 'invalid', failures: [{ code: 'mismatched-change' }] });
+
+    await expect(
+      applyAcceptedDecision(
+        response(accepted, { operationId: 'operation-2' }),
+        expectation(changes, files, selected),
+      ),
+    ).resolves.toEqual({ kind: 'invalid', failures: [{ code: 'mismatched-change' }] });
+
+    await expect(
+      applyAcceptedDecision(
+        response(accepted),
+        expectation(changes, files, selected, { currentContext: context({ userId: 'user-2' }) }),
+      ),
+    ).resolves.toEqual({ kind: 'context-changed' });
+
+    await expect(
+      applyAcceptedDecision(
+        response(accepted),
+        expectation(changes, files, selected, {
+          currentContext: context({ editorGeneration: 8 }),
+        }),
+      ),
+    ).resolves.toEqual({ kind: 'context-changed' });
+  });
+
+  it('rejects paths that were not selected', async () => {
+    const { changes, files } = await fixtures();
+
+    const result = await applyAcceptedDecision(
+      response([changes[2]]),
+      expectation(changes, files, [changes[0].path]),
+    );
+
+    expect(result).toEqual({
+      kind: 'invalid',
+      failures: [{ code: 'unexpected-path', path: CREATE_PATH }],
+    });
+  });
+
+  it('rejects an accepted operation that differs from the reviewed proposal', async () => {
+    const { changes, files } = await fixtures();
+    const tampered = { ...changes[0], afterContent: 'class Main { /* other */ }' };
+
+    const result = await applyAcceptedDecision(
+      response([tampered]),
+      expectation(changes, files, [tampered.path]),
+    );
+
+    expect(result.kind).toBe('invalid');
+    if (result.kind !== 'invalid') return;
+    expect(result.failures).toContainEqual({ code: 'mismatched-change', path: tampered.path });
+  });
+
+  it('applies nothing when a buffer changed while the decision was in flight', async () => {
+    const { changes, files } = await fixtures();
+    const selected = [changes[0].path];
+    const edited = [{ path: 'src/main/Main.java', content: 'edited after review' }, files[1]];
+
+    const result = await applyAcceptedDecision(
+      response([changes[0]]),
+      expectation(changes, edited, selected),
+    );
+
+    expect(result).toEqual({
+      kind: 'invalid',
+      failures: [{ code: 'hash-mismatch', path: 'src/main/Main.java' }],
+    });
+  });
+
+  it('rejects a response that is not ACCEPTED', async () => {
+    const { changes, files } = await fixtures();
+    const accepted = [changes[0]];
+
+    const result = await applyAcceptedDecision(
+      response(accepted, { status: 'REJECTED' }),
+      expectation(changes, files, [changes[0].path]),
+    );
+
+    expect(result).toEqual({ kind: 'invalid', failures: [{ code: 'mismatched-change' }] });
+  });
+});
+
+describe('sameAuthoringContext', () => {
+  it('compares every identity field', () => {
+    expect(sameAuthoringContext(context(), context())).toBe(true);
+    expect(sameAuthoringContext(context(), context({ proposalId: null }))).toBe(false);
+    expect(sameAuthoringContext(context(), context({ editorGeneration: 8 }))).toBe(false);
+  });
+});

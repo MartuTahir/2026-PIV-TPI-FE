@@ -2600,6 +2600,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           // seed from the pre-save files. The editor refs come from the read above, never from it.
           this.filesResource.reload();
           this.service.contentStatus.reload();
+          // The published revision only advances with the save: read it before offering
+          // the copilot a base revision, instead of keeping the pre-save value.
+          this.service.challenge.reload();
           // Each save of a bug-fixing template runs its tests against the original code again.
           if (this.isBugFixing()) this.awaitNewBaseline(result.commitSha);
           this.service.bugFixBaseline.reload();

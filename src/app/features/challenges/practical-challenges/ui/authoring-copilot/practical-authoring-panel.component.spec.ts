@@ -1,0 +1,204 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+
+import { describe, expect, it } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+
+import { MonacoDiffEditorComponent } from '../monaco/monaco-diff-editor.component';
+import { AuthoringDraftFile, AuthoringFileChange } from './practical-authoring-acceptance';
+import {
+  AuthoringCopilotPhase,
+  AuthoringPanelProposal,
+  PracticalAuthoringPanelComponent,
+} from './practical-authoring-panel.component';
+
+const FILES: readonly AuthoringDraftFile[] = [
+  { path: 'src/main/Main.java', content: 'class Main {}' },
+  { path: 'src/old.txt', content: 'old' },
+];
+
+const CHANGES: readonly AuthoringFileChange[] = [
+  {
+    path: 'src/main/Main.java',
+    operation: 'MODIFY',
+    beforeSha256: 'a'.repeat(64),
+    afterContent: 'class Main { int value; }',
+  },
+  {
+    path: 'src/main/a_B.java',
+    operation: 'CREATE',
+    beforeSha256: null,
+    afterContent: 'class Nueva {}',
+  },
+];
+
+const PROPOSAL: AuthoringPanelProposal = {
+  proposalId: 'proposal-1',
+  operationId: 'operation-1',
+  challengeId: 'challenge-1',
+  status: 'PENDING_REVIEW',
+  summary: 'Agrega una validación y un archivo nuevo.',
+  operations: CHANGES,
+};
+
+describe('PracticalAuthoringPanelComponent', () => {
+  let fixture: ComponentFixture<PracticalAuthoringPanelComponent>;
+
+  function setup(
+    phase: AuthoringCopilotPhase = 'idle',
+    overrides: { enabled?: boolean; proposal?: AuthoringPanelProposal | null } = {},
+  ): void {
+    TestBed.configureTestingModule({
+      imports: [PracticalAuthoringPanelComponent],
+      providers: [provideSpanishI18n()],
+    });
+    fixture = TestBed.createComponent(PracticalAuthoringPanelComponent);
+    fixture.componentRef.setInput('open', true);
+    fixture.componentRef.setInput('enabled', overrides.enabled ?? true);
+    fixture.componentRef.setInput('phase', phase);
+    fixture.componentRef.setInput('files', FILES);
+    fixture.componentRef.setInput('proposal', overrides.proposal ?? null);
+    fixture.detectChanges();
+  }
+
+  function host(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function control(testId: string): HTMLButtonElement {
+    const element = host().querySelector<HTMLElement>(`[data-testid="${testId}"]`);
+    const button = element?.querySelector<HTMLButtonElement>('button');
+    if (!button) throw new Error(`No button for ${testId}`);
+    return button;
+  }
+
+  function checkboxes(): HTMLInputElement[] {
+    return Array.from(host().querySelectorAll<HTMLInputElement>('generic-checkbox input'));
+  }
+
+  it('opens from the activator and shows why it is disabled', () => {
+    setup('idle', { enabled: false });
+    fixture.componentRef.setInput('open', false);
+    fixture.componentRef.setInput('disabledReason', 'Falta una revisión guardada.');
+    fixture.detectChanges();
+
+    expect(control('copilot-activator').disabled).toBe(true);
+    expect(host().querySelector('.disabled-reason')?.textContent).toContain(
+      'Falta una revisión guardada.',
+    );
+
+    fixture.componentRef.setInput('enabled', true);
+    fixture.detectChanges();
+    control('copilot-activator').click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.open()).toBe(true);
+    expect(host().querySelector('[data-testid="copilot-panel"]')).not.toBeNull();
+  });
+
+  it('requires an instruction and emits it trimmed', () => {
+    setup('idle');
+    const instructions: string[] = [];
+    fixture.componentInstance.generate.subscribe(value => instructions.push(value));
+
+    expect(control('copilot-generate').disabled).toBe(true);
+    fixture.componentInstance.instruction.set('  agregá validación  ');
+    fixture.detectChanges();
+    expect(control('copilot-generate').disabled).toBe(false);
+
+    control('copilot-generate').click();
+
+    expect(instructions).toEqual(['agregá validación']);
+  });
+
+  it('starts with every proposed file selected and accepts the chosen subset', () => {
+    setup('ready', { proposal: PROPOSAL });
+    const accepted: (readonly string[])[] = [];
+    fixture.componentInstance.accept.subscribe(paths => accepted.push(paths));
+
+    expect(checkboxes().map(box => box.checked)).toEqual([true, true]);
+    expect(host().textContent).toContain('Agrega una validación y un archivo nuevo.');
+    expect(host().textContent).toContain('Nuevo');
+    expect(host().textContent).toContain('Modificado');
+
+    checkboxes()[1].click();
+    fixture.detectChanges();
+    control('copilot-accept').click();
+
+    expect(accepted).toEqual([['src/main/Main.java']]);
+  });
+
+  it('blocks accepting an empty selection and explains it', () => {
+    setup('ready', { proposal: PROPOSAL });
+
+    control('copilot-clear-selection').click();
+    fixture.detectChanges();
+
+    expect(control('copilot-accept').disabled).toBe(true);
+    expect(host().querySelector('.selection-warning')?.textContent).toContain(
+      'Seleccioná al menos un archivo',
+    );
+  });
+
+  it('emits reject without touching the proposal', () => {
+    setup('ready', { proposal: PROPOSAL });
+    let rejected = 0;
+    fixture.componentInstance.reject.subscribe(() => (rejected += 1));
+
+    control('copilot-reject').click();
+
+    expect(rejected).toBe(1);
+    expect(fixture.componentInstance.proposal()).toBe(PROPOSAL);
+  });
+
+  it('shows the read-only diff of the previewed proposal file', () => {
+    setup('ready', { proposal: PROPOSAL });
+    const diff = fixture.debugElement.query(By.directive(MonacoDiffEditorComponent))
+      .componentInstance as MonacoDiffEditorComponent;
+
+    expect(diff.original()).toBe('class Main {}');
+    expect(diff.modified()).toBe('class Main { int value; }');
+  });
+
+  it('keeps the proposal visible and disables decisions while deciding', () => {
+    setup('deciding', { proposal: PROPOSAL });
+
+    expect(control('copilot-accept').disabled).toBe(true);
+    expect(control('copilot-reject').disabled).toBe(true);
+    expect(host().textContent).toContain('Aceptando…');
+  });
+
+  it('offers a manual status check after an uncertain decision', () => {
+    setup('uncertain');
+    let consulted = 0;
+    fixture.componentInstance.consultStatus.subscribe(() => (consulted += 1));
+
+    expect(host().textContent).toContain('No pudimos confirmar la decisión');
+    control('copilot-consult').click();
+
+    expect(consulted).toBe(1);
+    expect(host().querySelector('[data-testid="copilot-generate"]')).toBeNull();
+  });
+
+  it('shows the accepted outcome and keeps generation blocked while the draft is dirty', () => {
+    setup('accepted', { enabled: false });
+    fixture.componentRef.setInput(
+      'statusMessage',
+      'Propuesta aceptada. Los cambios quedaron en el borrador local.',
+    );
+    fixture.detectChanges();
+
+    expect(host().textContent).toContain('Propuesta aceptada');
+    expect(control('copilot-generate').disabled).toBe(true);
+  });
+
+  it('renders a translated error without a stack trace', () => {
+    setup('failed');
+    fixture.componentRef.setInput('errorMessage', 'El archivo cambió desde la propuesta.');
+    fixture.detectChanges();
+
+    expect(host().textContent).toContain('No se pudo completar la operación');
+    expect(host().textContent).toContain('El archivo cambió desde la propuesta.');
+  });
+});

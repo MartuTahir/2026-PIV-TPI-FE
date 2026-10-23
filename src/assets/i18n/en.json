@@ -21993,6 +21993,90 @@
     "diagramLabel": "Diagram {{ index }}",
     "diagramError": "The diagram could not be displayed."
   },
+  "practicalAuthoringCopilot": {
+    "activator": "Authoring copilot",
+    "panelTitle": "Authoring copilot",
+    "panelHint": "Generate a proposal from the saved revision. Review the subset of files before accepting.",
+    "phase": {
+      "idle": "No proposal",
+      "starting": "Sending",
+      "active": "Generating",
+      "ready": "Needs review",
+      "deciding": "Deciding",
+      "accepted": "Accepted",
+      "rejected": "Rejected",
+      "failed": "Failed",
+      "expired": "Expired",
+      "stale": "Outdated",
+      "uncertain": "Unconfirmed"
+    },
+    "pendingStatus": "Waiting for the copilot to start generating…",
+    "generatingStatus": "The copilot is generating a proposal. You can keep editing; nothing is applied automatically.",
+    "uncertain": {
+      "title": "We could not confirm the decision",
+      "message": "Nothing was applied to the draft. Check the status before trying again; do not retry the acceptance automatically.",
+      "consult": "Check status",
+      "consulting": "Checking…",
+      "consultedAccepted": "The server recorded the acceptance, but it was not applied to the draft. Review the confirmed content and apply it manually.",
+      "consultedPending": "The proposal is still pending a decision.",
+      "consultedRejected": "The server recorded the rejection. The draft did not change.",
+      "consultFailed": "We could not check the status. Try again later."
+    },
+    "summary": "Summary",
+    "filesTitle": "Proposed files",
+    "filesHint": "Choose a non-empty subset. Accepting does not save: it changes the local draft.",
+    "selectAll": "Select all",
+    "clearSelection": "Clear selection",
+    "kind": {
+      "create": "New",
+      "modify": "Modified",
+      "delete": "Deleted"
+    },
+    "preview": "Preview",
+    "previewOf": "View the change to {path}",
+    "previewTitle": "Change to {path}",
+    "previewHint": "Read-only comparison between your draft and the proposed content.",
+    "accept": "Accept selected",
+    "accepting": "Accepting…",
+    "reject": "Reject",
+    "rejecting": "Rejecting…",
+    "noSelection": "Select at least one file to accept.",
+    "errorTitle": "The operation could not be completed",
+    "instruction": {
+      "label": "What do you want to change?",
+      "hint": "Describe the change against the saved revision. Nothing is saved automatically.",
+      "placeholder": "For example: add null validation and a test for the empty case."
+    },
+    "generate": "Generate proposal",
+    "gate": {
+      "unavailable": "The copilot is not available in this context.",
+      "authoringDisabled": "The copilot is not enabled for this cohort.",
+      "draftDirty": "Save or discard the draft changes before generating.",
+      "conflicts": "Review the draft conflicts before generating.",
+      "preparing": "Wait for the repository and the current revision to be ready.",
+      "noRevision": "There is no saved revision to generate from yet.",
+      "forbidden": "You do not have permission to author this challenge."
+    },
+    "outcome": {
+      "accepted": "Proposal accepted. The changes are in the local draft; use Save to persist them.",
+      "rejected": "Proposal rejected. The draft did not change.",
+      "generationFailed": "Generation failed. Review the instruction and try again.",
+      "expired": "The proposal expired. Generate a new one.",
+      "stale": "The revision changed and the proposal is outdated. Generate a new one."
+    },
+    "failure": {
+      "emptySelection": "Select at least one file.",
+      "duplicatePath": "The file {path} is repeated.",
+      "unknownPath": "The file {path} does not belong to the proposal.",
+      "unsafePath": "The path {path} is not safe.",
+      "pathConflict": "The path {path} conflicts with another file.",
+      "missingFile": "The file {path} is no longer in the draft.",
+      "hashMismatch": "The file {path} changed since the proposal was generated.",
+      "invalidChange": "The operation on {path} is not valid.",
+      "unexpectedPath": "The response included a file you did not select.",
+      "mismatchedChange": "The response does not match the reviewed proposal."
+    }
+  },
   "practicalAuthoringV2": {
     "validatingSave": "Validating and saving…",
     "invalidLanguageTestPath": "Place tests in the language public or private test directory and use a .test.js or .spec.js name.",

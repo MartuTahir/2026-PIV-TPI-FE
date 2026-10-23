@@ -21993,6 +21993,90 @@
     "diagramLabel": "Diagrama {{ index }}",
     "diagramError": "No se pudo mostrar el diagrama."
   },
+  "practicalAuthoringCopilot": {
+    "activator": "Copiloto de autoría",
+    "panelTitle": "Copiloto de autoría",
+    "panelHint": "Generá una propuesta a partir de la revisión guardada. Revisá el subconjunto de archivos antes de aceptar.",
+    "phase": {
+      "idle": "Sin propuesta",
+      "starting": "Enviando",
+      "active": "Generando",
+      "ready": "Para revisar",
+      "deciding": "Decidiendo",
+      "accepted": "Aceptada",
+      "rejected": "Rechazada",
+      "failed": "Falló",
+      "expired": "Expirada",
+      "stale": "Desactualizada",
+      "uncertain": "Sin confirmar"
+    },
+    "pendingStatus": "Esperando a que el copiloto empiece a generar…",
+    "generatingStatus": "El copiloto está generando una propuesta. Podés seguir editando; no se aplica nada solo.",
+    "uncertain": {
+      "title": "No pudimos confirmar la decisión",
+      "message": "No se aplicó nada al borrador. Consultá el estado antes de volver a intentar; no reintentes la aceptación automáticamente.",
+      "consult": "Consultar estado",
+      "consulting": "Consultando…",
+      "consultedAccepted": "El servidor registró la aceptación, pero no se aplicó al borrador. Revisá el contenido confirmado y aplicalo manualmente.",
+      "consultedPending": "La propuesta sigue pendiente de decisión.",
+      "consultedRejected": "El servidor registró el rechazo. El borrador no cambió.",
+      "consultFailed": "No pudimos consultar el estado. Volvé a intentarlo más tarde."
+    },
+    "summary": "Resumen",
+    "filesTitle": "Archivos propuestos",
+    "filesHint": "Elegí un subconjunto no vacío. Aceptar no guarda: modifica el borrador local.",
+    "selectAll": "Seleccionar todos",
+    "clearSelection": "Quitar selección",
+    "kind": {
+      "create": "Nuevo",
+      "modify": "Modificado",
+      "delete": "Eliminado"
+    },
+    "preview": "Vista previa",
+    "previewOf": "Ver el cambio de {path}",
+    "previewTitle": "Cambio en {path}",
+    "previewHint": "Comparación de solo lectura entre tu borrador y el contenido propuesto.",
+    "accept": "Aceptar seleccionados",
+    "accepting": "Aceptando…",
+    "reject": "Rechazar",
+    "rejecting": "Rechazando…",
+    "noSelection": "Seleccioná al menos un archivo para aceptar.",
+    "errorTitle": "No se pudo completar la operación",
+    "instruction": {
+      "label": "Qué querés cambiar",
+      "hint": "Describí el cambio sobre la revisión guardada. No se guarda nada solo.",
+      "placeholder": "Por ejemplo: agregá validación de nulos y un test para el caso vacío."
+    },
+    "generate": "Generar propuesta",
+    "gate": {
+      "unavailable": "El copiloto no está disponible en este contexto.",
+      "authoringDisabled": "El copiloto no está habilitado para esta comisión.",
+      "draftDirty": "Guardá o descartá los cambios del borrador antes de generar.",
+      "conflicts": "Revisá los conflictos del borrador antes de generar.",
+      "preparing": "Esperá a que el repositorio y la revisión actual estén listos.",
+      "noRevision": "Todavía no hay una revisión guardada para generar.",
+      "forbidden": "No tenés permiso para autorar este desafío."
+    },
+    "outcome": {
+      "accepted": "Propuesta aceptada. Los cambios quedaron en el borrador local; usá Guardar para persistirlos.",
+      "rejected": "Propuesta rechazada. El borrador no cambió.",
+      "generationFailed": "La generación falló. Revisá la instrucción y volvé a intentar.",
+      "expired": "La propuesta expiró. Generá una nueva.",
+      "stale": "La revisión cambió y la propuesta quedó desactualizada. Generá una nueva."
+    },
+    "failure": {
+      "emptySelection": "Seleccioná al menos un archivo.",
+      "duplicatePath": "El archivo {path} está repetido.",
+      "unknownPath": "El archivo {path} no pertenece a la propuesta.",
+      "unsafePath": "La ruta {path} no es segura.",
+      "pathConflict": "La ruta {path} choca con otro archivo.",
+      "missingFile": "El archivo {path} ya no está en el borrador.",
+      "hashMismatch": "El archivo {path} cambió desde que se generó la propuesta.",
+      "invalidChange": "La operación sobre {path} no es válida.",
+      "unexpectedPath": "La respuesta incluyó un archivo que no elegiste.",
+      "mismatchedChange": "La respuesta no coincide con la propuesta revisada."
+    }
+  },
   "practicalAuthoringV2": {
     "validatingSave": "Validando y guardando…",
     "invalidLanguageTestPath": "Ubicá los tests en la carpeta pública o privada del lenguaje y usá un nombre .test.js o .spec.js.",

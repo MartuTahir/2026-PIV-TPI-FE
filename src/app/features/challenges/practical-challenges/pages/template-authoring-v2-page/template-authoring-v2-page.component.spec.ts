@@ -2272,6 +2272,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(page.isDirty()).toBe(false);
     expect(api.readTemplateBaseline).toHaveBeenCalledWith('challenge-1');
     expect(api.contentStatus.reload).toHaveBeenCalledTimes(1);
+    expect(api.challenge.reload).toHaveBeenCalledTimes(1);
   });
 
   it('persists an empty folder as a Git placeholder and creates files inside the selected folder', () => {
