@@ -118,7 +118,7 @@
                 {{ 'admin.reportExport.failedDetail' | t }}
               </small>
             } @else {
-              <small role="status" class="job-detail job-note"></small>
+              <small role="status" class="job-detail job-note">{{ jobNotice(job) }}</small>
             }
           </div>
           <div class="job-actions">

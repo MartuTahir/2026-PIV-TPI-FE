@@ -377,6 +377,31 @@ describe('ReportExportPanelComponent', () => {
     expect(host().textContent).not.toContain('worker detail: secret');
   });
 
+  it('announces trusted expiry and tracking-timeout copy without rendering worker details', async () => {
+    fixture.componentRef.setInput('jobs', [
+      job({ jobId: 'expired', status: 'EXPIRED', errorMessage: 'worker detail: private' }),
+      job({ jobId: 'timeout', status: 'PROCESSING', errorMessage: 'worker detail: sql secret' }),
+    ]);
+    fixture.componentRef.setInput('jobNotices', new Map([['timeout', 'stillRunning']]));
+    fixture.detectChanges();
+
+    const notes = Array.from(host().querySelectorAll('li.job [role="status"]'));
+    expect(notes.map(note => note.textContent?.trim())).toEqual([
+      'El enlace de descarga venció. Volvé a generar el archivo.',
+      'El export sigue en proceso. Volvé a generarlo en unos minutos.',
+    ]);
+    expect(host().textContent).not.toContain('worker detail: private');
+    expect(host().textContent).not.toContain('sql secret');
+
+    await TestBed.inject(I18nPort).setLang('en');
+    fixture.detectChanges();
+
+    expect(notes.map(note => note.textContent?.trim())).toEqual([
+      'The download link has expired. Generate the file again.',
+      'The export is still running. Generate it again in a few minutes.',
+    ]);
+  });
+
   it('names each download button with its report and course, never with the course id', () => {
     fixture.componentRef.setInput('courseNames', new Map([['CURS-2W2', 'Programación IV']]));
     fixture.componentRef.setInput('jobs', [job()]);
