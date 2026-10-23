@@ -241,6 +241,12 @@ export class PermissionsAdminPageComponent {
       name: pack ? this.packName(pack) : '',
     });
   });
+  protected readonly editPermissionsDescription = computed(() => {
+    const pack = this.visiblePacks().find(item => item.id === this.editingPackId());
+    return this.i18n.t('organization.permissions.editPermissionsDescription', {
+      name: pack ? this.packName(pack) : this.packNameInput(),
+    });
+  });
   protected readonly defaultTitle = computed(() => {
     const pack = this.defaultTarget();
     return this.i18n.t('organization.permissions.setDefaultTitle', {

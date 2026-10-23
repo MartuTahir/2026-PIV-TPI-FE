@@ -262,6 +262,19 @@ describe('PermissionsAdminPageComponent', () => {
     expect(deletePack).not.toHaveBeenCalled();
   });
 
+  it('names the edited pack in the drawer description', () => {
+    organizationPacks.value.set([factoryPack, organizationPack]);
+    fixture.detectChanges();
+    const component = fixture.componentInstance as unknown as {
+      startEdit: (pack: typeof organizationPack) => void;
+    };
+    component.startEdit(organizationPack);
+    fixture.detectChanges();
+
+    const description = root().querySelector('generic-drawer .edit-description')?.textContent;
+    expect(description).toContain('Modificá los permisos incluidos en “Observador de cursos”');
+  });
+
   it('restores the factory permissions of a customized factory pack', () => {
     organizationPacks.value.set([{ ...factoryPack, customized: true }]);
     fixture.detectChanges();

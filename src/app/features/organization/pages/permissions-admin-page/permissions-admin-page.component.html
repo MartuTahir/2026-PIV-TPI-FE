@@ -433,7 +433,7 @@
     >
       @if (editingPackId() && scope !== 'platform') {
         <p class="edit-description">
-          {{ 'organization.permissions.editPermissionsDescription' | t }}
+          {{ editPermissionsDescription() }}
         </p>
       }
       @if (!editingPackId() || scope === 'platform') {
