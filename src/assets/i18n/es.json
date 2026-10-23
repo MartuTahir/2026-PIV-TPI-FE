@@ -535,11 +535,29 @@
           "conflictSave": "La entrega no está disponible para comentar.",
           "conflictPublish": "No hay comentarios para publicar.",
           "serviceDown": "El servicio de membresías no responde. Probá de nuevo en unos instantes.",
-          "failed": "No se pudo completar la acción. Probá de nuevo."
+          "failed": "No se pudo completar la acción. Probá de nuevo.",
+          "regrade": {
+            "conflict": "No se pudo re-corregir esta revisión. Revisá la entrega y sus sugerencias antes de intentar de nuevo.",
+            "notFound": "La re-corrección no está disponible por ahora.",
+            "serviceDown": "El servicio de ejecución o la entrega guardada no están disponibles ahora. Probá de nuevo en unos minutos.",
+            "validation": "Elegí una revisión publicada para re-corregir."
+          }
         },
         "readOnlyTeacher": "Código guardado con la entrega. Pasá el cursor por una línea y usá + para comentarla (Shift+clic en otra línea para un rango).",
         "deleteTitle": "Eliminar comentario",
-        "deleteConfirm": "El comentario se borra de la revisión. No se puede deshacer."
+        "deleteConfirm": "El comentario se borra de la revisión. No se puede deshacer.",
+        "regrade": {
+          "action": "Re-corregir con sugerencias",
+          "hint": "Publicá una revisión con al menos un cambio sugerido para re-corregir la entrega con él.",
+          "pending": "Re-corrigiendo la entrega con las sugerencias…",
+          "completed": "Nota con las sugerencias: {{ quality }} / 100",
+          "verdict": {
+            "passed": "Aprobado",
+            "notPassed": "No aprobado"
+          },
+          "noCompile": "La entrega no compila con las sugerencias aplicadas.",
+          "error": "La re-corrección no pudo terminar. Probá de nuevo."
+        }
       }
     },
     "teacher": {
@@ -5327,6 +5345,10 @@
   },
   "theoretical": {
     "attempt": {
+      "monitoring": {
+        "title": "Monitoreo activo",
+        "body": "Durante el desafío se registran eventos de la pestaña y de las respuestas para su revisión. No se guarda el texto que pegás desde el portapapeles."
+      },
       "nav": {
         "label": "Preguntas del cuestionario",
         "title": "Preguntas",
@@ -6289,20 +6311,21 @@
         "title": "Sin cursos con KPIs",
         "description": "Todavía no hay cursos con métricas de satisfacción para mostrar."
       },
-      "csv": {
-        "download": "Descargar CSV",
-        "downloading": "Descargando..."
+      "export": {
+        "button": "Descargar",
+        "buttonDownloading": "Descargando…",
+        "platformName": "toda la plataforma"
       },
       "toast": {
         "downloaded": {
           "title": "Reporte descargado",
-          "body": "Se descargó el CSV del curso {{ course }}"
+          "body": "Se descargó el archivo de KPIs de {{ course }}"
         },
         "downloadFailed": {
           "title": "Error al descargar",
-          "emptyFile": "El reporte CSV está vacío.",
-          "notCsv": "No se pudo generar el reporte CSV.",
-          "requestFailed": "No se pudo descargar el reporte CSV"
+          "emptyFile": "El archivo está vacío.",
+          "notFile": "No se pudo generar el archivo.",
+          "requestFailed": "No se pudo descargar el archivo"
         },
         "saveFailed": {
           "title": "Error al guardar",
@@ -10311,6 +10334,7 @@
       "questionBank": "Banco de preguntas",
       "groups": "Grupos",
       "settings": "Configuración",
+      "aiConsumption": "IA",
       "parameters": "Parámetros"
     },
     "attempts": {
@@ -10412,6 +10436,10 @@
       "calibrationShadow": {
         "title": "Corridas shadow",
         "description": "Comparar una rúbrica candidata con la activa"
+      },
+      "aiConsumption": {
+        "title": "Consumo y presupuesto de IA",
+        "description": "Revisá el gasto del curso y administrá el presupuesto de tus alumnos."
       },
       "calibrationOverlays": {
         "title": "Rúbrica propia del desafío",
@@ -13492,6 +13520,97 @@
     },
     "tabs": {
       "ARCHIVED": "Archivados"
+    },
+    "aiConsumption": {
+      "resumeTopUp": "Hay una recarga anterior de {{ amount }} por alumno: {{ completed }} confirmados y {{ pending }} pendientes. Al continuar se reintentará solo a los pendientes; no se volverá a acreditar a quienes ya recibieron el saldo.",
+      "resumeAdd": "Continuar recarga pendiente",
+      "pendingRunChanged": "Hay una recarga pendiente. Conservá su importe y sus destinatarios para continuarla sin duplicar créditos.",
+      "discardTopUp": "Descartar recarga pendiente",
+      "discardTopUpTitle": "¿Descartar la recarga pendiente?",
+      "discardTopUpMessage": "Los alumnos ya confirmados conservan su saldo. Los pendientes no lo recibirán salvo que inicies una nueva recarga.",
+      "formerStudent": "Alumno fuera del padrón actual",
+      "formerStudentReason": "Asignación histórica: no figura en el padrón actual y no recibe nuevas asignaciones.",
+      "historicalAllocations": "Se incluyen {{ count }} asignaciones históricas de alumnos que no figuran en el padrón actual. Siguen contando en el presupuesto y se muestran solo para consulta.",
+      "idempotencyConflict": "La operación sigue en curso o su clave se utilizó con otros datos. Revisá el resultado antes de reintentar.",
+      "conflict": "La operación entró en conflicto con el estado actual. Actualizá los datos y revisá el resultado antes de reintentar.",
+      "title": "Consumo y presupuesto de IA",
+      "description": "Revisá el gasto del curso y administrá el presupuesto de tus alumnos.",
+      "overview": "Presupuesto del curso",
+      "total": "Presupuesto total (USD)",
+      "spent": "Consumido estimado (USD)",
+      "available": "Disponible para asignar (USD)",
+      "poolHint": "El disponible es el presupuesto todavía no asignado a alumnos; no equivale al saldo que aún pueden consumir. Estos importes abarcan toda la cohorte.",
+      "usage": "Consumo por funcionalidad",
+      "usageHint": "Consultá en qué se usó la IA durante el período seleccionado.",
+      "from": "Desde (UTC)",
+      "to": "Hasta (UTC)",
+      "apply": "Aplicar fechas",
+      "periodSpent": "Consumo estimado del período:",
+      "providers": "Detalle por proveedor",
+      "students": "Presupuestos de alumnos",
+      "studentsHint": "Buscá un alumno o modificá el presupuesto de todos los alumnos activos.",
+      "setAll": "Fijar monto a todos",
+      "addAll": "Sumar saldo a todos",
+      "search": "Buscar alumno por nombre",
+      "searchPlaceholder": "Ej.: Ana Pérez",
+      "sortHint": "Pulsá Asignado, Consumido o Restante para ordenar de mayor a menor; pulsá otra vez para invertir el orden.",
+      "student": "Alumno",
+      "allocated": "Asignado (USD)",
+      "consumed": "Consumido (USD)",
+      "remaining": "Restante (USD)",
+      "actions": "Acciones",
+      "editOne": "Cambiar asignación",
+      "unassigned": "Sin asignación",
+      "unknown": "No informado",
+      "emptyStudents": "No se encontraron alumnos.",
+      "emptyUsage": "No hay consumo registrado para este período.",
+      "allHint": "Las acciones para todos incluyen a los {{ count }} alumnos activos de la cohorte, aunque haya una búsqueda o estén en otra página.",
+      "singleTitle": "Cambiar asignación de {{name}}",
+      "replaceTitle": "Fijar el mismo monto a todos",
+      "addTitle": "Sumar saldo a todos",
+      "replaceHint": "Reemplaza la asignación total de cada alumno. Si tenía USD 10 y fijás USD 5, su asignación pasa a USD 5. No puede quedar por debajo de lo ya consumido.",
+      "addHint": "La recarga aumenta la asignación actual de cada alumno activo por el importe indicado. Si tenía USD 10 y sumás USD 5, pasa a USD 15. Se procesa por alumno; si alguna falla, se conservan las recargas confirmadas y podés reintentar las pendientes.",
+      "extraAmount": "Importe a sumar por alumno (USD)",
+      "newAmount": "Nueva asignación total por alumno (USD)",
+      "affected": "Alumnos afectados",
+      "poolChange": "Cambio neto en el monto asignado",
+      "cancel": "Cancelar",
+      "review": "Revisar cambios",
+      "saving": "Guardando…",
+      "save": "Confirmar cambios",
+      "confirmTitle": "¿Confirmar la modificación?",
+      "confirmSet": "Se fijará una asignación total de {{ amount }} por alumno para {{ count }} alumno(s). Reemplaza el monto anterior.",
+      "confirmAdd": "Se sumarán {{ amount }} a la asignación actual de cada uno de los {{ count }} alumnos activos.",
+      "success": "Presupuesto actualizado para {{ count }} alumno(s).",
+      "failed": "No se pudo guardar el cambio. Revisá el presupuesto disponible.",
+      "invalidAmount": "Ingresá un monto válido con hasta cuatro decimales.",
+      "positiveAmount": "El importe a sumar debe ser mayor que cero.",
+      "minimum": "El monto no puede ser menor a lo que ya consumió alguno de los alumnos.",
+      "insufficient": "El presupuesto disponible no alcanza para esta operación.",
+      "dateError": "Seleccioná fechas válidas, ordenadas y un rango de hasta 366 días.",
+      "readOnly": "Tenés permiso de consulta; las asignaciones no se pueden modificar.",
+      "denied": "No tenés permiso para consultar esta cohorte.",
+      "unavailable": "El servicio no está disponible temporalmente.",
+      "loading": "Cargando datos",
+      "domain": "Funcionalidad",
+      "calls": "Llamadas",
+      "cost": "Costo estimado (USD)",
+      "provider": "Proveedor",
+      "studentsNoun": "alumnos",
+      "pagination": "Paginación de alumnos",
+      "previous": "Página anterior",
+      "next": "Página siguiente",
+      "page": "Página",
+      "showing": "Mostrando",
+      "of": "de",
+      "loadError": "No pudimos cargar esta sección",
+      "retry": "Reintentar",
+      "inactiveReason": "Alumno inactivo: no admite asignaciones nuevas.",
+      "pageAnnouncement": "Mostrando alumnos {{ first }} a {{ last }} de {{ total }}.",
+      "requiredLegend": "Los campos con * son obligatorios.",
+      "topUpReason": "Incremento uniforme de asignación solicitado por el docente desde la cohorte.",
+      "tooMany": "La operación admite hasta 500 alumnos activos.",
+      "partial": "Recarga confirmada para {{ success }} alumno(s); {{ failed }} pendiente(s). Reintentá el mismo monto para continuar sin repetir las recargas confirmadas."
     }
   },
   "attemptLaunch": {
@@ -13851,6 +13970,7 @@
     "trueShort": "V",
     "falseShort": "F",
     "penaltyLabel": "Si responde mal, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)",
+    "penaltyShort": "Restar si responde mal",
     "unansweredZero": "Sin responder siempre vale 0.",
     "statement": "Enunciado",
     "statementPlaceholder": "Escriba aquí la consigna detallada...",
@@ -13871,6 +13991,7 @@
     "addOption": "+ Agregar Opción",
     "addOptionLower": "+ Agregar opción",
     "matchingColumns": "Columnas de emparejamiento",
+    "matchingHelp": "A la izquierda va el concepto y a la derecha la definición; pueden estar mezcladas. Debajo ponés la relación entre cada par.",
     "leftColumn": "Columna Izquierda (Conceptos)",
     "removeConcept": "Eliminar el concepto {{ n }}",
     "addConcept": "+ Agregar Concepto",
@@ -13964,22 +14085,26 @@
       "SINGLE": {
         "label": "Una correcta",
         "help": "El alumno elige una sola opción: si es la correcta suma lo que vale la pregunta; si no, 0 (o resta lo que vale, si marcás la casilla).",
-        "penalty": "Si elige una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)"
+        "penalty": "Si elige una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)",
+        "penaltyShort": "Restar si elige una incorrecta"
       },
       "WEIGHTED": {
         "label": "Pesos por opción",
         "help": "El alumno marca varias y se suman los pesos de lo que marca: las correctas suman 100 % y las incorrectas pueden descontar, sin que la pregunta baje de 0. Si escribís el peso de una correcta queda fijo y las demás se reparten el resto.",
-        "penalty": "Permitir que reste hasta lo que vale la pregunta (ej.: vale 2 puntos → hasta −2)"
+        "penalty": "Permitir que reste hasta lo que vale la pregunta (ej.: vale 2 puntos → hasta −2)",
+        "penaltyShort": "Permitir que reste"
       },
       "ALL_OR_NOTHING": {
         "label": "Todo o nada",
         "help": "Solo suma si marca exactamente todas las correctas. Ej. con 3 correctas: marca 2 bien → 0; marca las 3 → todo; marca una incorrecta → 0 (o resta lo que vale, si marcás la casilla).",
-        "penalty": "Si marca una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)"
+        "penalty": "Si marca una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)",
+        "penaltyShort": "Restar si marca una incorrecta"
       },
       "PARTIAL_WRONG_CANCELS": {
         "label": "Parcial, una incorrecta anula",
         "help": "Cada correcta marcada suma su parte. Ej. con 3 correctas: marca 2 bien → 2/3 del puntaje; marca una incorrecta → 0 (o resta lo que vale, si marcás la casilla).",
-        "penalty": "Si marca una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)"
+        "penalty": "Si marca una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)",
+        "penaltyShort": "Restar si marca una incorrecta"
       }
     },
     "clozeType": {
@@ -14801,7 +14926,6 @@
     "toast": {
       "fogBlockedBy": "🌫️ Todavía está bajo la niebla: primero completá «{{ title }}».",
       "fogPrevious": "🌫️ Todavía está bajo la niebla: completá el desafío anterior.",
-      "hitFog": "🌫️ Completa este tramo para avanzar",
       "effectsOn": "✨ Efectos activados",
       "effectsOff": "⏸️ Efectos desactivados",
       "newStretch": "🌫️ ¡Nuevo tramo despejado!",
@@ -16006,43 +16130,80 @@
     "serverValidation": "Error de validación en el servidor"
   },
   "theoryBankUi": {
+    "searchTooShort": "Escribí al menos {{ n }} letras para buscar.",
+    "duplicateNoCourse": "Abrí el banco desde un curso para duplicar la pregunta.",
+    "help": {
+      "types": {
+        "MULTIPLE_CHOICE": {
+          "step1": "El alumno elige entre varias opciones; vos marcás las correctas y elegís cómo se corrige."
+        },
+        "TRUE_FALSE": {
+          "step1": "El alumno decide si la afirmación es verdadera o falsa."
+        },
+        "MATCHING": {
+          "step1": "El alumno une cada elemento con su pareja."
+        },
+        "ORDERING": {
+          "step1": "Cargás los elementos en el orden correcto; el alumno los ve desordenados y los ordena."
+        },
+        "SHORT_ANSWER": {
+          "step1": "El alumno escribe una respuesta breve; vale cualquiera de las que cargues, sin distinguir mayúsculas."
+        },
+        "NUMERIC": {
+          "step1": "El alumno responde con un número; con tolerancia 0 solo vale el valor exacto."
+        },
+        "MISSING_WORD": {
+          "step1": "Escribís un párrafo con huecos «___» y el alumno elige la opción correcta de cada uno."
+        },
+        "OPEN_ANSWER": {
+          "step1": "El alumno responde con sus palabras y la corregís vos, en diferido."
+        },
+        "CLOZE": {
+          "step1": "Un texto con varios huecos, cada uno con su propio tipo de respuesta y sus puntos."
+        },
+        "CALCULATED": {
+          "step1": "El sistema sortea valores para las variables del enunciado y corrige con tu fórmula."
+        },
+        "CALCULATED_MULTIPLE_CHOICE": {
+          "step1": "Como la calculada, pero el alumno elige entre el resultado y opciones falsas calculadas."
+        }
+      },
+      "categories": {
+        "title": "Categorías",
+        "step1": "Las categorías agrupan tus preguntas por tema. Cada pregunta puede tener hasta 20.",
+        "step2": "Antes de escribir te mostramos las 4 que más usás. Escribí para buscar entre todas, sin importar tildes ni mayúsculas.",
+        "step3": "Si cambiás solo las categorías, la pregunta no pasa a una versión nueva."
+      }
+    },
     "title": "Banco de preguntas",
     "countOne": "{{ n }} pregunta",
     "countMany": "{{ n }} preguntas",
+    "pageStatus": "Página {{ page }} de {{ pages }}",
     "generate": "Generar con IA",
     "newQuestion": "Nueva pregunta",
     "createdNumbered": "Pregunta #{{ id }} creada",
-    "created": "Pregunta creada",
     "close": "Cerrar",
     "searchLabel": "Buscar por enunciado",
     "searchPlaceholder": "Ej.: encapsulamiento",
-    "search": "Buscar",
-    "clear": "Limpiar",
     "typeLabel": "Tipo de pregunta",
     "sortLabel": "Ordenar por",
     "searching": "Buscando tus preguntas...",
     "loadFailedTitle": "No pudimos traer el banco",
     "loadFailedBody": "El servicio de desafíos teóricos no respondió. Probá de nuevo en unos segundos.",
     "retry": "Reintentar",
-    "clearSearch": "Limpiar búsqueda",
     "refreshFailedTitle": "No pudimos actualizar las preguntas",
     "refreshFailedBody": "El servicio no respondió al filtrar. Probá de nuevo en unos segundos.",
-    "pagerLabel": "Paginación del banco",
     "allTypes": "Todos los tipos",
     "emptySearch": "Ninguna pregunta coincide con «{{ search }}»",
     "emptyType": "No tenés preguntas de tipo {{ type }}",
     "emptyBank": "Todavía no cargaste ninguna pregunta",
     "emptyTryOther": "Probá con otras palabras o con otro tipo de pregunta.",
     "emptyStart": "Cuando cargues una pregunta, va a aparecer acá con su número de versión.",
-    "createInCourse": "Las preguntas se crean desde el banco de cada curso.",
     "sort": {
       "newest": "Más nuevas primero",
       "oldest": "Más antiguas primero",
       "recentlyEdited": "Editadas más recientemente",
-      "leastRecentlyEdited": "Editadas hace más tiempo",
-      "statementAsc": "Enunciado de la A a la Z",
-      "statementDesc": "Enunciado de la Z a la A",
-      "mostVersions": "Con más versiones primero"
+      "statementAsc": "Enunciado de la A a la Z"
     },
     "table": {
       "unused": "Sin usar",
@@ -16056,22 +16217,17 @@
       "usage": "Uso",
       "lastEdit": "Última edición",
       "categories": "Categorías",
-      "actions": "Acciones"
-    },
-    "pager": {
-      "defaultLabel": "Paginación",
-      "previous": "‹ Anterior",
-      "next": "Siguiente ›",
-      "status": "Página {{ page }} de {{ total }}"
+      "actions": "Acciones",
+      "versionLatest": "v{{ number }}"
     },
     "editor": {
+      "versionSavedCategoriesFailed": "{{ saved }}, pero las categorías no se guardaron ({{ reason }}). Guardá de nuevo para reintentarlo.",
       "editTitle": "Editar pregunta",
       "newTitle": "Nueva pregunta",
       "version": "v{{ number }} de {{ total }}",
       "discard": "Dar de baja",
       "loading": "Cargando datos de la pregunta...",
-      "attention": "Atención",
-      "success": "Éxito",
+      "attention": "Revisá la pregunta",
       "typeLabel": "Tipo de pregunta",
       "cancel": "Cancelar",
       "saving": "Guardando...",
@@ -16085,8 +16241,12 @@
       "discarding": "Dando de baja...",
       "notFound": "La pregunta no existe o no es tuya.",
       "loadFailed": "No se pudo cargar la pregunta",
-      "updated": "Pregunta actualizada exitosamente. Nueva versión creada: v{{ number }}.",
-      "discardFailed": "No se pudo dar de baja la pregunta"
+      "updated": "Pregunta #{{ id }} guardada como v{{ number }}",
+      "discardFailed": "No se pudo dar de baja la pregunta",
+      "createAnother": "Crear y cargar otra",
+      "typeLocked": "El tipo de una pregunta guardada no se puede cambiar.",
+      "copyOf": "Copia de la pregunta #{{ id }}: cambiá lo que necesites antes de crearla.",
+      "copyFailed": "No pudimos cargar la pregunta a duplicar. Podés cargarla desde cero."
     },
     "impact": {
       "title": "Confirmar el recálculo",
@@ -16124,6 +16284,7 @@
       "nameHint": "Hasta {{ max }} caracteres. No se puede repetir.",
       "add": "Agregar",
       "listLabel": "Tus categorías",
+      "noun": "categorías",
       "empty": "Todavía no tenés categorías. Creá la primera para ordenar el banco.",
       "loadFailed": "No se pudieron cargar las categorías",
       "countOne": "1 pregunta",
@@ -16150,10 +16311,46 @@
       "assignFailed": "No se pudieron guardar las categorías",
       "pickerLabel": "Categorías de la pregunta",
       "pickerEmpty": "Todavía no tenés categorías. Crealas desde el botón «Categorías» del banco.",
-      "chosenOne": "1 categoría elegida de {{ max }} posibles",
-      "chosenMany": "{{ n }} categorías elegidas de {{ max }} posibles",
+      "chosenCount": "{{ n }} de {{ max }}",
+      "chosenSuffix": "categorías elegidas",
+      "moreChosen": "+{{ n }} elegidas",
+      "moreToChoose": "+{{ n }} para elegir",
+      "moreMatchesLabel": "Ver las otras {{ n }} categorías que coinciden con «{{ q }}»",
+      "matchesTitle": "Coinciden con «{{ q }}»",
+      "moreChosenLabel": "Ver las otras {{ n }} categorías elegidas",
+      "chosenTitle": "Categorías elegidas",
+      "searchLabel": "Buscar categoría",
+      "searchPlaceholder": "Buscar entre tus {{ n }} categorías…",
+      "searchClear": "Borrar búsqueda",
+      "noMatch": "Sin resultados para «{{ q }}»",
       "editorTitle": "Categorías",
       "savedNoVersion": "Se guardaron las categorías. La pregunta sigue en la versión {{ number }}."
+    },
+    "questionsNoun": "preguntas",
+    "clearSearchLabel": "Borrar la búsqueda",
+    "discarded": "Pregunta #{{ id }} dada de baja",
+    "actions": {
+      "view": "Ver",
+      "edit": "Editar",
+      "duplicate": "Duplicar",
+      "discard": "Dar de baja"
+    },
+    "preview": {
+      "title": "Pregunta #{{ id }}",
+      "studentView": "Así la ve el alumno",
+      "loading": "Cargando la pregunta...",
+      "failed": "No pudimos cargar la pregunta"
+    },
+    "view": {
+      "label": "Vista del banco",
+      "cards": "Tarjetas",
+      "cardsTitle": "Ver las preguntas como tarjetas",
+      "list": "Lista",
+      "listTitle": "Ver las preguntas en una tabla"
+    },
+    "cards": {
+      "label": "Preguntas del banco",
+      "edited": "Editada el {{ date }}"
     }
   },
   "theoryQuestion": {
@@ -16692,6 +16889,9 @@
       "resetZoom": "Restablecer",
       "previous": "Anterior",
       "next": "Siguiente"
+    },
+    "keyboard": {
+      "escape": "Esc"
     },
     "states": {
       "loading": "Cargando…",
@@ -17667,7 +17867,9 @@
         "noCards": "Agregá al menos una prueba para probar.",
         "cardErrors": "Corregí los errores de las pruebas para probar.",
         "sandboxInvalid": "Corregí los errores que marcó la validación del Sandbox para probar.",
-        "noTarget": "Falta la solución modelo del desafío."
+        "noTarget": "Falta la solución modelo del desafío.",
+        "rateLimited": "Límite de pruebas alcanzado. Podés volver a probar en {{ seconds }} s.",
+        "inProgress": "Hay una prueba en curso. Podés volver a probar en {{ seconds }} s."
       },
       "status": {
         "submitting": "Enviando la prueba…",
@@ -17970,6 +18172,41 @@
     }
   },
   "community": {
+    "attachments": {
+      "title": "Archivos adjuntos",
+      "description": "Agregá archivos de código, texto, JSON, ZIP o imágenes. Te quedan {{ remaining }} lugares.",
+      "chooseFiles": "Elegir archivos",
+      "queueLabel": "Archivos seleccionados",
+      "pickerTitle": "Adjuntar archivos",
+      "pickerDescription": "Hasta 10 archivos de 5 MB cada uno: .java, .sql, .txt, .pdf, .json, .zip, .png o .jpg.",
+      "dropzoneLabel": "Soltá los archivos acá",
+      "dropzoneHint": "o elegilos desde tu dispositivo",
+      "maxSizeHint": "Hasta {{ maxSizeMb }} MB por archivo",
+      "cancel": "Cancelar",
+      "addSelected": "Agregar seleccionados",
+      "upload": "Subir archivos",
+      "retry": "Reintentar",
+      "remove": "Quitar archivo",
+      "removeAria": "Quitar {{ filename }}",
+      "status": {
+        "invalid": "Revisá este archivo",
+        "queued": "En espera",
+        "uploading": "Subiendo",
+        "confirming": "Confirmando archivo",
+        "failed": "No se pudo subir",
+        "percent": "{{ percent }} por ciento transferido"
+      },
+      "errors": {
+        "unsupportedType": "{{ filename }}: el tipo de archivo no está permitido.",
+        "tooLarge": "{{ filename }} supera el límite de 5 MB.",
+        "tooMany": "No podés adjuntar más de 10 archivos a una publicación.",
+        "uploadFailed": "No pudimos subir {{ filename }}. Revisá tu conexión e intentá de nuevo.",
+        "forbidden": "{{ filename }}: no tenés permisos para agregar adjuntos a esta publicación.",
+        "conflict": "{{ filename }}: la publicación o comunidad no permite adjuntar archivos.",
+        "serverRejected": "{{ filename }}: el servidor rechazó el archivo."
+      },
+      "success": "Archivos adjuntos cargados."
+    },
     "moderators": {
       "status": {
         "active": "Activo",
@@ -18228,6 +18465,24 @@
         "gone": "Ya no existe"
       }
     },
+    "report": {
+      "action": "Reportar",
+      "title": "Reportar contenido",
+      "subtitle": "{{ kind }} de {{ author }}",
+      "reasonLabel": "Motivo",
+      "reasonRequired": "Elegí un motivo",
+      "descriptionLabel": "Descripción",
+      "descriptionHint": "Obligatoria si elegís «Otro».",
+      "descriptionPlaceholder": "Contanos qué pasó…",
+      "descriptionRequired": "Contanos qué pasó: es obligatorio si elegís «Otro».",
+      "submit": "Enviar",
+      "cancel": "Cancelar",
+      "success": "Gracias, lo revisaremos",
+      "duplicate": {
+        "title": "Ya reportaste este contenido",
+        "description": "Está en revisión. No hace falta reportarlo de nuevo."
+      }
+    },
     "decision": {
       "title": {
         "hide": "Ocultar contenido",
@@ -18273,6 +18528,20 @@
     },
     "errors": {
       "readOnly": "La comunidad está archivada",
+      "report": {
+        "offline": "No pudimos enviar el reporte: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
+        "session": "Tu sesión terminó antes de enviar el reporte. Iniciá sesión otra vez y volvé a reportar.",
+        "forbidden": "No podés reportar en esta cohorte porque no sos miembro activo.",
+        "notFound": "Este contenido ya no existe (lo borraron), así que no hace falta reportarlo.",
+        "conflict": "Ya reportaste este contenido",
+        "readOnly": "La comunidad está archivada y ya no recibe reportes.",
+        "invalid": "Revisá el motivo y la descripción: si elegiste «Otro», contá qué pasa en la descripción.",
+        "tooMany": "Enviaste muchos reportes seguidos. Esperá unos segundos y volvé a intentar.",
+        "unavailable": "El servicio de comunidad no está disponible en este momento y tu reporte no se envió. Probá en unos minutos.",
+        "server": "El servidor tuvo un problema al guardar tu reporte y no se envió. Probá de nuevo en un rato.",
+        "contract": "Esta versión de la app no puede enviar reportes al servidor. Recargá la página; si sigue pasando, avisá al equipo.",
+        "unexpected": "Algo inesperado impidió enviar el reporte. Recargá la página y probá de nuevo; si sigue pasando, avisá al equipo."
+      },
       "hide": {
         "offline": "No pudimos ocultar el contenido: no hay conexión con el servidor. Revisá tu internet y probá de nuevo.",
         "session": "Tu sesión terminó antes de ocultar el contenido. Iniciá sesión otra vez para seguir moderando.",
@@ -18330,6 +18599,8 @@
         "unexpected": "Algo inesperado impidió cargar los reportes. Recargá la página; si sigue pasando, avisá al equipo."
       },
       "field": {
+        "reportReason": "Elegí uno de los motivos de la lista.",
+        "description": "Contá qué pasa en la descripción: es obligatoria cuando el motivo es «Otro».",
         "moderationReason": "Escribí el motivo de la decisión (hasta 500 caracteres).",
         "moderatorReason": "Escribí el motivo de la asignación (hasta 1000 caracteres).",
         "resolutionNotes": "Escribí el motivo de la decisión (hasta 500 caracteres).",
@@ -18598,7 +18869,38 @@
         "successAnswer": "Respuesta eliminada correctamente.",
         "error": "No se pudo eliminar el contenido. Intenta de nuevo más tarde."
       },
-      "deletedContent": "Contenido eliminado"
+      "deletedContent": "Contenido eliminado",
+      "comments": {
+        "add": "Comentar",
+        "toggleAria": "Comentar. Comentarios: {{ count }}",
+        "countAria": "Comentarios: {{ count }}",
+        "listLabel": "Comentarios",
+        "deleted": "Comentario eliminado",
+        "hidden": "Comentario oculto por moderación",
+        "delete": "Eliminar comentario",
+        "composerLabel": "Tu comentario",
+        "placeholder": "Escribí un comentario...",
+        "submit": "Comentar",
+        "submitting": "Publicando...",
+        "cancel": "Cancelar",
+        "success": "Comentario publicado.",
+        "errors": {
+          "required": "Escribí un comentario antes de enviarlo.",
+          "submitFailed": "No se pudo publicar el comentario. Probá de nuevo en unos minutos.",
+          "locked": "La publicación está cerrada y no admite comentarios.",
+          "readOnly": "La comunidad está en modo solo lectura.",
+          "accessDenied": "No tenés permiso para comentar en esta cohorte.",
+          "notFound": "El contenido que querés comentar ya no está disponible.",
+          "validationFailed": "Revisá el comentario: debe tener entre 1 y 1000 caracteres."
+        },
+        "deleteConfirm": {
+          "question": "¿Eliminar este comentario?",
+          "confirm": "Eliminar",
+          "cancel": "Cancelar",
+          "deleting": "Eliminando...",
+          "success": "Comentario eliminado."
+        }
+      }
     },
     "votes": {
       "upvote": "Votar a favor",
@@ -18645,6 +18947,8 @@
       "tagsHint": "Entre 1 y 5, separadas por coma.",
       "submitQuestion": "Publicar pregunta",
       "submitResolution": "Publicar resolución",
+      "retryAttachments": "Reintentar archivos adjuntos",
+      "attachmentsPendingNotice": "La publicación ya está creada y no se puede modificar. Si reintentás, solo se subirán los archivos pendientes y no se duplicará la publicación.",
       "submitting": "Publicando...",
       "cancel": "Cancelar",
       "validationSummary": "Revisá los errores antes de continuar:",

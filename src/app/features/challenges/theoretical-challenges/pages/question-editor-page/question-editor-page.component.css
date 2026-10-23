@@ -2,15 +2,16 @@
   display: block;
 }
 
-/* Same fixed frame as the quiz composition: the whole question fits the window. */
+/* The editor fills what the window leaves below the course header: the page never scrolls. */
 .question-editor-container {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  height: calc(100vh - 7.5rem);
-  max-height: calc(100vh - 7.5rem);
+  min-height: 20rem;
   box-sizing: border-box;
-  overflow: hidden;
+
+  /* A fallback: on a low window or at 200 % zoom, what does not fit is still reachable. */
+  overflow-y: auto;
 }
 
 /* Header: a single line */
@@ -43,6 +44,7 @@
   min-height: 0;
 }
 
+/* Only the form scrolls, so the actions below are always in sight. */
 .editor-body {
   flex: 1;
   min-height: 0;
@@ -50,7 +52,7 @@
 }
 
 .editor-body > app-theory-item-form {
-  height: auto;
+  height: 100%;
 }
 
 /* Footer Actions */
@@ -62,6 +64,35 @@
   gap: 1rem;
   border-top: 2px solid var(--tpi-border);
   padding-top: 0.75rem;
+}
+
+/* Cancel on the left, the saving actions on the right. */
+.cancel-action {
+  margin-right: auto;
+}
+
+/* The error takes the focus programmatically; the callout itself shows where it is. */
+.alert-container:focus {
+  outline: none;
+}
+
+.alert-container:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.created-note {
+  margin: 0;
+  color: var(--tpi-success);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.copy-note {
+  flex: none;
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
 }
 
 /* Statement of the question being retired, inside the confirmation. */
@@ -77,14 +108,23 @@
 }
 
 .editor-categories {
-  display: grid;
-  gap: var(--space-2);
-  margin-top: var(--space-4);
   min-width: 0;
 }
 
-.editor-categories-title {
-  margin: 0;
-  font-size: var(--fs-body);
-  font-weight: 600;
+/* The type select and the help of the chosen type, side by side. */
+.type-row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.type-row > generic-select {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Centered on the select box (38 px tall), not on its label above. */
+.type-row > app-help-hint {
+  margin-bottom: var(--space-2);
 }

@@ -75,15 +75,25 @@
           }
         </div>
 
-        @if (!p.isDeleted && getPostMenuItems(p).length > 0 && !isEditingPost()) {
+        @if (!p.isDeleted && !isEditingPost()) {
           <div class="thread-header-actions">
-            <generic-dropdown
-              id="post-actions-dropdown"
-              [iconOnly]="true"
-              [label]="'community.thread.actions.postLabel' | t"
-              [items]="getPostMenuItems(p)"
-              (itemSelect)="onPostMenuSelect($event)"
-            />
+            @if (canReport(p.authorUserId)) {
+              <app-community-report-button
+                [cohortId]="cohortId()"
+                targetType="POST"
+                [targetId]="p.id"
+                [author]="p.author.displayName ?? null"
+              />
+            }
+            @if (getPostMenuItems(p).length > 0) {
+              <generic-dropdown
+                id="post-actions-dropdown"
+                [iconOnly]="true"
+                [label]="'community.thread.actions.postLabel' | t"
+                [items]="getPostMenuItems(p)"
+                (itemSelect)="onPostMenuSelect($event)"
+              />
+            }
           </div>
         }
       </header>
@@ -224,6 +234,20 @@
               (deleteRequested)="onDeleteAttachment($event)"
             />
           }
+
+          @if (canUploadAttachments()) {
+            <app-post-attachment-upload
+              [items]="attachmentUploads()"
+              [existingCount]="p.attachments.length"
+              [disabled]="isUploadingAttachments()"
+              [showUploadAction]="true"
+              [showRetryAction]="true"
+              (filesSelected)="onAttachmentFilesSelected($event)"
+              (removeRequested)="onAttachmentUploadRemoved($event)"
+              (uploadRequested)="onUploadAttachments()"
+              (retryRequested)="onRetryAttachmentUpload($event)"
+            />
+          }
         }
       </div>
 
@@ -235,6 +259,14 @@
             [disabled]="!canVote() || p.isDeleted"
             [isVoting]="isVotingPost()"
             (vote)="onVotePost($event)"
+          />
+
+          <app-comment-button
+            id="post-comment-button"
+            [count]="postCommentCount()"
+            [expanded]="commentComposerTarget() === 'post'"
+            [interactive]="canCommentPost()"
+            (toggled)="toggleCommentComposer('post')"
           />
 
           <div
@@ -255,6 +287,25 @@
           </div>
         </div>
       </footer>
+
+      @if (!p.isDeleted) {
+        <app-comment-thread
+          [comments]="p.comments ?? []"
+          [currentUserId]="currentUserId()"
+          [canDelete]="!store.isReadOnly()"
+          [composerOpen]="commentComposerTarget() === 'post'"
+          [submitting]="isCommenting()"
+          [submitError]="commentSubmitError()"
+          (submitted)="submitComment('post', $event)"
+          (cancelled)="cancelComment('post')"
+          [confirmingCommentId]="confirmingCommentId()"
+          [deleting]="isDeleting()"
+          [deleteFailure]="commentDeleteFailure()"
+          (deleteRequested)="requestDeleteComment($event)"
+          (deleteCancelled)="cancelDeleteComment()"
+          (deleteConfirmed)="confirmDeleteComment($event)"
+        />
+      }
     </article>
 
     @if (p.status === 'LOCKED') {
@@ -343,19 +394,25 @@
                       </div>
                     </div>
 
-                    @if (
-                      !answer.isDeleted &&
-                      getAnswerMenuItems(answer).length > 0 &&
-                      editingAnswerId() !== answer.id
-                    ) {
+                    @if (!answer.isDeleted && editingAnswerId() !== answer.id) {
                       <div class="answer-header-actions">
-                        <generic-dropdown
-                          [id]="'answer-actions-dropdown-' + answer.id"
-                          [iconOnly]="true"
-                          [label]="'community.thread.actions.answerLabel' | t"
-                          [items]="getAnswerMenuItems(answer)"
-                          (itemSelect)="onAnswerMenuSelect(answer, $event)"
-                        />
+                        @if (canReport(answer.authorUserId)) {
+                          <app-community-report-button
+                            [cohortId]="cohortId()"
+                            targetType="ANSWER"
+                            [targetId]="answer.id"
+                            [author]="answer.author.displayName ?? null"
+                          />
+                        }
+                        @if (getAnswerMenuItems(answer).length > 0) {
+                          <generic-dropdown
+                            [id]="'answer-actions-dropdown-' + answer.id"
+                            [iconOnly]="true"
+                            [label]="'community.thread.actions.answerLabel' | t"
+                            [items]="getAnswerMenuItems(answer)"
+                            (itemSelect)="onAnswerMenuSelect(answer, $event)"
+                          />
+                        }
                       </div>
                     }
                   </header>
@@ -451,37 +508,60 @@
                     }
                   </div>
 
-                  @if (
-                    !answer.isDeleted &&
-                    isAuthor() &&
-                    p.status !== 'LOCKED' &&
-                    !store.isReadOnly() &&
-                    editingAnswerId() !== answer.id
-                  ) {
+                  @if (!answer.isDeleted && editingAnswerId() !== answer.id) {
                     <footer class="answer-actions-bar">
-                      <div class="actions-right">
-                        <button
-                          genericButton
-                          [variant]="answer.isAccepted ? 'secondary' : 'primary'"
-                          size="sm"
-                          type="button"
-                          [disabled]="isAcceptingAnswer()"
-                          (click)="onToggleAccept(answer)"
-                        >
-                          <generic-icon
-                            [name]="answer.isAccepted ? 'close' : 'check'"
-                            [size]="14"
-                          />
-                          <span>
-                            {{
-                              answer.isAccepted
-                                ? ('community.thread.unacceptSolution' | t)
-                                : ('community.thread.acceptAsSolution' | t)
-                            }}
-                          </span>
-                        </button>
+                      <div class="actions-left">
+                        <app-comment-button
+                          [id]="'answer-comment-button-' + answer.id"
+                          [count]="answerCommentCount(answer)"
+                          [expanded]="commentComposerTarget() === answer.id"
+                          [interactive]="canCommentAnswer(answer)"
+                          (toggled)="toggleCommentComposer(answer.id)"
+                        />
                       </div>
+
+                      @if (isAuthor() && p.status !== 'LOCKED' && !store.isReadOnly()) {
+                        <div class="actions-right">
+                          <button
+                            genericButton
+                            [variant]="answer.isAccepted ? 'secondary' : 'primary'"
+                            size="sm"
+                            type="button"
+                            [disabled]="isAcceptingAnswer()"
+                            (click)="onToggleAccept(answer)"
+                          >
+                            <generic-icon
+                              [name]="answer.isAccepted ? 'close' : 'check'"
+                              [size]="14"
+                            />
+                            <span>
+                              {{
+                                answer.isAccepted
+                                  ? ('community.thread.unacceptSolution' | t)
+                                  : ('community.thread.acceptAsSolution' | t)
+                              }}
+                            </span>
+                          </button>
+                        </div>
+                      }
                     </footer>
+
+                    <app-comment-thread
+                      [comments]="answer.comments ?? []"
+                      [currentUserId]="currentUserId()"
+                      [canDelete]="!store.isReadOnly()"
+                      [composerOpen]="commentComposerTarget() === answer.id"
+                      [submitting]="isCommenting()"
+                      [submitError]="commentSubmitError()"
+                      (submitted)="submitComment(answer.id, $event)"
+                      (cancelled)="cancelComment(answer.id)"
+                      [confirmingCommentId]="confirmingCommentId()"
+                      [deleting]="isDeleting()"
+                      [deleteFailure]="commentDeleteFailure()"
+                      (deleteRequested)="requestDeleteComment($event)"
+                      (deleteCancelled)="cancelDeleteComment()"
+                      (deleteConfirmed)="confirmDeleteComment($event)"
+                    />
                   }
                 </div>
               </div>

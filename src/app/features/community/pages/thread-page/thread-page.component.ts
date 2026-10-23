@@ -35,7 +35,15 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
+  classifyAttachmentUploadError,
+  communityAttachmentContentType,
+  createAttachmentUploadItem,
+  revalidateAttachmentQueue,
+} from '../../data-access/community-attachments';
+import {
+  AttachmentUploadItem,
   PostAttachment,
+  PostComment,
   PostDetail,
   PostStatus,
   ThreadAnswer,
@@ -49,8 +57,12 @@ import {
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
+import { CommentButtonComponent } from '../../ui/comment-button/comment-button.component';
+import { CommentThreadComponent } from '../../ui/comment-thread/comment-thread.component';
 import { PostAttachmentsComponent } from '../../ui/post-attachments/post-attachments.component';
+import { PostAttachmentUploadComponent } from '../../ui/post-attachment-upload/post-attachment-upload.component';
 import { RelativeTimePipe } from '../../ui/relative-time.pipe';
+import { ReportButtonComponent } from '../../ui/report-button/report-button.component';
 import { VoteButtonsComponent } from '../../ui/vote-buttons/vote-buttons.component';
 
 /**
@@ -77,9 +89,13 @@ import { VoteButtonsComponent } from '../../ui/vote-buttons/vote-buttons.compone
     GenericSpinner,
     GenericTextarea,
     GenericTooltip,
+    CommentButtonComponent,
+    CommentThreadComponent,
     HelpHintComponent,
     PostAttachmentsComponent,
+    PostAttachmentUploadComponent,
     RelativeTimePipe,
+    ReportButtonComponent,
     VoteButtonsComponent,
   ],
   templateUrl: './thread-page.component.html',
@@ -105,6 +121,15 @@ export class ThreadPageComponent implements OnInit {
 
   /** Map of preview URLs for attachments, keeping view-state out of the domain model. */
   readonly attachmentUrls = signal<Map<string, string>>(new Map());
+
+  /** Per-file upload state for the post author, kept separate from persisted attachments. */
+  readonly attachmentUploads = signal<AttachmentUploadItem[]>([]);
+
+  /** Prevents concurrent upload batches from starting in the same thread. */
+  readonly isUploadingAttachments = signal(false);
+
+  private nextAttachmentUploadId = 0;
+  private readonly pageToastIds = new Set<string>();
 
   /** Loading state flag for initial thread load. */
   readonly isLoading = signal(true);
@@ -198,6 +223,15 @@ export class ThreadPageComponent implements OnInit {
     if (answer.isDeleted || this.store.isReadOnly()) return false;
     const isAnswerAuthor = answer.authorUserId === this.currentUserId();
     return isAnswerAuthor || this.isStaff();
+  }
+
+  /**
+   * Whether the viewer can report content by the given author: the backend refuses
+   * reports in a read-only community, and reporting your own content makes no sense.
+   */
+  canReport(authorUserId: string): boolean {
+    if (this.store.isReadOnly() || !this.store.me()) return false;
+    return authorUserId !== this.currentUserId();
   }
 
   /** Gets menu items for post ⋮ dropdown. */
@@ -381,6 +415,12 @@ export class ThreadPageComponent implements OnInit {
   /** Whether the confirm modal is open. */
   readonly isDeleteConfirmOpen = signal(false);
 
+  /** ID of the comment whose inline delete confirmation is open (one at a time). */
+  readonly confirmingCommentId = signal('');
+
+  /** Failure of the last comment delete attempt, shown in that comment. */
+  readonly commentDeleteFailure = signal<{ commentId: string; message: string } | null>(null);
+
   /** Whether deletion request is in flight. */
   readonly isDeleting = signal(false);
 
@@ -401,6 +441,52 @@ export class ThreadPageComponent implements OnInit {
     }
     return this.i18n.t('community.thread.deleteConfirm.answerMessage');
   });
+
+  /** Target whose comment composer is open: `'post'` or an answer ID. */
+  readonly commentComposerTarget = signal<string | null>(null);
+
+  /** Whether a comment is being sent. */
+  readonly isCommenting = signal(false);
+
+  /** Translation key of the last failed comment, or an empty string. */
+  readonly commentSubmitError = signal('');
+
+  /** Comments of the question that are still visible. */
+  readonly postCommentCount = computed(() => this.countVisibleComments(this.post()?.comments));
+
+  /**
+   * Whether the viewer can comment the question. Only a locked thread or a read-only community
+   * refuse comments (tpi-community CommentService): a closed or duplicated question still takes
+   * them, so this does not depend on {@link canReply}, which closing a question turns off.
+   */
+  readonly canCommentPost = computed(() => {
+    const p = this.post();
+    if (!p || p.isDeleted || p.status === 'LOCKED' || this.store.isReadOnly()) return false;
+    return this.store.me()?.permissions.canReply ?? false;
+  });
+
+  /** Comments of an answer that are still visible. */
+  answerCommentCount(answer: ThreadAnswer): number {
+    return this.countVisibleComments(answer.comments);
+  }
+
+  /** Whether the viewer can comment this answer. */
+  canCommentAnswer(answer: ThreadAnswer): boolean {
+    return !answer.isDeleted && this.canCommentPost();
+  }
+
+  /** Only the author deletes a comment, and never in a read-only community. */
+  canDeleteComment(comment: PostComment): boolean {
+    return (
+      !comment.isDeleted &&
+      !this.store.isReadOnly() &&
+      comment.authorUserId === this.currentUserId()
+    );
+  }
+
+  private countVisibleComments(comments: readonly PostComment[] | undefined): number {
+    return comments?.filter(comment => !comment.isDeleted).length ?? 0;
+  }
 
   private parseTags(tagsStr: string): string[] {
     return tagsStr
@@ -441,7 +527,7 @@ export class ThreadPageComponent implements OnInit {
     if (this.isEditingPost()) return;
 
     if (this.isAnswerEditDirty()) {
-      this.toastService.info(this.i18n.t('community.thread.edit.unsavedWarning'));
+      this.showPageToast('info', this.i18n.t('community.thread.edit.unsavedWarning'));
       return;
     }
 
@@ -516,12 +602,12 @@ export class ThreadPageComponent implements OnInit {
           this.post.set(updated);
           this.isEditingPost.set(false);
           this.isUpdatingPost.set(false);
-          this.toastService.success(this.i18n.t('community.thread.edit.successPost'));
+          this.showPageToast('success', this.i18n.t('community.thread.edit.successPost'));
           this.restorePostFocus();
         },
         error: err => {
           this.isUpdatingPost.set(false);
-          this.toastService.error(this.resolveEditError(err));
+          this.showPageToast('error', this.resolveEditError(err));
         },
       });
   }
@@ -533,7 +619,7 @@ export class ThreadPageComponent implements OnInit {
       this.isPostEditDirty() ||
       (this.isAnswerEditDirty() && this.editingAnswerId() !== answer.id)
     ) {
-      this.toastService.info(this.i18n.t('community.thread.edit.unsavedWarning'));
+      this.showPageToast('info', this.i18n.t('community.thread.edit.unsavedWarning'));
       return;
     }
 
@@ -609,12 +695,12 @@ export class ThreadPageComponent implements OnInit {
           );
           this.editingAnswerId.set(null);
           this.isUpdatingAnswer.set(false);
-          this.toastService.success(this.i18n.t('community.thread.edit.successAnswer'));
+          this.showPageToast('success', this.i18n.t('community.thread.edit.successAnswer'));
           this.restoreAnswerFocus(answerId);
         },
         error: err => {
           this.isUpdatingAnswer.set(false);
-          this.toastService.error(this.resolveEditError(err));
+          this.showPageToast('error', this.resolveEditError(err));
         },
       });
   }
@@ -627,6 +713,49 @@ export class ThreadPageComponent implements OnInit {
   requestDeleteAnswer(answer: ThreadAnswer): void {
     this.deleteTarget.set({ type: 'answer', id: answer.id });
     this.isDeleteConfirmOpen.set(true);
+  }
+
+  /** Opens the inline confirmation of a comment, closing any other one. */
+  requestDeleteComment(comment: PostComment): void {
+    if (this.isDeleting()) return;
+    this.commentDeleteFailure.set(null);
+    this.confirmingCommentId.set(comment.id);
+  }
+
+  /** Closes the inline confirmation without deleting. */
+  cancelDeleteComment(): void {
+    if (this.isDeleting()) return;
+    this.commentDeleteFailure.set(null);
+    this.confirmingCommentId.set('');
+  }
+
+  /** Deletes the confirmed comment; a failure stays inline in that comment. */
+  confirmDeleteComment(comment: PostComment): void {
+    if (this.isDeleting()) return;
+
+    const { target, next } = this.locateComment(comment.id);
+    this.isDeleting.set(true);
+    this.commentDeleteFailure.set(null);
+
+    this.communityService
+      .deleteComment(comment.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.isDeleting.set(false);
+          this.confirmingCommentId.set('');
+          this.markCommentDeleted(comment.id);
+          this.toastService.success(this.i18n.t('community.thread.comments.deleteConfirm.success'));
+          this.focusAfterCommentDeleted(comment.id, target, next);
+        },
+        error: err => {
+          this.isDeleting.set(false);
+          this.commentDeleteFailure.set({
+            commentId: comment.id,
+            message: this.resolveDeleteError(err),
+          });
+        },
+      });
   }
 
   cancelDelete(): void {
@@ -650,11 +779,14 @@ export class ThreadPageComponent implements OnInit {
             this.isDeleteConfirmOpen.set(false);
             this.deleteTarget.set(null);
             this.post.update(p => (p ? { ...p, isDeleted: true, contentMarkdown: null } : null));
-            this.toastService.success(this.i18n.t('community.thread.deleteConfirm.successPost'));
+            this.showPageToast(
+              'success',
+              this.i18n.t('community.thread.deleteConfirm.successPost'),
+            );
           },
           error: err => {
             this.isDeleting.set(false);
-            this.toastService.error(this.resolveDeleteError(err));
+            this.showPageToast('error', this.resolveDeleteError(err));
           },
         });
     } else {
@@ -671,14 +803,171 @@ export class ThreadPageComponent implements OnInit {
                 a.id === target.id ? { ...a, isDeleted: true, contentMarkdown: null } : a,
               ),
             );
-            this.toastService.success(this.i18n.t('community.thread.deleteConfirm.successAnswer'));
+            this.showPageToast(
+              'success',
+              this.i18n.t('community.thread.deleteConfirm.successAnswer'),
+            );
           },
           error: err => {
             this.isDeleting.set(false);
-            this.toastService.error(this.resolveDeleteError(err));
+            this.showPageToast('error', this.resolveDeleteError(err));
           },
         });
     }
+  }
+
+  /** Opens the comment composer of a target, or closes it when it is already open. */
+  toggleCommentComposer(target: string): void {
+    if (this.commentComposerTarget() === target) {
+      this.cancelComment(target);
+      return;
+    }
+    if (!this.canCommentTarget(target)) return;
+    this.commentSubmitError.set('');
+    this.commentComposerTarget.set(target);
+  }
+
+  /** Closes the composer of a target and gives the focus back to its comment button. */
+  cancelComment(target: string): void {
+    this.commentComposerTarget.set(null);
+    this.commentSubmitError.set('');
+    this.focusCommentButton(target);
+  }
+
+  /** Sends a comment on the question (`'post'`) or on the answer with that ID. */
+  submitComment(target: string, text: string): void {
+    if (this.isCommenting()) return;
+
+    const request$ =
+      target === 'post'
+        ? this.communityService.commentPost(this.postId(), text)
+        : this.communityService.commentAnswer(target, text);
+
+    this.isCommenting.set(true);
+    this.commentSubmitError.set('');
+
+    request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: created => {
+        this.appendComment(target, created);
+        this.isCommenting.set(false);
+        this.commentComposerTarget.set(null);
+        this.toastService.success(this.i18n.t('community.thread.comments.success'));
+        this.focusComment(created.id);
+      },
+      error: err => {
+        this.isCommenting.set(false);
+        this.commentSubmitError.set(this.resolveCommentError(err));
+      },
+    });
+  }
+
+  private canCommentTarget(target: string): boolean {
+    if (target === 'post') return this.canCommentPost();
+    const answer = this.answers().find(a => a.id === target);
+    return !!answer && this.canCommentAnswer(answer);
+  }
+
+  private appendComment(target: string, created: PostComment): void {
+    if (target === 'post') {
+      this.post.update(p => (p ? { ...p, comments: [...(p.comments ?? []), created] } : p));
+      return;
+    }
+    this.answers.update(list =>
+      list.map(a => (a.id === target ? { ...a, comments: [...(a.comments ?? []), created] } : a)),
+    );
+  }
+
+  private markCommentDeleted(commentId: string): void {
+    const mark = (comment: PostComment): PostComment =>
+      comment.id === commentId ? { ...comment, isDeleted: true, contentText: null } : comment;
+    this.post.update(p => (p ? { ...p, comments: (p.comments ?? []).map(mark) } : p));
+    this.answers.update(list =>
+      list.map(a => (a.comments ? { ...a, comments: a.comments.map(mark) } : a)),
+    );
+  }
+
+  private focusCommentButton(target: string): void {
+    const hostId = target === 'post' ? 'post-comment-button' : `answer-comment-button-${target}`;
+    afterNextRender(
+      () => {
+        const host = this.document.getElementById(hostId);
+        (host?.querySelector<HTMLElement>('button') ?? host)?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /** Finds the thread a comment belongs to and the comment that follows it there. */
+  private locateComment(commentId: string): { target: string; next: PostComment | undefined } {
+    const find = (
+      comments: readonly PostComment[] | undefined,
+      target: string,
+    ): { target: string; next: PostComment | undefined } | null => {
+      const index = (comments ?? []).findIndex(c => c.id === commentId);
+      return index < 0 ? null : { target, next: comments?.[index + 1] };
+    };
+    const inPost = find(this.post()?.comments, 'post');
+    if (inPost) return inPost;
+    for (const answer of this.answers()) {
+      const found = find(answer.comments, answer.id);
+      if (found) return found;
+    }
+    return { target: 'post', next: undefined };
+  }
+
+  /** Moves the focus to the next comment, or to the comment button, or to the removed comment. */
+  private focusAfterCommentDeleted(
+    commentId: string,
+    target: string,
+    next: PostComment | undefined,
+  ): void {
+    if (next) {
+      this.focusComment(next.id);
+      return;
+    }
+    const hostId = target === 'post' ? 'post-comment-button' : `answer-comment-button-${target}`;
+    afterNextRender(
+      () => {
+        const host = this.document.getElementById(hostId);
+        const button = host?.querySelector<HTMLElement>('button') ?? host;
+        (button ?? this.document.getElementById(`comment-${commentId}`))?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private focusComment(commentId: string): void {
+    afterNextRender(
+      () => {
+        this.document.getElementById(`comment-${commentId}`)?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /** Resolves the translation key of the message for a failed comment. */
+  private resolveCommentError(error: unknown): string {
+    if (error instanceof ApiError) {
+      const type = error.problem.type ?? '';
+      const slug = error.slug ?? type.split('/').pop() ?? '';
+      const status = error.problem.status;
+      if (slug === 'community-read-only') {
+        return 'community.thread.comments.errors.readOnly';
+      }
+      if (slug === 'conflict' || status === 409) {
+        return 'community.thread.comments.errors.locked';
+      }
+      if (slug === 'access-denied' || status === 403) {
+        return 'community.thread.comments.errors.accessDenied';
+      }
+      if (status === 404) {
+        return 'community.thread.comments.errors.notFound';
+      }
+      if (slug === 'validation' || slug === 'validation-failed' || status === 422) {
+        return 'community.thread.comments.errors.validationFailed';
+      }
+    }
+    return 'community.thread.comments.errors.submitFailed';
   }
 
   onPostMenuSelect(item: GenericMenuItem): void {
@@ -705,10 +994,31 @@ export class ThreadPageComponent implements OnInit {
     return !!p && p.authorUserId === this.currentUserId();
   });
 
+  /** Upload is restricted to the post author while both community and post accept changes. */
+  readonly canUploadAttachments = computed(() => {
+    const post = this.post();
+    return (
+      !!post &&
+      this.isAuthor() &&
+      !post.isDeleted &&
+      post.status !== 'LOCKED' &&
+      post.status !== 'HIDDEN' &&
+      !this.store.isReadOnly()
+    );
+  });
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      for (const id of this.pageToastIds) this.toastService.dismiss(id);
+      this.pageToastIds.clear();
+    });
+  }
+
   /** Whether the user can post answers to this thread. */
   readonly canReply = computed(() => {
     const p = this.post();
-    if (!p || p.status === 'LOCKED' || this.store.isReadOnly()) return false;
+    if (!p || p.status === 'LOCKED' || p.status === 'HIDDEN' || this.store.isReadOnly())
+      return false;
     return this.store.me()?.permissions.canReply ?? false;
   });
 
@@ -791,7 +1101,7 @@ export class ThreadPageComponent implements OnInit {
         },
         error: () => {
           this.isLoadingMore.set(false);
-          this.toastService.error(this.i18n.t('community.errorState.description'));
+          this.showPageToast('error', this.i18n.t('community.errorState.description'));
         },
       });
   }
@@ -836,7 +1146,7 @@ export class ThreadPageComponent implements OnInit {
         },
         error: err => {
           this.isSubmitting.set(false);
-          this.toastService.error(this.resolveAnswerError(err));
+          this.showPageToast('error', this.resolveAnswerError(err));
         },
       });
   }
@@ -861,7 +1171,7 @@ export class ThreadPageComponent implements OnInit {
         },
         error: err => {
           this.isAcceptingAnswer.set(false);
-          this.toastService.error(this.resolveAcceptError(err));
+          this.showPageToast('error', this.resolveAcceptError(err));
         },
       });
   }
@@ -902,7 +1212,7 @@ export class ThreadPageComponent implements OnInit {
         error: err => {
           this.post.update(p => (p ? { ...p, score: previousScore, myVote: previousVote } : null));
           this.isVotingPost.set(false);
-          this.toastService.error(this.resolveVoteError(err));
+          this.showPageToast('error', this.resolveVoteError(err));
         },
       });
   }
@@ -954,7 +1264,7 @@ export class ThreadPageComponent implements OnInit {
             next.delete(answerId);
             return next;
           });
-          this.toastService.error(this.resolveVoteError(err));
+          this.showPageToast('error', this.resolveVoteError(err));
         },
       });
   }
@@ -989,14 +1299,15 @@ export class ThreadPageComponent implements OnInit {
     if (error instanceof ApiError) {
       const type = error.problem.type ?? '';
       const slug = type.split('/').pop() ?? '';
+      // The backend answers a read-only community with 409, so it must be told apart from a lock first.
+      if (slug === 'community-read-only') {
+        return this.i18n.t('community.thread.errors.readOnly');
+      }
       if (slug === 'conflict' || error.problem.status === 409) {
         return this.i18n.t('community.thread.errors.locked');
       }
       if (slug === 'access-denied' || error.problem.status === 403) {
         return this.i18n.t('community.thread.errors.accessDenied');
-      }
-      if (slug === 'community-read-only') {
-        return this.i18n.t('community.thread.errors.readOnly');
       }
     }
     return this.i18n.t('community.thread.errors.submitFailed');
@@ -1032,14 +1343,15 @@ export class ThreadPageComponent implements OnInit {
       if (slug === 'validation' || slug === 'validation-failed' || error.problem.status === 422) {
         return this.i18n.t('community.thread.edit.errors.validationFailed');
       }
+      // The backend answers a read-only community with 409, so it must be told apart from a lock first.
+      if (slug === 'community-read-only') {
+        return this.i18n.t('community.thread.errors.readOnly');
+      }
       if (slug === 'conflict' || error.problem.status === 409) {
         return this.i18n.t('community.thread.errors.locked');
       }
       if (slug === 'access-denied' || error.problem.status === 403) {
         return this.i18n.t('community.thread.errors.accessDenied');
-      }
-      if (slug === 'community-read-only') {
-        return this.i18n.t('community.thread.errors.readOnly');
       }
     }
     return this.i18n.t('community.thread.edit.error');
@@ -1052,14 +1364,15 @@ export class ThreadPageComponent implements OnInit {
     if (error instanceof ApiError) {
       const type = error.problem.type ?? '';
       const slug = type.split('/').pop() ?? '';
+      // The backend answers a read-only community with 409, so it must be told apart from a lock first.
+      if (slug === 'community-read-only') {
+        return this.i18n.t('community.thread.errors.readOnly');
+      }
       if (slug === 'conflict' || error.problem.status === 409) {
         return this.i18n.t('community.thread.errors.locked');
       }
       if (slug === 'access-denied' || error.problem.status === 403) {
         return this.i18n.t('community.thread.errors.accessDenied');
-      }
-      if (slug === 'community-read-only') {
-        return this.i18n.t('community.thread.errors.readOnly');
       }
     }
     return this.i18n.t('community.thread.deleteConfirm.error');
@@ -1076,6 +1389,8 @@ export class ThreadPageComponent implements OnInit {
         return 'primary';
       case 'LOCKED':
         return 'gold';
+      case 'HIDDEN':
+        return 'danger';
       case 'DUPLICATE':
         return 'danger';
       default:
@@ -1124,7 +1439,7 @@ export class ThreadPageComponent implements OnInit {
           this.triggerBrowserDownload(res.url, filename);
         },
         error: () => {
-          this.toastService.error(this.i18n.t('community.thread.attachments.downloadError'));
+          this.showPageToast('error', this.i18n.t('community.thread.attachments.downloadError'));
         },
       });
   }
@@ -1164,11 +1479,125 @@ export class ThreadPageComponent implements OnInit {
             next.delete(attachment.id);
             return next;
           });
-          this.toastService.success(this.i18n.t('community.thread.attachments.deleteSuccess'));
+          this.showPageToast('success', this.i18n.t('community.thread.attachments.deleteSuccess'));
         },
         error: () => {
-          this.toastService.error(this.i18n.t('community.thread.attachments.deleteError'));
+          this.showPageToast('error', this.i18n.t('community.thread.attachments.deleteError'));
         },
       });
+  }
+
+  /** Adds selected files to the thread queue after checking author, lock, and read-only rules. */
+  onAttachmentFilesSelected(files: File[]): void {
+    if (!this.canUploadAttachments()) return;
+    const selected = files.map(file =>
+      createAttachmentUploadItem(file, `thread-attachment-${++this.nextAttachmentUploadId}`),
+    );
+    this.attachmentUploads.update(items =>
+      revalidateAttachmentQueue([...items, ...selected], this.post()?.attachments.length ?? 0),
+    );
+  }
+
+  /** Removes a queued file and recalculates any capacity errors for the remaining files. */
+  onAttachmentUploadRemoved(id: string): void {
+    this.attachmentUploads.update(items =>
+      revalidateAttachmentQueue(
+        items.filter(item => item.id !== id),
+        this.post()?.attachments.length ?? 0,
+      ),
+    );
+  }
+
+  /** Starts all valid queued files in order, leaving individual failures available for retry. */
+  onUploadAttachments(): void {
+    if (!this.canUploadAttachments() || this.isUploadingAttachments()) return;
+    const queued = this.attachmentUploads().filter(item => item.status === 'queued');
+    if (queued.length) this.uploadNextAttachment(queued, 0, 0);
+  }
+
+  /** Retries only the selected failed file. */
+  onRetryAttachmentUpload(id: string): void {
+    if (!this.canUploadAttachments() || this.isUploadingAttachments()) return;
+    const item = this.attachmentUploads().find(entry => entry.id === id);
+    if (item?.status !== 'failed' || item.retryable === false) return;
+    this.updateAttachmentUpload(id, { status: 'queued', errorKey: null, progress: 0 });
+    this.uploadNextAttachment([{ ...item, status: 'queued', errorKey: null, progress: 0 }], 0, 0);
+  }
+
+  /** Performs direct transfer and confirmation one file at a time to keep progress attributable. */
+  private uploadNextAttachment(
+    pending: AttachmentUploadItem[],
+    index: number,
+    completedCount: number,
+  ): void {
+    if (index === 0) this.isUploadingAttachments.set(true);
+    if (index >= pending.length) {
+      this.isUploadingAttachments.set(false);
+      if (completedCount > 0) {
+        this.showPageToast('success', this.i18n.t('community.attachments.success'));
+      }
+      return;
+    }
+
+    const item = pending[index];
+    this.updateAttachmentUpload(item.id, {
+      status: 'uploading',
+      progress: 0,
+      errorKey: null,
+    });
+    this.communityService
+      .uploadAttachment(
+        this.postId(),
+        item.file,
+        {
+          filename: item.file.name,
+          contentType: communityAttachmentContentType(item.file),
+          size: item.file.size,
+        },
+        progress =>
+          this.updateAttachmentUpload(item.id, {
+            status: progress.phase,
+            progress: progress.percent,
+            errorKey: null,
+          }),
+      )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: attachment => {
+          this.post.update(post => {
+            if (!post || post.attachments.some(existing => existing.id === attachment.id)) {
+              return post;
+            }
+            return { ...post, attachments: [...post.attachments, attachment] };
+          });
+          this.attachmentUploads.update(items => items.filter(entry => entry.id !== item.id));
+          this.loadAttachmentPreviewUrls([attachment]);
+          this.uploadNextAttachment(pending, index + 1, completedCount + 1);
+        },
+        error: (err: unknown) => {
+          const failure = classifyAttachmentUploadError(err);
+          this.updateAttachmentUpload(item.id, {
+            status: 'failed',
+            errorKey: failure.errorKey,
+            retryable: failure.retryable,
+          });
+          this.uploadNextAttachment(pending, index + 1, completedCount);
+        },
+      });
+  }
+
+  /** Applies a typed state transition to one visible upload item. */
+  private updateAttachmentUpload(
+    id: string,
+    patch: Partial<Pick<AttachmentUploadItem, 'status' | 'progress' | 'errorKey' | 'retryable'>>,
+  ): void {
+    this.attachmentUploads.update(items =>
+      items.map(item => (item.id === id ? { ...item, ...patch } : item)),
+    );
+  }
+
+  /** Tracks page-owned toasts so transient feedback is dismissed when the thread is left. */
+  private showPageToast(kind: 'success' | 'info' | 'error', message: string): void {
+    this.pageToastIds.add(this.toastService[kind](message));
   }
 }

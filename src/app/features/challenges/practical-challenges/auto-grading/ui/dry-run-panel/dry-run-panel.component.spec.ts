@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+
 import { By } from '@angular/platform-browser';
 
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -57,6 +58,7 @@ describe('DryRunPanelComponent', () => {
   function render(inputs: {
     phase?: DryRunPhase;
     disabledReason?: DryRunDisabledReason | null;
+    remainingSeconds?: number;
     result?: DryRunResult | null;
     suites?: readonly DryRunSuiteView[];
     error?: DryRunError | null;
@@ -133,11 +135,54 @@ describe('DryRunPanelComponent', () => {
     ['cardErrors', 'Corregí los errores de las pruebas'],
     ['sandboxInvalid', 'Corregí los errores que marcó la validación'],
     ['noTarget', 'Falta la solución modelo del desafío.'],
+    ['rateLimited', 'Límite de pruebas alcanzado'],
+    ['inProgress', 'Hay una prueba en curso'],
   ])('disablesTheButtonAndShowsTheReasonAsText (%s)', (reason, expected) => {
     render({ disabledReason: reason });
 
     expect(startButton().disabled).toBe(true);
     expect(host.querySelector('[data-testid="dry-run-reason"]')?.textContent).toContain(expected);
+  });
+
+  describe('HU-9.4-T3 rate limit cooldown UI', () => {
+    it('showsRateLimitedReasonWithCountdownSecondsAndLinksWithAriaDescribedby', () => {
+      render({ disabledReason: 'rateLimited', remainingSeconds: 42 });
+
+      expect(startButton().disabled).toBe(true);
+      const reason = host.querySelector('[data-testid="dry-run-reason"]');
+      expect(reason).not.toBeNull();
+      expect(reason?.textContent).toContain(
+        'Límite de pruebas alcanzado. Podés volver a probar en 42 s.',
+      );
+      expect(reason?.getAttribute('aria-live')).toBe('polite');
+      expect(startButton().getAttribute('aria-describedby')).toBe(reason?.id);
+    });
+
+    it('showsInProgressReasonWithCountdownSecondsAndLinksWithAriaDescribedby', () => {
+      render({ disabledReason: 'inProgress', remainingSeconds: 15 });
+
+      expect(startButton().disabled).toBe(true);
+      const reason = host.querySelector('[data-testid="dry-run-reason"]');
+      expect(reason).not.toBeNull();
+      expect(reason?.textContent).toContain(
+        'Hay una prueba en curso. Podés volver a probar en 15 s.',
+      );
+      expect(reason?.getAttribute('aria-live')).toBe('polite');
+      expect(startButton().getAttribute('aria-describedby')).toBe(reason?.id);
+    });
+
+    it('updatesReasonCountdownDynamicallyWhenRemainingSecondsChanges', () => {
+      render({ disabledReason: 'rateLimited', remainingSeconds: 3 });
+      expect(host.querySelector('[data-testid="dry-run-reason"]')?.textContent).toContain('3 s');
+
+      render({ disabledReason: 'rateLimited', remainingSeconds: 2 });
+      expect(host.querySelector('[data-testid="dry-run-reason"]')?.textContent).toContain('2 s');
+
+      render({ disabledReason: null, remainingSeconds: 0 });
+      expect(startButton().disabled).toBe(false);
+      expect(host.querySelector('[data-testid="dry-run-reason"]')).toBeNull();
+      expect(startButton().hasAttribute('aria-describedby')).toBe(false);
+    });
   });
 
   it('emitsStartOnlyWhenTheButtonIsEnabled', () => {

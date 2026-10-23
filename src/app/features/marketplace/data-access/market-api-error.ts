@@ -19,13 +19,17 @@ export interface MarketProblem {
   errors: MarketFieldError[];
 }
 
-/** problem+json body fields read here; `errors` is a tpi-market extension to `ProblemDetails`. */
+/**
+ * problem+json body fields read here. `errors` is read as unknown entries because the common
+ * error contract (`{ field, code, params }`) and tpi-market (`{ field, message }`, kept while the
+ * front migrates) both use that name; `fromBody` keeps only the entries with a `message`.
+ */
 interface MarketProblemBody {
   status?: number;
   type?: string;
   slug?: string;
   detail?: string;
-  errors?: MarketFieldError[];
+  errors?: readonly unknown[];
 }
 
 function fromBody(body: MarketProblemBody | null | undefined, status?: number): MarketProblem {
