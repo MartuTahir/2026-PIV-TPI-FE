@@ -10122,7 +10122,8 @@
       "aiLabel": "Uso de IA",
       "aiSwitch": "Usar IA en este curso",
       "aiBlocked": "La IA no puede activarse porque la materia no cuenta con calibración aprobada.",
-      "visibility": "Quién puede ver el curso",
+      "visibleToStudents": "Visible para los alumnos",
+      "visibleToStudentsHint": "Si lo apagás, solo lo ven los profesores.",
       "tags": "Etiquetas / Tags (separados por coma, opcional)",
       "tagsPlaceholder": "Ej. turno-noche, react, utn",
       "staffLabel": "Cuerpo Docente Asignado",
@@ -10136,6 +10137,9 @@
       "add": "+ Añadir",
       "startDate": "Fecha de inicio *",
       "endDate": "Fecha de fin *",
+      "datePlaceholder": "dd/mm/aaaa",
+      "startDateHint": "Formato dd/mm/aaaa.",
+      "endDateHint": "Se completa con 6 meses desde el inicio; podés cambiarla.",
       "modalityLabel": "Modalidad de cursada",
       "modalityPills": {
         "PRESENTIAL": "Presencial (Física)",
@@ -10179,8 +10183,8 @@
         "enrollmentNoLimit": "Sin límite",
         "ai": "Uso de IA:",
         "visibility": "Visibilidad:",
-        "public": "Pública",
-        "private": "Privada",
+        "public": "Visible para los alumnos",
+        "private": "Solo profesores",
         "tags": "Tags:",
         "color": "Color:",
         "notAvailable": "No disponible"
@@ -10217,6 +10221,7 @@
         "startRequired": "La fecha de inicio es obligatoria.",
         "endBeforeStart": "La fecha de fin debe ser posterior a la fecha de inicio.",
         "endRequired": "La fecha de fin es obligatoria.",
+        "dateFormat": "Escribí la fecha como dd/mm/aaaa, por ejemplo 15/03/2027.",
         "maxStudents": "El cupo debe ser un número entero mayor a 0.",
         "deadlineBeforeOpen": "El cierre de la inscripción no puede ser anterior a su apertura.",
         "deadlineAfterEnd": "La inscripción tiene que cerrar antes de que termine la cursada."
