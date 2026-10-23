@@ -3345,7 +3345,7 @@
         "mismatch": "El correo no coincide con el que pediste",
         "invalidCode": "El código no es válido",
         "tooManyAttempts": "Esperá unos segundos y volvé a intentar",
-        "unknown": "No pudimos completar la acción"
+        "unknown": "No pudimos procesar el pedido para tu correo secundario. Revisá tu conexión o probá más tarde."
       }
     },
     "identity": {
@@ -3640,7 +3640,7 @@
         "conflict": "Tu banner cambió en otra sesión. Recargá el perfil e intentá de nuevo.",
         "unavailable": "No pudimos guardar el banner ahora. Probá de nuevo en un rato.",
         "failed": "No pudimos subir el banner. Probá de nuevo.",
-        "removeFailed": "No pudimos quitar el banner. Probá de nuevo."
+        "removeFailed": "No pudimos quitar el banner en este momento. Probá de nuevo en unos minutos."
       },
       "removeConfirmTitle": "¿Quitar tu banner?",
       "removeConfirmText": "Se va a borrar la imagen de portada de tu perfil. Podés subir otra cuando quieras."
@@ -3697,7 +3697,7 @@
       "loading": "Cargando historial…",
       "retry": "Reintentar",
       "errorTitle": "No pudimos traer el historial",
-      "errorDescription": "Probá de nuevo en unos segundos.",
+      "errorDescription": "Puede ser un problema de conexión. Revisá tu red y probá de nuevo.",
       "empty": "Todavía no hay accesos registrados.",
       "unknownPlace": "Ubicación desconocida",
       "unknownDate": "Fecha desconocida",
@@ -3795,7 +3795,7 @@
         "github": "Ingresá un perfil de GitHub (github.com/usuario).",
         "instagram": "Ingresá un perfil de Instagram (instagram.com/usuario).",
         "invalid": "Revisá los datos: algún campo no es válido.",
-        "failed": "No pudimos guardar los cambios. Probá de nuevo."
+        "failed": "Puede ser un problema de conexión o del servicio. Revisá los campos y probá de nuevo en unos minutos."
       }
     },
     "trustedDevices": {
@@ -3840,8 +3840,8 @@
       "revokedAll": "Dispositivos revocados",
       "errors": {
         "notFound": "Ese dispositivo ya no estaba en la lista. Actualizamos los datos.",
-        "renameFailed": "No pudimos guardar el nombre. Probá de nuevo.",
-        "unknown": "No pudimos revocar el dispositivo. Probá de nuevo."
+        "renameFailed": "No pudimos guardar el nombre del dispositivo. Revisá tu conexión y probá de nuevo.",
+        "unknown": "No pudimos revocar el dispositivo. Puede que siga teniendo acceso a tu cuenta; probá de nuevo."
       }
     },
     "totp": {
@@ -3952,6 +3952,9 @@
     "aiKeys": {
       "title": "Mis keys de IA",
       "intro": "Tus keys de API personales. Solo vos las ves. Se usan únicamente en los cursos donde las actives, para lo que generás vos y para el tutor de tus alumnos."
+    },
+    "publicProfile": {
+      "hint": "Este es el perfil público: solo muestra nombre, apellido, usuario de GitHub y foto."
     }
   },
   "levelHud": {
@@ -10983,7 +10986,7 @@
       "originEmpty": "No se encontraron cursos.",
       "originItemPeriod": "{{ name }} ({{ start }} a {{ end }})",
       "newName": "Nombre del nuevo curso *",
-      "newNamePlaceholder": "Ej. PROGRAMACION-IV-{{ year }}",
+      "newNamePlaceholder": "Ej. PROGRAMACION",
       "gitOrg": "Organización de GitHub (opcional)",
       "gitOrgPlaceholder": "Ej. organizacion-{{ year }}",
       "cloneQuestion": "¿Qué querés copiar del curso origen?",
@@ -11013,7 +11016,7 @@
       "subjectEmpty": "No se encontraron materias coincidentes.",
       "createSubject": "+ Nueva materia",
       "courseName": "Nombre del curso (opcional)",
-      "courseNamePlaceholder": "Ej. PROGRAMACION-IV-{{ year }}",
+      "courseNamePlaceholder": "Ej. PROGRAMACION",
       "description": "Descripción corta (opcional)",
       "descriptionPlaceholder": "Por ejemplo: detalles de cursada, requisitos o modalidad.",
       "color": "Color",
@@ -11496,7 +11499,7 @@
       "identification": "Identificación",
       "displayName": "Nombre del curso",
       "displayNameHint": "Si lo dejás vacío se muestra el nombre de la materia{{ suffix }}.",
-      "displayNamePlaceholder": "Ej. PROGRAMACION-IV-2026",
+      "displayNamePlaceholder": "Ej. PROGRAMACION",
       "displayNameCount": "{{ used }} de {{ max }} caracteres",
       "visibility": "Quién puede ver el curso",
       "shortDescription": "Descripción corta",
@@ -11700,7 +11703,7 @@
       "sectionActions": "Acciones de la sección {{ title }}",
       "menu": {
         "view": "Ver",
-        "settings": "⚙ Configuración",
+        "settings": "Configuración",
         "unitRules": "Reglas de la unidad",
         "hide": "Ocultar",
         "show": "Mostrar",
@@ -11895,6 +11898,9 @@
       "saveErrorTitle": "No se pudo guardar la sección",
       "identification": "Identificación",
       "identificationHint": "Información principal que se muestra en el contenido del curso.",
+      "summary": "Resumen",
+      "summaryHelp": "Texto breve que se muestra en el encabezado de la sección.",
+      "content": "Contenido",
       "descriptionHelp": "Podés aplicar formato, crear listas y tablas, e insertar enlaces y bloques de código.",
       "presentation": "Presentación",
       "presentationHint": "Aspecto y comportamiento del bloque dentro del curso.",
@@ -19457,6 +19463,8 @@
         "GITHUB_ACTIONS": "GitHub Actions"
       },
       "locked": "Ya hay entregas de alumnos: el destino no se puede cambiar.",
+      "lockedLabel": "Destino bloqueado",
+      "errorTitle": "No se pudo asignar el destino",
       "saveFailed": "No se pudo guardar el destino. Probá de nuevo.",
       "unavailable": "El destino elegido ya no está disponible. Elegí otro y probá de nuevo."
     }
@@ -19580,7 +19588,7 @@
     "panel": "Mini perfil de {{ name }}",
     "viewProfile": "Ver perfil",
     "loading": "Cargando el perfil",
-    "missing": "Esta persona ya no está disponible.",
+    "missing": "No encontramos este perfil. Puede que la cuenta ya no esté disponible.",
     "error": "No pudimos cargar el perfil.",
     "retry": "Reintentar",
     "localTime": "ahora son las {{ time }}",

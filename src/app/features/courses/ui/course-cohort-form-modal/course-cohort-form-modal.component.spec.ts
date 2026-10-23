@@ -133,14 +133,14 @@ describe('CourseCohortFormModalComponent', () => {
     ]);
   });
 
-  it('shows the year of the start date in the name placeholder example', () => {
+  it('shows the year of the start date only in the git organization example', () => {
     component.startDate.set('2028-03-01');
     fixture.detectChanges();
 
     const placeholders = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll('[placeholder]'),
     ).map(input => input.getAttribute('placeholder'));
-    expect(placeholders).toContain('Ej. PROGRAMACION-IV-2028');
+    expect(placeholders).toContain('Ej. PROGRAMACION');
     expect(placeholders).toContain('Ej. organizacion-2028');
   });
 
@@ -150,7 +150,7 @@ describe('CourseCohortFormModalComponent', () => {
     fixture.detectChanges();
 
     const nameInput = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
-      'input[placeholder="Ej. PROGRAMACION-IV-2028"]',
+      'input[placeholder="Ej. PROGRAMACION"]',
     );
     const count = nameInput?.closest('generic-input')?.nextElementSibling?.querySelector('.count');
     expect(nameInput?.maxLength).toBe(100);

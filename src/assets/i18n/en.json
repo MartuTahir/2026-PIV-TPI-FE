@@ -3345,7 +3345,7 @@
         "mismatch": "The email does not match the one you requested",
         "invalidCode": "The code is not valid",
         "tooManyAttempts": "Wait a few seconds and try again",
-        "unknown": "We couldn't complete the action"
+        "unknown": "We couldn't process the request for your backup email. Check your connection or try again later."
       }
     },
     "identity": {
@@ -3640,7 +3640,7 @@
         "conflict": "Your banner changed in another session. Reload the profile and try again.",
         "unavailable": "We could not save the banner right now. Try again later.",
         "failed": "We could not upload the banner. Try again.",
-        "removeFailed": "We could not remove the banner. Try again."
+        "removeFailed": "We couldn't remove the banner right now. Try again in a few minutes."
       },
       "removeConfirmTitle": "Remove your banner?",
       "removeConfirmText": "Your profile cover image will be deleted. You can upload another one whenever you want."
@@ -3697,7 +3697,7 @@
       "loading": "Loading history…",
       "retry": "Try again",
       "errorTitle": "We couldn't load the history",
-      "errorDescription": "Try again in a few seconds.",
+      "errorDescription": "It may be a connection problem. Check your network and try again.",
       "empty": "No sign-ins recorded yet.",
       "unknownPlace": "Unknown location",
       "unknownDate": "Unknown date",
@@ -3795,7 +3795,7 @@
         "github": "Enter a GitHub profile (github.com/username).",
         "instagram": "Enter an Instagram profile (instagram.com/username).",
         "invalid": "Check the data: a field is not valid.",
-        "failed": "We could not save the changes. Try again."
+        "failed": "It may be a connection or service problem. Check the fields and try again in a few minutes."
       }
     },
     "trustedDevices": {
@@ -3840,8 +3840,8 @@
       "revokedAll": "Devices revoked",
       "errors": {
         "notFound": "That device was no longer in the list. We refreshed the data.",
-        "renameFailed": "We couldn't save the name. Try again.",
-        "unknown": "We couldn't revoke the device. Try again."
+        "renameFailed": "We couldn't save the device name. Check your connection and try again.",
+        "unknown": "We couldn't revoke the device. It may still have access to your account; try again."
       }
     },
     "totp": {
@@ -3952,6 +3952,9 @@
     "aiKeys": {
       "title": "My AI keys",
       "intro": "Your personal API keys. Only you see them. They are used only in the courses where you turn them on, for what you generate and for your students’ tutor."
+    },
+    "publicProfile": {
+      "hint": "This is the public profile: it only shows name, last name, GitHub username and photo."
     }
   },
   "levelHud": {
@@ -10983,7 +10986,7 @@
       "originEmpty": "No courses found.",
       "originItemPeriod": "{{ name }} ({{ start }} to {{ end }})",
       "newName": "Name of the new course *",
-      "newNamePlaceholder": "E.g. PROGRAMACION-IV-{{ year }}",
+      "newNamePlaceholder": "E.g. PROGRAMACION",
       "gitOrg": "GitHub organization (optional)",
       "gitOrgPlaceholder": "E.g. organization-{{ year }}",
       "cloneQuestion": "What do you want to copy from the source course?",
@@ -11013,7 +11016,7 @@
       "subjectEmpty": "No matching subjects found.",
       "createSubject": "+ New subject",
       "courseName": "Course name (optional)",
-      "courseNamePlaceholder": "E.g. PROGRAMACION-IV-{{ year }}",
+      "courseNamePlaceholder": "E.g. PROGRAMACION",
       "description": "Short description (optional)",
       "descriptionPlaceholder": "For example: course details, requirements or modality.",
       "color": "Color",
@@ -11496,7 +11499,7 @@
       "identification": "Identification",
       "displayName": "Course name",
       "displayNameHint": "If you leave it empty, the subject name is shown{{ suffix }}.",
-      "displayNamePlaceholder": "E.g. PROGRAMACION-IV-2026",
+      "displayNamePlaceholder": "E.g. PROGRAMACION",
       "displayNameCount": "{{ used }} of {{ max }} characters",
       "visibility": "Who can see the course",
       "shortDescription": "Short description",
@@ -11700,7 +11703,7 @@
       "sectionActions": "Actions for section {{ title }}",
       "menu": {
         "view": "View",
-        "settings": "⚙ Settings",
+        "settings": "Settings",
         "unitRules": "Unit rules",
         "hide": "Hide",
         "show": "Show",
@@ -11895,6 +11898,9 @@
       "saveErrorTitle": "Couldn't save the section",
       "identification": "Identification",
       "identificationHint": "Main information shown in the course content.",
+      "summary": "Summary",
+      "summaryHelp": "Short text shown in the section header.",
+      "content": "Content",
       "descriptionHelp": "You can format text, create lists and tables, and insert links and code blocks.",
       "presentation": "Presentation",
       "presentationHint": "Look and behavior of the block inside the course.",
@@ -19457,6 +19463,8 @@
         "GITHUB_ACTIONS": "GitHub Actions"
       },
       "locked": "There are already student submissions: the target cannot change.",
+      "lockedLabel": "Target locked",
+      "errorTitle": "The target could not be assigned",
       "saveFailed": "The target could not be saved. Try again.",
       "unavailable": "The chosen target is no longer available. Pick another one and try again."
     }
@@ -19580,7 +19588,7 @@
     "panel": "Mini profile of {{ name }}",
     "viewProfile": "View profile",
     "loading": "Loading the profile",
-    "missing": "This person is no longer available.",
+    "missing": "We couldn't find this profile. The account may no longer be available.",
     "error": "We could not load the profile.",
     "retry": "Try again",
     "localTime": "it is {{ time }} there",
