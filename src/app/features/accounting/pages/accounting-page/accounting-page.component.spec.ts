@@ -114,6 +114,8 @@ interface Opened {
   lives: HttpResourceRef<LivesPage | undefined>;
   /** The equipment saves the page sent. */
   equip: ReturnType<typeof vi.fn<(courseId: string, ids: string[]) => unknown>>;
+  /** How many times a page asked for the course accounting: once per page instance. */
+  accountingAsks: () => number;
 }
 
 async function open(url: string, options: Options = {}): Promise<Opened> {
@@ -123,7 +125,9 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
   const enrollments = stubResource<BackendCourseEnrollment[]>([], options.enrollments);
   const loaded = !options.accounting?.loading && !options.accounting?.error;
   let accounting = {} as CourseAccountingRef;
+  let accountingAsks = 0;
   const courseAccounting = (courseId: () => string | undefined): CourseAccountingRef => {
+    accountingAsks++;
     accounting = {
       value: computed(() => (loaded ? courses.find(c => c.courseId === courseId()) : undefined)),
       isLoading: signal(options.accounting?.loading ?? false),
@@ -183,6 +187,7 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
     coins,
     lives,
     equip,
+    accountingAsks: () => accountingAsks,
   };
 }
 
@@ -262,6 +267,20 @@ describe('AccountingPageComponent', () => {
       expect(url).toContain('/accounting/inventory');
       expect(url).toContain(`course=${second.courseId}`);
       expect(crumb(host)).toContain(second.courseName);
+    });
+
+    it('keeps the page and what it loaded when the student switches tabs', async () => {
+      const { harness, accountingAsks, coins } = await open(
+        `/accounting?course=${second.courseId}`,
+      );
+      const page = harness.routeDebugElement?.componentInstance as AccountingPageComponent;
+
+      await harness.navigateByUrl(`/accounting/inventory?course=${second.courseId}`);
+      await harness.navigateByUrl(`/accounting?course=${second.courseId}`);
+
+      expect(harness.routeDebugElement?.componentInstance).toBe(page);
+      expect(accountingAsks()).toBe(1);
+      expect(coins.reload).not.toHaveBeenCalled();
     });
 
     it('opens the market of the picked course from the inventory panel', async () => {

@@ -136,10 +136,13 @@ export class AccountingPageComponent {
   /** Enrollments of the student in Course: the list of courses the page offers. */
   protected readonly enrollments = this.data.enrollments;
 
-  /** Section of the route: the wallet, the full list of movements or the inventory. */
+  /**
+   * Section of the route: the wallet, the full list of movements or the inventory. One route
+   * matches all three (`accountingViewMatcher`), so switching tabs keeps this page and its data.
+   */
   protected readonly view = toSignal(
-    this.route.data.pipe(
-      map((data): AccountingView => (data['view'] as AccountingView | undefined) ?? 'wallet'),
+    this.route.paramMap.pipe(
+      map((params): AccountingView => (params.get('view') as AccountingView | null) ?? 'wallet'),
     ),
     { initialValue: 'wallet' },
   );
