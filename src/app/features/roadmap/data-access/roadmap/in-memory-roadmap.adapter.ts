@@ -25,6 +25,7 @@ import {
   SectionReadingProgress,
   StudentLevel,
   sortOrderOf,
+  withSubsections,
 } from './roadmap.models';
 import { levelFromCurve } from '../mocks/level-curve';
 import {
@@ -877,8 +878,9 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     return roadmap;
   }
 
+  /** A unit or one of its subsections (HU-58), like the backend's /sections/{id} routes. */
   private section(roadmap: Roadmap, sectionId: string): Section | undefined {
-    return roadmap.sections.find(u => u.id === sectionId);
+    return withSubsections(roadmap.sections).find(u => u.id === sectionId);
   }
 
   /**

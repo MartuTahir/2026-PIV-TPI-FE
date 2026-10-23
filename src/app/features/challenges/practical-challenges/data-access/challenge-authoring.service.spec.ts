@@ -10,6 +10,7 @@ import { ApiError, ProblemDetails } from '../../../../core/models/problem-detail
 import {
   ChallengeAuthoringService,
   ChallengeAuthoringWriteError,
+  bugFixBaselineEndpoint,
   challengeListEndpoint,
   contentStatusEndpoint,
   provisioningRetryEndpoint,
@@ -23,7 +24,7 @@ import { WriteHttpResponseError } from './write-http-error';
 describe('ChallengeAuthoringService', () => {
   interface HttpResourceStub {
     hasValue: () => boolean;
-    value: () => undefined;
+    value: () => unknown;
     isLoading: () => boolean;
     error: () => undefined;
     reload: () => void;
@@ -41,6 +42,7 @@ describe('ChallengeAuthoringService', () => {
   let templateHeaders: HttpHeaders | undefined;
   let getResult$: Observable<unknown>;
   let lastGet: CapturedRequest | undefined;
+  let challengeType: string = ChallengeType.AlgorithmsWithAutomaticTests;
   let postResult$: Observable<unknown>;
   let patchResult$: Observable<unknown>;
   let lastPost: CapturedRequest | undefined;
@@ -53,7 +55,7 @@ describe('ChallengeAuthoringService', () => {
       resourceCallbacks.push(urlOrRequestFn);
       return {
         hasValue: (): boolean => challengePresent,
-        value: (): undefined => undefined,
+        value: (): unknown => (challengePresent ? { type: challengeType } : undefined),
         isLoading: (): boolean => false,
         error: (): undefined => undefined,
         reload: (): void => undefined,
@@ -80,6 +82,7 @@ describe('ChallengeAuthoringService', () => {
     templateHeaders = undefined;
     getResult$ = of(undefined);
     lastGet = undefined;
+    challengeType = ChallengeType.AlgorithmsWithAutomaticTests;
     postResult$ = of(undefined);
     patchResult$ = of(undefined);
     lastPost = undefined;
@@ -223,6 +226,102 @@ describe('ChallengeAuthoringService', () => {
       );
 
       expect(service.provisioningHint()).toBeUndefined();
+    });
+  });
+
+  describe('run of the tests against the original code', () => {
+    it('builds its endpoint', () => {
+      expect(bugFixBaselineEndpoint('challenge-1')).toBe(
+        '/practical-challenge/challenges/challenge-1/bug-fix-baseline',
+      );
+    });
+
+    it('is read only for a bug-fixing challenge, without the error toast of a 404', () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      challengePresent = true;
+
+      expect(resourceCallbacks[3]()).toBeUndefined();
+
+      challengeType = ChallengeType.BugFixing;
+      const request = resourceCallbacks[3]();
+      if (!request || typeof request === 'string') {
+        throw new Error('Expected a run request with an HTTP context');
+      }
+      expect(request.url).toBe('/practical-challenge/challenges/challenge-1/bug-fix-baseline');
+      expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
+    it('retries the saved validation through the runs endpoint', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      postResult$ = of({ baselineId: 'baseline-retry', status: 'PENDING' });
+      const result = await firstValueFrom(service.retryStoredBugFixBaseline());
+      expect(lastPost?.path).toBe(
+        '/practical-challenge/challenges/challenge-1/bug-fix-baseline/runs',
+      );
+      expect(lastPost?.body).toEqual({});
+      expect(result.status).toBe('PENDING');
+    });
+
+    it('posts a new run of the selected challenge', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      postResult$ = of({ previewId: 'preview-2', status: 'PENDING' });
+
+      const run = await firstValueFrom(
+        service.rerunBugFixBaseline([{ path: 'Main.java', content: 'class Main {}' }]),
+      );
+
+      expect(lastPost?.path).toBe(
+        '/practical-challenge/challenges/challenge-1/bug-fix-baseline/previews',
+      );
+      expect(lastPost?.body).toEqual({ files: [{ path: 'Main.java', content: 'class Main {}' }] });
+      expect(run.status).toBe('PENDING');
+      const previewRequest = resourceCallbacks.at(-1)?.();
+      expect(
+        previewRequest && typeof previewRequest !== 'string' ? previewRequest.url : previewRequest,
+      ).toContain('/previews/preview-2');
+    });
+
+    it('fails the preview resource when its result request fails', () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      postResult$ = of({ previewId: 'preview-3', status: 'PENDING' });
+      service.rerunBugFixBaseline([]).subscribe();
+
+      const request = resourceCallbacks.at(-1)?.();
+      expect(request && typeof request !== 'string' ? request.url : request).toContain(
+        '/bug-fix-baseline/previews/preview-3',
+      );
+    });
+
+    it('forgets the draft preview when another challenge is selected', () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      postResult$ = of({ previewId: 'preview-4', status: 'PENDING' });
+      service.rerunBugFixBaseline([]).subscribe();
+      const previewUrl = (): unknown => {
+        const request = resourceCallbacks.at(-1)?.();
+        return request && typeof request !== 'string' ? request.url : request;
+      };
+      expect(previewUrl()).toContain('/previews/preview-4');
+
+      service.select('challenge-1');
+      expect(previewUrl()).toContain('/previews/preview-4');
+
+      service.select('challenge-2');
+      expect(previewUrl()).toBeUndefined();
+    });
+
+    it('rejects a new run when no challenge has been selected', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+
+      const error = await firstValueFrom(service.rerunBugFixBaseline([])).catch(
+        (caught: unknown) => caught,
+      );
+
+      expect((error as Error).message).toContain('No challenge selected');
     });
   });
 

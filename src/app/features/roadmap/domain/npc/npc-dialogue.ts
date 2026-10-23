@@ -161,6 +161,15 @@ export interface NpcChallengeContext {
   challengeTitle: string;
   challenge: NpcChallengeKind;
   passed: boolean;
+  /** False for the local practice towers that do not reference a real challenge. */
+  hasRealChallenge: boolean;
+  /** A practical challenge attempt is waiting for teacher correction. */
+  pendingCorrection?: boolean;
+  /** Latest counted attempt state from the Motor, when the challenge is real. */
+  attemptState?: string | null;
+  attemptVerdict?: string | null;
+  attemptsLeft?: number | null;
+  countedAttemptId?: string | null;
   /** Annexes of this challenge's stretch: they unlock it. */
   annexes: NpcAnnex[];
   unit: NpcUnitProgress;
@@ -169,7 +178,8 @@ export interface NpcChallengeContext {
 }
 
 /** What picking an option does: continue, go to the challenge, leave, or open an annex. */
-export type NpcAction = 'next' | 'go' | 'bye' | `annex:${string}`;
+export type NpcAction =
+  'next' | 'go' | 'bye' | 'attempts' | 'feedback' | 'review' | `annex:${string}`;
 
 export interface NpcLine {
   text: string;
@@ -258,9 +268,34 @@ function challengeStep(i18n: I18nPort, ctx: NpcChallengeContext): NpcLine {
       options: [...unread.map(a => annexOption(a)), { id: 'bye', label: t(i18n, 'later') }],
     };
   }
+  if (ctx.hasRealChallenge && ctx.attemptState === 'COUNTED' && ctx.attemptVerdict === 'FAILED') {
+    const noAttempts = ctx.attemptsLeft === 0;
+    return {
+      text: t(i18n, noAttempts ? 'quizFailedNoAttempts' : 'quizFailed', { title }),
+      options: [
+        ...(noAttempts ? [] : [{ id: 'go' as const, label: t(i18n, 'toQuiz') }]),
+        { id: 'attempts', label: t(i18n, 'viewAttempts') },
+        bye(i18n),
+      ],
+    };
+  }
+  if (ctx.hasRealChallenge && ctx.pendingCorrection) {
+    return {
+      text: t(i18n, 'towerPendingCorrection', { title }),
+      options: [{ id: 'attempts', label: t(i18n, 'viewAttempts') }, bye(i18n)],
+    };
+  }
   if (ctx.challenge === 'practical') {
     return ctx.passed
-      ? { text: t(i18n, 'towerPassed', { title }), options: [bye(i18n)] }
+      ? {
+          text: t(i18n, 'towerPassed', { title }),
+          options: [
+            ...(ctx.hasRealChallenge
+              ? [{ id: 'feedback' as const, label: t(i18n, 'viewFeedback') }]
+              : []),
+            bye(i18n),
+          ],
+        }
       : {
           text: t(i18n, 'towerOpen', { title }),
           options: [{ id: 'bye', label: t(i18n, 'toTower') }],
@@ -269,7 +304,16 @@ function challengeStep(i18n: I18nPort, ctx: NpcChallengeContext): NpcLine {
   return ctx.passed
     ? {
         text: t(i18n, 'quizPassed'),
-        options: [{ id: 'go', label: t(i18n, 'retry') }, bye(i18n)],
+        options: [
+          ...(ctx.hasRealChallenge && ctx.countedAttemptId
+            ? [{ id: 'review' as const, label: t(i18n, 'viewReview') }]
+            : []),
+          ...(ctx.hasRealChallenge
+            ? [{ id: 'attempts' as const, label: t(i18n, 'viewAttempts') }]
+            : []),
+          ...(ctx.attemptsLeft === 0 ? [] : [{ id: 'go' as const, label: t(i18n, 'retry') }]),
+          bye(i18n),
+        ],
       }
     : {
         text: t(i18n, 'quizOpen', { title }),

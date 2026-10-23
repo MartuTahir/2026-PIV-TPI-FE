@@ -1,0 +1,132 @@
+import * as THREE from 'three';
+import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AssetCacheService } from './asset-cache.service';
+
+describe('AssetCacheService', () => {
+  let previousThreeCacheEnabled: boolean;
+
+  beforeEach(() => {
+    previousThreeCacheEnabled = THREE.Cache.enabled;
+    THREE.Cache.enabled = false;
+    THREE.Cache.clear();
+  });
+
+  afterEach(() => {
+    THREE.Cache.enabled = previousThreeCacheEnabled;
+    THREE.Cache.clear();
+    vi.restoreAllMocks();
+  });
+
+  it('shares one GLTF request between model and animation loads', async () => {
+    const gltf: GLTF = {
+      scene: new THREE.Group(),
+      scenes: [],
+      animations: [new THREE.AnimationClip('idle', 1, [])],
+      cameras: [],
+      asset: { version: '2.0' },
+      parser: {} as GLTF['parser'],
+      userData: {},
+    };
+    const loadAsync = vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue(gltf);
+    const assets = new AssetCacheService();
+
+    const [model, clips] = await Promise.all([
+      assets.load('/assets/roadmap/world/characters/keeper.glb'),
+      assets.loadClips('/assets/roadmap/world/characters/keeper.glb'),
+    ]);
+
+    expect(model).not.toBe(gltf.scene);
+    expect(clips).toBe(gltf.animations);
+    expect(loadAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('enables the shared Three.js cache before loading glTF dependencies', async () => {
+    const gltf: GLTF = {
+      scene: new THREE.Group(),
+      scenes: [],
+      animations: [],
+      cameras: [],
+      asset: { version: '2.0' },
+      parser: {} as GLTF['parser'],
+      userData: {},
+    };
+    vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue(gltf);
+    const assets = new AssetCacheService();
+
+    await assets.load(
+      '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/japan/WoodenBox_Stack.gltf',
+    );
+
+    expect(THREE.Cache.enabled).toBe(true);
+  });
+
+  it('reuses model requests after a world disposes and reopens the cache', async () => {
+    const gltf: GLTF = {
+      scene: new THREE.Group(),
+      scenes: [],
+      animations: [],
+      cameras: [],
+      asset: { version: '2.0' },
+      parser: {} as GLTF['parser'],
+      userData: {},
+    };
+    const loadAsync = vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue(gltf);
+    const assets = new AssetCacheService();
+    const url = '/assets/roadmap/world/characters/keeper.glb';
+
+    await assets.load(url);
+    assets.dispose();
+    await assets.load(url);
+    await assets.load(url);
+
+    expect(loadAsync).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps a reopened session isolated from a glTF request that resolves after dispose', async () => {
+    let resolveOld!: (gltf: GLTF) => void;
+    let resolveCurrent!: (gltf: GLTF) => void;
+    const oldLoad = new Promise<GLTF>(resolve => {
+      resolveOld = resolve;
+    });
+    const currentLoad = new Promise<GLTF>(resolve => {
+      resolveCurrent = resolve;
+    });
+    const loadAsync = vi
+      .spyOn(GLTFLoader.prototype, 'loadAsync')
+      .mockReturnValueOnce(oldLoad)
+      .mockReturnValueOnce(currentLoad);
+    const assets = new AssetCacheService();
+    const url = '/assets/roadmap/world/characters/keeper.glb';
+
+    const oldModel = assets.load(url);
+    assets.dispose();
+    const currentModel = assets.load(url);
+
+    const staleGltf = createGltf('stale');
+    resolveOld(staleGltf);
+    await oldModel;
+
+    const secondCurrentModel = assets.load(url);
+    resolveCurrent(createGltf('current'));
+
+    const models = await Promise.all([currentModel, secondCurrentModel]);
+
+    expect(loadAsync).toHaveBeenCalledTimes(2);
+    expect(models.map(model => model.name)).toEqual(['current', 'current']);
+  });
+});
+
+function createGltf(sceneName: string): GLTF {
+  const scene = new THREE.Group();
+  scene.name = sceneName;
+  return {
+    scene,
+    scenes: [scene],
+    animations: [],
+    cameras: [],
+    asset: { version: '2.0' },
+    parser: {} as GLTF['parser'],
+    userData: {},
+  };
+}

@@ -50,13 +50,7 @@ const EMPTY_COLORS: Record<number, string> = {
       }
     </span>
   `,
-  styles: `
-    .lives {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--space-1);
-    }
-  `,
+  styleUrl: './lives.component.css',
 })
 export class LivesComponent {
   private readonly i18n = inject(I18nPort);

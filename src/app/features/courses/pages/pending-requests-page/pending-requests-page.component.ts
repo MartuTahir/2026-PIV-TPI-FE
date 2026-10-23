@@ -91,7 +91,7 @@ function backendErrorMessage(error: unknown, fallback: string): string {
           <p>{{ 'courses.enrollments.loadErrorBody' | t }}</p>
           <div class="retry-action">
             <generic-button variant="ghost" size="sm" (click)="reload()">
-              {{ 'courses.common.retry' | t }}
+              {{ 'common.actions.retry' | t }}
             </generic-button>
           </div>
         </generic-callout>
@@ -127,7 +127,6 @@ function backendErrorMessage(error: unknown, fallback: string): string {
                           : {
                               date:
                                 (request.createdAt | date: 'short' : undefined : locale()) ?? '',
-                              id: request.studentId,
                             }
                     }}
                   </span>

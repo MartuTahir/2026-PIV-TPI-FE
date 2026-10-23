@@ -16,6 +16,7 @@ import {
 } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { I18nPort } from '../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { ApiResponse } from '../../../core/models';
 import {
@@ -54,6 +55,7 @@ const ROSTER_PAGE_SIZE = 100;
 @Injectable({ providedIn: 'root' })
 export class CohortGradesService {
   private readonly http = inject(HttpGenericService);
+  private readonly i18n = inject(I18nPort);
   private readonly quiet = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
 
   /** Gradebook of the cohort; reloads when the context changes. */
@@ -102,7 +104,15 @@ export class CohortGradesService {
     }).pipe(
       switchMap(({ columns, students }) =>
         this.matrix(context.cohortId, columns).pipe(
-          map(matrix => ({ columns: gradedColumns(columns, matrix), students, matrix })),
+          map(matrix => ({
+            columns: gradedColumns(
+              columns,
+              matrix,
+              this.i18n.t('courses.grades.table.untitledChallenge'),
+            ),
+            students,
+            matrix,
+          })),
         ),
       ),
     );

@@ -163,6 +163,25 @@
                 <!-- The title already says what the movement was and where it comes from. -->
                 <div class="detail" [id]="'movement-' + movement.id">
                   <dl class="fields">
+                    @if (movement.orderId && (openItemLoading() || openItem())) {
+                      <div>
+                        <dt>{{ 'accounting.movements.detail.item' | t }}</dt>
+                        @if (openItem(); as item) {
+                          <dd class="item">
+                            <generic-item-icon [kind]="item.kind" [size]="22" />
+                            {{ item.name ?? ('accounting.movements.detail.itemFallback' | t) }}
+                          </dd>
+                        } @else {
+                          <dd
+                            class="item"
+                            aria-busy="true"
+                            [attr.aria-label]="'accounting.movements.detail.itemLoading' | t"
+                          >
+                            <generic-skeleton variant="text" [lines]="1" />
+                          </dd>
+                        }
+                      </div>
+                    }
                     <div>
                       <dt>{{ 'accounting.movements.detail.date' | t }}</dt>
                       <dd>{{ when(movement) }}</dd>

@@ -23,8 +23,7 @@ import {
   GenericSegmented,
   GenericSegmentedOption,
   GenericSkeleton,
-  GenericTabItem,
-  GenericTabs,
+  GenericTitle,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
@@ -45,7 +44,7 @@ import { OfferPublicationState, publicationState } from '../../data-access/offer
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 const CLOCK_TICK_MS = 30_000;
-const PAGE_SIZE = 6;
+const PAGE_SIZE = 12;
 
 const NO_PAGE_SIZE_CHOICES: number[] = [];
 
@@ -84,7 +83,7 @@ const STATUS_VALUES = ['ALL', 'ACTIVE', 'INACTIVE', 'EXPIRED'] as const;
     GenericSearchField,
     GenericSegmented,
     GenericSkeleton,
-    GenericTabs,
+    GenericTitle,
     GenericViewToggle,
     TPipe,
     CatalogOfferComponent,
@@ -99,7 +98,7 @@ const STATUS_VALUES = ['ALL', 'ACTIVE', 'INACTIVE', 'EXPIRED'] as const;
         <div class="head-block">
           <header class="page-head">
             <div class="head-text">
-              <h1>{{ heading() }}</h1>
+              <generic-title [level]="1">{{ heading() }}</generic-title>
               <p class="subtitle">{{ subtitle() }}</p>
             </div>
             <div class="head-tools">
@@ -193,7 +192,11 @@ const STATUS_VALUES = ['ALL', 'ACTIVE', 'INACTIVE', 'EXPIRED'] as const;
             </div>
           </dl>
 
-          <generic-tabs [tabs]="categoryTabs()" [(activeId)]="selectedCategory" />
+          <generic-segmented
+            [label]="'marketplace.manage.categoryLabel' | t"
+            [options]="categoryOptions()"
+            [(value)]="selectedCategory"
+          />
 
           <div class="tools">
             <generic-search-field
@@ -347,11 +350,11 @@ export class CatalogManagePageComponent {
     return publicationState(offer, this.now());
   }
 
-  readonly categoryTabs = computed((): GenericTabItem[] => {
+  readonly categoryOptions = computed((): GenericSegmentedOption[] => {
     this.i18n.lang();
-    return CATEGORY_IDS.map(id => ({
-      id,
-      label: this.i18n.t(`marketplace.manage.category.${id}`),
+    return CATEGORY_IDS.map(value => ({
+      value,
+      label: this.i18n.t(`marketplace.manage.category.${value}`),
     }));
   });
   readonly noPageSizeChoices = NO_PAGE_SIZE_CHOICES;

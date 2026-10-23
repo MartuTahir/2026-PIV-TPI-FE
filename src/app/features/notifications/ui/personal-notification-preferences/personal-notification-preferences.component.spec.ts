@@ -148,7 +148,8 @@ describe('PersonalNotificationPreferencesComponent', () => {
     const channelCards = compiled.querySelectorAll('.channel-card');
     expect(channelCards.length).toBe(2);
 
-    expect(compiled.textContent).toContain('123***789');
+    // The chat id is technical: "linked" says enough.
+    expect(compiled.textContent).not.toContain('123***789');
     expect(compiled.textContent).toContain('https://discord.com/api/webhooks/123/abc***');
 
     expect(component.isTelegramCategorySelected('GRADES')).toBe(true);

@@ -19,6 +19,7 @@ import {
   GenericCallout,
   GenericDrawer,
   GenericSkeleton,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -64,74 +65,20 @@ type MaterialMode = 'view' | 'download' | 'external';
     GenericCallout,
     GenericDrawer,
     GenericSkeleton,
+    GenericTooltip,
     OverlayFocusDirective,
     TPipe,
   ],
-  styles: `
-    .visually-hidden {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-      border: 0;
-    }
-
-    .material {
-      display: grid;
-      gap: var(--space-3);
-      margin: var(--space-3) 0 0;
-      padding: var(--space-3);
-      border: 1px solid var(--tpi-border);
-      border-radius: 0.5rem;
-      font-size: 0.875rem;
-      color: var(--tpi-text);
-    }
-    .material-head {
-      display: flex;
-      gap: var(--space-2);
-      align-items: center;
-      justify-content: space-between;
-      min-width: 0;
-    }
-    .material-title {
-      margin: 0;
-      overflow: hidden;
-      font-weight: 600;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .material-actions {
-      display: grid;
-      gap: var(--space-2);
-    }
-    .viewer {
-      display: block;
-      width: 100%;
-      max-height: 75vh;
-      border: 0;
-    }
-    .viewer-frame {
-      height: 75vh;
-    }
-    .viewer-fallback {
-      margin: var(--space-3) 0 0;
-    }
-    .material-error {
-      margin: 0;
-      font-weight: 600;
-    }
-  `,
+  styleUrl: './material-access.component.css',
   template: `
     @if (material(); as m) {
       <section class="material" [attr.aria-label]="'materialAccess.aria' | t">
         @switch (view()) {
           @case ('published') {
             <div class="material-head">
-              <p class="material-title" [attr.title]="m.title">{{ m.title }}</p>
+              <generic-tooltip [text]="m.title ?? ('materialAccess.material' | t)">
+                <p class="material-title">{{ m.title }}</p>
+              </generic-tooltip>
               @if (m.type; as type) {
                 <generic-badge tone="primary" size="sm">{{ typeLabel(type) }}</generic-badge>
               }
