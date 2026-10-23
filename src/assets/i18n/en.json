@@ -18444,6 +18444,84 @@
         "gone": "No longer exists"
       }
     },
+    "postModeration": {
+      "title": {
+        "CLOSE": "Close question",
+        "REOPEN": "Reopen question",
+        "LOCK": "Lock question",
+        "UNLOCK": "Unlock question",
+        "FEATURE": "Feature question",
+        "UNFEATURE": "Remove feature"
+      },
+      "body": {
+        "CLOSE": "The question stops accepting new answers. You can reopen it at any time.",
+        "REOPEN": "The question is open again and accepts new answers.",
+        "LOCK": "The question is frozen: it accepts no answers or votes from non-moderators.",
+        "UNLOCK": "The question goes back to the state it had before it was locked.",
+        "FEATURE": "The question shows first in its forum and carries the \"Featured\" mark.",
+        "UNFEATURE": "The question is sorted like the others again and loses the \"Featured\" mark."
+      },
+      "confirm": {
+        "CLOSE": "Close question",
+        "REOPEN": "Reopen question",
+        "LOCK": "Lock question",
+        "UNLOCK": "Unlock question",
+        "FEATURE": "Feature question",
+        "UNFEATURE": "Remove feature"
+      },
+      "reasonLabel": "Reason",
+      "reasonHint": "It is recorded in the moderation history.",
+      "reasonRequired": "The reason is required",
+      "cancel": "Cancel",
+      "toast": {
+        "CLOSE": "Question closed.",
+        "REOPEN": "Question reopened.",
+        "LOCK": "Question locked.",
+        "UNLOCK": "Question unlocked.",
+        "FEATURE": "Question featured.",
+        "UNFEATURE": "Feature removed."
+      },
+      "errors": {
+        "conflict": "The question state changed while you were looking at it. It was refreshed so you can see the result.",
+        "forbidden": "You do not have permission to moderate this question.",
+        "readOnly": "The community is archived: it cannot be moderated.",
+        "notFound": "That question no longer exists.",
+        "invalid": "We could not apply the action with that data. Check the reason and try again.",
+        "generic": "We could not apply the action. Try again in a moment."
+      }
+    },
+    "duplicate": {
+      "title": "Mark as duplicate",
+      "subtitle": "Find the original question in the cohort",
+      "searchLabel": "Search original question",
+      "searchPlaceholder": "Type part of the title or the text",
+      "searchClear": "Clear search",
+      "searchHint": "Type at least 2 letters to search.",
+      "searching": "Searching questions",
+      "searchError": "We could not search questions. Try again in a moment.",
+      "noResults": "No question in the cohort matches that search.",
+      "originalLabel": "Original question",
+      "originalRequired": "Pick the original question",
+      "originalPlaceholder": "Pick the original question",
+      "reasonLabel": "Reason",
+      "reasonHint": "It is recorded in the history and the author can see it.",
+      "reasonRequired": "The reason is required",
+      "cancel": "Cancel",
+      "submit": "Mark as duplicate",
+      "submitting": "Marking...",
+      "toast": "Question marked as duplicate.",
+      "errors": {
+        "conflict": "That question is already hidden or marked as a duplicate. It was refreshed so you can see the result.",
+        "invalid": "That original does not work: it has to be another visible question of the same cohort that is not a duplicate itself. Pick another one.",
+        "forbidden": "You do not have permission to mark duplicates in this cohort.",
+        "readOnly": "The community is archived: it cannot be moderated.",
+        "notFound": "That question or its original no longer exists.",
+        "generic": "We could not mark the question. Try again in a moment."
+      },
+      "notice": "This question already has an answer in:",
+      "noticeFallback": "the original question",
+      "noticeLabel": "Duplicate question notice"
+    },
     "report": {
       "action": "Report",
       "title": "Report content",
@@ -18761,7 +18839,8 @@
       "teacherValidatedBadge": "Teacher validated",
       "acceptAsSolution": "Accept answer",
       "unacceptSolution": "Unaccept answer",
-      "lockedNotice": "This post is locked. New answers are not allowed.",
+      "lockedNotice": "This post is locked. Answers and votes are not allowed.",
+      "closedNotice": "This post is closed. New answers are not allowed.",
       "readOnlyNotice": "The community is currently in read-only mode.",
       "deletedPost": "This post has been deleted.",
       "deletedAnswer": "This answer has been deleted.",
@@ -18769,6 +18848,7 @@
         "OPEN": "Open",
         "ANSWERED": "Answered",
         "SOLVED": "Solved",
+        "CLOSED": "Closed",
         "LOCKED": "Locked",
         "DUPLICATE": "Duplicate"
       },
@@ -18804,7 +18884,14 @@
         "postLabel": "Post actions",
         "answerLabel": "Answer actions",
         "edit": "Edit",
-        "delete": "Delete"
+        "delete": "Delete",
+        "duplicate": "Mark as duplicate",
+        "feature": "Feature",
+        "unfeature": "Remove feature",
+        "close": "Close",
+        "reopen": "Reopen",
+        "lock": "Lock",
+        "unlock": "Unlock"
       },
       "edit": {
         "title": "Edit post",
