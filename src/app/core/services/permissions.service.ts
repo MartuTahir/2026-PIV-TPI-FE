@@ -62,6 +62,8 @@ const RULES = {
   manageSystemSettings: ['ADMIN'],
   /** Organization alerts and their thresholds. */
   viewAlerts: ['ADMIN'],
+  /** Alert thresholds: even reading them needs the write code (`AlertThresholdController`). */
+  manageAlertThresholds: ['ADMIN'],
   /** The platform KPI board (CSAT). */
   viewPlatformKpis: ['ADMIN'],
   /** The dynamic report builder and its exports. */
@@ -206,6 +208,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageParameters: ['backoffice.parameters.write'],
   manageSystemSettings: ['backoffice.settings.write'],
   viewAlerts: ['backoffice.alerts.read', 'backoffice.alerts.write'],
+  manageAlertThresholds: ['backoffice.alerts.write'],
   viewPlatformKpis: ['backoffice.csat.read'],
   useReportBuilder: ['backoffice.reports.read', 'backoffice.reports.write'],
   viewAiProviders: ['llm.provider.read', 'llm.provider.write'],

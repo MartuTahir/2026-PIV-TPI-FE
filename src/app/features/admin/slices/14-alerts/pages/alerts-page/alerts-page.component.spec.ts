@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { TeacherPanelResponse } from '../../../../data-access/reports.models';
 import {
@@ -135,12 +136,22 @@ class AlertsServiceStub {
 describe('AlertsPageComponent', () => {
   let component: AlertsPageComponent;
   let fixture: ComponentFixture<AlertsPageComponent>;
+  /** Whether the account holds `backoffice.alerts.write`, read when the page is created. */
+  let canManageThresholds: boolean;
 
   beforeEach(async () => {
+    canManageThresholds = true;
     await TestBed.configureTestingModule({
       imports: [AlertsPageComponent],
       providers: [
         { provide: AlertsService, useClass: AlertsServiceStub },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: string): boolean =>
+              capability === 'manageAlertThresholds' && canManageThresholds,
+          },
+        },
         provideHttpClient(),
         provideHttpClientTesting(),
         provideSpanishI18n(),
@@ -159,6 +170,40 @@ describe('AlertsPageComponent', () => {
     fixture = TestBed.createComponent(AlertsPageComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  describe('without backoffice.alerts.write', () => {
+    let thresholdsEnabled: boolean | undefined;
+
+    beforeEach(() => {
+      canManageThresholds = false;
+      const stub = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+      const original = stub.thresholdsResource;
+      vi.spyOn(stub, 'thresholdsResource').mockImplementation(
+        (_course?: unknown, enabled?: boolean) => {
+          thresholdsEnabled = enabled;
+          return original();
+        },
+      );
+      fixture = TestBed.createComponent(AlertsPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+    });
+
+    it('does not read the thresholds and hides their tab', () => {
+      expect(thresholdsEnabled).toBe(false);
+      expect(component.tabs().map(tab => tab.id)).toEqual(['alerts', 'manual']);
+      expect(component.activeTab()).toBe('alerts');
+    });
+
+    it('cannot switch to the thresholds or open their form', () => {
+      component.selectTab('thresholds');
+      component.openCreateModal();
+
+      expect(component.activeTab()).toBe('alerts');
+      expect(component.isModalOpen()).toBe(false);
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Nuevo umbral');
+    });
   });
 
   describe('help', () => {
@@ -610,7 +655,7 @@ describe('AlertsPageComponent', () => {
     component.activeTab.set('thresholds');
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
-    const findNuevoUmbral = () =>
+    const findNuevoUmbral = (): Element | undefined =>
       Array.from(root.querySelectorAll('.header-actions generic-button')).find(btn =>
         btn.textContent?.includes('Nuevo umbral'),
       );
