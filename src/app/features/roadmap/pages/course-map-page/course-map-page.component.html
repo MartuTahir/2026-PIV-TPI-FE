@@ -604,6 +604,8 @@
       [initialIconKey]="d.iconKey"
       [initialContentId]="d.contentId"
       [initialDifficulty]="d.difficulty"
+      [initialItemEffects]="d.itemEffects"
+      [itemOffers]="itemOffers()"
       [materials]="store.materialChoicesOf(d.sectionId)"
       [challengePool]="challengePoolStore.catalog()"
       (retryMaterials)="store.loadMaterials()"

@@ -15167,6 +15167,14 @@
     "difficultyFromChallenge": "The chosen challenge sets the difficulty: {{ label }}. Passing it gives {{ xp }} XP.",
     "difficultyPending": "The challenge you choose sets the difficulty.",
     "difficultyXp": "Awards {{ xp }} XP.",
+    "allowedItems": "Items allowed in the challenge",
+    "allowedItemsHint": "Pick the market items the student may use in this challenge. Life items do not apply: they are used outside the attempt.",
+    "itemLifeNotAllowed": "Consumable outside the attempt: not enabled here.",
+    "itemEffects": {
+      "ABSORB_FAILURE": "Shield: absorbs one failure",
+      "XP_MULTIPLIER": "XP multiplier",
+      "COIN_MULTIPLIER": "Coin multiplier"
+    },
     "defaultHeading": "Edit",
     "title": "Title",
     "titlePlaceholder": "Name or title...",

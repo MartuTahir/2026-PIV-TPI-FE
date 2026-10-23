@@ -15167,6 +15167,14 @@
     "difficultyFromChallenge": "La dificultad la define el desafío elegido: {{ label }}. Al superarlo da {{ xp }} XP.",
     "difficultyPending": "La dificultad la define el desafío que elijas.",
     "difficultyXp": "Otorga {{ xp }} XP.",
+    "allowedItems": "Ítems permitidos en el desafío",
+    "allowedItemsHint": "Marcá los ítems del mercado que el alumno puede usar en este desafío. Los ítems de vida no aplican: se usan fuera del intento.",
+    "itemLifeNotAllowed": "Consumible fuera del intento: no se habilita acá.",
+    "itemEffects": {
+      "ABSORB_FAILURE": "Escudo: absorbe un fallo",
+      "XP_MULTIPLIER": "Multiplicador de XP",
+      "COIN_MULTIPLIER": "Multiplicador de monedas"
+    },
     "defaultHeading": "Editar",
     "title": "Título",
     "titlePlaceholder": "Nombre o título...",

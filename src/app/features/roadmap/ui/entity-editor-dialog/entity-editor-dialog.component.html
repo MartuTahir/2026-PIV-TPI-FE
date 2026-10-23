@@ -413,6 +413,39 @@
           <p class="field-hint">{{ 'entityEditor.retries' | t: { n: retriesFromMotor() ?? 0 } }}</p>
         }
       </fieldset>
+
+      @if (isChallengeType()) {
+        <fieldset class="editor-section">
+          <legend>{{ 'entityEditor.allowedItems' | t }}</legend>
+          <p class="field-hint">{{ 'entityEditor.allowedItemsHint' | t }}</p>
+          @if (itemOffers().length) {
+            <div class="item-offers">
+              @for (offer of itemOffers(); track offer.id) {
+                <generic-checkbox
+                  [label]="offer.customName"
+                  [description]="
+                    itemEffectOf(offer)
+                      ? (offer.effectSummary ??
+                        ('entityEditor.itemEffects.' + itemEffectOf(offer) | t))
+                      : ('entityEditor.itemLifeNotAllowed' | t)
+                  "
+                  [checked]="hasItemOfferEffect(offer)"
+                  [disabled]="!itemEffectOf(offer)"
+                  (checkedChange)="toggleItemOffer(offer)"
+                />
+              }
+            </div>
+          } @else {
+            @for (option of itemEffectOptions(); track option.effect) {
+              <generic-checkbox
+                [label]="option.labelKey | t"
+                [checked]="hasItemEffect(option.effect)"
+                (checkedChange)="toggleItemEffect(option.effect)"
+              />
+            }
+          }
+        </fieldset>
+      }
     </section>
   }
 

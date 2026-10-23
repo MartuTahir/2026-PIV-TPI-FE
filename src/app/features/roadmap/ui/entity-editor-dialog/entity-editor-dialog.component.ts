@@ -30,6 +30,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
 import type { Biome, AttachmentType } from '../../domain/world-gen/world-types';
 import {
   challengePoolTypeOf,
@@ -43,6 +44,8 @@ import {
   XP_BY_DIFFICULTY,
   type Difficulty,
   type IconKey,
+  type ItemEffect,
+  ITEM_EFFECTS,
   type LivesPolicy,
   type MaterialChoices,
   type NodeType,
@@ -132,6 +135,8 @@ export interface EditorResult {
   ruleMode?: PrerequisiteMode;
   // Difficulty of a challenge node, saved by the backend (XP by difficulty). Absent for the rest.
   difficulty?: Difficulty;
+  /** Effects of the items the node allows; absent means no override, [] means none. */
+  allowedItemEffects?: ItemEffect[];
   /**
    * Availability window of the node, as ISO-8601 instants. Absent means no bound: the node is
    * always open on that side.
@@ -216,6 +221,7 @@ export class EntityEditorDialogComponent {
   /** Attempts override and time limit of a challenge node; absent leaves them unset. */
   readonly initialAllowedRetries = input<number | undefined>(undefined);
   readonly initialTimeLimitMinutes = input<number | undefined>(undefined);
+  readonly initialItemEffects = input<readonly ItemEffect[] | undefined>(undefined);
   /** New nodes are always created available (backend default); the flag is edited afterwards. */
   readonly isNew = input(false);
   /** Whether the current role can complete the authoring flow this button starts. */
@@ -289,6 +295,9 @@ export class EntityEditorDialogComponent {
   readonly availableUntilField = signal('');
   readonly allowedRetriesField = signal('');
   readonly timeLimitField = signal('');
+  /** Effects of the items the node allows, as the editor keeps them. */
+  readonly itemEffects = signal<ItemEffect[]>([]);
+  readonly itemOffers = input<readonly CourseCatalogManageOffer[]>([]);
 
   /** Open tab of the node editor; the other kinds show their whole form at once. */
   readonly activeTab = signal<NodeEditorTab>('identity');
@@ -577,6 +586,7 @@ export class EntityEditorDialogComponent {
       this.availableUntilField.set(isoToLocalDateTime(this.initialAvailableUntil()));
       this.allowedRetriesField.set(this.textOfCount(this.initialAllowedRetries()));
       this.timeLimitField.set(this.textOfCount(this.initialTimeLimitMinutes()));
+      this.itemEffects.set([...(this.initialItemEffects() ?? [])]);
       this.initialized.set(true);
     });
     // The parent can select a challenge authored elsewhere on a dialog that is already open
@@ -854,6 +864,42 @@ export class EntityEditorDialogComponent {
     );
   }
 
+  /**
+   * Motor effect an offer enables. A life item has none: it is a consumable the student uses at
+   * any moment, so it is not offered as an item the challenge allows.
+   */
+  itemEffectOf(offer: CourseCatalogManageOffer): ItemEffect | undefined {
+    if (offer.itemType === 'SHIELD') return 'ABSORB_FAILURE';
+    if (offer.itemType === 'BOOST_XP') return 'XP_MULTIPLIER';
+    if (offer.itemType === 'BOOST_COINS') return 'COIN_MULTIPLIER';
+    return undefined;
+  }
+
+  hasItemOfferEffect(offer: CourseCatalogManageOffer): boolean {
+    const effect = this.itemEffectOf(offer);
+    return effect !== undefined && this.itemEffects().includes(effect);
+  }
+
+  toggleItemOffer(offer: CourseCatalogManageOffer): void {
+    const effect = this.itemEffectOf(offer);
+    if (effect) this.toggleItemEffect(effect);
+  }
+
+  hasItemEffect(effect: ItemEffect): boolean {
+    return this.itemEffects().includes(effect);
+  }
+
+  toggleItemEffect(effect: ItemEffect): void {
+    this.itemEffects.update(current =>
+      current.includes(effect) ? current.filter(item => item !== effect) : [...current, effect],
+    );
+  }
+
+  /** Catalog shown when the course has no offers yet: the effects the Motor understands. */
+  readonly itemEffectOptions = computed<{ effect: ItemEffect; labelKey: string }[]>(() =>
+    ITEM_EFFECTS.map(effect => ({ effect, labelKey: `entityEditor.itemEffects.${effect}` })),
+  );
+
   /** Value of the native color input (no `Generic*` colour picker exists yet). */
   inputValue(e: Event): string {
     return (e.target as HTMLInputElement | null)?.value ?? '';
@@ -966,6 +1012,7 @@ export class EntityEditorDialogComponent {
       availableUntil: this.availableUntilIso(),
       allowedRetries: countOf(this.allowedRetriesField()),
       timeLimitMinutes: countOf(this.timeLimitField()),
+      allowedItemEffects: [...this.itemEffects()],
     };
   }
 }

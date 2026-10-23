@@ -28,6 +28,12 @@ import type {
   RuleGroup,
 } from '../../data-access/roadmap/roadmap.models';
 import { isEditableActivity, prerequisiteModeOf } from '../../data-access/roadmap/roadmap.models';
+import type { ItemEffect } from '../../data-access/roadmap/roadmap.models';
+import {
+  CatalogManageService,
+  mapOffer,
+} from '../../../marketplace/data-access/catalog-manage.service';
+import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
 import { combinedRuleOf } from '../../domain/rule-tree';
 import { nodeRuleCandidates, prerequisitesOf, type RuleCandidate } from '../../domain/unlock-rules';
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
@@ -215,6 +221,7 @@ interface Dlg {
   iconKey?: IconKey;
   contentId?: string;
   difficulty?: Difficulty;
+  itemEffects?: ItemEffect[];
 }
 
 /** Colour token of a unit: the circle and the minimap read it, never the only meaning. */
@@ -313,6 +320,16 @@ export class CourseMapPageComponent {
     return id ? ['/courses', id, 'general'] : ['/courses'];
   });
   readonly challengePoolStore = inject(ChallengePoolStore);
+  private readonly marketCatalog = inject(CatalogManageService);
+  private readonly marketOffers = this.marketCatalog.catalogResource(
+    () => this.store.courseCohortId() ?? undefined,
+  );
+
+  /** Offers of the course catalog, with the name and effect the teacher picks from. */
+  readonly itemOffers = computed<CourseCatalogManageOffer[]>(() => {
+    if (this.marketOffers.error()) return [];
+    return (this.marketOffers.value() ?? []).map(mapOffer);
+  });
   private readonly visits = inject(VisitService);
   private readonly graphViewService = inject(RoadmapGraphViewService);
   private readonly logger = inject(LoggerService);
@@ -1150,6 +1167,7 @@ export class CourseMapPageComponent {
       contentId: a.contentId,
       isMandatory: a.isMandatory,
       difficulty: a.difficulty,
+      itemEffects: a.allowedItemEffects,
       available: a.available,
       challengeUnavailable: a.challengeUnavailable,
     });
@@ -1174,11 +1192,19 @@ export class CourseMapPageComponent {
     const close = (): void => this.dlg.set(null);
     const availabilityChanged =
       r.available !== undefined && r.available !== (current.available ?? true);
+    const effectsChanged = sameEffects(r.allowedItemEffects, current.allowedItemEffects) === false;
     this.store.editActivity(d.sectionId, nodeId, editedNodeFromEditor(r, current), () => {
+      const afterEffects = (): void => {
+        if (effectsChanged) {
+          this.store.updateItemEffects(nodeId, r.allowedItemEffects ?? [], close, close);
+        } else {
+          close();
+        }
+      };
       if (availabilityChanged && r.available !== undefined) {
-        this.store.updateAvailability(nodeId, r.available, close);
+        this.store.updateAvailability(nodeId, r.available, afterEffects);
       } else {
-        close();
+        afterEffects();
       }
     });
   }
@@ -1557,4 +1583,13 @@ function nodeDetail(i18n: I18nPort, a: Activity): string {
   if (a.description) parts.push(a.description);
   if (a.resourceUrl) parts.push(a.resourceUrl);
   return parts.join(' — ');
+}
+
+/** Whether both lists say the same about the allowed effects; absent and empty are different. */
+function sameEffects(
+  next: readonly ItemEffect[] | undefined,
+  current: readonly ItemEffect[] | undefined,
+): boolean {
+  if ((next === undefined) !== (current === undefined)) return false;
+  return [...(next ?? [])].sort().join(',') === [...(current ?? [])].sort().join(',');
 }
