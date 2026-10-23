@@ -58,6 +58,11 @@
   },
   "errors": {
     "unexpected": "Something went wrong. Please try again in a moment.",
+    "notFound": {
+      "title": "We could not find the page you are looking for",
+      "description": "Check the link or go back to the start.",
+      "action": "Back to start"
+    },
     "byCode": {
       "NOTIFICATIONS_MAIL_NOT_FOUND": "We couldn't find a mail delivery recorded for that event. Check that the event is correct.",
       "NOTIFICATIONS_USER_NOTIFICATION_NOT_FOUND": "That notification is no longer available. You may have removed it from another device; refresh the list.",
@@ -2981,6 +2986,14 @@
     }
   },
   "auth": {
+    "session": {
+      "alreadySignedIn": "You are already signed in to the platform.",
+      "expired": "Your session expired due to inactivity. Please sign in again to continue.",
+      "restoreFailed": "We could not restore your session. Check your internet connection and reload the page.",
+      "renewFailed": "We could not renew your session. Check your internet connection.",
+      "renewRejected": "Your session is no longer valid. Please sign in again to continue.",
+      "logoutNotConfirmed": "We could not revoke the session on the server, but we signed you out on this device."
+    },
     "passwordStrength": {
       "label": "Password strength",
       "veryWeak": "Very weak",

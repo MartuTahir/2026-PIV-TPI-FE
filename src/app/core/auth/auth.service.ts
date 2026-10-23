@@ -44,7 +44,10 @@ import {
   StudentRegistrationRequest,
   Verify2faRequest,
 } from '../models/auth.model';
+import { I18nPort } from '../i18n';
+import { LoggerService } from '../logger/logger.service';
 import { ApiError } from '../models/problem-details.model';
+import { ToastService } from '../services/toast.service';
 import { TokenStoreService } from '../services/token-store.service';
 import { AppearanceService } from '@2026-p4-fe/ui';
 
@@ -73,6 +76,10 @@ export class AuthService {
   private readonly tokenStore = inject(TokenStoreService);
   private readonly appearanceService = inject(AppearanceService);
   private readonly launchHandoff = inject(PracticalLaunchHandoff);
+  private readonly toast = inject(ToastService);
+  private readonly logger = inject(LoggerService);
+  // Optional: without the i18n layer the session warnings are skipped, never shown as raw keys.
+  private readonly i18n = inject(I18nPort, { optional: true });
 
   /** Compatibility signals consumed by monolith features pending migration. */
   readonly isAuthenticated = this.tokenStore.isAuthenticated;
@@ -183,13 +190,34 @@ export class AuthService {
     }
     const fireInMilliseconds = Math.max((expiresInSeconds - 60) * 1000, 5000);
     this.silentRefreshTimer = setTimeout(() => {
-      this.refresh({ silent: true }).subscribe({ error: () => undefined });
+      this.refresh({ silent: true }).subscribe({
+        // The timer fires about a minute before the session ends, so a failure here is the last
+        // chance to tell the person before they are signed out. A 401 means the server rejected
+        // the session (expired, or replaced from another device), which is not a connection problem.
+        error: (error: unknown) => {
+          const status = httpStatusOf(error);
+          this.logger.warn('Scheduled session refresh failed', { status });
+          this.warnUser(status === 401 ? 'auth.session.renewRejected' : 'auth.session.renewFailed');
+        },
+      });
     }, fireInMilliseconds);
   }
 
+  /** Shows a translated warning toast; nothing when the i18n layer is not available. */
+  private warnUser(key: string): void {
+    const message = this.i18n?.t(key);
+    if (message) this.toast.warning(message);
+  }
+
   logout(): Observable<void> {
-    return this.http.post<void>(API.logout, {}).pipe(
-      catchError(() => of(undefined)),
+    // The warning below replaces the generic error toast, so the interceptor stays quiet.
+    const context = new HttpContext().set(SKIP_ERROR_TOAST, true);
+    return this.http.post<void>(API.logout, {}, { context }).pipe(
+      catchError((error: unknown) => {
+        // A 401 means the session was already gone: there is nothing left to revoke.
+        if (httpStatusOf(error) !== 401) this.warnUser('auth.session.logoutNotConfirmed');
+        return of(undefined);
+      }),
       finalize(() => this.clearLocalSession()),
     );
   }
@@ -225,6 +253,8 @@ export class AuthService {
    */
   restoreSession(): Observable<void> {
     const context = new HttpContext().set(SILENT_AUTH_CHECK, true).set(BOOT_SESSION_CHECK, true);
+    // Only a person who had a session earns an explanation; a first visit is not an expiry.
+    const hadSession = this.tokenStore.sessionHint() === 'signed-in';
     return this.http.get<MeResponse>(API.me, { context }).pipe(
       tap(me => this.storeCurrentUser(me)),
       switchMap(() => this.silentRefresh()),
@@ -242,10 +272,11 @@ export class AuthService {
         return this.refresh({ silent: true, boot: true }).pipe(
           map(() => undefined),
           catchError((refreshError: unknown) => {
-            this.clearLocalSession({
-              broadcast: false,
-              keepHint: httpStatusOf(refreshError) !== 401,
-            });
+            const status = httpStatusOf(refreshError);
+            this.clearLocalSession({ broadcast: false, keepHint: status !== 401 });
+            if (hadSession) {
+              this.warnUser(status === 401 ? 'auth.session.expired' : 'auth.session.restoreFailed');
+            }
             return of(undefined);
           }),
         );
@@ -257,7 +288,10 @@ export class AuthService {
   private silentRefresh(): Observable<void> {
     return this.refresh({ silent: true }).pipe(
       map(() => undefined),
-      catchError(() => of(undefined)),
+      catchError((error: unknown) => {
+        this.logger.warn('Session refresh after reload failed', { status: httpStatusOf(error) });
+        return of(undefined);
+      }),
     );
   }
 

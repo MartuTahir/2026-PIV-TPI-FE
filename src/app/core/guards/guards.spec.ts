@@ -1,7 +1,10 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { PartialMatchRouteSnapshot, Router, UrlTree, provideRouter } from '@angular/router';
+import { vi } from 'vitest';
+import { provideFakeI18n } from '../i18n/i18n-testing';
 import { Role } from '../models/auth.model';
+import { ToastService } from '../services/toast.service';
 import { TokenStoreService } from '../services/token-store.service';
 import { authGuard, guestGuard } from '../auth/auth.guard';
 import { gatesGuard } from './gates.guard';
@@ -90,6 +93,7 @@ describe('authGuard', () => {
     );
     expect(tree.toString()).toContain('/login');
     expect(tree.queryParams['returnUrl']).toBe('/perfil');
+    expect(tree.queryParams['reason']).toBe('not-authenticated');
   });
 });
 
@@ -107,6 +111,23 @@ describe('guestGuard', () => {
       TestBed.runInInjectionContext(() => guestGuard({} as never, {} as never)),
     );
     expect(tree.toString()).toBe('/dashboard');
+  });
+
+  it('tells an authenticated visitor why they were sent away when they navigated in the app', () => {
+    TestBed.configureTestingModule({ providers: [provideFakeI18n()] });
+    const router = setup(true);
+    vi.spyOn(router, 'currentNavigation').mockReturnValue({ previousNavigation: {} } as never);
+    const info = vi.spyOn(TestBed.inject(ToastService), 'info');
+    TestBed.runInInjectionContext(() => guestGuard({} as never, {} as never));
+    expect(info).toHaveBeenCalledWith('auth.session.alreadySignedIn');
+  });
+
+  it('stays quiet on a first load, such as the root redirect', () => {
+    TestBed.configureTestingModule({ providers: [provideFakeI18n()] });
+    setup(true);
+    const info = vi.spyOn(TestBed.inject(ToastService), 'info');
+    TestBed.runInInjectionContext(() => guestGuard({} as never, {} as never));
+    expect(info).not.toHaveBeenCalled();
   });
 });
 
@@ -264,12 +285,12 @@ describe('returnUrl through a real navigation', () => {
   it('keeps the destination of a plain guarded route', async () => {
     const router = routerWithShell();
     await router.navigateByUrl('/perfil');
-    expect(router.url).toBe('/login?returnUrl=%2Fperfil');
+    expect(router.url).toBe('/login?returnUrl=%2Fperfil&reason=not-authenticated');
   });
 
   it('keeps the destination of a ROLE-guarded route for an anonymous visitor', async () => {
     const router = routerWithShell();
     await router.navigateByUrl('/admin/users');
-    expect(router.url).toBe('/login?returnUrl=%2Fadmin%2Fusers');
+    expect(router.url).toBe('/login?returnUrl=%2Fadmin%2Fusers&reason=not-authenticated');
   });
 });

@@ -58,6 +58,11 @@
   },
   "errors": {
     "unexpected": "Ocurrió un error inesperado. Volvé a intentarlo en unos segundos.",
+    "notFound": {
+      "title": "No encontramos la página que buscás",
+      "description": "Verificá el enlace o volvé al inicio.",
+      "action": "Volver al inicio"
+    },
     "byCode": {
       "NOTIFICATIONS_MAIL_NOT_FOUND": "No encontramos un envío de mail registrado para ese evento. Revisá que el evento sea correcto.",
       "NOTIFICATIONS_USER_NOTIFICATION_NOT_FOUND": "Esa notificación ya no está disponible. Es posible que la hayas eliminado desde otro dispositivo; actualizá la lista.",
@@ -2981,6 +2986,14 @@
     }
   },
   "auth": {
+    "session": {
+      "alreadySignedIn": "Ya iniciaste sesión en la plataforma.",
+      "expired": "Tu sesión ha expirado por inactividad. Por favor, iniciá sesión nuevamente para continuar.",
+      "restoreFailed": "No pudimos restaurar tu sesión. Comprobá tu conexión a internet y recargá la página.",
+      "renewFailed": "No pudimos renovar tu sesión. Comprobá tu conexión a internet.",
+      "renewRejected": "Tu sesión ya no es válida. Iniciá sesión nuevamente para continuar.",
+      "logoutNotConfirmed": "No pudimos revocar la sesión en el servidor, pero cerramos tu sesión en este dispositivo."
+    },
     "passwordStrength": {
       "label": "Fuerza de la contraseña",
       "veryWeak": "Muy débil",

@@ -2,12 +2,14 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { AppearanceService } from '@2026-p4-fe/ui';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PracticalLaunchHandoff } from '../../features/challenges/practical-challenges/data-access/practical-launch-handoff';
 import { API } from '../config/api.config';
+import { provideFakeI18n } from '../i18n/i18n-testing';
 import { BOOT_SESSION_CHECK, SKIP_ERROR_TOAST } from '../interceptors/auth.interceptor';
 import { MeResponse, Role } from '../models/auth.model';
+import { ToastService } from '../services/toast.service';
 import { AuthService } from './auth.service';
 
 const APPEARANCE_KEY = 'generic-ui-appearance';
@@ -331,5 +333,74 @@ describe('AuthService.restoreSessionOnBoot', () => {
 
     httpMock.expectOne(API.me).flush(meFor('STUDENT'));
     expect(auth.isAuthenticated()).toBe(true);
+  });
+});
+
+describe('AuthService session warnings', () => {
+  const HINT_KEY = 'fu-session-hint';
+  const unauthorized = { status: 401, statusText: 'Unauthorized' };
+  const unavailable = { status: 503, statusText: 'Unavailable' };
+  let httpMock: HttpTestingController;
+  let auth: AuthService;
+  let warning: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    localStorage.clear();
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideFakeI18n()],
+    });
+    httpMock = TestBed.inject(HttpTestingController);
+    auth = TestBed.inject(AuthService);
+    warning = vi.spyOn(TestBed.inject(ToastService), 'warning');
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    TestBed.resetTestingModule();
+  });
+
+  function failRestore(status: { status: number; statusText: string }): void {
+    auth.restoreSession().subscribe({ error: () => undefined });
+    httpMock.expectOne(API.me).flush({}, status);
+    httpMock.expectOne(API.refresh).flush({}, status);
+  }
+
+  it('tells a person who had a session that it expired', () => {
+    localStorage.setItem(HINT_KEY, '1');
+
+    failRestore(unauthorized);
+
+    expect(warning).toHaveBeenCalledWith('auth.session.expired');
+  });
+
+  it('stays quiet for a first visit with no earlier session', () => {
+    failRestore(unauthorized);
+
+    expect(warning).not.toHaveBeenCalled();
+  });
+
+  it('tells a person who had a session when the restore failed for another reason', () => {
+    localStorage.setItem(HINT_KEY, '1');
+
+    failRestore(unavailable);
+
+    expect(warning).toHaveBeenCalledWith('auth.session.restoreFailed');
+  });
+
+  it('warns that the server did not confirm the logout, and still clears the local session', () => {
+    auth.logout().subscribe({ error: () => undefined });
+    const req = httpMock.expectOne(API.logout);
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    req.flush({}, unavailable);
+
+    expect(warning).toHaveBeenCalledWith('auth.session.logoutNotConfirmed');
+    expect(auth.isAuthenticated()).toBe(false);
+  });
+
+  it('does not warn about the logout when the session was already gone', () => {
+    auth.logout().subscribe({ error: () => undefined });
+    httpMock.expectOne(API.logout).flush({}, unauthorized);
+
+    expect(warning).not.toHaveBeenCalled();
   });
 });
