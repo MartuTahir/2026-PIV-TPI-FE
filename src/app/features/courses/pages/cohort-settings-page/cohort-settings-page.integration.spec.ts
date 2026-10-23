@@ -327,23 +327,24 @@ describe('CohortSettingsPageComponent (integration)', () => {
     service.updateCohortConfiguration.mockImplementation((_id, payload) =>
       of({
         ...cohort,
-        aiEnabled: false,
+        aiEnabled: true,
         authoringEnabled: payload.authoringEnabled,
       }),
     );
     await open();
-    facade.setCohort({ ...cohort, aiEnabled: false, authoringEnabled: false });
+    facade.setCohort({ ...cohort, aiEnabled: true, authoringEnabled: false });
     harness.detectChanges();
 
     const switches = section('ai').querySelectorAll<HTMLInputElement>('generic-switch input');
     expect(switches.length).toBe(2);
-    expect(switches[0].checked).toBe(false);
+    expect(switches[0].checked).toBe(true);
     expect(switches[1].checked).toBe(false);
+    expect(switches[1].disabled).toBe(false);
 
     switches[1].click();
     harness.detectChanges();
     expect(saveStatus()).toBe('Tenés 1 cambio sin guardar');
-    expect(section('ai').textContent).toContain('Autoría: requiere IA');
+    expect(section('ai').textContent).toContain('Autoría: habilitada');
 
     saveBarButton('Guardar cambios').click();
     await settle();
@@ -352,7 +353,7 @@ describe('CohortSettingsPageComponent (integration)', () => {
       authoringEnabled: true,
     });
     expect(saveStatus()).toBe('Cambios guardados');
-    expect(switches[0].checked).toBe(false);
+    expect(switches[0].checked).toBe(true);
     expect(switches[1].checked).toBe(true);
   });
 
@@ -607,7 +608,7 @@ describe('CohortSettingsPageComponent (authoring HTTP boundary)', () => {
   });
 
   it('saves authoring only and applies the canonical response without a calibration request', async () => {
-    await open({ aiEnabled: false, authoringEnabled: false });
+    await open({ aiEnabled: true, authoringEnabled: false });
     const authoring = switches()[1];
     expect(authoring.checked).toBe(false);
 
@@ -627,12 +628,12 @@ describe('CohortSettingsPageComponent (authoring HTTP boundary)', () => {
       status: 'DRAFT',
       start_date: '2026-04-01',
       end_date: '2026-09-30',
-      ai_enabled: false,
+      ai_enabled: true,
       authoring_enabled: true,
     });
     await settle();
 
-    expect(facade.cohort()?.aiEnabled).toBe(false);
+    expect(facade.cohort()?.aiEnabled).toBe(true);
     expect(facade.cohort()?.authoringEnabled).toBe(true);
     expect(facade.cohort()?.endDate).toBe('2026-09-30');
     expect(saveStatus()).toBe('Cambios guardados');

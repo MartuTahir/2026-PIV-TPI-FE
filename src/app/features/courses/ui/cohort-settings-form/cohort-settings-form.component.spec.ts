@@ -554,12 +554,16 @@ describe('CohortSettingsFormComponent', () => {
   });
 
   describe('painless authoring preference', () => {
-    function authoringSwitchInput(): HTMLInputElement | undefined {
-      return (
-        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
+    function switchInputs(): HTMLInputElement[] {
+      return [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
           '[data-section="ai"] generic-switch input',
-        )[1] ?? undefined
-      );
+        ),
+      ];
+    }
+
+    function authoringSwitchInput(): HTMLInputElement | undefined {
+      return switchInputs()[1];
     }
 
     it('starts from the saved preference without turning it into a change', () => {
@@ -582,23 +586,40 @@ describe('CohortSettingsFormComponent', () => {
       expect(emitted).toEqual([{ authoringEnabled: true }]);
     });
 
-    it('keeps authoring saved while AI is off and explains the effective availability', () => {
+    it('keeps authoring saved while AI is off and disables its switch', () => {
       render({ aiEnabled: false, authoringEnabled: true });
 
       expect(component.authoringSwitch()).toBe(true);
       expect(component.aiSwitch()).toBe(false);
+      expect(authoringSwitchInput()?.disabled).toBe(true);
       expect(component.summaries().ai).toBe('IA: deshabilitada · Autoría: requiere IA');
       expect(component.authoringHint()).toBe(
-        'La autoría quedó guardada, pero no está disponible mientras la IA esté desactivada.',
+        'La autoría quedó guardada; para usarla, activá la IA del curso.',
       );
       expect(component.hasChanges()).toBe(false);
     });
 
+    it('disables authoring while AI is off and enables it when AI is on', () => {
+      render({ aiEnabled: false, authoringEnabled: false });
+      expect(authoringSwitchInput()?.disabled).toBe(true);
+
+      authoringSwitchInput()?.click();
+      fixture.detectChanges();
+      expect(component.authoringSwitch()).toBe(false);
+      expect(component.hasChanges()).toBe(false);
+
+      render({ aiEnabled: true, authoringEnabled: false });
+      expect(authoringSwitchInput()?.disabled).toBe(false);
+    });
+
     it('does not reset the authoring preference when AI is turned off', () => {
       render({ aiEnabled: true, authoringEnabled: true });
-      component.aiSwitch.set(false);
+      switchInputs()[0].click();
+      fixture.detectChanges();
 
+      expect(component.aiSwitch()).toBe(false);
       expect(component.authoringSwitch()).toBe(true);
+      expect(authoringSwitchInput()?.disabled).toBe(true);
       expect(component.summaries().ai).toBe(
         'Modificado · IA: deshabilitada · Autoría: requiere IA',
       );
@@ -606,6 +627,21 @@ describe('CohortSettingsFormComponent', () => {
       submit();
 
       expect(emitted).toEqual([{ aiEnabled: false }]);
+    });
+
+    it('toggles the authoring lock with the visible AI switch', () => {
+      render({ aiEnabled: false, authoringEnabled: true });
+      expect(authoringSwitchInput()?.disabled).toBe(true);
+
+      switchInputs()[0].click();
+      fixture.detectChanges();
+      expect(authoringSwitchInput()?.disabled).toBe(false);
+
+      switchInputs()[0].click();
+      fixture.detectChanges();
+      expect(authoringSwitchInput()?.disabled).toBe(true);
+      expect(component.authoringSwitch()).toBe(true);
+      expect(component.hasChanges()).toBe(false);
     });
 
     it('discards the authoring change back to the saved preference', () => {

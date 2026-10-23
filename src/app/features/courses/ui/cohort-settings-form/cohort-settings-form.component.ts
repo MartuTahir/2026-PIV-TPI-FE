@@ -425,7 +425,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
             <generic-switch
               [label]="'courses.settings.authoringSwitch' | t"
               [hint]="authoringHint()"
-              [disabled]="locked()"
+              [disabled]="locked() || aiSwitch() !== true"
               [(checked)]="authoringSwitch"
             />
             <ng-content select="[settingsAi]" />
@@ -614,8 +614,8 @@ export class CohortSettingsFormComponent {
   );
 
   /**
-   * Explains what the authoring preference does. It stays saved when AI is off, so the hint
-   * tells the effective availability without resetting the preference.
+   * Explains that authoring needs the course AI. The saved preference stays as is when AI
+   * is off, so the hint tells the effective availability without resetting it.
    */
   readonly authoringHint = computed(() => {
     this.i18n.lang();
