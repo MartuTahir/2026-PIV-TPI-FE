@@ -35,6 +35,7 @@ import {
   COURSE_FUNCTIONS,
   EMPTY_DRAFT,
   FunctionDraft,
+  isGraderUnassigned,
   isUnassigned,
   FUNCTIONS,
   FunctionSpec,
@@ -61,14 +62,16 @@ import {
  * fails for a reason other than "no model" (409); a reload keeps it while the last value stays.
  *
  * @param resource the function's assignment read
+ * @param unassigned which read failures mean "no model"
  * @returns whether to show its card
  */
 function readable(
   resource: Pick<HttpResourceRef<SingleAssignment | undefined>, 'value' | 'error' | 'isLoading'>,
+  unassigned: (error: unknown) => boolean = isUnassigned,
 ): boolean {
   const error = resource.error();
   if (error) {
-    return isUnassigned(error);
+    return unassigned(error);
   }
   return !resource.isLoading() || resource.value() !== undefined;
 }
@@ -112,7 +115,7 @@ export class LlmFunctionsPanelComponent {
   readonly functions = computed<readonly FunctionSpec[]>(() =>
     (this.isCourse() ? COURSE_FUNCTIONS : FUNCTIONS).filter(fn => {
       if (fn.key === 'PRACTICAL_GRADER') {
-        return readable(this.practicalGrader);
+        return readable(this.practicalGrader, isGraderUnassigned);
       }
       return fn.key !== 'AUTHORING' || readable(this.authoring);
     }),
@@ -130,8 +133,8 @@ export class LlmFunctionsPanelComponent {
   readonly moderator = this.models.singleResource('MODERATOR', this.isGlobal);
   /**
    * The practical grader and generator are read in a course too: an llm-service that cannot read
-   * them (does not know AUTHORING, or answers 503 for the grader) hides their card instead of
-   * failing the screen, so they stay out of `singles`.
+   * them (does not know AUTHORING) hides their card instead of failing the screen, so they stay out
+   * of `singles`. The grader's 503 means "no model" (see `isGraderUnassigned`).
    */
   readonly practicalGrader = this.models.singleResource(
     'PRACTICAL_GRADER',

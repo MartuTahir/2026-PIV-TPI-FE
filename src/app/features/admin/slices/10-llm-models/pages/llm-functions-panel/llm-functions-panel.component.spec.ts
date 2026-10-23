@@ -211,9 +211,20 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(host.textContent).not.toContain('No se pudieron cargar los modelos');
   });
 
-  it('aPracticalGraderThatCannotBeRead_hidesItsCardAndKeepsTheChatModerator', () => {
+  it('aPracticalGraderAnswering503_showsItsCardEmpty_soItsModelCanBeAssigned', () => {
     const host = render();
     resources['practical_grader'].error.set(problem(503));
+    resources['practical_grader'].value.set(undefined);
+    fixture.detectChanges();
+
+    expect(panel.failed()).toBe(false);
+    expect(host.textContent).toContain('Corrector prácticos');
+    expect(panel.savedDrafts().PRACTICAL_GRADER).toEqual({ principal: null, backups: [] });
+  });
+
+  it('aPracticalGraderThatCannotBeRead_hidesItsCardAndKeepsTheChatModerator', () => {
+    const host = render();
+    resources['practical_grader'].error.set(problem(500));
     resources['practical_grader'].value.set(undefined);
     fixture.detectChanges();
 

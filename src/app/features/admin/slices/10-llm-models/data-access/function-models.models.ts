@@ -49,10 +49,27 @@ export const COURSE_FUNCTIONS: readonly FunctionSpec[] = FUNCTIONS.filter(fn => 
  * @returns whether the function simply has no model assigned
  */
 export function isUnassigned(error: unknown): boolean {
+  return statusOf(error) === 409;
+}
+
+/**
+ * The practical grader without a model answers 503 instead of 409: llm-service turns its "no model"
+ * into a storage failure, and the Gateway retries it and answers its own 503. Until that is fixed,
+ * a 503 on that read means "no model": saving a model takes another path and ends it.
+ *
+ * @param error what the practical grader read failed with
+ * @returns whether to show its card empty
+ */
+export function isGraderUnassigned(error: unknown): boolean {
+  const status = statusOf(error);
+  return status === 409 || status === 503;
+}
+
+function statusOf(error: unknown): number | null {
   if (error instanceof ApiError) {
-    return error.problem.status === 409;
+    return error.problem.status;
   }
-  return error instanceof HttpErrorResponse && error.status === 409;
+  return error instanceof HttpErrorResponse ? error.status : null;
 }
 
 /** The Tutor takes a principal and up to this many backups. */
