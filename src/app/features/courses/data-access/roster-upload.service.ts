@@ -44,6 +44,8 @@ export function rosterUploadErrorMessage(
   fallbackKey: string,
 ): string {
   if (error instanceof ApiError) {
+    // Without a `code` or an agreed type the contract only has a generic status text: the screen's is better.
+    if (error.hidesServerDetail) return i18n.t(fallbackKey);
     return resolveErrorMessage(i18n, error.problem, error.slug) ?? i18n.t(fallbackKey);
   }
   // A gateway or legacy answer that is not Problem Details still has a status worth telling.

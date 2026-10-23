@@ -4,7 +4,6 @@ import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
-import { I18nPort } from '../../../core/i18n';
 import { HttpGenericService } from '../../../core/http';
 import { ApiError, ProblemDetails } from '../../../core/models/problem-details.model';
 
@@ -13,6 +12,8 @@ import { MANUAL_DUPLICATE_MESSAGE, ManualEnrollmentResult } from './roster-uploa
 import { RosterUploadError, RosterUploadService } from './roster-upload.service';
 
 const MANUAL_FAILED = 'No pudimos agregar a esta persona. Revisá el correo y volvé a intentarlo.';
+const CSV_FAILED =
+  'No pudimos importar el archivo CSV. Verificá que las columnas y datos respeten el formato requerido.';
 
 /** Problem Details answer of the course service, as the auth interceptor parses it. */
 function problem(status: number, extra: Partial<ProblemDetails> = {}): ProblemDetails {
@@ -123,16 +124,14 @@ describe('RosterUploadService', () => {
     );
   });
 
-  it('uses the shared 422 text and never shows the Problem Details detail of a service without code', async () => {
+  it('uses the screen text and never shows the Problem Details detail of a service without code', async () => {
     http.postResponse = new Observable(subscriber =>
       subscriber.error(
         new ApiError(problem(422, { detail: 'CSV header "institutional_email" not found' }), null),
       ),
     );
 
-    const message = await messageOf(service.importCsv('c', new File(['x'], 'p.csv')));
-    expect(message).toBe(TestBed.inject(I18nPort).t('errors.byStatus.422'));
-    expect(message).not.toContain('institutional_email');
+    expect(await messageOf(service.importCsv('c', new File(['x'], 'p.csv')))).toBe(CSV_FAILED);
   });
 
   it('uses the shared status text, not the body, for an answer that is not Problem Details', async () => {

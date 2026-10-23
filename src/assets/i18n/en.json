@@ -7522,6 +7522,10 @@
         "colEvent": "Event",
         "colStatus": "Status",
         "colRegisteredDate": "Registration Date",
+        "colScope": "Scope",
+        "scopePlatform": "Platform / Global",
+        "scopeUnknown": "No data",
+        "courseIdHint": "Course id: {{ id }}",
         "noSourcesTitle": "No ingestion sources",
         "noSourcesDescription": "The backend reported no event sources.",
         "summaryCaption": "Ingestion sources summary",
@@ -9981,7 +9985,8 @@
         "sort": {
           "name": "Name",
           "units": "Most units",
-          "usesLeft": "Fewest uses left"
+          "usesLeft": "Fewest uses left",
+          "scope": "Challenge type"
         },
         "results": "{{ count }} of {{ total }} available items",
         "clear": "Clear filters",
@@ -9998,6 +10003,7 @@
         "sortLabel": "Sort by"
       },
       "detailTitle": "Selected item",
+      "detailClose": "Close the selected item",
       "kindDescriptions": {
         "SHIELD": "Absorbs failures in challenges.",
         "LIFE": "Gives back lost lives.",
@@ -10147,6 +10153,12 @@
         "step1": "The status tells you what situation each item is in: Available, Equipped or In use by a challenge.",
         "step2": "Only equipped items go into your challenges. Equipping or removing them is free as long as they are not in use.",
         "step3": "Uses are the number of times an item can be spent. When they run out, it disappears from your inventory."
+      },
+      "available": {
+        "title": "Available items",
+        "step1": "The border colour shows the challenge type of the item: red for practical, blue for theoretical and yellow for accessories or all challenges.",
+        "step2": "Each item goes in the row of its type. Items for all challenges fit in any row.",
+        "step3": "Uses are how many times an item can be spent. When they run out, it leaves your inventory."
       },
       "equip": {
         "title": "How to equip",
@@ -20482,6 +20494,7 @@
       "title": "Satisfaction Survey",
       "loading": "Loading evaluation form...",
       "errorTitle": "Error loading evaluation",
+      "loadError": "We couldn't load the cohort evaluation. Check that the survey is still open or try again.",
       "retry": "Retry",
       "noProfessorsTitle": "No instructors assigned",
       "noProfessorsText": "This section does not have instructors to evaluate.",
@@ -20494,8 +20507,8 @@
       "submitting": "Submitting...",
       "successToastTitle": "Survey submitted successfully!",
       "successToastBody": "Thank you for your evaluation. You have completed the mandatory survey.",
-      "errorToastTitle": "Error submitting evaluation",
-      "errorToastBody": "Please make sure all mandatory questions are answered and try again."
+      "errorToastTitle": "We couldn't send your evaluation",
+      "errorToastBody": "Your answers are still here. Check your connection and try again."
     },
     "matrix": {
       "label": "Evaluation matrix",
