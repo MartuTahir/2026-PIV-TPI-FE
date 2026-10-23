@@ -1641,4 +1641,89 @@ describe('ChallengeContentPageComponent', () => {
     expect(page.hiddenTestFiles().length).toBe(1);
     expect(page.languageForPath('src/index.js')).toBe('javascript');
   });
+
+  describe('SQL query challenge', () => {
+    const seedSql = (files: { path: string; content: string }[]): void => {
+      serviceStub.challenge.hasValue = (): boolean => true;
+      serviceStub.challenge.value = (): unknown => ({
+        ...readyChallenge,
+        type: ChallengeType.SqlQuery,
+        language: 'SQL',
+      });
+      serviceStub.templateFiles.hasValue = (): boolean => true;
+      serviceStub.templateFiles.value = (): unknown => files;
+      setChallenge();
+      fixture.detectChanges();
+    };
+
+    it('shows the SQL key editor instead of the project editor', () => {
+      seedSql([{ path: 'README.md', content: '# Suma\n\nConsigna\n' }]);
+      const page = fixture.componentInstance;
+      expect(page.isSql()).toBe(true);
+      expect(page.isInline()).toBe(false);
+      expect(nativeText()).toContain('Consulta SQL: respuesta y datos');
+      expect(nativeText()).not.toContain('Agregar archivo');
+    });
+
+    it('saves the key, the starter and the README as one commit', () => {
+      seedSql([]);
+      const page = fixture.componentInstance;
+      page.onSqlKey({
+        ...page.sqlKey(),
+        schema: 'CREATE TABLE a (id INT);',
+        datasets: [{ id: 'visible', seed: 'INSERT INTO a VALUES (1);' }],
+        reference: 'SELECT id FROM a',
+      });
+      page.onSqlStarter('-- escribí tu consulta\nSELECT\n');
+      page.saveContent();
+      const [files] = serviceStub.syncTemplate.mock.calls[0] as [
+        { path: string; content: string }[],
+      ];
+      expect(files.map(file => file.path).sort()).toEqual([
+        'README.md',
+        'starter.sql',
+        'tests/answer-key.yml',
+      ]);
+      const key = JSON.parse(files.find(file => file.path === 'tests/answer-key.yml')!.content) as {
+        type: string;
+        kind: string;
+        reference: string;
+      };
+      expect(key.type).toBe('SQL_QUERY');
+      expect(key.kind).toBe('QUERY');
+      expect(key.reference).toBe('SELECT id FROM a');
+    });
+
+    it('drops the starter file when its text is cleared', () => {
+      seedSql([{ path: 'starter.sql', content: 'SELECT' }]);
+      const page = fixture.componentInstance;
+      page.onSqlStarter('  ');
+      expect(page.draft().some(file => file.path === 'starter.sql')).toBe(false);
+    });
+
+    it('stops the save before any write while the key is incomplete', () => {
+      seedSql([]);
+      fixture.componentInstance.saveContent();
+      expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.contentError()).toContain('esquema');
+    });
+
+    it('leaves a key written by hand untouched and says so', () => {
+      seedSql([{ path: 'tests/answer-key.yml', content: 'schema_version: 1\nkind: QUERY\n' }]);
+      expect(fixture.componentInstance.sqlKeyEditable()).toBe(false);
+      expect(nativeText()).not.toContain('Consulta SQL: respuesta y datos');
+    });
+
+    it('hands the challenge over in SQL whatever language the form held', () => {
+      setChallenge('challenge-1', 'course-1', undefined, ChallengeType.SqlQuery);
+      fixture.detectChanges();
+      expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+        'challenge-1',
+        'course-1',
+        ChallengeType.SqlQuery,
+        undefined,
+        'SQL',
+      );
+    });
+  });
 });
