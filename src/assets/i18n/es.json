@@ -15136,8 +15136,6 @@
     "emptyUnitStudent": "Aún no empezaste esta unidad · Empezar",
     "shortcutsButton": "Atajos de teclado",
     "mentorAdvice": "Completá las actividades en orden para consolidar tus conocimientos antes del próximo desafío.",
-    "legendMandatory": "Obligatoria",
-    "legendRecommended": "Recomendada",
     "nodesBadgeLabel": "{{ n }} nodos",
     "unitFlowLabel": "U{{ from }} → U{{ to }}"
   },

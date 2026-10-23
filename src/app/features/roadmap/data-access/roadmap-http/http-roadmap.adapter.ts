@@ -1,4 +1,4 @@
-import { HttpContext, HttpErrorResponse } from '@angular/common/http';
+﻿import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
 import { Observable, catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
@@ -289,8 +289,10 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
    * answers 404 instead of inventing a path.
    */
   private roadmapIdOf(courseCohortId: string): string | null {
+    // The selection is what the page is showing: a recently switched roadmap must win over the
+    // id cached by the last read, or the write lands on the roadmap the teacher just left.
     return (
-      this.roadmapIds.get(courseCohortId) ?? this.selection?.roadmapIdFor(courseCohortId) ?? null
+      this.selection?.roadmapIdFor(courseCohortId) ?? this.roadmapIds.get(courseCohortId) ?? null
     );
   }
 
@@ -510,7 +512,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           );
         }
         previousContentId = current.contentId;
-        // T-41.1: PATCH parcial — solo campos editables. livesPolicy se preserva
+        // T-41.1: PATCH parcial â€” solo campos editables. livesPolicy se preserva
         // desde current/dto para que un RECOVERY no caiga a STANDARD.
         const mergedLivesPolicy = dto.livesPolicy ?? current.livesPolicy;
         return this.http.patch<ApiResponse<BackendNodeResponse>>(
@@ -542,7 +544,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   }
 
   /**
-   * Links a content node to a Courses material, or unlinks it with null (HU-04) — mirrors
+   * Links a content node to a Courses material, or unlinks it with null (HU-04) â€” mirrors
    * PATCH /nodes/{nodeId}/content. The backend rejects a material that is not published in the
    * Courses section of the unit. It runs once the node is saved, so a failure here is reported
    * with `CONTENT_LINK_FAILED`: the caller must not treat it as "nothing was saved".
@@ -594,7 +596,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
             () => new RoadmapApiError('moveActivity', 400, 'node.cannot-move', activityId),
           );
         }
-        // T-41.1: PATCH parcial con solo sortOrder — no toca livesPolicy. The target is the
+        // T-41.1: PATCH parcial con solo sortOrder â€” no toca livesPolicy. The target is the
         // neighbor's own order (1-based, may have gaps after a delete), so the move lands exactly
         // one step even when the sibling orders are not contiguous.
         const from = sortOrderOf(siblings[index], index);
@@ -668,7 +670,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   }
 
   /**
-   * Marks a node available or not (T-41.3) — mirrors PATCH /nodes/{nodeId}/availability.
+   * Marks a node available or not (T-41.3) â€” mirrors PATCH /nodes/{nodeId}/availability.
    */
   override updateAvailability(
     courseCohortId: string,
@@ -873,7 +875,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     const roadmapId = this.roadmapIdOf(courseCohortId);
     if (!roadmapId) {
       return throwError(
-        () => new RoadmapApiError('addRelation', 404, 'roadmap.not-found', courseCohortId),
+        () => new RoadmapApiError('addRelation', 404, 'roadmap.not-found-by-id', courseCohortId),
       );
     }
     // The case converter turns these keys into source_id / target_id / relation_type on the wire.
@@ -910,7 +912,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     const roadmapId = this.roadmapIdOf(courseCohortId);
     if (!roadmapId) {
       return throwError(
-        () => new RoadmapApiError('removeRelation', 404, 'roadmap.not-found', courseCohortId),
+        () => new RoadmapApiError('removeRelation', 404, 'roadmap.not-found-by-id', courseCohortId),
       );
     }
     return this.http
@@ -1139,7 +1141,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
 
   /**
    * HU-06: marks a content node as read. The backend takes the student from the
-   * Gateway principal, not from the body (`hasRole('STUDENT')` only — ADMIN/PROFESSOR
+   * Gateway principal, not from the body (`hasRole('STUDENT')` only â€” ADMIN/PROFESSOR
    * get 403 here even though they can read `getProgress`). Idempotent (CA2): repeating
    * it returns the same reading. Refetches progress afterward since the endpoint only
    * confirms the reading, not the node's new status.

@@ -151,5 +151,6 @@ export function backendRelationToRoadmapRelation(
     label: dto.label ?? null,
     visible: dto.visible,
     affectsUnlock: dto.affectsUnlock,
+    ...(dto.element ? { element: dto.element } : {}),
   };
 }

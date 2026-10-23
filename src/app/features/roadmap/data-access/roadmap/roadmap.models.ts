@@ -380,6 +380,8 @@ export interface RoadmapRelation {
   visible: boolean;
   /** True only for `requires`, the type that unlocks the target (HU-65 CA4). */
   affectsUnlock: boolean;
+  /** Level the relation was stored at; the node map only draws the node ones. */
+  element?: 'node' | 'section';
 }
 
 /**

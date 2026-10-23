@@ -1,4 +1,12 @@
-﻿import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+﻿import {
+  Component,
+  ElementRef,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
@@ -312,6 +320,8 @@ export class CourseMapPageComponent {
   readonly collapsed = signal<string[]>([]);
   readonly showMinimap = signal(true);
   readonly connectSourceId = signal<string | null>(null);
+  /** Type selector of the connect banner, focused when the mode opens. */
+  private readonly connectTypeSelect = viewChild<ElementRef<HTMLElement>>('connectType');
   /** Catalog type the next connection gets; `requires` by default (HU-65). */
   readonly connectRelationType = signal<CatalogRelationType>(DEFAULT_RELATION_TYPE);
   readonly liveAnnouncement = signal('');
@@ -340,13 +350,20 @@ export class CourseMapPageComponent {
    * The roadmap object itself changes on every progress reload, so depending on it re-read the
    * graph on each approval during class; this only changes when the structure does.
    */
+  /**
+   * Bumped when a typed relation is created or removed: those rows are not part of the roadmap
+   * structure the fingerprint below reads, so without it the map kept the old graph.
+   */
+  private readonly graphTick = signal(0);
+
   private readonly graphRevision = computed(() => {
     const roadmap = this.store.roadmap();
     if (!roadmap) return '';
     const units = roadmap.sections
       .map(section => `${section.id}:${section.activities.map(node => node.id).join(',')}`)
       .join('|');
-    return `${units}#${roadmap.connections.map(connection => connection.id).join(',')}`;
+    const relations = (roadmap.relations ?? []).map(relation => relation.id).join(',');
+    return `${units}#${roadmap.connections.map(connection => connection.id).join(',')}#${relations}#${this.graphTick()}`;
   });
 
   /**
@@ -780,6 +797,8 @@ export class CourseMapPageComponent {
       });
     }
     for (const relation of this.store.roadmap()?.relations ?? []) {
+      // Unit-to-unit relations already show as the unit flows, like the graph view path.
+      if (relation.element === 'section') continue;
       link({
         id: relation.id,
         source: relation.sourceId,
@@ -1125,7 +1144,8 @@ export class CourseMapPageComponent {
     if (!edge?.removable) return;
     // A prerequisite lives in the node rules; an informative relation has its own endpoint.
     if (edge.kind === 'prereq') this.store.removeConnection(edge.id);
-    else if (edge.kind === 'relation') this.store.removeRelation(edge.id);
+    else if (edge.kind === 'relation')
+      this.store.removeRelation(edge.id, () => this.graphTick.update(tick => tick + 1));
     this.selectedEdgeId.set(null);
   }
 
@@ -1188,6 +1208,12 @@ export class CourseMapPageComponent {
     // Every connection starts as `requires`, the only type that blocks the target.
     this.connectRelationType.set(DEFAULT_RELATION_TYPE);
     this.liveAnnouncement.set(this.i18n.t('courseMap.connecting'));
+    // The banner opens with the type selector: by keyboard it is the next thing to choose.
+    afterNextRender(() => {
+      this.connectTypeSelect()
+        ?.nativeElement.querySelector<HTMLElement>('select, input, button')
+        ?.focus();
+    });
   }
 
   cancelConnectMode(): void {
@@ -1221,6 +1247,7 @@ export class CourseMapPageComponent {
     this.connectSourceId.set(null);
     const onOk = (): void => {
       this.liveAnnouncement.set(this.i18n.t('courseMap.connected'));
+      this.graphTick.update(tick => tick + 1);
     };
     const onError = (): void => {
       this.liveAnnouncement.set(this.i18n.t('courseMap.cannotConnect'));

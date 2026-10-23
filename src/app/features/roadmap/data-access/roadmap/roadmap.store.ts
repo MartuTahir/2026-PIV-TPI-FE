@@ -1092,16 +1092,19 @@ export class RoadmapStore {
   }
 
   /** Removes a typed relation of the map; the backend keeps it as a logical deletion (HU-65). */
-  removeRelation(relationId: string): void {
+  removeRelation(relationId: string, onOk?: () => void, onError?: (err: unknown) => void): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
     this.port.removeRelation(courseCohortId, relationId).subscribe({
       next: () => {
         this.reload();
         this.feedback.ok(this.i18n.t('roadmapStore.relationRemoved'));
+        onOk?.();
       },
-      error: err =>
-        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.relationRemoveFailed'))),
+      error: err => {
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.relationRemoveFailed')));
+        onError?.(err);
+      },
     });
   }
 

@@ -69,7 +69,7 @@
 }
 
 .legend-part-of {
-  border-top: 2px dotted var(--accent-secondary);
+  border-top: 2px dashed var(--accent-secondary);
 }
 
 .legend-related-to {
@@ -78,7 +78,8 @@
 
 /* A type the student does not see: the teacher still reads it in the legend, marked as hidden. */
 .map-legend .legend-item-hidden {
-  opacity: 0.75;
+  color: var(--tpi-text-secondary);
+  font-style: italic;
 }
 
 .legend-hidden {

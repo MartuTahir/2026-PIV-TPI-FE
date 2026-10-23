@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+﻿import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 
 import { Observable, of, throwError } from 'rxjs';
@@ -107,7 +107,7 @@ const MATERIALS: BackendCourseMaterials = {
         {
           nodeId: 'n-1',
           contentId: 'c-1',
-          title: 'Guía',
+          title: 'GuÃ­a',
           type: 'FILE',
           status: 'PUBLISHED',
           accessUrl: 'https://files.example/guide',
@@ -369,7 +369,7 @@ describe('HttpRoadmapAdapter', () => {
             error: {
               title: 'Invalid catalog',
               detail:
-                'Courses devolvió la unidad Unidad II en la posición 1, que está inválida o repetida.',
+                'Courses devolviÃ³ la unidad Unidad II en la posiciÃ³n 1, que estÃ¡ invÃ¡lida o repetida.',
               code: 'ROADMAP_COURSES_SECTION_ORDER_INVALID',
               traceId: '9f5c0b7527da15548cc678675730acd1',
             },
@@ -557,7 +557,7 @@ describe('HttpRoadmapAdapter', () => {
       endpoint.includes('/sections')
         ? of({ content: [{ id: 'cs-1', title: 'Unit' }] })
         : of([
-            { id: 'm-1', type: 'FILE', title: 'Guía' },
+            { id: 'm-1', type: 'FILE', title: 'GuÃ­a' },
             { id: 'm-2', type: 'LINK', title: 'Sitio' },
           ]);
 
@@ -574,7 +574,7 @@ describe('HttpRoadmapAdapter', () => {
       '/course/course-cohorts/c-1/contents?course_section_id=cs-1',
     ]);
     expect(materials).toEqual({
-      's-1': { matched: true, materials: [{ contentId: 'm-1', title: 'Guía' }] },
+      's-1': { matched: true, materials: [{ contentId: 'm-1', title: 'GuÃ­a' }] },
       's-2': { matched: false, materials: [] },
     });
   });
@@ -914,7 +914,7 @@ describe('HttpRoadmapAdapter', () => {
             error: {
               type: 'about:blank',
               title: 'Bad Request',
-              detail: 'Courses devolvió una posición inválida o duplicada (1).',
+              detail: 'Courses devolviÃ³ una posiciÃ³n invÃ¡lida o duplicada (1).',
               code: 'ROADMAP_COURSES_SECTION_ORDER_INVALID',
             },
           }),
@@ -1022,7 +1022,7 @@ describe('HttpRoadmapAdapter', () => {
     expect(published).toMatchObject({
       nodeId: 'n-1',
       status: 'published',
-      title: 'Guía',
+      title: 'GuÃ­a',
       accessUrl: 'https://files.example/guide',
     });
     expect(locked).toEqual({ nodeId: 'n-2', contentId: 'c-2', status: 'locked' });
@@ -1058,7 +1058,7 @@ describe('HttpRoadmapAdapter', () => {
       material: {
         contentId: 'c-1',
         status: 'PUBLISHED',
-        title: 'Guía',
+        title: 'GuÃ­a',
         type: 'FILE',
         accessUrl: 'https://files.example/guide',
         accessUrlExpiresAt: '2099-01-01T00:00:00Z',
@@ -1070,7 +1070,7 @@ describe('HttpRoadmapAdapter', () => {
     expect(detail?.status === 'unlocked' && detail.material).toEqual({
       contentId: 'c-1',
       status: 'published',
-      title: 'Guía',
+      title: 'GuÃ­a',
       type: 'FILE',
       accessUrl: 'https://files.example/guide',
       accessUrlExpiresAt: '2099-01-01T00:00:00Z',
@@ -1283,7 +1283,7 @@ describe('HttpRoadmapAdapter', () => {
         .addRelation('c-404', { sourceId: 'n-1', targetId: 'n-2', relationType: 'RECOMMENDS' })
         .subscribe({ error: (err: unknown) => (error = err) });
 
-      expect(error).toMatchObject({ status: 404, code: 'roadmap.not-found' });
+      expect(error).toMatchObject({ status: 404, code: 'roadmap.not-found-by-id' });
     });
 
     it('keeps the problem+json code when the API refuses the relation', () => {
