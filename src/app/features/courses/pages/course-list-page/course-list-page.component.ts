@@ -20,7 +20,8 @@ import {
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
-import { CourseStudentStatsService } from '../../data-access/course-student-stats.service';
+import { CourseBalance } from '../../../accounting/data-access/accounting.models';
+import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import {
   getCourseAccessTimestamps,
   recordCourseAccess,
@@ -169,7 +170,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
             <p class="page-subtitle">{{ 'courses.list.subtitle' | t }}</p>
           </div>
           <div class="header-actions">
-            @if (canCreateSubject()) {
+            @if (isGestor()) {
               <generic-button
                 variant="primary"
                 [disabled]="isLoadingInstitution()"
@@ -181,18 +182,15 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
                 }}
               </generic-button>
             }
-            @if (canCreateCohort()) {
-              <generic-button
-                variant="gold"
-                [disabled]="isLoadingCohortData()"
-                (click)="openCreateCohortModal()"
-              >
-                {{
-                  (isLoadingCohortData() ? 'courses.common.loading' : 'courses.list.createCourse')
-                    | t
-                }}
-              </generic-button>
-            }
+            <generic-button
+              variant="gold"
+              [disabled]="isLoadingCohortData()"
+              (click)="openCreateCohortModal()"
+            >
+              {{
+                (isLoadingCohortData() ? 'courses.common.loading' : 'courses.list.createCourse') | t
+              }}
+            </generic-button>
           </div>
         </header>
 
@@ -534,8 +532,7 @@ export class CourseListPageComponent {
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   readonly currentUser = this.auth.currentUser;
-  private readonly appearance = inject(AppearanceService);
-  private readonly studentStatsService = inject(CourseStudentStatsService);
+  private readonly accounting = inject(AccountingService);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
   private readonly surveysService = inject(SurveysService);
@@ -574,19 +571,24 @@ export class CourseListPageComponent {
    * enriched with accounting / gamification stats and the current teaching team.
    */
   readonly studentCourses = computed(() => {
-    const statsMap = this.studentStatsService.statsByCourse();
+    const accountingData = this.accounting.userAccounting.value();
+    const courseAccountingMap = new Map<string, CourseBalance>();
+    accountingData?.courses.forEach(c => {
+      courseAccountingMap.set(c.courseId, c);
+    });
+
     const currentUser = this.auth.currentUser();
     const staffByCohort = this.teachingStaff.value();
 
     return this.studentCohorts().map(cohort => {
-      const combinedStats = statsMap.get(cohort.id);
+      const acc = courseAccountingMap.get(cohort.id);
       const staff = staffByCohort?.get(cohort.id);
       const professors = staff
         ? cohortTeachingTeam(cohort.settings, staff).map(tutor =>
             isTutorCurrentUser(tutor, currentUser) ? { ...tutor, isCurrentUser: true } : tutor,
           )
         : undefined;
-      return toStudentCourse(cohort, combinedStats, professors, undefined, currentUser);
+      return toStudentCourse(cohort, acc, professors, undefined, currentUser);
     });
   });
 
@@ -646,9 +648,6 @@ export class CourseListPageComponent {
   readonly error = this.facade.error;
   readonly emptyStateDescription = this.facade.emptyStateDescription;
   readonly isGestor = this.facade.isGestor;
-  readonly isAdmin = this.facade.isAdmin;
-  readonly canCreateSubject = this.facade.isGestor;
-  readonly canCreateCohort = computed(() => !this.isAdmin());
 
   // Toolbar state
   readonly search = signal('');
@@ -876,9 +875,6 @@ export class CourseListPageComponent {
   }
 
   openCreateCohortModal(originCohort?: CourseCohortItem): void {
-    if (!this.canCreateCohort()) {
-      return;
-    }
     this.selectedCohortToClone.set(originCohort ?? null);
     this.cohortRequestError.set('');
     this.cohortNameConflict.set(false);
@@ -923,9 +919,6 @@ export class CourseListPageComponent {
   }
 
   createCourseCohort(payload: CreateCourseCohortRequest): void {
-    if (!this.canCreateCohort()) {
-      return;
-    }
     this.isSubmittingCohort.set(true);
     this.cohortRequestError.set('');
     this.cohortNameConflict.set(false);
@@ -944,9 +937,6 @@ export class CourseListPageComponent {
   }
 
   cloneCourseCohort(event: { originCohortId: string; payload: CloneCourseCohortRequest }): void {
-    if (!this.canCreateCohort()) {
-      return;
-    }
     this.isSubmittingCohort.set(true);
     this.cohortRequestError.set('');
     this.cohortNameConflict.set(false);

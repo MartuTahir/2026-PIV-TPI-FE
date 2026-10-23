@@ -31,11 +31,10 @@ describe('StudentCourseCardComponent', () => {
     fixture.detectChanges();
   });
 
-  it('renders the grid card by default without invented gamified data', () => {
-    expect(element().querySelector('.grid-card')).not.toBeNull();
-    expect(element().textContent).toContain('Metodología de Sistemas II');
-    expect(element().textContent).toContain('Modo Aventura');
-    expect(element().querySelector('generic-progress')).toBeNull();
+  it('renders the course name in the generic card', () => {
+    expect(element().querySelector('generic-card')).not.toBeNull();
+    expect(element().querySelector('.course-name')?.textContent?.trim()).toBe(course.name);
+    expect(element().querySelector('.course-name')?.getAttribute('title')).toBe(course.name);
   });
 
   it('omits course metadata, staff information, and action buttons', () => {
@@ -89,123 +88,7 @@ describe('StudentCourseCardComponent', () => {
     });
     const wasNotPrevented = link.dispatchEvent(click);
 
-  describe('card mode and click behaviors', () => {
-    for (const view of ['cards', 'list'] as const) {
-      describe(`in ${view} view`, () => {
-        beforeEach(() => {
-          fixture.componentRef.setInput('view', view);
-          fixture.detectChanges();
-        });
-
-        describe('when opensAdventure is false (default)', () => {
-          it('opens simple mode on free card click and offers Adventure button in the footer', () => {
-            const opened: string[] = [];
-            const roadmap: string[] = [];
-            fixture.componentInstance.opened.subscribe(id => opened.push(id));
-            fixture.componentInstance.openRoadmap.subscribe(id => roadmap.push(id));
-
-            // Footer offers the gold Adventure button, not the primary enter button
-            expect(element().querySelector('generic-button[variant="primary"]')).toBeNull();
-            const goldBtn = element().querySelector<HTMLElement>('generic-button[variant="gold"]');
-            expect(goldBtn).not.toBeNull();
-
-            // Clicking the card title emits opened once
-            element().querySelector<HTMLElement>('.course-name')!.click();
-            expect(opened).toEqual(['cohort-1']);
-            expect(roadmap).toEqual([]);
-
-            // Clicking the gold footer button emits openRoadmap once without emitting opened
-            goldBtn!.click();
-            expect(roadmap).toEqual(['cohort-1']);
-            expect(opened).toEqual(['cohort-1']); // still only the previous one
-          });
-        });
-
-        describe('when opensAdventure is true', () => {
-          beforeEach(() => {
-            fixture.componentRef.setInput('opensAdventure', true);
-            fixture.detectChanges();
-          });
-
-          it('opens Adventure mode on free card click and offers Enter button in the footer', () => {
-            const opened: string[] = [];
-            const roadmap: string[] = [];
-            fixture.componentInstance.opened.subscribe(id => opened.push(id));
-            fixture.componentInstance.openRoadmap.subscribe(id => roadmap.push(id));
-
-            // Footer offers the primary Enter button, not the gold Adventure button
-            expect(element().querySelector('generic-button[variant="gold"]')).toBeNull();
-            const primaryBtn = element().querySelector<HTMLElement>(
-              'generic-button[variant="primary"]',
-            );
-            expect(primaryBtn).not.toBeNull();
-
-            // Clicking the card title emits openRoadmap once
-            element().querySelector<HTMLElement>('.course-name')!.click();
-            expect(roadmap).toEqual(['cohort-1']);
-            expect(opened).toEqual([]);
-
-            // Clicking the primary footer button emits opened once without emitting openRoadmap
-            primaryBtn!.click();
-            expect(opened).toEqual(['cohort-1']);
-            expect(roadmap).toEqual(['cohort-1']); // still only the previous one
-          });
-        });
-
-        it('does not emit opened or openRoadmap when clicking the ranking link', () => {
-          const opened: string[] = [];
-          const roadmap: string[] = [];
-          fixture.componentInstance.opened.subscribe(id => opened.push(id));
-          fixture.componentInstance.openRoadmap.subscribe(id => roadmap.push(id));
-
-          element().querySelector<HTMLElement>('a[href="/ranking/cohort-1"]')!.click();
-
-          expect(opened).toEqual([]);
-          expect(roadmap).toEqual([]);
-        });
-      });
-    }
-  });
-
-  it('does not offer a chat button on the course card', () => {
-    expect(element().textContent).not.toContain('Chat');
-  });
-
-  it('renders gamification HUD and description when available', () => {
-    const richCourse: StudentCourse = {
-      id: 'cohort-2',
-      name: 'Programación IV',
-      description: 'Materia avanzada de desarrollo',
-      period: '1/3/2026 – 30/6/2026',
-      active: true,
-      status: 'ACTIVE',
-      modality: 'VIRTUAL',
-      color: '#3b82f6',
-      stats: {
-        lives: 3,
-        maxLives: 5,
-        coins: 450,
-        xp: 120,
-        level: 3,
-        currentXp: 120,
-        levelXp: 300,
-      },
-    };
-
-    fixture.componentRef.setInput('course', richCourse);
-    fixture.detectChanges();
-
-    expect(element().textContent).toContain('Materia avanzada de desarrollo');
-    expect(element().textContent).toContain('Virtual');
-    expect(element().querySelector('.gamification-hud')).not.toBeNull();
-    expect(element().textContent).toContain('3/5');
-    expect(element().textContent).toContain('450');
-    expect(element().textContent).toContain('120/300 XP');
-
-    // No team, tags, or external groups on generic student card
-    expect(element().querySelector('app-course-team-avatars')).toBeNull();
-    expect(element().querySelector('app-course-team-chips')).toBeNull();
-    expect(element().querySelector('app-course-tags')).toBeNull();
-    expect(element().querySelector('app-external-groups-panel')).toBeNull();
+    expect(wasNotPrevented).toBe(true);
+    expect(opened).toEqual([]);
   });
 });

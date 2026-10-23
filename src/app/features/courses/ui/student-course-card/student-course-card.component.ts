@@ -2,46 +2,22 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 
 import { GenericCard } from '@2026-p4-fe/ui';
 
-import { I18nPort, TPipe } from '../../../../core/i18n';
-import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 import { StudentCourse } from '../../data-access/student-courses.models';
-import { StudentCourseHudComponent } from '../student-course-hud/student-course-hud.component';
-
-export type StudentCourseCardView = ViewMode | 'summary';
 
 /**
- * Student course card of "Mis Cursos".
- *
- * Displays visible course information for the student:
- * - Course title, description, modality, and period
- * - Gamification stats HUD (lives, coins, XP and level)
- * - Action buttons to enter / continue the course and open ranking
- *
- * Framed like the teacher's course cards: the kit's `tpi-card tpi-studs` classes carry the
- * look (studs and hard shadow only in arcade), the same square layout serves both
- * appearances and the cohort color is only an accent, never a fill.
+ * Minimal student course card with a single link to the course. The link opens the
+ * mode the student chose: the course detail, or Adventure Mode (the 3D roadmap).
  */
 @Component({
   selector: 'app-student-course-card',
   standalone: true,
-  imports: [
-    RouterLink,
-    GenericBadge,
-    GenericButton,
-    GenericButtonStyle,
-    GenericIcon,
-    StudentCourseHudComponent,
-    TPipe,
-    VisionColorPipe,
-  ],
+  imports: [GenericCard],
   templateUrl: './student-course-card.component.html',
   styleUrl: './student-course-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StudentCourseCardComponent {
   readonly course = input.required<StudentCourse>();
-  readonly view = input<StudentCourseCardView>('cards');
-  readonly enterLabel = input.required<string>();
   readonly opensAdventure = input(false);
   readonly opened = output<string>();
   /** The student opens this course in Adventure Mode (the 3D roadmap). */
@@ -52,10 +28,15 @@ export class StudentCourseCardComponent {
     this.opensAdventure() ? `/roadmap/play/${this.course().id}` : `/courses/${this.course().id}`,
   );
 
-  /** The whole card opens the chosen mode, except clicks on its own controls. */
-  protected onCardClick(event: MouseEvent): void {
-    const target = event.target as Element | null;
-    if (target?.closest('a, button, generic-button, input, select, textarea, [role="dialog"]')) {
+  protected openCourse(event: MouseEvent): void {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
       return;
     }
 
@@ -67,14 +48,4 @@ export class StudentCourseCardComponent {
       this.opened.emit(id);
     }
   }
-
-  protected readonly modalityLabel = computed(() => {
-    this.i18n.lang();
-    const mod = (this.course().modality ?? '').toUpperCase();
-    if (mod === 'VIRTUAL') return this.i18n.t('courses.modality.VIRTUAL');
-    if (mod === 'PRESENTIAL' || mod === 'PRESENCIAL')
-      return this.i18n.t('courses.modality.PRESENTIAL');
-    if (mod === 'HYBRID' || mod === 'HIBRIDA') return this.i18n.t('courses.modality.HYBRID');
-    return this.course().modality ?? '';
-  });
 }
