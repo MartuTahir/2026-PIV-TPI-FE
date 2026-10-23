@@ -93,6 +93,31 @@
     </div>
   }
 
+  @if (!isInitialLoading() && !isLoadingTable() && !errorMessage() && selectedCourseId()) {
+    @if (enrollmentsFailed()) {
+      <div class="names-unavailable">
+        <generic-callout
+          tone="warning"
+          [title]="'studentAttempts.enrollmentsUnavailableTitle' | t"
+          [live]="false"
+        >
+          <p>{{ 'studentAttempts.enrollmentsUnavailableMessage' | t }}</p>
+        </generic-callout>
+      </div>
+    }
+    @if (rosterFailed()) {
+      <div class="names-unavailable">
+        <generic-callout
+          tone="warning"
+          [title]="'studentAttempts.rosterUnavailableTitle' | t"
+          [live]="false"
+        >
+          <p>{{ 'studentAttempts.rosterUnavailableMessage' | t }}</p>
+        </generic-callout>
+      </div>
+    }
+  }
+
   @if (errorMessage(); as error) {
     <div class="error-container" role="alert">
       <generic-callout tone="danger" [title]="'studentAttempts.errors.title' | t">

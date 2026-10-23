@@ -40,4 +40,39 @@ describe('SectionResourcesEditorComponent', () => {
     expect(fixture.componentInstance.selectedFiles()).toEqual([selected]);
     expect(emitted).toEqual([]);
   });
+
+  it('offers «Código HTML» as a type of resource, which opens the HTML page editor', () => {
+    const component = fixture.componentInstance;
+    expect(component.resourceTypeOptions().map(option => option.label)).toContain('Código HTML');
+    let requested = 0;
+    component.htmlPageRequested.subscribe(() => requested++);
+
+    component.setSelectedType('HTML_PAGE');
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('Los alumnos ven la página, nunca el código.');
+    host.querySelector<HTMLButtonElement>('.publish-panel generic-button button')?.click();
+
+    expect(requested).toBe(1);
+  });
+
+  it('names a published HTML page as such, not as a file', () => {
+    fixture.componentRef.setInput('contents', [
+      {
+        id: 'k1',
+        courseCohortId: 'c1',
+        courseSectionId: 's1',
+        type: 'FILE',
+        title: 'Bienvenida',
+        externalUrl: null,
+        fileName: 'bienvenida.html',
+        contentType: 'text/html',
+        size: 10,
+        status: 'READY',
+        createdDatetime: '2026-01-01T00:00:00Z',
+      },
+    ]);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Código HTML · READY');
+  });
 });

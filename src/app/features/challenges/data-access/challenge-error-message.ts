@@ -15,22 +15,8 @@ export function isGenericProblemDetail(detail: string): boolean {
   return GENERIC_DETAILS.has(detail);
 }
 
-/** Server detail carried by an error shape, when it adds information. */
-function serverDetail(error: unknown): string {
-  if (!error || typeof error !== 'object') {
-    return '';
-  }
-  const body = (error as { error?: unknown }).error;
-  if (!body || typeof body !== 'object') {
-    return '';
-  }
-  const record = body as Record<string, unknown>;
-  const detail = record['detail'] ?? record['message'];
-  return typeof detail === 'string' && !GENERIC_DETAILS.has(detail) ? detail : '';
-}
-
 /**
- * Detail to show inline for a failed challenge request.
+ * Message to show inline for a failed challenge request (UUID-011).
  *
  * The HTTP interceptor replaces problem responses with `ApiError`, so its
  * slug-based message wins, unless it stands in for a backend text that was left
@@ -46,7 +32,7 @@ export function challengeErrorMessage(error: unknown, fallback: string): string 
   ) {
     return error.message;
   }
-  return serverDetail(error) || fallback;
+  return fallback;
 }
 
 /**
