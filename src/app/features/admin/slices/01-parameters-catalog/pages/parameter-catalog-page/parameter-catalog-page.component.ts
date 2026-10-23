@@ -201,13 +201,21 @@ export class ParameterCatalogPageComponent {
     this.userLookup.request(historyAuthorIds(this.historyEntries()));
   });
   /** Newest version first with its author; the first one is the value in force. */
-  readonly historyVersions = computed(() =>
-    withHistoryAuthors(this.historyEntries(), {
-      users: this.userLookup.users(),
-      unknown: this.userLookup.unknown(),
-      failed: this.userLookup.failed(),
-    }),
-  );
+  readonly historyVersions = computed(() => {
+    this.i18n.lang();
+    return withHistoryAuthors(
+      this.historyEntries(),
+      {
+        users: this.userLookup.users(),
+        unknown: this.userLookup.unknown(),
+        failed: this.userLookup.failed(),
+      },
+      {
+        loading: this.i18n.t('admin.backoffice.parameters.history.authorLoading'),
+        unknown: this.i18n.t('admin.backoffice.parameters.history.authorUnknown'),
+      },
+    );
+  });
   readonly historyError = computed(() => {
     // t() translates once: reading the language makes the fallback follow a language switch.
     this.i18n.lang();

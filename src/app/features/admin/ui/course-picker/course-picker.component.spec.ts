@@ -241,6 +241,31 @@ describe('CoursePickerComponent', () => {
     expect(options[1]).toContain('02/03/2026');
   });
 
+  it('twoUnnamedCoursesTheCatalogDoesNotList_areNumberedInsteadOfShowingAPieceOfTheirId', () => {
+    const other = 'b6c0e3b7-b776-41a0-9ea9-d12681b0cfe9';
+    create();
+    setInputs({ restrictTo: ['c-redes', ID, other] });
+
+    const options = listed();
+    expect(options).toEqual(['Redes', 'Curso sin nombre (1)', 'Curso sin nombre (2)']);
+    expect(options.join(' ')).not.toContain(ID.slice(0, 8));
+    expect(options.join(' ')).not.toContain(other.slice(0, 8));
+  });
+
+  it('twoCoursesTheLookupNamesTheSame_areNumberedInsteadOfShowingAPieceOfTheirId', () => {
+    const other = 'b6c0e3b7-b776-41a0-9ea9-d12681b0cfe9';
+    create(true);
+    lookupNames.set(
+      new Map([
+        [ID, 'Álgebra'],
+        [other, 'Álgebra'],
+      ]),
+    );
+    setInputs({ restrictTo: [ID, other] });
+
+    expect(listed()).toEqual(['Álgebra (1)', 'Álgebra (2)']);
+  });
+
   it('aCourseWithoutAName_isOfferedLastAsAnUnnamedCourse', () => {
     create();
     entries.set([entry('x', ''), entry('c-bd', 'Bases de Datos')]);
