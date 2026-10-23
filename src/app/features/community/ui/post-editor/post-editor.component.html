@@ -35,6 +35,11 @@
       {{ serverError() }}
     </generic-callout>
   }
+  @if (postAlreadyCreated()) {
+    <generic-callout tone="info" role="status">
+      {{ 'community.postEditor.attachmentsPendingNotice' | t }}
+    </generic-callout>
+  }
 
   <form (submit)="$event.preventDefault(); onSubmit()" class="editor-form" novalidate>
     <!-- Post Type Selector (generic-segmented) -->
@@ -59,6 +64,7 @@
             (valueChange)="challengeId.set($event)"
             [error]="hasAttemptedSubmit() ? (challengeError() ?? '') : ''"
             [required]="true"
+            [disabled]="isFormDisabled()"
           />
           <div class="challenge-mode-toggle">
             <button
@@ -66,6 +72,7 @@
               type="button"
               variant="link"
               size="sm"
+              [disabled]="isFormDisabled()"
               (click)="manualChallengeInput.set(true)"
             >
               {{ 'community.postEditor.challengeManualToggle' | t }}
@@ -80,6 +87,7 @@
             (valueChange)="challengeId.set($event)"
             [error]="hasAttemptedSubmit() ? (challengeError() ?? '') : ''"
             [required]="true"
+            [disabled]="isFormDisabled()"
           />
           @if (hasChallengeOptions()) {
             <div class="challenge-mode-toggle">
@@ -88,6 +96,7 @@
                 type="button"
                 variant="link"
                 size="sm"
+                [disabled]="isFormDisabled()"
                 (click)="manualChallengeInput.set(false)"
               >
                 {{ 'community.postEditor.challengeListToggle' | t }}
@@ -108,6 +117,7 @@
         (valueChange)="forumId.set($event)"
         [error]="hasAttemptedSubmit() ? (forumError() ?? '') : ''"
         [required]="true"
+        [disabled]="isFormDisabled()"
       />
     </div>
 
@@ -121,6 +131,7 @@
         (valueChange)="title.set($event)"
         [error]="hasAttemptedSubmit() ? (titleError() ?? '') : ''"
         [required]="true"
+        [disabled]="isFormDisabled()"
       />
     </div>
 
@@ -151,6 +162,7 @@
             [maxLength]="30000"
             [showCount]="true"
             [required]="true"
+            [disabled]="isFormDisabled()"
           />
           @if (!isResolution()) {
             <div class="agent-mention">
@@ -178,6 +190,14 @@
       </div>
     </div>
 
+    <!-- The question must exist before the page can request a signed attachment URL. -->
+    <app-post-attachment-upload
+      [items]="attachmentUploads()"
+      [disabled]="loading()"
+      (filesSelected)="attachmentFilesSelected.emit($event)"
+      (removeRequested)="attachmentUploadRemoved.emit($event)"
+    />
+
     <!-- Tags Input with Badges -->
     <div class="field-group tags-field-wrapper">
       <generic-input
@@ -188,6 +208,7 @@
         (valueChange)="tagsInput.set($event)"
         [error]="hasAttemptedSubmit() ? (tagsError() ?? '') : ''"
         [required]="true"
+        [disabled]="isFormDisabled()"
       />
       @if (parsedTags().length > 0) {
         <div class="tag-badges" aria-live="polite">
@@ -215,9 +236,11 @@
         {{
           (loading()
             ? 'community.postEditor.submitting'
-            : isResolution()
-              ? 'community.postEditor.submitResolution'
-              : 'community.postEditor.submitQuestion'
+            : postAlreadyCreated()
+              ? 'community.postEditor.retryAttachments'
+              : isResolution()
+                ? 'community.postEditor.submitResolution'
+                : 'community.postEditor.submitQuestion'
           ) | t
         }}
       </button>

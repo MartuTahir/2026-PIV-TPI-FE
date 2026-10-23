@@ -61,19 +61,18 @@
 
 .alert-header {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.5rem 0.75rem;
+  gap: var(--space-2);
   min-height: 2.25rem;
 }
 
-.alert-title-group {
+/* Status and course side by side; they wrap only when the card is too narrow for both. */
+.alert-badges {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
-  flex: 1 1 auto;
+  gap: var(--space-2);
 }
 
 .indicator-title {
@@ -81,10 +80,6 @@
   font-size: 1rem;
   font-weight: 600;
   line-height: 1.25;
-}
-
-.alert-status-badge {
-  flex-shrink: 0;
 }
 
 .alert-body {
@@ -130,6 +125,11 @@
   padding-top: 0.5rem;
   font-size: 0.8125rem;
   color: var(--tpi-text-secondary);
+}
+
+.timestamp-triggered {
+  color: var(--tpi-text);
+  font-weight: 600;
 }
 
 .alert-footer {

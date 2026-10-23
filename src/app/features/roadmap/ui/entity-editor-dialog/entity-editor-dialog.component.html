@@ -339,16 +339,20 @@
           <div class="icon-options">
             @for (code of iconKeys; track code) {
               <!-- ui-kit#164: the kit has no picker with a large preview per option. -->
-              <button
-                type="button"
-                class="icon-option"
-                [class.icon-option-on]="iconKey() === code"
-                [attr.aria-pressed]="iconKey() === code"
-                [attr.title]="iconKeyLabel[code] | t"
-                (click)="iconKey.set(code)"
-              >
-                <app-icon-3d [iconKey]="code" [size]="48" />
-              </button>
+              <generic-tooltip [text]="iconKeyLabel[code] | t">
+                <button
+                  type="button"
+                  genericButton
+                  variant="quiet"
+                  class="icon-option"
+                  [class.icon-option-on]="iconKey() === code"
+                  [attr.aria-pressed]="iconKey() === code"
+                  [attr.aria-label]="iconKeyLabel[code] | t"
+                  (click)="iconKey.set(code)"
+                >
+                  <app-icon-3d [iconKey]="code" [size]="48" />
+                </button>
+              </generic-tooltip>
             }
           </div>
         </div>

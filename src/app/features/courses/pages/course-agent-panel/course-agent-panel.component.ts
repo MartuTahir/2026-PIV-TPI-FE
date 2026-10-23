@@ -50,16 +50,20 @@ export class CourseAgentPanelComponent {
     if (this.setting.isLoading() || this.saving()) {
       return;
     }
+    const courseId = this.courseId();
     const previous = this.setting.value();
     this.saving.set(true);
     this.setting.set({ ...previous, enabled });
     this.models
-      .setCourseAgent(this.courseId(), enabled)
+      .setCourseAgent(courseId, enabled)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: saved => {
           this.saving.set(false);
-          this.setting.set(saved);
+          // The panel may have moved to another course while this one was saving.
+          if (this.courseId() === courseId) {
+            this.setting.set(saved);
+          }
           this.toast.success(
             this.i18n.t(
               enabled ? 'courses.aiSettings.agent.turnedOn' : 'courses.aiSettings.agent.turnedOff',
@@ -68,7 +72,9 @@ export class CourseAgentPanelComponent {
         },
         error: () => {
           this.saving.set(false);
-          this.setting.set(previous);
+          if (this.courseId() === courseId) {
+            this.setting.set(previous);
+          }
           this.toast.error(this.i18n.t('courses.aiSettings.agent.saveError'));
         },
       });
