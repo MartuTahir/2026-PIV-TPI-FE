@@ -40,9 +40,9 @@
           (valueChange)="onRelationTypeChange($event)"
         />
         <generic-button
+          iconOnly
           variant="ghost"
           size="sm"
-          iconOnly
           [ariaLabel]="'courseMap.cancelConnect' | t"
           (click)="cancelConnectMode()"
         >
@@ -485,9 +485,9 @@
             {{ 'courseMap.edgeDetails' | t }}
           </generic-badge>
           <generic-button
+            iconOnly
             variant="ghost"
             size="sm"
-            iconOnly
             [ariaLabel]="'courseMap.closePanel' | t"
             (click)="selectedEdgeId.set(null)"
           >
@@ -571,9 +571,9 @@
             {{ kindLabel[s.kind] | t }}
           </generic-badge>
           <generic-button
+            iconOnly
             variant="ghost"
             size="sm"
-            iconOnly
             [ariaLabel]="'courseMap.closePanel' | t"
             (click)="select('')"
           >
@@ -897,7 +897,7 @@
   <generic-page-loading [title]="'courseMap.loading' | t" [level]="2" />
 } @else if (store.roadmapStatus() === 'error') {
   <generic-empty-state [title]="'courseMap.loadError' | t">
-    <generic-button action variant="secondary" size="sm" (click)="store.reload()">
+    <generic-button action variant="ghost" size="sm" (click)="store.reload()">
       {{ 'courseMap.retry' | t }}
     </generic-button>
   </generic-empty-state>

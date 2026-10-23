@@ -52,7 +52,11 @@
               </div>
 
               <div class="rm-bar-actions">
-                <generic-badge [tone]="statusTone(a.status)" size="sm">
+                @let badge = statusBadge(a.status);
+                <generic-badge [tone]="badge.tone" [appearance]="badge.appearance" size="sm">
+                  @if (badge.icon; as icon) {
+                    <generic-icon [name]="icon" [size]="12" />
+                  }
                   {{ statusLabel(a.status) | t }}
                 </generic-badge>
 

@@ -158,6 +158,7 @@ describe('AutoGradingPageComponent', () => {
           'autoGrading.target.label': 'Destino de ejecución',
           'autoGrading.target.summaryDefault': 'Por defecto: {{ name }}',
           'autoGrading.target.saveFailed': 'No se pudo guardar el destino.',
+          'autoGrading.target.unavailable': 'El destino elegido ya no está disponible.',
           'autoGrading.loading': 'Cargando perfiles...',
           'autoGrading.errorTitle': 'Error al cargar perfiles',
           'autoGrading.errorDescription': 'No se pudo conectar con el servicio.',
@@ -523,6 +524,84 @@ describe('AutoGradingPageComponent', () => {
 
       expect(component.editingLimits()).toBe(true);
       expect(component.targetError()).toBe('autoGrading.target.locked');
+    });
+
+    describe('publishing (HU-10.3-T6)', () => {
+      let published: number;
+
+      beforeEach(() => {
+        published = 0;
+        component.publish.subscribe(() => published++);
+      });
+
+      it('publishesStraightAwayWhenTheFormIsClosed', () => {
+        component.requestPublish();
+
+        expect(targetService.assign).not.toHaveBeenCalled();
+        expect(published).toBe(1);
+      });
+
+      it('publishesStraightAwayWhenTheChosenTargetDidNotChange', () => {
+        component.openLimitsEditor();
+
+        component.requestPublish();
+
+        expect(targetService.assign).not.toHaveBeenCalled();
+        expect(published).toBe(1);
+        expect(component.editingLimits()).toBe(false);
+      });
+
+      it('assignsTheChangedTargetFirstAndPublishesOnlyAfterTheSandboxAccepted', () => {
+        const order: string[] = [];
+        targetService.assign.mockImplementation(() => {
+          order.push('assign');
+          return of({ ...TARGET_ASSIGNMENT, assignedTargetId: 2, effectiveTargetId: 2 });
+        });
+        component.publish.subscribe(() => order.push('publish'));
+        component.openLimitsEditor();
+        component.onTargetChange('GITHUB_ACTIONS');
+
+        component.requestPublish();
+
+        expect(order).toEqual(['assign', 'publish']);
+        expect(targetService.assign).toHaveBeenCalledWith(
+          { testsRepo: 'org/repo', testsPath: 'tests' },
+          2,
+        );
+        expect(component.editingLimits()).toBe(false);
+      });
+
+      it.each([
+        [409, 'autoGrading.target.locked'],
+        [422, 'El destino elegido ya no está disponible.'],
+        [500, 'No se pudo guardar el destino.'],
+      ])('doesNotPublishAndKeepsTheFormOpenWhenTheSandboxAnswers%s', (status, message) => {
+        targetService.assign.mockReturnValue(throwError(() => new HttpErrorResponse({ status })));
+        component.openLimitsEditor();
+        component.onTargetChange('GITHUB_ACTIONS');
+
+        component.requestPublish();
+
+        expect(published).toBe(0);
+        expect(component.editingLimits()).toBe(true);
+        expect(component.draftTarget()).toBe('GITHUB_ACTIONS');
+        expect(component.targetError()).toBe(message);
+      });
+
+      it('doesNotAssignAgainOnTheNextPublishOnceTheTargetWasSaved', () => {
+        targetService.assign.mockReturnValue(
+          of({ ...TARGET_ASSIGNMENT, assignedTargetId: 2, effectiveTargetId: 2 }),
+        );
+        component.openLimitsEditor();
+        component.onTargetChange('GITHUB_ACTIONS');
+        component.requestPublish();
+        targetService.assign.mockClear();
+
+        component.requestPublish();
+
+        expect(targetService.assign).not.toHaveBeenCalled();
+        expect(published).toBe(2);
+      });
     });
 
     it('doesNotCallTheSandboxWhenTheTargetDidNotChange', () => {

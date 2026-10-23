@@ -36,11 +36,12 @@ import {
 } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
 import {
+  courseCodeMessage,
   errorStatus,
-  NameConflict,
   nameConflictOf,
   userErrorMessage,
 } from '../../data-access/http-error.utils';
+import { errorCodeMessageKey } from '../../../../core/models/problem-details.model';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import { toStudentCourse } from '../../data-access/student-courses.models';
 import { CohortCardComponent } from '../../ui/cohort-card/cohort-card.component';
@@ -55,12 +56,6 @@ import { SurveysService } from '../../data-access/surveys.service';
 import { SurveyModalComponent } from '../../ui/survey-modal/survey-modal.component';
 
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
-
-/** i18n key of the message for a taken Course Base name or short name. */
-const SUBJECT_NAME_CONFLICT_KEYS: Partial<Record<NameConflict, string>> = {
-  COURSE_BASE_NAME_TAKEN: 'courses.list.errors.duplicateSubjectName',
-  COURSE_BASE_SHORT_NAME_TAKEN: 'courses.list.errors.duplicateSubjectShortName',
-};
 
 /** Upper bound of cohorts a student loads at once for the "Mis Cursos" list. */
 const STUDENT_COHORTS_PAGE_SIZE = 100;
@@ -707,12 +702,16 @@ export class CourseListPageComponent {
   readonly createdCohort = signal<CourseCohortResponse | null>(null);
   readonly deletedCohortMessage = signal('');
 
-  /** Toasts a failed lookup: a 403 explains the role limit, anything else a translated message. */
+  /**
+   * Toasts a failed lookup: the specific reason of the backend code first, then a 403 explains the
+   * role limit, anything else a translated message.
+   */
   private notifyError(error: unknown, fallbackKey: string, forbiddenKey: string): void {
     this.toast.error(
-      errorStatus(error) === 403
-        ? this.i18n.t(forbiddenKey)
-        : userErrorMessage(error, this.i18n, this.i18n.t(fallbackKey)),
+      courseCodeMessage(error, this.i18n) ??
+        (errorStatus(error) === 403
+          ? this.i18n.t(forbiddenKey)
+          : userErrorMessage(error, this.i18n, this.i18n.t(fallbackKey))),
     );
   }
 
@@ -839,11 +838,11 @@ export class CourseListPageComponent {
           this.isCreateModalOpen.set(false);
         },
         error: (error: unknown) => {
+          // The taken name is also told by the `type` slug of services that send no code yet.
           const conflict = nameConflictOf(error);
-          const conflictKey = conflict ? SUBJECT_NAME_CONFLICT_KEYS[conflict] : undefined;
           this.requestError.set(
-            conflictKey
-              ? this.i18n.t(conflictKey)
+            conflict
+              ? this.i18n.t(errorCodeMessageKey(conflict))
               : userErrorMessage(
                   error,
                   this.i18n,

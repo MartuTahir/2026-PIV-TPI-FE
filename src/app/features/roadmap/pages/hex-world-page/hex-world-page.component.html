@@ -166,12 +166,7 @@
             <p>{{ copy.body | t }}</p>
           </generic-callout>
           @if (copy.retryable) {
-            <generic-button
-              variant="primary"
-              size="sm"
-              class="hud-btn"
-              (click)="inventory.reload()"
-            >
+            <generic-button variant="ghost" size="sm" class="hud-btn" (click)="inventory.reload()">
               {{ 'hexWorld.retry' | t }}
             </generic-button>
           }
@@ -222,12 +217,7 @@
           <generic-callout tone="danger" [title]="'hexWorld.contentsErrorTitle' | t">
             {{ 'hexWorld.tryAgainSoon' | t }}
           </generic-callout>
-          <generic-button
-            variant="primary"
-            size="sm"
-            class="hud-btn"
-            (click)="unitContent.reload()"
-          >
+          <generic-button variant="ghost" size="sm" class="hud-btn" (click)="unitContent.reload()">
             {{ 'hexWorld.retry' | t }}
           </generic-button>
         } @else if (unitContent.hasValue()) {
@@ -474,7 +464,7 @@
           }
           <p class="hud-hint">{{ 'hexWorld.previewNotice' | t }}</p>
         }
-        <generic-button variant="link" size="sm" (click)="challenge.set(null)">
+        <generic-button variant="ghost" size="sm" (click)="challenge.set(null)">
           {{ 'hexWorld.keepExploring' | t }}
         </generic-button>
       </aside>
@@ -747,7 +737,7 @@
         <generic-callout tone="danger" [title]="'hexWorld.worldErrorTitle' | t">
           {{ error() }}
         </generic-callout>
-        <generic-button variant="primary" size="sm" (click)="reload()">
+        <generic-button variant="ghost" size="sm" (click)="reload()">
           {{ 'hexWorld.retry' | t }}
         </generic-button>
       </div>

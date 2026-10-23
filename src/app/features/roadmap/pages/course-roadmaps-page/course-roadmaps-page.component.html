@@ -124,7 +124,7 @@
         [title]="'courseRoadmaps.loadError.title' | t"
         [description]="listErrorKey() | t"
       >
-        <generic-button action variant="secondary" (click)="list.reload()">
+        <generic-button action variant="ghost" size="sm" (click)="list.reload()">
           {{ 'courseRoadmaps.retry' | t }}
         </generic-button>
       </generic-empty-state>
