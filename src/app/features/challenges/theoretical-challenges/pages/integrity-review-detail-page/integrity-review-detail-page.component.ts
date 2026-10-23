@@ -1,5 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
@@ -11,8 +19,15 @@ import {
   GenericSpinner,
   GenericTitle,
 } from '@2026-p4-fe/ui';
+import { httpStatusOf } from '../../../../../core/interceptors/auth.interceptor';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
+  IntegrityContactHistoryItem,
+  IntegrityContactResponse,
+} from '../../data-access/integrity-contact.models';
+import { IntegrityContactService } from '../../data-access/integrity-contact.service';
+import {
+  IntegrityFlag,
   IntegrityReviewEvent,
   IntegrityReviewQuestion,
 } from '../../data-access/integrity-review.models';
@@ -23,9 +38,25 @@ import {
 } from '../../data-access/integrity-resolution.models';
 import { IntegrityResolutionService } from '../../data-access/integrity-resolution.service';
 import { IntegrityReviewService } from '../../data-access/integrity-review.service';
+import { IntegrityContactFormComponent } from '../../ui/integrity-contact-form/integrity-contact-form.component';
 import { IntegrityFlagActionsComponent } from '../../ui/integrity-flag-actions/integrity-flag-actions.component';
 import { IntegritySnapshotPlayerComponent } from '../../ui/integrity-snapshot-player.component';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
+
+/** HTTP status the back answers when the alert is already dismissed or confirmed (HU117). */
+const RESOLVED_STATUS = 409;
+/** HTTP status the back answers when the message is blank or longer than 500 characters (HU117). */
+const INVALID_MESSAGE_STATUS = 400;
+
+/** What the contact form of one alert shows: the request in flight, its failure and its last acknowledgement. */
+interface FlagContactState {
+  readonly sending: boolean;
+  readonly errorKey: string | null;
+  readonly lastResult: IntegrityContactResponse | null;
+}
+
+const IDLE_CONTACT: FlagContactState = { sending: false, errorKey: null, lastResult: null };
+const NO_HISTORY: readonly IntegrityContactHistoryItem[] = [];
 
 @Component({
   selector: 'app-integrity-review-detail-page',
@@ -37,6 +68,7 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
     GenericEmptyState,
     GenericSpinner,
     GenericTitle,
+    IntegrityContactFormComponent,
     IntegrityFlagActionsComponent,
     IntegritySnapshotPlayerComponent,
     TheoryNavComponent,
@@ -97,6 +129,17 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
                           [busy]="stateOf(flag.flagId).busy"
                           [errorKey]="stateOf(flag.flagId).errorKey"
                           (resolveRequested)="resolve(flag.flagId, $event)"
+                        />
+                      }
+                      @if (canContact(flag)) {
+                        <app-integrity-contact-form
+                          class="contact-form"
+                          [flag]="flag"
+                          [sending]="contactStateOf(flag.flagId).sending"
+                          [errorKey]="contactStateOf(flag.flagId).errorKey"
+                          [lastResult]="contactStateOf(flag.flagId).lastResult"
+                          [history]="historyOf(flag.flagId)"
+                          (contactRequested)="contact(flag.flagId, $event)"
                         />
                       }
                     </section>
@@ -179,6 +222,10 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
       .playback {
         margin-top: var(--space-4);
       }
+      .contact-form {
+        display: block;
+        width: 100%;
+      }
     `,
   ],
 })
@@ -189,6 +236,7 @@ export class IntegrityReviewDetailPageComponent {
     this.route.paramMap.pipe(map(params => params.get('evaluationId') ?? '')),
     { initialValue: this.route.snapshot.paramMap.get('evaluationId') ?? '' },
   );
+  private readonly contacts = inject(IntegrityContactService);
   protected readonly review = inject(IntegrityReviewService);
   protected readonly detail = this.review.detail(this.evaluationId);
   private readonly resolutions = inject(IntegrityResolutionService);
@@ -236,6 +284,75 @@ export class IntegrityReviewDetailPageComponent {
 
   private setState(flagId: string, state: FlagResolutionState): void {
     this.resolutionByFlag.update(current => ({ ...current, [flagId]: state }));
+  }
+
+  /** Contact state per alert, so each form keeps its own request, failure and acknowledgement. */
+  private readonly contactStates = signal<Readonly<Record<string, FlagContactState>>>({});
+  /** The contact history of each alert, read from the back (HU117). */
+  private readonly historyStates = signal<
+    Readonly<Record<string, readonly IntegrityContactHistoryItem[]>>
+  >({});
+  /** The alerts that take a contact, as one string: the history is read again only when that set changes. */
+  private readonly contactableFlagIds = computed(() =>
+    (this.detail.value()?.questions ?? [])
+      .flatMap(question => question.flags)
+      .filter(flag => this.canContact(flag))
+      .map(flag => flag.flagId)
+      .join(','),
+  );
+
+  constructor() {
+    effect(() => {
+      const ids = this.contactableFlagIds();
+      if (!ids) return;
+      untracked(() => ids.split(',').forEach(flagId => this.loadHistory(flagId)));
+    });
+  }
+  /** The form is for alerts still open for the professor: OPEN, or CONTACTED and waiting for a decision. */
+  protected canContact(flag: IntegrityFlag): boolean {
+    return flag.status === 'OPEN' || flag.status === 'CONTACTED';
+  }
+  protected contactStateOf(flagId: string): FlagContactState {
+    return this.contactStates()[flagId] ?? IDLE_CONTACT;
+  }
+  protected historyOf(flagId: string): readonly IntegrityContactHistoryItem[] {
+    return this.historyStates()[flagId] ?? NO_HISTORY;
+  }
+  /** Reads the contacts the back has for one alert. A failed read leaves the history empty, without a toast. */
+  private loadHistory(flagId: string): void {
+    this.contacts.contacts(this.evaluationId(), flagId).subscribe({
+      next: items => this.historyStates.update(states => ({ ...states, [flagId]: items })),
+      error: () => undefined,
+    });
+  }
+  /** Sends the professor's message to the student behind one alert, then reloads the detail so its state is the back's. */
+  protected contact(flagId: string, message: string): void {
+    if (this.contactStateOf(flagId).sending) return;
+    this.setContactState(flagId, { sending: true, errorKey: null, lastResult: null });
+    this.contacts.contact(this.evaluationId(), flagId, message).subscribe({
+      next: response => {
+        this.setContactState(flagId, { sending: false, errorKey: null, lastResult: response });
+        this.detail.reload();
+        this.loadHistory(flagId);
+      },
+      error: (error: unknown) => {
+        this.setContactState(flagId, {
+          sending: false,
+          errorKey: this.contactErrorKey(error),
+          lastResult: null,
+        });
+        if (httpStatusOf(error) === RESOLVED_STATUS) this.detail.reload();
+      },
+    });
+  }
+  private contactErrorKey(error: unknown): string {
+    const status = httpStatusOf(error);
+    if (status === RESOLVED_STATUS) return 'integrityContactUi.resolved';
+    if (status === INVALID_MESSAGE_STATUS) return 'integrityContactUi.invalid';
+    return 'integrityContactUi.failed';
+  }
+  private setContactState(flagId: string, state: FlagContactState): void {
+    this.contactStates.update(states => ({ ...states, [flagId]: state }));
   }
   protected formatDate(value: string): string {
     return new Date(value).toLocaleString(this.i18n.locale());

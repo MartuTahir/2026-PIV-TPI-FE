@@ -131,6 +131,11 @@ describe('IntegrityReviewDetailPageComponent', () => {
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(IntegrityReviewDetailPageComponent);
     fixture.detectChanges();
+    // HU117: the page reads the contact history of each open alert on its first render; these tests do not use it.
+    http
+      .match(req => req.method === 'GET' && req.url.endsWith('/contacts'))
+      .forEach(req => req.flush([]));
+    fixture.detectChanges();
   });
 
   it('shows questions in order, the suspicious badge, and readable event text', () => {
