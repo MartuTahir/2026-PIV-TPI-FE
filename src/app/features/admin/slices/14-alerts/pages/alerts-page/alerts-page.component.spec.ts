@@ -738,4 +738,27 @@ describe('AlertsPageComponent', () => {
       expect(root().querySelector('app-alert-threshold-table')).not.toBeNull();
     });
   });
+
+  describe('help', () => {
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+    it('explains the screen with a help button beside the heading', () => {
+      // GIVEN
+      const trigger = root().querySelector('app-help-hint button[aria-haspopup]');
+
+      // THEN
+      expect(trigger).not.toBeNull();
+      expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Alertas y umbrales de monitoreo');
+    });
+
+    it('keeps the help beside the title, out of headings and labels', () => {
+      // GIVEN
+      const trigger = root().querySelector('app-help-hint button[aria-haspopup]');
+      const heading = root().querySelector('#alerts-page-title');
+
+      // THEN
+      expect(trigger?.closest('h1, h2, h3, legend, label')).toBeNull();
+      expect(heading?.nextElementSibling?.tagName).toBe('APP-HELP-HINT');
+    });
+  });
 });

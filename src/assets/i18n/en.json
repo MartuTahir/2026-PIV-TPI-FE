@@ -6109,6 +6109,64 @@
       }
     },
     "alerts": {
+      "title": "Monitoring alerts and thresholds",
+      "description": "Configuration of quantitative thresholds and tracking of automatic alerts.",
+      "loading": "Loading alerts data…",
+      "help": {
+        "overview": {
+          "title": "Monitoring alerts and thresholds",
+          "step1": "Thresholds monitor quantitative indicators and trigger automatic alerts when a value exceeds configured boundaries.",
+          "step2": "Each threshold can apply to the entire platform or to an individual course, tailoring tolerable ranges per subject.",
+          "step3": "When an alert is active, you can review students at risk and send them an early warning notice with guidance."
+        }
+      },
+      "thresholdTable": {
+        "emptyTitle": "No thresholds configured",
+        "emptyDescription": "Create a new threshold to begin monitoring system indicators.",
+        "actions": "Actions",
+        "scopeGlobal": "Global (platform)",
+        "statusActive": "Active",
+        "statusDisabled": "Disabled"
+      },
+      "thresholdModal": {
+        "createTitle": "New alert threshold",
+        "editTitle": "Edit alert threshold",
+        "createSubtitle": "Define an acceptable range to trigger automatic alerts.",
+        "editSubtitle": "Modify the boundaries of the existing threshold.",
+        "createCloseLabel": "Close new threshold",
+        "editCloseLabel": "Close threshold editing",
+        "indicatorLabel": "Indicator to monitor",
+        "courseLabel": "Course",
+        "courseHint": "Choose \"All platform\" for the threshold to apply to all courses.",
+        "minLimit": "Minimum limit ({{ unit }})",
+        "maxLimit": "Maximum limit ({{ unit }})",
+        "noMin": "No minimum",
+        "noMax": "No maximum",
+        "percentHint": "Percentage between 0 and 100",
+        "daysMinHint": "Minimum days",
+        "daysMaxHint": "Maximum days",
+        "enabledLabel": "Threshold enabled",
+        "create": "Create threshold",
+        "save": "Save",
+        "creating": "Creating…",
+        "saving": "Saving…"
+      },
+      "notifyModal": {
+        "title": "Notify at-risk students",
+        "closeLabel": "Close notification modal",
+        "indicator": "Indicator:",
+        "scope": "Scope:",
+        "metricValue": "Recorded value:",
+        "affectedStudents": "Affected students:",
+        "loadingLabel": "Identifying affected students…",
+        "loadingDescription": "Identifying students at risk in the course…",
+        "studentsListAria": "List of affected students",
+        "noIndividualStudents": "No individual students were identified with a threshold breach. Active cohort students will be notified.",
+        "reasonLabel": "Pedagogical reason or message (optional)",
+        "reasonPlaceholder": "E.g., We are reaching out to remind you about tutoring channels and submission deadlines...",
+        "sending": "Sending…",
+        "send": "Send notification"
+      },
       "createThreshold": "New threshold",
       "thresholdsCaption": "Configured alert thresholds",
       "manual": {

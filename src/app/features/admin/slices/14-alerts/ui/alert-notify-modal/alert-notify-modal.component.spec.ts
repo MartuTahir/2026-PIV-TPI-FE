@@ -3,6 +3,7 @@ import { of, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
 import { HttpGenericService } from '../../../../../../core/http';
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import {
   AffectedStudentItem,
   Alert,
@@ -61,7 +62,7 @@ describe('AlertNotifyModalComponent', () => {
 
     await TestBed.configureTestingModule({
       imports: [AlertNotifyModalComponent],
-      providers: [{ provide: HttpGenericService, useValue: httpSpy }],
+      providers: [provideSpanishI18n(), { provide: HttpGenericService, useValue: httpSpy }],
     }).compileComponents();
 
     fixture = TestBed.createComponent(AlertNotifyModalComponent);

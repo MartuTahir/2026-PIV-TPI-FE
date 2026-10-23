@@ -19,6 +19,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { pollEvery } from '../../../../../../core/utils/poll-every';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
@@ -34,6 +35,7 @@ import {
   ManualAlertRequest,
 } from '../../data-access/alerts.models';
 import { AlertsService } from '../../data-access/alerts.service';
+import { ALERTS_HELP_TOPICS } from '../../help-topics';
 import { ActiveAlertsListComponent } from '../../ui/active-alerts-list/active-alerts-list.component';
 import { AlertNotifyModalComponent } from '../../ui/alert-notify-modal/alert-notify-modal.component';
 import { AlertThresholdModalComponent } from '../../ui/alert-threshold-modal/alert-threshold-modal.component';
@@ -55,6 +57,7 @@ import { ManualAlertsListComponent } from '../../ui/manual-alerts-list/manual-al
     GenericSkeleton,
     GenericTabs,
     GenericTitle,
+    HelpHintComponent,
     ActiveAlertsListComponent,
     AlertNotifyModalComponent,
     AlertThresholdModalComponent,
@@ -76,6 +79,7 @@ export class AlertsPageComponent {
 
   /** Names the courses of the thresholds and the alerts, which come with ids only. */
   protected readonly courses = inject(CourseLookupService);
+  protected readonly help = ALERTS_HELP_TOPICS;
 
   /** Active tab: thresholds, threshold alerts or manual alerts. */
   readonly activeTab = signal<'thresholds' | 'alerts' | 'manual'>('thresholds');

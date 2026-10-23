@@ -28,6 +28,7 @@ import {
 } from '../../data-access/alerts.models';
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
+import { TPipe } from '../../../../../../core/i18n';
 
 /**
  * Presentational form to create or edit an alert threshold, shown in a drawer over the page
@@ -45,6 +46,7 @@ import { CoursePickerComponent } from '../../../../ui/course-picker/course-picke
     GenericInput,
     GenericSelect,
     GenericSwitch,
+    TPipe,
   ],
   templateUrl: './alert-threshold-modal.component.html',
   styleUrl: './alert-threshold-modal.component.css',

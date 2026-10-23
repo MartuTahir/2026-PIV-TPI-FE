@@ -6,7 +6,7 @@
 .alerts-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1.25rem;
+  gap: var(--page-gap);
 }
 
 .page-head {
@@ -14,12 +14,20 @@
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 1rem 1.5rem;
+  gap: var(--space-4) var(--space-5);
+}
+
+.title-row {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
 }
 
 .header-titles {
   display: grid;
-  gap: 0.25rem;
+  gap: var(--space-1);
 }
 
 .page-description {
@@ -31,12 +39,12 @@
 .header-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 .tab-panel {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .loading-state {
