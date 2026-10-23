@@ -306,6 +306,53 @@ describe('GoldenSetRunsPageComponent', () => {
     expect(component.failureOf({ state: 'FAILED', failure_detail: 'Sin cuota' })).toBe('Sin cuota');
   });
 
+  it('reads a FAILED run that missed the limits (PAR14_NOT_MET) as a disapproval, even with its detail', () => {
+    // GIVEN a run that finished: llm-service explains why it did not pass
+    const { component } = setup();
+    const missed = {
+      state: 'FAILED',
+      failure_code: 'PAR14_NOT_MET',
+      failure_detail: 'El modelo no alcanzó la precisión requerida',
+    };
+
+    // WHEN / THEN it judged the model, so it is not "Con error"
+    expect(component.verdictOf(missed)).toBe('FAILED');
+    expect(
+      component.verdictOf({ ...missed, failure_code: undefined, failureCode: 'PAR14_NOT_MET' }),
+    ).toBe('FAILED');
+    expect(component.failureTitleKey(missed)).toBe('admin.calibration.runs.notPassedTitle');
+    // A technical failure code keeps the run as an error
+    expect(component.verdictOf({ ...missed, failure_code: 'PROVIDER_UNAVAILABLE' })).toBe('ERROR');
+    expect(component.failureTitleKey({ ...missed, failure_code: 'PROVIDER_UNAVAILABLE' })).toBe(
+      'admin.calibration.runs.failureTitle',
+    );
+  });
+
+  it('shows a run that missed the limits as disapproved, with why it did not pass', () => {
+    // GIVEN
+    const { fixture, component, getRunMock } = setup();
+    const detailSubject = new Subject<unknown>();
+    getRunMock.mockReturnValueOnce(detailSubject.asObservable());
+
+    // WHEN its detail opens
+    component.showDetail(RUNS[1]);
+    detailSubject.next({
+      id: 'run-2',
+      state: 'FAILED',
+      failure_code: 'PAR14_NOT_MET',
+      failure_detail: 'En promedio se desvió 7,2 puntos del criterio docente',
+    });
+    fixture.detectChanges();
+
+    // THEN the badge, the reason and its title say it did not pass, not that it did not finish
+    const text = host(fixture).textContent ?? '';
+    expect(text).toContain('Desaprobado');
+    expect(text).toContain('Por qué no aprobó');
+    expect(text).toContain('En promedio se desvió 7,2 puntos');
+    expect(text).not.toContain('Con error');
+    expect(text).not.toContain('Por qué no terminó');
+  });
+
   it('shows why a run did not finish and closes the drawer', () => {
     const { fixture, component, getRunMock } = setup();
     const detailSubject = new Subject<unknown>();

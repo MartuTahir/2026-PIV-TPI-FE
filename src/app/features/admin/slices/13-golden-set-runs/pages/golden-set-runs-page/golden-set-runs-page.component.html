@@ -91,7 +91,7 @@
       </div>
 
       @if (failureOf(run); as failure) {
-        <generic-callout tone="danger" [title]="'admin.calibration.runs.failureTitle' | t">
+        <generic-callout tone="danger" [title]="failureTitleKey(run) | t">
           <p>{{ failure }}</p>
         </generic-callout>
       }
