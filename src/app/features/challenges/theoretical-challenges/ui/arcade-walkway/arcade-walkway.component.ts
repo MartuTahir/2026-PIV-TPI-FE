@@ -125,6 +125,7 @@ import {
   nextWalkTarget,
   npcXAt,
   pendingQuestions,
+  plankSpanOf,
   spanOfSpot,
   spotOffsetsOf,
   spotXAt,
@@ -653,7 +654,14 @@ export class ArcadeWalkwayComponent {
     const spotCounts = this.stations().map(station => station?.spots.length ?? 0);
     // A hole takes the room of a whole bridge, so the planks of the next gap lie past its end.
     const spotOffsets = this.stations().map(station =>
-      spotOffsetsOf((station?.spots ?? []).map(spanOfSpot), this.spotGap()),
+      spotOffsetsOf(
+        (station?.spots ?? []).map(spot =>
+          spot.kind === 'plank'
+            ? plankSpanOf(spot.label, this.spotGap(), this.viewportHeight() / 100)
+            : spanOfSpot(spot),
+        ),
+        this.spotGap(),
+      ),
     );
     return {
       slots: walkwaySlots(this.spacing(), this.spotGap(), spotCounts, spotOffsets),
@@ -939,9 +947,42 @@ export class ArcadeWalkwayComponent {
               : (this.blankText(index, segment.blankIndex, segment.blank) ?? '___'),
           near: segment.blankIndex !== undefined && this.nearBlank(index, segment.blankIndex),
         })),
+        choices: this.blankChoices(index, question, spots),
       },
     };
   });
+
+  /**
+   * The answers the doors of the blank the player stands at give, so each letter says what it
+   * answers. Nothing for a blank that is answered at a machine, or when no blank is near.
+   * @param index the question, from 0
+   * @param question the question
+   * @param spots the spots of its station
+   * @returns the doors of that blank, with their letter and answer
+   */
+  private blankChoices(
+    index: number,
+    question: StudentQuestion,
+    spots: readonly Spot[],
+  ): readonly { letter: string; label: string; near: boolean; chosen: boolean }[] {
+    const near = this.nearbySpot();
+    const gap = near?.question === index ? blankOf(spots[near.spot]) : undefined;
+    if (gap === undefined) {
+      return [];
+    }
+    return spots.flatMap((spot, spotIndex) =>
+      spot.kind === 'door' && spot.gap === gap
+        ? [
+            {
+              letter: spot.letter,
+              label: spot.label,
+              near: this.isNear(index, spotIndex),
+              chosen: this.isChosen(spot, this.answers()[question.itemVersionId]),
+            },
+          ]
+        : [],
+    );
+  }
 
   readonly worldWidth = computed(() => worldWidthFor(this.doorX()));
 
@@ -1906,8 +1947,8 @@ export class ArcadeWalkwayComponent {
     const carried = this.carried();
     if (spot.kind === 'door') {
       return isChosen(spot, response)
-        ? say('doorChosen', { letter: spot.letter })
-        : say('doorEnter', { letter: spot.letter });
+        ? say('doorChosen', { letter: spot.letter, label: spot.label })
+        : say('doorEnter', { letter: spot.letter, label: spot.label });
     }
     if (spot.kind === 'plank') {
       return this.carriesPlank(index, spot.gap, spot.option)

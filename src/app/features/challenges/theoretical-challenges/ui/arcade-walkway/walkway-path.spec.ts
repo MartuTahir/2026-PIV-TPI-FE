@@ -8,6 +8,9 @@ import {
   nextWalkTarget,
   npcXAt,
   pendingQuestions,
+  PLANK_CHAR_CQH,
+  PLANK_FRAME_CQH,
+  plankSpanOf,
   spanOfSpot,
   spotOffsetsOf,
   spotXAt,
@@ -87,6 +90,17 @@ describe('walkway path', () => {
       const spotOffsets = [spotOffsetsOf([1, 1], 130), spotOffsetsOf([1, 1, 1], 130)];
 
       expect(walkwaySlots(420, 130, [2, 3], spotOffsets)).toEqual(walkwaySlots(420, 130, [2, 3]));
+    });
+
+    it('gives a plank with a long word more room than a short one, and never less than one', () => {
+      const short = plankSpanOf('404', 144, 6);
+      const long = plankSpanOf('interpretación', 144, 6);
+
+      expect(short).toBe(1);
+      expect(long).toBeGreaterThan(1.5);
+      // Its width fits in the room it takes: the plank next to it does not lie over it.
+      const width = ('interpretación'.length * PLANK_CHAR_CQH + PLANK_FRAME_CQH) * 6;
+      expect(long * 144).toBeGreaterThanOrEqual(width);
     });
 
     it('widens only the holes', () => {
