@@ -88,10 +88,10 @@ describe('challengeErrorMessage', () => {
     expect(challengeErrorMessage(error, 'fallback')).toBe(ERROR_MESSAGES['challenge-not-found']);
   });
 
-  it('falls back when the slug has no agreed copy, never the raw detail (UUID-011)', () => {
+  it('lets a field validation detail through: it names the offending field (UUID-011)', () => {
     const error = apiErrorWithSlug('validation', 'El campo title es obligatorio');
 
-    expect(challengeErrorMessage(error, 'fallback')).toBe('fallback');
+    expect(challengeErrorMessage(error, 'fallback')).toBe('El campo title es obligatorio');
   });
 
   it('never renders the message of a raw response body (UUID-011)', () => {
