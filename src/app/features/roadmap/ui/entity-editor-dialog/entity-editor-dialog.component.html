@@ -53,6 +53,27 @@
             [(value)]="nodeTypeValue"
           />
         }
+
+        @if (kind() === 'node' && (isChallengeType() || nodeType() === 'boss')) {
+          <div class="field field-full icon-field">
+            {{ 'entityEditor.icon' | t }}
+            <div class="icon-options">
+              @for (code of iconKeys; track code) {
+                <!-- ui-kit#164: the kit has no picker with a large preview per option. -->
+                <button
+                  type="button"
+                  class="icon-option"
+                  [class.icon-option-on]="iconKey() === code"
+                  [attr.aria-pressed]="iconKey() === code"
+                  [attr.title]="iconKeyLabel[code] | t"
+                  (click)="iconKey.set(code)"
+                >
+                  <app-icon-3d [iconKey]="code" [size]="36" />
+                </button>
+              }
+            </div>
+          </div>
+        }
       </fieldset>
 
       @if (kind() === 'section') {
@@ -299,7 +320,7 @@
     >
       <fieldset class="editor-section">
         <legend>{{ 'entityEditor.sections.availability' | t }}</legend>
-        <div class="form-grid">
+        <div class="window-grid">
           <generic-date-time-field
             [label]="'entityEditor.availableFrom' | t"
             [hint]="'entityEditor.windowHint' | t"
@@ -317,27 +338,46 @@
         </div>
       </fieldset>
 
-      @if (isChallengeType()) {
+      @if (isChallengeType() || nodeType() === 'boss') {
         <fieldset class="editor-section">
           <legend>{{ 'entityEditor.sections.challengeParams' | t }}</legend>
-          <div class="form-grid">
-            <generic-input
-              type="number"
-              inputmode="numeric"
-              [label]="'entityEditor.allowedRetries' | t"
-              [hint]="'entityEditor.allowedRetriesHint' | t"
-              [error]="retriesError()"
-              [(value)]="allowedRetriesField"
+          @if (isChallengeType()) {
+            <div class="window-grid">
+              <generic-input
+                type="number"
+                inputmode="numeric"
+                [label]="'entityEditor.allowedRetries' | t"
+                [hint]="'entityEditor.allowedRetriesHint' | t"
+                [error]="retriesError()"
+                [(value)]="allowedRetriesField"
+              />
+              <generic-input
+                type="number"
+                inputmode="numeric"
+                [label]="'entityEditor.timeLimit' | t"
+                [hint]="'entityEditor.timeLimitHint' | t"
+                [error]="timeLimitError()"
+                [(value)]="timeLimitField"
+              />
+            </div>
+          }
+          <div class="window-grid">
+            <generic-select
+              [label]="'entityEditor.difficulty' | t"
+              [options]="difficultyOptions()"
+              [(value)]="difficultyValue"
             />
-            <generic-input
-              type="number"
-              inputmode="numeric"
-              [label]="'entityEditor.timeLimit' | t"
-              [hint]="'entityEditor.timeLimitHint' | t"
-              [error]="timeLimitError()"
-              [(value)]="timeLimitField"
-            />
+            @if (isChallengeType()) {
+              <generic-select
+                [label]="'entityEditor.livesPolicy' | t"
+                [options]="livesPolicyOptions()"
+                [(value)]="livesPolicyValue"
+              />
+            }
           </div>
+          <p class="field-hint">
+            {{ 'entityEditor.difficultyXp' | t: { xp: difficultyXp() } }}
+          </p>
         </fieldset>
       }
 
@@ -414,65 +454,6 @@
             />
           }
         }
-      </fieldset>
-    </section>
-  }
-
-  <!-- APARIENCIA -->
-  @if (showTabs() && activeTab() === 'appearance' && isChallengeType()) {
-    <section
-      class="editor-panel"
-      role="tabpanel"
-      [id]="tabPanelId('appearance')"
-      [attr.aria-labelledby]="tabTabId('appearance')"
-    >
-      <fieldset class="editor-section">
-        <legend>{{ 'entityEditor.sections.appearanceLives' | t }}</legend>
-        <div class="field">
-          {{ 'entityEditor.icon' | t }}
-          <div class="icon-options">
-            @for (code of iconKeys; track code) {
-              <!-- ui-kit#164: the kit has no picker with a large preview per option. -->
-              <button
-                type="button"
-                class="icon-option"
-                [class.icon-option-on]="iconKey() === code"
-                [attr.aria-pressed]="iconKey() === code"
-                [attr.title]="iconKeyLabel[code] | t"
-                (click)="iconKey.set(code)"
-              >
-                <app-icon-3d [iconKey]="code" [size]="48" />
-              </button>
-            }
-          </div>
-        </div>
-
-        @if (isPolicyType()) {
-          <generic-select
-            [label]="'entityEditor.livesPolicy' | t"
-            [options]="livesPolicyOptions()"
-            [(value)]="livesPolicyValue"
-          />
-        }
-      </fieldset>
-
-      <!-- The difficulty is the Motor challenge's own: read from the chosen one, never edited. -->
-      <fieldset class="editor-section">
-        <legend>{{ 'entityEditor.sections.challengeDifficulty' | t }}</legend>
-        <p class="field-hint">
-          @if (challengeId()) {
-            {{
-              'entityEditor.difficultyFromChallenge'
-                | t
-                  : {
-                      label: 'entityEditor.difficulties.' + difficulty() | t,
-                      xp: difficultyXp(),
-                    }
-            }}
-          } @else {
-            {{ 'entityEditor.difficultyPending' | t }}
-          }
-        </p>
       </fieldset>
     </section>
   }

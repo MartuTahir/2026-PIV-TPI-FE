@@ -468,7 +468,7 @@ const NODE_NAME_MIN = 2;
                 [(value)]="availableUntilField"
               />
             </div>
-            @if (!isTheory()) {
+            @if (isChallenge()) {
               <div class="grid-2">
                 <generic-input
                   type="number"

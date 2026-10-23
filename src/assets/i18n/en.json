@@ -15164,6 +15164,7 @@
     "createChallengeHint": "Not in the list? Create it from what you chose here; once saved it is assigned to this node.",
     "difficultyFromChallenge": "The chosen challenge sets the difficulty: {{ label }}. Passing it gives {{ xp }} XP.",
     "difficultyPending": "The challenge you choose sets the difficulty.",
+    "difficultyXp": "Awards {{ xp }} XP.",
     "defaultHeading": "Edit",
     "title": "Title",
     "titlePlaceholder": "Name or title...",
@@ -15236,7 +15237,7 @@
     },
     "tabs": {
       "identity": "Identity",
-      "availability": "Availability",
+      "availability": "Settings",
       "rules": "Rules",
       "appearance": "Appearance"
     },

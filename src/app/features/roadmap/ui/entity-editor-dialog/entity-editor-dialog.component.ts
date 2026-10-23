@@ -97,7 +97,7 @@ function normalizeBiome(value: string): Biome {
 export type EditorKind = 'section' | 'module' | 'attachment' | 'node';
 
 /** Tabs the node editor shows: identity, availability, rules (when it has any) and appearance. */
-export type NodeEditorTab = 'identity' | 'availability' | 'rules' | 'appearance';
+export type NodeEditorTab = 'identity' | 'availability' | 'rules';
 
 /**
  * Prefix of the tab and panel ids the dialog renders. It must match what `GenericTabs`
@@ -531,8 +531,8 @@ export class EntityEditorDialogComponent {
   readonly showTabs = computed(() => this.kind() === 'node');
 
   /**
-   * Tabs of the node editor. Rules only exist once the node has something it can require, and
-   * the appearance (icon, lives, difficulty) belongs to a challenge: a reading has none of them.
+   * Tabs of the node editor. Rules only exist once the node has something it can require; the
+   * icon, the lives policy and the difficulty live with the rest of the node configuration.
    */
   readonly tabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
@@ -541,9 +541,6 @@ export class EntityEditorDialogComponent {
       { id: 'availability', label: this.i18n.t('entityEditor.tabs.availability') },
     ];
     if (this.showRules()) tabs.push({ id: 'rules', label: this.i18n.t('entityEditor.tabs.rules') });
-    if (this.isChallengeType()) {
-      tabs.push({ id: 'appearance', label: this.i18n.t('entityEditor.tabs.appearance') });
-    }
     return tabs;
   });
 
@@ -600,14 +597,6 @@ export class EntityEditorDialogComponent {
         }
       });
     });
-    // The difficulty is the chosen challenge's, as the Motor has it (also once a late catalog
-    // arrives); a challenge out of the catalog keeps the one the node was saved with.
-    effect(() => {
-      const id = this.challengeId();
-      const match = this.challengeCatalog().challenges.find(c => c.challengeId === id);
-      if (match) untracked(() => this.difficulty.set(match.difficulty));
-    });
-
     // Coming back from uploading the resource: link it as soon as the unit's files show it. Only
     // when exactly one is new (two would be a guess) and the teacher chose nothing yet.
     effect(() => {
@@ -664,6 +653,11 @@ export class EntityEditorDialogComponent {
       challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge',
     );
     this.challengeId.set(challenge.challengeId);
+    // The chosen challenge proposes its difficulty; the teacher can change it in the dialog.
+    const match = this.challengeCatalog().challenges.find(
+      entry => entry.challengeId === challenge.challengeId,
+    );
+    if (match) this.difficulty.set(match.difficulty);
   }
 
   /**
@@ -809,6 +803,22 @@ export class EntityEditorDialogComponent {
       label: this.i18n.t(this.livesPolicyLabel[policy]),
     }));
   });
+
+  /** Difficulty the teacher can change: it decides the XP the node awards. */
+  readonly difficultyOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return (['BASIC', 'MEDIUM', 'ADVANCED'] as const).map(value => ({
+      value,
+      label: this.i18n.t(`entityEditor.difficulties.${value}`),
+    }));
+  });
+
+  get difficultyValue(): string {
+    return this.difficulty();
+  }
+  set difficultyValue(value: string) {
+    if (value === 'BASIC' || value === 'MEDIUM' || value === 'ADVANCED') this.difficulty.set(value);
+  }
 
   // `GenericSelect` binds a string; these bridges keep the unions in the signals and validate.
   get biomeValue(): string {

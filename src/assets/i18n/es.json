@@ -15164,6 +15164,7 @@
     "createChallengeHint": "¿No está en la lista? Crealo con lo que ya elegiste acá; al guardarlo se asigna solo a este nodo.",
     "difficultyFromChallenge": "La dificultad la define el desafío elegido: {{ label }}. Al superarlo da {{ xp }} XP.",
     "difficultyPending": "La dificultad la define el desafío que elijas.",
+    "difficultyXp": "Otorga {{ xp }} XP.",
     "defaultHeading": "Editar",
     "title": "Título",
     "titlePlaceholder": "Nombre o título...",
@@ -15236,7 +15237,7 @@
     },
     "tabs": {
       "identity": "Identidad",
-      "availability": "Disponibilidad",
+      "availability": "Configuración",
       "rules": "Reglas",
       "appearance": "Apariencia"
     },
