@@ -623,6 +623,8 @@ describe('CoursesService', () => {
 
     expect(httpService.postEndpoint).toBe('/course/enrollments/enroll-1/approve-exception');
     expect(httpService.postBody).toEqual({ reason: 'Documentación válida' });
+    // The modal shows the failure next to the reason, so the interceptor must not toast it too.
+    expect(httpService.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('posts the mandatory reason when rejecting an enrollment', () => {
@@ -630,6 +632,8 @@ describe('CoursesService', () => {
 
     expect(httpService.postEndpoint).toBe('/course/enrollments/enroll-2/reject');
     expect(httpService.postBody).toEqual({ reason: 'Fuera de padrón' });
+    // The modal shows the failure next to the reason, so the interceptor must not toast it too.
+    expect(httpService.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('builds the invitation roster resource with search and status filter', () => {
@@ -715,6 +719,8 @@ describe('CoursesService', () => {
 
     expect(httpService.postEndpoint).toBe('/course/enrollments/enroll-3/withdraw');
     expect(httpService.postBody).toEqual({ reason: 'Abandono de la cursada' });
+    // The modal shows the failure next to the reason, so the interceptor must not toast it too.
+    expect(httpService.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('posts to reactivate an enrollment or roster entry', () => {

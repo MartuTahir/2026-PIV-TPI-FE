@@ -14324,7 +14324,7 @@
         "reject": "La matrícula fue rechazada.",
         "withdraw": "La matrícula fue dada de baja."
       },
-      "decisionError": "No se pudo registrar la decisión. Intenta de nuevo."
+      "decisionError": "No se pudo registrar la decisión. Recargá la lista para ver si la inscripción ya cambió de estado y volvé a intentar."
     },
     "decisionModal": {
       "errorTitle": "No se pudo registrar la decisión",

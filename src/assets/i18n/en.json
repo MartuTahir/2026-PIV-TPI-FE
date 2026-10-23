@@ -14324,7 +14324,7 @@
         "reject": "The enrollment was rejected.",
         "withdraw": "The enrollment was withdrawn."
       },
-      "decisionError": "Couldn't record the decision. Try again."
+      "decisionError": "Couldn't record the decision. Reload the list to check whether the enrollment already changed its status, and try again."
     },
     "decisionModal": {
       "errorTitle": "Couldn't record the decision",

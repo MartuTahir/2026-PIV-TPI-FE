@@ -575,6 +575,7 @@ export class CoursesService {
     return this.httpService.post<EnrollmentResponse, { reason: string }>(
       `/course/enrollments/${enrollmentId}/approve-exception`,
       { reason },
+      inlineErrorOptions(),
     );
   }
 
@@ -583,6 +584,7 @@ export class CoursesService {
     return this.httpService.post<EnrollmentResponse, { reason: string }>(
       `/course/enrollments/${enrollmentId}/reject`,
       { reason },
+      inlineErrorOptions(),
     );
   }
 
@@ -591,6 +593,7 @@ export class CoursesService {
     return this.httpService.post<EnrollmentResponse, { reason: string }>(
       `/course/enrollments/${enrollmentId}/withdraw`,
       { reason },
+      inlineErrorOptions(),
     );
   }
 
