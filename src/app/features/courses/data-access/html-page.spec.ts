@@ -1,0 +1,125 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  htmlPageBytes,
+  htmlPageDocument,
+  htmlPageFileName,
+  htmlPageFragment,
+  isHtmlPage,
+  removalCount,
+  renderHtmlPage,
+  sanitizeHtmlPage,
+} from './html-page';
+
+describe('isHtmlPage', () => {
+  it('knows a page by its type or its file name, and only among files', () => {
+    expect(isHtmlPage({ type: 'FILE', fileName: 'a.bin', contentType: 'text/html' })).toBe(true);
+    expect(
+      isHtmlPage({ type: 'FILE', fileName: 'a', contentType: 'text/html; charset=utf-8' }),
+    ).toBe(true);
+    expect(isHtmlPage({ type: 'FILE', fileName: 'Clase.HTML', contentType: null })).toBe(true);
+    expect(isHtmlPage({ type: 'FILE', fileName: 'guia.pdf', contentType: 'application/pdf' })).toBe(
+      false,
+    );
+    expect(isHtmlPage({ type: 'LINK', fileName: 'x.html', contentType: 'text/html' })).toBe(false);
+  });
+});
+
+describe('htmlPageFileName', () => {
+  it('turns the title into a plain file name, never empty', () => {
+    expect(htmlPageFileName('Programación III: Introducción')).toBe(
+      'programacion-iii-introduccion.html',
+    );
+    expect(htmlPageFileName('¡¡!!')).toBe('pagina.html');
+  });
+});
+
+describe('htmlPageBytes', () => {
+  it('counts UTF-8 bytes, as the upload does', () => {
+    expect(htmlPageBytes('ñ')).toBe(2);
+  });
+});
+
+describe('sanitizeHtmlPage', () => {
+  it('keeps formatting, inline styles, style blocks, tables and images', () => {
+    const page =
+      '<style>.box { color: red; }</style>' +
+      '<div class="box" style="border: 1px solid #ccc">Hola <strong>mundo</strong></div>' +
+      '<table><tr><td>1</td></tr></table>' +
+      '<img src="https://example.com/a.png" alt="a"><img src="data:image/png;base64,AAAA" alt="b">' +
+      '<a href="https://utn.edu.ar">UTN</a>';
+    const result = sanitizeHtmlPage(page);
+    expect(removalCount(result.removed)).toBe(0);
+    expect(result.html).toContain('<style>.box { color: red; }</style>');
+    expect(result.html).toContain('style="border: 1px solid #ccc"');
+    expect(result.html).toContain('<table>');
+    expect(result.html).toContain('data:image/png;base64,AAAA');
+    expect(result.html).toContain('href="https://utn.edu.ar"');
+  });
+
+  it('takes out every way of running code and says how many', () => {
+    const result = sanitizeHtmlPage(
+      '<p onclick="steal()">a</p>' +
+        '<script>alert(1)</script><noscript>x</noscript>' +
+        '<iframe src="https://x"></iframe><object data="x"></object><embed src="x">' +
+        '<base href="https://evil"><meta http-equiv="refresh" content="0;url=https://evil">' +
+        '<a href="javascript:alert(1)">b</a><a href=" JAVASCRIPT:alert(1)">c</a>' +
+        '<img src="data:text/html,<script>1</script>">' +
+        '<div style="background: url(javascript:alert(1))">d</div>' +
+        '<svg><a xlink:href="javascript:alert(1)">e</a></svg>',
+    );
+    expect(result.html).not.toMatch(/script|onclick|iframe|object|embed|<base|http-equiv/i);
+    expect(result.html).not.toMatch(/javascript:/i);
+    expect(result.removed).toEqual({ scripts: 2, embeds: 5, handlers: 1, unsafeUrls: 5 });
+    expect(result.html).toContain('<p>a</p>');
+  });
+
+  it('keeps a style that uses scroll-behavior and drops only the old IE behavior', () => {
+    const page = sanitizeHtmlPage(
+      '<style>html { scroll-behavior: smooth } .a { overscroll-behavior:none }</style><p>a</p>',
+    );
+    expect(page.html).toContain('scroll-behavior: smooth');
+    expect(page.removed.unsafeUrls).toBe(0);
+
+    const ie = sanitizeHtmlPage(
+      '<style>p { behavior: url(x.htc) }</style><p style="behavior:url(y)">b</p>',
+    );
+    expect(ie.html).not.toMatch(/behavior/);
+    expect(ie.removed.unsafeUrls).toBe(2);
+  });
+});
+
+describe('htmlPageFragment', () => {
+  it('keeps the body of a full document and moves its head styles to the top', () => {
+    const fragment = htmlPageFragment(
+      '<!doctype html><html><head><title>t</title><style>h1{color:blue}</style></head>' +
+        '<body><h1>Hola</h1></body></html>',
+    );
+    expect(fragment).toBe('<style>h1{color:blue}</style>\n<h1>Hola</h1>');
+  });
+
+  it('leaves a fragment as it is', () => {
+    expect(htmlPageFragment('  <p>Hola</p> ')).toBe('<p>Hola</p>');
+  });
+});
+
+describe('htmlPageDocument and renderHtmlPage', () => {
+  it('wraps the page with a policy that blocks scripts and links that open apart', () => {
+    const doc = htmlPageDocument('<p>Hola</p>', 'Clase <1>');
+    expect(doc).toContain('<meta http-equiv="Content-Security-Policy"');
+    expect(doc).toContain("default-src 'none'");
+    expect(doc).not.toMatch(/script-src/);
+    expect(doc).toContain('<base target="_blank">');
+    expect(doc).toContain('<title>Clase &lt;1&gt;</title>');
+    expect(doc).toContain('<p>Hola</p>');
+  });
+
+  it('sanitizes a stored page again before showing it', () => {
+    const shown = renderHtmlPage(
+      '<html><body><p>ok</p><script>alert(1)</script></body></html>',
+      'x',
+    );
+    expect(shown).toContain('<p>ok</p>');
+    expect(shown).not.toContain('alert(1)');
+  });
+});

@@ -41,10 +41,10 @@ const WIRE_EMPTY = {
   failures: [],
 };
 
-/** Seven offers named Oferta 1..7, so the first page holds five and the second two. */
+/** Twelve offers named Oferta 1..12, so the first page holds ten and the second two. */
 const WIRE_MANY_OFFERS = {
   ...WIRE_SUMMARY,
-  offers: Array.from({ length: 7 }, (_, index) => ({
+  offers: Array.from({ length: 12 }, (_, index) => ({
     offer_id: index + 1,
     offer_name: 'Oferta ' + (index + 1),
     units_sold: 7 - index,
@@ -171,14 +171,15 @@ describe('SalesSummaryPageComponent', () => {
     await settle();
 
     const element = elementOf(fixture);
-    expect(element.querySelector('h1')?.textContent).toContain('Resumen de ventas');
+    expect(element.querySelector('generic-title, h1')?.textContent).toContain('Resumen de ventas');
     expect(textOf(element.querySelector('app-sales-summary-stats')!)).toContain(
       'Pedidos fallidos 3',
     );
     const offerRows = element.querySelectorAll('app-sales-offers-table tbody tr');
     expect(offerRows.length).toBe(2);
     expect(textOf(offerRows[0])).toContain('Escudo Arcano');
-    expect(textOf(offerRows[1])).toContain('Oferta sin nombre (#2)');
+    expect(textOf(offerRows[1])).toContain('Oferta sin nombre');
+    expect(textOf(offerRows[1])).not.toContain('#2');
     const failureRows = element.querySelectorAll('app-sales-failures-table tbody tr');
     expect(failureRows.length).toBe(2);
     expect(textOf(failureRows[0])).toContain('Saldo insuficiente');
@@ -301,13 +302,13 @@ describe('SalesSummaryPageComponent', () => {
       await settle();
     }
 
-    it('shows only the first five offers on the first page', async () => {
+    it('shows only the first ten offers on the first page', async () => {
       await renderManyOffers();
 
       const rows = offerRows();
-      expect(rows.length).toBe(5);
+      expect(rows.length).toBe(10);
       expect(rows[0]).toContain('Oferta 1');
-      expect(rows[4]).toContain('Oferta 5');
+      expect(rows[9]).toContain('Oferta 10');
     });
 
     it('shows the next offers on the next page', async () => {
@@ -318,15 +319,15 @@ describe('SalesSummaryPageComponent', () => {
 
       const rows = offerRows();
       expect(rows.length).toBe(2);
-      expect(rows[0]).toContain('Oferta 6');
-      expect(rows[1]).toContain('Oferta 7');
+      expect(rows[0]).toContain('Oferta 11');
+      expect(rows[1]).toContain('Oferta 12');
     });
 
     it('goes back to the first page when the period changes', async () => {
       await renderManyOffers();
       pagerButton('Página siguiente')?.click();
       await settle();
-      expect(offerRows()[0]).toContain('Oferta 6');
+      expect(offerRows()[0]).toContain('Oferta 11');
 
       type(dateInput('Desde'), '2026-01-01');
       await applyPeriod();
@@ -334,7 +335,7 @@ describe('SalesSummaryPageComponent', () => {
       await settle();
 
       expect(offerRows()[0]).toContain('Oferta 1');
-      expect(offerRows().length).toBe(5);
+      expect(offerRows().length).toBe(10);
     });
 
     it('hides the pager when the offers fit in one page', async () => {
@@ -379,7 +380,7 @@ describe('SalesSummaryPageComponent', () => {
 
     it('finds an offer that is on another page and counts only the matches', async () => {
       await renderSearchable();
-      expect(textOf(fixture)).toContain('Mostrando 1–5 de 8 ofertas');
+      expect(textOf(fixture)).toContain('Mostrando 1–10 de 13 ofertas');
 
       search('Reforzado');
       await settle();
@@ -405,14 +406,14 @@ describe('SalesSummaryPageComponent', () => {
         .querySelector<HTMLButtonElement>('button[aria-label="Página siguiente"]')
         ?.click();
       await settle();
-      expect(offerRows()[0]).toContain('Oferta 6');
+      expect(offerRows()[0]).toContain('Oferta 11');
 
       search('Oferta');
       await settle();
 
-      expect(offerRows().length).toBe(5);
+      expect(offerRows().length).toBe(10);
       expect(offerRows()[0]).toContain('Oferta 1');
-      expect(textOf(fixture)).toContain('Mostrando 1–5 de 7 ofertas');
+      expect(textOf(fixture)).toContain('Mostrando 1–10 de 12 ofertas');
     });
 
     it('says nothing matches, not that there were no sales', async () => {

@@ -7,21 +7,37 @@ import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
  * travel in the bundle.
  *
  * `monthSummary`, `monthMetrics`, `ceilingUsage` and `providersBalance` are the ones of the month
- * summary: the page heading and the three blocks under it. `estimatedAmounts` is the one of the
- * providers screen.
+ * summary: the page heading and the three blocks under it. `balanceByProvider` is the one of the
+ * providers screen and `domainUsage` the one of the domains screen; each closes with the note that
+ * the amounts are estimated, which had a help of its own before.
  */
 export const AI_CONSUMPTION_HELP_TOPICS: Readonly<
   Record<
-    'estimatedAmounts' | 'monthSummary' | 'monthMetrics' | 'ceilingUsage' | 'providersBalance',
+    | 'balanceByProvider'
+    | 'domainUsage'
+    | 'monthSummary'
+    | 'monthMetrics'
+    | 'ceilingUsage'
+    | 'providersBalance',
     HelpTopic
   >
 > = {
-  estimatedAmounts: {
-    id: 'estimatedAmounts',
-    titleKey: 'admin.aiConsumption.help.estimatedAmounts.title',
+  balanceByProvider: {
+    id: 'balanceByProvider',
+    titleKey: 'admin.aiConsumption.help.balanceByProvider.title',
     stepKeys: [
-      'admin.aiConsumption.help.estimatedAmounts.step1',
-      'admin.aiConsumption.help.estimatedAmounts.step2',
+      'admin.aiConsumption.help.balanceByProvider.step1',
+      'admin.aiConsumption.help.balanceByProvider.step2',
+      'admin.aiConsumption.help.balanceByProvider.step3',
+    ],
+  },
+  domainUsage: {
+    id: 'domainUsage',
+    titleKey: 'admin.aiConsumption.help.domainUsage.title',
+    stepKeys: [
+      'admin.aiConsumption.help.domainUsage.step1',
+      'admin.aiConsumption.help.domainUsage.step2',
+      'admin.aiConsumption.help.domainUsage.step3',
     ],
   },
   monthSummary: {

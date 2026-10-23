@@ -4,7 +4,7 @@ import { GenericCard, GenericTitle } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../../core/i18n';
 import { formatCount, formatPercent } from '../../../../utils/kpi-format.util';
-import { CsatKpi } from '../../data-access/csat-kpi.models';
+import { CsatKpi, csatKpiStatus } from '../../data-access/csat-kpi.models';
 import { KpiExportRequest } from '../../data-access/kpi-dashboard.service';
 import { KpiExportMenuComponent } from '../kpi-export-menu/kpi-export-menu.component';
 
@@ -50,11 +50,16 @@ export class CourseKpiCardComponent {
   /** The course name without blanks; empty while it is unknown, and then the card says so. */
   readonly name = computed(() => this.courseName().trim());
 
+  /** Why the values are shown or hidden, read the same way as in the "General" tab. */
+  private readonly status = computed(() => csatKpiStatus(this.kpi()));
+
   /** Whether the answers are below the PAR-18 threshold. */
-  readonly insufficientSample = computed(() => this.kpi().insufficientSample);
+  readonly insufficientSample = computed(() => this.status() === 'INSUFFICIENT_SAMPLE');
 
   /** Whether the scores are only visible after the course closes. */
-  readonly availableAfterCourseClose = computed(() => this.kpi().availableAfterCourseClose);
+  readonly availableAfterCourseClose = computed(
+    () => this.status() === 'AVAILABLE_AFTER_COURSE_CLOSE',
+  );
 
   /** The four KPIs, in the order of the "General" tab. */
   readonly items = computed<KpiItem[]>(() => {

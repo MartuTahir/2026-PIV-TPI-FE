@@ -81,16 +81,28 @@ export interface ScopedItems {
 }
 
 /**
+ * Color family of a course backpack. Each value is resolved to a UI Kit
+ * accent token, so the backpack adapts automatically to light/dark themes.
+ */
+export type BackpackTone = 'red' | 'green' | 'cyan' | 'gold' | 'magenta';
+
+/**
  * Visual description of a course backpack. `imageUrl` is reserved for the
  * definitive asset; while it is absent, a pixel placeholder is drawn in the accent
  * the user picked (the theme's own accent when they picked none).
  */
 export interface CourseBackpack {
+  tone?: BackpackTone;
   /** Library icon drawn on the front pocket. Takes precedence over `emblemText`. */
   emblemIcon?: GenericIconName;
   /** Short text (1-2 chars) drawn on the front pocket, e.g. "A" or "JS". */
   emblemText?: string;
   imageUrl?: string;
+  /**
+   * glTF/GLB model of the backpack for the 3D showcase. No backpack model exists yet, so no
+   * course sets it and the showcase shows the picture above; setting it is all a model needs.
+   */
+  modelUrl?: string;
 }
 
 /**
@@ -131,6 +143,10 @@ export interface CourseRef {
   courseId: string;
   courseName: string;
   backpack: CourseBackpack;
+  /** First day of the cohort (`yyyy-MM-dd`), when Course sends it. */
+  startDate?: string;
+  /** Last day of the cohort (`yyyy-MM-dd`), when Course sends it. */
+  endDate?: string;
 }
 
 /** Accounting and progress of the student inside a single course. */

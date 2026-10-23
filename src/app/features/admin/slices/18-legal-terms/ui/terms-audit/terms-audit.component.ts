@@ -206,7 +206,8 @@ export class TermsAuditComponent {
     const name = person.name?.trim();
     if (name && person.email) return `${name} (${person.email})`;
     if (name) return name;
-    return person.email ?? person.id.slice(0, 8);
+    this.i18n.lang();
+    return person.email ?? this.i18n.t('admin.legalTerms.audit.unknownUser');
   }
 
   /** What the row carried, in words: the dates of a launch, the way an account was created. */

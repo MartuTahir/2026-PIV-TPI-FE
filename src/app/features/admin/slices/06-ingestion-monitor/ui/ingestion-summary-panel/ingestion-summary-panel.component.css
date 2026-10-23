@@ -11,15 +11,6 @@
   gap: var(--space-3);
 }
 
-/* The summary line and its help, side by side. */
-.summary-row {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
 .table-source-button {
   cursor: pointer;
   font-weight: 600;

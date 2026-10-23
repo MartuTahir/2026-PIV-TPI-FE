@@ -9,11 +9,21 @@
   background: var(--bg-surface-alt);
 }
 
-.pref-row {
-  display: flex;
+/* Style, theme and language share one column, so the three controls are the same width. */
+.pref-switches {
+  display: grid;
+  grid-template-columns: 1fr auto;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
+}
+
+.pref-switches > generic-segmented,
+.pref-switches > app-language-switcher {
+  display: block;
+}
+
+.pref-switches > app-language-switcher {
+  --language-switcher-width: 100%;
 }
 
 .pref-label {

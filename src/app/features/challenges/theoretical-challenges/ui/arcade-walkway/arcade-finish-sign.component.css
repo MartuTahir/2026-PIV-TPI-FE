@@ -83,6 +83,14 @@
   font-size: 2.4cqh;
 }
 
+.finish-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.2cqh;
+  align-items: center;
+  justify-content: center;
+}
+
 :host(.finish-sign) .finish-detail {
   margin-top: 0.5cqh;
   font-family: var(--font-retro, monospace);

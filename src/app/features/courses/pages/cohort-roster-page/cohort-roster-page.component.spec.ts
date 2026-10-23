@@ -165,7 +165,7 @@ describe('CohortRosterPageComponent', () => {
     facade.students.set([]);
     fixture.detectChanges();
 
-    const callout = compiled.querySelector('generic-callout[tone="red"]');
+    const callout = compiled.querySelector('generic-callout[tone="danger"]');
     expect(callout?.textContent).toContain('Error al cargar el padrón');
 
     fixture.debugElement
@@ -273,7 +273,7 @@ describe('CohortRosterPageComponent', () => {
     fixture.detectChanges();
 
     expect(saveSpy).not.toHaveBeenCalled();
-    const callout = compiled.querySelector('generic-callout[tone="red"]');
+    const callout = compiled.querySelector('generic-callout[tone="danger"]');
     expect(callout?.textContent).toContain('No se pudo exportar el padrón');
   });
 
@@ -301,7 +301,7 @@ describe('CohortRosterPageComponent', () => {
     fixture.detectChanges();
 
     expect(saveSpy).not.toHaveBeenCalled();
-    const callout = compiled.querySelector('generic-callout[tone="red"]');
+    const callout = compiled.querySelector('generic-callout[tone="danger"]');
     expect(callout?.textContent).toContain('No tenés permisos para exportar el padrón.');
   });
 });

@@ -139,13 +139,15 @@ describe('CohortContextFacade', () => {
     expect(coursesService.lastRequestedId).toBe('cohort-100');
   });
 
-  it('handles error gracefully when getCohortById fails', () => {
-    coursesService.cohortByIdResponse = throwError(() => ({ message: 'Error de servidor' }));
+  it('handles error gracefully when getCohortById fails, without the raw error text', () => {
+    coursesService.cohortByIdResponse = throwError(
+      () => new Error('GET /api/course/cohorts/7aa28d82-c436-48e1-8181-c530ec214f89 failed'),
+    );
 
     facade.loadCohort('cohort-error');
 
     expect(facade.cohort()).toBeNull();
-    expect(facade.error()).toBe('Error de servidor');
+    expect(facade.error()).toBe('No se pudo cargar la información del curso.');
     expect(facade.isLoading()).toBe(false);
   });
 
@@ -306,7 +308,7 @@ describe('CohortContextFacade', () => {
     expect(coursesService.regenerateCalls).toBe(0);
   });
 
-  it('surfaces the backend detail when regenerating the code fails', () => {
+  it('shows a translated message, not the backend detail, when regenerating the code fails', () => {
     facade.setCohort(mockCohort);
     coursesService.regenerateResponse = throwError(
       () => new ApiError(problemDetail('El código no se puede regenerar.'), 'validation'),
@@ -314,7 +316,7 @@ describe('CohortContextFacade', () => {
 
     facade.regenerateInvitationCode();
 
-    expect(facade.regenerateCodeError()).toBe('El código no se puede regenerar.');
+    expect(facade.regenerateCodeError()).toBe('No se pudo regenerar el código de invitación.');
     expect(facade.isRegeneratingCode()).toBe(false);
     expect(facade.cohort()?.invitationCode).toBe('INV-100');
   });
@@ -367,7 +369,7 @@ describe('CohortContextFacade', () => {
       expect(coursesService.setCodeCalls.length).toBe(0);
     });
 
-    it('surfaces the backend detail of a conflict and keeps the previous code', () => {
+    it('shows a translated message on a conflict and keeps the previous code', () => {
       facade.setCohort(mockCohort);
       coursesService.setCodeResponse = throwError(
         () =>
@@ -383,9 +385,7 @@ describe('CohortContextFacade', () => {
 
       facade.setInvitationCode('OCUPADO', () => (saved = true));
 
-      expect(facade.saveCodeError()).toBe(
-        'The invitation code is already in use by another Course Cohort',
-      );
+      expect(facade.saveCodeError()).toBe('No se pudo guardar el código de invitación.');
       expect(saved).toBe(false);
       expect(facade.cohort()?.invitationCode).toBe('INV-100');
       expect(cohortFacade.updates.length).toBe(0);

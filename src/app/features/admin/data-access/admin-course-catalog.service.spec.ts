@@ -7,7 +7,9 @@ import { vi } from 'vitest';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { Capability, PermissionsService } from '../../../core/services/permissions.service';
+import { ToastService } from '../../../core/services/toast.service';
 import { TokenStoreService } from '../../../core/services/token-store.service';
+import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import type { CourseCohortPageResponse } from '../../courses/data-access/course-cohort.models';
 import {
   AdminCourseCatalogService,
@@ -42,8 +44,10 @@ describe('AdminCourseCatalogService', () => {
   let get: ReturnType<typeof vi.fn<(url: string, options?: unknown) => Observable<unknown>>>;
   const canPick = signal(true);
   const userId = signal<string | null>('user-1');
+  let toastError: ReturnType<typeof vi.fn<(title: string) => string>>;
 
   function create(): AdminCourseCatalogService {
+    toastError = vi.fn<(title: string) => string>(() => 'toast-id');
     TestBed.configureTestingModule({
       providers: [
         { provide: HttpGenericService, useValue: { get } },
@@ -55,6 +59,8 @@ describe('AdminCourseCatalogService', () => {
           },
         },
         { provide: TokenStoreService, useValue: { userId } },
+        { provide: ToastService, useValue: { error: toastError } },
+        provideSpanishI18n(),
       ],
     });
     return TestBed.inject(AdminCourseCatalogService);
@@ -224,6 +230,31 @@ describe('AdminCourseCatalogService', () => {
     expect(service.state()).toBe('error');
     expect(service.entries()).toEqual([]);
     expect(service.names().size).toBe(0);
+  });
+
+  it('failure_saysOnceWhatHappenedAndWhatToDo_neverTheErrorItself (ERR-063)', () => {
+    get.mockReturnValue(throwError(() => new Error('Http failure response for /course: 500')));
+    const service = create();
+
+    service.ensureLoaded();
+    TestBed.tick();
+    service.ensureLoaded();
+    TestBed.tick();
+
+    expect(toastError).toHaveBeenCalledTimes(1);
+    expect(toastError).toHaveBeenCalledWith(
+      'No se pudieron cargar los cursos. Revisá tu conexión y recargá la página.',
+    );
+  });
+
+  it('success_raisesNoNotice', () => {
+    get.mockReturnValue(of(page([cohort({ id: 'c1' })])));
+    const service = create();
+
+    service.ensureLoaded();
+    TestBed.tick();
+
+    expect(toastError).not.toHaveBeenCalled();
   });
 
   it('anotherUser_dropsTheCoursesOfThePreviousOneAndAsksAgain', () => {

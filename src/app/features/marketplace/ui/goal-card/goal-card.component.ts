@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import {
@@ -140,9 +148,14 @@ import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
                   variant="primary"
                   size="sm"
                   [disabled]="busy()"
-                  (click)="publish.emit(goal().goalId)"
+                  (click)="request('publish', goal().goalId)"
                 >
-                  {{ 'marketplace.goals.manage.actions.publish' | t }}
+                  {{
+                    (running() === 'publish'
+                      ? 'marketplace.goals.manage.actions.publishing'
+                      : 'marketplace.goals.manage.actions.publish'
+                    ) | t
+                  }}
                 </generic-button>
               }
               @case ('edit') {
@@ -160,9 +173,14 @@ import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
                   variant="danger"
                   size="sm"
                   [disabled]="busy()"
-                  (click)="discard.emit(goal().goalId)"
+                  (click)="request('discard', goal().goalId)"
                 >
-                  {{ 'marketplace.goals.manage.actions.discardDraft' | t }}
+                  {{
+                    (running() === 'discard'
+                      ? 'marketplace.goals.manage.actions.discarding'
+                      : 'marketplace.goals.manage.actions.discardDraft'
+                    ) | t
+                  }}
                 </generic-button>
               }
               @case ('cancel') {
@@ -171,9 +189,14 @@ import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
                   variant="danger"
                   size="sm"
                   [disabled]="busy()"
-                  (click)="cancelGoal.emit(goal().goalId)"
+                  (click)="request('cancel', goal().goalId)"
                 >
-                  {{ 'marketplace.goals.manage.actions.cancel' | t }}
+                  {{
+                    (running() === 'cancel'
+                      ? 'marketplace.goals.manage.actions.cancelling'
+                      : 'marketplace.goals.manage.actions.cancel'
+                    ) | t
+                  }}
                 </generic-button>
               }
             }
@@ -198,6 +221,18 @@ export class GoalCardComponent {
   readonly publish = output<number>();
   readonly cancelGoal = output<number>();
   readonly discard = output<number>();
+
+  /** Last action asked from this card: while the card is busy, its button shows the busy text. */
+  private readonly requested = signal<'publish' | 'discard' | 'cancel' | null>(null);
+  protected readonly running = computed(() => (this.busy() ? this.requested() : null));
+
+  /** @param action the button pressed @param goalId the goal of this card */
+  protected request(action: 'publish' | 'discard' | 'cancel', goalId: number): void {
+    this.requested.set(action);
+    if (action === 'publish') this.publish.emit(goalId);
+    else if (action === 'discard') this.discard.emit(goalId);
+    else this.cancelGoal.emit(goalId);
+  }
 
   readonly statusTone = computed(() => GOAL_STATUS_TONE[this.goal().status] ?? 'neutral');
 
