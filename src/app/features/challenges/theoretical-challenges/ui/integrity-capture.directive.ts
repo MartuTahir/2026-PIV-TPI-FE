@@ -1,4 +1,12 @@
-import { Directive, HostListener, inject, input, OnDestroy } from '@angular/core';
+import {
+  afterNextRender,
+  Directive,
+  HostListener,
+  inject,
+  Injector,
+  input,
+  OnDestroy,
+} from '@angular/core';
 import { IntegrityTelemetryService } from '../data-access/integrity-telemetry.service';
 
 /** Longest INPUT_DELTA window the telemetry contract accepts. */
@@ -10,6 +18,7 @@ export class IntegrityCaptureDirective implements OnDestroy {
   readonly integrityItemVersionId = input.required<number>();
   readonly integritySnapshot = input<unknown>();
   private readonly telemetry = inject(IntegrityTelemetryService);
+  private readonly injector = inject(Injector);
   private readonly fields = new WeakMap<Element, FieldStats>();
   private readonly activeFields = new Set<FieldStats>();
   private readonly timers = new Set<ReturnType<typeof setTimeout>>();
@@ -71,10 +80,7 @@ export class IntegrityCaptureDirective implements OnDestroy {
       stats.timer = timer;
       this.timers.add(timer);
     }
-    const snapshot = this.snapshotText();
-    if (snapshot !== stats.lastSnapshot && inserted + deleted > 30) {
-      this.emitSnapshot(stats, snapshot);
-    } else if (!stats.snapshotTimer) {
+    if (!stats.snapshotTimer) {
       const timer = setTimeout(() => {
         stats.snapshotTimer = undefined;
         this.timers.delete(timer);
@@ -83,6 +89,17 @@ export class IntegrityCaptureDirective implements OnDestroy {
       }, 5000);
       stats.snapshotTimer = timer;
       this.timers.add(timer);
+    }
+    // The input event fires before Angular passes the new answer to `integritySnapshot`, so a big
+    // change is read after the next render; reading it here would still see the previous answer.
+    if (inserted + deleted > 30) {
+      afterNextRender(
+        () => {
+          const current = this.snapshotText();
+          if (current !== stats.lastSnapshot) this.emitSnapshot(stats, current);
+        },
+        { injector: this.injector },
+      );
     }
   }
 

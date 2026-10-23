@@ -22,14 +22,24 @@
 
 @if (reviewable()) {
   <section class="review-bar" [attr.aria-label]="'practicalReview.code.review.label' | t">
-    @if (review()?.draft; as draft) {
-      <p class="review-state">{{ pendingLabel(draft.comments.length) }}</p>
+    @if (draftCount() > 0) {
+      <p class="review-state">{{ pendingLabel(draftCount()) }}</p>
     } @else {
       <p class="review-state muted">{{ 'practicalReview.code.review.none' | t }}</p>
     }
     <div class="review-action">
       @if (draftCount() === 0) {
         <p class="status">{{ 'practicalReview.code.review.publishHint' | t }}</p>
+      }
+      @if (!regradeHidden()) {
+        <generic-button
+          variant="secondary"
+          size="sm"
+          [disabled]="!canRegrade()"
+          (click)="regradeRequest.emit()"
+        >
+          {{ 'practicalReview.code.review.regrade.action' | t }}
+        </generic-button>
       }
       <generic-button
         variant="primary"
@@ -39,6 +49,13 @@
       >
         {{ 'practicalReview.code.review.publish' | t }}
       </generic-button>
+    </div>
+    <div class="regrade-status" role="status">
+      @if (regradeResult(); as result) {
+        <p class="regrade-result">{{ result }}</p>
+      } @else if (!regradeHidden() && !regradeAvailable() && regradeNeedsSuggestion()) {
+        <p class="status regrade-hint">{{ 'practicalReview.code.review.regrade.hint' | t }}</p>
+      }
     </div>
     @if (barNotice(); as key) {
       <generic-callout tone="danger" density="compact" class="review-notice">
@@ -197,7 +214,7 @@
                         @if (reviewable() && item.row.newLine; as line) {
                           <generic-button
                             class="comment-trigger"
-                            variant="primary"
+                            variant="ghost"
                             size="sm"
                             iconOnly
                             data-comment-trigger

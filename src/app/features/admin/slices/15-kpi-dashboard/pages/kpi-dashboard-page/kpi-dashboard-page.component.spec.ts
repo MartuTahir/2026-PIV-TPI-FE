@@ -6,12 +6,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../../core/services/toast.service';
-import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
+import { ExportService } from '../../../../../../core/services/export.service';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { REPORT_CONFIG_ERROR_MESSAGES } from '../../../15-report-builder/data-access/report-config.validation';
 import { CsatKpi } from '../../data-access/csat-kpi.models';
 import { KpiDashboardService } from '../../data-access/kpi-dashboard.service';
+import { KpiExportMenuComponent } from '../../ui/kpi-export-menu/kpi-export-menu.component';
 import { KpiDashboardPageComponent } from './kpi-dashboard-page.component';
 
 const PLATFORM_KPI: CsatKpi = {
@@ -55,7 +56,7 @@ describe('KpiDashboardPageComponent', () => {
   let isLoading: ReturnType<typeof signal<boolean>>;
   let loadError: ReturnType<typeof signal<unknown>>;
   let reloadMock: ReturnType<typeof vi.fn>;
-  let downloadCourseKpisCsvMock: ReturnType<typeof vi.fn>;
+  let downloadKpisExportMock: ReturnType<typeof vi.fn>;
   let exportServiceMock: { saveBlob: ReturnType<typeof vi.fn> };
   let toastServiceMock: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
 
@@ -68,7 +69,7 @@ describe('KpiDashboardPageComponent', () => {
     isLoading = signal(false);
     loadError = signal<unknown>(undefined);
     reloadMock = vi.fn();
-    downloadCourseKpisCsvMock = vi.fn().mockReturnValue(of(validBlob));
+    downloadKpisExportMock = vi.fn().mockReturnValue(of(validBlob));
     exportServiceMock = { saveBlob: vi.fn() };
     toastServiceMock = { success: vi.fn(), error: vi.fn() };
 
@@ -87,7 +88,7 @@ describe('KpiDashboardPageComponent', () => {
               error: loadError,
               reload: reloadMock,
             } as unknown as HttpResourceRef<CsatKpi[] | undefined>,
-            downloadCourseKpisCsv: downloadCourseKpisCsvMock,
+            downloadKpisExport: downloadKpisExportMock,
           },
         },
         {
@@ -152,6 +153,105 @@ describe('KpiDashboardPageComponent', () => {
     expect(text).toContain('5 estrellas');
   });
 
+  describe('help', () => {
+    const triggers = (): HTMLButtonElement[] =>
+      Array.from(host().querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'));
+    const labels = (): (string | null)[] =>
+      triggers().map(button => button.getAttribute('aria-label'));
+
+    it('explains the page and the distribution, one help per heading', () => {
+      // GIVEN / WHEN the KPIs are shown
+      // THEN
+      expect(triggers().length).toBe(2);
+      expect(labels()).toEqual([
+        'Ayuda: KPIs de satisfacción',
+        'Ayuda: Distribución por estrellas',
+      ]);
+    });
+
+    it('keeps each help beside its heading, out of headings and labels', () => {
+      // GIVEN
+      const buttons = triggers();
+
+      // WHEN / THEN there are buttons to check, and none sits inside a heading or a label
+      expect(buttons.length).toBe(2);
+      for (const button of buttons) {
+        expect(button.closest('h1, h2, h3, legend, label, [role="heading"]')).toBeNull();
+      }
+    });
+
+    it('leaves the date fields without a heading or a help, as the backend applies no period', () => {
+      // GIVEN the toolbar of the dates
+      const toolbar = host().querySelector('.export-toolbar');
+
+      // WHEN / THEN
+      expect(toolbar).not.toBeNull();
+      expect(toolbar?.querySelector('[role="heading"]')).toBeNull();
+      expect(toolbar?.querySelector('app-help-hint')).toBeNull();
+    });
+
+    it('leaves only the help of the page when the distribution is hidden', () => {
+      // GIVEN the consolidated KPIs are hidden by anonymity
+      kpi.set({ ...PLATFORM_KPI, distribution: {}, insufficientSample: true });
+
+      // WHEN
+      fixture.detectChanges();
+
+      // THEN
+      expect(labels()).toEqual(['Ayuda: KPIs de satisfacción']);
+    });
+
+    it('leaves only the help of the page while the survey has not closed', () => {
+      // GIVEN the consolidated KPIs wait for the survey to close
+      kpi.set({
+        ...PLATFORM_KPI,
+        distribution: {},
+        satisfiedPct: null,
+        detractorPct: null,
+        availableAfterCourseClose: true,
+      });
+
+      // WHEN
+      fixture.detectChanges();
+
+      // THEN
+      expect(labels()).toEqual(['Ayuda: KPIs de satisfacción']);
+    });
+
+    it('keeps the help of the page above the tabs when Cursos is open', () => {
+      // GIVEN
+      const cursos = Array.from(host().querySelectorAll<HTMLElement>('[role="tab"]')).find(
+        tab => tab.textContent?.trim() === 'Cursos',
+      );
+
+      // WHEN
+      cursos?.click();
+      fixture.detectChanges();
+
+      // THEN the distribution is gone and the help of the page is not inside the tab panel
+      expect(labels()).toEqual(['Ayuda: KPIs de satisfacción']);
+      expect(triggers()[0].closest('[role="tabpanel"]')).toBeNull();
+    });
+
+    it('opens the help of the page and reads its first step', async () => {
+      // GIVEN
+      const trigger = triggers()[0];
+
+      // WHEN
+      trigger.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      // THEN
+      const panel = document.querySelector<HTMLElement>('[role="dialog"]');
+      expect(panel?.getAttribute('aria-label')).toBe('KPIs de satisfacción');
+      expect(panel?.querySelector('.step')?.textContent).toContain(
+        'Satisfacción es el porcentaje de respuestas con 4 o 5 estrellas',
+      );
+    });
+  });
+
   it('names the page with its only level 1 heading and the distribution one level under it', () => {
     const title = host().querySelector('generic-title [role="heading"]');
 
@@ -161,6 +261,15 @@ describe('KpiDashboardPageComponent', () => {
     expect(host().querySelector('.kpi-distribution [aria-level]')?.getAttribute('aria-level')).toBe(
       '2',
     );
+  });
+
+  it('leaves the explanation of the page to its help, with no subtitle under the title', () => {
+    // GIVEN / WHEN: the page as it renders
+
+    // THEN: the help beside the h1 replaces the line that used to describe the screen
+    expect(host().querySelector('.page-subtitle')).toBeNull();
+    expect(host().textContent).not.toContain('Métricas CSAT consolidadas y agregadas por curso.');
+    expect(host().querySelector('.title-row app-help-hint')).not.toBeNull();
   });
 
   it('writes the star in the singular only for the first row of the distribution', () => {
@@ -247,11 +356,95 @@ describe('KpiDashboardPageComponent', () => {
     expect(host().textContent).toContain('Sin KPIs');
   });
 
-  it('renders the course CSV button when a course is available in the report', () => {
+  it('offers the download menu in General when a course is available in the report', () => {
     fixture.detectChanges();
-    const csvBtn = host().querySelector('app-course-csv-button');
-    expect(csvBtn).not.toBeNull();
-    expect(csvBtn?.textContent).toContain('Descargar CSV');
+    const menu = host().querySelector('app-kpi-export-menu');
+    expect(menu).not.toBeNull();
+    expect(menu?.textContent).toContain('Descargar');
+    expect(host().querySelector('app-course-csv-button')).toBeNull();
+  });
+
+  describe('download from General (HU22)', () => {
+    const generalMenu = (): KpiExportMenuComponent =>
+      fixture.debugElement
+        .query(debug => debug.name === 'app-kpi-export-menu')
+        .injector.get(KpiExportMenuComponent);
+
+    it('downloads the whole platform while "Toda la plataforma" is picked', () => {
+      // GIVEN the page opens on the whole platform
+      expect(component.course()).toBe('');
+
+      // WHEN the admin picks Excel
+      generalMenu().pick({ id: 'XLSX', label: 'Excel (XLSX)' });
+
+      // THEN it asks for the platform, never for the first course
+      expect(downloadKpisExportMock).toHaveBeenCalledWith(null, 'XLSX');
+      expect(exportServiceMock.saveBlob).toHaveBeenCalledWith(
+        validBlob,
+        expect.stringMatching(/^kpis-plataforma_\d{8}\.xlsx$/),
+      );
+      expect(toastServiceMock.success).toHaveBeenCalledWith(
+        'Reporte descargado',
+        'Se descargó el archivo de KPIs de toda la plataforma',
+      );
+    });
+
+    it('downloads the course picked in the filter', () => {
+      // GIVEN a course picked in the filter
+      component.course.set('C-101');
+      fixture.detectChanges();
+
+      // WHEN the admin picks PDF
+      generalMenu().pick({ id: 'PDF', label: 'PDF' });
+
+      // THEN it asks for that course
+      expect(downloadKpisExportMock).toHaveBeenCalledWith('C-101', 'PDF');
+      expect(exportServiceMock.saveBlob).toHaveBeenCalledWith(
+        validBlob,
+        expect.stringMatching(/^kpis-curso_\d{8}\.pdf$/),
+      );
+    });
+
+    it('never puts the course id in the name of the saved file', () => {
+      component.downloadExport({ courseId: '3f2b6c1e-9a7d-4e21-8b5f-0c6d2a1e9f44', format: 'CSV' });
+
+      const filename = exportServiceMock.saveBlob.mock.calls[0]?.[1] as string;
+      expect(filename).not.toContain('3f2b6c1e');
+    });
+
+    it('ignores a second download while one is running', () => {
+      downloadKpisExportMock.mockReturnValue(new Subject<Blob>());
+
+      component.downloadExport({ courseId: 'C-101', format: 'CSV' });
+      component.downloadExport({ courseId: 'C-101', format: 'PDF' });
+
+      expect(downloadKpisExportMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('blocks the General menu without saying "Descargando…" while a course card downloads', () => {
+      // GIVEN the whole platform on General and a course download running
+      downloadKpisExportMock.mockReturnValue(new Subject<Blob>());
+      fixture.detectChanges();
+
+      // WHEN a course card asks for its file
+      component.downloadExport({ courseId: 'C-101', format: 'CSV' });
+      fixture.detectChanges();
+
+      // THEN the General menu is blocked but keeps its label
+      expect(generalMenu().downloading()).toBe(false);
+      expect(generalMenu().disabled()).toBe(true);
+      expect(generalMenu().triggerLabel()).toBe('Descargar');
+    });
+
+    it('says "Descargando…" in the General menu while its own file downloads', () => {
+      downloadKpisExportMock.mockReturnValue(new Subject<Blob>());
+      fixture.detectChanges();
+
+      component.downloadExport({ courseId: null, format: 'PDF' });
+      fixture.detectChanges();
+
+      expect(generalMenu().downloading()).toBe(true);
+    });
   });
 
   describe('course filter', () => {
@@ -393,12 +586,11 @@ describe('KpiDashboardPageComponent', () => {
 
     describe('what belongs to each tab', () => {
       const picker = (): HTMLElement | null => host().querySelector('app-course-picker');
-      const csvButtons = (): NodeListOf<Element> =>
-        host().querySelectorAll('app-course-csv-button');
+      const csvButtons = (): NodeListOf<Element> => host().querySelectorAll('app-kpi-export-menu');
       const periodInputs = (): NodeListOf<Element> =>
         host().querySelectorAll('.export-toolbar generic-input');
 
-      it('offers the course picker and a single CSV button in General, below the tabs', () => {
+      it('offers the course picker and a single download menu in General, below the tabs', () => {
         expect(picker()).not.toBeNull();
         expect(csvButtons().length).toBe(1);
 
@@ -417,7 +609,7 @@ describe('KpiDashboardPageComponent', () => {
         expect(periodInputs().length).toBe(2);
       });
 
-      it('brings the picker and the CSV button back in General', () => {
+      it('brings the picker and the download menu back in General', () => {
         openTab('Cursos');
         openTab('General');
 
@@ -498,6 +690,40 @@ describe('KpiDashboardPageComponent', () => {
         expect(text).toContain('Abstentions');
       });
 
+      it('names the help buttons in English', () => {
+        // GIVEN / WHEN the KPIs are shown in English
+        const names = Array.from(
+          host().querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'),
+        ).map(button => button.getAttribute('aria-label'));
+
+        // THEN
+        expect(names).toEqual(['Help: Satisfaction KPIs', 'Help: Distribution by stars']);
+      });
+
+      it('reads in English that the values wait for the survey to close', async () => {
+        // GIVEN the help of the page is open
+        host().querySelector<HTMLButtonElement>('app-help-hint button[aria-haspopup]')?.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        // WHEN it goes forward to the third step
+        for (let step = 0; step < 2; step++) {
+          const buttons = document.querySelectorAll<HTMLButtonElement>(
+            '[role="dialog"] .nav button',
+          );
+          buttons[buttons.length - 1].click();
+          fixture.detectChanges();
+          await fixture.whenStable();
+          fixture.detectChanges();
+        }
+
+        // THEN it says the survey has not closed yet, never that it is closed
+        const text = document.querySelector('[role="dialog"] .step')?.textContent ?? '';
+        expect(text).toContain('before its survey closes');
+        expect(text).not.toContain('still closed');
+      });
+
       it('translates the title, the notice and the period of the page', () => {
         const text = host().textContent ?? '';
         const labels = Array.from(host().querySelectorAll('label')).map(label =>
@@ -505,7 +731,7 @@ describe('KpiDashboardPageComponent', () => {
         );
 
         expect(text).toContain('Satisfaction KPIs');
-        expect(text).toContain('CSAT metrics, consolidated and aggregated by course.');
+        expect(text).not.toContain('CSAT metrics, consolidated and aggregated by course.');
         expect(text).toContain('Anonymity protected');
         expect(text).toContain('Results are shown aggregated by course');
         expect(labels.join('|')).toContain('From');
@@ -564,43 +790,43 @@ describe('KpiDashboardPageComponent', () => {
       });
 
       it('translates the success toast and names the course in it', () => {
-        component.downloadCourseCsv({ courseId: 'C-101' });
+        component.downloadExport({ courseId: 'C-101', format: 'CSV' });
 
         expect(toastServiceMock.success).toHaveBeenCalledWith(
           'Report downloaded',
-          'The CSV of the course Programación IV was downloaded',
+          'The KPIs file of Programación IV was downloaded',
         );
       });
 
       it('translates the failure toasts', () => {
-        downloadCourseKpisCsvMock.mockReturnValue(of(new Blob([], { type: 'text/csv' })));
-        component.downloadCourseCsv({ courseId: 'C-101' });
+        downloadKpisExportMock.mockReturnValue(of(new Blob([], { type: 'text/csv' })));
+        component.downloadExport({ courseId: 'C-101', format: 'CSV' });
         expect(toastServiceMock.error).toHaveBeenCalledWith(
           'Download failed',
-          'The CSV report is empty.',
+          'The file is empty.',
         );
 
-        downloadCourseKpisCsvMock.mockReturnValue(
+        downloadKpisExportMock.mockReturnValue(
           of(new Blob(['{"error":"x"}'], { type: 'application/json' })),
         );
-        component.downloadCourseCsv({ courseId: 'C-101' });
+        component.downloadExport({ courseId: 'C-101', format: 'CSV' });
         expect(toastServiceMock.error).toHaveBeenCalledWith(
           'Download failed',
-          'The CSV report could not be generated.',
+          'The file could not be generated.',
         );
 
-        downloadCourseKpisCsvMock.mockReturnValue(throwError(() => new Error('boom')));
-        component.downloadCourseCsv({ courseId: 'C-101' });
+        downloadKpisExportMock.mockReturnValue(throwError(() => new Error('boom')));
+        component.downloadExport({ courseId: 'C-101', format: 'CSV' });
         expect(toastServiceMock.error).toHaveBeenCalledWith(
           'Download failed',
-          'The CSV report could not be downloaded',
+          'The file could not be downloaded',
         );
 
-        downloadCourseKpisCsvMock.mockReturnValue(of(validBlob));
+        downloadKpisExportMock.mockReturnValue(of(validBlob));
         exportServiceMock.saveBlob.mockImplementation(() => {
           throw new Error('boom');
         });
-        component.downloadCourseCsv({ courseId: 'C-101' });
+        component.downloadExport({ courseId: 'C-101', format: 'CSV' });
         expect(toastServiceMock.error).toHaveBeenCalledWith(
           'Could not save',
           'The file could not be saved in the browser.',
@@ -608,59 +834,59 @@ describe('KpiDashboardPageComponent', () => {
       });
     });
 
-    describe('CSV download on each card', () => {
-      const cardCsvButtons = (): HTMLButtonElement[] =>
-        Array.from(
-          host().querySelectorAll<HTMLButtonElement>(
-            'app-course-kpi-card app-course-csv-button button',
-          ),
-        );
+    describe('download on each card', () => {
+      const cardMenus = (): KpiExportMenuComponent[] =>
+        fixture.debugElement
+          .queryAll(debug => debug.name === 'app-kpi-export-menu')
+          .map(debug => debug.injector.get(KpiExportMenuComponent));
 
-      it('downloads the CSV of the course of the card, for the period on screen', () => {
+      it('downloads the course of the card in the format picked, without any period', () => {
         openTab('Cursos');
 
-        expect(cardCsvButtons().length).toBe(2);
-        cardCsvButtons()[1]?.click();
+        expect(cardMenus().length).toBe(2);
+        cardMenus()[1]?.pick({ id: 'PDF', label: 'PDF' });
 
-        expect(downloadCourseKpisCsvMock).toHaveBeenCalledWith('C-102', {
-          from: component.fromDate(),
-          to: component.toDate(),
-        });
-        expect(exportServiceMock.saveBlob).toHaveBeenCalledWith(validBlob, 'kpis-curso-c-102.csv');
+        expect(downloadKpisExportMock).toHaveBeenCalledWith('C-102', 'PDF');
+        expect(exportServiceMock.saveBlob).toHaveBeenCalledWith(
+          validBlob,
+          expect.stringMatching(/^kpis-curso_\d{8}\.pdf$/),
+        );
       });
 
-      it('blocks the download of every card while the period is too short', () => {
+      it('still downloads while the period on screen is too short: the KPIs have no period', () => {
         component.fromDate.set('2026-10-13');
         component.toDate.set('2026-10-18');
         fixture.detectChanges();
-
         openTab('Cursos');
 
-        expect(cardCsvButtons().length).toBe(2);
-        expect(cardCsvButtons().map(button => button.disabled)).toEqual([true, true]);
+        cardMenus()[0]?.pick({ id: 'CSV', label: 'CSV' });
+
+        expect(component.isPeriodInvalid()).toBe(true);
+        expect(downloadKpisExportMock).toHaveBeenCalledWith('C-101', 'CSV');
       });
 
       it('marks as downloading only the card of the course being downloaded', () => {
         // GIVEN a download that has not answered yet
-        downloadCourseKpisCsvMock.mockReturnValue(new Subject<Blob>());
+        downloadKpisExportMock.mockReturnValue(new Subject<Blob>());
         openTab('Cursos');
 
-        // WHEN the user asks for the CSV of the first course
-        cardCsvButtons()[0]?.click();
+        // WHEN the user asks for the file of the first course
+        cardMenus()[0]?.pick({ id: 'CSV', label: 'CSV' });
         fixture.detectChanges();
 
         // THEN only that card says so in text, and the other waits since one download goes at a time
         expect(
           courseCards().map(card =>
-            card.querySelector('app-course-csv-button')?.textContent?.trim(),
+            card.querySelector('app-kpi-export-menu generic-dropdown button')?.textContent?.trim(),
           ),
-        ).toEqual(['Descargando...', 'Descargar CSV']);
-        expect(cardCsvButtons().map(button => button.disabled)).toEqual([true, true]);
+        ).toEqual(['Descargando…', 'Descargar']);
+        cardMenus()[1]?.pick({ id: 'CSV', label: 'CSV' });
+        expect(downloadKpisExportMock).toHaveBeenCalledTimes(1);
       });
     });
   });
 
-  describe('Export Toolbar & CSV Download (HU22 / S3-26)', () => {
+  describe('Period selector and KPI download (HU22 / S3-26)', () => {
     it('defaults to a 30-day period ending today (SYS-05)', () => {
       expect(component.periodDays()).toBe(30);
       expect(component.isPeriodInvalid()).toBe(false);
@@ -722,19 +948,19 @@ describe('KpiDashboardPageComponent', () => {
       expect(component.periodError()).toBe(REPORT_CONFIG_ERROR_MESSAGES.PERIOD_TOO_SHORT);
     });
 
-    it('flags a period of 4 days as too short and blocks the download', () => {
+    it('flags a period of 4 days as too short, which no longer blocks the download', () => {
       // GIVEN 15 to 18 Oct 2026, four days with both ends included
       component.fromDate.set('2026-10-15');
       component.toDate.set('2026-10-18');
 
-      // WHEN the user tries to download
-      component.downloadCourseCsv({ courseId: 'C-101' });
+      // WHEN the user downloads
+      component.downloadExport({ courseId: 'C-101', format: 'CSV' });
 
-      // THEN
+      // THEN the period is flagged, and the KPIs, which have no period, are downloaded anyway
       expect(component.periodDays()).toBe(4);
       expect(component.isPeriodInvalid()).toBe(true);
       expect(component.periodError()).toBe(REPORT_CONFIG_ERROR_MESSAGES.PERIOD_TOO_SHORT);
-      expect(downloadCourseKpisCsvMock).not.toHaveBeenCalled();
+      expect(downloadKpisExportMock).toHaveBeenCalledWith('C-101', 'CSV');
     });
 
     it('shows the minimum under the end date when the period is too short', () => {
@@ -774,49 +1000,45 @@ describe('KpiDashboardPageComponent', () => {
       expect(component.isPeriodInvalid()).toBe(true);
     });
 
-    it('downloads course KPI CSV and saves blob on success', () => {
-      component.downloadCourseCsv({
-        courseId: 'C-101',
-        from: '2026-09-18',
-        to: '2026-10-18',
-      });
+    it('downloads the KPI file of a course and saves the blob on success', () => {
+      component.downloadExport({ courseId: 'C-101', format: 'CSV' });
 
-      expect(downloadCourseKpisCsvMock).toHaveBeenCalledWith('C-101', {
-        from: '2026-09-18',
-        to: '2026-10-18',
-      });
-      expect(exportServiceMock.saveBlob).toHaveBeenCalledWith(validBlob, 'kpis-curso-c-101.csv');
+      expect(downloadKpisExportMock).toHaveBeenCalledWith('C-101', 'CSV');
+      expect(exportServiceMock.saveBlob).toHaveBeenCalledWith(
+        validBlob,
+        expect.stringMatching(/^kpis-curso_\d{8}\.csv$/),
+      );
       expect(toastServiceMock.success).toHaveBeenCalledWith(
         'Reporte descargado',
-        'Se descargó el CSV del curso Programación IV',
+        'Se descargó el archivo de KPIs de Programación IV',
       );
       expect(component.isDownloading()).toBe(false);
     });
 
     it('handles empty blob without saving and shows error toast', () => {
       const emptyBlob = new Blob([], { type: 'text/csv' });
-      downloadCourseKpisCsvMock.mockReturnValue(of(emptyBlob));
+      downloadKpisExportMock.mockReturnValue(of(emptyBlob));
 
-      component.downloadCourseCsv({ courseId: 'C-101' });
+      component.downloadExport({ courseId: 'C-101', format: 'CSV' });
 
       expect(exportServiceMock.saveBlob).not.toHaveBeenCalled();
       expect(toastServiceMock.error).toHaveBeenCalledWith(
         'Error al descargar',
-        'El reporte CSV está vacío.',
+        'El archivo está vacío.',
       );
       expect(component.isDownloading()).toBe(false);
     });
 
     it('handles JSON error response blob without saving and shows error toast', () => {
       const jsonErrorBlob = new Blob(['{"error":"not found"}'], { type: 'application/json' });
-      downloadCourseKpisCsvMock.mockReturnValue(of(jsonErrorBlob));
+      downloadKpisExportMock.mockReturnValue(of(jsonErrorBlob));
 
-      component.downloadCourseCsv({ courseId: 'C-101' });
+      component.downloadExport({ courseId: 'C-101', format: 'CSV' });
 
       expect(exportServiceMock.saveBlob).not.toHaveBeenCalled();
       expect(toastServiceMock.error).toHaveBeenCalledWith(
         'Error al descargar',
-        'No se pudo generar el reporte CSV.',
+        'No se pudo generar el archivo.',
       );
       expect(component.isDownloading()).toBe(false);
     });
@@ -826,7 +1048,7 @@ describe('KpiDashboardPageComponent', () => {
         throw new Error('Save failed');
       });
 
-      component.downloadCourseCsv({ courseId: 'C-101' });
+      component.downloadExport({ courseId: 'C-101', format: 'CSV' });
 
       expect(toastServiceMock.error).toHaveBeenCalledWith(
         'Error al guardar',
@@ -836,14 +1058,14 @@ describe('KpiDashboardPageComponent', () => {
     });
 
     it('handles HTTP error gracefully and displays error toast', () => {
-      downloadCourseKpisCsvMock.mockReturnValue(throwError(() => new Error('Server error')));
+      downloadKpisExportMock.mockReturnValue(throwError(() => new Error('Server error')));
 
-      component.downloadCourseCsv({ courseId: 'C-101' });
+      component.downloadExport({ courseId: 'C-101', format: 'CSV' });
 
       expect(exportServiceMock.saveBlob).not.toHaveBeenCalled();
       expect(toastServiceMock.error).toHaveBeenCalledWith(
         'Error al descargar',
-        'No se pudo descargar el reporte CSV',
+        'No se pudo descargar el archivo',
       );
       expect(component.isDownloading()).toBe(false);
     });

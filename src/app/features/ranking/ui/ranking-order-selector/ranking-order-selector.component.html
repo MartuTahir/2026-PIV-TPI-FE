@@ -1,41 +1,10 @@
-<div class="order-selector-wrap">
-  <generic-select
-    class="order-select"
-    [label]="'ranking.order.label' | t"
-    [options]="[
-      { value: 'XP', label: ('ranking.order.xp' | t) },
-      { value: 'SCORE', label: ('ranking.order.score' | t) },
-    ]"
-    [(value)]="selected"
-    [disabled]="saving()"
-    (valueChange)="onOrderSelect($event)"
-  />
-
-  @if (saving()) {
-    <span class="saving-indicator" role="status">
-      {{ 'ranking.order.saving' | t }}
-    </span>
-  }
-
-  @if (error()) {
-    <div class="error-wrap" role="alert">
-      <generic-empty-state
-        [title]="'ranking.order.errorTitle' | t"
-        [description]="'ranking.order.errorDescription' | t"
-      >
-        <generic-button
-          action
-          variant="secondary"
-          size="sm"
-          [disabled]="saving()"
-          (click)="retry.emit()"
-        >
-          {{ 'ranking.order.retry' | t }}
-        </generic-button>
-        <generic-button action variant="ghost" size="sm" [disabled]="saving()" (click)="onCancel()">
-          {{ 'ranking.order.cancel' | t }}
-        </generic-button>
-      </generic-empty-state>
-    </div>
-  }
-</div>
+<generic-select
+  class="order-select"
+  [label]="'ranking.order.label' | t"
+  [options]="[
+    { value: 'XP', label: ('ranking.order.xp' | t) },
+    { value: 'SCORE', label: ('ranking.order.score' | t) },
+  ]"
+  [value]="currentOrder()"
+  (valueChange)="onOrderSelect($event)"
+/>

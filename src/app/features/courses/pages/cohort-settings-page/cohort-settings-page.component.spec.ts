@@ -6,16 +6,12 @@ import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { MockInstance, vi } from 'vitest';
 
-import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { CourseCohortResponse } from '../../data-access/course-cohort.models';
-import {
-  CohortParametersConfiguration,
-  CohortParametersPatchRequest,
-} from '../../data-access/cohort-parameters.models';
 import { UpdateCohortConfigurationRequest } from '../../data-access/cohort-settings.models';
 import { CohortRosterPageResponse } from '../../data-access/roster.models';
 import { nameConflict } from '../../data-access/http-error.testing';
@@ -24,8 +20,6 @@ import { ExternalGroupsService } from '../../../notifications/data-access/servic
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
 import { CohortSettingsPageComponent } from './cohort-settings-page.component';
-
-const es = spanishI18n();
 
 class ExternalGroupsServiceStub {
   watch(): {
@@ -71,36 +65,9 @@ class CoursesServiceStub {
         reload: vi.fn(),
       }) as unknown as HttpResourceRef<CohortRosterPageResponse | undefined>,
   );
-  readonly parametersResourceReload = vi.fn<() => void>();
-  readonly parametersResourceValue = signal<CohortParametersConfiguration | undefined>(undefined);
-  readonly parametersResourceError = signal<unknown>(null);
-  readonly parametersResourceLoading = signal(false);
-  getCohortParametersResource = vi.fn(
-    (
-      _cohortId: () => string | null | undefined,
-    ): HttpResourceRef<CohortParametersConfiguration | undefined> =>
-      ({
-        value: this.parametersResourceValue,
-        isLoading: this.parametersResourceLoading,
-        error: this.parametersResourceError,
-        reload: this.parametersResourceReload,
-      }) as unknown as HttpResourceRef<CohortParametersConfiguration | undefined>,
-  );
-  patchCohortParameters =
-    vi.fn<
-      (
-        id: string,
-        revision: number,
-        payload: CohortParametersPatchRequest,
-      ) => Observable<CohortParametersConfiguration>
-    >();
   cloneCourseCohort = vi.fn<(id: string, payload: unknown) => Observable<{ id: string }>>(() =>
     of({ id: 'cohort-2' }),
   );
-  restoreCohortParameter =
-    vi.fn<
-      (id: string, key: string, revision: number) => Observable<CohortParametersConfiguration>
-    >();
 }
 
 describe('CohortSettingsPageComponent', () => {
@@ -370,136 +337,14 @@ describe('CohortSettingsPageComponent', () => {
     expect(withGroups.componentInstance.connectedGroups()).toBe(2);
   });
 
-  it('shows the parameters editor in its own tab next to the settings', () => {
+  it('shows only the settings form, with the parameters in their own nav tab', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    const panelOf = (selector: string): HTMLElement =>
-      compiled.querySelector(selector)!.closest<HTMLElement>('[role="tabpanel"]')!;
 
-    expect(compiled.querySelector('.settings-tabs generic-tabs')).toBeTruthy();
-    expect(panelOf('app-cohort-settings-form').hidden).toBe(false);
-    expect(panelOf('app-cohort-parameters-editor').hidden).toBe(true);
-
-    component.setActiveTab('parameters');
-    fixture.detectChanges();
-
-    expect(panelOf('app-cohort-parameters-editor').hidden).toBe(false);
-    expect(panelOf('app-cohort-settings-form').hidden).toBe(true);
-    expect(text()).toContain('Parámetros del curso');
-
-    component.setActiveTab('configuration');
-    fixture.detectChanges();
-
-    expect(panelOf('app-cohort-settings-form').hidden).toBe(false);
-    expect(panelOf('app-cohort-parameters-editor').hidden).toBe(true);
-  });
-
-  it('names the inner tabs without repeating the page name', () => {
-    const labels = [
-      ...(fixture.nativeElement as HTMLElement).querySelectorAll('.settings-tabs [role="tab"]'),
-    ].map(tab => tab.textContent?.trim());
-
-    expect(labels).toEqual(['Ajustes', 'Parámetros del curso']);
-    expect(labels).not.toContain('Configuración');
-  });
-
-  it('links each tab panel to its tab', () => {
-    const compiled = fixture.nativeElement as HTMLElement;
-    const panels = [...compiled.querySelectorAll<HTMLElement>('[role="tabpanel"]')];
-
-    expect(panels.length).toBe(2);
-    for (const panel of panels) {
-      const tab = compiled.querySelector(`#${panel.getAttribute('aria-labelledby')}`);
-      expect(tab?.getAttribute('role')).toBe('tab');
-    }
-  });
-
-  it('keeps the unsaved settings when switching to the parameters tab and back', () => {
-    const form = (): CohortSettingsFormComponent =>
-      fixture.debugElement.query(By.directive(CohortSettingsFormComponent))
-        .componentInstance as CohortSettingsFormComponent;
-    form().displayName.set('Comisión editada');
-    fixture.detectChanges();
-
-    component.setActiveTab('parameters');
-    fixture.detectChanges();
-    component.setActiveTab('configuration');
-    fixture.detectChanges();
-
-    expect(form().displayName()).toBe('Comisión editada');
-    expect(component.hasUnsavedChanges()).toBe(true);
-  });
-
-  it('ignores an unknown tab id', () => {
-    component.setActiveTab('danger');
-
-    expect(component.activeTab()).toBe('configuration');
-  });
-
-  it('saves parameters override and reloads the resource', () => {
-    const config: CohortParametersConfiguration = {
-      courseCohortId: 'cohort-1',
-      revision: 4,
-      parameters: {
-        'PAR-03': {
-          value: { optional: 80, mandatory: 120 },
-          globalVersion: 1,
-          mode: 'OVERRIDDEN',
-          overridden: true,
-          basedOnGlobalVersion: 1,
-          updatedBy: 'teacher',
-          updatedAt: '2026-10-18T10:00:00Z',
-        },
-      },
-    };
-    service.parametersResourceValue.set({
-      courseCohortId: 'cohort-1',
-      revision: 3,
-      parameters: {},
-    });
-    service.patchCohortParameters.mockReturnValueOnce(of(config));
-
-    component.saveParameters({ parameters: { 'PAR-03': { optional: 80, mandatory: 120 } } });
-
-    expect(service.patchCohortParameters).toHaveBeenCalledWith('cohort-1', 3, {
-      parameters: { 'PAR-03': { optional: 80, mandatory: 120 } },
-    });
-    expect(component.parametersConfiguration()).toEqual(config);
-    expect(service.parametersResourceReload).toHaveBeenCalled();
-  });
-
-  it('restores parameter to default and reloads the resource', () => {
-    const config: CohortParametersConfiguration = {
-      courseCohortId: 'cohort-1',
-      revision: 5,
-      parameters: {},
-    };
-    service.parametersResourceValue.set({
-      courseCohortId: 'cohort-1',
-      revision: 4,
-      parameters: {},
-    });
-    service.restoreCohortParameter.mockReturnValueOnce(of(config));
-
-    component.restoreParameter('PAR-03');
-
-    expect(service.restoreCohortParameter).toHaveBeenCalledWith('cohort-1', 'PAR-03', 4);
-    expect(component.parametersConfiguration()).toEqual(config);
-    expect(service.parametersResourceReload).toHaveBeenCalled();
-  });
-
-  it('handles conflict (409) when saving parameters by reloading the resource', () => {
-    service.parametersResourceValue.set({
-      courseCohortId: 'cohort-1',
-      revision: 3,
-      parameters: {},
-    });
-    const conflictError = new HttpErrorResponse({ status: 409 });
-    service.patchCohortParameters.mockReturnValueOnce(throwError(() => conflictError));
-
-    component.saveParameters({ parameters: { 'PAR-03': { optional: 80 } } });
-
-    expect(component.parametersError()).toBe(es.t('courses.parameters.errors.conflict'));
-    expect(service.parametersResourceReload).toHaveBeenCalled();
+    expect(compiled.querySelector('generic-tabs')).toBeNull();
+    expect(compiled.querySelector('[role="tabpanel"]')).toBeNull();
+    expect(compiled.querySelector('app-cohort-parameters-editor')).toBeNull();
+    expect(compiled.querySelector('app-cohort-settings-form')).toBeTruthy();
+    expect(text()).not.toContain('Parámetros del curso');
   });
 
   it('saves the changes and reflects them in the cohort context', () => {

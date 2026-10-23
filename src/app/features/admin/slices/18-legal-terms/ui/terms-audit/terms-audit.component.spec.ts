@@ -1,0 +1,257 @@
+import { HttpResourceRef } from '@angular/common/http';
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { elementOf, textOf } from '../../../../../../testing/dom.testing';
+import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
+import {
+  TermsAuditEntry,
+  TermsAuditFilters,
+  TermsAuditPage,
+} from '../../data-access/admin-terms.model';
+import { AdminTermsService } from '../../data-access/admin-terms.service';
+import { TermsAuditComponent } from './terms-audit.component';
+
+interface Asked {
+  filters: TermsAuditFilters;
+  page: number;
+  size: number;
+}
+
+const ADMIN = { id: 'a1', name: 'Ada Admin', email: 'ada@frc.utn.edu.ar' };
+const STUDENT = { id: 's1', name: 'Sol Alumna', email: 'sol@frc.utn.edu.ar' };
+
+function entry(patch: Partial<TermsAuditEntry> = {}): TermsAuditEntry {
+  return {
+    id: 'e1',
+    occurredAt: '2026-10-21T15:30:00Z',
+    action: 'VERSION_SCHEDULED',
+    actorType: 'ADMIN',
+    actor: ADMIN,
+    user: null,
+    versionId: 'v-id-1',
+    versionCode: 'v1.0.4',
+    details: null,
+    ...patch,
+  };
+}
+
+function pageOf(entries: TermsAuditEntry[], total = entries.length): TermsAuditPage {
+  return { content: entries, page: 0, size: 10, totalElements: total, totalPages: 1 };
+}
+
+async function create(initial: TermsAuditPage | undefined = pageOf([entry()])): Promise<{
+  fixture: ComponentFixture<TermsAuditComponent>;
+  asked: () => Asked | undefined;
+  value: ReturnType<typeof signal<TermsAuditPage | undefined>>;
+}> {
+  const value = signal<TermsAuditPage | undefined>(initial);
+  let query: () => Asked | undefined = () => undefined;
+  await TestBed.configureTestingModule({
+    imports: [TermsAuditComponent],
+    providers: [
+      provideFakeI18n(),
+      {
+        provide: AdminTermsService,
+        useValue: {
+          auditResource: (
+            q: () => Asked | undefined,
+          ): HttpResourceRef<TermsAuditPage | undefined> => {
+            query = q;
+            return {
+              value: () => (q() ? value() : undefined),
+              isLoading: () => false,
+              error: () => undefined,
+            } as unknown as HttpResourceRef<TermsAuditPage | undefined>;
+          },
+        },
+      },
+    ],
+  }).compileComponents();
+  const fixture = TestBed.createComponent(TermsAuditComponent);
+  fixture.detectChanges();
+  return { fixture, asked: () => query(), value };
+}
+
+function page(fixture: ComponentFixture<TermsAuditComponent>): {
+  open: { set: (open: boolean) => void };
+  setAction: (value: string) => void;
+  setText: (key: 'version' | 'user', value: string) => void;
+  setDate: (key: 'from' | 'to', value: string) => void;
+  clearFilters: () => void;
+} {
+  return fixture.componentInstance as never;
+}
+
+function open(fixture: ComponentFixture<TermsAuditComponent>): void {
+  page(fixture).open.set(true);
+  fixture.detectChanges();
+}
+
+describe('TermsAuditComponent', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('asks for nothing while it is closed, and for the first page once opened', async () => {
+    const { fixture, asked } = await create();
+    expect(asked()).toBeUndefined();
+
+    open(fixture);
+
+    expect(asked()).toEqual({
+      filters: { action: '', version: '', user: '', from: '', to: '' },
+      page: 0,
+      size: 10,
+    });
+  });
+
+  it('shows each movement with what happened, the version, who did it and when', async () => {
+    const { fixture } = await create(
+      pageOf([
+        entry(),
+        entry({
+          id: 'e2',
+          action: 'ACCEPTED_EARLY',
+          actorType: 'USER',
+          actor: STUDENT,
+          user: STUDENT,
+          versionCode: 'v1.0.4',
+        }),
+      ]),
+    );
+    open(fixture);
+
+    const rows = Array.from(elementOf(fixture).querySelectorAll('.event'));
+    expect(rows).toHaveLength(2);
+    expect(rows[0].textContent).toContain('admin.legalTerms.audit.actions.VERSION_SCHEDULED');
+    expect(rows[0].textContent).toContain('v1.0.4');
+    expect(rows[0].textContent).toContain('Ada Admin (ada@frc.utn.edu.ar)');
+    expect(rows[0].textContent).toContain('21/10/2026');
+    // A person acting on their own acceptance is named once, not "about themselves".
+    expect(rows[1].textContent).toContain('Sol Alumna (sol@frc.utn.edu.ar)');
+    expect(rows[1].textContent).not.toContain('admin.legalTerms.audit.about');
+  });
+
+  it('says it was the platform when nobody asked, and whose acceptance it concerned', async () => {
+    const { fixture } = await create(
+      pageOf([
+        entry({
+          action: 'EARLY_ACCEPTANCE_VOIDED',
+          actorType: 'SYSTEM',
+          actor: null,
+          user: STUDENT,
+        }),
+      ]),
+    );
+    open(fixture);
+
+    const row = elementOf(fixture).querySelector('.event');
+    expect(row?.textContent).toContain('admin.legalTerms.audit.system');
+    expect(row?.textContent).toContain('admin.legalTerms.audit.about');
+  });
+
+  it('names a draft by the start of its id, since it has no version', async () => {
+    const { fixture } = await create(
+      pageOf([
+        entry({ action: 'VERSION_DRAFT_CREATED', versionCode: null, versionId: 'abcdef1234' }),
+      ]),
+    );
+    open(fixture);
+
+    expect(textOf(fixture)).toContain('admin.legalTerms.audit.draftOf');
+  });
+
+  it('is read-only: a movement has nothing to edit or delete', async () => {
+    const { fixture } = await create(pageOf([entry(), entry({ id: 'e2' })]));
+    open(fixture);
+
+    expect(elementOf(fixture).querySelectorAll('.event button, .event a')).toHaveLength(0);
+  });
+
+  it('filters by action at once, and goes back to the first page', async () => {
+    const { fixture, asked } = await create(pageOf([entry()], 35));
+    open(fixture);
+
+    page(fixture).setAction('REJECTED');
+    fixture.detectChanges();
+
+    expect(asked()?.filters.action).toBe('REJECTED');
+    expect(asked()?.page).toBe(0);
+  });
+
+  it('waits for the typing to rest before filtering by version or person', async () => {
+    vi.useFakeTimers();
+    const { fixture, asked } = await create();
+    open(fixture);
+
+    page(fixture).setText('user', 'so');
+    page(fixture).setText('user', 'sol');
+    fixture.detectChanges();
+    expect(asked()?.filters.user).toBe('');
+
+    vi.advanceTimersByTime(400);
+    fixture.detectChanges();
+    expect(asked()?.filters.user).toBe('sol');
+  });
+
+  it('filters by dates and clears every filter from one button', async () => {
+    const { fixture, asked } = await create();
+    open(fixture);
+    expect(elementOf(fixture).querySelector('.clear')).toBeNull();
+
+    page(fixture).setDate('from', '2026-10-01');
+    page(fixture).setDate('to', '2026-10-31');
+    fixture.detectChanges();
+    expect(asked()?.filters).toMatchObject({ from: '2026-10-01', to: '2026-10-31' });
+
+    elementOf(fixture).querySelector<HTMLButtonElement>('.clear button')?.click();
+    fixture.detectChanges();
+
+    expect(asked()?.filters).toEqual({ action: '', version: '', user: '', from: '', to: '' });
+    expect(elementOf(fixture).querySelector('.clear')).toBeNull();
+  });
+
+  it('shows the pager only once there is more than a page', async () => {
+    const { fixture, value } = await create(pageOf([entry()], 10));
+    open(fixture);
+    expect(elementOf(fixture).querySelector('generic-pagination')).toBeNull();
+
+    value.set(pageOf([entry()], 11));
+    fixture.detectChanges();
+
+    expect(elementOf(fixture).querySelector('generic-pagination')).toBeTruthy();
+  });
+
+  it('says so when no movement matches', async () => {
+    const { fixture } = await create(pageOf([]));
+    open(fixture);
+
+    expect(elementOf(fixture).querySelector('generic-empty-state')).toBeTruthy();
+  });
+
+  it('spells out the dates of a launch, and the way an account was created', async () => {
+    const { fixture } = await create(
+      pageOf([
+        entry({
+          details: 'effective_from=2026-10-26T00:00:00Z; enforcement_date=2026-11-02T00:00:00Z',
+        }),
+        entry({ id: 'e2', details: 'effective_from=2026-10-26T00:00:00Z; enforcement_date=none' }),
+        entry({ id: 'e3', action: 'ACCEPTED', details: 'sign-up' }),
+        entry({ id: 'e5', action: 'ACCEPTED', details: 'backfill' }),
+        entry({ id: 'e4', action: 'VERSION_RETIRED', details: 'replaced by v1.0.5' }),
+      ]),
+    );
+    open(fixture);
+
+    const details = Array.from(elementOf(fixture).querySelectorAll('.details')).map(node =>
+      node.textContent?.trim(),
+    );
+    expect(details).toEqual([
+      'admin.legalTerms.audit.details.launch',
+      'admin.legalTerms.audit.details.launchNoDeadline',
+      'admin.legalTerms.audit.details.signUp',
+      'admin.legalTerms.audit.details.backfill',
+      'admin.legalTerms.audit.details.replaced',
+    ]);
+  });
+});

@@ -1,5 +1,6 @@
 import { HttpContext, HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, ResourceRef, inject } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 
 import { Observable, catchError, throwError } from 'rxjs';
 
@@ -13,9 +14,12 @@ import {
   CodeCommentInput,
   CodeReview,
   CodeReviewList,
+  Regrade,
+  RegradeList,
   ReviewAction,
   ReviewError,
   ReviewFailureKind,
+  StudentCodeReviews,
 } from './code-review.models';
 
 const encode = (value: string): string => encodeURIComponent(value);
@@ -73,6 +77,44 @@ export class CodeReviewService {
     });
   }
 
+  /**
+   * Published rounds of the student's own attempt (read only). The failure is not toasted: the
+   * code stays readable without the comments, and a foreign attempt answers 404 on purpose.
+   */
+  studentReview(attemptId: () => string | undefined): ResourceRef<StudentCodeReviews | undefined> {
+    return rxResource({
+      params: attemptId,
+      stream: ({ params }) =>
+        this.http.get<StudentCodeReviews>(
+          `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(params)}/code-reviews`,
+          { context: inlineErrors() },
+        ),
+    });
+  }
+
+  /**
+   * Re-corrections of the attempt, newest first (teacher only). Not toasted: with the feature off
+   * the routes answer 404, and the screen simply offers no result.
+   */
+  regrades(attemptId: () => string | undefined): ResourceRef<RegradeList | undefined> {
+    return rxResource({
+      params: attemptId,
+      stream: ({ params }) =>
+        this.http.get<RegradeList>(this.regradesBase(params), { context: inlineErrors() }),
+    });
+  }
+
+  /** Re-grades the attempt with the suggestions of a published round; `PENDING` when it is async. */
+  requestRegrade(attemptId: string, codeReviewId: string): Observable<Regrade> {
+    return this.http
+      .post<Regrade, { codeReviewId: string }>(
+        this.regradesBase(attemptId),
+        { codeReviewId },
+        { context: inlineErrors() },
+      )
+      .pipe(catchError(error => throwError(() => toReviewError('regrade', error))));
+  }
+
   /** Adds a comment to the caller's draft; the first comment creates the draft. */
   addComment(attemptId: string, input: CodeCommentInput): Observable<CodeComment> {
     return this.http
@@ -115,6 +157,10 @@ export class CodeReviewService {
         { context: inlineErrors() },
       )
       .pipe(catchError(error => throwError(() => toReviewError('publish', error))));
+  }
+
+  private regradesBase(attemptId: string): string {
+    return `${PRACTICAL_CHALLENGE_API_PATH}/assessment/attempts/${encode(attemptId)}/regrades`;
   }
 
   private base(attemptId: string): string {

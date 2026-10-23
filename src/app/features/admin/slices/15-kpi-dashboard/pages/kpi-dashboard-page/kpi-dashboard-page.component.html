@@ -1,8 +1,11 @@
 <section class="kpi-dashboard-page">
   <header class="page-head">
     <div class="head-titles">
-      <generic-title [level]="1">{{ 'admin.kpiDashboard.title' | t }}</generic-title>
-      <p class="page-subtitle">{{ 'admin.kpiDashboard.subtitle' | t }}</p>
+      <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
+      <div class="title-row">
+        <generic-title [level]="1">{{ 'admin.kpiDashboard.title' | t }}</generic-title>
+        <app-help-hint [topic]="help.satisfactionKpis" />
+      </div>
     </div>
   </header>
 
@@ -72,12 +75,9 @@
               <app-course-kpi-card
                 [kpi]="entry"
                 [courseName]="courseName(entry.courseId)"
-                [from]="fromDate()"
-                [to]="toDate()"
-                [periodInvalid]="isPeriodInvalid()"
                 [disabled]="isDownloading()"
                 [downloading]="downloadingCourseId() === entry.courseId"
-                (download)="downloadCourseCsv($event)"
+                (download)="downloadExport($event)"
               />
             </li>
           }
@@ -100,16 +100,13 @@
               (valueChange)="course.set($event)"
             />
           </div>
-          @if (activeCourseId(); as courseId) {
-            <app-course-csv-button
-              [courseId]="courseId"
-              [from]="fromDate()"
-              [to]="toDate()"
-              [disabled]="isPeriodInvalid()"
-              [downloading]="isDownloading()"
-              (download)="downloadCourseCsv($event)"
-            />
-          }
+          <!-- "Toda la plataforma" downloads the platform; a picked course downloads that course. -->
+          <app-kpi-export-menu
+            [courseId]="generalExportCourseId()"
+            [disabled]="isDownloading()"
+            [downloading]="generalDownloading()"
+            (exportRequested)="downloadExport($event)"
+          />
         </div>
       }
 
@@ -154,9 +151,12 @@
 
         @if (!insufficientSample() && !availableAfterCourseClose()) {
           <div class="kpi-distribution">
-            <generic-title [level]="2">
-              {{ 'admin.kpiDashboard.distribution.title' | t }}
-            </generic-title>
+            <div class="title-row">
+              <generic-title [level]="2">
+                {{ 'admin.kpiDashboard.distribution.title' | t }}
+              </generic-title>
+              <app-help-hint [topic]="help.starDistribution" />
+            </div>
             <dl class="star-distribution">
               @for (star of stars; track star) {
                 <div class="star-row">

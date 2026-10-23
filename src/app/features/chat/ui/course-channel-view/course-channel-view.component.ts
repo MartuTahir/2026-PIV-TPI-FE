@@ -24,6 +24,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { stripUnsupportedEmoji } from '../../data-access/chat-emoji.logic';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
 import { CHAT_MESSAGE_MAX_LENGTH, CourseChannelStatus } from '../../data-access/chat.models';
 import type { ChannelPresenceCount } from '../../data-access/presence.models';
@@ -44,6 +45,8 @@ import {
   ChatReplyBarComponent,
   ChatReplyBarTarget,
 } from '../chat-reply-bar/chat-reply-bar.component';
+import { ChatEmojiComposerDirective } from '../chat-emoji-picker/chat-emoji-composer.directive';
+import { ChatEmojiPickerComponent } from '../chat-emoji-picker/chat-emoji-picker.component';
 import { ChatMuteToggleComponent } from '../chat-mute-toggle/chat-mute-toggle.component';
 import { MentionSuggestionsComponent } from '../mention-suggestions/mention-suggestions.component';
 import { PresenceOnlineCountComponent } from '../presence-online-count/presence-online-count.component';
@@ -79,6 +82,8 @@ let nextMentionListId = 0;
     GenericCallout,
     GenericEmptyState,
     GenericInput,
+    ChatEmojiComposerDirective,
+    ChatEmojiPickerComponent,
     GenericSpinner,
     ChannelMessageItemComponent,
     ChatReplyBarComponent,
@@ -126,7 +131,6 @@ let nextMentionListId = 0;
               <app-channel-message-item
                 [attr.data-message-id]="message.id"
                 [message]="message"
-                (appeal)="appeal.emit(message)"
                 (reply)="reply.emit(message)"
                 (report)="report.emit(message)"
               />
@@ -160,11 +164,13 @@ let nextMentionListId = 0;
           />
         }
 
-        <!-- Panels the page places above the composer, such as the appeal form. -->
+        <!-- Panels the page places above the composer, such as the report form. -->
         <ng-content select="[chatComposerTop]" />
 
         <form
           #composer
+          #emojiGuard="appChatEmojiComposer"
+          appChatEmojiComposer
           class="channel__composer"
           (submit)="$event.preventDefault(); submit()"
           (keydown)="onComposerKeydown($event)"
@@ -194,9 +200,23 @@ let nextMentionListId = 0;
             [value]="draft()"
             (valueChange)="draft.set($event)"
           />
-          <generic-button type="submit" [disabled]="!canSend()">
-            {{ 'chat.courseChannel.send' | t }}
-          </generic-button>
+          <p class="channel__sr-only" role="status">
+            @if (emojiGuard.removed()) {
+              {{ 'chat.emoji.removed' | t }}
+            }
+          </p>
+          <div class="channel__actions">
+            <app-chat-emoji-picker
+              [disabled]="readOnly() || sending()"
+              (emojiSelected)="emojiGuard.insert($event)"
+            />
+            <generic-button type="submit" [disabled]="!canSend()">
+              {{ 'chat.courseChannel.send' | t }}
+            </generic-button>
+          </div>
+          @if (emojiGuard.removed()) {
+            <p class="channel__notice" aria-hidden="true">{{ 'chat.emoji.removed' | t }}</p>
+          }
         </form>
       }
     </section>
@@ -272,6 +292,20 @@ let nextMentionListId = 0;
       grid-column: 1 / -1;
     }
 
+    .channel__actions {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    /* The sentence is also read through the live region, so the visible copy stays silent. */
+    .channel__notice {
+      grid-column: 1 / -1;
+      margin: 0;
+      color: var(--text-muted);
+      font-size: var(--fs-small);
+    }
+
     .channel__sr-only {
       position: absolute;
       width: 1px;
@@ -343,7 +377,6 @@ export class CourseChannelViewComponent {
 
   readonly send = output<CourseChannelDraft>();
   readonly retry = output<void>();
-  readonly appeal = output<CourseChannelMessage>();
   /** The person picked "Responder" in this message. */
   readonly reply = output<CourseChannelMessage>();
   /** The person gave the reply up. */
@@ -520,7 +553,7 @@ export class CourseChannelViewComponent {
   }
 
   submit(): void {
-    const text = this.draft().trim();
+    const text = stripUnsupportedEmoji(this.draft()).text.trim();
     if (!text || text.length > CHAT_MESSAGE_MAX_LENGTH || this.readOnly() || this.sending()) {
       return;
     }
