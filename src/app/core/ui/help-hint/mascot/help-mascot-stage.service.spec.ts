@@ -173,6 +173,26 @@ describe('HelpMascotStage', () => {
     expect(cheer).toEqual([{ role: 'cheer', cap: 1.5 }]);
   });
 
+  it('turns the mascot towards the pop: away from the info button, on either side', async () => {
+    configure(fakeRenderer());
+    const stage = TestBed.inject(HelpMascotStage);
+    // The button is left of the spot (ORIGIN at x 40, the spot at 100-212): the pop is right.
+    await stage.show(request('robot'));
+    clock = 10.7; // the entrance is over and it has not glanced around yet
+    stage.advance(clock);
+    const towardsTheRight = lastDraw()[0].yaw;
+
+    const buttonOnTheRight = { left: 300, top: 160, width: 24, height: 24 } as DOMRect;
+    clock = 20;
+    await stage.show({ kind: 'robot', area: () => AREA, origin: () => buttonOnTheRight });
+    clock = 20.7;
+    stage.advance(clock);
+    const towardsTheLeft = lastDraw()[0].yaw;
+
+    expect(towardsTheRight).toBeGreaterThan(0.2);
+    expect(towardsTheLeft).toBeLessThan(-0.2);
+  });
+
   it('makes the mascot jump when the student clicks it', async () => {
     configure(fakeRenderer(new Set<ClipRole>(['idle', 'hop'])));
     const stage = TestBed.inject(HelpMascotStage);
