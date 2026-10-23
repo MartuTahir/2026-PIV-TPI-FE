@@ -9069,6 +9069,29 @@
     "footnote": "Orders rejected at creation for lack of stock are not recorded, so they do not appear in this list."
   },
   "ranking": {
+    "groups": {
+      "viewLabel": "View",
+      "students": "Students",
+      "groups": "Groups",
+      "listLabel": "Ranking of groups",
+      "searchPlaceholder": "Search group...",
+      "emptyTitle": "No groups to compare",
+      "emptyBody": "No group matches the search, or the groups have no students yet.",
+      "open": "Open the group {{ name }}",
+      "member": "1 member",
+      "members": "{{ count }} members",
+      "size": "Members",
+      "avgXp": "Average XP",
+      "avgScore": "Average grade",
+      "noScore": "No grade",
+      "detailTitle": "Group detail",
+      "place": "Place {{ position }} of {{ total }} groups",
+      "membersTitle": "Members",
+      "membersHint": "Each member with their place in the course. The average XP counts everyone; the grade, only those who have one.",
+      "export": {
+        "name": "Group"
+      }
+    },
     "order": {
       "label": "Order",
       "xp": "XP",
@@ -9088,9 +9111,7 @@
       "lostLives": "Tie broken by lost lives",
       "completedExercises": "Tie broken by exercises",
       "reachedFirst": "Tie broken by reaching it first",
-      "shared": "Shared position",
-      "legend": "With the same XP, the position is set by more badges, fewer lost lives, more completed exercises and who reached that XP first, in that order.",
-      "legendScore": "With the same grade, the position is set by more badges, fewer lost lives, more completed exercises and who reached their current XP first, in that order (the amount of XP does not count)."
+      "shared": "Shared position"
     },
     "picker": {
       "loading": "Loading your courses...",
@@ -9101,6 +9122,7 @@
       "emptyBody": "The ranking is per course: once you join one, you will see your position here.",
       "choose": "Pick a course to see its ranking.",
       "viewRanking": "View ranking",
+      "viewRankingOf": "View ranking of {{ name }}",
       "courseCount": "1 course",
       "coursesCount": "{{ count }} courses",
       "noun": "courses",
@@ -9125,11 +9147,6 @@
       "subtitle": {
         "student": "Your place in the course against your classmates, who show under an anonymous name.",
         "staff": "The places of the course, with the promotion and risk zones of each student."
-      },
-      "shortcuts": {
-        "label": "By zone",
-        "promo": "Promotion candidates: {{ count }}",
-        "risk": "In the risk zone: {{ count }}"
       },
       "export": {
         "csv": "Export CSV",
@@ -9180,7 +9197,6 @@
       "meBarValue": "{{ xp }} of {{ target }} XP",
       "meBarScore": "Progress to the next position",
       "meBarScoreValue": "Grade {{ score }} of {{ target }}",
-      "goToMe": "Go to my position",
       "zoneGap": {
         "behind": "{{ xp }} XP to go to enter the promotion zone",
         "level": "You are level with the promotion zone cutoff: the tiebreak decides"
@@ -9200,12 +9216,12 @@
         "badges": "Badges",
         "fileNumber": "File number",
         "mandatory": "Mandatory",
-        "lostLives": "Lost lives"
+        "lostLives": "Lost lives",
+        "percentile": "Percentile"
       },
-      "zone": {
-        "promo": "Promotion candidates",
-        "regular": "Regular",
-        "risk": "Risk zone · pending mandatory activities"
+      "cut": {
+        "p90": "P90 cutoff · promotion zone",
+        "p10": "P10 cutoff · risk zone"
       },
       "state": {
         "promo": "Candidate",
@@ -9247,7 +9263,8 @@
         "standingAll": "All statuses",
         "standingPromo": "Promoted",
         "standingRegular": "Regular",
-        "standingRisk": "At risk"
+        "standingRisk": "At risk",
+        "clear": "Clear filters"
       },
       "emptyFiltered": {
         "title": "No students found",
@@ -9256,9 +9273,11 @@
       },
       "topThree": {
         "title": "Honor podium",
-        "first": "1st place · Gold",
-        "second": "2nd place · Silver",
-        "third": "3rd place · Bronze",
+        "place": "Place {{ position }} · {{ medal }}",
+        "gold": "Gold",
+        "silver": "Silver",
+        "bronze": "Bronze",
+        "empty": "Free place: nobody reached it yet.",
         "shared": "+{{ count }} sharing this place"
       },
       "card": {
@@ -9274,21 +9293,16 @@
         "medalBronze": "Bronze medal"
       },
       "promoRequirement": "Promotion requirement: Top 10% (P90), 100% mandatory items passed, and 0 lost lives.",
-      "personalProgress": "Your mandatory progress: {{ pct }}% completed",
-      "scopeFull": "Full ranking",
-      "scopeNearby": "My nearby peers",
+      "mandatoryShort": "Mandatory passed: {{ pct }} %",
       "howPromoSummaryBlock": "Promotion rewards academic consistency: it requires placing in the top decile of XP (P90), passing all mandatory activities, and having 0 lost lives.",
       "metricTooltip": {
         "xp": "Experience points earned by completing activities and challenges.",
         "mandatory": "Percentage of mandatory course activities completed.",
         "lostLives": "Number of lives lost in challenges with limited attempts.",
         "badges": "Special badges and achievements earned in the course.",
-        "level": "Level reached based on total experience points."
-      },
-      "zoneBadgePromo": "{{ count }} top performing students",
-      "zoneBadgeRisk": "⚠️ {{ count }} at risk",
-      "zoneBadgeRegular": "{{ count }} students",
-      "promoSummary": "Requirements to achieve promotion standing."
+        "level": "Level reached based on total experience points.",
+        "percentile": "Share of the course at this place or below it. The P90 zone is the top 10 %: an exact 90th percentile stays out."
+      }
     },
     "detail": {
       "title": "Ranking detail",
@@ -9303,6 +9317,7 @@
       "scoreHint": "Best grade of each challenge",
       "noScoreHint": "No challenges attempted",
       "lives": "Lives",
+      "livesOf": "{{ lives }} of {{ max }} lives",
       "closing": "Course closing",
       "badges": "Badges",
       "lostLives": "Lost lives",
@@ -9316,7 +9331,7 @@
       "locked": "Locked",
       "badge": "Badge",
       "open": "See the detail of {{ name }}",
-      "openMine": "See my detail",
+      "coins": "Coins",
       "close": "Close detail",
       "nextPosition": "Next position",
       "streak": "Streak",
@@ -9340,13 +9355,14 @@
         "mandatoryCount": "{{ passed }} of {{ total }} mandatory passed ({{ pct }} %)",
         "ok": "Met",
         "pending": "Pending",
+        "failed": "Not met",
         "unknown": "No data"
       }
     },
     "help": {
       "promo": {
         "title": "Promotion requirements",
-        "step1": "Be in the top XP decile of the course (P90 zone).",
+        "step1": "Be in the top XP decile of the course (P90 zone). With the same XP, the place goes by more badges, fewer lost lives, more passed exercises and who reached that XP first, in that order.",
         "step2": "Have 100% of the assigned mandatory activities completed.",
         "step3": "Have 0 lost lives in challenges with attempt limits."
       }
