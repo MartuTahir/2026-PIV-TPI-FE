@@ -357,7 +357,7 @@ describe('QuestionEditorPageComponent', () => {
       submitForm();
 
       expect(createItem).toHaveBeenCalledWith(expect.anything(), 'course-1');
-      expect(toastSuccess).toHaveBeenCalledWith('Pregunta #99 creada');
+      expect(toastSuccess).toHaveBeenCalledWith('Pregunta creada');
       expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'course-1', 'question-bank'], {
         queryParams: { created: 99 },
       });
@@ -374,7 +374,7 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(createItem).toHaveBeenCalledTimes(1);
       // Beside the buttons and not in a toast, which would cover them for the next question.
-      expect(query('.created-note').textContent?.trim()).toBe('Pregunta #99 creada');
+      expect(query('.created-note').textContent?.trim()).toBe('Pregunta creada');
       expect(toastSuccess).not.toHaveBeenCalled();
       expect(navigateSpy).not.toHaveBeenCalled();
       expect(form().statement()).toBe('');

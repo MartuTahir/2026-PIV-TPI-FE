@@ -929,5 +929,18 @@ describe('TheoryBankPageComponent', () => {
       expect(page.assigning()).toBeNull();
       expect(reload).toHaveBeenCalled();
     });
+
+    it('titles the categories dialog without the internal number of the question', () => {
+      categories.set([signals, subjects]);
+      const item = question(4);
+      value.set(bankPage([item]));
+      const page = render();
+
+      page.onRowAction({ id: 'categories', item });
+      fixture.detectChanges();
+
+      expect(pageText()).toContain('Categorías de la pregunta');
+      expect(pageText()).not.toContain('pregunta #4');
+    });
   });
 });

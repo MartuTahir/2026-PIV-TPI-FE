@@ -4317,7 +4317,7 @@
       "loadingOffer": "Cargando oferta...",
       "offerLoadFailedTitle": "No pudimos cargar la oferta",
       "offerNotFoundTitle": "No encontramos la oferta",
-      "offerNotFoundDescription": "No hay ninguna oferta con id {{ id }} en el catálogo del curso.",
+      "offerNotFoundDescription": "La oferta solicitada no existe o ya no está disponible en el catálogo del curso.",
       "saveFallback": "No pudimos guardar los cambios.",
       "saved": "Guardaste los cambios de \"{{ name }}\".",
       "searchLabel": "Buscar ofertas"
@@ -4628,7 +4628,7 @@
         "editSubtitle": "Modificá la meta de {{ name }}.",
         "editFailedTitle": "No se pudieron guardar los cambios",
         "notFoundTitle": "Meta no encontrada",
-        "notFoundDescription": "La meta #{{ id }} no existe o no pertenece a este curso.",
+        "notFoundDescription": "La meta solicitada no existe, fue eliminada o no pertenece a este curso.",
         "benefit": "Beneficio",
         "contributorsCount": "{{ count }} aportantes",
         "contributorsCountOne": "{{ count }} aportante",
@@ -6410,7 +6410,7 @@
         "filterTo": "Hasta",
         "clear": "Limpiar filtros",
         "system": "Sistema",
-        "draftOf": "Borrador {{ id }}",
+        "draftOf": "Borrador",
         "about": "sobre {{ person }}",
         "details": {
           "signUp": "Al registrarse",
@@ -9112,7 +9112,7 @@
       "subtitle": "Seguimiento de las invitaciones al padrón: quién ya la recibió, quién se registró y quién quedó sin matricularse.",
       "exporting": "Exportando...",
       "export": "Exportar no entregadas",
-      "exportFileName": "invitaciones-no-entregadas-{{ cohortId }}.csv",
+      "exportFileName": "invitaciones-no-entregadas",
       "sendToNotInvited": "Enviar a no invitados",
       "refresh": "Actualizar",
       "summary": {
@@ -12467,7 +12467,7 @@
       "export": {
         "button": "Exportar CSV",
         "done": "Se descargó el CSV con {{ count }} alumnos.",
-        "fileName": "calificaciones-curso-{{ id }}.csv"
+        "fileName": "calificaciones"
       },
       "csv": {
         "studentNumber": "Legajo"
@@ -16172,7 +16172,7 @@
     "pageStatus": "Página {{ page }} de {{ pages }}",
     "generate": "Generar con IA",
     "newQuestion": "Nueva pregunta",
-    "createdNumbered": "Pregunta #{{ id }} creada",
+    "created": "Pregunta creada",
     "close": "Cerrar",
     "searchLabel": "Buscar por enunciado",
     "searchPlaceholder": "Ej.: encapsulamiento",
@@ -16298,7 +16298,7 @@
         "confirm": "Borrar categoría"
       },
       "rowAction": "Categorías",
-      "assignTitle": "Categorías de la pregunta #{{ id }}",
+      "assignTitle": "Categorías de la pregunta",
       "assignFailed": "No se pudieron guardar las categorías",
       "pickerLabel": "Categorías de la pregunta",
       "pickerEmpty": "Todavía no tenés categorías. Crealas desde el botón «Categorías» del banco.",

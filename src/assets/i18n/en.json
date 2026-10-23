@@ -4317,7 +4317,7 @@
       "loadingOffer": "Loading offer...",
       "offerLoadFailedTitle": "We could not load the offer",
       "offerNotFoundTitle": "We could not find the offer",
-      "offerNotFoundDescription": "There is no offer with id {{ id }} in the course catalog.",
+      "offerNotFoundDescription": "The requested offer does not exist or is no longer available in the course catalog.",
       "saveFallback": "We could not save the changes.",
       "saved": "You saved the changes to \"{{ name }}\".",
       "searchLabel": "Search offers"
@@ -4628,7 +4628,7 @@
         "editSubtitle": "Modify the goal for {{ name }}.",
         "editFailedTitle": "Could not save changes",
         "notFoundTitle": "Goal not found",
-        "notFoundDescription": "Goal #{{ id }} does not exist or does not belong to this course.",
+        "notFoundDescription": "The requested goal does not exist, was deleted or does not belong to this course.",
         "benefit": "Benefit",
         "contributorsCount": "{{ count }} contributors",
         "contributorsCountOne": "{{ count }} contributor",
@@ -6410,7 +6410,7 @@
         "filterTo": "To",
         "clear": "Clear filters",
         "system": "System",
-        "draftOf": "Draft {{ id }}",
+        "draftOf": "Draft",
         "about": "about {{ person }}",
         "details": {
           "signUp": "On sign-up",
@@ -9112,7 +9112,7 @@
       "subtitle": "Track roster invitations: who has received one, who has registered, and who has not enrolled yet.",
       "exporting": "Exporting...",
       "export": "Export undelivered",
-      "exportFileName": "undelivered-invitations-{{ cohortId }}.csv",
+      "exportFileName": "undelivered-invitations",
       "sendToNotInvited": "Invite those not yet invited",
       "refresh": "Refresh",
       "summary": {
@@ -12467,7 +12467,7 @@
       "export": {
         "button": "Export CSV",
         "done": "Downloaded the CSV with {{ count }} students.",
-        "fileName": "grades-course-{{ id }}.csv"
+        "fileName": "grades"
       },
       "csv": {
         "studentNumber": "File number"
@@ -16172,7 +16172,7 @@
     "pageStatus": "Page {{ page }} of {{ pages }}",
     "generate": "Generate with AI",
     "newQuestion": "New question",
-    "createdNumbered": "Question #{{ id }} created",
+    "created": "Question created",
     "close": "Close",
     "searchLabel": "Search by statement",
     "searchPlaceholder": "E.g.: encapsulation",
@@ -16298,7 +16298,7 @@
         "confirm": "Delete category"
       },
       "rowAction": "Categories",
-      "assignTitle": "Categories of question #{{ id }}",
+      "assignTitle": "Question categories",
       "assignFailed": "The categories could not be saved",
       "pickerLabel": "Categories of the question",
       "pickerEmpty": "You have no categories yet. Create them from the “Categories” button of the bank.",

@@ -491,7 +491,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
       side="right"
       size="md"
       [open]="assigning() !== null"
-      [title]="'theoryBankUi.categories.assignTitle' | t: { id: assigning()?.itemId ?? '' }"
+      [title]="'theoryBankUi.categories.assignTitle' | t"
       [subtitle]="assigning()?.statement ?? ''"
       [closeLabel]="'theoryBankUi.close' | t"
       (closed)="assigning.set(null)"
