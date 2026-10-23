@@ -9689,6 +9689,18 @@
     }
   },
   "courses": {
+    "errorCodes": {
+      "COURSE_SECTION_RESTRICTION_CYCLE": "Esa sección previa ya depende de esta, así que se formaría un ciclo. Elegí otra sección.",
+      "COURSE_SECTION_ORDER_INVALID": "Las secciones cambiaron mientras las ordenabas. Recargá y volvé a intentar.",
+      "COURSE_SECTION_NESTING_NOT_ALLOWED": "Las subsecciones se pueden anidar hasta {{ max }} niveles.",
+      "COURSE_SELF_MODIFICATION_NOT_ALLOWED": "No podés cambiar tu propio rol ni darte de baja del curso.",
+      "COURSE_ROLE_CHANGE_NOT_ALLOWED": "Tu rol no permite hacer ese cambio sobre este participante.",
+      "COURSE_LAST_TITULAR_PROFESSOR": "El curso tiene que tener al menos un profesor titular activo.",
+      "COURSE_TEACHING_ASSIGNMENT_INVALID_STATE": "El profesor ya está en ese estado. Recargá la lista.",
+      "COURSE_ENROLLMENT_INVALID_STATE": "La inscripción ya está en ese estado o no admite este cambio. Recargá la lista.",
+      "COURSE_STUDENT_ALREADY_ENROLLED": "El alumno ya tiene una inscripción activa en este curso.",
+      "COURSE_GROUP_NOT_ASSIGNABLE": "Ese grupo no existe o no pertenece a este curso."
+    },
     "parameters": {
       "title": "Parámetros del curso",
       "subtitle": "Valores actuales del curso y ajustes personalizados.",
@@ -11198,10 +11210,10 @@
       "errors": {
         "dateRequired": "Cada condición de fecha necesita apertura, cierre o ambos.",
         "dateOrder": "La fecha de apertura debe ser anterior a la fecha de cierre.",
-        "groupUuid": "Cada condición de grupo necesita un UUID válido.",
+        "groupUuid": "Elegí un grupo para cada condición de grupo.",
         "groupInactive": "El grupo debe estar activo y pertenecer a este curso.",
         "sectionRequired": "Cada condición de sección previa necesita una sección.",
-        "sectionUuid": "La sección previa seleccionada debe tener un UUID válido.",
+        "sectionUuid": "La sección previa elegida no es válida. Elegí otra de la lista.",
         "sectionInactive": "La sección previa debe estar activa y pertenecer a este curso."
       }
     },

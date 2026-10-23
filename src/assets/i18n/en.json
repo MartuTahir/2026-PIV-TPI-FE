@@ -9689,6 +9689,18 @@
     }
   },
   "courses": {
+    "errorCodes": {
+      "COURSE_SECTION_RESTRICTION_CYCLE": "That previous section already depends on this one, so it would form a cycle. Choose another section.",
+      "COURSE_SECTION_ORDER_INVALID": "The sections changed while you were ordering them. Reload and try again.",
+      "COURSE_SECTION_NESTING_NOT_ALLOWED": "Subsections can be nested up to {{ max }} levels.",
+      "COURSE_SELF_MODIFICATION_NOT_ALLOWED": "You cannot change your own role or remove yourself from the course.",
+      "COURSE_ROLE_CHANGE_NOT_ALLOWED": "Your role does not allow that change on this participant.",
+      "COURSE_LAST_TITULAR_PROFESSOR": "The course must keep at least one active lead professor.",
+      "COURSE_TEACHING_ASSIGNMENT_INVALID_STATE": "The professor is already in that state. Reload the list.",
+      "COURSE_ENROLLMENT_INVALID_STATE": "The enrollment is already in that state or does not allow this change. Reload the list.",
+      "COURSE_STUDENT_ALREADY_ENROLLED": "The student already has an active enrollment in this course.",
+      "COURSE_GROUP_NOT_ASSIGNABLE": "That group does not exist or does not belong to this course."
+    },
     "parameters": {
       "title": "Course parameters",
       "subtitle": "Current course values and personalized settings.",
@@ -11198,10 +11210,10 @@
       "errors": {
         "dateRequired": "Each date condition needs an opening, a closing or both.",
         "dateOrder": "The opening date must be before the closing date.",
-        "groupUuid": "Each group condition needs a valid UUID.",
+        "groupUuid": "Choose a group for each group condition.",
         "groupInactive": "The group must be active and belong to this course.",
         "sectionRequired": "Each previous-section condition needs a section.",
-        "sectionUuid": "The selected previous section must have a valid UUID.",
+        "sectionUuid": "The selected previous section is not valid. Choose another one from the list.",
         "sectionInactive": "The previous section must be active and belong to this course."
       }
     },

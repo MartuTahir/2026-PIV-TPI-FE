@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
+import { I18nParams, I18nPort } from '../../../core/i18n';
 import { ApiError, hasAgreedMessage } from '../../../core/models/problem-details.model';
 
 /** Reasons the backend answers in `code` (and as the `type` slug) when a name is taken (409). */
@@ -40,11 +41,28 @@ export function errorDetail(error: unknown, fallback: string): string {
   return typeof detail === 'string' && detail.trim() ? detail : fallback;
 }
 
+/** Scalar `params` the backend sent with its `code`, ready to interpolate. */
+function paramsOf(body: Record<string, unknown> | null): I18nParams {
+  const params = body?.['params'];
+  if (typeof params !== 'object' || params === null) return {};
+  return Object.fromEntries(
+    Object.entries(params).filter(
+      (entry): entry is [string, string | number] =>
+        typeof entry[1] === 'string' || typeof entry[1] === 'number',
+    ),
+  );
+}
+
 /**
- * Message safe to show the user: the agreed text of the error type, or the fallback. Never the
+ * Message safe to show the user: the translation of the course service `code`
+ * (`courses.errorCodes.<CODE>`), the agreed text of the error type, or the fallback. Never the
  * backend `detail`/`message` nor `Error.message`, which can carry URLs and technical ids.
  */
-export function userErrorMessage(error: unknown, fallback: string): string {
+export function userErrorMessage(error: unknown, i18n: I18nPort, fallback: string): string {
+  const body = bodyOf(error);
+  const code = body?.['code'];
+  const key = typeof code === 'string' ? `courses.errorCodes.${code}` : '';
+  if (key && i18n.has(key)) return i18n.t(key, paramsOf(body));
   return error instanceof ApiError && hasAgreedMessage(error.slug) ? error.message : fallback;
 }
 
