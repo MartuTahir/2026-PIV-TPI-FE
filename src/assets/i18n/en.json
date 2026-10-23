@@ -22023,6 +22023,7 @@
       "consult": "Check status",
       "consulting": "Checking…",
       "consultedAccepted": "The server recorded the acceptance, but it was not applied to the draft. Review the confirmed content and apply it manually.",
+      "consultedAcceptedReadOnly": "The server recorded the acceptance, but this read shows the original proposal, not the accepted subset. Nothing was applied to the draft; do not apply it automatically.",
       "consultedPending": "The proposal is still pending a decision.",
       "consultedRejected": "The server recorded the rejection. The draft did not change.",
       "consultFailed": "We could not check the status. Try again later."
@@ -22073,6 +22074,7 @@
       "stale": "The revision changed and the proposal is outdated. Generate a new one."
     },
     "readOnlyHint": "Content confirmed by the server. It was not applied to the draft; copy what you need.",
+    "readOnlyUnconfirmedHint": "Read-only view of the original proposal. It is not the content confirmed by the server or the accepted subset; do not apply it as if it were.",
     "error": {
       "invalid_authoring_request": "The instruction is not valid.",
       "authoring_operation_active": "There is already an active operation for this challenge. Wait for it to finish.",

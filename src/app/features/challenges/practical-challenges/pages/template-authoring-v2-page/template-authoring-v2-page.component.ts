@@ -1249,6 +1249,16 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     ) {
       return this.i18n.t('practicalAuthoringCopilot.gate.preparing');
     }
+    // Generating against an empty editor is not possible: the files read must have settled
+    // for this challenge and the seeding effect must have built the draft.
+    if (
+      !this.filesResource.hasValue() ||
+      this.filesResource.isLoading() ||
+      this.filesResource.error() ||
+      this.seededFor() !== this.challengeId()
+    ) {
+      return this.i18n.t('practicalAuthoringCopilot.gate.preparing');
+    }
     const cohortId = this.calibrationCourseId();
     if (!detail.courseCohortId || !cohortId || detail.courseCohortId !== cohortId) {
       return this.i18n.t('practicalAuthoringCopilot.gate.authoringDisabled');
@@ -1414,7 +1424,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly baselineNotice = signal(false);
   private announceReady = false;
   private previousProvisioningStatus: ChallengeProvisioningStatus | null | undefined;
-  private seededFor: string | undefined;
+  private readonly seededFor = signal<string | undefined>(undefined);
   private redirectedChallengeId: string | undefined;
   private reportedFilesError: unknown;
 
@@ -1953,8 +1963,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     effect(() => {
       const id = this.challengeId();
       this.service.select(id);
-      if (this.seededFor !== id) {
-        this.seededFor = undefined;
+      if (this.seededFor() !== id) {
+        this.seededFor.set(undefined);
         this.selectedPath.set(null);
         this.openPaths.set([]);
         this.selectedFolder.set('');
@@ -1988,7 +1998,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         this.rerunningRefactoringBaseline.set(false);
         this.resetCopilot();
       }
-      if (!this.filesResource.hasValue() || this.filesResource.isLoading() || this.seededFor === id)
+      if (
+        !this.filesResource.hasValue() ||
+        this.filesResource.isLoading() ||
+        this.seededFor() === id
+      )
         return;
       const files = [...(this.filesResource.value() ?? [])];
       const source = this.service.templateSource();
@@ -2019,7 +2033,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           this.toast.info(this.i18n.t('practicalAuthoringV2.draftOutdated'));
         }
       }
-      this.seededFor = id;
+      this.seededFor.set(id);
       this.seededSource.set(seededFromSnapshot ? 'SNAPSHOT' : 'REPOSITORY');
       this.conflictPaths.set(conflicts);
       this.baseline.set(files.map(file => ({ ...file })));
@@ -2231,7 +2245,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         // repository that turns out not to be ready makes what was seeded a snapshot too.
         const provisioningStatus = this.provisioning.status();
         if (
-          this.seededFor === id &&
+          this.seededFor() === id &&
           provisioningStatus !== null &&
           provisioningStatus !== 'READY' &&
           this.seededSource() !== 'SNAPSHOT'
@@ -2249,7 +2263,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       const ready = this.provisioning.status() === 'READY';
       const fromSnapshot = this.seededSource() === 'SNAPSHOT';
       untracked(() => {
-        if (ready && fromSnapshot && this.seededFor === this.challengeId()) this.verifyBaseline();
+        if (ready && fromSnapshot && this.seededFor() === this.challengeId()) this.verifyBaseline();
       });
     });
     effect(() => {
@@ -2293,14 +2307,19 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     });
     effect(() => {
       const resource = this.practicalAuthoring.proposal;
-      if (!resource.hasValue() || resource.error()) return;
-      const proposal = resource.value();
-      if (proposal?.challengeId !== this.challengeId()) return;
+      const consulting = this.copilotConsulting();
       const phase = this.copilotPhase();
-      if (phase === 'uncertain') {
-        if (this.copilotConsulting()) this.applyConsultedProposal(proposal);
+      if (consulting && phase === 'uncertain') {
+        // Angular keeps the previous value and error while a reload is in flight: only the
+        // settled response of this consult may answer it, never the cached PENDING_REVIEW.
+        if (resource.isLoading() || resource.error() || !resource.hasValue()) return;
+        const proposal = resource.value();
+        if (proposal && this.isCurrentConsultation(proposal)) this.applyConsultedProposal(proposal);
         return;
       }
+      if (resource.error() || !resource.hasValue()) return;
+      const proposal = resource.value();
+      if (proposal?.challengeId !== this.challengeId()) return;
       if (phase !== 'active') return;
       if (proposal.status === 'PENDING_REVIEW') {
         this.copilotProposal.set(proposal);
@@ -2311,9 +2330,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       }
       if (proposal.status === 'ACCEPTED') {
         this.copilotProposal.set(proposal);
+        this.copilotConfirmed.set(false);
         this.copilotPhase.set('uncertain');
         this.copilotStatus.set(
-          this.i18n.t('practicalAuthoringCopilot.uncertain.consultedAccepted'),
+          this.i18n.t('practicalAuthoringCopilot.uncertain.consultedAcceptedReadOnly'),
         );
         return;
       }
@@ -2331,11 +2351,28 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.copilotStatus.set(this.i18n.t('practicalAuthoringCopilot.outcome.expired'));
     });
     effect(() => {
-      const failure = this.practicalAuthoring.proposal.error();
+      const resource = this.practicalAuthoring.proposal;
+      const failure = resource.error();
       if (!failure) return;
+      // While the consult reload is in flight the resource still exposes the previous error.
+      if (resource.isLoading()) return;
       const error = toPracticalAuthoringError(failure, 'GET practical authoring proposal');
-      if (this.copilotConsulting()) {
+      if (this.copilotConsulting() && this.copilotPhase() === 'uncertain') {
         this.copilotConsulting.set(false);
+        if (error.code === 'authoring_proposal_expired' || error.status === 410) {
+          this.copilotPhase.set('expired');
+          this.copilotStatus.set(this.i18n.t('practicalAuthoringCopilot.outcome.expired'));
+          this.copilotProposal.set(null);
+          this.copilotDecisionContext = null;
+          return;
+        }
+        if (error.code === 'stale_authoring_proposal') {
+          this.copilotPhase.set('stale');
+          this.copilotStatus.set(this.i18n.t('practicalAuthoringCopilot.outcome.stale'));
+          this.copilotProposal.set(null);
+          this.copilotDecisionContext = null;
+          return;
+        }
         this.copilotStatus.set(this.i18n.t('practicalAuthoringCopilot.uncertain.consultFailed'));
         return;
       }
@@ -2836,6 +2873,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.copilotPhase.set('starting');
     this.copilotProposal.set(null);
     this.copilotConfirmed.set(false);
+    this.copilotConsulting.set(false);
     this.copilotError.set('');
     this.copilotStatus.set('');
     this.copilotDecisionContext = null;
@@ -3163,20 +3201,30 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
 
   private applyConsultedProposal(proposal: PracticalAuthoringProposal): void {
     const context = this.copilotDecisionContext;
+    if (!context) return;
     if (
-      !context ||
+      proposal.challengeId !== context.challengeId ||
+      proposal.proposalId !== context.proposalId ||
+      proposal.operationId !== context.operationId ||
       !this.isCopilotContextCurrent(context.challengeId, context.editorGeneration, context.userId)
     ) {
       return;
     }
     this.copilotConsulting.set(false);
+    // A consulted GET returns the original change set even after an ACCEPT: it is never the
+    // confirmed response, so the read-only hint must not claim server-confirmed content.
+    this.copilotConfirmed.set(false);
     this.copilotProposal.set(proposal);
     if (proposal.status === 'PENDING_REVIEW') {
       this.copilotStatus.set(this.i18n.t('practicalAuthoringCopilot.uncertain.consultedPending'));
       return;
     }
     if (proposal.status === 'ACCEPTED') {
-      this.copilotStatus.set(this.i18n.t('practicalAuthoringCopilot.uncertain.consultedAccepted'));
+      // The GET returns the original change set, never the accepted subset: it is only
+      // informational and must not be presented as confirmed content.
+      this.copilotStatus.set(
+        this.i18n.t('practicalAuthoringCopilot.uncertain.consultedAcceptedReadOnly'),
+      );
       return;
     }
     if (proposal.status === 'REJECTED') {
@@ -3219,6 +3267,22 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.challengeId() === challengeId &&
       this.copilotAttempt === attempt &&
       (this.auth.currentUser()?.id ?? null) === userId
+    );
+  }
+
+  /**
+   * Tells whether a consulted proposal belongs to the decision being consulted, so a late
+   * reply from another proposal or operation never updates the current panel.
+   * @param proposal proposal read by the manual consult
+   * @returns true when its ids match the captured decision context
+   */
+  private isCurrentConsultation(proposal: PracticalAuthoringProposal): boolean {
+    const context = this.copilotDecisionContext;
+    return (
+      !!context &&
+      proposal.challengeId === context.challengeId &&
+      proposal.proposalId === context.proposalId &&
+      proposal.operationId === context.operationId
     );
   }
 
@@ -3840,7 +3904,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
   private persistDraft(): void {
     const id = this.challengeId();
-    if (this.seededFor !== id) return;
+    if (this.seededFor() !== id) return;
     if (!this.isDirty()) {
       this.clearDraft();
       return;
@@ -3858,6 +3922,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
   private clearDraft(): void {
     const id = this.challengeId();
-    if (this.seededFor === id) clearAuthoringDraft(this.storage, id);
+    if (this.seededFor() === id) clearAuthoringDraft(this.storage, id);
   }
 }

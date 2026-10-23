@@ -335,6 +335,61 @@ describe('PracticalAuthoringService', () => {
     );
   });
 
+  it('keeps the cached proposal value while a reload is in flight', async () => {
+    const url = '/api/practical-challenge/challenges/challenge-1/authoring/proposals/proposal-1';
+    service.selectProposal('challenge-1', 'proposal-1');
+    TestBed.tick();
+    http.expectOne(url).flush(proposalWire());
+    await settled();
+    const cached = service.proposal.value();
+    expect(cached?.status).toBe('PENDING_REVIEW');
+
+    service.reloadProposal();
+    TestBed.tick();
+
+    expect(service.proposal.isLoading()).toBe(true);
+    expect(service.proposal.hasValue()).toBe(true);
+    expect(service.proposal.value()).toBe(cached);
+
+    http
+      .expectOne(url)
+      .flush(proposalWire({ status: 'ACCEPTED', decided_at: '2026-10-23T10:05:00Z' }));
+    await settled();
+
+    expect(service.proposal.isLoading()).toBe(false);
+    expect(service.proposal.value()?.status).toBe('ACCEPTED');
+  });
+
+  it('keeps the cached proposal error while a reload is in flight', async () => {
+    const url = '/api/practical-challenge/challenges/challenge-1/authoring/proposals/proposal-1';
+    service.selectProposal('challenge-1', 'proposal-1');
+    TestBed.tick();
+    http
+      .expectOne(url)
+      .flush(
+        { status: 503, code: 'course_authoring_policy_unavailable' },
+        { status: 503, statusText: 'Service Unavailable' },
+      );
+    await settled();
+    const cachedError = service.proposal.error();
+    expect(cachedError).toBeTruthy();
+    expect(service.proposal.hasValue()).toBe(false);
+
+    service.reloadProposal();
+    TestBed.tick();
+
+    expect(service.proposal.isLoading()).toBe(true);
+    expect(service.proposal.error()).toBe(cachedError);
+    expect(service.proposal.hasValue()).toBe(false);
+
+    http.expectOne(url).flush(proposalWire());
+    await settled();
+
+    expect(service.proposal.isLoading()).toBe(false);
+    expect(service.proposal.error()).toBeUndefined();
+    expect(service.proposal.value()?.status).toBe('PENDING_REVIEW');
+  });
+
   it('maps a stale proposal GET to the safe code with the real interceptor', async () => {
     service.selectProposal('challenge-1', 'proposal-1');
     TestBed.tick();

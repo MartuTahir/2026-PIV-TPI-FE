@@ -225,6 +225,32 @@ describe('PracticalAuthoringPanelComponent', () => {
     expect(host().querySelector('[data-testid="copilot-accept"]')).toBeNull();
   });
 
+  it('does not present an unconfirmed proposal as server-confirmed content', () => {
+    setup('uncertain', { proposal: PROPOSAL });
+    fixture.componentRef.setInput('confirmed', false);
+    fixture.detectChanges();
+
+    expect(host().textContent).not.toContain('Contenido confirmado por el servidor');
+    expect(host().textContent).toContain('propuesta original');
+    expect(host().querySelector('[data-testid="copilot-accept"]')).toBeNull();
+    expect(checkboxes().every(box => box.disabled)).toBe(true);
+  });
+
+  it('keeps a consulted original change set read-only without claiming it is the accepted subset', () => {
+    setup('uncertain', { proposal: { ...PROPOSAL, status: 'ACCEPTED' } });
+    fixture.componentRef.setInput('confirmed', false);
+    fixture.componentRef.setInput(
+      'statusMessage',
+      'El servidor registró la aceptación, pero esta lectura muestra la propuesta original y no el subconjunto aceptado. No se aplicó nada al borrador; no la apliques automáticamente.',
+    );
+    fixture.detectChanges();
+
+    expect(host().textContent).not.toContain('Contenido confirmado por el servidor');
+    expect(host().textContent).toContain('no el subconjunto aceptado');
+    expect(host().querySelector('[data-testid="copilot-accept"]')).toBeNull();
+    expect(checkboxes().every(box => box.disabled)).toBe(true);
+  });
+
   it('shows the accepted outcome and keeps generation blocked while the draft is dirty', () => {
     setup('accepted', { enabled: false });
     fixture.componentRef.setInput(

@@ -22023,6 +22023,7 @@
       "consult": "Consultar estado",
       "consulting": "Consultando…",
       "consultedAccepted": "El servidor registró la aceptación, pero no se aplicó al borrador. Revisá el contenido confirmado y aplicalo manualmente.",
+      "consultedAcceptedReadOnly": "El servidor registró la aceptación, pero esta lectura muestra la propuesta original y no el subconjunto aceptado. No se aplicó nada al borrador; no la apliques automáticamente.",
       "consultedPending": "La propuesta sigue pendiente de decisión.",
       "consultedRejected": "El servidor registró el rechazo. El borrador no cambió.",
       "consultFailed": "No pudimos consultar el estado. Volvé a intentarlo más tarde."
@@ -22073,6 +22074,7 @@
       "stale": "La revisión cambió y la propuesta quedó desactualizada. Generá una nueva."
     },
     "readOnlyHint": "Contenido confirmado por el servidor. No se aplicó al borrador; copiá lo que necesites.",
+    "readOnlyUnconfirmedHint": "Vista de solo lectura de la propuesta original. No es el contenido confirmado por el servidor ni el subconjunto aceptado; no la apliques como si lo fuera.",
     "error": {
       "invalid_authoring_request": "La instrucción no es válida.",
       "authoring_operation_active": "Ya hay una operación activa para este desafío. Esperá a que termine.",

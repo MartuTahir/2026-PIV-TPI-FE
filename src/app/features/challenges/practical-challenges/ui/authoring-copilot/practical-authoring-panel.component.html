@@ -162,7 +162,14 @@
               }
 
               @if (readOnly()) {
-                <p class="hint">{{ 'practicalAuthoringCopilot.readOnlyHint' | t }}</p>
+                <p class="hint">
+                  {{
+                    (confirmed()
+                      ? 'practicalAuthoringCopilot.readOnlyHint'
+                      : 'practicalAuthoringCopilot.readOnlyUnconfirmedHint'
+                    ) | t
+                  }}
+                </p>
               } @else {
                 <div class="actions">
                   <generic-button
