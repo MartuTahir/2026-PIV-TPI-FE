@@ -2505,8 +2505,8 @@
       "surveys": "Encuestas",
       "admin": "Administración",
       "profile": "Perfil",
-      "economy": "Billetera",
-      "wallet": "Billetera",
+      "economy": "Inventario",
+      "wallet": "Inventario",
       "community": "Comunidad"
     },
     "mainNav": "Navegación principal",
@@ -2524,6 +2524,7 @@
       "profile": "Mi perfil",
       "character": "Mi personaje",
       "inventory": "Inventario",
+      "equipment": "Equipamiento",
       "legajo": "Leg. {{ number }}",
       "experience": "Experiencia",
       "sober": "Sobrio",
@@ -9234,15 +9235,15 @@
       "label": "Secciones de Economía",
       "home": "Inicio",
       "breadcrumb": "Ruta de Economía",
-      "wallet": "Billetera",
-      "inventory": "Inventario"
+      "wallet": "Inventario",
+      "inventory": "Equipamiento"
     },
     "page": {
       "title": "Economía",
       "walletSubtitle": "Tus vidas, monedas, XP e ítems en cada curso, con el detalle de cada movimiento.",
       "inventorySubtitle": "Tus ítems de cada curso: los equipados, los que usa un desafío en curso y los disponibles.",
-      "wallet": "Billetera",
-      "inventory": "Inventario",
+      "wallet": "Inventario",
+      "inventory": "Equipamiento",
       "loadingCourses": "Cargando tus cursos...",
       "loadingEconomy": "Cargando tu economía...",
       "noCoursesTitle": "Sin cursos",
@@ -9251,7 +9252,7 @@
       "auctions": "Subastas",
       "movementsSubtitle": "Todos los movimientos de vidas y monedas del curso, con su detalle.",
       "auctionsSubtitle": "Las subastas que ganaste en el curso y las monedas que pagaste por cada una.",
-      "backToWallet": "Volver a la billetera"
+      "backToWallet": "Volver al inventario"
     },
     "recent": {
       "movementsTitle": "Últimos movimientos",
@@ -9430,7 +9431,7 @@
       "detailHint": "Tocá un ítem para ver qué hace y en qué desafíos aplica.",
       "owned": "Tenés {{ count }}",
       "market": "Mercado",
-      "viewInventory": "Ver inventario"
+      "viewInventory": "Ver equipamiento"
     },
     "movements": {
       "title": "Movimientos",
