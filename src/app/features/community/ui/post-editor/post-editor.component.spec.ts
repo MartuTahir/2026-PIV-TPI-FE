@@ -85,6 +85,21 @@ describe('PostEditorComponent', () => {
     expect(component.titleError()).toBeNull();
   });
 
+  it('limits the title to 255 characters and updates its visible character count', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const title = host.querySelector<HTMLInputElement>('generic-input input')!;
+    const control = title.closest('generic-input');
+    expect(title.maxLength).toBe(255);
+    expect(control?.textContent).toContain('0/255');
+
+    title.value = 'Título corto';
+    title.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+
+    expect(component.title()).toBe('Título corto');
+    expect(control?.textContent).toContain(`${title.value.length}/255`);
+  });
+
   it('validates content constraints (not empty, max 30000)', () => {
     component.content.set('');
     expect(component.contentError()).not.toBeNull();
@@ -96,7 +111,7 @@ describe('PostEditorComponent', () => {
     expect(component.contentError()).toBeNull();
   });
 
-  it('parses and validates tags (trimmed, lowercase, 1 to 5 tags, valid characters including accents/tildes)', () => {
+  it('parses tags and validates the canonical endpoint limits, preserving accents and punctuation', () => {
     component.tagsInput.set(' Java, Spring , ALGORITMOS, Java ');
     expect(component.parsedTags()).toEqual(['java', 'spring', 'algoritmos']);
     expect(component.tagsError()).toBeNull();
@@ -106,8 +121,11 @@ describe('PostEditorComponent', () => {
     expect(component.parsedTags()).toEqual(['recursión', 'programación', 'diseño', 'árbol-b']);
     expect(component.tagsError()).toBeNull();
 
-    // Invalid tag character
-    component.tagsInput.set('java, bad tag!');
+    // The endpoint normalizes multi-word and programming tags instead of restricting punctuation.
+    component.tagsInput.set('java, Spring Boot, c++');
+    expect(component.tagsError()).toBeNull();
+
+    component.tagsInput.set('java, bad\0tag');
     expect(component.tagsError()).not.toBeNull();
 
     // More than 5 tags
@@ -370,5 +388,127 @@ describe('PostEditorComponent', () => {
     expect(component.isFormDisabled()).toBe(true);
     component.onTypeChange('CHALLENGE_RESOLUTION');
     expect(component.selectedType()).toBe('QUESTION');
+  });
+
+  it('rejects a tag longer than the endpoint limit before publishing', () => {
+    component.tagsInput.set('x'.repeat(51));
+    expect(component.tagsError()).not.toBeNull();
+  });
+
+  it('keeps the destination fixed while the publication request is pending', () => {
+    fixture.componentRef.setInput('loading', true);
+    fixture.detectChanges();
+    component.onTypeChange('CHALLENGE_RESOLUTION');
+    expect(component.selectedType()).toBe('QUESTION');
+  });
+
+  it('renders backend title errors on the field without clearing the draft', () => {
+    component.title.set('My existing question title');
+    fixture.componentRef.setInput('fieldErrors', { title: 'serverField' });
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('generic-input input[aria-invalid="true"]')).not.toBeNull();
+    expect(component.title()).toBe('My existing question title');
+  });
+
+  it('offers canonical tag suggestions while retaining completed tags and focus', () => {
+    component.tagsInput.set('spring, ja');
+    fixture.componentRef.setInput('tagSuggestions', [
+      {
+        id: 'tag-java',
+        name: 'java',
+        normalizedName: 'java',
+        usageCount: 2,
+      },
+    ]);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const suggestion = Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find(
+      button => button.textContent?.trim() === 'java',
+    );
+    expect(suggestion).toBeDefined();
+    suggestion!.click();
+    fixture.detectChanges();
+    expect(component.parsedTags()).toEqual(['spring', 'java']);
+    expect(host.querySelector('.tags-field-wrapper input')).toBe(document.activeElement);
+  });
+
+  it('emits the normalized tag prefix and draft changes while keeping the entered text', () => {
+    const queries: string[] = [];
+    const dirty: boolean[] = [];
+    const changed: string[] = [];
+    component.tagsQueryChanged.subscribe(value => queries.push(value));
+    component.dirtyChanged.subscribe(value => dirty.push(value));
+    component.fieldChanged.subscribe(value => changed.push(value));
+    const host = fixture.nativeElement as HTMLElement;
+    const tags = host.querySelector<HTMLInputElement>('.tags-field-wrapper input')!;
+    tags.value = 'java, ÁNGULAR C++';
+    tags.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+
+    expect(queries.at(-1)).toBe('angular-c++');
+    expect(dirty.at(-1)).toBe(true);
+    expect(changed).toEqual(['tags']);
+    expect(component.tagsInput()).toBe('java, ÁNGULAR C++');
+
+    tags.value = '';
+    tags.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    expect(dirty.at(-1)).toBe(false);
+  });
+
+  it('treats the initial forum as pristine and changing only the destination as a draft', () => {
+    const dirty: boolean[] = [];
+    component.dirtyChanged.subscribe(value => dirty.push(value));
+    // Re-evaluate the initial state with a different array containing the same valid forums.
+    fixture.componentRef.setInput('forums', [...mockForums]);
+    fixture.detectChanges();
+    expect(component.forumId()).toBe('f-1');
+    expect(dirty.at(-1)).toBe(false);
+
+    component.onForumChange('f-2');
+    fixture.detectChanges();
+    expect(dirty.at(-1)).toBe(true);
+
+    component.onForumChange('f-1');
+    fixture.detectChanges();
+    expect(dirty.at(-1)).toBe(false);
+  });
+
+  it.each(['loading', 'postAlreadyCreated'])(
+    'locks the draft and agent mention while %s is true',
+    state => {
+      component.content.set('Existing question');
+      fixture.componentRef.setInput(state, true);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const title = host.querySelector<HTMLInputElement>('generic-input input')!;
+      const mention = host.querySelector<HTMLButtonElement>('.agent-mention button')!;
+      expect(title.disabled).toBe(true);
+      expect(mention.disabled).toBe(true);
+      expect(host.querySelector<HTMLFieldSetElement>('fieldset')?.disabled).toBe(true);
+      mention.click();
+      component.edit('title', 'Replacement title');
+      expect(component.title()).toBe('');
+      expect(component.content()).toBe('Existing question');
+    },
+  );
+
+  it('keeps manual challenge entry available when completed attempts cannot be loaded', () => {
+    const retry = vi.fn();
+    component.retryAttempts.subscribe(retry);
+    component.onTypeChange('CHALLENGE_RESOLUTION');
+    fixture.componentRef.setInput('attemptsFailed', true);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const callout = host.querySelector('generic-callout[tone="warning"]');
+    expect(callout).not.toBeNull();
+    callout?.querySelector<HTMLButtonElement>('button')?.click();
+    expect(retry).toHaveBeenCalledOnce();
+    const input = Array.from(host.querySelectorAll<HTMLInputElement>('generic-input input')).find(
+      field => field.placeholder.includes('123e4567'),
+    );
+    expect(input).toBeDefined();
+    expect(input?.disabled).toBe(false);
   });
 });

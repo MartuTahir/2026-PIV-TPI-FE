@@ -15260,7 +15260,10 @@
       "title": "Ver feedback",
       "loading": "Cargando feedback",
       "score": "Puntaje",
-      "verdict": { "PASSED": "Aprobado", "FAILED": "No aprobado" },
+      "verdict": {
+        "PASSED": "Aprobado",
+        "FAILED": "No aprobado"
+      },
       "state": {
         "IN_PROGRESS": "Tenés un intento en curso",
         "PENDING_CORRECTION": "Esperando la corrección del docente",
@@ -18965,7 +18968,11 @@
         "title": "Todavía no hay resoluciones acá.",
         "description": "Las soluciones compartidas por estudiantes y docentes aparecerán acá una vez liberadas."
       },
-      "publishResolution": "Publicar resolución"
+      "publishResolution": "Publicar resolución",
+      "pageUnavailable": {
+        "title": "Esta página no tiene preguntas disponibles.",
+        "description": "Volvé a cargar esta página o usá el paginador para buscar las preguntas disponibles."
+      }
     },
     "emptyForums": {
       "title": "No hay foros disponibles",
@@ -19704,7 +19711,65 @@
       "validationSummary": "Revisá los errores antes de continuar:",
       "successToastTitle": "Publicación creada",
       "successQuestionBody": "Tu pregunta ha sido publicada con éxito.",
-      "successResolutionBody": "Tu resolución ha sido publicada con éxito."
+      "successResolutionBody": "Tu resolución ha sido publicada con éxito.",
+      "challengesLoading": "Cargando desafíos completados…",
+      "challengesFailure": "No pudimos cargar los desafíos. Podés reintentar o ingresar el identificador del desafío.",
+      "titleCount": "{{ count }}/{{ max }} caracteres"
+    },
+    "questionEditor": {
+      "heading": "Hacer una pregunta",
+      "back": "Volver a la comunidad",
+      "forumContext": "Publicar en",
+      "titleLabel": "Título (obligatorio)",
+      "titleHint": "Entre 10 y 255 caracteres. Contá qué necesitás resolver.",
+      "bodyLabel": "Pregunta (obligatoria)",
+      "bodyHint": "Usá Markdown para explicar el problema, lo que intentaste y el resultado esperado. Hasta 30.000 caracteres.",
+      "tagsLabel": "Etiquetas (obligatorias)",
+      "tagsHint": "Entre 1 y 5, separadas por coma.",
+      "selectedTags": "Etiquetas de la pregunta",
+      "write": "Escribir",
+      "preview": "Vista previa",
+      "previewEmpty": "Escribí tu pregunta para ver la vista previa.",
+      "suggestions": "Elegí una sugerencia o escribí una etiqueta nueva.",
+      "tagsLoading": "Buscando etiquetas…",
+      "tagsFailure": "No pudimos cargar las sugerencias. Podés escribir tus etiquetas o reintentar.",
+      "retry": "Reintentar",
+      "publish": "Publicar pregunta",
+      "publishing": "Publicando…",
+      "loading": "Cargando la comunidad…",
+      "readOnly": "Esta comunidad es de solo lectura. Podés consultar las preguntas, pero no publicar nuevas.",
+      "forumUnavailable": "Este foro no está disponible para publicar. Volvé a la comunidad y elegí un foro activo.",
+      "forbidden": "No tenés permiso para publicar en esta comunidad. Consultá con el equipo docente.",
+      "leaveTitle": "¿Salir sin publicar?",
+      "leaveMessage": "Vas a perder el contenido de esta pregunta.",
+      "leaveConfirm": "Salir sin publicar",
+      "leaveCancel": "Seguir escribiendo",
+      "validation": {
+        "summary": "Revisá los campos marcados antes de publicar.",
+        "title": "Ingresá un título de entre 10 y 255 caracteres, sin caracteres nulos.",
+        "body": "Ingresá una pregunta de hasta 30.000 caracteres, sin caracteres nulos.",
+        "tags": "Ingresá entre 1 y 5 etiquetas. Cada una debe tener entre 1 y 50 caracteres válidos.",
+        "serverField": "El servidor no aceptó este campo. Revisalo y volvé a publicar."
+      },
+      "errors": {
+        "offline": "No hay conexión. Tu pregunta sigue acá; revisá tu conexión y volvé a publicar.",
+        "session": "Tu sesión venció. Iniciá sesión para publicar.",
+        "forbidden": "Ya no tenés permiso para publicar. Tu pregunta sigue acá; consultá con el equipo docente.",
+        "notFound": "Este foro ya no está disponible. Copiá tu pregunta y volvé a la comunidad para elegir otro.",
+        "conflict": "El foro cambió o fue archivado. Copiá tu pregunta y volvé a la comunidad.",
+        "readOnly": "La comunidad pasó a solo lectura. Tu pregunta sigue acá para que puedas copiarla.",
+        "invalid": "No pudimos validar la pregunta. Revisá el título, el contenido y las etiquetas y volvé a publicar.",
+        "tooMany": "Hiciste varios intentos seguidos. Esperá un momento y volvé a publicar.",
+        "unavailable": "La comunidad no está disponible en este momento. Tu pregunta sigue acá; volvé a intentar en unos minutos.",
+        "server": "No pudimos publicar la pregunta. Tu contenido sigue acá; volvé a intentar.",
+        "contract": "No pudimos comunicarnos con la comunidad. Tu pregunta sigue acá; volvé a intentar más tarde.",
+        "unexpected": "No pudimos publicar la pregunta. Tu contenido sigue acá; volvé a intentar.",
+        "serverField": "Revisá este campo y volvé a intentar."
+      },
+      "newTags": "Podés crear una etiqueta nueva escribiéndola en el campo."
+    },
+    "author": {
+      "unknown": "Autor desconocido"
     }
   },
   "homeSummary": {

@@ -59,6 +59,7 @@ describe('ThreadPageComponent', () => {
   };
 
   const fakeDictionary = {
+    'community.author.unknown': 'Autor desconocido',
     'community.thread.back': 'Volver a la comunidad',
     'community.thread.answersCount': 'Respuestas ({{ count }})',
     'community.thread.viewsCount': '{{ count }} vistas',
@@ -415,6 +416,54 @@ describe('ThreadPageComponent', () => {
 
     const answersHeading = compiled.querySelector('#answers-heading');
     expect(answersHeading?.textContent).toContain('Respuestas (1)');
+  });
+
+  it.each([undefined, null, '', '   ', 'd249ab58-85b9-4a91-9727-411cdd934abc'])(
+    'uses the shared fallback for question and answer author %j while preserving thread controls',
+    async displayName => {
+      communityService.getPostThread.mockReturnValue(
+        of({
+          ...mockPost,
+          author: { ...mockPost.author, displayName },
+          answers: mockPost.answers.map(answer => ({
+            ...answer,
+            author: { ...answer.author, displayName },
+          })),
+        }),
+      );
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const host = fixture.nativeElement as HTMLElement;
+      const authors = host.querySelectorAll('app-community-author');
+
+      expect(authors).toHaveLength(2);
+      for (const author of authors) {
+        expect(author.querySelector('generic-text')?.textContent?.trim()).toBe('Autor desconocido');
+        expect(author.querySelector('generic-avatar')?.getAttribute('aria-hidden')).toBe('true');
+      }
+      expect(host.querySelector('app-post-attachments')).not.toBeNull();
+      expect(host.querySelector('app-comment-thread')).not.toBeNull();
+      expect(host.querySelector('app-vote-buttons')).not.toBeNull();
+      expect(host.querySelector('.your-answer-section textarea')).not.toBeNull();
+    },
+  );
+
+  it('preserves long question and normal answer names in the shared author without duplicating accessible avatar names', async () => {
+    const displayName = `María ${'Fernández '.repeat(30)}`.trim();
+    communityService.getPostThread.mockReturnValue(
+      of({ ...mockPost, author: { ...mockPost.author, displayName } }),
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const host = fixture.nativeElement as HTMLElement;
+    const names = Array.from(host.querySelectorAll('app-community-author generic-text')).map(name =>
+      name.textContent?.trim(),
+    );
+
+    expect(names).toEqual([displayName, 'Alan Turing']);
+    expect(
+      host.querySelectorAll('app-community-author generic-avatar[aria-hidden="true"]'),
+    ).toHaveLength(2);
   });
 
   it('shows the upload zone to the author and hides it from another viewer', async () => {

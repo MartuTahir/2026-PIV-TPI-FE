@@ -73,14 +73,12 @@
             <h1 id="thread-title" class="thread-title" tabindex="-1">{{ p.title }}</h1>
 
             <div class="thread-meta-row">
-              <div class="author-info">
-                <generic-avatar
-                  [name]="p.author.displayName ?? ''"
-                  [src]="p.author.avatarUrl ?? undefined"
-                  size="sm"
-                />
-                <span class="author-name">{{ p.author.displayName }}</span>
-              </div>
+              <app-community-author
+                class="author-info"
+                [name]="p.author.displayName"
+                [avatarUrl]="p.author.avatarUrl"
+                [showAvatar]="true"
+              />
 
               <span class="meta-dot" aria-hidden="true">·</span>
 
@@ -406,14 +404,12 @@
                 <div class="answer-content-col">
                   <header class="answer-header">
                     <div class="answer-header-main">
-                      <div class="author-info">
-                        <generic-avatar
-                          [name]="answer.author.displayName ?? ''"
-                          [src]="answer.author.avatarUrl ?? undefined"
-                          size="sm"
-                        />
-                        <span class="author-name">{{ answer.author.displayName }}</span>
-                      </div>
+                      <app-community-author
+                        class="author-info"
+                        [name]="answer.author.displayName"
+                        [avatarUrl]="answer.author.avatarUrl"
+                        [showAvatar]="true"
+                      />
 
                       <span class="meta-dot" aria-hidden="true">·</span>
 

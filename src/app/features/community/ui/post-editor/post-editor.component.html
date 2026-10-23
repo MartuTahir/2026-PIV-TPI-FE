@@ -11,7 +11,7 @@
     <p class="form-subtitle">{{ 'community.postEditor.subtitle' | t }}</p>
   </div>
 
-  @if (hasAttemptedSubmit() && errorsList().length > 0) {
+  @if (errorsList().length > 0) {
     <div
       #errorSummaryRef
       tabindex="-1"
@@ -41,27 +41,52 @@
     </generic-callout>
   }
 
-  <form (submit)="$event.preventDefault(); onSubmit()" class="editor-form" novalidate>
+  <form
+    (submit)="$event.preventDefault(); onSubmit()"
+    class="editor-form"
+    novalidate
+    [attr.aria-busy]="loading()"
+  >
     <!-- Post Type Selector (generic-segmented) -->
-    <div class="field-group">
+    <fieldset class="field-group type-selector" [disabled]="isFormDisabled()">
+      <legend class="visually-hidden">{{ 'community.postEditor.typeLabel' | t }}</legend>
       <generic-segmented
         [label]="'community.postEditor.typeLabel' | t"
         [options]="typeOptions()"
         [value]="selectedType()"
         (valueChange)="onTypeChange($event)"
       />
-    </div>
+    </fieldset>
 
     <!-- Conditional Challenge Selector (HU-C7.1-T3) -->
     @if (isResolution()) {
       <div class="field-group">
+        @if (attemptsLoading()) {
+          <p class="suggestions-hint" role="status">
+            {{ 'community.postEditor.challengesLoading' | t }}
+          </p>
+        } @else if (attemptsFailed()) {
+          <generic-callout tone="warning">
+            {{ 'community.postEditor.challengesFailure' | t }}
+            <button
+              genericButton
+              type="button"
+              variant="ghost"
+              size="sm"
+              [disabled]="isFormDisabled()"
+              (click)="retryAttempts.emit()"
+            >
+              {{ 'community.questionEditor.retry' | t }}
+            </button>
+          </generic-callout>
+        }
         @if (hasChallengeOptions() && !manualChallengeInput()) {
           <generic-select
             [label]="'community.postEditor.challengeSelectLabel' | t"
             [placeholder]="'community.postEditor.challengeSelectPlaceholder' | t"
             [options]="challengeOptions()"
             [value]="challengeId()"
-            (valueChange)="challengeId.set($event)"
+            (valueChange)="onChallengeChange($event)"
             [error]="hasAttemptedSubmit() ? (challengeError() ?? '') : ''"
             [required]="true"
             [disabled]="isFormDisabled()"
@@ -84,7 +109,7 @@
             [placeholder]="'community.postEditor.challengePlaceholder' | t"
             [hint]="'community.postEditor.challengeHint' | t"
             [value]="challengeId()"
-            (valueChange)="challengeId.set($event)"
+            (valueChange)="onChallengeChange($event)"
             [error]="hasAttemptedSubmit() ? (challengeError() ?? '') : ''"
             [required]="true"
             [disabled]="isFormDisabled()"
@@ -114,7 +139,7 @@
         [placeholder]="'community.postEditor.forumPlaceholder' | t"
         [options]="forumOptions()"
         [value]="forumId()"
-        (valueChange)="forumId.set($event)"
+        (valueChange)="onForumChange($event)"
         [error]="hasAttemptedSubmit() ? (forumError() ?? '') : ''"
         [required]="true"
         [disabled]="isFormDisabled()"
@@ -124,12 +149,18 @@
     <!-- Title Input -->
     <div class="field-group">
       <generic-input
+        #titleInput
         [label]="'community.postEditor.titleInputLabel' | t"
         [placeholder]="'community.postEditor.titleInputPlaceholder' | t"
-        [hint]="'community.postEditor.titleHint' | t"
+        [hint]="
+          ('community.postEditor.titleHint' | t) +
+          ' · ' +
+          ('community.postEditor.titleCount' | t: { count: title().length, max: 255 })
+        "
+        [maxlength]="255"
         [value]="title()"
-        (valueChange)="title.set($event)"
-        [error]="hasAttemptedSubmit() ? (titleError() ?? '') : ''"
+        (valueChange)="edit('title', $event)"
+        [error]="fieldError('title')"
         [required]="true"
         [disabled]="isFormDisabled()"
       />
@@ -157,8 +188,8 @@
             [label]="'community.postEditor.contentLabel' | t"
             [placeholder]="'community.postEditor.contentPlaceholder' | t"
             [value]="content()"
-            (valueChange)="content.set($event)"
-            [error]="hasAttemptedSubmit() ? (contentError() ?? '') : ''"
+            (valueChange)="edit('contentMarkdown', $event)"
+            [error]="fieldError('contentMarkdown')"
             [maxLength]="30000"
             [showCount]="true"
             [required]="true"
@@ -172,6 +203,7 @@
                 variant="ghost"
                 size="sm"
                 type="button"
+                [disabled]="isFormDisabled()"
                 (click)="insertAgentMention()"
               >
                 {{ 'community.agentNote.mention' | t }}
@@ -198,15 +230,16 @@
       (removeRequested)="attachmentUploadRemoved.emit($event)"
     />
 
-    <!-- Tags Input with Badges -->
+    <!-- ui-kit#198: compose kit controls until editable canonical tag selection is available. -->
     <div class="field-group tags-field-wrapper">
       <generic-input
+        #tagsField
         [label]="'community.postEditor.tagsLabel' | t"
         [placeholder]="'community.postEditor.tagsPlaceholder' | t"
         [hint]="'community.postEditor.tagsHint' | t"
         [value]="tagsInput()"
-        (valueChange)="tagsInput.set($event)"
-        [error]="hasAttemptedSubmit() ? (tagsError() ?? '') : ''"
+        (valueChange)="edit('tags', $event)"
+        [error]="fieldError('tags')"
         [required]="true"
         [disabled]="isFormDisabled()"
       />
@@ -217,6 +250,45 @@
           }
         </div>
       }
+      <div class="tag-suggestions" aria-live="polite" [attr.aria-busy]="suggestionsLoading()">
+        @if (suggestionsLoading()) {
+          <p class="suggestions-hint">{{ 'community.questionEditor.tagsLoading' | t }}</p>
+        } @else if (suggestionsFailed()) {
+          <generic-callout tone="warning" [live]="false">
+            {{ 'community.questionEditor.tagsFailure' | t }}
+            <button
+              genericButton
+              variant="ghost"
+              size="sm"
+              type="button"
+              [disabled]="isFormDisabled()"
+              (click)="retrySuggestions.emit()"
+            >
+              {{ 'community.questionEditor.retry' | t }}
+            </button>
+          </generic-callout>
+        } @else if (tagSuggestions().length && canSuggest()) {
+          <p class="suggestions-hint">{{ 'community.questionEditor.suggestions' | t }}</p>
+          <ul class="suggestions-list">
+            @for (tag of tagSuggestions(); track tag.id) {
+              <li>
+                <button
+                  genericButton
+                  variant="ghost"
+                  size="sm"
+                  type="button"
+                  [disabled]="isFormDisabled()"
+                  (click)="chooseTag(tag)"
+                >
+                  {{ tag.name }}
+                </button>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="suggestions-hint">{{ 'community.questionEditor.newTags' | t }}</p>
+        }
+      </div>
     </div>
 
     <!-- Form Actions -->
