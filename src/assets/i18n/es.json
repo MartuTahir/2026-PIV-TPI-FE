@@ -20434,7 +20434,8 @@
       "noSnapshots": "No hay capturas de texto para mostrar.",
       "play": "Reproducir",
       "pause": "Pausar",
-      "progress": "Avance de la respuesta"
+      "progress": "Avance de la respuesta",
+      "purged": "Las fotos del texto ya no se conservan: se vaciaron el {{ date }}, cuando la integridad del intento quedó resuelta."
     }
   },
   "npcDialogue": {
