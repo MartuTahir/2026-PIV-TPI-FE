@@ -11360,7 +11360,10 @@
         "cloneCourse": "Couldn't clone the course. Check that the backend is running and the data is valid.",
         "createCourseForbidden": "Your role can't create courses. Ask a manager at your institution to do it.",
         "createSubjectForbidden": "Your role can't create subjects. Ask a manager at your institution to do it.",
-        "deactivateDraftForbidden": "You don't have permission to remove this draft."
+        "deactivateDraftForbidden": "You don't have permission to remove this draft.",
+        "duplicateSubjectName": "An active subject with that name already exists in the institution. Choose another name.",
+        "duplicateSubjectShortName": "An active subject with that short name already exists in the institution. Choose another short name.",
+        "duplicateCourseName": "A course with that name already exists. Choose another name."
       }
     },
     "card": {

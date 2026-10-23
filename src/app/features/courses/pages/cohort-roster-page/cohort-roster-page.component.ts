@@ -399,14 +399,8 @@ export class CohortRosterPageComponent {
         next: blob => {
           this.persistBlob(blob, `padron-${cohortId}.csv`);
         },
-        error: (err: unknown) => {
-          if (err instanceof ApiError) {
-            this.exportError.set(
-              err.problem.detail || err.problem.title || this.i18n.t('courses.roster.exportError'),
-            );
-          } else {
-            this.exportError.set(this.i18n.t('courses.roster.exportError'));
-          }
+        error: () => {
+          this.exportError.set(this.i18n.t('courses.roster.exportError'));
         },
       });
   }
