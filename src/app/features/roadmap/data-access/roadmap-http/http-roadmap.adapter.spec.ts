@@ -17,9 +17,11 @@ import {
   BackendStudentLevel,
   BackendStudentProgress,
 } from './backend-roadmap.dto';
+import type { BackendTypedRelationResponse } from './backend-graph-view.dto';
 import { HttpRoadmapAdapter, RoadmapApiError } from './http-roadmap.adapter';
 import { CONTENT_LINK_FAILED } from '../roadmap/roadmap.models';
 import type {
+  CatalogRelationType,
   CourseMaterials,
   NodeDetail,
   Progress,
@@ -124,6 +126,8 @@ class HttpGenericServiceStub {
   lastOptions: RequestOptions | undefined;
   patchHandler: ((endpoint: string, body: unknown) => Observable<never>) | undefined;
   readonly patchEndpoints: string[] = [];
+  /** Failure the next POST answers, e.g. a problem+json the API returned. */
+  postHandler: ((endpoint: string, body: unknown) => Observable<never>) | undefined;
   /** Entity the next POST answers instead of the default created section. */
   postResult: unknown;
   nodeDetail: BackendNodeDetail = UNLOCKED_DETAIL;
@@ -158,6 +162,9 @@ class HttpGenericServiceStub {
     this.lastEndpoint = endpoint;
     this.lastBody = body;
     this.lastOptions = options;
+    if (this.postHandler) {
+      return this.postHandler(endpoint, body);
+    }
     if (this.postResult) {
       return of(wrap(this.postResult) as T);
     }
@@ -1166,6 +1173,136 @@ describe('HttpRoadmapAdapter', () => {
 
       expect(error).toBeInstanceOf(RoadmapApiError);
       expect(error).toMatchObject({ status: 400, availableGroups: GROUPS });
+    });
+  });
+
+  describe('typed relations (HU-65)', () => {
+    const RELATION: BackendTypedRelationResponse = {
+      id: 'rel-1',
+      element: 'node',
+      sourceId: 'n-1',
+      targetId: 'n-2',
+      relationType: 'recommends',
+      label: null,
+      visible: true,
+      affectsUnlock: false,
+    };
+
+    /** Typed relations are roadmap-scoped: the adapter needs the roadmap id `getRoadmap` answered. */
+    function readRoadmapFirst(): void {
+      adapter.getRoadmap('c-1').subscribe();
+    }
+
+    it('creates each informative relation on the roadmap endpoint of the course', () => {
+      const relations: {
+        wire: BackendTypedRelationResponse['relationType'];
+        catalog: CatalogRelationType;
+      }[] = [
+        { wire: 'recommends', catalog: 'RECOMMENDS' },
+        { wire: 'belongs_to', catalog: 'BELONGS_TO' },
+        { wire: 'part_of', catalog: 'PART_OF' },
+        { wire: 'related_to', catalog: 'RELATED_TO' },
+      ];
+      readRoadmapFirst();
+      const created: string[] = [];
+
+      for (const relation of relations) {
+        httpService.postResult = { ...RELATION, relationType: relation.wire };
+        adapter
+          .addRelation('c-1', {
+            sourceId: 'n-1',
+            targetId: 'n-2',
+            relationType: relation.catalog,
+          })
+          .subscribe(relation_ => created.push(relation_.relationType));
+      }
+
+      expect(httpService.lastEndpoint).toBe('/roadmap/roadmaps/r-1/relations');
+      expect(httpService.lastBody).toEqual({
+        sourceId: 'n-1',
+        targetId: 'n-2',
+        relationType: 'related_to',
+      });
+      expect(created).toEqual(['RECOMMENDS', 'BELONGS_TO', 'PART_OF', 'RELATED_TO']);
+    });
+
+    it('maps the relation the API answers, keeping its id and the own name of the edge', () => {
+      httpService.postResult = { ...RELATION, id: 'rel-9', label: 'Lectura previa' };
+      readRoadmapFirst();
+      let created: { id?: string; label?: string | null } = {};
+
+      adapter
+        .addRelation('c-1', { sourceId: 'n-1', targetId: 'n-2', relationType: 'RECOMMENDS' })
+        .subscribe(relation => (created = relation));
+
+      expect(created).toMatchObject({ id: 'rel-9', label: 'Lectura previa' });
+    });
+
+    it('removes a relation with DELETE on its own endpoint', () => {
+      readRoadmapFirst();
+      let done = false;
+
+      adapter.removeRelation('c-1', 'rel-1').subscribe(() => (done = true));
+
+      expect(httpService.lastEndpoint).toBe('/roadmap/roadmaps/r-1/relations/rel-1');
+      expect(done).toBe(true);
+    });
+
+    it('refuses requires before calling the API: it comes from the rules', () => {
+      readRoadmapFirst();
+      let error: unknown;
+
+      adapter
+        .addRelation('c-1', { sourceId: 'n-1', targetId: 'n-2', relationType: 'REQUIRES' })
+        .subscribe({ error: (err: unknown) => (error = err) });
+
+      expect(error).toBeInstanceOf(RoadmapApiError);
+      expect(error).toMatchObject({ status: 400, code: 'relation.requires-uses-rules' });
+      expect(httpService.lastEndpoint).not.toContain('/relations');
+    });
+
+    it('refuses a type outside the catalog before calling the API', () => {
+      readRoadmapFirst();
+      let error: unknown;
+
+      adapter
+        .addRelation('c-1', {
+          sourceId: 'n-1',
+          targetId: 'n-2',
+          relationType: 'depends_on' as never,
+        })
+        .subscribe({ error: (err: unknown) => (error = err) });
+
+      expect(error).toMatchObject({ status: 400, code: 'relation.type-unknown' });
+    });
+
+    it('answers 404 when the roadmap of the course was never read', () => {
+      let error: unknown;
+
+      adapter
+        .addRelation('c-404', { sourceId: 'n-1', targetId: 'n-2', relationType: 'RECOMMENDS' })
+        .subscribe({ error: (err: unknown) => (error = err) });
+
+      expect(error).toMatchObject({ status: 404, code: 'roadmap.not-found' });
+    });
+
+    it('keeps the problem+json code when the API refuses the relation', () => {
+      readRoadmapFirst();
+      httpService.postHandler = (): Observable<never> =>
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: { type: 'about:blank', title: 'Conflict', code: 'relation.duplicate' },
+            }),
+        );
+      let error: unknown;
+
+      adapter
+        .addRelation('c-1', { sourceId: 'n-1', targetId: 'n-2', relationType: 'RECOMMENDS' })
+        .subscribe({ error: (err: unknown) => (error = err) });
+
+      expect(error).toMatchObject({ status: 409, code: 'relation.duplicate' });
     });
   });
 });

@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable, map, of, throwError } from 'rxjs';
-import { RoadmapDataPort } from './roadmap-data.port';
+import { RoadmapDataPort, type NewTypedRelation } from './roadmap-data.port';
 import { needsRuleTree, ruleLeaves, validateRule, withoutElement } from '../../domain/rule-tree';
 import { missingRuleOf } from '../../domain/missing-rule';
 import { blockReasonOf } from '../../domain/unlock-rules';
@@ -20,12 +20,14 @@ import {
   RuleGroup,
   Progress,
   Roadmap,
+  RoadmapRelation,
   Section,
   SectionMaterials,
   SectionReadingProgress,
   StudentLevel,
   sortOrderOf,
 } from './roadmap.models';
+import { CATALOG_TO_WIRE_RELATION } from './generic-graph.models';
 import { levelFromCurve } from '../mocks/level-curve';
 import {
   COURSE_SEED_ID,
@@ -426,6 +428,81 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       );
     }
     roadmap.connections = roadmap.connections.filter(c => c.id !== connectionId);
+    this.save(roadmap);
+    return of(void 0);
+  }
+
+  /**
+   * Typed relation between two nodes or two units (HU-65) — mirror of
+   * POST /roadmaps/{roadmapId}/relations: only the four informative types, the two endpoints must
+   * belong to the roadmap and be of the same level, and the same typed relation is not repeated.
+   * `requires` is not created here: it is a node or unit rule.
+   */
+  addRelation(courseCohortId: string, relation: NewTypedRelation): Observable<RoadmapRelation> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    if (!roadmap) {
+      return throwError(() => new RoadmapApiError(`El roadmap ${courseCohortId} no existe`, 404));
+    }
+    if (!CATALOG_TO_WIRE_RELATION[relation.relationType]) {
+      return throwError(
+        () =>
+          new RoadmapApiError(`Tipo de relación fuera del catálogo: ${relation.relationType}`, 400),
+      );
+    }
+    if (relation.relationType === 'REQUIRES') {
+      return throwError(
+        () =>
+          new RoadmapApiError(
+            'Los requires se editan desde las reglas del nodo o de la unidad',
+            400,
+          ),
+      );
+    }
+    if (relation.sourceId === relation.targetId) {
+      return throwError(
+        () => new RoadmapApiError('Una relación no puede unir una pieza consigo misma', 400),
+      );
+    }
+    const source = this.pieceOf(roadmap, relation.sourceId);
+    const target = this.pieceOf(roadmap, relation.targetId);
+    if (!source || !target || source !== target) {
+      return throwError(
+        () => new RoadmapApiError('Los extremos de la relación no son válidos', 400),
+      );
+    }
+    const relations = roadmap.relations ?? [];
+    const duplicate = relations.some(
+      existing =>
+        existing.sourceId === relation.sourceId &&
+        existing.targetId === relation.targetId &&
+        existing.relationType === relation.relationType,
+    );
+    if (duplicate) {
+      return throwError(() => new RoadmapApiError('Ya existe esa relación', 409));
+    }
+    const created: RoadmapRelation = {
+      id: `rel-${Date.now().toString(36)}`,
+      sourceId: relation.sourceId,
+      targetId: relation.targetId,
+      relationType: relation.relationType,
+      label: relation.label ?? null,
+      visible: true,
+      affectsUnlock: false,
+    };
+    roadmap.relations = [...relations, created];
+    this.save(roadmap);
+    return of(structuredClone(created));
+  }
+
+  /** Logical removal of a typed relation — mirror of DELETE /roadmaps/{id}/relations/{relationId}. */
+  removeRelation(courseCohortId: string, relationId: string): Observable<void> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    if (!roadmap) return of(void 0);
+    const known = (roadmap.relations ?? []).some(relation => relation.id === relationId);
+    if (!known) {
+      return throwError(() => new RoadmapApiError(`La relación ${relationId} no existe`, 404));
+    }
+    roadmap.relations = (roadmap.relations ?? []).filter(relation => relation.id !== relationId);
     this.save(roadmap);
     return of(void 0);
   }
@@ -881,6 +958,15 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     return roadmap.sections.find(u => u.id === sectionId);
   }
 
+  /** Level of a piece of the roadmap — node or unit — or null when it belongs to another roadmap. */
+  private pieceOf(roadmap: Roadmap, pieceId: string): 'node' | 'section' | null {
+    if (roadmap.sections.some(section => section.id === pieceId)) return 'section';
+    if (roadmap.sections.some(section => section.activities.some(a => a.id === pieceId))) {
+      return 'node';
+    }
+    return null;
+  }
+
   /**
    * Keeps only the fields that correspond to the type: any challenge (theoretical, practical or
    * boss) carries difficulty and a `challengeId` (stub — in production the Challenge
@@ -986,6 +1072,8 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
    */
   private migrate(rm: Roadmap): Roadmap {
     rm.connections ??= [];
+    // Typed relations (HU-65) arrived after this storage key: old roadmaps have none.
+    rm.relations ??= [];
     let change = false;
     for (const u of rm.sections) {
       u.activities.forEach((a, i) => {

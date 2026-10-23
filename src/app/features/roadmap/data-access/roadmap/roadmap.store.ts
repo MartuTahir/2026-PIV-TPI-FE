@@ -15,6 +15,7 @@ import { roadmapErrorMessage } from './roadmap-error-message';
 import {
   Activity,
   CONTENT_LINK_FAILED,
+  type CatalogRelationType,
   CourseOverview,
   CourseSummary,
   GroupOption,
@@ -1054,6 +1055,53 @@ export class RoadmapStore {
       },
       error: err =>
         this.feedback.error(this.message(err, this.i18n.t('roadmapStore.connectionRemoveFailed'))),
+    });
+  }
+
+  /**
+   * Saves a typed relation chosen on the map (HU-65). Only the informative types come through
+   * here: `requires` is a node rule and keeps using {@link addConnection}. Reloads the roadmap on
+   * success, which also re-reads the graph view so the edge appears without leaving the page.
+   */
+  addRelation(
+    nodeOriginId: string,
+    nodeDestinationId: string,
+    relationType: CatalogRelationType,
+    onOk?: () => void,
+    onError?: (err: unknown) => void,
+  ): void {
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) return;
+    this.port
+      .addRelation(courseCohortId, {
+        sourceId: nodeOriginId,
+        targetId: nodeDestinationId,
+        relationType,
+      })
+      .subscribe({
+        next: () => {
+          this.reload();
+          this.feedback.ok(this.i18n.t('roadmapStore.relationAdded'));
+          onOk?.();
+        },
+        error: err => {
+          this.feedback.error(this.message(err, this.i18n.t('roadmapStore.relationAddFailed')));
+          onError?.(err);
+        },
+      });
+  }
+
+  /** Removes a typed relation of the map; the backend keeps it as a logical deletion (HU-65). */
+  removeRelation(relationId: string): void {
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) return;
+    this.port.removeRelation(courseCohortId, relationId).subscribe({
+      next: () => {
+        this.reload();
+        this.feedback.ok(this.i18n.t('roadmapStore.relationRemoved'));
+      },
+      error: err =>
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.relationRemoveFailed'))),
     });
   }
 

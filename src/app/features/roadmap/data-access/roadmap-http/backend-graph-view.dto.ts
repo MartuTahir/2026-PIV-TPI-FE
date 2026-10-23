@@ -58,6 +58,36 @@ export interface BackendGraphViewLayout {
 }
 
 /**
+ * Body of `POST /roadmaps/{roadmapId}/relations` (`RelationDtos.RelationRequest`, T-65.5).
+ *
+ * The gateway's case converter turns it into `source_id` / `target_id` / `relation_type` on the
+ * wire. Only the four informative types are accepted: `requires` comes from the node or unit rules
+ * and the backend answers 400 `relation.requires-uses-rules`.
+ */
+export interface BackendTypedRelationRequest {
+  sourceId: string;
+  targetId: string;
+  relationType: BackendRelationType;
+  /** Own name of the edge; the backend caps it at 80 characters. */
+  label?: string;
+  /** Whether the student sees it; omitted means visible. */
+  visible?: boolean;
+}
+
+/** `RelationDtos.RelationResponse`: one relation of the roadmap, of any of the five types. */
+export interface BackendTypedRelationResponse {
+  id: string;
+  element?: BackendRelationElement;
+  sourceId: string;
+  targetId: string;
+  relationType: BackendRelationType;
+  label?: string | null;
+  visible: boolean;
+  /** True only for `requires` (HU-65 CA4). */
+  affectsUnlock: boolean;
+}
+
+/**
  * `GET /roadmaps/{id}/graph` and `GET /courses/{courseId}/graph` (HT-18, T-18.5).
  *
  * The endpoint answers inside the standard `ApiResponse` envelope (`$.data`), and already filters

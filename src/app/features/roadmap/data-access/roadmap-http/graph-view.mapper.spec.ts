@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import type { BackendGraphView } from './backend-graph-view.dto';
-import { backendGraphViewToRoadmapGraphView } from './graph-view.mapper';
+import { catalogRelationTypeOf } from '../roadmap/generic-graph.models';
+import {
+  backendGraphViewToRoadmapGraphView,
+  backendRelationToRoadmapRelation,
+} from './graph-view.mapper';
 
 function graphView(overrides: Partial<BackendGraphView> = {}): BackendGraphView {
   return {
@@ -240,6 +244,105 @@ describe('graph-view.mapper', () => {
       relationType: 'RECOMMENDS',
       variant: 'muted',
       label: 't:courseMap.edgeTypes.RECOMMENDS (t:courseMap.hiddenEdge)',
+    });
+  });
+
+  it('draws each of the five catalog types with its own line style and direction', () => {
+    const relationTypes = [
+      'requires',
+      'recommends',
+      'belongs_to',
+      'part_of',
+      'related_to',
+    ] as const;
+
+    const view = backendGraphViewToRoadmapGraphView(
+      graphView({
+        edges: relationTypes.map((relationType, index) => ({
+          id: `e-${index}`,
+          sourceId: 'n-1',
+          targetId: `n-${index + 2}`,
+          relationType,
+          label: null,
+          visible: true,
+          affectsUnlock: relationType === 'requires',
+        })),
+      }),
+      translate,
+    );
+
+    expect(view.edges.map(edge => edge.relationType)).toEqual([
+      'REQUIRES',
+      'RECOMMENDS',
+      'BELONGS_TO',
+      'PART_OF',
+      'RELATED_TO',
+    ]);
+    expect(view.edges.map(edge => edge.lineStyle)).toEqual([
+      'solid',
+      'dashed',
+      'dotted',
+      'dotted',
+      'dotted',
+    ]);
+    // `related_to` is the only symmetric type: the map draws it without an arrow.
+    expect(view.edges.map(edge => edge.directed)).toEqual([true, true, true, true, false]);
+    expect(view.edges.map(edge => edge.affectsUnlock)).toEqual([true, false, false, false, false]);
+  });
+
+  describe('backendRelationToRoadmapRelation', () => {
+    it('maps a created relation of every informative type', () => {
+      const relationTypes = ['recommends', 'belongs_to', 'part_of', 'related_to'] as const;
+
+      for (const relationType of relationTypes) {
+        const relation = backendRelationToRoadmapRelation({
+          id: `rel-${relationType}`,
+          element: 'node',
+          sourceId: 'n-1',
+          targetId: 'n-2',
+          relationType,
+          label: null,
+          visible: true,
+          affectsUnlock: false,
+        });
+
+        expect(relation).toMatchObject({
+          id: `rel-${relationType}`,
+          sourceId: 'n-1',
+          targetId: 'n-2',
+          visible: true,
+          affectsUnlock: false,
+        });
+        expect(relation?.relationType).toBe(catalogRelationTypeOf(relationType));
+      }
+    });
+
+    it('keeps the own name of the edge when the API sends one', () => {
+      const relation = backendRelationToRoadmapRelation({
+        id: 'rel-1',
+        sourceId: 'n-1',
+        targetId: 'n-2',
+        relationType: 'recommends',
+        label: 'Conviene leerlo antes',
+        visible: false,
+        affectsUnlock: false,
+      });
+
+      expect(relation).toMatchObject({ label: 'Conviene leerlo antes', visible: false });
+    });
+
+    it('returns null for a type outside the catalog instead of guessing one', () => {
+      const relation = backendRelationToRoadmapRelation({
+        id: 'rel-1',
+        sourceId: 'n-1',
+        targetId: 'n-2',
+        relationType: 'depends_on' as never,
+        label: null,
+        visible: true,
+        affectsUnlock: false,
+      });
+
+      expect(relation).toBeNull();
     });
   });
 });

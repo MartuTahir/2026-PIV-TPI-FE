@@ -14,24 +14,33 @@
     >
       ← {{ 'courseEditor.backToCourse' | t }}
     </a>
-    <ul class="map-legend">
-      <li class="legend-item">
-        <span class="legend-line legend-requires" aria-hidden="true"></span>
-        {{ 'courseMap.legendMandatory' | t }}
-      </li>
-      <li class="legend-item">
-        <span class="legend-line legend-recommends" aria-hidden="true"></span>
-        {{ 'courseMap.legendRecommended' | t }}
-      </li>
-      <li class="legend-item">
-        <span class="legend-line legend-belongs" aria-hidden="true"></span>
-        {{ 'courseMap.edgeTypes.BELONGS_TO' | t }}
-      </li>
+    <ul class="map-legend" [attr.aria-label]="'courseMap.legendRelationTypes' | t">
+      @for (item of relationLegend(); track item.type) {
+        <li class="legend-item" [class.legend-item-hidden]="item.hidden">
+          <span
+            class="legend-line"
+            [class]="'legend-line ' + item.cssClass"
+            aria-hidden="true"
+          ></span>
+          {{ item.labelKey | t }}
+          @if (item.hidden) {
+            <span class="legend-hidden">{{ 'courseMap.hiddenEdge' | t }}</span>
+          }
+        </li>
+      }
     </ul>
     <span class="spacer"></span>
     @if (connectSourceId()) {
-      <div class="connect-banner" role="alert">
+      <div class="connect-banner" role="group" [attr.aria-label]="'courseMap.connecting' | t">
         <span>{{ 'courseMap.connecting' | t }}</span>
+        <generic-select
+          class="connect-type"
+          variant="native"
+          [label]="'courseMap.edgeType' | t"
+          [options]="relationTypeOptions()"
+          [value]="connectRelationType()"
+          (valueChange)="onRelationTypeChange($event)"
+        />
         <generic-button
           variant="ghost"
           size="sm"

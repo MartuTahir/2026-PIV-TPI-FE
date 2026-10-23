@@ -64,16 +64,30 @@
   border-top: 2px dashed var(--accent-gold-fill);
 }
 
-.legend-belongs {
+.legend-belongs-to {
   border-top: 2px dotted var(--accent-secondary);
 }
 
-.legend-related {
+.legend-part-of {
+  border-top: 2px dotted var(--accent-secondary);
+}
+
+.legend-related-to {
   border-top: 2px dotted var(--tpi-text-secondary);
+}
+
+/* A type the student does not see: the teacher still reads it in the legend, marked as hidden. */
+.map-legend .legend-item-hidden {
+  opacity: 0.75;
+}
+
+.legend-hidden {
+  font-style: italic;
 }
 
 .connect-banner {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-1) var(--space-3);
@@ -82,6 +96,10 @@
   color: var(--tpi-bg);
   font-weight: 600;
   font-size: var(--fs-small);
+}
+
+.connect-banner .connect-type {
+  min-width: 12rem;
 }
 
 .spacer {

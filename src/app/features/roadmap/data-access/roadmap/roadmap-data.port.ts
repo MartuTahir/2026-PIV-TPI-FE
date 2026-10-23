@@ -1,6 +1,7 @@
 import { Observable } from 'rxjs';
 import {
   Activity,
+  CatalogRelationType,
   Student,
   Connection,
   CourseMaterials,
@@ -13,11 +14,24 @@ import {
   PrerequisiteMode,
   Progress,
   Roadmap,
+  RoadmapRelation,
   Section,
   SectionMaterials,
   SectionReadingProgress,
   StudentLevel,
 } from './roadmap.models';
+
+/**
+ * A typed relation to create (HU-65): two pieces of the roadmap and one of the five catalog
+ * types. `requires` is not created from here — it lives in the node or unit rules.
+ */
+export interface NewTypedRelation {
+  sourceId: string;
+  targetId: string;
+  relationType: CatalogRelationType;
+  /** Own name of the edge; the type name is used when absent. */
+  label?: string;
+}
 
 /**
  * Single data gateway of the front (01-arquitectura-y-stack.md §4). No component
@@ -150,6 +164,24 @@ export abstract class RoadmapDataPort {
     nodeDestinationId: string,
   ): Observable<Connection>;
   abstract removeConnection(courseCohortId: string, connectionId: string): Observable<void>;
+
+  /**
+   * Creates an informative relation between two nodes or two units (HU-65) — mirrors
+   * POST /roadmaps/{roadmapId}/relations. Only the four informative types are accepted: `requires`
+   * is saved by the node or unit rules ({@link addConnection}) and the backend answers 400
+   * `relation.requires-uses-rules`. Fails with 400 for a type outside the catalog, a self loop or
+   * endpoints of another roadmap, and with 409 for a duplicate or an archived course.
+   */
+  abstract addRelation(
+    courseCohortId: string,
+    relation: NewTypedRelation,
+  ): Observable<RoadmapRelation>;
+
+  /**
+   * Removes a typed relation — mirrors DELETE /roadmaps/{roadmapId}/relations/{relationId}. The
+   * backend deletes it logically; `requires` is removed through the rules, not here.
+   */
+  abstract removeRelation(courseCohortId: string, relationId: string): Observable<void>;
 
   /**
    * Replaces the rules of a unit — mirrors PATCH /sections/{sectionId}/rules: saves the mode and

@@ -25,8 +25,15 @@ import { nodeRuleCandidates, prerequisitesOf, type RuleCandidate } from '../../d
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
 import { VisitService } from '../../data-access/roadmap/visit.service';
 import {
+  CATALOG_RELATION_LABEL_KEY,
   type CatalogRelationType,
+  closesRequiresCycle,
+  CREATEABLE_RELATION_TYPES,
+  DEFAULT_RELATION_TYPE,
+  type GraphConnectionLink,
   type GraphVisualVariant,
+  isCatalogRelationType,
+  RELATION_LINE_STYLE,
   type RoadmapGraphView,
   validateGraphConnection,
 } from '../../data-access/roadmap/generic-graph.models';
@@ -71,7 +78,9 @@ import {
   GenericEmptyState,
   GenericModal,
   GenericPageLoading,
+  GenericSelect,
   GenericTitle,
+  type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
 export type { CatalogRelationType };
@@ -267,6 +276,7 @@ function linesFor(s: string, untitled: string): string[] {
     GenericEmptyState,
     GenericModal,
     GenericPageLoading,
+    GenericSelect,
     OverlayFocusDirective,
     TPipe,
   ],
@@ -302,6 +312,8 @@ export class CourseMapPageComponent {
   readonly collapsed = signal<string[]>([]);
   readonly showMinimap = signal(true);
   readonly connectSourceId = signal<string | null>(null);
+  /** Catalog type the next connection gets; `requires` by default (HU-65). */
+  readonly connectRelationType = signal<CatalogRelationType>(DEFAULT_RELATION_TYPE);
   readonly liveAnnouncement = signal('');
 
   readonly visitedIds = computed(() => {
@@ -732,7 +744,8 @@ export class CourseMapPageComponent {
         if (source.kind === 'section' || target.kind === 'section') continue;
         const relationType = edge.relationType ?? 'RELATED_TO';
         const requires = relationType === 'REQUIRES';
-        // A `requires` edge is removed through the roadmap connection it came from.
+        // A `requires` edge is removed through the roadmap connection it came from; an informative
+        // one is deleted by its own id (DELETE /roadmaps/{id}/relations/{relationId}).
         const connectionId = requires ? this.connectionIdOf(edge.source, edge.target) : undefined;
         link({
           id: connectionId ?? edge.id,
@@ -744,13 +757,14 @@ export class CourseMapPageComponent {
           lineStyle: edge.lineStyle ?? 'solid',
           directed: edge.directed ?? true,
           variant: edge.variant === 'muted' ? 'muted' : 'default',
-          removable: connectionId !== undefined,
+          removable: requires ? connectionId !== undefined : true,
         });
       }
       return es;
     }
 
-    // Fallback: the roadmap only knows prerequisites, so that is all the map can draw.
+    // Fallback: without the graph view the map still draws the prerequisites and the saved typed
+    // relations of the open roadmap, so the mock shows what was just created (HU-65).
     for (const connection of this.store.connections()) {
       link({
         id: connection.id,
@@ -762,6 +776,20 @@ export class CourseMapPageComponent {
         lineStyle: 'solid',
         directed: true,
         variant: 'default',
+        removable: true,
+      });
+    }
+    for (const relation of this.store.roadmap()?.relations ?? []) {
+      link({
+        id: relation.id,
+        source: relation.sourceId,
+        target: relation.targetId,
+        kind: 'relation',
+        relationType: relation.relationType,
+        label: relation.label ?? this.i18n.t(CATALOG_RELATION_LABEL_KEY[relation.relationType]),
+        lineStyle: RELATION_LINE_STYLE[relation.relationType],
+        directed: relation.relationType !== 'RELATED_TO',
+        variant: relation.visible ? 'default' : 'muted',
         removable: true,
       });
     }
@@ -788,6 +816,30 @@ export class CourseMapPageComponent {
     const id = this.selectedEdgeId();
     if (!id) return null;
     return this.edges().find(e => e.id === id) ?? null;
+  });
+
+  /** Options of the type selector: the closed catalog of DEC-018, `requires` first. */
+  readonly relationTypeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return CREATEABLE_RELATION_TYPES.map(type => ({
+      value: type,
+      label: this.i18n.t(CATALOG_RELATION_LABEL_KEY[type]),
+    }));
+  });
+
+  /**
+   * Legend of the five relation types and whether the student sees each one. A hidden type keeps
+   * its place in the legend, marked as hidden, so the teacher understands why a muted edge is
+   * there (HU-65).
+   */
+  readonly relationLegend = computed(() => {
+    const hidden = new Set(this.graphView()?.hiddenTypes ?? []);
+    return CREATEABLE_RELATION_TYPES.map(type => ({
+      type,
+      labelKey: CATALOG_RELATION_LABEL_KEY[type],
+      hidden: hidden.has(type),
+      cssClass: `legend-${type.toLowerCase().replace(/_/g, '-')}`,
+    }));
   });
 
   readonly rulesNodeId = signal<string | null>(null);
@@ -1070,8 +1122,10 @@ export class CourseMapPageComponent {
 
   removeSelectedEdge(): void {
     const edge = this.selectedEdge();
-    if (edge?.kind !== 'prereq' || !edge.removable) return;
-    this.store.removeConnection(edge.id);
+    if (!edge?.removable) return;
+    // A prerequisite lives in the node rules; an informative relation has its own endpoint.
+    if (edge.kind === 'prereq') this.store.removeConnection(edge.id);
+    else if (edge.kind === 'relation') this.store.removeRelation(edge.id);
     this.selectedEdgeId.set(null);
   }
 
@@ -1081,18 +1135,58 @@ export class CourseMapPageComponent {
     this.store.moveActivity(s.sectionId, s.id, dir === -1 ? 'up' : 'down');
   }
 
-  canConnect(sourceId: string, targetId: string): boolean {
+  /**
+   * Every typed link the map already has: the graph view's edges when it answered, else the
+   * roadmap's prerequisites plus its saved informative relations. Used to refuse duplicates of the
+   * same type and `requires` cycles before the backend does (HU-65).
+   */
+  private relationLinks(): GraphConnectionLink[] {
+    const view = this.graphView();
+    if (view) {
+      return view.edges.flatMap(edge =>
+        edge.relationType
+          ? [
+              {
+                nodeOriginId: edge.source,
+                nodeDestinationId: edge.target,
+                relationType: edge.relationType,
+              },
+            ]
+          : [],
+      );
+    }
+    const relations = (this.store.roadmap()?.relations ?? []).map(relation => ({
+      nodeOriginId: relation.sourceId,
+      nodeDestinationId: relation.targetId,
+      relationType: relation.relationType,
+    }));
+    const prerequisites = this.store.connections().map(connection => ({
+      nodeOriginId: connection.nodeOriginId,
+      nodeDestinationId: connection.nodeDestinationId,
+      relationType: 'REQUIRES' as const,
+    }));
+    return [...prerequisites, ...relations];
+  }
+
+  /** Whether a connection of `relationType` is allowed between the two nodes, per the catalog. */
+  canConnect(
+    sourceId: string,
+    targetId: string,
+    relationType: CatalogRelationType = this.connectRelationType(),
+  ): boolean {
     const all = this.nodes();
     const src = all.find(n => n.id === sourceId);
     const dst = all.find(n => n.id === targetId);
     if (!src || !dst || src.kind !== 'node' || dst.kind !== 'node') return false;
-    return validateGraphConnection(sourceId, targetId, all, this.store.connections());
+    return validateGraphConnection(sourceId, targetId, all, this.relationLinks(), relationType);
   }
 
   startConnectMode(): void {
     const cur = this.selected();
     if (cur?.kind !== 'node' || cur.boundary) return;
     this.connectSourceId.set(cur.id);
+    // Every connection starts as `requires`, the only type that blocks the target.
+    this.connectRelationType.set(DEFAULT_RELATION_TYPE);
     this.liveAnnouncement.set(this.i18n.t('courseMap.connecting'));
   }
 
@@ -1100,25 +1194,43 @@ export class CourseMapPageComponent {
     this.connectSourceId.set(null);
   }
 
+  /** Type picked in the connect banner. A value outside the catalog is ignored (DEC-018). */
+  onRelationTypeChange(value: string): void {
+    if (!isCatalogRelationType(value)) return;
+    this.connectRelationType.set(value);
+    this.liveAnnouncement.set(
+      this.i18n.t('courseMap.connectTypeSelected', {
+        type: this.i18n.t(CATALOG_RELATION_LABEL_KEY[value]),
+      }),
+    );
+  }
+
   confirmConnect(targetId: string): void {
     const srcId = this.connectSourceId();
     if (!srcId) return;
-    if (!this.canConnect(srcId, targetId)) {
-      this.liveAnnouncement.set(this.i18n.t('courseMap.cannotConnect'));
+    const relationType = this.connectRelationType();
+    if (!this.canConnect(srcId, targetId, relationType)) {
+      const cycle =
+        relationType === 'REQUIRES' && closesRequiresCycle(srcId, targetId, this.relationLinks());
+      this.liveAnnouncement.set(
+        this.i18n.t(cycle ? 'courseMap.cycleError' : 'courseMap.cannotConnect'),
+      );
       this.connectSourceId.set(null);
       return;
     }
     this.connectSourceId.set(null);
-    this.store.addConnection(
-      srcId,
-      targetId,
-      () => {
-        this.liveAnnouncement.set(this.i18n.t('courseMap.connected'));
-      },
-      () => {
-        this.liveAnnouncement.set(this.i18n.t('courseMap.cannotConnect'));
-      },
-    );
+    const onOk = (): void => {
+      this.liveAnnouncement.set(this.i18n.t('courseMap.connected'));
+    };
+    const onError = (): void => {
+      this.liveAnnouncement.set(this.i18n.t('courseMap.cannotConnect'));
+    };
+    // `requires` is a node rule; the other four are typed relations (POST /relations).
+    if (relationType === 'REQUIRES') {
+      this.store.addConnection(srcId, targetId, onOk, onError);
+    } else {
+      this.store.addRelation(srcId, targetId, relationType, onOk, onError);
+    }
   }
 
   onNodeClick(n: N): void {

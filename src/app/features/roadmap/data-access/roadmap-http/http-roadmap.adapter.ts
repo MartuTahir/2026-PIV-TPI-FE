@@ -25,6 +25,7 @@ import {
   PrerequisiteMode,
   Progress,
   Roadmap,
+  RoadmapRelation,
   Section,
   SectionMaterials,
   SectionReadingProgress,
@@ -33,7 +34,12 @@ import {
   sortOrderOf,
 } from '../roadmap/roadmap.models';
 import { needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
-import { RoadmapDataPort, type RoadmapReadOptions } from '../roadmap/roadmap-data.port';
+import {
+  RoadmapDataPort,
+  type NewTypedRelation,
+  type RoadmapReadOptions,
+} from '../roadmap/roadmap-data.port';
+import { CATALOG_TO_WIRE_RELATION } from '../roadmap/generic-graph.models';
 import type { RoadmapFieldError } from '../roadmap/roadmap-error-message';
 import { RoadmapSelection } from '../roadmap/roadmap-selection';
 import {
@@ -73,6 +79,11 @@ import {
   fromBackendBiome,
   toBackendSectionBody,
 } from './roadmap-mapper';
+import type {
+  BackendTypedRelationRequest,
+  BackendTypedRelationResponse,
+} from './backend-graph-view.dto';
+import { backendRelationToRoadmapRelation } from './graph-view.mapper';
 
 /**
  * API prefix under `environment.apiUrl`. The gateway routes `/api/{name}/**`
@@ -254,6 +265,13 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   private readonly selection = inject(RoadmapSelection, { optional: true });
 
   /**
+   * Real id of each course's roadmap, as `GET /roadmaps/{id}` and `GET /courses/{id}` answer it.
+   * Typed relations are roadmap-scoped (`/roadmaps/{roadmapId}/relations`) while the port works by
+   * course, so the adapter remembers the id of the roadmap it last read for that course.
+   */
+  private readonly roadmapIds = new Map<string, string>();
+
+  /**
    * Path of the roadmap a course-scoped call works on: the one picked for the teacher map
    * (`GET /roadmaps/{id}`, T-57.3) when it belongs to this course, else the primary one
    * (`GET /courses/{id}`). Every mutation that re-reads the roadmap goes through `getRoadmap`.
@@ -263,6 +281,17 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     return roadmapId
       ? `${ROADMAP_API_PREFIX}/roadmaps/${roadmapId}`
       : `${ROADMAP_API_PREFIX}/courses/${courseCohortId}`;
+  }
+
+  /**
+   * Id of the roadmap the typed-relation endpoints are scoped to: the one last read for this
+   * course, or the one the teacher picked. Null before the roadmap was ever read, so the caller
+   * answers 404 instead of inventing a path.
+   */
+  private roadmapIdOf(courseCohortId: string): string | null {
+    return (
+      this.roadmapIds.get(courseCohortId) ?? this.selection?.roadmapIdFor(courseCohortId) ?? null
+    );
   }
 
   /**
@@ -315,9 +344,11 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
         groupRequestOptions(groupId, options?.quiet === true),
       )
       .pipe(
-        map((response: ApiResponse<BackendRoadmapResponse>) =>
-          backendRoadmapToRoadmap(courseCohortId, response.data),
-        ),
+        map((response: ApiResponse<BackendRoadmapResponse>) => {
+          // Typed relations are roadmap-scoped: remember the id of the roadmap just read.
+          this.roadmapIds.set(courseCohortId, response.data.id);
+          return backendRoadmapToRoadmap(courseCohortId, response.data);
+        }),
         this.fail('getRoadmap'),
       );
   }
@@ -810,6 +841,83 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       }),
       this.fail('removeConnection'),
     );
+  }
+
+  /**
+   * Typed relation (HU-65): POST /roadmaps/{roadmapId}/relations, with the roadmap of the course
+   * read last. Only the four informative types go through here; `requires` is a rule, so the
+   * backend would answer 400 `relation.requires-uses-rules` and the front refuses first.
+   */
+  override addRelation(
+    courseCohortId: string,
+    relation: NewTypedRelation,
+  ): Observable<RoadmapRelation> {
+    if (relation.relationType === 'REQUIRES') {
+      return throwError(
+        () =>
+          new RoadmapApiError(
+            'addRelation',
+            400,
+            'relation.requires-uses-rules',
+            'requires comes from the node or unit rules',
+          ),
+      );
+    }
+    const wireRelationType = CATALOG_TO_WIRE_RELATION[relation.relationType];
+    if (!wireRelationType) {
+      return throwError(
+        () =>
+          new RoadmapApiError('addRelation', 400, 'relation.type-unknown', relation.relationType),
+      );
+    }
+    const roadmapId = this.roadmapIdOf(courseCohortId);
+    if (!roadmapId) {
+      return throwError(
+        () => new RoadmapApiError('addRelation', 404, 'roadmap.not-found', courseCohortId),
+      );
+    }
+    // The case converter turns these keys into source_id / target_id / relation_type on the wire.
+    const body: BackendTypedRelationRequest = {
+      sourceId: relation.sourceId,
+      targetId: relation.targetId,
+      relationType: wireRelationType,
+      ...(relation.label ? { label: relation.label } : {}),
+    };
+    return this.http
+      .post<ApiResponse<BackendTypedRelationResponse>>(
+        `${ROADMAP_API_PREFIX}/roadmaps/${roadmapId}/relations`,
+        body,
+      )
+      .pipe(
+        map((response: ApiResponse<BackendTypedRelationResponse>) => {
+          const created = backendRelationToRoadmapRelation(response.data);
+          if (!created) {
+            throw new RoadmapApiError(
+              'addRelation',
+              400,
+              'relation.type-unknown',
+              response.data.relationType,
+            );
+          }
+          return created;
+        }),
+        this.fail('addRelation'),
+      );
+  }
+
+  /** DELETE /roadmaps/{roadmapId}/relations/{relationId}: logical removal, 204 with no body. */
+  override removeRelation(courseCohortId: string, relationId: string): Observable<void> {
+    const roadmapId = this.roadmapIdOf(courseCohortId);
+    if (!roadmapId) {
+      return throwError(
+        () => new RoadmapApiError('removeRelation', 404, 'roadmap.not-found', courseCohortId),
+      );
+    }
+    return this.http
+      .delete<void>(
+        `${ROADMAP_API_PREFIX}/roadmaps/${roadmapId}/relations/${encodeURIComponent(relationId)}`,
+      )
+      .pipe(this.fail('removeRelation'));
   }
 
   /** Unit rules (PATCH /sections/{sectionId}/rules): the units to complete before this one. */

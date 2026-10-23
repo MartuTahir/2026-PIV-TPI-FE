@@ -1418,4 +1418,60 @@ describe('RoadmapStore', () => {
       expect(onOk).toHaveBeenCalledOnce();
     });
   });
+
+  describe('typed relations (HU-65)', () => {
+    function openTwoNodes(): { origin: string; target: string } {
+      store.open(COURSE_SEED_ID);
+      const nodes = store.sections().flatMap(section => section.activities);
+      return { origin: nodes[0].id, target: nodes[1].id };
+    }
+
+    it('saves the chosen type through the port, reloads and confirms it', () => {
+      const { origin, target } = openTwoNodes();
+      const addRelation = vi.spyOn(port, 'addRelation');
+      const reload = vi.spyOn(store, 'reload');
+      const ok = vi.spyOn(TestBed.inject(SaveFeedbackService), 'ok');
+      const onOk = vi.fn();
+
+      store.addRelation(origin, target, 'RECOMMENDS', onOk);
+
+      expect(addRelation).toHaveBeenCalledWith(COURSE_SEED_ID, {
+        sourceId: origin,
+        targetId: target,
+        relationType: 'RECOMMENDS',
+      });
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(ok).toHaveBeenCalledWith(expect.any(String));
+      expect(onOk).toHaveBeenCalledOnce();
+      expect(store.roadmap()?.relations?.[0]?.relationType).toBe('RECOMMENDS');
+    });
+
+    it('keeps the map usable and warns when the type is refused', () => {
+      const { origin, target } = openTwoNodes();
+      vi.spyOn(port, 'addRelation').mockReturnValue(throwError(() => new Error('duplicate')));
+      const reload = vi.spyOn(store, 'reload');
+      const error = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+      const onError = vi.fn();
+
+      store.addRelation(origin, target, 'PART_OF', undefined, onError);
+
+      expect(reload).not.toHaveBeenCalled();
+      expect(error).toHaveBeenCalledWith(expect.any(String));
+      expect(onError).toHaveBeenCalledOnce();
+    });
+
+    it('removes a relation by its id and confirms it', () => {
+      const { origin, target } = openTwoNodes();
+      store.addRelation(origin, target, 'RELATED_TO');
+      const relationId = store.roadmap()?.relations?.[0]?.id ?? '';
+      const removeRelation = vi.spyOn(port, 'removeRelation');
+      const ok = vi.spyOn(TestBed.inject(SaveFeedbackService), 'ok');
+
+      store.removeRelation(relationId);
+
+      expect(removeRelation).toHaveBeenCalledWith(COURSE_SEED_ID, relationId);
+      expect(ok).toHaveBeenCalledWith(expect.any(String));
+      expect(store.roadmap()?.relations).toEqual([]);
+    });
+  });
 });

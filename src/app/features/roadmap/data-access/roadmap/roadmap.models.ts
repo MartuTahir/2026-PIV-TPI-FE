@@ -316,6 +316,11 @@ export interface Roadmap {
   // Prerequisites between nodes (connection graph, RF-CUR graphic editor). Kept
   // as a DAG: the adapter rejects self-loops, cycles and duplicates — mirrors POST /conexiones.
   connections: Connection[];
+  /**
+   * Typed relations stored for this roadmap (HU-65). Absent in roadmaps saved before they existed:
+   * the mock migrates them to an empty list when it loads one.
+   */
+  relations?: RoadmapRelation[];
   /** Flag indicating whether the cohort is archived (read-only for roadmap and ranking). */
   archived?: boolean;
   /**
@@ -351,6 +356,30 @@ export interface Connection {
   id: string;
   nodeOriginId: string;
   nodeDestinationId: string;
+}
+
+/**
+ * Closed catalog of relation types defined by DEC-018 (HU-65). `REQUIRES` is the only one that
+ * blocks the target; the other four are informative.
+ */
+export type CatalogRelationType =
+  'REQUIRES' | 'RECOMMENDS' | 'BELONGS_TO' | 'PART_OF' | 'RELATED_TO';
+
+/**
+ * A persisted typed relation of the roadmap (HU-65): any of the five catalog types, between two
+ * nodes or two units. `requires` is read from the node or unit rules, so it is never created here.
+ */
+export interface RoadmapRelation {
+  id: string;
+  sourceId: string;
+  targetId: string;
+  relationType: CatalogRelationType;
+  /** Own name of the edge; absent means the translated name of its type. */
+  label?: string | null;
+  /** Whether the student sees the edge; the teacher always does. */
+  visible: boolean;
+  /** True only for `requires`, the type that unlocks the target (HU-65 CA4). */
+  affectsUnlock: boolean;
 }
 
 /**

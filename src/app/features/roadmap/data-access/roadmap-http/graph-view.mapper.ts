@@ -1,4 +1,4 @@
-import type { NodeType } from '../roadmap/roadmap.models';
+import type { NodeType, RoadmapRelation } from '../roadmap/roadmap.models';
 import {
   CATALOG_RELATION_LABEL_KEY,
   type CatalogRelationType,
@@ -6,8 +6,8 @@ import {
   type GenericGraphEdge,
   type GenericGraphGroup,
   type GenericGraphNode,
-  type GraphEdgeLineStyle,
   type GraphVisualVariant,
+  RELATION_LINE_STYLE,
   type RoadmapGraphView,
 } from '../roadmap/generic-graph.models';
 import type {
@@ -16,6 +16,7 @@ import type {
   BackendGraphViewNode,
   BackendGraphNodeType,
   BackendRelationType,
+  BackendTypedRelationResponse,
 } from './backend-graph-view.dto';
 import { backendIconKeyToFront } from './roadmap-mapper';
 
@@ -32,15 +33,6 @@ const GRAPH_NODE_TYPE_TO_FRONT: Partial<Record<BackendGraphNodeType, NodeType>> 
 const BOUNDARY_NODE_TYPE: Partial<Record<BackendGraphNodeType, 'start' | 'end'>> = {
   START: 'start',
   END: 'end',
-};
-
-/** How each catalog relation is drawn: only `requires` blocks, so only it is a solid line. */
-const LINE_STYLE_BY_RELATION: Record<CatalogRelationType, GraphEdgeLineStyle> = {
-  REQUIRES: 'solid',
-  RECOMMENDS: 'dashed',
-  BELONGS_TO: 'dotted',
-  PART_OF: 'dotted',
-  RELATED_TO: 'dotted',
 };
 
 /**
@@ -120,7 +112,7 @@ function toGraphEdge(
     source: edge.sourceId,
     target: edge.targetId,
     label: isHidden ? `${baseLabel} (${translate('courseMap.hiddenEdge')})` : baseLabel,
-    lineStyle: relationType ? LINE_STYLE_BY_RELATION[relationType] : 'solid',
+    lineStyle: relationType ? RELATION_LINE_STYLE[relationType] : 'solid',
     directed: relationType !== 'RELATED_TO',
     variant,
     visible: edge.visible,
@@ -137,4 +129,27 @@ function mapHiddenTypes(types: readonly BackendRelationType[] | undefined): Cata
     if (catalogType && !result.includes(catalogType)) result.push(catalogType);
   }
   return result;
+}
+
+/**
+ * Reads one relation of `POST /roadmaps/{roadmapId}/relations` into the domain contract.
+ *
+ * @param dto relation as the API answered it.
+ * @returns the relation, or null for a type the front does not know: the caller turns that into
+ *   `relation.type-unknown` instead of guessing a catalog entry.
+ */
+export function backendRelationToRoadmapRelation(
+  dto: BackendTypedRelationResponse,
+): RoadmapRelation | null {
+  const relationType = catalogRelationTypeOf(dto.relationType);
+  if (!relationType) return null;
+  return {
+    id: dto.id,
+    sourceId: dto.sourceId,
+    targetId: dto.targetId,
+    relationType,
+    label: dto.label ?? null,
+    visible: dto.visible,
+    affectsUnlock: dto.affectsUnlock,
+  };
 }
