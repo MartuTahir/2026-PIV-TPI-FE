@@ -42,6 +42,7 @@ class CoursesServiceStub {
   activateCourseCohort =
     vi.fn<(id: string, aiEnabled?: boolean) => Observable<CourseCohortResponse>>();
   archiveCourseCohort = vi.fn<(id: string) => Observable<CourseCohortResponse>>();
+  getCohortById = vi.fn<(id: string) => Observable<CourseCohortDetail>>();
   updateCohortConfiguration =
     vi.fn<
       (id: string, payload: UpdateCohortConfigurationRequest) => Observable<CourseCohortDetail>
@@ -144,10 +145,10 @@ describe('CohortSettingsPageComponent', () => {
         {
           provide: CourseAlertsService,
           useValue: {
-            createRulesResource: () => ({
-              value: () => [],
-              isLoading: () => false,
-              error: () => null,
+            createRulesResource: (): unknown => ({
+              value: (): unknown[] => [],
+              isLoading: (): boolean => false,
+              error: (): null => null,
               reload: vi.fn(),
             }),
           },
@@ -492,6 +493,84 @@ describe('CohortSettingsPageComponent', () => {
     expect(facade.cohort()?.invitationCode).toBe('PIV-2026');
     expect(component.successMessage()).toContain('quedó activ');
     expect(component.isConfirmationOpen()).toBe(false);
+  });
+
+  describe('when the activation times out', () => {
+    const gatewayTimeout = (): Observable<CourseCohortResponse> =>
+      throwError(
+        () =>
+          new ApiError(
+            { type: 'about:blank', status: 503, code: 'SERVICE_UNAVAILABLE' } as ProblemDetails,
+            'service-unavailable',
+          ),
+      );
+
+    beforeEach(() => {
+      facade.setCohort({
+        ...cohort,
+        status: 'DRAFT',
+        professorRole: 'GESTOR',
+        calibrationStatus: 'APPROVED',
+      });
+      facade.setMembership({
+        courseCohortId: cohort.id,
+        role: 'GESTOR',
+        canRead: true,
+        canWrite: true,
+      });
+      activationResponse = gatewayTimeout();
+    });
+
+    it('reads the cohort again and shows the success when it did become active', () => {
+      service.getCohortById.mockReturnValueOnce(
+        of({ ...cohort, status: 'ACTIVE', invitationCode: 'PIV-2026' }),
+      );
+
+      component.openConfirmation();
+      component.activateCohort();
+
+      expect(service.activateCourseCohort).toHaveBeenCalledTimes(1);
+      expect(service.getCohortById).toHaveBeenCalledWith('cohort-1');
+      expect(facade.cohort()?.status).toBe('ACTIVE');
+      expect(facade.cohort()?.invitationCode).toBe('PIV-2026');
+      expect(component.successMessage()).toContain('quedó activ');
+      expect(component.errorMessage()).toBe('');
+      expect(component.isActivating()).toBe(false);
+    });
+
+    it('shows the error when the cohort is still a draft', () => {
+      service.getCohortById.mockReturnValueOnce(of({ ...cohort, status: 'DRAFT' }));
+
+      component.openConfirmation();
+      component.activateCohort();
+
+      expect(service.activateCourseCohort).toHaveBeenCalledTimes(1);
+      expect(facade.cohort()?.status).toBe('DRAFT');
+      expect(component.successMessage()).toBe('');
+      expect(component.errorMessage()).not.toBe('');
+    });
+
+    it('shows the error when the cohort cannot be read again either', () => {
+      service.getCohortById.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 503 })),
+      );
+
+      component.openConfirmation();
+      component.activateCohort();
+
+      expect(component.successMessage()).toBe('');
+      expect(component.errorMessage()).not.toBe('');
+    });
+
+    it('does not read the cohort again after a plain rejection', () => {
+      activationResponse = throwError(() => new HttpErrorResponse({ status: 409, error: null }));
+
+      component.openConfirmation();
+      component.activateCohort();
+
+      expect(service.getCohortById).not.toHaveBeenCalled();
+      expect(component.errorMessage()).not.toBe('');
+    });
   });
 
   it('shows a friendly calibration error returned by the backend', () => {

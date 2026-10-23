@@ -151,12 +151,15 @@ export class CoursesService {
 
   /**
    * Activates a draft Course Cohort after backend readiness validations succeed.
-   * When `aiEnabled` is omitted the cohort keeps its current AI setting.
+   * When `aiEnabled` is omitted the cohort keeps its current AI setting. The settings
+   * page explains every failure inline (and re-reads the cohort when the Gateway timed
+   * out, since the activation may have finished anyway), so no global toast.
    */
   activateCourseCohort(cohortId: string, aiEnabled?: boolean): Observable<CourseCohortResponse> {
     return this.httpService.patch<CourseCohortResponse>(
       `/course/course-cohorts/${cohortId}/activate`,
       aiEnabled === undefined ? {} : { aiEnabled },
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
     );
   }
 
