@@ -541,6 +541,20 @@ describe('toStudentRows', () => {
       expect(row.lives).toBe(2);
       expect(row.maxLives).toBe(3);
     });
+
+    it('toStudentRows_nullBalanceFromT08_doesNotFallBackToTheOlderField', () => {
+      // WHEN: T08 sent no balance, next to an older per-student value
+      const [withoutBalance, olderBackend] = toStudentRows(
+        [student({ currentLives: null, lives: 4 }), student({ studentId: 'stu-2', lives: 4 })],
+        identities(),
+        undefined,
+        config(),
+      );
+
+      // THEN: "no balance" is not mistaken for a missing field; only the latter uses the old one
+      expect(withoutBalance.lives).toBeNull();
+      expect(olderBackend.lives).toBe(4);
+    });
   });
 
   describe('livesHeartsView', () => {

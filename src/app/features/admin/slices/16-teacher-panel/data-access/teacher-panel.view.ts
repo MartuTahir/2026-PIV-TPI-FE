@@ -397,7 +397,10 @@ export function toStudentRows(
     // Never fabricate arbitrary balances or fallback curves when omitted by the backend.
     // Lives: the balance of T08 and the maximum of the cohort PAR-12 (HU24); the older per-student
     // fields only stand in when the new ones are missing.
-    const lives = asLives(student.currentLives ?? student.lives);
+    // A null balance is T08 saying it has none: only an absent field falls back to the older one.
+    const lives = asLives(
+      student.currentLives !== undefined ? student.currentLives : student.lives,
+    );
     const maxLives = configMaxLives ?? asMaxLives(student.maxLives);
     const livesSource = configMaxLives !== null ? (livesConfig?.source ?? null) : null;
 
