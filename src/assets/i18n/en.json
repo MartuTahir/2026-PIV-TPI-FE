@@ -121,7 +121,7 @@
       "ACCOUNTING_ACCOUNT_NOT_FOUND": "You don't have an account in this course yet. Check that you are enrolled: the account is created when you enroll.",
       "ACCOUNTING_ACCOUNT_PROVISIONING": "Your account is being created. You are already enrolled, so try again in a few seconds.",
       "ACCOUNTING_ACCOUNT_INACTIVE": "Your account in this course has been closed. You keep what you had, but you can't use it until you enroll again.",
-      "ACCOUNTING_ACCOUNT_BUSY": "Your account is busy with another operation and nothing was saved. Try again in {{ retryAfterSeconds }} seconds.",
+      "ACCOUNTING_ACCOUNT_BUSY": "Your account is busy with another operation and nothing was saved. Try again in a few seconds.",
       "ACCOUNTING_LIFE_PARAMETERS_UNAVAILABLE": "We couldn't load the lives settings for your course. This is usually temporary: try again in a few minutes and, if it keeps happening, tell your teacher.",
       "USERS_TERMS_VERSION_NOT_FOUND": "We couldn't find that terms version. It may have been deleted; refresh the list.",
       "USERS_TERMS_VERSION_NOT_DRAFT": "Only a draft can be scheduled, and this version has already changed state. Refresh the list to see its current state.",

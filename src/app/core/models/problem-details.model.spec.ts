@@ -442,13 +442,13 @@ describe('Accounting errors through resolveErrorMessage', () => {
     return resolveErrorMessage(i18n, problem, problemSlug(problem));
   };
 
-  it('interpolates retryAfterSeconds when the account is busy, in both languages', () => {
+  it('tells a busy account to retry in a few seconds, in both languages, whatever the params', () => {
     const code = 'ACCOUNTING_ACCOUNT_BUSY';
-    expect(resolve(spanishI18n(), code, 503, { retryAfterSeconds: 2 })).toBe(
-      'Tu cuenta está ocupada con otra operación y no se guardó ningún cambio. Probá de nuevo en 2 segundos.',
+    expect(resolve(spanishI18n(), code, 503, { retryAfterSeconds: 1 })).toBe(
+      'Tu cuenta está ocupada con otra operación y no se guardó ningún cambio. Probá de nuevo en unos segundos.',
     );
-    expect(resolve(englishI18n(), code, 503, { retryAfterSeconds: 2 })).toBe(
-      'Your account is busy with another operation and nothing was saved. Try again in 2 seconds.',
+    expect(resolve(englishI18n(), code, 503)).toBe(
+      'Your account is busy with another operation and nothing was saved. Try again in a few seconds.',
     );
   });
 
