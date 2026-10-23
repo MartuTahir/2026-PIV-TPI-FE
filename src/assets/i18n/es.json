@@ -16581,7 +16581,7 @@
       },
       "body": {
         "READY": "{{ passing }} test/s pasan exitosamente (en verde) y {{ failing }} deben ser corregidos por el alumno (en rojo).",
-        "INVALID": "Todos los tests pasan con el código original: revisá que tenga el bug o agregá un test que lo detecte.",
+        "INVALID": "Los cambios se guardaron. Todos los tests pasan con el código original: revisá que tenga el bug o agregá un test que lo detecte. El desafío todavía no habilita intentos.",
         "FAILED": "No se pudo ejecutar el código original. Revisá que compile y volvé a correr los tests.",
         "LOAD_FAILED": "Revisá tu conexión y volvé a abrir el desafío."
       },

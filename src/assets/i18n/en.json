@@ -16581,7 +16581,7 @@
       },
       "body": {
         "READY": "{{ passing }} test(s) pass (in green) and {{ failing }} must be fixed by the student (in red).",
-        "INVALID": "Every test passes with the original code: check that it has the bug or add a test that detects it.",
+        "INVALID": "Your changes were saved. Every test passes with the original code: check that it has the bug or add a test that detects it. The challenge does not allow attempts yet.",
         "FAILED": "The original code could not be run. Check that it compiles and run the tests again.",
         "LOAD_FAILED": "Check your connection and open the challenge again."
       },

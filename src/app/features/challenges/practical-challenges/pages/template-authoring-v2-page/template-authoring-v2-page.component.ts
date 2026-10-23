@@ -39,6 +39,8 @@ import {
   GenericTabItem,
   GenericTabs,
   GenericTitle,
+  GenericTooltip,
+  GenericStatusIcon,
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../../core/auth/auth.service';
@@ -127,6 +129,8 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
     GenericSpinner,
     GenericText,
     GenericTitle,
+    GenericTooltip,
+    GenericStatusIcon,
     GenericInput,
     GenericConfirmModal,
     GenericSelect,
@@ -221,9 +225,25 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                     {{ 'practicalAuthoringV2.bugFixBaseline.retryStored' | t }}
                   </generic-button>
                 }
-                <generic-text size="sm" id="bug-fix-preview-hint" class="bug-fix-preview-hint">
+                <generic-tooltip
+                  [text]="'practicalAuthoringV2.bugFixBaseline.previewHint' | t"
+                  position="bottom"
+                  data-testid="preview-help"
+                >
+                  <button
+                    genericButton
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    [iconOnly]="true"
+                    [attr.aria-label]="'practicalAuthoringV2.bugFixBaseline.previewHint' | t"
+                  >
+                    <generic-status-icon tone="info" [size]="16" />
+                  </button>
+                </generic-tooltip>
+                <span id="bug-fix-preview-hint" class="preview-hint">
                   {{ 'practicalAuthoringV2.bugFixBaseline.previewHint' | t }}
-                </generic-text>
+                </span>
               </div>
             }
             <div class="action-group action-group-status" data-testid="action-group-status">
@@ -240,6 +260,11 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
               </span>
             </div>
             <div class="action-group action-group-save" data-testid="action-group-save">
+              @if (!onRubric() && (saveHint() || autoGradingSaveReason()); as hint) {
+                <span id="save-hint" class="save-hint" data-testid="save-disabled-reason">
+                  {{ hint }}
+                </span>
+              }
               <generic-button
                 variant="ghost"
                 size="md"
@@ -248,18 +273,6 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
               >
                 {{ 'practicalAuthoringV2.cancel' | t }}
               </generic-button>
-              @if (!onRubric() && saveHint(); as hint) {
-                <span id="save-hint" class="status">{{ hint }}</span>
-              }
-              @if (autoGradingSaveReason(); as reason) {
-                <generic-text
-                  size="sm"
-                  class="save-disabled-reason"
-                  data-testid="save-disabled-reason"
-                >
-                  {{ reason }}
-                </generic-text>
-              }
               <button
                 genericButton
                 type="button"
@@ -267,7 +280,9 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                 size="md"
                 class="save-button"
                 [attr.aria-disabled]="!onRubric() && !headerCanSave() ? 'true' : null"
-                [attr.aria-describedby]="!onRubric() && saveHint() ? 'save-hint' : null"
+                [attr.aria-describedby]="
+                  !onRubric() && (saveHint() || autoGradingSaveReason()) ? 'save-hint' : null
+                "
                 [disabled]="saveNativeDisabled()"
                 (click)="saveHeader()"
               >
@@ -334,39 +349,6 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
             <generic-callout tone="danger" [title]="'practicalAuthoringV2.saveErrorTitle' | t">
               <p>{{ error }}</p>
             </generic-callout>
-          }
-          @if (bugFixTestOutcomes(); as outcomes) {
-            <generic-disclosure
-              class="bug-fix-tests"
-              data-testid="bug-fix-tests"
-              [title]="'practicalAuthoringV2.bugFixBaseline.testsTitle' | t"
-              [count]="outcomes.failing.length + outcomes.passing.length"
-            >
-              <h3>{{ 'practicalAuthoringV2.bugFixBaseline.markFailing' | t }}</h3>
-              @if (outcomes.failing.length) {
-                <ul data-testid="bug-fix-tests-failing">
-                  @for (test of outcomes.failing; track test) {
-                    <li>
-                      <code>{{ test }}</code>
-                    </li>
-                  }
-                </ul>
-              } @else {
-                <p>{{ 'practicalAuthoringV2.bugFixBaseline.testsNone' | t }}</p>
-              }
-              <h3>{{ 'practicalAuthoringV2.bugFixBaseline.markPassing' | t }}</h3>
-              @if (outcomes.passing.length) {
-                <ul data-testid="bug-fix-tests-passing">
-                  @for (test of outcomes.passing; track test) {
-                    <li>
-                      <code>{{ test }}</code>
-                    </li>
-                  }
-                </ul>
-              } @else {
-                <p>{{ 'practicalAuthoringV2.bugFixBaseline.testsNone' | t }}</p>
-              }
-            </generic-disclosure>
           }
           <generic-page-loading
             [title]="'practicalAuthoringV2.loading' | t"
@@ -575,6 +557,39 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                 />
               </section>
             </section>
+          }
+          @if (bugFixTestOutcomes(); as outcomes) {
+            <generic-disclosure
+              class="bug-fix-tests"
+              data-testid="bug-fix-tests"
+              [title]="'practicalAuthoringV2.bugFixBaseline.testsTitle' | t"
+              [count]="outcomes.failing.length + outcomes.passing.length"
+            >
+              <h3>{{ 'practicalAuthoringV2.bugFixBaseline.markFailing' | t }}</h3>
+              @if (outcomes.failing.length) {
+                <ul data-testid="bug-fix-tests-failing">
+                  @for (test of outcomes.failing; track test) {
+                    <li>
+                      <code>{{ test }}</code>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p>{{ 'practicalAuthoringV2.bugFixBaseline.testsNone' | t }}</p>
+              }
+              <h3>{{ 'practicalAuthoringV2.bugFixBaseline.markPassing' | t }}</h3>
+              @if (outcomes.passing.length) {
+                <ul data-testid="bug-fix-tests-passing">
+                  @for (test of outcomes.passing; track test) {
+                    <li>
+                      <code>{{ test }}</code>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p>{{ 'practicalAuthoringV2.bugFixBaseline.testsNone' | t }}</p>
+              }
+            </generic-disclosure>
           }
         </div>
         @if (permissions.can('configureAutoGrading')) {

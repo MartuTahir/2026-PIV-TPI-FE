@@ -812,7 +812,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
       const [kind, title, detail, timeout] = (toast.show.mock.lastCall ?? []) as unknown[];
       expect([kind, title, timeout]).toEqual(['warning', 'Ningún test detecta el bug', 6000]);
+      expect(String(detail)).toContain('Los cambios se guardaron.');
       expect(String(detail)).toContain('Todos los tests pasan con el código original');
+      expect(String(detail)).toContain('El desafío todavía no habilita intentos.');
     });
 
     it('tells nothing while the run is pending and reads it again until it ends', () => {
@@ -904,6 +906,14 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
       expect(text('[data-testid="bug-fix-tests-failing"]')).toBe('CalcTest#divides');
       expect(text('[data-testid="bug-fix-tests-passing"]')).toBe('CalcTest#adds');
+      const host = fixture.nativeElement as HTMLElement;
+      const editor = host.querySelector('.editor-layout')!;
+      const tests = host.querySelector('[data-testid="bug-fix-tests"]')!;
+      expect(editor.compareDocumentPosition(tests) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(host.querySelector('[data-testid="preview-help"] generic-status-icon')).not.toBeNull();
+      expect(host.querySelector('#bug-fix-preview-hint')?.classList.contains('preview-hint')).toBe(
+        true,
+      );
     });
 
     it('marks in the editor the tests of the open file, with a visible tag', () => {
@@ -2232,6 +2242,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
       expect(save.disabled).toBe(false);
       expect(save.getAttribute('aria-disabled')).toBe('true');
+      expect(save.getAttribute('aria-describedby')).toBe('save-hint');
+      expect(host.querySelector('.action-group-save generic-tooltip')).toBeNull();
+      expect(host.querySelector('#save-hint')?.classList.contains('sr-status')).toBe(false);
       expect(host.querySelector('[data-testid="save-disabled-reason"]')?.textContent).toContain(
         'Sumá 10 puntos',
       );
