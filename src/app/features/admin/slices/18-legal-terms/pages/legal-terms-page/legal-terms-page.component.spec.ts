@@ -1516,6 +1516,26 @@ describe('LegalTermsPageComponent', () => {
     expect(instance.scheduleError()).toBe('resolved');
   });
 
+  it('names a version without a code by its draft label, never by its id', async () => {
+    const { fixture } = await createFixture([CODELESS, ACTIVE]);
+    const instance = fixture.componentInstance as unknown as {
+      openReading: (version: AdminTermsVersion) => void;
+      rowMenuLabel: (version: AdminTermsVersion) => string;
+    };
+    instance.openReading(CODELESS);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const root = elementOf(fixture);
+    const everything = [
+      root.textContent ?? '',
+      ...Array.from(root.querySelectorAll('*')).flatMap(node =>
+        Array.from(node.attributes).map(attribute => attribute.value),
+      ),
+      instance.rowMenuLabel(CODELESS),
+    ].join('\n');
+    expect(everything).not.toContain('d9');
+  });
 
   it('bounds effectiveFrom to tomorrow-30 days when there is no ACTIVE version yet', async () => {
     const { fixture } = await createFixture([DRAFT]);

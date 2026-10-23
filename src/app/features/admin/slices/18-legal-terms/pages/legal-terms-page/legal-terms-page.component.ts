@@ -1113,6 +1113,11 @@ export class LegalTermsPageComponent {
     return this.i18n.t(fallbackKey);
   }
 
+  /** What a version is called on screen: its code, or the draft's date while it has none. */
+  protected versionDisplay(version: AdminTermsVersion): string {
+    return version.versionCode ?? this.draftLabel(version);
+  }
+
   /**
    * Name of a draft in pickers and menus: when it was created or last edited. A draft has no
    * version to show (its code is only decided when it is scheduled) and its summary is usually a
@@ -1225,8 +1230,7 @@ export class LegalTermsPageComponent {
   protected rowMenuLabel(version: AdminTermsVersion): string {
     this.i18n.lang();
     return this.i18n.t('admin.legalTerms.rowActions', {
-      version:
-        version.status === 'DRAFT' ? this.draftLabel(version) : (version.versionCode ?? version.id),
+      version: this.versionDisplay(version),
     });
   }
 
