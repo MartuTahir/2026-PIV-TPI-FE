@@ -76,6 +76,8 @@ import { buildBackpackModel } from '../accounting-backpack/backpack-model';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
+import { MascotComponent } from '../../../../core/ui/mascot/mascot.component';
+import type { MascotMood } from '../../../../core/ui/mascot/mascot.component';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
@@ -166,6 +168,7 @@ interface FilterMenu {
     ItemViewer3dComponent,
     HelpHintComponent,
     HelpHintBesideTitleDirective,
+    MascotComponent,
   ],
   templateUrl: './economy-inventory.component.html',
   styleUrl: './economy-inventory.component.css',
@@ -456,6 +459,12 @@ export class EconomyInventoryComponent {
       free: entry.free.length,
       slot: this.slotFor(entry.item.scope),
     };
+  });
+
+  /** The mascot in the picked item card is startled by a failed save and happy with a pick. */
+  protected readonly mascotMood = computed((): MascotMood => {
+    if (this.saveError()) return 'oops';
+    return this.selected() ? 'happy' : 'idle';
   });
 
   /** The chosen slot, while it is still free, with the name of its row. */

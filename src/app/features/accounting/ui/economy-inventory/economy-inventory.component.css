@@ -44,36 +44,57 @@
   grid-area: detail;
 }
 
+/* Centered at the bottom of the card (the auto top margin pushes it down when the card is
+   stretched), it runs into the card's bottom padding (20px in the kit card) so the bottom border
+   cuts the mascot below the eyes. */
+.peek {
+  display: flex;
+  justify-content: center;
+  height: calc(3rem + var(--space-2));
+  margin: auto 0 calc((var(--space-4) + var(--space-1)) * -1);
+  padding-top: var(--space-2);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.peek .mascot {
+  flex: none;
+  width: 5.5rem;
+}
+
 .suitcase-body {
   position: relative;
   z-index: 1;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-4);
+
+  /* A little less above and below than at the sides, so the suitcase fits without a page scroll. */
+  padding: var(--space-3) var(--space-4);
   background: var(--bg-surface);
   border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-card);
 }
 
-/* The backpack showcase on top, centered, with the slots in use under it. */
+/* The backpack showcase beside the slots in use: stacked, the square showcase made the suitcase
+   taller than the list and the page scrolled. */
 .pack-head {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
 
 .pack-meta {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-1);
+  min-width: 0;
 }
 
-/* The 3D showcase of the backpack, as large as the suitcase allows. */
 .pack-art {
-  width: min(100%, 20rem);
+  flex: none;
+  width: 10rem;
 }
 
 .slot-meter {
@@ -393,13 +414,10 @@
     flex-direction: column;
   }
 
-  /* ui-review: UI-004; the kit card draws its box in an inner div, pending ui-kit#179. */
+  /* ui-review: UI-004; the kit card draws its box in an inner div, pending ui-kit#179. As a column,
+     the list takes the height left in it and the mascot sits at its bottom. */
   :is(.catalog, .detail) ::ng-deep .tpi-card {
     flex: 1;
-  }
-
-  /* ui-review: UI-004; the list takes the height left in the kit card, pending ui-kit#179. */
-  .catalog ::ng-deep .tpi-card {
     display: flex;
     flex-direction: column;
   }
@@ -424,6 +442,11 @@
 
   .detail {
     position: static;
+  }
+
+  /* Only with three columns: over the list, the card is a short strip with no room for it. */
+  .peek {
+    display: none;
   }
 }
 

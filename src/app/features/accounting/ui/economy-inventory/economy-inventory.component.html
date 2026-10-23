@@ -331,6 +331,11 @@
       } @else if (saveError(); as error) {
         <p class="status error" role="alert">{{ error | t }}</p>
       }
+
+      <!-- The mascot peeks up from the bottom edge of the card, cut by it. -->
+      <div class="peek">
+        <app-mascot class="mascot" [mood]="mascotMood()" />
+      </div>
     </generic-section-card>
   </aside>
 </div>
