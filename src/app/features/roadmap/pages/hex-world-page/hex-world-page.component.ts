@@ -284,9 +284,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       sectionTitle: this.title(),
       challengeTitle: tower?.title ?? '',
       challenge: tower?.challenge ?? 'practical',
-      passed: this.towerPassed(npc.moduleId),
+      passed: this.towerDisplayState(npc.moduleId) === 'passed',
       hasRealChallenge: !!this.activityOf(npc.moduleId)?.challengeId,
-      pendingCorrection: this.countedAttempts().get(npc.moduleId)?.state === 'PENDING_CORRECTION',
+      pendingCorrection: this.towerDisplayState(npc.moduleId) === 'pending',
+      attemptState: this.countedAttempts().get(npc.moduleId)?.state,
+      attemptVerdict: this.countedAttempts().get(npc.moduleId)?.verdict,
+      attemptsLeft: this.countedAttempts().get(npc.moduleId)?.attemptsLeft,
+      countedAttemptId: this.countedAttempts().get(npc.moduleId)?.countedAttemptId,
       annexes: this.annexesOf(npc.moduleId),
       unit: {
         annexesRead: this.visitedIds().length,
@@ -1197,6 +1201,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return this.passedIds().includes(moduleId);
   }
 
+  /** One display-only interpretation shared by the tower panel and its keeper dialogue. */
+  towerDisplayState(moduleId: string): 'passed' | 'pending' | 'failed' | 'normal' {
+    if (this.towerPassed(moduleId)) return 'passed';
+    const attempt = this.countedAttempts().get(moduleId);
+    if (attempt?.state === 'PENDING_CORRECTION') return 'pending';
+    if (attempt?.state === 'COUNTED' && attempt.verdict === 'PASSED') return 'passed';
+    if (attempt?.state === 'COUNTED' && attempt.verdict === 'FAILED') return 'failed';
+    return 'normal';
+  }
+
   isVisited(attachmentId: string): boolean {
     return this.visitedIds().includes(attachmentId);
   }
@@ -1505,15 +1519,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       }
       // Real challenge: the unified service pre-checks the gate and opens the Motor attempt in
       // this same tab. Towers without a real challengeId keep the local quiz below.
-      if (activity.type === 'practical-challenge') {
-        // Returning from the attempt must read its latest state, not the pre-launch cache.
-        this.countedAttempts.update(current => {
-          const next = new Map(current);
-          next.delete(t.moduleId);
-          return next;
-        });
-        this.countedAttemptReads.delete(t.moduleId);
-      }
+      // Returning from any real challenge must read its latest state, not the pre-launch cache.
+      this.countedAttempts.update(current => {
+        const next = new Map(current);
+        next.delete(t.moduleId);
+        return next;
+      });
+      this.countedAttemptReads.delete(t.moduleId);
       this.challengeAttempts.open({
         courseId: this.aid(),
         nodeId: t.moduleId,
@@ -1562,8 +1574,26 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     void this.router.navigate(['/attempts']);
   }
 
+  /** Opens the theoretical attempt review when the Motor knows the counted attempt id. */
+  viewTheoreticalReview(tower: ModulePlaced): void {
+    const attemptId = this.countedAttempts().get(tower.moduleId)?.countedAttemptId;
+    if (!attemptId) return;
+    this.audio.playClick();
+    const pose = this.world3d.characterPose?.();
+    if (pose) saveReturnPosition(this.aid(), this.activeUnitId(), pose);
+    void this.router.navigate(['/challenges/theoretical/attempts', attemptId, 'review']);
+  }
+
+  hasCountedAttemptId(tower: ModulePlaced): boolean {
+    return !!this.countedAttempts().get(tower.moduleId)?.countedAttemptId;
+  }
+
   attemptsLeft(tower: ModulePlaced): number | null {
     return this.countedAttempts().get(tower.moduleId)?.attemptsLeft ?? null;
+  }
+
+  countedScore(tower: ModulePlaced): number | null {
+    return this.countedAttempts().get(tower.moduleId)?.countedScore ?? null;
   }
 
   countedAttemptState(tower: ModulePlaced): NodeCountedAttempt['state'] | null {
@@ -1574,7 +1604,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const activity = this.activityOf(tower.moduleId);
     if (
       !this.isStudentSession() ||
-      activity?.type !== 'practical-challenge' ||
+      (activity?.type !== 'practical-challenge' && activity?.type !== 'theoretical-challenge') ||
       !activity.challengeId ||
       this.countedAttempts().has(tower.moduleId) ||
       this.countedAttemptReads.has(tower.moduleId)
@@ -1677,12 +1707,19 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       const tower = this.layout?.modules.find(m => m.moduleId === talk.npc.moduleId);
       this.closeTalk();
       if (tower) {
-        if (this.countedAttemptState(tower) === 'PENDING_CORRECTION') {
+        if (
+          this.countedAttemptState(tower) === 'PENDING_CORRECTION' ||
+          this.activityOf(tower.moduleId)?.type !== 'practical-challenge'
+        ) {
           this.viewAttempts(tower);
         } else {
           void this.viewFeedback(tower);
         }
       }
+    } else if (id === 'review') {
+      const tower = this.layout?.modules.find(m => m.moduleId === talk.npc.moduleId);
+      this.closeTalk();
+      if (tower) this.viewTheoreticalReview(tower);
     } else {
       this.closeTalk();
     }
@@ -1691,7 +1728,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private departTo(npc: NpcSpot): void {
     const tower = this.layout?.modules.find(m => m.moduleId === npc.moduleId);
     this.closeTalk();
-    if (tower) this.openChallenge(tower, this.towerPassed(tower.moduleId));
+    if (tower) this.openChallenge(tower, this.towerDisplayState(tower.moduleId) === 'passed');
   }
 
   private closeTalk(): void {

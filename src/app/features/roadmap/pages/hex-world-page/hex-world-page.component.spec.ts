@@ -3235,6 +3235,142 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       expect(html(fixture).textContent).not.toContain('Esperando la corrección del docente');
     });
 
+    it('silently falls back to the current start button when theoretical count lookup fails', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: tower.moduleId,
+        type: 'theoretical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt').mockReturnValue(
+        throwError(() => new Error('offline')),
+      );
+
+      comp.nearTower.set(tower);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      expect(comp.towerDisplayState(tower.moduleId)).toBe('normal');
+      expect(html(fixture).textContent).toContain('Desafío ⚔️');
+      expect(html(fixture).textContent).not.toContain('Desaprobado');
+    });
+
+    it('shows and opens a theoretical Motor-passed review without marking the Roadmap node complete', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: tower.moduleId,
+        type: 'theoretical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt').mockReturnValue(
+        of({
+          state: 'COUNTED',
+          countedAttemptId: 'attempt-1',
+          countedScore: 92,
+          verdict: 'PASSED',
+          attemptsLeft: 2,
+        }),
+      );
+      const open = vi.spyOn(TestBed.inject(ChallengeAttemptService), 'open');
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      comp.nearTower.set(tower);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      expect(comp.towerPassed(tower.moduleId)).toBe(false);
+      expect(comp.towerDisplayState(tower.moduleId)).toBe('passed');
+      expect(html(fixture).textContent).toContain('Torre superada');
+      const review = [...html(fixture).querySelectorAll('generic-button')].find(button =>
+        button.textContent?.includes('Ver revisión'),
+      );
+      expect(review).toBeDefined();
+      comp.viewTheoreticalReview(tower);
+      expect(navigate).toHaveBeenCalledWith([
+        '/challenges/theoretical/attempts',
+        'attempt-1',
+        'review',
+      ]);
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it('disables retry when a theoretical counted failure has no attempts left', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: tower.moduleId,
+        type: 'theoretical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt').mockReturnValue(
+        of({
+          state: 'COUNTED',
+          countedAttemptId: 'attempt-1',
+          countedScore: 48,
+          verdict: 'FAILED',
+          attemptsLeft: 0,
+        }),
+      );
+      const open = vi.spyOn(TestBed.inject(ChallengeAttemptService), 'open');
+
+      comp.nearTower.set(tower);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      expect(html(fixture).textContent).toContain('Desaprobado · nota 48');
+      expect(html(fixture).textContent).toContain('Sin intentos disponibles');
+      const disabled = [...html(fixture).querySelectorAll('generic-button')].find(button =>
+        button.textContent?.includes('Desafío ⚔️'),
+      );
+      expect(disabled?.querySelector('button')?.disabled).toBe(true);
+      disabled?.querySelector('button')?.click();
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it('retries a theoretical counted failure while attempts remain', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: tower.moduleId,
+        type: 'theoretical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt').mockReturnValue(
+        of({
+          state: 'COUNTED',
+          countedAttemptId: 'attempt-1',
+          countedScore: 48,
+          verdict: 'FAILED',
+          attemptsLeft: 2,
+        }),
+      );
+      vi.spyOn(comp, 'canChallenge').mockReturnValue(true);
+      const open = vi
+        .spyOn(TestBed.inject(ChallengeAttemptService), 'open')
+        .mockImplementation(() => undefined);
+
+      comp.nearTower.set(tower);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      const retry = [...html(fixture).querySelectorAll('generic-button')].find(button =>
+        button.textContent?.includes('Repetir'),
+      );
+      expect(retry?.querySelector('button')?.disabled).toBe(false);
+      retry?.querySelector('button')?.click();
+      expect(open).toHaveBeenCalled();
+    });
+
     it('navigates to all attempts without opening a challenge attempt', async () => {
       const fixture = await mountWorldForFeedback();
       const comp = fixture.componentInstance;

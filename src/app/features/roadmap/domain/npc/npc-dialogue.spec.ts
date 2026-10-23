@@ -159,6 +159,35 @@ describe('challengeTalk', () => {
     expect(last.text).toContain('esperando la corrección del docente');
     expect(last.options.map(option => option.id)).toEqual(['attempts', 'bye']);
   });
+
+  it('reports a failed challenge and never offers to go when no attempts remain', () => {
+    const last = challengeTalk(
+      i18n,
+      ctx({
+        hasRealChallenge: true,
+        attemptState: 'COUNTED',
+        attemptVerdict: 'FAILED',
+        attemptsLeft: 0,
+      }),
+    ).at(-1)!;
+    expect(last.text).toContain('ya no te quedan intentos');
+    expect(last.options.map(option => option.id)).toEqual(['attempts', 'bye']);
+  });
+
+  it('offers a theoretical review and attempts for a Motor-passed challenge', () => {
+    const last = challengeTalk(
+      i18n,
+      ctx({
+        hasRealChallenge: true,
+        passed: true,
+        attemptState: 'COUNTED',
+        attemptVerdict: 'PASSED',
+        attemptsLeft: 2,
+        countedAttemptId: 'attempt-1',
+      }),
+    ).at(-1)!;
+    expect(last.options.map(option => option.id)).toEqual(['review', 'attempts', 'go', 'bye']);
+  });
 });
 
 describe('librarianTalk', () => {
