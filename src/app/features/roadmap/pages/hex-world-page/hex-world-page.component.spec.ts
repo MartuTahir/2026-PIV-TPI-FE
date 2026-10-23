@@ -3024,6 +3024,51 @@ describe('HexWorldPageComponent — unit lookup failures (audit ERR-303, ERR-304
     expect(comp.missing()).toBe(false);
   });
 
+  it.each([408, 425, 429, 502])(
+    'treats a temporary %i as a failed lookup, not as a missing world or another unit',
+    async status => {
+      const { comp, root } = await open(COURSE_SEED_ID, 'u1', port => {
+        vi.spyOn(port, 'getRoadmap').mockReturnValue(
+          throwError(() => Object.assign(new Error('later'), { status })),
+        );
+      });
+
+      expect(comp.lookupFailed()).toBe(true);
+      expect(comp.missing()).toBe(false);
+      expect(root.textContent).not.toContain('Mundo no encontrado');
+    },
+  );
+
+  it("keeps «missing» for an explicit 403 (the unit is not the student's)", async () => {
+    const { comp } = await open(COURSE_SEED_ID, 'u1', port => {
+      vi.spyOn(port, 'getRoadmap').mockReturnValue(
+        throwError(() => Object.assign(new Error('forbidden'), { status: 403 })),
+      );
+    });
+
+    expect(comp.lookupFailed()).toBe(false);
+    expect(comp.missing()).toBe(true);
+  });
+
+  it('recovers through the retry control of the failed lookup state, and back-to-courses stays', async () => {
+    const { comp, root } = await open(COURSE_SEED_ID, 'u1', port => {
+      vi.spyOn(port, 'getRoadmap').mockReturnValue(
+        throwError(() => Object.assign(new Error('offline'), { status: 0 })),
+      );
+    });
+    const reload = vi.spyOn(comp, 'reload').mockImplementation(() => undefined);
+    const retry = Array.from(root.querySelectorAll<HTMLElement>('app-error-state button')).find(
+      button => button.textContent?.includes('Reintentar'),
+    );
+
+    expect(retry).toBeDefined();
+    retry?.click();
+
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(root.querySelector('app-error-state a')?.textContent).toContain('Volver a Mis cursos');
+    expect(root.querySelector('[role="alert"]')).not.toBeNull();
+  });
+
   it('keeps «not found» for a 404, which really means the course has no such roadmap', async () => {
     const { comp } = await open(COURSE_SEED_ID, 'u1', port => {
       vi.spyOn(port, 'getRoadmap').mockReturnValue(
