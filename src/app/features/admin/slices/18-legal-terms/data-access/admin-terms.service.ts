@@ -26,7 +26,8 @@ function toWireBody(body: AdminTermsVersionRequest): Record<string, unknown> {
     sections: body.sections,
     change_summary: body.changeSummary,
   };
-  if (body.versionCode !== undefined) {
+  // A draft has no code until it is scheduled: the backend wants the field absent, not `""`.
+  if (body.versionCode?.trim()) {
     wire['version_code'] = body.versionCode;
   }
   return wire;
