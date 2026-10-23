@@ -9,7 +9,10 @@ import {
   ERROR_MESSAGES,
   ErrorTypeSlug,
   ProblemDetails,
+  errorCodeMessageKey,
   errorMessageKey,
+  errorStatusMessageKey,
+  resolveErrorMessage,
   problemSlug,
   problemTypeSlug,
   toProblemDetails,
@@ -208,5 +211,169 @@ describe('translated agreed messages', () => {
   it('uses the translated message the caller passes over the Spanish one', () => {
     const p = problem('access-denied');
     expect(new ApiError(p, 'access-denied', 'Translated').message).toBe('Translated');
+  });
+});
+
+describe('resolveErrorMessage', () => {
+  const dictionary = {
+    'errors.unexpected': 'Unexpected',
+    'errors.byCode.NOTIFICATIONS_CHAT_RATE_LIMITED': 'Wait {{ retryAfterSeconds }} seconds',
+    'errors.byCode.NOTIFICATIONS_CHAT_NOT_A_MEMBER': 'You are not a member of this chat',
+    'errors.byType.access-denied': 'No permission',
+    'errors.byStatus.403': 'Forbidden text',
+    'errors.byStatus.5xx': 'Server text',
+  };
+  const i18n = new FakeI18nPort(dictionary);
+
+  function contract(
+    code: string,
+    status: number,
+    params: Record<string, unknown> = {},
+  ): ProblemDetails {
+    const body = toProblemDetails({
+      status,
+      code,
+      params,
+      detail: 'The caller is not a member of the channel.',
+    });
+    if (!body) throw new Error('not a problem body');
+    return body;
+  }
+
+  it('builds the keys the dictionaries use', () => {
+    expect(errorCodeMessageKey('A_B')).toBe('errors.byCode.A_B');
+    expect(errorStatusMessageKey(404)).toBe('errors.byStatus.404');
+    expect(errorStatusMessageKey(503)).toBe('errors.byStatus.5xx');
+  });
+
+  it('uses the text of the code and never the backend detail', () => {
+    const p = contract('NOTIFICATIONS_CHAT_NOT_A_MEMBER', 403);
+    expect(resolveErrorMessage(i18n, p, problemSlug(p))).toBe('You are not a member of this chat');
+  });
+
+  it('interpolates the params of the contract', () => {
+    const p = contract('NOTIFICATIONS_CHAT_RATE_LIMITED', 429, { retryAfterSeconds: 7 });
+    expect(resolveErrorMessage(i18n, p, problemSlug(p))).toBe('Wait 7 seconds');
+  });
+
+  it('falls back to the agreed text of the slug', () => {
+    const p = contract('FORBIDDEN', 403);
+    expect(resolveErrorMessage(i18n, p, problemSlug(p))).toBe('No permission');
+  });
+
+  it('falls back to the text of the status for a code without text', () => {
+    const p = contract('SOME_NEW_CODE', 403);
+    expect(resolveErrorMessage(i18n, p, problemSlug(p))).toBe('Forbidden text');
+    const unavailable = contract('SOME_NEW_CODE', 502);
+    expect(resolveErrorMessage(i18n, unavailable, problemSlug(unavailable))).toBe('Server text');
+  });
+
+  it('ends in the unexpected-error text when not even the status has one', () => {
+    const p = contract('SOME_NEW_CODE', 409);
+    expect(resolveErrorMessage(i18n, p, problemSlug(p))).toBe('Unexpected');
+  });
+
+  it('keeps the detail of field validation, which names the field', () => {
+    const p = contract('VALIDATION_ERROR', 400);
+    expect(resolveErrorMessage(i18n, p, problemSlug(p))).toBeUndefined();
+    expect(new ApiError(p, problemSlug(p), undefined).message).toBe(p.detail);
+  });
+
+  it('leaves a legacy body without a code as it was', () => {
+    const p = problem('some-unknown-type', 'Legacy detail');
+    expect(resolveErrorMessage(i18n, p, problemTypeSlug(p))).toBeUndefined();
+  });
+
+  it('gives nothing without the i18n layer', () => {
+    const p = contract('NOTIFICATIONS_CHAT_NOT_A_MEMBER', 403);
+    expect(resolveErrorMessage(null, p, problemSlug(p))).toBeUndefined();
+  });
+});
+
+const COMMUNITY_CODES = [
+  'COMMUNITY_READ_ONLY',
+  'COMMUNITY_SELF_VOTE',
+  'COMMUNITY_ATTACHMENT_TOO_LARGE',
+  'COMMUNITY_ATTACHMENT_TYPE_NOT_ALLOWED',
+  'COMMUNITY_CHALLENGE_NOT_FOUND',
+  'COMMUNITY_CHALLENGE_NOT_PUBLISHED',
+  'COMMUNITY_RESOLUTION_NOT_ALLOWED_YET',
+];
+
+const SANDBOX_CODES = [
+  'SANDBOX_UNSUPPORTED_LANGUAGE',
+  'SANDBOX_MISSING_IDEMPOTENCY_KEY',
+  'SANDBOX_IDEMPOTENCY_CONFLICT',
+  'SANDBOX_QUEUE_FULL',
+  'SANDBOX_STUDENT_LIMIT_EXCEEDED',
+  'SANDBOX_EXECUTION_NOT_FOUND',
+  'SANDBOX_DRY_RUN_NOT_FOUND',
+  'SANDBOX_EXECUTION_NOT_REGRADABLE',
+  'SANDBOX_TOKEN_EXPIRED',
+  'SANDBOX_INVALID_TOKEN',
+  'SANDBOX_TOKEN_ALREADY_USED',
+  'SANDBOX_UNKNOWN_KEY_ID',
+  'SANDBOX_GRADING_JOB_NOT_FOUND',
+  'SANDBOX_JOB_ALREADY_CLAIMED',
+  'SANDBOX_JOB_NOT_SERVABLE',
+  'SANDBOX_STALE_CLAIM',
+  'SANDBOX_MANIFEST_UNAVAILABLE',
+  'SANDBOX_STORED_CONFIG_UNREADABLE',
+  'SANDBOX_RESULT_LENGTH_REQUIRED',
+  'SANDBOX_RESULT_TOO_LARGE',
+  'SANDBOX_RESULT_BODY_INCOMPLETE',
+  'SANDBOX_RESULT_INVALID',
+  'SANDBOX_RESULT_JOB_MISMATCH',
+  'SANDBOX_PROFILE_NOT_FOUND',
+  'SANDBOX_PROFILE_ALREADY_EXISTS',
+  'SANDBOX_PROFILE_INVALID',
+  'SANDBOX_PROFILE_IN_USE',
+  'SANDBOX_INVALID_GRADING_CONFIG',
+  'SANDBOX_PIPELINE_TARGET_NOT_FOUND',
+  'SANDBOX_PIPELINE_TARGET_NAME_TAKEN',
+  'SANDBOX_PIPELINE_TARGET_DEFAULT_PROTECTED',
+  'SANDBOX_PIPELINE_TARGET_IN_USE',
+  'SANDBOX_PIPELINE_TARGET_CONFLICT',
+  'SANDBOX_PIPELINE_TARGET_INVALID',
+  'SANDBOX_PIPELINE_TARGET_KIND_UNSUPPORTED',
+  'SANDBOX_TARGET_ASSIGNMENT_LOCKED',
+  'SANDBOX_TARGET_NOT_ASSIGNABLE',
+  'SANDBOX_PIPELINE_TARGET_UNAVAILABLE',
+  'SANDBOX_DRY_RUN_RATE_LIMITED',
+  'SANDBOX_DRY_RUN_IN_PROGRESS',
+];
+
+describe('error code dictionary', () => {
+  const codes = (dict: unknown): Record<string, string> =>
+    (dict as { errors: { byCode: Record<string, string> } }).errors.byCode;
+  const params = (text: string): string[] => [...text.matchAll(/{{\s*(\w+)\s*}}/g)].map(m => m[1]);
+
+  it('uses upper snake case keys, as the backend sends the code', () => {
+    for (const code of Object.keys(codes(es))) expect(code).toMatch(/^[A-Z][A-Z0-9_]+$/);
+  });
+
+  it('interpolates the same params in Spanish and English', () => {
+    for (const [code, text] of Object.entries(codes(es))) {
+      expect(params(codes(en)[code]).sort(), code).toEqual(params(text).sort());
+    }
+  });
+
+  it('has a text for every business code the community service emits', () => {
+    expect(Object.keys(codes(es))).toEqual(expect.arrayContaining(COMMUNITY_CODES));
+    expect(Object.keys(codes(en))).toEqual(expect.arrayContaining(COMMUNITY_CODES));
+  });
+
+  it('has a text for the codes of the chat the user can hit when opening it', () => {
+    expect(Object.keys(codes(es))).toEqual(
+      expect.arrayContaining([
+        'NOTIFICATIONS_CHAT_NOT_A_MEMBER',
+        'NOTIFICATIONS_CHAT_CHANNEL_ACCESS_DENIED',
+      ]),
+    );
+  });
+
+  it('has a text for every code the sandbox service emits', () => {
+    expect(Object.keys(codes(es))).toEqual(expect.arrayContaining(SANDBOX_CODES));
+    expect(Object.keys(codes(en))).toEqual(expect.arrayContaining(SANDBOX_CODES));
   });
 });

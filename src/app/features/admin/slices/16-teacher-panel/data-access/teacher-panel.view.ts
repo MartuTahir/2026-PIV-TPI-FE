@@ -164,9 +164,9 @@ export interface StudentRowView {
   studentId: string;
   /** Name of the account, or a notice that the account is unknown. */
   name: string;
-  /** Email of the account; for an unknown account, the id, so the student can still be found. */
+  /** Email of the account; empty when it is unknown or private. The student id is never shown. */
   email: string;
-  /** False when the users directory does not know the account: the id is then all there is. */
+  /** False when the users directory does not know the account. */
   hasAccount: boolean;
   legajo: string;
   /** Risk in words only, e.g. "Riesgo alto"; the semaphore emoji is never part of it. */
@@ -204,7 +204,8 @@ export interface StudentRowView {
 /**
  * Rows of the student table, in the order given. The panel carries ids and no names, so each row
  * takes its name, email and legajo from the users directory; a student the directory does not know
- * keeps its id where the email goes, so the teacher can still tell who it is.
+ * reads as a student without account data, with no email and no legajo. Its id is an internal code
+ * that tells a teacher nothing, so it is never shown.
  *
  * @param students students as the panel lists them
  * @param identities users directory indexed by account id; empty when it could not be read
@@ -346,7 +347,7 @@ export function toStudentRows(
     return {
       studentId: student.studentId,
       name: name === '' ? UNKNOWN_STUDENT_NAME : name,
-      email: identity?.email ?? student.studentId,
+      email: identity?.email ?? '',
       hasAccount: identity !== undefined,
       legajo: identity?.legajo ?? NO_LEGAJO_LABEL,
       riskWords: riskWords(student.riskLevel),
@@ -494,7 +495,7 @@ export function toTableRows(rows: readonly StudentRowView[]): GenericTableRow[] 
     return {
       id: row.studentId,
       legajo: row.legajo,
-      student: `${row.name} · ${row.email}`,
+      student: row.email ? `${row.name} · ${row.email}` : row.name,
       challenges: `${row.passed}/${row.attempts} · ${row.passedText} · ${row.failedText}`,
       status: row.riskWords,
       gamification: gamificationSegments.length > 0 ? gamificationSegments.join(' · ') : '—',
