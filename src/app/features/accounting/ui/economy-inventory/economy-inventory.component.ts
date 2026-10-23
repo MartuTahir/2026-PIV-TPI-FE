@@ -14,6 +14,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { CdkDrag, CdkDragDrop, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
+import { CdkConnectedOverlay } from '@angular/cdk/overlay';
+import type { ConnectedOverlayPositionChange, ConnectedPosition } from '@angular/cdk/overlay';
 
 import {
   GenericBadge,
@@ -67,6 +69,7 @@ import {
   sortInventory,
 } from '../../data-access/inventory-filters';
 import type { InventoryFilters, InventorySort } from '../../data-access/inventory-filters';
+import { tileScope } from '../../data-access/item-art';
 import { AccountingBackpackComponent } from '../accounting-backpack/accounting-backpack.component';
 import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-item-slot.component';
 import { ItemViewer3dComponent } from '../item-viewer-3d/item-viewer-3d.component';
@@ -148,6 +151,7 @@ interface FilterMenu {
   imports: [
     AnnouncePaginationDirective,
     TPipe,
+    CdkConnectedOverlay,
     CdkDrag,
     CdkDropList,
     CdkDropListGroup,
@@ -216,6 +220,31 @@ export class EconomyInventoryComponent {
   protected readonly target = linkedSignal<string, BagSlot | null>({
     source: this.courseId,
     computation: () => null,
+  });
+
+  /** Tile the picked item was tapped on; the popup opens under it and focus returns to it. */
+  protected readonly popupAnchor = signal<HTMLElement | null>(null);
+
+  /** Origin the closed popup keeps, since the overlay always needs one. */
+  protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** Under the tile, centred; near an edge it lines up with the tile instead, and with no room
+   * below it opens above. The first one that fits wins. */
+  protected readonly popupPositions: ConnectedPosition[] = (['bottom', 'top'] as const).flatMap(
+    side =>
+      (['center', 'start', 'end'] as const).map((x): ConnectedPosition => ({
+        originX: x,
+        originY: side,
+        overlayX: x,
+        overlayY: side === 'bottom' ? 'top' : 'bottom',
+        offsetY: side === 'bottom' ? 12 : -12,
+      })),
+  );
+
+  /** Where the popup opened, so its arrow points at the tile. */
+  protected readonly popupPlacement = signal<{ above: boolean; align: string }>({
+    above: false,
+    align: 'center',
   });
 
   /** Last unit equipped or removed, by any means; the 3D backpack takes it in or gives it back. */
@@ -346,6 +375,58 @@ export class EconomyInventoryComponent {
     return sortInventory(filterInventory(this.available(), this.filters(), fits), this.sort());
   });
 
+  /**
+   * True when a slot is chosen and an item of `scope` cannot go in its row, so the list fades it
+   * and the ones that can stand out.
+   */
+  protected isOffTarget(scope: ItemScope): boolean {
+    const target = this.targetInfo();
+    return target !== null && !canEquipIn(scope, target.row);
+  }
+
+  /** The popup shows while an item tapped on a tile is still picked. */
+  protected readonly popupOpen = computed(
+    () => this.popupAnchor() !== null && this.selected() !== null,
+  );
+
+  /** Closes the popup and lets go of the picked item. */
+  protected closePopup(): void {
+    this.popupAnchor.set(null);
+    this.picked.set(null);
+  }
+
+  /** A click elsewhere on the page closes it; clicks on this screen are tiles and slots, which
+   * pick another item or take the picked one, so they handle the popup themselves. */
+  protected closePopupOutside(event: MouseEvent): void {
+    const target = event.target;
+    if (target instanceof Node && this.host.nativeElement.contains(target)) return;
+    this.closePopup();
+  }
+
+  protected onPopupPosition({ connectionPair }: ConnectedOverlayPositionChange): void {
+    this.popupPlacement.set({
+      above: connectionPair.overlayY === 'bottom',
+      align: connectionPair.overlayX,
+    });
+  }
+
+  protected onPopupKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Escape') return;
+    const anchor = this.popupAnchor();
+    this.closePopup();
+    anchor?.querySelector<HTMLElement>('button, [tabindex]')?.focus();
+  }
+
+  /** True when an item of `scope` glows in its scope colour: always, unless the chosen slot rules it out. */
+  protected glows(scope: ItemScope): boolean {
+    return !this.isOffTarget(scope);
+  }
+
+  /** Kit scope of an item, which names the colour of its glow. */
+  protected glowScope(scope: ItemScope): string {
+    return tileScope(scope);
+  }
+
   /** The page shown: the one asked for, pulled back when the list shrinks below it. */
   protected readonly page = computed(() => {
     const lastPage = Math.max(0, Math.ceil(this.shown().length / this.pageSize()) - 1);
@@ -461,7 +542,7 @@ export class EconomyInventoryComponent {
     };
   });
 
-  /** The mascot in the picked item card is startled by a failed save and happy with a pick. */
+  /** The mascot in the item popup is happy with the pick and startled by a failed save. */
   protected readonly mascotMood = computed((): MascotMood => {
     if (this.saveError()) return 'oops';
     return this.selected() ? 'happy' : 'idle';
@@ -552,16 +633,17 @@ export class EconomyInventoryComponent {
     return false;
   }
 
-  protected pickFromPool(item: AccountingItem): void {
-    this.picked.set(
-      this.isPicked({ from: 'pool', itemId: item.id }) ? null : { from: 'pool', itemId: item.id },
-    );
+  /** Tapping an item picks it and opens its popup; tapping it again lets it go. */
+  protected pickFromPool(item: AccountingItem, tile: HTMLElement): void {
+    const again = this.isPicked({ from: 'pool', itemId: item.id });
+    this.picked.set(again ? null : { from: 'pool', itemId: item.id });
+    this.popupAnchor.set(again ? null : tile);
   }
 
-  protected pickFromSlot(instanceId: string): void {
-    this.picked.set(
-      this.isPicked({ from: 'slot', instanceId }) ? null : { from: 'slot', instanceId },
-    );
+  protected pickFromSlot(instanceId: string, tile: HTMLElement): void {
+    const again = this.isPicked({ from: 'slot', instanceId });
+    this.picked.set(again ? null : { from: 'slot', instanceId });
+    this.popupAnchor.set(again ? null : tile);
   }
 
   /** "Equipar": one free unit of the picked item goes to the first free slot it fits. */
@@ -592,6 +674,8 @@ export class EconomyInventoryComponent {
   protected remove(instanceId: string): void {
     if (!slotOf(this.layout(), instanceId)) return;
     if (this.isPicked({ from: 'slot', instanceId })) this.picked.set(null);
+    // The tile the popup hangs from moves, so the popup closes with the change.
+    this.popupAnchor.set(null);
     this.stashMove.set({ direction: 'out' });
     this.commit(removeUnit(this.layout(), instanceId));
   }
@@ -766,6 +850,7 @@ export class EconomyInventoryComponent {
     if (!entry || !unit) return;
     const next = placeUnit(this.layout(), unit, entry.item.scope, slot);
     if (!next) return;
+    this.popupAnchor.set(null);
     if (entry.free.length === 1 && this.isPicked({ from: 'pool', itemId })) {
       this.picked.set({ from: 'slot', instanceId: unit });
     }

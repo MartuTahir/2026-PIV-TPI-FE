@@ -89,6 +89,20 @@ describe('inventory filters', () => {
     expect(names(all)).toEqual(['Escudo', 'Vida extra', 'Boost de XP', 'Misterio']);
   });
 
+  it('orders by challenge type: practical, theoretical, then accessories and general together', () => {
+    const accessory = entry('Accesorio', { scope: 'NO_EXAMS' });
+    const unknown = entry('Antiguo', { scope: 'OTHER' });
+
+    expect(names(sortInventory([...all, accessory, unknown], 'scope'))).toEqual([
+      'Escudo',
+      'Vida extra',
+      'Accesorio',
+      'Boost de XP',
+      'Misterio',
+      'Antiguo',
+    ]);
+  });
+
   it('counts the free units of each value', () => {
     const byKind = countFreeBy(all, kindOf);
 
