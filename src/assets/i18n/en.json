@@ -2655,6 +2655,10 @@
     "breadcrumbHome": "Home",
     "skipToContent": "Skip to content",
     "account": {
+      "arcade": "Arcade",
+      "theme": "Theme",
+      "dark": "Dark",
+      "light": "Light",
       "themeLightShort": "Light theme",
       "themeDarkShort": "Dark theme",
       "open": "Account menu for {{ name }}",
@@ -2665,8 +2669,6 @@
       "legajo": "File {{ number }}",
       "experience": "Experience",
       "sober": "Sober",
-      "colorblind": "Color blind mode",
-      "dyslexia": "Dyslexia mode",
       "customizePalette": "Customize palette in My Profile →",
       "themeToLight": "Switch to light theme",
       "themeToDark": "Switch to dark theme",
@@ -2682,8 +2684,8 @@
       "ADMIN": "Administrator"
     },
     "languages": {
-      "es": "SPANISH",
-      "en": "ENGLISH"
+      "es": "Spanish",
+      "en": "English"
     }
   },
   "auth": {
@@ -3148,6 +3150,14 @@
       }
     },
     "linkedProviders": {
+      "title": "Linked providers",
+      "empty": "Nothing linked yet.",
+      "link": "Link",
+      "fallbackProvider": "the provider",
+      "unavailable": "{{ provider }} is not available right now.",
+      "alreadyLinked": "You already have a {{ provider }} account linked to this account.",
+      "accountTaken": "This {{ provider }} is already used by another account.",
+      "genericError": "We couldn't complete the action. Try again.",
       "unlinkTitle": "Unlink provider",
       "unlinkText": "Are you sure you want to unlink {{ provider }}?",
       "unlink": "Unlink"
@@ -3325,7 +3335,6 @@
         "failed": "We could not upload the banner. Try again.",
         "removeFailed": "We could not remove the banner. Try again."
       },
-      "hint": "JPG, PNG or WebP · up to 5 MB. You can adjust the framing afterwards.",
       "removeConfirmTitle": "Remove your banner?",
       "removeConfirmText": "Your profile cover image will be deleted. You can upload another one whenever you want."
     },
@@ -3407,6 +3416,7 @@
       "edit": "Edit details",
       "country": "Country",
       "countryPlaceholder": "Choose a country",
+      "cityPlaceholder": "Choose a city",
       "city": "City",
       "timeZone": "Time zone",
       "timeZonePlaceholder": "Choose a time zone",
@@ -3462,7 +3472,7 @@
       },
       "notSet": "Not specified",
       "opensInNewTab": "(opens in a new tab)",
-      "emailVisible": "Show my email to course members",
+      "emailVisible": "Show my email",
       "emailVisibleToCourse": "Email visible to the course",
       "yes": "Yes",
       "no": "No",
@@ -3621,10 +3631,6 @@
       "dyslexia": {
         "title": "Dyslexia mode",
         "step1": "Switches every text to the OpenDyslexic font, designed for reading with dyslexia. It downloads only when you turn it on."
-      },
-      "notifications": {
-        "title": "Access request notifications",
-        "step1": "Choose which request updates you want to receive."
       },
       "signOut": {
         "title": "Sign out",
@@ -7771,7 +7777,9 @@
         "export": {
           "label": "Export",
           "exporting": "Exporting…",
-          "groupLabel": "Export the filtered audit, up to {{ max }} records"
+          "groupLabel": "Export the filtered audit; JSON and CSV up to {{ max }} records",
+          "pdfFailed": "The audit PDF could not be generated. Try again in a few minutes.",
+          "pdfTimeout": "The PDF is taking longer than expected. Try again in a few minutes."
         },
         "table": {
           "caption": "Administrative audit history",
@@ -7834,7 +7842,7 @@
             "custom": "Custom…"
           },
           "clear": "Clear filters",
-          "apply": "Apply",
+          "refresh": "Refresh",
           "customRange": "Custom range:",
           "from": "From:",
           "to": "To:",
@@ -9502,7 +9510,7 @@
     "invitedMessage": "We sent the invitation to {{ email }}. You can follow its status under Invitations.",
     "importedTitle": "Roster imported",
     "duplicateEntry": "That email is already in the cohort roster.",
-    "addFailed": "The email could not be added to the roster.",
+    "addFailed": "We couldn't add this person. Check the email and try again.",
     "intro": {
       "newTemplate": "The new template only needs the column",
       "legacyTemplate": "; the backend also accepts the previous four-column sheet (",
@@ -9519,7 +9527,7 @@
       "invalid": "Enter a valid email."
     },
     "processed": "{{ processed }} rows were processed ({{ added }} added).",
-    "importFailed": "The roster could not be submitted."
+    "importFailed": "Something went wrong while reading the CSV file. Check that the file isn't damaged and try again."
   },
   "accounting": {
     "nav": {
@@ -11629,6 +11637,7 @@
       "adding": "Adding...",
       "add": "Add student",
       "csvErrorTitle": "Couldn't process the file",
+      "csvFailed": "Something went wrong while processing the student file. Check the required columns and upload it again.",
       "csvSuccessTitle": "File processed",
       "dropTitle": "Drag the CSV file here",
       "dropHint": "or click to pick it. Only .csv files are accepted.",
@@ -11652,11 +11661,8 @@
       "processed": "{{ processed }} rows were processed and {{ added }} students were added."
     },
     "rosterErrors": {
-      "forbidden": "You don't have permission to change this course's roster.",
-      "rejected": "The backend rejected the submission. Check the data and try again.",
-      "unavailable": "The roster service is unavailable. Try again in a few minutes.",
-      "addStudent": "Couldn't add the student.",
-      "processCsv": "Couldn't process the CSV file."
+      "addStudent": "We couldn't add this person. Check the email and try again.",
+      "processCsv": "We couldn't import the CSV file. Check that its columns and data follow the required format."
     },
     "enrollments": {
       "aria": "Course enrollments",

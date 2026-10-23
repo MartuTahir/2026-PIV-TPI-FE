@@ -2655,6 +2655,10 @@
     "breadcrumbHome": "Inicio",
     "skipToContent": "Saltar al contenido",
     "account": {
+      "arcade": "Arcade",
+      "theme": "Tema",
+      "dark": "Oscuro",
+      "light": "Claro",
       "themeLightShort": "Tema claro",
       "themeDarkShort": "Tema oscuro",
       "open": "Menú de cuenta de {{ name }}",
@@ -2665,8 +2669,6 @@
       "legajo": "Leg. {{ number }}",
       "experience": "Experiencia",
       "sober": "Sobrio",
-      "colorblind": "Modo daltonismo",
-      "dyslexia": "Modo dislexia",
       "customizePalette": "Personalizar paleta en Mi Perfil →",
       "themeToLight": "Cambiar a tema claro",
       "themeToDark": "Cambiar a tema oscuro",
@@ -2682,8 +2684,8 @@
       "ADMIN": "Administrador"
     },
     "languages": {
-      "es": "ESPAÑOL",
-      "en": "INGLÉS"
+      "es": "Español",
+      "en": "Inglés"
     }
   },
   "auth": {
@@ -3148,6 +3150,14 @@
       }
     },
     "linkedProviders": {
+      "title": "Proveedores vinculados",
+      "empty": "No hay nada vinculado.",
+      "link": "Vincular",
+      "fallbackProvider": "el proveedor",
+      "unavailable": "{{ provider }} no está disponible ahora.",
+      "alreadyLinked": "Ya tenés una cuenta de {{ provider }} vinculada a esta cuenta.",
+      "accountTaken": "Este {{ provider }} ya está usado por otra cuenta.",
+      "genericError": "No pudimos completar la acción. Probá de nuevo.",
       "unlinkTitle": "Desvincular proveedor",
       "unlinkText": "¿Estás seguro de que querés desvincular {{ provider }}?",
       "unlink": "Desvincular"
@@ -3325,7 +3335,6 @@
         "failed": "No pudimos subir el banner. Probá de nuevo.",
         "removeFailed": "No pudimos quitar el banner. Probá de nuevo."
       },
-      "hint": "JPG, PNG o WebP · hasta 5 MB. Después podés ajustar el encuadre.",
       "removeConfirmTitle": "¿Quitar tu banner?",
       "removeConfirmText": "Se va a borrar la imagen de portada de tu perfil. Podés subir otra cuando quieras."
     },
@@ -3407,6 +3416,7 @@
       "edit": "Editar datos",
       "country": "País",
       "countryPlaceholder": "Elegí un país",
+      "cityPlaceholder": "Elegí una ciudad",
       "city": "Ciudad",
       "timeZone": "Zona horaria",
       "timeZonePlaceholder": "Elegí una zona horaria",
@@ -3462,7 +3472,7 @@
       },
       "notSet": "Sin especificar",
       "opensInNewTab": "(se abre en una pestaña nueva)",
-      "emailVisible": "Mostrar mi email a los integrantes del curso",
+      "emailVisible": "Mostrar mi email",
       "emailVisibleToCourse": "Email visible para el curso",
       "yes": "Sí",
       "no": "No",
@@ -3598,9 +3608,9 @@
         "step2": "Para vincularla confirmás un código que enviamos a tu mail institucional."
       },
       "secondaryEmail": {
-        "title": "Email secundario",
+        "title": "Correo secundario",
         "step1": "Agregá un correo personal de respaldo.",
-        "step2": "Es un mail alternativo donde también podés recibir avisos de la plataforma.",
+        "step2": "Es un correo alternativo donde también podés recibir avisos de la plataforma.",
         "step3": "Tenés que verificarlo con un código antes de que cuente."
       },
       "totp": {
@@ -3621,10 +3631,6 @@
       "dyslexia": {
         "title": "Modo dislexia",
         "step1": "Cambia todos los textos a la fuente OpenDyslexic, pensada para leer con dislexia. Se descarga solo cuando la activás."
-      },
-      "notifications": {
-        "title": "Notificaciones de solicitudes de acceso",
-        "step1": "Elegí qué avisos de solicitudes querés recibir."
       },
       "signOut": {
         "title": "Cerrar sesión",
@@ -7771,7 +7777,9 @@
         "export": {
           "label": "Exportar",
           "exporting": "Exportando…",
-          "groupLabel": "Exportar la auditoría filtrada, hasta {{ max }} registros"
+          "groupLabel": "Exportar la auditoría filtrada; JSON y CSV hasta {{ max }} registros",
+          "pdfFailed": "No se pudo generar el PDF de la auditoría. Reintentá en unos minutos.",
+          "pdfTimeout": "El PDF está tardando más de lo esperado. Reintentá en unos minutos."
         },
         "table": {
           "caption": "Historial de auditoría administrativa",
@@ -7834,7 +7842,7 @@
             "custom": "Personalizado…"
           },
           "clear": "Limpiar filtros",
-          "apply": "Aplicar",
+          "refresh": "Actualizar",
           "customRange": "Rango personalizado:",
           "from": "Desde:",
           "to": "Hasta:",
@@ -9502,7 +9510,7 @@
     "invitedMessage": "Le enviamos la invitación a {{ email }}. Podés seguir su estado en Invitaciones.",
     "importedTitle": "Padrón importado",
     "duplicateEntry": "Ese mail ya está en el padrón del curso.",
-    "addFailed": "No se pudo agregar el mail al padrón.",
+    "addFailed": "No pudimos agregar a esta persona. Revisá el correo y volvé a intentarlo.",
     "intro": {
       "newTemplate": "La plantilla nueva solo necesita la columna",
       "legacyTemplate": "; el backend también acepta la planilla anterior de cuatro columnas (",
@@ -9519,7 +9527,7 @@
       "invalid": "Ingresá un email válido."
     },
     "processed": "Se procesaron {{ processed }} filas ({{ added }} agregadas).",
-    "importFailed": "No se pudo enviar el padrón."
+    "importFailed": "Ocurrió un problema durante la lectura del archivo CSV. Comprobá que el archivo no esté dañado e intentá de nuevo."
   },
   "accounting": {
     "nav": {
@@ -11629,6 +11637,7 @@
       "adding": "Agregando...",
       "add": "Agregar alumno",
       "csvErrorTitle": "No se pudo procesar el archivo",
+      "csvFailed": "Ocurrió un error al procesar el archivo de alumnos. Revisá las columnas requeridas y volvé a cargarlo.",
       "csvSuccessTitle": "Archivo procesado",
       "dropTitle": "Arrastrá el archivo CSV acá",
       "dropHint": "o hacé clic para elegirlo. Solo se aceptan archivos .csv.",
@@ -11652,11 +11661,8 @@
       "processed": "Se procesaron {{ processed }} filas y se agregaron {{ added }} alumnos."
     },
     "rosterErrors": {
-      "forbidden": "No tenés permisos para modificar el padrón de este curso.",
-      "rejected": "El backend rechazó el envío. Revisá los datos e intentá nuevamente.",
-      "unavailable": "El servicio de padrón no está disponible. Intentá en unos minutos.",
-      "addStudent": "No se pudo agregar el alumno.",
-      "processCsv": "No se pudo procesar el archivo CSV."
+      "addStudent": "No pudimos agregar a esta persona. Revisá el correo y volvé a intentarlo.",
+      "processCsv": "No pudimos importar el archivo CSV. Verificá que las columnas y datos respeten el formato requerido."
     },
     "enrollments": {
       "aria": "Matrículas del curso",
