@@ -5,7 +5,10 @@ import { TestBed } from '@angular/core/testing';
 
 import { firstValueFrom } from 'rxjs';
 
-import { SKIP_SERVICE_UNAVAILABLE_RETRY } from '../../../../core/interceptors/auth.interceptor';
+import {
+  SKIP_ERROR_TOAST,
+  SKIP_SERVICE_UNAVAILABLE_RETRY,
+} from '../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 
 import {
@@ -213,6 +216,7 @@ describe('PracticalAuthoringService', () => {
       '/api/practical-challenge/challenges/challenge-1/authoring/proposals/proposal-1/decision',
     );
     expect(decision.request.context.get(SKIP_SERVICE_UNAVAILABLE_RETRY)).toBe(true);
+    expect(decision.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     decision.flush(proposalWire({ status: 'REJECTED', operations: [] }));
     await decisionPending;
 
@@ -228,6 +232,7 @@ describe('PracticalAuthoringService', () => {
       '/api/practical-challenge/challenges/challenge-1/authoring/operations',
     );
     expect(create.request.context.get(SKIP_SERVICE_UNAVAILABLE_RETRY)).toBe(false);
+    expect(create.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     create.flush(operationWire());
     await createPending;
   });

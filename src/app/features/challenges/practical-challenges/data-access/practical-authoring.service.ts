@@ -203,6 +203,7 @@ export class PracticalAuthoringService {
       body,
       {
         headers: { [PRACTICAL_AUTHORING_IDEMPOTENCY_HEADER]: input.idempotencyKey },
+        context: silentContext(),
       },
     );
   }
@@ -223,7 +224,7 @@ export class PracticalAuthoringService {
       practicalAuthoringDecisionEndpoint(input.challengeId, input.proposalId),
       body,
       {
-        context: new HttpContext().set(SKIP_SERVICE_UNAVAILABLE_RETRY, true),
+        context: silentContext().set(SKIP_SERVICE_UNAVAILABLE_RETRY, true),
       },
     );
   }
