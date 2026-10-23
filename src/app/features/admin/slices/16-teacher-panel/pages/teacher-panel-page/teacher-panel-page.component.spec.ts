@@ -153,6 +153,8 @@ describe('TeacherPanelPageComponent', () => {
             'admin.teacherPanel.page',
             'admin.teacherPanel.summary',
             'admin.teacherPanel.courseForm',
+            'admin.teacherPanel.help',
+            'core.helpHint',
             'common',
           ),
         ),
@@ -378,6 +380,57 @@ describe('TeacherPanelPageComponent', () => {
     document.dispatchEvent(new Event('visibilitychange'));
     fixture.detectChanges();
   }
+
+  describe('help', () => {
+    const helpButtons = (): HTMLButtonElement[] =>
+      Array.from(
+        element().querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'),
+      );
+
+    it('should explain the page with one help beside its heading, never inside it', async () => {
+      await settle();
+
+      const buttons = helpButtons();
+
+      expect(buttons.length).toBe(1);
+      expect(buttons[0].getAttribute('aria-label')).toBe('Ayuda: Panel docente');
+      expect(buttons[0].closest('h1, h2, h3, [role="heading"]')).toBeNull();
+    });
+
+    it('should keep the help while a course is open', async () => {
+      openCourse();
+      await answer(panel());
+
+      expect(helpButtons().length).toBe(1);
+    });
+
+    it('should open the help and read its three steps, the last one closing it', async () => {
+      await settle();
+      helpButtons()[0].click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const steps: string[] = [];
+      for (let index = 0; index < 3; index++) {
+        steps.push(document.querySelector('[role="dialog"] .step')?.textContent?.trim() ?? '');
+        const navigation = document.querySelectorAll<HTMLButtonElement>(
+          '[role="dialog"] .nav button',
+        );
+        navigation[navigation.length - 1]?.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+      }
+
+      expect(steps).toEqual([
+        'El panel lista a los alumnos del curso con su nivel de riesgo académico, para saber a quién acompañar primero.',
+        'El riesgo sube por días sin actividad (desde 5, medio; más de 10, alto) y desafíos fallidos (desde 40 %, medio; más de 60 %, alto).',
+        'Evolución compara el riesgo actual con el de la medición anterior; si no hay una anterior, dice "Primera medición".',
+      ]);
+      expect(document.querySelector('[role="dialog"]')).toBeNull();
+    });
+  });
 
   it('should ask for a course and request nothing when the route has none', async () => {
     await settle();

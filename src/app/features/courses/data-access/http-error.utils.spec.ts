@@ -1,7 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
+import { spanishI18n } from '../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../core/models/problem-details.model';
 import { nameConflict } from './http-error.testing';
-import { errorDetail, errorStatus, nameConflictOf } from './http-error.utils';
+import { errorDetail, errorStatus, nameConflictOf, userErrorMessage } from './http-error.utils';
 
 describe('http error utils', () => {
   it('reads the taken name from the type slug of the problem', () => {
@@ -42,5 +44,55 @@ describe('http error utils', () => {
     expect(errorStatus(raw)).toBe(400);
     expect(errorDetail(raw, 'fallback')).toBe('Bad dates');
     expect(errorDetail(new Error('network'), 'fallback')).toBe('fallback');
+  });
+
+  describe('userErrorMessage', () => {
+    const i18n = spanishI18n();
+
+    it('translates the course code with its params, never the backend detail', () => {
+      const error = new HttpErrorResponse({
+        status: 400,
+        error: {
+          status: 400,
+          code: 'COURSE_SECTION_NESTING_NOT_ALLOWED',
+          params: { max: 5 },
+          detail: 'Subsections can only be nested up to 5 levels',
+        },
+      });
+
+      expect(userErrorMessage(error, i18n, 'fallback')).toBe(
+        'Las subsecciones se pueden anidar hasta 5 niveles.',
+      );
+    });
+
+    it('reads the code of a problem turned into an ApiError', () => {
+      const error = new ApiError(
+        {
+          type: 'about:blank',
+          title: 'Bad Request',
+          status: 400,
+          detail: 'SECTION_COMPLETED dependencies cannot form a cycle',
+          instance: '/api/sections/7aa28d82-c436-48e1-8181-c530ec214f89/restrictions',
+          requestId: '',
+          code: 'COURSE_SECTION_RESTRICTION_CYCLE',
+          params: {},
+        },
+        null,
+      );
+
+      expect(userErrorMessage(error, i18n, 'fallback')).toContain('se formaría un ciclo');
+    });
+
+    it('falls back for an unknown code or a plain error', () => {
+      const unknown = new HttpErrorResponse({
+        status: 400,
+        error: { status: 400, code: 'VALIDATION_ERROR', detail: 'id 7aa28d82 is invalid' },
+      });
+
+      expect(userErrorMessage(unknown, i18n, 'fallback')).toBe('fallback');
+      expect(userErrorMessage(new Error('GET /api/x/7aa28d82 failed'), i18n, 'fallback')).toBe(
+        'fallback',
+      );
+    });
   });
 });

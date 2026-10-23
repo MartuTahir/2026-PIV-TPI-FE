@@ -1,4 +1,9 @@
 <section class="page" aria-labelledby="calibration-run-title">
+  <span class="tpi-sr-only" role="status">
+    @if ((run.isLoading() && !current()) || (metrics.isLoading() && !metrics.value())) {
+      {{ 'courses.calibration.loading' | t }}
+    }
+  </span>
   <header class="header">
     <app-back-link [to]="backTree()" [label]="'courses.calibration.runDetail.back' | t" />
     <div class="title-row">
@@ -28,14 +33,13 @@
   } @else if (current(); as item) {
     <section class="block" aria-labelledby="run-progress-title">
       <h3 id="run-progress-title">{{ 'courses.calibration.runDetail.progress' | t }}</h3>
-      <generic-stepper [steps]="steps()" [currentIndex]="stepIndex()" />
+      <generic-progress
+        [value]="progressValue()"
+        [max]="100"
+        [label]="'courses.calibration.runDetail.progress' | t"
+        [valueText]="stateText()"
+      />
       @if (item.state === 'RUNNING' || item.state === 'QUEUED') {
-        <generic-progress
-          [value]="item.progress ?? 0"
-          [max]="100"
-          [label]="'courses.calibration.runDetail.progress' | t"
-          [valueText]="stateText()"
-        />
         <p class="hint" aria-live="polite">{{ 'courses.calibration.runDetail.following' | t }}</p>
       }
       <dl class="facts">
@@ -116,7 +120,7 @@
         @if (metrics.isLoading() && !metrics.value()) {
           <generic-skeleton variant="text" [lines]="3" />
         } @else if (metrics.error() && !metrics.value()) {
-          <generic-callout tone="warning">
+          <generic-callout tone="danger">
             <p>{{ 'courses.calibration.run.metricsError' | t }}</p>
             <generic-button variant="ghost" size="sm" (click)="metrics.reload()">
               {{ 'courses.calibration.retry' | t }}
@@ -194,24 +198,17 @@
     }
   }
 
-  @if (leaveTarget()) {
-    <generic-modal
-      [open]="true"
-      [title]="'courses.calibration.runDetail.leave.title' | t"
-      [closeLabel]="'courses.calibration.runDetail.leave.stay' | t"
-      (closed)="stay()"
-    >
-      <p>{{ 'courses.calibration.runDetail.leave.body' | t: { count: pending().length } }}</p>
-      <div footer class="actions">
-        <generic-button variant="ghost" size="sm" cdkFocusInitial (click)="stay()">
-          {{ 'courses.calibration.runDetail.leave.stay' | t }}
-        </generic-button>
-        <generic-button variant="danger" size="sm" (click)="leave()">
-          {{ 'courses.calibration.runDetail.leave.confirm' | t }}
-        </generic-button>
-      </div>
-    </generic-modal>
-  }
+  <!-- stay() clears the held navigation that leave() resumes, so only (cancelled) calls it. -->
+  <generic-confirm-modal
+    [open]="!!leaveTarget()"
+    [title]="'courses.calibration.runDetail.leave.title' | t"
+    [message]="'courses.calibration.runDetail.leave.body' | t: { count: pending().length }"
+    [confirmLabel]="'courses.calibration.runDetail.leave.confirm' | t"
+    [cancelLabel]="'courses.calibration.runDetail.leave.stay' | t"
+    destructive
+    (confirmed)="leave()"
+    (cancelled)="stay()"
+  />
 
   @if (reviewing(); as target) {
     <app-score-review-modal
