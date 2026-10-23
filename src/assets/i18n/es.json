@@ -6649,6 +6649,7 @@
         "clear": "Limpiar filtros",
         "system": "Sistema",
         "draftOf": "Borrador",
+        "unknownUser": "Usuario desconocido",
         "about": "sobre {{ person }}",
         "details": {
           "signUp": "Al registrarse",
