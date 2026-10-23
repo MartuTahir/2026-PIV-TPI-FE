@@ -300,6 +300,26 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     expect(text()).not.toContain('Estado');
   });
 
+  it('names an untitled challenge with a fixed label, never with its id', async () => {
+    const id = '22222222-2222-2222-2222-222222222222';
+    await openChallenge(
+      {
+        ...CHALLENGE_POOL,
+        PRACTICAL: {
+          status: 'ready',
+          challenges: [
+            { challengeId: id, type: 'PRACTICAL', title: '', difficulty: 'MEDIUM', authorId: 'a' },
+          ],
+        },
+      },
+      'practical-challenge',
+      id,
+    );
+
+    expect(text()).toContain('Desafío sin título');
+    expect(text()).not.toContain(id);
+  });
+
   it('filters the list by type', async () => {
     await openChallenge(CHALLENGE_POOL);
 

@@ -15270,6 +15270,7 @@
       "searchPlaceholder": "Challenge name…",
       "type": "Challenge type",
       "selected": "Chosen challenge: {{ title }}",
+      "untitled": "Untitled challenge",
       "emptyBody": "You have no challenges yet. Create one with «Create a new challenge».",
       "types": {
         "ALL": "All",

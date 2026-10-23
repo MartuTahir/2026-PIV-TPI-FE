@@ -395,7 +395,7 @@ export class EntityEditorDialogComponent {
         c =>
           (type === 'ALL' || c.type === type) &&
           (difficulty === 'ALL' || c.difficulty === difficulty) &&
-          (!query || (c.title || c.challengeId).toLowerCase().includes(query)),
+          (!query || c.title.toLowerCase().includes(query)),
       )
       .sort((a, b) => a.type.localeCompare(b.type) || a.title.localeCompare(b.title));
   });
@@ -436,7 +436,10 @@ export class EntityEditorDialogComponent {
     const id = this.challengeId();
     const match = this.challengeCatalog().challenges.find(c => c.challengeId === id);
     if (match?.title) return match.title;
-    return this.challengeOptions().find(o => o.value === id)?.label ?? id;
+    return (
+      this.challengeOptions().find(o => o.value === id)?.label ??
+      this.i18n.t('entityEditor.challengeList.untitled')
+    );
   });
 
   /**
@@ -448,7 +451,7 @@ export class EntityEditorDialogComponent {
     const options: GenericSelectOption[] = this.challengePoolChoices().challenges.map(
       challenge => ({
         value: challenge.challengeId,
-        label: challenge.title || challenge.challengeId,
+        label: challenge.title || this.i18n.t('entityEditor.challengeList.untitled'),
       }),
     );
     // Only the challenge the node was saved with: a choice of the other modality is cleared by

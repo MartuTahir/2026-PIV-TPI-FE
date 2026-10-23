@@ -15270,6 +15270,7 @@
       "searchPlaceholder": "Nombre del desafío…",
       "type": "Tipo de desafío",
       "selected": "Desafío elegido: {{ title }}",
+      "untitled": "Desafío sin título",
       "emptyBody": "Todavía no tenés desafíos. Creá uno con «Crear un desafío nuevo».",
       "types": {
         "ALL": "Todos",
