@@ -86,7 +86,7 @@ describe('PracticalAuthoringPoller', () => {
     TestBed.configureTestingModule({
       providers: [
         PracticalAuthoringPoller,
-        provideHttpClient(withInterceptors([caseConverterInterceptor, authInterceptor])),
+        provideHttpClient(withInterceptors([authInterceptor, caseConverterInterceptor])),
         provideHttpClientTesting(),
         { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
         { provide: Router, useValue: { navigate: vi.fn(), navigateByUrl: vi.fn(), url: '/x' } },
@@ -238,7 +238,7 @@ describe('PracticalAuthoringPoller', () => {
         type: 'https://tpi.utn.frc/errors/too-many-attempts',
         status: 429,
         title: 'Too Many Requests',
-        retryAfterSeconds: 1,
+        retry_after_seconds: 1,
       },
       { status: 429, statusText: 'Too Many Requests', headers: { 'Retry-After': '30' } },
     );
@@ -249,6 +249,35 @@ describe('PracticalAuthoringPoller', () => {
     TestBed.tick();
     http.expectNone(OPERATION_URL);
     vi.advanceTimersByTime(1_000);
+    TestBed.tick();
+    http.expectOne(OPERATION_URL).flush(operationWire('READY', { proposal_id: 'proposal-1' }));
+    await settled();
+
+    expect(poller.operation()?.status).toBe('READY');
+  });
+
+  it('reads a snake_case body retry extension after the case converter', async () => {
+    poller.observe(operation('GENERATING'));
+    TestBed.tick();
+    vi.advanceTimersByTime(PRACTICAL_AUTHORING_POLL_INITIAL_MS);
+    TestBed.tick();
+
+    http.expectOne(OPERATION_URL).flush(
+      {
+        type: 'https://tpi.utn.frc/errors/too-many-attempts',
+        status: 429,
+        title: 'Too Many Requests',
+        retry_after_seconds: 5,
+      },
+      { status: 429, statusText: 'Too Many Requests' },
+    );
+    await settled();
+
+    expect(poller.lastError()?.retryAfter).toBe('5');
+    vi.advanceTimersByTime(4999);
+    TestBed.tick();
+    http.expectNone(OPERATION_URL);
+    vi.advanceTimersByTime(1);
     TestBed.tick();
     http.expectOne(OPERATION_URL).flush(operationWire('READY', { proposal_id: 'proposal-1' }));
     await settled();

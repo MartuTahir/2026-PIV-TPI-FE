@@ -22069,6 +22069,7 @@
       "rejected": "Proposal rejected. The draft did not change.",
       "generationFailed": "Generation failed. Review the instruction and try again.",
       "expired": "The proposal expired. Generate a new one.",
+      "cancelled": "Generation was cancelled. You can generate a new proposal.",
       "stale": "The revision changed and the proposal is outdated. Generate a new one."
     },
     "readOnlyHint": "Content confirmed by the server. It was not applied to the draft; copy what you need.",
@@ -22100,7 +22101,9 @@
       "invalidChange": "The operation on {{ path }} is not valid.",
       "unexpectedPath": "The response included a file you did not select.",
       "mismatchedChange": "The response does not match the reviewed proposal.",
-      "draftChanged": "Your draft changed while the decision was being confirmed. Nothing was applied; review the change and try again."
+      "draftChanged": "Your draft changed while the decision was being confirmed. Nothing was applied; review the change and try again.",
+      "confirmedDraftChanged": "Your draft changed during the acceptance, which the server already confirmed. Nothing was applied; review the confirmed content and apply it manually. Do not retry the acceptance.",
+      "acceptDraftDirty": "You cannot accept with unsaved changes: the draft no longer matches the proposal. Save or discard your changes and review the proposal again."
     }
   },
   "practicalAuthoringV2": {

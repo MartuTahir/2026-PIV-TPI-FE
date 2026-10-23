@@ -4230,6 +4230,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
   describe('authoring copilot', () => {
     const MAIN = 'class Main {}';
     const AFTER = 'class Main {\r\n  // árbol\r\n}\r\n';
+    const OTHER_COHORT_ID = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
     const operation = (
       overrides: Partial<PracticalAuthoringOperation> = {},
     ): PracticalAuthoringOperation => ({
@@ -4457,6 +4458,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(page.copilotConfirmed()).toBe(true);
       expect(page.copilotStatus()).toContain('El servidor registró la aceptación');
       expect(page.copilotError()).toContain('Tu borrador cambió');
+      expect(page.copilotError()).toContain('No repitas la aceptación');
+      expect(page.copilotError()).not.toContain('volvé a intentar');
+      expect(copilotApi.decideProposal).toHaveBeenCalledTimes(1);
       expect(api.syncTemplate).not.toHaveBeenCalled();
     });
 
@@ -4492,6 +4496,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(page.copilotConfirmed()).toBe(true);
       expect(page.copilotStatus()).toContain('El servidor registró la aceptación');
       expect(page.copilotError()).toContain('Tu borrador cambió');
+      expect(page.copilotError()).toContain('No repitas la aceptación');
+      expect(page.copilotError()).not.toContain('volvé a intentar');
+      expect(copilotApi.decideProposal).toHaveBeenCalledTimes(1);
       expect(api.syncTemplate).not.toHaveBeenCalled();
       expect(api.contentStatus.reload).not.toHaveBeenCalled();
     });
@@ -4563,6 +4570,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(page.copilotError()).toContain(
         'Tu borrador cambió mientras se confirmaba la decisión',
       );
+      expect(page.copilotError()).toContain('volvé a intentar');
     });
 
     it('re-checks the editor context after the deferred pre-POST validation', async () => {
@@ -4664,6 +4672,82 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(api.syncTemplate).not.toHaveBeenCalled();
     });
 
+    it('rejects with a dirty draft because it never applies local content', async () => {
+      const page = openCopilot();
+      const ready = readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      const edited = 'class Main { int edited; }';
+      page.editContent(edited);
+      copilotApi.decideProposal.mockReturnValue(of({ ...ready, status: 'REJECTED' }));
+
+      await page.rejectCopilotProposal();
+
+      expect(copilotApi.decideProposal).toHaveBeenCalledTimes(1);
+      expect(copilotApi.decideProposal).toHaveBeenCalledWith({
+        challengeId: 'challenge-1',
+        proposalId: 'proposal-1',
+        decision: 'REJECT',
+        acceptedPaths: [],
+      });
+      expect(page.copilotPhase()).toBe('rejected');
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: edited }]);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+    });
+
+    it('explains that accepting is blocked by unsaved draft changes', async () => {
+      const page = openCopilot();
+      readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      page.editContent('class Main { int edited; }');
+
+      await page.acceptCopilotProposal(['Main.java']);
+
+      expect(copilotApi.decideProposal).not.toHaveBeenCalled();
+      expect(page.copilotError()).toContain('No se puede aceptar con cambios sin guardar');
+      expect(page.copilotError()).not.toContain('antes de generar');
+    });
+
+    it('reports a cancelled operation as cancelled instead of expired', () => {
+      const page = openCopilot();
+      copilotOperation.set(operation({ status: 'CANCELLED' }));
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(page.copilotPhase()).toBe('idle');
+      expect(page.copilotStatus()).toContain('se canceló');
+    });
+
+    it('maps a stale proposal read to the stale phase', () => {
+      const page = openCopilot();
+      page.copilotPhase.set('active');
+      copilotProposalError.set(
+        new PracticalAuthoringError(409, 'stale', {
+          code: 'stale_authoring_proposal',
+          type: undefined,
+          title: undefined,
+          detail: undefined,
+          retryAfter: undefined,
+        }),
+      );
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(page.copilotPhase()).toBe('stale');
+      expect(page.copilotStatus()).toContain('desactualizada');
+    });
+
     it('ignores a late creation response after the editor context changed', () => {
       const page = openCopilot();
       const response = new Subject<PracticalAuthoringOperation>();
@@ -4687,6 +4771,50 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
       expect(page.copilotEnabled()).toBe(false);
       expect(page.copilotGateReason()).toContain('Todavía no hay una revisión guardada');
+    });
+
+    it('fails closed when the URL cohort is not the challenge own cohort', () => {
+      params.next(convertToParamMap({ origin: 'course', courseCohortId: OTHER_COHORT_ID }));
+      memberships.getMembership.mockReturnValue(
+        of({
+          courseCohortId: OTHER_COHORT_ID,
+          role: 'PROFESSOR',
+          canRead: true,
+          canWrite: true,
+        }),
+      );
+      coursesApi.getCohortById.mockImplementation((cohortId: string) =>
+        of(
+          cohortId === OTHER_COHORT_ID
+            ? { id: OTHER_COHORT_ID, status: 'ACTIVE', aiEnabled: true, authoringEnabled: true }
+            : { id: COHORT_ID, status: 'ACTIVE', aiEnabled: false, authoringEnabled: false },
+        ),
+      );
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: MAIN }], {
+        courseCohortId: COHORT_ID,
+        versionCommitSha: 'rev-1',
+      });
+      fixture.componentInstance.copilotOpen.set(true);
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      const page = fixture.componentInstance;
+      expect(page.calibrationCourseId()).toBe(OTHER_COHORT_ID);
+      expect(page.copilotEnabled()).toBe(false);
+      expect(page.copilotGateReason()).toContain('no está habilitado');
+    });
+
+    it('fails closed when the challenge has no own cohort', () => {
+      const page = openCopilot(
+        [{ path: 'Main.java', content: MAIN }],
+        { id: COHORT_ID, status: 'ACTIVE', aiEnabled: true, authoringEnabled: true },
+        { courseCohortId: undefined },
+      );
+
+      expect(page.copilotEnabled()).toBe(false);
+      expect(page.copilotGateReason()).toContain('no está habilitado');
     });
 
     it('blocks while the repository baseline is still a snapshot', () => {

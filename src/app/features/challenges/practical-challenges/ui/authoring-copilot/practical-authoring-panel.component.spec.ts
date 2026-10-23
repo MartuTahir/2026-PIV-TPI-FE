@@ -109,6 +109,15 @@ describe('PracticalAuthoringPanelComponent', () => {
     expect(host().querySelector('[data-testid="copilot-panel"]')).not.toBeNull();
   });
 
+  it('keeps the panel title at level 2 and the section headings at level 3', () => {
+    setup('ready', { proposal: PROPOSAL });
+
+    const levels = Array.from(host().querySelectorAll<HTMLElement>('[role="heading"]')).map(
+      heading => heading.getAttribute('aria-level'),
+    );
+    expect(levels).toEqual(['2', '3', '3', '3']);
+  });
+
   it('requires an instruction and emits it trimmed', () => {
     setup('idle');
     const instructions: string[] = [];

@@ -22069,6 +22069,7 @@
       "rejected": "Propuesta rechazada. El borrador no cambió.",
       "generationFailed": "La generación falló. Revisá la instrucción y volvé a intentar.",
       "expired": "La propuesta expiró. Generá una nueva.",
+      "cancelled": "La generación se canceló. Podés generar una nueva propuesta.",
       "stale": "La revisión cambió y la propuesta quedó desactualizada. Generá una nueva."
     },
     "readOnlyHint": "Contenido confirmado por el servidor. No se aplicó al borrador; copiá lo que necesites.",
@@ -22100,7 +22101,9 @@
       "invalidChange": "La operación sobre {{ path }} no es válida.",
       "unexpectedPath": "La respuesta incluyó un archivo que no elegiste.",
       "mismatchedChange": "La respuesta no coincide con la propuesta revisada.",
-      "draftChanged": "Tu borrador cambió mientras se confirmaba la decisión. No se aplicó nada; revisá el cambio y volvé a intentar."
+      "draftChanged": "Tu borrador cambió mientras se confirmaba la decisión. No se aplicó nada; revisá el cambio y volvé a intentar.",
+      "confirmedDraftChanged": "Tu borrador cambió durante la aceptación, que ya quedó confirmada en el servidor. No se aplicó nada; revisá el contenido confirmado y aplicalo manualmente. No repitas la aceptación.",
+      "acceptDraftDirty": "No se puede aceptar con cambios sin guardar: el borrador ya no coincide con la propuesta. Guardá o descartá tus cambios y volvé a revisar la propuesta."
     }
   },
   "practicalAuthoringV2": {

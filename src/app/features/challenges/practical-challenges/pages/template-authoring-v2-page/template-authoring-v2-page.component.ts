@@ -1249,7 +1249,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     ) {
       return this.i18n.t('practicalAuthoringCopilot.gate.preparing');
     }
-    if (!this.calibrationCourseId()) {
+    const cohortId = this.calibrationCourseId();
+    if (!detail.courseCohortId || !cohortId || detail.courseCohortId !== cohortId) {
       return this.i18n.t('practicalAuthoringCopilot.gate.authoringDisabled');
     }
     if (this.calibrationMembership.isLoading() || this.calibrationCohort.isLoading()) {
@@ -2344,6 +2345,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         this.copilotStatus.set(this.i18n.t('practicalAuthoringCopilot.outcome.expired'));
         return;
       }
+      if (error.code === 'stale_authoring_proposal') {
+        this.copilotPhase.set('stale');
+        this.copilotStatus.set(this.i18n.t('practicalAuthoringCopilot.outcome.stale'));
+        return;
+      }
       this.copilotPhase.set('failed');
       this.copilotError.set(this.copilotErrorKey(error));
     });
@@ -2868,7 +2874,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     const proposal = this.copilotProposal();
     if (!proposal || this.copilotPhase() !== 'ready') return;
     if (!this.copilotEnabled()) {
-      this.copilotError.set(this.copilotGateReason() ?? '');
+      this.copilotError.set(this.copilotAcceptBlockedReason());
       return;
     }
     const challengeId = this.challengeId();
@@ -2888,7 +2894,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       return;
     }
     if (this.copilotPhase() !== 'ready' || !this.copilotEnabled()) {
-      this.copilotError.set(this.copilotGateReason() ?? '');
+      this.copilotError.set(this.copilotAcceptBlockedReason());
       return;
     }
     const context = this.captureDecisionContext(proposal, paths);
@@ -2910,10 +2916,26 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     }
   }
 
+  /**
+   * Explains why accepting is blocked, naming the unsaved draft when that is the cause.
+   * @returns the translated reason shown in the panel
+   */
+  private copilotAcceptBlockedReason(): string {
+    if (
+      this.isDirty() ||
+      this.saving() ||
+      this.rubricDirty() ||
+      (this.rubricTab()?.saving() ?? false)
+    ) {
+      return this.i18n.t('practicalAuthoringCopilot.failure.acceptDraftDirty');
+    }
+    return this.copilotGateReason() ?? this.i18n.t('practicalAuthoringCopilot.gate.unavailable');
+  }
+
   /** Records a REJECT decision without touching the draft. */
   async rejectCopilotProposal(): Promise<void> {
     const proposal = this.copilotProposal();
-    if (!proposal || this.copilotPhase() !== 'ready' || !this.copilotEnabled()) return;
+    if (!proposal || this.copilotPhase() !== 'ready') return;
     const context = this.captureDecisionContext(proposal, []);
     this.copilotPhase.set('deciding');
     this.copilotError.set('');
@@ -3005,6 +3027,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.copilotError.set(this.copilotErrorTextForCode(operation.errorCode));
       return;
     }
+    if (operation.status === 'CANCELLED') {
+      this.copilotPhase.set('idle');
+      this.copilotStatus.set(this.i18n.t('practicalAuthoringCopilot.outcome.cancelled'));
+      return;
+    }
     this.copilotPhase.set('expired');
     this.copilotStatus.set(this.i18n.t('practicalAuthoringCopilot.outcome.expired'));
   }
@@ -3024,7 +3051,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (this.draftFiles() !== context.draftFiles) {
       this.showConfirmedAcceptance(
         response,
-        this.i18n.t('practicalAuthoringCopilot.failure.draftChanged'),
+        this.i18n.t('practicalAuthoringCopilot.failure.confirmedDraftChanged'),
       );
       return;
     }
@@ -3062,7 +3089,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (this.draftFiles() !== draftAtDecision) {
       this.showConfirmedAcceptance(
         response,
-        this.i18n.t('practicalAuthoringCopilot.failure.draftChanged'),
+        this.i18n.t('practicalAuthoringCopilot.failure.confirmedDraftChanged'),
       );
       return;
     }
