@@ -33,7 +33,11 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CommunityFeedStore } from '../../data-access/community-feed.store';
 import { ForumFieldErrors, ForumFormValue } from '../../data-access/community-forum-form.models';
-import { Forum, UpdateForumRequest, isCommunityReadOnlyError } from '../../data-access/community.models';
+import {
+  Forum,
+  UpdateForumRequest,
+  isCommunityReadOnlyError,
+} from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { toForumMutationError } from '../../data-access/forum-errors';
