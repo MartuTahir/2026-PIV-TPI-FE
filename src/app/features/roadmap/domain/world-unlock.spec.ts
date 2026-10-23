@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Connection, NodeProgress } from '../data-access/roadmap/roadmap.models';
-import { worldUnlockOf, worldUnlockWithProgress, type WorldUnlockInput } from './world-unlock';
+import {
+  prerequisiteRuleMetOf,
+  worldUnlockOf,
+  worldUnlockWithProgress,
+  type WorldUnlockInput,
+} from './world-unlock';
 
 function edge(from: string, to: string): Connection {
   return { id: `${from}->${to}`, nodeOriginId: from, nodeDestinationId: to };
@@ -16,36 +21,16 @@ function world(overrides: Partial<WorldUnlockInput> = {}): WorldUnlockInput {
     towerIds,
     connections: [],
     completed: new Set<string>(),
-    stretchOf: (nodeId: string): string | undefined =>
-      towerIds.includes(nodeId) ? nodeId : nodeId.replace('-content', ''),
-    isStretchComplete: () => false,
     modeOf: () => 'AND',
     ...overrides,
   };
 }
 
 describe('worldUnlockOf', () => {
-  describe('linear fallback (in-memory/mock worlds with no rule)', () => {
-    it('reveals only the first stretch and anchors the frontier on the second', () => {
-      const unlock = worldUnlockOf(world());
-
-      expect([...unlock.open]).toEqual(['t1']);
-      expect(unlock.frontier).toBe('t2');
-    });
-
-    it('opens the next stretch when the previous one is complete', () => {
-      const unlock = worldUnlockOf(world({ isStretchComplete: (id: string) => id === 't1' }));
-
-      expect([...unlock.open]).toEqual(['t1', 't2']);
-      expect(unlock.frontier).toBe('t3');
-    });
-
-    it('opens every stretch and leaves no frontier when they are all complete', () => {
-      const unlock = worldUnlockOf(world({ isStretchComplete: () => true }));
-
-      expect([...unlock.open]).toEqual(['t1', 't2', 't3']);
-      expect(unlock.frontier).toBeNull();
-    });
+  it('opens every node without prerequisites regardless of draw order', () => {
+    const unlock = worldUnlockOf(world());
+    expect([...unlock.open]).toEqual(['t1', 't2', 't3']);
+    expect(unlock.frontier).toBeNull();
   });
 
   describe('prerequisites (AND/OR)', () => {
@@ -83,14 +68,16 @@ describe('worldUnlockOf', () => {
       expect(unlock.frontier).toBe('t2');
     });
 
-    it('ignores a rule whose origin lives in the tower own stretch (its own chests)', () => {
+    it('keeps a tower fogged until its own chest prerequisite is completed', () => {
       const connections = [edge('t1-content', 't1')];
 
       const unlock = worldUnlockOf(world({ connections }));
 
-      // t1's content chest is revealed with t1, so requiring it never deadlocks the fog.
-      expect(unlock.open.has('t1')).toBe(true);
-      expect(unlock.frontier).toBe('t2');
+      expect(unlock.open.has('t1')).toBe(false);
+      expect(unlock.frontier).toBe('t1');
+      expect(
+        worldUnlockOf(world({ connections, completed: new Set(['t1-content']) })).open.has('t1'),
+      ).toBe(true);
     });
 
     it('counts a prerequisite from an earlier stretch as completed', () => {
@@ -106,7 +93,7 @@ describe('worldUnlockOf', () => {
       const connections = [edge('t1', 't2')];
       const unlock = worldUnlockOf(world({ connections }));
 
-      expect([...unlock.open]).toEqual(['t1']);
+      expect([...unlock.open]).toEqual(['t1', 't3']);
       expect(unlock.frontier).toBe('t2');
     });
 
@@ -152,21 +139,29 @@ describe('worldUnlockWithProgress (fog once the backend reported the nodes)', ()
     expect(fog.frontier).toBeNull();
   });
 
-  it('keeps a tower reachable when it only waits for the mandatory reading', () => {
+  it('keeps a tower reachable for mandatory reading only when its prerequisites are met', () => {
     const fog = worldUnlockWithProgress(['t'], rows(locked('t', 'content_not_read')), {
       open: new Set(),
       frontier: 't',
     });
 
+    expect(fog.open.has('t')).toBe(false);
+  });
+
+  it('allows reaching a tower for mandatory reading when no prerequisite remains', () => {
+    const fog = worldUnlockWithProgress(['t'], rows(locked('t', 'content_not_read')), {
+      open: new Set(['t']),
+      frontier: null,
+    });
+
     expect(fog.open.has('t')).toBe(true);
   });
 
-  it('opens a tower that waits for a chest of its own stretch, as the derivation says', () => {
-    // With lives, the same tower comes locked by its own chest: the chest must stay reachable.
+  it('waits for backend confirmation even when the local graph considers prerequisites met', () => {
     const derived = { open: new Set(['t']), frontier: null };
     const fog = worldUnlockWithProgress(['t'], rows(locked('t', 'prerequisite_pending')), derived);
 
-    expect(fog.open.has('t')).toBe(true);
+    expect(fog.open.has('t')).toBe(false);
   });
 
   it('keeps the wall at a tower that waits for a node of another stretch', () => {
@@ -191,5 +186,42 @@ describe('worldUnlockWithProgress (fog once the backend reported the nodes)', ()
 
     expect(fog.open.size).toBe(0);
     expect(fog.frontier).toBe('t1');
+  });
+});
+
+describe('previously reached unlocks', () => {
+  it('preserves enabled and completed nodes when their rules change', () => {
+    const rows = new Map<string, NodeProgress>([
+      ['t1', { nodeId: 't1', status: 'enabled' }],
+      ['t2', { nodeId: 't2', status: 'completed' }],
+    ]);
+    const result = worldUnlockWithProgress(['t1', 't2'], rows, { open: new Set(), frontier: 't1' });
+    expect([...result.open]).toEqual(['t1', 't2']);
+  });
+});
+
+describe('node rules shared by towers and chests', () => {
+  it('keeps the chest visible while its dependent tower is fogged', () => {
+    const input = world({ connections: [edge('t1-content', 't1')] });
+    expect(prerequisiteRuleMetOf('t1-content', input)).toBe(true);
+    expect(prerequisiteRuleMetOf('t1', input)).toBe(false);
+  });
+
+  it('respects nested alternatives and minimum XP', () => {
+    const input = world({
+      ruleOf: () => ({
+        op: 'AND',
+        minXp: 100,
+        operands: [
+          { elementId: 'a' },
+          { op: 'OR', operands: [{ elementId: 'b' }, { elementId: 'c' }] },
+        ],
+      }),
+      completed: new Set(['a', 'c']),
+      xpTotal: 100,
+    });
+    expect(prerequisiteRuleMetOf('t1', input)).toBe(true);
+    expect(prerequisiteRuleMetOf('t1', { ...input, xpTotal: 99 })).toBe(false);
+    expect(prerequisiteRuleMetOf('t1', { ...input, completed: new Set(['a']) })).toBe(false);
   });
 });

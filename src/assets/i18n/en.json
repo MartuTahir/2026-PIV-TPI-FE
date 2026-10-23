@@ -15364,8 +15364,8 @@
     "noMandatory": "no mandatory readings",
     "readCount": "{{ read }} of {{ total }}",
     "toast": {
-      "fogBlockedBy": "🌫️ It is still under the fog: first complete «{{ title }}».",
-      "fogPrevious": "🌫️ It is still under the fog: complete the previous challenge.",
+      "fogBlockedBy": "Locked: complete “{{ title }}” first to unlock this node.",
+      "fogPrevious": "Locked: complete the previous challenge first to unlock this node.",
       "effectsOn": "✨ Effects on",
       "effectsOff": "⏸️ Effects off",
       "newStretch": "🌫️ New stretch cleared!",
@@ -15517,7 +15517,9 @@
     "next": "Next step",
     "goChallenge": "Go to the challenge",
     "goContent": "Go to the content",
-    "goAria": "{{ label }}: {{ title }}"
+    "goAria": "{{ label }}: {{ title }}",
+    "fogBy": "Locked: complete “{{ name }}” first to reach this node.",
+    "fogPlain": "Locked: complete the previous challenge first to reach this node."
   },
   "nodeWizard": {
     "title": "Node assistant",

@@ -264,7 +264,9 @@ export class WorldsPageComponent implements OnDestroy {
       ? {
           id: roadmap.courseCohortId,
           name: roadmap.name,
-          sections: roadmap.sections.map(section => worldSectionOf(section)),
+          sections: roadmap.sections.map(section =>
+            worldSectionOf(section, { connections: roadmap.connections }),
+          ),
         }
       : null;
   });

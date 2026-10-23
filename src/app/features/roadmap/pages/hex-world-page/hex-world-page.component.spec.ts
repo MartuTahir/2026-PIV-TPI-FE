@@ -1652,7 +1652,7 @@ describe('PlayComponent', () => {
       expect(goToNode).toHaveBeenCalledWith('u1-a3');
     });
 
-    it('says the node is under the fog when the character cannot walk there yet', async () => {
+    it('names the prerequisite when a node is still under the fog', async () => {
       const fixture = await openSection('u1');
       const info = vi.spyOn(TestBed.inject(ToastService), 'info');
       goToNode.mockReturnValueOnce('fogged');
@@ -1661,7 +1661,7 @@ describe('PlayComponent', () => {
       fixture.detectChanges();
       await settle();
 
-      expect(info).toHaveBeenCalledWith(expect.stringContaining('bajo la niebla'));
+      expect(info).toHaveBeenCalledWith(expect.stringContaining('Práctica guiada'));
     });
 
     it('says the node has no place in the map instead of doing nothing', async () => {

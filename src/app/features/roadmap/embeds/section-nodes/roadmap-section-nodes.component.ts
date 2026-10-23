@@ -35,7 +35,6 @@ import {
   GenericSelect,
   type GenericSelectOption,
   GenericTitle,
-  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -89,8 +88,10 @@ import {
 } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
 import type { Biome } from '../../data-access/roadmap/biomes';
 import {
-  type DependencyLink,
-  dependencyPath,
+  type DependencyLayout,
+  type DependencyTarget,
+  dependencyLayout,
+  EMPTY_DEPENDENCY_LAYOUT,
   NodeDependencyLinksComponent,
   type RowBox,
 } from '../../ui/node-dependency-links/node-dependency-links.component';
@@ -218,7 +219,6 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
     GenericModal,
     GenericSelect,
     GenericTitle,
-    GenericTooltip,
     TPipe,
   ],
   // Row events are delegated here: a list item takes no handlers of its own (it is not focusable).
@@ -381,7 +381,8 @@ export class RoadmapSectionNodesComponent {
       this.rows();
       untracked(() => {
         // Links of the node in focus before are wrong for the new one: none until measured.
-        if (this.dependencyLinks().length) this.dependencyLinks.set([]);
+        if (this.dependencyLayout().links.length)
+          this.dependencyLayout.set(EMPTY_DEPENDENCY_LAYOUT);
         afterNextRender(() => this.measureLinks(), { injector: this.injector });
       });
     });
@@ -421,6 +422,15 @@ export class RoadmapSectionNodesComponent {
 
   titleOf(row: NodeRow): string {
     return row.kind === 'node' ? row.node.name : row.resource.title;
+  }
+
+  prerequisiteLabel(prerequisite: Prerequisite): string {
+    return prerequisite.otherUnit
+      ? this.i18n.t('roadmapNodes.dependency.inUnit', {
+          name: prerequisite.name,
+          unit: prerequisite.otherUnit,
+        })
+      : prerequisite.name;
   }
 
   iconOf(row: NodeRow): GenericIconName {
@@ -728,7 +738,14 @@ export class RoadmapSectionNodesComponent {
     return nodeId ? this.dependenciesOf(nodeId, this.dependencyIndex()) : null;
   });
 
-  /** What each node of the list requires, in words, for screen readers (the panel is visual). */
+  readonly dependencySummary = computed(() => {
+    const focus = this.dependencyFocus();
+    if (!focus?.prerequisites.length) return '';
+    const names = focus.prerequisites.map(prerequisite => this.prerequisiteLabel(prerequisite));
+    return `${this.i18n.t('roadmapNodes.dependency.title')}: ${names.join(', ')}`;
+  });
+
+  /** What each node of the list requires, in words, for screen readers (the summary is visual). */
   readonly dependencyTexts = computed(() => {
     const texts = new Map<string, string>();
     const index = this.dependencyIndex();
@@ -820,8 +837,8 @@ export class RoadmapSectionNodesComponent {
     };
   }
 
-  /** Links from the prerequisites in this list to the node in focus, in list coordinates. */
-  readonly dependencyLinks = signal<readonly DependencyLink[]>([]);
+  /** Links from the focused node to its prerequisites in this list, in list coordinates. */
+  readonly dependencyLayout = signal<DependencyLayout>(EMPTY_DEPENDENCY_LAYOUT);
   private readonly nodeList = viewChild<ElementRef<HTMLElement>>('nodeList');
   private readonly rowItems = viewChildren<ElementRef<HTMLElement>>('rowItem');
   private resizeObserver: ResizeObserver | null = null;
@@ -831,7 +848,7 @@ export class RoadmapSectionNodesComponent {
     const focus = this.dependencyFocus();
     const list = this.nodeList()?.nativeElement;
     if (!focus || !list) {
-      if (this.dependencyLinks().length) this.dependencyLinks.set([]);
+      if (this.dependencyLayout().links.length) this.dependencyLayout.set(EMPTY_DEPENDENCY_LAYOUT);
       return;
     }
     const origin = list.getBoundingClientRect();
@@ -847,21 +864,21 @@ export class RoadmapSectionNodesComponent {
       });
     }
     const target = boxes.get(focus.nodeId);
-    const links: DependencyLink[] = [];
+    const targets: DependencyTarget[] = [];
     if (target) {
       const local = focus.prerequisites.filter(p => p.otherUnit === null && boxes.has(p.id));
-      local.forEach((p, index) => {
+      local.forEach(p => {
         const from = boxes.get(p.id);
         if (from) {
-          links.push({
+          targets.push({
             id: p.id,
             mode: p.mode,
-            d: dependencyPath(from, target, index, local.length),
+            box: from,
           });
         }
       });
     }
-    this.dependencyLinks.set(links);
+    this.dependencyLayout.set(target ? dependencyLayout(target, targets) : EMPTY_DEPENDENCY_LAYOUT);
   }
 
   /** Measures the links again when the list changes size while a node is in focus. */
@@ -1179,11 +1196,8 @@ export class RoadmapSectionNodesComponent {
         ...(this.store.courseCohortId() ? { courseCohortId: this.store.courseCohortId() } : {}),
         ...(this.courseSectionId() ? { sectionId: this.courseSectionId() } : {}),
         nodeUnitId: sectionId,
-        // A new node has no modality yet: the authoring form lets the author pick it. An existing
-        // node already has one, so the form starts locked to it.
-        ...(e?.isNew
-          ? {}
-          : { type: r.nodeType === 'practical-challenge' ? 'PRACTICAL' : 'THEORETICAL' }),
+        // The node already chose the modality, so the authoring form starts locked to it.
+        type: r.nodeType === 'practical-challenge' ? 'PRACTICAL' : 'THEORETICAL',
         returnUrl,
       },
     });

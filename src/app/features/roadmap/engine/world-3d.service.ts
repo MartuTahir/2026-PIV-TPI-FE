@@ -40,7 +40,6 @@ import {
 } from '../domain/world-gen/world-gen';
 import { AvatarModularService } from './avatar-modular.service';
 import { fogAnchorsOf, fogNodeOf } from '../domain/world-gen/fog-spots';
-import { worldBackgroundAsset } from './world-background-assets';
 import type { NpcKind } from '../domain/npc/npc-dialogue';
 import {
   biomeAccessory,
@@ -118,6 +117,19 @@ interface ZombiePatrol {
 /** Anything three.js can release from the GPU (geometries, materials, textures). */
 interface Disposable {
   dispose(): void;
+}
+
+/** A grey cloud of fog over a locked tower or chest. */
+interface FogCloud {
+  x: number;
+  z: number;
+  flakes: number;
+  radius: number;
+  rise: number;
+  size: number;
+  opacity: number;
+  tint: number;
+  squash: number;
 }
 
 /** Resting intensity of a campfire's light (it flickers around it). */
@@ -504,9 +516,6 @@ const EMBER_HEIGHT = 12;
 /** Cherry-blossom petals drifting around the Japan plum trees. */
 const PETAL_COUNT = 320;
 const PETAL_HEIGHT = 6;
-/** Puffs drawn over each blocked node: dense over a tower, lighter over a chest. */
-const FOG_PUFFS_DENSE = 8;
-const FOG_PUFFS_LIGHT = 3;
 /** Hard cap of fog sprites alive at once (a world with every node still blocked). */
 const FOG_POOL_MAX = 200;
 
@@ -547,7 +556,6 @@ export class World3dService {
   private zombieSkylineKey = '';
   private tabletopBg: THREE.Texture | null = null;
   private arcadeBg: THREE.Texture | null = null;
-  private readonly requestedBackgrounds = new Set<string>();
 
   private hemiLight: THREE.HemisphereLight | null = null;
   private dirLight: THREE.DirectionalLight | null = null;
@@ -2227,6 +2235,40 @@ export class World3dService {
     this.accentLight2.visible = false;
     this.scene.add(this.accentLight2);
 
+    // Preload both background textures (game store and arcade hall)
+    const texLoader = new THREE.TextureLoader();
+    texLoader.load('/assets/roadmap/world/game_store_bg.jpg', tex => {
+      tex.mapping = THREE.EquirectangularReflectionMapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      this.tabletopBg = tex;
+      // In space, zombie, cyberpunk, pirate and japan the sky or room model is the background:
+      // the store image arrives later and must not cover it
+      if (
+        this.currentTheme === 'tabletop' &&
+        this.biome !== 'space' &&
+        this.biome !== 'zombie' &&
+        this.biome !== 'cyberpunk' &&
+        this.biome !== 'japan' &&
+        this.biome !== 'pirate'
+      )
+        this.scene.background = tex;
+    });
+
+    texLoader.load('/assets/roadmap/world/arcade_bg.jpg', tex => {
+      tex.mapping = THREE.EquirectangularReflectionMapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      this.arcadeBg = tex;
+      if (
+        this.currentTheme === 'arcade' &&
+        this.biome !== 'space' &&
+        this.biome !== 'zombie' &&
+        this.biome !== 'cyberpunk' &&
+        this.biome !== 'japan' &&
+        this.biome !== 'pirate'
+      )
+        this.scene.background = tex;
+    });
+
     // Measure the tile's real dimensions
     const probe = await this.assets.load(TILE_GRASS);
     const box = new THREE.Box3().setFromObject(probe);
@@ -2770,7 +2812,6 @@ export class World3dService {
 
   applyTheme(theme: EnvironmentTheme): void {
     this.currentTheme = theme;
-    this.loadBackground(theme);
     const islandRadius = (this.layout?.boundR ?? 14) * this.sx;
     this.islandRadius = islandRadius;
 
@@ -2865,28 +2906,6 @@ export class World3dService {
       }
     }
     this.applyBiome();
-  }
-
-  /** Loads only the active room image, and none for biomes that draw their own sky. */
-  private loadBackground(theme: EnvironmentTheme): void {
-    const url = worldBackgroundAsset(this.biome, theme);
-    if (!url || this.requestedBackgrounds.has(url)) return;
-    this.requestedBackgrounds.add(url);
-
-    new THREE.TextureLoader().load(
-      url,
-      texture => {
-        texture.mapping = THREE.EquirectangularReflectionMapping;
-        texture.colorSpace = THREE.SRGBColorSpace;
-        if (theme === 'arcade') this.arcadeBg = texture;
-        else this.tabletopBg = texture;
-        if (worldBackgroundAsset(this.biome, this.currentTheme) === url) {
-          this.scene.background = texture;
-        }
-      },
-      undefined,
-      () => this.requestedBackgrounds.delete(url),
-    );
   }
 
   /** Toggles first/third person / free camera (hides the body in first). */
@@ -3442,46 +3461,82 @@ export class World3dService {
   }
 
   /**
-   * Draws the fog over each blocked node: dense over a tower whose prerequisites are still pending,
-   * lighter over the chests that travel with it. A chest with its own rule is evaluated by its own
-   * node id (`fogNodeOf`), so its fog follows the node it waits for, not its tower.
+   * Draws the grey fog over each blocked tower and chest, following each node's own prerequisite
+   * rule so a chest can clear independently when the teacher gave it a separate rule.
    */
   private layoutFog(): void {
     if (!this.layout || !this.callbacks) return;
-    const anchors = fogAnchorsOf(this.layout, id => this.callbacks!.isOpenNode(id));
-    const puffs = anchors.flatMap(anchor =>
-      Array.from({ length: anchor.dense ? FOG_PUFFS_DENSE : FOG_PUFFS_LIGHT }, (_, puff) => ({
-        anchor,
-        puff,
-      })),
-    );
-    this.ensureFogPool(Math.min(puffs.length, FOG_POOL_MAX));
-    this.fogWall.forEach((sprite, index) => {
-      const item = puffs[index];
-      if (!item) {
-        sprite.visible = false;
-        return;
-      }
-      const { anchor, puff } = item;
+    const anchors = fogAnchorsOf(this.layout, nodeId => this.callbacks!.isOpenNode(nodeId));
+    const clouds: FogCloud[] = anchors.map(anchor => {
       const [x, z] = this.ax(anchor.q, anchor.r, anchor.ox, anchor.oz);
-      const count = anchor.dense ? FOG_PUFFS_DENSE : FOG_PUFFS_LIGHT;
-      const angle = (puff / count) * Math.PI * 2 + anchor.q + anchor.r;
-      const spread = anchor.dense ? 1.5 : 0.7;
-      const radius = spread * (0.3 + ((puff * 7) % 5) / 8);
-      const bx = x + Math.cos(angle) * radius;
-      const bz = z + Math.sin(angle) * radius;
-      const by = anchor.dense ? 0.75 + (puff % 3) * 0.35 : 0.45 + (puff % 2) * 0.25;
-      const scale = anchor.dense ? 2.3 + (puff % 3) * 0.3 : 1.3 + (puff % 2) * 0.2;
-      sprite.userData['bx'] = bx;
-      sprite.userData['by'] = by;
-      sprite.userData['bz'] = bz;
-      sprite.userData['ph'] = puff * 0.85 + anchor.q;
-      sprite.userData['rotSpeed'] = (0.015 + (puff % 4) * 0.01) * (puff % 2 === 0 ? 1 : -1);
-      sprite.scale.set(scale, scale * 0.7, 1);
-      sprite.material.opacity = anchor.dense ? 0.62 : 0.32;
-      sprite.position.set(bx, by, bz);
-      sprite.visible = true;
+      return anchor.dense
+        ? {
+            x,
+            z,
+            flakes: 40,
+            radius: this.sx * 0.5,
+            rise: 1.4,
+            size: 1.2,
+            opacity: 0.95,
+            tint: 0x9aa6b4,
+            squash: 0.75,
+          }
+        : {
+            x,
+            z,
+            flakes: 6,
+            radius: this.sx * 0.5,
+            rise: 1.4,
+            size: 0.7,
+            opacity: 0.62,
+            tint: 0xffffff,
+            squash: 1,
+          };
     });
+    const desired = clouds.reduce((sum, cloud) => sum + cloud.flakes, 0);
+    if (desired === 0) {
+      this.fogWall.forEach(sprite => (sprite.visible = false));
+      return;
+    }
+
+    const scale = Math.min(1, FOG_POOL_MAX / desired);
+    const counts = clouds.map(cloud => Math.max(1, Math.floor(cloud.flakes * scale)));
+    while (counts.reduce((sum, count) => sum + count, 0) > FOG_POOL_MAX) {
+      const largest = counts.indexOf(Math.max(...counts));
+      if (largest < 0 || counts[largest] <= 1) break;
+      counts[largest] -= 1;
+    }
+    const total = counts.reduce((sum, count) => sum + count, 0);
+    this.ensureFogPool(total);
+
+    let next = 0;
+    clouds.forEach((cloud, cloudIndex) => {
+      const count = counts[cloudIndex];
+      for (let puff = 0; puff < count; puff++) {
+        const sprite = this.fogWall[next++];
+        if (!sprite) return;
+        const angle = puff * 2.39996;
+        const distance = cloud.radius * Math.sqrt((puff + 0.5) / count);
+        const x = cloud.x + Math.cos(angle) * distance;
+        const z = cloud.z + Math.sin(angle) * distance;
+        const y = 0.4 + cloud.rise * (((puff * 5) % 6) / 6);
+        sprite.scale.set(
+          (3 + (puff % 5) * 0.4) * cloud.size,
+          (2 + (puff % 4) * 0.35) * cloud.size * cloud.squash,
+          1,
+        );
+        sprite.material.opacity = cloud.opacity;
+        sprite.material.color.setHex(cloud.tint);
+        sprite.userData['bx'] = x;
+        sprite.userData['bz'] = z;
+        sprite.userData['by'] = y;
+        sprite.userData['ph'] = puff * 0.85 + cloud.x;
+        sprite.userData['rotSpeed'] = (0.015 + (puff % 4) * 0.01) * (puff % 2 === 0 ? 1 : -1);
+        sprite.position.set(x, y, z);
+        sprite.visible = true;
+      }
+    });
+    for (let i = next; i < this.fogWall.length; i++) this.fogWall[i].visible = false;
   }
 
   /** Grows the reusable fog pool up to `size` sprites (all sharing one puff texture). */
@@ -6017,7 +6072,6 @@ export class World3dService {
     this.tabletopBg = null;
     this.arcadeBg?.dispose();
     this.arcadeBg = null;
-    this.requestedBackgrounds?.clear();
     this.environmentGroup = null;
     this.resetJapanState();
     this.stopOcean();

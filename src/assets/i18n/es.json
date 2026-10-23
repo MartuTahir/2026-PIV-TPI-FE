@@ -15364,8 +15364,8 @@
     "noMandatory": "sin lecturas obligatorias",
     "readCount": "{{ read }} de {{ total }}",
     "toast": {
-      "fogBlockedBy": "🌫️ Todavía está bajo la niebla: primero completá «{{ title }}».",
-      "fogPrevious": "🌫️ Todavía está bajo la niebla: completá el desafío anterior.",
+      "fogBlockedBy": "Bloqueado: completá primero «{{ title }}» para desbloquear este nodo.",
+      "fogPrevious": "Bloqueado: completá primero el desafío anterior para desbloquear este nodo.",
       "effectsOn": "✨ Efectos activados",
       "effectsOff": "⏸️ Efectos desactivados",
       "newStretch": "🌫️ ¡Nuevo tramo despejado!",
@@ -15517,7 +15517,9 @@
     "next": "Siguiente paso",
     "goChallenge": "Ir al desafío",
     "goContent": "Ir al contenido",
-    "goAria": "{{ label }}: {{ title }}"
+    "goAria": "{{ label }}: {{ title }}",
+    "fogBy": "Bloqueado: completá primero «{{ name }}» para llegar a este nodo.",
+    "fogPlain": "Bloqueado: completá primero el desafío anterior para llegar a este nodo."
   },
   "nodeWizard": {
     "title": "Asistente de nodo",

@@ -24,6 +24,7 @@ import { acceptLanguageInterceptor } from './core/interceptors/accept-language.i
 import { GlobalErrorHandler } from './core/error-handling/global-error-handler';
 import { AuthService } from './core/auth/auth.service';
 import { provideI18n } from './core/i18n';
+import { DragAutoScrollService } from './core/scroll/drag-auto-scroll.service';
 
 import { adminErrorInterceptor } from './features/admin';
 
@@ -46,6 +47,11 @@ export const appConfig: ApplicationConfig = {
     ),
     provideAnimationsAsync(),
     provideI18n(),
+    provideAppInitializer(() =>
+      inject(DragAutoScrollService).listen(
+        'app-roadmap-section-nodes .node-list > ul > li[draggable="true"]',
+      ),
+    ),
     { provide: ErrorHandler, useClass: GlobalErrorHandler },
     provideAppInitializer(() => firstValueFrom(inject(AuthService).restoreSessionOnBoot())),
     // Forces the ui-kit's ThemeService and AppearanceService to instantiate (and

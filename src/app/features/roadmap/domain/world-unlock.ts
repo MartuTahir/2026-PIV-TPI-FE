@@ -2,8 +2,11 @@ import type {
   Connection,
   PrerequisiteMode,
   NodeProgress,
+  RuleGroup,
 } from '../data-access/roadmap/roadmap.models';
 import { blocksOnlyTheAttempt, prerequisitesOf } from './unlock-rules';
+import { missingRuleOf } from './missing-rule';
+import { flatRule } from './rule-tree';
 
 /**
  * What the student's progress tells the 3D world about the fog. The world used to reveal a stretch
@@ -18,20 +21,16 @@ export interface WorldUnlockInput {
   readonly connections: readonly Connection[];
   /** Nodes the student already completed (backend progress merged with the local visits). */
   readonly completed: ReadonlySet<string>;
-  /**
-   * Stretch (tower) a node belongs to: its own id for a tower, the tower's id for the chests the
-   * world grouped with it. Undefined for a node with no place in this island.
-   */
-  readonly stretchOf: (nodeId: string) => string | undefined;
-  /** Whether a stretch is fully complete (its challenge passed and its content read). */
-  readonly isStretchComplete: (towerId: string) => boolean;
   /** Unlock mode the teacher set for a node; absent means 'AND' (`prerequisiteModeOf`). */
   readonly modeOf: (nodeId: string) => PrerequisiteMode;
+  /** Full rule when the teacher configured groups or minimum XP. */
+  readonly ruleOf?: (nodeId: string) => RuleGroup | undefined;
+  readonly xpTotal?: number;
 }
 
 /** The stretches the fog reveals and where it stops. */
 export interface WorldUnlock {
-  /** Tower ids whose prerequisites are met (their whole stretch, chests included, is revealed). */
+  /** Tower ids whose prerequisites are met. Chests are evaluated independently. */
   readonly open: ReadonlySet<string>;
   /** First tower in draw order still under the fog; the wall anchors at its stretch. Null = none. */
   readonly frontier: string | null;
@@ -40,28 +39,13 @@ export interface WorldUnlock {
 /**
  * Open stretches of a 3D world from the prerequisite graph and the student's progress.
  *
- * A tower opens when its prerequisites (the origins of the edges pointing to it) are completed,
- * combining them with the mode the teacher chose (AND: all, OR: any). A rule whose origin lives in
- * the tower's own stretch (a chest feeding its challenge) is not a fog prerequisite: those chests
- * are revealed with the stretch and must stay reachable to unblock it. Without any rule at all
- * (an in-memory/mock world the teacher never configured) the old linear reveal is kept, one stretch
- * at a time, so the offline island still plays.
+ * Each tower follows its own rule, including chests drawn in the same stretch. Chests have their
+ * own fog, so they remain reachable without revealing the tower they unlock. No prerequisites
+ * means open: neither draw order nor mandatory nodes add an implicit gate.
  */
 export function worldUnlockOf(input: WorldUnlockInput): WorldUnlock {
-  const { towerIds, connections, completed, stretchOf, isStretchComplete, modeOf } = input;
-  const open = new Set<string>();
-  towerIds.forEach((towerId, index) => {
-    const prerequisites = prerequisitesOf(connections, towerId).filter(
-      id => stretchOf(id) !== towerId,
-    );
-    const unlocked =
-      prerequisites.length === 0
-        ? index === 0 || isStretchComplete(towerIds[index - 1])
-        : modeOf(towerId) === 'OR'
-          ? prerequisites.some(id => completed.has(id))
-          : prerequisites.every(id => completed.has(id));
-    if (unlocked) open.add(towerId);
-  });
+  const { towerIds } = input;
+  const open = new Set(towerIds.filter(id => prerequisiteRuleMetOf(id, input)));
   return { open, frontier: towerIds.find(id => !open.has(id)) ?? null };
 }
 
@@ -73,21 +57,19 @@ export function worldUnlockOf(input: WorldUnlockInput): WorldUnlock {
  */
 export function prerequisiteRuleMetOf(
   nodeId: string,
-  input: Pick<WorldUnlockInput, 'connections' | 'completed' | 'modeOf'>,
+  input: Pick<WorldUnlockInput, 'connections' | 'completed' | 'modeOf' | 'ruleOf' | 'xpTotal'>,
 ): boolean {
-  const prerequisites = prerequisitesOf(input.connections, nodeId);
-  if (prerequisites.length === 0) return true;
-  return input.modeOf(nodeId) === 'OR'
-    ? prerequisites.some(id => input.completed.has(id))
-    : prerequisites.every(id => input.completed.has(id));
+  const rule =
+    input.ruleOf?.(nodeId) ??
+    flatRule(input.modeOf(nodeId), prerequisitesOf(input.connections, nodeId));
+  return missingRuleOf(rule, id => input.completed.has(id), input.xpTotal ?? 0) === null;
 }
 
 /**
- * The fog once the backend reported the unit's nodes. It follows each tower's status, with two
- * exceptions that would otherwise trap the student in front of the wall: a tower locked only for
- * lives or reading is still reachable (only the attempt is blocked), and one waiting for a node of
- * its own stretch (a chest feeding its challenge) opens when the graph derivation `derived` says so,
- * since that chest has to be reachable to unblock it. A tower with no progress row reads as locked.
+ * The fog once the backend reported the unit's nodes. A tower locked only for lives or reading is
+ * still reachable when the graph derivation allows it; an attempt-only reason must not override an
+ * unmet prerequisite. A tower already enabled by the backend stays visible: saved unlocks survive
+ * later rule changes. A tower with no progress row reads as locked.
  */
 export function worldUnlockWithProgress(
   towerIds: readonly string[],
@@ -98,8 +80,12 @@ export function worldUnlockWithProgress(
     towerIds.filter(id => {
       const row = rows.get(id);
       if ((row?.status ?? 'locked') !== 'locked') return true;
-      if (blocksOnlyTheAttempt(row?.blockReason)) return true;
-      return row?.blockReason === 'prerequisite_pending' && derived.open.has(id);
+      // Being blocked only from attempting does not erase an unmet prerequisite. The student can
+      // still reach a node to read its mandatory material or recover lives, but the fog must keep
+      // following the prerequisite graph when one is still pending.
+      if (blocksOnlyTheAttempt(row?.blockReason)) return derived.open.has(id);
+      // A local graph evaluation cannot overrule a prerequisite lock reported by the server.
+      return false;
     }),
   );
   return { open, frontier: towerIds.find(id => !open.has(id)) ?? null };

@@ -26,10 +26,10 @@ function fogLayout(): Pick<WorldLayout, 'modules' | 'attachments'> {
 }
 
 describe('fogNodeOf', () => {
-  it('follows the chest own rule when it has one and its tower otherwise', () => {
+  it('follows each chest independently of its tower', () => {
     expect(fogNodeOf({ id: 'chest', prerequisites: ['a'] }, 'tower')).toBe('chest');
-    expect(fogNodeOf({ id: 'chest', prerequisites: [] }, 'tower')).toBe('tower');
-    expect(fogNodeOf({ id: 'chest' }, 'tower')).toBe('tower');
+    expect(fogNodeOf({ id: 'chest', prerequisites: [] }, 'tower')).toBe('chest');
+    expect(fogNodeOf({ id: 'chest' }, 'tower')).toBe('chest');
   });
 });
 
@@ -43,7 +43,7 @@ describe('fogAnchorsOf', () => {
     expect(anchors.map(a => [a.nodeId, a.placementId, a.dense])).toEqual([
       ['t1', 't1', true],
       ['own', 'own', false],
-      ['t1', 'follow', false],
+      ['follow', 'follow', false],
     ]);
   });
 
@@ -55,7 +55,7 @@ describe('fogAnchorsOf', () => {
 
     expect(anchors.map(a => [a.nodeId, a.placementId])).toEqual([
       ['t1', 't1'],
-      ['t1', 'follow'],
+      ['follow', 'follow'],
     ]);
   });
 
@@ -67,4 +67,10 @@ describe('fogAnchorsOf', () => {
 
     expect(fogAnchorsOf(layout, () => false)).toEqual([]);
   });
+});
+
+it('keeps an entry chest visible while the tower waiting for it stays fogged', () => {
+  const anchors = fogAnchorsOf(fogLayout(), id => id === 'follow');
+  expect(anchors.some(anchor => anchor.placementId === 'follow')).toBe(false);
+  expect(anchors.some(anchor => anchor.placementId === 't1')).toBe(true);
 });

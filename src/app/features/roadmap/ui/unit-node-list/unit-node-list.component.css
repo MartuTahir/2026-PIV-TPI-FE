@@ -58,13 +58,16 @@
   overflow-wrap: anywhere;
 }
 
-.node-card-next {
-  outline: 2px solid var(--tpi-primary);
-  outline-offset: calc(var(--space-1) * -1);
+.node-card-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--radius-control);
 }
 
-.node-card:not(.node-card-locked) {
-  cursor: pointer;
+.node-card-link:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
 }
 
 .node-head {
@@ -96,27 +99,22 @@
   color: var(--tpi-text-secondary);
 }
 
-/* The title is the link of the row: it reads as the title, and shows focus for the keyboard. */
-.node-title-link {
-  color: inherit;
-  text-decoration: none;
-}
-
-.node-title-link:hover {
+.node-card-link:hover .node-title {
   text-decoration: underline;
 }
 
-.node-title-link:focus-visible {
-  outline: 2px solid var(--tpi-primary);
-  outline-offset: 2px;
-  border-radius: var(--radius-control);
-}
-
 .node-meta,
-.node-reason {
+.node-reason,
+.node-pending,
+.node-fog {
   margin: 0;
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
+}
+
+.node-pending {
+  font-weight: 600;
+  color: var(--tpi-text);
 }
 
 /* Text cue for the current and the next node: color alone would not tell them apart. */
@@ -129,8 +127,4 @@
   font-size: var(--fs-micro);
   font-weight: 700;
   color: var(--tpi-primary);
-}
-
-.node-action {
-  align-self: flex-start;
 }

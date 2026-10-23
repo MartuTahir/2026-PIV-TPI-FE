@@ -10,12 +10,12 @@ export interface FogNodeOwner {
 }
 
 /**
- * Node whose open state reveals a chest: its own rule when it has one, so its fog follows the node
- * it waits for and not automatically its tower; otherwise the tower it is drawn with.
+ * Each chest follows its own node, even without prerequisites. Grouping it with a blocked tower
+ * must not hide the content needed to unlock that tower.
  */
 export function fogNodeOf(attachment: FogNodeOwner, towerId: string): string {
   const ownId = attachment.id ?? attachment.attachmentId;
-  return attachment.prerequisites && attachment.prerequisites.length > 0 && ownId ? ownId : towerId;
+  return ownId ?? towerId;
 }
 
 /** A node under the fog, where the engine draws its puffs. */

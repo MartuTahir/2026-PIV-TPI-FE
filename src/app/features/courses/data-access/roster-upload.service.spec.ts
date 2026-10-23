@@ -13,7 +13,7 @@ import { RosterUploadError, RosterUploadService } from './roster-upload.service'
 
 const MANUAL_FAILED = 'No pudimos agregar a esta persona. Revisá el correo y volvé a intentarlo.';
 const CSV_FAILED =
-  'No pudimos importar el archivo CSV. Verificá que las columnas y datos respeten el formato requerido.';
+  'Los datos enviados no se pueden procesar tal como están. Revisalos y corregí lo que haga falta.';
 
 /** Problem Details answer of the course service, as the auth interceptor parses it. */
 function problem(status: number, extra: Partial<ProblemDetails> = {}): ProblemDetails {

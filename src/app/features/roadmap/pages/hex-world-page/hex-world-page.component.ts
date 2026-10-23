@@ -1342,8 +1342,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    * stretch still under the fog, which is where the world anchors the wall.
    */
   private readonly worldUnlock = computed(() => {
-    const layout = this.currentLayout() ?? this.layout;
-    const attachments = layout?.attachments ?? [];
     const towerIds = this.towerIds();
     // A teacher/gestor preview reveals the whole world: no fog, no blocked stretches.
     if (!this.isStudentSession()) {
@@ -1353,12 +1351,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       towerIds,
       connections: this.store.connections(),
       completed: this.completedNodeIds(),
-      stretchOf: (nodeId: string): string | undefined => {
-        const chest = attachments.find(a => a.attachmentId === nodeId);
-        if (chest) return chest.moduleId;
-        return towerIds.includes(nodeId) ? nodeId : undefined;
-      },
-      isStretchComplete: id => this.moduleComplete(id),
+      ruleOf: id => this.activityOf(id)?.rule,
+      xpTotal: this.store.progress()?.xpTotal ?? 0,
       modeOf: id => {
         const activity = this.activityOf(id);
         return activity ? prerequisiteModeOf(activity) : 'AND';
@@ -1388,10 +1382,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    * progress, so a prerequisite completed in another unit also reveals the node that waits for it.
    */
   private completedNodeIds(): Set<string> {
-    const backend = (this.store.progress()?.nodes ?? [])
-      .filter(node => node.status === 'completed')
-      .map(node => node.nodeId);
-    return new Set([...this.visitedIds(), ...this.passedIds(), ...backend]);
+    return new Set(this.store.completedNodeIds());
   }
 
   /** Number of stretches the fog already revealed (its wall hides the rest). */
@@ -1415,6 +1406,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const fogNode = fogNodeOf(chest, chest.moduleId);
     if (fogNode === chest.moduleId) return this.worldUnlock().open.has(chest.moduleId);
     return prerequisiteRuleMetOf(nodeId, {
+      ruleOf: id => this.activityOf(id)?.rule,
+      xpTotal: this.store.progress()?.xpTotal ?? 0,
       connections: this.store.connections(),
       completed: this.completedNodeIds(),
       modeOf: id => {
