@@ -67,7 +67,6 @@ import {
   NODE_SLOT_WIDTH,
   nodeRuleSummary,
   parallelLanes,
-  ruleSummaryLines,
   seedOf,
   unitRadiusOf,
   visibleEdgeLabels,
@@ -141,10 +140,8 @@ export interface N {
   challengeUnavailable?: boolean;
   visited?: boolean;
   passed?: boolean;
-  /** Rule of the node in words: `A y (B o C) · 200 XP`. */
+  /** Rule of the node in words: `A y (B o C) · 200 XP`; it is read in the panel and the aria-label. */
   ruleSummary?: string;
-  /** The same summary, broken into the lines that fit inside the circle. */
-  ruleLines?: string[];
   /** Whether the roadmap marks the node as mandatory; false draws the optional badge. */
   mandatory?: boolean;
   /** Only on units: false when Courses hides it from the student (the teacher still sees it). */
@@ -784,7 +781,6 @@ export class CourseMapPageComponent {
           passed: passed.has(member.id),
           mandatory: member.mandatory ?? activity?.isMandatory,
           ruleSummary: summary,
-          ruleLines: ruleSummaryLines(summary, 16),
           orderNumber: activityIndex,
         });
       });
@@ -1420,6 +1416,15 @@ export class CourseMapPageComponent {
 
   isCollapsed(sectionId: string): boolean {
     return this.collapsed().includes(sectionId);
+  }
+
+  /**
+   * Name of a unit as the circle writes it: one line, shortened so the titles of two neighbouring
+   * circles never overlap (the full name stays in the circle's `<title>` and in the panel).
+   */
+  unitTitle(name: string): string {
+    const max = 22;
+    return name.length > max ? `${name.slice(0, max - 1).trimEnd()}…` : name;
   }
 
   hiddenCount(sectionId: string): number {

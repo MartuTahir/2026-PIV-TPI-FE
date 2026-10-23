@@ -2457,6 +2457,7 @@
     },
     "mine": {
       "earned": "Earned badges",
+      "loading": "Loading your badges...",
       "pending": "Pending badges",
       "earnedOn": "Earned on {{ date }}",
       "emptyTitle": "No badges earned in this course yet",
