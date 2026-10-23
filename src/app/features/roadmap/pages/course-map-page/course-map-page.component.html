@@ -166,6 +166,32 @@
               </text>
             </g>
           }
+          <!-- Zones (subsections) of each unit, drawn inside it (HU-58) -->
+          @for (z of zoneBounds(); track z.id) {
+            <!-- Clicking a zone opens its unit's panel, which lists the zones with their actions -->
+            <g class="map-zone-box" (click)="select(z.unitId); $event.stopPropagation()">
+              <rect
+                [attr.x]="z.x"
+                [attr.y]="z.y"
+                [attr.width]="z.width"
+                [attr.height]="z.height"
+                rx="10"
+                ry="10"
+                class="zone-rect"
+              />
+              <text [attr.x]="z.x + 14" [attr.y]="z.y + 22" class="zone-title">
+                🚪 {{ z.name }}
+              </text>
+              <text
+                [attr.x]="z.x + z.width - 14"
+                [attr.y]="z.y + 22"
+                text-anchor="end"
+                class="group-badge"
+              >
+                {{ 'courseEditor.nodesBadge' | t: { n: z.nodeCount } }}
+              </text>
+            </g>
+          }
           <!-- Catalog Prerequisite Edges -->
           @for (e of edges(); track e.id) {
             @if (e.kind === 'prereq') {
@@ -526,17 +552,58 @@
                           | t: { name: sub.name, n: sub.activities.length }
                       }}
                     </span>
-                    <generic-button
-                      variant="secondary"
-                      size="sm"
-                      [ariaLabel]="'courseMap.newNodeInSubsectionOf' | t: { name: sub.name }"
-                      (click)="openNewNode(sub.id)"
-                    >
-                      {{ 'courseMap.newNodeInSubsection' | t }}
-                    </generic-button>
+                    <span class="side-zone-buttons">
+                      <generic-button
+                        variant="secondary"
+                        size="sm"
+                        [ariaLabel]="'courseMap.newNodeInSubsectionOf' | t: { name: sub.name }"
+                        (click)="openNewNode(sub.id)"
+                      >
+                        {{ 'courseMap.newNodeInSubsection' | t }}
+                      </generic-button>
+                      <generic-button
+                        variant="ghost"
+                        size="sm"
+                        [ariaLabel]="'courseMap.zoneRulesOf' | t: { name: sub.name }"
+                        (click)="zoneRulesId.set(sub.id)"
+                      >
+                        {{ 'courseMap.zoneRules' | t }}
+                      </generic-button>
+                    </span>
                   </li>
                 }
               </ul>
+            }
+            <!-- A new zone of the unit (HU-58): zones are made here, Courses only brings units -->
+            @if (zoneDraft() === null) {
+              <generic-button variant="secondary" size="sm" class="wide" (click)="openNewZone()">
+                {{ 'courseMap.newZone' | t }}
+              </generic-button>
+            } @else {
+              <form
+                class="side-zone-form wide"
+                [attr.aria-label]="'courseMap.newZoneOf' | t: { name: s.label }"
+                (submit)="saveNewZone(s.id, $event)"
+              >
+                <generic-input
+                  autocomplete="off"
+                  [required]="true"
+                  [label]="'courseMap.zoneName' | t"
+                  [hint]="'courseMap.zoneNameHint' | t: { min: zoneNameMin, max: zoneNameMax }"
+                  [maxlength]="zoneNameMax"
+                  [error]="zoneError()"
+                  [value]="zoneDraft() ?? ''"
+                  (valueChange)="zoneDraft.set($event)"
+                />
+                <div class="side-zone-actions">
+                  <generic-button type="submit" variant="primary" size="sm">
+                    {{ 'courseMap.createZone' | t }}
+                  </generic-button>
+                  <generic-button variant="ghost" size="sm" (click)="cancelNewZone()">
+                    {{ 'courseMap.cancelZone' | t }}
+                  </generic-button>
+                </div>
+              </form>
             }
             <generic-button variant="ghost" size="sm" class="wide" (click)="toggleCollapse(s.id)">
               {{ (isCollapsed(s.id) ? 'courseMap.expandBranch' : 'courseMap.collapseBranch') | t }}
@@ -603,6 +670,20 @@
       [rule]="savedRuleOf(nodeId)"
       (cancelled)="rulesNodeId.set(null)"
       (completed)="onRulesSave(nodeId, $event)"
+    />
+  }
+
+  <!-- Rules of a zone (T-58.3): the same editor as a unit's, offering units and zones -->
+  @if (zoneRulesFor(); as zone) {
+    <app-rules-wizard
+      kind="unit"
+      [subject]="zone.name"
+      [candidates]="zoneCandidates(zone.id)"
+      [selected]="zone.prerequisiteSectionIds ?? []"
+      [mode]="zone.prerequisiteMode ?? 'AND'"
+      [rule]="zone.rule"
+      (cancelled)="zoneRulesId.set(null)"
+      (completed)="onZoneRulesSave(zone.id, $event)"
     />
   }
 

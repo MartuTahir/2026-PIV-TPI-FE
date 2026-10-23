@@ -565,6 +565,124 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
 
       expect((fixture.nativeElement as HTMLElement).querySelector('.side-subsections')).toBeNull();
     });
+
+    /** The seed course with a zone that has a challenge in its second unit. */
+    function seedWithZoneNode(): { unitId: string; zoneNode: Activity } {
+      const seed = roadmapSeed();
+      const zoneNode: Activity = {
+        id: 'zone-node',
+        name: 'Quiz del bosque',
+        type: 'theoretical-challenge',
+        isMandatory: true,
+        allowedRetries: 1,
+        positionX: 0,
+        positionY: 0,
+      };
+      seed.sections[1].subsections = [
+        {
+          id: 'zone-1',
+          name: 'Bosque de práctica',
+          xpThreshold: 0,
+          order: 1,
+          activities: [zoneNode],
+          parentSectionId: seed.sections[1].id,
+        },
+      ];
+      localStorage.setItem('roadmap-mock-v3', JSON.stringify(seed));
+      return { unitId: seed.sections[1].id, zoneNode };
+    }
+
+    it('draws each zone as a box inside its unit, with its nodes in it', async () => {
+      const { unitId } = seedWithZoneNode();
+      const fixture = await create();
+      const component = fixture.componentInstance;
+
+      const [box] = component.zoneBounds();
+      const unit = component.groupBounds().find(group => group.id === unitId)!;
+      const node = component.nodes().find(n => n.id === 'zone-node')!;
+      expect(box).toMatchObject({ id: 'zone-1', unitId, name: 'Bosque de práctica', nodeCount: 1 });
+      expect(box.x).toBeGreaterThanOrEqual(unit.x);
+      expect(box.y + box.height).toBeLessThanOrEqual(unit.y + unit.height);
+      expect(node.sectionId).toBe('zone-1');
+      expect(node.y).toBeGreaterThan(box.y);
+      expect(node.y).toBeLessThan(box.y + box.height);
+      const own = component.store.sectionById(unitId)!.activities.length;
+      expect(unit.nodeCount).toBe(own + 1);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.zone-title')?.textContent,
+      ).toContain('Bosque de práctica');
+    });
+
+    it('creates a zone inside the selected unit from its panel', async () => {
+      const { unitId } = seedWithZoneNode();
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const root = fixture.nativeElement as HTMLElement;
+      component.select(unitId);
+      fixture.detectChanges();
+
+      [...root.querySelectorAll<HTMLButtonElement>('button')]
+        .find(button => button.textContent?.trim() === '+ Zona')
+        ?.click();
+      fixture.detectChanges();
+      component.zoneDraft.set('Cueva de integración');
+      component.saveNewZone(unitId, new Event('submit'));
+      fixture.detectChanges();
+
+      expect(component.store.sectionById(unitId)?.subsections?.map(z => z.name)).toEqual([
+        'Bosque de práctica',
+        'Cueva de integración',
+      ]);
+      expect(component.store.sections().map(s => s.name)).not.toContain('Cueva de integración');
+      expect(component.zoneDraft()).toBeNull();
+    });
+
+    it('keeps the zone form open with a name the backend would refuse', async () => {
+      const { unitId } = seedWithZoneNode();
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      component.openNewZone();
+      component.zoneDraft.set('Zo');
+
+      component.saveNewZone(unitId, new Event('submit'));
+
+      expect(component.zoneError()).toBe('Entre 3 y 80 caracteres');
+      expect(component.zoneDraft()).toBe('Zo');
+      expect(component.store.sectionById(unitId)?.subsections).toHaveLength(1);
+    });
+
+    it("offers a zone's rule the units and zones before it, never its own unit (T-58.3)", async () => {
+      const { unitId } = seedWithZoneNode();
+      const fixture = await create();
+      const component = fixture.componentInstance;
+
+      const offered = component.zoneCandidates('zone-1').map(candidate => candidate.id);
+
+      expect(offered).toContain(component.sections()[0].id);
+      expect(offered).not.toContain(unitId);
+      expect(offered).not.toContain('zone-1');
+    });
+
+    it('opens the rules editor of a zone from its row and saves its rule', async () => {
+      const { unitId } = seedWithZoneNode();
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const firstUnit = component.sections()[0].id;
+      component.select(unitId);
+      fixture.detectChanges();
+
+      (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLButtonElement>('[aria-label="Reglas de la zona Bosque de práctica"]')
+        ?.click();
+      fixture.detectChanges();
+      expect(component.zoneRulesFor()?.id).toBe('zone-1');
+
+      component.onZoneRulesSave('zone-1', { mode: 'AND', prerequisiteIds: [firstUnit] });
+      fixture.detectChanges();
+
+      expect(component.store.sectionById('zone-1')?.prerequisiteSectionIds).toEqual([firstUnit]);
+      expect(component.zoneRulesFor()).toBeNull();
+    });
   });
 
   it('offers no rules for a section', async () => {

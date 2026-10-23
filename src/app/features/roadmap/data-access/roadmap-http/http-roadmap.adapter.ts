@@ -339,7 +339,12 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       switchMap(roadmap =>
         this.http.post<ApiResponse<BackendSectionResponse>>(
           `${this.roadmapPath(courseCohortId)}/sections`,
-          toBackendSectionBody(dto.name, sortOrder ?? roadmap.sections.length + 1, dto.biome),
+          toBackendSectionBody(
+            dto.name,
+            sortOrder ?? roadmap.sections.length + 1,
+            dto.biome,
+            dto.parentSectionId,
+          ),
         ),
       ),
       // POST /sections returns the created section itself, not the whole roadmap.
@@ -353,6 +358,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           activities: created.nodes.map(backendNodeToActivity),
           // What the backend stored, not what was asked: it is what every student will see
           biome: fromBackendBiome(created.biome),
+          ...(created.parentSectionId ? { parentSectionId: created.parentSectionId } : {}),
         };
       }),
       this.fail('addSection'),

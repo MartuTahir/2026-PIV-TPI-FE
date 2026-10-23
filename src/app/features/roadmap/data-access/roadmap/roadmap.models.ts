@@ -310,11 +310,37 @@ export interface Section {
   // Subsections of the unit (HU-58), nested as the backend sends them; one level, so a
   // subsection has none. Absent when the unit has no subsections.
   subsections?: Section[];
+  // Unit that holds this subsection (HU-58); absent on a unit.
+  parentSectionId?: string;
 }
 
 /** The units and, after each one, its subsections (HU-58): every section that can hold nodes. */
 export function withSubsections(sections: readonly Section[]): Section[] {
   return sections.flatMap(section => [section, ...(section.subsections ?? [])]);
+}
+
+/** Zones (subsections) of a unit in their order among siblings (HU-58); empty without zones. */
+export function zonesOf(section: Section): Section[] {
+  return [...(section.subsections ?? [])].sort((a, b) => a.order - b.order);
+}
+
+/**
+ * A unit as the student plays it (HU-58): its own nodes and, after them, the nodes of each zone in
+ * order. The zones live on the unit's island, so the world, the node list and the unit's progress
+ * count their nodes too. A unit without zones comes back as is.
+ */
+export function unitWithZoneNodes(section: Section): Section {
+  const zones = zonesOf(section);
+  if (zones.length === 0) return section;
+  return {
+    ...section,
+    activities: [...section.activities, ...zones.flatMap(zone => zone.activities)],
+  };
+}
+
+/** Zone of the unit that holds a node; undefined for a node of the unit itself. */
+export function zoneOfNode(section: Section, nodeId: string): Section | undefined {
+  return zonesOf(section).find(zone => zone.activities.some(activity => activity.id === nodeId));
 }
 
 export interface Roadmap {
@@ -352,6 +378,8 @@ export interface NewSection {
   biome?: Biome;
   /** Visible description of the unit; the backend does not store it yet (kept in the form). */
   description?: string;
+  /** Unit the new section goes into as a zone (HU-58); only on create, absent for a unit. */
+  parentSectionId?: string;
 }
 
 /** Prerequisite: `nodeDestinationId` cannot be entered without completing `nodeOriginId`. */

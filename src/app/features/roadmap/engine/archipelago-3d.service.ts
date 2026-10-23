@@ -5,6 +5,7 @@ import { I18nPort } from '../../../core/i18n';
 import { LoggerService } from '../../../core/logger/logger.service';
 import type { Biome } from '../domain/world-gen/world-gen';
 import { TabletopBuilder } from './tabletop-props';
+import { ZONE_ISLAND_RADIUS, buildZoneIsland, zoneDock, zoneIslandSpots } from './zone-island';
 
 /** Seconds without getting closer to the pier before the autopilot skips a waypoint. */
 const AUTOPILOT_STALL_SECONDS = 1.2;
@@ -21,6 +22,8 @@ export interface ArchipelagoSection {
   visited: number;
   complete: boolean;
   locked?: boolean;
+  /** Unit of a zone (HU-58): drawn as a small island with a portal next to its unit's. */
+  parentId?: string;
 }
 
 export interface Island3dNode {
@@ -37,6 +40,8 @@ export interface Island3dNode {
   complete: boolean;
   locked?: boolean;
   selectionGroup?: THREE.Group;
+  /** Unit of a zone island (HU-58); absent on a unit's island. */
+  parentId?: string;
 }
 
 export interface ArchipelagoCallbacks {
@@ -231,6 +236,8 @@ export class Archipelago3dService {
 
   // Physical island colliders (prevent the boat from crossing land)
   private islandColliders: IslandCollider[] = [];
+  /** Swirling cores of the zones' portals (HU-58), turned every frame. */
+  private zonePortalCores: THREE.Mesh[] = [];
 
   // Marine and Aerial Fauna (Seagulls, Dolphins and a Whale with a water spout)
   private wildlifeGroup!: THREE.Group;
@@ -522,6 +529,7 @@ export class Archipelago3dService {
     this.islandGroups = [];
     this.islands = [];
     this.islandColliders = [];
+    this.zonePortalCores = [];
     this.windmills = [];
     this.volcanoLights = [];
     this.coastalFoamRings = [];
@@ -1181,7 +1189,9 @@ export class Archipelago3dService {
   // -------------------------------------------------------------
   // Construction of Mini-Islands formed by clusters of HEXAGONS
   // -------------------------------------------------------------
-  private buildHexClusterIslands(sections: ArchipelagoSection[]): void {
+  private buildHexClusterIslands(allSections: ArchipelagoSection[]): void {
+    // The units take the archipelago's places; their zones float next to them (HU-58)
+    const sections = allSections.filter(section => !section.parentId);
     const n = Math.max(1, sections.length);
     const defaultPositions: THREE.Vector3[] = [];
 
@@ -1291,8 +1301,50 @@ export class Archipelago3dService {
       });
     });
 
+    this.buildZoneIslands(allSections.filter(section => section.parentId));
+
     // Setup active quest beacon over docked island
     this.setupQuestBeacon();
+  }
+
+  /**
+   * The zones of each unit (HU-58): a small island per zone next to its unit's, with a portal that
+   * opens, locks or shines complete with the student's progress. They are selected and docked at
+   * like any island.
+   */
+  private buildZoneIslands(zones: ArchipelagoSection[]): void {
+    const units = [...this.islands];
+    for (const unit of units) {
+      const own = zones.filter(zone => zone.parentId === unit.id);
+      const spots = zoneIslandSpots(unit.x, unit.z, unit.radius, own.length);
+      own.forEach((zone, index) => {
+        const spot = spots[index];
+        const state = zone.complete ? 'complete' : zone.locked ? 'locked' : 'open';
+        const built = buildZoneIsland(spot, unit, zone.biome ?? unit.biome, state);
+        built.group.userData = { sectionId: zone.id, index: this.islands.length };
+        this.scene.add(built.group);
+        this.islandGroups.push(built.group);
+        this.zonePortalCores.push(built.core);
+        this.islandColliders.push({ x: spot.x, z: spot.z, r: ZONE_ISLAND_RADIUS * 0.9 });
+        const dock = zoneDock(spot);
+        this.islands.push({
+          id: zone.id,
+          title: zone.title,
+          biome: zone.biome ?? unit.biome,
+          x: spot.x,
+          z: spot.z,
+          radius: ZONE_ISLAND_RADIUS,
+          dockX: dock.x,
+          dockZ: dock.z,
+          dockHeading: dock.heading,
+          group: built.group,
+          complete: zone.complete,
+          locked: zone.locked,
+          selectionGroup: built.selection,
+          parentId: unit.id,
+        });
+      });
+    }
   }
 
   // -------------------------------------------------------------
@@ -2797,7 +2849,9 @@ export class Archipelago3dService {
   // 3D Glowing Nautical Treasure Routes with Lantern Buoys & Kraken
   // -------------------------------------------------------------
   private setupTreasureRoutes(): void {
-    if (this.islands.length < 2) return;
+    // The route joins the units in order; a zone is reached from its unit, not from the route
+    const units = this.islands.filter(island => !island.parentId);
+    if (units.length < 2) return;
 
     const dashMat = new THREE.MeshStandardMaterial({
       color: 0xf59e0b,
@@ -2807,9 +2861,9 @@ export class Archipelago3dService {
       metalness: 0.5,
     });
 
-    for (let i = 0; i < this.islands.length - 1; i++) {
-      const a = this.islands[i];
-      const b = this.islands[i + 1];
+    for (let i = 0; i < units.length - 1; i++) {
+      const a = units[i];
+      const b = units[i + 1];
 
       const start = new THREE.Vector3(a.dockX, 0.35, a.dockZ);
       const end = new THREE.Vector3(b.dockX, 0.35, b.dockZ);
@@ -3113,6 +3167,9 @@ export class Archipelago3dService {
     this.lastFrameTime = time;
     const dt = Math.max(0, rawDt);
     const animDt = this.reducedMotion ? 0 : dt;
+
+    // The zones' portals swirl (HU-58); still with reduced motion
+    for (const core of this.zonePortalCores) core.rotation.z += animDt * 1.4;
 
     // 1. Crystalline Sea Wave Dynamics (Fluid physical movement and sun glints on crests)
     const pos = this.oceanGeom.attributes['position'] as THREE.BufferAttribute;

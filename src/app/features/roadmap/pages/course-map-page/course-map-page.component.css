@@ -141,6 +141,28 @@
   font-weight: 700;
 }
 
+/* A zone (subsection) inside its unit (HU-58): dashed, so it reads as part of the unit. */
+.map-zone-box {
+  cursor: pointer;
+}
+
+.zone-rect {
+  fill: color-mix(in srgb, var(--tpi-primary) 6%, var(--tpi-surface));
+  stroke: color-mix(in srgb, var(--tpi-primary) 45%, var(--tpi-border));
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+
+.map-zone-box:hover .zone-rect {
+  stroke: var(--tpi-primary);
+}
+
+.zone-title {
+  fill: var(--tpi-text);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
 .group-badge {
   fill: var(--tpi-text-secondary);
   font-size: var(--fs-small);
@@ -441,6 +463,26 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.side-zone-buttons {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+/* New zone of the unit (HU-58): the name and its two actions, inside the side panel. */
+.side-zone-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+  border: 1px dashed var(--tpi-border);
+}
+
+.side-zone-actions {
+  display: flex;
   gap: var(--space-2);
 }
 

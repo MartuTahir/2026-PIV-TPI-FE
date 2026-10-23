@@ -12,6 +12,7 @@ import type {
   Section,
   UnlockedNodeDetail,
 } from './roadmap.models';
+import { withSubsections } from './roadmap.models';
 
 /** Content nodes of a unit as the student sees them (HU-05, T-05.4). */
 export interface UnitContent {
@@ -57,7 +58,8 @@ export function loadUnitContent(
   // Read by the student's unit page, which explains a failure itself: no global toast.
   return port.getRoadmap(courseCohortId, groupId, { quiet: true }).pipe(
     switchMap(roadmap => {
-      const section = roadmap.sections.find(({ id }) => id === sectionId);
+      // A zone (HU-58) has its own island and its own contents, like a unit
+      const section = withSubsections(roadmap.sections).find(({ id }) => id === sectionId);
       if (!section) {
         return throwError(() => new UnitNotFoundError(sectionId));
       }

@@ -209,6 +209,7 @@ export function backendSectionToSection(section: BackendSectionResponse): Sectio
     order: section.sortOrder,
     biome: fromBackendBiome(section.biome),
     visible: section.visible ?? true,
+    ...(section.parentSectionId ? { parentSectionId: section.parentSectionId } : {}),
     ...(mode ? { prerequisiteMode: mode } : {}),
     ...(unitIds.length ? { prerequisiteSectionIds: [...unitIds] } : {}),
     ...(tree ? { rule: tree } : {}),
@@ -277,8 +278,15 @@ export function toBackendSectionBody(
   name: string,
   sortOrder: number,
   biome: Biome | undefined,
+  parentSectionId?: string,
 ): BackendSectionRequest {
-  return { name, sortOrder, biome: toBackendBiome(biome) };
+  return {
+    name,
+    sortOrder,
+    biome: toBackendBiome(biome),
+    // A zone of a unit (HU-58): the backend only reads it on create
+    ...(parentSectionId ? { parentSectionId } : {}),
+  };
 }
 
 /** Front activity draft -> backend create body (T-41.2 sends the editor fields). */

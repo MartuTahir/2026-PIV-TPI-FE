@@ -33,7 +33,10 @@ import {
   type Roadmap,
   type Section,
   type UnlockedNodeDetail,
+  withSubsections,
+  zonesOf,
 } from '../../data-access/roadmap/roadmap.models';
+import type { PortalState } from '../../engine/zone-portal';
 import { RoadmapStore, groupChoicesOf } from '../../data-access/roadmap/roadmap.store';
 import { ThemeService } from '../../data-access/theme/theme.service';
 import {
@@ -47,7 +50,7 @@ import {
   prerequisiteRuleMetOf,
 } from '../../domain/world-unlock';
 import { DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
-import { isContentStretch, worldSectionOf } from '../../domain/world-gen/from-nodes';
+import { isContentStretch, worldSectionOf, worldZoneOf } from '../../domain/world-gen/from-nodes';
 import { fogNodeOf } from '../../domain/world-gen/fog-spots';
 import {
   prerequisitesOf,
@@ -65,6 +68,7 @@ import {
   type Biome,
   type ModulePlaced,
   type NpcSpot,
+  type PortalPlaced,
   type WorldLayout,
   withCourseMentor,
 } from '../../domain/world-gen/world-gen';
@@ -243,6 +247,28 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly near = signal<AttachmentMarker | null>(null);
   readonly nearTower = signal<ModulePlaced | null>(null);
   readonly nearMarket = signal<ModulePlaced | null>(null);
+  /** Portal to a zone of the unit the student stands at (HU-58); null when none is close. */
+  readonly nearPortal = signal<PortalPlaced | null>(null);
+  /**
+   * State of the portal to each zone of the unit (HU-58): locked by the zone's rules, complete with
+   * every mandatory node of the zone passed, open otherwise.
+   */
+  protected readonly portalStates = computed(() => {
+    const unit = this.store.sectionById(this.activeUnitId());
+    const completed = new Set(this.store.completedNodeIds());
+    const states = new Map<string, PortalState>();
+    for (const zone of unit ? zonesOf(unit) : []) {
+      const mandatory = zone.activities.filter(activity => activity.isMandatory);
+      const complete = mandatory.length > 0 && mandatory.every(a => completed.has(a.id));
+      const state: PortalState = complete
+        ? 'complete'
+        : this.portalLockText(zone.id)
+          ? 'locked'
+          : 'open';
+      states.set(zone.id, state);
+    }
+    return states;
+  });
   /** Character within talking range (space biome: a keeper per challenge, and the librarian). */
   readonly nearNpc = signal<NpcSpot | null>(null);
   /**
@@ -807,6 +833,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     effect(() => {
       this.world3d.setEffectsEnabled(this.theme.effects());
     });
+    // The portals to the unit's zones lock, open and shine complete with the progress (HU-58)
+    effect(() => {
+      const states = this.portalStates();
+      if (this.loading()) return;
+      untracked(() => this.world3d.setPortalStates?.(states));
+    });
     effect(() => {
       const hovered = this.hoveredNode();
       const objective = this.nextObjective();
@@ -861,6 +893,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   /** Tears the current world down and builds it again from the route inputs (param/biome change). */
   private rebuildWorld(): void {
     this.world3d.destroy();
+    // Going through a portal rebuilds the world: the portal just crossed is not near anymore
+    this.nearPortal.set(null);
     this.worldReady.set(false);
     this.loading.set(true);
     this.error.set('');
@@ -908,7 +942,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     // progress unless asked again; refresh it so the completed node's fog and towers update.
     this.store.refreshProgress();
     this.activeUnitId.set(u.id);
-    this.title.set(u.title);
+    // A zone says which unit it belongs to: «Unidad 2 › Bosque de práctica» (HU-58)
+    this.title.set(u.parentTitle ? `${u.parentTitle} › ${u.title}` : u.title);
     this.layout = genSectionWorld(u, id);
     this.currentLayout.set(this.layout);
     this.currentBiome.set(this.layout.biome ?? 'meadow');
@@ -949,6 +984,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
             if (this.towerHint()) this.showHolder();
           },
           onNearMarket: market => this.nearMarket.set(market),
+          onNearPortal: portal => this.nearPortal.set(portal),
           onAtCastle: atCastle => {
             this.atCastle.set(atCastle);
             if (atCastle) this.maybeCelebrate();
@@ -1051,6 +1087,20 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         e.preventDefault();
         this.closeReading();
       }
+      return;
+    }
+    // Enter at a zone's portal goes through it to the zone's small island (HU-58)
+    const portal = this.nearPortal();
+    if (
+      e.key === 'Enter' &&
+      !onControl &&
+      portal &&
+      !this.inShop() &&
+      !this.reading() &&
+      !this.challenge()
+    ) {
+      e.preventDefault();
+      this.enterPortal(portal);
       return;
     }
     // Enter with the market ahead opens the shop interior, whatever HUD panel sits behind it
@@ -1596,6 +1646,29 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     void this.router.navigate([MARKET_ROUTE]);
   }
 
+  /**
+   * What the zone of a portal still waits for, in words, or null when the student can go through
+   * (HU-58). A teacher preview is never stopped.
+   */
+  protected portalLockText(zoneId: string): string | null {
+    this.i18n.lang();
+    if (!this.isStudentSession()) return null;
+    const lock = unitLockOf(this.store.sections(), this.store.progress(), zoneId);
+    if (!lock) return null;
+    const message = unitLockMessage(lock);
+    return this.i18n.t(message.key, message.params);
+  }
+
+  /**
+   * Goes through a portal (HU-58): to a zone's small island unless the zone is locked, or back to
+   * the unit's island from a zone, which is always open.
+   */
+  enterPortal(portal: PortalPlaced): void {
+    if (!portal.back && this.portalLockText(portal.zoneId)) return;
+    this.audio.playClick();
+    void this.router.navigate(['/roadmap/play', this.aid(), portal.zoneId]);
+  }
+
   /** T-40.7: opens the 3D shop interior in front of the student (from the world, outside the shop). */
   enterShop(): void {
     this.audio.playClick();
@@ -1625,8 +1698,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.handleDeletedSection();
       return;
     }
-    if (this.title() !== u.name) {
-      this.title.set(u.name);
+    const unit = this.store.sections().find(s => s.subsections?.some(z => z.id === u.id));
+    const title = unit ? `${unit.name} › ${u.name}` : u.name;
+    if (this.title() !== title) {
+      this.title.set(title);
       this.showToast(this.i18n.t('hexWorld.toast.unitUpdated', { name: u.name }));
     }
   }
@@ -1679,17 +1754,23 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (courseCohortId && groupNeededIn.includes(courseCohortId)) {
       return this.toGroupPicker(courseCohortId);
     }
-    const exact = roadmaps.find(r => r.sections.some(s => s.id === sectionId));
+    // A zone (HU-58) is played like a unit, on a small island of its own reached by its portal
+    const exact = roadmaps.find(r => withSubsections(r.sections).some(s => s.id === sectionId));
     // Without the course in the route, a unit that is in no readable roadmap may be in the course
     // that asked for a group: send there instead of opening some other course's first unit.
     if (!exact && groupNeededIn.length > 0) {
       return this.toGroupPicker(groupNeededIn[0]);
     }
     if (exact) {
-      const section = exact.sections.find(s => s.id === sectionId)!;
+      const unit = exact.sections.find(s => s.id === sectionId);
+      const zoneUnit = exact.sections.find(s => s.subsections?.some(z => z.id === sectionId));
+      const zone = zoneUnit?.subsections?.find(z => z.id === sectionId);
       return {
         courseCohortId: exact.courseCohortId,
-        section: this.worldUnitOf(section, exact.connections),
+        section:
+          unit || !zone || !zoneUnit
+            ? this.worldUnitOf(unit!, exact.connections)
+            : worldZoneOf(zone, zoneUnit, { connections: exact.connections }),
       };
     }
     const fallback = roadmaps.find(r => r.sections.length > 0);
@@ -1707,9 +1788,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     };
   }
 
-  /** The unit as the world draws it, ordered and grouped by the roadmap's own prerequisite graph. */
+  /**
+   * The unit as the world draws it, ordered and grouped by the roadmap's own prerequisite graph,
+   * with a portal to each of its zones (HU-58).
+   */
   private worldUnitOf(section: Section, connections: readonly Connection[]): WorldSection {
-    return worldSectionOf(section, { connections });
+    const portals = zonesOf(section).map(zone => ({ id: zone.id, title: zone.name }));
+    return { ...worldSectionOf(section, { connections }), ...(portals.length ? { portals } : {}) };
   }
 
   /** Sends the student to the archipelago of the course to pick a group there (T-33.1). */

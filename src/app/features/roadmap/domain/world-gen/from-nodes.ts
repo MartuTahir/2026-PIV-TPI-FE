@@ -13,7 +13,39 @@ import {
   type IconKey,
   type NodeType,
   type Section,
+  zonesOf,
 } from '../../data-access/roadmap/roadmap.models';
+
+/**
+ * A zone (subsection) as a small island of its own (HU-58): its own towers and chests, with the
+ * biome of its unit (a zone has none of its own, S4), the unit it belongs to and a portal back to
+ * that unit's island, the same way the student came in.
+ */
+export function worldZoneOf(
+  zone: Section,
+  unit: Section,
+  input: WorldSectionInput = {},
+): WorldSection {
+  return {
+    ...worldSectionOf({ ...zone, biome: zone.biome ?? unit.biome }, input),
+    parentId: unit.id,
+    parentTitle: unit.name,
+    portals: [{ id: unit.id, title: unit.name, back: true }],
+  };
+}
+
+/**
+ * Every island of the archipelago (HU-58): one per unit, with how many zones it has, and then one
+ * small island per zone, next to its unit's.
+ */
+export function archipelagoSectionsOf(sections: readonly Section[]): WorldSection[] {
+  const units = sections.map(unit => {
+    const zoneCount = zonesOf(unit).length;
+    return { ...worldSectionOf(unit), ...(zoneCount > 0 ? { zoneCount } : {}) };
+  });
+  const zones = sections.flatMap(unit => zonesOf(unit).map(zone => worldZoneOf(zone, unit)));
+  return [...units, ...zones];
+}
 
 // Phase 4b of the move to nodes: the student worlds (archipelago and hexagonal world) keep their
 // game and their generator, and only this translates a section of nodes into the towers and chests

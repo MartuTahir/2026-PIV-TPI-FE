@@ -6,6 +6,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import { injectCourseName } from '../../data-access/course-name';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import type { MaterialChoices, Section } from '../../data-access/roadmap/roadmap.models';
+import { unitWithZoneNodes, zonesOf } from '../../data-access/roadmap/roadmap.models';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import type {
   Activity,
@@ -17,7 +18,12 @@ import type {
 } from '../../data-access/roadmap/roadmap.models';
 import { prerequisiteModeOf } from '../../data-access/roadmap/roadmap.models';
 import { combinedRuleOf } from '../../domain/rule-tree';
-import { nodeRuleCandidates, prerequisitesOf, type RuleCandidate } from '../../domain/unlock-rules';
+import {
+  nodeRuleCandidates,
+  prerequisitesOf,
+  unitRuleCandidates,
+  type RuleCandidate,
+} from '../../domain/unlock-rules';
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
 import { VisitService } from '../../data-access/roadmap/visit.service';
 import {
@@ -50,6 +56,7 @@ import {
   GenericConfirmModal,
   GenericEmptyState,
   GenericIcon,
+  GenericInput,
   GenericModal,
   GenericPageLoading,
   GenericTitle,
@@ -116,6 +123,18 @@ export interface SectionGroupBounds {
   collapsed: boolean;
   nodeCount: number;
   biome?: string;
+}
+
+/** Box of a zone (subsection) inside its unit on the map (HU-58). */
+export interface ZoneBounds {
+  id: string;
+  unitId: string;
+  name: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  nodeCount: number;
 }
 
 interface Dlg {
@@ -207,6 +226,7 @@ function linesFor(s: string, untitled: string): string[] {
     GenericConfirmModal,
     GenericEmptyState,
     GenericIcon,
+    GenericInput,
     GenericModal,
     GenericPageLoading,
     OverlayFocusDirective,
@@ -264,9 +284,14 @@ export class CourseMapPageComponent {
     return SECTION_COLOR;
   }
 
-  readonly nodes = computed<N[]>(() => {
+  /**
+   * Where every unit, zone and node sits on the map. A unit lays its own nodes in columns by their
+   * prerequisites and, below them, one box per zone (HU-58) with the zone's nodes laid out the same
+   * way, so the teacher sees which challenges belong to which zone.
+   */
+  private readonly layout = computed((): { nodes: N[]; zones: ZoneBounds[] } => {
     const roadmap = this.store.roadmap();
-    if (!roadmap) return [];
+    if (!roadmap) return { nodes: [], zones: [] };
     this.i18n.lang();
     const done = new Set(this.visitedIds());
     const passed = new Set(this.passedIds());
@@ -280,9 +305,95 @@ export class CourseMapPageComponent {
     const HEADER_H = 44;
     const PADDING_Y = 20;
     const SECTION_GAP = 80;
+    const ZONE_HEADER_H = 34;
+    const ZONE_GAP = 18;
 
     const ns: N[] = [];
+    const zones: ZoneBounds[] = [];
     let activityIndex = 0;
+
+    /** Columns of a group of nodes by their prerequisites among themselves. */
+    const columnsOf = (activities: readonly Activity[]): Map<number, Activity[]> => {
+      const colMap = new Map<string, number>();
+      for (const a of activities) {
+        colMap.set(a.id, 0);
+      }
+      let changed = true;
+      let it = 0;
+      while (changed && it < activities.length) {
+        changed = false;
+        it++;
+        for (const conn of roadmap.connections) {
+          if (colMap.has(conn.nodeOriginId) && colMap.has(conn.nodeDestinationId)) {
+            const originCol = colMap.get(conn.nodeOriginId)!;
+            const destCol = colMap.get(conn.nodeDestinationId)!;
+            if (destCol <= originCol) {
+              colMap.set(conn.nodeDestinationId, originCol + 1);
+              changed = true;
+            }
+          }
+        }
+      }
+      const byCol = new Map<number, Activity[]>();
+      for (const a of activities) {
+        const c = colMap.get(a.id) ?? 0;
+        const list = byCol.get(c) ?? [];
+        list.push(a);
+        byCol.set(c, list);
+      }
+      return byCol;
+    };
+    /** Width and height the nodes of a group take, laid in their columns. */
+    const sizeOf = (byCol: Map<number, Activity[]>): { width: number; height: number } => {
+      const totalCols = byCol.size > 0 ? Math.max(...byCol.keys()) + 1 : 1;
+      let maxRowsInCol = byCol.size > 0 ? 1 : 0;
+      for (const acts of byCol.values()) {
+        if (acts.length > maxRowsInCol) maxRowsInCol = acts.length;
+      }
+      return {
+        width: totalCols * NODE_WIDTH + (totalCols - 1) * COL_GAP,
+        height: maxRowsInCol > 0 ? maxRowsInCol * NODE_HEIGHT + (maxRowsInCol - 1) * ROW_GAP : 0,
+      };
+    };
+    /** Places the nodes of a group from its top-left corner, under the given section or zone. */
+    const place = (
+      byCol: Map<number, Activity[]>,
+      left: number,
+      top: number,
+      ownerId: string,
+    ): void => {
+      for (const [col, acts] of byCol.entries()) {
+        acts.forEach((a, row) => {
+          activityIndex++;
+          const ruleNode = combinedRuleOf(a);
+          const ruleSummary = ruleNode
+            ? `${prerequisiteModeOf(a)} (${prerequisitesOf(roadmap.connections, a.id).length})`
+            : undefined;
+
+          ns.push({
+            id: a.id,
+            label: a.name,
+            kind: 'node',
+            detail: nodeDetail(this.i18n, a),
+            color: NODE_COLOR[a.type],
+            x: left + col * (NODE_WIDTH + COL_GAP) + NODE_WIDTH / 2,
+            y: top + row * (NODE_HEIGHT + ROW_GAP) + NODE_HEIGHT / 2,
+            r: nodeRadius(a.type),
+            width: NODE_WIDTH,
+            height: NODE_HEIGHT,
+            sectionId: ownerId,
+            nodeType: a.type,
+            url: a.resourceUrl,
+            available: a.available ?? true,
+            challengeUnavailable: a.challengeUnavailable ?? false,
+            visited: done.has(a.id),
+            passed: passed.has(a.id),
+            ruleSummary,
+            orderNumber: activityIndex,
+          });
+        });
+      }
+    };
 
     let currentSectionX = 0;
     for (const u of roadmap.sections) {
@@ -305,51 +416,31 @@ export class CourseMapPageComponent {
         continue;
       }
 
-      // Determine column based on prerequisites within the roadmap
-      const colMap = new Map<string, number>();
-      for (const a of u.activities) {
-        colMap.set(a.id, 0);
-      }
-      let changed = true;
-      let it = 0;
-      while (changed && it < u.activities.length) {
-        changed = false;
-        it++;
-        for (const conn of roadmap.connections) {
-          if (colMap.has(conn.nodeOriginId) && colMap.has(conn.nodeDestinationId)) {
-            const originCol = colMap.get(conn.nodeOriginId)!;
-            const destCol = colMap.get(conn.nodeDestinationId)!;
-            if (destCol <= originCol) {
-              colMap.set(conn.nodeDestinationId, originCol + 1);
-              changed = true;
-            }
-          }
-        }
-      }
-
-      const byCol = new Map<number, Activity[]>();
-      for (const a of u.activities) {
-        const c = colMap.get(a.id) ?? 0;
-        const list = byCol.get(c) ?? [];
-        list.push(a);
-        byCol.set(c, list);
-      }
-
-      const totalCols = byCol.size > 0 ? Math.max(...byCol.keys()) + 1 : 1;
-      let maxRowsInCol = 1;
-      for (const acts of byCol.values()) {
-        if (acts.length > maxRowsInCol) maxRowsInCol = acts.length;
-      }
+      const own = columnsOf(u.activities);
+      const ownSize = sizeOf(own);
+      const unitZones = zonesOf(u).map(zone => {
+        const byCol = columnsOf(zone.activities);
+        const size = sizeOf(byCol);
+        const minZoneWidth = Math.max(NODE_WIDTH, zone.name.length * 8 + 60);
+        return {
+          zone,
+          byCol,
+          width: Math.max(minZoneWidth, size.width) + PADDING_X * 2,
+          height: ZONE_HEADER_H + PADDING_Y + Math.max(size.height, NODE_HEIGHT / 2) + PADDING_Y,
+        };
+      });
 
       const minHeaderWidth = Math.max(240, u.name.length * 8 + 80);
-      const contentWidth = PADDING_X * 2 + totalCols * NODE_WIDTH + (totalCols - 1) * COL_GAP;
+      const contentWidth = Math.max(
+        PADDING_X * 2 + ownSize.width,
+        ...unitZones.map(z => z.width + PADDING_X * 2),
+      );
       const uWidth = Math.max(minHeaderWidth, contentWidth);
-      const uHeight =
-        HEADER_H +
-        PADDING_Y +
-        maxRowsInCol * NODE_HEIGHT +
-        (maxRowsInCol - 1) * ROW_GAP +
-        PADDING_Y;
+      // A unit with only zones keeps a short gap where its own nodes would go
+      const ownHeight =
+        u.activities.length > 0 || unitZones.length === 0 ? ownSize.height || NODE_HEIGHT : 0;
+      const zonesHeight = unitZones.reduce((sum, z) => sum + ZONE_GAP + z.height, 0);
+      const uHeight = HEADER_H + PADDING_Y + ownHeight + zonesHeight + PADDING_Y;
 
       ns.push({
         id: u.id,
@@ -364,45 +455,37 @@ export class CourseMapPageComponent {
         height: uHeight,
       });
 
-      for (const [col, acts] of byCol.entries()) {
-        acts.forEach((a, row) => {
-          activityIndex++;
-          const nx = currentSectionX + PADDING_X + col * (NODE_WIDTH + COL_GAP) + NODE_WIDTH / 2;
-          const ny = 70 + HEADER_H + PADDING_Y + row * (NODE_HEIGHT + ROW_GAP) + NODE_HEIGHT / 2;
-          const ruleNode = combinedRuleOf(a);
-          const ruleSummary = ruleNode
-            ? `${prerequisiteModeOf(a)} (${prerequisitesOf(roadmap.connections, a.id).length})`
-            : undefined;
+      place(own, currentSectionX + PADDING_X, 70 + HEADER_H + PADDING_Y, u.id);
 
-          ns.push({
-            id: a.id,
-            label: a.name,
-            kind: 'node',
-            detail: nodeDetail(this.i18n, a),
-            color: NODE_COLOR[a.type],
-            x: nx,
-            y: ny,
-            r: nodeRadius(a.type),
-            width: NODE_WIDTH,
-            height: NODE_HEIGHT,
-            sectionId: u.id,
-            nodeType: a.type,
-            url: a.resourceUrl,
-            available: a.available ?? true,
-            challengeUnavailable: a.challengeUnavailable ?? false,
-            visited: done.has(a.id),
-            passed: passed.has(a.id),
-            ruleSummary,
-            orderNumber: activityIndex,
-          });
+      let zoneTop = 70 + HEADER_H + PADDING_Y + ownHeight;
+      for (const z of unitZones) {
+        zoneTop += ZONE_GAP;
+        const zoneLeft = currentSectionX + PADDING_X;
+        const zoneWidth = uWidth - PADDING_X * 2;
+        zones.push({
+          id: z.zone.id,
+          unitId: u.id,
+          name: z.zone.name,
+          x: zoneLeft,
+          y: zoneTop,
+          width: zoneWidth,
+          height: z.height,
+          nodeCount: z.zone.activities.length,
         });
+        place(z.byCol, zoneLeft + PADDING_X, zoneTop + ZONE_HEADER_H + PADDING_Y, z.zone.id);
+        zoneTop += z.height;
       }
 
       currentSectionX += uWidth + SECTION_GAP;
     }
 
-    return ns;
+    return { nodes: ns, zones };
   });
+
+  readonly nodes = computed<N[]>(() => this.layout().nodes);
+
+  /** Boxes of the units' zones (HU-58), drawn inside their unit. */
+  readonly zoneBounds = computed<ZoneBounds[]>(() => this.layout().zones);
 
   readonly groupBounds = computed<SectionGroupBounds[]>(() => {
     const roadmap = this.store.roadmap();
@@ -426,7 +509,8 @@ export class CourseMapPageComponent {
         width: sw,
         height: sh,
         collapsed: isCollapsed,
-        nodeCount: section.activities.length,
+        // The nodes of its zones count too (HU-58)
+        nodeCount: unitWithZoneNodes(section).activities.length,
         biome: section.biome,
       };
     });
@@ -620,7 +704,9 @@ export class CourseMapPageComponent {
   }
 
   countsFor(sectionId: string): { nodes: number; done: number } {
-    const activities = this.store.sectionById(sectionId)?.activities ?? [];
+    // A unit counts the nodes of its zones too (HU-58)
+    const section = this.store.sectionById(sectionId);
+    const activities = section ? unitWithZoneNodes(section).activities : [];
     const done = new Set(this.visitedIds());
     return {
       nodes: activities.length,
@@ -633,7 +719,8 @@ export class CourseMapPageComponent {
   }
 
   hiddenCount(sectionId: string): number {
-    return this.store.sectionById(sectionId)?.activities.length ?? 0;
+    const section = this.store.sectionById(sectionId);
+    return section ? unitWithZoneNodes(section).activities.length : 0;
   }
 
   toggleCollapse(sectionId: string): void {
@@ -718,6 +805,55 @@ export class CourseMapPageComponent {
   reset(): void {
     this.zoom.set(1);
     this.pan.set({ x: 0, y: 0 });
+  }
+
+  /** Same limits as the backend's section name (GraphValidation). */
+  protected readonly zoneNameMin = 3;
+  protected readonly zoneNameMax = 80;
+  /** Name typed for a new zone of the selected unit (HU-58); null while the form is closed. */
+  readonly zoneDraft = signal<string | null>(null);
+  /** Shown after a submit with a name out of bounds. */
+  readonly zoneError = signal('');
+
+  openNewZone(): void {
+    this.zoneError.set('');
+    this.zoneDraft.set('');
+  }
+
+  cancelNewZone(): void {
+    this.zoneError.set('');
+    this.zoneDraft.set(null);
+  }
+
+  /** Creates the zone in the unit; the form stays open with the name if the backend refuses it. */
+  saveNewZone(unitId: string, event: Event): void {
+    event.preventDefault();
+    const name = (this.zoneDraft() ?? '').trim();
+    if (name.length < this.zoneNameMin || name.length > this.zoneNameMax) {
+      this.zoneError.set(
+        this.i18n.t('courseMap.zoneNameHint', { min: this.zoneNameMin, max: this.zoneNameMax }),
+      );
+      return;
+    }
+    this.zoneError.set('');
+    this.store.addZone(unitId, name, () => this.zoneDraft.set(null));
+  }
+
+  /** Zone whose rules are being edited (T-58.3); null while the editor is closed. */
+  readonly zoneRulesId = signal<string | null>(null);
+  readonly zoneRulesFor = computed(() => {
+    const id = this.zoneRulesId();
+    return id ? (this.store.sectionById(id) ?? null) : null;
+  });
+
+  /** What a zone's rule can require: earlier units and zones, never its own unit. */
+  zoneCandidates(zoneId: string): RuleCandidate[] {
+    return unitRuleCandidates(this.store.sections(), zoneId);
+  }
+
+  /** Saves the zone's rule; on error the editor stays open with the choice. */
+  onZoneRulesSave(zoneId: string, choice: RulesChoice): void {
+    this.store.saveUnitRules(zoneId, choice, () => this.zoneRulesId.set(null));
   }
 
   /** Subsections of a unit (HU-58), or null when it has none: each gets its own button. */

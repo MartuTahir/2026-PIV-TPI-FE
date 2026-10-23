@@ -21,7 +21,7 @@ import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import type { Biome, Section } from '../../domain/world-gen/world-types';
 import { VisitService } from '../../data-access/roadmap/visit.service';
-import { isContentStretch, worldSectionOf } from '../../domain/world-gen/from-nodes';
+import { archipelagoSectionsOf, isContentStretch } from '../../domain/world-gen/from-nodes';
 import {
   sectionLockState,
   unitLockMessage,
@@ -264,7 +264,8 @@ export class WorldsPageComponent implements OnDestroy {
       ? {
           id: roadmap.courseCohortId,
           name: roadmap.name,
-          sections: roadmap.sections.map(section => worldSectionOf(section)),
+          // Each unit, then a small island per zone next to it, reached through a portal (HU-58)
+          sections: archipelagoSectionsOf(roadmap.sections),
         }
       : null;
   });
@@ -586,6 +587,7 @@ export class WorldsPageComponent implements OnDestroy {
       visited: this.visitedOf(u.id),
       complete: this.complete(u.id),
       locked: this.isLocked(u.id),
+      ...(u.parentId ? { parentId: u.parentId } : {}),
     }));
   }
 
