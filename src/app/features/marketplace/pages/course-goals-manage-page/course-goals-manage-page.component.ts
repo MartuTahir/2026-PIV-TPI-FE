@@ -15,19 +15,19 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { RouterLink } from '@angular/router';
 
 import {
   GenericButton,
-  GenericCallout,
+  GenericButtonStyle,
   GenericConfirmModal,
   GenericEmptyState,
+  GenericIcon,
   GenericPagination,
+  GenericRadioGroup,
+  type GenericRadioOption,
+  GenericSearchField,
   GenericSkeleton,
-  GenericSegmented,
-  type GenericSegmentedOption,
-  type GenericTabItem,
-  GenericTitle,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
@@ -36,6 +36,7 @@ import { overlayTrigger } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { GoalStatus, GoalSummary } from '../../data-access/course-goals-manage.models';
 import { CourseGoalsManageService } from '../../data-access/course-goals-manage.service';
@@ -45,6 +46,20 @@ import { GoalCardComponent } from '../../ui/goal-card/goal-card.component';
 import { GoalRowComponent } from '../../ui/goal-row/goal-row.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
+import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav.component';
+
+/** Benefit filter values: `ALL` or a goal benefit type. */
+const BENEFIT_VALUES = ['ALL', 'ITEM', 'EXTERNAL'] as const;
+
+/** Lower-cased, trimmed and without accents, so "parcial" finds "Parcial". */
+function searchable(text: string | undefined): string {
+  return (text ?? '')
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .trim();
+}
 
 const PAGE_SIZE = 12;
 const CLOCK_TICK_MS = 30_000;
@@ -61,126 +76,150 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
 ];
 
 /**
- * Course collective goals management list page (US-9480, Taiga #9545).
+ * Metas colaborativas section of the professor market (US-9480, Taiga #9545): the market header,
+ * status and benefit filters in the side column, and a toolbar with search, count, view and
+ * "Nueva meta" over the goals as cards or rows. Status and paging run on the server; benefit and
+ * title search filter the page in view, because `GET /goals` takes neither yet
+ * (TODO(backend): `benefit_type` and `q` query params on GET /api/market/courses/{courseId}/goals).
  */
 @Component({
   selector: 'app-course-goals-manage-page',
   standalone: true,
   imports: [
     AnnouncePaginationDirective,
+    ErrorStateComponent,
     GenericButton,
-    GenericCallout,
+    GenericButtonStyle,
     GenericConfirmModal,
     GenericEmptyState,
+    GenericIcon,
     GenericPagination,
+    GenericRadioGroup,
+    GenericSearchField,
     GenericSkeleton,
-    GenericSegmented,
-    GenericTitle,
     GenericViewToggle,
+    RouterLink,
     CourseClosedNoticeComponent,
     GoalCardComponent,
     GoalRowComponent,
     ManageForbiddenStateComponent,
+    ManageMarketFrameComponent,
+    ManageMarketNavComponent,
     TPipe,
   ],
   template: `
     @if (forbidden()) {
       <app-manage-forbidden-state />
     } @else {
-      <section class="goals-page">
-        <div class="head-block">
-          <header class="page-head">
-            <div class="head-text">
-              <generic-title [level]="1">{{ 'marketplace.goals.manage.title' | t }}</generic-title>
-              <p class="subtitle">{{ 'marketplace.goals.manage.subtitle' | t }}</p>
-            </div>
-            <div class="head-tools">
-              @if (!readOnly()) {
-                <generic-button variant="primary" (click)="goToCreate()">
-                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M5 12h14" />
-                    <path d="M12 5v14" />
-                  </svg>
-                  {{ 'marketplace.goals.manage.create' | t }}
-                </generic-button>
-              }
-            </div>
-          </header>
-        </div>
+      <section class="page">
+        <app-manage-market-nav [courseId]="courseId()" section="goals" />
 
         @if (courseClosed()) {
           <app-course-closed-notice audience="professor" />
         }
 
-        <div class="toolbar-row">
-          <generic-segmented
-            [label]="'marketplace.goals.manage.statusFilterLabel' | t"
-            [options]="statusOptions()"
-            [value]="selectedStatus()"
-            (valueChange)="onStatusChange($event ?? 'ALL')"
-          />
-          <generic-view-toggle
-            class="view-toggle"
-            [mode]="viewMode()"
-            [groupLabel]="'marketplace.goals.manage.viewToggle.group' | t"
-            [cardsLabel]="'marketplace.goals.manage.viewToggle.cards' | t"
-            [listLabel]="'marketplace.goals.manage.viewToggle.list' | t"
-            [cardsTitle]="'marketplace.goals.manage.viewToggle.cardsTitle' | t"
-            [listTitle]="'marketplace.goals.manage.viewToggle.listTitle' | t"
-            (modeChange)="onViewModeChange($event)"
-          />
-        </div>
+        <app-manage-market-frame
+          [filtersLabel]="'marketplace.professor.nav.filters' | t"
+          [resultsLabel]="'marketplace.professor.nav.results' | t"
+        >
+          <ng-container filters>
+            <!-- TODO(backend): GET /goals has no per-status counts, so the options carry none. -->
+            <generic-radio-group
+              name="goal-status"
+              [label]="'marketplace.professor.goals.statusLabel' | t"
+              [options]="statusOptions()"
+              [value]="selectedStatus()"
+              (valueChange)="onStatusChange($event ?? 'ALL')"
+            />
+            <generic-radio-group
+              name="goal-benefit"
+              [label]="'marketplace.professor.goals.benefitLabel' | t"
+              [options]="benefitOptions()"
+              [value]="benefitFilter()"
+              (valueChange)="benefitFilter.set($event ?? 'ALL')"
+            />
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="!hasFilters()"
+              (click)="clearFilters()"
+            >
+              {{ 'common.actions.clearFilters' | t }}
+            </generic-button>
+          </ng-container>
 
-        <!-- Focus target after a page change: it stays mounted while the next page loads. -->
-        <div #results class="results" tabindex="-1">
-          @if (loadingFirstTime()) {
-            <div aria-busy="true">
-              <div class="loading-grid" aria-hidden="true">
-                @for (item of loadingPlaceholders; track item) {
-                  <generic-skeleton variant="card" />
-                }
-              </div>
-            </div>
-            <p class="tpi-sr-only" role="status">{{ 'marketplace.goals.manage.loading' | t }}</p>
-          } @else if (errorMessage(); as message) {
-            <generic-callout tone="danger" [title]="'marketplace.manage.loadFailedTitle' | t">
-              <p>{{ message }}</p>
-              <generic-button variant="ghost" size="sm" (click)="goalsResource.reload()">
-                {{ 'marketplace.manage.retry' | t }}
-              </generic-button>
-            </generic-callout>
-          } @else if (goals().length === 0) {
-            @if (selectedStatus() !== 'ALL') {
-              <generic-empty-state
-                [title]="'marketplace.goals.manage.filteredEmptyTitle' | t"
-                [description]="'marketplace.goals.manage.filteredEmptyDescription' | t"
-              >
-                <generic-button
-                  action
-                  variant="secondary"
-                  size="sm"
-                  (click)="onStatusChange('ALL')"
-                >
-                  {{ 'marketplace.goals.manage.clearFilters' | t }}
-                </generic-button>
-              </generic-empty-state>
-            } @else {
-              <generic-empty-state
-                [title]="'marketplace.goals.manage.emptyTitle' | t"
-                [description]="'marketplace.goals.manage.emptyDescription' | t"
-              >
-                @if (!readOnly()) {
-                  <generic-button action variant="primary" size="sm" (click)="goToCreate()">
-                    {{ 'marketplace.goals.manage.createFirst' | t }}
-                  </generic-button>
-                }
-              </generic-empty-state>
+          <ng-container toolbar>
+            <generic-search-field
+              class="search"
+              size="lg"
+              [label]="'marketplace.professor.goals.searchLabel' | t"
+              [placeholder]="'marketplace.professor.goals.searchPlaceholder' | t"
+              [(value)]="searchQuery"
+            />
+            <p class="count" role="status">{{ countLabel() }}</p>
+            <generic-view-toggle
+              class="view-toggle"
+              size="control"
+              [mode]="viewMode()"
+              [groupLabel]="'marketplace.goals.manage.viewToggle.group' | t"
+              [cardsLabel]="'marketplace.goals.manage.viewToggle.cards' | t"
+              [listLabel]="'marketplace.goals.manage.viewToggle.list' | t"
+              [cardsTitle]="'marketplace.goals.manage.viewToggle.cardsTitle' | t"
+              [listTitle]="'marketplace.goals.manage.viewToggle.listTitle' | t"
+              (modeChange)="onViewModeChange($event)"
+            />
+            @if (!readOnly()) {
+              <a genericButton variant="primary" [routerLink]="createLink()">
+                <generic-icon name="plus" [size]="18" />
+                {{ 'marketplace.goals.manage.create' | t }}
+              </a>
             }
-          } @else {
-            <div class="results-list">
+          </ng-container>
+
+          <!-- Focus target after a page change: it stays mounted while the next page loads. -->
+          <div #results class="goals-results" tabindex="-1">
+            @if (loadingFirstTime()) {
+              <div aria-busy="true">
+                <div class="goals-grid" aria-hidden="true">
+                  @for (item of loadingPlaceholders; track item) {
+                    <generic-skeleton variant="card" />
+                  }
+                </div>
+              </div>
+              <p class="tpi-sr-only" role="status">{{ 'marketplace.goals.manage.loading' | t }}</p>
+            } @else if (errorMessage(); as message) {
+              <app-error-state
+                [title]="'marketplace.manage.loadFailedTitle' | t"
+                [description]="message"
+                [retryLabel]="'marketplace.manage.retry' | t"
+                (retry)="goalsResource.reload()"
+              />
+            } @else if (displayedGoals().length === 0) {
+              @if (hasFilters()) {
+                <generic-empty-state
+                  [title]="filteredEmptyTitle() | t"
+                  [description]="'marketplace.goals.manage.filteredEmptyDescription' | t"
+                >
+                  <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
+                    {{ 'common.actions.clearFilters' | t }}
+                  </generic-button>
+                </generic-empty-state>
+              } @else {
+                <generic-empty-state
+                  [title]="'marketplace.goals.manage.emptyTitle' | t"
+                  [description]="'marketplace.goals.manage.emptyDescription' | t"
+                >
+                  @if (!readOnly()) {
+                    <a action genericButton variant="primary" size="sm" [routerLink]="createLink()">
+                      {{ 'marketplace.goals.manage.createFirst' | t }}
+                    </a>
+                  }
+                </generic-empty-state>
+              }
+            } @else {
               @if (viewMode() === 'cards') {
-                <ul class="goals-grid" [attr.aria-label]="'marketplace.goals.manage.title' | t">
-                  @for (goal of goals(); track goal.goalId) {
+                <ul class="goals-grid" [attr.aria-label]="'marketplace.professor.nav.goals' | t">
+                  @for (goal of displayedGoals(); track goal.goalId) {
                     <li class="goal-item">
                       <app-goal-card
                         [courseId]="courseId()"
@@ -196,8 +235,8 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
                   }
                 </ul>
               } @else {
-                <ul class="goals-list" [attr.aria-label]="'marketplace.goals.manage.title' | t">
-                  @for (goal of goals(); track goal.goalId) {
+                <ul class="goals-list" [attr.aria-label]="'marketplace.professor.nav.goals' | t">
+                  @for (goal of displayedGoals(); track goal.goalId) {
                     <li>
                       <app-goal-row
                         [courseId]="courseId()"
@@ -213,10 +252,10 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
                   }
                 </ul>
               }
-            </div>
+            }
 
-            @if (totalElements() > pageSize) {
-              <div class="pagination-wrapper">
+            @if (!loadingFirstTime() && !errorMessage() && totalElements() > pageSize) {
+              <div class="pager">
                 <generic-pagination
                   appAnnouncePagination
                   [noun]="'marketplace.goals.manage.pager.noun' | t"
@@ -226,6 +265,7 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
                   [previousLabel]="'marketplace.goals.manage.pager.previous' | t"
                   [nextLabel]="'marketplace.goals.manage.pager.next' | t"
                   [pageLabel]="'marketplace.goals.manage.pager.page' | t"
+                  [pageSizeLabel]="'common.pagination.pageSize' | t"
                   [pageSizeOptions]="noPageSizeChoices"
                   [total]="totalElements()"
                   [pageSize]="pageSize"
@@ -234,9 +274,11 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
                 />
               </div>
             }
-            <p class="tpi-sr-only" aria-live="polite" role="status">{{ pageAnnouncement() }}</p>
-          }
-        </div>
+            <p class="tpi-sr-only page-announcement" aria-live="polite" role="status">
+              {{ pageAnnouncement() }}
+            </p>
+          </div>
+        </app-manage-market-frame>
       </section>
 
       <generic-confirm-modal
@@ -286,7 +328,6 @@ export class CourseGoalsManagePageComponent {
   private destroyed = false;
   private readonly i18n = inject(I18nPort);
   private readonly goalsService = inject(CourseGoalsManageService);
-  private readonly router = inject(Router);
   private readonly permissions = inject(PermissionsService);
   private readonly toast = inject(ToastService);
   private readonly context = inject(CourseMarketContextService);
@@ -408,16 +449,84 @@ export class CourseGoalsManagePageComponent {
     );
   });
 
-  readonly statusOptions = computed<(GenericSegmentedOption & GenericTabItem)[]>(() => {
+  readonly statusOptions = computed<(GenericRadioOption & { readonly id: string })[]>(() => {
     this.i18n.lang();
     return STATUS_TABS.map(status => ({
       id: status,
       value: status,
-      label: this.i18n.t(`marketplace.goals.manage.status.${status}`),
+      label: this.i18n.t(`marketplace.professor.goals.status.${status}`),
     }));
   });
 
   readonly statusTabs = this.statusOptions;
+
+  /** `ALL` or a benefit type; filters the goals of the page in view. */
+  readonly benefitFilter = signal<string>('ALL');
+  readonly searchQuery = signal('');
+
+  readonly benefitOptions = computed<GenericRadioOption[]>(() => {
+    this.i18n.lang();
+    return BENEFIT_VALUES.map(value => ({
+      value,
+      label: this.i18n.t('marketplace.professor.filterOption', {
+        label: this.i18n.t(`marketplace.professor.goals.benefit.${value}`),
+        count:
+          value === 'ALL'
+            ? this.goals().length
+            : this.goals().filter(goal => goal.benefitType === value).length,
+      }),
+    }));
+  });
+
+  readonly hasFilters = computed(
+    () =>
+      this.selectedStatus() !== 'ALL' ||
+      this.benefitFilter() !== 'ALL' ||
+      this.searchQuery().trim() !== '',
+  );
+
+  /** The goals of the page in view that pass the benefit filter and the title search. */
+  readonly displayedGoals = computed((): GoalSummary[] => {
+    const benefit = this.benefitFilter();
+    const query = searchable(this.searchQuery());
+    return this.goals().filter(
+      goal =>
+        (benefit === 'ALL' || goal.benefitType === benefit) &&
+        (!query || searchable(goal.title).includes(query)),
+    );
+  });
+
+  /** Only the status ran on the server: then the empty page means that status has no goals. */
+  readonly filteredEmptyTitle = computed(() =>
+    this.benefitFilter() === 'ALL' && !this.searchQuery().trim()
+      ? 'marketplace.goals.manage.filteredEmptyTitle'
+      : 'marketplace.professor.goals.noMatch',
+  );
+
+  /** Total of the server query, or what the page filters leave when they are in use. */
+  readonly countLabel = computed(() => {
+    this.i18n.lang();
+    const count =
+      this.benefitFilter() === 'ALL' && !this.searchQuery().trim()
+        ? this.totalElements()
+        : this.displayedGoals().length;
+    return count === 1
+      ? this.i18n.t('marketplace.professor.goals.countOne')
+      : this.i18n.t('marketplace.professor.goals.countMany', { count });
+  });
+
+  readonly createLink = computed(() => [
+    '/marketplace/manage',
+    this.courseId(),
+    'goals',
+    'publish',
+  ]);
+
+  clearFilters(): void {
+    this.benefitFilter.set('ALL');
+    this.searchQuery.set('');
+    this.onStatusChange('ALL');
+  }
 
   /** Announces the loaded range, e.g. "Mostrando 13–24 de 30 metas". */
   readonly pageAnnouncement = computed(() => {
@@ -439,11 +548,6 @@ export class CourseGoalsManagePageComponent {
   readonly discardModalOpen = signal(false);
   readonly activeGoalId = signal<number | null>(null);
   readonly actionInFlight = signal<number | null>(null);
-
-  goToCreate(): void {
-    if (this.readOnly()) return;
-    void this.router.navigate(['/marketplace/manage', this.courseId(), 'goals', 'publish']);
-  }
 
   openPublishModal(goalId: number): void {
     if (this.readOnly() || this.actionInFlight() !== null) return;

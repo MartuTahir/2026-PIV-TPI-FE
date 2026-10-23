@@ -5525,6 +5525,31 @@
           "priceDesc": "Mayor precio",
           "name": "Nombre"
         }
+      },
+      "goals": {
+        "statusLabel": "Estado",
+        "benefitLabel": "Beneficio",
+        "searchLabel": "Buscar metas",
+        "searchPlaceholder": "Buscá por título de la meta",
+        "noMatch": "No hay metas con esos filtros",
+        "countOne": "1 meta",
+        "countMany": "{{ count }} metas",
+        "backToSection": "Volver a Metas colaborativas",
+        "status": {
+          "ALL": "Todas",
+          "OPEN": "Abiertas",
+          "DRAFT": "Borradores",
+          "FUNDED": "Financiadas",
+          "SETTLING": "En liquidación",
+          "FORFEITING": "Reteniendo aportes",
+          "FAILED": "Fallidas",
+          "CANCELLED": "Canceladas"
+        },
+        "benefit": {
+          "ALL": "Todos",
+          "ITEM": "Ítem de tienda",
+          "EXTERNAL": "Beneficio externo"
+        }
       }
     }
   },

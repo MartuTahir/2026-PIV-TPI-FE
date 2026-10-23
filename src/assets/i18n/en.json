@@ -5525,6 +5525,31 @@
           "priceDesc": "Highest price",
           "name": "Name"
         }
+      },
+      "goals": {
+        "statusLabel": "Status",
+        "benefitLabel": "Benefit",
+        "searchLabel": "Search goals",
+        "searchPlaceholder": "Search by goal title",
+        "noMatch": "No goals match those filters",
+        "countOne": "1 goal",
+        "countMany": "{{ count }} goals",
+        "backToSection": "Back to Collective goals",
+        "status": {
+          "ALL": "All",
+          "OPEN": "Open",
+          "DRAFT": "Drafts",
+          "FUNDED": "Funded",
+          "SETTLING": "Settling",
+          "FORFEITING": "Keeping contributions",
+          "FAILED": "Failed",
+          "CANCELLED": "Cancelled"
+        },
+        "benefit": {
+          "ALL": "All",
+          "ITEM": "Store item",
+          "EXTERNAL": "External benefit"
+        }
       }
     }
   },

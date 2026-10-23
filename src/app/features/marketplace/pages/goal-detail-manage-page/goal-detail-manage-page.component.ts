@@ -15,6 +15,7 @@ import {
 import { Router } from '@angular/router';
 
 import {
+  GenericBackLink,
   GenericBadge,
   GenericButton,
   GenericCallout,
@@ -56,6 +57,7 @@ const CLOCK_TICK_MS = 30_000;
   selector: 'app-goal-detail-manage-page',
   standalone: true,
   imports: [
+    GenericBackLink,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -80,6 +82,10 @@ const CLOCK_TICK_MS = 30_000;
         <div class="head-block">
           <header class="page-head">
             <div class="head-text">
+              <generic-back-link
+                [link]="['/marketplace/manage', courseId(), 'goals']"
+                [label]="'marketplace.professor.goals.backToSection' | t"
+              />
               <generic-title #pageHeading [level]="1">
                 {{ goal()?.title ?? ('marketplace.goals.manage.detail.titleFallback' | t) }}
               </generic-title>

@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Provider, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { provideRouter } from '@angular/router';
 
 import { expect, vi } from 'vitest';
 
@@ -14,6 +14,7 @@ import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
 import { GoalSummary } from '../../data-access/course-goals-manage.models';
+import { marketHeaderDataDouble } from '../../data-access/market-header-data.testing';
 import { CourseGoalsManagePageComponent } from './course-goals-manage-page.component';
 
 const GOALS_BASE_URL = '/api/market/courses/C1/goals';
@@ -54,6 +55,7 @@ describe('CourseGoalsManagePageComponent', () => {
           readOnly: readOnlyProfessor,
           resolved: contextResolved,
         }),
+        marketHeaderDataDouble(),
       ],
     }).compileComponents();
 
@@ -88,6 +90,26 @@ describe('CourseGoalsManagePageComponent', () => {
     return Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(b =>
       b.textContent?.trim().includes(label),
     );
+  }
+
+  function linkNamed(label: string, root: ParentNode = element()): HTMLAnchorElement | undefined {
+    return Array.from(root.querySelectorAll<HTMLAnchorElement>('a')).find(link =>
+      link.textContent?.trim().startsWith(label),
+    );
+  }
+
+  function pickRadio(legend: string, label: string): void {
+    const group = Array.from(element().querySelectorAll('generic-radio-group')).find(
+      candidate => candidate.querySelector('legend')?.textContent?.trim() === legend,
+    );
+    const option = Array.from(group?.querySelectorAll('label.tpi-radio') ?? []).find(candidate =>
+      candidate.textContent?.trim().startsWith(label),
+    );
+    const input = option?.querySelector<HTMLInputElement>('input');
+    if (!input) throw new Error(`No ${label} option in ${legend}`);
+    input.checked = true;
+    input.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
   }
 
   const sampleGoals: GoalSummary[] = [
@@ -136,7 +158,14 @@ describe('CourseGoalsManagePageComponent', () => {
     });
     await settle();
 
-    expect(text()).toContain('Metas colectivas');
+    expect(element().querySelector('h1')?.textContent?.trim()).toContain('Metas colaborativas ·');
+    expect(
+      element().querySelector('app-manage-market-header a[aria-current="page"]')?.textContent,
+    ).toContain('Metas colaborativas');
+    expect(element().querySelector('p.count[role="status"]')?.textContent?.trim()).toBe('2 metas');
+    expect(linkNamed('Nueva meta')?.getAttribute('href')).toBe(
+      '/marketplace/manage/C1/goals/publish',
+    );
     expect(text()).toContain('Meta de parcial');
     expect(text()).toContain('Borrador de meta');
   });
@@ -179,9 +208,59 @@ describe('CourseGoalsManagePageComponent', () => {
     await settle();
 
     expect(text()).toContain('Todavía no hay metas colectivas');
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    buttonNamed('Crear la primera meta')?.click();
-    expect(navigate).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'goals', 'publish']);
+    expect(linkNamed('Crear la primera meta')?.getAttribute('href')).toBe(
+      '/marketplace/manage/C1/goals/publish',
+    );
+  });
+
+  it('filters the loaded goals by benefit and by title from the side filters and the search', async () => {
+    await renderAs('PROFESSOR');
+    http
+      .expectOne(r => r.url === GOALS_BASE_URL)
+      .flush({
+        content: sampleGoals,
+        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
+      });
+    await settle();
+    const count = (): string | undefined =>
+      element().querySelector('p.count[role="status"]')?.textContent?.trim();
+
+    pickRadio('Beneficio', 'Beneficio externo');
+    expect(text()).toContain('Borrador de meta');
+    expect(text()).not.toContain('Meta de parcial');
+    expect(count()).toBe('1 meta');
+
+    pickRadio('Beneficio', 'Todos');
+    fixture.componentInstance.searchQuery.set('  PARCIAL ');
+    fixture.detectChanges();
+    expect(text()).toContain('Meta de parcial');
+    expect(text()).not.toContain('Borrador de meta');
+
+    fixture.componentInstance.searchQuery.set('nada');
+    fixture.detectChanges();
+    expect(text()).toContain('No hay metas con esos filtros');
+    buttonNamed('Limpiar filtros')?.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.searchQuery()).toBe('');
+    expect(text()).toContain('Meta de parcial');
+  });
+
+  it('filters by status from the side filters on the server', async () => {
+    await renderAs('PROFESSOR');
+    http
+      .expectOne(r => r.url === GOALS_BASE_URL)
+      .flush({
+        content: sampleGoals,
+        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
+      });
+    await settle();
+
+    pickRadio('Estado', 'Borradores');
+    http
+      .expectOne(r => r.url === GOALS_BASE_URL && r.params.get('status') === 'DRAFT')
+      .flush({ content: [], page: { size: 12, number: 0, totalElements: 0, totalPages: 0 } });
+    await settle();
+    expect(fixture.componentInstance.selectedStatus()).toBe('DRAFT');
   });
 
   it('filters by status when tab is changed', async () => {
@@ -352,7 +431,7 @@ describe('CourseGoalsManagePageComponent', () => {
     await settle();
 
     expect(fixture.componentInstance.readOnly()).toBe(true);
-    expect(buttonNamed('Nueva meta')).toBeUndefined();
+    expect(linkNamed('Nueva meta')).toBeUndefined();
   });
 
   it('shows error callout when load fails and allows retry', async () => {
@@ -562,14 +641,14 @@ describe('CourseGoalsManagePageComponent', () => {
       });
     await settle();
 
-    expect(element().querySelector('[role="status"]')?.textContent?.trim()).toBe(
+    expect(element().querySelector('.page-announcement')?.textContent?.trim()).toBe(
       'Mostrando 1–2 de 14 metas',
     );
 
     fixture.componentInstance.onPageChange(1);
     fixture.detectChanges();
 
-    expect(document.activeElement).toBe(element().querySelector('.results'));
+    expect(document.activeElement).toBe(element().querySelector('.goals-results'));
     http
       .expectOne(r => r.url === GOALS_BASE_URL && r.params.get('page') === '1')
       .flush({
@@ -578,7 +657,7 @@ describe('CourseGoalsManagePageComponent', () => {
       });
     await settle();
 
-    expect(element().querySelector('[role="status"]')?.textContent?.trim()).toBe(
+    expect(element().querySelector('.page-announcement')?.textContent?.trim()).toBe(
       'Mostrando 13–14 de 14 metas',
     );
   });
@@ -969,7 +1048,7 @@ describe('CourseGoalsManagePageComponent', () => {
         });
       await settle();
 
-      expect(document.activeElement).toBe(element().querySelector('.results'));
+      expect(document.activeElement).toBe(element().querySelector('.goals-results'));
     });
     it('does not touch focus nor skip the toast when the response arrives after leaving the page', async () => {
       await loadList();
@@ -1053,7 +1132,7 @@ describe('CourseGoalsManagePageComponent', () => {
 
       buttonIn('generic-confirm-modal', 'Publicar meta').click();
       await settle();
-      const results = element().querySelector('.results');
+      const results = element().querySelector('.goals-results');
       expect(trigger.disabled).toBe(true);
       expect(document.activeElement).toBe(results);
 
@@ -1069,7 +1148,7 @@ describe('CourseGoalsManagePageComponent', () => {
       openPublishFromCard();
       buttonIn('generic-confirm-modal', 'Publicar meta').click();
       await settle();
-      expect(document.activeElement).toBe(element().querySelector('.results'));
+      expect(document.activeElement).toBe(element().querySelector('.goals-results'));
 
       http.expectOne(`${GOALS_BASE_URL}/${DRAFT_ID}/publish`).flush({});
       fixture.detectChanges();
@@ -1080,7 +1159,7 @@ describe('CourseGoalsManagePageComponent', () => {
           page: { size: 12, number: 0, totalElements: 1, totalPages: 1 },
         });
       await settle();
-      expect(document.activeElement).toBe(element().querySelector('.results'));
+      expect(document.activeElement).toBe(element().querySelector('.goals-results'));
     });
   });
 });

@@ -11,6 +11,7 @@ import {
 import { Router } from '@angular/router';
 
 import {
+  GenericBackLink,
   GenericButton,
   GenericCallout,
   GenericConfirmModal,
@@ -48,6 +49,7 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
   selector: 'app-edit-goal-page',
   standalone: true,
   imports: [
+    GenericBackLink,
     GenericButton,
     GenericCallout,
     GenericConfirmModal,
@@ -66,6 +68,10 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
       <section class="editor-page">
         <div class="head-block">
           <header>
+            <generic-back-link
+              [link]="['/marketplace/manage', courseId(), 'goals']"
+              [label]="'marketplace.professor.goals.backToSection' | t"
+            />
             <generic-title [level]="1">
               {{ 'marketplace.goals.manage.editTitle' | t }}
             </generic-title>
