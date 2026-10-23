@@ -7313,8 +7313,6 @@
         "professorsTab": "Profesores",
         "courseFilter": {
           "label": "Curso",
-          "placeholder": "Identificador del curso (UUID)",
-          "invalid": "Ingresá un identificador de curso válido (UUID).",
           "clear": "Quitar curso",
           "hint": "Dejalo vacío para ver todos los cursos."
         },
@@ -7337,13 +7335,12 @@
           "total": "Total",
           "allocated": "Asignado",
           "available": "Disponible",
-          "course": "Curso {{ id }}",
           "courseColumn": "Curso",
           "actions": "Acciones",
           "noun": "cursos",
           "empty": "No hay bolsas de cursos para mostrar.",
           "setBudget": "Fijar total",
-          "setBudgetLabel": "Fijar el total del curso {{ id }}",
+          "setBudgetLabel": "Fijar el total del curso {{ course }}",
           "view": {
             "label": "Ver las bolsas como",
             "cards": "Tarjetas",
@@ -7583,6 +7580,10 @@
         "colEvent": "Evento",
         "colStatus": "Estado",
         "colRegisteredDate": "Fecha de Registro",
+        "colScope": "Alcance",
+        "scopePlatform": "Plataforma / Global",
+        "scopeUnknown": "Sin dato",
+        "courseIdHint": "Id del curso: {{ id }}",
         "noSourcesTitle": "Sin fuentes de ingesta",
         "noSourcesDescription": "El backend no informó ninguna fuente de eventos.",
         "summaryCaption": "Resumen de fuentes de ingesta",
@@ -10046,7 +10047,8 @@
         "sort": {
           "name": "Nombre",
           "units": "Más unidades",
-          "usesLeft": "Menos usos restantes"
+          "usesLeft": "Menos usos restantes",
+          "scope": "Tipo de desafío"
         },
         "results": "{{ count }} de {{ total }} ítems disponibles",
         "clear": "Limpiar filtros",
@@ -10063,6 +10065,7 @@
         "sortLabel": "Ordenar por"
       },
       "detailTitle": "Ítem seleccionado",
+      "detailClose": "Cerrar el ítem seleccionado",
       "kindDescriptions": {
         "SHIELD": "Absorbe fallos en desafíos.",
         "LIFE": "Devuelve vidas perdidas.",
@@ -10211,6 +10214,12 @@
         "title": "Ítems",
         "step1": "El estado dice en qué situación está cada ítem: Disponible, Equipado o En uso en un desafío.",
         "step2": "Solo los equipados entran a tus desafíos. Equipar o quitar es libre mientras no estén en uso.",
+        "step3": "Los usos son las veces que se puede gastar un ítem. Cuando se acaban, desaparece de tu inventario."
+      },
+      "available": {
+        "title": "Ítems disponibles",
+        "step1": "El color del borde indica el tipo de desafío del ítem: rojo para prácticos, azul para teóricos y amarillo para accesorios o todos los desafíos.",
+        "step2": "Cada ítem va en la fila de su tipo. Los de todos los desafíos entran en cualquier fila.",
         "step3": "Los usos son las veces que se puede gastar un ítem. Cuando se acaban, desaparece de tu inventario."
       },
       "equip": {
@@ -11831,6 +11840,26 @@
       "uploadAria": "Cargar alumnos al padrón",
       "upload": "Cargar alumnos",
       "exportAria": "Exportar participantes a archivo CSV",
+      "exportModal": {
+        "title": "Exportar participantes",
+        "subtitle": "Se exportan los {{ count }} participantes que ves con los filtros actuales.",
+        "columns": "Columnas del archivo",
+        "selectAll": "Seleccionar todas",
+        "selectNone": "Quitar todas",
+        "hint": "El archivo trae una fila por participante con las columnas elegidas.",
+        "noneSelected": "Elegí al menos una columna para exportar.",
+        "submit": "Exportar CSV",
+        "column": {
+          "fullName": "Nombre completo",
+          "email": "Email",
+          "studentNumber": "Legajo",
+          "role": "Rol",
+          "groups": "Grupos",
+          "status": "Estado",
+          "enrolled": "Fecha de inscripción",
+          "lastConnection": "Última conexión"
+        }
+      },
       "exporting": "Exportando...",
       "export": "Exportar CSV",
       "sortAria": "Abrir opciones de ordenamiento",
@@ -11897,7 +11926,7 @@
       "toasts": {
         "withdrawn": "Participante dado de baja correctamente.",
         "roleUpdated": "Rol actualizado correctamente",
-        "exported": "Padrón de participantes exportado correctamente.",
+        "exported": "Participantes exportados correctamente.",
         "csvProcessed": "Padrón CSV procesado correctamente.",
         "added": "Se agregó {{ email }} al padrón.",
         "duplicate": "{{ email }} ya estaba en el padrón.",
@@ -14942,9 +14971,9 @@
     "courseQuestion": "¿En qué curso se dicta este desafío?",
     "courseHint": "Elegí el curso y, si ya lo sabés, la comisión en la que se va a resolver, así preparamos la plantilla de trabajo del desafío.",
     "course": "Curso",
-    "coursePlaceholder": "ID del curso",
+    "coursePlaceholder": "Código del curso",
     "cohortOptional": "Comisión (opcional)",
-    "cohortPlaceholder": "ID de la comisión",
+    "cohortPlaceholder": "Código de la comisión",
     "language": "Lenguaje",
     "challengeType": "Tipo de desafío",
     "javaOnly": "Por ahora, Java es el único lenguaje soportado.",
@@ -20376,6 +20405,7 @@
       "title": "Encuesta de Satisfacción",
       "loading": "Cargando formulario de evaluación...",
       "errorTitle": "Error al cargar la evaluación",
+      "loadError": "No pudimos cargar la evaluación de la cohorte. Verificá si la encuesta sigue vigente o reintentá.",
       "retry": "Reintentar",
       "noProfessorsTitle": "Sin docentes asignados",
       "noProfessorsText": "Esta sección no cuenta con docentes para evaluar.",
@@ -20388,8 +20418,8 @@
       "submitting": "Enviando...",
       "successToastTitle": "¡Encuesta enviada con éxito!",
       "successToastBody": "Muchas gracias por tu evaluación. Has completado la encuesta obligatoria.",
-      "errorToastTitle": "Error al enviar la evaluación",
-      "errorToastBody": "Por favor verifica que todas las preguntas obligatorias estén respondidas e intenta nuevamente."
+      "errorToastTitle": "No pudimos enviar tu evaluación",
+      "errorToastBody": "Tus respuestas no se perdieron. Revisá tu conexión y volvé a intentar."
     },
     "matrix": {
       "label": "Matriz de evaluación",
