@@ -1,4 +1,11 @@
-import type { Activity, Connection, Section } from './roadmap.models';
+import type {
+  Activity,
+  Connection,
+  IconKey,
+  LivesPolicy,
+  NodeType,
+  Section,
+} from './roadmap.models';
 
 /**
  * Catalog relation types defined by DEC-018 and the Neo4j graph model (HU-58, HU-59, HU-65).
@@ -24,6 +31,21 @@ export interface GenericGraphNode {
   variant?: GraphVisualVariant;
   icon?: string;
   disabled?: boolean;
+  /** Domain type of the node, when it comes from the roadmap contract. */
+  type?: NodeType;
+  /** Whether the roadmap marks the node as mandatory (shown as a badge, not a variant). */
+  mandatory?: boolean;
+  /** Whether the node can be started; false keeps it visible but muted. */
+  available?: boolean;
+  /** Position of the node inside its unit, as the backend keeps it. */
+  sortOrder?: number;
+  livesPolicy?: LivesPolicy;
+  iconKey?: IconKey;
+  /**
+   * Start or end node the system creates per unit (HU-64). Absent `type` on purpose: the map
+   * paints it as a boundary, not as an activity of the editable catalog.
+   */
+  boundary?: 'start' | 'end';
 }
 
 /**
@@ -35,6 +57,10 @@ export interface GenericGraphGroup {
   label: string;
   parentId?: string | null;
   collapsed?: boolean;
+  /** Whether the student sees the group; the teacher view carries hidden units too. */
+  visible?: boolean;
+  /** Position of the unit in the roadmap, for ordering the columns. */
+  sortOrder?: number;
 }
 
 /**
@@ -50,6 +76,42 @@ export interface GenericGraphEdge {
   directed?: boolean;
   variant?: GraphVisualVariant;
   relationType?: CatalogRelationType;
+  /** Whether the edge is painted; the teacher view can carry hidden relations. */
+  visible?: boolean;
+  /** Whether the edge blocks the target until the source is done (only `requires`). */
+  affectsUnlock?: boolean;
+}
+
+/**
+ * A roadmap drawn as a graph: exactly what `GET /roadmaps/{id}/graph` answers, already resolved
+ * for the role that asked (T-18.5). The map page never composes this from the section DTOs,
+ * because that path loses the typed relations and the saved positions.
+ */
+export interface RoadmapGraphView {
+  roadmapId: string;
+  courseId: string;
+  nodes: GenericGraphNode[];
+  groups: GenericGraphGroup[];
+  edges: GenericGraphEdge[];
+  /** Relation types the student does not see; always empty in the teacher view. */
+  hiddenTypes: CatalogRelationType[];
+}
+
+/** Wire value of each catalog relation, as the backend serializes the enum (DEC-018). */
+export const WIRE_TO_CATALOG_RELATION: Record<string, CatalogRelationType> = {
+  requires: 'REQUIRES',
+  recommends: 'RECOMMENDS',
+  belongs_to: 'BELONGS_TO',
+  part_of: 'PART_OF',
+  related_to: 'RELATED_TO',
+};
+
+/**
+ * Reads the catalog relation type the API sent. Returns undefined for a value the front does not
+ * know yet, so the caller can decide whether to draw the edge without filtering it out.
+ */
+export function catalogRelationTypeOf(wireValue: string): CatalogRelationType | undefined {
+  return WIRE_TO_CATALOG_RELATION[wireValue.toLowerCase()];
 }
 
 /** Event payload emitted when a node has finished being dragged/moved. */

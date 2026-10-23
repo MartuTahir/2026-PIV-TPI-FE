@@ -48,6 +48,18 @@ describe('worldSectionOf (nodes → towers and chests)', () => {
     expect(world.modules[1].attachments.map(x => x.id)).toEqual(['c']);
   });
 
+  it('draws an optional node too, as a tower or as a chest (never dropped by mandatory)', () => {
+    const world = worldSectionOf(
+      section([
+        node('a', 'theory', { isMandatory: false }),
+        node('c', 'practical-challenge', { isMandatory: false }),
+      ]),
+    );
+
+    expect(world.modules.map(m => m.id)).toEqual(['c']);
+    expect(world.modules[0].attachments.map(x => x.id)).toEqual(['a']);
+  });
+
   it('tags each tower with its kind of challenge (a boss is practical)', () => {
     const world = worldSectionOf(
       section([

@@ -117,6 +117,29 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     expect(created?.type).toBe('theoretical-challenge');
   });
 
+  it('draws an optional node exactly like a mandatory one (HU-11)', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const sectionId = component.sections()[0]?.id ?? '';
+
+    component.openNewNode(sectionId);
+    component.onSave({
+      title: 'Lectura opcional',
+      description: '',
+      nodeType: 'theory',
+      url: '',
+      isMandatory: false,
+    });
+    fixture.detectChanges();
+
+    const created = component.store.sectionById(sectionId)?.activities.at(-1);
+    expect(created?.isMandatory).toBe(false);
+    // Both the layout and the SVG carry it: it is not filtered by being optional.
+    expect(component.nodes().some(n => n.id === created?.id && n.kind === 'node')).toBe(true);
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector(`#node-elem-${created?.id}`)).not.toBeNull();
+  });
+
   it('edits a node keeping its type when the dialog omits it', async () => {
     const fixture = await create();
     const component = fixture.componentInstance;

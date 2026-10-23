@@ -245,6 +245,22 @@ describe('unitNodeEntriesOf (HU-14)', () => {
     expect(entries.map(e => e.id)).toEqual(['c-1', 'q-1', 'p-1']);
   });
 
+  it('lists an optional node with the rest, never dropping it for not being mandatory', () => {
+    const optional: Section = {
+      ...section,
+      activities: [
+        act('c-1', 'theory'),
+        { ...act('c-2', 'theory'), isMandatory: false },
+        { ...act('q-1', 'theoretical-challenge'), isMandatory: false },
+      ],
+    };
+
+    const entries = unitNodeEntriesOf(optional, progress([]), []);
+
+    expect(entries.map(e => e.id)).toEqual(['c-1', 'c-2', 'q-1']);
+    expect(entries.filter(e => e.isMandatory === false)).toHaveLength(2);
+  });
+
   describe('what is left of the rule of a locked node (T-59.3)', () => {
     const rule: RuleGroup = { op: 'AND', operands: [{ elementId: 'c-1' }, { elementId: 'q-1' }] };
     const withRule: Section = {

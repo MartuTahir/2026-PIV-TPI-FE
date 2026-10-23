@@ -384,6 +384,29 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(saved?.isMandatory).toBe(!node.isMandatory);
   });
 
+  it('lists an optional node in the same list as the mandatory ones', () => {
+    const section = store().sections()[0];
+    const fixture = mount(section.name);
+    const component = fixture.componentInstance;
+    const before = component.rows().filter(row => row.kind === 'node').length;
+
+    expect(component.addContent()).toBe(true);
+    component.onSave({
+      title: 'Lectura opcional',
+      description: '',
+      nodeType: 'theory',
+      isMandatory: false,
+    });
+
+    const rows = component.rows();
+    const saved = store().sectionById(section.id)?.activities.at(-1);
+    expect(saved?.isMandatory).toBe(false);
+    expect(rows.filter(row => row.kind === 'node')).toHaveLength(before + 1);
+    expect(rows.some(row => row.kind === 'node' && row.node.id === saved?.id)).toBe(true);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Lectura opcional');
+  });
+
   it('has no visible move buttons: «Subir» and «Bajar» live in the node actions menu', () => {
     const { fixture, section } = unitWhere(s => s.activities.length >= 2);
     const root = fixture.nativeElement as HTMLElement;
