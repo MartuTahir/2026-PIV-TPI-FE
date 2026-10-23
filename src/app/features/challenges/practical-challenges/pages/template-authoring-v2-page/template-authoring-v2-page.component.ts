@@ -10,7 +10,6 @@ import {
   effect,
   inject,
   input,
-  isDevMode,
   signal,
   untracked,
   viewChild,
@@ -47,7 +46,6 @@ import { AuthService } from '../../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
-import { environment } from '../../../../../../environments/environment';
 
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
 import { monacoLanguageForPath, validLanguageTestPath } from '../../data-access/language-registry';
@@ -431,19 +429,17 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                       <i class="codicon codicon-symbol-snippet" aria-hidden="true"></i>
                       {{ 'practicalAuthoringV2.fromTemplateShort' | t }}
                     </button>
-                    @if (devToolsEnabled) {
-                      <button
-                        genericIconButton
-                        size="sm"
-                        type="button"
-                        [disabled]="saving()"
-                        [attr.aria-label]="'practicalAuthoringV2.loadSample.label' | t"
-                        [title]="'practicalAuthoringV2.loadSample.tooltip' | t"
-                        (click)="requestSampleLoad()"
-                      >
-                        <i class="codicon codicon-beaker" aria-hidden="true"></i>
-                      </button>
-                    }
+                    <button
+                      genericIconButton
+                      size="sm"
+                      type="button"
+                      [disabled]="saving()"
+                      [attr.aria-label]="'practicalAuthoringV2.loadSample.label' | t"
+                      [title]="'practicalAuthoringV2.loadSample.tooltip' | t"
+                      (click)="requestSampleLoad()"
+                    >
+                      <i class="codicon codicon-beaker" aria-hidden="true"></i>
+                    </button>
                     <button
                       genericButton
                       variant="ghost"
@@ -969,8 +965,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       .sort(),
   );
   readonly draftFiles = signal<WorkspaceFileDto[]>([]);
-  /** Dev-only helpers (sample challenge loader); never available in production builds. */
-  readonly devToolsEnabled = isDevMode() && !environment.production;
   readonly sampleConfirmOpen = signal(false);
   readonly saving = signal(false);
   readonly saveMessage = signal('');
@@ -1695,9 +1689,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.publishState.set('idle');
     this.persistDraft();
   }
-  /** Dev-only: asks before replacing a non-empty or modified draft with the sample challenge. */
+  /** Asks before replacing a non-empty or modified draft with the sample challenge. */
   requestSampleLoad(): void {
-    if (!this.devToolsEnabled || this.saving()) return;
+    if (this.saving()) return;
     if (this.draftFiles().length > 0 || this.isDirty()) this.sampleConfirmOpen.set(true);
     else void this.loadSample();
   }
@@ -1705,12 +1699,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.sampleConfirmOpen.set(false);
   }
   /**
-   * Dev-only: replaces the draft with the sample challenge. It is not saved automatically. The
-   * fixture is loaded on demand so it never ships in the production bundle.
+   * Replaces the draft with the sample challenge. It is not saved automatically. The fixture is
+   * loaded on demand so it stays out of the main bundle.
    */
   async loadSample(): Promise<void> {
     this.sampleConfirmOpen.set(false);
-    if (!this.devToolsEnabled || this.saving()) return;
+    if (this.saving()) return;
     const sample = await import('../../data-access/sample-challenge.fixture');
     if (this.saving()) return;
     this.creationMode.set(null);

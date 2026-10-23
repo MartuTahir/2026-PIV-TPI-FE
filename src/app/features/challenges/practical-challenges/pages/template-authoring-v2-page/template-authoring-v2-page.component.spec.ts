@@ -2609,8 +2609,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
     }
   });
 
-  describe('dev sample challenge button', () => {
-    const SAMPLE_LABEL = 'Cargar desafío de ejemplo (dev)';
+  describe('sample challenge button', () => {
+    const SAMPLE_LABEL = 'Cargar desafío de ejemplo';
     const originalProduction = environment.production;
     afterEach(() => {
       environment.production = originalProduction;
@@ -2624,7 +2624,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.detectChanges();
     };
 
-    it('is visible in dev and replaces an empty draft without asking', async () => {
+    it('is visible and replaces an empty draft without asking', async () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       render([]);
 
@@ -2641,15 +2641,15 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(api.syncTemplate).not.toHaveBeenCalled();
     });
 
-    it('is hidden in production builds', async () => {
+    it('is rendered in production builds too and still asks before overwriting files', () => {
       environment.production = true;
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
-      render([]);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
 
-      expect(fixture.componentInstance.devToolsEnabled).toBe(false);
-      expect(sampleButton()).toBeNull();
-      await fixture.componentInstance.loadSample();
-      expect(fixture.componentInstance.draftFiles()).toEqual([]);
+      expect(sampleButton()).not.toBeNull();
+      clickSampleButton();
+      expect(fixture.componentInstance.sampleConfirmOpen()).toBe(true);
+      expect(fixture.componentInstance.draftFiles().map(file => file.path)).toEqual(['Main.java']);
     });
 
     it('asks for confirmation before replacing existing files and keeps them on cancel', () => {
