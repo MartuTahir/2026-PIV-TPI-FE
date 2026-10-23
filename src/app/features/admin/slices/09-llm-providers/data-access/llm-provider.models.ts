@@ -1,5 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
+import { KeyFunds } from '../../17-ai-consumption/data-access/ai-consumption.models';
+
 /**
  * Where an LLM provider key lives: the whole platform (ADMIN), one course (legacy course keys),
  * or the calling teacher ("Mis claves", usable in every course they teach). Same screens and the
@@ -63,6 +65,8 @@ export interface ProviderCard {
   readonly rotatedAt: string | null;
   readonly models: readonly ProviderModel[];
   readonly usage: readonly ProviderUsage[];
+  /** Approximate balance of the key [4.15.0]; absent or null when llm-service does not compute it. */
+  readonly funds?: KeyFunds | null;
 }
 
 /** A model the provider offers, from a connection test. */

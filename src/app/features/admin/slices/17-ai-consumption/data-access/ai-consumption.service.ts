@@ -6,6 +6,7 @@ import { Observable, forkJoin, map, of, switchMap } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
+import { LlmScope } from '../../09-llm-providers/data-access/llm-provider.models';
 
 import {
   AiDomain,
@@ -15,8 +16,11 @@ import {
   ConsumptionTimeseries,
   CourseBudget,
   CourseBudgetRequest,
+  CredentialFunds,
+  CredentialsConsumption,
   DomainDetail,
   DomainsConsumption,
+  KeyFundsMovementKind,
   normalizeConsumptionFilters,
   ProviderConsumption,
   ProviderFundsRequest,
@@ -239,6 +243,48 @@ export class AiConsumptionService {
   }
 
   /**
+   * Approximate balance of every global and course key [4.15.0]; personal keys are each
+   * teacher's and are not listed.
+   *
+   * @returns the reactive query.
+   */
+  credentialsResource(): HttpResourceRef<CredentialsConsumption | undefined> {
+    return this.query<CredentialsConsumption>(() => ({
+      url: `${AI_CONSUMPTION_API_BASE}/credentials`,
+      params: {},
+    }));
+  }
+
+  /**
+   * Loads the balance of one key [4.15.0]: `SET` ("Corregir saldo") fixes it and its usage counts
+   * from now; `TOP_UP` ("Agregar saldo") adds the amount. The admin loads global and course keys
+   * through the consumption API; each teacher loads their own keys through `/me`.
+   *
+   * @param scope where the key lives.
+   * @param credentialId key to load.
+   * @param kind correction or top-up.
+   * @param body amount and reason.
+   * @param idempotencyKey key of this submission (see `IdempotencyKeyTracker`).
+   * @returns the key as it stands after the load.
+   */
+  changeKeyFunds(
+    scope: LlmScope,
+    credentialId: string,
+    kind: KeyFundsMovementKind,
+    body: ProviderFundsRequest,
+    idempotencyKey: string,
+  ): Observable<CredentialFunds> {
+    const url = `${keyFundsPath(scope, credentialId)}${kind === 'TOP_UP' ? '/top-ups' : ''}`;
+    const options = {
+      headers: { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey },
+      context: quietContext(),
+    };
+    return kind === 'TOP_UP'
+      ? this.httpService.post<CredentialFunds, ProviderFundsRequest>(url, body, options)
+      : this.httpService.put<CredentialFunds, ProviderFundsRequest>(url, body, options);
+  }
+
+  /**
    * Sets the total of a course [3.7.0, not merged yet]. The total is versioned.
    *
    * @param courseCohortId course to update.
@@ -260,6 +306,26 @@ export class AiConsumptionService {
       const current = request();
       return current && { ...current, context: quietContext() };
     });
+  }
+}
+
+/**
+ * Funds of a key: the admin's keys (global, and course keys since they are admin-managed) go
+ * through the consumption API, a course and a teacher through their own providers API.
+ *
+ * @param scope where the key lives.
+ * @param credentialId key.
+ * @returns the path of its funds, without the `/top-ups` of a top-up.
+ */
+function keyFundsPath(scope: LlmScope, credentialId: string): string {
+  const id = encodeURIComponent(credentialId);
+  switch (scope.kind) {
+    case 'global':
+      return `${AI_CONSUMPTION_API_BASE}/credentials/${id}/funds`;
+    case 'mine':
+      return `/llm/me/provider-credentials/${id}/funds`;
+    default:
+      return `/llm/courses/${encodeURIComponent(scope.courseId)}/provider-credentials/${id}/funds`;
   }
 }
 

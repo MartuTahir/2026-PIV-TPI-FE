@@ -10,6 +10,7 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { switchMap } from 'rxjs';
@@ -51,6 +52,7 @@ import {
 import { LlmProviderDetailDrawerComponent } from '../../ui/llm-provider-detail-drawer/llm-provider-detail-drawer.component';
 import { LlmRemoveProviderModalComponent } from '../../ui/llm-remove-provider-modal/llm-remove-provider-modal.component';
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
+import { KeyFundsDrawerComponent } from '../../../17-ai-consumption/ui/key-funds-drawer/key-funds-drawer.component';
 
 /**
  * Open overlay: the read-only detail, a drawer (add, edit, rotate) or the remove confirmation.
@@ -129,6 +131,7 @@ const ONNX_PROTOCOL = 'onnx-local';
     GenericPagination,
     GenericSkeleton,
     GenericViewToggle,
+    KeyFundsDrawerComponent,
     LlmProviderCardComponent,
     LlmProviderDetailDrawerComponent,
     LlmProviderDrawerComponent,
@@ -152,6 +155,7 @@ export class LlmProvidersPanelComponent {
   readonly changed = output<void>();
 
   readonly cards = this.service.cardsResource(() => this.scope());
+  private readonly keyFunds = viewChild.required(KeyFundsDrawerComponent);
   readonly protocols = this.service.protocolsResource(() => this.scope());
   readonly status = this.service.statusResource(() => this.scope());
 
@@ -295,6 +299,18 @@ export class LlmProvidersPanelComponent {
       case 'test':
         this.testExisting(card);
         return;
+      case 'topUp':
+      case 'correctFunds':
+        this.keyFunds().openFor(
+          {
+            scope: this.scope(),
+            credentialId: card.id,
+            displayName: card.displayName,
+            funds: card.funds ?? null,
+          },
+          action === 'topUp' ? 'TOP_UP' : 'SET',
+        );
+        return;
       case 'remove':
         this.openOverlay({
           kind: 'remove',
@@ -305,6 +321,12 @@ export class LlmProvidersPanelComponent {
       default:
         this.openOverlay({ kind: action, card });
     }
+  }
+
+  /** A balance was loaded: the cards show it, and whoever shows the same keys refreshes. */
+  onFundsUpdated(): void {
+    this.cards.reload();
+    this.changed.emit();
   }
 
   closeOverlay(): void {

@@ -12,12 +12,18 @@ import { firstValueFrom } from 'rxjs';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 
+import {
+  GLOBAL_SCOPE,
+  LlmScope,
+  MINE_SCOPE,
+} from '../../09-llm-providers/data-access/llm-provider.models';
 import { AiDomain, ConsumptionFilters, TimeseriesQuery } from './ai-consumption.models';
 import {
   AiConsumptionService,
   IDEMPOTENCY_KEY_HEADER,
   toFilterParams,
 } from './ai-consumption.service';
+import { it } from 'vitest';
 
 const BASE = '/api/llm/admin/consumption';
 
@@ -240,6 +246,53 @@ describe('AiConsumptionService', () => {
     request.flush({ provider_key: 'groq', funded_usd: '20.0000' });
 
     expect((await result).fundedUsd).toBe('20.0000');
+  });
+
+  it('credentialsResource_readsTheBalanceOfEveryGlobalAndCourseKey', async () => {
+    const keys = start(() => service.credentialsResource());
+
+    expectGet('/credentials').flush({
+      items: [{ credential_id: 'k-1', funded_usd: '20.0000', last_movement: null }],
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(keys.value()?.items[0] as unknown).toEqual({
+      credentialId: 'k-1',
+      fundedUsd: '20.0000',
+      lastMovement: null,
+    });
+  });
+
+  it.each<[string, LlmScope, 'SET' | 'TOP_UP', string, string]>([
+    ['admin correction', GLOBAL_SCOPE, 'SET', 'PUT', `${BASE}/credentials/k-1/funds`],
+    ['admin top-up', GLOBAL_SCOPE, 'TOP_UP', 'POST', `${BASE}/credentials/k-1/funds/top-ups`],
+    [
+      'own top-up',
+      MINE_SCOPE,
+      'TOP_UP',
+      'POST',
+      '/api/llm/me/provider-credentials/k-1/funds/top-ups',
+    ],
+    [
+      'course correction',
+      { kind: 'course', courseId: 'c 1' },
+      'SET',
+      'PUT',
+      '/api/llm/courses/c%201/provider-credentials/k-1/funds',
+    ],
+  ])('changeKeyFunds_%s_goesToTheApiOfThatScope', async (_case, scope, kind, method, url) => {
+    const result = firstValueFrom(
+      service.changeKeyFunds(scope, 'k-1', kind, { amountUsd: '5', reason: 'Recarga' }, 'key-1'),
+    );
+
+    const request = controller.expectOne(url);
+    expect(request.request.method).toBe(method);
+    expect(request.request.headers.get(IDEMPOTENCY_KEY_HEADER)).toBe('key-1');
+    expect(request.request.body).toEqual({ amount_usd: '5', reason: 'Recarga' });
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({ credential_id: 'k-1', remaining_usd: '5.0000' });
+
+    expect((await result).remainingUsd).toBe('5.0000');
   });
 
   it('sets the total of a course with the amount as text', async () => {

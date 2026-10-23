@@ -7041,8 +7041,8 @@
         },
         "balanceByProvider": {
           "title": "Balance by provider",
-          "step1": "Funded is the total declared for the provider; Consumed, the estimated spend; Remaining, the difference; and % Consumed, Consumed over Funded.",
-          "step2": "They are cumulative totals. “Set total balance” replaces the funded total; it does not add to it. Today every balance is declared: none is read from the provider.",
+          "step1": "The balance is kept per key: what was loaded minus the cost of the tokens it used. Each provider adds up its global and course keys, and % Consumed is Consumed over Funded.",
+          "step2": "“Add funds” adds an amount to the key; “Correct balance” sets what it has now and usage counts from then. Usage without a key has no balance and is shown apart.",
           "step3": "Amounts are estimated from the tokens and a price table, so they may differ from what the provider charges. Courses with AI turned off are left out."
         },
         "domainUsage": {
@@ -7438,7 +7438,7 @@
           "consumedPct": "% Consumed",
           "status": "Balance status",
           "lastUpdate": "Last update",
-          "actions": "Actions"
+          "keys": "Keys"
         },
         "status": {
           "declaredOnly": "Declared balance",
@@ -7451,11 +7451,6 @@
           "consumedPct": "% Consumed",
           "status": "Status",
           "lastUpdate": "Last update"
-        },
-        "actions": {
-          "setFunds": "Set total balance",
-          "setFundsAria": "Set total balance for {{ provider }}",
-          "rowActionsAria": "Actions for {{ provider }}"
         },
         "filters": {
           "search": "Search provider",
@@ -7479,7 +7474,10 @@
           "showing": "Showing",
           "of": "of"
         },
-        "noFilteredResults": "No providers match the applied filters."
+        "noFilteredResults": "No providers match the applied filters.",
+        "keysOne": "{{ count }} key",
+        "keysMany": "{{ count }} keys",
+        "keysWithoutKey": "{{ keys }} · {{ amount }} without a key"
       },
       "drawer": {
         "title": "Set total balance — {{ provider }}",
@@ -7506,6 +7504,67 @@
           "amountUnchanged": "The amount must be different from the current total balance.",
           "reasonRequired": "Reason is required.",
           "reasonTooLong": "Reason cannot exceed 500 characters."
+        }
+      },
+      "keys": {
+        "title": "Balance per key",
+        "lede": "Each key carries an approximate balance: what was loaded minus the cost of the tokens it used since its last correction. It is informative and never blocks a call. Teachers’ personal keys are not listed.",
+        "tableCaption": "Approximate balance of each global and course key",
+        "empty": "There are no active global or course keys.",
+        "notLoaded": "Not loaded",
+        "topUp": "Add funds",
+        "correct": "Correct balance",
+        "rowActionsAria": "Actions for {{ key }}",
+        "columns": {
+          "key": "Key",
+          "funded": "Loaded",
+          "consumed": "Consumed",
+          "remaining": "Remaining",
+          "consumedPct": "% Consumed",
+          "lastMovement": "Last load",
+          "actions": "Actions"
+        },
+        "scope": {
+          "GLOBAL": "Global",
+          "COURSE": "Course",
+          "USER": "Personal"
+        },
+        "movement": {
+          "SET": "Corrected to {{ amount }} · {{ date }}",
+          "TOP_UP": "Top-up of {{ amount }} · {{ date }}"
+        }
+      },
+      "keyFunds": {
+        "topUpTitle": "Add funds — {{ key }}",
+        "correctTitle": "Correct balance — {{ key }}",
+        "topUpSubtitle": "Adds an amount to the balance of the key, as when the provider account is topped up.",
+        "correctSubtitle": "Sets the balance the key has now; usage counts from this moment.",
+        "close": "Close",
+        "currentSummaryTitle": "Current balance of the key",
+        "currentFunded": "Loaded: {{ amount }}",
+        "currentConsumed": "Consumed since the last correction: {{ amount }}",
+        "currentRemaining": "Approximate balance: {{ amount }}",
+        "topUpAmountLabel": "Amount to add (USD)",
+        "topUpAmountHint": "It is added to the current balance. It must be greater than zero.",
+        "correctAmountLabel": "Current balance of the key (USD)",
+        "correctAmountHint": "What the provider account shows today. It replaces the approximate balance.",
+        "amountPlaceholder": "0.00",
+        "reasonLabel": "Reason",
+        "reasonHint": "For example, the receipt of the top-up (up to 500 characters).",
+        "reasonPlaceholder": "E.g. Top-up per invoice #1234...",
+        "cancel": "Cancel",
+        "topUpSubmit": "Add funds",
+        "correctSubmit": "Correct balance",
+        "submitting": "Saving...",
+        "retry": "Retry",
+        "topUpToast": "Funds added to {{ key }}.",
+        "correctToast": "Balance of {{ key }} corrected.",
+        "errors": {
+          "amountRequired": "The amount is required.",
+          "amountInvalid": "The amount must be a positive number with up to 4 decimals.",
+          "topUpZero": "To add funds, the amount must be greater than zero.",
+          "reasonRequired": "The reason is required.",
+          "reasonTooLong": "The reason cannot exceed 500 characters."
         }
       }
     },
@@ -8210,7 +8269,11 @@
           "detail": "See details",
           "notInUse": "Not in use",
           "inUseOne": "Used by {{ count }} function",
-          "inUseMany": "Used by {{ count }} functions"
+          "inUseMany": "Used by {{ count }} functions",
+          "balance": "Approx. balance: {{ remaining }} of {{ funded }}",
+          "balanceNotLoaded": "No balance loaded",
+          "topUp": "Add funds",
+          "correctFunds": "Correct balance"
         },
         "status": {
           "active": "Active",

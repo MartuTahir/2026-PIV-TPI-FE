@@ -5,7 +5,12 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
-import { ProvidersConsumption } from '../../data-access/ai-consumption.models';
+import { GLOBAL_SCOPE } from '../../../09-llm-providers/data-access/llm-provider.models';
+import {
+  CredentialFunds,
+  CredentialsConsumption,
+  ProvidersConsumption,
+} from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
 import {
   ConsumptionProvidersPageComponent,
@@ -43,6 +48,8 @@ const MOCK_PROVIDERS_DATA: ProvidersConsumption = {
       liveStatus: 'DECLARED_ONLY',
       liveCredit: null,
       lastFundsUpdate: { by: 'admin-1', at: '2026-10-01T10:00:00Z' },
+      keys: 2,
+      withoutKeyUsd: '0.0800',
     },
     {
       providerKey: 'anthropic',
@@ -53,14 +60,47 @@ const MOCK_PROVIDERS_DATA: ProvidersConsumption = {
       liveStatus: 'LIVE',
       liveCredit: { remainingUsd: '250.0000', checkedAt: '2026-10-10T12:00:00Z' },
       lastFundsUpdate: null,
+      keys: 1,
+      withoutKeyUsd: '0.0000',
     },
   ],
 };
+
+const GROQ_A: CredentialFunds = {
+  credentialId: '11111111-1111-4111-8111-111111111111',
+  providerKey: 'openai',
+  displayName: 'Groq A',
+  scope: 'GLOBAL',
+  courseCohortId: null,
+  fundedUsd: '20.0000',
+  consumedUsd: '25.0000',
+  remainingUsd: '-5.0000',
+  since: '2026-10-01T10:00:00Z',
+  lastMovement: { kind: 'SET', amountUsd: '20.0000', by: 'admin-1', at: '2026-10-01T10:00:00Z' },
+};
+
+const COURSE_KEY: CredentialFunds = {
+  credentialId: '22222222-2222-4222-8222-222222222222',
+  providerKey: 'anthropic',
+  displayName: 'Claude del curso',
+  scope: 'COURSE',
+  courseCohortId: '33333333-3333-4333-8333-333333333333',
+  fundedUsd: '0.0000',
+  consumedUsd: '1.0000',
+  remainingUsd: '-1.0000',
+  since: null,
+  lastMovement: null,
+};
+
+const MOCK_CREDENTIALS: CredentialsConsumption = { items: [GROQ_A, COURSE_KEY] };
 
 describe('ConsumptionProvidersPageComponent', () => {
   let harness: RouterTestingHarness;
   let component: ConsumptionProvidersPageComponent;
   let mockResource: HttpResourceRef<ProvidersConsumption | undefined> & {
+    reload: ReturnType<typeof vi.fn>;
+  };
+  let keysResource: HttpResourceRef<CredentialsConsumption | undefined> & {
     reload: ReturnType<typeof vi.fn>;
   };
 
@@ -70,9 +110,11 @@ describe('ConsumptionProvidersPageComponent', () => {
     url = PAGE_URL,
   ): Promise<void> => {
     mockResource = createMockResource(serviceResponse, serviceError);
+    keysResource = createMockResource(MOCK_CREDENTIALS);
     const mockService: Partial<AiConsumptionService> = {
       providersResource: () => mockResource,
-      updateProviderFunds: vi.fn(),
+      credentialsResource: () => keysResource,
+      changeKeyFunds: vi.fn(),
     };
 
     TestBed.configureTestingModule({
@@ -96,7 +138,7 @@ describe('ConsumptionProvidersPageComponent', () => {
     await createComponent();
 
     expect(host().textContent).toContain('Saldo por proveedor');
-    expect(host().querySelector('generic-table')).not.toBeNull();
+    expect(host().querySelector('.table-container generic-table')).not.toBeNull();
     expect(host().querySelector('.cards-grid')).toBeNull();
   });
 
@@ -129,9 +171,7 @@ describe('ConsumptionProvidersPageComponent', () => {
     expect(host().textContent).not.toContain('Estado financiero, consumo acumulado');
     const panel = document.querySelector<HTMLElement>('[role="dialog"]');
     expect(panel?.getAttribute('aria-label')).toBe('Saldo por proveedor');
-    expect(panel?.querySelector('.step')?.textContent).toContain(
-      'Aportado es el total declarado para el proveedor',
-    );
+    expect(panel?.querySelector('.step')?.textContent).toContain('El saldo se lleva por key');
   });
 
   it('lastUpdate_missing_showsAPlainDashInTheTableAndInTheCards', async () => {
@@ -139,7 +179,7 @@ describe('ConsumptionProvidersPageComponent', () => {
     await createComponent();
 
     // THEN: table, with no broken characters
-    const tableText = host().querySelector('generic-table')?.textContent ?? '';
+    const tableText = host().querySelector('.table-container generic-table')?.textContent ?? '';
     expect(host().querySelector('.update-date')).not.toBeNull();
     expect(host().querySelector('.muted')?.textContent?.trim()).toBe('-');
     expect(tableText).not.toContain('â');
@@ -163,7 +203,7 @@ describe('ConsumptionProvidersPageComponent', () => {
     // THEN
     expect(component.viewMode()).toBe('cards');
     expect(host().querySelector('.cards-grid')).not.toBeNull();
-    expect(host().querySelector('generic-table')).toBeNull();
+    expect(host().querySelector('.table-container generic-table')).toBeNull();
   });
 
   it('viewToggle_switched_keepsTheViewInTheUrl', async () => {
@@ -178,7 +218,7 @@ describe('ConsumptionProvidersPageComponent', () => {
     // THEN
     expect(router.url).toContain('view=cards');
     expect(host().querySelector('.cards-grid')).not.toBeNull();
-    expect(host().querySelector('generic-table')).toBeNull();
+    expect(host().querySelector('.table-container generic-table')).toBeNull();
 
     // WHEN: back to the table, the default, so it leaves the URL
     component.onViewModeChange('list');
@@ -186,7 +226,7 @@ describe('ConsumptionProvidersPageComponent', () => {
 
     // THEN
     expect(router.url).not.toContain('view=');
-    expect(host().querySelector('generic-table')).not.toBeNull();
+    expect(host().querySelector('.table-container generic-table')).not.toBeNull();
   });
 
   it('formats rows accurately with locale currency and percentages', async () => {
@@ -327,35 +367,79 @@ describe('ConsumptionProvidersPageComponent', () => {
     expect(component.filteredItems()[0].displayName).toBe('Anthropic');
   });
 
-  it('rowActions_rendered_asTheLibraryIconButtonWithAnAccessibleName', async () => {
+  it('providerRows_carryNoFundsAction_andSayWhatTheyAddUp', async () => {
+    // GIVEN the balance is kept per key since 4.15.0
     await createComponent();
+    const providers = host().querySelector<HTMLElement>('.table-container')!;
 
-    const triggers = host().querySelectorAll<HTMLElement>(
-      'generic-dropdown button.tpi-btn.tpi-btn-ghost.tpi-btn-sm.tpi-btn-icon',
-    );
-
-    expect(triggers.length).toBe(2);
-    expect(triggers[0].getAttribute('aria-label')).toBe('Acciones de Anthropic');
-    expect(host().querySelector('td generic-button')).toBeNull();
+    // THEN a provider is a subtotal: no "Fijar saldo total", only its keys and its usage
+    // without a key
+    expect(providers.querySelector('generic-dropdown')).toBeNull();
+    expect(providers.querySelector('generic-button')).toBeNull();
+    expect(providers.textContent).not.toContain('Fijar saldo total');
+    expect(providers.textContent).toContain('1 key');
+    expect(providers.textContent).toMatch(/2 keys · US\$\s?0,08 sin key/);
   });
 
-  it('rowActions_setFundsSelected_opensTheDrawerForThatProvider', async () => {
-    await createComponent();
-    const open = vi.spyOn(component, 'openFundsDrawer');
+  it('cards_showWhatEachProviderAddsUp_withoutAFundsButton', async () => {
+    await createComponent(MOCK_PROVIDERS_DATA, null, `${PAGE_URL}?view=cards`);
 
-    (component as unknown as { onRowAction(key: string, id: string): void }).onRowAction(
-      'openai',
-      'setFunds',
-    );
+    const cards = host().querySelector<HTMLElement>('.cards-grid')!;
 
-    expect(open).toHaveBeenCalledWith(MOCK_PROVIDERS_DATA.items[0]);
+    expect(cards.querySelector('generic-button')).toBeNull();
+    expect(cards.textContent).toContain('2 keys');
   });
 
-  it('sortHeader_renderedForEveryDataColumn_exceptActions', async () => {
+  it('keys_listedBelow_withTheirScopeAndTheSpentOnesInRed', async () => {
     await createComponent();
 
-    const sortable = host().querySelectorAll('th.tpi-sortable-th');
-    const headers = host().querySelectorAll('th');
+    const keys = host().querySelector<HTMLElement>('app-key-funds-table')!;
+
+    expect(host().textContent).toContain('Saldo por key');
+    expect(keys.textContent).toContain('Groq A');
+    expect(keys.textContent).toContain('Claude del curso');
+    expect(keys.textContent).toContain('Curso');
+    expect(keys.querySelectorAll('.remaining.spent').length).toBe(2);
+  });
+
+  it('keys_searched_filtersTheKeysByTheirProviderToo', async () => {
+    await createComponent();
+
+    component.onSearchChange('anthropic');
+    await harness.fixture.whenStable();
+
+    expect(component.filteredKeys()).toEqual([COURSE_KEY]);
+
+    component.onSearchChange('groq');
+    expect(component.filteredKeys()).toEqual([GROQ_A]);
+  });
+
+  it('keyLoad_picked_opensTheKeyFormOnTheAdminApi', async () => {
+    // GIVEN the admin loads global and course keys alike through the consumption API
+    await createComponent();
+    const open = vi.spyOn(component.keyFundsDrawer(), 'openFor');
+
+    // WHEN
+    component.onKeyLoad({ credential: COURSE_KEY, kind: 'TOP_UP' });
+
+    // THEN
+    expect(open).toHaveBeenCalledWith(
+      {
+        scope: GLOBAL_SCOPE,
+        credentialId: COURSE_KEY.credentialId,
+        displayName: 'Claude del curso',
+        funds: COURSE_KEY,
+      },
+      'TOP_UP',
+    );
+  });
+
+  it('sortHeader_renderedForEveryDataColumn_exceptKeys', async () => {
+    await createComponent();
+    const providers = host().querySelector<HTMLElement>('.table-container')!;
+
+    const sortable = providers.querySelectorAll('th.tpi-sortable-th');
+    const headers = providers.querySelectorAll('th');
 
     expect(sortable.length).toBe(7);
     expect(headers.length).toBe(8);
@@ -408,7 +492,7 @@ describe('ConsumptionProvidersPageComponent', () => {
     await createComponent();
     const router = TestBed.inject(Router);
 
-    component.onTableSortChange({ key: 'actions', direction: 'asc' });
+    component.onTableSortChange({ key: 'keys', direction: 'asc' });
     await harness.fixture.whenStable();
 
     expect(router.url).not.toContain('sort=');
@@ -459,20 +543,12 @@ describe('ConsumptionProvidersPageComponent', () => {
     expect(host().textContent).toContain('El servicio de IA no responde en este momento.');
   });
 
-  it('opens funds drawer when clicking set funds action', async () => {
+  it('fundsUpdated_reloadsTheKeysAndTheProviderSubtotals', async () => {
     await createComponent();
 
-    const drawer = component.fundsDrawer();
-    expect(drawer).toBeTruthy();
-    const openSpy = vi.spyOn(drawer!, 'openFor');
-    component.openFundsDrawer(MOCK_PROVIDERS_DATA.items[0]);
-    expect(openSpy).toHaveBeenCalledWith(MOCK_PROVIDERS_DATA.items[0]);
-  });
+    component.onFundsUpdated();
 
-  it('reloads query when drawer emits fundsUpdated', async () => {
-    await createComponent();
-
-    component.onFundsUpdated(MOCK_PROVIDERS_DATA.items[0]);
+    expect(keysResource.reload).toHaveBeenCalled();
     expect(mockResource.reload).toHaveBeenCalled();
   });
 });

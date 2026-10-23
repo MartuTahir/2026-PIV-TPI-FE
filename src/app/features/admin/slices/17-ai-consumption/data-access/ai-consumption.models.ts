@@ -126,13 +126,63 @@ export interface FundsUpdate {
   at: string;
 }
 
-/** One provider with usage. */
+/**
+ * One provider with usage. Since 4.15.0 its money is the sum of its global and course keys: the
+ * balance is kept per key, so a provider with no keys has no balance.
+ */
 export interface ProviderConsumption extends FundsBalance {
   providerKey: string;
   displayName: string;
   liveStatus: LiveStatus;
   liveCredit: LiveCredit | null;
   lastFundsUpdate: FundsUpdate | null;
+  /** How many keys it adds up [4.15.0]. */
+  keys?: number;
+  /** Usage recorded without a key (older calls, keys from the environment): it has no balance. */
+  withoutKeyUsd?: DecimalUsd;
+}
+
+/** `SET` fixes the balance of a key and its usage counts from then; `TOP_UP` adds an amount. */
+export type KeyFundsMovementKind = 'SET' | 'TOP_UP';
+
+/** The last load of a key's balance. */
+export interface KeyFundsMovement {
+  kind: KeyFundsMovementKind;
+  amountUsd: DecimalUsd;
+  /** UUID of whoever loaded it. */
+  by: string;
+  at: string;
+}
+
+/**
+ * Approximate balance of one key [4.15.0]: what was loaded since its last correction minus the
+ * cost of the tokens its calls used since then. Informative only, it never blocks a call.
+ */
+export interface KeyFunds {
+  fundedUsd: DecimalUsd;
+  consumedUsd: DecimalUsd;
+  /** Negative when more was spent than loaded. */
+  remainingUsd: DecimalUsd;
+  /** Usage counts from here; null when it was never loaded (then all its usage counts). */
+  since: string | null;
+  lastMovement: KeyFundsMovement | null;
+}
+
+/** Where a key lives, as llm-service names it. */
+export type KeyScope = 'GLOBAL' | 'COURSE' | 'USER';
+
+/** One key in `GET /api/llm/admin/consumption/credentials`, and the answer of a load. */
+export interface CredentialFunds extends KeyFunds {
+  credentialId: string;
+  providerKey: string;
+  displayName: string;
+  scope: KeyScope;
+  courseCohortId: string | null;
+}
+
+/** `GET /api/llm/admin/consumption/credentials` [4.15.0]: global and course keys. */
+export interface CredentialsConsumption {
+  items: CredentialFunds[];
 }
 
 /** `GET /api/llm/admin/consumption/providers` [3.6.0]. Providers without usage are left out. */

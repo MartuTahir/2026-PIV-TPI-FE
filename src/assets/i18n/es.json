@@ -7041,8 +7041,8 @@
         },
         "balanceByProvider": {
           "title": "Saldo por proveedor",
-          "step1": "Aportado es el total declarado para el proveedor; Consumido, el gasto estimado; Restante, la diferencia, y % Consumido, Consumido sobre Aportado.",
-          "step2": "Son totales acumulados. «Fijar saldo total» reemplaza el total aportado, no le suma. Hoy todos los saldos son declarados: ninguno se lee del proveedor.",
+          "step1": "El saldo se lleva por key: lo cargado menos el costo de los tokens que usó. Cada proveedor suma sus keys globales y de curso, y % Consumido es Consumido sobre Aportado.",
+          "step2": "«Agregar saldo» suma un monto a la key; «Corregir saldo» fija lo que tiene ahora y el consumo se cuenta desde ahí. El consumo sin key no tiene saldo y se muestra aparte.",
           "step3": "Los importes se estiman con los tokens y una tabla de precios, así que pueden diferir de lo que cobra el proveedor. No incluyen los cursos con la IA desactivada."
         },
         "domainUsage": {
@@ -7438,7 +7438,7 @@
           "consumedPct": "% Consumido",
           "status": "Estado del saldo",
           "lastUpdate": "Última carga",
-          "actions": "Acciones"
+          "keys": "Keys"
         },
         "status": {
           "declaredOnly": "Saldo declarado",
@@ -7451,11 +7451,6 @@
           "consumedPct": "% Consumido",
           "status": "Estado",
           "lastUpdate": "Última carga"
-        },
-        "actions": {
-          "setFunds": "Fijar saldo total",
-          "setFundsAria": "Fijar saldo total de {{ provider }}",
-          "rowActionsAria": "Acciones de {{ provider }}"
         },
         "filters": {
           "search": "Buscar proveedor",
@@ -7479,7 +7474,10 @@
           "showing": "Mostrando",
           "of": "de"
         },
-        "noFilteredResults": "No se encontraron proveedores que coincidan con los filtros aplicados."
+        "noFilteredResults": "No se encontraron proveedores que coincidan con los filtros aplicados.",
+        "keysOne": "{{ count }} key",
+        "keysMany": "{{ count }} keys",
+        "keysWithoutKey": "{{ keys }} · {{ amount }} sin key"
       },
       "drawer": {
         "title": "Fijar saldo total — {{ provider }}",
@@ -7504,6 +7502,67 @@
           "amountRequired": "El importe total es obligatorio.",
           "amountInvalid": "El importe debe ser un número positivo con hasta 4 decimales.",
           "amountUnchanged": "El importe debe ser diferente al saldo total actual.",
+          "reasonRequired": "El motivo es obligatorio.",
+          "reasonTooLong": "El motivo no puede superar los 500 caracteres."
+        }
+      },
+      "keys": {
+        "title": "Saldo por key",
+        "lede": "Cada key lleva un saldo aproximado: lo cargado menos el costo de los tokens que usó desde la última corrección. Es informativo y no corta ninguna llamada. Las keys personales de cada docente no se listan.",
+        "tableCaption": "Saldo aproximado de cada key global y de curso",
+        "empty": "No hay keys globales ni de curso activas.",
+        "notLoaded": "Sin cargar",
+        "topUp": "Agregar saldo",
+        "correct": "Corregir saldo",
+        "rowActionsAria": "Acciones de {{ key }}",
+        "columns": {
+          "key": "Key",
+          "funded": "Cargado",
+          "consumed": "Consumido",
+          "remaining": "Restante",
+          "consumedPct": "% Consumido",
+          "lastMovement": "Última carga",
+          "actions": "Acciones"
+        },
+        "scope": {
+          "GLOBAL": "Global",
+          "COURSE": "Curso",
+          "USER": "Personal"
+        },
+        "movement": {
+          "SET": "Corrección a {{ amount }} · {{ date }}",
+          "TOP_UP": "Recarga de {{ amount }} · {{ date }}"
+        }
+      },
+      "keyFunds": {
+        "topUpTitle": "Agregar saldo — {{ key }}",
+        "correctTitle": "Corregir saldo — {{ key }}",
+        "topUpSubtitle": "Suma un monto al saldo de la key, como cuando se recarga la cuenta del proveedor.",
+        "correctSubtitle": "Fija el saldo que tiene la key ahora; el consumo se cuenta desde este momento.",
+        "close": "Cerrar",
+        "currentSummaryTitle": "Saldo actual de la key",
+        "currentFunded": "Cargado: {{ amount }}",
+        "currentConsumed": "Consumido desde la última corrección: {{ amount }}",
+        "currentRemaining": "Saldo aproximado: {{ amount }}",
+        "topUpAmountLabel": "Monto a agregar (USD)",
+        "topUpAmountHint": "Se suma al saldo actual. Tiene que ser mayor que cero.",
+        "correctAmountLabel": "Saldo actual de la key (USD)",
+        "correctAmountHint": "Lo que muestra hoy la cuenta del proveedor. Reemplaza el saldo aproximado.",
+        "amountPlaceholder": "0.00",
+        "reasonLabel": "Motivo",
+        "reasonHint": "Por ejemplo, el comprobante de la recarga (hasta 500 caracteres).",
+        "reasonPlaceholder": "Ej. Recarga según factura #1234...",
+        "cancel": "Cancelar",
+        "topUpSubmit": "Agregar saldo",
+        "correctSubmit": "Corregir saldo",
+        "submitting": "Guardando...",
+        "retry": "Reintentar",
+        "topUpToast": "Se agregó saldo a {{ key }}.",
+        "correctToast": "Se corrigió el saldo de {{ key }}.",
+        "errors": {
+          "amountRequired": "El monto es obligatorio.",
+          "amountInvalid": "El monto debe ser un número positivo con hasta 4 decimales.",
+          "topUpZero": "Para agregar saldo, el monto tiene que ser mayor que cero.",
           "reasonRequired": "El motivo es obligatorio.",
           "reasonTooLong": "El motivo no puede superar los 500 caracteres."
         }
@@ -8210,7 +8269,11 @@
           "detail": "Ver detalle",
           "notInUse": "Sin uso",
           "inUseOne": "Usado por {{ count }} función",
-          "inUseMany": "Usado por {{ count }} funciones"
+          "inUseMany": "Usado por {{ count }} funciones",
+          "balance": "Saldo aprox.: {{ remaining }} de {{ funded }}",
+          "balanceNotLoaded": "Saldo sin cargar",
+          "topUp": "Agregar saldo",
+          "correctFunds": "Corregir saldo"
         },
         "status": {
           "active": "Activo",
