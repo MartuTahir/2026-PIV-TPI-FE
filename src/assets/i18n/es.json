@@ -2542,8 +2542,8 @@
       "ADMIN": "Administrador"
     },
     "languages": {
-      "es": "ESPAÑOL",
-      "en": "INGLÉS"
+      "es": "Español",
+      "en": "Inglés"
     }
   },
   "auth": {
