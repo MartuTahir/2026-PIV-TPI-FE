@@ -1,0 +1,162 @@
+import { CourseContent, extensionOf } from './course-content.models';
+
+/**
+ * How a course file is shown inside the page: `pdf` in the browser's PDF viewer, `image` as an
+ * image, `text` as plain text, `table` as a table (CSV) and `none` when the browser cannot render
+ * it (Word, Excel and PowerPoint), so the page offers the download instead.
+ */
+export type ContentPreviewKind = 'pdf' | 'image' | 'text' | 'table' | 'none';
+
+/** Largest text shown in the viewer; the rest is left to the download. */
+export const PREVIEW_TEXT_MAX_CHARS = 200_000;
+
+/** Largest number of CSV data rows shown in the viewer. */
+export const PREVIEW_TABLE_MAX_ROWS = 500;
+
+/** What the viewer shows for one file, already read and parsed. */
+export type ContentPreview =
+  | { kind: 'pdf'; objectUrl: string }
+  | { kind: 'image'; url: string }
+  | { kind: 'text'; text: string; truncated: boolean }
+  | { kind: 'table'; header: string[]; rows: string[][]; truncated: boolean }
+  | { kind: 'none' };
+
+const KIND_BY_MIME: Readonly<Record<string, ContentPreviewKind>> = {
+  'application/pdf': 'pdf',
+  'image/png': 'image',
+  'image/jpeg': 'image',
+  'image/webp': 'image',
+  'text/plain': 'text',
+  'text/csv': 'table',
+};
+
+const KIND_BY_EXTENSION: Readonly<Record<string, ContentPreviewKind>> = {
+  pdf: 'pdf',
+  png: 'image',
+  jpg: 'image',
+  jpeg: 'image',
+  webp: 'image',
+  txt: 'text',
+  csv: 'table',
+};
+
+/**
+ * The viewer for a file content, from its declared MIME type and, when the type is missing or
+ * generic, from the extension of its name. Links and external videos never reach the viewer.
+ */
+export function contentPreviewKindOf(content: CourseContent): ContentPreviewKind {
+  if (content.type !== 'FILE') return 'none';
+  const mime = (content.contentType ?? '').split(';')[0].trim().toLowerCase();
+  return KIND_BY_MIME[mime] ?? KIND_BY_EXTENSION[extensionOf(content.fileName ?? '')] ?? 'none';
+}
+
+/** The part of `fetch` the loader needs, so tests can pass a fake. */
+export type PreviewFetch = (url: string, init: RequestInit) => Promise<Response>;
+
+/**
+ * Reads a file for the viewer from its signed URL. The app's cookies never go to the storage: the
+ * signature in the URL authorizes the read. A PDF is shown from a local copy typed
+ * `application/pdf`, so the browser renders it even when the storage would answer the frame's own
+ * request as a download; the caller releases `objectUrl` with `URL.revokeObjectURL`. An image is
+ * shown straight from the signed URL.
+ * @throws when the storage does not answer the file
+ */
+export async function loadContentPreview(
+  kind: ContentPreviewKind,
+  url: string,
+  signal: AbortSignal,
+  fetchFn: PreviewFetch = (u, init) => fetch(u, init),
+): Promise<ContentPreview> {
+  if (kind === 'none') return { kind };
+  if (kind === 'image') return { kind, url };
+  const response = await fetchFn(url, { method: 'GET', credentials: 'omit', signal });
+  if (!response.ok) throw new Error(`course content ${response.status}`);
+  if (kind === 'pdf') {
+    const bytes = await response.blob();
+    return {
+      kind,
+      objectUrl: URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })),
+    };
+  }
+  const text = await response.text();
+  if (kind === 'text') {
+    return {
+      kind,
+      text: text.slice(0, PREVIEW_TEXT_MAX_CHARS),
+      truncated: text.length > PREVIEW_TEXT_MAX_CHARS,
+    };
+  }
+  const [header = [], ...rows] = parseCsv(text);
+  return {
+    kind,
+    header,
+    rows: rows.slice(0, PREVIEW_TABLE_MAX_ROWS),
+    truncated: rows.length > PREVIEW_TABLE_MAX_ROWS,
+  };
+}
+
+/**
+ * Delimiter of a CSV, guessed from its first line: spreadsheets set to Spanish save with `;`, the
+ * rest with `,`, and some exports use tabs. Delimiters inside quotes do not count.
+ */
+export function csvDelimiterOf(text: string): string {
+  const counts = new Map<string, number>([
+    [',', 0],
+    [';', 0],
+    ['\t', 0],
+  ]);
+  let quoted = false;
+  for (const char of text) {
+    if (char === '"') quoted = !quoted;
+    else if (!quoted && (char === '\n' || char === '\r')) break;
+    else if (!quoted && counts.has(char)) counts.set(char, (counts.get(char) ?? 0) + 1);
+  }
+  let best = ',';
+  for (const [delimiter, count] of counts) {
+    if (count > (counts.get(best) ?? 0)) best = delimiter;
+  }
+  return best;
+}
+
+/**
+ * Splits a CSV into rows of cells (RFC 4180): quoted cells may hold the delimiter, line breaks and
+ * doubled quotes. A byte order mark and empty lines are dropped.
+ */
+export function parseCsv(text: string, delimiter: string = csvDelimiterOf(text)): string[][] {
+  const source = text.startsWith('﻿') ? text.slice(1) : text;
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let quoted = false;
+  const endRow = (): void => {
+    row.push(cell);
+    if (row.length > 1 || row[0] !== '') rows.push(row);
+    row = [];
+    cell = '';
+  };
+  for (let i = 0; i < source.length; i++) {
+    const char = source[i];
+    if (quoted) {
+      if (char === '"' && source[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else if (char === '"') {
+        quoted = false;
+      } else {
+        cell += char;
+      }
+    } else if (char === '"') {
+      quoted = true;
+    } else if (char === delimiter) {
+      row.push(cell);
+      cell = '';
+    } else if (char === '\n' || char === '\r') {
+      if (char === '\r' && source[i + 1] === '\n') i++;
+      endRow();
+    } else {
+      cell += char;
+    }
+  }
+  if (cell !== '' || row.length > 0) endRow();
+  return rows;
+}

@@ -1,0 +1,170 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
+
+import {
+  GenericCallout,
+  GenericCodeBlock,
+  GenericEmptyState,
+  GenericTable,
+  type GenericTableColumn,
+  type GenericTableRow,
+} from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
+
+import { PREVIEW_TABLE_MAX_ROWS, type ContentPreview } from '../../data-access/content-preview';
+
+/** Rows of a CSV shown per page of the table. */
+const TABLE_PAGE_SIZE = 25;
+
+/**
+ * Viewer of one course file, already read: a PDF in the browser's viewer, an image, plain text,
+ * a CSV as a table, or a notice when the browser cannot show the file (Word, Excel, PowerPoint).
+ */
+@Component({
+  selector: 'app-content-preview',
+  standalone: true,
+  imports: [GenericCallout, GenericCodeBlock, GenericEmptyState, GenericTable, TPipe],
+  template: `
+    @switch (preview().kind) {
+      @case ('pdf') {
+        @if (frameUrl(); as frame) {
+          <iframe class="viewer viewer-frame" [src]="frame" [title]="title()"></iframe>
+        }
+      }
+      @case ('image') {
+        @if (imageUrl(); as url) {
+          <img class="viewer viewer-image" [src]="url" [alt]="title()" />
+        }
+      }
+      @case ('text') {
+        @if (truncated()) {
+          <generic-callout tone="info" [title]="'courses.preview.truncatedTitle' | t">
+            {{ 'courses.preview.textTruncated' | t }}
+          </generic-callout>
+        }
+        <generic-code-block
+          class="viewer"
+          language="text"
+          [filename]="fileName()"
+          [code]="text()"
+          [showCopyButton]="false"
+        />
+      }
+      @case ('table') {
+        @if (truncated()) {
+          <generic-callout tone="info" [title]="'courses.preview.truncatedTitle' | t">
+            {{ 'courses.preview.tableTruncated' | t: { rows: maxRows } }}
+          </generic-callout>
+        }
+        <generic-table
+          class="viewer"
+          [caption]="title()"
+          [columns]="columns()"
+          [rows]="rows()"
+          [pageSize]="pageSize"
+          [emptyMessage]="'courses.preview.emptyTable' | t"
+          [striped]="true"
+        />
+      }
+      @default {
+        <generic-empty-state
+          [title]="'courses.preview.unsupportedTitle' | t"
+          [description]="'courses.preview.unsupportedBody' | t"
+        />
+      }
+    }
+  `,
+  styles: `
+    :host {
+      display: grid;
+      gap: var(--space-3);
+    }
+    .viewer {
+      display: block;
+      width: 100%;
+    }
+    .viewer-frame {
+      height: 80vh;
+      border: 1px solid var(--tpi-border);
+      border-radius: var(--radius-control);
+      background: var(--tpi-surface);
+    }
+    .viewer-image {
+      max-height: 80vh;
+      object-fit: contain;
+      border: 1px solid var(--tpi-border);
+      border-radius: var(--radius-control);
+      background: var(--tpi-surface);
+    }
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ContentPreviewComponent {
+  private readonly sanitizer = inject(DomSanitizer);
+  private readonly i18n = inject(I18nPort);
+
+  /** The file, read and parsed for its viewer. */
+  readonly preview = input.required<ContentPreview>();
+  /** Title of the content: the accessible name of the frame, the image and the table. */
+  readonly title = input.required<string>();
+  /** Name of the file, shown over the plain text. */
+  readonly fileName = input('');
+
+  protected readonly pageSize = TABLE_PAGE_SIZE;
+  protected readonly maxRows = PREVIEW_TABLE_MAX_ROWS;
+
+  /**
+   * The local copy of the PDF trusted for the frame. It is always a `blob:` URL the page created
+   * itself, typed `application/pdf`, so the frame never shows a page from elsewhere.
+   */
+  protected readonly frameUrl = computed((): SafeResourceUrl | null => {
+    const preview = this.preview();
+    return preview.kind === 'pdf' && preview.objectUrl.startsWith('blob:')
+      ? this.sanitizer.bypassSecurityTrustResourceUrl(preview.objectUrl)
+      : null;
+  });
+
+  protected readonly imageUrl = computed(() => {
+    const preview = this.preview();
+    return preview.kind === 'image' ? preview.url : null;
+  });
+
+  protected readonly text = computed(() => {
+    const preview = this.preview();
+    return preview.kind === 'text' ? preview.text : '';
+  });
+
+  protected readonly truncated = computed(() => {
+    const preview = this.preview();
+    return (preview.kind === 'text' || preview.kind === 'table') && preview.truncated;
+  });
+
+  /** One column per cell of the widest row; a column without a header is named by its number. */
+  protected readonly columns = computed((): GenericTableColumn[] => {
+    this.i18n.lang();
+    const preview = this.preview();
+    if (preview.kind !== 'table') return [];
+    const width = Math.max(preview.header.length, ...preview.rows.map(row => row.length));
+    return Array.from({ length: width }, (_, index) => ({
+      key: columnKey(index),
+      header:
+        preview.header[index]?.trim() ||
+        this.i18n.t('courses.preview.column', { number: index + 1 }),
+    }));
+  });
+
+  protected readonly rows = computed((): GenericTableRow[] => {
+    const preview = this.preview();
+    if (preview.kind !== 'table') return [];
+    return preview.rows.map((cells, rowIndex) => {
+      const row: GenericTableRow = { id: `row-${rowIndex}` };
+      this.columns().forEach((_, index) => (row[columnKey(index)] = cells[index] ?? ''));
+      return row;
+    });
+  });
+}
+
+function columnKey(index: number): string {
+  return `c${index}`;
+}

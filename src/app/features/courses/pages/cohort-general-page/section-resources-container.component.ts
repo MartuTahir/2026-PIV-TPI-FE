@@ -1,4 +1,3 @@
-import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -13,8 +12,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
-
-import { finalize } from 'rxjs';
 
 import {
   GenericButton,
@@ -61,7 +58,6 @@ import { NODE_TYPE_LABEL } from '../../../roadmap/ui/labels';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SectionResourcesContainerComponent {
-  private readonly document = inject(DOCUMENT);
   private readonly contentService = inject(CourseContentService);
   private readonly sectionsService = inject(SectionsService, { optional: true });
   private readonly i18n = inject(I18nPort);
@@ -237,7 +233,6 @@ export class SectionResourcesContainerComponent {
     const content = this.contents().find(item => item.id === contentId);
     if (content) this.openFile(content);
   }
-  readonly openingContentId = signal<string | null>(null);
   readonly fileOpenError = signal('');
 
   constructor() {
@@ -256,26 +251,14 @@ export class SectionResourcesContainerComponent {
     });
   }
 
+  /**
+   * Opens a file in the viewer page of the course, with the way back to this page. The viewer shows
+   * it inside the page when the browser can, and offers the new tab and the download.
+   */
   openFile(content: CourseContent): void {
-    if (content.type !== 'FILE' || this.openingContentId()) return;
-    const popup = this.document.defaultView?.open('', '_blank');
-    if (!popup) {
-      this.fileOpenError.set(this.i18n.t('courses.resources.popupBlocked'));
-      return;
-    }
-    popup.opener = null;
-    popup.document.title = this.i18n.t('courses.resources.opening');
-    this.fileOpenError.set('');
-    this.openingContentId.set(content.id);
-    this.contentService
-      .getDownloadUrl(content.id, true)
-      .pipe(finalize(() => this.openingContentId.set(null)))
-      .subscribe({
-        next: download => popup.location.replace(download.url),
-        error: () => {
-          popup.close();
-          this.fileOpenError.set(this.i18n.t('courses.resources.accessError'));
-        },
-      });
+    if (content.type !== 'FILE') return;
+    void this.router.navigate(['/courses', this.courseCohortId(), 'files', content.id], {
+      queryParams: { returnUrl: this.router.url },
+    });
   }
 }

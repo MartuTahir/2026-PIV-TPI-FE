@@ -31,7 +31,6 @@ import { CourseContent } from '../../data-access/course-content.models';
                     class="resource-title-link"
                     variant="link"
                     size="sm"
-                    [disabled]="openingContentId() !== null"
                     [ariaLabel]="'courses.resourceList.openFileAria' | t: { title: content.title }"
                     (click)="openFileRequested.emit(content)"
                   >
@@ -171,7 +170,6 @@ import { CourseContent } from '../../data-access/course-content.models';
 export class SectionResourceListComponent {
   readonly contents = input.required<readonly CourseContent[]>();
   readonly isLoading = input(false);
-  readonly openingContentId = input<string | null>(null);
   readonly showCompletion = input(false);
   readonly completionLabel = input('');
   readonly completionDescription = input('');

@@ -10911,7 +10911,7 @@
       "loading": "Cargando recursos...",
       "aria": "Recursos de la sección",
       "title": "Recursos",
-      "openFileAria": "Abrir archivo {{ title }} en una pestaña nueva",
+      "openFileAria": "Ver el archivo {{ title }}",
       "newTab": "en una pestaña nueva",
       "externalLink": "Enlace externo",
       "externalVideo": "Video externo",
@@ -13604,6 +13604,29 @@
       "topUpReason": "Incremento uniforme de asignación solicitado por el docente desde la cohorte.",
       "tooMany": "La operación admite hasta 500 alumnos activos.",
       "partial": "Recarga confirmada para {{ success }} alumno(s); {{ failed }} pendiente(s). Reintentá el mismo monto para continuar sin repetir las recargas confirmadas."
+    },
+    "preview": {
+      "routeTitle": "Vista previa del archivo",
+      "back": "Volver al curso",
+      "loading": "Cargando la vista previa...",
+      "retry": "Reintentar",
+      "openInNewTab": "Abrir en pestaña nueva",
+      "opening": "Abriendo...",
+      "download": "Descargar",
+      "downloading": "Preparando descarga...",
+      "loadErrorTitle": "No pudimos cargar el archivo",
+      "loadErrorBody": "Revisá tu conexión y volvé a intentarlo.",
+      "notFoundTitle": "No encontramos este archivo",
+      "notFoundBody": "Puede que lo hayan quitado del curso o que no tengas acceso. Volvé al curso para ver los recursos disponibles.",
+      "previewErrorTitle": "No pudimos mostrar la vista previa",
+      "previewErrorBody": "Reintentá, o abrilo en una pestaña nueva o descargalo con los botones de arriba.",
+      "unsupportedTitle": "Este archivo no tiene vista previa",
+      "unsupportedBody": "El navegador no puede mostrar archivos de Word, Excel ni PowerPoint. Descargalo para abrirlo en tu equipo.",
+      "truncatedTitle": "Vista previa parcial",
+      "textTruncated": "El archivo es muy largo: se muestra solo el comienzo. Descargalo para verlo completo.",
+      "tableTruncated": "Se muestran las primeras {{ rows }} filas. Descargalo para verlo completo.",
+      "emptyTable": "El archivo no tiene filas.",
+      "column": "Columna {{ number }}"
     }
   },
   "attemptLaunch": {

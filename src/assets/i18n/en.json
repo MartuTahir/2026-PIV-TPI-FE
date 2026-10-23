@@ -10911,7 +10911,7 @@
       "loading": "Loading resources...",
       "aria": "Section resources",
       "title": "Resources",
-      "openFileAria": "Open file {{ title }} in a new tab",
+      "openFileAria": "View the file {{ title }}",
       "newTab": "in a new tab",
       "externalLink": "External link",
       "externalVideo": "External video",
@@ -13604,6 +13604,29 @@
       "topUpReason": "Uniform allocation increase requested by the cohort teacher.",
       "tooMany": "This operation supports up to 500 active students.",
       "partial": "Top-up confirmed for {{ success }} student(s); {{ failed }} pending. Retry the same amount to continue without repeating confirmed top-ups."
+    },
+    "preview": {
+      "routeTitle": "File preview",
+      "back": "Back to the course",
+      "loading": "Loading the preview...",
+      "retry": "Try again",
+      "openInNewTab": "Open in a new tab",
+      "opening": "Opening...",
+      "download": "Download",
+      "downloading": "Preparing download...",
+      "loadErrorTitle": "We could not load the file",
+      "loadErrorBody": "Check your connection and try again.",
+      "notFoundTitle": "We could not find this file",
+      "notFoundBody": "It may have been removed from the course or you may not have access. Go back to the course to see the available resources.",
+      "previewErrorTitle": "We could not show the preview",
+      "previewErrorBody": "Try again, or open it in a new tab or download it with the buttons above.",
+      "unsupportedTitle": "This file has no preview",
+      "unsupportedBody": "The browser cannot show Word, Excel or PowerPoint files. Download it to open it on your device.",
+      "truncatedTitle": "Partial preview",
+      "textTruncated": "The file is very long: only the beginning is shown. Download it to see all of it.",
+      "tableTruncated": "The first {{ rows }} rows are shown. Download it to see all of it.",
+      "emptyTable": "The file has no rows.",
+      "column": "Column {{ number }}"
     }
   },
   "attemptLaunch": {
