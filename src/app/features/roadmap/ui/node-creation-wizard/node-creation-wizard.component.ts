@@ -159,6 +159,8 @@ const NODE_NAME_MIN = 2;
       [subtitle]="'nodeWizard.subtitle' | t"
       (closed)="cancelled.emit()"
     >
+      <!-- Always present, so a pool notice that appears later is announced; the callouts are not live. -->
+      <p class="tpi-sr-only" aria-live="polite">{{ poolNotice() }}</p>
       <generic-stepper
         [steps]="steps()"
         [currentIndex]="activeIndex()"
@@ -384,42 +386,38 @@ const NODE_NAME_MIN = 2;
                 </div>
               }
               @case ('error') {
-                <div aria-live="polite" role="status">
-                  <generic-callout
-                    tone="danger"
-                    [live]="false"
-                    [title]="'challengePool.errorTitle' | t"
+                <generic-callout
+                  tone="danger"
+                  [live]="false"
+                  [title]="'challengePool.errorTitle' | t"
+                >
+                  {{ 'challengePool.errorRetry' | t }}
+                  <generic-button
+                    action
+                    variant="ghost"
+                    size="sm"
+                    (click)="retryChallengePool.emit()"
                   >
-                    {{ 'challengePool.errorRetry' | t }}
-                    <generic-button
-                      action
-                      variant="ghost"
-                      size="sm"
-                      (click)="retryChallengePool.emit()"
-                    >
-                      {{ 'challengePool.retry' | t }}
-                    </generic-button>
-                  </generic-callout>
-                </div>
+                    {{ 'challengePool.retry' | t }}
+                  </generic-button>
+                </generic-callout>
               }
               @case ('empty') {
-                <div aria-live="polite" role="status">
-                  <generic-callout
-                    tone="warning"
-                    [live]="false"
-                    [title]="'challengePool.emptyTitle' | t"
+                <generic-callout
+                  tone="warning"
+                  [live]="false"
+                  [title]="'challengePool.emptyTitle' | t"
+                >
+                  {{ 'challengePool.emptyBody' | t }}
+                  <generic-button
+                    action
+                    variant="ghost"
+                    size="sm"
+                    (click)="retryChallengePool.emit()"
                   >
-                    {{ 'challengePool.emptyBody' | t }}
-                    <generic-button
-                      action
-                      variant="ghost"
-                      size="sm"
-                      (click)="retryChallengePool.emit()"
-                    >
-                      {{ 'challengePool.reload' | t }}
-                    </generic-button>
-                  </generic-callout>
-                </div>
+                    {{ 'challengePool.reload' | t }}
+                  </generic-button>
+                </generic-callout>
               }
               @default {
                 <generic-select
@@ -920,6 +918,24 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly challengePoolChoices = computed<ChallengePoolChoices>(() => {
     const type = this.challengePoolType();
     return type ? this.challengePool()[type] : { status: 'empty', challenges: [] };
+  });
+
+  /**
+   * What the hidden live line reads when the pool of the detail step fails or comes back empty.
+   * The line is always in the wizard, so the change is announced; the callouts are not live
+   * regions themselves (RM-07), since they are created already filled.
+   */
+  readonly poolNotice = computed(() => {
+    this.i18n.lang();
+    if (this.activeStepId() !== 'detail' || this.isTheory()) return '';
+    switch (this.challengePoolChoices().status) {
+      case 'error':
+        return `${this.i18n.t('challengePool.errorTitle')} ${this.i18n.t('challengePool.errorRetry')}`;
+      case 'empty':
+        return `${this.i18n.t('challengePool.emptyTitle')} ${this.i18n.t('challengePool.emptyBody')}`;
+      default:
+        return '';
+    }
   });
 
   /** Options of the challenge selector: the challenges of the current modality (HU-47). */

@@ -459,12 +459,19 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
       (fixture.nativeElement as HTMLElement).querySelector('[aria-live="polite"]'),
     ).toBeTruthy();
 
+    // The live line exists before the notice, so the notice is read when it appears.
+    const live = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      'p.tpi-sr-only[aria-live="polite"]',
+    );
+    expect(live?.textContent?.trim()).toBe('');
+
     fixture.componentRef.setInput('challengePool', {
       PRACTICAL: { status: 'empty', challenges: [] },
       THEORETICAL: { status: 'empty', challenges: [] },
     });
     fixture.detectChanges();
     expect(text()).toContain('Sin desafíos disponibles');
+    expect(live?.textContent).toContain('Sin desafíos disponibles');
 
     fixture.componentRef.setInput('challengePool', {
       PRACTICAL: { status: 'empty', challenges: [] },
@@ -472,6 +479,11 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     });
     fixture.detectChanges();
     expect(text()).toContain('No se pudieron cargar los desafíos');
+    expect(live?.textContent).toContain('No se pudieron cargar los desafíos');
+    // The callout is not a second live region inside it.
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('generic-callout [role]'),
+    ).toBeNull();
   });
 
   it('asks to read the challenge pool again from the error message', async () => {
