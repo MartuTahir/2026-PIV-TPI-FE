@@ -431,10 +431,16 @@ describe('TheoryItemFormComponent', () => {
       expect(renderColumns('ORDERING', true).textContent).not.toContain('Ingrese los elementos');
     });
 
-    it('keeps the explanations that teach a rule', () => {
+    it('keeps the explanations that teach a rule, in the help beside their section', () => {
+      const helpOf = (element: HTMLElement): (string | null)[] =>
+        Array.from(element.querySelectorAll('app-help-hint button[aria-haspopup]'), button =>
+          button.getAttribute('aria-label'),
+        );
       expect(renderColumns('MISSING_WORD', true).textContent).toContain('___');
-      expect(renderColumns('NUMERIC', true).textContent).toContain('tolerancia');
-      expect(renderColumns('ORDERING', true).textContent).toContain('desordenados');
+      expect(helpOf(renderColumns('NUMERIC', true))).toContain(
+        'Ayuda: Valor numérico y tolerancia',
+      );
+      expect(helpOf(renderColumns('ORDERING', true))).toContain('Ayuda: Elementos a ordenar');
     });
   });
 

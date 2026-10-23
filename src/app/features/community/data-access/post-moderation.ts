@@ -27,10 +27,12 @@ export function availableStatusActions(
 
 /**
  * Whether a question still takes new answers. The backend rejects them on a closed,
- * locked or duplicated question.
+ * locked, duplicated or hidden question.
  *
  * @param status Current status of the question.
  */
 export function acceptsAnswers(status: PostStatus): boolean {
-  return status !== 'CLOSED' && status !== 'LOCKED' && status !== 'DUPLICATE';
+  return (
+    status !== 'CLOSED' && status !== 'LOCKED' && status !== 'DUPLICATE' && status !== 'HIDDEN'
+  );
 }

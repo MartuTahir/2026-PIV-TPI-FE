@@ -92,7 +92,8 @@ export interface VoteResponse {
 export type PostType = 'QUESTION' | 'CHALLENGE_RESOLUTION';
 
 /** Lifecycle status of a question or resolution post. */
-export type PostStatus = 'OPEN' | 'ANSWERED' | 'SOLVED' | 'CLOSED' | 'LOCKED' | 'DUPLICATE';
+export type PostStatus =
+  'OPEN' | 'ANSWERED' | 'SOLVED' | 'CLOSED' | 'LOCKED' | 'DUPLICATE' | 'HIDDEN';
 
 export interface PostAuthor {
   userId: string;
@@ -144,6 +145,44 @@ export interface PostAttachment {
 export interface AttachmentDownloadUrl {
   url: string;
   expiresAt: string;
+}
+
+/** Request for a short-lived direct upload URL issued by the community API. */
+export interface AttachmentUploadUrlRequest {
+  filename: string;
+  contentType: string;
+  size: number;
+}
+
+/** Signed storage transfer details returned by POST /posts/{postId}/attachments/upload-url. */
+export interface AttachmentUploadUrl {
+  uploadId: string;
+  uploadUrl: string;
+  contentType: string;
+  expiresAt: string;
+  requiredHeaders?: Record<string, string>;
+}
+
+/** Request that makes an uploaded Garage object visible as a post attachment. */
+export interface ConfirmAttachmentUploadRequest {
+  uploadId: string;
+  filename: string;
+}
+
+/** UI state for one selected attachment while it is validated, transferred, and confirmed. */
+export interface AttachmentUploadItem {
+  id: string;
+  file: File;
+  progress: number;
+  status: 'invalid' | 'queued' | 'uploading' | 'confirming' | 'failed';
+  errorKey: string | null;
+  retryable?: boolean;
+}
+
+/** Progress update emitted by the raw storage transfer and confirmation workflow. */
+export interface AttachmentUploadProgress {
+  phase: 'uploading' | 'confirming';
+  percent: number;
 }
 
 /**

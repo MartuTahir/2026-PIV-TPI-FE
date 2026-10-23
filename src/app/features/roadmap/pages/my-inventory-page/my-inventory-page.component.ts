@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericSkeleton } from '@2026-p4-fe/ui';
+import { GenericButton, GenericButtonStyle, GenericCallout, GenericSkeleton } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -33,6 +33,7 @@ import { InventoryHudComponent } from '../../ui/inventory-hud/inventory-hud.comp
   imports: [
     RouterLink,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericSkeleton,
     InventoryHudComponent,

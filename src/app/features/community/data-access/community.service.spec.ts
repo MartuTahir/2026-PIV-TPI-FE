@@ -16,6 +16,7 @@ import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { CommunityService } from './community.service';
 import {
   AttachmentDownloadUrl,
+  AttachmentUploadUrl,
   CohortCommunity,
   CohortMe,
   FeedPage,
@@ -111,6 +112,7 @@ describe('CommunityService', () => {
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     TestBed.resetTestingModule();
   });
 
@@ -416,6 +418,182 @@ describe('CommunityService', () => {
 
     expect(httpMock.delete).toHaveBeenCalledWith('/community/attachments/att-1');
     expect(completed).toBe(true);
+  });
+
+  it('requests a signed attachment upload URL through the authenticated feature API', () => {
+    const request = { filename: 'Main.java', contentType: 'text/x-java', size: 4 };
+    const response: AttachmentUploadUrl = {
+      uploadId: 'upload-1',
+      uploadUrl: 'https://garage.example.com/signed-put',
+      contentType: 'text/x-java',
+      expiresAt: '2026-10-22T13:00:00Z',
+    };
+    httpMock.post.mockReturnValue(of(response));
+
+    service.requestAttachmentUploadUrl('post-1', request).subscribe(result => {
+      expect(result).toEqual(response);
+    });
+
+    const [url, body, options] = httpMock.post.mock.calls[0] as MutationCall;
+    expect(url).toBe('/community/posts/post-1/attachments/upload-url');
+    expect(body).toEqual(request);
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  class MockUploadXhr {
+    static last: MockUploadXhr;
+    readonly upload: { onprogress: ((event: ProgressEvent) => void) | null } = {
+      onprogress: null,
+    };
+    withCredentials = true;
+    status = 204;
+    onload: ((event: ProgressEvent) => void) | null = null;
+    onerror: ((event: ProgressEvent) => void) | null = null;
+    onabort: ((event: ProgressEvent) => void) | null = null;
+    method = '';
+    url = '';
+    body: unknown = null;
+    headers = new Map<string, string>();
+
+    constructor() {
+      MockUploadXhr.last = this;
+    }
+
+    open(method: string, url: string): void {
+      this.method = method;
+      this.url = url;
+    }
+
+    setRequestHeader(name: string, value: string): void {
+      this.headers.set(name, value);
+    }
+
+    send(body?: unknown): void {
+      this.body = body ?? null;
+      this.upload.onprogress?.({ lengthComputable: true, loaded: 3, total: 6 } as ProgressEvent);
+      this.onload?.(new ProgressEvent('load'));
+    }
+
+    wasAborted = false;
+
+    abort(): void {
+      this.wasAborted = true;
+    }
+  }
+
+  it('uploads raw bytes through credential-free XHR and reports real byte progress', () => {
+    const sentFile = new File(['source'], 'Main.java', { type: 'text/x-java' });
+    const progress = vi.fn();
+    vi.stubGlobal('XMLHttpRequest', MockUploadXhr);
+
+    service
+      .uploadAttachmentBytes(
+        'https://garage.example.com/signed-put',
+        sentFile,
+        'text/x-java',
+        progress,
+      )
+      .subscribe();
+    const request = MockUploadXhr.last;
+
+    expect(request.method).toBe('PUT');
+    expect(request.url).toBe('https://garage.example.com/signed-put');
+    expect(request.body).toBe(sentFile);
+    expect(request.withCredentials).toBe(false);
+    expect(request.headers).toEqual(new Map([['Content-Type', 'text/x-java']]));
+    expect(progress).toHaveBeenNthCalledWith(1, 50);
+    expect(progress).toHaveBeenNthCalledWith(2, 100);
+  });
+
+  it('applies multiple required headers when provided as a record', () => {
+    vi.stubGlobal('XMLHttpRequest', MockUploadXhr);
+    const file = new File(['code'], 'Main.java');
+    service
+      .uploadAttachmentBytes(
+        'https://garage.example.com/signed-put',
+        file,
+        { 'Content-Type': 'text/x-java', 'x-amz-meta-foo': 'bar' },
+        vi.fn(),
+      )
+      .subscribe();
+
+    expect(MockUploadXhr.last.headers.get('x-amz-meta-foo')).toBe('bar');
+  });
+
+  it('combines signed content type and required headers during complete upload', () => {
+    const file = new File(['code'], 'Main.java');
+    const uploadUrlResponse: AttachmentUploadUrl = {
+      uploadId: 'upload-99',
+      uploadUrl: 'https://garage.example.com/signed-put-required',
+      contentType: 'text/x-java',
+      expiresAt: '2026-10-22T23:00:00Z',
+      requiredHeaders: { 'x-amz-acl': 'bucket-owner-full-control' },
+    };
+    httpMock.post.mockImplementation((url: string) => {
+      if (url.includes('/upload-url')) return of(uploadUrlResponse);
+      return of({ id: 'att-1', filename: 'Main.java' });
+    });
+    const uploadBytesSpy = vi
+      .spyOn(service, 'uploadAttachmentBytes')
+      .mockReturnValue(of(undefined));
+
+    service
+      .uploadAttachment(
+        'post-1',
+        file,
+        { filename: 'Main.java', contentType: 'text/x-java', size: 4 },
+        vi.fn(),
+      )
+      .subscribe();
+
+    expect(uploadBytesSpy).toHaveBeenCalledWith(
+      'https://garage.example.com/signed-put-required',
+      file,
+      {
+        'Content-Type': 'text/x-java',
+        'x-amz-acl': 'bucket-owner-full-control',
+      },
+      expect.any(Function),
+    );
+  });
+
+  it('rejects a same-origin signed URL so the browser cannot attach same-origin cookies', () => {
+    const xhrConstructor = vi.fn();
+    vi.stubGlobal('XMLHttpRequest', xhrConstructor);
+    let error: unknown;
+
+    service
+      .uploadAttachmentBytes(
+        `${globalThis.location.origin}/signed-upload`,
+        new File(['code'], 'Main.java'),
+        'text/x-java',
+        vi.fn(),
+      )
+      .subscribe({ error: (caught: unknown) => (error = caught) });
+
+    expect(error).toBeInstanceOf(Error);
+    expect(xhrConstructor).not.toHaveBeenCalled();
+  });
+
+  it('confirms an uploaded object against its post and upload id', () => {
+    const attachment = {
+      id: 'attachment-1',
+      filename: 'Main.java',
+      fileSize: 6,
+      contentType: 'text/x-java',
+      uploadedByUserId: 'u-1',
+    };
+    const request = { uploadId: 'upload-1', filename: 'Main.java' };
+    httpMock.post.mockReturnValue(of(attachment));
+
+    service.confirmAttachmentUpload('post-1', request).subscribe(result => {
+      expect(result).toEqual(attachment);
+    });
+
+    const [url, body, options] = httpMock.post.mock.calls[0] as MutationCall;
+    expect(url).toBe('/community/posts/post-1/attachments');
+    expect(body).toEqual(request);
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('updates a post via PATCH /community/posts/:id', () => {

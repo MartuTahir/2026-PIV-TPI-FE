@@ -36,12 +36,13 @@ describe('availableStatusActions', () => {
 });
 
 describe('acceptsAnswers', () => {
-  it('stops at closed, locked and duplicated questions', () => {
+  it('stops at closed, locked, duplicated and hidden questions', () => {
     expect(acceptsAnswers('OPEN')).toBe(true);
     expect(acceptsAnswers('ANSWERED')).toBe(true);
     expect(acceptsAnswers('SOLVED')).toBe(true);
     expect(acceptsAnswers('CLOSED')).toBe(false);
     expect(acceptsAnswers('LOCKED')).toBe(false);
     expect(acceptsAnswers('DUPLICATE')).toBe(false);
+    expect(acceptsAnswers('HIDDEN')).toBe(false);
   });
 });
