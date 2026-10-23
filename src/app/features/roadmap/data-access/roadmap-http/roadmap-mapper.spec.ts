@@ -171,6 +171,28 @@ describe('roadmap-mapper', () => {
     expect(activity.available).toBe(false);
   });
 
+  it('carries whether the node uses the AI, and adds no key when the backend omits it', () => {
+    const withAi = backendNodeToActivity({
+      id: 'n-1',
+      type: 'CONTENT',
+      name: 'Intro',
+      sortOrder: 1,
+      mandatory: true,
+      usesAi: true,
+    });
+    const withoutAi = backendNodeToActivity({
+      id: 'n-2',
+      type: 'CONTENT',
+      name: 'Intro 2',
+      sortOrder: 2,
+      mandatory: true,
+    });
+
+    expect(withAi.usesAi).toBe(true);
+    // Absent means off, but the key stays out so older nodes keep their shape.
+    expect('usesAi' in withoutAi).toBe(false);
+  });
+
   it('carries the linked Courses material of a content node (HU-04)', () => {
     const linked = backendNodeToActivity({
       id: 'n-1',

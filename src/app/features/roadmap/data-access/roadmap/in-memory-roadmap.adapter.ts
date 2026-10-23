@@ -308,6 +308,21 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     return of(structuredClone(activity));
   }
 
+  /** Turns the platform AI on or off for one node (mirror of PATCH /nodes/{nodeId}/ai). */
+  override updateAiUsage(
+    courseCohortId: string,
+    nodeId: string,
+    usesAi: boolean,
+  ): Observable<Activity> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    const activity = roadmap && this.node(roadmap, nodeId);
+    if (!roadmap || !activity)
+      return throwError(() => new RoadmapApiError(`No existe la actividad ${nodeId}`, 404));
+    activity.usesAi = usesAi;
+    this.save(roadmap);
+    return of(structuredClone(activity));
+  }
+
   override updateItemEffects(
     courseCohortId: string,
     nodeId: string,

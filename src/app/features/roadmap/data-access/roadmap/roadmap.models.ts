@@ -184,6 +184,9 @@ export interface Activity {
   availableUntil?: string;
   // Time limit of the node's challenge in minutes (backend `time_limit_minutes`); absent means none.
   timeLimitMinutes?: number;
+  // Whether the node uses the platform AI (backend `uses_ai`). Absent means false: a node does not
+  // use the AI until the teacher turns it on, and the course can forbid it.
+  usesAi?: boolean;
   // Only for type 'theory': Courses material linked to the node (HU-04). Absent means none.
   contentId?: string;
   // Start or end node the system creates per unit (HU-64), with no `type`. A boundary is read-only
@@ -342,6 +345,8 @@ export interface NewActivity {
   availableUntil?: string;
   // Time limit of the node's challenge in minutes (backend `time_limit_minutes`). Absent means none.
   timeLimitMinutes?: number;
+  // Whether the node uses the platform AI (backend `uses_ai`). Absent keeps it off.
+  usesAi?: boolean;
   // Courses material to link to a 'theory' node (HU-04, T-04.3): null unlinks, absent keeps it.
   contentId?: string | null;
 }

@@ -19,6 +19,10 @@
   align-items: start;
 }
 
+.form-grid > * {
+  min-width: 0;
+}
+
 /* The window is a pair the teacher reads together: always two columns, one on a narrow screen. */
 .window-grid {
   display: grid;
@@ -27,7 +31,20 @@
   align-items: start;
 }
 
+/*
+ * Kit fields are custom elements: a grid item keeps its intrinsic width unless the host is told it
+ * may shrink, and a long label would then push the control past its column.
+ */
 .window-grid > * {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.window-grid > generic-select,
+.window-grid > generic-input,
+.window-grid > generic-date-time-field {
+  width: 100%;
   min-width: 0;
 }
 
@@ -40,6 +57,7 @@
 .editor-panel {
   display: grid;
   gap: 0;
+  min-width: 0;
 }
 
 .rule-options {
@@ -116,6 +134,7 @@
 .editor-section {
   display: grid;
   gap: var(--space-3);
+  min-width: 0;
   margin: var(--space-4) 0 0;
   padding: var(--space-3);
   border: 1px solid var(--border-subtle);

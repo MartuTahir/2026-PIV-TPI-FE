@@ -139,6 +139,17 @@ export abstract class RoadmapDataPort {
     available: boolean,
   ): Observable<Activity>;
 
+  /**
+   * Turns the platform AI on or off for one node — mirrors PATCH /nodes/{nodeId}/ai with
+   * `{ uses_ai }`. The backend may not offer the endpoint yet (404/405); the caller decides how to
+   * report that, the port does not hide it.
+   */
+  abstract updateAiUsage(
+    courseCohortId: string,
+    nodeId: string,
+    usesAi: boolean,
+  ): Observable<Activity>;
+
   /** Effects of the items the challenge allows; empty means none. */
   abstract updateItemEffects(
     courseCohortId: string,

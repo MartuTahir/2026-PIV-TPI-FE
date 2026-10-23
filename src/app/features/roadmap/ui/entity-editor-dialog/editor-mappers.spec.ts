@@ -91,6 +91,11 @@ describe('newNodeFromEditor', () => {
       undefined,
     );
   });
+
+  it('carries whether the new node uses the AI, off when the dialog does not say', () => {
+    expect(newNodeFromEditor(result({ usesAi: true })).usesAi).toBe(true);
+    expect(newNodeFromEditor(result({})).usesAi).toBe(false);
+  });
 });
 
 describe('editedNodeFromEditor', () => {

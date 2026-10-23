@@ -338,46 +338,64 @@
         </div>
       </fieldset>
 
+      @if (isChallengeType()) {
+        <fieldset class="editor-section">
+          <legend>{{ 'entityEditor.sections.challengeLimits' | t }}</legend>
+          <div class="window-grid">
+            <generic-input
+              type="number"
+              inputmode="numeric"
+              [label]="'entityEditor.allowedRetries' | t"
+              [hint]="'entityEditor.allowedRetriesHint' | t"
+              [error]="retriesError()"
+              [(value)]="allowedRetriesField"
+            />
+            <generic-input
+              type="number"
+              inputmode="numeric"
+              [label]="'entityEditor.timeLimit' | t"
+              [hint]="'entityEditor.timeLimitHint' | t"
+              [error]="timeLimitError()"
+              [(value)]="timeLimitField"
+            />
+          </div>
+          <!-- What an empty field inherits, with the challenge chosen right now. -->
+          @if (retriesHint()) {
+            <p class="field-hint" role="status">{{ retriesHint() }}</p>
+          }
+        </fieldset>
+      }
+
       @if (isChallengeType() || nodeType() === 'boss') {
         <fieldset class="editor-section">
           <legend>{{ 'entityEditor.sections.challengeParams' | t }}</legend>
+          <generic-select
+            [label]="'entityEditor.difficulty' | t"
+            [options]="difficultyOptions()"
+            [hint]="'entityEditor.difficultyXp' | t: { xp: difficultyXp() }"
+            [(value)]="difficultyValue"
+          />
+        </fieldset>
+      }
+
+      @if (kind() === 'node') {
+        <fieldset class="editor-section">
+          <legend>{{ 'entityEditor.sections.livesAndAi' | t }}</legend>
           @if (isChallengeType()) {
-            <div class="window-grid">
-              <generic-input
-                type="number"
-                inputmode="numeric"
-                [label]="'entityEditor.allowedRetries' | t"
-                [hint]="'entityEditor.allowedRetriesHint' | t"
-                [error]="retriesError()"
-                [(value)]="allowedRetriesField"
-              />
-              <generic-input
-                type="number"
-                inputmode="numeric"
-                [label]="'entityEditor.timeLimit' | t"
-                [hint]="'entityEditor.timeLimitHint' | t"
-                [error]="timeLimitError()"
-                [(value)]="timeLimitField"
-              />
-            </div>
-          }
-          <div class="window-grid">
-            <generic-select
-              [label]="'entityEditor.difficulty' | t"
-              [options]="difficultyOptions()"
-              [(value)]="difficultyValue"
+            <generic-segmented
+              [label]="'entityEditor.livesPolicy' | t"
+              [options]="livesOptions()"
+              [value]="livesPolicy()"
+              (valueChange)="setLivesPolicy($event)"
             />
-            @if (isChallengeType()) {
-              <generic-select
-                [label]="'entityEditor.livesPolicy' | t"
-                [options]="livesPolicyOptions()"
-                [(value)]="livesPolicyValue"
-              />
-            }
-          </div>
-          <p class="field-hint">
-            {{ 'entityEditor.difficultyXp' | t: { xp: difficultyXp() } }}
-          </p>
+            <p class="field-hint">{{ 'entityEditor.livesHint' | t }}</p>
+          }
+          <generic-switch
+            [label]="'entityEditor.usesAi' | t"
+            [hint]="usesAiHint()"
+            [disabled]="!aiAllowed()"
+            [(checked)]="usesAi"
+          />
         </fieldset>
       }
 
@@ -408,9 +426,6 @@
               {{ 'entityEditor.reenableHint' | t }}
             </p>
           }
-        }
-        @if (retriesFromMotor() !== null) {
-          <p class="field-hint">{{ 'entityEditor.retries' | t: { n: retriesFromMotor() ?? 0 } }}</p>
         }
       </fieldset>
 

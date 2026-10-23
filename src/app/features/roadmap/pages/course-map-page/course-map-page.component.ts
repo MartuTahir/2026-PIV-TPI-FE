@@ -15,6 +15,7 @@ import { catchError, distinctUntilChanged, of, switchMap } from 'rxjs';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { LoggerService } from '../../../../core/logger/logger.service';
+import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { injectCourseName } from '../../data-access/course-name';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import type { MaterialChoices } from '../../data-access/roadmap/roadmap.models';
@@ -222,6 +223,8 @@ interface Dlg {
   contentId?: string;
   difficulty?: Difficulty;
   itemEffects?: ItemEffect[];
+  /** Whether the node uses the platform AI (backend `uses_ai`); absent means off. */
+  usesAi?: boolean;
 }
 
 /** Colour token of a unit: the circle and the minimap read it, never the only meaning. */
@@ -335,6 +338,12 @@ export class CourseMapPageComponent {
   private readonly logger = inject(LoggerService);
   private readonly router = inject(Router);
   private readonly roadmapRole = inject(RoadmapRoleService);
+  /**
+   * Cohort of the course, when the map is opened from it: its AI switch decides whether a node may
+   * use the platform AI. Without the context the switch stays available.
+   */
+  private readonly cohortFacade = inject(CohortContextFacade, { optional: true });
+  readonly aiEnabled = computed(() => this.cohortFacade?.cohort()?.aiEnabled !== false);
   readonly sections = this.store.sections;
   readonly zoom = signal(1);
   readonly pan = signal({ x: 0, y: 0 });
@@ -1170,6 +1179,7 @@ export class CourseMapPageComponent {
       itemEffects: a.allowedItemEffects,
       available: a.available,
       challengeUnavailable: a.challengeUnavailable,
+      usesAi: a.usesAi ?? false,
     });
   }
 
@@ -1193,12 +1203,22 @@ export class CourseMapPageComponent {
     const availabilityChanged =
       r.available !== undefined && r.available !== (current.available ?? true);
     const effectsChanged = sameEffects(r.allowedItemEffects, current.allowedItemEffects) === false;
+    const usesAiChanged = (r.usesAi ?? false) !== (current.usesAi ?? false);
     this.store.editActivity(d.sectionId, nodeId, editedNodeFromEditor(r, current), () => {
-      const afterEffects = (): void => {
-        if (effectsChanged) {
-          this.store.updateItemEffects(nodeId, r.allowedItemEffects ?? [], close, close);
+      // The AI flag travels on its own endpoint, last: a backend without it yet says so without
+      // undoing the node that is already stored.
+      const afterAi = (): void => {
+        if (usesAiChanged) {
+          this.store.updateAiUsage(nodeId, r.usesAi ?? false, close, close);
         } else {
           close();
+        }
+      };
+      const afterEffects = (): void => {
+        if (effectsChanged) {
+          this.store.updateItemEffects(nodeId, r.allowedItemEffects ?? [], afterAi, close);
+        } else {
+          afterAi();
         }
       };
       if (availabilityChanged && r.available !== undefined) {

@@ -98,6 +98,8 @@ export interface BackendNodeResponse {
   allowedRetries?: number | null;
   /** Time limit of the node's challenge in minutes (`time_limit_minutes`); null or absent means none. */
   timeLimitMinutes?: number | null;
+  /** Whether the node uses the platform AI (`uses_ai`); absent means off. */
+  usesAi?: boolean | null;
 }
 
 /** Single section as returned by the backend (only what the backend owns). */
@@ -219,6 +221,11 @@ export interface BackendStudentLevel {
 /** Body for `PATCH /nodes/{nodeId}/availability` (T-41.3). */
 export interface BackendAvailabilityRequest {
   available: boolean;
+}
+
+/** Body for `PATCH /nodes/{nodeId}/ai`: whether the node uses the platform AI (`uses_ai`). */
+export interface BackendAiUsageRequest {
+  usesAi: boolean;
 }
 
 /** Body for `PATCH /nodes/{nodeId}/content` (HU-04): null unlinks the material. */

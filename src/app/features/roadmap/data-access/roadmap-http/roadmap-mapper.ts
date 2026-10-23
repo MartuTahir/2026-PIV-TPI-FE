@@ -187,7 +187,13 @@ export function backendNodeToActivity(node: BackendNodeResponse): Activity {
     ...availabilityOf(node),
     ...challengeParametersOf(node),
     ...itemEffectsOf(node),
+    ...aiUsageOf(node),
   };
+}
+
+/** `uses_ai` of a node; absent (or null) means off, so no `usesAi` key is added. */
+function aiUsageOf(dto: { usesAi?: boolean | null }): { usesAi?: boolean } {
+  return typeof dto.usesAi === 'boolean' ? { usesAi: dto.usesAi } : {};
 }
 
 /**

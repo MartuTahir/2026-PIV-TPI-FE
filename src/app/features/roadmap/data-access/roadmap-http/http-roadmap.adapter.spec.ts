@@ -608,6 +608,31 @@ describe('HttpRoadmapAdapter', () => {
     expect(available).toBe(false);
   });
 
+  it('turns the AI of a node on through PATCH /nodes/{id}/ai', () => {
+    httpService.patchHandler = (endpoint: string, body: unknown): Observable<never> => {
+      void endpoint;
+      const parsed = body as Record<string, unknown>;
+      const updated = {
+        id: 'n-2',
+        type: 'CONTENT',
+        name: 'Lectura',
+        sortOrder: 1,
+        mandatory: true,
+        usesAi: parsed['usesAi'],
+      };
+      return of(wrap(updated) as never) as unknown as Observable<never>;
+    };
+
+    let usesAi: boolean | undefined;
+    adapter.updateAiUsage('c-1', 'n-2', true).subscribe(activity => {
+      usesAi = activity.usesAi;
+    });
+
+    expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-2/ai');
+    expect(httpService.lastBody).toEqual({ usesAi: true });
+    expect(usesAi).toBe(true);
+  });
+
   it('lists the Courses files of each unit paired by name (T-04.3)', () => {
     httpService.getHandler = (endpoint: string): Observable<unknown> =>
       endpoint.includes('/sections')

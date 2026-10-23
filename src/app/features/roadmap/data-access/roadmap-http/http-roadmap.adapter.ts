@@ -44,6 +44,7 @@ import { CATALOG_TO_WIRE_RELATION } from '../roadmap/generic-graph.models';
 import type { RoadmapFieldError } from '../roadmap/roadmap-error-message';
 import { RoadmapSelection } from '../roadmap/roadmap-selection';
 import {
+  BackendAiUsageRequest,
   BackendAvailabilityRequest,
   BackendContentLinkRequest,
   BackendContentRead,
@@ -691,6 +692,25 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       .pipe(
         map((response: ApiResponse<BackendNodeResponse>) => backendNodeToActivity(response.data)),
         this.fail('updateAvailability'),
+      );
+  }
+
+  /**
+   * Turns the platform AI on or off for one node — mirrors PATCH /nodes/{nodeId}/ai. The body key
+   * becomes `uses_ai` on the wire through the case converter.
+   */
+  override updateAiUsage(
+    courseCohortId: string,
+    nodeId: string,
+    usesAi: boolean,
+  ): Observable<Activity> {
+    void courseCohortId;
+    const body: BackendAiUsageRequest = { usesAi };
+    return this.http
+      .patch<ApiResponse<BackendNodeResponse>>(`${ROADMAP_API_PREFIX}/nodes/${nodeId}/ai`, body)
+      .pipe(
+        map((response: ApiResponse<BackendNodeResponse>) => backendNodeToActivity(response.data)),
+        this.fail('updateAiUsage'),
       );
   }
 

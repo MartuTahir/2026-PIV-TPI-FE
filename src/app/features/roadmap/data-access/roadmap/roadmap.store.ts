@@ -211,6 +211,19 @@ function isContentLinkFailure(err: unknown): boolean {
   );
 }
 
+/**
+ * Whether the AI endpoint is not there yet: the backend answers 404 (route absent) or 405 (method
+ * not allowed) until it ships `PATCH /nodes/{id}/ai`. The node is already saved by then.
+ */
+function isAiEndpointUnavailable(err: unknown): boolean {
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    'status' in err &&
+    (err.status === 404 || err.status === 405)
+  );
+}
+
 @Injectable({ providedIn: 'root' })
 export class RoadmapStore {
   private readonly port = inject(RoadmapDataPort);
@@ -830,6 +843,25 @@ export class RoadmapStore {
               this.port.updateRules(courseCohortId, nextId, nextMode, [...new Set(nextPrereqs)]),
             );
           }
+          // The AI flag has its own endpoint; a backend that does not offer it yet must not undo
+          // the node that was just created.
+          if (dto.usesAi) {
+            rules.push(
+              this.port.updateAiUsage(courseCohortId, created.id, true).pipe(
+                map((): unknown => undefined),
+                catchError((err: unknown) => {
+                  this.feedback.error(
+                    this.i18n.t(
+                      isAiEndpointUnavailable(err)
+                        ? 'roadmapStore.aiNotSupported'
+                        : 'roadmapStore.aiFailed',
+                    ),
+                  );
+                  return of(undefined);
+                }),
+              ),
+            );
+          }
           return rules.length
             ? forkJoin(rules).pipe(
                 map(() => true),
@@ -1261,6 +1293,37 @@ export class RoadmapStore {
       },
       error: err => {
         this.feedback.error(this.message(err, this.i18n.t('roadmapStore.availabilityFailed')));
+        onError(err);
+      },
+    });
+  }
+
+  /**
+   * Turns the platform AI on or off for one node (PATCH /nodes/{id}/ai). A backend that does not
+   * offer the endpoint yet (404/405) is told in words instead of failing the whole save: the rest of
+   * the node is already stored, so the editor closes and only the AI flag waits for the backend.
+   */
+  updateAiUsage(
+    nodeId: string,
+    usesAi: boolean,
+    onOk: () => void = noop,
+    onError: (err: unknown) => void = noop,
+  ): void {
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) return;
+    this.port.updateAiUsage(courseCohortId, nodeId, usesAi).subscribe({
+      next: () => {
+        this.reload();
+        this.feedback.ok(this.i18n.t('roadmapStore.aiSaved'));
+        onOk();
+      },
+      error: err => {
+        if (isAiEndpointUnavailable(err)) {
+          this.feedback.error(this.i18n.t('roadmapStore.aiNotSupported'));
+          onOk();
+          return;
+        }
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.aiFailed')));
         onError(err);
       },
     });
