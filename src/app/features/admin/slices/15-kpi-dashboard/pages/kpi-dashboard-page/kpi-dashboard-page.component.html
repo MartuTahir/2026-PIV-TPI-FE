@@ -60,7 +60,7 @@
       </div>
     } @else if (loadError()) {
       <generic-callout tone="danger" [title]="'admin.kpiDashboard.loadError.title' | t">
-        <p>{{ 'admin.kpiDashboard.loadError.body' | t }}</p>
+        <p>{{ 'admin.kpiDashboard.loadError.body' | t }} {{ loadErrorReason() }}</p>
         <div class="retry-action">
           <generic-button variant="ghost" size="sm" (click)="reload()">
             {{ 'common.actions.retry' | t }}

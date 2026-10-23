@@ -240,6 +240,34 @@ const TOUR_PAUSE_MS = 700;
 /** The most the stops of the tour back add up to, in ms, however many characters there are. */
 const TOUR_PAUSES_MS = 6000;
 
+/** The screen of the pixel exit is this many blocks wide and tall. */
+const PIXEL_COLUMNS = 24;
+const PIXEL_ROWS = 14;
+
+/** How long the blocks take to cover the scene, in ms: its last block is in by then. */
+export const PIXEL_COVER_MS = 1200;
+
+/** How long the blocks take to uncover it again, in ms. */
+export const PIXEL_REVEAL_MS = 900;
+
+/** How long the sign of an attempt under review stays before the pixel exit takes the student on, in ms. */
+export const AUTO_DETAIL_MS = 3500;
+
+/**
+ * The blocks of the pixel exit, each with the delay it starts at: a diagonal wave with some
+ * scatter, so the scene breaks up into blocks instead of fading. The scatter is fixed, not
+ * random, so every run looks the same.
+ */
+const PIXEL_CELLS: readonly { readonly delay: string }[] = Array.from(
+  { length: PIXEL_COLUMNS * PIXEL_ROWS },
+  (_, index) => {
+    const column = index % PIXEL_COLUMNS;
+    const row = Math.floor(index / PIXEL_COLUMNS);
+    const scatter = ((index * 7919) % 100) / 100;
+    return { delay: `${(column + row) * 0.015 + scatter * 0.35}s` };
+  },
+);
+
 /** The mark on a character's bubble once its answer is graded. */
 const OUTCOME_MARKS: Readonly<Record<QuestionOutcome, string>> = {
   correct: '✓',
@@ -416,8 +444,32 @@ export class ArcadeWalkwayComponent {
   /** The grade already formatted for the sign, such as `60,00 / 100`; null while it is not known. */
   readonly gradeLabel = input<string | null>(null);
 
+  /**
+   * Whether the attempt waits for the professor to grade some answers: the tour still shows
+   * what was corrected, the open answers keep their `…`, and the sign says what is left.
+   */
+  readonly awaitingReview = input(false);
+
+  /** Whether the sign offers the way back to the roadmap, when the attempt came from there. */
+  readonly canGoBack = input(false);
+
+  /** The student asked to go back to the roadmap, from the sign at the end of the tour. */
+  readonly backToRoadmap = output<void>();
+
   /** The student asked to see the detail of the attempt, from the sign at the end of the tour. */
   readonly detail = output<void>();
+
+  /** The blocks of the pixel exit, and where it stands: covering the scene, or uncovering it. */
+  protected readonly pixelCells = PIXEL_CELLS;
+  protected readonly pixelColumns = PIXEL_COLUMNS;
+  protected readonly pixelRows = PIXEL_ROWS;
+  readonly pixelPhase = signal<'idle' | 'cover' | 'reveal'>('idle');
+
+  private pixelTimer: ReturnType<typeof setTimeout> | undefined;
+  private autoDetailTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Whether the sign already scheduled the pixel exit by itself: it does once per attempt. */
+  private autoDetailScheduled = false;
 
   /** The student confirmed at the door: the page submits. */
   readonly exit = output<void>();
@@ -564,6 +616,21 @@ export class ArcadeWalkwayComponent {
     return this.questions().filter(question => outcomes[question.itemVersionId] === 'correct')
       .length;
   });
+
+  /** How many questions still wait for the professor's grade, once the attempt has outcomes. */
+  readonly reviewPendingCount = computed(() => {
+    const outcomes = this.outcomes();
+    return outcomes
+      ? this.questions().filter(question => outcomes[question.itemVersionId] === 'pending').length
+      : 0;
+  });
+
+  /** The questions the sign counts its score over: all of them, but the ones not graded yet. */
+  readonly signTotal = computed(() =>
+    this.awaitingReview()
+      ? this.questions().length - this.reviewPendingCount()
+      : this.questions().length,
+  );
 
   /**
    * A picture of the scene's sign art, as a CSS url.
@@ -930,7 +997,6 @@ export class ArcadeWalkwayComponent {
             near: this.nearbyGap() === gapIndex,
             color: gapColor(gapIndex + 1),
           })),
-          options: this.plankOptions(index),
         },
       };
     }
@@ -1129,6 +1195,8 @@ export class ArcadeWalkwayComponent {
     destroyRef.onDestroy(() => {
       clearTimeout(this.sentTimer);
       clearTimeout(this.machineTimer);
+      clearTimeout(this.pixelTimer);
+      clearTimeout(this.autoDetailTimer);
       this.stopWalking();
       this.stopTour();
     });
@@ -1143,6 +1211,18 @@ export class ArcadeWalkwayComponent {
     effect(() => {
       if (this.submitted() && this.outcomes() !== null && !this.tourStarted) {
         untracked(() => this.startTour());
+      }
+    });
+    // An attempt under review has nothing more to play: after a moment on its sign, the pixel
+    // exit takes the student to the detail, where the professor's pending correction is said.
+    effect(() => {
+      if (this.tourDone() && this.awaitingReview() && !this.autoDetailScheduled) {
+        untracked(() => {
+          this.autoDetailScheduled = true;
+          if (!this.prefersReducedMotion()) {
+            this.autoDetailTimer = setTimeout(() => this.seeDetail(), AUTO_DETAIL_MS);
+          }
+        });
       }
     });
     // Tells the page where the player is, so the classic view can open on the same question.
@@ -1276,21 +1356,6 @@ export class ArcadeWalkwayComponent {
   nearBlank(index: number, gap: number): boolean {
     const near = this.nearbySpot();
     return near?.question === index && blankOf(this.stations()[index]?.spots[near.spot]) === gap;
-  }
-
-  /**
-   * The words each hole of a bridge can take, hole by hole.
-   * @param index the question, from 0
-   * @returns the holes (from 1) with their words, in the order they lie on the floor
-   */
-  private plankOptions(index: number): { gap: number; color: string; words: string[] }[] {
-    const byGap = new Map<number, string[]>();
-    for (const spot of this.stations()[index]?.spots ?? []) {
-      if (spot.kind === 'plank') {
-        byGap.set(spot.gap + 1, [...(byGap.get(spot.gap + 1) ?? []), spot.label]);
-      }
-    }
-    return [...byGap].map(([gap, words]) => ({ gap, color: gapColor(gap), words }));
   }
 
   /**
@@ -2455,6 +2520,28 @@ export class ArcadeWalkwayComponent {
         this.tourPauseUntil = time + pauseMs;
       }
     });
+  }
+
+  /**
+   * Takes the student to the detail of the attempt. Under review it goes through the pixel exit:
+   * the scene breaks up into blocks, the page moves to the detail behind them, and they clear.
+   * Under reduced motion, or for a graded attempt, it goes straight there.
+   */
+  seeDetail(): void {
+    clearTimeout(this.autoDetailTimer);
+    if (!this.awaitingReview() || this.prefersReducedMotion()) {
+      this.detail.emit();
+      return;
+    }
+    if (this.pixelPhase() !== 'idle') {
+      return;
+    }
+    this.pixelPhase.set('cover');
+    this.pixelTimer = setTimeout(() => {
+      this.detail.emit();
+      this.pixelPhase.set('reveal');
+      this.pixelTimer = setTimeout(() => this.pixelPhase.set('idle'), PIXEL_REVEAL_MS);
+    }, PIXEL_COVER_MS);
   }
 
   /** Ends the tour: the camera follows the player again and every outcome shows. */

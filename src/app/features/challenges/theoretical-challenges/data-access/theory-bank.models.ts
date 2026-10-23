@@ -1,5 +1,11 @@
 import { I18nPort } from '../../../../core/i18n';
-import { ApiError } from '../../../../core/models/problem-details.model';
+import {
+  ApiError,
+  errorCodeMessageKey,
+  errorStatusMessageKey,
+  ProblemDetails,
+  resolveErrorMessage,
+} from '../../../../core/models/problem-details.model';
 import { isGenericProblemDetail } from '../../data-access/challenge-error-message';
 
 import { ItemCategorySummary } from './item-category.models';
@@ -708,19 +714,54 @@ export const ERROR_CODES: readonly string[] = [
 const ERROR_CODE_SET: ReadonlySet<string> = new Set(ERROR_CODES);
 
 /**
- * Text of a backend problem in the active language (UUID-013): the dictionary text when the
- * message is one of the known keys, and a generic localized message otherwise — arbitrary server
- * strings are never handed to the UI. With no translation port the message comes back untouched:
- * that is the detection channel (`hasBackendProblem` and the screens that compare against
- * {@link FORWARD_ONLY_KEY}, {@link WIZARD_ARCADE_KEY} or a `content.points.*` key rely on it).
+ * Text of a field problem in the active language. The bank still sends dotted codes
+ * (`item.statement.required`), which the shared `errors.byCode` catalog cannot hold (Transloco
+ * resolves dot paths and the dictionary enforces `SCREAMING_SNAKE_CASE`), so its catalog stays
+ * here until the service adopts the common contract code. Anything else becomes
+ * `theoryBank.invalidField`: a validator key, a database error or Java text never reaches the
+ * screen. With no translation port the message comes back untouched, so the detection channel
+ * (`hasBackendProblem`, `backendProblemValue`) can compare it.
  */
-const translateProblem = (i18n: I18nPort | null, message: string): string => {
-  if (!i18n) {
-    return message;
-  }
-  return ERROR_CODE_SET.has(message)
-    ? i18n.t(`theoryBank.errors.${message}`)
-    : i18n.t('theoryBank.unexpected');
+const translateFieldProblem = (i18n: I18nPort | null, message: string): string => {
+  if (!i18n) return message;
+  if (ERROR_CODE_SET.has(message)) return i18n.t(`theoryBank.errors.${message}`);
+  const centralKey = errorCodeMessageKey(message);
+  return i18n.has(centralKey) ? i18n.t(centralKey) : i18n.t('theoryBank.invalidField');
+};
+
+/** Text of an HTTP status, resolved by the shared catalog (`errors.byStatus`, `errors.unexpected`). */
+const statusText = (i18n: I18nPort | null, status: number | undefined): string | undefined => {
+  if (!i18n?.has('errors.unexpected')) return undefined;
+  const key = errorStatusMessageKey(status ?? 0);
+  return i18n.has(key) ? i18n.t(key) : i18n.t('errors.unexpected');
+};
+
+/** Builds the problem shape the shared resolver reads from one code and its HTTP status. */
+const contractProblem = (code: string, status: number | undefined): ProblemDetails => ({
+  type: 'about:blank',
+  title: '',
+  status: status ?? 0,
+  detail: '',
+  instance: '',
+  requestId: '',
+  code,
+  params: {},
+});
+
+/**
+ * Text of a general problem in the active language: a code of the bank catalog keeps its text,
+ * and any other value is resolved by the shared catalog (contract `code`, then HTTP status), so an
+ * arbitrary server string is never handed to the UI.
+ */
+const translateGeneralProblem = (
+  i18n: I18nPort | null,
+  message: string,
+  status: number | undefined,
+): string => {
+  if (!i18n) return message;
+  if (ERROR_CODE_SET.has(message)) return i18n.t(`theoryBank.errors.${message}`);
+  const central = resolveErrorMessage(i18n, contractProblem(message, status), null);
+  return central ?? statusText(i18n, status) ?? message;
 };
 
 /**
@@ -783,18 +824,74 @@ export interface ParsedBackendError {
   generalError?: string;
 }
 
+/** One entry of the `errors[]` of the common error contract, as it arrives from the service. */
+interface RawFieldError {
+  field?: unknown;
+  code?: unknown;
+}
+
+/**
+ * Joins the general problems without repeating one, and keeps a status text when the error had
+ * content but no usable part.
+ */
+function parsedWith(
+  fieldErrors: FieldErrors,
+  generalParts: readonly string[],
+  fallback: string | undefined,
+): ParsedBackendError {
+  if (generalParts.length) {
+    return { fieldErrors, generalError: [...new Set(generalParts)].join('; ') };
+  }
+  if (Object.keys(fieldErrors).length) return { fieldErrors };
+  return { fieldErrors, generalError: fallback };
+}
+
 /** Parses the problems of an error; without a translation port the known keys stay as they came. */
 function parseProblems(i18n: I18nPort | null, error: unknown): ParsedBackendError {
   const fieldErrors: FieldErrors = {};
   if (!error || typeof error !== 'object') {
-    return { fieldErrors, generalError: i18n?.t('theoryBank.unexpected') };
+    return { fieldErrors, generalError: statusText(i18n, undefined) };
   }
 
   const errObj = error as {
     error?: BackendErrorApi | string;
+    errors?: readonly RawFieldError[];
     message?: string;
     status?: number;
   };
+  const status =
+    error instanceof ApiError
+      ? error.problem.status
+      : typeof errObj.status === 'number'
+        ? errObj.status
+        : undefined;
+
+  const body =
+    typeof errObj.error === 'object' && errObj.error !== null
+      ? (errObj.error as { errors?: readonly RawFieldError[]; message?: unknown })
+      : null;
+  const structured = error instanceof ApiError ? error.errors : (body?.errors ?? errObj.errors);
+  if (structured?.length) {
+    const generalParts: string[] = [];
+    for (const entry of structured) {
+      const code = typeof entry.code === 'string' ? entry.code : '';
+      if (!code) continue;
+      const field = typeof entry.field === 'string' ? entry.field.trim() : '';
+      if (field) {
+        fieldErrors[field] = translateFieldProblem(i18n, code);
+        continue;
+      }
+      // A code the bank catalog and the shared one do not know would only add a generic status
+      // text next to a precise reason; when nothing else comes, the message path falls back.
+      if (!i18n || ERROR_CODE_SET.has(code) || i18n.has(errorCodeMessageKey(code))) {
+        generalParts.push(translateGeneralProblem(i18n, code, status));
+      }
+    }
+    if (Object.keys(fieldErrors).length || generalParts.length) {
+      return parsedWith(fieldErrors, generalParts, statusText(i18n, status));
+    }
+    // No entry named a field: fall through and read the top-level message.
+  }
 
   let rawMessage = '';
   if (error instanceof ApiError) {
@@ -815,7 +912,7 @@ function parseProblems(i18n: I18nPort | null, error: unknown): ParsedBackendErro
   }
 
   if (!rawMessage) {
-    return { fieldErrors, generalError: i18n?.t('theoryBank.serverValidation') };
+    return parsedWith(fieldErrors, [], statusText(i18n, status));
   }
 
   const parts = rawMessage
@@ -829,19 +926,13 @@ function parseProblems(i18n: I18nPort | null, error: unknown): ParsedBackendErro
     const field = colonIndex > 0 ? part.substring(0, colonIndex).trim() : '';
     if (FIELD_PATH.test(field)) {
       const message = part.substring(colonIndex + 1).trim();
-      fieldErrors[field] = translateProblem(i18n, message);
+      fieldErrors[field] = translateFieldProblem(i18n, message);
     } else {
-      generalParts.push(translateProblem(i18n, part));
+      generalParts.push(translateGeneralProblem(i18n, part, status));
     }
   }
 
-  if (Object.keys(fieldErrors).length === 0) {
-    return { fieldErrors, generalError: translateProblem(i18n, rawMessage) };
-  }
-
-  return generalParts.length
-    ? { fieldErrors, generalError: generalParts.join('; ') }
-    : { fieldErrors };
+  return parsedWith(fieldErrors, generalParts, statusText(i18n, status));
 }
 
 /**

@@ -20,6 +20,7 @@ import {
 } from '../../data-access/engine-closure';
 import { ARCADE_ENABLED } from '../../data-access/presentation-features';
 import { ChallengeWorldService } from '../../data-access/roadmap-world';
+import { StudentPetService } from '../../data-access/student-pet';
 import { ArcadeWalkwayComponent } from '../../ui/arcade-walkway/arcade-walkway.component';
 import { AttemptLinesComponent } from '../../ui/attempt-lines/attempt-lines.component';
 import { AttemptResult } from '../../data-access/student-attempt.models';
@@ -137,6 +138,24 @@ describe('AttemptPageComponent', () => {
             record: vi.fn(),
             markCopied: vi.fn(),
             wasCopied: vi.fn(),
+          },
+        },
+        // Roadmap answers at once, so the arcade draws as soon as the attempt loads: the specs
+        // that are about the wait replace these answers.
+        {
+          provide: ChallengeWorldService,
+          useFactory: (): ChallengeWorldService => {
+            const worlds = new ChallengeWorldService();
+            vi.spyOn(worlds, 'resolve').mockReturnValue(of(null));
+            return worlds;
+          },
+        },
+        {
+          provide: StudentPetService,
+          useFactory: (): StudentPetService => {
+            const pets = new StudentPetService();
+            vi.spyOn(pets, 'load').mockReturnValue(of(undefined));
+            return pets;
           },
         },
         provideFakeI18n(spanishSubset('attemptResult')),
@@ -1201,6 +1220,8 @@ describe('AttemptPageComponent', () => {
     expect(pageText()).not.toContain('Incorrecta');
     expect(pageText()).not.toContain('theoretical.attempt.stepper.submit');
     expect(page.canAnswer()).toBe(false);
+    // The walkway still gets what was corrected and the open answer waiting, to end with its sign.
+    expect(page.outcomes()).toEqual({ 7: 'correct', 8: 'pending' });
   });
 
   it('autosaves multipleAnswers question answers with selectedIndexes in the draft (HU70 #3473)', () => {
@@ -1388,6 +1409,28 @@ describe('AttemptPageComponent', () => {
       expect(host().querySelector('app-arcade-walkway')).not.toBeNull();
       expect(host().querySelectorAll('.npc').length).toBe(2);
       expect(pageText()).not.toContain('theoretical.attempt.stepper.submit');
+    });
+
+    it('does not show the student the monitoring notice', () => {
+      render();
+
+      expect(pageText()).not.toContain('theoretical.attempt.monitoring');
+      expect(host().querySelector('[role="status"] generic-callout')).toBeNull();
+    });
+
+    it("waits for roadmap's world and pet before drawing the walkway, but never longer than the wait", () => {
+      const pending = new Subject<string | null>();
+      vi.spyOn(TestBed.inject(ChallengeWorldService), 'resolve').mockReturnValue(pending);
+      const page = render();
+
+      expect(page.sceneReady()).toBe(false);
+      expect(host().querySelector('app-arcade-walkway')).toBeNull();
+
+      vi.advanceTimersByTime(3000);
+      fixture.detectChanges();
+
+      expect(page.sceneReady()).toBe(true);
+      expect(host().querySelector('app-arcade-walkway')).not.toBeNull();
     });
 
     it('saves what the student answers in a dialog', () => {
@@ -1946,7 +1989,7 @@ describe('AttemptPageComponent', () => {
         expect(page.submitted()).toBe(false);
       });
 
-      it('shares the same delivery with the arcade: the result comes up for a review', () => {
+      it('shares the same delivery with the arcade: a review waits for the walkway, which takes the student to the detail', () => {
         service.view.mockReturnValue(
           of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),
         );
@@ -1957,6 +2000,13 @@ describe('AttemptPageComponent', () => {
 
         fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('exit');
         vi.advanceTimersByTime(ANIMATION_MS);
+        fixture.detectChanges();
+
+        // Like a grade, the tick stays longer: the tour back and the sign come next, and the
+        // page does not scroll to the detail by itself before them.
+        expect(page.delivery()).toBe('sent');
+
+        vi.advanceTimersByTime(ARCADE_ANIMATION_MS - ANIMATION_MS);
         fixture.detectChanges();
 
         expect(page.delivery()).toBe('idle');

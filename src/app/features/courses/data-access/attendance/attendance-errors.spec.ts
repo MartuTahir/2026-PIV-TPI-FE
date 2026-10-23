@@ -6,7 +6,7 @@ import { attendanceErrorCode, attendanceErrorMessage } from './attendance-errors
 describe('attendance errors', () => {
   const i18n = {
     t: (key: string) => key,
-    has: (key: string) => key === 'courses.attendance.errors.TOKEN_EXPIRED',
+    has: (key: string) => key === 'errors.byCode.TOKEN_EXPIRED',
   } as unknown as Parameters<typeof attendanceErrorMessage>[1];
 
   function apiError(status: number, code?: string): ApiError {
@@ -37,9 +37,9 @@ describe('attendance errors', () => {
     expect(attendanceErrorCode(new Error('boom'))).toBe('');
   });
 
-  it('picks the specific message for an ApiError code', () => {
+  it('picks the shared dictionary message for an ApiError code', () => {
     expect(attendanceErrorMessage(apiError(409, 'TOKEN_EXPIRED'), i18n)).toBe(
-      'courses.attendance.errors.TOKEN_EXPIRED',
+      'errors.byCode.TOKEN_EXPIRED',
     );
   });
 

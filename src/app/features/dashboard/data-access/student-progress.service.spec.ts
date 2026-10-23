@@ -1,13 +1,14 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import {
-  OwnCourseRef,
   StudentCourseRef,
   StudentProgressService,
+  ownLevelEndpoint,
   studentLevelEndpoint,
 } from './student-progress.service';
 
@@ -21,18 +22,19 @@ const settle = async (): Promise<void> => {
 };
 
 describe('student progress endpoints', () => {
-  it('studentLevelEndpoint_ownStudent_usesMe', () => {
+  it('ownLevelEndpoint_course_usesMe', () => {
     // GIVEN / WHEN / THEN
-    expect(studentLevelEndpoint({ courseId: 'c-1' })).toBe(
-      '/roadmap/courses/c-1/students/me/level',
-    );
+    expect(ownLevelEndpoint('c-1')).toBe('/roadmap/courses/c-1/students/me/level');
   });
 
   it('studentLevelEndpoint_staffRead_usesTheStudentId', () => {
     // GIVEN / WHEN / THEN
-    expect(studentLevelEndpoint({ courseId: 'c-1', studentId: 's-1' })).toBe(
-      '/roadmap/courses/c-1/students/s-1/level',
-    );
+    expect(studentLevelEndpoint('c-1', 's-1')).toBe('/roadmap/courses/c-1/students/s-1/level');
+  });
+
+  it('studentLevelEndpoint_idsWithSpecialCharacters_areEncoded', () => {
+    // GIVEN / WHEN / THEN
+    expect(studentLevelEndpoint('c/1', 's 1')).toBe('/roadmap/courses/c%2F1/students/s%201/level');
   });
 });
 
@@ -113,10 +115,10 @@ describe('StudentProgressService', () => {
     expect(progress.value()?.maxStreak).toBe(0);
   });
 
-  it('levelResource_ownStudent_readsMeAndMapsTheLevel', async () => {
+  it('ownLevelResource_courseKnown_readsMeAndMapsTheLevel', async () => {
     // GIVEN
-    const ref = signal<OwnCourseRef | undefined>({ courseId: 'c-1' });
-    const level = TestBed.runInInjectionContext(() => service.levelResource(ref));
+    const courseId = signal<string | undefined>('c-1');
+    const level = TestBed.runInInjectionContext(() => service.ownLevelResource(courseId));
 
     // WHEN
     TestBed.tick();
@@ -141,10 +143,10 @@ describe('StudentProgressService', () => {
     });
   });
 
-  it('levelResource_maxLevel_keepsTheNextLevelFieldsNull', async () => {
+  it('studentLevelResource_maxLevel_keepsTheNextLevelFieldsNull', async () => {
     // GIVEN
     const ref = signal<StudentCourseRef | undefined>({ courseId: 'c-1', studentId: 's-1' });
-    const level = TestBed.runInInjectionContext(() => service.levelResource(ref));
+    const level = TestBed.runInInjectionContext(() => service.studentLevelResource(ref));
 
     // WHEN
     TestBed.tick();
@@ -211,7 +213,7 @@ describe('StudentProgressService', () => {
   ];
 
   for (const [name, status, code] of FAILURES) {
-    it(`progressResource_${name.replaceAll(' ', '_')}_keepsTheErrorAndNoValueWithoutToast`, async () => {
+    it(`progressResource_${name.replaceAll(' ', '_')}_keepsTheErrorAndAsksToSkipTheToast`, async () => {
       // GIVEN
       const ref = signal<StudentCourseRef | undefined>({ courseId: 'c-1', studentId: 's-1' });
       const progress = TestBed.runInInjectionContext(() => service.progressResource(ref));
@@ -229,10 +231,10 @@ describe('StudentProgressService', () => {
     });
   }
 
-  it('levelResource_notEnrolled_keepsTheErrorWithoutToast', async () => {
+  it('ownLevelResource_notEnrolled_keepsTheErrorAndAsksToSkipTheToast', async () => {
     // GIVEN
-    const ref = signal<OwnCourseRef | undefined>({ courseId: 'c-1' });
-    const level = TestBed.runInInjectionContext(() => service.levelResource(ref));
+    const courseId = signal<string | undefined>('c-1');
+    const level = TestBed.runInInjectionContext(() => service.ownLevelResource(courseId));
 
     // WHEN
     TestBed.tick();
@@ -244,5 +246,221 @@ describe('StudentProgressService', () => {
     expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(level.error()).toBeTruthy();
     expect(level.hasValue()).toBe(false);
+  });
+
+  it('studentLevelResource_studentKnown_readsTheStudentPathAndSendsNoGroup', async () => {
+    // GIVEN a staff read whose reference carries a group, which the level read does not take
+    const ref = signal<StudentCourseRef | undefined>({
+      courseId: 'c-1',
+      studentId: 's-1',
+      groupId: 'g-2',
+    });
+    TestBed.runInInjectionContext(() => service.studentLevelResource(ref));
+
+    // WHEN
+    TestBed.tick();
+    const request = http.expectOne('/api/roadmap/courses/c-1/students/s-1/level');
+
+    // THEN
+    expect(request.request.params.has('group_id')).toBe(false);
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({ data: { level: 1, totalXp: 0, currentLevelXp: 0, maxLevel: false } });
+    await settle();
+  });
+
+  it('ownLevelResource_anyCourse_neverBuildsAStudentIdPath', () => {
+    // GIVEN the own-level read, the only one a student may use
+    const courseId = signal<string | undefined>('c-1');
+    TestBed.runInInjectionContext(() => service.ownLevelResource(courseId));
+
+    // WHEN
+    TestBed.tick();
+
+    // THEN it asks for `me`, because Roadmap answers 403 to a student on `/students/{id}/level`
+    http.expectOne('/api/roadmap/courses/c-1/students/me/level').flush({
+      data: { level: 1, totalXp: 0, currentLevelXp: 0, maxLevel: false },
+    });
+  });
+
+  it('ownLevelResource_noCourseYet_sendsNoRequest', () => {
+    // GIVEN
+    const courseId = signal<string | undefined>(undefined);
+
+    // WHEN
+    TestBed.runInInjectionContext(() => service.ownLevelResource(courseId));
+    TestBed.tick();
+
+    // THEN
+    http.expectNone(() => true);
+  });
+
+  it('studentLevelResource_noStudentYet_sendsNoRequest', () => {
+    // GIVEN
+    const ref = signal<StudentCourseRef | undefined>(undefined);
+
+    // WHEN
+    TestBed.runInInjectionContext(() => service.studentLevelResource(ref));
+    TestBed.tick();
+
+    // THEN
+    http.expectNone(() => true);
+  });
+
+  const EMPTY_IDS: readonly (readonly [string, StudentCourseRef])[] = [
+    ['an empty course', { courseId: '', studentId: 's-1' }],
+    ['an empty student', { courseId: 'c-1', studentId: '' }],
+  ];
+
+  for (const [name, value] of EMPTY_IDS) {
+    it(`progressResource_${name.replaceAll(' ', '_')}_sendsNoRequest`, () => {
+      // GIVEN
+      const ref = signal<StudentCourseRef | undefined>(value);
+
+      // WHEN
+      TestBed.runInInjectionContext(() => service.progressResource(ref));
+      TestBed.tick();
+
+      // THEN
+      http.expectNone(() => true);
+    });
+
+    it(`studentLevelResource_${name.replaceAll(' ', '_')}_sendsNoRequest`, () => {
+      // GIVEN
+      const ref = signal<StudentCourseRef | undefined>(value);
+
+      // WHEN
+      TestBed.runInInjectionContext(() => service.studentLevelResource(ref));
+      TestBed.tick();
+
+      // THEN
+      http.expectNone(() => true);
+    });
+  }
+
+  it('ownLevelResource_emptyCourse_sendsNoRequest', () => {
+    // GIVEN
+    const courseId = signal<string | undefined>('');
+
+    // WHEN
+    TestBed.runInInjectionContext(() => service.ownLevelResource(courseId));
+    TestBed.tick();
+
+    // THEN
+    http.expectNone(() => true);
+  });
+
+  it('progressResource_studentChanges_asksAgainForTheNewStudent', async () => {
+    // GIVEN
+    const ref = signal<StudentCourseRef | undefined>({ courseId: 'c-1', studentId: 's-1' });
+    const progress = TestBed.runInInjectionContext(() => service.progressResource(ref));
+    TestBed.tick();
+    flushEnvelope(http, '/api/roadmap/courses/c-1/students/s-1/progress', {
+      studentId: 's-1',
+      courseId: 'c-1',
+      xpTotal: 10,
+      currentLives: 3,
+      nodes: [],
+    });
+    await settle();
+
+    // WHEN
+    ref.set({ courseId: 'c-1', studentId: 's-2' });
+    TestBed.tick();
+    flushEnvelope(http, '/api/roadmap/courses/c-1/students/s-2/progress', {
+      studentId: 's-2',
+      courseId: 'c-1',
+      xpTotal: 99,
+      currentLives: 1,
+      nodes: [],
+    });
+    await settle();
+
+    // THEN
+    expect(progress.value()?.xpTotal).toBe(99);
+  });
+
+  it('progressResource_bodyWithoutData_endsInErrorAndNoValue', async () => {
+    // GIVEN
+    const ref = signal<StudentCourseRef | undefined>({ courseId: 'c-1', studentId: 's-1' });
+    const progress = TestBed.runInInjectionContext(() => service.progressResource(ref));
+
+    // WHEN the answer is not the envelope Roadmap promises
+    TestBed.tick();
+    http.expectOne('/api/roadmap/courses/c-1/students/s-1/progress').flush({});
+    await settle();
+
+    // THEN
+    expect(progress.error()).toBeTruthy();
+    expect(progress.hasValue()).toBe(false);
+  });
+});
+
+describe('StudentProgressService over the real case converter', () => {
+  let service: StudentProgressService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    service = TestBed.inject(StudentProgressService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('progressResource_snakeCaseWire_readsTheCamelCaseModel', async () => {
+    // GIVEN
+    const ref = signal<StudentCourseRef | undefined>({ courseId: 'c-1', studentId: 's-1' });
+    const progress = TestBed.runInInjectionContext(() => service.progressResource(ref));
+
+    // WHEN Roadmap answers in snake_case, as it does on the wire
+    TestBed.tick();
+    http.expectOne('/api/roadmap/courses/c-1/students/s-1/progress').flush({
+      data: {
+        student_id: 's-1',
+        course_id: 'c-1',
+        xp_total: 1240,
+        current_lives: 2,
+        current_streak: 4,
+        max_streak: 9,
+        nodes: [{ node_id: 'n-2', status: 'locked', block_reason: 'no_lives' }],
+      },
+    });
+    await settle();
+
+    // THEN
+    expect(progress.value()?.xpTotal).toBe(1240);
+    expect(progress.value()?.currentLives).toBe(2);
+    expect(progress.value()?.maxStreak).toBe(9);
+    expect(progress.value()?.nodes[0]?.blockReason).toBe('no_lives');
+  });
+
+  it('ownLevelResource_snakeCaseWire_readsTheCamelCaseModel', async () => {
+    // GIVEN
+    const courseId = signal<string | undefined>('c-1');
+    const level = TestBed.runInInjectionContext(() => service.ownLevelResource(courseId));
+
+    // WHEN
+    TestBed.tick();
+    http.expectOne('/api/roadmap/courses/c-1/students/me/level').flush({
+      data: {
+        level: 7,
+        total_xp: 1240,
+        current_level_xp: 1000,
+        next_level_xp: 1400,
+        xp_to_next_level: 160,
+        max_level: false,
+      },
+    });
+    await settle();
+
+    // THEN
+    expect(level.value()?.totalXp).toBe(1240);
+    expect(level.value()?.xpToNextLevel).toBe(160);
+    expect(level.value()?.maxLevel).toBe(false);
   });
 });

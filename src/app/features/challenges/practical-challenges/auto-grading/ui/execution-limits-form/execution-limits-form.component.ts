@@ -10,6 +10,7 @@ import {
 import { disabled, form, FormField, required } from '@angular/forms/signals';
 
 import {
+  GenericCallout,
   GenericSegmented,
   GenericSegmentedOption,
   GenericSelect,
@@ -37,7 +38,7 @@ export interface ExecutionLimitsFormModel {
 @Component({
   selector: 'app-execution-limits-form',
   standalone: true,
-  imports: [FormField, GenericSelect, GenericSegmented, TPipe],
+  imports: [FormField, GenericCallout, GenericSelect, GenericSegmented, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './execution-limits-form.component.html',
   styleUrl: './execution-limits-form.component.css',

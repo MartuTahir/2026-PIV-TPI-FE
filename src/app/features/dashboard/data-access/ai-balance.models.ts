@@ -3,14 +3,11 @@ import type { DecimalUsd } from '../../admin/slices/17-ai-consumption/data-acces
 /** How the llm-service enforces the individual AI budget in a course. */
 export type AiBudgetEnforcement = 'ENFORCE' | 'OBSERVE' | 'OFF';
 
-/** Initialization states of the student's budget the llm-service sends today (`IndividualBudgetPort`). */
-export const KNOWN_AI_BUDGET_INITIALIZATIONS = ['UNINITIALIZED', 'PENDING_POOL', 'READY'] as const;
-
 /**
  * Initialization of the student's budget: the account is `UNINITIALIZED`, waits for the course pool
- * (`PENDING_POOL`) or is `READY`; only a `READY` budget has amounts worth drawing. Typed as `string`
- * on purpose: the service may add states before the front knows them, so a screen that branches on
- * this must keep a default branch (see `KNOWN_AI_BUDGET_INITIALIZATIONS`).
+ * (`PENDING_POOL`) or is `READY` (the states the llm-service sends today, `IndividualBudgetPort`);
+ * only a `READY` budget has amounts worth drawing. Typed as `string` on purpose: the service may add
+ * states before the front knows them, so a screen that branches on this must keep a default branch.
  */
 export type AiBudgetInitialization = string;
 
@@ -38,7 +35,9 @@ export interface BackendAiEconomicBalance {
  * convention as the AI consumption screens of Tema 12 (`decimal-usd.ts`), and keep every decimal
  * the llm-service sends (`EconomicMoney` writes eight, for example `"5.00000000"`).
  *
- * A dashboard that needs a number to draw a bar converts there with `Number(...)`. Do not add or
+ * A `null` amount means "could not be read", not zero: a dashboard that draws a bar checks for
+ * `null` first and only then converts (for example with `percentOf`), because `Number(null)` is
+ * `0` and an unreadable budget would look empty. Do not add or
  * compare these amounts with `sumUsd` or `compareUsd`: those helpers belong to the amounts of
  * Tema 12, truncate to four decimals (`USD_SCALE`) and would treat two amounts that differ by
  * less than 0.0001 USD as equal. There is no exact eight-decimal helper yet; it should arrive
@@ -69,14 +68,16 @@ export interface AiEconomicBalance {
 const DECIMAL_USD_PATTERN = /^-?\d+(\.\d+)?$/;
 
 /**
- * Keeps an amount as the service sent it when it has a decimal shape. Anything else is `null`,
- * never `0`: a budget that could not be read must not look like an empty one.
+ * Keeps an amount as the service sent it when it is a string with a decimal shape. Anything else
+ * (missing, a number, an object, text that is not a decimal) is `null`, never `0`: a budget that
+ * could not be read must not look like an empty one, and one odd amount must not fail the whole
+ * balance. The value comes from JSON, so it is checked at runtime and not trusted by its type.
  *
- * @param value decimal string such as `"12.5000"`.
- * @returns the same string, or `null` when it is missing or not a decimal.
+ * @param value decimal string such as `"12.5000"`; anything else is unreadable.
+ * @returns the string without surrounding blanks, or `null` when it is not a decimal.
  */
-export function toDecimalUsd(value: string | null | undefined): DecimalUsd | null {
-  if (value === null || value === undefined) {
+export function toDecimalUsd(value: unknown): DecimalUsd | null {
+  if (typeof value !== 'string') {
     return null;
   }
   const trimmed = value.trim();

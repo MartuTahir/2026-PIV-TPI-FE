@@ -29,10 +29,15 @@ export interface CourseParameterView {
   readonly basedOnGlobalVersion?: number;
 }
 
-/** One problem a value has, as `POST /parameters/{key}/validate` reports it. */
+/**
+ * One problem a value has, as `POST /parameters/{key}/validate` reports it. `code` and `params`
+ * say what is wrong; the screen words it from them, since the server `message` is English.
+ */
 export interface ParameterValidationError {
   readonly field: string;
   readonly message: string;
+  readonly code?: string;
+  readonly params?: Readonly<Record<string, unknown>>;
 }
 
 /** Answer of `POST /parameters/{key}/validate`. An invalid value is a valid answer. */

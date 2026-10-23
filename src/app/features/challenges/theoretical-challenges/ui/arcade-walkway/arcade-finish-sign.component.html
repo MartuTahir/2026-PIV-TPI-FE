@@ -1,16 +1,41 @@
-<h3 id="finish-sign-title" class="finish-title">{{ 'arcadeWalkway.finishTitle' | t }}</h3>
-<p class="finish-score">
-  {{ 'arcadeWalkway.finishScore' | t: { correct: score(), total: total() } }}
-</p>
+<h3 id="finish-sign-title" class="finish-title">
+  {{ (awaitingReview() ? 'arcadeWalkway.finishReviewTitle' : 'arcadeWalkway.finishTitle') | t }}
+</h3>
+@if (total() > 0) {
+  <p class="finish-score">
+    {{ 'arcadeWalkway.finishScore' | t: { correct: score(), total: total() } }}
+  </p>
+}
+@if (awaitingReview()) {
+  <p class="finish-grade finish-review">
+    {{
+      (pendingCount() === 1 ? 'arcadeWalkway.finishReviewOne' : 'arcadeWalkway.finishReviewMany')
+        | t: { count: pendingCount() }
+    }}
+  </p>
+}
 @if (grade(); as gradeLabel) {
   <p class="finish-grade">{{ 'arcadeWalkway.finishGrade' | t: { grade: gradeLabel } }}</p>
 }
-<!-- Enter and space must press the button, not reach the scene, which talks with them. -->
-<button
-  type="button"
-  class="pixel-button finish-detail"
-  (keydown)="$event.stopPropagation()"
-  (click)="detail.emit()"
->
-  {{ 'arcadeWalkway.seeDetail' | t }}
-</button>
+<div class="finish-actions">
+  <!-- Enter and space must press the button, not reach the scene, which talks with them. -->
+  <button
+    type="button"
+    class="pixel-button finish-detail"
+    (keydown)="$event.stopPropagation()"
+    (click)="detail.emit()"
+  >
+    {{ 'arcadeWalkway.seeDetail' | t }}
+  </button>
+  @if (canGoBack()) {
+    <generic-button
+      class="finish-back"
+      variant="secondary"
+      size="sm"
+      (keydown)="$event.stopPropagation()"
+      (click)="back.emit()"
+    >
+      {{ 'theoretical.attempt.header.backToRoadmap' | t }}
+    </generic-button>
+  }
+</div>
