@@ -16,7 +16,13 @@ import { SaveFeedbackService } from '../../data-access/feedback/save-feedback.se
 import { NodeDraftStorage } from '../../data-access/node-draft/node-draft.storage';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
-import type { Activity, NodeType, Section } from '../../data-access/roadmap/roadmap.models';
+import type {
+  Activity,
+  EditableActivity,
+  NodeType,
+  Section,
+} from '../../data-access/roadmap/roadmap.models';
+import { isEditableActivity } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { EntityEditorDialogComponent } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
 import { NODE_TYPE_LABEL } from '../../ui/labels';
@@ -84,15 +90,23 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     return { fixture: mount(section.name), section };
   }
 
-  function firstNodeWhere(match: (activity: Activity) => boolean): {
+  function firstNodeWhere(match: (activity: EditableActivity) => boolean): {
     fixture: Fixture;
     section: Section;
-    node: Activity;
+    node: EditableActivity;
   } {
-    const { fixture, section } = unitWhere(s => s.activities.some(match));
-    const node = section.activities.find(match);
+    const { fixture, section } = unitWhere(s =>
+      s.activities.some(activity => isEditableActivity(activity) && match(activity)),
+    );
+    const node = section.activities.filter(isEditableActivity).find(match);
     if (!node) throw new Error('the seed has no node to test against');
     return { fixture, section, node };
+  }
+
+  /** A node row of the list, for a node the store returned (it only ever lists editable nodes). */
+  function nodeRow(node: Activity): { kind: 'node'; node: EditableActivity } {
+    if (!isEditableActivity(node)) throw new Error('the node is not editable');
+    return { kind: 'node', node };
   }
 
   function text(fixture: Fixture): string {
@@ -136,7 +150,9 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       const { fixture, section } = unitWhere(s => s.activities.length > 1);
 
       expect(typeTexts(fixture)).toEqual(
-        section.activities.map(node => spanishI18n().t(NODE_TYPE_LABEL[node.type])),
+        section.activities
+          .filter(isEditableActivity)
+          .map(node => spanishI18n().t(NODE_TYPE_LABEL[node.type])),
       );
     });
 
@@ -220,7 +236,24 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     const node = store().sectionById(section.id)?.activities.at(-1);
     expect(node?.name).toBe('Parcial');
     expect(node?.type).toBe('boss');
-    expect(component.detailsOf({ kind: 'node', node: node! })).toContain('Examen final');
+    expect(component.detailsOf(nodeRow(node!))).toContain('Examen final');
+    expect(component.editing()).toBeNull();
+  });
+
+  it('never opens the editor on a unit boundary (HU-64)', () => {
+    const { fixture, section } = unitWhere(() => true);
+    const component = fixture.componentInstance;
+
+    component.editNode(section.id, {
+      id: 'start-1',
+      name: 'Bienvenidos',
+      boundary: 'start',
+      isMandatory: true,
+      allowedRetries: 0,
+      positionX: 0,
+      positionY: 0,
+    });
+
     expect(component.editing()).toBeNull();
   });
 
@@ -362,7 +395,8 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(saved?.name).toBe('Nuevo nombre');
     expect(saved?.description).toBe('Otra');
     expect(saved?.isMandatory).toBe(node.isMandatory);
-    expect(saved?.allowedRetries).toBe(node.allowedRetries);
+    // Reading nodes have no challenge attempts override.
+    expect(saved?.allowedRetries).toBeUndefined();
   });
 
   it('changes mandatory reading of a content node from the dialog (HU-11, T-11.4)', () => {
@@ -382,6 +416,29 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       .sectionById(section.id)
       ?.activities.find(a => a.id === node.id);
     expect(saved?.isMandatory).toBe(!node.isMandatory);
+  });
+
+  it('lists an optional node in the same list as the mandatory ones', () => {
+    const section = store().sections()[0];
+    const fixture = mount(section.name);
+    const component = fixture.componentInstance;
+    const before = component.rows().filter(row => row.kind === 'node').length;
+
+    expect(component.addContent()).toBe(true);
+    component.onSave({
+      title: 'Lectura opcional',
+      description: '',
+      nodeType: 'theory',
+      isMandatory: false,
+    });
+
+    const rows = component.rows();
+    const saved = store().sectionById(section.id)?.activities.at(-1);
+    expect(saved?.isMandatory).toBe(false);
+    expect(rows.filter(row => row.kind === 'node')).toHaveLength(before + 1);
+    expect(rows.some(row => row.kind === 'node' && row.node.id === saved?.id)).toBe(true);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Lectura opcional');
   });
 
   it('has no visible move buttons: «Subir» and «Bajar» live in the node actions menu', () => {
@@ -633,7 +690,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       fixture.componentInstance.prerequisiteCountFor(connection.nodeDestinationId),
     ).toBeGreaterThan(0);
     expect(destNode).toBeDefined();
-    expect(fixture.componentInstance.detailsOf({ kind: 'node', node: destNode! })).toContain(
+    expect(fixture.componentInstance.detailsOf(nodeRow(destNode!))).toContain(
       `Requiere: ${origin?.name}`,
     );
     expect((fixture.nativeElement as HTMLElement).querySelector('.node-details')).toBeNull();
@@ -735,9 +792,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
         .filter(c => c.nodeDestinationId === created?.id)
         .map(c => c.nodeOriginId),
     ).toEqual([previous?.id]);
-    expect(component.detailsOf({ kind: 'node', node: created! })).toContain(
-      `Requiere: ${previous?.name}`,
-    );
+    expect(component.detailsOf(nodeRow(created!))).toContain(`Requiere: ${previous?.name}`);
   });
 
   it('saves lives policy and availability from the dialog, persisting a reload (T-41.3)', () => {
@@ -782,6 +837,44 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(availability).not.toHaveBeenCalled();
   });
 
+  it('saves whether the node uses the AI on its own endpoint, persisting a reload', () => {
+    const { fixture, section, node } = firstNodeWhere(a => a.type === 'practical-challenge');
+    const component = fixture.componentInstance;
+
+    component.editNode(section.id, node);
+    component.onSave({
+      title: node.name,
+      description: node.description ?? '',
+      nodeType: node.type,
+      usesAi: true,
+    });
+
+    expect(component.editing()).toBeNull();
+    store().open(COURSE_SEED_ID);
+    const reloaded = store()
+      .sectionById(section.id)
+      ?.activities.find(a => a.id === node.id);
+    expect(reloaded?.usesAi).toBe(true);
+  });
+
+  it('closes the editor when the backend has no AI endpoint yet (404)', () => {
+    const { fixture, section, node } = firstNodeWhere(a => a.type === 'practical-challenge');
+    const component = fixture.componentInstance;
+    const port = TestBed.inject(RoadmapDataPort);
+    vi.spyOn(port, 'updateAiUsage').mockReturnValue(throwError(() => ({ status: 404 })));
+
+    component.editNode(section.id, node);
+    component.onSave({
+      title: node.name,
+      description: node.description ?? '',
+      nodeType: node.type,
+      usesAi: true,
+    });
+
+    // The node is already stored: only the AI flag waits for the backend.
+    expect(component.editing()).toBeNull();
+  });
+
   describe('node whose challenge the Motor archived (HU-01 CA8, T-32.2)', () => {
     /** Marks a challenge node of the seed the way the backend does on CHALLENGE_ARCHIVED. */
     function archiveFirstChallengeNode(): { fixture: Fixture; section: Section; node: Activity } {
@@ -813,7 +906,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       const { fixture, node } = archiveFirstChallengeNode();
 
       expect(text(fixture)).toContain('Desafío dado de baja');
-      expect(fixture.componentInstance.detailsOf({ kind: 'node', node })).toContain(
+      expect(fixture.componentInstance.detailsOf(nodeRow(node))).toContain(
         'Desafío dado de baja: elegí otro',
       );
       const root = fixture.nativeElement as HTMLElement;
@@ -1038,7 +1131,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
         .sectionById(section.id)
         ?.activities.find(a => a.id === node.id);
       expect(saved?.contentId).toBe(material.contentId);
-      expect(fixture.componentInstance.detailsOf({ kind: 'node', node: saved! })).toContain(
+      expect(fixture.componentInstance.detailsOf(nodeRow(saved!))).toContain(
         `Material: ${material.title}`,
       );
     });
@@ -1056,7 +1149,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       const updated = store()
         .sectionById(section.id)
         ?.activities.find(a => a.id === node.id);
-      expect(fixture.componentInstance.detailsOf({ kind: 'node', node: updated! })).toContain(
+      expect(fixture.componentInstance.detailsOf(nodeRow(updated!))).toContain(
         'Material: no disponible en Materias',
       );
     });
@@ -1258,7 +1351,10 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     ];
 
     for (const type of types) {
-      const icon = fixture.componentInstance.iconOf({ kind: 'node', node: { type } as Activity });
+      const icon = fixture.componentInstance.iconOf({
+        kind: 'node',
+        node: { type } as EditableActivity,
+      });
       // GenericIcon hides decorative names (trophy, medal…) in the sober appearance.
       expect(DECORATIVE_ICON_NAMES.has(icon)).toBe(false);
     }
@@ -1293,7 +1389,6 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(navigate.mock.calls[0]?.[0]).toEqual(['/challenges', 'new']);
     const queryParams = navigate.mock.calls[0]?.[1]?.queryParams;
     expect(queryParams).toMatchObject({
-      title: 'Parcial',
       description: 'Primer parcial',
       difficulty: 'MEDIUM',
       origin: 'course',
@@ -1301,6 +1396,8 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       nodeUnitId: section.id,
       returnUrl: router.url,
     });
+    // The challenge title starts empty: the node name is not inherited (it is asked when saving).
+    expect(queryParams).not.toHaveProperty('title');
     expect(queryParams).not.toHaveProperty('type');
   });
 
