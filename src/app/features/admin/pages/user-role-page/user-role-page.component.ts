@@ -106,9 +106,8 @@ export class UserRolePageComponent {
           this.errorMessage.set('No se puede quitar el rol ADMIN al último administrador.');
         } else if (error instanceof ApiError && error.slug === 'invalid-transition') {
           this.errorMessage.set('Ese cambio de rol no está permitido.');
-        } else if (error instanceof ApiError) {
-          this.errorMessage.set(error.message);
         } else {
+          // The backend message may carry technical identifiers: never render it.
           this.errorMessage.set('No pudimos cambiar el rol. Probá de nuevo.');
         }
       },

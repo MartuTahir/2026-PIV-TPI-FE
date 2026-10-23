@@ -146,9 +146,8 @@ export class UserDeleteDialogComponent {
             this.errorMessage.set('El código de verificación es incorrecto o venció.');
           } else if (error instanceof ApiError && error.slug === 'last-admin') {
             this.errorMessage.set('No se puede eliminar al último administrador.');
-          } else if (error instanceof ApiError) {
-            this.errorMessage.set(error.message);
           } else {
+            // The backend message may carry technical identifiers: never render it.
             this.errorMessage.set('No pudimos eliminar el usuario. Probá de nuevo.');
           }
         },

@@ -571,7 +571,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
     show('Habilitados');
     http.expectNone(request => request.url === API.whitelist);
     expect(compiled.textContent).toContain('No pudimos cargar la lista blanca.');
-    expect(compiled.textContent).toContain(outOfRangeProblem.detail);
+    expect(compiled.textContent).not.toContain(outOfRangeProblem.detail);
     expect(information).toEqual([]);
     expect(compiled.querySelector('generic-pagination')).toBeNull();
   });
@@ -597,13 +597,13 @@ describe('WhitelistAdminPageComponent pagination', () => {
     fixture.detectChanges();
     http.expectNone(request => request.url === API.whitelist);
     expect(compiled.textContent).toContain('No pudimos cargar la lista blanca.');
-    expect(compiled.textContent).toContain(outOfRangeProblem.detail);
+    expect(compiled.textContent).not.toContain(outOfRangeProblem.detail);
     expect(information.length).toBe(1);
     click('Reintentar');
     loadPage(0);
   });
 
-  it('does not retry non-validation errors on a non-zero page and shows their problem detail', () => {
+  it('does not retry non-validation errors on a non-zero page and hides their problem detail', () => {
     loadPage(0);
     show('Habilitados');
     goNext();
@@ -614,9 +614,27 @@ describe('WhitelistAdminPageComponent pagination', () => {
     fixture.detectChanges();
     http.expectNone(request => request.url === API.whitelist);
     expect(compiled.textContent).toContain('No pudimos cargar la lista blanca.');
-    expect(compiled.textContent).toContain(outOfRangeProblem.detail);
+    expect(compiled.textContent).not.toContain(outOfRangeProblem.detail);
     expect(information).toEqual([]);
     expect(compiled.querySelector('generic-pagination')).toBeNull();
+  });
+
+  it('never renders a backend detail that carries a technical identifier', () => {
+    const detail = 'User 3fa85f64-5717-4562-b3fc-2c963f66afa6 not found';
+    expectPage(0).flush(
+      {
+        ...outOfRangeProblem,
+        type: 'https://tpi.utn.edu.ar/errors/not-found',
+        status: 404,
+        detail,
+      },
+      { status: 404, statusText: 'Not Found' },
+    );
+    fixture.detectChanges();
+    show('Habilitados');
+    expect(compiled.textContent).not.toContain('3fa85f64-5717-4562-b3fc-2c963f66afa6');
+    expect(compiled.textContent).toContain('No pudimos cargar la lista blanca.');
+    expect(compiled.textContent).toContain('Reintentá cargar la lista.');
   });
 
   it('cancels an older navigation request when an enabled email reloads page zero', () => {

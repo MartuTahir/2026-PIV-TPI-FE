@@ -187,4 +187,17 @@ describe('UserRolePageComponent', () => {
     expect(successes).toEqual([]);
     expect(navigateByUrl).not.toHaveBeenCalled();
   });
+
+  it('never renders the raw backend message of an unexpected error', () => {
+    const detail = 'User 3fa85f64-5717-4562-b3fc-2c963f66afa6 not found';
+    changeRoleResult = throwError(
+      () => new ApiError({ ...LAST_ADMIN_PROBLEM, status: 404, title: 'Not Found', detail }, null),
+    );
+    select('STUDENT');
+
+    submit();
+
+    expect(compiled.textContent).not.toContain('3fa85f64-5717-4562-b3fc-2c963f66afa6');
+    expect(compiled.textContent).toContain('No pudimos cambiar el rol. Probá de nuevo.');
+  });
 });

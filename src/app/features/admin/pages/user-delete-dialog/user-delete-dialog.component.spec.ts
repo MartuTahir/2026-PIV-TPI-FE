@@ -1,8 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Observable, of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { AdminUsersService } from '../../data-access/admin-users.service';
 import { UserDeleteDialogComponent } from './user-delete-dialog.component';
@@ -13,7 +14,7 @@ const PASSWORD = 1;
 
 describe('UserDeleteDialogComponent', () => {
   let fixture: ComponentFixture<UserDeleteDialogComponent>;
-  const deleteUser = vi.fn(() => of(undefined));
+  const deleteUser = vi.fn((): Observable<unknown> => of(undefined));
   const login = vi.fn((): Observable<unknown> => of({ challengeId: 'c-1', message: 'sent' }));
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
@@ -107,5 +108,36 @@ describe('UserDeleteDialogComponent', () => {
       usernameConfirmation: 'roman@frc.utn.edu.ar',
     });
     expect(deleted).toHaveBeenCalled();
+  });
+
+  it('never renders the raw backend message of an unexpected delete error', () => {
+    deleteUser.mockReturnValueOnce(
+      throwError(
+        () =>
+          new ApiError(
+            {
+              type: 'about:blank',
+              title: 'Not Found',
+              status: 404,
+              detail: 'User 3fa85f64-5717-4562-b3fc-2c963f66afa6 not found',
+              instance: '/api/users/u-1',
+              requestId: 'test-request',
+            },
+            null,
+          ),
+      ),
+    );
+    type(PASSWORD, 'secret');
+    type(EMAIL, 'roman@frc.utn.edu.ar');
+    footerButton('Enviar código').click();
+    fixture.detectChanges();
+    (fixture.componentInstance as unknown as { code: { set(v: string): void } }).code.set('123456');
+    fixture.detectChanges();
+
+    footerButton('Eliminar definitivamente').click();
+    fixture.detectChanges();
+
+    expect(host().textContent).not.toContain('3fa85f64-5717-4562-b3fc-2c963f66afa6');
+    expect(host().textContent).toContain('No pudimos eliminar el usuario. Probá de nuevo.');
   });
 });

@@ -40,9 +40,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /** Supports the application's wrapped errors and direct HttpClient problem responses. */
-function whitelistProblem(
-  error: unknown,
-): (Pick<ProblemDetails, 'type'> & { detail?: string }) | null {
+function whitelistProblem(error: unknown): Pick<ProblemDetails, 'type'> | null {
   const value: unknown =
     error instanceof ApiError
       ? error.problem
@@ -57,10 +55,7 @@ function whitelistProblem(
   ) {
     return null;
   }
-  return {
-    type: value.type,
-    detail: 'detail' in value && typeof value.detail === 'string' ? value.detail : undefined,
-  };
+  return { type: value.type };
 }
 
 /** The back answers a repeated email with the `duplicate-email` problem type. */
@@ -358,9 +353,9 @@ export class WhitelistAdminPageComponent {
             this.toast.info('La lista cambió. Volvimos a la primera página.');
             return this.adminService
               .listWhitelist(0, this.pageSize)
-              .pipe(catchError((fallbackError: unknown) => this.entriesFailure(fallbackError)));
+              .pipe(catchError(() => this.entriesFailure()));
           }
-          return this.entriesFailure(error);
+          return this.entriesFailure();
         }),
         takeUntilDestroyed(this.destroyRef),
       )
@@ -376,8 +371,8 @@ export class WhitelistAdminPageComponent {
       });
   }
 
-  private entriesFailure(error: unknown): Observable<null> {
-    this.entriesError.set(whitelistProblem(error)?.detail ?? 'Reintentá cargar la lista.');
+  private entriesFailure(): Observable<null> {
+    this.entriesError.set('Reintentá cargar la lista.');
     return of(null);
   }
 
