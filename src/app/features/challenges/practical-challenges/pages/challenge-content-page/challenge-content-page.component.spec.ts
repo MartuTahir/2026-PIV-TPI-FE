@@ -1156,17 +1156,16 @@ describe('ChallengeContentPageComponent', () => {
     ]);
   });
 
-  it('only lists the creatable workspace types in the type selector', () => {
+  it('lists the creatable workspace types, refactoring included, in the type selector', () => {
     fixture.detectChanges();
 
     const options = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLOptionElement>('#type option'),
     );
-    const refactoring = options.find(option => option.value === 'REFACTORING');
-    expect(refactoring).toBeUndefined();
     expect(options.map(option => option.value)).toEqual([
       'ALGORITHMS_WITH_AUTOMATIC_TESTS',
       'BUG_FIXING',
+      'REFACTORING',
     ]);
   });
 
@@ -1187,14 +1186,14 @@ describe('ChallengeContentPageComponent', () => {
     ).toBe(true);
   });
 
-  it('only offers bug fixing for Java and falls back to algorithms when the language changes', () => {
+  it('only offers bug fixing and refactoring for Java and falls back to algorithms when the language changes', () => {
     const component = fixture.componentInstance;
     fixture.detectChanges();
     const typeValues = (): string[] =>
       Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLOptionElement>('#type option'),
       ).map(option => option.value);
-    component.courseForm.controls.type.setValue(ChallengeType.BugFixing);
+    component.courseForm.controls.type.setValue(ChallengeType.Refactoring);
 
     component.courseForm.controls.language.setValue('JAVASCRIPT');
     fixture.detectChanges();
@@ -1207,7 +1206,7 @@ describe('ChallengeContentPageComponent', () => {
     component.courseForm.controls.language.setValue('JAVA');
     fixture.detectChanges();
 
-    expect(typeValues()).toEqual(['ALGORITHMS_WITH_AUTOMATIC_TESTS', 'BUG_FIXING']);
+    expect(typeValues()).toEqual(['ALGORITHMS_WITH_AUTOMATIC_TESTS', 'BUG_FIXING', 'REFACTORING']);
   });
 
   describe('content status read', () => {

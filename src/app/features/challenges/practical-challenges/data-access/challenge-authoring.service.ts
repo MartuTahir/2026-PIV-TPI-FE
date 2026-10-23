@@ -14,6 +14,8 @@ import {
   ChallengeProvisioningStatusResponse,
   PracticalChallengeResponse,
   PracticalChallengeUpdateRequest,
+  RefactoringBaseline,
+  RefactoringPreview,
   TemplateBaselineRead,
   TemplateSource,
   TemplateRefExpectation,
@@ -72,6 +74,12 @@ export const bugFixBaselineEndpoint = (challengeId: string): string =>
 
 export const bugFixPreviewEndpoint = (challengeId: string, previewId: string): string =>
   `${bugFixBaselineEndpoint(challengeId)}/previews/${previewId}`;
+
+export const refactoringBaselineEndpoint = (challengeId: string): string =>
+  `${challengeEndpoint(challengeId)}/refactoring-baseline`;
+
+export const refactoringPreviewEndpoint = (challengeId: string, previewId: string): string =>
+  `${refactoringBaselineEndpoint(challengeId)}/previews/${previewId}`;
 
 /**
  * Endpoint that reports the repository provisioning state of a challenge.
@@ -136,6 +144,7 @@ export class ChallengeAuthoringService {
    * old files, and a save with the new sha over the old content would overwrite another writer.
    */
   private baselineRefs: readonly TemplateRefExpectation[] | undefined;
+  private readonly refactoringPreviewId = signal<string | undefined>(undefined);
 
   /**
    * Provisioning state announced by the create response (`POST /challenges`),
@@ -232,6 +241,33 @@ export class ChallengeAuthoringService {
   });
 
   /**
+   * Last run of the hidden regression suite against the starter of the selected refactoring
+   * challenge. Only a refactoring challenge has one; a `404` means it was never run.
+   */
+  readonly refactoringBaseline = this.httpService.resource<RefactoringBaseline>(() => {
+    const id = this.challengeId();
+    const isRefactoring =
+      this.challenge.hasValue() && this.challenge.value()?.type === ChallengeType.Refactoring;
+    return id && isRefactoring
+      ? {
+          url: refactoringBaselineEndpoint(id),
+          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        }
+      : undefined;
+  });
+
+  readonly refactoringPreview = this.httpService.resource<RefactoringPreview>(() => {
+    const id = this.challengeId();
+    const previewId = this.refactoringPreviewId();
+    return id && previewId
+      ? {
+          url: refactoringPreviewEndpoint(id, previewId),
+          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        }
+      : undefined;
+  });
+
+  /**
    * Selects the challenge to author. Repeated selections of the same identifier
    * are safe: they resolve to the same single context. Selecting another challenge forgets the
    * draft preview of the previous one, which belongs to that challenge only.
@@ -241,6 +277,7 @@ export class ChallengeAuthoringService {
     if (untracked(this.challengeId) !== challengeId) {
       this.bugFixPreviewId.set(undefined);
       this.baselineRefs = undefined;
+      this.refactoringPreviewId.set(undefined);
     }
     this.challengeId.set(challengeId);
   }
@@ -254,6 +291,8 @@ export class ChallengeAuthoringService {
     this.contentStatus.reload();
     this.bugFixBaseline.reload();
     this.bugFixPreview.reload();
+    this.refactoringBaseline.reload();
+    this.refactoringPreview.reload();
   }
 
   /**
@@ -282,6 +321,46 @@ export class ChallengeAuthoringService {
       tap(preview => {
         this.bugFixPreviewId.set(preview.previewId);
         this.bugFixPreview.reload();
+      }),
+    );
+  }
+
+  /**
+   * Runs the hidden regression suite against the starter of the selected refactoring challenge
+   * again, whatever the state of the last run. Saving the template already requests one by itself;
+   * this is the way out of a run that failed or stayed pending.
+   * @returns the new run, still pending
+   */
+  retryStoredRefactoringBaseline(): Observable<RefactoringBaseline> {
+    const id = this.challengeId();
+    if (!id) return throwError(() => new Error('No challenge selected: call select() first'));
+    return this.writeJson<RefactoringBaseline>(
+      'POST',
+      `${refactoringBaselineEndpoint(id)}/runs`,
+      {},
+    ).pipe(tap(() => this.refactoringBaseline.reload()));
+  }
+
+  /**
+   * Runs the hidden regression suite against the unsaved refactoring draft and computes its
+   * metrics, without changing the stored baseline or the attempt gate.
+   * @param files non-test editor files
+   * @returns the new preview, still pending
+   */
+  rerunRefactoringBaseline(files: readonly WorkspaceFileDto[]): Observable<RefactoringPreview> {
+    const id = this.challengeId();
+    if (!id) {
+      return throwError(() => new Error('No challenge selected: call select() first'));
+    }
+    this.refactoringPreviewId.set(undefined);
+    return this.writeJson<RefactoringPreview>(
+      'POST',
+      `${refactoringBaselineEndpoint(id)}/previews`,
+      { files },
+    ).pipe(
+      tap(preview => {
+        this.refactoringPreviewId.set(preview.previewId);
+        this.refactoringPreview.reload();
       }),
     );
   }

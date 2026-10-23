@@ -150,7 +150,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       .languages()
       .map(language => ({ value: language.code, label: language.name })),
   );
-  /** Bug fixing is only offered for Java: its baseline run is validated for Java tests only. */
+  /** Bug fixing and refactoring are only offered for Java: their baseline runs are Java-only. */
   readonly practicalTypeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return creatableTypesFor(this.programmingLanguage()).map(type => ({
@@ -164,6 +164,9 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     const type = this.practicalType();
     if (type === String(PracticalChallengeType.BugFixing)) {
       return this.i18n.t('challengeForm.practical.bugFixingHint');
+    }
+    if (type === String(PracticalChallengeType.Refactoring)) {
+      return this.i18n.t('challengeForm.practical.refactoringHint');
     }
     return type === String(PracticalChallengeType.SqlQuery)
       ? this.i18n.t('challengeForm.practical.sqlHint')

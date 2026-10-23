@@ -367,10 +367,11 @@ describe('ChallengeCreatePageComponent', () => {
     expect(component.practicalTypeOptions().map(option => option.value)).toEqual([
       PracticalChallengeType.AlgorithmsWithAutomaticTests,
       PracticalChallengeType.BugFixing,
+      PracticalChallengeType.Refactoring,
     ]);
     expect(component.practicalTypeHint()).toBe('');
 
-    fillRequired('Programming');
+    fillRequired();
     component.practicalType.set(PracticalChallengeType.BugFixing);
     fixture.detectChanges();
     expect(component.practicalTypeHint()).toContain('El código inicial tiene que traer el bug');
@@ -385,6 +386,22 @@ describe('ChallengeCreatePageComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/challenges', 'practical', 'edit', 'challenge-123'], {
       queryParams: { courseCohortId: DESTINATION_COHORT_ID },
     });
+  });
+
+  it('offers the refactoring type for Java, explains it and prepares the challenge with it', () => {
+    fillRequired();
+    component.practicalType.set(PracticalChallengeType.Refactoring);
+    fixture.detectChanges();
+    expect(component.practicalTypeHint()).toContain('mejorar la mantenibilidad');
+
+    component.onSubmit();
+
+    expect(ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-123',
+      'course-base-1',
+      PracticalChallengeType.Refactoring,
+      DESTINATION_COHORT_ID,
+    );
   });
 
   it('only reveals practical settings for new practical challenges', () => {

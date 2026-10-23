@@ -1580,8 +1580,8 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       this.courseForm.controls.language.setValue(language);
     });
 
-    // A language that no longer offers the chosen type (bug fixing outside Java) falls back to
-    // algorithms, so the hand-off never submits a combination the selector does not show.
+    // A language that no longer offers the chosen type (bug fixing or refactoring outside Java)
+    // falls back to algorithms, so the hand-off never submits a combination the selector hides.
     effect(() => {
       const offered = this.typeOptions();
       const type = this.courseForm.controls.type;
@@ -1603,8 +1603,10 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       }
       const typeFromRoute = this.type();
       if (isChallengeType(typeFromRoute)) {
+        const javaOnly =
+          typeFromRoute === ChallengeType.BugFixing || typeFromRoute === ChallengeType.Refactoring;
         this.typeChosen.set(
-          typeFromRoute === ChallengeType.BugFixing && !this.typeOptions().includes(typeFromRoute)
+          javaOnly && !this.typeOptions().includes(typeFromRoute)
             ? ChallengeType.AlgorithmsWithAutomaticTests
             : typeFromRoute,
         );
