@@ -200,7 +200,8 @@
       "previous": "Página anterior",
       "next": "Página siguiente",
       "page": "Página"
-    }
+    },
+    "unknownCourse": "Curso no disponible"
   },
   "practicalReview": {
     "tabs": {

@@ -54,7 +54,14 @@ describe('MyAttemptsPageComponent', () => {
     error,
     reload,
   };
-  const cohorts = { value: signal(undefined), hasValue: (): boolean => false };
+  interface CohortsPage {
+    content: { id: string; courseBaseName: string; settings?: null }[];
+  }
+  const cohortsValue = signal<CohortsPage | undefined>(undefined);
+  const cohorts = {
+    value: cohortsValue,
+    hasValue: (): boolean => cohortsValue() !== undefined,
+  };
   const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
   const params = new BehaviorSubject(convertToParamMap({}));
@@ -66,6 +73,7 @@ describe('MyAttemptsPageComponent', () => {
     storage.setItem.mockClear();
     vi.stubGlobal('localStorage', storage);
     value.set(data);
+    cohortsValue.set(undefined);
     loading.set(false);
     error.set(undefined);
     reload.mockClear();
@@ -195,5 +203,57 @@ describe('MyAttemptsPageComponent', () => {
     expect(trigger).not.toBeNull();
     expect(trigger?.getAttribute('aria-label')).toBe('core.helpHint.trigger');
     expect(trigger?.closest('h1, h2, h3, h4, generic-title')).toBeNull();
+  });
+
+  describe('course of each attempt (UUID-006)', () => {
+    const text = (): string => root().textContent ?? '';
+    const course = (row = 0): unknown => fixture.componentInstance.rows()[row]?.['course'];
+
+    it('never shows the raw course id while the cohorts are unknown', () => {
+      expect(course()).toBe('myAttempts.unknownCourse');
+      expect(text()).not.toContain('course1');
+    });
+
+    it('never shows the raw course id in the cards either', () => {
+      fixture.componentInstance.setMode('cards');
+      fixture.detectChanges();
+      expect(text()).toContain('myAttempts.unknownCourse');
+      expect(text()).not.toContain('course1');
+    });
+
+    it('shows the course name when the student belongs to it', () => {
+      cohortsValue.set({ content: [{ id: 'course1', courseBaseName: 'Programación IV' }] });
+      fixture.detectChanges();
+      expect(course()).toBe('Programación IV');
+      expect(text()).toContain('Programación IV');
+      expect(text()).not.toContain('myAttempts.unknownCourse');
+    });
+
+    it('labels a course the student no longer belongs to instead of showing its id', () => {
+      cohortsValue.set({ content: [{ id: 'other-course', courseBaseName: 'Otra materia' }] });
+      fixture.detectChanges();
+      expect(course()).toBe('myAttempts.unknownCourse');
+      expect(text()).not.toContain('course1');
+      expect(text()).not.toContain('Otra materia');
+    });
+
+    it('labels each attempt on its own when only some courses are known', () => {
+      value.set({
+        ...data,
+        data: [
+          data.data[0],
+          {
+            ...data.data[0],
+            courseId: 'course2',
+            detail: { ...data.data[0].detail, attemptId: 'a2' },
+          },
+        ],
+      });
+      cohortsValue.set({ content: [{ id: 'course1', courseBaseName: 'Programación IV' }] });
+      fixture.detectChanges();
+      expect(course(0)).toBe('Programación IV');
+      expect(course(1)).toBe('myAttempts.unknownCourse');
+      expect(text()).not.toContain('course2');
+    });
   });
 });
