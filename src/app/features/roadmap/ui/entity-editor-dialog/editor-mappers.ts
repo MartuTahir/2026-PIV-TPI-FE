@@ -40,8 +40,54 @@ export function toRoadmapBiome(biome: EditorBiome): RoadmapBiome {
 }
 
 /** Challenge-type nodes (theoretical/practical): the backend requires a challengeId. */
-function isChallengeType(type: NodeType): boolean {
+export function isChallengeType(type: NodeType): boolean {
   return type === 'theoretical-challenge' || type === 'practical-challenge';
+}
+
+/** Field value of a date and time (`'yyyy-mm-ddTHH:mm'`, local time) as an ISO-8601 instant. */
+export function localDateTimeToIso(value: string): string | undefined {
+  if (!value.trim()) return undefined;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString();
+}
+
+/** ISO-8601 instant as the value of a date and time field (`'yyyy-mm-ddTHH:mm'`, local time). */
+export function isoToLocalDateTime(value: string | undefined): string {
+  if (!value) return '';
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return '';
+  const pad = (part: number): string => String(part).padStart(2, '0');
+  return (
+    `${parsed.getFullYear()}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}` +
+    `T${pad(parsed.getHours())}:${pad(parsed.getMinutes())}`
+  );
+}
+
+/**
+ * Whether the availability window closes before it opens, as the backend refuses it. Both ends
+ * are ISO-8601 instants; a missing end means no bound, so it never conflicts.
+ */
+export function windowClosesBeforeItOpens(
+  availableFrom: string | undefined,
+  availableUntil: string | undefined,
+): boolean {
+  if (!availableFrom || !availableUntil) return false;
+  const from = new Date(availableFrom).getTime();
+  const until = new Date(availableUntil).getTime();
+  if (Number.isNaN(from) || Number.isNaN(until)) return false;
+  return until <= from;
+}
+
+/** Attempts or time limit typed in a field: blank means the node sets none. */
+export function countOf(value: string): number | undefined {
+  const trimmed = value.trim();
+  return /^\d+$/.test(trimmed) ? Number(trimmed) : undefined;
+}
+
+/** Whether a count field holds something the backend rejects (not a whole number of 0 or more). */
+export function countIsInvalid(value: string): boolean {
+  const trimmed = value.trim();
+  return trimmed !== '' && !/^\d+$/.test(trimmed);
 }
 
 /** Trims a dialog field and normalizes a blank input to `undefined`. */
@@ -54,6 +100,38 @@ function trimmedOrUndefined(value: string | undefined): string | undefined {
 /** Types whose "mandatory" the dialog edits: a reading (HU-11) and a challenge. */
 function hasMandatoryChoice(type: NodeType): boolean {
   return type === 'theory' || isChallengeType(type);
+}
+
+/**
+ * Availability window of the node, as the dialog holds it. Absent means no bound: the POST omits
+ * it and the full PUT clears it, which is what emptying the fields means.
+ */
+function windowOf(r: EditorResult): Pick<NewActivity, 'availableFrom' | 'availableUntil'> {
+  const window: Pick<NewActivity, 'availableFrom' | 'availableUntil'> = {};
+  const from = r.availableFrom?.trim();
+  if (from) window.availableFrom = from;
+  const until = r.availableUntil?.trim();
+  if (until) window.availableUntil = until;
+  return window;
+}
+
+/**
+ * Attempts override and time limit: only a challenge node carries them. Absent leaves the Motor
+ * deciding the attempts (P-23) and the challenge without a time limit, so neither is defaulted.
+ */
+function limitsOf(
+  type: NodeType,
+  r: EditorResult,
+): Pick<NewActivity, 'allowedRetries' | 'timeLimitMinutes'> {
+  const limits: Pick<NewActivity, 'allowedRetries' | 'timeLimitMinutes'> = {};
+  if (!isChallengeType(type)) return limits;
+  if (typeof r.allowedRetries === 'number' && r.allowedRetries >= 0) {
+    limits.allowedRetries = Math.floor(r.allowedRetries);
+  }
+  if (typeof r.timeLimitMinutes === 'number' && r.timeLimitMinutes >= 0) {
+    limits.timeLimitMinutes = Math.floor(r.timeLimitMinutes);
+  }
+  return limits;
 }
 
 /**
@@ -76,13 +154,16 @@ export function newNodeFromEditor(r: EditorResult): NewActivity {
     available: r.available ?? true,
     iconKey: isChallengeType(nodeType) ? r.iconKey : undefined,
     contentId: nodeType === 'theory' ? r.contentId : undefined,
+    ...windowOf(r),
+    ...limitsOf(nodeType, r),
   };
 }
 
 /**
- * Edited node: the dialog changes name, type, description, link, mandatory and, for a challenge,
- * its difficulty; the rest is kept. Only an {@link EditableActivity} can be edited — a start/end
- * boundary (HU-64) is owned by the system and the dialog never opens on one.
+ * Edited node: the dialog changes name, type, description, link, mandatory, the availability
+ * window and, for a challenge, its attempts, time limit and difficulty; the rest is kept.
+ * Only an {@link EditableActivity} can be edited — a start/end boundary (HU-64) is owned by the
+ * system and the dialog never opens on one.
  */
 export function editedNodeFromEditor(r: EditorResult, current: EditableActivity): NewActivity {
   const nodeType = r.nodeType ?? current.type;
@@ -98,7 +179,6 @@ export function editedNodeFromEditor(r: EditorResult, current: EditableActivity)
     isMandatory: hasMandatoryChoice(nodeType)
       ? (r.isMandatory ?? current.isMandatory)
       : current.isMandatory,
-    allowedRetries: current.allowedRetries,
     description: r.description,
     difficulty: isChallengeType(nodeType)
       ? (r.difficulty ?? current.difficulty)
@@ -113,5 +193,7 @@ export function editedNodeFromEditor(r: EditorResult, current: EditableActivity)
     iconKey,
     // Only reading nodes link a Courses material (HU-04); absent keeps the current one.
     contentId: nodeType === 'theory' ? r.contentId : undefined,
+    ...windowOf(r),
+    ...limitsOf(nodeType, r),
   };
 }

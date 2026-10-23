@@ -15228,8 +15228,27 @@
       "challengeSelection": "Selección de desafío",
       "challengeParams": "Dificultad y XP",
       "appearanceLives": "Apariencia y vidas",
+      "challengeDifficulty": "Dificultad del desafío",
+      "availability": "Ventana de disponibilidad",
+      "availabilityState": "Estado del nodo",
       "rules": "Reglas de desbloqueo"
     },
+    "tabs": {
+      "identity": "Identidad",
+      "availability": "Disponibilidad",
+      "rules": "Reglas",
+      "appearance": "Apariencia"
+    },
+    "availableFrom": "Disponible desde",
+    "availableUntil": "Disponible hasta",
+    "date": "Fecha",
+    "windowHint": "Vacío = sin límite. Fuera de la ventana el alumno ve el nodo, pero no puede empezarlo.",
+    "windowOrder": "«Desde» tiene que ser anterior a «hasta».",
+    "allowedRetries": "Reintentos permitidos",
+    "allowedRetriesHint": "Vacío = lo decide el Motor. 0 = sin reintentos.",
+    "timeLimit": "Tiempo límite (minutos)",
+    "timeLimitHint": "Vacío = sin límite de tiempo.",
+    "countInvalid": "Poné un número entero de 0 o más.",
     "difficulties": {
       "BASIC": "Básica",
       "MEDIUM": "Media",

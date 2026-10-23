@@ -14,6 +14,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericCheckbox,
+  GenericDateTimeField,
   GenericDrawer,
   GenericIcon,
   GenericInput,
@@ -23,6 +24,8 @@ import {
   GenericSelect,
   type GenericSelectOption,
   GenericSpinner,
+  type GenericTabItem,
+  GenericTabs,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
@@ -54,6 +57,14 @@ import {
   NODE_TYPE_LABEL,
 } from '../labels';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import {
+  countIsInvalid,
+  countOf,
+  isChallengeType,
+  isoToLocalDateTime,
+  localDateTimeToIso,
+  windowClosesBeforeItOpens,
+} from './editor-mappers';
 
 /** Value of the "no material" option of the selector (HU-04). */
 const NO_MATERIAL = '';
@@ -85,6 +96,15 @@ function normalizeBiome(value: string): Biome {
 
 export type EditorKind = 'section' | 'module' | 'attachment' | 'node';
 
+/** Tabs the node editor shows: identity, availability, rules (when it has any) and appearance. */
+export type NodeEditorTab = 'identity' | 'availability' | 'rules' | 'appearance';
+
+/**
+ * Prefix of the tab and panel ids the dialog renders. It must match what `GenericTabs`
+ * generates from `idPrefix` (`<prefix>-tab-<id>` and `<prefix>-panel-<id>`).
+ */
+const TAB_PREFIX = 'node-editor';
+
 type ChallengeTypeFilter = 'ALL' | ChallengePoolType;
 
 export interface EditorResult {
@@ -112,6 +132,19 @@ export interface EditorResult {
   ruleMode?: PrerequisiteMode;
   // Difficulty of a challenge node, saved by the backend (XP by difficulty). Absent for the rest.
   difficulty?: Difficulty;
+  /**
+   * Availability window of the node, as ISO-8601 instants. Absent means no bound: the node is
+   * always open on that side.
+   */
+  availableFrom?: string;
+  availableUntil?: string;
+  /**
+   * Attempts a challenge node allows, overriding the Motor's own (P-23). Absent is not zero: it
+   * leaves the Motor deciding.
+   */
+  allowedRetries?: number;
+  /** Time limit of a challenge node in minutes. Absent means the challenge has no time limit. */
+  timeLimitMinutes?: number;
 }
 
 /**
@@ -134,6 +167,7 @@ type MaterialSource = 'unit' | 'new';
     GenericButton,
     GenericCallout,
     GenericCheckbox,
+    GenericDateTimeField,
     GenericDrawer,
     GenericIcon,
     GenericInput,
@@ -141,6 +175,7 @@ type MaterialSource = 'unit' | 'new';
     GenericSearchField,
     GenericSelect,
     GenericSpinner,
+    GenericTabs,
     GenericTextarea,
     Icon3dComponent,
     TPipe,
@@ -175,6 +210,12 @@ export class EntityEditorDialogComponent {
   readonly challengePool = input<ChallengePoolCatalog>(emptyChallengePoolCatalog());
   /** Retries reported by the Motor (P-23): shown read-only, never edited here. */
   readonly retriesFromMotor = input<number | null>(null);
+  /** Availability window of the node, as ISO-8601 instants; absent means no bound. */
+  readonly initialAvailableFrom = input<string | undefined>(undefined);
+  readonly initialAvailableUntil = input<string | undefined>(undefined);
+  /** Attempts override and time limit of a challenge node; absent leaves them unset. */
+  readonly initialAllowedRetries = input<number | undefined>(undefined);
+  readonly initialTimeLimitMinutes = input<number | undefined>(undefined);
   /** New nodes are always created available (backend default); the flag is edited afterwards. */
   readonly isNew = input(false);
   /** Whether the current role can complete the authoring flow this button starts. */
@@ -241,6 +282,18 @@ export class EntityEditorDialogComponent {
   readonly ruleMode = signal<PrerequisiteMode>('AND');
 
   readonly difficulty = signal<Difficulty>('MEDIUM');
+
+  // Window and challenge limits: the fields keep the `datetime-local` text the teacher types, and
+  // the counters their raw text, so an empty field stays empty instead of turning into a zero.
+  readonly availableFromField = signal('');
+  readonly availableUntilField = signal('');
+  readonly allowedRetriesField = signal('');
+  readonly timeLimitField = signal('');
+
+  /** Open tab of the node editor; the other kinds show their whole form at once. */
+  readonly activeTab = signal<NodeEditorTab>('identity');
+  /** Prefix `GenericTabs` derives the tab and panel ids from; the panels below repeat them. */
+  protected readonly tabPrefix = TAB_PREFIX;
 
   // Filters of the challenge list: name, modality and difficulty.
   readonly challengeSearch = signal('');
@@ -474,6 +527,36 @@ export class EntityEditorDialogComponent {
   iconKeys = ICON_KEYS;
   iconKeyLabel = ICON_KEY_LABEL;
 
+  /** The node editor is split in tabs; the other kinds keep their short form in one column. */
+  readonly showTabs = computed(() => this.kind() === 'node');
+
+  /**
+   * Tabs of the node editor. Rules only exist once the node has something it can require, and
+   * the appearance (icon, lives, difficulty) belongs to a challenge: a reading has none of them.
+   */
+  readonly tabs = computed<GenericTabItem[]>(() => {
+    this.i18n.lang();
+    const tabs: GenericTabItem[] = [
+      { id: 'identity', label: this.i18n.t('entityEditor.tabs.identity') },
+      { id: 'availability', label: this.i18n.t('entityEditor.tabs.availability') },
+    ];
+    if (this.showRules()) tabs.push({ id: 'rules', label: this.i18n.t('entityEditor.tabs.rules') });
+    if (this.isChallengeType()) {
+      tabs.push({ id: 'appearance', label: this.i18n.t('entityEditor.tabs.appearance') });
+    }
+    return tabs;
+  });
+
+  /** `id` of the panel a tab controls; `GenericTabs` derives the tab's own id the same way. */
+  tabPanelId(tab: NodeEditorTab): string {
+    return `${TAB_PREFIX}-panel-${tab}`;
+  }
+
+  /** `id` of the tab controlling a panel, for the panel's `aria-labelledby`. */
+  tabTabId(tab: NodeEditorTab): string {
+    return `${TAB_PREFIX}-tab-${tab}`;
+  }
+
   constructor() {
     queueMicrotask(() => {
       this.title.set(this.initialTitle());
@@ -493,6 +576,10 @@ export class EntityEditorDialogComponent {
       this.ruleMode.set(this.initialRuleMode());
 
       this.difficulty.set(this.initialDifficulty() ?? 'MEDIUM');
+      this.availableFromField.set(isoToLocalDateTime(this.initialAvailableFrom()));
+      this.availableUntilField.set(isoToLocalDateTime(this.initialAvailableUntil()));
+      this.allowedRetriesField.set(this.textOfCount(this.initialAllowedRetries()));
+      this.timeLimitField.set(this.textOfCount(this.initialTimeLimitMinutes()));
       this.initialized.set(true);
     });
     // The parent can select a challenge authored elsewhere on a dialog that is already open
@@ -568,7 +655,7 @@ export class EntityEditorDialogComponent {
 
   /** Theoretical/practical challenges need a challengeId; the backend validates it (Motor). */
   isChallengeType(): boolean {
-    return this.nodeType() === 'theoretical-challenge' || this.nodeType() === 'practical-challenge';
+    return isChallengeType(this.nodeType());
   }
 
   /** Picks a challenge of the list; its modality becomes the node type. */
@@ -587,6 +674,7 @@ export class EntityEditorDialogComponent {
    */
   readonly canSave = computed(() => {
     if (!this.title().trim() || this.titleError()) return false;
+    if (this.windowError() || this.retriesError() || this.timeLimitError()) return false;
     if (this.kind() !== 'node') return true;
     if (this.isChallengeType()) return !!this.challengeId();
     return this.nodeType() !== 'theory' || this.hasMaterial();
@@ -634,6 +722,41 @@ export class EntityEditorDialogComponent {
     return length < min || length > NAME_MAX_LENGTH
       ? this.i18n.t('entityEditor.titleLength', { min, max: NAME_MAX_LENGTH })
       : '';
+  });
+
+  /** Availability window as ISO-8601 instants, ready to save; absent when the field is empty. */
+  readonly availableFromIso = computed(() => localDateTimeToIso(this.availableFromField()));
+  readonly availableUntilIso = computed(() => localDateTimeToIso(this.availableUntilField()));
+
+  /** The node cannot open after it closes: said next to the field, never saved (T-01.1). */
+  readonly windowError = computed(() => {
+    if (!windowClosesBeforeItOpens(this.availableFromIso(), this.availableUntilIso())) return '';
+    this.i18n.lang();
+    return this.i18n.t('entityEditor.windowOrder');
+  });
+
+  /** Attempts override typed by the teacher: a whole number of 0 or more, or nothing. */
+  readonly retriesError = computed(() => this.countError(this.allowedRetriesField()));
+
+  /** Time limit typed by the teacher: a whole number of 0 or more, or nothing. */
+  readonly timeLimitError = computed(() => this.countError(this.timeLimitField()));
+
+  /**
+   * Why the form still cannot be saved, for the footer: a field of any tab says it right next to
+   * itself, but the teacher may be looking at another tab when saving.
+   */
+  readonly blockingError = computed(() => {
+    this.i18n.lang();
+    if (this.titleError()) return this.titleError();
+    if (this.kind() !== 'node') return '';
+    if (this.materialError()) return this.materialError();
+    if (this.windowError()) return this.windowError();
+    if (this.retriesError()) return this.retriesError();
+    if (this.timeLimitError()) return this.timeLimitError();
+    if (this.isChallengeType() && !this.challengeId()) {
+      return this.i18n.t('challengePool.required');
+    }
+    return '';
   });
 
   /**
@@ -792,6 +915,18 @@ export class EntityEditorDialogComponent {
     this.saveResult.emit(this.snapshot());
   }
 
+  /** What a count field says of a saved value: the number as text, or nothing when unset. */
+  private textOfCount(value: number | undefined): string {
+    return typeof value === 'number' ? String(value) : '';
+  }
+
+  /** Error of a count field that holds something other than a whole number of 0 or more. */
+  private countError(value: string): string {
+    if (!countIsInvalid(value)) return '';
+    this.i18n.lang();
+    return this.i18n.t('entityEditor.countInvalid');
+  }
+
   /** What the form holds right now, as the host saves it. */
   private snapshot(): EditorResult {
     return {
@@ -817,6 +952,10 @@ export class EntityEditorDialogComponent {
             : 'AND'
           : undefined,
       difficulty: this.isChallengeType() ? this.difficulty() : undefined,
+      availableFrom: this.availableFromIso(),
+      availableUntil: this.availableUntilIso(),
+      allowedRetries: countOf(this.allowedRetriesField()),
+      timeLimitMinutes: countOf(this.timeLimitField()),
     };
   }
 }

@@ -15228,8 +15228,27 @@
       "challengeSelection": "Challenge selection",
       "challengeParams": "Difficulty and XP",
       "appearanceLives": "Appearance and lives",
+      "challengeDifficulty": "Challenge difficulty",
+      "availability": "Availability window",
+      "availabilityState": "Node state",
       "rules": "Unlock rules"
     },
+    "tabs": {
+      "identity": "Identity",
+      "availability": "Availability",
+      "rules": "Rules",
+      "appearance": "Appearance"
+    },
+    "availableFrom": "Available from",
+    "availableUntil": "Available until",
+    "date": "Date",
+    "windowHint": "Empty = no bound. Outside the window the student sees the node but cannot start it.",
+    "windowOrder": "\"From\" has to be earlier than \"until\".",
+    "allowedRetries": "Allowed attempts",
+    "allowedRetriesHint": "Empty = the Motor decides. 0 = no retries.",
+    "timeLimit": "Time limit (minutes)",
+    "timeLimitHint": "Empty = no time limit.",
+    "countInvalid": "Enter a whole number of 0 or more.",
     "difficulties": {
       "BASIC": "Basic",
       "MEDIUM": "Medium",
