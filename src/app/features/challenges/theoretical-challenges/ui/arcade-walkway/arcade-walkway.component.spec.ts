@@ -11,7 +11,10 @@ import { QuestionOutcome } from './question-outcome';
 import { ARCADE_SCENES, SceneArt, sceneArt } from './arcade-scenes';
 import {
   ArcadeWalkwayComponent,
+  AUTO_DETAIL_MS,
   MACHINE_CLOSE_MS,
+  PIXEL_COVER_MS,
+  PIXEL_REVEAL_MS,
   SPOT_GAP,
   NPC_SPACING,
   NPC_SPACING_SHARE,
@@ -1996,6 +1999,99 @@ describe('ArcadeWalkwayComponent', () => {
         host.querySelector<HTMLElement>('.finish-back button')?.click();
 
         expect(emitted).toHaveBeenCalledTimes(1);
+      });
+
+      describe('the pixel exit to the detail', () => {
+        /** Shows the sign of an attempt under review with the motion allowed, the tour skipped. */
+        const renderWithMotion = (): HTMLElement => {
+          vi.useFakeTimers();
+          setReducedMotion(false);
+          queueFrames();
+          const host = render();
+          fixture.componentRef.setInput('awaitingReview', true);
+          fixture.componentRef.setInput('submitted', true);
+          fixture.componentRef.setInput('outcomes', underReview);
+          fixture.detectChanges();
+          fixture.detectChanges();
+          walkway.tourDone.set(true);
+          fixture.detectChanges();
+          return host;
+        };
+
+        afterEach(() => vi.useRealTimers());
+
+        it('breaks the scene into blocks when the student asks for the detail, takes them there behind them and clears the blocks', () => {
+          const host = renderWithMotion();
+          const emitted = vi.fn();
+          walkway.detail.subscribe(emitted);
+
+          host.querySelector<HTMLButtonElement>('.finish-detail')!.click();
+          fixture.detectChanges();
+
+          expect(host.querySelector('.pixel-exit')).not.toBeNull();
+          expect(host.querySelectorAll('.pixel-exit span').length).toBeGreaterThan(100);
+          expect(emitted).not.toHaveBeenCalled();
+
+          vi.advanceTimersByTime(PIXEL_COVER_MS);
+          fixture.detectChanges();
+
+          expect(emitted).toHaveBeenCalledTimes(1);
+          expect(host.querySelector('.pixel-exit.reveal')).not.toBeNull();
+
+          vi.advanceTimersByTime(PIXEL_REVEAL_MS);
+          fixture.detectChanges();
+
+          expect(host.querySelector('.pixel-exit')).toBeNull();
+        });
+
+        it('takes the student on by itself after a moment on the sign, once', () => {
+          const host = renderWithMotion();
+          const emitted = vi.fn();
+          walkway.detail.subscribe(emitted);
+
+          vi.advanceTimersByTime(AUTO_DETAIL_MS - 1);
+          fixture.detectChanges();
+          expect(host.querySelector('.pixel-exit')).toBeNull();
+
+          vi.advanceTimersByTime(1);
+          fixture.detectChanges();
+          expect(host.querySelector('.pixel-exit')).not.toBeNull();
+
+          vi.advanceTimersByTime(PIXEL_COVER_MS + PIXEL_REVEAL_MS);
+          fixture.detectChanges();
+          expect(emitted).toHaveBeenCalledTimes(1);
+          expect(host.querySelector('.pixel-exit')).toBeNull();
+
+          // Asking again does not start a second exit while one runs, and the sign does not repeat.
+          vi.advanceTimersByTime(AUTO_DETAIL_MS * 2);
+          expect(emitted).toHaveBeenCalledTimes(1);
+        });
+
+        it('does not start a second exit when the student asks while one is running', () => {
+          const host = renderWithMotion();
+          const emitted = vi.fn();
+          walkway.detail.subscribe(emitted);
+
+          host.querySelector<HTMLButtonElement>('.finish-detail')!.click();
+          host.querySelector<HTMLButtonElement>('.finish-detail')!.click();
+          vi.advanceTimersByTime(PIXEL_COVER_MS + PIXEL_REVEAL_MS);
+
+          expect(emitted).toHaveBeenCalledTimes(1);
+        });
+
+        it('goes straight to the detail under reduced motion, with no blocks and no wait', () => {
+          vi.useFakeTimers();
+          const host = renderUnderReview();
+          const emitted = vi.fn();
+          walkway.detail.subscribe(emitted);
+
+          host.querySelector<HTMLButtonElement>('.finish-detail')!.click();
+          fixture.detectChanges();
+          vi.advanceTimersByTime(AUTO_DETAIL_MS * 2);
+
+          expect(emitted).toHaveBeenCalledTimes(1);
+          expect(host.querySelector('.pixel-exit')).toBeNull();
+        });
       });
     });
 

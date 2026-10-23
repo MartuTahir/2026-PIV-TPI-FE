@@ -565,9 +565,23 @@
       [style.--sign-accent-ink]="art().sign.accentInk"
       [style.--sign-art-board]="signArt('board')"
       [style.--sign-art-ribbon]="signArt('ribbon')"
-      (detail)="detail.emit()"
+      (detail)="seeDetail()"
       (back)="backToRoadmap.emit()"
     ></section>
+  }
+  @if (pixelPhase() !== 'idle') {
+    <!-- The pixel exit: blocks cover the scene, the page moves to the detail, the blocks clear. -->
+    <div
+      class="pixel-exit"
+      [class.reveal]="pixelPhase() === 'reveal'"
+      [style.--cols]="pixelColumns"
+      [style.--rows]="pixelRows"
+      aria-hidden="true"
+    >
+      @for (cell of pixelCells; track $index) {
+        <span [style.--delay]="cell.delay"></span>
+      }
+    </div>
   }
 </div>
 

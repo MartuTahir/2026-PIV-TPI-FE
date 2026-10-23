@@ -1950,9 +1950,13 @@ export class AttemptPageComponent {
     }
   }
 
-  /** Whether the walkway's tour back comes after the green tick: the arcade, with a grade. */
+  /**
+   * Whether the walkway's tour back comes after the green tick: the arcade, with a grade or with
+   * what was corrected so far (under review). The walkway takes the student to the detail itself.
+   */
   private arcadeTourNext(): boolean {
-    return this.arcade() && this.result()?.status === 'GRADED';
+    const status = this.result()?.status;
+    return this.arcade() && (status === 'GRADED' || status === 'UNDER_REVIEW');
   }
 
   private load(attemptId: string): void {

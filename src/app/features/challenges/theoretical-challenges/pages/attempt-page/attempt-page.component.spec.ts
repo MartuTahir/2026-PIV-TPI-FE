@@ -1988,7 +1988,7 @@ describe('AttemptPageComponent', () => {
         expect(page.submitted()).toBe(false);
       });
 
-      it('shares the same delivery with the arcade: the result comes up for a review', () => {
+      it('shares the same delivery with the arcade: a review waits for the walkway, which takes the student to the detail', () => {
         service.view.mockReturnValue(
           of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),
         );
@@ -1999,6 +1999,13 @@ describe('AttemptPageComponent', () => {
 
         fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('exit');
         vi.advanceTimersByTime(ANIMATION_MS);
+        fixture.detectChanges();
+
+        // Like a grade, the tick stays longer: the tour back and the sign come next, and the
+        // page does not scroll to the detail by itself before them.
+        expect(page.delivery()).toBe('sent');
+
+        vi.advanceTimersByTime(ARCADE_ANIMATION_MS - ANIMATION_MS);
         fixture.detectChanges();
 
         expect(page.delivery()).toBe('idle');
