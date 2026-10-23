@@ -35,6 +35,7 @@ import { PracticalAuthoringPoller } from '../../data-access/practical-authoring.
 import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
 import { RubricAuthoringService } from '../../data-access/rubric-authoring.service';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
+import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { TemplateAuthoringV2PageComponent } from './template-authoring-v2-page.component';
 
 describe('TemplateAuthoringV2PageComponent provisioning', () => {
@@ -213,6 +214,9 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
         ],
       },
     });
+    // jsdom cannot run Monaco; the empty template keeps the component inputs available
+    // without creating an editor that installs a window-level clipboard listener.
+    TestBed.overrideComponent(MonacoEditorComponent, { set: { template: '', imports: [] } });
     TestBed.configureTestingModule({
       imports: [TemplateAuthoringV2PageComponent],
       providers: [

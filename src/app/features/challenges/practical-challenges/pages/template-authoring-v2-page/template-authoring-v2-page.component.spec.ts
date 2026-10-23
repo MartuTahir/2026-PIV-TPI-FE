@@ -482,6 +482,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
         ],
       },
     });
+    // jsdom cannot run Monaco; the empty template keeps the component inputs available
+    // without creating an editor that installs a window-level clipboard listener.
+    TestBed.overrideComponent(MonacoEditorComponent, { set: { template: '', imports: [] } });
     TestBed.overrideComponent(AutoGradingPageComponent, {
       remove: { imports: [TestCardsSectionComponent] },
       add: { imports: [TestCardsSectionStubComponent] },
