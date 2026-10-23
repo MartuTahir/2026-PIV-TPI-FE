@@ -8950,7 +8950,7 @@
         "lostLives": "Number of lives lost in challenges with limited attempts.",
         "badges": "Special badges and achievements earned in the course.",
         "level": "Level reached based on total experience points.",
-        "percentile": "Share of the course at this place or below it."
+        "percentile": "Share of the course at this place or below it. The P90 zone is the top 10 %: an exact 90th percentile stays out."
       }
     },
     "detail": {

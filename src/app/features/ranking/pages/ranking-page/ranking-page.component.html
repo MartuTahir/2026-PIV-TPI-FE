@@ -767,19 +767,29 @@
                     </th>
                     @if (zonesActive()) {
                       <th scope="col" class="num" [attr.aria-sort]="sortAria('percentile')">
-                        <button
-                          type="button"
-                          genericButton
-                          variant="ghost"
-                          size="sm"
-                          class="th-sort-btn right"
-                          (click)="toggleSort('percentile')"
+                        <!-- What the percentile counts, and why an exact 90 is not in P90. -->
+                        <generic-tooltip
+                          #staffPercentileTip
+                          class="th-tip"
+                          [text]="'ranking.page.metricTooltip.percentile' | t"
                         >
-                          {{ 'ranking.page.col.percentile' | t }}
-                          <span class="sort-icon" aria-hidden="true">
-                            {{ sortIcon('percentile') }}
-                          </span>
-                        </button>
+                          <button
+                            type="button"
+                            genericButton
+                            variant="ghost"
+                            size="sm"
+                            class="th-sort-btn right"
+                            [attr.aria-describedby]="
+                              staffPercentileTip.visible() ? staffPercentileTip.tooltipId : null
+                            "
+                            (click)="toggleSort('percentile')"
+                          >
+                            {{ 'ranking.page.col.percentile' | t }}
+                            <span class="sort-icon" aria-hidden="true">
+                              {{ sortIcon('percentile') }}
+                            </span>
+                          </button>
+                        </generic-tooltip>
                       </th>
                       <th scope="col" class="center" [attr.aria-sort]="sortAria('standing')">
                         <button
@@ -816,7 +826,21 @@
                     </th>
                     @if (zonesActive()) {
                       <th scope="col" class="num">
-                        <span class="th-label">{{ 'ranking.page.col.percentile' | t }}</span>
+                        <generic-tooltip
+                          #percentileHeadTip
+                          class="th-tip"
+                          [text]="'ranking.page.metricTooltip.percentile' | t"
+                        >
+                          <span
+                            class="th-label"
+                            tabindex="0"
+                            [attr.aria-describedby]="
+                              percentileHeadTip.visible() ? percentileHeadTip.tooltipId : null
+                            "
+                          >
+                            {{ 'ranking.page.col.percentile' | t }}
+                          </span>
+                        </generic-tooltip>
                       </th>
                       <th scope="col" class="center">
                         <span class="th-label">{{ 'ranking.page.col.state' | t }}</span>

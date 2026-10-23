@@ -638,6 +638,21 @@ th {
   color: var(--tpi-text-secondary);
 }
 
+/* A header with help keeps the full width of its cell, like the others. */
+.th-tip {
+  display: flex;
+  width: 100%;
+}
+
+.th-tip .th-label {
+  flex: 1;
+}
+
+.th-label:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
 .th-sort-btn:hover {
   color: var(--tpi-text);
 }

@@ -8950,7 +8950,7 @@
         "lostLives": "Cantidad de vidas perdidas en desafíos con límite de intentos.",
         "badges": "Insignias especiales obtenidas en el curso.",
         "level": "Nivel alcanzado según la experiencia acumulada.",
-        "percentile": "Porcentaje del curso que está en este puesto o por debajo."
+        "percentile": "Porcentaje del curso que está en este puesto o por debajo. La zona P90 es el 10 % superior: un percentil 90 justo queda afuera."
       }
     },
     "detail": {
