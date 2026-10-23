@@ -320,7 +320,7 @@ export function isCohortStudent(
 
 /**
  * The write rule of a cohort, shared by every screen that edits it.
- * True for GESTOR or PROFESSOR with write rights; false for PROFESSOR_READ_ONLY and STUDENT.
+ * True for GESTOR or PROFESSOR with write rights; false for PROFESSOR_READ_ONLY, STUDENT, and ADMIN.
  *
  * @returns whether the user's role allows changes, archived or not
  */
@@ -329,6 +329,9 @@ export function hasCohortWriteRole(
   cohort: CohortForAccess | null | undefined,
   authRole: string | null | undefined,
 ): boolean {
+  if (authRole?.toUpperCase() === 'ADMIN') {
+    return false;
+  }
   if (isCohortStudent(membership, cohort, authRole)) {
     return false;
   }

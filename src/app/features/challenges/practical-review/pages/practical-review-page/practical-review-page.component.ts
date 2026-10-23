@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
-import { Observable } from 'rxjs';
+import { Observable, of, switchMap } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
@@ -61,10 +61,17 @@ import { AttemptFeedbackService } from '../../data-access/attempt-feedback.servi
 import {
   CodeCommentDraft,
   CodeReviewView,
+  GradingFeedbackCommentInput,
   RegradeList,
   ReviewError,
 } from '../../data-access/code-review.models';
 import { CodeReviewService } from '../../data-access/code-review.service';
+import { editHasChanges, gradingFeedbackOf } from '../../data-access/grading-feedback.rules';
+import { LlmGradingRubricService } from '../../../practical-challenges/data-access/llm-grading-rubric.service';
+import {
+  GradingFeedbackComponent,
+  GradingFeedbackSave,
+} from '../../ui/grading-feedback/grading-feedback.component';
 import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../help-topics';
 import { AiEvaluationComponent } from '../../ui/ai-evaluation/ai-evaluation.component';
 import { DimensionBreakdownComponent } from '../../ui/dimension-breakdown/dimension-breakdown.component';
@@ -193,6 +200,7 @@ const stateOf = (failure: CodeFailure | null, loaded: boolean): CodeState => {
     SubmissionCodeViewerComponent,
     EvidencePanelPageComponent,
     InlineResultComponent,
+    GradingFeedbackComponent,
   ],
   templateUrl: './practical-review-page.component.html',
   styleUrl: './practical-review-page.component.css',
@@ -204,6 +212,7 @@ export class PracticalReviewPageComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly service = inject(AttemptFeedbackService);
   private readonly reviews = inject(CodeReviewService);
+  private readonly llmRubric = inject(LlmGradingRubricService);
   private readonly reviewMarks = inject(ReviewMarksService);
   private readonly evidence = inject(EvidencePanelService);
   private readonly students = inject(EvidenceStudentService);
@@ -488,20 +497,60 @@ export class PracticalReviewPageComponent {
   readonly diff = this.service.diff(this.diffId);
 
   // ---- teacher only: the code review of the attempt (draft comments and published rounds) ----
-  /** Read only while the teacher has the code open; a student never sends this request. */
+  /**
+   * Read when the delivery is open (line comments) and when the review tab is open: the automatic
+   * feedback lives in the same answer and is shown without opening the code.
+   */
+  private readonly reviewReadId = computed(() =>
+    this.view() === 'ready' && (this.codeOpen() || this.activeTab() === 'review')
+      ? this.technicalId()
+      : undefined,
+  );
   readonly codeReviews = this.reviews.review(() =>
-    this.isTeacher && this.codeOpen() ? this.technicalId() : undefined,
+    this.isTeacher ? this.reviewReadId() : undefined,
   );
   // ---- student only: the published rounds of the attempt, read only ----
-  /** Read only while the student has the code open; a teacher uses the full review above. */
+  /** The student reads the published projection of the same answer. */
   readonly studentReviews = this.reviews.studentReview(() =>
-    !this.isTeacher && this.codeOpen() ? this.technicalId() : undefined,
+    !this.isTeacher ? this.reviewReadId() : undefined,
   );
   /** `hasValue` first: reading the value of a resource in error state throws. */
   readonly reviewList = computed<CodeReviewView | null>(() => {
     if (this.isTeacher) return this.codeReviews.value() ?? null;
     return this.studentReviews.hasValue() ? this.studentReviews.value() : null;
   });
+
+  // ---- automatic grading feedback (Tema 05): published guidance and the teacher's draft ----
+  readonly gradingFeedback = computed(() =>
+    gradingFeedbackOf(
+      this.isTeacher
+        ? this.codeReviews.hasValue()
+          ? this.codeReviews.value()
+          : undefined
+        : this.studentReviews.hasValue()
+          ? this.studentReviews.value()
+          : undefined,
+    ),
+  );
+  private readonly gradingFeedbackOpen = computed(() => {
+    const view = this.gradingFeedback();
+    return !!view.published || !!view.draft;
+  });
+  /** Public criteria pinned to the attempt, read only when there is feedback to label. */
+  private readonly criteriaId = computed(() =>
+    this.gradingFeedbackOpen() ? this.technicalId() : undefined,
+  );
+  readonly llmCriteria = this.llmRubric.attemptCriteria(this.criteriaId);
+  readonly gradingCriteria = computed(() => {
+    const criteria = this.llmCriteria.hasValue() ? this.llmCriteria.value()?.criteria : undefined;
+    return (criteria ?? []).map(criterion => ({
+      criterionId: criterion.criterionId,
+      label: criterion.label,
+    }));
+  });
+  /** A feedback write is in flight; the panel waits for it. */
+  readonly feedbackBusy = signal(false);
+  readonly feedbackError = signal<ReviewError | null>(null);
   // ---- teacher only: "what if" re-grades of the last published round ----
   /** Not toasted: with the feature off the routes answer 404 and there is simply no result. */
   readonly regrades = this.reviews.regrades(() =>
@@ -613,6 +662,73 @@ export class PracticalReviewPageComponent {
       error: (error: unknown) => {
         this.reviewBusy.set(false);
         this.reviewError.set(error as ReviewError);
+      },
+    });
+  }
+
+  // ---- automatic grading feedback: private draft, publication and discard ----
+
+  /** Opens the teacher's private copy of the published automatic feedback. */
+  openFeedbackDraft(): void {
+    const attemptId = this.attemptId();
+    if (attemptId) this.runFeedback(this.reviews.openGradingFeedbackDraft(attemptId));
+  }
+
+  /**
+   * Saves the textual edits and, when asked, publishes right after. Publishing without changes
+   * goes straight to the publication: the backend answers 409 when the draft has no observations.
+   */
+  saveFeedback({ edit, publish }: GradingFeedbackSave): void {
+    const attemptId = this.attemptId();
+    if (!attemptId) return;
+    this.feedbackError.set(null);
+    this.feedbackBusy.set(true);
+    const saved: Observable<unknown> = editHasChanges(edit)
+      ? this.reviews.saveGradingFeedbackDraft(attemptId, edit)
+      : of(null);
+    saved
+      .pipe(
+        switchMap((): Observable<unknown> =>
+          publish ? this.reviews.publishGradingFeedbackDraft(attemptId) : of(null),
+        ),
+      )
+      .subscribe({
+        next: () => {
+          this.feedbackBusy.set(false);
+          this.codeReviews.reload();
+        },
+        error: (error: unknown) => {
+          this.feedbackBusy.set(false);
+          this.feedbackError.set(error as ReviewError);
+          // The draft may have been opened or saved partially: re-read what the backend kept.
+          this.codeReviews.reload();
+        },
+      });
+  }
+
+  /** Adds one observation to the teacher's draft, opening it first when needed. */
+  addFeedbackComment(input: GradingFeedbackCommentInput): void {
+    const attemptId = this.attemptId();
+    if (attemptId) this.runFeedback(this.reviews.addGradingFeedbackComment(attemptId, input));
+  }
+
+  /** Discards only the caller's private changes; the publication is kept. */
+  discardFeedbackDraft(): void {
+    const attemptId = this.attemptId();
+    if (attemptId) this.runFeedback(this.reviews.discardGradingFeedbackDraft(attemptId));
+  }
+
+  private runFeedback(request: Observable<unknown>): void {
+    this.feedbackError.set(null);
+    this.feedbackBusy.set(true);
+    request.subscribe({
+      next: () => {
+        this.feedbackBusy.set(false);
+        this.codeReviews.reload();
+      },
+      error: (error: unknown) => {
+        this.feedbackBusy.set(false);
+        this.feedbackError.set(error as ReviewError);
       },
     });
   }

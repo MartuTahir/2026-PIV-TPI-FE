@@ -232,13 +232,72 @@
 }
 
 .mascot[data-mood='oops'] .m-mouth-smile,
+.mascot[data-mood='offline'] .m-mouth-smile,
 .mascot[data-mood='shy'] .m-mouth-smile {
   display: none;
 }
 
 .mascot[data-mood='oops'] .m-mouth-flat,
+.mascot[data-mood='offline'] .m-mouth-flat,
 .mascot[data-mood='shy'] .m-mouth-o {
   display: block;
+}
+
+/* On its own (no card hides its lower edge): the hands only show to cover the eyes. */
+.mascot[data-inline]:not([data-mood='shy']) .m-hand {
+  visibility: hidden;
+}
+
+/* Waiting for an LLM: looks up and aside, the bulb blinks fast and three dots bounce. */
+.mascot[data-mood='thinking'] .m-pupil-g {
+  translate: 5px -6px;
+}
+
+.mascot[data-mood='thinking'] .m-bulb {
+  animation: m-pulse 0.9s ease-in-out infinite;
+}
+
+.m-dots {
+  display: none;
+  fill: var(--accent-gold-fill);
+}
+
+.mascot[data-mood='thinking'] .m-dots {
+  display: block;
+}
+
+.m-dots circle {
+  animation: m-dot 1.2s ease-in-out infinite;
+}
+
+.m-dots circle:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.m-dots circle:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes m-dot {
+  30% {
+    translate: 0 -4px;
+  }
+}
+
+/* AI turned off: eyes closed for good and the bulb dimmed. */
+.mascot[data-mood='offline'] .m-lid {
+  animation: none;
+  transform: scaleY(1);
+}
+
+.mascot[data-mood='offline'] .m-pupil,
+.mascot[data-mood='offline'] .m-glint {
+  opacity: 0;
+}
+
+.mascot[data-mood='offline'] .m-bulb {
+  animation: none;
+  fill: var(--bg-surface-alt);
 }
 
 @keyframes m-hop {
@@ -263,6 +322,8 @@
 @media (prefers-reduced-motion: reduce) {
   .mascot .m-lid,
   .mascot .m-bulb,
+  .mascot[data-mood='thinking'] .m-bulb,
+  .mascot .m-dots circle,
   .mascot[data-mood] .m-head,
   .mascot[data-pose='hang'] .m-back,
   .mascot[data-pose='hang'] .m-face,

@@ -32,6 +32,7 @@ import {
   UpdateNotificationTriggerRequest,
 } from '../../data-access/notification-trigger.models';
 import { NotificationTriggerService } from '../../data-access/notification-trigger.service';
+import { userErrorMessage } from '../../utils/user-error-message.util';
 
 /** Pattern for uppercase snake_case trigger identifiers */
 const UPPER_SNAKE_CASE_REGEX = /^[A-Z][A-Z0-9_]*$/;
@@ -122,7 +123,7 @@ interface TriggerForm {
           @if (mode() === 'edit' && trigger()?.templateId) {
             <p class="current-template-box">
               <span class="current-template-label">Plantilla actual:</span>
-              <code class="current-template-value">{{ trigger()?.templateId }}</code>
+              <span class="current-template-value">Asignada</span>
             </p>
           }
           <generic-input
@@ -238,7 +239,6 @@ interface TriggerForm {
       }
 
       .current-template-value {
-        font-family: var(--font-mono);
         color: var(--tpi-text);
       }
 
@@ -386,13 +386,11 @@ export class TriggerFormModalComponent implements AfterViewInit {
         },
         error: (err: unknown) => {
           this.isSubmitting.set(false);
-          const errorPayload = err as
-            { error?: { code?: string; message?: string }; message?: string } | undefined;
-          const serverMsg =
-            errorPayload?.error?.message ??
-            errorPayload?.message ??
-            'Ocurrió un error al intentar dar de alta el disparador.';
-          this.errorMessage.set(serverMsg);
+          this.errorMessage.set(
+            userErrorMessage(err, 'Ocurrió un error al intentar dar de alta el disparador.', {
+              409: 'El identificador de disparador ya existe.',
+            }),
+          );
         },
       });
     } else {
@@ -421,8 +419,7 @@ export class TriggerFormModalComponent implements AfterViewInit {
         },
         error: (err: unknown) => {
           this.isSubmitting.set(false);
-          const errorPayload = err as
-            { error?: { code?: string; message?: string }; message?: string } | undefined;
+          const errorPayload = err as { error?: { code?: string } } | undefined;
           const serverCode = errorPayload?.error?.code;
           const serverMsg =
             serverCode === 'SYSTEM_TRIGGER_CANNOT_BE_DISABLED'
@@ -433,9 +430,10 @@ export class TriggerFormModalComponent implements AfterViewInit {
                   ? 'La plantilla asociada debe estar en estado APROBADA.'
                   : serverCode === 'TEMPLATE_NOT_ACTIVE'
                     ? 'La plantilla asociada no se encuentra activa.'
-                    : (errorPayload?.error?.message ??
-                      errorPayload?.message ??
-                      'Ocurrió un error al intentar actualizar el disparador.');
+                    : userErrorMessage(
+                        err,
+                        'Ocurrió un error al intentar actualizar el disparador.',
+                      );
 
           if (serverCode === 'SYSTEM_TRIGGER_CANNOT_BE_DISABLED' || current?.systemRequired) {
             this.form.controls.status.setValue('ACTIVO');

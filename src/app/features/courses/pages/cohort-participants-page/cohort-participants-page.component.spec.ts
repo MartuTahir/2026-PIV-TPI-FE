@@ -34,7 +34,13 @@ import { InvitationCodeModalComponent } from '../../ui/invitation-code-modal/inv
 import { CohortParticipantsPageComponent } from './cohort-participants-page.component';
 
 interface FakeCohortContextFacade {
-  cohort: () => { id: string; name: string; professorId?: string; invitationCode?: string };
+  cohort: () => {
+    id: string;
+    name: string;
+    courseBaseName: string;
+    professorId?: string;
+    invitationCode?: string;
+  };
   membership: Signal<unknown>;
   canWrite: Signal<boolean>;
   isStudent: WritableSignal<boolean>;
@@ -374,11 +380,13 @@ describe('CohortParticipantsPageComponent', () => {
       cohort: (): {
         id: string;
         name: string;
+        courseBaseName: string;
         professorId?: string;
         invitationCode?: string;
       } => ({
         id: 'cohort-100',
         name: 'Cohorte 2026',
+        courseBaseName: 'Programación III',
         professorId: 'prof-1',
         invitationCode: 'JOIN-2026',
       }),
@@ -495,11 +503,11 @@ describe('CohortParticipantsPageComponent', () => {
     });
   });
 
-  it('saves the exported roster as participantes-curso-<id>.csv', () => {
+  it('names the exported roster after the course, never its id', () => {
     component.exportCsv();
 
     expect(coursesService.exportCalled).toBe(true);
-    expect(savedBlobs.map(saved => saved.filename)).toEqual(['participantes-curso-cohort-100.csv']);
+    expect(savedBlobs.map(saved => saved.filename)).toEqual(['participantes-programacion-iii.csv']);
   });
 
   it('displays students and professors from participants endpoint', () => {
@@ -996,7 +1004,7 @@ describe('CohortParticipantsPageComponent', () => {
 
       component.confirmStatusChange();
 
-      expect(component.statusModalError()).toContain('Error al dar de baja');
+      expect(component.statusModalError()).toContain('No se pudo dar de baja');
       expect(component.statusModalParticipant()).not.toBeNull();
     });
 
@@ -1033,8 +1041,8 @@ describe('CohortParticipantsPageComponent', () => {
 
       expect(component.isSubmittingReactivation()).toBe(false);
       expect(component.localStatusOverrides().has(student.id)).toBe(false);
-      expect(component.actionError()).toContain('Error al volver a activar');
-      expect(toastService.lastMessage).toContain('Error al volver a activar');
+      expect(component.actionError()).toContain('No se pudo volver a activar');
+      expect(toastService.lastMessage).toContain('No se pudo volver a activar');
     });
 
     it('displays non-blocking reload error warning with retry button when reloading fails with existing data', () => {

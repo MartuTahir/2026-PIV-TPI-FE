@@ -353,6 +353,39 @@ describe('CohortFacade', () => {
       expect(facade.canCreateCourseBase()).toBe(true);
     });
 
+    it('returns false for ADMIN even if cohort has GESTOR professorRole', () => {
+      authMock.currentUser.set({
+        id: 'u-admin',
+        email: 'admin@utn.edu.ar',
+        firstName: 'Admin',
+        lastName: 'User',
+        role: 'ADMIN' as unknown as 'teacher',
+      });
+
+      serviceMock.mockData.set({
+        content: [
+          {
+            id: 'cohort-gestor',
+            courseBaseName: 'Arquitectura',
+            status: 'ACTIVE',
+            startDate: '2026-03-01',
+            endDate: '2026-07-15',
+            professorRole: 'GESTOR',
+          },
+        ],
+        page: 0,
+        size: 10,
+        totalElements: 1,
+        totalPages: 1,
+      });
+
+      expect(facade.isAdmin()).toBe(true);
+      expect(facade.isGestor()).toBe(false);
+      expect(facade.canCreateCourseBase()).toBe(false);
+      expect(facade.canMutate('GESTOR')).toBe(false);
+      expect(facade.canManageRoster()).toBe(false);
+    });
+
     it('returns false when user is a teacher without GESTOR assignment', () => {
       authMock.currentUser.set({
         id: 'u-4',

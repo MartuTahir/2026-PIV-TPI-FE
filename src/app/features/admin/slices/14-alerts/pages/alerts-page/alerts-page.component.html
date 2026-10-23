@@ -1,10 +1,11 @@
 <div class="alerts-page">
   <header class="page-head">
-    <div class="header-titles">
+    <!-- Beside the heading, never inside it: the help of the open tab, when that tab has one. -->
+    <div class="title-row">
       <generic-title [level]="2">Alertas y umbrales de monitoreo</generic-title>
-      <p class="page-description">
-        Configuración de umbrales cuantitativos y seguimiento de alertas automáticas.
-      </p>
+      @if (help(); as topic) {
+        <app-help-hint [topic]="topic" />
+      }
     </div>
 
     <div class="header-actions">

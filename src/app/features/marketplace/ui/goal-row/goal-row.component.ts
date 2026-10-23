@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import {
@@ -216,6 +224,18 @@ export class GoalRowComponent {
   readonly publish = output<number>();
   readonly cancelGoal = output<number>();
   readonly discard = output<number>();
+
+  /** Last action asked from this row: while the row is busy, its button shows the busy text. */
+  private readonly requested = signal<'publish' | 'discard' | 'cancel' | null>(null);
+  protected readonly running = computed(() => (this.busy() ? this.requested() : null));
+
+  /** @param action the button pressed @param goalId the goal of this row */
+  protected request(action: 'publish' | 'discard' | 'cancel', goalId: number): void {
+    this.requested.set(action);
+    if (action === 'publish') this.publish.emit(goalId);
+    else if (action === 'discard') this.discard.emit(goalId);
+    else this.cancelGoal.emit(goalId);
+  }
 
   protected readonly art = computed(() => GOAL_BENEFIT_ART[this.goal().benefitType]);
   protected readonly toneClass = computed(() => `tone-${this.art().tone}`);
