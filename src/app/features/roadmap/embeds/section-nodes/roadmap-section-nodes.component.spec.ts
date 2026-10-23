@@ -1306,6 +1306,28 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(queryParams).not.toHaveProperty('type');
   });
 
+  it('keeps sending the modality of an existing challenge node to the creation form', () => {
+    asProfessor();
+    const { fixture, section } = unitWhere(() => true);
+    const component = fixture.componentInstance;
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    component.editNode(section.id, {
+      id: 'existing-node',
+      name: 'Parcial',
+      type: 'practical-challenge',
+    } as Activity);
+
+    component.onCreateChallenge(section.id, {
+      title: 'Parcial',
+      description: '',
+      nodeType: 'practical-challenge',
+    });
+
+    const queryParams = navigate.mock.calls[0]?.[1]?.queryParams as
+      Record<string, unknown> | undefined;
+    expect(queryParams?.['type']).toBe('PRACTICAL');
+  });
+
   it('offers authoring a challenge to a professor', async () => {
     asProfessor();
     const section = store().sections()[0];
@@ -1433,7 +1455,10 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
   }
 
   /** Page the Motor returns for the challenge authored from the first unit. */
-  function challengePage(status: 'DRAFT' | 'PUBLISHED'): {
+  function challengePage(
+    status: 'DRAFT' | 'PUBLISHED',
+    type: 'THEORETICAL' | 'PRACTICAL' = 'THEORETICAL',
+  ): {
     content: {
       id: string;
       title: string;
@@ -1449,7 +1474,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
           id: 'motor-new-1',
           title: 'Bucles',
           description: 'Practicar for',
-          type: 'THEORETICAL',
+          type,
           difficulty: 'BASIC',
           status,
         },
@@ -1458,10 +1483,15 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
   }
 
   /** Leaves the draft and the history state, and has the Motor answer with that status. */
-  function handBack(status: 'DRAFT' | 'PUBLISHED'): Section {
+  function handBack(
+    status: 'DRAFT' | 'PUBLISHED',
+    type: 'THEORETICAL' | 'PRACTICAL' = 'THEORETICAL',
+  ): Section {
     const section = store().sections()[0];
     vi.spyOn(TestBed.inject(ChallengesService), 'getOwnChallenges').mockReturnValue(
-      of(challengePage(status)) as unknown as ReturnType<ChallengesService['getOwnChallenges']>,
+      of(challengePage(status, type)) as unknown as ReturnType<
+        ChallengesService['getOwnChallenges']
+      >,
     );
     saveChallengeDraft(section);
     TestBed.inject(Location).replaceState('/courses/x', '', {
@@ -1492,6 +1522,24 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       available: true,
     });
     expect(location.getState()).not.toHaveProperty('createdChallengeForNode');
+  });
+
+  it('turns a new node into a practical challenge node when a practical challenge was authored', async () => {
+    const section = handBack('PUBLISHED', 'PRACTICAL');
+
+    const fixture = mount(section.name);
+    const dialog = fixture.debugElement.query(By.directive(EntityEditorDialogComponent))
+      .componentInstance as EntityEditorDialogComponent;
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.editing()).toMatchObject({
+      isNew: true,
+      nodeType: 'practical-challenge',
+      challengeId: 'motor-new-1',
+    });
+    expect(dialog.nodeType()).toBe('practical-challenge');
+    expect(dialog.challengeId()).toBe('motor-new-1');
   });
 
   it('reopens a draft challenge unavailable, for the professor to turn on', () => {
