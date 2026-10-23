@@ -49,7 +49,7 @@ the front (see "Decisions").
 - [x] T2 — Thread meta row above the title (route: delegated writer, same run)
 - [x] T3 — Wider feed, thread and editor pages (route: delegated writer for feed/thread; editor inline, mechanical CSS)
 - [x] T4 — Feed card: status badge on the right, size md (route: delegated writer)
-- [ ] T5 — Feed card: author avatar (route: delegated writer)
+- [x] T5 — Feed card: author avatar (route: delegated writer)
 - [ ] T6 — Feed card: whole card opens the thread, F-20 (route: delegated writer)
 - [ ] T7 — Question editor in a right drawer from the feed (route: delegated writer; trigger: 3+ non-trivial files)
 
@@ -110,6 +110,16 @@ margin: auto }`), outside the authorized surface; removing only the page's `.edi
   `ui-standardization` status-badge size (`sm`) is overridden by the user's decision (#5). RED: "puts the status
   badge, a size bigger, in a column on the right of the title": `expected undefined to be true`. GREEN: card
   spec 23/23. Commit: see `git log` (`fix(community): show the post status on the right of the feed card`).
+
+- T5 done. The card byline passes `[showAvatar]="true"` to `app-community-author`, so a decorative
+  (`aria-hidden`) `generic-avatar` with initials sits left of the name. Unknown authors get the avatar of the
+  fallback name, as the thread page already does; the card spec's fallback case now expects it. No photo yet:
+  `FeedPost.author.avatarUrl` exists but `FeedCard` (`data-access/feed-view.ts`, outside this task's surface)
+  does not carry it; passing it is a one-line follow-up there plus `[avatarUrl]` in the card. Specs that read
+  the author text now read `.author-name`, since the initials are part of the host text. RED: "shows the author
+  avatar, decorative, left of the author name": `expected undefined to be 'true'` (plus the 3 fallback cases:
+  `expected null not to be null`). GREEN: card spec 24/24. Commit: `feat(community): show the author avatar in
+the feed card`.
 
 ## Next step
 

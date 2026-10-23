@@ -56,7 +56,12 @@
   <div class="meta">
     <div class="byline">
       <generic-tooltip class="author-tip" [text]="author.displayName()" position="top">
-        <app-community-author #author class="author" [name]="card().authorName" />
+        <app-community-author
+          #author
+          class="author"
+          [name]="card().authorName"
+          [showAvatar]="true"
+        />
       </generic-tooltip>
       <span class="separator" aria-hidden="true">·</span>
       <time [attr.datetime]="card().createdAt">{{ card().createdAgo }}</time>

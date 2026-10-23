@@ -175,7 +175,7 @@ describe('CommunityPostCardComponent', () => {
     const name = 'Juan Cruz Carreggio de la Vega Montenegro y Etcheverry';
     const host = render(card({ authorName: name }));
 
-    expect(text(host, '.author')).toBe(name);
+    expect(text(host, '.author .author-name')).toBe(name);
     expect(tooltipTexts()).toEqual([name]);
   });
 
@@ -186,7 +186,7 @@ describe('CommunityPostCardComponent', () => {
 
       expect(text(host, 'app-community-author generic-text')).toBe('community.author.unknown');
       expect(tooltipTexts()).toContain('community.author.unknown');
-      expect(host.querySelector('generic-avatar')).toBeNull();
+      expect(host.querySelector('app-community-author generic-avatar')).not.toBeNull();
       if (authorName.trim()) expect(host.textContent).not.toContain(authorName);
     },
   );
@@ -220,10 +220,22 @@ describe('CommunityPostCardComponent', () => {
     });
   });
 
+  it('shows the author avatar, decorative, left of the author name', () => {
+    const host = render(card());
+    const author = host.querySelector('.byline app-community-author');
+    const avatar = author?.querySelector('generic-avatar');
+    const name = author?.querySelector('generic-text');
+
+    expect(avatar?.getAttribute('aria-hidden')).toBe('true');
+    expect(avatar && name && avatar.compareDocumentPosition(name)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
   it('builds the bottom row from separate parts: author, time, votes and answers', () => {
     const host = render(card({ score: -2, answersCount: 5 }));
 
-    expect(text(host, '.author')).toBe('Ana María López');
+    expect(text(host, '.author .author-name')).toBe('Ana María López');
     expect(host.querySelector('time')?.getAttribute('datetime')).toBe('2026-10-17T12:00:00Z');
     expect(text(host, 'time')).toBe('hace 2 horas');
     expect(text(host, '.votes .count-value')).toBe('-2');
