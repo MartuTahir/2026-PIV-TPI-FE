@@ -10223,6 +10223,81 @@
       "noMatchTitle": "Sin actividades",
       "noMatchDescription": "No hay actividades que coincidan con el filtro actual.",
       "clearFilters": "Limpiar filtros"
+    },
+    "studentProgress": {
+      "title": "Mi progreso",
+      "subtitle": "Tu avance, tu economía y tus resultados en este curso.",
+      "errorTitle": "No pudimos cargar esta sección",
+      "errorHint": "Probá de nuevo en unos segundos.",
+      "retry": "Reintentar",
+      "roadmap": {
+        "title": "Progreso en el mapa",
+        "xp": "XP total",
+        "streak": "Racha actual",
+        "bestStreak": "Mejor racha: {{ days }} días",
+        "completed": "Nodos completados",
+        "completion": "Avance del mapa",
+        "locked": "{{ count }} nodos bloqueados",
+        "empty": "Todavía no hay progreso en el mapa.",
+        "open": "Abrir el mapa"
+      },
+      "level": {
+        "title": "Nivel y experiencia",
+        "label": "Nivel",
+        "xpUnit": "XP",
+        "max": "Nivel máximo",
+        "next": "Faltan {{ xp }} XP para el siguiente nivel.",
+        "empty": "El nivel todavía no está disponible."
+      },
+      "account": {
+        "title": "Economía del curso",
+        "coins": "Monedas",
+        "lives": "Vidas",
+        "empty": "La cuenta del curso todavía no está disponible."
+      },
+      "grade": {
+        "title": "Calificación",
+        "threshold": "Aprobación: {{ score }}",
+        "passed": "Aprobados",
+        "failed": "Desaprobados",
+        "pending": "Pendientes",
+        "pendingCorrection": "Corrección pendiente",
+        "untitled": "Desafío sin título",
+        "noChallenges": "Todavía no hay desafíos calificados.",
+        "empty": "Todavía no hay una calificación para este curso.",
+        "open": "Ver mis intentos",
+        "statusApproved": "Aprobado",
+        "statusFailed": "Desaprobado",
+        "statusInProgress": "En curso",
+        "statusNotStarted": "Sin empezar",
+        "verdictPassed": "Aprobado",
+        "verdictFailed": "Desaprobado",
+        "verdictPending": "Pendiente",
+        "verdictNone": "Sin corregir"
+      },
+      "attendance": {
+        "title": "Asistencia",
+        "percent": "Asistencia",
+        "classes": "Clases dadas",
+        "absences": "Faltas",
+        "flagged": "Alcanzaste el umbral de faltas del curso.",
+        "empty": "Todavía no hay asistencias registradas.",
+        "open": "Ver mi asistencia"
+      },
+      "ranking": {
+        "title": "Ranking",
+        "position": "Posición",
+        "percentile": "Percentil",
+        "zoneP90": "Top 10%",
+        "zoneP10": "Último 10%",
+        "zoneNone": "Sin zona",
+        "empty": "El ranking todavía no está disponible.",
+        "open": "Ver ranking"
+      },
+      "agenda": {
+        "title": "Próximos desafíos",
+        "soon": "Muy pronto vas a poder ver acá tus fechas límite y entregas."
+      }
     }
   },
   "courses": {
@@ -10932,6 +11007,7 @@
     },
     "nav": {
       "aria": "Navegación del curso",
+      "myProgress": "Mi progreso",
       "myAttempts": "Mis intentos",
       "general": "General",
       "chat": "Chat",
@@ -20217,6 +20293,9 @@
       "attendanceTitle": "Asistencia por curso",
       "resultsTitle": "Resultados e intentos",
       "viewAttempts": "Ver mis intentos",
+      "progressTitle": "Mi progreso",
+      "progressPending": "Todavía no hay datos de progreso para este curso.",
+      "progressMeta": "Nivel {{ level }} · {{ xp }} XP",
       "noCourses": "Todavía no tenés cursos activos.",
       "noAttempts": "Todavía no tenés intentos para mostrar.",
       "untitled": "Desafío sin título",
