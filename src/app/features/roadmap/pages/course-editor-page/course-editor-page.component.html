@@ -85,6 +85,13 @@
           [error]="mentorError()"
           (save)="saveMentor($event)"
         />
+      } @else if (mentorResource.error()) {
+        <generic-callout tone="danger" [title]="'mentorEditor.loadErrorTitle' | t">
+          <p>{{ 'mentorEditor.loadErrorBody' | t }}</p>
+          <generic-button action variant="ghost" size="sm" (click)="mentorResource.reload()">
+            {{ 'mentorEditor.retry' | t }}
+          </generic-button>
+        </generic-callout>
       } @else {
         <generic-skeleton variant="card" />
       }

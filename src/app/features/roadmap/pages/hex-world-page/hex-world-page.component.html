@@ -4,6 +4,17 @@
       {{ 'hexWorld.backToClasses' | t }}
     </a>
   </generic-empty-state>
+} @else if (lookupFailed()) {
+  <app-error-state
+    [title]="'hexWorld.loadFailed' | t"
+    [description]="'hexWorld.lookupFailedHint' | t"
+    [retryLabel]="'hexWorld.lookupRetry' | t"
+    (retry)="reload()"
+  >
+    <a stateAction genericButton variant="secondary" size="sm" routerLink="/courses">
+      {{ 'hexWorld.backToClasses' | t }}
+    </a>
+  </app-error-state>
 } @else if (unitRulesLock(); as lockText) {
   <generic-empty-state [title]="'hexWorld.unitLockedTitle' | t" [description]="'🔒 ' + lockText">
     <a genericButton action variant="primary" size="sm" [routerLink]="['/roadmap/play', aid()]">

@@ -130,6 +130,27 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     expect(nodes?.textContent).toContain('map view');
   });
 
+  it("does not offer Hernán's defaults when the guide cannot be read: shows an error with a retry (audit ERR-288)", async () => {
+    mentors.fetch.mockReturnValueOnce(throwError(() => ({ status: 500 })));
+    const page = await open(COURSE_SEED_ID, '?tab=guia');
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(page.querySelector('app-mentor-editor')).toBeNull();
+    expect(page.textContent).toContain('No pudimos cargar el personaje guía del curso');
+    expect(page.textContent).toContain('Reintentar');
+
+    // The retry asks again and, once it answers, the saved guide shows up
+    const retry = [...page.querySelectorAll<HTMLElement>('#course-editor-panel-guide button')].find(
+      button => button.textContent?.includes('Reintentar'),
+    );
+    retry?.click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(page.querySelector<HTMLInputElement>('app-mentor-editor input')?.value).toBe('Marta');
+  });
+
   it('puts the way back to the course above the head, and the nodes link only on the nodes view', async () => {
     const page = await open(COURSE_SEED_ID);
     const bar = (): HTMLElement => page.querySelector<HTMLElement>('.editor-tabbar')!;

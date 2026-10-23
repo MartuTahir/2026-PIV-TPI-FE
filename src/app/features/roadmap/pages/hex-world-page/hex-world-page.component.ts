@@ -79,6 +79,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 
 /** G09 Market screen, lazily loaded under `marketplace` in app.routes.ts. */
 const MARKET_ROUTE = '/marketplace';
@@ -152,6 +153,18 @@ const CAMERA_KEYS: Record<string, View> = {
   Numpad3: 'free',
 };
 
+/**
+ * Whether a failed read says nothing about the unit (network down, server error), as opposed to
+ * a 4xx that means «not there / not yours». The port's deliberate `courses.not-owned-by-roadmap`
+ * (courses are listed by Courses, not by Roadmap) is not a failure either.
+ */
+function isLookupFailure(err: unknown): boolean {
+  if (typeof err !== 'object' || err === null) return true;
+  if ('code' in err && err.code === 'courses.not-owned-by-roadmap') return false;
+  const status = 'status' in err && typeof err.status === 'number' ? err.status : 0;
+  return status === 0 || status >= 500;
+}
+
 @Component({
   selector: 'app-hex-world-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -178,6 +191,7 @@ const CAMERA_KEYS: Record<string, View> = {
     GenericTooltip,
     GenericCallout,
     GenericEmptyState,
+    ErrorStateComponent,
     GenericIcon,
     NodeDetailComponent,
     MaterialAccessComponent,
@@ -233,6 +247,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly activeUnitId = signal('');
   readonly title = signal('');
   readonly missing = signal(false);
+  /** The unit could not be looked up (network or server failure): not the same as «not found». */
+  readonly lookupFailed = signal(false);
   readonly loading = signal(true);
   readonly pct = signal(0);
   readonly error = signal('');
@@ -877,6 +893,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   private async initWorld(): Promise<void> {
     this.worldReady.set(false);
+    this.lookupFailed.set(false);
+    this.missing.set(false);
     const inputId = this.id() ?? this.route.snapshot.paramMap.get('id') ?? '';
     const inputSectionId = this.sectionId() ?? this.route.snapshot.paramMap.get('sectionId') ?? '';
     const inputBiome = this.biome() ?? this.route.snapshot.queryParamMap.get('biome') ?? '';
@@ -890,6 +908,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const found = await this.findSection(id, sectionId);
     // Leaving for the group picker is not a missing unit: no "unit not found" flash meanwhile.
     if (found === 'group-picker') return;
+    if (found === 'lookup-failed') {
+      this.lookupFailed.set(true);
+      return;
+    }
     if (!found) {
       this.missing.set(true);
       return;
@@ -1649,8 +1671,17 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private async findSection(
     courseCohortId: string,
     sectionId: string,
-  ): Promise<{ courseCohortId: string; section: WorldSection } | 'group-picker' | null> {
-    const courses = await firstValueFrom(this.port.listCourses()).catch(() => []);
+  ): Promise<
+    { courseCohortId: string; section: WorldSection } | 'group-picker' | 'lookup-failed' | null
+  > {
+    // Courses whose roadmap (or the course list itself) could not be read for a reason other than
+    // "it is not there": with the unit missing, that is a failure to retry, not a missing unit.
+    const failedIds: string[] = [];
+    let listFailed = false;
+    const courses = await firstValueFrom(this.port.listCourses()).catch((err: unknown) => {
+      listFailed = isLookupFailure(err);
+      return [];
+    });
     const ids = [
       ...(courseCohortId ? [courseCohortId] : []),
       ...courses.map(c => c.courseCohortId).filter(c => c !== courseCohortId),
@@ -1670,6 +1701,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         this.port.getRoadmap(id, groupId, { quiet: true }),
       ).catch((err: unknown) => {
         if (groupChoicesOf(err)) groupNeededIn.push(id);
+        else if (isLookupFailure(err)) failedIds.push(id);
         return null;
       });
       if (roadmap) roadmaps.push(roadmap);
@@ -1685,6 +1717,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (!exact && groupNeededIn.length > 0) {
       return this.toGroupPicker(groupNeededIn[0]);
     }
+    // The unit is in none of the roadmaps that could be read: if the one it should be in failed to
+    // load, saying «not found» (or opening another course's first unit) would be a lie.
+    const failedHere = courseCohortId
+      ? failedIds.includes(courseCohortId)
+      : failedIds.length > 0 || listFailed;
+    if (!exact && (failedHere || listFailed)) return 'lookup-failed';
     if (exact) {
       const section = exact.sections.find(s => s.id === sectionId)!;
       return {
