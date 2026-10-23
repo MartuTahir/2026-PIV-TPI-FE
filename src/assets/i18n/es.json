@@ -16887,23 +16887,24 @@
       "calibration": "Calibración"
     },
     "title": "Rúbrica de evaluación",
-    "intro": "Definí cuánto pesa cada área en la corrección automática que el sistema calcula para cada entrega. El peso es relativo: ajustá la importancia de cada una y el sistema reparte la nota en proporción.",
+    "intro": "Definí qué evalúa el sistema y cuánto vale cada cosa. Primero repartí la nota entre las áreas; después, si querés, elegí criterios de calidad para el código. El peso es relativo: el sistema lo reparte en proporción hasta sumar 100%.",
     "loading": "Cargando la rúbrica…",
     "loadError": "No se pudo cargar la rúbrica",
     "loadErrorDescription": "Ocurrió un problema temporal. Revisá tu conexión y volvé a intentar.",
     "retry": "Reintentar",
     "preset": {
-      "label": "Perfil de evaluación",
-      "placeholder": "Elegí un perfil",
-      "option": "{{ name }} (v{{ version }})",
+      "label": "Punto de partida",
+      "placeholder": "Elegí un punto de partida",
+      "option": "{{ name }}",
       "custom": "Personalizada",
-      "customBase": "Parte de: {{ name }}. Ajustá los pesos abajo."
+      "hint": "Cargá un nivel ya armado y ajustalo a tu gusto. Si cambiás algo, pasa a Personalizada."
     },
     "dimensions": {
       "correctness": "Corrección",
       "performance": "Rendimiento",
       "complexity": "Complejidad",
-      "style": "Estilo"
+      "style": "Estilo",
+      "customCriteria": "Criterios personalizados"
     },
     "weights": {
       "legend": "Peso relativo por área"
@@ -16920,12 +16921,99 @@
       "correctness": "Qué tanto pesa que la solución pase las pruebas.",
       "performance": "Qué tanto pesa la eficiencia (tiempo y memoria).",
       "complexity": "Qué tanto pesa evitar código enredado o anidado de más.",
-      "style": "Qué tanto pesa la legibilidad y las buenas prácticas."
+      "style": "Qué tanto pesa la legibilidad y las buenas prácticas.",
+      "customCriteria": "Qué tanto pesan los criterios de calidad que elegís más abajo."
     },
     "split": {
       "title": "Reparto que aplica el sistema (suma 100%)",
       "allZero": "Subí al menos un peso por encima de 0 para poder guardar."
-    }
+    },
+    "areas": {
+      "share": "{{ value }}% de la nota",
+      "shareLabel": "Peso relativo {{ position }}. Queda en {{ value }}% de la nota.",
+      "criteriaCount": "{{ active }} de {{ total }} criterios activos",
+      "criteriaSeeBelow": "Se eligen más abajo"
+    },
+    "summary": {
+      "title": "Cómo se reparte la nota",
+      "total": "Suma 100%",
+      "barLabel": "Reparto de la nota entre las áreas"
+    },
+    "criteria": {
+      "title": "Criterios personalizados",
+      "intro": "Elegí qué más querés evaluar en el código. Los criterios que activás se reparten el peso del área según su importancia.",
+      "counter": "{{ active }} de {{ total }} activos",
+      "blockOff": "El área «Criterios personalizados» pesa 0%: los criterios activos no cuentan en la nota hasta que le des peso.",
+      "empty": "Este desafío no tiene criterios disponibles.",
+      "categorySummary": "{{ active }} de {{ total }} activos",
+      "pending": {
+        "label": "Si un criterio no se puede evaluar",
+        "hint": "Pasa cuando una herramienta falla o no termina. No se lo cuenta como cero.",
+        "hold": "Esperar a que lo revise un docente",
+        "exclude": "Dejarlo afuera y calcular con el resto"
+      }
+    },
+    "criterion": {
+      "importanceLabel": "Importancia de {{ name }}",
+      "importance": {
+        "LOW": "Baja",
+        "MEDIUM": "Media",
+        "HIGH": "Alta",
+        "EXACT": "Fija {{ value }}%"
+      },
+      "adjust": "Ajustar",
+      "adjustHide": "Ocultar ajustes",
+      "adjustAria": "Ajustes de {{ name }}",
+      "info": "Más información sobre {{ name }}",
+      "weightOfTotal": "Pesa {{ value }}% de la nota",
+      "notApplicable": "No aplica a este lenguaje",
+      "partial": "Cubre solo una parte",
+      "reason": "Motivo: {{ reason }}",
+      "off": "Desactivado"
+    },
+    "params": {
+      "listHint": "Uno por línea.",
+      "range": "Entre {{ min }} y {{ max }}.",
+      "rangeList": "Hasta {{ max }} elementos.",
+      "optionPlaceholder": "Elegí una opción"
+    },
+    "validation": {
+      "checking": "Revisando la rúbrica…",
+      "valid": "La rúbrica está lista para guardar.",
+      "failed": "No pudimos revisar la rúbrica ahora. Se vuelve a revisar al guardar.",
+      "summaryTitle": "Corregí esto para poder guardar",
+      "warningsTitle": "Para tener en cuenta",
+      "where": {
+        "areas": "Pesos por área",
+        "style": "Estilo",
+        "policy": "Si un criterio no se puede evaluar",
+        "criteria": "Criterios personalizados"
+      }
+    },
+    "issues": {
+      "UNREADABLE": "No pudimos leer la rúbrica.",
+      "REQUIRED": "Falta completar este dato.",
+      "INVALID_TYPE": "El valor no tiene el formato esperado: revisá que sea un número cuando corresponde.",
+      "OUT_OF_RANGE": "El valor está fuera de los límites permitidos.",
+      "UNKNOWN_FIELD": "Hay un dato que el sistema no reconoce.",
+      "UNKNOWN_VALUE": "El valor elegido no es una de las opciones permitidas.",
+      "DUPLICATE": "Este criterio está repetido.",
+      "WEIGHTS_TOTAL": "Los pesos no suman 100%.",
+      "UNKNOWN_CRITERION": "Este criterio ya no existe en el catálogo.",
+      "UNKNOWN_PARAM": "Este criterio no tiene ese ajuste.",
+      "INVALID_PARAM": "El valor no se puede usar tal como está (por ejemplo, un patrón mal escrito).",
+      "LANGUAGE_UNSUPPORTED": "Este lenguaje no está habilitado.",
+      "DIMENSION_NOT_APPLICABLE": "El lenguaje del desafío no evalúa esta área: ponele peso 0.",
+      "STYLE_CHECK_NOT_APPLICABLE": "Uno de los criterios de estilo no aplica a este lenguaje.",
+      "STYLE_WITHOUT_CHECKS": "Estilo tiene peso pero no hay ningún criterio de estilo activo.",
+      "NO_APPLICABLE_CRITERION": "«Criterios personalizados» tiene peso, pero ningún criterio activo se puede evaluar en este lenguaje. Activá alguno o ponele peso 0.",
+      "WEIGHT_CONFLICT": "Los pesos fijos de los criterios no cuadran con el resto.",
+      "INERT_CRITERIA": "Hay criterios activos pero el área «Criterios personalizados» pesa 0%, así que no cuentan en la nota.",
+      "CRITERION_NOT_APPLICABLE": "Un criterio activo no aplica a este lenguaje y se deja afuera.",
+      "CRITERION_PARTIAL": "Un criterio activo cubre solo una parte de su significado en este lenguaje.",
+      "generic": "Revisá este dato."
+    },
+    "saveInvalid": "La rúbrica tiene errores. Revisá los avisos marcados y volvé a guardar."
   },
   "challengeProvisioning": {
     "creatingTitle": "Creando el repositorio en GitHub…",
