@@ -63,6 +63,18 @@ describe('CommunityPostCardComponent', () => {
     );
   });
 
+  it('opens the thread from one link only, with the tag filters outside it', () => {
+    const host = render(card({ tags: ['java', 'spring'] }));
+    const links = host.querySelectorAll('article a');
+
+    expect(links).toHaveLength(1);
+    expect(links[0]?.classList).toContain('title-link');
+    expect(links[0]?.querySelector('button, a, [tabindex]')).toBeNull();
+    for (const button of host.querySelectorAll('.tags button')) {
+      expect(button.closest('a')).toBeNull();
+    }
+  });
+
   it.each([
     ['resolved', 'community.feed.status.resolved'],
     ['answered', 'community.feed.status.answered'],

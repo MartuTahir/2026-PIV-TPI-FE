@@ -50,7 +50,7 @@ the front (see "Decisions").
 - [x] T3 — Wider feed, thread and editor pages (route: delegated writer for feed/thread; editor inline, mechanical CSS)
 - [x] T4 — Feed card: status badge on the right, size md (route: delegated writer)
 - [x] T5 — Feed card: author avatar (route: delegated writer)
-- [ ] T6 — Feed card: whole card opens the thread, F-20 (route: delegated writer)
+- [x] T6 — Feed card: whole card opens the thread, F-20 (route: delegated writer)
 - [ ] T7 — Question editor in a right drawer from the feed (route: delegated writer; trigger: 3+ non-trivial files)
 
 ## Acceptance criteria
@@ -120,6 +120,15 @@ margin: auto }`), outside the authorized surface; removing only the page's `.edi
   avatar, decorative, left of the author name": `expected undefined to be 'true'` (plus the 3 fallback cases:
   `expected null not to be null`). GREEN: card spec 24/24. Commit: `feat(community): show the author avatar in
 the feed card`.
+
+- T6 done. Stretched link in `community-post-card.component.css`: `.title-link::after` covers the card
+  (`position: absolute; inset: 0`, the article was already `position: relative`), the tag items and the author
+  tooltip get `position: relative; z-index: 1` so they stay clickable/hoverable, the link focus ring is drawn on
+  the `::after` (`:focus-visible`), replacing the old `.post-card:focus-within` outline, and hovering the card
+  thickens the title underline. One link per card, no nested controls. TDD exception: jsdom does not lay out or
+  hit-test, so there is no meaningful RED for the click area; the new structural spec "opens the thread from one
+  link only, with the tag filters outside it" passed before and after (guard, not RED). GREEN: card spec 25/25,
+  `check:fast` OK. Commit: `fix(community): open the thread from anywhere on the feed card`.
 
 ## Next step
 

@@ -33,11 +33,6 @@
   border-top-color: var(--tile-accent);
 }
 
-.post-card:focus-within {
-  outline: var(--focus-ring-width) solid var(--focus-ring-color);
-  outline-offset: var(--focus-ring-offset);
-}
-
 /*
  * Title on the left, status on the right (the mock's "main" and "detail" columns). When the card is
  * too narrow for both, the status wraps below the title instead of squeezing it.
@@ -89,8 +84,35 @@
   text-underline-offset: 0.2em;
 }
 
-.title-link:hover {
+/*
+ * Stretched link (F-20): the title link stays the only link of the card, and its ::after covers the
+ * whole card, so a click anywhere opens the thread. The tag filters and the author tooltip sit above
+ * it to stay usable on their own. The focus ring of the link is drawn on the card area.
+ */
+.title-link::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  border-radius: var(--radius-card);
+}
+
+.title-link:focus-visible {
+  outline: none;
+}
+
+.title-link:focus-visible::after {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.post-card:hover .title-link {
   text-decoration-thickness: 2px;
+}
+
+.tag-item,
+.author-tip {
+  position: relative;
+  z-index: 1;
 }
 
 .tags {
