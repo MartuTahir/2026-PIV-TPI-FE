@@ -1,11 +1,11 @@
 import { WorkspaceFileDto } from './practical-challenges.models';
 
-/** File the editor opens after the dev sample is loaded. */
+/** File the editor opens after the sample is loaded. */
 export const SAMPLE_CHALLENGE_MAIN_PATH =
   'src/main/java/ar/edu/utn/library/service/LibraryService.java';
 
 /**
- * Prepared sample challenge (a small library domain) for the dev-only "load sample" action: the
+ * Prepared sample challenge (a small library domain) for the "load sample" action: the
  * student template at the repository root plus the hidden tests and grading profile under `tests/`.
  * The reference solution is intentionally not part of it. The entry point sits at the fixed
  * `src/main/java/ar/edu/utn/Main.java` path the backend requires for completeness.

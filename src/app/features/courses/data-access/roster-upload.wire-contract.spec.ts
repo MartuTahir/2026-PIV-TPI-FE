@@ -129,7 +129,9 @@ describe('roster upload wire contract (snake_case)', () => {
 
     controller.expectOne(manualEndpoint).flush(null, { status: 403, statusText: 'Forbidden' });
 
-    expect(message).toContain('permisos');
+    expect(message).toBe(
+      'No tenés permiso para hacer esto. Si creés que es un error, consultalo con un docente o un administrador.',
+    );
   });
 
   it('maps a 5xx on the CSV channel to a retryable availability message', () => {
@@ -142,6 +144,8 @@ describe('roster upload wire contract (snake_case)', () => {
       .expectOne(csvEndpoint)
       .flush('boom', { status: 503, statusText: 'Service Unavailable' });
 
-    expect(message).toContain('no está disponible');
+    expect(message).toBe(
+      'El servicio no está respondiendo bien en este momento. No es algo que hayas hecho vos; probá de nuevo en unos minutos.',
+    );
   });
 });

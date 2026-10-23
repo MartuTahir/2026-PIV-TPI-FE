@@ -3,14 +3,35 @@ import type { AI_CONSUMPTION_HELP_TOPICS } from './help-topics';
 
 /** Contract of the consumption answers: every one carries the `estimated` mark. */
 const MODELS =
-  '2026-PIV-TPI-FE:src/app/features/admin/slices/17-ai-consumption/data-access/ai-consumption.models.ts (L110, L139-141)';
+  '2026-PIV-TPI-FE@76a79545a:src/app/features/admin/slices/17-ai-consumption/data-access/ai-consumption.models.ts (L110, L139-141)';
 
 /** Notice the screens showed before the help: costs come from tokens and a price table. */
 const ESTIMATED_NOTE =
-  '2026-PIV-TPI-FE:src/app/features/admin/slices/17-ai-consumption/ui/estimated-amounts-note/estimated-amounts-note.component.ts (L7-10)';
+  '2026-PIV-TPI-FE@76a79545a:src/app/features/admin/slices/17-ai-consumption/ui/estimated-amounts-note/estimated-amounts-note.component.ts (L7-10)';
 
-/** The definition was written and approved by the owner of the screen. */
-const OWNER = 'defined by Luciano Paz (Group 06, Backoffice), 2026-10-20';
+/** The note that the amounts are estimated and may differ from the invoice keeps the words of Luciano Paz. */
+const ESTIMATED_OWNER = 'defined by Luciano Paz (Group 06, Backoffice), 2026-10-20';
+
+/** The definitions of the providers and domains screens were written and approved here. */
+const SCREENS_OWNER = 'defined by Máximo Cerquatti (Group 06, Backoffice), 2026-10-22';
+
+/** Contract of the llm-service at the commit the providers and domains definitions were read. */
+const CURRENT_CONTRACT = 'tpi-llm@81dedd07:docs/contracts/llm-service.openapi.yaml';
+
+/** Closed list of the domains of an AI call, with the platform and the unattributed ones. */
+const AI_CALL_DOMAIN =
+  'tpi-llm@81dedd07:app/src/main/java/ar/edu/utn/frc/tup/piv/llm/domain/ai/AiCallDomain.java';
+
+/** Errors of a domain: the calls whose outcome is not OK or VALID. */
+const CURRENT_QUERIES =
+  'tpi-llm@81dedd07:app/src/main/java/ar/edu/utn/frc/tup/piv/llm/adapter/out/persistence/AiConsumptionRepository.java';
+
+/** Funds of a provider: declaring them sets the current total, it does not add to it. */
+const CURRENT_FUNDS_SERVICE =
+  'tpi-llm@81dedd07:app/src/main/java/ar/edu/utn/frc/tup/piv/llm/application/service/AiProviderFundsService.java';
+
+/** Screens of providers and domains, at the commit the definitions were checked against. */
+const CURRENT_SLICE = '2026-PIV-TPI-FE@76a79545a:src/app/features/admin';
 
 /** The definitions of the month summary were written and approved by the owner of that screen. */
 const SUMMARY_OWNER = 'defined by Joaquín Cortez (Group 06, Backoffice), 2026-10-22';
@@ -60,7 +81,26 @@ const LLM_CONFIG = `${LLM}/resources/application.yml`;
 export const AI_CONSUMPTION_HELP_SOURCES: Readonly<
   Record<keyof typeof AI_CONSUMPTION_HELP_TOPICS, HelpSources>
 > = {
-  estimatedAmounts: [MODELS, ESTIMATED_NOTE, OWNER],
+  balanceByProvider: [
+    `${CURRENT_CONTRACT} (L184-190, L2497-2504, L6172-6179)`,
+    `${CURRENT_SLICE}/slices/17-ai-consumption/pages/consumption-providers-page/consumption-providers-page.component.ts (L93-94, L460)`,
+    `${CURRENT_FUNDS_SERVICE} (L97-102, L126-128)`,
+    MODELS,
+    ESTIMATED_NOTE,
+    ESTIMATED_OWNER,
+    SCREENS_OWNER,
+  ],
+  domainUsage: [
+    `${AI_CALL_DOMAIN} (L5-30)`,
+    `${CURRENT_CONTRACT} (L4215-4217, L6198-6207)`,
+    `${CURRENT_QUERIES} (L40, L84-92)`,
+    `${CURRENT_SLICE}/slices/17-ai-consumption/pages/domains-ranking-page/domains-ranking-page.component.ts (L172-176, L187)`,
+    `${CURRENT_SLICE}/utils/date-range.util.ts (L27-31)`,
+    MODELS,
+    ESTIMATED_NOTE,
+    ESTIMATED_OWNER,
+    SCREENS_OWNER,
+  ],
   monthSummary: [
     `${CONTRACT} (L47-48, L1680-1682)`,
     `${SUMMARY_PAGE} (L27-30)`,

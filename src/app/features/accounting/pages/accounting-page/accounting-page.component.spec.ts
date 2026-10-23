@@ -254,7 +254,7 @@ describe('AccountingPageComponent', () => {
       const { host, harness } = await open(`/accounting?course=${second.courseId}`);
 
       Array.from(host.querySelectorAll<HTMLElement>('generic-button'))
-        .find(button => button.textContent?.includes('Ver inventario'))
+        .find(button => button.textContent?.includes('Ver equipamiento'))
         ?.click();
       await settle(harness);
 
@@ -302,11 +302,13 @@ describe('AccountingPageComponent', () => {
       expect(host.querySelector('.notice')).toBeNull();
     });
 
-    it('keeps the course in the Billetera and Inventario tabs of the nav', async () => {
+    it('keeps the course in the Inventario and Equipamiento tabs of the nav', async () => {
       const { host } = await open(`/accounting?course=${second.courseId}`);
 
-      expect(link(host, 'Billetera')?.getAttribute('href')).toContain(`course=${second.courseId}`);
       expect(link(host, 'Inventario')?.getAttribute('href')).toContain(`course=${second.courseId}`);
+      expect(link(host, 'Equipamiento')?.getAttribute('href')).toContain(
+        `course=${second.courseId}`,
+      );
     });
   });
 
@@ -384,7 +386,7 @@ describe('AccountingPageComponent', () => {
       const { host } = await open(`/accounting/movements?course=${first.courseId}&scope=auctions`);
       const back = host.querySelector<HTMLAnchorElement>('app-back-link a');
 
-      expect(back?.textContent).toContain('Volver a la billetera');
+      expect(back?.textContent).toContain('Volver al inventario');
       expect(back?.getAttribute('href')).toBe(`/accounting?course=${first.courseId}`);
     });
 

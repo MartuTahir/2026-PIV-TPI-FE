@@ -201,7 +201,7 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
 
       @if (reorderError()) {
         <div class="workspace-message">
-          <generic-callout tone="red" [title]="'courses.general.reorderErrorTitle' | t">
+          <generic-callout tone="danger" [title]="'courses.general.reorderErrorTitle' | t">
             <p>{{ reorderError() }}</p>
           </generic-callout>
         </div>
@@ -209,7 +209,7 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
 
       @if (sectionActionError()) {
         <div class="workspace-message">
-          <generic-callout tone="red" [title]="'courses.general.actionErrorTitle' | t">
+          <generic-callout tone="danger" [title]="'courses.general.actionErrorTitle' | t">
             <p>{{ sectionActionError() }}</p>
           </generic-callout>
         </div>
@@ -222,10 +222,10 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
         </div>
       } @else if (sectionsResource.error()) {
         <div class="workspace-message">
-          <generic-callout tone="red" [title]="'courses.general.loadErrorTitle' | t">
+          <generic-callout tone="danger" [title]="'courses.general.loadErrorTitle' | t">
             <p>{{ 'courses.general.loadErrorBody' | t }}</p>
             <generic-button variant="ghost" size="sm" (click)="sectionsResource.reload()">
-              {{ 'courses.common.retry' | t }}
+              {{ 'common.actions.retry' | t }}
             </generic-button>
           </generic-callout>
         </div>
@@ -884,16 +884,23 @@ export class CohortGeneralPageComponent {
         );
         this.refreshSectionsAfterCompletion();
       },
-      error: (error: HttpErrorResponse) => {
-        if (error.status === 401) {
+      error: (error: unknown) => {
+        // The interceptor turns a problem into an ApiError, so the status is read from either shape.
+        const status = errorStatus(error);
+        if (status === 401) {
           return;
         }
+        const changed = status === 403 || status === 404;
         this.sectionActionError.set(
-          error.status === 403 || error.status === 404
+          changed
             ? this.i18n.t('courses.general.completionChangedError')
-            : this.i18n.t('courses.general.completionUpdateError'),
+            : userErrorMessage(
+                error,
+                this.i18n,
+                this.i18n.t('courses.general.completionUpdateError'),
+              ),
         );
-        if (error.status === 403 || error.status === 404) {
+        if (changed) {
           this.refreshSectionsAfterCompletion();
         }
       },
