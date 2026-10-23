@@ -9384,7 +9384,8 @@
         "sort": {
           "name": "Nombre",
           "units": "Más unidades",
-          "usesLeft": "Menos usos restantes"
+          "usesLeft": "Menos usos restantes",
+          "scope": "Tipo de desafío"
         },
         "results": "{{ count }} de {{ total }} ítems disponibles",
         "clear": "Limpiar filtros",
@@ -9401,6 +9402,7 @@
         "sortLabel": "Ordenar por"
       },
       "detailTitle": "Ítem seleccionado",
+      "detailClose": "Cerrar el ítem seleccionado",
       "kindDescriptions": {
         "SHIELD": "Absorbe fallos en desafíos.",
         "LIFE": "Devuelve vidas perdidas.",
@@ -9546,6 +9548,12 @@
         "title": "Ítems",
         "step1": "El estado dice en qué situación está cada ítem: Disponible, Equipado o En uso en un desafío.",
         "step2": "Solo los equipados entran a tus desafíos. Equipar o quitar es libre mientras no estén en uso.",
+        "step3": "Los usos son las veces que se puede gastar un ítem. Cuando se acaban, desaparece de tu inventario."
+      },
+      "available": {
+        "title": "Ítems disponibles",
+        "step1": "El color del borde indica el tipo de desafío del ítem: rojo para prácticos, azul para teóricos y amarillo para accesorios o todos los desafíos.",
+        "step2": "Cada ítem va en la fila de su tipo. Los de todos los desafíos entran en cualquier fila.",
         "step3": "Los usos son las veces que se puede gastar un ítem. Cuando se acaban, desaparece de tu inventario."
       },
       "equip": {
