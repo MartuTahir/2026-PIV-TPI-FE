@@ -5551,6 +5551,7 @@
       "importErrors": {
         "unexpected": "Error inesperado.",
         "rejected": "El banco la rechazó: {{ message }}",
+        "rejectedGeneric": "El banco rechazó la pregunta y no pudimos identificar el motivo. Revisá su contenido e intentá de nuevo.",
         "offline": "Sin conexión con el banco.",
         "forbidden": "Para importar tenés que ser docente de este curso con permiso de escritura.",
         "courseMismatch": "Esta pregunta se generó para otro curso, así que no se puede cargar en este banco.",
@@ -13854,8 +13855,7 @@
     "workspaceNotConfigured": "El entorno de este lenguaje todavía no está configurado. Consultá al equipo docente antes de volver a intentar."
   },
   "writeError": {
-    "http": "{{ action }}: {{ explanation }} (HTTP {{ status }}).",
-    "httpFallback": "Error HTTP {{ status }}",
+    "http": "{{ action }} falló (HTTP {{ status }}).",
     "type": " Tipo: {{ type }}.",
     "retryAfter": " Retry-After: {{ value }}.",
     "emptyBody": "No se pudo {{ action }}: el servidor respondió sin el contenido esperado.",
@@ -14456,6 +14456,7 @@
     "expiredTitle": "Venció el plazo de corrección",
     "expiredBody": "El intento ya se cerró sin nota, así que esa respuesta salió de tu cola y la nota no se guardó.",
     "staleTitle": "Esa respuesta ya no está en tu cola",
+    "staleBody": "Esta respuesta ya no se puede corregir: salió de tu cola y la nota no se guardó. Recargá para ver el estado actual.",
     "searching": "Buscando respuestas pendientes...",
     "loadErrorTitle": "No pudimos traer tu cola de corrección",
     "loadErrorDescription": "Probá de nuevo en unos segundos.",
@@ -14501,6 +14502,7 @@
       "reasonRequired": "Escribí el motivo de la modificación.",
       "reasonTooShort": "El motivo tiene que tener al menos {{ min }} caracteres.",
       "reasonInvalid": "Escribí un motivo válido con una explicación clara.",
+      "reasonRejected": "El servidor rechazó el motivo. Revisá el texto e intentá de nuevo.",
       "gradeRequired": "Escribí la nota.",
       "gradeRange": "La nota tiene que estar entre 0 y {{ max }}.",
       "gradeDecimals": "Usá hasta 2 decimales."

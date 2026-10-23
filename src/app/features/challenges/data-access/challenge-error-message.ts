@@ -1,7 +1,7 @@
 import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
-import { ApiError } from '../../../core/models/problem-details.model';
+import { ApiError, ERROR_MESSAGES } from '../../../core/models/problem-details.model';
 
 /** Fixed engine placeholders: they hide the real cause, so they never reach the user. */
 const GENERIC_DETAILS = new Set([
@@ -15,32 +15,20 @@ export function isGenericProblemDetail(detail: string): boolean {
   return GENERIC_DETAILS.has(detail);
 }
 
-/** Server detail carried by an error shape, when it adds information. */
-function serverDetail(error: unknown): string {
-  if (!error || typeof error !== 'object') {
-    return '';
-  }
-  const body = (error as { error?: unknown }).error;
-  if (!body || typeof body !== 'object') {
-    return '';
-  }
-  const record = body as Record<string, unknown>;
-  const detail = record['detail'] ?? record['message'];
-  return typeof detail === 'string' && !GENERIC_DETAILS.has(detail) ? detail : '';
-}
-
 /**
- * Detail to show inline for a failed challenge request.
+ * Message to show inline for a failed challenge request (UUID-011).
  *
- * The HTTP interceptor replaces problem responses with `ApiError`, so its
- * slug-based message wins; a raw response body is still read for failures that
- * never reached the interceptor.
+ * Only the closed, agreed copy of `ERROR_MESSAGES` keyed by the problem slug ever
+ * reaches the user; a problem without a slug, or a slug the catalog does not cover,
+ * falls back to the caller's localized text. Raw `detail`/`message` bodies from the
+ * backend are never rendered: they travel in another language or expose internals,
+ * so diagnostics stay in the developer channel.
  */
 export function challengeErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof ApiError && error.message && !GENERIC_DETAILS.has(error.message)) {
-    return error.message;
+  if (error instanceof ApiError && error.slug) {
+    return ERROR_MESSAGES[error.slug] ?? fallback;
   }
-  return serverDetail(error) || fallback;
+  return fallback;
 }
 
 /**

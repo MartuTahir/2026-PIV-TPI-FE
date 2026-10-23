@@ -749,9 +749,11 @@ export class ManualCorrectionPageComponent {
       error: (error: unknown) => {
         this.submitting.set(null);
         const response = error as HttpErrorResponse;
-        const message =
-          (response.error as { message?: string } | null)?.message ??
-          this.i18n.t('manualCorrection.settleFailed');
+        // UUID-014: the raw backend message only classifies the failure; it is never shown.
+        // Each branch renders its own localized copy instead.
+        const rawMessage = (
+          (response.error as { message?: string } | null)?.message ?? ''
+        ).toLowerCase();
         if (isCorrectionExpired(response)) {
           this.expired.set(true);
           this.service.reload();
@@ -761,18 +763,21 @@ export class ManualCorrectionPageComponent {
           return;
         }
         if (STALE_STATUSES.has(response.status)) {
-          this.stale.set(message);
+          this.stale.set(this.i18n.t('manualCorrection.staleBody'));
           this.service.reload();
           return;
         }
         if (
           response.status === 400 &&
-          (message.toLowerCase().includes('motivo') || message.toLowerCase().includes('reason'))
+          (rawMessage.includes('motivo') || rawMessage.includes('reason'))
         ) {
-          this.setReasonError(item.correctionId, message);
+          this.setReasonError(
+            item.correctionId,
+            this.i18n.t('manualCorrection.validation.reasonRejected'),
+          );
           return;
         }
-        this.setError(item.correctionId, message);
+        this.setError(item.correctionId, this.i18n.t('manualCorrection.settleFailed'));
       },
     });
   }

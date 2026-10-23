@@ -196,11 +196,11 @@ describe('parseBackendError', () => {
     });
   });
 
-  it('keeps the raw text of an unknown i18n key', () => {
+  it('replaces an unknown i18n key with generic localized copy (UUID-013)', () => {
     expect(
       parseBackendError(i18n, badRequest('payload: item.payload.unknown')).fieldErrors,
     ).toEqual({
-      payload: 'item.payload.unknown',
+      payload: i18n.t('theoryBank.unexpected'),
     });
   });
 
@@ -250,19 +250,20 @@ describe('parseBackendError', () => {
     });
   });
 
-  it('does not take the text before a colon of a general message as a field', () => {
+  it('does not take the text before a colon of a general message as a field (UUID-013)', () => {
     const notFound = new HttpErrorResponse({
       status: 404,
       error: { status: 404, message: 'Item not found with id: 7' },
     });
 
+    // The server free text never reaches the UI: the general problem becomes generic copy.
     expect(parseBackendError(i18n, notFound)).toEqual({
       fieldErrors: {},
-      generalError: 'Item not found with id: 7',
+      generalError: i18n.t('theoryBank.unexpected'),
     });
   });
 
-  it('keeps the general problems of a message that also has field errors', () => {
+  it('genericizes the general problem while translating the field codes (UUID-013)', () => {
     expect(
       parseBackendError(
         i18n,
@@ -270,7 +271,7 @@ describe('parseBackendError', () => {
       ),
     ).toEqual({
       fieldErrors: { statement: 'El enunciado no puede estar vacío' },
-      generalError: 'el cuerpo no es un JSON valido',
+      generalError: i18n.t('theoryBank.unexpected'),
     });
   });
 

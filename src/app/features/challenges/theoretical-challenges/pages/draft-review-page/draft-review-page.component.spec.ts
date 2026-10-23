@@ -402,7 +402,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     expect(text(fixture)).toContain('1 creadas en tu banco.');
     expect(text(fixture)).toContain('1 ya estaban importadas.');
     expect(text(fixture)).toContain(
-      'Pregunta 3: El banco la rechazó: statement: item.statement.too_long',
+      'Pregunta 3: El banco rechazó la pregunta y no pudimos identificar el motivo. Revisá su contenido e intentá de nuevo.',
     );
   });
 

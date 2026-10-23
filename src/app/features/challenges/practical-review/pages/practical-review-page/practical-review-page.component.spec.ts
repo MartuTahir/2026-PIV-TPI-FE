@@ -766,6 +766,45 @@ describe('PracticalReviewPageComponent', () => {
     http.expectNone(req => /\/submission\/(diff|files)$/.test(req.url));
   });
 
+  it('keeps the commit version out of the student view, date and elapsed stay (UUID-017)', async () => {
+    await openReady();
+    http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
+    http.expectOne(PRACTICAL('a1', 'submission')).flush({
+      attempt_id: 'a1',
+      files_available: false,
+      elapsed_to_submission_ms: 60000,
+      submitted_sha: 'b'.repeat(40),
+    });
+    await tick();
+    // The delivery block lives in the technical panel; opening it directly keeps the code
+    // viewer (and its reads) closed.
+    fixture.componentInstance.activeTab.set('technical');
+    await tick();
+
+    expect(text()).toContain('practicalReview.delivery.elapsed');
+    expect(text()).not.toContain('practicalReview.delivery.version');
+    http.expectNone(req => /\/submission\/(diff|files)$/.test(req.url));
+  });
+
+  it('shows the commit version to the teacher, who audits the delivery (UUID-017)', async () => {
+    await openTeacher();
+    http.expectOne(PRACTICAL('a1', 'correction')).flush(correction());
+    http.expectOne(PRACTICAL('a1', 'submission')).flush({
+      attempt_id: 'a1',
+      files_available: false,
+      elapsed_to_submission_ms: 60000,
+      submitted_sha: 'b'.repeat(40),
+    });
+    await tick();
+    fixture.componentInstance.activeTab.set('technical');
+    await answerSummary();
+    await answerName();
+
+    expect(text()).toContain('practicalReview.delivery.version');
+    expect(text()).toContain('bbbbbbb');
+    http.expectNone(req => /\/submission\/(diff|files)$/.test(req.url));
+  });
+
   it('renders findings, breakdown, telemetry and a null rubric from the correction', async () => {
     await openReady();
     const request = http.expectOne(PRACTICAL('a1', 'correction'));

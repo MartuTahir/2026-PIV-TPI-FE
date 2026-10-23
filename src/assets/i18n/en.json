@@ -5551,6 +5551,7 @@
       "importErrors": {
         "unexpected": "Unexpected error.",
         "rejected": "The bank rejected it: {{ message }}",
+        "rejectedGeneric": "The bank rejected the question and we could not identify why. Review it and try again.",
         "offline": "No connection to the bank.",
         "forbidden": "To import you have to be a teacher of this course with write access.",
         "courseMismatch": "This question was generated for another course, so it cannot go into this bank.",
@@ -13854,8 +13855,7 @@
     "workspaceNotConfigured": "The environment for this language is not configured yet. Contact your teaching team before trying again."
   },
   "writeError": {
-    "http": "{{ action }}: {{ explanation }} (HTTP {{ status }}).",
-    "httpFallback": "HTTP error {{ status }}",
+    "http": "{{ action }} failed (HTTP {{ status }}).",
     "type": " Type: {{ type }}.",
     "retryAfter": " Retry-After: {{ value }}.",
     "emptyBody": "Could not {{ action }}: the server responded without the expected content.",
@@ -14456,6 +14456,7 @@
     "expiredTitle": "The grading deadline passed",
     "expiredBody": "The attempt was already closed without a grade, so that answer left your queue and the grade was not saved.",
     "staleTitle": "That answer is no longer in your queue",
+    "staleBody": "This answer can no longer be graded: it left your queue and the grade was not saved. Reload to see the current state.",
     "searching": "Looking for pending answers...",
     "loadErrorTitle": "We could not load your grading queue",
     "loadErrorDescription": "Try again in a few seconds.",
@@ -14501,6 +14502,7 @@
       "reasonRequired": "Write the reason for the change.",
       "reasonTooShort": "The reason must be at least {{ min }} characters long.",
       "reasonInvalid": "Write a valid reason with a clear explanation.",
+      "reasonRejected": "The server rejected the reason. Review the text and try again.",
       "gradeRequired": "Write the grade.",
       "gradeRange": "The grade must be between 0 and {{ max }}.",
       "gradeDecimals": "Use up to 2 decimals."
