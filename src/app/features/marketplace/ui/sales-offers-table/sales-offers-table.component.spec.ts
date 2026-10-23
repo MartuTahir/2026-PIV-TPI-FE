@@ -28,9 +28,9 @@ describe('SalesOffersTableComponent', () => {
   it('labels the section and the column headers', () => {
     const element = render([]);
 
-    expect(element.querySelector('h2')?.textContent).toContain('Ventas por oferta');
+    expect(element.querySelector('h4')?.textContent).toContain('Ventas por oferta');
     expect(element.querySelector('section')?.getAttribute('aria-labelledby')).toBe(
-      element.querySelector('h2')?.id,
+      element.querySelector('h4')?.id,
     );
     const headers = Array.from(element.querySelectorAll('th')).map(th => th.textContent?.trim());
     expect(headers).toEqual(['Oferta', 'Unidades vendidas', 'Monedas gastadas']);

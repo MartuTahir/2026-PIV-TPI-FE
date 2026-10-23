@@ -29,7 +29,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
   ],
   template: `
     <section class="offers" aria-labelledby="sales-offers-title">
-      <h2 id="sales-offers-title">{{ 'salesSummary.offers.title' | t }}</h2>
+      <h4 id="sales-offers-title">{{ 'salesSummary.offers.title' | t }}</h4>
       <generic-search-field
         class="search"
         [label]="'salesSummary.offers.search.label' | t"

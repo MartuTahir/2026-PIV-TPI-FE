@@ -5550,6 +5550,33 @@
           "ITEM": "Ítem de tienda",
           "EXTERNAL": "Beneficio externo"
         }
+      },
+      "itemType": {
+        "SHIELD": "Escudo",
+        "BOOST_XP": "Potenciador de XP",
+        "BOOST_COINS": "Potenciador de monedas",
+        "LIFE": "Vida extra"
+      },
+      "analysis": {
+        "title": "Análisis de ventas",
+        "subtitle": "El catálogo de hoy y lo que se vendió en el período elegido.",
+        "catalogTitle": "Catálogo",
+        "catalogHint": "Totales desde que abrió la tienda. No cambian con el período.",
+        "catalogFailed": "No pudimos cargar los totales del catálogo.",
+        "periodTitle": "Ventas en el período",
+        "wholeCourse": "Toda la cursada.",
+        "range": "Del {{ from }} al {{ to }}.",
+        "start": "inicio",
+        "today": "día de hoy",
+        "averagePerOrder": "Promedio por pedido",
+        "byType": "Unidades por tipo de ítem",
+        "unitsOf": "Unidades de {{ type }}",
+        "preset": {
+          "week": "Últimos 7 días",
+          "month": "Últimos 30 días",
+          "course": "Toda la cursada",
+          "custom": "Personalizado"
+        }
       }
     }
   },

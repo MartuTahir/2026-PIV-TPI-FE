@@ -5550,6 +5550,33 @@
           "ITEM": "Store item",
           "EXTERNAL": "External benefit"
         }
+      },
+      "itemType": {
+        "SHIELD": "Shield",
+        "BOOST_XP": "XP booster",
+        "BOOST_COINS": "Coin booster",
+        "LIFE": "Extra life"
+      },
+      "analysis": {
+        "title": "Sales analysis",
+        "subtitle": "Today's catalog and what sold in the chosen period.",
+        "catalogTitle": "Catalog",
+        "catalogHint": "Totals since the store opened. They do not change with the period.",
+        "catalogFailed": "We could not load the catalog totals.",
+        "periodTitle": "Sales in the period",
+        "wholeCourse": "The whole course.",
+        "range": "From {{ from }} to {{ to }}.",
+        "start": "the start",
+        "today": "today",
+        "averagePerOrder": "Average per order",
+        "byType": "Units by item type",
+        "unitsOf": "Units of {{ type }}",
+        "preset": {
+          "week": "Last 7 days",
+          "month": "Last 30 days",
+          "course": "Whole course",
+          "custom": "Custom"
+        }
       }
     }
   },
