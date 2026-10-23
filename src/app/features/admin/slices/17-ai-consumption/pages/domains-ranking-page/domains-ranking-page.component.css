@@ -5,25 +5,25 @@
 .domains-ranking-page {
   display: flex;
   flex-direction: column;
-  gap: var(--page-gap, 1.5rem);
+  gap: var(--page-gap);
 }
 
 .page-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: var(--space-4, 1rem);
+  gap: var(--space-4);
   flex-wrap: wrap;
 }
 
 .title-row {
   display: flex;
   align-items: center;
-  gap: var(--space-2, 0.5rem);
+  gap: var(--space-1);
 }
 
 .page-subtitle {
-  font-size: var(--fs-ui, 0.875rem);
+  font-size: var(--fs-ui);
   color: var(--tpi-text-secondary);
   margin: var(--space-1) 0 0;
 }
@@ -36,7 +36,7 @@
   padding: var(--space-4);
   background: var(--tpi-surface);
   border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card, 6px);
+  border-radius: var(--radius-card);
 }
 
 .search-field {
