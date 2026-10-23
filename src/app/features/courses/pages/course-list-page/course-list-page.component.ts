@@ -36,10 +36,10 @@ import {
 } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
 import {
-  errorDetail,
   errorStatus,
   NameConflict,
   nameConflictOf,
+  userErrorMessage,
 } from '../../data-access/http-error.utils';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import { toStudentCourse } from '../../data-access/student-courses.models';
@@ -136,7 +136,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
             <p>{{ 'courses.list.student.errorBody' | t }}</p>
             <div class="retry-action">
               <generic-button variant="ghost" size="sm" (click)="reloadCohorts()">
-                {{ 'courses.common.retry' | t }}
+                {{ 'common.actions.retry' | t }}
               </generic-button>
             </div>
           </generic-callout>
@@ -272,7 +272,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
               <p>{{ 'courses.list.boardErrorBody' | t }}</p>
               <div class="retry-action">
                 <generic-button variant="ghost" size="sm" (click)="reloadCohorts()">
-                  {{ 'courses.common.retry' | t }}
+                  {{ 'common.actions.retry' | t }}
                 </generic-button>
               </div>
             </generic-callout>
@@ -707,12 +707,12 @@ export class CourseListPageComponent {
   readonly createdCohort = signal<CourseCohortResponse | null>(null);
   readonly deletedCohortMessage = signal('');
 
-  /** Toasts a failed lookup: a 403 explains the role limit, anything else shows the backend text. */
+  /** Toasts a failed lookup: a 403 explains the role limit, anything else a translated message. */
   private notifyError(error: unknown, fallbackKey: string, forbiddenKey: string): void {
     this.toast.error(
       errorStatus(error) === 403
         ? this.i18n.t(forbiddenKey)
-        : errorDetail(error, this.i18n.t(fallbackKey)),
+        : userErrorMessage(error, this.i18n, this.i18n.t(fallbackKey)),
     );
   }
 
@@ -844,7 +844,11 @@ export class CourseListPageComponent {
           this.requestError.set(
             conflictKey
               ? this.i18n.t(conflictKey)
-              : errorDetail(error, this.i18n.t('courses.list.errors.createSubject')),
+              : userErrorMessage(
+                  error,
+                  this.i18n,
+                  this.i18n.t('courses.list.errors.createSubject'),
+                ),
           );
         },
       });
@@ -945,6 +949,6 @@ export class CourseListPageComponent {
       this.cohortNameConflict.set(true);
       return;
     }
-    this.cohortRequestError.set(errorDetail(error, this.i18n.t(fallbackKey)));
+    this.cohortRequestError.set(userErrorMessage(error, this.i18n, this.i18n.t(fallbackKey)));
   }
 }

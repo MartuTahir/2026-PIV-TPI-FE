@@ -112,7 +112,7 @@ function todayIso(): string {
     } @else if (detail.error()) {
       <generic-callout tone="danger" [title]="'courses.attendance.manual.loadError' | t">
         <generic-button variant="secondary" size="sm" (click)="detail.reload()">
-          {{ 'courses.common.retry' | t }}
+          {{ 'common.actions.retry' | t }}
         </generic-button>
       </generic-callout>
     } @else if (detail.value(); as current) {

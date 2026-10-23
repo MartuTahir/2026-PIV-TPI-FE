@@ -401,15 +401,8 @@ describe('CohortGeneralPageComponent', () => {
     expect(sectionsService.uncompleteSection).not.toHaveBeenCalled();
   });
 
-  it('shows the PDFs assigned to a section and requests an inline URL when opened', () => {
-    const replace = vi.fn();
-    const popup = {
-      opener: window,
-      document: { title: '' },
-      location: { replace },
-      close: vi.fn(),
-    } as unknown as Window;
-    vi.spyOn(window, 'open').mockReturnValue(popup);
+  it('shows the PDFs assigned to a section and opens them in the viewer page', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
     const disclosure = (fixture.nativeElement as HTMLElement).querySelector<HTMLDetailsElement>(
       '.section-disclosure',
@@ -430,9 +423,9 @@ describe('CohortGeneralPageComponent', () => {
       .querySelector<HTMLButtonElement>('app-roadmap-section-nodes .node-title-link button')
       ?.click();
 
-    expect(contentService.getDownloadUrl).toHaveBeenCalledWith('pdf-1', true);
-    expect(replace).toHaveBeenCalledWith('https://storage.test/signed-pdf');
-    expect(popup.opener).toBeNull();
+    const [commands, extras] = navigate.mock.calls[0];
+    expect(commands).toEqual(['/courses', 'cohort-200', 'files', 'pdf-1']);
+    expect(extras?.queryParams?.['sectionId']).toBe('11111111-1111-4111-8111-111111111111');
   });
 
   it('shows readable access restrictions to professors without entering settings', () => {

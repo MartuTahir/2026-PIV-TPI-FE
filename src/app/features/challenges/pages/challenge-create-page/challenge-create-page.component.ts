@@ -49,8 +49,10 @@ import {
 } from '../../data-access/teaching-options.models';
 import { ChallengeAuthoringService } from '../../practical-challenges/data-access/challenge-authoring.service';
 import {
+  creatableTypesFor,
   ChallengeType as PracticalChallengeType,
   ProgrammingLanguage,
+  isCreatableWorkspaceType,
 } from '../../practical-challenges/data-access/practical-challenges.models';
 import { TeachingDestinationPickerComponent } from '../../practical-challenges/ui/teaching-destination-picker/teaching-destination-picker.component';
 import { ChallengesService } from '../../data-access/challenges.service';
@@ -148,16 +150,20 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       .languages()
       .map(language => ({ value: language.code, label: language.name })),
   );
+  /** Bug fixing is only offered for Java: its baseline run is validated for Java tests only. */
   readonly practicalTypeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return [
-      {
-        value: PracticalChallengeType.AlgorithmsWithAutomaticTests,
-        label: this.i18n.t(
-          'contentPage.type.' + PracticalChallengeType.AlgorithmsWithAutomaticTests,
-        ),
-      },
-    ];
+    return creatableTypesFor(this.programmingLanguage()).map(type => ({
+      value: type,
+      label: this.i18n.t('contentPage.type.' + type),
+    }));
+  });
+  /** What the chosen type asks of the professor beyond the general flow; empty when nothing. */
+  readonly practicalTypeHint = computed(() => {
+    this.i18n.lang();
+    return this.practicalType() === String(PracticalChallengeType.BugFixing)
+      ? this.i18n.t('challengeForm.practical.bugFixingHint')
+      : '';
   });
   readonly selectedDestination = signal<TeachingDestination | undefined>(undefined);
   private readonly createdDestination = signal<TeachingDestination | undefined>(undefined);
@@ -192,7 +198,8 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.languageCatalog
         .languages()
         .some(language => language.code === this.programmingLanguage()) &&
-      this.practicalType() === String(PracticalChallengeType.AlgorithmsWithAutomaticTests),
+      isCreatableWorkspaceType(this.practicalType()) &&
+      this.practicalTypeOptions().some(option => option.value === this.practicalType()),
   );
   private readonly settingsForm = viewChild(ChallengeSettingsFormComponent);
 
@@ -693,6 +700,12 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   constructor() {
     this.prefillFromEntryUrl();
     effect(() => {
+      const offered = creatableTypesFor(this.programmingLanguage());
+      if (!offered.some(type => String(type) === this.practicalType())) {
+        this.practicalType.set(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+      }
+    });
+    effect(() => {
       if (this.needsPracticalPreparation()) this.teaching.load();
     });
 
@@ -912,7 +925,12 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       return;
     }
     const destination = this.practicalDestination();
-    if (!destination || !this.practicalConfigurationValid()) {
+    const practicalType = this.practicalType();
+    if (
+      !destination ||
+      !this.practicalConfigurationValid() ||
+      !isCreatableWorkspaceType(practicalType)
+    ) {
       this.submitting.set(false);
       this.errorMessage.set(this.i18n.t('challengeForm.practical.destinationRequired'));
       return;
@@ -922,7 +940,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       .ensureFromMotor(
         created.id,
         destination.courseId,
-        PracticalChallengeType.AlgorithmsWithAutomaticTests,
+        practicalType,
         destination.cohortId,
         ...(this.programmingLanguage() === 'JAVA'
           ? []

@@ -11,6 +11,7 @@ import { TokenStoreService } from '../services/token-store.service';
 import { ApiError, ERROR_MESSAGES } from '../models/problem-details.model';
 import { I18nPort } from '../i18n/i18n.port';
 import en from '../../../assets/i18n/en.json';
+import es from '../../../assets/i18n/es.json';
 
 describe('authInterceptor', () => {
   let httpClient: HttpClient;
@@ -455,7 +456,7 @@ describe('authInterceptor', () => {
       expect(routerSpy.navigateByUrl).toHaveBeenCalledWith('/change-password');
     });
 
-    it('shows the backend detail in a toast for a code it has no text for', () => {
+    it('shows the backend detail in a toast for a code it has no text for while no dictionary is loaded', () => {
       const error = flushError(
         '/api/orders',
         {
@@ -704,5 +705,44 @@ describe('authInterceptor in the language the user picked', () => {
 
     expect(toastSpy.error).toHaveBeenCalledWith(en.errors.byType['edit-conflict']);
     expect((caught as ApiError).message).toBe(en.errors.byType['edit-conflict']);
+  });
+
+  it.each([
+    ['en', en.errors.byCode.NOTIFICATIONS_CHAT_NOT_A_MEMBER],
+    ['es', es.errors.byCode.NOTIFICATIONS_CHAT_NOT_A_MEMBER],
+  ] as const)('shows the %s text of a chat error code, not the backend detail', (lang, text) => {
+    const errors = (lang === 'en' ? en : es).errors;
+    const dictionary: Record<string, string> = { 'errors.unexpected': errors.unexpected };
+    for (const [code, message] of Object.entries(errors.byCode)) {
+      dictionary[`errors.byCode.${code}`] = message;
+    }
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([authInterceptor])),
+        provideHttpClientTesting(),
+        { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
+        { provide: Router, useValue: { navigate: vi.fn(), navigateByUrl: vi.fn(), url: '/x' } },
+        { provide: ToastService, useValue: toastSpy },
+        provideFakeI18n(dictionary),
+      ],
+    });
+    let caught: unknown;
+    TestBed.inject(HttpClient)
+      .get('/api/chat/channels/1/read')
+      .subscribe({ error: (err: unknown) => (caught = err) });
+
+    TestBed.inject(HttpTestingController).expectOne('/api/chat/channels/1/read').flush(
+      {
+        status: 403,
+        code: 'NOTIFICATIONS_CHAT_NOT_A_MEMBER',
+        params: {},
+        detail: 'The caller is not a member of the channel.',
+      },
+      { status: 403, statusText: 'Forbidden' },
+    );
+
+    expect(toastSpy.error).toHaveBeenCalledWith(text);
+    expect((caught as ApiError).message).toBe(text);
   });
 });

@@ -1,9 +1,19 @@
 <section class="page" aria-labelledby="shadow-runs-title">
+  <span class="tpi-sr-only" role="status">
+    @if (runs.isLoading() && sortedRuns().length === 0) {
+      {{ 'courses.calibration.loading' | t }}
+    }
+  </span>
   <header class="header">
     <div class="title-row">
       <h2 id="shadow-runs-title">{{ 'courses.calibration.shadow.title' | t }}</h2>
       <generic-button variant="ghost" size="sm" [disabled]="runs.isLoading()" (click)="retry()">
-        {{ 'courses.calibration.history.refresh' | t }}
+        {{
+          (runs.isLoading()
+            ? 'courses.calibration.history.refreshing'
+            : 'courses.calibration.history.refresh'
+          ) | t
+        }}
       </generic-button>
     </div>
     <p class="intro">{{ 'courses.calibration.shadow.intro' | t }}</p>
@@ -104,8 +114,11 @@
       />
     } @else {
       @if (runs.error()) {
-        <generic-callout tone="warning" [title]="'courses.calibration.errors.loadTitle' | t">
-          {{ 'courses.calibration.errors.load' | t }}
+        <generic-callout tone="danger" [title]="'courses.calibration.errors.loadTitle' | t">
+          <p>{{ 'courses.calibration.errors.load' | t }}</p>
+          <generic-button variant="ghost" size="sm" (click)="runs.reload()">
+            {{ 'courses.calibration.retry' | t }}
+          </generic-button>
         </generic-callout>
       }
       <ul class="runs">
@@ -202,13 +215,18 @@
               @if (summary.most_divergent.length > 0) {
                 <generic-disclosure [title]="'courses.calibration.shadow.divergentTitle' | t">
                   <ul class="deltas">
-                    @for (delta of summary.most_divergent; track delta.source_ref) {
+                    <!-- The source reference is an internal id: each case is named by its place. -->
+                    @for (
+                      delta of summary.most_divergent;
+                      track delta.source_ref;
+                      let position = $index
+                    ) {
                       <li>
                         {{
                           'courses.calibration.shadow.delta'
                             | t
                               : {
-                                  ref: delta.source_ref,
+                                  position: position + 1,
                                   baseline: score(delta.baseline_final),
                                   candidate: score(delta.candidate_final),
                                   delta: score(delta.delta),

@@ -23,11 +23,16 @@ export interface EditorSelection {
   readonly end: number;
 }
 
+/** Tone of a marked range; the tag always names what the tone means. */
+export type LineMarkTone = 'warning' | 'success' | 'danger';
+
 /** A range of whole lines marked in the editor, with the tag shown on it. */
 export interface LineMark {
   readonly from: number;
   readonly to: number;
   readonly label: string;
+  /** Color of the range and its tag; `warning` when absent. */
+  readonly tone?: LineMarkTone;
 }
 
 /** A range of whole lines, from 1. */
@@ -105,6 +110,11 @@ const readDomTheme = (): 'vs' | 'vs-dark' =>
       />
     } @else {
       <div class="monaco-host" #editorHost [style.height.px]="hostHeight()"></div>
+      <p class="tab-focus-announcement" aria-live="polite" aria-atomic="true">
+        @if (tabFocusMode()) {
+          <span class="tab-focus-status">{{ tabFocusHint() }}</span>
+        }
+      </p>
       <div class="selection-menu" #selectionMenu [hidden]="!actionSelection()">
         <generic-button variant="primary" size="sm" (click)="runSelectionAction()">
           {{ selectionActionLabel() }}
@@ -115,9 +125,28 @@ const readDomTheme = (): 'vs' | 'vs-dark' =>
   styles: [
     `
       :host {
+        position: relative;
         display: block;
         width: 100%;
         height: 100%;
+      }
+
+      .tab-focus-announcement {
+        position: absolute;
+        right: var(--space-2);
+        bottom: var(--space-2);
+        z-index: 1;
+        margin: 0;
+        pointer-events: none;
+      }
+
+      .tab-focus-status {
+        padding: var(--space-1) var(--space-2);
+        border: 1px solid var(--tpi-border);
+        border-radius: var(--radius-control);
+        background: var(--tpi-surface);
+        color: var(--tpi-text);
+        font-size: var(--fs-small);
       }
 
       .monaco-host {
@@ -146,6 +175,22 @@ const readDomTheme = (): 'vs' | 'vs-dark' =>
         border-left: 4px solid var(--tpi-warning);
       }
 
+      :host ::ng-deep .monaco-line-mark.tone-success {
+        background: color-mix(in srgb, var(--tpi-success) 16%, transparent);
+      }
+
+      :host ::ng-deep .monaco-line-mark-gutter.tone-success {
+        border-left-color: var(--tpi-success);
+      }
+
+      :host ::ng-deep .monaco-line-mark.tone-danger {
+        background: color-mix(in srgb, var(--tpi-danger) 16%, transparent);
+      }
+
+      :host ::ng-deep .monaco-line-mark-gutter.tone-danger {
+        border-left-color: var(--tpi-danger);
+      }
+
       :host ::ng-deep .monaco-line-pending {
         background: color-mix(in srgb, var(--tpi-primary) 16%, transparent);
       }
@@ -159,6 +204,14 @@ const readDomTheme = (): 'vs' | 'vs-dark' =>
         font-weight: 600;
         white-space: nowrap;
         pointer-events: none;
+      }
+
+      :host ::ng-deep .monaco-line-mark-label.tone-success {
+        background: color-mix(in srgb, var(--tpi-success) 30%, var(--tpi-surface));
+      }
+
+      :host ::ng-deep .monaco-line-mark-label.tone-danger {
+        background: color-mix(in srgb, var(--tpi-danger) 30%, var(--tpi-surface));
       }
 
       :host(.pick-lines) ::ng-deep .monaco-editor .margin-view-overlays .line-numbers {
@@ -252,6 +305,15 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
    * Esc still closes an open suggestion, find or hint widget first.
    */
   readonly escapeLeaves = input(false);
+
+  /**
+   * Text shown, and announced, while Ctrl+M has Tab moving the focus instead of indenting; empty
+   * shows nothing.
+   */
+  readonly tabFocusHint = input('');
+
+  /** Whether Tab moves the focus instead of indenting; Ctrl+M switches it. */
+  readonly tabFocusMode = signal(false);
 
   /**
    * Whether Ctrl/Cmd+Enter emits `runShortcut`, replacing Monaco's "insert line below".
@@ -455,6 +517,22 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
       // cut by the pane bounds.
       fixedOverflowWidgets: true,
     });
+    // Capture before Monaco consumes the shortcut: the minimal bundle omits its Tab-focus action.
+    // Only Ctrl+M switches it, as in VS Code: Esc closes the suggestions and must keep Tab indenting.
+    if (this.tabFocusMode()) this.editor.updateOptions({ tabFocusMode: true });
+    const keyboardListener = (event: KeyboardEvent): void => {
+      const toggle =
+        event.ctrlKey && !event.altKey && !event.metaKey && event.key.toLowerCase() === 'm';
+      if (!toggle) return;
+      this.tabFocusMode.update(on => !on);
+      this.editor?.updateOptions({ tabFocusMode: this.tabFocusMode() });
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    host.addEventListener('keydown', keyboardListener, { capture: true });
+    this.editorDisposables.push({
+      dispose: () => host.removeEventListener('keydown', keyboardListener, { capture: true }),
+    });
     this.refreshHighlights();
     this.refreshLineMarks();
     this.wireSelectionAction(this.editor);
@@ -580,8 +658,8 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
         range: new monaco.Range(line(mark.from), 1, line(mark.to), endOf(mark.to)),
         options: {
           isWholeLine: true,
-          className: 'monaco-line-mark',
-          linesDecorationsClassName: 'monaco-line-mark-gutter',
+          className: `monaco-line-mark tone-${mark.tone ?? 'warning'}`,
+          linesDecorationsClassName: `monaco-line-mark-gutter tone-${mark.tone ?? 'warning'}`,
           stickiness: monaco.editor.TrackedRangeStickiness.AlwaysGrowsWhenTypingAtEdges,
         },
       })),
@@ -611,7 +689,7 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
     this.tagWidgets.forEach(widget => editor.removeOverlayWidget(widget));
     this.tagWidgets = marks.map((mark, index) => {
       const tag = document.createElement('span');
-      tag.className = 'monaco-line-mark-label';
+      tag.className = `monaco-line-mark-label tone-${mark.tone ?? 'warning'}`;
       tag.textContent = mark.label;
       const widget: monaco.editor.IOverlayWidget = {
         getId: () => LINE_MARK_TAG_ID + index,
@@ -630,13 +708,12 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
   }
 
   /**
-   * Keeps the tags in place when the editor scrolls, resizes or zooms.
+   * Keeps the tags in place when the editor scrolls, resizes or zooms. Always wired: the marks
+   * can arrive after the editor is created (another file opened), and without tags the layout is
+   * a no-op.
    * @param editor the editor just created
    */
   private wireTagLayout(editor: monaco.editor.IStandaloneCodeEditor): void {
-    if (!this.pickLineNumbers() && this.lineMarks().length === 0) {
-      return;
-    }
     this.editorDisposables.push(
       editor.onDidScrollChange(() => this.layoutTags()),
       editor.onDidLayoutChange(() => this.layoutTags()),

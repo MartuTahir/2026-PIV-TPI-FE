@@ -1,5 +1,11 @@
 import { RubricWeights } from './rubric-authoring.models';
-import { normalizeRubricWeights, rescaleRubricWeightsForDisplay } from './rubric-weights';
+import { RUBRIC_AREAS, RubricAreaWeights } from './rubric-document.models';
+import {
+  normalizeAreaWeights,
+  normalizeRubricWeights,
+  rescaleRubricWeightsForDisplay,
+  rescaleWeightsForDisplay,
+} from './rubric-weights';
 
 describe('rubric weights', () => {
   const weights = (
@@ -60,5 +66,40 @@ describe('rubric weights', () => {
     it('leaves all-zero weights untouched', () => {
       expect(rescaleRubricWeightsForDisplay(weights(0, 0, 0, 0))).toEqual(weights(0, 0, 0, 0));
     });
+  });
+});
+
+describe('area weights', () => {
+  const areas = (
+    correctness: number,
+    performance: number,
+    complexity: number,
+    style: number,
+    customCriteria: number,
+  ): RubricAreaWeights => ({ correctness, performance, complexity, style, customCriteria });
+
+  it('splits the five areas into integers that add up to 100', () => {
+    const result = normalizeAreaWeights(areas(100, 100, 100, 100, 100));
+
+    expect(result).toEqual(areas(20, 20, 20, 20, 20));
+  });
+
+  it('gives an area the language cannot weigh no share', () => {
+    const result = normalizeAreaWeights(areas(60, 30, 30, 30, 40), [
+      'correctness',
+      'customCriteria',
+    ]);
+
+    expect(result).toEqual(areas(60, 0, 0, 0, 40));
+  });
+
+  it('answers null while every weight is 0', () => {
+    expect(normalizeAreaWeights(areas(0, 0, 0, 0, 0))).toBeNull();
+  });
+
+  it('rescales the stored areas so the biggest one reads 100', () => {
+    expect(rescaleWeightsForDisplay(areas(60, 0, 0, 0, 40), RUBRIC_AREAS)).toEqual(
+      areas(100, 0, 0, 0, 67),
+    );
   });
 });

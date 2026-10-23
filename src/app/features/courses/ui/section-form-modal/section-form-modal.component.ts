@@ -69,7 +69,7 @@ const DESCRIPTION_MAX_LENGTH = 1000;
     >
       <form class="form" (submit)="submit($event)" novalidate>
         @if (requestError()) {
-          <generic-callout tone="red" [title]="errorTitle()">
+          <generic-callout tone="danger" [title]="errorTitle()">
             <p>{{ requestError() }}</p>
           </generic-callout>
         }

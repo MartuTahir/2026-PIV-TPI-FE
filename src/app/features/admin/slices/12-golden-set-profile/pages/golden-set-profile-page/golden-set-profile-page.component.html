@@ -14,40 +14,36 @@
     [loading]="profile.isLoading() && !profile.hasValue()"
   />
 
-  @if (profile.isLoading() && !profile.hasValue()) {
-    <!-- GenericPageLoading above says it; nothing else to show yet. -->
-  } @else if (failure(); as problem) {
-    <generic-callout
-      [tone]="problem.expected ? 'warning' : 'danger'"
-      [title]="
-        (problem.expected
-          ? 'admin.calibration.profile.unavailableTitle'
-          : 'admin.calibration.profile.loadErrorTitle'
-        ) | t
-      "
-    >
-      <p>{{ problem.message }}</p>
-      @if (problem.detail) {
-        <p class="notice-detail">{{ problem.detail }}</p>
-      }
-      <generic-button variant="ghost" size="sm" (click)="reload()">
-        {{ 'admin.calibration.profile.retry' | t }}
-      </generic-button>
-    </generic-callout>
-  } @else if (entries().length === 0) {
-    <generic-empty-state
-      [title]="'admin.calibration.profile.emptyTitle' | t"
-      [description]="'admin.calibration.profile.emptyDescription' | t"
-    />
-  } @else {
-    <dl class="profile-list">
-      @for (entry of entries(); track entry.key) {
-        <div class="profile-row">
-          <dt>{{ labelOf(entry.key) }}</dt>
-          <dd>{{ entry.value }}</dd>
-        </div>
-      }
-    </dl>
+  <!-- A reload keeps the profile on screen: the loading shows only before the first answer. -->
+  @if (!profile.isLoading() || profile.hasValue()) {
+    @if (failure(); as problem) {
+      <generic-callout
+        [tone]="problem.expected ? 'warning' : 'danger'"
+        [title]="
+          (problem.expected
+            ? 'admin.calibration.profile.unavailableTitle'
+            : 'admin.calibration.profile.loadErrorTitle'
+          ) | t
+        "
+      >
+        <p>{{ problem.message }}</p>
+        @if (problem.detail) {
+          <p class="notice-detail">{{ problem.detail }}</p>
+        }
+        <generic-button action variant="ghost" size="sm" (click)="reload()">
+          {{ 'admin.calibration.profile.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    } @else if (profileItems().length === 0) {
+      <generic-empty-state
+        [title]="'admin.calibration.profile.emptyTitle' | t"
+        [description]="'admin.calibration.profile.emptyDescription' | t"
+      />
+    } @else {
+      <generic-card padding="md">
+        <generic-data-list [items]="profileItems()" [columns]="2" />
+      </generic-card>
+    }
   }
 
   <nav class="page-links" [attr.aria-label]="'admin.calibration.profile.navLabel' | t">

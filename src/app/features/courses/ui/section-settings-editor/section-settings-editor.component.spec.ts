@@ -121,7 +121,7 @@ describe('SectionSettingsEditorComponent', () => {
 
   it('renders identity and presentation settings with the rich description editor', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    const groups = compiled.querySelectorAll<HTMLDetailsElement>('details.settings-group');
+    const groups = compiled.querySelectorAll<HTMLDetailsElement>('generic-disclosure details');
 
     expect(groups.length).toBe(2);
     expect(groups[0].open).toBe(true);
