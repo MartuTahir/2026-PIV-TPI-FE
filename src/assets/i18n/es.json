@@ -2506,8 +2506,8 @@
       "admin": "Administración",
       "profile": "Perfil",
       "economy": "Billetera",
-      "wallet": "Billetera",
-      "community": "Comunidad"
+      "community": "Comunidad",
+      "wallet": "Billetera"
     },
     "mainNav": "Navegación principal",
     "more": "Más",
@@ -10029,7 +10029,8 @@
       "xpTitle": "Nivel y experiencia",
       "level": "Nivel {{ level }}",
       "chatAria": "Chat del curso: {{ name }}",
-      "chat": "Chat"
+      "chat": "Chat",
+      "xp": "XP"
     },
     "modality": {
       "VIRTUAL": "Virtual",
