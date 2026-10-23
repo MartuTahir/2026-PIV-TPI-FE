@@ -4,9 +4,11 @@ import {
   ElementRef,
   HostListener,
   computed,
+  effect,
   inject,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 
 import {
@@ -18,7 +20,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
-import { AuditFilters, EMPTY_AUDIT_FILTERS } from '../../data-access/admin-audit.models';
+import { AuditFilters } from '../../data-access/admin-audit.models';
 import { todayIsoDate } from '../../../../utils/date-range.util';
 import { GROUPED_EVENT_CATEGORIES } from '../../data-access/audit-event-types';
 
@@ -30,6 +32,12 @@ export const INVERTED_RANGE_KEY = `${FILTER_KEYS}.invertedRange`;
 
 /** i18n key shown when a custom range date is in the future: the history has nothing there yet. */
 export const FUTURE_DATE_KEY = `${FILTER_KEYS}.futureDate`;
+
+/** How long the search waits after the last key before it queries, in milliseconds. */
+export const SEARCH_DEBOUNCE_MS = 300;
+
+/** Period the bar starts with and goes back to when it is cleared. */
+export const DEFAULT_PERIOD = '7d';
 
 /** Interface for entity / theme options in the filter bar. */
 export interface EntityOption {
@@ -60,6 +68,11 @@ export const PERIOD_OPTIONS: { value: string; labelKey: string }[] = [
  * Presentational filter bar of the audit screen.
  * Provides a unified search field, a multi-select event type dropdown,
  * and a human-friendly period selector with optional custom date range.
+ *
+ * The filters apply as they change, with no "Aplicar" button: a select applies at once and the
+ * search waits {@link SEARCH_DEBOUNCE_MS} after the last key. The bar emits once on start, with
+ * the period it shows, so the first query is the one on screen. An invalid custom range emits
+ * nothing until it is fixed, and the same filters are never emitted twice in a row.
  */
 @Component({
   selector: 'app-admin-audit-filters',
@@ -73,7 +86,7 @@ export class AdminAuditFiltersComponent {
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly i18n = inject(I18nPort);
 
-  /** Emitted with trimmed values when the ADMIN applies or clears the filters. */
+  /** Emitted with trimmed values on start and every time the filters change. */
   readonly filtersApplied = output<AuditFilters>();
 
   readonly groupedCategories = GROUPED_EVENT_CATEGORIES;
@@ -91,13 +104,19 @@ export class AdminAuditFiltersComponent {
 
   readonly search = signal('');
   readonly selectedEvents = signal<string[]>([]);
-  readonly period = signal('7d');
+  readonly period = signal(DEFAULT_PERIOD);
   readonly customFrom = signal('');
   readonly customTo = signal('');
   /** Local today (`yyyy-MM-dd`): caps the custom range pickers; refreshed when a date field takes focus. */
   readonly today = signal(todayIsoDate());
 
   readonly isEventMenuOpen = signal(false);
+
+  /**
+   * Counts the presses of {@link refresh}: the relative periods ("Últimas 24 horas", "Últimos 7
+   * días") are counted up to the moment of the last change, so asking again needs a change.
+   */
+  private readonly refreshes = signal(0);
 
   readonly isCustomPeriod = computed(() => this.period() === 'custom');
 
@@ -150,7 +169,7 @@ export class AdminAuditFiltersComponent {
     const hasSearch = this.search().trim() !== '';
     const hasEntity = this.entity() !== 'all' && this.entity() !== '';
     const hasEvents = this.selectedEvents().length > 0;
-    const hasNonDefaultPeriod = this.period() !== '7d' && this.period() !== '';
+    const hasNonDefaultPeriod = this.period() !== DEFAULT_PERIOD && this.period() !== '';
     const hasCustomDates = this.customFrom() !== '' || this.customTo() !== '';
     return hasSearch || hasEntity || hasEvents || hasNonDefaultPeriod || hasCustomDates;
   });
@@ -214,42 +233,110 @@ export class AdminAuditFiltersComponent {
     }
   }
 
-  apply(): void {
+  /**
+   * The filters the bar describes, as they travel to the page, or null while the custom range is
+   * invalid. A text with "@" or starting with "usr" is an account; any other text, a resource. A
+   * theme with no event chosen asks for every event of that theme.
+   */
+  readonly currentFilters = computed<AuditFilters | null>(() => {
     if (this.rangeError() !== '') {
-      return;
+      return null;
     }
     const rawSearch = this.search().trim();
     const isActor = rawSearch.includes('@') || rawSearch.toLowerCase().startsWith('usr');
+    // Read so that refresh() recomputes the bounds; any other change recomputes them too.
+    this.refreshes();
     const { from, to } = calculatePeriodBounds(this.period(), this.customFrom(), this.customTo());
-
-    const entityVal = this.entity() === 'all' ? '' : this.entity();
-    let eventsVal = this.selectedEvents().join(',');
-    if (!eventsVal && entityVal) {
-      const group = this.groupedCategories.find(g => g.groupKey === entityVal);
-      if (group) {
-        eventsVal = group.events.map(e => e.value).join(',');
-      }
-    }
-
-    this.filtersApplied.emit({
+    const entity = this.entity() === 'all' ? '' : this.entity();
+    return {
       resource: isActor ? '' : rawSearch,
       actorId: isActor ? rawSearch : '',
-      eventType: eventsVal,
-      entity: entityVal,
+      eventType: this.eventTypesFor(entity),
+      entity,
       from,
       to,
-    });
+    };
+  });
+
+  /** The filters last emitted, to never send the same query twice in a row. */
+  private lastEmitted: AuditFilters | null = null;
+
+  /**
+   * Emits the filters as they change. Only a new text waits for the typing to stop; clearing the
+   * text, a select or a date applies at once. A newer change cancels the pending one.
+   */
+  private readonly emitOnChange = effect(onCleanup => {
+    const filters = this.currentFilters();
+    if (filters === null || sameFilters(filters, this.lastEmitted)) {
+      return;
+    }
+    const typing =
+      this.lastEmitted !== null &&
+      filters.resource + filters.actorId !== '' &&
+      filters.resource + filters.actorId !== this.lastEmitted.resource + this.lastEmitted.actorId;
+    if (!typing) {
+      untracked(() => this.emit(filters));
+      return;
+    }
+    const timer = setTimeout(() => this.emit(filters), SEARCH_DEBOUNCE_MS);
+    onCleanup(() => clearTimeout(timer));
+  });
+
+  /**
+   * Asks again for the filters on screen, with a relative period counted up to now: without
+   * "Aplicar" it is the only way to see the events that arrived since the last query. It applies
+   * at once, even a pending search, and sends nothing while the custom range is invalid.
+   */
+  refresh(): void {
+    this.refreshes.update(count => count + 1);
+    const filters = this.currentFilters();
+    if (filters !== null) {
+      this.emit(filters);
+    }
   }
 
+  /** Goes back to the start: no text, no theme, no events and the last 7 days. */
   clear(): void {
     this.search.set('');
     this.entity.set('all');
     this.selectedEvents.set([]);
-    this.period.set('');
+    this.period.set(DEFAULT_PERIOD);
     this.customFrom.set('');
     this.customTo.set('');
-    this.filtersApplied.emit({ ...EMPTY_AUDIT_FILTERS });
   }
+
+  /**
+   * Event types of the query: the chosen ones, or every event of the theme when none is chosen.
+   *
+   * @param entity the chosen theme, or '' for every theme
+   * @returns the types joined by commas, or '' for every type
+   */
+  private eventTypesFor(entity: string): string {
+    const chosen = this.selectedEvents().join(',');
+    if (chosen || !entity) {
+      return chosen;
+    }
+    const group = this.groupedCategories.find(g => g.groupKey === entity);
+    return group ? group.events.map(e => e.value).join(',') : '';
+  }
+
+  private emit(filters: AuditFilters): void {
+    this.lastEmitted = filters;
+    this.filtersApplied.emit(filters);
+  }
+}
+
+/** True when both filters ask for the same query. */
+function sameFilters(a: AuditFilters, b: AuditFilters | null): boolean {
+  return (
+    b !== null &&
+    a.resource === b.resource &&
+    a.actorId === b.actorId &&
+    a.eventType === b.eventType &&
+    a.entity === b.entity &&
+    a.from === b.from &&
+    a.to === b.to
+  );
 }
 
 /**

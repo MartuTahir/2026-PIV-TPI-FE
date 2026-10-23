@@ -36,7 +36,11 @@ import { LoggerService } from '../../../../core/logger/logger.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import { readCohortSettings } from '../../data-access/cohort-settings.models';
-import { errorStatus, userErrorMessage } from '../../data-access/http-error.utils';
+import {
+  courseCodeMessage,
+  errorStatus,
+  userErrorMessage,
+} from '../../data-access/http-error.utils';
 import {
   RestrictionCondition,
   SectionRestrictionConfiguration,
@@ -88,6 +92,8 @@ function resolveJoinUrl(
 
 /** Translated message per status; the backend text is never shown, it can carry technical ids. */
 function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): string {
+  const specific = courseCodeMessage(error, i18n);
+  if (specific) return specific;
   const status = errorStatus(error);
   if (status === 403) return i18n.t('courses.sectionErrors.forbidden');
   if (status === 404) return i18n.t('courses.sectionErrors.notFound');
@@ -884,16 +890,23 @@ export class CohortGeneralPageComponent {
         );
         this.refreshSectionsAfterCompletion();
       },
-      error: (error: HttpErrorResponse) => {
-        if (error.status === 401) {
+      error: (error: unknown) => {
+        // The interceptor turns a problem into an ApiError, so the status is read from either shape.
+        const status = errorStatus(error);
+        if (status === 401) {
           return;
         }
+        const changed = status === 403 || status === 404;
         this.sectionActionError.set(
-          error.status === 403 || error.status === 404
+          changed
             ? this.i18n.t('courses.general.completionChangedError')
-            : this.i18n.t('courses.general.completionUpdateError'),
+            : userErrorMessage(
+                error,
+                this.i18n,
+                this.i18n.t('courses.general.completionUpdateError'),
+              ),
         );
-        if (error.status === 403 || error.status === 404) {
+        if (changed) {
           this.refreshSectionsAfterCompletion();
         }
       },

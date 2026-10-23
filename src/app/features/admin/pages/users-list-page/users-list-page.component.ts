@@ -364,7 +364,7 @@ export class UsersListPageComponent {
 
   protected onAction(user: AdminUser, item: GenericMenuItem): void {
     if (item.id === 'profile') {
-      void this.router.navigate(['/profile/public', user.id]);
+      void this.router.navigate(['/profile/public', user.publicRef ?? user.id]);
     } else if (item.id === 'role') {
       this.creating.set(false);
       this.roleUser.set(user);

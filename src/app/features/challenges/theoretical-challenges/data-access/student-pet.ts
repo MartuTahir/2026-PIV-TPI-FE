@@ -2,6 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, defer, map, of } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
+import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiResponse } from '../../../../core/models';
 
 /**
@@ -61,6 +62,19 @@ export interface StudentPetResponse {
 }
 
 /**
+ * The pet a test attempt plays with, from its `?devPet=` query: `PENGUIN`, `CHICKEN:B` for a
+ * variant, or `NONE` for the scene's own character. Without it, the pet of a student who
+ * chose none. Test attempts only: it lets the pet and the world be tried without roadmap.
+ * @param value the query value, or null when it is absent
+ * @returns the pet, or null to play the scene's character
+ */
+export const devPetFrom = (value: string | null): StudentPet | null => {
+  if (value === null) return DEFAULT_PET;
+  const [id, color] = value.trim().toUpperCase().split(':');
+  return id === NO_PET ? null : petFromResponse({ pet: id, color: color ?? null });
+};
+
+/**
  * API path of the student's pet in a course, behind the gateway's `/api/roadmap/**`.
  * @param courseId the course the world endpoint answered with
  * @returns the endpoint
@@ -72,13 +86,26 @@ export const coursePetEndpoint = (courseId: string): string =>
 export const GLOBAL_PET_ENDPOINT = '/roadmap/students/me/pet';
 
 /**
+ * The id of a pet as the front compares it: trimmed and in capitals, so a stray space or the
+ * lowercase of roadmap's 3D catalog (`demon_walk`) still finds its pet.
+ * @param value the `pet` of the response
+ * @returns the id; `UFO`, how the saucer was first called, is roadmap's `OVNI`
+ */
+const petIdOf = (value: string | null | undefined): string | undefined => {
+  const id = value?.trim().toUpperCase();
+  return id === 'UFO' ? 'OVNI' : id;
+};
+
+/** What roadmap sends for a student who picked "Ninguna". */
+const NO_PET = 'NONE';
+
+/**
  * Reads what roadmap sent as a pet the front can draw.
  * @param response the body of the pet endpoint
  * @returns the pet; the default one when there is none or its id is unknown
  */
 export const petFromResponse = (response: StudentPetResponse | null): StudentPet => {
-  // `UFO` is how the saucer was first called; it is the same pet as roadmap's `OVNI`.
-  const sent = response?.pet === 'UFO' ? 'OVNI' : response?.pet;
+  const sent = petIdOf(response?.pet);
   const kind = PET_KINDS.find(candidate => candidate === sent);
   if (!kind) return DEFAULT_PET;
   if (!PETS_WITH_COLOR.includes(kind)) return { kind };
@@ -95,6 +122,7 @@ export const petFromResponse = (response: StudentPetResponse | null): StudentPet
 @Injectable({ providedIn: 'root' })
 export class StudentPetService {
   private readonly http = inject(HttpGenericService);
+  private readonly logger = inject(LoggerService);
   private readonly current = signal<StudentPet | null>(DEFAULT_PET);
 
   /** The pet to draw, or null to use the scene's own character. */
@@ -110,9 +138,24 @@ export class StudentPetService {
       this.current.set(DEFAULT_PET);
       const endpoint = courseId ? coursePetEndpoint(courseId) : GLOBAL_PET_ENDPOINT;
       return this.http.get<ApiResponse<StudentPetResponse>>(endpoint).pipe(
-        catchError(() => of(null)),
+        catchError((error: unknown) => {
+          this.logger.warn('Roadmap did not answer for the pet: the default one plays', {
+            courseId,
+            status: (error as { status?: number } | null)?.status,
+          });
+          return of(null);
+        }),
         map(response => {
-          this.current.set(petFromResponse(response?.data ?? null));
+          const data = response?.data ?? null;
+          const pet = petFromResponse(data);
+          const sent = petIdOf(data?.pet);
+          if (sent && sent !== NO_PET && sent !== pet.kind) {
+            this.logger.warn('Roadmap sent a pet the arcade cannot draw: the default one plays', {
+              courseId,
+              pet: data?.pet,
+            });
+          }
+          this.current.set(pet);
         }),
       );
     });
