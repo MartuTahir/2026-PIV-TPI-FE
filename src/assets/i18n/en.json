@@ -20338,6 +20338,7 @@
       "title": "Satisfaction Survey",
       "loading": "Loading evaluation form...",
       "errorTitle": "Error loading evaluation",
+      "loadError": "We couldn't load the cohort evaluation. Check that the survey is still open or try again.",
       "retry": "Retry",
       "noProfessorsTitle": "No instructors assigned",
       "noProfessorsText": "This section does not have instructors to evaluate.",
@@ -20350,8 +20351,8 @@
       "submitting": "Submitting...",
       "successToastTitle": "Survey submitted successfully!",
       "successToastBody": "Thank you for your evaluation. You have completed the mandatory survey.",
-      "errorToastTitle": "Error submitting evaluation",
-      "errorToastBody": "Please make sure all mandatory questions are answered and try again."
+      "errorToastTitle": "We couldn't send your evaluation",
+      "errorToastBody": "Your answers are still here. Check your connection and try again."
     },
     "matrix": {
       "label": "Evaluation matrix",
