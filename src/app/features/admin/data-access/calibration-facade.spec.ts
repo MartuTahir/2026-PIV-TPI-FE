@@ -143,17 +143,25 @@ describe('describeCalibrationError', () => {
     );
   });
 
-  it('preserves the expected unavailable domain state and hides its service detail', () => {
-    for (const context of ['load', 'prepare', 'evaluate'] as const) {
+  it('preserves the expected unavailable domain state and uses operation-specific copy', () => {
+    const cases = [
+      { context: 'load', key: 'admin.calibration.errors.loadFailed' },
+      { context: 'prepare', key: 'admin.calibration.errors.prepareFailed' },
+      { context: 'evaluate', key: 'admin.calibration.errors.evaluationFailed' },
+      { context: 'start', key: 'admin.calibration.runs.startFailed' },
+    ] as const;
+
+    for (const { context, key } of cases) {
       const notice = describeCalibrationError(
         http(503, { detail: 'provider policy secret' }),
         i18n,
         context,
       );
 
-      expect(notice.message).toBe(i18n.t('admin.calibration.errors.unavailable'));
+      expect(notice.message).toBe(i18n.t(key));
       expect(notice.expected).toBe(true);
       expect(notice.detail).toBeNull();
+      expect(notice.message).not.toContain('provider policy secret');
     }
   });
 

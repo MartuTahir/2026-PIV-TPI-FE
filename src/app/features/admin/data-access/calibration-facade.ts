@@ -52,13 +52,14 @@ export interface CalibrationTranslator {
   t(key: string, params?: Record<string, string | number>): string;
 }
 
-/** Operation that failed, so a load is not described as starting or evaluating calibration. */
-export type CalibrationErrorContext = 'load' | 'prepare' | 'evaluate';
+/** Operation that failed, so its fallback can describe the operation rather than the transport. */
+export type CalibrationErrorContext = 'load' | 'prepare' | 'evaluate' | 'start';
 
 const CALIBRATION_ERROR_KEYS: Record<CalibrationErrorContext, string> = {
-  load: 'loadFailed',
-  prepare: 'prepareFailed',
-  evaluate: 'evaluationFailed',
+  load: 'admin.calibration.errors.loadFailed',
+  prepare: 'admin.calibration.errors.prepareFailed',
+  evaluate: 'admin.calibration.errors.evaluationFailed',
+  start: 'admin.calibration.runs.startFailed',
 };
 
 /**
@@ -104,11 +105,7 @@ export function describeCalibrationError(
 ): CalibrationNotice {
   const isUnavailable = error instanceof HttpErrorResponse && error.status === STATUS_UNAVAILABLE;
   return {
-    message: i18n.t(
-      isUnavailable
-        ? 'admin.calibration.errors.unavailable'
-        : `admin.calibration.errors.${CALIBRATION_ERROR_KEYS[context]}`,
-    ),
+    message: i18n.t(CALIBRATION_ERROR_KEYS[context]),
     detail: null,
     expected: isUnavailable,
   };
