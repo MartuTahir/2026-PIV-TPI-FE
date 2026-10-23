@@ -204,20 +204,11 @@ export class HelpHintComponent {
         if (!target || !panel) return;
         if (panel.contains(target) || this.host.nativeElement.contains(target)) return;
 
-        // Clicking the mascot makes it react with a gesture & hop instead of closing the popover
-        const area = this.stageArea();
-        if (area) {
-          const x = event.clientX;
-          const y = event.clientY;
-          if (
-            x >= area.left &&
-            x <= area.left + area.width &&
-            y >= area.top &&
-            y <= area.top + area.height
-          ) {
-            this.stage.react();
-            return;
-          }
+        // A click on the mascot makes it jump instead of closing the help. Only while it is on
+        // stage: with no mascot, that column is just page and a click there closes as usual.
+        if (this.mascotShown && this.isOnMascot(event)) {
+          this.stage.poke();
+          return;
         }
 
         // Like the library: a click inside another overlay (a toast, a select) does not close it.
@@ -406,6 +397,16 @@ export class HelpHintComponent {
     const screen = this.document.defaultView?.innerWidth ?? Number.POSITIVE_INFINITY;
     if (left < 0 || left + MASCOT_COLUMN > screen) return null;
     return { left, top: pop.top, width: MASCOT_COLUMN, height: pop.height };
+  }
+
+  /** True when the click fell on the column where the mascot stands. */
+  private isOnMascot(event: MouseEvent): boolean {
+    const area = this.stageArea();
+    if (!area) return false;
+    const { clientX: x, clientY: y } = event;
+    return (
+      x >= area.left && x <= area.left + area.width && y >= area.top && y <= area.top + area.height
+    );
   }
 
   private buttonRect(): DOMRect | null {

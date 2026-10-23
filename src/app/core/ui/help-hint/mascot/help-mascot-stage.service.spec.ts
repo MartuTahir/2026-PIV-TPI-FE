@@ -173,6 +173,27 @@ describe('HelpMascotStage', () => {
     expect(cheer).toEqual([{ role: 'cheer', cap: 1.5 }]);
   });
 
+  it('makes the mascot jump when the student clicks it', async () => {
+    configure(fakeRenderer(new Set<ClipRole>(['idle', 'hop'])));
+    const stage = TestBed.inject(HelpMascotStage);
+    await stage.show(request('robot'));
+    clock = 10.8; // the entrance is over
+    stage.advance(clock);
+
+    stage.poke();
+    clock = 10.82;
+    stage.advance(clock);
+
+    expect(lastDraw()[1]).toEqual([{ role: 'hop', cap: 0.9 }]);
+  });
+
+  it('does nothing on a click when no mascot is on stage', () => {
+    configure(fakeRenderer(new Set<ClipRole>(['idle', 'hop'])));
+    const stage = TestBed.inject(HelpMascotStage);
+
+    expect(() => stage.poke()).not.toThrow();
+  });
+
   it('flies back to the button and leaves the stage empty', async () => {
     configure(fakeRenderer());
     const stage = TestBed.inject(HelpMascotStage);

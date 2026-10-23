@@ -164,6 +164,40 @@ describe('MascotMotion', () => {
       expect(jumping.squashY).toBe(still.squashY);
     });
 
+    it('jumps when the student clicks it, but a click in mid-air does not restart the jump', () => {
+      const clicked = settled('cactoro', 'ground');
+      const jumpedOnce = settled('cactoro', 'ground');
+      clicked.poke(1);
+      jumpedOnce.hop(1);
+
+      clicked.poke(1.2); // still in the air
+      const a = clicked.update(1.3);
+      const b = jumpedOnce.update(1.3);
+
+      expect(a.y).toBe(b.y);
+      expect(clicked.takeClipRequests()).toEqual([{ role: 'hop', cap: 0.9 }]);
+    });
+
+    it('ignores a click while it is entering, leaving or celebrating', () => {
+      const entering = motionOf('cactoro', 'ground');
+      entering.enter(0, { x: 0, y: 0 });
+      entering.takeClipRequests();
+      entering.poke(0.2);
+
+      const celebrating = settled('robot', 'ground');
+      celebrating.cheer(1);
+      celebrating.takeClipRequests();
+      celebrating.poke(1.2);
+
+      const leaving = settled('cactoro', 'ground');
+      leaving.leave(1, { x: 0, y: 0 });
+      leaving.poke(1.05);
+
+      expect(entering.takeClipRequests()).toEqual([]);
+      expect(celebrating.takeClipRequests()).toEqual([]);
+      expect(leaving.takeClipRequests()).toEqual([]);
+    });
+
     it('the bat rises softly: it does not squash or stretch', () => {
       const bat = settled('bat', 'fly');
       const fox = settled('fox', 'ground');

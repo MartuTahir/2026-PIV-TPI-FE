@@ -53,6 +53,7 @@ describe('HelpHintComponent', () => {
     hop: vi.fn<HelpMascotStage['hop']>(),
     cheer: vi.fn<HelpMascotStage['cheer']>(),
     speak: vi.fn<HelpMascotStage['speak']>(),
+    poke: vi.fn<HelpMascotStage['poke']>(),
   };
   let loadSpy: ReturnType<typeof vi.fn>;
 
@@ -605,6 +606,53 @@ describe('HelpHintComponent', () => {
 
       it('has no place when the column would fall outside the screen', async () => {
         expect(await areaWith(rect(0, 24), rect(100, 360))).toBeNull();
+      });
+    });
+
+    describe('a click on the mascot', () => {
+      const box = (left: number, width: number): DOMRect =>
+        ({ left, right: left + width, top: 200, width, height: 180, bottom: 380 }) as DOMRect;
+
+      /** Opens the help with the pop to the right of the button: the mascot stands at x 132-244. */
+      async function openBesideTheButton(mascot: HelpMascot | null): Promise<void> {
+        create({ mascot });
+        await open();
+        vi.spyOn(trigger()!, 'getBoundingClientRect').mockReturnValue(box(100, 24));
+        vi.spyOn(panel()!, 'getBoundingClientRect').mockReturnValue(box(244, 360));
+      }
+
+      async function clickAt(x: number, y: number): Promise<void> {
+        document.body.dispatchEvent(
+          new MouseEvent('click', { bubbles: true, clientX: x, clientY: y }),
+        );
+        await settle();
+      }
+
+      it('makes it jump, and the help stays open', async () => {
+        await openBesideTheButton({ kind: 'fox' });
+
+        await clickAt(180, 250);
+
+        expect(stage.poke).toHaveBeenCalledTimes(1);
+        expect(panel()).not.toBeNull();
+      });
+
+      it('a click beside it, on the page, still closes the help', async () => {
+        await openBesideTheButton({ kind: 'fox' });
+
+        await clickAt(80, 250);
+
+        expect(stage.poke).not.toHaveBeenCalled();
+        expect(panel()).toBeNull();
+      });
+
+      it('with no mascot on stage, that spot is just page: a click there closes the help', async () => {
+        await openBesideTheButton(null);
+
+        await clickAt(180, 250);
+
+        expect(stage.poke).not.toHaveBeenCalled();
+        expect(panel()).toBeNull();
       });
     });
 

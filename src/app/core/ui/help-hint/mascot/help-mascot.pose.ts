@@ -397,6 +397,15 @@ export class MascotMotion {
     if (this.cheerStyle !== 'hooray') this.requests.push({ role: 'cheer', cap: 1.5 });
   }
 
+  /**
+   * The student clicked it: it jumps. Ignored while it is already jumping, celebrating, entering
+   * or leaving, so repeated clicks do not restart a jump in mid-air.
+   */
+  poke(time: number): void {
+    if (this.appear || this.exit || this.hopAt !== null || this.cheerAt !== null) return;
+    this.hop(time);
+  }
+
   /** "Talks" for `seconds`: a soft nod. */
   speak(time: number, seconds: number): void {
     if (this.hidden || this.reduced()) return;
