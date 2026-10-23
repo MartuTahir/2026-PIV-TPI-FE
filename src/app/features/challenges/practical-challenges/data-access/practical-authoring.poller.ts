@@ -185,10 +185,6 @@ export class PracticalAuthoringPoller {
       this.finish();
       return;
     }
-    if (this.resumePending) {
-      this.pollNow();
-      return;
-    }
     this.scheduleNext(this.retryAfterMs(this.operationResource.headers()?.get('Retry-After')));
   }
 
@@ -205,10 +201,6 @@ export class PracticalAuthoringPoller {
       this.remainingMs(this.operation()) === 0
     ) {
       this.finish();
-      return;
-    }
-    if (this.resumePending) {
-      this.pollNow();
       return;
     }
     this.scheduleNext(this.retryAfterMs(failure.retryAfter));
