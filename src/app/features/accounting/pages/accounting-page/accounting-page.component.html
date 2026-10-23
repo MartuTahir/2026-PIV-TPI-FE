@@ -170,6 +170,9 @@
           />
 
           <generic-section-card
+            #lowerRow
+            tabindex="-1"
+            class="lower-row"
             icon="coin"
             [headingLevel]="2"
             [title]="'accounting.recent.movementsTitle' | t"
@@ -197,6 +200,15 @@
 
           <app-economy-stats parts="xp" [course]="loaded" />
         </div>
+        <!-- Only the first row fits on many screens: this tells there is more below. -->
+        @if (showMoreBelow()) {
+          <div class="more-below">
+            <generic-button variant="secondary" size="sm" (click)="showLowerRow()">
+              <generic-icon name="arrow-down" [size]="16" />
+              {{ 'accounting.recent.moreBelow' | t }}
+            </generic-button>
+          </div>
+        }
       }
     } @else {
       <generic-page-loading [title]="'accounting.page.loadingEconomy' | t" [level]="2" />

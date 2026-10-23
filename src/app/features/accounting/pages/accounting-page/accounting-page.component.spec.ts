@@ -684,6 +684,88 @@ describe('AccountingPageComponent', () => {
       expect(host.textContent).not.toContain('No pudimos guardar tu equipamiento');
     });
 
+    it('points to the second row of the wallet while it is below the screen', async () => {
+      let report: IntersectionObserverCallback | undefined;
+      vi.stubGlobal(
+        'IntersectionObserver',
+        class {
+          constructor(callback: IntersectionObserverCallback) {
+            report = callback;
+          }
+          observe = vi.fn();
+          disconnect = vi.fn();
+        },
+      );
+      const seen = (isIntersecting: boolean, top: number): void =>
+        report?.(
+          [{ isIntersecting, boundingClientRect: { top } } as IntersectionObserverEntry],
+          {} as IntersectionObserver,
+        );
+      localStorage.removeItem('tpi-accounting-more-below-seen');
+      try {
+        const { host, harness } = await open('/accounting');
+        const row = host.querySelector<HTMLElement>('.lower-row');
+        const scrollIntoView = vi.fn();
+        if (row) row.scrollIntoView = scrollIntoView;
+
+        seen(false, 900);
+        harness.detectChanges();
+        expect(host.querySelector('.more-below')?.textContent).toContain(
+          'Más abajo: movimientos y XP',
+        );
+
+        host.querySelector<HTMLButtonElement>('.more-below button')?.click();
+        expect(scrollIntoView).toHaveBeenCalledTimes(1);
+        expect(document.activeElement).toBe(row);
+
+        seen(true, 400);
+        harness.detectChanges();
+        expect(host.querySelector('.more-below')).toBeNull();
+
+        // Back at the top, the row is below again, but the hint already did its job.
+        seen(false, 900);
+        harness.detectChanges();
+        expect(host.querySelector('.more-below')).toBeNull();
+      } finally {
+        vi.unstubAllGlobals();
+        localStorage.removeItem('tpi-accounting-more-below-seen');
+      }
+    });
+
+    it('does not point to the second row again on a later visit', async () => {
+      let report: IntersectionObserverCallback | undefined;
+      vi.stubGlobal(
+        'IntersectionObserver',
+        class {
+          constructor(callback: IntersectionObserverCallback) {
+            report = callback;
+          }
+          observe = vi.fn();
+          disconnect = vi.fn();
+        },
+      );
+      localStorage.setItem('tpi-accounting-more-below-seen', '1');
+      try {
+        const { host, harness } = await open('/accounting');
+
+        report?.(
+          [
+            {
+              isIntersecting: false,
+              boundingClientRect: { top: 900 },
+            } as IntersectionObserverEntry,
+          ],
+          {} as IntersectionObserver,
+        );
+        harness.detectChanges();
+
+        expect(host.querySelector('.more-below')).toBeNull();
+      } finally {
+        vi.unstubAllGlobals();
+        localStorage.removeItem('tpi-accounting-more-below-seen');
+      }
+    });
+
     it('shows the kit page loading, with its text, while the courses load', async () => {
       const { host } = await open('/accounting', { enrollments: { loading: true } });
 

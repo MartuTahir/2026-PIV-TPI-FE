@@ -9860,6 +9860,7 @@
       "auctionsEmpty": "You have not won any auction in the last 3 months yet.",
       "seeMore": "See more",
       "seeMoreMovements": "See all movements",
+      "moreBelow": "Further down: movements and XP",
       "seeMoreAuctions": "See all auctions"
     },
     "errors": {

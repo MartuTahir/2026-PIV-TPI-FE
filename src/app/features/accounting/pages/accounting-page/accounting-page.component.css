@@ -171,6 +171,20 @@ generic-page-loading {
   margin: var(--space-2) 0 0 auto;
 }
 
+/* Held at the bottom of the screen, centered on the page, while the second row is below it. */
+.more-below {
+  position: sticky;
+  bottom: var(--space-4);
+  z-index: var(--z-sticky);
+  align-self: center;
+}
+
+/* Outlined in the text color (white on the dark themes) so it stands out over the cards.
+   ui-review: UI-004; the kit button draws its box in an inner element. */
+.more-below ::ng-deep .tpi-btn {
+  border: 2px solid var(--text-primary);
+}
+
 @media (width < 1100px) {
   .wallet {
     grid-template-columns: minmax(0, 1fr);
