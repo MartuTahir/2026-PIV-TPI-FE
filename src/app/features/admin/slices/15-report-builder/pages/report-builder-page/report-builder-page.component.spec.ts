@@ -419,6 +419,20 @@ describe('ReportBuilderPageComponent', () => {
     expect(component.runError()).toBeNull();
   });
 
+  it('runError_translatesAgainWhenTheLanguageChangesAfterTheError', async () => {
+    await render(true);
+    service.run.error.set(new HttpErrorResponse({ status: 400 }));
+    fixture.detectChanges();
+
+    expect(component.runError()).toBe('No pudimos generar el reporte. Intentá de nuevo.');
+
+    await TestBed.inject(I18nPort).setLang('en');
+    fixture.detectChanges();
+
+    expect(component.runError()).toBe("We couldn't generate the report. Try again.");
+    expect(text()).toContain("We couldn't generate the report. Try again.");
+  });
+
   const TEMPLATE: ReportTemplate = {
     id: 7,
     name: 'Aprobación semanal',
@@ -535,6 +549,26 @@ describe('ReportBuilderPageComponent', () => {
     // THEN
     expect(component.saveError()).toBe(
       'No pudimos conectarnos con el servidor. Revisá tu conexión y probá de nuevo.',
+    );
+  });
+
+  it('onTemplateSaveRequested_errorMessageTracksLanguageChanges', async () => {
+    await render(true);
+    component.onTemplateSaveRequested({ name: 'X', favorite: false, config: CONFIG });
+    service.saveResult.error(new HttpErrorResponse({ status: 400 }));
+
+    expect(component.saveError()).toBe(
+      'No pudimos guardar la plantilla de reporte. Verificá que el rango de fechas cumpla con las normas del sistema.',
+    );
+
+    await TestBed.inject(I18nPort).setLang('en');
+    fixture.detectChanges();
+
+    expect(component.saveError()).toBe(
+      "We couldn't save the report template. Check that the date range complies with the system rules.",
+    );
+    expect(text()).toContain(
+      "We couldn't save the report template. Check that the date range complies with the system rules.",
     );
   });
 

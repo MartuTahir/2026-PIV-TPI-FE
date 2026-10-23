@@ -135,7 +135,10 @@ export class ReportBuilderPageComponent {
   /** Safe localized message of the last failed run. */
   readonly runError = computed(() => {
     const error = this.runResource.error();
-    return error ? this.failureMessage(error, 'admin.reportBuilder.page.runFailed') : null;
+    if (!error) {
+      return null;
+    }
+    return this.failureMessage(statusOf(error), 'admin.reportBuilder.page.runFailed');
   });
 
   readonly templatesResource = this.reportBuilder.templatesResource();
@@ -152,7 +155,13 @@ export class ReportBuilderPageComponent {
 
   readonly saving = signal(false);
   readonly saveMessage = signal<string | null>(null);
-  readonly saveError = signal<string | null>(null);
+  private readonly saveFailure = signal<{ status: number | null; fallbackKey: string } | null>(
+    null,
+  );
+  readonly saveError = computed(() => {
+    const failure = this.saveFailure();
+    return failure ? this.failureMessage(failure.status, failure.fallbackKey) : null;
+  });
 
   constructor() {
     effect(() => {
@@ -189,7 +198,7 @@ export class ReportBuilderPageComponent {
   onTemplateSaveRequested(request: TemplateSaveRequest): void {
     this.saving.set(true);
     this.saveMessage.set(null);
-    this.saveError.set(null);
+    this.saveFailure.set(null);
     this.reportBuilder
       .saveTemplate(newTemplate(request))
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -201,13 +210,17 @@ export class ReportBuilderPageComponent {
         },
         error: (error: unknown) => {
           this.saving.set(false);
-          this.saveError.set(this.failureMessage(error, 'admin.reportBuilder.page.saveFailed'));
+          this.saveFailure.set({
+            status: statusOf(error),
+            fallbackKey: 'admin.reportBuilder.page.saveFailed',
+          });
         },
       });
   }
 
-  private failureMessage(error: unknown, fallbackKey: string): string {
-    const status = statusOf(error);
+  private failureMessage(status: number | null, fallbackKey: string): string {
+    // Keep the computed message reactive because `t()` itself returns a one-time translation.
+    this.i18n.lang();
     const messageKey = status === null ? undefined : SAFE_STATUS_MESSAGE_KEYS[status];
     return this.i18n.t(messageKey ?? fallbackKey);
   }
