@@ -45,9 +45,6 @@
         <!-- ui-review: UI-072; keep loaded records visible during a partial refresh failure. -->
         <generic-callout tone="danger" [title]="'admin.backoffice.audit.page.loadErrorTitle' | t">
           <p>{{ error.message }}</p>
-          @if (error.detail) {
-            <p class="detail">{{ error.detail }}</p>
-          }
           @if (error.retryable) {
             <generic-button action variant="ghost" size="sm" (click)="retry()">
               {{ 'common.actions.retry' | t }}
@@ -60,11 +57,7 @@
           [description]="error.message"
           [retryLabel]="error.retryable ? ('common.actions.retry' | t) : null"
           (retry)="retry()"
-        >
-          @if (error.detail) {
-            <p class="detail">{{ error.detail }}</p>
-          }
-        </app-error-state>
+        />
       }
     } @else {
       @if (exportNotice(); as notice) {
@@ -78,9 +71,6 @@
       @if (exportFailure(); as error) {
         <generic-callout tone="danger" [title]="'admin.backoffice.audit.page.exportErrorTitle' | t">
           <p>{{ error.message }}</p>
-          @if (error.detail) {
-            <p class="detail">{{ error.detail }}</p>
-          }
         </generic-callout>
       }
       <app-admin-audit-table

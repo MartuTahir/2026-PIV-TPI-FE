@@ -111,6 +111,7 @@ export interface TinyMceEditorConfig {
           (fileSelected)="fileSelected.emit($event)"
           (externalSubmitted)="externalSubmitted.emit($event)"
           (deleteRequested)="contentDeleteRequested.emit($event)"
+          (htmlPageRequested)="htmlPageRequested.emit()"
         />
       } @else {
         <form class="editor-form" (submit)="submit($event)" novalidate>
@@ -310,6 +311,8 @@ export class SectionSettingsEditorComponent {
   readonly fileSelected = output<File>();
   readonly externalSubmitted = output<ExternalContentFormValue>();
   readonly contentDeleteRequested = output<string>();
+  /** «Código HTML» in the resources: the page opens the HTML page editor. */
+  readonly htmlPageRequested = output<void>();
   readonly activeTabChanged = output<'settings' | 'resources'>();
 
   private readonly i18n = inject(I18nPort);

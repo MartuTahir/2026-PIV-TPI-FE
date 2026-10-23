@@ -21,6 +21,7 @@ import {
 
 import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { httpStatusOf } from '../../../../core/interceptors/auth.interceptor';
 import { PasswordStrength } from '../../ui/password-strength/password-strength';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { OrganizationContextService } from '../../../../core/organization/organization-context.service';
@@ -44,6 +45,15 @@ function passwordsMatch(group: {
   return group.value.password.trim() === group.value.passwordConfirmation.trim()
     ? null
     : { mismatch: true };
+}
+
+/**
+ * No connection, too many requests or a server failure: the invitation itself may still be
+ * fine, so the person can retry the same step instead of being told the link is invalid.
+ */
+function isTransientFailure(error: unknown): boolean {
+  const status = httpStatusOf(error);
+  return status === 0 || status === 429 || (status !== null && status >= 500);
 }
 
 @Component({
@@ -91,6 +101,8 @@ export class StaffInvitationComponent {
   protected readonly message = signal('');
   protected readonly invitation = signal<StaffInvitationPeek | null>(null);
   protected readonly busy = signal(false);
+  /** A lost verification response may arrive after the account was already activated. */
+  protected readonly verificationUncertain = signal(false);
   protected readonly form = this.fb.nonNullable.group(
     {
       firstNames: ['', Validators.required],
@@ -158,12 +170,7 @@ export class StaffInvitationComponent {
       },
       error: (error: unknown) => {
         this.busy.set(false);
-        if (error instanceof ApiError && error.slug === 'invalid-invitation') {
-          this.showInvalid();
-          return;
-        }
-        this.state.set('error');
-        this.showRequestError(error);
+        this.showFailure(error, 'confirm');
       },
     });
   }
@@ -205,12 +212,7 @@ export class StaffInvitationComponent {
             this.message.set(this.i18n.t('auth.staffInvitation.errors.validation'));
             return;
           }
-          if (error instanceof ApiError && error.slug === 'invalid-invitation') {
-            this.showInvalid();
-            return;
-          }
-          if (isFatalInvitationError(error)) this.state.set('error');
-          this.showRequestError(error);
+          this.showFailure(error, 'register');
         },
       });
   }
@@ -239,12 +241,7 @@ export class StaffInvitationComponent {
       },
       error: (error: unknown) => {
         this.busy.set(false);
-        if (error instanceof ApiError && error.slug === 'invalid-invitation') {
-          this.showInvalid();
-          return;
-        }
-        if (isFatalInvitationError(error)) this.state.set('error');
-        this.showRequestError(error);
+        this.showFailure(error, 'otp');
       },
     });
   }
@@ -275,9 +272,48 @@ export class StaffInvitationComponent {
     return new Date(value).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
   }
 
+  /**
+   * An unusable invitation ends the flow. A transient failure keeps the person on `step` to retry;
+   * any other rejection shows its agreed message and closes the form only when it is fatal.
+   */
+  private showFailure(error: unknown, step: InvitationState): void {
+    const status = httpStatusOf(error);
+    if (step === 'otp' && (status === 0 || (status !== null && status >= 500))) {
+      this.verificationUncertain.set(true);
+    }
+    if (error instanceof ApiError && error.slug === 'invalid-invitation') {
+      this.showInvalid();
+      return;
+    }
+    if (isTransientFailure(error)) {
+      this.state.set(step);
+      this.message.set(
+        this.i18n.t(
+          this.verificationUncertain()
+            ? 'auth.staffInvitation.errors.verificationUncertain'
+            : 'auth.staffInvitation.errors.unavailable',
+        ),
+      );
+      return;
+    }
+    if (step === 'confirm' || isFatalInvitationError(error)) this.state.set('error');
+    if (this.verificationUncertain()) {
+      // An earlier lost response may have activated the account, so this rejection proves nothing.
+      this.message.set(this.i18n.t('auth.staffInvitation.errors.verificationUncertain'));
+      return;
+    }
+    this.showRequestError(error);
+  }
+
   private showInvalid(): void {
     this.state.set('error');
-    this.message.set(this.i18n.t('auth.staffInvitation.errors.invalid'));
+    this.message.set(
+      this.i18n.t(
+        this.verificationUncertain()
+          ? 'auth.staffInvitation.errors.verificationUncertain'
+          : 'auth.staffInvitation.errors.invalid',
+      ),
+    );
   }
 
   private showRequestError(error?: unknown): void {

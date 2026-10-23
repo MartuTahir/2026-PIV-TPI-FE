@@ -14,5 +14,7 @@ export function enrollmentToCourseRef(enrollment: BackendCourseEnrollment): Cour
     backpack: {
       emblemText: enrollment.courseBaseName.slice(0, 2).toUpperCase(),
     },
+    startDate: enrollment.startDate,
+    endDate: enrollment.endDate,
   };
 }

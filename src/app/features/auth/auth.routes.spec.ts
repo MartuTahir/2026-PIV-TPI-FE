@@ -1,9 +1,15 @@
 import { TestBed } from '@angular/core/testing';
 import { Type } from '@angular/core';
 import { provideRouter, Route, Router, UrlTree } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { AUTH_ROUTES } from './auth.routes';
+import { AuthService } from '../../core/auth/auth.service';
+import { provideFakeI18n } from '../../core/i18n/i18n-testing';
+import { TokenStoreService } from '../../core/services/token-store.service';
+
+import { AUTH_ROUTES, PLATFORM_AUTH_ROUTES } from './auth.routes';
+import { ForgotPasswordPageComponent } from './pages/forgot-password-page/forgot-password-page.component';
 import { InvitationPageComponent } from './pages/invitation-page/invitation-page.component';
 import { rootAuthNamespaceGuard } from '../../core/auth/auth.guard';
 
@@ -116,4 +122,27 @@ describe('AUTH_ROUTES', () => {
         .root.children['primary']?.segments.map(segment => segment.path),
     ).toEqual(['o', 'tup', 'forgot-password']);
   });
+
+  for (const authenticated of [true, false]) {
+    it(`opens password recovery with an ${authenticated ? 'active' : 'absent'} session`, async () => {
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([{ path: 'platform', children: PLATFORM_AUTH_ROUTES }, ...AUTH_ROUTES]),
+          provideFakeI18n(),
+          { provide: AuthService, useValue: {} },
+          {
+            provide: TokenStoreService,
+            useValue: { isAuthenticated: (): boolean => authenticated },
+          },
+        ],
+      });
+      const harness = await RouterTestingHarness.create();
+
+      await harness.navigateByUrl('/forgot-password', ForgotPasswordPageComponent);
+
+      // The root path lands in the platform namespace (rootAuthNamespaceGuard), not on the dashboard.
+      expect(TestBed.inject(Router).url).toBe('/platform/forgot-password');
+      expect(harness.routeNativeElement?.querySelector('form')).not.toBeNull();
+    });
+  }
 });

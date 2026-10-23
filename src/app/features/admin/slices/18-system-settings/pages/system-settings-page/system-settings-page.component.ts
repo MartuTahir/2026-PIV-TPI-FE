@@ -31,6 +31,7 @@ import {
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ApiError } from '../../../../../../core/models/problem-details.model';
+import { parameterErrorMessage } from '../../../01-parameters-catalog/data-access/parameter-error-message';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { ParameterCreateDrawerComponent } from '../../../01-parameters-catalog/ui/parameter-create-drawer/parameter-create-drawer.component';
 import { ParametersService } from '../../../01-parameters-catalog/data-access/parameters.service';
@@ -216,15 +217,12 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
         },
         error: (err: unknown) => {
           this.isCreatingParameter.set(false);
-          let msg = this.i18n.t('admin.backoffice.parameters.create.errorFallback');
-          if (err instanceof HttpErrorResponse) {
-            if (err.status === 403) {
-              msg = this.i18n.t('admin.backoffice.parameters.create.forbidden');
-            } else if (err.status === 409) {
-              msg = this.i18n.t('admin.backoffice.parameters.create.conflict');
-            }
-          }
-          this.createParameterError.set(msg);
+          this.createParameterError.set(
+            parameterErrorMessage(err, this.i18n, {
+              403: 'admin.backoffice.parameters.create.forbidden',
+              409: 'admin.backoffice.parameters.create.conflict',
+            }),
+          );
         },
       });
   }

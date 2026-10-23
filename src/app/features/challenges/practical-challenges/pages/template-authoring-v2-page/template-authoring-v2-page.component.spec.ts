@@ -398,6 +398,61 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(fixture.componentInstance.selectedPath()).toBe('src/main/java/ar/edu/utn/Main.java');
   });
 
+  describe('page heading (UUID-007)', () => {
+    const ID = '7a8b9c0d-1111-4222-8333-444455556666';
+    const heading = (): string =>
+      (fixture.nativeElement as HTMLElement).querySelector('generic-title')?.textContent?.trim() ??
+      '';
+    const open = (): void => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      fixture.componentRef.setInput('challengeId', ID);
+      fixture.detectChanges();
+    };
+
+    it('shows the challenge title', () => {
+      api.challenge.hasValue = (): boolean => true;
+      api.challenge.value = (): unknown => ({ ...challenge, id: ID, title: 'Suma' });
+      open();
+      expect(heading()).toBe('Suma');
+    });
+
+    it('says the challenge is loading instead of showing its id', () => {
+      api.challenge.isLoading = (): boolean => true;
+      open();
+      expect(heading()).toBe('Cargando desafío…');
+      expect(heading()).not.toContain(ID);
+    });
+
+    it('names an untitled challenge instead of showing its id', () => {
+      api.challenge.hasValue = (): boolean => true;
+      api.challenge.value = (): unknown => ({ ...challenge, id: ID, title: null });
+      open();
+      expect(heading()).toBe('Desafío sin título');
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(ID);
+    });
+
+    it('treats a blank title as untitled', () => {
+      api.challenge.hasValue = (): boolean => true;
+      api.challenge.value = (): unknown => ({ ...challenge, id: ID, title: '   ' });
+      open();
+      expect(heading()).toBe('Desafío sin título');
+    });
+
+    it('never shows the id when the challenge read fails', () => {
+      api.challenge.error = (): unknown => new Error('down');
+      open();
+      expect(heading()).toBe('Desafío sin título');
+      expect(heading()).not.toContain(ID);
+    });
+
+    it('trims the spaces around a real title', () => {
+      api.challenge.hasValue = (): boolean => true;
+      api.challenge.value = (): unknown => ({ ...challenge, id: ID, title: '  Suma  ' });
+      open();
+      expect(fixture.componentInstance.challengeTitle()).toBe('Suma');
+    });
+  });
+
   it('renders loading and does not invent files before the response arrives', () => {
     api.templateFiles.isLoading = (): boolean => true;
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);

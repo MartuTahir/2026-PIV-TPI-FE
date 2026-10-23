@@ -18,6 +18,7 @@ describe('CommentThreadComponent', () => {
   let component: CommentThreadComponent;
 
   const fakeDictionary = {
+    'community.author.unknown': 'Autor desconocido',
     'community.thread.comments.listLabel': 'Comentarios',
     'community.thread.comments.deleted': 'Comentario eliminado',
     'community.thread.comments.hidden': 'Comentario oculto por moderación',
@@ -104,6 +105,38 @@ describe('CommentThreadComponent', () => {
       expect(items[0].textContent).toContain('Ada Lovelace');
       expect(items[0].textContent).toContain('¿Probaste con el caso base?');
       expect(items[1].textContent).toContain('Alan Turing');
+    });
+
+    it.each([undefined, null, '', '   ', 'd249ab58-85b9-4a91-9727-411cdd934abc'])(
+      'renders a fallback for comment author %j and keeps deletion available to its owner',
+      displayName => {
+        const comment = { ...baseComment, author: { ...baseComment.author, displayName } };
+        fixture.componentRef.setInput('comments', [comment]);
+        fixture.detectChanges();
+        const requested = vi.fn();
+        component.deleteRequested.subscribe(requested);
+
+        expect(root().querySelector('app-community-author generic-text')?.textContent?.trim()).toBe(
+          'Autor desconocido',
+        );
+        expect(root().textContent).toContain(baseComment.contentText);
+        root().querySelector<HTMLButtonElement>('.comment-delete')?.click();
+        expect(requested).toHaveBeenCalledWith(comment);
+      },
+    );
+
+    it('keeps a long comment author complete in kit text beside the unchanged plain-text body', () => {
+      const displayName = `María ${'Fernández '.repeat(30)}`.trim();
+      fixture.componentRef.setInput('comments', [
+        { ...baseComment, author: { ...baseComment.author, displayName } },
+      ]);
+      fixture.detectChanges();
+
+      expect(root().querySelector('app-community-author generic-text')?.textContent?.trim()).toBe(
+        displayName,
+      );
+      expect(root().querySelector('.comment-text')?.textContent).toContain(baseComment.contentText);
+      expect(root().querySelector('generic-avatar')).toBeNull();
     });
 
     it('renders nothing when there are no comments and the composer is closed', () => {

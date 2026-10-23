@@ -66,29 +66,33 @@
           </span>
           <span class="node-copy">
             @if (resource?.kind === 'FILE' && resource) {
-              <generic-button
+              <button
+                genericButton
+                type="button"
                 class="node-title-link"
                 variant="link"
                 size="sm"
-                [ariaLabel]="'roadmapNodes.openFileAria' | t: { title: resource.title }"
+                [attr.aria-label]="'roadmapNodes.openFileAria' | t: { title: resource.title }"
                 (click)="openResource.emit(resource.id)"
               >
                 {{ node?.name ?? resource.title }}
-              </generic-button>
+              </button>
             } @else if (resource?.url; as url) {
               <a class="node-title-link" [href]="url" target="_blank" rel="noopener noreferrer">
                 {{ node?.name ?? resource?.title }}
                 <span class="sr-only">{{ 'roadmapNodes.newTab' | t }}</span>
               </a>
             } @else if (node?.challengeId) {
-              <generic-button
+              <button
+                genericButton
+                type="button"
                 class="node-title-link"
                 variant="link"
                 size="sm"
                 (click)="openChallenge.emit(node!)"
               >
                 {{ node!.name }}
-              </generic-button>
+              </button>
             } @else {
               <span class="node-title">{{ node?.name }}</span>
             }
@@ -123,6 +127,16 @@
                   [items]="moveMenus().get(rowKey(row)) ?? []"
                   (itemSelect)="onMoveMenuPick($event, row)"
                 />
+              }
+              @if (resource?.htmlPage) {
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [ariaLabel]="'roadmapNodes.editHtmlAria' | t: { name: titleOf(row) }"
+                  (click)="editHtmlPage.emit(resource!.id)"
+                >
+                  {{ 'roadmapNodes.editHtml' | t }}
+                </generic-button>
               }
               <generic-button
                 variant="ghost"
@@ -229,6 +243,7 @@
       (saveResult)="onSave($event)"
       (createChallenge)="onCreateChallenge(e.sectionId, $event)"
       (addResource)="leaveToAddResource($event)"
+      (addHtmlPage)="leaveToAddResource($event, 'html')"
       (materialLinked)="confirmMaterialLinked()"
     />
   }

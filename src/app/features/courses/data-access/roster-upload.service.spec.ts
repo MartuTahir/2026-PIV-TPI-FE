@@ -124,7 +124,7 @@ describe('RosterUploadService', () => {
     );
   });
 
-  it('never shows the Problem Details detail of a service without code', async () => {
+  it('uses the screen text and never shows the Problem Details detail of a service without code', async () => {
     http.postResponse = new Observable(subscriber =>
       subscriber.error(
         new ApiError(problem(422, { detail: 'CSV header "institutional_email" not found' }), null),

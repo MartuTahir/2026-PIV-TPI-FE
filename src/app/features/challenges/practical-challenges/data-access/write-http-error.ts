@@ -163,8 +163,8 @@ export function describeWriteHttpError(
   const language_message = languageFailureKey(error.code ?? error.type);
   if (language_message) return i18n.t(language_message);
 
-  const explanation = [error.title, error.detail].filter(isNonEmpty).join(' — ');
-  const fallback = i18n.t('writeError.httpFallback', { status: error.status });
+  // UUID-012: only status and the stable problem type shape the copy; the backend's
+  // free-form title/detail never reach the user (they may arrive in another language).
   const problemType = error.type ? i18n.t('writeError.type', { type: error.type }) : '';
   const retry = error.retryAfter
     ? i18n.t('writeError.retryAfter', { value: error.retryAfter })
@@ -173,7 +173,6 @@ export function describeWriteHttpError(
   return (
     i18n.t('writeError.http', {
       action,
-      explanation: explanation || fallback,
       status: error.status,
     }) +
     problemType +
@@ -227,8 +226,4 @@ function stringProperty(
 ): string | undefined {
   const value = record?.[key];
   return typeof value === 'string' && value.trim() ? value.trim() : undefined;
-}
-
-function isNonEmpty(value: string | undefined): value is string {
-  return value !== undefined && value.length > 0;
 }

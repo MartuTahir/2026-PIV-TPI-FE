@@ -24,6 +24,7 @@ import {
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { BlockState, blockStateOf } from '../../../../core/utils/block-state';
 import { DEFAULT_POLL_MS, pollEvery } from '../../../../core/utils/poll-every';
 
 import { AdminCourseCatalogService } from '../../data-access/admin-course-catalog.service';
@@ -42,35 +43,6 @@ import { BackofficeStatusService } from './data-access/backoffice-status.service
 import { CoursePickerComponent } from '../../ui/course-picker/course-picker.component';
 import { AttentionQueueComponent } from './ui/attention-queue/attention-queue.component';
 import { ManagerHomeComponent } from '../../../dashboard/ui/manager-home/manager-home.component';
-
-/** How a block of the overview is doing: its own request decides, so one failure hides nothing else. */
-export type BlockState = 'loading' | 'error' | 'ready';
-
-/** What the overview needs to know about a request to tell how its block is doing. */
-interface RequestLike {
-  error(): unknown;
-  isLoading(): boolean;
-  hasValue(): boolean;
-}
-
-/**
- * State of a block from its request.
- *
- * @param request resource behind the block; absent when the user cannot read it.
- * @param kept whether the block still holds data from an earlier read: a reload that is running or
- *   failed keeps it on screen (the overview polls, so a failed reload is routine).
- * @returns `error` when it failed with nothing to show, `loading` while it has nothing to show
- *   yet, `ready` otherwise.
- */
-export function blockStateOf(request: RequestLike | undefined, kept = false): BlockState {
-  if (!request || kept) {
-    return 'ready';
-  }
-  if (request.error()) {
-    return 'error';
-  }
-  return request.isLoading() && !request.hasValue() ? 'loading' : 'ready';
-}
 
 /** Most courses the satisfaction block lists; the screen with the whole list is one click away. */
 const MAX_CSAT_COURSES = 3;

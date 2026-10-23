@@ -365,14 +365,12 @@ export class AdminAuditPageComponent {
     if (error instanceof AuditPdfJobError) {
       return {
         message: this.i18n.t('admin.backoffice.audit.export.pdfFailed'),
-        detail: error.job.errorMessage,
         retryable: false,
       };
     }
     if (error instanceof ExportFollowTimeoutError) {
       return {
         message: this.i18n.t('admin.backoffice.audit.export.pdfTimeout'),
-        detail: null,
         retryable: false,
       };
     }

@@ -116,7 +116,10 @@ function readFine(resource: {
             <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
           </div>
         } @else if (!hasEvents() && eventsResource.error()) {
-          <generic-callout tone="danger" [title]="'admin.backoffice.ingestion.error' | t">
+          <generic-callout
+            tone="danger"
+            [title]="'admin.backoffice.ingestion.eventsErrorTitle' | t"
+          >
             <p>{{ 'admin.backoffice.ingestion.loadEventsError' | t }}</p>
             <generic-button action variant="ghost" size="sm" (click)="eventsResource.reload()">
               {{ 'admin.backoffice.ingestion.retry' | t }}
@@ -145,7 +148,10 @@ function readFine(resource: {
             <generic-skeleton variant="card" aria-hidden="true" />
           </div>
         } @else if (freshnessResource.error()) {
-          <generic-callout tone="danger" [title]="'admin.backoffice.ingestion.error' | t">
+          <generic-callout
+            tone="danger"
+            [title]="'admin.backoffice.ingestion.freshnessErrorTitle' | t"
+          >
             <p>{{ 'admin.backoffice.ingestion.freshnessLoadError' | t }}</p>
             <generic-button action variant="ghost" size="sm" (click)="freshnessResource.reload()">
               {{ 'admin.backoffice.ingestion.retry' | t }}
