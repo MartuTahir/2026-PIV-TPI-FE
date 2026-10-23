@@ -2609,6 +2609,29 @@ describe('TemplateAuthoringV2PageComponent', () => {
     }
   });
 
+  it('renders the explorer toolbar as icon-only buttons with an accessible name and a tooltip', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([]);
+
+    const buttons = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        '.explorer-actions button',
+      ),
+    );
+    expect(buttons.map(button => button.getAttribute('aria-label'))).toEqual([
+      'Crear archivo',
+      'Crear carpeta',
+      'Crear a partir de template',
+      'Cargar desafío de ejemplo',
+      'Contraer explorador de archivos',
+    ]);
+    for (const button of buttons) {
+      expect(button.textContent?.trim()).toBe('');
+      expect(button.title).not.toBe('');
+      expect(button.querySelector('i.codicon')).not.toBeNull();
+    }
+  });
+
   describe('sample challenge button', () => {
     const SAMPLE_LABEL = 'Cargar desafío de ejemplo';
     const originalProduction = environment.production;
