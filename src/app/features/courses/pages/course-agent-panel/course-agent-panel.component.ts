@@ -47,6 +47,9 @@ export class CourseAgentPanelComponent {
 
   /** Turns the agent on or off; a failure puts the previous value back. */
   setEnabled(enabled: boolean): void {
+    if (this.setting.isLoading() || this.saving()) {
+      return;
+    }
     const previous = this.setting.value();
     this.saving.set(true);
     this.setting.set({ ...previous, enabled });

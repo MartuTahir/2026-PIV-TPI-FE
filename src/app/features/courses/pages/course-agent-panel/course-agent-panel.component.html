@@ -1,11 +1,12 @@
-<generic-card class="agent-panel">
+<generic-card class="agent-panel" [attr.aria-busy]="setting.isLoading()">
   <h3 class="agent-panel-title">{{ 'courses.aiSettings.agent.title' | t }}</h3>
   <p class="agent-panel-lede">{{ 'courses.aiSettings.agent.lede' | t }}</p>
-  @if (setting.isLoading() && !setting.hasValue()) {
+  <!-- The resource starts at "off" while it reads: never show that as the course's value. -->
+  @if (setting.isLoading()) {
     <generic-skeleton variant="text" [lines]="2" />
   } @else if (setting.error()) {
     <generic-callout tone="danger" [title]="'courses.aiSettings.agent.loadError' | t">
-      <generic-button variant="secondary" size="sm" (click)="retry()">
+      <generic-button action variant="secondary" size="sm" (click)="retry()">
         {{ 'courses.aiSettings.agent.retry' | t }}
       </generic-button>
     </generic-callout>

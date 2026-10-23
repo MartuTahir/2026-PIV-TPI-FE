@@ -112,6 +112,8 @@ export class CourseChannelPageComponent {
   private readonly channelState = inject(ChatChannelStateService);
   private readonly stomp = inject(ChatStompService);
   private readonly i18n = inject(I18nPort);
+  /** Name of the agent on its lines; follows the language. */
+  private readonly agentName = this.i18n.translate('agent.name');
   private readonly mute = inject(ChatMuteService);
   private readonly toast = inject(ToastService);
   private readonly people = inject(ChatPeopleDirectory);
@@ -259,7 +261,7 @@ export class CourseChannelPageComponent {
       text: message.text,
       from: message.from,
       authorRole: message.agent ? AGENT_ROLE : this.roleFor(message.authorId),
-      authorName: message.agent ? this.i18n.t('agent.name') : this.people.nameOf(message.authorId),
+      authorName: message.agent ? this.agentName() : this.people.nameOf(message.authorId),
       agent: message.agent ?? false,
       citations: message.citations ?? [],
       authorId: message.authorId,

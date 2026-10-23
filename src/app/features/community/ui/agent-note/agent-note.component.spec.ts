@@ -40,13 +40,22 @@ describe('AgentNoteComponent', () => {
     expect(host.querySelector('app-agent-sources')?.textContent).toContain('apunte.pdf');
   });
 
-  it('says it is writing while the note is pending', () => {
+  it('says it is writing while the note is pending, without a live region of its own', () => {
     const host = render(note({ status: 'PENDING' }));
 
-    expect(host.querySelector('[role="status"]')?.textContent).toContain(
+    expect(host.querySelector('.agent-note-status')?.textContent).toContain(
       'El agente está preparando su nota…',
     );
+    expect(host.querySelector('generic-spinner')?.getAttribute('aria-hidden')).toBe('true');
+    expect(host.querySelector('p[role="status"]')).toBeNull();
     expect(host.querySelector('.agent-note-text')).toBeNull();
+  });
+
+  it('shows a status it does not know as a failure, never as a raw key', () => {
+    const host = render(note({ status: 'TIMEOUT' as AgentNote['status'] }));
+
+    expect(host.textContent).toContain('El agente no está disponible ahora. Probá más tarde.');
+    expect(host.textContent).not.toContain('community.agentNote');
   });
 
   it('says the material does not cover it when the note came back empty', () => {

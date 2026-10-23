@@ -35,6 +35,8 @@ describe('CourseAgentPanelComponent', () => {
     saves = new Subject<CourseAgentSetting>();
     resource.value.set({ enabled: false });
     resource.error.set(undefined);
+    resource.isLoading.set(false);
+    models.setCourseAgent.mockClear();
     toast.success.mockClear();
     toast.error.mockClear();
     TestBed.configureTestingModule({
@@ -85,6 +87,19 @@ describe('CourseAgentPanelComponent', () => {
     expect(toast.error).toHaveBeenCalledWith(
       'No se pudo cambiar el agente del curso. Probá de nuevo.',
     );
+  });
+
+  it('shows a skeleton, not an "off" switch, and ignores changes while it reads', () => {
+    const host = render();
+    resource.isLoading.set(true);
+    fixture.detectChanges();
+
+    expect(host.querySelector('generic-skeleton')).not.toBeNull();
+    expect(host.querySelector('generic-switch')).toBeNull();
+    expect(host.querySelector('generic-card')?.getAttribute('aria-busy')).toBe('true');
+    fixture.componentInstance.setEnabled(true);
+    expect(models.setCourseAgent).not.toHaveBeenCalled();
+    resource.isLoading.set(false);
   });
 
   it('offers to try again when the setting cannot be read', () => {

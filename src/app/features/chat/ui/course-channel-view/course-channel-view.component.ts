@@ -23,7 +23,7 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
 import { agentReasonKey } from '../../../../shared/agent/agent.models';
 import {
@@ -156,23 +156,14 @@ let nextMentionListId = 0;
           </generic-callout>
         }
 
+        <!-- Always mounted, so screen readers announce every change of the agent. -->
         <p class="channel__agent-status" role="status">
-          @if (agentThinking()) {
-            {{ 'agent.chat.thinking' | t }}
-          }
+          <span [class.channel__sr-only]="!agentThinking()">{{ agentStatus() }}</span>
         </p>
         @if (agentNotice(); as notice) {
-          <generic-callout tone="info" [title]="'agent.chat.noticeTitle' | t">
-            <p>
-              {{ agentReasonKey(notice.reason) | t }}
-              @if (notice.retryAfterSeconds) {
-                {{
-                  'agent.unavailable.retryAfter'
-                    | t: { minutes: minutesOf(notice.retryAfterSeconds) }
-                }}
-              }
-            </p>
-            <generic-button variant="ghost" size="sm" (click)="agentNoticeDismiss.emit()">
+          <generic-callout tone="info" [live]="false" [title]="'agent.chat.noticeTitle' | t">
+            <p>{{ noticeText(notice) }}</p>
+            <generic-button action variant="ghost" size="sm" (click)="agentNoticeDismiss.emit()">
               {{ 'agent.chat.dismiss' | t }}
             </generic-button>
           </generic-callout>
@@ -292,10 +283,6 @@ let nextMentionListId = 0;
       color: var(--tpi-text-secondary);
     }
 
-    .channel__agent-status:empty {
-      display: none;
-    }
-
     .channel__composer {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
@@ -383,11 +370,29 @@ export class CourseChannelViewComponent {
   /** The viewer closed the notice about the agent. */
   readonly agentNoticeDismiss = output<void>();
 
-  protected readonly agentReasonKey = agentReasonKey;
+  private readonly i18n = inject(I18nPort);
 
-  /** Whole minutes to wait, at least one. */
-  protected minutesOf(seconds: number): number {
-    return Math.max(1, Math.ceil(seconds / 60));
+  /**
+   * What the live region says: that the agent is writing, or why it did not answer. The notice
+   * itself is not live, so the dismiss button is never read as part of the message.
+   */
+  protected readonly agentStatus = computed(() => {
+    this.i18n.lang();
+    if (this.agentThinking()) {
+      return this.i18n.t('agent.chat.thinking');
+    }
+    const notice = this.agentNotice();
+    return notice ? this.noticeText(notice) : '';
+  });
+
+  /** The reason the agent did not answer, with the wait when the service gave one. */
+  protected noticeText(notice: AgentNotice): string {
+    const reason = this.i18n.t(agentReasonKey(notice.reason));
+    if (!notice.retryAfterSeconds) {
+      return reason;
+    }
+    const minutes = Math.max(1, Math.ceil(notice.retryAfterSeconds / 60));
+    return `${reason} ${this.i18n.t('agent.unavailable.retryAfter', { minutes })}`;
   }
 
   readonly send = output<CourseChannelDraft>();

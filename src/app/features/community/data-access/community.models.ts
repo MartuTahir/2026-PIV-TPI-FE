@@ -196,8 +196,17 @@ export interface ThreadAnswer {
   comments?: PostComment[];
 }
 
-/** State of a note of the agent: being written, written, or why it was not. */
-export type AgentNoteStatus = 'PENDING' | 'READY' | 'BLOCKED' | 'DISCARDED' | 'LIMITED' | 'FAILED';
+/** Statuses of a note of the agent, as community stores them (2026-10-22). */
+export const AGENT_NOTE_STATUSES = [
+  'PENDING',
+  'READY',
+  'BLOCKED',
+  'DISCARDED',
+  'LIMITED',
+  'FAILED',
+] as const;
+
+export type AgentNoteStatus = (typeof AGENT_NOTE_STATUSES)[number];
 
 /**
  * A note of the course @agente in a thread (2026-10-22): its answer to a post, answer or

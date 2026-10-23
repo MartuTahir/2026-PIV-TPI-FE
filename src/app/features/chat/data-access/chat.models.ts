@@ -1,10 +1,10 @@
-import { AgentCitation, AgentUnavailableReason } from '../../../shared/agent/agent.models';
-
 /**
  * @fileoverview Domain and wire models for the Chat feature.
  * Conforms to HU 4/4 specifications ("Aviso neutro en emisor ante mensaje bloqueado"),
  * RF-CHT-12 opacity guidelines, and STOMP messaging contracts.
  */
+
+import { AgentCitation, AgentUnavailableReason } from '../../../shared/agent/agent.models';
 
 /** Maximum character length allowed for a chat message payload. */
 export const CHAT_MESSAGE_MAX_LENGTH = 2000;

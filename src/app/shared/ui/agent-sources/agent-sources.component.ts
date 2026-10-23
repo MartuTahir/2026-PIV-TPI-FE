@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { GenericDisclosure } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../core/i18n/t.pipe';
-import { AgentCitation } from '../agent.models';
+import { AgentCitation } from '../../agent/agent.models';
 
 /**
  * Sources the agent cites under its answer, folded: the reader opens them to check where the

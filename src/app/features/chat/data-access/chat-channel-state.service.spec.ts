@@ -5,7 +5,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MessageBlockedFeedback, SendStompChatMessagePayload } from './chat.models';
 import type { ChatMessageModeratedEvent } from './chat-reports.models';
-import { ChatChannelStateService, CHAT_FEEDBACK_DESTINATION } from './chat-channel-state.service';
+import {
+  AGENT_WAIT_MS,
+  ChatChannelStateService,
+  CHAT_FEEDBACK_DESTINATION,
+} from './chat-channel-state.service';
 import { ChatStompService } from './chat-stomp.service';
 
 class MockChatStompService {
@@ -841,6 +845,88 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
 
       service.dismissAgentNotice();
       expect(service.agentNotice()).toBeNull();
+    });
+
+    const pending = (messageId: string): void =>
+      stompMock.emitToDestination(CHAT_FEEDBACK_DESTINATION, {
+        eventType: 'AGENT_PENDING',
+        requestId: `r-${messageId}`,
+        messageId,
+      });
+
+    it('stops waiting and says the agent took too long after the wait runs out', () => {
+      vi.useFakeTimers();
+      try {
+        pending(MINE);
+        vi.advanceTimersByTime(AGENT_WAIT_MS - 1);
+        expect(service.agentWaiting().size).toBe(1);
+
+        vi.advanceTimersByTime(1);
+
+        expect(service.agentWaiting().size).toBe(0);
+        expect(service.agentNotice()).toEqual({ reason: 'TIMEOUT', retryAfterSeconds: null });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('does not time out once the agent answered', () => {
+      vi.useFakeTimers();
+      try {
+        pending(MINE);
+        stompMock.emitToDestination('/topic/channels/channel-101', {
+          messageId: 'agent-1',
+          channelId: 'channel-101',
+          authorId: 'llm-service',
+          authorType: 'AGENT',
+          body: 'Una pila es LIFO.',
+          createdAt: '2026-10-22T12:00:00Z',
+          replyTo: replyToMine,
+        });
+
+        vi.advanceTimersByTime(AGENT_WAIT_MS);
+
+        expect(service.agentNotice()).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('ends every wait of the viewer when AGENT_UNAVAILABLE names no message', () => {
+      pending(MINE);
+      pending('mine-2');
+
+      stompMock.emitToDestination(CHAT_FEEDBACK_DESTINATION, {
+        eventType: 'AGENT_UNAVAILABLE',
+        requestId: 'r-x',
+        reason: 'FAILED',
+      });
+
+      expect(service.agentWaiting().size).toBe(0);
+    });
+
+    it('keeps waiting when the agent answers somebody else in the channel', () => {
+      pending(MINE);
+
+      stompMock.emitToDestination('/topic/channels/channel-101', {
+        messageId: 'agent-2',
+        channelId: 'channel-101',
+        authorId: 'llm-service',
+        authorType: 'AGENT',
+        body: 'Otra respuesta.',
+        createdAt: '2026-10-22T12:00:00Z',
+        replyTo: { ...replyToMine, messageId: 'someone-else' },
+      });
+
+      expect([...service.agentWaiting()]).toEqual([MINE]);
+    });
+
+    it('stops waiting when the channel is left', () => {
+      pending(MINE);
+
+      service.leaveChannel('channel-101');
+
+      expect(service.agentWaiting().size).toBe(0);
     });
 
     it('treats an unknown reason as a failure', () => {

@@ -14,12 +14,13 @@ try {
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { LoggerService } from '../../../../core/logger/logger.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { AgentNote, PostDetail, ThreadAnswer } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { ReportButtonComponent } from '../../ui/report-button/report-button.component';
-import { ThreadPageComponent } from './thread-page.component';
+import { AGENT_MAX_CHECKS, ThreadPageComponent } from './thread-page.component';
 
 describe('ThreadPageComponent', () => {
   let component: ThreadPageComponent;
@@ -1189,6 +1190,57 @@ describe('ThreadPageComponent', () => {
 
       expect(component.canMentionAgent()).toBe(false);
       expect(host.querySelector('.agent-hint')).toBeNull();
+    });
+
+    it('announces in one live region that the agent is writing and then that it answered', async () => {
+      const host = await load({ ...mockPost, agentNotes: [note({ status: 'PENDING' })] });
+      const region = (): string =>
+        host.querySelector('p.visually-hidden[role="status"]')?.textContent?.trim() ?? '';
+      expect(component.agentAnnouncement()).toBe('community.agentNote.status.PENDING');
+      fixture.detectChanges();
+      expect(region()).toBe('community.agentNote.status.PENDING');
+
+      communityService.getPostThread.mockReturnValue(of({ ...mockPost, agentNotes: [note({})] }));
+      component.refreshAgentNotes();
+      fixture.detectChanges();
+
+      expect(region()).toBe('community.agentNote.announce.ready');
+    });
+
+    it('announces why the agent did not answer, and a status it does not know as a failure', async () => {
+      await load({ ...mockPost, agentNotes: [note({ status: 'PENDING' })] });
+      communityService.getPostThread.mockReturnValue(
+        of({ ...mockPost, agentNotes: [note({ status: 'GONE' as AgentNote['status'] })] }),
+      );
+
+      component.refreshAgentNotes();
+
+      expect(component.agentAnnouncement()).toBe('community.agentNote.status.FAILED');
+    });
+
+    it('stops reading after the checks run out, even if the note is still pending', async () => {
+      await load({ ...mockPost, agentNotes: [note({ status: 'PENDING' })] });
+      communityService.getPostThread.mockClear();
+
+      for (let check = 0; check < AGENT_MAX_CHECKS + 3; check++) {
+        component.refreshAgentNotes();
+      }
+
+      expect(communityService.getPostThread).toHaveBeenCalledTimes(AGENT_MAX_CHECKS);
+    });
+
+    it('logs a failed read and keeps trying on the next one', async () => {
+      await load({ ...mockPost, agentNotes: [note({ status: 'PENDING' })] });
+      const warn = vi
+        .spyOn(TestBed.inject(LoggerService), 'warn')
+        .mockImplementation(() => undefined);
+      communityService.getPostThread.mockReturnValue(throwError(() => new Error('503')));
+
+      component.refreshAgentNotes();
+      component.refreshAgentNotes();
+
+      expect(warn).toHaveBeenCalledTimes(2);
+      expect(component.agentNotes()[0].status).toBe('PENDING');
     });
 
     it('adds the mention after the text with one space', async () => {

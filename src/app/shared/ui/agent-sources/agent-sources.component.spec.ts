@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
-import { AgentCitation } from '../agent.models';
+import { AgentCitation } from '../../agent/agent.models';
 import { AgentSourcesComponent } from './agent-sources.component';
 
 describe('AgentSourcesComponent', () => {

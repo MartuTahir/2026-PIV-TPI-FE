@@ -1,10 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import { GenericBadge, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericCard, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
-import { AgentSourcesComponent } from '../../../../shared/agent/agent-sources/agent-sources.component';
-import { AgentNote } from '../../data-access/community.models';
+import { AgentSourcesComponent } from '../../../../shared/ui/agent-sources/agent-sources.component';
+import {
+  AGENT_NOTE_STATUSES,
+  AgentNote,
+  AgentNoteStatus,
+} from '../../data-access/community.models';
 
 /**
  * A note of the course @agente in a forum thread: its answer with its sources, a "writing"
@@ -14,18 +18,23 @@ import { AgentNote } from '../../data-access/community.models';
 @Component({
   selector: 'app-agent-note',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GenericBadge, GenericSpinner, TPipe, AgentSourcesComponent],
+  imports: [GenericBadge, GenericCard, GenericSpinner, TPipe, AgentSourcesComponent],
   templateUrl: './agent-note.component.html',
   styleUrl: './agent-note.component.css',
 })
 export class AgentNoteComponent {
   readonly note = input.required<AgentNote>();
 
+  /** Status of the note; one this screen does not know is shown as a failure. */
+  readonly status = computed<AgentNoteStatus>(
+    () => AGENT_NOTE_STATUSES.find(status => status === this.note().status) ?? 'FAILED',
+  );
+
   /** The note has text to show: an answer or the abstention of the agent. */
   readonly hasText = computed(
-    () => this.note().status === 'READY' && !!this.note().contentMarkdown?.trim(),
+    () => this.status() === 'READY' && !!this.note().contentMarkdown?.trim(),
   );
 
   /** i18n key of the line shown instead of a text. */
-  readonly statusKey = computed(() => `community.agentNote.status.${this.note().status}`);
+  readonly statusKey = computed(() => `community.agentNote.status.${this.status()}`);
 }

@@ -18009,6 +18009,9 @@
         "DISCARDED": "El agente no está disponible en este curso.",
         "LIMITED": "Se alcanzó el límite del agente. Probá más tarde.",
         "FAILED": "El agente no está disponible ahora. Probá más tarde."
+      },
+      "announce": {
+        "ready": "El agente respondió. Su nota está debajo del mensaje que lo mencionó."
       }
     },
     "moderators": {

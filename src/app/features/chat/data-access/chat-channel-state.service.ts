@@ -1,6 +1,7 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { Subscription } from 'rxjs';
 
+import { AGENT_ROLE, agentReason } from '../../../shared/agent/agent.models';
 import {
   AgentNotice,
   AgentPendingFeedback,
@@ -11,10 +12,12 @@ import {
   MessageBlockedFeedback,
   SendStompChatMessagePayload,
 } from './chat.models';
-import { AGENT_ROLE, agentReason } from '../../../shared/agent/agent.models';
 import { referenceTo } from './chat-reply.logic';
 import { ChatMessageModeratedEvent } from './chat-reports.models';
 import { ChatStompService } from './chat-stomp.service';
+
+/** How long the screen waits for the agent before it says it took too long. */
+export const AGENT_WAIT_MS = 120_000;
 
 /** Identifier the server gives a stored message; a local one cannot be answered yet. */
 const SERVER_MESSAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -94,10 +97,13 @@ export class ChatChannelStateService {
   private feedbackSubscription: Subscription | null = null;
   /** Internal subscription to the public channel broadcast. */
   private channelSubscription: Subscription | null = null;
+  /** Expiry of each message the agent is answering, so the "thinking" line never stays forever. */
+  private readonly agentTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   constructor() {
     this.destroyRef.onDestroy(() => {
       this.teardownSubscriptions();
+      this.clearWaiting();
     });
   }
 
@@ -117,7 +123,7 @@ export class ChatChannelStateService {
     this.messages.set([]);
     this.latestBlockedFeedback.set(null);
     this.replyToId.set(null);
-    this.agentWaiting.set(new Set());
+    this.clearWaiting();
     this.agentNotice.set(null);
 
     // Ensure STOMP is connected
@@ -164,6 +170,8 @@ export class ChatChannelStateService {
     this.messages.set([]);
     this.latestBlockedFeedback.set(null);
     this.replyToId.set(null);
+    this.clearWaiting();
+    this.agentNotice.set(null);
   }
 
   /**
@@ -259,12 +267,6 @@ export class ChatChannelStateService {
   }
 
   /**
-   * Correlates blocked feedback with the optimistic line by `clientMessageId`,
-   * then by `messageId`.
-   *
-   * @returns `true` when a local line was updated.
-   */
-  /**
    * Dispatches the private feedback: the agent is answering a mention of the viewer, will not
    * answer it, or a message of the viewer was blocked.
    */
@@ -276,13 +278,14 @@ export class ChatChannelStateService {
     }
     if ('eventType' in feedback && feedback.eventType === 'AGENT_PENDING') {
       if (feedback.messageId) {
-        this.agentWaiting.update(waiting => new Set([...waiting, feedback.messageId]));
+        this.startWaiting(feedback.messageId);
         this.agentNotice.set(null);
       }
       return;
     }
     if ('eventType' in feedback && feedback.eventType === 'AGENT_UNAVAILABLE') {
-      this.stopWaiting(feedback.messageId);
+      // The queue is the viewer's: without a known message, every wait of the viewer is over.
+      this.stopWaitingFor(feedback.messageId);
       this.agentNotice.set({
         reason: agentReason(feedback.reason),
         retryAfterSeconds: feedback.retryAfterSeconds ?? null,
@@ -297,6 +300,12 @@ export class ChatChannelStateService {
     this.agentNotice.set(null);
   }
 
+  /**
+   * Correlates blocked feedback with the optimistic line by `clientMessageId`,
+   * then by `messageId`.
+   *
+   * @returns `true` when a local line was updated.
+   */
   handleBlockedFeedback(feedback: MessageBlockedFeedback): boolean {
     if (feedback?.deliveryStatus !== 'BLOCKED') {
       return false;
@@ -605,7 +614,14 @@ export class ChatChannelStateService {
     const channelId = broadcast.channelId ? broadcast.channelId : (this.currentChannelId() ?? '');
     const agent = broadcast.authorType === 'AGENT' || broadcast.authorRole === AGENT_ROLE;
     if (agent) {
-      this.stopWaiting(broadcast.replyTo?.messageId);
+      // The agent also answers others in the channel: only an answer to my message, or one that
+      // names no message, ends my wait.
+      const answered = broadcast.replyTo?.messageId;
+      if (!answered) {
+        this.clearWaiting();
+      } else if (this.agentWaiting().has(answered)) {
+        this.stopWaiting(answered);
+      }
     }
     const incomingMessage: LocalChatMessage = {
       id: broadcast.messageId,
@@ -642,12 +658,40 @@ export class ChatChannelStateService {
     };
   }
 
-  /** The agent answered or gave up on a message of the viewer. */
-  private stopWaiting(messageId: string | undefined): void {
-    if (!messageId || !this.agentWaiting().has(messageId)) {
-      return;
+  /** The agent gave up on a message of the viewer, or on every one when it names none it knows. */
+  private stopWaitingFor(messageId: string | undefined): void {
+    if (messageId && this.agentWaiting().has(messageId)) {
+      this.stopWaiting(messageId);
+    } else {
+      this.clearWaiting();
     }
+  }
+
+  /** Waits for the agent on a message, until it answers, gives up or {@link AGENT_WAIT_MS} pass. */
+  private startWaiting(messageId: string): void {
+    clearTimeout(this.agentTimers.get(messageId));
+    this.agentTimers.set(
+      messageId,
+      setTimeout(() => {
+        this.stopWaiting(messageId);
+        this.agentNotice.set({ reason: 'TIMEOUT', retryAfterSeconds: null });
+      }, AGENT_WAIT_MS),
+    );
+    this.agentWaiting.update(waiting => new Set([...waiting, messageId]));
+  }
+
+  private stopWaiting(messageId: string): void {
+    clearTimeout(this.agentTimers.get(messageId));
+    this.agentTimers.delete(messageId);
     this.agentWaiting.update(waiting => new Set([...waiting].filter(id => id !== messageId)));
+  }
+
+  private clearWaiting(): void {
+    this.agentTimers.forEach(timer => clearTimeout(timer));
+    this.agentTimers.clear();
+    if (this.agentWaiting().size > 0) {
+      this.agentWaiting.set(new Set());
+    }
   }
 
   /**

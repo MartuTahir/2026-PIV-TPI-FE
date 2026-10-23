@@ -1,4 +1,6 @@
 <div class="thread-page-container">
+  <!-- One live region for the agent, always mounted so every change is announced. -->
+  <p class="visually-hidden" role="status">{{ agentAnnouncement() }}</p>
   <div class="thread-top-nav">
     <a
       [routerLink]="['/courses', cohortId(), 'community']"

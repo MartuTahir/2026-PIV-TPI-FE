@@ -44,7 +44,16 @@ export function agentReasonKey(reason: AgentUnavailableReason): string {
   return `agent.unavailable.${reason}`;
 }
 
-/** Whether a text mentions the agent as `@agente`, ignoring case. */
+/**
+ * Whether a text mentions the agent as `@agente`, ignoring case. The mention may follow an opening
+ * sign, parenthesis or quote (`¿@agente`, `(@agente)`, `"@agente"`), but not a word (`mail@agente`).
+ */
 export function mentionsAgent(text: string): boolean {
-  return /(^|\s)@agente(?=$|[\s.,;:!?)])/iu.test(text);
+  return /(^|[\s¿¡("'«])@agente(?=$|[\s.,;:!?)"'»])/iu.test(text);
+}
+
+/** Adds `@agente ` at the end of a draft, with one space before it when the draft needs it. */
+export function appendAgentMention(text: string): string {
+  const separator = text.length === 0 || /\s$/.test(text) ? '' : ' ';
+  return `${text}${separator}@${AGENT_MENTION_NAME} `;
 }

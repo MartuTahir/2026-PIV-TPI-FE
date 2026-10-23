@@ -543,9 +543,11 @@ describe('CourseChannelViewComponent', () => {
   describe('the course @agente', () => {
     const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
-    it('announces that the agent is preparing an answer', () => {
+    it('announces that the agent is preparing an answer from a region that is always there', () => {
       fixture.detectChanges();
-      expect(host().querySelector('.channel__agent-status')?.textContent?.trim()).toBe('');
+      const region = host().querySelector('.channel__agent-status');
+      expect(region?.getAttribute('role')).toBe('status');
+      expect(region?.textContent?.trim()).toBe('');
 
       fixture.componentRef.setInput('agentThinking', true);
       fixture.detectChanges();
@@ -567,6 +569,11 @@ describe('CourseChannelViewComponent', () => {
       const notice = host().querySelector('generic-callout')!;
       expect(notice.textContent).toContain('Llegaste al límite de consultas al agente por hoy.');
       expect(notice.textContent).toContain('Probá de nuevo en 2 min.');
+      // The live region says it, hidden; the notice is not live, so its button is not read out.
+      const region = host().querySelector('.channel__agent-status span');
+      expect(region?.textContent).toContain('Llegaste al límite de consultas al agente por hoy.');
+      expect(region?.classList.contains('channel__sr-only')).toBe(true);
+      expect(notice.querySelector('[role="status"]')).toBeNull();
 
       notice.querySelector<HTMLButtonElement>('button')!.click();
       expect(dismissed).toHaveBeenCalled();

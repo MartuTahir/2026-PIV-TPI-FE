@@ -7,12 +7,12 @@ import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.intercep
 import {
   BackupEntry,
   ChatModerationStatus,
+  CourseAgentSetting,
   CourseAssignment,
   CourseDeployment,
   CourseOverride,
   EvaluatorDeployment,
   LlmFunction,
-  CourseAgentSetting,
   PersonalKeyActivation,
   PersonalKeyUse,
   SingleAssignment,

@@ -18009,6 +18009,9 @@
         "DISCARDED": "The agent is not available in this course.",
         "LIMITED": "The agent limit was reached. Try again later.",
         "FAILED": "The agent is not available right now. Try again later."
+      },
+      "announce": {
+        "ready": "The agent answered. Its note is under the message that mentioned it."
       }
     },
     "moderators": {
