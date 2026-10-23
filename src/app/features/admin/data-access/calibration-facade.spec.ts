@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 
 import { englishI18n, spanishI18n } from '../../../core/i18n/i18n-testing';
 import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
+import { ApiError, ProblemDetails } from '../../../core/models/problem-details.model';
 
 import {
   GOLDEN_SET_API_BASE,
@@ -22,6 +23,20 @@ describe('isMissingProfile', () => {
     expect(isMissingProfile(new HttpErrorResponse({ status: 409 }))).toBe(true);
     expect(isMissingProfile(new HttpErrorResponse({ status: 500 }))).toBe(false);
     expect(isMissingProfile(new Error('boom'))).toBe(false);
+  });
+
+  it('recognizes a 409 after the interceptor wraps it as ApiError', () => {
+    const problem: ProblemDetails = {
+      type: 'https://api.example/errors/profile-not-configured',
+      title: 'Conflict',
+      status: 409,
+      detail: 'internal profile diagnostics',
+      instance: '/llm/admin/institutional-calibration/profile',
+      requestId: 'req-409',
+    };
+
+    expect(isMissingProfile(new ApiError(problem, null))).toBe(true);
+    expect(isMissingProfile(new ApiError({ ...problem, status: 500 }, null))).toBe(false);
   });
 });
 
@@ -163,6 +178,24 @@ describe('describeCalibrationError', () => {
       expect(notice.detail).toBeNull();
       expect(notice.message).not.toContain('provider policy secret');
     }
+  });
+
+  it('preserves the expected unavailable state when the interceptor wraps a ProblemDetails 503', () => {
+    const problem: ProblemDetails = {
+      type: 'https://api.example/errors/provider-unavailable',
+      title: 'Service unavailable',
+      status: 503,
+      detail: 'SECRET: evaluator and budget diagnostics',
+      instance: '/llm/admin/institutional-calibration/runs',
+      requestId: 'req-1',
+    };
+
+    const notice = describeCalibrationError(new ApiError(problem, null), i18n, 'start');
+
+    expect(notice.message).toBe(i18n.t('admin.calibration.runs.startFailed'));
+    expect(notice.expected).toBe(true);
+    expect(notice.detail).toBeNull();
+    expect(notice.message).not.toContain('SECRET');
   });
 
   it('does not expose backend details, status text, or JavaScript exception text', () => {

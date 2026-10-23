@@ -153,6 +153,9 @@ export class GoldenSetRunsPageComponent {
   /** Last operation error, shown as a callout. */
   readonly errorMessage = signal<string | null>(null);
 
+  /** Expected evaluator unavailability is a warning; other failures remain errors. */
+  readonly errorTone = signal<'warning' | 'danger'>('danger');
+
   /** Confirmation shown after starting a run. */
   readonly successMessage = signal<string | null>(null);
 
@@ -201,6 +204,7 @@ export class GoldenSetRunsPageComponent {
    */
   startCalibration(): void {
     this.errorMessage.set(null);
+    this.errorTone.set('danger');
     this.successMessage.set(null);
     this.isStarting.set(true);
     this.service
@@ -216,6 +220,7 @@ export class GoldenSetRunsPageComponent {
           this.isStarting.set(false);
           const notice = describeCalibrationError(error, this.i18n, 'start');
           this.errorMessage.set(notice.message);
+          this.errorTone.set(notice.expected ? 'warning' : 'danger');
         },
       });
   }
@@ -252,11 +257,13 @@ export class GoldenSetRunsPageComponent {
   showDetail(run: CalibrationRun): void {
     const runId = readRunId(run);
     if (!runId) {
+      this.errorTone.set('danger');
       this.errorMessage.set(this.i18n.t('admin.calibration.errors.noRunId'));
       return;
     }
     const requestId = ++this.detailRequestId;
     this.errorMessage.set(null);
+    this.errorTone.set('danger');
     this.selectedRun.set(null);
     this.service
       .getRun(runId)
@@ -270,6 +277,7 @@ export class GoldenSetRunsPageComponent {
         error: error => {
           if (requestId === this.detailRequestId) {
             this.errorMessage.set(this.messageOf(error));
+            this.errorTone.set('danger');
           }
         },
       });

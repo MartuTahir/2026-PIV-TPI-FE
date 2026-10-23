@@ -1,10 +1,14 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Subject } from 'rxjs';
 import { vi } from 'vitest';
 
+import { GenericCallout } from '@2026-p4-fe/ui';
+
 import { I18nPort } from '../../../../../../core/i18n';
 import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing';
+import { ApiError, ProblemDetails } from '../../../../../../core/models/problem-details.model';
 import { CalibrationRun } from '../../data-access/calibration-run.models';
 import { CalibrationRunsService } from '../../data-access/calibration-runs.service';
 import { GoldenSetRunsPageComponent } from './golden-set-runs-page.component';
@@ -205,23 +209,31 @@ describe('GoldenSetRunsPageComponent', () => {
   });
 
   it('uses the dedicated start failure message without exposing the backend detail', () => {
-    const { component, startSubject } = setup();
+    const { fixture, component, startSubject } = setup();
+    const problem: ProblemDetails = {
+      type: 'https://api.example/errors/provider-unavailable',
+      title: 'Service unavailable',
+      status: 503,
+      detail: 'worker secret: evaluator failed to load configuration',
+      instance: '/llm/admin/institutional-calibration/runs',
+      requestId: 'req-1',
+    };
 
     component.startCalibration();
-    startSubject.error(
-      new HttpErrorResponse({
-        status: 503,
-        error: { detail: 'worker secret: evaluator failed to load configuration' },
-      }),
-    );
+    startSubject.error(new ApiError(problem, null));
+    fixture.detectChanges();
 
     expect(component.errorMessage()).toBe(
       'No fue posible iniciar la corrida de calibración. Verificá que el modelo evaluador esté activo y probá de nuevo.',
     );
+    const callout = fixture.debugElement.query(By.directive(GenericCallout))
+      .componentInstance as GenericCallout;
+    expect(callout.tone()).toBe('warning');
+    expect(host(fixture).textContent).not.toContain('worker secret');
   });
 
   it('uses the same dedicated start message for an unexpected client error', () => {
-    const { component, startSubject } = setup();
+    const { fixture, component, startSubject } = setup();
 
     component.startCalibration();
     startSubject.error(
@@ -234,19 +246,29 @@ describe('GoldenSetRunsPageComponent', () => {
     expect(component.errorMessage()).toBe(
       'No fue posible iniciar la corrida de calibración. Verificá que el modelo evaluador esté activo y probá de nuevo.',
     );
+    fixture.detectChanges();
+    const callout = fixture.debugElement.query(By.directive(GenericCallout))
+      .componentInstance as GenericCallout;
+    expect(callout.tone()).toBe('danger');
   });
 
   it('uses the safe load fallback for detail failures, not evaluation or start copy', () => {
-    const { component, getRunMock } = setup();
+    const { fixture, component, startSubject, getRunMock } = setup();
     const detailSubject = new Subject<unknown>();
     getRunMock.mockReturnValueOnce(detailSubject.asObservable());
 
+    component.startCalibration();
+    startSubject.error(new HttpErrorResponse({ status: 503 }));
     component.showDetail(RUNS[0]);
     detailSubject.error(new HttpErrorResponse({ status: 500, error: { detail: 'worker secret' } }));
+    fixture.detectChanges();
 
     expect(component.errorMessage()).toBe(
       'No se pudo cargar la información de calibración. Intentá de nuevo.',
     );
+    const callout = fixture.debugElement.query(By.directive(GenericCallout))
+      .componentInstance as GenericCallout;
+    expect(callout.tone()).toBe('danger');
   });
 
   it('loads and renders the per-dimension errors of a run', () => {

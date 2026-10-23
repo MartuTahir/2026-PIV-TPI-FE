@@ -1,6 +1,7 @@
 import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 
 import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
+import { ApiError } from '../../../core/models/problem-details.model';
 
 /**
  * Base of the institutional calibration of llm-service (T07), through the Gateway: the
@@ -70,7 +71,10 @@ const CALIBRATION_ERROR_KEYS: Record<CalibrationErrorContext, string> = {
  * @returns true when it is the "no profile configured" answer.
  */
 export function isMissingProfile(error: unknown): boolean {
-  return error instanceof HttpErrorResponse && error.status === STATUS_NO_PROFILE;
+  return (
+    (error instanceof ApiError && error.problem.status === STATUS_NO_PROFILE) ||
+    (error instanceof HttpErrorResponse && error.status === STATUS_NO_PROFILE)
+  );
 }
 
 /** What to tell the ADMIN when a call of the golden set facade fails. */
@@ -103,11 +107,16 @@ export function describeCalibrationError(
   i18n: CalibrationTranslator,
   context: CalibrationErrorContext,
 ): CalibrationNotice {
-  const isUnavailable = error instanceof HttpErrorResponse && error.status === STATUS_UNAVAILABLE;
+  const status =
+    error instanceof ApiError
+      ? error.problem.status
+      : error instanceof HttpErrorResponse
+        ? error.status
+        : null;
   return {
     message: i18n.t(CALIBRATION_ERROR_KEYS[context]),
     detail: null,
-    expected: isUnavailable,
+    expected: status === STATUS_UNAVAILABLE,
   };
 }
 
