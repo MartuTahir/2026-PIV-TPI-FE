@@ -56,14 +56,14 @@ function settingsErrorMessage(error: unknown, i18n: I18nPort): string {
   if (status === 404) return i18n.t('courses.sectionErrors.notFound');
   if (status === 409) return i18n.t('courses.sectionSettings.errors.conflict');
   if (status === 428) return i18n.t('courses.sectionErrors.missingVersion');
-  return userErrorMessage(error, i18n.t('courses.sectionSettings.errors.generic'));
+  return userErrorMessage(error, i18n, i18n.t('courses.sectionSettings.errors.generic'));
 }
 
 function contentErrorMessage(error: unknown, i18n: I18nPort): string {
   const status = errorStatus(error);
   if (status === 403) return i18n.t('courses.sectionSettings.errors.contentForbidden');
   if (status === 400) return i18n.t('courses.sectionSettings.errors.contentInvalid');
-  return userErrorMessage(error, i18n.t('courses.sectionSettings.errors.contentGeneric'));
+  return userErrorMessage(error, i18n, i18n.t('courses.sectionSettings.errors.contentGeneric'));
 }
 
 /** Routed container for the complete section settings experience. */
