@@ -182,6 +182,29 @@ describe('rankBy (RF-RNK-11 cascade in another order)', () => {
     ]);
   });
 
+  it('leaves lost lives out of a tie where someone has no value, as the backend does', () => {
+    const places = rankBy(
+      [
+        r({ xpTotal: 100, lostLives: 1, completedExercises: 5 }),
+        r({ xpTotal: 100, lostLives: null, completedExercises: 2 }),
+        r({ xpTotal: 100, lostLives: 0, completedExercises: 1 }),
+        // Another tie, with every value known: the lost lives settle it.
+        r({ xpTotal: 50, lostLives: 2 }),
+        r({ xpTotal: 50, lostLives: 0 }),
+      ],
+      'XP',
+    );
+
+    // The unknown is not a clean record: the tie of 100 XP goes by completed exercises.
+    expect(places.map(p => [p.index, p.position, p.tiebreak])).toEqual([
+      [0, 1, 'completedExercises'],
+      [1, 2, 'completedExercises'],
+      [2, 3, 'completedExercises'],
+      [4, 4, 'lostLives'],
+      [3, 5, 'lostLives'],
+    ]);
+  });
+
   it('uses the completed exercises and then who reached that XP first', () => {
     const places = rankBy(
       [

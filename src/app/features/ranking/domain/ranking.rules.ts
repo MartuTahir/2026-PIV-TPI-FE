@@ -131,8 +131,14 @@ function reachedAt(row: RankData): number {
   return isNaN(time) ? Number.MAX_SAFE_INTEGER : Math.floor(time / 1000);
 }
 
-/** The RF-RNK-11 cascade, in order: each one compares two rows and puts the better one first. */
-const CASCADE: readonly [TiebreakCriterion, (a: RankData, b: RankData) => number][] = [
+type Compare = (a: RankData, b: RankData) => number;
+
+/**
+ * The RF-RNK-11 cascade, in order: each one compares two rows and puts the better one first.
+ * Lost lives only compare rows that both have them: `rankBy` makes the criterion neutral for a
+ * tie where any row lacks the value.
+ */
+const CASCADE: readonly [TiebreakCriterion, Compare][] = [
   ['badges', (a, b): number => b.badges - a.badges],
   ['lostLives', (a, b): number => (a.lostLives ?? 0) - (b.lostLives ?? 0)],
   ['completedExercises', (a, b): number => b.completedExercises - a.completedExercises],
@@ -145,12 +151,26 @@ const CASCADE: readonly [TiebreakCriterion, (a: RankData, b: RankData) => number
  * exercises, first to reach that XP. Every row gets its own place (1, 2, 3, 4...): rows equal on
  * all of it keep the order they came in, and their note says nothing (no criterion told them
  * apart). `tiebreak` is the criterion that put a row behind the one above with its same metric.
+ *
+ * A row without lost lives (Accounting did not answer) is neither a clean record nor a worse one:
+ * like the backend (T-25.2), the criterion is neutral for its whole tie, which the next one
+ * settles. Counting it as 0 would put it ahead of a row that lost a life.
  */
 export function rankBy(rows: readonly RankData[], order: RankingOrder): RankedPlace[] {
   const metric = (r: RankData): number =>
     order === 'SCORE' ? (r.avgScore ?? Number.NEGATIVE_INFINITY) : r.xpTotal;
+  // Lost lives are only reached by rows equal on the metric and the badges: that is their tie.
+  const tieOf = (r: RankData): string => `${metric(r)}|${r.badges}`;
+  const livesUnknown = new Set(
+    rows.filter(r => r.lostLives === null || r.lostLives === undefined).map(tieOf),
+  );
+  const cascade = CASCADE.map(([criterion, compare]): [TiebreakCriterion, Compare] =>
+    criterion === 'lostLives'
+      ? [criterion, (a, b): number => (livesUnknown.has(tieOf(a)) ? 0 : compare(a, b))]
+      : [criterion, compare],
+  );
   const settledBy = (a: RankData, b: RankData): TiebreakCriterion | null => {
-    for (const [criterion, compare] of CASCADE) if (compare(a, b) !== 0) return criterion;
+    for (const [criterion, compare] of cascade) if (compare(a, b) !== 0) return criterion;
     return null;
   };
   const indexes = rows.map((_, i) => i);
@@ -158,7 +178,7 @@ export function rankBy(rows: readonly RankData[], order: RankingOrder): RankedPl
     const a = rows[i];
     const b = rows[j];
     if (metric(a) !== metric(b)) return metric(b) - metric(a);
-    for (const [, compare] of CASCADE) {
+    for (const [, compare] of cascade) {
       const cmp = compare(a, b);
       if (cmp !== 0) return cmp;
     }
