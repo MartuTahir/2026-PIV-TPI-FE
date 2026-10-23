@@ -1,6 +1,6 @@
 import '@angular/compiler';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, input, signal } from '@angular/core';
+import { Component, input, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
@@ -14,6 +14,7 @@ try {
 }
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   ChatPanelDataService,
@@ -36,6 +37,8 @@ import { CourseChannelPageComponent } from '../course-channel-page/course-channe
 import { DirectConversationPageComponent } from '../direct-conversation-page/direct-conversation-page.component';
 import { ChatPanelSearchResultsComponent } from '../../ui/chat-panel-search-results/chat-panel-search-results.component';
 import { ChatPanelPageComponent } from './chat-panel-page.component';
+import { ChatNotesComponent } from '../chat-notes/chat-notes.component';
+import { NotePerson } from '../../data-access/notes.models';
 
 const COURSES: readonly PanelCourse[] = [
   { id: 'c1', name: 'Matemática', unread: 0 },
@@ -84,6 +87,21 @@ class DirectConversationPageStub {
 class CourseChannelPageStub {
   readonly courseId = input<string | undefined>();
   readonly focusMessageId = input<string | null>(null);
+}
+
+@Component({
+  selector: 'app-chat-notes',
+  template: '@if (visible() && active()) { <section data-notes-strip></section> }',
+})
+class ChatNotesStub {
+  readonly active = input(false);
+  readonly visible = input(false);
+  readonly cohortId = input<string | null>(null);
+  readonly roster = input<readonly NotePerson[]>([]);
+  readonly roleFilter = input('ALL');
+  readonly openingChat = input(false);
+  readonly openChat = output<NotePerson>();
+  readonly chatSelection = signal<string | null>('bruno:note-bruno:STUDENT');
 }
 
 /** Presence the page reads, with no HTTP behind it. */
@@ -148,10 +166,12 @@ describe('ChatPanelPageComponent', () => {
   let state: ChatPanelStateService;
   let data: ChatPanelDataServiceStub;
   let toast: { error: ReturnType<typeof vi.fn> };
+  const currentUser = signal({ id: 'self' });
 
   beforeEach(async () => {
     TestBed.resetTestingModule();
     toast = { error: vi.fn() };
+    currentUser.set({ id: 'self' });
     await TestBed.configureTestingModule({
       imports: [ChatPanelPageComponent],
       providers: [
@@ -159,11 +179,18 @@ describe('ChatPanelPageComponent', () => {
         { provide: ChatPanelDataService, useClass: ChatPanelDataServiceStub },
         { provide: PresenceService, useClass: PresenceServiceStub },
         { provide: ToastService, useValue: toast },
+        { provide: AuthService, useValue: { currentUser } },
       ],
     })
       .overrideComponent(ChatPanelPageComponent, {
-        remove: { imports: [DirectConversationPageComponent, CourseChannelPageComponent] },
-        add: { imports: [DirectConversationPageStub, CourseChannelPageStub] },
+        remove: {
+          imports: [
+            DirectConversationPageComponent,
+            CourseChannelPageComponent,
+            ChatNotesComponent,
+          ],
+        },
+        add: { imports: [DirectConversationPageStub, CourseChannelPageStub, ChatNotesStub] },
       })
       .compileComponents();
 
@@ -179,6 +206,167 @@ describe('ChatPanelPageComponent', () => {
 
   afterEach(() => {
     TestBed.resetTestingModule();
+  });
+
+  it('places Notes above the active list and passes only the selected existing roster', async () => {
+    const peer: PanelDirectoryPerson = {
+      userId: 'peer',
+      name: 'Lee',
+      legajo: null,
+      role: 'STUDENT',
+    };
+    data.courses.set(COURSES);
+    data.status.set('ready');
+    data.rosters.set(
+      new Map([
+        ['c1', [peer]],
+        ['c2', []],
+      ]),
+    );
+    state.open();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const notes = fixture.debugElement.query(By.directive(ChatNotesStub))
+      .componentInstance as ChatNotesStub;
+    expect(notes.cohortId()).toBe('c1');
+    expect(notes.roster()).toEqual([peer]);
+    expect(notes.roleFilter()).toBe('ALL');
+    fixture.componentInstance.roleFilter.set('PROFESSOR');
+    fixture.detectChanges();
+    expect(notes.roleFilter()).toBe('PROFESSOR');
+    const strip = element.querySelector('[data-notes-strip]');
+    const list = element.querySelector('app-chat-panel-list');
+    expect(strip).not.toBeNull();
+    expect(list).not.toBeNull();
+    expect(strip!.compareDocumentPosition(list!) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    state.selectCourse('c2');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(notes.cohortId()).toBe('c2');
+    expect(notes.roster()).toEqual([]);
+  });
+
+  function readyNotes(): ChatNotesStub {
+    data.courses.set(COURSES);
+    data.status.set('ready');
+    state.open();
+    fixture.detectChanges();
+    return fixture.debugElement.query(By.directive(ChatNotesStub))
+      .componentInstance as ChatNotesStub;
+  }
+
+  it('opens an author through the existing authorized Chat command, single-flight', () => {
+    const notes = readyNotes();
+    const response = new Subject<{ id: string }>();
+    data.openHandler = (): Observable<{ id: string }> => response;
+    notes.openChat.emit({ userId: 'bruno', name: 'Bruno', role: 'STUDENT' });
+    notes.openChat.emit({ userId: 'bruno', name: 'Bruno', role: 'STUDENT' });
+    expect(data.openWith).toHaveBeenCalledExactlyOnceWith(
+      { userId: 'bruno', name: 'Bruno', role: 'STUDENT', legajo: null },
+      'c1',
+    );
+    response.next({ id: 'conv-9' });
+    expect(state.target()).toEqual({ kind: 'direct', conversationId: 'conv-9' });
+  });
+
+  it('reuses an existing author conversation without creating another one', () => {
+    const notes = readyNotes();
+    notes.openChat.emit({ userId: 'u-ana', name: 'Ana Pérez', role: 'STUDENT' });
+    expect(state.target()).toEqual({ kind: 'direct', conversationId: '1' });
+    expect(data.openWith).not.toHaveBeenCalled();
+  });
+
+  it('keeps Notes visible and uses the existing translated error on Chat denial', () => {
+    const notes = readyNotes();
+    data.openHandler = (): Observable<{ id: string }> =>
+      throwError(() => new HttpErrorResponse({ status: 403 }));
+    notes.openChat.emit({ userId: 'bruno', name: 'Bruno', role: 'STUDENT' });
+    expect(data.openWith).toHaveBeenCalledOnce();
+    expect(state.view()).toBe('list');
+    expect(toast.error).toHaveBeenCalledWith('Esa conversación todavía no está habilitada.');
+    expect(fixture.componentInstance.opening()).toBe(false);
+  });
+
+  it.each([
+    'account',
+    'close',
+    'course',
+    'filter',
+    'target',
+    'destroy',
+    'selection',
+    'replacement',
+  ])('cancels an author Chat command on %s without late navigation', change => {
+    const notes = readyNotes();
+    const response = new Subject<{ id: string }>();
+    const cancelled = vi.fn();
+    data.openHandler = (): Observable<{ id: string }> =>
+      new Observable(subscriber => {
+        const subscription = response.subscribe(subscriber);
+        return (): void => {
+          cancelled();
+          subscription.unsubscribe();
+        };
+      });
+    notes.openChat.emit({ userId: 'bruno', name: 'Bruno', role: 'STUDENT' });
+    expect(data.openWith).toHaveBeenCalledOnce();
+    if (change === 'account') currentUser.set({ id: 'another-account' });
+    if (change === 'close') state.close();
+    if (change === 'course') state.selectCourse('c2');
+    if (change === 'filter') fixture.componentInstance.roleFilter.set('PROFESSOR');
+    if (change === 'target') state.openTarget({ kind: 'direct', conversationId: 'different' });
+    if (change === 'selection') notes.chatSelection.set(null);
+    if (change === 'replacement') notes.chatSelection.set('bruno:replacement:STUDENT');
+    if (change === 'destroy') fixture.destroy();
+    else fixture.detectChanges();
+    expect(cancelled).toHaveBeenCalledOnce();
+    response.next({ id: 'conv-9' });
+    expect(state.target()).not.toEqual({ kind: 'direct', conversationId: 'conv-9' });
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('keeps the Notes session mounted across search, conversations and panel close/reopen', async () => {
+    data.courses.set(COURSES);
+    data.status.set('ready');
+    state.open();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const notes = fixture.debugElement.query(By.directive(ChatNotesStub))
+      .componentInstance as ChatNotesStub;
+    state.setQuery('Ana');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(notes.visible()).toBe(false);
+    expect(element.querySelector('[data-notes-strip]')).toBeNull();
+    state.setQuery('');
+    state.openTarget({ kind: 'direct', conversationId: '1' });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(notes.visible()).toBe(false);
+    state.back();
+    state.close();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(notes.active()).toBe(false);
+    state.open();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.debugElement.query(By.directive(ChatNotesStub)).componentInstance).toBe(notes);
+    expect(notes.active()).toBe(true);
+    expect(notes.visible()).toBe(true);
+  });
+
+  it('keeps personal Notes available without a selected course', async () => {
+    data.status.set('ready');
+    state.open();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const notes = fixture.debugElement.query(By.directive(ChatNotesStub))
+      .componentInstance as ChatNotesStub;
+    expect(notes.cohortId()).toBeNull();
+    expect(notes.roster()).toEqual([]);
+    expect(element.querySelector('[data-notes-strip]')).not.toBeNull();
+    expect(element.querySelector('app-chat-panel-list')).toBeNull();
   });
 
   it('loads the data once when the panel opens while idle', async () => {

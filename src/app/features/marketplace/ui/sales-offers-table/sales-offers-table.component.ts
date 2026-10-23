@@ -107,7 +107,7 @@ export class SalesOffersTableComponent {
     return this.offers().map(offer => ({
       offer:
         offer.offerName === null
-          ? this.i18n.t('salesSummary.offers.unnamed', { id: offer.offerId })
+          ? this.i18n.t('salesSummary.offers.unnamed')
           : offerDisplayName(this.i18n, offer.offerName),
       unitsSold: format.format(offer.unitsSold),
       coinsSpent: format.format(offer.coinsSpent),

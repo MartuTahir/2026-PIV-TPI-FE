@@ -6,6 +6,7 @@ import { GenericBadge, GenericButtonStyle, GenericIcon, GenericTooltip } from '@
 import { TPipe } from '../../../../core/i18n';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 import { FeedCard, FeedCardStatus } from '../../data-access/feed-view';
+import { CommunityAuthorComponent } from '../community-author/community-author.component';
 
 /** Kit tone of each status badge: text always says the status, the tone only supports it. */
 const STATUS_TONE: Record<FeedCardStatus, 'success' | 'primary' | 'neutral'> = {
@@ -54,6 +55,7 @@ export function tagTone(name: string): TagTone {
 @Component({
   selector: 'app-community-post-card',
   imports: [
+    CommunityAuthorComponent,
     GenericBadge,
     GenericButtonStyle,
     GenericIcon,

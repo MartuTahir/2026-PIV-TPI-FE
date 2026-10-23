@@ -226,6 +226,77 @@ describe('SectionResourcesContainerComponent', () => {
     expect(TestBed.inject(RoadmapStore).courseCohortId()).toBe('cohort-1');
   });
 
+  describe('completed challenges in the student list', () => {
+    const passedNode = {
+      id: 'node-passed',
+      name: 'Desafío aprobado',
+      type: 'practical-challenge',
+      challengeId: 'challenge-passed',
+    } as Activity;
+
+    function prepareNode(completed: boolean): void {
+      const store = TestBed.inject(RoadmapStore);
+      vi.spyOn(store, 'unitOfCourseSection').mockReturnValue({
+        id: 'unit-1',
+        name: 'Unidad 1',
+        activities: [passedNode],
+      } as never);
+      Object.defineProperty(store, 'completedNodeIds', {
+        value: computed(() => new Set(completed ? [passedNode.id] : [])),
+      });
+      fixture.componentRef.setInput('sectionTitle', 'Unidad 1');
+      fixture.detectChanges();
+    }
+
+    it('shows a completed challenge as text, and requires an explicit repeat action', () => {
+      prepareNode(true);
+      const host = fixture.nativeElement as HTMLElement;
+      const attempts = TestBed.inject(ChallengeAttemptService);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      expect(host.querySelector('.node-title-link')).toBeNull();
+      expect(host.querySelector('.node-title')?.textContent).toContain(passedNode.name);
+      expect(host.textContent).toContain('Torre superada');
+
+      Array.from(host.querySelectorAll<HTMLButtonElement>('generic-button button'))
+        .find(button => button.textContent?.includes('Ver mis intentos'))
+        ?.click();
+      expect(navigate).toHaveBeenCalledWith(['/attempts']);
+      expect(attempts.open).not.toHaveBeenCalled();
+
+      Array.from(host.querySelectorAll<HTMLButtonElement>('generic-button button'))
+        .find(button => button.textContent?.includes('Repetir'))
+        ?.click();
+      expect(attempts.open).toHaveBeenCalledWith({
+        courseId: 'cohort-1',
+        nodeId: passedNode.id,
+        challengeId: passedNode.challengeId,
+        nodeType: passedNode.type,
+        sectionId: 'unit-1',
+        livesPolicy: undefined,
+      });
+    });
+
+    it('keeps opening an incomplete challenge from its title', () => {
+      prepareNode(false);
+      const attempts = TestBed.inject(ChallengeAttemptService);
+      const titleButton = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '.node-title-link button',
+      );
+
+      titleButton?.click();
+
+      expect(attempts.open).toHaveBeenCalledWith({
+        courseId: 'cohort-1',
+        nodeId: passedNode.id,
+        challengeId: passedNode.challengeId,
+        nodeType: passedNode.type,
+        sectionId: 'unit-1',
+        livesPolicy: undefined,
+      });
+    });
+  });
+
   describe('line under a challenge of the unit', () => {
     const challenge = (overrides: Partial<Activity>): Activity =>
       ({
@@ -265,6 +336,51 @@ describe('SectionResourcesContainerComponent', () => {
     store.ensureOpen('cohort-1');
 
     expect(open).not.toHaveBeenCalled();
+  });
+
+  describe('HTML pages of the section', () => {
+    const PAGE = {
+      ...FILE_CONTENT,
+      id: 'page-1',
+      title: 'Bienvenida',
+      fileName: 'bienvenida.html',
+      contentType: 'text/html',
+    };
+
+    it('lists them among the reading resources, marked so their code can be edited', () => {
+      service.contentsValue.set([FILE_CONTENT, PAGE]);
+
+      const resources = fixture.componentInstance.resources();
+      expect(resources.map(resource => [resource.id, !!resource.htmlPage])).toEqual([
+        [FILE_CONTENT.id, false],
+        ['page-1', true],
+      ]);
+      expect(resources[1].detail).toBe('Página HTML');
+    });
+
+    it('opens a page in its sandboxed viewer, never as a raw file', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      fixture.componentInstance.openFile(PAGE);
+
+      expect(service.getDownloadUrl).not.toHaveBeenCalled();
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledWith(['/courses', 'cohort-1', 'general', 'pages', 'page-1']);
+    });
+
+    it('opens the editor for the page of a new reading, or on a saved page, with the way back', () => {
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const editor = ['/courses', 'cohort-1', 'general', 'sections', 'section-1', 'html-page'];
+
+      fixture.componentInstance.openSectionResources('html');
+      fixture.componentInstance.editHtmlPage('page-1');
+
+      expect(navigate.mock.calls).toEqual([
+        [editor, { queryParams: { returnUrl: router.url } }],
+        [editor, { queryParams: { contentId: 'page-1', returnUrl: router.url } }],
+      ]);
+    });
   });
 });
 

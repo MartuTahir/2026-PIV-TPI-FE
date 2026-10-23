@@ -29,6 +29,7 @@ import type { BackendCourseEnrollment } from '../../data-access/course-http/cour
 import { AccountingPageComponent } from './accounting-page.component';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { LoggerService } from '../../../../core/logger/logger.service';
 
 interface State {
   loading?: boolean;
@@ -98,6 +99,14 @@ interface Options {
   equipAnswer?: Observable<BackendEquipSelection>;
 }
 
+type LogCall = (message: string, data?: unknown) => void;
+
+/** Fake of the levels the page logs with. */
+interface FakeLogger {
+  error: ReturnType<typeof vi.fn<LogCall>>;
+  warn: ReturnType<typeof vi.fn<LogCall>>;
+}
+
 /** Queries the page asked the movements ledgers for, read lazily like the resources do. */
 interface Asked {
   coins: () => AccountingHistoryQuery | undefined;
@@ -114,6 +123,10 @@ interface Opened {
   lives: HttpResourceRef<LivesPage | undefined>;
   /** The equipment saves the page sent. */
   equip: ReturnType<typeof vi.fn<(courseId: string, ids: string[]) => unknown>>;
+  /** How many times a page asked for the course accounting: once per page instance. */
+  accountingAsks: () => number;
+  /** What the page logged. */
+  logger: FakeLogger;
 }
 
 async function open(url: string, options: Options = {}): Promise<Opened> {
@@ -123,7 +136,9 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
   const enrollments = stubResource<BackendCourseEnrollment[]>([], options.enrollments);
   const loaded = !options.accounting?.loading && !options.accounting?.error;
   let accounting = {} as CourseAccountingRef;
+  let accountingAsks = 0;
   const courseAccounting = (courseId: () => string | undefined): CourseAccountingRef => {
+    accountingAsks++;
     accounting = {
       value: computed(() => (loaded ? courses.find(c => c.courseId === courseId()) : undefined)),
       isLoading: signal(options.accounting?.loading ?? false),
@@ -139,6 +154,7 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
   const equip = vi.fn<(courseId: string, ids: string[]) => unknown>(
     () => options.equipAnswer ?? of({ equipped: [], unequipped: [], rejected: [] }),
   );
+  const logger: FakeLogger = { error: vi.fn<LogCall>(), warn: vi.fn<LogCall>() };
   TestBed.configureTestingModule({
     providers: [
       provideSpanishI18n(),
@@ -169,6 +185,7 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
           replaceMyEquipment: equip,
         },
       },
+      { provide: LoggerService, useValue: logger },
     ],
   });
   const harness = await RouterTestingHarness.create();
@@ -183,6 +200,8 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
     coins,
     lives,
     equip,
+    accountingAsks: () => accountingAsks,
+    logger,
   };
 }
 
@@ -242,6 +261,32 @@ describe('AccountingPageComponent', () => {
       expect(picker.items().map(item => item.label)).toEqual([first.courseName, third.courseName]);
     });
 
+    it('tells apart two cohorts of the same subject by their dates', async () => {
+      const twin = (
+        course: CourseAccounting,
+        startDate: string,
+        endDate: string,
+      ): CourseAccounting => ({
+        ...course,
+        courseName: 'Gestión de Desarrollo de Software',
+        startDate,
+        endDate,
+      });
+      const { harness } = await open(`/accounting?course=${first.courseId}`, {
+        courses: [
+          twin(first, '2026-10-14', '2026-11-14'),
+          twin(second, '2026-10-13', '2026-12-11'),
+        ],
+      });
+
+      const picker = harness.fixture.debugElement.query(By.directive(GenericDropdown))
+        .componentInstance as GenericDropdown;
+      expect(picker.label()).toBe('Gestión de Desarrollo de Software · 14/10 – 14/11');
+      expect(picker.items().map(item => item.label)).toEqual([
+        'Gestión de Desarrollo de Software · 13/10 – 11/12',
+      ]);
+    });
+
     it('shows the only course as text, without a menu to open', async () => {
       const { host } = await open('/accounting', { courses: [first] });
 
@@ -254,7 +299,7 @@ describe('AccountingPageComponent', () => {
       const { host, harness } = await open(`/accounting?course=${second.courseId}`);
 
       Array.from(host.querySelectorAll<HTMLElement>('generic-button'))
-        .find(button => button.textContent?.includes('Ver inventario'))
+        .find(button => button.textContent?.includes('Ver equipamiento'))
         ?.click();
       await settle(harness);
 
@@ -262,6 +307,20 @@ describe('AccountingPageComponent', () => {
       expect(url).toContain('/accounting/inventory');
       expect(url).toContain(`course=${second.courseId}`);
       expect(crumb(host)).toContain(second.courseName);
+    });
+
+    it('keeps the page and what it loaded when the student switches tabs', async () => {
+      const { harness, accountingAsks, coins } = await open(
+        `/accounting?course=${second.courseId}`,
+      );
+      const page = harness.routeDebugElement?.componentInstance as AccountingPageComponent;
+
+      await harness.navigateByUrl(`/accounting/inventory?course=${second.courseId}`);
+      await harness.navigateByUrl(`/accounting?course=${second.courseId}`);
+
+      expect(harness.routeDebugElement?.componentInstance).toBe(page);
+      expect(accountingAsks()).toBe(1);
+      expect(coins.reload).not.toHaveBeenCalled();
     });
 
     it('opens the market of the picked course from the inventory panel', async () => {
@@ -302,11 +361,13 @@ describe('AccountingPageComponent', () => {
       expect(host.querySelector('.notice')).toBeNull();
     });
 
-    it('keeps the course in the Billetera and Inventario tabs of the nav', async () => {
+    it('keeps the course in the Inventario and Equipamiento tabs of the nav', async () => {
       const { host } = await open(`/accounting?course=${second.courseId}`);
 
-      expect(link(host, 'Billetera')?.getAttribute('href')).toContain(`course=${second.courseId}`);
       expect(link(host, 'Inventario')?.getAttribute('href')).toContain(`course=${second.courseId}`);
+      expect(link(host, 'Equipamiento')?.getAttribute('href')).toContain(
+        `course=${second.courseId}`,
+      );
     });
   });
 
@@ -384,7 +445,7 @@ describe('AccountingPageComponent', () => {
       const { host } = await open(`/accounting/movements?course=${first.courseId}&scope=auctions`);
       const back = host.querySelector<HTMLAnchorElement>('app-back-link a');
 
-      expect(back?.textContent).toContain('Volver a la billetera');
+      expect(back?.textContent).toContain('Volver al inventario');
       expect(back?.getAttribute('href')).toBe(`/accounting?course=${first.courseId}`);
     });
 
@@ -608,6 +669,21 @@ describe('AccountingPageComponent', () => {
       expect(accounting.reload).not.toHaveBeenCalled();
     });
 
+    it('forgets a failed save once the student leaves the inventory', async () => {
+      const { host, harness } = await open('/accounting/inventory', {
+        equipAnswer: throwError(() => new HttpErrorResponse({ status: 503 })),
+      });
+      harness.fixture.debugElement
+        .query(By.css('app-economy-inventory'))
+        .triggerEventHandler('selectionChange', []);
+      harness.detectChanges();
+
+      await harness.navigateByUrl('/accounting');
+      await harness.navigateByUrl('/accounting/inventory');
+
+      expect(host.textContent).not.toContain('No pudimos guardar tu equipamiento');
+    });
+
     it('shows the kit page loading, with its text, while the courses load', async () => {
       const { host } = await open('/accounting', { enrollments: { loading: true } });
 
@@ -629,6 +705,18 @@ describe('AccountingPageComponent', () => {
       expect(enrollments.reload).toHaveBeenCalledTimes(1);
     });
 
+    it('logs a failed list of courses', async () => {
+      const { logger } = await open('/accounting', {
+        enrollments: { error: true, failure: apiError(503, 'DEPENDENCY_UNAVAILABLE') },
+      });
+
+      expect(logger.error).toHaveBeenCalledWith('[Accounting] The courses could not be loaded', {
+        kind: 'unavailable',
+        status: 503,
+        code: 'SERVICE_UNAVAILABLE',
+      });
+    });
+
     it('keeps the course switch while the picked course loads', async () => {
       const { host } = await open('/accounting', { accounting: { loading: true } });
 
@@ -648,6 +736,37 @@ describe('AccountingPageComponent', () => {
       button(host, 'Reintentar')?.click();
 
       expect(accounting.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('logs the request id of a failed course instead of showing it', async () => {
+      const { host, logger } = await open('/accounting', {
+        accounting: { error: true, failure: apiError(500, 'INTERNAL_ERROR', 'req-42') },
+      });
+
+      expect(host.textContent).toContain('Ocurrió un error inesperado');
+      expect(host.textContent).not.toContain('req-42');
+      expect(logger.error).toHaveBeenCalledWith('[Accounting] The course could not be loaded', {
+        kind: 'unknown',
+        status: 500,
+        code: 'INTERNAL_ERROR',
+        requestId: 'req-42',
+      });
+      expect(logger.warn).not.toHaveBeenCalled();
+    });
+
+    it('logs an account that does not exist yet as a warning, without showing its id', async () => {
+      const { host, logger } = await open('/accounting', {
+        accounting: { error: true, failure: apiError(404, 'ACCOUNT_NOT_FOUND', 'req-43') },
+      });
+
+      expect(host.textContent).not.toContain('req-43');
+      expect(logger.warn).toHaveBeenCalledWith('[Accounting] The course could not be loaded', {
+        kind: 'no-account',
+        status: 404,
+        code: 'ACCOUNTING_ACCOUNT_NOT_FOUND',
+        requestId: 'req-43',
+      });
+      expect(logger.error).not.toHaveBeenCalled();
     });
 
     it('says the account does not exist yet on a 404 ACCOUNT_NOT_FOUND, without a retry', async () => {
@@ -687,17 +806,6 @@ describe('AccountingPageComponent', () => {
       expect(button(host, 'Reintentar')).toBeUndefined();
     });
 
-    it('shows the request id of a 503 so the case can be found in the logs', async () => {
-      const { host } = await open('/accounting', {
-        accounting: { error: true, failure: apiError(503, 'DEPENDENCY_UNAVAILABLE', 'req-7') },
-      });
-
-      expect(host.textContent).toContain('El servicio no está disponible');
-      expect(host.querySelector('app-accounting-load-error .reference')?.textContent).toContain(
-        'req-7',
-      );
-    });
-
     it('says so when the student has no courses', async () => {
       const { host } = await open('/accounting', { courses: [] });
 
@@ -724,6 +832,29 @@ describe('AccountingPageComponent', () => {
 
       expect(daysAgo(asked.coins()?.from)).toBeGreaterThan(27);
       expect(daysAgo(asked.coins()?.from)).toBeLessThan(32);
+    });
+
+    it('brings the wallet back to three months after another period in the full list', async () => {
+      const { asked, harness, host } = await open('/accounting/movements');
+
+      pickPeriod(host, '1');
+      harness.detectChanges();
+      await harness.navigateByUrl('/accounting');
+
+      expect(daysAgo(asked.coins()?.from)).toBeGreaterThan(85);
+      expect(daysAgo(asked.coins()?.from)).toBeLessThan(95);
+    });
+
+    it('brings the wallet back to three months after an unfinished custom range', async () => {
+      const { asked, harness, host } = await open('/accounting/movements');
+
+      pickPeriod(host, 'custom');
+      harness.detectChanges();
+      expect(asked.coins()).toBeUndefined();
+      await harness.navigateByUrl('/accounting');
+
+      expect(asked.coins()?.courseId).toBe(first.courseId);
+      expect(daysAgo(asked.coins()?.from)).toBeGreaterThan(85);
     });
 
     /** Picks a period through the native select of the movements list, as the student does. */

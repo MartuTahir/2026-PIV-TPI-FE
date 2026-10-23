@@ -90,6 +90,26 @@ export const COURSES_ROUTES: Routes = [
             m => m.SectionSettingsPageComponent,
           ),
       },
+      // «Código HTML»: the professor writes an HTML page for the section and previews it.
+      {
+        path: 'general/sections/:sectionId/html-page',
+        title: titleOf('courses.htmlPage.title'),
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [unsavedChangesGuard],
+        loadComponent: () =>
+          import('./pages/section-html-page-editor-page/section-html-page-editor-page.component').then(
+            m => m.SectionHtmlPageEditorPageComponent,
+          ),
+      },
+      // An HTML page of the course, shown as a web page and never as source.
+      {
+        path: 'general/pages/:contentId',
+        title: titleOf('courses.htmlPage.viewTitle'),
+        loadComponent: () =>
+          import('./pages/course-html-page-view-page/course-html-page-view-page.component').then(
+            m => m.CourseHtmlPageViewPageComponent,
+          ),
+      },
       // The course content also edits the roadmap nodes of each section: one roadmap store per page.
       {
         path: 'general',

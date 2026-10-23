@@ -4,6 +4,7 @@ import {
   HttpContext,
   HttpHeaders,
   HttpParams,
+  HttpResponse,
   httpResource,
   HttpResourceOptions,
   HttpResourceRef,
@@ -87,6 +88,13 @@ export class HttpGenericService {
    */
   get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     return this.http.get<T>(this.resolveUrl(endpoint), options);
+  }
+
+  /**
+   * GET returning the full response, so callers can read the headers next to the body.
+   */
+  getResponse<T>(endpoint: string, options?: RequestOptions): Observable<HttpResponse<T>> {
+    return this.http.get<T>(this.resolveUrl(endpoint), { ...(options ?? {}), observe: 'response' });
   }
 
   /**

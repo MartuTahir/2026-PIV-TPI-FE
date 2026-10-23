@@ -96,13 +96,22 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     expect(saved().contentId).toBe('mat-1');
   });
 
-  it('does not save a reading left without material, and says why', async () => {
+  it('does not save a reading left without material, and says why once the field is left', async () => {
     await open(READY, 'mat-1');
 
     component.contentId.set('');
     fixture.detectChanges();
 
     expect(component.canSave()).toBe(false);
+    expect(text()).not.toContain(es.entityEditor.materialRequired);
+
+    const select = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('generic-select'),
+    ).find(field => field.textContent?.includes(es.entityEditor.material));
+    expect(select).toBeDefined();
+    select?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    await fixture.whenStable();
+
     expect(text()).toContain(es.entityEditor.materialRequired);
   });
 
@@ -183,6 +192,43 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     fixture.detectChanges();
 
     expect(text()).not.toContain('Material de la unidad');
+  });
+
+  it('offers writing HTML code for a new reading, and leaves carrying what was typed', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('initialTitle', 'Lectura nueva');
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    fixture.componentRef.setInput('materials', READY);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.materialSourceOptions().map(option => option.title)).toEqual([
+      'Material de la unidad',
+      'Subir archivo',
+      'Código HTML',
+    ]);
+    const group = (fixture.nativeElement as HTMLElement).querySelector('.material-source');
+    const buttons = Array.from(group?.querySelectorAll('generic-button') ?? []);
+    expect(buttons.map(button => button.textContent?.trim())).toEqual([
+      'Material de la unidad',
+      'Subir archivo',
+      'Código HTML',
+    ]);
+    // Each button explains itself in a tooltip.
+    expect(group?.querySelectorAll('generic-tooltip').length).toBe(3);
+    let left: EditorResult | undefined;
+    let uploaded = false;
+    component.addHtmlPage.subscribe(result => (left = result));
+    component.addResource.subscribe(() => (uploaded = true));
+
+    buttons[2].querySelector<HTMLButtonElement>('button')?.click();
+
+    expect(left?.title).toBe('Lectura nueva');
+    expect(uploaded).toBe(false);
   });
 });
 
@@ -328,6 +374,26 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     expect(text()).not.toContain('Estado');
   });
 
+  it('names an untitled challenge with a fixed label, never with its id', async () => {
+    const id = '22222222-2222-2222-2222-222222222222';
+    await openChallenge(
+      {
+        ...CHALLENGE_POOL,
+        PRACTICAL: {
+          status: 'ready',
+          challenges: [
+            { challengeId: id, type: 'PRACTICAL', title: '', difficulty: 'MEDIUM', authorId: 'a' },
+          ],
+        },
+      },
+      'practical-challenge',
+      id,
+    );
+
+    expect(text()).toContain('Desafío sin título');
+    expect(text()).not.toContain(id);
+  });
+
   it('filters the list by type', async () => {
     await openChallenge(CHALLENGE_POOL);
 
@@ -459,12 +525,19 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
       (fixture.nativeElement as HTMLElement).querySelector('[aria-live="polite"]'),
     ).toBeTruthy();
 
+    // The live line exists before the notice, so the notice is read when it appears.
+    const live = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      'p.tpi-sr-only[aria-live="polite"]',
+    );
+    expect(live?.textContent?.trim()).toBe('');
+
     fixture.componentRef.setInput('challengePool', {
       PRACTICAL: { status: 'empty', challenges: [] },
       THEORETICAL: { status: 'empty', challenges: [] },
     });
     fixture.detectChanges();
     expect(text()).toContain('Sin desafíos disponibles');
+    expect(live?.textContent).toContain('Sin desafíos disponibles');
 
     fixture.componentRef.setInput('challengePool', {
       PRACTICAL: { status: 'empty', challenges: [] },
@@ -472,6 +545,11 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     });
     fixture.detectChanges();
     expect(text()).toContain('No se pudieron cargar los desafíos');
+    expect(live?.textContent).toContain('No se pudieron cargar los desafíos');
+    // The callout is not a second live region inside it.
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('generic-callout [role]'),
+    ).toBeNull();
   });
 
   it('asks to read the challenge pool again from the error message', async () => {

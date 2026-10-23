@@ -30,6 +30,7 @@ import {
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { errorCodeMessageKey } from '../../../../core/models/problem-details.model';
 import { CourseBaseResponse } from '../../data-access/course-base.models';
 import {
   addMonthsIso,
@@ -1627,7 +1628,7 @@ export class CourseCohortFormModalComponent {
     const conflicting = this.conflictingName();
     if (conflicting === null || conflicting !== this.submittedName()) return '';
     this.i18n.lang();
-    return this.i18n.t('courses.list.errors.duplicateCourseName');
+    return this.i18n.t(errorCodeMessageKey('COURSE_COHORT_NAME_TAKEN'));
   });
 
   private submittedName(): string {

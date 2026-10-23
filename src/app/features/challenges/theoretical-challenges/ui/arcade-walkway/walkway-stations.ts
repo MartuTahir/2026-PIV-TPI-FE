@@ -121,17 +121,16 @@ export interface Station {
 /** More objects, or more pedestals, than this make the walk too long. */
 export const MAX_MATCHES = 4;
 
-/** More blanks than this make the walk too long: the `CLOZE` keeps its dialog. */
-export const MAX_BLANKS = 4;
-
 /** More scrolls than this make the walk too long: the question keeps its dialog. */
 export const MAX_SCROLLS = 6;
 
 /** More doors than this do not fit on the walkway: the question keeps its dialog. */
 export const MAX_DOORS = 4;
 
-/** More holes, or more planks for one hole, make the bridge too long to walk. */
-export const MAX_HOLES = 3;
+/**
+ * More planks for one hole make the floor before it too long to walk. The number of holes
+ * of a bridge, like the number of blanks of a `CLOZE`, has no limit: the professor decides.
+ */
 export const MAX_PLANKS = 4;
 
 const LETTERS = ['A', 'B', 'C', 'D'];
@@ -224,7 +223,6 @@ const bridgeSpots = (question: StudentQuestion): Spot[] | null => {
   const options = gaps.map(gap => responseField(gap, 'options'));
   const fits =
     gaps.length >= 1 &&
-    gaps.length <= MAX_HOLES &&
     text.split('___').length === gaps.length + 1 &&
     options.every(words => Array.isArray(words) && words.length >= 1 && words.length <= MAX_PLANKS);
   if (!fits) {
@@ -292,7 +290,7 @@ const blankSpots = (blank: unknown, gap: number, words: BooleanWords): Spot[] | 
 /**
  * The blanks of a `CLOZE` question, in the order of its text: each blank's spots one after
  * the other, every spot knowing its blank. It fits when the text has one `___` per blank,
- * there are from one to `MAX_BLANKS` blanks, and every blank is one of the four subtypes.
+ * there is at least one blank, and every blank is one of the four subtypes.
  * @param question the question
  * @returns the spots of all its blanks, or null when it keeps the dialog
  */
@@ -306,7 +304,6 @@ const clozeStation = (question: StudentQuestion, words: BooleanWords): Station |
     typeof text !== 'string' ||
     !Array.isArray(blanks) ||
     blanks.length < 1 ||
-    blanks.length > MAX_BLANKS ||
     countClozeBlanks(text) !== blanks.length
   ) {
     return null;

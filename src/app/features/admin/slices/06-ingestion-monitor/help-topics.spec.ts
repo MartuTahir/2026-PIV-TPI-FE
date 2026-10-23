@@ -32,7 +32,7 @@ describe('INGESTION_MONITOR_HELP_TOPICS', () => {
     const topicKeys = Object.keys(INGESTION_MONITOR_HELP_TOPICS).sort();
 
     // THEN
-    expect(topicKeys).toEqual(['events', 'health', 'sources']);
+    expect(topicKeys).toEqual(['dataMonitor', 'sourceStates']);
   });
 
   for (const topic of topics) {

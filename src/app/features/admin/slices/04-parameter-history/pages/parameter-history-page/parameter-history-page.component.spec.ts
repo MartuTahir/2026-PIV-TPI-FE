@@ -205,16 +205,21 @@ describe('ParameterHistoryPageComponent', () => {
     expect(items[0].textContent).not.toContain('Valor inicial');
   });
 
-  it('should show a fixed message, not the backend one, and reload on retry', async () => {
+  it('should explain a missing parameter without the backend message, and reload on retry (ERR-078)', async () => {
     await createFixture({
       error: new HttpErrorResponse({
         status: 404,
-        error: { message: 'Parámetro 3fa85f64-5717-4562-b3fc-2c963f66afa6 inexistente' },
+        error: {
+          code: 'BACKOFFICE_PARAMETER_NOT_FOUND',
+          params: {},
+          message: 'Parameter not found',
+        },
       }),
     });
 
-    expect(element().textContent).toContain('No se pudo cargar el historial del parámetro.');
-    expect(element().textContent).not.toContain('3fa85f64');
+    expect(element().textContent).toContain('No se pudo cargar el historial');
+    expect(element().textContent).toContain('El parámetro ya no existe.');
+    expect(element().textContent).not.toContain('Parameter not found');
     element().querySelector<HTMLElement>('generic-callout generic-button')?.click();
 
     expect(resource.reloadCalls).toBe(1);

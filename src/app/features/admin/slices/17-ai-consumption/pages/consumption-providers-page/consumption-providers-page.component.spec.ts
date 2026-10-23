@@ -100,18 +100,38 @@ describe('ConsumptionProvidersPageComponent', () => {
     expect(host().querySelector('.cards-grid')).toBeNull();
   });
 
-  it('estimatedAmounts_help_besideTheTitleNotInsideIt_andNoCalloutBanner', async () => {
+  it('balanceByProvider_help_besideTheTitleNotInsideIt_andNoCalloutBanner', async () => {
     await createComponent();
 
     const button = host().querySelector<HTMLElement>('app-help-hint button');
     const title = host().querySelector('#providers-page-title')!;
 
     expect(button).not.toBeNull();
-    expect(button!.getAttribute('aria-label')).toBe('Ayuda: Importes estimados');
+    expect(button!.getAttribute('aria-label')).toBe('Ayuda: Saldo por proveedor');
     expect(title.contains(button)).toBe(false);
     expect(button!.closest('h1, legend, label')).toBeNull();
     expect(host().querySelector('generic-callout')).toBeNull();
     expect(host().querySelector('app-estimated-amounts-note')).toBeNull();
+  });
+
+  it('balanceByProvider_help_replacesTheSubtitle_andOpensOnTheDefinitionOfEachAmount', async () => {
+    // GIVEN
+    await createComponent();
+
+    // WHEN
+    host().querySelector<HTMLButtonElement>('app-help-hint button[aria-haspopup]')!.click();
+    harness.fixture.detectChanges();
+    await harness.fixture.whenStable();
+    harness.fixture.detectChanges();
+
+    // THEN: no line under the title, and the help opens on the definition of each amount
+    expect(host().querySelector('.page-subtitle')).toBeNull();
+    expect(host().textContent).not.toContain('Estado financiero, consumo acumulado');
+    const panel = document.querySelector<HTMLElement>('[role="dialog"]');
+    expect(panel?.getAttribute('aria-label')).toBe('Saldo por proveedor');
+    expect(panel?.querySelector('.step')?.textContent).toContain(
+      'Aportado es el total declarado para el proveedor',
+    );
   });
 
   it('lastUpdate_missing_showsAPlainDashInTheTableAndInTheCards', async () => {

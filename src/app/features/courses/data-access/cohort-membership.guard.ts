@@ -1,11 +1,11 @@
 import { inject } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
 import { CanActivateFn, Router } from '@angular/router';
 import { Observable, catchError, map, of } from 'rxjs';
 
 import { LoggerService } from '../../../core/logger/logger.service';
 import { CohortContextFacade } from './cohort-context.facade';
 import { CohortMembershipService } from './cohort-membership.service';
+import { errorStatus } from './http-error.utils';
 
 /** Route param carrying the Course Cohort identifier. */
 export const COHORT_ID_PARAM = 'cohortId';
@@ -38,10 +38,15 @@ export const cohortMembershipGuard: CanActivateFn = route => {
       return true;
     }),
     catchError((error: unknown): Observable<boolean | ReturnType<Router['parseUrl']>> => {
-      if (!(error instanceof HttpErrorResponse) || error.status !== 403) {
-        logger.error('Failed to resolve cohort membership', error);
+      const status = errorStatus(error);
+      if (status === 403 || status === 404) {
+        return of(router.parseUrl(ACCESS_DENIED_PATH));
       }
-      return of(router.parseUrl(ACCESS_DENIED_PATH));
+      // A server or network failure is not a missing permission: open the cohort so its layout
+      // explains the failure and offers a retry instead of claiming access is denied.
+      logger.error('Failed to resolve cohort membership', error);
+      cohortFacade.loadCohort(cohortId);
+      return of(true);
     }),
   );
 };

@@ -59,6 +59,7 @@ describe('ThreadPageComponent', () => {
   };
 
   const fakeDictionary = {
+    'community.author.unknown': 'Autor desconocido',
     'community.thread.back': 'Volver a la comunidad',
     'community.thread.answersCount': 'Respuestas ({{ count }})',
     'community.thread.viewsCount': '{{ count }} vistas',
@@ -138,6 +139,10 @@ describe('ThreadPageComponent', () => {
     'community.votes.errors.generic': 'No se pudo registrar tu voto.',
     'community.errorState.title': 'Error',
     'community.errorState.description': 'No se pudo cargar',
+    'community.errorState.notFound.title': 'Hilo no encontrado',
+    'community.errorState.notFound.description': 'No encontramos este hilo',
+    'community.errorState.forbidden.title': 'Hilo sin acceso',
+    'community.errorState.forbidden.description': 'No tenés acceso a este hilo',
     'community.errorState.retry': 'Reintentar',
     'community.thread.actions.postLabel': 'Acciones de la publicación',
     'community.thread.actions.answerLabel': 'Acciones de la respuesta',
@@ -415,6 +420,54 @@ describe('ThreadPageComponent', () => {
 
     const answersHeading = compiled.querySelector('#answers-heading');
     expect(answersHeading?.textContent).toContain('Respuestas (1)');
+  });
+
+  it.each([undefined, null, '', '   ', 'd249ab58-85b9-4a91-9727-411cdd934abc'])(
+    'uses the shared fallback for question and answer author %j while preserving thread controls',
+    async displayName => {
+      communityService.getPostThread.mockReturnValue(
+        of({
+          ...mockPost,
+          author: { ...mockPost.author, displayName },
+          answers: mockPost.answers.map(answer => ({
+            ...answer,
+            author: { ...answer.author, displayName },
+          })),
+        }),
+      );
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const host = fixture.nativeElement as HTMLElement;
+      const authors = host.querySelectorAll('app-community-author');
+
+      expect(authors).toHaveLength(2);
+      for (const author of authors) {
+        expect(author.querySelector('generic-text')?.textContent?.trim()).toBe('Autor desconocido');
+        expect(author.querySelector('generic-avatar')?.getAttribute('aria-hidden')).toBe('true');
+      }
+      expect(host.querySelector('app-post-attachments')).not.toBeNull();
+      expect(host.querySelector('app-comment-thread')).not.toBeNull();
+      expect(host.querySelector('app-vote-buttons')).not.toBeNull();
+      expect(host.querySelector('.your-answer-section textarea')).not.toBeNull();
+    },
+  );
+
+  it('preserves long question and normal answer names in the shared author without duplicating accessible avatar names', async () => {
+    const displayName = `María ${'Fernández '.repeat(30)}`.trim();
+    communityService.getPostThread.mockReturnValue(
+      of({ ...mockPost, author: { ...mockPost.author, displayName } }),
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const host = fixture.nativeElement as HTMLElement;
+    const names = Array.from(host.querySelectorAll('app-community-author generic-text')).map(name =>
+      name.textContent?.trim(),
+    );
+
+    expect(names).toEqual([displayName, 'Alan Turing']);
+    expect(
+      host.querySelectorAll('app-community-author generic-avatar[aria-hidden="true"]'),
+    ).toHaveLength(2);
   });
 
   it('shows the upload zone to the author and hides it from another viewer', async () => {
@@ -836,6 +889,43 @@ describe('ThreadPageComponent', () => {
 
     expect(component.post()).toEqual(mockPost);
     expect(compiled.querySelector('.thread-title')).not.toBeNull();
+  });
+
+  describe('ERR-215: explains why the thread could not be loaded', () => {
+    const failWith = (status: number): ApiError =>
+      new ApiError(
+        {
+          type: 'about:blank',
+          title: '',
+          status,
+          detail: 'raw backend text',
+          instance: '/api/community/posts/post-1',
+          requestId: 'req-1',
+        },
+        null,
+      );
+
+    const calloutText = async (error: unknown): Promise<string> => {
+      communityService.getPostThread.mockReturnValue(throwError(() => error));
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      return (fixture.nativeElement as HTMLElement).querySelector('generic-callout')!.textContent;
+    };
+
+    it('says the thread was not found on a 404, not the generic text', async () => {
+      const text = await calloutText(failWith(404));
+      expect(text).toContain('No encontramos este hilo');
+      expect(text).not.toContain('No se pudo cargar');
+    });
+
+    it('says the reader has no access on a 403', async () => {
+      expect(await calloutText(failWith(403))).toContain('No tenés acceso a este hilo');
+    });
+
+    it('keeps the generic text when the cause is unknown', async () => {
+      expect(await calloutText(new Error('Network error'))).toContain('No se pudo cargar');
+    });
   });
 
   describe('HU-C2.6-T3: permissions and actions menu', () => {

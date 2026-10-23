@@ -167,6 +167,29 @@ describe('CommunityPostCardComponent', () => {
     expect(tooltipTexts()).toEqual([name]);
   });
 
+  it.each(['', '   ', 'd249ab58-85b9-4a91-9727-411cdd934abc'])(
+    'shows an honest fallback in the feed and tooltip for author %j',
+    authorName => {
+      const host = render(card({ authorName }));
+
+      expect(text(host, 'app-community-author generic-text')).toBe('community.author.unknown');
+      expect(tooltipTexts()).toContain('community.author.unknown');
+      expect(host.querySelector('generic-avatar')).toBeNull();
+      if (authorName.trim()) expect(host.textContent).not.toContain(authorName);
+    },
+  );
+
+  it('renders a trimmed author through the shared kit text without changing navigation or tag filters', () => {
+    const host = render(card({ authorName: '  Ada Lovelace  ', tags: ['java'] }));
+    const selected: string[] = [];
+    fixture.componentInstance.tagSelected.subscribe(tag => selected.push(tag));
+
+    expect(text(host, 'app-community-author generic-text')).toBe('Ada Lovelace');
+    expect(host.querySelector('h3 a')?.getAttribute('href')).toBe('/courses/c1/community/posts/p1');
+    host.querySelector<HTMLButtonElement>('.tags button')?.click();
+    expect(selected).toEqual(['java']);
+  });
+
   describe('tagTone', () => {
     it('is the same for the same tag, however it is written', () => {
       expect(tagTone('Spring')).toBe(tagTone('  spring '));

@@ -50,10 +50,18 @@ describe('SalesOffersTableComponent', () => {
     expect(textOf(rows[1])).toContain('Poción');
   });
 
-  it('falls back to a label with the id when the offer has no name', () => {
-    const element = render([{ offerId: 9, offerName: null, unitsSold: 2, coinsSpent: 80 }]);
+  it('falls back to a generic label without the id when the offers have no name', () => {
+    const element = render([
+      { offerId: 9, offerName: null, unitsSold: 2, coinsSpent: 80 },
+      { offerId: 10, offerName: null, unitsSold: 5, coinsSpent: 120 },
+    ]);
 
-    expect(textOf(element)).toContain('Oferta sin nombre (#9)');
+    const rows = Array.from(element.querySelectorAll('tbody tr'));
+    expect(rows.length).toBe(2);
+    expect(textOf(rows[0])).toContain('Oferta sin nombre');
+    expect(textOf(rows[1])).toContain('Oferta sin nombre');
+    expect(textOf(element)).not.toContain('#9');
+    expect(textOf(element)).not.toContain('#10');
   });
 
   it('shows the Spanish name of the item type when the backend names the offer after it', () => {

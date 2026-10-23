@@ -32,6 +32,17 @@
     </div>
   }
 
+  <app-chat-notes
+    #notes
+    [active]="state.isOpen()"
+    [visible]="state.view() === 'list' && !isSearching()"
+    [cohortId]="state.courseId()"
+    [roster]="data.rosters().get(state.courseId() ?? '') ?? []"
+    [roleFilter]="roleFilter()"
+    [openingChat]="opening()"
+    (openChat)="openNoteChat($event)"
+  />
+
   @if (state.view() === 'list') {
     @if (showsNoCourses() && !isAdmin()) {
       <generic-empty-state

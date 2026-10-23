@@ -1,7 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { I18nParams, I18nPort } from '../../../core/i18n';
-import { ApiError, hasAgreedMessage } from '../../../core/models/problem-details.model';
+import {
+  ApiError,
+  errorCodeMessageKey,
+  hasAgreedMessage,
+} from '../../../core/models/problem-details.model';
 
 /** Reasons the backend answers in `code` (and as the `type` slug) when a name is taken (409). */
 export type NameConflict =
@@ -34,7 +38,16 @@ export function errorStatus(error: unknown): number {
   return typeof status === 'number' ? status : 0;
 }
 
-/** Human readable detail sent by the backend, or the fallback. */
+/** Stable `code` of the error contract, or `null` when the body has none. */
+export function errorCode(error: unknown): string | null {
+  const code = bodyOf(error)?.['code'];
+  return typeof code === 'string' ? code : null;
+}
+
+/**
+ * Detail sent by the backend, or the fallback. Only for matching services that do not send a
+ * specific `code` yet: never show it, it can carry technical ids.
+ */
 export function errorDetail(error: unknown, fallback: string): string {
   const body = bodyOf(error);
   const detail = body?.['detail'] ?? body?.['message'];
@@ -54,16 +67,25 @@ function paramsOf(body: Record<string, unknown> | null): I18nParams {
 }
 
 /**
- * Message safe to show the user: the translation of the course service `code`
- * (`courses.errorCodes.<CODE>`), the agreed text of the error type, or the fallback. Never the
- * backend `detail`/`message` nor `Error.message`, which can carry URLs and technical ids.
+ * Text of the backend `code` in the shared dictionary (`errors.byCode.<CODE>`, with its params),
+ * or `null` when it has none. Lets a screen prefer the specific reason over its status texts.
+ */
+export function courseCodeMessage(error: unknown, i18n: I18nPort): string | null {
+  const code = errorCode(error);
+  const key = code ? errorCodeMessageKey(code) : '';
+  return key && i18n.has(key) ? i18n.t(key, paramsOf(bodyOf(error))) : null;
+}
+
+/**
+ * Message safe to show the user: the translation of the course service `code`, the agreed text
+ * of the error type, or the fallback. Never the backend `detail`/`message` nor `Error.message`,
+ * which can carry URLs and technical ids.
  */
 export function userErrorMessage(error: unknown, i18n: I18nPort, fallback: string): string {
-  const body = bodyOf(error);
-  const code = body?.['code'];
-  const key = typeof code === 'string' ? `courses.errorCodes.${code}` : '';
-  if (key && i18n.has(key)) return i18n.t(key, paramsOf(body));
-  return error instanceof ApiError && hasAgreedMessage(error.slug) ? error.message : fallback;
+  return (
+    courseCodeMessage(error, i18n) ??
+    (error instanceof ApiError && hasAgreedMessage(error.slug) ? error.message : fallback)
+  );
 }
 
 /**

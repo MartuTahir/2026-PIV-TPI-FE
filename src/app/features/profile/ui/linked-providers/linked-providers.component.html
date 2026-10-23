@@ -10,7 +10,7 @@
             @if (usernameOf(provider.id); as username) {
               <span>{{ username }}</span>
             } @else {
-              <span>No hay nada vinculado.</span>
+              <span>{{ 'profile.linkedProviders.empty' | t }}</span>
             }
           </p>
           @if (usernameOf(provider.id)) {
@@ -22,7 +22,7 @@
               [disabled]="busyProvider() !== null"
               (click)="askUnlink(provider.id)"
             >
-              Desvincular
+              {{ 'profile.linkedProviders.unlink' | t }}
             </generic-button>
           } @else {
             <generic-button
@@ -32,7 +32,7 @@
               [disabled]="busyProvider() !== null"
               (click)="link(provider.id)"
             >
-              Vincular
+              {{ 'profile.linkedProviders.link' | t }}
             </generic-button>
           }
         </li>
@@ -43,7 +43,7 @@
 
 @if (framed()) {
   <generic-card padding="md">
-    <h2 class="section-title">Proveedores vinculados</h2>
+    <h2 class="section-title">{{ 'profile.linkedProviders.title' | t }}</h2>
     <ng-container [ngTemplateOutlet]="providerList" />
   </generic-card>
 } @else {

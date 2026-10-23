@@ -38,12 +38,6 @@ export interface ArcadeQuestionSignView {
           /** The gap's color, shared with its plank and its hole. */
           readonly color?: string;
         }[];
-        /** The planks each hole can take, so the options of every gap are read in one place. */
-        readonly options?: readonly {
-          readonly gap: number;
-          readonly color: string;
-          readonly words: readonly string[];
-        }[];
       }
     | {
         readonly kind: 'cloze';
@@ -51,6 +45,13 @@ export interface ArcadeQuestionSignView {
           readonly before: string;
           readonly gap: string | null;
           readonly near: boolean;
+        }[];
+        /** The answers the doors of the blank in reach give, so each letter says what it answers. */
+        readonly choices?: readonly {
+          readonly letter: string;
+          readonly label: string;
+          readonly near: boolean;
+          readonly chosen: boolean;
         }[];
       };
 }

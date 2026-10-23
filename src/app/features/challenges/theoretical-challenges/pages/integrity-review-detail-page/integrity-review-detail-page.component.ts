@@ -169,6 +169,13 @@ const NO_HISTORY: readonly IntegrityContactHistoryItem[] = [];
                         [events]="question.events"
                       />
                     </section>
+                  } @else if (attempt.snapshotsPurgedAt) {
+                    <p class="playback snapshots-purged" role="status">
+                      {{
+                        'integrity.player.purged'
+                          | t: { date: formatDate(attempt.snapshotsPurgedAt) }
+                      }}
+                    </p>
                   }
                 </article>
               </generic-card>

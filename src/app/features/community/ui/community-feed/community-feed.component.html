@@ -90,18 +90,23 @@
         }
       </ul>
     } @else if (hasError()) {
-      <div role="alert">
-        <generic-empty-state
-          [title]="'community.feed.error.title' | t"
-          [description]="'community.feed.error.description' | t"
-        >
-          <div class="state-action" action>
-            <button genericButton variant="secondary" type="button" (click)="retry.emit()">
-              {{ 'community.feed.error.retry' | t }}
-            </button>
-          </div>
-        </generic-empty-state>
-      </div>
+      <app-error-state
+        [title]="'community.feed.error.title' | t"
+        [description]="'community.feed.error.description' | t"
+        [retryLabel]="'community.feed.error.retry' | t"
+        (retry)="retry.emit()"
+      />
+    } @else if (!hasPosts() && total() > 0) {
+      <generic-empty-state
+        [title]="'community.feed.pageUnavailable.title' | t"
+        [description]="'community.feed.pageUnavailable.description' | t"
+      >
+        <div class="state-action" action>
+          <button genericButton variant="ghost" size="sm" type="button" (click)="retry.emit()">
+            {{ 'common.actions.retry' | t }}
+          </button>
+        </div>
+      </generic-empty-state>
     } @else if (!hasPosts() && isFiltered()) {
       <generic-empty-state
         [title]="'community.feed.filteredOut.title' | t"
@@ -163,7 +168,7 @@
     }
   </div>
 
-  @if (hasPosts()) {
+  @if (hasPosts() || total() > 0) {
     <generic-pagination
       class="pagination"
       [page]="query().page"
@@ -172,6 +177,7 @@
       (pageSizeChange)="pageSizeChange.emit($event)"
       [pageSizeOptions]="pageSizes"
       [total]="total()"
+      [summaryText]="'community.feed.summary' | t: range()"
       [noun]="'community.feed.noun' | t"
       [showingLabel]="'common.pagination.showing' | t"
       [ofLabel]="'common.pagination.of' | t"

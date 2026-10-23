@@ -11,9 +11,11 @@ import {
 } from '@angular/core';
 import { Observable, forkJoin, map, of, switchMap } from 'rxjs';
 
+import { I18nPort } from '../../../core/i18n';
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { PermissionsService } from '../../../core/services/permissions.service';
+import { ToastService } from '../../../core/services/toast.service';
 import { TokenStoreService } from '../../../core/services/token-store.service';
 import { cohortDisplayName } from '../../courses/data-access/cohort-settings.models';
 import type {
@@ -21,6 +23,11 @@ import type {
   CourseCohortPageResponse,
   MyCohortSummary,
 } from '../../courses/data-access/course-cohort.models';
+
+/** Told once when the catalog cannot be read (its requests skip the global toast). */
+const LOAD_ERROR_KEY = 'admin.courseCatalog.loadError';
+const LOAD_ERROR_MESSAGE =
+  'No se pudieron cargar los cursos. Revisá tu conexión y recargá la página.';
 
 /** Cohorts asked per page: more than anyone runs at once, so most catalogs fit in one request. */
 export const COURSE_CATALOG_PAGE_SIZE = 100;
@@ -60,6 +67,9 @@ export class AdminCourseCatalogService {
   private readonly permissions = inject(PermissionsService);
   private readonly session = inject(TokenStoreService);
   private readonly locale = inject(LOCALE_ID);
+  private readonly toast = inject(ToastService);
+  // Optional, as in the auth interceptor: without the i18n layer the notice stays in Spanish.
+  private readonly i18n = inject(I18nPort, { optional: true });
 
   private readonly requested = signal(false);
   private readonly loadState = signal<CourseCatalogState>('idle');
@@ -114,6 +124,8 @@ export class AdminCourseCatalogService {
         error: () => {
           this.loaded.set([]);
           this.loadState.set('error');
+          // Every course picker would read as 'no courses yet': say it failed, and what to do.
+          this.toast.error(this.i18n?.t(LOAD_ERROR_KEY) ?? LOAD_ERROR_MESSAGE);
         },
       });
       onCleanup(() => subscription.unsubscribe());

@@ -9,7 +9,7 @@ import {
   untracked,
 } from '@angular/core';
 
-import { GenericButton, GenericIcon } from '@2026-p4-fe/ui';
+import { GenericButton, GenericIcon, GenericTooltip } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 
@@ -36,7 +36,7 @@ let nextPickerId = 0;
 @Component({
   selector: 'app-cohort-color-picker',
   standalone: true,
-  imports: [GenericButton, GenericIcon, CohortColorPreviewComponent, TPipe],
+  imports: [GenericButton, GenericIcon, GenericTooltip, CohortColorPreviewComponent, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './cohort-color-picker.component.html',
   styleUrl: './cohort-color-picker.component.css',

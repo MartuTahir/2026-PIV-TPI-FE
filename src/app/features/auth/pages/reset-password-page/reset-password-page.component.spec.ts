@@ -1,13 +1,80 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { ResetPasswordPageComponent } from './reset-password-page.component';
 
+function invalidCode(): ApiError {
+  const problem: ProblemDetails = {
+    type: 'https://tpi.utn.edu.ar/errors/invalid-code',
+    title: 'invalid-code',
+    status: 400,
+    detail: 'invalid-code',
+    instance: '',
+    requestId: 'req-1',
+  };
+  return new ApiError(problem, 'invalid-code');
+}
+
+function render(
+  token: string | null,
+  confirmPasswordReset: () => Observable<void>,
+): ComponentFixture<ResetPasswordPageComponent> {
+  TestBed.configureTestingModule({
+    imports: [ResetPasswordPageComponent],
+    providers: [
+      provideFakeI18n(),
+      provideRouter([]),
+      { provide: AuthService, useValue: { confirmPasswordReset } },
+      {
+        provide: ActivatedRoute,
+        useValue: { snapshot: { queryParamMap: convertToParamMap(token ? { token } : {}) } },
+      },
+    ],
+  });
+  const fixture = TestBed.createComponent(ResetPasswordPageComponent);
+  fixture.detectChanges();
+  return fixture;
+}
+
 describe('ResetPasswordPageComponent', () => {
+  it('offers a new link instead of the submit button when the link has no code', () => {
+    const fixture = render(null, () => of(undefined));
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.textContent).toContain('auth.resetPassword.errors.invalidToken');
+    expect(host.querySelector('a[href="/forgot-password"]')?.textContent).toContain(
+      'auth.resetPassword.requestNewLink',
+    );
+    expect(host.querySelector('button[type="submit"]')).toBeNull();
+  });
+
+  it('offers a new link once the backend says the link was used or expired', () => {
+    const fixture = render('reset-token', () => throwError(() => invalidCode()));
+    const component = fixture.componentInstance as unknown as {
+      form: {
+        controls: {
+          newPassword: { setValue(value: string): void };
+          confirmPassword: { setValue(value: string): void };
+        };
+      };
+      submit(): void;
+    };
+    component.form.controls.newPassword.setValue('Secret12345!');
+    component.form.controls.confirmPassword.setValue('Secret12345!');
+    component.submit();
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.textContent).toContain('auth.resetPassword.errors.expiredLink');
+    expect(host.querySelector('a[href="/forgot-password"]')).not.toBeNull();
+    expect(host.querySelector('button[type="submit"]')).toBeNull();
+  });
+
   it('matches and trims outer password spaces before reset', () => {
     const confirmPasswordReset = vi.fn(() => of(undefined));
     TestBed.configureTestingModule({
