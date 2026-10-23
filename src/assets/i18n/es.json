@@ -118,6 +118,46 @@
       "NOTIFICATIONS_CHAT_PEER_BLOCKED": "No podés enviarle mensajes a esta persona. Si creés que es un error, consultalo con un docente.",
       "NOTIFICATIONS_DIRECTORY_UNAVAILABLE": "No pudimos consultar el directorio de personas en este momento. Probá de nuevo en unos minutos.",
       "NOTIFICATIONS_DIRECTORY_RATE_LIMITED": "Hiciste demasiadas búsquedas de personas en poco tiempo. Esperá un momento y volvé a buscar.",
+      "SANDBOX_UNSUPPORTED_LANGUAGE": "Ese lenguaje no está disponible para ejecutar código. Elegí uno de los lenguajes de la lista.",
+      "SANDBOX_MISSING_IDEMPOTENCY_KEY": "No pudimos enviar tu pedido de forma segura. Volvé a intentarlo; si se repite, recargá la página.",
+      "SANDBOX_IDEMPOTENCY_CONFLICT": "Ya enviaste un pedido distinto con este mismo intento. Recargá la página y volvé a enviarlo.",
+      "SANDBOX_QUEUE_FULL": "Hay muchas ejecuciones en espera y no pudimos recibir la tuya. Probá de nuevo en unos minutos.",
+      "SANDBOX_STUDENT_LIMIT_EXCEEDED": "Ya tenés el máximo de ejecuciones en curso. Esperá a que termine alguna y volvé a intentar.",
+      "SANDBOX_EXECUTION_NOT_FOUND": "No encontramos esa ejecución. Puede haber sido eliminada; volvé a la lista y elegí otra.",
+      "SANDBOX_DRY_RUN_NOT_FOUND": "No encontramos esa prueba de corrección. Lanzá una nueva para ver el resultado.",
+      "SANDBOX_EXECUTION_NOT_REGRADABLE": "Esta ejecución no se puede volver a corregir porque no terminó con un error interno. Revisá su resultado actual.",
+      "SANDBOX_TOKEN_EXPIRED": "La corrección automática perdió su autorización y no pudo continuar. Volvé a lanzarla.",
+      "SANDBOX_INVALID_TOKEN": "La corrección automática no pudo validar su autorización. Volvé a lanzarla; si se repite, avisá a un docente.",
+      "SANDBOX_TOKEN_ALREADY_USED": "Esta corrección automática ya había comenzado y no puede reiniciarse así. Lanzá una nueva.",
+      "SANDBOX_UNKNOWN_KEY_ID": "La corrección automática no pudo verificar su autorización. Volvé a lanzarla; si se repite, avisá a un docente.",
+      "SANDBOX_GRADING_JOB_NOT_FOUND": "No encontramos esa corrección automática. Lanzá una nueva para ver el resultado.",
+      "SANDBOX_JOB_ALREADY_CLAIMED": "Esa corrección ya está siendo procesada. Esperá a que termine para ver el resultado.",
+      "SANDBOX_JOB_NOT_SERVABLE": "Esta corrección ya no se puede procesar en su estado actual. Lanzá una nueva.",
+      "SANDBOX_STALE_CLAIM": "Esta corrección dejó de estar en curso. Lanzá una nueva para ver el resultado.",
+      "SANDBOX_MANIFEST_UNAVAILABLE": "No pudimos corregir porque falta la configuración del desafío. Avisá a un docente para que la revise.",
+      "SANDBOX_STORED_CONFIG_UNREADABLE": "No pudimos leer la configuración de corrección guardada. Avisá a un docente para que la revise y la guarde de nuevo.",
+      "SANDBOX_RESULT_LENGTH_REQUIRED": "No pudimos recibir el resultado de la corrección. Volvé a lanzarla; si se repite, avisá a un docente.",
+      "SANDBOX_RESULT_TOO_LARGE": "El resultado de la corrección es demasiado grande y no pudimos guardarlo. Avisá a un docente para que ajuste el desafío.",
+      "SANDBOX_RESULT_BODY_INCOMPLETE": "El resultado de la corrección llegó incompleto. Volvé a lanzarla.",
+      "SANDBOX_RESULT_INVALID": "No pudimos interpretar el resultado de la corrección. Volvé a lanzarla; si se repite, avisá a un docente.",
+      "SANDBOX_RESULT_JOB_MISMATCH": "El resultado recibido no corresponde a esta corrección y no lo guardamos. Volvé a lanzarla.",
+      "SANDBOX_PROFILE_NOT_FOUND": "No encontramos ese perfil de ejecución. Puede haber sido eliminado; actualizá la lista.",
+      "SANDBOX_PROFILE_ALREADY_EXISTS": "Ya existe un perfil de ejecución con ese identificador. Usá otro.",
+      "SANDBOX_PROFILE_INVALID": "El perfil de ejecución tiene valores que no se pueden usar. Revisá los campos marcados y corregilos.",
+      "SANDBOX_PROFILE_IN_USE": "No podés cambiar este perfil porque hay correcciones en curso que lo usan. Esperá a que terminen y volvé a intentar.",
+      "SANDBOX_INVALID_GRADING_CONFIG": "La configuración de corrección tiene errores y no se pudo usar. Revisá los problemas indicados y corregilos.",
+      "SANDBOX_PIPELINE_TARGET_NOT_FOUND": "No encontramos ese destino de ejecución. Puede haber sido eliminado; actualizá la lista.",
+      "SANDBOX_PIPELINE_TARGET_NAME_TAKEN": "Ya existe un destino de ejecución con ese nombre. Elegí otro.",
+      "SANDBOX_PIPELINE_TARGET_DEFAULT_PROTECTED": "El destino predeterminado no se puede desactivar ni eliminar. Marcá otro como predeterminado y volvé a intentar.",
+      "SANDBOX_PIPELINE_TARGET_IN_USE": "No podés modificar ni eliminar este destino porque hay desafíos que lo usan. Cambiá su destino primero.",
+      "SANDBOX_PIPELINE_TARGET_CONFLICT": "Otra persona modificó el destino predeterminado al mismo tiempo. Actualizá la página y volvé a intentar.",
+      "SANDBOX_PIPELINE_TARGET_INVALID": "El destino de ejecución tiene datos que no se pueden usar. Revisá los campos y corregilos.",
+      "SANDBOX_PIPELINE_TARGET_KIND_UNSUPPORTED": "Ese tipo de destino de ejecución todavía no está disponible. Elegí otro tipo.",
+      "SANDBOX_TARGET_ASSIGNMENT_LOCKED": "No podés cambiar el destino de este desafío porque ya tiene entregas. Para usar otro destino, creá un desafío nuevo.",
+      "SANDBOX_TARGET_NOT_ASSIGNABLE": "Ese destino está inactivo y no se puede asignar. Activalo o elegí otro.",
+      "SANDBOX_PIPELINE_TARGET_UNAVAILABLE": "No hay un destino de ejecución activo para corregir este desafío. Avisá a un administrador para que active uno.",
+      "SANDBOX_DRY_RUN_RATE_LIMITED": "Este desafío alcanzó el máximo de pruebas de corrección permitidas por ahora. Esperá un rato y volvé a intentar.",
+      "SANDBOX_DRY_RUN_IN_PROGRESS": "Este desafío ya tiene una prueba de corrección en curso. Esperá a que termine para lanzar otra.",
       "COMMUNITY_READ_ONLY": "Esta comunidad está archivada y solo se puede leer. No podés publicar, comentar ni votar; si necesitás participar, consultalo con un docente.",
       "COMMUNITY_SELF_VOTE": "No podés votar tu propio contenido. Votá publicaciones o comentarios de otras personas.",
       "COMMUNITY_ATTACHMENT_TOO_LARGE": "El archivo pesa más de lo permitido. Elegí uno más liviano o comprimilo y volvé a subirlo.",
@@ -2662,6 +2702,10 @@
     "breadcrumbHome": "Inicio",
     "skipToContent": "Saltar al contenido",
     "account": {
+      "arcade": "Arcade",
+      "theme": "Tema",
+      "dark": "Oscuro",
+      "light": "Claro",
       "themeLightShort": "Tema claro",
       "themeDarkShort": "Tema oscuro",
       "open": "Menú de cuenta de {{ name }}",
@@ -2672,8 +2716,6 @@
       "legajo": "Leg. {{ number }}",
       "experience": "Experiencia",
       "sober": "Sobrio",
-      "colorblind": "Modo daltonismo",
-      "dyslexia": "Modo dislexia",
       "customizePalette": "Personalizar paleta en Mi Perfil →",
       "themeToLight": "Cambiar a tema claro",
       "themeToDark": "Cambiar a tema oscuro",
@@ -2689,8 +2731,8 @@
       "ADMIN": "Administrador"
     },
     "languages": {
-      "es": "ESPAÑOL",
-      "en": "INGLÉS"
+      "es": "Español",
+      "en": "Inglés"
     }
   },
   "auth": {
@@ -3155,6 +3197,14 @@
       }
     },
     "linkedProviders": {
+      "title": "Proveedores vinculados",
+      "empty": "No hay nada vinculado.",
+      "link": "Vincular",
+      "fallbackProvider": "el proveedor",
+      "unavailable": "{{ provider }} no está disponible ahora.",
+      "alreadyLinked": "Ya tenés una cuenta de {{ provider }} vinculada a esta cuenta.",
+      "accountTaken": "Este {{ provider }} ya está usado por otra cuenta.",
+      "genericError": "No pudimos completar la acción. Probá de nuevo.",
       "unlinkTitle": "Desvincular proveedor",
       "unlinkText": "¿Estás seguro de que querés desvincular {{ provider }}?",
       "unlink": "Desvincular"
@@ -3332,7 +3382,6 @@
         "failed": "No pudimos subir el banner. Probá de nuevo.",
         "removeFailed": "No pudimos quitar el banner. Probá de nuevo."
       },
-      "hint": "JPG, PNG o WebP · hasta 5 MB. Después podés ajustar el encuadre.",
       "removeConfirmTitle": "¿Quitar tu banner?",
       "removeConfirmText": "Se va a borrar la imagen de portada de tu perfil. Podés subir otra cuando quieras."
     },
@@ -3414,6 +3463,7 @@
       "edit": "Editar datos",
       "country": "País",
       "countryPlaceholder": "Elegí un país",
+      "cityPlaceholder": "Elegí una ciudad",
       "city": "Ciudad",
       "timeZone": "Zona horaria",
       "timeZonePlaceholder": "Elegí una zona horaria",
@@ -3469,7 +3519,7 @@
       },
       "notSet": "Sin especificar",
       "opensInNewTab": "(se abre en una pestaña nueva)",
-      "emailVisible": "Mostrar mi email a los integrantes del curso",
+      "emailVisible": "Mostrar mi email",
       "emailVisibleToCourse": "Email visible para el curso",
       "yes": "Sí",
       "no": "No",
@@ -3605,9 +3655,9 @@
         "step2": "Para vincularla confirmás un código que enviamos a tu mail institucional."
       },
       "secondaryEmail": {
-        "title": "Email secundario",
+        "title": "Correo secundario",
         "step1": "Agregá un correo personal de respaldo.",
-        "step2": "Es un mail alternativo donde también podés recibir avisos de la plataforma.",
+        "step2": "Es un correo alternativo donde también podés recibir avisos de la plataforma.",
         "step3": "Tenés que verificarlo con un código antes de que cuente."
       },
       "totp": {
@@ -3628,10 +3678,6 @@
       "dyslexia": {
         "title": "Modo dislexia",
         "step1": "Cambia todos los textos a la fuente OpenDyslexic, pensada para leer con dislexia. Se descarga solo cuando la activás."
-      },
-      "notifications": {
-        "title": "Notificaciones de solicitudes de acceso",
-        "step1": "Elegí qué avisos de solicitudes querés recibir."
       },
       "signOut": {
         "title": "Cerrar sesión",
@@ -7745,7 +7791,9 @@
         "export": {
           "label": "Exportar",
           "exporting": "Exportando…",
-          "groupLabel": "Exportar la auditoría filtrada, hasta {{ max }} registros"
+          "groupLabel": "Exportar la auditoría filtrada; JSON y CSV hasta {{ max }} registros",
+          "pdfFailed": "No se pudo generar el PDF de la auditoría. Reintentá en unos minutos.",
+          "pdfTimeout": "El PDF está tardando más de lo esperado. Reintentá en unos minutos."
         },
         "table": {
           "caption": "Historial de auditoría administrativa",
@@ -7808,7 +7856,7 @@
             "custom": "Personalizado…"
           },
           "clear": "Limpiar filtros",
-          "apply": "Aplicar",
+          "refresh": "Actualizar",
           "customRange": "Rango personalizado:",
           "from": "Desde:",
           "to": "Hasta:",
@@ -9497,7 +9545,7 @@
     "invitedMessage": "Le enviamos la invitación a {{ email }}. Podés seguir su estado en Invitaciones.",
     "importedTitle": "Padrón importado",
     "duplicateEntry": "Ese mail ya está en el padrón del curso.",
-    "addFailed": "No se pudo agregar el mail al padrón.",
+    "addFailed": "No pudimos agregar a esta persona. Revisá el correo y volvé a intentarlo.",
     "intro": {
       "newTemplate": "La plantilla nueva solo necesita la columna",
       "legacyTemplate": "; el backend también acepta la planilla anterior de cuatro columnas (",
@@ -9514,7 +9562,7 @@
       "invalid": "Ingresá un email válido."
     },
     "processed": "Se procesaron {{ processed }} filas ({{ added }} agregadas).",
-    "importFailed": "No se pudo enviar el padrón."
+    "importFailed": "Ocurrió un problema durante la lectura del archivo CSV. Comprobá que el archivo no esté dañado e intentá de nuevo."
   },
   "accounting": {
     "nav": {
@@ -11624,6 +11672,7 @@
       "adding": "Agregando...",
       "add": "Agregar alumno",
       "csvErrorTitle": "No se pudo procesar el archivo",
+      "csvFailed": "Ocurrió un error al procesar el archivo de alumnos. Revisá las columnas requeridas y volvé a cargarlo.",
       "csvSuccessTitle": "Archivo procesado",
       "dropTitle": "Arrastrá el archivo CSV acá",
       "dropHint": "o hacé clic para elegirlo. Solo se aceptan archivos .csv.",
@@ -11647,11 +11696,8 @@
       "processed": "Se procesaron {{ processed }} filas y se agregaron {{ added }} alumnos."
     },
     "rosterErrors": {
-      "forbidden": "No tenés permisos para modificar el padrón de este curso.",
-      "rejected": "El backend rechazó el envío. Revisá los datos e intentá nuevamente.",
-      "unavailable": "El servicio de padrón no está disponible. Intentá en unos minutos.",
-      "addStudent": "No se pudo agregar el alumno.",
-      "processCsv": "No se pudo procesar el archivo CSV."
+      "addStudent": "No pudimos agregar a esta persona. Revisá el correo y volvé a intentarlo.",
+      "processCsv": "No pudimos importar el archivo CSV. Verificá que las columnas y datos respeten el formato requerido."
     },
     "enrollments": {
       "aria": "Matrículas del curso",
