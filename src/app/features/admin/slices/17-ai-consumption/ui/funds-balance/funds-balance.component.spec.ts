@@ -131,4 +131,16 @@ describe('FundsBalanceComponent', () => {
     // THEN
     expect(valueOf('Restante')).toBe('US$ 0,00');
   });
+
+  it('has its help beside the heading, out of the heading itself', () => {
+    // GIVEN / WHEN
+    render();
+
+    // THEN
+    const button = element().querySelector<HTMLButtonElement>(
+      'app-help-hint button[aria-haspopup]',
+    );
+    expect(button?.getAttribute('aria-label')).toBe('Ayuda: Saldo total de proveedores');
+    expect(button?.closest("h1, h2, h3, [role='heading']")).toBeNull();
+  });
 });

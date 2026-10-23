@@ -106,6 +106,7 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
           [isSticky]="isNavSticky()"
           [canWrite]="canWrite()"
           [isStudent]="isStudent()"
+          [aiEnabled]="currentCohort.aiEnabled === true"
         />
 
         <main class="cohort-main-body" id="cohort-main-content" tabindex="-1">
@@ -149,6 +150,12 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
       display: flex;
       flex-direction: column;
       min-height: 100vh;
+    }
+
+    /* A tab that fits itself to the window (the question editor) needs no extra height below. */
+    :host:has([data-fit-viewport]),
+    :host:has([data-fit-viewport]) .cohort-layout-wrapper {
+      min-height: 0;
     }
 
     .sticky-nav-sentinel {

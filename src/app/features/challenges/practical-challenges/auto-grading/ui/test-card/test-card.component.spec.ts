@@ -36,7 +36,7 @@ describe('TestCardComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [TestCardComponent],
-      providers: [provideFakeI18n(spanishSubset('autoGrading', 'grading'))],
+      providers: [provideFakeI18n(spanishSubset('autoGrading', 'grading', 'core.helpHint'))],
     });
     fixture = TestBed.createComponent(TestCardComponent);
     host = fixture.nativeElement as HTMLElement;
@@ -228,6 +228,91 @@ describe('TestCardComponent', () => {
     expect(host.querySelector('app-class-methods-selector')?.textContent).toContain(
       'Se solapa con la prueba 1',
     );
+  });
+
+  it('shows the visibility selector on the card value and emits the chosen visibility', () => {
+    const chosen: string[] = [];
+    fixture.componentInstance.visibilityChange.subscribe(value => chosen.push(value));
+    render({ card: { visibility: 'status' } });
+
+    const radios = Array.from(
+      host.querySelectorAll<HTMLInputElement>('app-visibility-selector input[type="radio"]'),
+    );
+    expect(radios.filter(radio => radio.checked).map(radio => radio.value)).toEqual(['status']);
+    expect(radios.map(radio => radio.name)).toEqual(Array(3).fill('test-card-uid-1-visibility'));
+
+    radios[2].click();
+
+    expect(chosen).toEqual(['score']);
+    expect(patches).toEqual([]);
+  });
+
+  it('puts the ID and scoring helps beside their fields, keeping each field name', () => {
+    render();
+
+    const triggers = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('.test-card-fields app-help-hint button'),
+    );
+    expect(triggers.map(trigger => trigger.getAttribute('aria-label'))).toEqual([
+      'Ayuda: ID',
+      'Ayuda: Modo de puntaje',
+    ]);
+    for (const trigger of triggers) {
+      expect(trigger.closest('label, h1, h2, h3, h4, h5, h6')).toBeNull();
+      expect(trigger.closest('app-help-hint')?.classList).toContain('field-help-slot');
+    }
+    const fieldOf = (trigger: HTMLButtonElement): Element | null | undefined =>
+      trigger.closest('.field-with-help')?.querySelector('generic-input, generic-select');
+    expect(fieldOf(triggers[0])?.querySelector('label')?.textContent?.trim()).toBe('ID');
+    expect(fieldOf(triggers[1])?.querySelector('label')?.textContent?.trim()).toBe(
+      'Modo de puntaje',
+    );
+    expect(inputByLabel('ID')).not.toBeNull();
+    const scoringLabel = Array.from(host.querySelectorAll('generic-select label')).map(label =>
+      label.textContent?.trim(),
+    );
+    expect(scoringLabel).toContain('Modo de puntaje');
+  });
+
+  it('places the visibility field at the end of the card, after the class and methods', () => {
+    render();
+
+    const body = host.querySelector('.test-card-body');
+    const tags = Array.from(body?.children ?? []).map(child => child.tagName.toLowerCase());
+    expect(tags.slice(-2)).toEqual(['app-class-methods-selector', 'app-visibility-selector']);
+    expect(tags.indexOf('app-visibility-selector')).toBeGreaterThan(
+      tags.findIndex(tag => tag === 'div'),
+    );
+  });
+
+  it('shows the Sandbox visibility error under the visibility selector', () => {
+    fixture.componentRef.setInput('serverErrors', [
+      serverError('visibility', 'UNKNOWN_VISIBILITY', { allowed: ['tests', 'status', 'score'] }),
+    ]);
+    render();
+
+    expect(
+      host.querySelector('app-visibility-selector generic-radio-group .tpi-err')?.textContent,
+    ).toContain('Visibilidad no válida. Opciones: tests, status, score.');
+    expect(host.querySelector('[data-testid="card-server-errors"]')).toBeNull();
+  });
+
+  it('shows the chosen visibility as text on a collapsed card unless it is per-test detail', () => {
+    render({ card: { collapsed: true, visibility: 'score' } });
+    expect(host.querySelector('[data-testid="visibility-summary"]')?.textContent?.trim()).toBe(
+      'Visibilidad: solo puntaje',
+    );
+
+    render({ card: { collapsed: true, visibility: 'status' } });
+    expect(host.querySelector('[data-testid="visibility-summary"]')?.textContent?.trim()).toBe(
+      'Visibilidad: solo estado',
+    );
+
+    render({ card: { collapsed: true, visibility: 'tests' } });
+    expect(host.querySelector('[data-testid="visibility-summary"]')).toBeNull();
+
+    render({ card: { collapsed: false, visibility: 'score' } });
+    expect(host.querySelector('[data-testid="visibility-summary"]')).toBeNull();
   });
 
   it('shows the card-level Sandbox errors with their path', () => {

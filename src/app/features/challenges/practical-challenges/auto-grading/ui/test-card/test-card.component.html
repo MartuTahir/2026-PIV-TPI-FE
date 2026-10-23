@@ -25,6 +25,9 @@
         <p class="test-card-meta">
           <span>{{ typeText() }}</span>
           <span>{{ pointsText() }}</span>
+          @if (card().collapsed && visibilitySummary()) {
+            <span data-testid="visibility-summary">{{ visibilitySummary() }}</span>
+          }
           @if (errorCount() > 0) {
             <generic-badge tone="danger">{{ errorCountText() }}</generic-badge>
           }
@@ -89,17 +92,20 @@
             (valueChange)="onNameChange($event)"
             (focusout)="markTouched('name')"
           />
-          <generic-input
-            [label]="'autoGrading.cards.fields.id' | t"
-            [hint]="'autoGrading.cards.fields.idHint' | t"
-            [value]="card().id"
-            [error]="idError()"
-            [required]="true"
-            [maxlength]="64"
-            autocomplete="off"
-            (valueChange)="onIdChange($event)"
-            (focusout)="markTouched('id')"
-          />
+          <div class="field-with-help">
+            <generic-input
+              [label]="'autoGrading.cards.fields.id' | t"
+              [hint]="'autoGrading.cards.fields.idHint' | t"
+              [value]="card().id"
+              [error]="idError()"
+              [required]="true"
+              [maxlength]="64"
+              autocomplete="off"
+              (valueChange)="onIdChange($event)"
+              (focusout)="markTouched('id')"
+            />
+            <app-help-hint class="field-help-slot" [topic]="help.id" />
+          </div>
           <generic-input
             type="number"
             inputmode="numeric"
@@ -112,15 +118,18 @@
             (valueChange)="onPointsChange($event)"
             (focusout)="markTouched('points')"
           />
-          <generic-select
-            [label]="'autoGrading.cards.fields.scoring' | t"
-            [options]="scoringOptions()"
-            [value]="card().scoring"
-            [error]="scoringError()"
-            [required]="true"
-            (valueChange)="onScoringChange($event)"
-            (focusout)="markTouched('scoring')"
-          />
+          <div class="field-with-help">
+            <generic-select
+              [label]="'autoGrading.cards.fields.scoring' | t"
+              [options]="scoringOptions()"
+              [value]="card().scoring"
+              [error]="scoringError()"
+              [required]="true"
+              (valueChange)="onScoringChange($event)"
+              (focusout)="markTouched('scoring')"
+            />
+            <app-help-hint class="field-help-slot" [topic]="help.scoring" />
+          </div>
         </div>
 
         <app-class-methods-selector
@@ -134,6 +143,13 @@
           [allTouched]="allTouched()"
           (classNameChange)="patch.emit({ className: $event })"
           (methodsChange)="patch.emit({ methods: $event })"
+        />
+
+        <app-visibility-selector
+          [cardUid]="card().uid"
+          [value]="card().visibility"
+          [error]="visibilityServerError()"
+          (valueChange)="visibilityChange.emit($event)"
         />
       </div>
     }

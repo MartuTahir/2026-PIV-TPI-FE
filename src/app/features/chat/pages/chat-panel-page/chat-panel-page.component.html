@@ -1,5 +1,5 @@
-<app-chat-panel [view]="appealsOpen() ? 'conversation' : state.view()" (back)="goBack()">
-  @if (!appealsOpen() && (hasCourses() || isAdmin())) {
+<app-chat-panel [view]="state.view()" (back)="goBack()">
+  @if (hasCourses() || isAdmin()) {
     <div chatPanelTools class="panel-tools-row">
       @if (!isAdmin() && hasCourses()) {
         <app-chat-panel-course-picker
@@ -29,25 +29,10 @@
           (valueChange)="selectRoleFilter($event)"
         />
       }
-
-      @if (canReviewAppeals()) {
-        <button
-          genericButton
-          type="button"
-          variant="ghost"
-          size="sm"
-          class="appeals-link"
-          (click)="openAppeals()"
-        >
-          {{ 'chat.panel.appeals.open' | t }}
-        </button>
-      }
     </div>
   }
 
-  @if (appealsOpen()) {
-    <app-professor-appeals-inbox [courseIdInput]="state.courseId()" [compact]="true" />
-  } @else if (state.view() === 'list') {
+  @if (state.view() === 'list') {
     @if (showsNoCourses() && !isAdmin()) {
       <generic-empty-state
         [title]="'chat.panel.empty.noCourses.title' | t"

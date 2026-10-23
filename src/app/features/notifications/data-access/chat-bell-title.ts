@@ -1,4 +1,5 @@
-const CHAT_TITLE = /^chat:(direct|group|appeals):([0-9a-f-]{36})$/i;
+const CHAT_TITLE = /^chat:(direct|group):([0-9a-f-]{36})$/i;
+const LEGACY_APPEALS_TITLE = /^chat:appeals:[0-9a-f-]{36}$/i;
 const UUID_TEXT = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 const LEGACY_CHAT_TITLE = /^Alumno:\s*(.+(?:te envió un mensaje|publicó en el canal grupal))$/i;
 
@@ -19,11 +20,9 @@ export function chatNotificationTitle(
   const match = CHAT_TITLE.exec(title.trim());
   const name = senderName && senderName.trim().length > 0 ? senderName.trim() : 'Alguien';
   const place = match?.[1].toLowerCase();
-  // A verdict arrives as a `chat:direct:` title; only its type says it is not a new message.
-  if (notificationType?.trim().toUpperCase() === 'APPEAL_RESOLUTION') {
-    return `${name} resolvió tu revisión`;
-  }
-  if (place === 'appeals') return `${name} pidió una revisión`;
+  // Alerts of the retired appeal flow are still stored: they render as a generic chat notice.
+  if (LEGACY_APPEALS_TITLE.test(title.trim())) return 'Novedad en el chat';
+  if (notificationType?.trim().toUpperCase() === 'APPEAL_RESOLUTION') return 'Novedad en el chat';
   if (place === 'group') return `${name} publicó en el canal grupal`;
   if (place === 'direct') return `${name} te envió un mensaje`;
   return normalizeChatTitle(title)
