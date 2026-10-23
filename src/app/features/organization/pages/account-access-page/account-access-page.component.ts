@@ -404,9 +404,9 @@ export class AccountAccessPageComponent {
         this.i18n.lang() === 'en' ? pack.descriptionEn?.trim() : pack.descriptionEs?.trim();
       if (localized) return localized;
       const spanishDescription = pack.descriptionEs?.trim();
-      return spanishDescription?.length ? spanishDescription : pack.description;
+      return spanishDescription?.length ? spanishDescription : (pack.description ?? '');
     }
-    return pack.description;
+    return pack.description ?? '';
   }
 
   protected packPermissionCount(pack: PermissionPack): number {

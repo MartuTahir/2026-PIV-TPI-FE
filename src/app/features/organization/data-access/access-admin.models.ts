@@ -19,7 +19,7 @@ export interface PermissionPack {
   readonly id: string;
   readonly key: string;
   readonly name: string;
-  readonly description: string;
+  readonly description: string | null;
   readonly kind: string;
   readonly holderKind: string;
   readonly organizationId: string | null;

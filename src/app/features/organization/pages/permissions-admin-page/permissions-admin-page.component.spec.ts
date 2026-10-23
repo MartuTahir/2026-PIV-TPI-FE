@@ -54,6 +54,7 @@ const factoryPack = {
   kind: 'SYSTEM',
   holderKind: 'ORGANIZATION',
   organizationId: null,
+  description: null,
   permissions: ['users.courses.read'],
   defaultForRole: true,
   customized: false,

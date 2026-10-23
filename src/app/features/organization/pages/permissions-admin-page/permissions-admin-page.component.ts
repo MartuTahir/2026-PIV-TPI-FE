@@ -310,7 +310,7 @@ export class PermissionsAdminPageComponent {
       this.i18n.lang() === 'en' ? pack.descriptionEn?.trim() : pack.descriptionEs?.trim();
     if (translated?.length) return translated;
     const spanishDescription = pack.descriptionEs?.trim();
-    return spanishDescription?.length ? spanishDescription : pack.description;
+    return spanishDescription?.length ? spanishDescription : (pack.description ?? '');
   }
 
   protected scopeLabel(): string {
@@ -444,7 +444,7 @@ export class PermissionsAdminPageComponent {
     this.editingPackId.set(pack.id);
     this.packKey.set(pack.key);
     this.packNameInput.set(pack.name);
-    this.packDescriptionInput.set(pack.description);
+    this.packDescriptionInput.set(pack.description ?? '');
     this.selectedPermissionCodes.set(
       pack.permissions.filter(code => this.scopedCodes().has(code)).sort(),
     );
