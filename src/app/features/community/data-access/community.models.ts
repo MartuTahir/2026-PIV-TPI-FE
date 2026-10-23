@@ -20,6 +20,11 @@ export interface CohortCommunity {
   status: CommunityStatus;
   createdAt: string;
   archivedAt: string | null;
+  /**
+   * `#RRGGBB` color the teacher chose for the cohort in Courses, for the outline of the cards.
+   * The back leaves it out when the cohort has none or Courses does not answer.
+   */
+  cohortColor?: string | null;
 }
 
 /**

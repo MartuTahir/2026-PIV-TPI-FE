@@ -5090,6 +5090,17 @@
     }
   },
   "chat": {
+    "emoji": {
+      "trigger": "Elegir un emoji",
+      "panel": "Selector de emojis",
+      "removed": "Solo se permiten los emojis del selector.",
+      "groups": {
+        "faces": "Caritas",
+        "sad": "Tristes y enojadas",
+        "gestures": "Gestos",
+        "hearts": "Corazones y símbolos"
+      }
+    },
     "channel": {
       "send": "Enviar",
       "saveAndResend": "Guardar y reenviar",
@@ -5589,6 +5600,8 @@
       },
       "versionHeading": "Versión {{ version }} · {{ status }}",
       "counts": "{{ pending }} pendientes · {{ approved }} aprobadas · {{ discarded }} descartadas",
+      "progressLabel": "Avance de la revisión",
+      "progressText": "{{ reviewed }} de {{ total }} preguntas revisadas",
       "importHint": "Se importan las {{ count }} preguntas aprobadas. Si una ya estaba importada, no se duplica.",
       "importButton": "Importar al banco",
       "confirm": {
@@ -5706,6 +5719,7 @@
       "materialEmpty": "Este curso no tiene material para generar preguntas",
       "materialHint": "Cuando el curso tenga documentos cargados, vas a poder elegirlos acá.",
       "submitError": "No se pudo enviar el pedido",
+      "progressLabel": "Avance del pedido",
       "followedHeading": "Estado del pedido",
       "followedError": "No pudimos consultar el estado del pedido",
       "checkAgain": "Volver a consultar",
@@ -18333,6 +18347,70 @@
     "readOnlyTitle": "Comunidad archivada",
     "readOnlyBody": "Esta comunidad se encuentra en modo solo lectura. No se permiten nuevas publicaciones ni respuestas.",
     "feedPlaceholder": "Las publicaciones de este foro estarán disponibles próximamente.",
+    "feed": {
+      "tabs": {
+        "popular": "Populares",
+        "recent": "Recientes",
+        "unanswered": "Sin respuesta",
+        "featured": "Destacadas",
+        "resolutions": "Resoluciones"
+      },
+      "status": {
+        "resolved": "Resuelta",
+        "answered": "Respondida",
+        "unanswered": "Sin respuesta"
+      },
+      "card": {
+        "featured": "Destacada",
+        "hidden": "Oculta",
+        "tags": "Etiquetas",
+        "filterByTag": "Filtrar por la etiqueta {{ tag }}",
+        "moreTags": "{{ count }} etiquetas más",
+        "votes": "votos",
+        "answers": "respuestas"
+      },
+      "search": {
+        "label": "Buscar en el foro",
+        "placeholder": "Buscar preguntas",
+        "clear": "Borrar la búsqueda"
+      },
+      "activeTag": "Etiqueta:",
+      "clearTag": "Quitar",
+      "clearTagLabel": "Quitar el filtro por la etiqueta {{ tag }}",
+      "view": {
+        "group": "Vista del foro",
+        "cards": "Tarjetas",
+        "list": "Lista"
+      },
+      "summary": "Mostrando {{ from }}–{{ to }} de {{ total }} preguntas",
+      "loading": "Cargando las preguntas…",
+      "noun": "preguntas",
+      "error": {
+        "title": "No pudimos cargar las preguntas.",
+        "description": "Revisá tu conexión y probá de nuevo.",
+        "retry": "Reintentar"
+      },
+      "filteredOut": {
+        "title": "No encontramos preguntas con esos filtros.",
+        "description": "Probá con otras palabras u otra etiqueta.",
+        "clear": "Limpiar filtros"
+      },
+      "empty": {
+        "title": "Todavía no hay preguntas acá.",
+        "description": "Cuando alguien pregunte en este foro, la pregunta va a aparecer en esta lista."
+      },
+      "lockedResolutions": {
+        "title": "Resoluciones bloqueadas",
+        "single": "Hay 1 resolución oculta para proteger la experiencia de resolución de los desafíos.",
+        "multiple": "Hay {{ count }} resoluciones ocultas para proteger la experiencia de resolución de los desafíos.",
+        "unlocksAt": "Fecha estimada de liberación: {{ date }}."
+      },
+      "emptyResolutions": {
+        "title": "Todavía no hay resoluciones acá.",
+        "description": "Las soluciones compartidas por estudiantes y docentes aparecerán acá una vez liberadas."
+      },
+      "publishResolution": "Publicar resolución"
+    },
     "emptyForums": {
       "title": "No hay foros disponibles",
       "description": "Todavía no se crearon foros oficiales en esta comunidad."
@@ -19288,5 +19366,11 @@
   },
   "practicalAttempt": {
     "routeTitle": "Desafío práctico"
+  },
+  "aiTutor": {
+    "chatPage": {
+      "title": "Chat con el Tutor IA",
+      "sampleData": "Datos de ejemplo. Reemplazar cuando exista el contrato real de la API."
+    }
   }
 }
