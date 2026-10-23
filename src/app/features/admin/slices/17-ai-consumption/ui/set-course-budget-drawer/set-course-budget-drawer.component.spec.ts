@@ -75,9 +75,17 @@ describe('SetCourseBudgetDrawerComponent', () => {
     );
   });
 
-  /** Accepts the confirmation dialog, as the admin's click on its confirm button does. */
+  const dialogButton = (label: string): HTMLButtonElement | undefined =>
+    Array.from(
+      host().querySelectorAll<HTMLButtonElement>(
+        'generic-confirm-modal [role="alertdialog"] button',
+      ),
+    ).find(button => (button.textContent ?? '').includes(label));
+
+  /** Accepts the confirmation dialog with a click on its confirm button. */
   function confirm(): void {
-    (component as unknown as { send(): void }).send();
+    dialogButton('Confirmar total')?.click();
+    fixture.detectChanges();
   }
 
   it('emits the payload with the amount as an exact string when both fields are valid', () => {
@@ -107,6 +115,52 @@ describe('SetCourseBudgetDrawerComponent', () => {
     expect(component.confirmOpen()).toBe(false);
     expect(submitted).toEqual([]);
     expect(component.amountError()).not.toBe('');
+  });
+
+  it('shows the course and the formatted total in the confirmation', () => {
+    // GIVEN / WHEN
+    setAmount('1234.5');
+    setReason('Ajuste');
+    save();
+
+    // THEN
+    const dialog = host().querySelector('generic-confirm-modal [role="alertdialog"]');
+    expect(dialog?.textContent).toContain('Curso sin nombre');
+    expect(dialog?.textContent).toContain('US$ 1.234,50');
+  });
+
+  it('keeps the form and sends nothing when the confirmation is cancelled', () => {
+    // GIVEN
+    setAmount('50');
+    setReason('Ajuste');
+    save();
+
+    // WHEN
+    dialogButton('Cancelar')?.click();
+    fixture.detectChanges();
+
+    // THEN
+    expect(host().querySelector('generic-confirm-modal [role="alertdialog"]')).toBeNull();
+    expect(submitted).toEqual([]);
+    expect(closedCount).toBe(0);
+    expect(component.amount()).toBe('50');
+    expect(component.reason()).toBe('Ajuste');
+  });
+
+  it('does not close the drawer when Esc dismisses the confirmation', () => {
+    // GIVEN
+    setAmount('50');
+    setReason('Ajuste');
+    save();
+
+    // WHEN
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+
+    // THEN: the dialog is gone, the drawer stays with what was typed
+    expect(host().querySelector('generic-confirm-modal [role="alertdialog"]')).toBeNull();
+    expect(closedCount).toBe(0);
+    expect(component.amount()).toBe('50');
   });
 
   it('accepts the ceiling itself', () => {

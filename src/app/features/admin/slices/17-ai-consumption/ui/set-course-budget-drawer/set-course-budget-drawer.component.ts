@@ -36,9 +36,6 @@ export const MAXIMUM_USD_KEY = 'admin.aiConsumption.users.budget.maximumUsd';
 /** Highest total an admin can set: eight integer digits and four decimals. */
 export const MAX_TOTAL_USD = '99999999.9999';
 
-/** Longest text the amount field accepts (`MAX_TOTAL_USD`). */
-export const AMOUNT_MAX_LENGTH = MAX_TOTAL_USD.length;
-
 /** Translation key of the "reason is mandatory" message. */
 export const REASON_REQUIRED_KEY = 'admin.aiConsumption.users.budget.reasonRequired';
 
@@ -66,7 +63,7 @@ export const MINIMUM_USD_KEY = 'admin.aiConsumption.users.budget.minimumUsd';
   template: `
     <generic-drawer
       [open]="open()"
-      [dismissable]="!sending()"
+      [dismissable]="!sending() && !confirmOpen()"
       side="right"
       size="sm"
       [title]="'admin.aiConsumption.users.budget.title' | t"
@@ -89,7 +86,6 @@ export const MINIMUM_USD_KEY = 'admin.aiConsumption.users.budget.minimumUsd';
           [error]="amountError()"
           [placeholder]="'admin.aiConsumption.users.budget.totalPlaceholder' | t"
           inputmode="decimal"
-          [maxlength]="amountMaxLength"
           (valueChange)="amount.set($event)"
         />
 
@@ -174,9 +170,6 @@ export class SetCourseBudgetDrawerComponent {
   /** Maximum length of the reason, bound to the textarea. */
   protected readonly reasonMaxLength = REASON_MAX_LENGTH;
 
-  /** Maximum length of the amount, bound to the input. */
-  protected readonly amountMaxLength = AMOUNT_MAX_LENGTH;
-
   readonly amount = signal('');
   /** Whether the "are you sure" dialog is open. */
   readonly confirmOpen = signal(false);
@@ -251,8 +244,8 @@ export class SetCourseBudgetDrawerComponent {
   });
 
   /**
-   * Opens the confirmation when the client-side validation passes; `send` emits the payload. A submission already in flight is
-   * ignored (the Enter key fires the form while the buttons are disabled), so one request at a
+   * Opens the confirmation when the client-side validation passes; `send` emits the payload. A
+   * submission already in flight is ignored (the Enter key fires the form while the buttons are disabled), so one request at a
    * time: without an Idempotency-Key a double submit would mint two budget versions. Marking the
    * form submitted shows the field errors even when nothing was typed.
    */
