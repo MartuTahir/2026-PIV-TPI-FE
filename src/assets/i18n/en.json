@@ -11765,6 +11765,26 @@
       "uploadAria": "Add students to the roster",
       "upload": "Add students",
       "exportAria": "Export participants to a CSV file",
+      "exportModal": {
+        "title": "Export participants",
+        "subtitle": "The {{ count }} participants you see with the current filters are exported.",
+        "columns": "Columns of the file",
+        "selectAll": "Select all",
+        "selectNone": "Clear all",
+        "hint": "The file has one row per participant with the chosen columns.",
+        "noneSelected": "Choose at least one column to export.",
+        "submit": "Export CSV",
+        "column": {
+          "fullName": "Full name",
+          "email": "Email",
+          "studentNumber": "Student ID",
+          "role": "Role",
+          "groups": "Groups",
+          "status": "Status",
+          "enrolled": "Enrollment date",
+          "lastConnection": "Last connection"
+        }
+      },
       "exporting": "Exporting...",
       "export": "Export CSV",
       "sortAria": "Open sorting options",
@@ -11831,7 +11851,7 @@
       "toasts": {
         "withdrawn": "Participant withdrawn successfully.",
         "roleUpdated": "Role updated successfully",
-        "exported": "Participants roster exported successfully.",
+        "exported": "Participants exported successfully.",
         "csvProcessed": "CSV roster processed successfully.",
         "added": "{{ email }} was added to the roster.",
         "duplicate": "{{ email }} was already in the roster.",
