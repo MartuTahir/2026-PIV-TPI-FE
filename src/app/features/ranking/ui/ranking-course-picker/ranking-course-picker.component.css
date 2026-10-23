@@ -122,7 +122,9 @@
 /*
  * The kit card draws its border and background on an inner box, so the host height does not reach
  * it and every card keeps its content height. Stretch the drawn box so the cards of a row end on
- * the same line. Swap for `<generic-card fill>` once the kit release that ships it is installed.
+ * the same line.
+ * TODO(ui-kit#179): swap for `<generic-card fill>` once the kit release that ships a71e2e6 is
+ * installed.
  */
 .course-card ::ng-deep .tpi-card {
   height: 100%;
