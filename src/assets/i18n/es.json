@@ -7220,7 +7220,6 @@
         "pageTitle": "Monitor de datos",
         "pageDescription": "Monitoreo en tiempo real de la frescura e ingesta de eventos de los diferentes temas y servicios.",
         "topics": "Temas",
-        "topicsDescription": "Fuentes y servicios productores de eventos monitoreados por el administrador.",
         "notUpdatedTitle": "Sin actualizar",
         "freshnessFailed": "No se pudo actualizar la frescura; se muestran los últimos datos recibidos.",
         "eventsFailed": "No se pudieron actualizar los eventos; se muestran los últimos recibidos.",
@@ -8723,6 +8722,28 @@
         "loadError": "No se pudo cargar esta opción.",
         "saveError": "No se pudo guardar. Intentá de nuevo.",
         "conflict": "Otra persona cambió esta opción al mismo tiempo. Mostramos el valor actual."
+      }
+    },
+    "ingestion": {
+      "help": {
+        "sources": {
+          "title": "Temas",
+          "step1": "Cada tarjeta, o fila en la vista de tabla, es un tema que le envía eventos al Backoffice; primero aparecen los que necesitan atención.",
+          "step2": "Procesados son los eventos aceptados; Duplicados, los reenvíos descartados; con error (Errores en la tabla), los que no se pudieron procesar.",
+          "step3": "La última hora cuenta los procesados de los últimos 60 minutos; el % de errores (Tasa de error en la tabla) es histórico y no cuenta los duplicados."
+        },
+        "health": {
+          "title": "Estados de los temas",
+          "step1": "El estado dice si un tema envía eventos a tiempo y sin fallas: Al día, Atrasado, Sin eventos o Con errores.",
+          "step2": "Atrasado es pasar más minutos que el umbral (PAR-23, 15 por defecto) sin recibir eventos; Sin eventos, que todavía no llegó ninguno válido.",
+          "step3": "Con errores es estar al día con más del 5 % de los eventos fallados; si además está atrasado, se muestra Atrasado."
+        },
+        "events": {
+          "title": "Eventos del tema",
+          "step1": "Son los últimos eventos que el Backoffice aceptó de este tema, hasta 50.",
+          "step2": "Fecha de Registro es la fecha y hora en que llegó cada evento al Backoffice; Evento dice qué pasó, con un nombre legible.",
+          "step3": "Los duplicados y los eventos con error no aparecen en la lista: solo suman en los contadores del tema, en la tarjeta o en la tabla."
+        }
       }
     }
   },
