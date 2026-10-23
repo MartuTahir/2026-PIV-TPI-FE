@@ -34,7 +34,8 @@ import {
   mapOffer,
 } from '../../../marketplace/data-access/catalog-manage.service';
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
-import { combinedRuleOf } from '../../domain/rule-tree';
+import { combinedRuleOf, needsRuleTree } from '../../domain/rule-tree';
+import { draftFromRule, requirementSummary } from '../../domain/requirement-picker';
 import { nodeRuleCandidates, prerequisitesOf, type RuleCandidate } from '../../domain/unlock-rules';
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
 import { VisitService } from '../../data-access/roadmap/visit.service';
@@ -1090,6 +1091,67 @@ export class CourseMapPageComponent {
 
   private allActivities(): Activity[] {
     return this.sections().flatMap(section => section.activities);
+  }
+
+  /** Where the requirements picker goes back to: this map, as it is now. */
+  requirementsLink(owner: 'node' | 'section', id: string): string {
+    const course = this.store.courseCohortId() ?? '';
+    const returnUrl = encodeURIComponent(this.router.url);
+    return `/roadmap/teacher/course/${course}/requirements?owner=${owner}&id=${id}&returnUrl=${returnUrl}`;
+  }
+
+  /**
+   * The rule of a node or a unit in words, for the side panel: the same text the requirements
+   * picker shows, so the teacher sees what was saved without opening it.
+   */
+  requirementsSummary(owner: 'node' | 'section', id: string): string {
+    const empty = this.i18n.t('requirementsPicker.summaryEmpty');
+    const rule = owner === 'section' ? this.unitRuleOf(id) : this.nodeRuleOf(id);
+    if (!rule) return empty;
+    const known = new Set(
+      owner === 'section'
+        ? this.sections().map(section => section.id)
+        : this.allActivities()
+            .filter(isEditableActivity)
+            .map(node => node.id),
+    );
+    const { draft } = draftFromRule(rule, known);
+    const text = requirementSummary(draft, elementId => this.elementNameOf(elementId), {
+      and: this.i18n.t('rulesWizard.group.and'),
+      or: this.i18n.t('rulesWizard.group.or'),
+      xp: minXp => this.i18n.t('requirementsPicker.xpValue', { xp: minXp }),
+    });
+    return text || empty;
+  }
+
+  private nodeRuleOf(nodeId: string): RuleGroup | undefined {
+    const node = this.allActivities().find(candidate => candidate.id === nodeId);
+    if (!node) return undefined;
+    const combined = combinedRuleOf(node);
+    if (combined) return combined;
+    const ids = prerequisitesOf(this.store.connections(), nodeId);
+    if (ids.length === 0) return undefined;
+    return { op: prerequisiteModeOf(node), operands: ids.map(id => ({ elementId: id })) };
+  }
+
+  private unitRuleOf(sectionId: string): RuleGroup | undefined {
+    const section = this.sections().find(candidate => candidate.id === sectionId);
+    if (!section) return undefined;
+    if (section.rule && needsRuleTree(section.rule)) return section.rule;
+    const ids = section.prerequisiteSectionIds ?? [];
+    if (ids.length === 0) return undefined;
+    return {
+      op: section.prerequisiteMode ?? 'AND',
+      operands: ids.map(id => ({ elementId: id })),
+    };
+  }
+
+  private elementNameOf(elementId: string): string {
+    return (
+      this.allActivities().find(node => node.id === elementId)?.name ??
+      this.sections().find(section => section.id === elementId)?.name ??
+      elementId
+    );
   }
 
   reset(): void {

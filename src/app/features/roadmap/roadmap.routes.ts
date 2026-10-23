@@ -35,6 +35,16 @@ export const ROADMAP_ROUTES: Routes = [
             m => m.TeacherHomePageComponent,
           ),
       },
+      // Simplified requirements picker: the prerequisites of a node or a unit, with AND / OR groups
+      // and a minimum XP per group. It sits before the course editor so its own path wins.
+      {
+        path: 'teacher/course/:id/requirements',
+        title: () => inject(I18nPort).t('requirementsPicker.sideTitle'),
+        loadComponent: () =>
+          import('./pages/requirements-picker-page/requirements-picker-page.component').then(
+            m => m.RequirementsPickerPageComponent,
+          ),
+      },
       // Map of the course roadmap. Its nodes are edited in the course content of Courses.
       {
         path: 'teacher/course/:id',
