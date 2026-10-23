@@ -784,6 +784,101 @@ describe('InMemoryRoadmapAdapter', () => {
     expect(unlinked.contentId).toBeUndefined();
   });
 
+  describe('drag and drop of the map', () => {
+    it('exchanges the place of two siblings and keeps the rest of the unit', async () => {
+      const section = seed.sections.find(candidate => candidate.activities.length >= 2);
+      if (!section) throw new Error('seed without a unit of two nodes');
+      const [first, second, third] = section.activities;
+      const before = section.activities.map(activity => activity.id);
+
+      await firstValueFrom(
+        adapter.swapActivityOrder(COURSE_SEED_ID, section.id, first.id, second.id),
+      );
+
+      const after = (await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID))).sections.find(
+        candidate => candidate.id === section.id,
+      );
+      const ids = after?.activities.map(activity => activity.id) ?? [];
+      expect(ids.slice(0, 2)).toEqual([second.id, first.id]);
+      if (third) expect(ids.slice(2)).toEqual(before.slice(2));
+      expect(after?.activities.map(activity => activity.sortOrder)).toEqual(
+        ids.map((_, index) => index + 1),
+      );
+    });
+
+    it('moves a node to the end of another unit and renumbers both', async () => {
+      const [origin, target] = seed.sections;
+      const moving = origin.activities[0];
+      if (!moving) throw new Error('seed without nodes');
+
+      await firstValueFrom(adapter.moveActivityToSection(COURSE_SEED_ID, moving.id, target.id));
+
+      const roadmap = await firstValueFrom(adapter.getRoadmap(COURSE_SEED_ID));
+      const from = roadmap.sections.find(section => section.id === origin.id);
+      const to = roadmap.sections.find(section => section.id === target.id);
+      expect(from?.activities.some(activity => activity.id === moving.id)).toBe(false);
+      expect(to?.activities.at(-1)?.id).toBe(moving.id);
+      expect(to?.activities.map(activity => activity.sortOrder)).toEqual(
+        to?.activities.map((_, index) => index + 1),
+      );
+    });
+
+    it('rejects a node moved to a unit of another roadmap', async () => {
+      const moving = seed.sections[0].activities[0];
+      if (!moving) throw new Error('seed without nodes');
+
+      const err = await failure(
+        firstValueFrom(adapter.moveActivityToSection(COURSE_SEED_ID, moving.id, 'missing-unit')),
+      );
+
+      expect(err.status).toBe(404);
+    });
+
+    it('edits the type, label and visibility of a typed relation', async () => {
+      const [source, target] = nodeIds;
+      const created = await firstValueFrom(
+        adapter.addRelation(COURSE_SEED_ID, {
+          sourceId: source,
+          targetId: target,
+          relationType: 'RECOMMENDS',
+        }),
+      );
+
+      const updated = await firstValueFrom(
+        adapter.updateRelation(COURSE_SEED_ID, created.id, {
+          relationType: 'RELATED_TO',
+          label: 'Se lee junto',
+          visible: false,
+        }),
+      );
+
+      expect(updated).toMatchObject({
+        relationType: 'RELATED_TO',
+        label: 'Se lee junto',
+        visible: false,
+      });
+    });
+
+    it('refuses to turn a relation into a requires: it belongs to the rules', async () => {
+      const [source, target] = nodeIds;
+      const created = await firstValueFrom(
+        adapter.addRelation(COURSE_SEED_ID, {
+          sourceId: source,
+          targetId: target,
+          relationType: 'RECOMMENDS',
+        }),
+      );
+
+      const err = await failure(
+        firstValueFrom(
+          adapter.updateRelation(COURSE_SEED_ID, created.id, { relationType: 'REQUIRES' }),
+        ),
+      );
+
+      expect(err.status).toBe(400);
+    });
+  });
+
   describe('typed relations (HU-65)', () => {
     const informativeTypes = ['RECOMMENDS', 'BELONGS_TO', 'PART_OF', 'RELATED_TO'] as const;
 

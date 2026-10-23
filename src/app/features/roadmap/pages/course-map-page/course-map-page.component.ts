@@ -8,7 +8,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { catchError, distinctUntilChanged, of, switchMap } from 'rxjs';
 
@@ -35,7 +35,8 @@ import {
   mapOffer,
 } from '../../../marketplace/data-access/catalog-manage.service';
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
-import { combinedRuleOf, needsRuleTree } from '../../domain/rule-tree';
+import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
+import { combinedRuleOf, flatRule, needsRuleTree } from '../../domain/rule-tree';
 import { draftFromRule, requirementSummary } from '../../domain/requirement-picker';
 import { nodeRuleCandidates, prerequisitesOf, type RuleCandidate } from '../../domain/unlock-rules';
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
@@ -56,20 +57,32 @@ import {
 import { RoadmapGraphViewService } from '../../data-access/roadmap-http/graph-view.service';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
 import {
-  CANVAS_TOP,
+  COLLAPSED_UNIT_RADIUS,
   edgeGeometry,
-  HEADER_HEIGHT,
-  layoutUnit,
-  MIN_SECTION_WIDTH,
+  layoutForceNodes,
+  layoutUnitCircles,
+  MIN_UNIT_RADIUS,
   NODE_RADIUS,
   NODE_SLOT_HEIGHT,
   NODE_SLOT_WIDTH,
-  PADDING_X,
-  SECTION_GAP,
-  unitBox,
+  nodeRuleSummary,
+  parallelLanes,
+  ruleSummaryLines,
+  seedOf,
+  unitRadiusOf,
+  visibleEdgeLabels,
   type NodePair,
   type Point,
+  type UnitSeed,
 } from './map-layout';
+import {
+  planNodeDrop,
+  swapRuleChoices,
+  type DropNode,
+  type DropPlan,
+  type DropUnit,
+  type NodeRuleState,
+} from './map-drag';
 import {
   EntityEditorDialogComponent,
   type EditorResult,
@@ -93,11 +106,14 @@ import {
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
+  GenericCallout,
   GenericConfirmModal,
   GenericEmptyState,
+  GenericInput,
   GenericModal,
   GenericPageLoading,
   GenericSelect,
+  GenericSwitch,
   GenericTitle,
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
@@ -125,7 +141,10 @@ export interface N {
   challengeUnavailable?: boolean;
   visited?: boolean;
   passed?: boolean;
+  /** Rule of the node in words: `A y (B o C) · 200 XP`. */
   ruleSummary?: string;
+  /** The same summary, broken into the lines that fit inside the circle. */
+  ruleLines?: string[];
   /** Whether the roadmap marks the node as mandatory; false draws the optional badge. */
   mandatory?: boolean;
   /** Only on units: false when Courses hides it from the student (the teacher still sees it). */
@@ -144,7 +163,12 @@ export interface E {
   y2: number;
   kind: 'tree' | 'prereq' | 'relation';
   relationType: CatalogRelationType;
-  label?: string;
+  /** Name of the type, always drawn on the line: `Requiere`, `Recomienda`, ... */
+  typeLabel: string;
+  /** Own name the teacher gave the edge; the panel edits it, the line never replaces the type. */
+  ownLabel?: string;
+  /** Whether the student sees the edge; the teacher always does. */
+  visible: boolean;
   lineStyle: 'solid' | 'dashed' | 'dotted';
   directed: boolean;
   variant: GraphVisualVariant;
@@ -156,25 +180,24 @@ export interface E {
   /** Point of the curve where the type label is drawn. */
   midX: number;
   midY: number;
-}
-
-export interface UnitFlow {
-  id: string;
-  sourceId: string;
-  targetId: string;
-  pathD: string;
-  label: string;
-  midX: number;
-  midY: number;
+  /** False when the label would cover another one or a node; it is then shown on focus. */
+  labelVisible: boolean;
 }
 
 export interface SectionGroupBounds {
   id: string;
   name: string;
+  /** Bounding box of the circle, which is what the minimap draws. */
   x: number;
   y: number;
   width: number;
   height: number;
+  /** Centre and radius of the translucent circle of the unit. */
+  cx: number;
+  cy: number;
+  radius: number;
+  /** Colour token of the unit; the fill is a translucent wash of it. */
+  color: string;
   collapsed: boolean;
   nodeCount: number;
   biome?: string;
@@ -228,8 +251,21 @@ interface Dlg {
   usesAi?: boolean;
 }
 
-/** Colour token of a unit: the circle and the minimap read it, never the only meaning. */
-const SECTION_COLOR = 'var(--accent-primary-fill)';
+/**
+ * Colour tokens of the units: each circle gets one, in order, so two neighbouring units never look
+ * the same. The colour is never the only meaning: the title of the unit is written on top of it.
+ */
+const UNIT_COLORS = [
+  'var(--accent-primary-fill)',
+  'var(--accent-secondary-fill)',
+  'var(--accent-success-fill)',
+  'var(--accent-gold-fill)',
+  'var(--tpi-primary)',
+];
+
+function unitColorOf(index: number): string {
+  return UNIT_COLORS[index % UNIT_COLORS.length];
+}
 
 const NODE_COLOR: Record<NodeType, string> = {
   theory: 'var(--accent-gold-fill)',
@@ -300,11 +336,14 @@ function linesFor(s: string, untitled: string): string[] {
     NodeCreationWizardComponent,
     GenericBadge,
     GenericButton,
+    GenericCallout,
     GenericConfirmModal,
     GenericEmptyState,
+    GenericInput,
     GenericModal,
     GenericPageLoading,
     GenericSelect,
+    GenericSwitch,
     OverlayFocusDirective,
     TPipe,
   ],
@@ -338,6 +377,7 @@ export class CourseMapPageComponent {
   private readonly graphViewService = inject(RoadmapGraphViewService);
   private readonly logger = inject(LoggerService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly roadmapRole = inject(RoadmapRoleService);
   /**
    * Cohort of the course, when the map is opened from it: its AI switch decides whether a node may
@@ -345,6 +385,11 @@ export class CourseMapPageComponent {
    */
   private readonly cohortFacade = inject(CohortContextFacade, { optional: true });
   readonly aiEnabled = computed(() => this.cohortFacade?.cohort()?.aiEnabled !== false);
+  private readonly courseRoadmaps = inject(CourseRoadmapsService);
+  /** Roadmaps of the course, to name the one that is open and offer the others. */
+  private readonly roadmapList = this.courseRoadmaps.listResource(
+    () => this.store.courseCohortId() ?? '',
+  );
   readonly sections = this.store.sections;
   readonly zoom = signal(1);
   readonly pan = signal({ x: 0, y: 0 });
@@ -363,6 +408,56 @@ export class CourseMapPageComponent {
   /** Catalog type the next connection gets; `requires` by default (HU-65). */
   readonly connectRelationType = signal<CatalogRelationType>(DEFAULT_RELATION_TYPE);
   readonly liveAnnouncement = signal('');
+  /** Edge the keyboard focused: its label shows even when the density hid it. */
+  readonly focusedEdgeId = signal<string | null>(null);
+
+  /** Roadmap picked in the header; empty hides the selector when the course has only one. */
+  readonly roadmapOptions = computed<GenericSelectOption[]>(() =>
+    (this.roadmapList.value() ?? []).map(roadmap => ({
+      value: roadmap.roadmapId,
+      label: roadmap.name,
+    })),
+  );
+  readonly showRoadmapPicker = computed(() => this.roadmapOptions().length > 1);
+  readonly activeRoadmapId = computed(
+    () => this.store.roadmapId() ?? this.selectedRoadmapIdFromRoute() ?? '',
+  );
+  readonly activeRoadmapName = computed(() => {
+    const options = this.roadmapOptions();
+    const active = options.find(option => option.value === this.activeRoadmapId());
+    return active?.label ?? this.store.roadmap()?.name ?? '';
+  });
+  /** Commission the map is drawn for; the teacher sees them all when the backend does not filter. */
+  readonly commissionLabel = computed(() => {
+    const id = this.store.selectedGroupId();
+    if (!id) return this.i18n.t('courseMap.allCommissions');
+    return this.store.availableGroups().find(group => group.id === id)?.name ?? id;
+  });
+
+  /** Roadmap of the address (`?roadmap=`), which the parent page opens. */
+  private readonly routeRoadmapId = toSignal(
+    this.route.queryParamMap.pipe(
+      distinctUntilChanged((a, b) => a.get('roadmap') === b.get('roadmap')),
+    ),
+    { initialValue: this.route.snapshot.queryParamMap },
+  );
+
+  private selectedRoadmapIdFromRoute(): string {
+    return this.routeRoadmapId()?.get('roadmap') ?? '';
+  }
+
+  /**
+   * Opens another roadmap of the same course: the address carries the choice and the parent page
+   * reopens the store with it, so a reload or a shared link lands on the same one.
+   */
+  onRoadmapChange(roadmapId: string): void {
+    if (!roadmapId || roadmapId === this.activeRoadmapId()) return;
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { roadmap: roadmapId },
+      queryParamsHandling: 'merge',
+    });
+  }
 
   readonly visitedIds = computed(() => {
     const id = this.store.courseCohortId();
@@ -379,8 +474,9 @@ export class CourseMapPageComponent {
   private dragging = false;
   private last = { x: 0, y: 0 };
 
-  sectionColor(): string {
-    return SECTION_COLOR;
+  unitColorFor(sectionId: string): string {
+    const index = this.sections().findIndex(section => section.id === sectionId);
+    return unitColorOf(Math.max(0, index));
   }
 
   /**
@@ -519,7 +615,7 @@ export class CourseMapPageComponent {
     );
   }
 
-  /** Pairs that order the layers of a unit: only `requires` blocks, so only it moves a node. */
+  /** Pairs that pull the nodes together: only `requires` is a spring, only it moves a node. */
   private prerequisitePairs(): NodePair[] {
     const view = this.graphView();
     if (view) {
@@ -533,10 +629,15 @@ export class CourseMapPageComponent {
     }));
   }
 
-  readonly nodes = computed<N[]>(() => {
+  /**
+   * The whole geometry of the map in one pass: the unit circles, the nodes inside each of them and
+   * the box every unit reports. The forces are seeded from the unit id, so a reload draws the same
+   * map, and a position the teacher saved always wins over the automatic layout.
+   */
+  private readonly mapModel = computed<{ nodes: N[]; units: SectionGroupBounds[] }>(() => {
     this.i18n.lang();
     const view = this.graphView();
-    if (!this.store.roadmap() && !view) return [];
+    if (!this.store.roadmap() && !view) return { nodes: [], units: [] };
 
     const units = this.unitDrafts();
     const drafts = this.nodeDrafts();
@@ -546,63 +647,123 @@ export class CourseMapPageComponent {
     const passed = new Set(this.passedIds());
     const activities = new Map(this.allActivities().map(activity => [activity.id, activity]));
 
-    const ns: N[] = [];
-    let activityIndex = 0;
-    let currentSectionX = 0;
-
-    for (const unit of units) {
-      const members = drafts
-        .filter(draft => draft.sectionId === unit.id)
+    const membersOf = (unitId: string): NodeDraft[] =>
+      drafts
+        .filter(draft => draft.sectionId === unitId)
         .map((draft, index) => ({ draft, order: draft.sortOrder ?? index + 1 }))
         .sort((a, b) => a.order - b.order)
         .map(entry => entry.draft);
 
-      if (hide.has(unit.id)) {
-        // A collapsed unit keeps only its header: its nodes and their edges go with it.
-        ns.push({
-          id: unit.id,
-          label: unit.name,
-          kind: 'section',
-          detail: unit.name,
-          color: SECTION_COLOR,
-          x: currentSectionX + MIN_SECTION_WIDTH / 2,
-          y: CANVAS_TOP,
-          r: 26,
-          width: MIN_SECTION_WIDTH,
-          height: 60,
-          hidden: !unit.visible,
-          nodeCount: members.length,
-        });
-        currentSectionX += MIN_SECTION_WIDTH + SECTION_GAP;
-        continue;
-      }
-
-      const ids = members.map(member => member.id);
-      // The teacher's own layout wins over the automatic one, node by node.
+    const savedOf = (members: readonly NodeDraft[]): Map<string, Point> => {
       const saved = new Map<string, Point>();
       for (const member of members) {
         if (member.x !== null && member.y !== null) {
           saved.set(member.id, { x: member.x, y: member.y });
         }
       }
-      // Layers by prerequisite depth, rows by barycenter: the map lays the unit out itself, and
-      // only a position the teacher saved replaces the cell of that node.
-      const auto = layoutUnit(ids, prerequisites, currentSectionX, saved);
-      const autoPoints = [...auto.values()];
-      const contentWidth = autoPoints.length
-        ? Math.max(...autoPoints.map(point => point.x)) -
-          Math.min(...autoPoints.map(point => point.x)) +
-          NODE_SLOT_WIDTH +
-          PADDING_X * 2
-        : MIN_SECTION_WIDTH;
-      const minWidth = Math.max(240, unit.name.length * 8 + 80);
+      return saved;
+    };
 
-      const placed = members.map((member): N => {
-        const cell = auto.get(member.id) ?? { x: currentSectionX + PADDING_X, y: CANVAS_TOP };
+    // Size of every circle first: how many nodes it holds and how far its own force layout spread
+    // them. The units are then settled around the centre by repulsion, never in a grid.
+    const seeds: UnitSeed[] = units.map(unit => {
+      if (hide.has(unit.id)) return { id: unit.id, radius: COLLAPSED_UNIT_RADIUS };
+      const members = membersOf(unit.id);
+      const saved = savedOf(members);
+      const moving = members.filter(member => !saved.has(member.id)).map(member => member.id);
+      const local = layoutForceNodes(moving, prerequisites, { seed: seedOf(unit.id) });
+      const spread = Math.max(0, ...[...local.values()].map(point => Math.hypot(point.x, point.y)));
+      return { id: unit.id, radius: unitRadiusOf(members.length, spread) };
+    });
+    const centers = layoutUnitCircles(seeds, { seed: 13 });
+
+    const ns: N[] = [];
+    const boxes: SectionGroupBounds[] = [];
+    let activityIndex = 0;
+
+    units.forEach((unit, unitIndex) => {
+      const center = centers.get(unit.id) ?? { x: 0, y: 0 };
+      const members = membersOf(unit.id);
+      const color = unitColorOf(unitIndex);
+
+      if (hide.has(unit.id)) {
+        // A collapsed unit keeps its circle, with the count of the nodes it guards.
+        const radius = COLLAPSED_UNIT_RADIUS;
+        ns.push({
+          id: unit.id,
+          label: unit.name,
+          kind: 'section',
+          detail: unit.name,
+          color,
+          x: center.x,
+          y: center.y,
+          r: radius,
+          width: radius * 2,
+          height: radius * 2,
+          hidden: !unit.visible,
+          nodeCount: members.length,
+        });
+        boxes.push({
+          id: unit.id,
+          name: unit.name,
+          x: center.x - radius,
+          y: center.y - radius,
+          width: radius * 2,
+          height: radius * 2,
+          cx: center.x,
+          cy: center.y,
+          radius,
+          color,
+          collapsed: true,
+          nodeCount: members.length,
+          biome: this.store.sectionById(unit.id)?.biome,
+          hidden: !unit.visible,
+        });
+        return;
+      }
+
+      const saved = savedOf(members);
+      const placed = layoutForceNodes(
+        members.map(member => member.id),
+        prerequisites,
+        { seed: seedOf(unit.id), center, saved },
+      );
+      const points = members.map(member => placed.get(member.id) ?? center);
+      const cx = points.length
+        ? points.reduce((sum, point) => sum + point.x, 0) / points.length
+        : center.x;
+      const cy = points.length
+        ? points.reduce((sum, point) => sum + point.y, 0) / points.length
+        : center.y;
+      const spread = points.reduce(
+        (max, point) => Math.max(max, Math.hypot(point.x - cx, point.y - cy)),
+        0,
+      );
+      // The circle wraps the slots of its nodes: a node moved far away widens the unit, never clips it.
+      const radius = Math.max(unitRadiusOf(members.length, spread + 12), MIN_UNIT_RADIUS);
+
+      ns.push({
+        id: unit.id,
+        label: unit.name,
+        kind: 'section',
+        detail: unit.name,
+        color,
+        x: cx,
+        y: cy,
+        r: radius,
+        width: radius * 2,
+        height: radius * 2,
+        hidden: !unit.visible,
+        nodeCount: members.length,
+      });
+
+      members.forEach((member, index) => {
         activityIndex++;
         const activity = activities.get(member.id);
         const type = member.type ?? activity?.type;
-        return {
+        const summary = activity ? this.ruleSummaryOf(activity) : undefined;
+        const cell = points[index] ?? center;
+        ns.push({
           id: member.id,
           label: member.label,
           kind: 'node',
@@ -622,32 +783,34 @@ export class CourseMapPageComponent {
           visited: done.has(member.id),
           passed: passed.has(member.id),
           mandatory: member.mandatory ?? activity?.isMandatory,
-          ruleSummary: this.ruleSummaryOf(activity),
+          ruleSummary: summary,
+          ruleLines: ruleSummaryLines(summary, 16),
           orderNumber: activityIndex,
-        };
+        });
       });
 
-      const box = unitBox(placed, currentSectionX, Math.max(minWidth, contentWidth));
-      ns.push({
+      boxes.push({
         id: unit.id,
-        label: unit.name,
-        kind: 'section',
-        detail: unit.name,
-        color: SECTION_COLOR,
-        x: box.left + box.width / 2,
-        y: box.top,
-        r: 26,
-        width: box.width,
-        height: box.height,
-        hidden: !unit.visible,
+        name: unit.name,
+        x: cx - radius,
+        y: cy - radius,
+        width: radius * 2,
+        height: radius * 2,
+        cx,
+        cy,
+        radius,
+        color,
+        collapsed: false,
         nodeCount: members.length,
+        biome: this.store.sectionById(unit.id)?.biome,
+        hidden: !unit.visible,
       });
-      ns.push(...placed);
-      currentSectionX = box.left + box.width + SECTION_GAP;
-    }
+    });
 
-    return ns;
+    return { nodes: ns, units: boxes };
   });
+
+  readonly nodes = computed<N[]>(() => this.mapModel().nodes);
 
   /** Detail line of a node card: what the roadmap knows of it, else its translated type. */
   private detailOfNode(draft: NodeDraft, activity: Activity | undefined): string {
@@ -662,79 +825,22 @@ export class CourseMapPageComponent {
     return '';
   }
 
-  /** Rule pill of a node, when the roadmap carries a rule for it (the graph view does not). */
-  private ruleSummaryOf(activity: Activity | undefined): string | undefined {
-    if (!activity || !combinedRuleOf(activity)) return undefined;
-    return `${prerequisiteModeOf(activity)} (${prerequisitesOf(this.store.connections(), activity.id).length})`;
-  }
-
-  readonly groupBounds = computed<SectionGroupBounds[]>(() => {
-    const ns = this.nodes();
-    const hide = new Set(this.collapsed());
-    return ns
-      .filter(node => node.kind === 'section')
-      .map(section => ({
-        id: section.id,
-        name: section.label,
-        x: section.x - (section.width ?? MIN_SECTION_WIDTH) / 2,
-        y: section.y,
-        width: section.width ?? MIN_SECTION_WIDTH,
-        height: section.height ?? 150,
-        collapsed: hide.has(section.id),
-        nodeCount:
-          section.nodeCount ??
-          ns.filter(node => node.kind === 'node' && node.sectionId === section.id).length,
-        biome: this.store.sectionById(section.id)?.biome,
-        hidden: section.hidden ?? false,
-      }));
-  });
-
   /**
-   * Path of the band that titles a unit: rounded on top like the box and straight on the bottom, so
-   * the header never draws a second border across the surface of the unit.
+   * Rule of a node in words: `A y (B o C) · 200 XP`. It is drawn inside the circle and repeated in
+   * full in the panel, so the teacher never has to open another screen to know why a node is locked.
    */
-  groupHeaderPath(g: SectionGroupBounds): string {
-    const radius = 16;
-    const height = Math.min(HEADER_HEIGHT, g.height);
-    const right = g.x + g.width;
-    const bottom = g.y + height;
-    return [
-      `M ${g.x} ${bottom}`,
-      `L ${g.x} ${g.y + radius}`,
-      `Q ${g.x} ${g.y} ${g.x + radius} ${g.y}`,
-      `L ${right - radius} ${g.y}`,
-      `Q ${right} ${g.y} ${right} ${g.y + radius}`,
-      `L ${right} ${bottom}`,
-      'Z',
-    ].join(' ');
+  private ruleSummaryOf(activity: Activity): string | undefined {
+    const prerequisites = prerequisitesOf(this.store.connections(), activity.id);
+    const rule =
+      combinedRuleOf(activity) ??
+      (prerequisites.length ? flatRule(prerequisiteModeOf(activity), prerequisites) : undefined);
+    return nodeRuleSummary(rule, id => this.nodeNameOf(id) || id, {
+      AND: this.i18n.t('rulesWizard.group.and'),
+      OR: this.i18n.t('rulesWizard.group.or'),
+    });
   }
 
-  readonly unitFlows = computed<UnitFlow[]>(() => {
-    const gs = this.groupBounds();
-    if (gs.length < 2) return [];
-    const flows: UnitFlow[] = [];
-    for (let i = 0; i < gs.length - 1; i++) {
-      const g1 = gs[i];
-      const g2 = gs[i + 1];
-      const startX = g1.x + g1.width;
-      const startY = g1.y + 22;
-      const endX = g2.x;
-      const endY = g2.y + 22;
-      const midX = (startX + endX) / 2;
-      const midY = (startY + endY) / 2;
-      const pathD = `M ${startX} ${startY} L ${endX} ${endY}`;
-      flows.push({
-        id: `unit-flow-${g1.id}-${g2.id}`,
-        sourceId: g1.id,
-        targetId: g2.id,
-        pathD,
-        label: this.i18n.t('courseMap.unitFlowLabel', { from: i + 1, to: i + 2 }),
-        midX,
-        midY,
-      });
-    }
-    return flows;
-  });
+  readonly groupBounds = computed<SectionGroupBounds[]>(() => this.mapModel().units);
 
   readonly edges = computed<E[]>(() => {
     this.i18n.lang();
@@ -750,7 +856,9 @@ export class CourseMapPageComponent {
       target: string;
       kind: E['kind'];
       relationType: CatalogRelationType;
-      label: string;
+      typeLabel: string;
+      ownLabel?: string;
+      visible?: boolean;
       lineStyle: E['lineStyle'];
       directed: boolean;
       variant: E['variant'];
@@ -758,17 +866,23 @@ export class CourseMapPageComponent {
     }): void => {
       const p = byId.get(edge.source);
       const q = byId.get(edge.target);
-      // A collapsed unit draws only its header, so a link to one of its nodes has nowhere to end:
+      // A collapsed unit draws only its circle, so a link to one of its nodes has nowhere to end:
       // the edge goes with the nodes the unit hid.
       if (!p || !q) return;
       if (es.some(existing => existing.id === edge.id)) return;
+      // The node being dragged leaves its slot for the pointer, so its edges stretch with it.
+      const dragged = this.draggingNodeId();
+      const point = this.dragPoint();
+      const from = dragged === p.id && point ? point : p;
+      const to = dragged === q.id && point ? point : q;
 
-      const geometry = edgeGeometry(p, q, p.r, q.r);
       es.push({
         ...edge,
-        ...geometry,
+        visible: edge.visible ?? true,
+        ...edgeGeometry(from, to, p.r, q.r),
         // The type label sits on the line, so its pill has to fit the longest translated type.
-        labelWidth: Math.max(52, edge.label.length * 7 + 18),
+        labelWidth: Math.max(52, edge.typeLabel.length * 7 + 18),
+        labelVisible: true,
       });
     };
 
@@ -781,7 +895,7 @@ export class CourseMapPageComponent {
         target: node.id,
         kind: 'tree',
         relationType: 'PART_OF',
-        label: this.i18n.t('courseMap.edgeTypes.PART_OF'),
+        typeLabel: this.i18n.t('courseMap.edgeTypes.PART_OF'),
         lineStyle: 'dotted',
         directed: true,
         variant: 'default',
@@ -793,7 +907,7 @@ export class CourseMapPageComponent {
         const source = byId.get(edge.source);
         const target = byId.get(edge.target);
         if (!source || !target) continue;
-        // Unit-level relations already show as the unit flows, and containment as the columns.
+        // Unit-level relations already show as nothing on this map, and containment is the circle.
         if (source.kind === 'section' || target.kind === 'section') continue;
         const relationType = edge.relationType ?? 'RELATED_TO';
         const requires = relationType === 'REQUIRES';
@@ -808,52 +922,263 @@ export class CourseMapPageComponent {
           target: edge.target,
           kind: requires ? 'prereq' : 'relation',
           relationType,
-          label: edge.label ?? this.i18n.t(`courseMap.edgeTypes.${relationType}`),
+          typeLabel: this.i18n.t(`courseMap.edgeTypes.${relationType}`),
+          ownLabel: edge.ownLabel,
+          // Own visibility of the relation: a type hidden for the student is a different flag,
+          // and the panel must not turn the edge on when it is the type that hides it.
+          visible: edge.visible !== false,
           lineStyle: edge.lineStyle ?? 'solid',
           directed: edge.directed ?? true,
           variant: edge.variant === 'muted' ? 'muted' : 'default',
           removable: touchesBoundary ? false : requires ? connectionId !== undefined : true,
         });
       }
-      return es;
+    } else {
+      // Fallback: without the graph view the map still draws the prerequisites and the saved typed
+      // relations of the open roadmap, so the mock shows what was just created (HU-65).
+      for (const connection of this.store.connections()) {
+        const origin = drawn.find(node => node.id === connection.nodeOriginId);
+        const target = drawn.find(node => node.id === connection.nodeDestinationId);
+        link({
+          id: connection.id,
+          source: connection.nodeOriginId,
+          target: connection.nodeDestinationId,
+          kind: 'prereq',
+          relationType: 'REQUIRES',
+          typeLabel: this.i18n.t('courseMap.edgeTypes.REQUIRES'),
+          lineStyle: 'solid',
+          directed: true,
+          variant: 'default',
+          removable: !origin?.boundary && !target?.boundary,
+        });
+      }
+      for (const relation of this.store.roadmap()?.relations ?? []) {
+        // Unit-to-unit relations are not drawn on the node map, like the graph view path.
+        if (relation.element === 'section') continue;
+        link({
+          id: relation.id,
+          source: relation.sourceId,
+          target: relation.targetId,
+          kind: 'relation',
+          relationType: relation.relationType,
+          typeLabel: this.i18n.t(CATALOG_RELATION_LABEL_KEY[relation.relationType]),
+          ownLabel: relation.label ?? undefined,
+          visible: relation.visible,
+          lineStyle: RELATION_LINE_STYLE[relation.relationType],
+          directed: relation.relationType !== 'RELATED_TO',
+          variant: relation.visible ? 'default' : 'muted',
+          removable: true,
+        });
+      }
     }
 
-    // Fallback: without the graph view the map still draws the prerequisites and the saved typed
-    // relations of the open roadmap, so the mock shows what was just created (HU-65).
-    for (const connection of this.store.connections()) {
-      const origin = drawn.find(node => node.id === connection.nodeOriginId);
-      const target = drawn.find(node => node.id === connection.nodeDestinationId);
-      link({
-        id: connection.id,
-        source: connection.nodeOriginId,
-        target: connection.nodeDestinationId,
-        kind: 'prereq',
-        relationType: 'REQUIRES',
-        label: this.i18n.t('courseMap.edgeTypes.REQUIRES'),
-        lineStyle: 'solid',
-        directed: true,
-        variant: 'default',
-        removable: !origin?.boundary && !target?.boundary,
-      });
-    }
-    for (const relation of this.store.roadmap()?.relations ?? []) {
-      // Unit-to-unit relations already show as the unit flows, like the graph view path.
-      if (relation.element === 'section') continue;
-      link({
-        id: relation.id,
-        source: relation.sourceId,
-        target: relation.targetId,
-        kind: 'relation',
-        relationType: relation.relationType,
-        label: relation.label ?? this.i18n.t(CATALOG_RELATION_LABEL_KEY[relation.relationType]),
-        lineStyle: RELATION_LINE_STYLE[relation.relationType],
-        directed: relation.relationType !== 'RELATED_TO',
-        variant: relation.visible ? 'default' : 'muted',
-        removable: true,
-      });
-    }
-    return es;
+    // Parallel edges of the same pair are separated, so two arrows never draw on top of each other.
+    const lanes = parallelLanes(es.filter(edge => edge.kind !== 'tree'));
+    const bowed = es.map(edge => {
+      if (edge.kind === 'tree') return edge;
+      const from = byId.get(edge.source);
+      const to = byId.get(edge.target);
+      if (!from || !to) return edge;
+      const dragged = this.draggingNodeId();
+      const point = this.dragPoint();
+      const start = dragged === from.id && point ? point : from;
+      const end = dragged === to.id && point ? point : to;
+      return {
+        ...edge,
+        ...edgeGeometry(start, end, from.r, to.r, lanes.get(edge.id) ?? 0),
+        labelWidth: Math.max(52, edge.typeLabel.length * 7 + 18),
+      };
+    });
+
+    // Labels never cover each other; a crowded one is shown when its edge is focused or selected.
+    // The pill has its own background, so a label crossing a node still reads.
+    const visible = visibleEdgeLabels(
+      bowed
+        .filter(edge => edge.kind !== 'tree')
+        .map(edge => ({ id: edge.id, x: edge.midX, y: edge.midY - 14, width: edge.labelWidth })),
+      [],
+    );
+    return bowed.map(edge => ({ ...edge, labelVisible: visible.has(edge.id) }));
   });
+
+  /** Whether a node of the map is the one the pointer is dragging. */
+  readonly draggingNodeId = signal<string | null>(null);
+  /** Where the dragged node is drawn right now, in canvas coordinates (eased behind the pointer). */
+  readonly dragPoint = signal<Point | null>(null);
+  /** Where the pointer really is: the drop is decided here, not on the eased drawing. */
+  private readonly dragAim = signal<Point | null>(null);
+  /** Node that is bouncing back after a drop outside every unit. */
+  readonly bounceNodeId = signal<string | null>(null);
+
+  /** What dropping the node right now would do; drives the highlight of the drop target. */
+  private readonly dragPlan = computed<DropPlan | null>(() => {
+    const id = this.draggingNodeId();
+    const point = this.dragAim();
+    if (!id || !point) return null;
+    const all = this.nodes();
+    const node = all.find(candidate => candidate.id === id && candidate.kind === 'node');
+    if (!node?.sectionId) return null;
+    const siblings = all
+      .filter(candidate => candidate.kind === 'node')
+      .map((candidate): DropNode => ({
+        id: candidate.id,
+        sectionId: candidate.sectionId ?? '',
+        x: candidate.x,
+        y: candidate.y,
+      }));
+    const units = this.groupBounds().map((unit): DropUnit => ({
+      id: unit.id,
+      cx: unit.cx,
+      cy: unit.cy,
+      radius: unit.radius,
+    }));
+    return planNodeDrop(
+      { id: node.id, sectionId: node.sectionId, x: node.x, y: node.y },
+      point,
+      siblings,
+      units,
+    );
+  });
+
+  readonly dropUnitId = computed(() => {
+    const plan = this.dragPlan();
+    if (!plan) return null;
+    if (plan.kind === 'move') return plan.targetSectionId;
+    if (plan.kind === 'swap') return plan.sectionId;
+    return null;
+  });
+  readonly dropSiblingId = computed(() => {
+    const plan = this.dragPlan();
+    return plan?.kind === 'swap' ? plan.targetNodeId : null;
+  });
+
+  /** Coordinates of a node as drawn: the dragged one follows the pointer. */
+  nodeX(node: N): number {
+    const point = this.dragPoint();
+    return this.draggingNodeId() === node.id && point ? point.x : node.x;
+  }
+
+  nodeY(node: N): number {
+    const point = this.dragPoint();
+    return this.draggingNodeId() === node.id && point ? point.y : node.y;
+  }
+
+  /**
+   * Starts dragging a node. Dragging the canvas pans it; dragging a node moves the node, never the
+   * map, so the two gestures do not fight over the same pointer.
+   */
+  startNodeDrag(node: N, event: PointerEvent): void {
+    if (this.connectSourceId() || node.kind !== 'node' || node.boundary) return;
+    if (event.button !== 0) return;
+    event.stopPropagation();
+    this.draggingNodeId.set(node.id);
+    this.dragPoint.set({ x: node.x, y: node.y });
+    this.dragAim.set({ x: node.x, y: node.y });
+    this.liveAnnouncement.set(this.i18n.t('courseMap.draggingNode', { name: node.label }));
+  }
+
+  /** Whether the drop under a unit would move the dragged node there. */
+  isDropUnit(unitId: string): boolean {
+    return this.dropUnitId() === unitId;
+  }
+
+  /** Whether the drop under a node would swap the dragged node with it. */
+  isDropSibling(node: N): boolean {
+    return this.dropSiblingId() === node.id;
+  }
+
+  /** Whether an edge fades out because something else is selected. */
+  isEdgeDimmed(edge: E): boolean {
+    const selected = this.selected();
+    const nodeId = selected?.kind === 'node' ? selected.id : '';
+    if (nodeId) {
+      const touches = edge.source === nodeId || edge.target === nodeId;
+      // Selecting a node lights its `requires` paths and fades everything else.
+      return !(edge.kind === 'prereq' && touches);
+    }
+    const edgeId = this.selectedEdgeId();
+    return !!edgeId && edgeId !== edge.id;
+  }
+
+  /** Whether an edge is the one to read: the selected edge, or a `requires` of the selected node. */
+  isEdgeHighlighted(edge: E): boolean {
+    const edgeId = this.selectedEdgeId();
+    if (edgeId) return edgeId === edge.id;
+    const selected = this.selected();
+    const nodeId = selected?.kind === 'node' ? selected.id : '';
+    return !!nodeId && edge.kind === 'prereq' && (edge.source === nodeId || edge.target === nodeId);
+  }
+
+  /**
+   * Ends the drag: a sibling swaps places and rules, another unit receives the node, and a drop
+   * outside every unit is refused with a notice and a short bounce. Nothing is saved on a refused
+   * drop, so the node is already back where it was.
+   */
+  private finishNodeDrag(): void {
+    const id = this.draggingNodeId();
+    const plan = this.dragPlan();
+    this.draggingNodeId.set(null);
+    this.dragPoint.set(null);
+    this.dragAim.set(null);
+    if (!id || !plan) return;
+
+    if (plan.kind === 'reject') {
+      this.bounceNodeId.set(id);
+      window.setTimeout(() => this.bounceNodeId.set(null), 450);
+      this.liveAnnouncement.set(this.i18n.t('courseMap.dropInsideUnit'));
+      return;
+    }
+    if (plan.kind === 'none') return;
+
+    const node = this.nodes().find(candidate => candidate.id === id && candidate.kind === 'node');
+    if (!node) return;
+    if (plan.kind === 'swap') this.swapWithSibling(node, plan.targetNodeId);
+    else this.moveNodeToUnit(node, plan.targetSectionId);
+  }
+
+  /** Drops a node on a sibling: they exchange their place and their unlock rules. */
+  private swapWithSibling(node: N, targetNodeId: string): void {
+    const sectionId = node.sectionId;
+    if (!sectionId) return;
+    const activities = this.store.sectionById(sectionId)?.activities ?? [];
+    const first = activities.find(activity => activity.id === node.id);
+    const second = activities.find(activity => activity.id === targetNodeId);
+    if (!first || !second) return;
+    const choices = swapRuleChoices(this.ruleStateOf(first), this.ruleStateOf(second));
+    this.store.swapSiblings(
+      sectionId,
+      first.id,
+      second.id,
+      choices.first,
+      choices.second,
+      () => this.liveAnnouncement.set(this.i18n.t('courseMap.swapSaved')),
+      () => this.liveAnnouncement.set(this.i18n.t('courseMap.swapFailed')),
+    );
+  }
+
+  /** Drops a node inside another unit: it moves there, with its rules untouched. */
+  private moveNodeToUnit(node: N, targetSectionId: string): void {
+    if (!node.sectionId || node.sectionId === targetSectionId || node.boundary) return;
+    this.store.moveActivityToSection(
+      node.id,
+      targetSectionId,
+      () => {
+        this.selId.set(node.id);
+        this.liveAnnouncement.set(this.i18n.t('courseMap.moveSaved'));
+      },
+      () => this.liveAnnouncement.set(this.i18n.t('courseMap.moveFailed')),
+    );
+  }
+
+  /** Rules of a node as the swap reads them: the tree when it has one, else mode plus edges. */
+  private ruleStateOf(activity: Activity): NodeRuleState {
+    return {
+      id: activity.id,
+      rule: combinedRuleOf(activity),
+      mode: prerequisiteModeOf(activity),
+      prerequisiteIds: prerequisitesOf(this.store.connections(), activity.id),
+    };
+  }
 
   /** Id of the roadmap connection behind a `requires` edge, so the map can remove it. */
   private connectionIdOf(source: string, target: string): string | undefined {
@@ -876,6 +1201,114 @@ export class CourseMapPageComponent {
     if (!id) return null;
     return this.edges().find(e => e.id === id) ?? null;
   });
+
+  /** Draft of the relation panel: what the teacher is about to save. */
+  readonly edgeTypeDraft = signal<CatalogRelationType>('RELATED_TO');
+  readonly edgeLabelDraft = signal('');
+  readonly edgeVisibleDraft = signal(true);
+  readonly edgeSaving = signal(false);
+
+  /** A `requires` is a rule, so the panel never edits it as a relation. */
+  readonly edgeIsRequires = computed(() => this.selectedEdge()?.kind === 'prereq');
+  /** Types an existing informative relation can take: `requires` only comes from the rules. */
+  readonly editableRelationTypes = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return CREATEABLE_RELATION_TYPES.filter(type => type !== 'REQUIRES').map(type => ({
+      value: type,
+      label: this.i18n.t(CATALOG_RELATION_LABEL_KEY[type]),
+    }));
+  });
+  readonly edgeDirty = computed(() => {
+    const edge = this.selectedEdge();
+    if (edge?.kind !== 'relation') return false;
+    return (
+      this.edgeTypeDraft() !== edge.relationType ||
+      this.edgeLabelDraft().trim() !== (edge.ownLabel ?? '').trim() ||
+      this.edgeVisibleDraft() !== edge.visible
+    );
+  });
+
+  /** Type picked for the selected relation; a value outside the editable catalog is ignored. */
+  onEdgeTypeChange(value: string): void {
+    if (!isCatalogRelationType(value) || value === 'REQUIRES') return;
+    this.edgeTypeDraft.set(value);
+  }
+
+  /** Saves the type, the own label and the visibility of the selected informative relation. */
+  saveEdgeChanges(): void {
+    const edge = this.selectedEdge();
+    if (edge?.kind !== 'relation' || this.edgeSaving()) return;
+    this.edgeSaving.set(true);
+    const label = this.edgeLabelDraft().trim();
+    this.store.updateRelation(
+      edge.id,
+      {
+        relationType: this.edgeTypeDraft(),
+        label: label === '' ? null : label,
+        visible: this.edgeVisibleDraft(),
+      },
+      () => {
+        this.edgeSaving.set(false);
+        this.graphTick.update(tick => tick + 1);
+        this.liveAnnouncement.set(this.i18n.t('roadmapStore.relationUpdated'));
+      },
+      () => this.edgeSaving.set(false),
+    );
+  }
+
+  /** Opens the rules of the node a `requires` edge points at: that is where it is edited. */
+  editRequiresRule(): void {
+    const edge = this.selectedEdge();
+    if (!edge) return;
+    this.openRules(edge.target);
+    this.liveAnnouncement.set(
+      `${this.i18n.t('courseMap.prerequisites')}: ${this.nodeNameOf(edge.target)}`,
+    );
+  }
+
+  /** Units offered as a drop target for the selected node, the accessible half of the drag. */
+  readonly unitOptions = computed<GenericSelectOption[]>(() =>
+    this.sections().map(section => ({ value: section.id, label: section.name })),
+  );
+  readonly selectedUnitId = computed(() => this.selected()?.sectionId ?? '');
+
+  /** Moves the selected node to the unit picked in the panel: the keyboard path of the drag. */
+  onMoveUnitChange(sectionId: string): void {
+    const node = this.selected();
+    if (node?.kind !== 'node' || !node.sectionId || !sectionId) return;
+    if (node.boundary) return;
+    this.moveNodeToUnit(node, sectionId);
+  }
+
+  readonly hasMaterial = computed(() => {
+    const activity = this.selectedActivity();
+    return Boolean(activity?.contentId ?? activity?.resourceUrl);
+  });
+
+  /** Opens the material of a node: its own URL, or the Courses content it is linked to. */
+  openMaterial(): void {
+    const activity = this.selectedActivity();
+    if (!activity) return;
+    if (activity.resourceUrl) {
+      window.open(activity.resourceUrl, '_blank', 'noopener');
+      this.liveAnnouncement.set(this.i18n.t('courseMap.viewMaterial'));
+      return;
+    }
+    const contentId = activity.contentId;
+    if (!contentId) return;
+    void this.router.navigate(this.courseLink(), { queryParams: { contentId } });
+  }
+
+  /** Requirement screen of a node; the screen itself is owned by the requirements module. */
+  readonly requirementLink = computed(() => [
+    '/roadmap/teacher/course',
+    this.store.courseCohortId() ?? '',
+    'requirements',
+  ]);
+  readonly requirementQuery = computed(() => ({
+    owner: 'node',
+    id: this.selected()?.id ?? '',
+  }));
 
   /** Options of the type selector: the closed catalog of DEC-018, `requires` first. */
   readonly relationTypeOptions = computed<GenericSelectOption[]>(() => {
@@ -1062,8 +1495,12 @@ export class CourseMapPageComponent {
     this.selId.set('');
     const edge = this.edges().find(e => e.id === id);
     if (edge) {
+      // The panel starts from what the edge has now, so leaving it saves nothing by accident.
+      this.edgeTypeDraft.set(edge.relationType === 'REQUIRES' ? 'RECOMMENDS' : edge.relationType);
+      this.edgeLabelDraft.set(edge.ownLabel ?? '');
+      this.edgeVisibleDraft.set(edge.visible);
       this.liveAnnouncement.set(
-        `${edge.source} -> ${edge.label ?? edge.relationType} -> ${edge.target}`,
+        `${edge.typeLabel}: ${this.nodeNameOf(edge.source)} → ${this.nodeNameOf(edge.target)}`,
       );
     }
   }
@@ -1078,6 +1515,17 @@ export class CourseMapPageComponent {
 
   nodeNameOf(nodeId: string): string {
     return this.allActivities().find(node => node.id === nodeId)?.name ?? '';
+  }
+
+  /** Unit a drawn node belongs to; an empty id tells the edge it has nothing to separate. */
+  nodeSectionOf(nodeId: string): string {
+    return this.nodes().find(node => node.id === nodeId)?.sectionId ?? '';
+  }
+
+  /** Name of a unit as the drag hint shows it. */
+  groupNameOf(unitId: string | null): string {
+    if (!unitId) return '';
+    return this.groupBounds().find(unit => unit.id === unitId)?.name ?? '';
   }
 
   nodeCandidates(nodeId: string): RuleCandidate[] {
@@ -1494,7 +1942,8 @@ export class CourseMapPageComponent {
       if (this.connectSourceId()) {
         this.confirmConnect(n.id);
       } else {
-        this.onDbl(n);
+        // Actions live in the panel: the keyboard opens it, it never triggers an action directly.
+        this.select(n.id);
       }
     } else if (e.key === ' ') {
       e.preventDefault();
@@ -1548,9 +1997,29 @@ export class CourseMapPageComponent {
   }
 
   startPan(e: PointerEvent): void {
+    // Dragging a node is its own gesture: the canvas does not pan under it.
+    if (this.draggingNodeId()) return;
     this.dragging = true;
     this.last = { x: e.clientX, y: e.clientY };
-    (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+  }
+
+  /** Pointer moved over the canvas: it either drags the node or pans the map. */
+  onCanvasPointerMove(e: PointerEvent): void {
+    if (this.draggingNodeId()) {
+      const point = this.canvasPoint(e);
+      if (!point) return;
+      this.dragAim.set(point);
+      // The drawing trails the pointer a little: the node and its edges stretch elastically.
+      const current = this.dragPoint() ?? point;
+      const ease = 0.55;
+      this.dragPoint.set({
+        x: current.x + (point.x - current.x) * ease,
+        y: current.y + (point.y - current.y) * ease,
+      });
+      return;
+    }
+    this.doPan(e);
   }
 
   doPan(e: PointerEvent): void {
@@ -1563,8 +2032,33 @@ export class CourseMapPageComponent {
     this.pan.set({ x: p.x + dx * k, y: p.y + dy * k });
   }
 
+  /** Pointer released: a node drop is resolved before the pan is closed. */
+  onCanvasPointerUp(): void {
+    if (this.draggingNodeId()) {
+      this.finishNodeDrag();
+      return;
+    }
+    this.endPan();
+  }
+
   endPan(): void {
+    // Leaving the canvas while dragging a node refuses the drop instead of saving a guess.
+    if (this.draggingNodeId()) this.finishNodeDrag();
     this.dragging = false;
+  }
+
+  /** Converts a pointer event to canvas coordinates, undoing the pan and the zoom of the drawing. */
+  private canvasPoint(event: PointerEvent): Point | null {
+    const svg = this.svgRef()?.nativeElement;
+    const ctm = svg?.getScreenCTM();
+    if (!svg || !ctm) return null;
+    const point = svg.createSVGPoint();
+    point.x = event.clientX;
+    point.y = event.clientY;
+    const mapped = point.matrixTransform(ctm.inverse());
+    const pan = this.pan();
+    const zoom = this.zoom();
+    return { x: (mapped.x - pan.x) / zoom, y: (mapped.y - pan.y) / zoom };
   }
 
   onWheel(e: WheelEvent): void {

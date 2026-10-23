@@ -291,6 +291,17 @@ export interface RuleGroup {
 /** A rule tree as the backend sends and receives it: leaves are nodes, groups combine them. */
 export type RuleNode = RuleLeaf | RuleGroup;
 
+/**
+ * Payload that saves the unlock rules of a node: the flat body (mode plus prerequisites) or the
+ * tree when it needs one. An empty list with no tree clears the rules.
+ */
+export interface RuleSaveRequest {
+  mode: PrerequisiteMode;
+  prerequisiteIds: string[];
+  /** Only when the rule has groups or a minimum XP a flat list would lose. */
+  rule?: RuleGroup;
+}
+
 /** Effective unlock rules of a node after saving — mirror of the backend's RulesResponse. */
 export interface NodeRules {
   nodeId: string;

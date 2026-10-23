@@ -74,6 +74,14 @@ export interface BackendTypedRelationRequest {
   visible?: boolean;
 }
 
+/**
+ * Body of `PATCH /roadmaps/{roadmapId}/relations/{relationId}`: only the fields the map can edit,
+ * so a field left out keeps its value. `requires` is refused by the backend: it is a rule.
+ */
+export type BackendTypedRelationPatch = Partial<
+  Pick<BackendTypedRelationRequest, 'relationType' | 'label' | 'visible'>
+>;
+
 /** `RelationDtos.RelationResponse`: one relation of the roadmap, of any of the five types. */
 export interface BackendTypedRelationResponse {
   id: string;
