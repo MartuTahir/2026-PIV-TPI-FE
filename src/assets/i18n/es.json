@@ -2765,7 +2765,8 @@
         "passwordMismatch": "Las contraseñas no coinciden.",
         "acceptTerms": "Tenés que aceptar los términos.",
         "termsUnavailable": "No pudimos cargar los términos vigentes. Recargá la página.",
-        "validation": "Revisá los datos ingresados."
+        "validation": "Revisá los datos ingresados.",
+        "unavailable": "No pudimos completar este paso por un problema de conexión o del servidor. Probá de nuevo en unos minutos."
       },
       "otp": {
         "title": "Verificá tu correo",

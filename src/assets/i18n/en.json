@@ -2765,7 +2765,8 @@
         "passwordMismatch": "The passwords do not match.",
         "acceptTerms": "You must accept the terms.",
         "termsUnavailable": "We couldn't load the current terms. Reload the page.",
-        "validation": "Check the details you entered."
+        "validation": "Check the details you entered.",
+        "unavailable": "We couldn't complete this step because of a connection or server problem. Try again in a few minutes."
       },
       "otp": {
         "title": "Verify your email",

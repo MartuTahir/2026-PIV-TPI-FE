@@ -2,6 +2,9 @@
   <app-auth-card-head titleId="invitation-title" [title]="'auth.staffInvitation.title' | t">
     {{ 'auth.staffInvitation.confirm' | t }}
   </app-auth-card-head>
+  @if (message()) {
+    <generic-callout tone="danger">{{ message() }}</generic-callout>
+  }
   <generic-button
     type="button"
     variant="primary"
