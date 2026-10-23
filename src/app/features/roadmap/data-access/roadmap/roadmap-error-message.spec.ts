@@ -49,6 +49,15 @@ describe('roadmapErrorMessage', () => {
     );
   });
 
+  it('falls back when the backend detail carries a UUID', () => {
+    const err = new RoadmapApiError('addActivity', 404, 'unknown', 'x', {
+      detail: 'No existe la sección 123e4567-e89b-12d3-a456-426614174000.',
+      backendCode: 'ROADMAP_SECTION_NOT_FOUND',
+    });
+
+    expect(roadmapErrorMessage(err, FALLBACK, i18n)).toBe(FALLBACK);
+  });
+
   it('falls back to the translated message, never to the technical text of the adapter', () => {
     const err = new RoadmapApiError('addActivity', 0, 'unknown', 'Http failure response');
 
