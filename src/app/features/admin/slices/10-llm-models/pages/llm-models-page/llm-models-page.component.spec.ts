@@ -31,7 +31,7 @@ describe('LlmModelsPageComponent', () => {
           useValue: {
             tutorResource: single,
             singleResource: single,
-            chatModerationResource: single,
+            chatModerationChainResource: single,
             activeEvaluatorResource: single,
             evaluatorCandidateResource: single,
             overridesResource: resource,

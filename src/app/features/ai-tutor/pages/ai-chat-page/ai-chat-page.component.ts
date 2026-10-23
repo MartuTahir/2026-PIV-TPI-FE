@@ -1,18 +1,30 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../core/i18n';
+import { MascotComponent, MascotMood } from '../../../../core/ui/mascot/mascot.component';
 import { AiTutorService } from '../../data-access/ai-tutor.service';
 
 @Component({
   selector: 'app-ai-chat-page',
   standalone: true,
-  imports: [GenericEmptyState, GenericCallout, GenericButton, GenericSpinner],
+  imports: [
+    GenericEmptyState,
+    GenericCallout,
+    GenericButton,
+    GenericSpinner,
+    MascotComponent,
+    TPipe,
+  ],
   template: `
     <section class="placeholder-page">
-      <header>
-        <h2>Chat con el Tutor IA</h2>
-        <p>Datos de ejemplo. Reemplazar cuando exista el contrato real de la API.</p>
+      <header class="header">
+        <app-mascot inline class="header-mascot" [mood]="mood()" />
+        <div>
+          <h2>{{ 'aiTutor.chatPage.title' | t }}</h2>
+          <p>{{ 'aiTutor.chatPage.sampleData' | t }}</p>
+        </div>
       </header>
 
       @if (challengeId(); as currentContext) {
@@ -56,6 +68,18 @@ import { AiTutorService } from '../../data-access/ai-tutor.service';
         gap: var(--page-gap);
       }
 
+      .header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 1rem;
+      }
+
+      .header-mascot {
+        width: 4.5rem;
+        flex: none;
+      }
+
       .context {
         margin: 0;
         color: var(--tpi-text-secondary);
@@ -92,4 +116,10 @@ export class AiChatPageComponent {
     const text = [title, titulo, name, nombre].find(v => typeof v === 'string' && v.trim());
     return (text as string | undefined) ?? 'Elemento sin nombre';
   }
+
+  /** Thinks while the tutor loads, is startled when it fails. */
+  protected readonly mood = computed<MascotMood>(() => {
+    if (this.itemsResource.isLoading()) return 'thinking';
+    return this.itemsResource.error() ? 'oops' : 'idle';
+  });
 }

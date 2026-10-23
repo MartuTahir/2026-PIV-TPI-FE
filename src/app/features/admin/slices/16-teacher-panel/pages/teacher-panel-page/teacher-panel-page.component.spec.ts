@@ -407,7 +407,7 @@ describe('TeacherPanelPageComponent', () => {
     expect(text).not.toContain('Más de 10 días sin actividad');
   });
 
-  it('should show the id of a student users-service does not know, and still name the others', async () => {
+  it('should never show the id of a student users-service does not know, and still name the others', async () => {
     openCourse();
 
     await answer(panel(), [account('green-01', 'Gabriela', 'Verde')]);
@@ -418,16 +418,18 @@ describe('TeacherPanelPageComponent', () => {
       'Alumno sin datos de cuenta',
       'Gabriela Verde',
     ]);
-    expect(text).toContain('red-0001');
+    expect(text).not.toContain('red-0001');
+    expect(text).not.toContain('yellow01');
     expect(text).not.toContain('No se pudo leer el directorio de usuarios');
   });
 
-  it('should keep working with ids and say so when no account can be read', async () => {
+  it('should keep working without names and say so when no account can be read', async () => {
     openCourse();
 
     await answer(panel(), 403);
 
     expect(element().textContent).toContain('No se pudo leer el directorio de usuarios');
+    expect(element().textContent).not.toContain('red-0001');
     expect(listedNames()).toEqual([
       'Alumno sin datos de cuenta',
       'Alumno sin datos de cuenta',
@@ -521,9 +523,10 @@ describe('TeacherPanelPageComponent', () => {
       privateAccount as unknown as AdminUser,
     ]);
 
-    // THEN: the id stands where the email would go
+    // THEN: the name stands alone, never followed by the id
     const row = element().querySelector('generic-table tbody tr')?.textContent ?? '';
-    expect(row).toContain('Rosa Rojo · red-0001');
+    expect(row).toContain('Rosa Rojo');
+    expect(row).not.toContain('red-0001');
     expect(row).toContain('—');
   });
 

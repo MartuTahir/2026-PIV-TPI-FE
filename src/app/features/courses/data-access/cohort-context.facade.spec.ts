@@ -1,8 +1,11 @@
+import { signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Observable, of, Subject, throwError } from 'rxjs';
 
+import { AuthService } from '../../../core/auth/auth.service';
 import { provideSpanishI18n, spanishI18n } from '../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../core/models/problem-details.model';
+import { User } from '../../auth/data-access/auth.models';
 
 import { CohortContextFacade } from './cohort-context.facade';
 import { CohortFacade } from './cohort.facade';
@@ -51,6 +54,10 @@ class CoursesServiceStub {
   }
 }
 
+class AuthServiceStub {
+  readonly currentUser: WritableSignal<User | null> = signal<User | null>(null);
+}
+
 class CohortFacadeStub {
   updates: { cohortId: string; code: string }[] = [];
 
@@ -63,6 +70,7 @@ describe('CohortContextFacade', () => {
   let facade: CohortContextFacade;
   let coursesService: CoursesServiceStub;
   let cohortFacade: CohortFacadeStub;
+  let authStub: AuthServiceStub;
 
   const mockCohort: CourseCohortDetail = {
     id: 'cohort-100',
@@ -78,6 +86,7 @@ describe('CohortContextFacade', () => {
   beforeEach(() => {
     coursesService = new CoursesServiceStub();
     cohortFacade = new CohortFacadeStub();
+    authStub = new AuthServiceStub();
 
     TestBed.configureTestingModule({
       providers: [
@@ -85,6 +94,7 @@ describe('CohortContextFacade', () => {
         CohortContextFacade,
         { provide: CoursesService, useValue: coursesService },
         { provide: CohortFacade, useValue: cohortFacade },
+        { provide: AuthService, useValue: authStub },
       ],
     });
 
@@ -168,6 +178,26 @@ describe('CohortContextFacade', () => {
     });
     expect(facade.canWrite()).toBe(true);
     expect(es.t(facade.roleLabel())).toBe('Profesor');
+  });
+
+  it('evaluates canWrite as false when user role is ADMIN', () => {
+    authStub.currentUser.set({
+      id: 'admin-1',
+      email: 'admin@utn.edu.ar',
+      firstName: 'Admin',
+      lastName: 'User',
+      role: 'ADMIN' as unknown as 'student',
+    });
+
+    facade.setMembership({
+      courseCohortId: 'cohort-100',
+      role: 'GESTOR',
+      canRead: true,
+      canWrite: true,
+    });
+
+    expect(facade.canWrite()).toBe(false);
+    expect(facade.isReadOnly()).toBe(true);
   });
 
   it('leaves an archived cohort read-only without changing the role shown (CA6)', () => {

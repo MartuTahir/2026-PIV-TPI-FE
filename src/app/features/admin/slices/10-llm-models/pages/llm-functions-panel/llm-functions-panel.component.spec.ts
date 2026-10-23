@@ -55,31 +55,11 @@ describe('LlmFunctionsPanelComponent', () => {
         backups: [{ modelDeploymentId: 'd3', priority: 1 }],
       }),
       moderator: fakeResource({ modelDeploymentId: 'd2' }),
+      practical_grader: fakeResource({ modelDeploymentId: 'd1' }),
       generator: fakeResource({ modelDeploymentId: 'd1' }),
+      authoring: fakeResource({ modelDeploymentId: 'd3' }),
       embedding: fakeResource(undefined),
-      chatModeration: fakeResource({
-        routingMode: 'PRIORITY',
-        providers: [
-          {
-            provider: 'llama-guard',
-            model: 'openai/gpt-oss-safeguard-20b',
-            position: 1,
-            deciding: true,
-            registered: true,
-            breaker: 'CLOSED',
-            timeoutMs: 1800,
-          },
-          {
-            provider: 'omni-moderation',
-            model: 'omni-moderation-latest',
-            position: 2,
-            deciding: false,
-            registered: true,
-            breaker: 'CLOSED',
-            timeoutMs: null,
-          },
-        ],
-      }),
+      chatModerationChain: fakeResource(undefined),
       active: fakeResource({ id: 'd3', modelId: 'claude-haiku-5-5', credentialName: 'Anthropic' }),
       candidate: fakeResource(null),
       overrides: fakeResource([
@@ -101,7 +81,8 @@ describe('LlmFunctionsPanelComponent', () => {
     models = {
       tutorResource: vi.fn(() => resources['tutor']),
       singleResource: vi.fn((fn: string) => resources[fn.toLowerCase()]),
-      chatModerationResource: vi.fn(() => resources['chatModeration']),
+      chatModerationChainResource: vi.fn(() => resources['chatModerationChain']),
+      saveChatModeration: vi.fn(() => of({})),
       activeEvaluatorResource: vi.fn(() => resources['active']),
       evaluatorCandidateResource: vi.fn(() => resources['candidate']),
       overridesResource: vi.fn(() => resources['overrides']),
@@ -150,7 +131,7 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.savedDrafts().EMBEDDING.principal).toBeNull();
     expect(panel.overridesOf('TUTOR')).toBe(1);
     expect(panel.evaluatorState().activeLabel).toBe('claude-haiku-5-5 · Anthropic');
-    expect(host.querySelectorAll('app-llm-function-card').length).toBe(5);
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(7);
     expect(host.querySelectorAll('app-chat-moderation-card').length).toBe(1);
   });
 
@@ -165,7 +146,103 @@ describe('LlmFunctionsPanelComponent', () => {
 
     expect(models['saveSingle']).toHaveBeenCalledWith('GENERATOR', 'd2', expect.any(String));
     expect(resources['generator'].reload).toHaveBeenCalled();
-    expect(toast.success).toHaveBeenCalledWith('Generador actualizado', expect.any(String));
+    expect(toast.success).toHaveBeenCalledWith(
+      'Generador teóricos actualizado',
+      expect.any(String),
+    );
+  });
+
+  it('thePracticalGraderHasItsOwnModel_savedAsASingleModel', () => {
+    const host = render();
+
+    expect(panel.savedDrafts().PRACTICAL_GRADER.principal).toBe('p1|llama-3.3-70b-versatile');
+    expect(host.textContent).toContain('Corrector prácticos');
+
+    panel.save('PRACTICAL_GRADER', { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] });
+
+    expect(models['saveSingle']).toHaveBeenCalledWith('PRACTICAL_GRADER', 'd2', expect.any(String));
+    expect(resources['practical_grader'].reload).toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledWith(
+      'Corrector prácticos actualizado',
+      expect.any(String),
+    );
+  });
+
+  it('theChatModeratorSitsRightBeforeThePracticalGrader_soTheyShareARow', () => {
+    const host = render();
+
+    const moderator = host.querySelector('app-chat-moderation-card');
+    const next = moderator?.nextElementSibling;
+
+    expect(next?.tagName.toLowerCase()).toBe('app-llm-function-card');
+    expect(next?.textContent).toContain('Corrector prácticos');
+    expect(panel.functions().map(fn => fn.key)).toEqual([
+      'TUTOR',
+      'MODERATOR',
+      'EVALUATOR',
+      'GENERATOR',
+      'AUTHORING',
+      'PRACTICAL_GRADER',
+      'EMBEDDING',
+    ]);
+  });
+
+  it('thePracticalGeneratorHasItsOwnModel_savedAsASingleModel', () => {
+    const host = render();
+
+    expect(panel.savedDrafts().AUTHORING.principal).toBe('p2|claude-haiku-5-5');
+    expect(host.textContent).toContain('Generador prácticos');
+    expect(host.textContent).toContain('Generador teóricos');
+
+    panel.save('AUTHORING', { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] });
+
+    expect(models['saveSingle']).toHaveBeenCalledWith('AUTHORING', 'd2', expect.any(String));
+    expect(resources['authoring'].reload).toHaveBeenCalled();
+  });
+
+  it('anLlmServiceWithoutThePracticalGenerator_hidesItsCardWithoutBreakingTheScreen', () => {
+    const host = render();
+    resources['authoring'].error.set(problem(400));
+    resources['authoring'].value.set(undefined);
+    fixture.detectChanges();
+
+    expect(panel.functions().map(fn => fn.key)).not.toContain('AUTHORING');
+    expect(host.textContent).not.toContain('Generador prácticos');
+    expect(host.textContent).not.toContain('No se pudieron cargar los modelos');
+  });
+
+  it('aPracticalGraderAnswering503_showsItsCardEmpty_soItsModelCanBeAssigned', () => {
+    const host = render();
+    resources['practical_grader'].error.set(problem(503));
+    resources['practical_grader'].value.set(undefined);
+    fixture.detectChanges();
+
+    expect(panel.failed()).toBe(false);
+    expect(host.textContent).toContain('Corrector prácticos');
+    expect(panel.savedDrafts().PRACTICAL_GRADER).toEqual({ principal: null, backups: [] });
+  });
+
+  it('aPracticalGraderThatCannotBeRead_hidesItsCardAndKeepsTheChatModerator', () => {
+    const host = render();
+    resources['practical_grader'].error.set(problem(500));
+    resources['practical_grader'].value.set(undefined);
+    fixture.detectChanges();
+
+    expect(panel.failed()).toBe(false);
+    expect(host.textContent).not.toContain('No se pudieron cargar los modelos');
+    expect(host.textContent).not.toContain('Corrector prácticos');
+    const moderator = host.querySelector('app-chat-moderation-card');
+    expect(moderator?.nextElementSibling?.textContent).toContain('Embeddings');
+  });
+
+  it('thePracticalGeneratorWithoutModel_showsItsCardEmpty', () => {
+    render();
+    resources['authoring'].error.set(problem(409));
+    resources['authoring'].value.set(undefined);
+    fixture.detectChanges();
+
+    expect(panel.functions().map(fn => fn.key)).toContain('AUTHORING');
+    expect(panel.savedDrafts().AUTHORING).toEqual({ principal: null, backups: [] });
   });
 
   it('aFunctionWithoutModelShowsItEmpty_withoutBreakingTheScreen', () => {
@@ -175,7 +252,7 @@ describe('LlmFunctionsPanelComponent', () => {
     fixture.detectChanges();
 
     expect(panel.savedDrafts().GENERATOR).toEqual({ principal: null, backups: [] });
-    expect(host.querySelectorAll('app-llm-function-card').length).toBe(5);
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(7);
     expect(host.textContent).not.toContain('No se pudieron cargar los modelos');
   });
 
@@ -211,26 +288,19 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.failed()).toBe(false);
   });
 
-  it('theChatModeratorIsReadOnly_andItsFailureIsLocalToItsCard', () => {
+  it('theChatModeratorHasItsOwnCard_besideTheFunctions', () => {
     const host = render();
 
     expect(host.textContent).toContain('Moderador del chat');
-    expect(host.textContent).toContain('openai/gpt-oss-safeguard-20b');
-    expect(panel.chatModerationStatus()?.providers.length).toBe(2);
-
-    resources['chatModeration'].error.set(new Error('down'));
-    fixture.detectChanges();
-
-    expect(panel.chatModerationStatus()).toBeNull();
-    expect(host.textContent).toContain('No se pudieron cargar los proveedores de moderación');
-    expect(host.querySelectorAll('app-llm-function-card').length).toBe(5);
+    expect(host.querySelectorAll('app-chat-moderation-card').length).toBe(1);
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(7);
   });
 
   it('aCourseHidesThePlatformOnlyCards', () => {
     const host = render(COURSE);
 
     expect(panel.functions().map(fn => fn.key)).not.toContain('GENERATOR');
-    expect(host.querySelectorAll('app-llm-function-card').length).toBe(4);
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(6);
     expect(host.querySelectorAll('app-chat-moderation-card').length).toBe(0);
   });
 
@@ -257,6 +327,68 @@ describe('LlmFunctionsPanelComponent', () => {
       'Tutor actualizado',
       'Se usa desde la próxima respuesta.',
     );
+  });
+
+  it('theChatModeratorSavesItsClassifiers_registeringTheDiscoveredOneAsModeration', () => {
+    render();
+    panel.discovered.set({
+      p1: [{ modelId: 'openai/gpt-oss-safeguard-20b', displayName: 'x', kind: 'moderation' }],
+    });
+
+    panel.saveChatModeration({ principal: 'p1|openai/gpt-oss-safeguard-20b', backups: [] });
+
+    expect(providers['registerModel']).toHaveBeenCalledWith(
+      GLOBAL_SCOPE,
+      'p1',
+      'openai/gpt-oss-safeguard-20b',
+      'moderation',
+    );
+    const [principal, backup, key] = models['saveChatModeration'].mock.calls[0] as [
+      string,
+      string | null,
+      string,
+    ];
+    expect([principal, backup]).toEqual(['d9', null]);
+    expect(key.length).toBeGreaterThan(0);
+    expect(resources['chatModerationChain'].reload).toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledWith(
+      'Moderador del chat guardado',
+      'Rige desde la próxima revisión; cada instancia lo toma en menos de 30 segundos.',
+    );
+    expect(panel.chatModerationBusy()).toBe(false);
+  });
+
+  it('theChatModeratorShowsItsAssignment_asSelectorValues', () => {
+    render();
+    resources['chatModerationChain'].value.set({
+      principalModelDeploymentId: 'd1',
+      backups: [{ modelDeploymentId: 'd3', priority: 1 }],
+    });
+
+    expect(panel.chatModerationSaved()).toEqual({
+      principal: 'p1|llama-3.3-70b-versatile',
+      backups: ['p2|claude-haiku-5-5'],
+    });
+
+    resources['chatModerationChain'].error.set(new Error('no assignment'));
+    expect(panel.chatModerationSaved()).toEqual({ principal: null, backups: [] });
+  });
+
+  it('theChatModerator_withoutAnAssignmentIsEmpty_andAnyOtherReadFailureIsALoadError', () => {
+    render();
+    expect(panel.chatModerationFailed()).toBe(false);
+
+    resources['chatModerationChain'].error.set(new HttpErrorResponse({ status: 404 }));
+    expect(panel.chatModerationFailed()).toBe(false);
+
+    resources['chatModerationChain'].error.set(problem(409));
+    expect(panel.chatModerationFailed()).toBe(false);
+
+    resources['chatModerationChain'].error.set(new HttpErrorResponse({ status: 500 }));
+    expect(panel.chatModerationFailed()).toBe(true);
+
+    resources['chatModerationChain'].error.set(new HttpErrorResponse({ status: 0 }));
+    expect(panel.chatModerationFailed()).toBe(true);
   });
 
   it('theEvaluatorIsSavedAsCandidate', () => {
