@@ -291,8 +291,9 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     saveControl().focus();
     fixture.detectChanges();
     const tooltip = host().querySelector<HTMLElement>('.action-group-save [role="tooltip"]');
+    expect(tooltip).not.toBeNull();
     expect(tooltip?.textContent).toContain('cuando termine de crearse');
-    expect(saveControl().getAttribute('aria-describedby')).toBe(tooltip?.id);
+    expect(saveControl().getAttribute('aria-describedby')).toBe(tooltip!.id);
     expect(document.activeElement).toBe(saveControl());
     expect(saveButton().hasAttribute('title')).toBe(false);
     saveControl().click();
@@ -962,15 +963,17 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       saveControl().focus();
       fixture.detectChanges();
       let tooltip = host().querySelector<HTMLElement>('.action-group-save [role="tooltip"]');
+      expect(tooltip).not.toBeNull();
       expect(tooltip?.textContent).toContain('cuando termine de crearse');
-      expect(saveControl().getAttribute('aria-describedby')).toBe(tooltip?.id);
+      expect(saveControl().getAttribute('aria-describedby')).toBe(tooltip!.id);
 
       fixture.componentInstance.editContent('class Main { int a; }', MAIN);
       fixture.detectChanges();
 
       tooltip = host().querySelector<HTMLElement>('.action-group-save [role="tooltip"]');
+      expect(tooltip).not.toBeNull();
       expect(tooltip?.textContent).toContain('cuando termine de crearse');
-      expect(saveControl().getAttribute('aria-describedby')).toBe(tooltip?.id);
+      expect(saveControl().getAttribute('aria-describedby')).toBe(tooltip!.id);
     });
 
     it('keeps the failed creation reason available on focus while there is nothing to save', () => {
@@ -981,8 +984,9 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       saveControl().focus();
       fixture.detectChanges();
       const tooltip = host().querySelector<HTMLElement>('.action-group-save [role="tooltip"]');
+      expect(tooltip).not.toBeNull();
       expect(tooltip?.textContent).toContain('Reintentá la creación del repositorio');
-      expect(saveControl().getAttribute('aria-describedby')).toBe(tooltip?.id);
+      expect(saveControl().getAttribute('aria-describedby')).toBe(tooltip!.id);
       expect(document.activeElement).toBe(saveControl());
       expect(saveDisabled()).toBe(true);
     });

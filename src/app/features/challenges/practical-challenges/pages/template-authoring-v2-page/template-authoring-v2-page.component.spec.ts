@@ -3078,8 +3078,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
         save.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
         fixture.detectChanges();
         const tooltip = host.querySelector<HTMLElement>('.action-group-save [role="tooltip"]');
+        expect(tooltip).not.toBeNull();
         expect(tooltip?.textContent).toContain('Corregí los problemas de la rúbrica');
-        expect(save.getAttribute('aria-describedby')).toBe(tooltip?.id);
+        expect(save.getAttribute('aria-describedby')).toBe(tooltip!.id);
 
         save.click();
         fixture.detectChanges();
@@ -3142,10 +3143,11 @@ describe('TemplateAuthoringV2PageComponent', () => {
         save.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
         fixture.detectChanges();
         const tooltip = host.querySelector<HTMLElement>('.action-group-save [role="tooltip"]');
+        expect(tooltip).not.toBeNull();
         expect(tooltip?.textContent).toContain(
           'Podés guardar cuando termine de crearse el repositorio.',
         );
-        expect(save.getAttribute('aria-describedby')).toBe(tooltip?.id);
+        expect(save.getAttribute('aria-describedby')).toBe(tooltip!.id);
 
         save.click();
         fixture.detectChanges();
@@ -3949,8 +3951,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.detectChanges();
       expect(document.activeElement).toBe(save);
       const focusedTooltip = host.querySelector<HTMLElement>('.action-group-save [role="tooltip"]');
+      expect(focusedTooltip).not.toBeNull();
       expect(focusedTooltip?.textContent).toContain('Sumá 10 puntos');
-      expect(save.getAttribute('aria-describedby')).toBe(focusedTooltip?.id);
+      expect(save.getAttribute('aria-describedby')).toBe(focusedTooltip!.id);
 
       save.blur();
       fixture.detectChanges();
