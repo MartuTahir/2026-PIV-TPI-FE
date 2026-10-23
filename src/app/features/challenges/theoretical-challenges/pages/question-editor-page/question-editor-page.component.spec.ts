@@ -752,7 +752,7 @@ describe('QuestionEditorPageComponent', () => {
       submitForm();
 
       expect(query('generic-callout').textContent).toContain(
-        'Ocurrió un error inesperado al procesar la solicitud',
+        'El servicio no está respondiendo bien en este momento. No es algo que hayas hecho vos; probá de nuevo en unos minutos.',
       );
       expect(query('generic-callout').textContent).not.toContain('Internal failure');
     });
@@ -1200,7 +1200,7 @@ describe('QuestionEditorPageComponent', () => {
       expect(dialog()).toBeNull();
       expect(navigateSpy).not.toHaveBeenCalled();
       expect(query('generic-callout').textContent).toContain(
-        'Ocurrió un error inesperado al procesar la solicitud',
+        'No tenés permiso para hacer esto. Si creés que es un error, consultalo con un docente o un administrador.',
       );
       expect(query('generic-callout').textContent).not.toContain('Forbidden');
     });
