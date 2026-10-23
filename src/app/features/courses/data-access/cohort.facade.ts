@@ -34,13 +34,10 @@ export class CohortFacade {
   /**
    * Reactive HTTP resource querying cohorts for the authenticated professor.
    */
-  /** Search term query sent to the backend. */
-  readonly search = signal<string>('');
   readonly cohortsResource = this.coursesService.getMyCohortsResource(
     () => this.selectedTab(),
     () => this.page(),
     () => this.pageSize(),
-    () => this.search(),
   );
 
   /** Overrides for invitation codes updated in the active session (e.g. regenerated). */
@@ -135,12 +132,6 @@ export class CohortFacade {
   /**
    * Switches the active lifecycle filter tab and resets page index to 0.
    */
-  /** Updates the search query and resets to page 0. */
-  setSearch(query: string): void {
-    this.search.set(query.trim());
-    this.page.set(0);
-  }
-
   setTab(tab: CohortStatus | 'ALL'): void {
     this.selectedTab.set(tab);
     this.page.set(0);

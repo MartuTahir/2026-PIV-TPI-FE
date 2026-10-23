@@ -1,11 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  effect,
-  inject,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
 
@@ -613,12 +606,6 @@ export class CourseListPageComponent {
   });
 
   constructor() {
-    effect(() => {
-      const term = this.search();
-      if (!this.isStudentView()) {
-        this.facade.setSearch(term);
-      }
-    });
     if (this.isStudentView()) {
       // The student list tabs (En curso / Historial) filter client-side, so
       // load every cohort in one page instead of the board's paginated view.

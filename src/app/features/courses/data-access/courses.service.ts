@@ -245,21 +245,16 @@ export class CoursesService {
     statusSignal?: () => CohortStatus | 'ALL' | null | undefined,
     pageSignal?: () => number,
     sizeSignal?: () => number,
-    searchSignal?: () => string,
   ): HttpResourceRef<CourseCohortPageResponse | undefined> {
     return this.httpService.resource<CourseCohortPageResponse>(() => {
       const status = statusSignal?.();
       const page = pageSignal?.() ?? 0;
       const size = sizeSignal?.() ?? 10;
-      const search = searchSignal?.()?.trim();
       const params = new URLSearchParams();
       params.set('page', page.toString());
       params.set('size', size.toString());
       if (status && status !== 'ALL') {
         params.set('status', status);
-      }
-      if (search) {
-        params.set('search', search);
       }
       return `/course/course-cohorts/me?${params.toString()}`;
     });
