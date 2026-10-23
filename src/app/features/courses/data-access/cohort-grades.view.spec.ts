@@ -128,6 +128,7 @@ describe('gradedColumns', () => {
           },
         ],
       }),
+      'Desafío sin título',
     );
 
     expect(graded).toEqual([{ ...column('c1'), title: 'Loops TP', approvalThreshold: 70 }]);
@@ -148,13 +149,46 @@ describe('gradedColumns', () => {
           },
         ],
       }),
+      'Desafío sin título',
     );
 
     expect(graded[0].title).toBe('Node c1');
   });
 
+  it('names a challenge without a title anywhere as untitled, never by its id', () => {
+    const [nameless] = gradebookColumns({
+      sections: [
+        {
+          id: 's1',
+          sortOrder: 1,
+          nodes: [{ name: ' ', sortOrder: 1, mandatory: true, challengeId: 'c-3fa85f64' }],
+        },
+      ],
+    });
+    expect(nameless.title).toBe('');
+
+    const graded = gradedColumns(
+      [nameless],
+      matrix({
+        challenges: [
+          {
+            challengeId: 'c-3fa85f64',
+            title: null,
+            contentType: null,
+            mandatory: null,
+            weight: null,
+            approvalThreshold: null,
+          },
+        ],
+      }),
+      'Desafío sin título',
+    );
+
+    expect(graded[0].title).toBe('Desafío sin título');
+  });
+
   it('has no columns without a matrix', () => {
-    expect(gradedColumns([column('c1')], null)).toEqual([]);
+    expect(gradedColumns([column('c1')], null, 'Desafío sin título')).toEqual([]);
   });
 });
 

@@ -12,10 +12,9 @@ import {
   Router,
 } from '@angular/router';
 
-import { BehaviorSubject, NEVER, Observable, of, throwError } from 'rxjs';
+import { BehaviorSubject, NEVER, Observable, of, tap, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
-import { environment } from '../../../../../../environments/environment';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
@@ -43,8 +42,16 @@ import {
 } from '../../data-access/sample-challenge.fixture';
 import { unsavedChangesGuard } from '../../../data-access/unsaved-changes.guard';
 import { RubricAuthoringService } from '../../data-access/rubric-authoring.service';
+import {
+  TEST_CATALOG,
+  TEST_DOCUMENT,
+  TEST_PRESET,
+  validationOf,
+} from '../../data-access/rubric-document-testing';
+import { RubricDocument } from '../../data-access/rubric-document.models';
 import { LlmGradingRubricService } from '../../data-access/llm-grading-rubric.service';
 import { RubricEditorComponent } from '../../ui/rubric-editor/rubric-editor.component';
+import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
 import {
   ChallengeCalibrationService,
   CourseCalibrationRunsService,
@@ -215,7 +222,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
     provisioningHint: (): ChallengeProvisioningHint | undefined => undefined,
     provisioningStatus: vi.fn(),
     retryProvisioning: vi.fn(),
-    readTemplateFiles: vi.fn(),
+    readTemplateBaseline: vi.fn(),
+    adoptBaselineRefs: vi.fn(),
+    templateResourceRefs: vi.fn(() => []),
     syncTemplate: vi.fn(
       (_files: readonly { path: string; content: string }[], _deleted: readonly string[] = []) =>
         of({ commitSha: 'sha-1', branch: 'main', timestamp: '' }),
@@ -223,11 +232,14 @@ describe('TemplateAuthoringV2PageComponent', () => {
   };
   // The rubric tab container reads its own service; the page spec only checks it mounts.
   const rubricApi = {
-    profiles: resource(),
-    rubric: { ...resource(), set: vi.fn() },
+    document: { ...resource(), set: vi.fn() },
+    catalog: resource(),
+    presets: resource(),
     select: vi.fn(),
     reload: vi.fn(),
-    save: vi.fn((): Observable<unknown> => of(undefined)),
+    validate: vi.fn((document: RubricDocument): Observable<unknown> => of(validationOf(document))),
+    saveDocument: vi.fn((_document: RubricDocument): Observable<unknown> => of({})),
+    refreshDocument: vi.fn((): Observable<unknown> => of(undefined)),
   };
   // The calibration tab reads its own services; the page spec only checks where it mounts.
   const calibrationApi = {
@@ -307,7 +319,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
     api.provisioningHint = (): ChallengeProvisioningHint | undefined => undefined;
     api.provisioningStatus.mockReset();
     api.retryProvisioning.mockReset();
-    api.readTemplateFiles.mockReset();
+    api.readTemplateBaseline.mockReset();
+    api.readTemplateBaseline.mockReturnValue(NEVER);
     storage = new MemoryDraftStorage();
     originalScrollIntoView = Object.getOwnPropertyDescriptor(
       HTMLElement.prototype,
@@ -383,6 +396,61 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(api.select).toHaveBeenCalledWith('challenge-1');
     expect(host.querySelector('form')).toBeNull();
     expect(fixture.componentInstance.selectedPath()).toBe('src/main/java/ar/edu/utn/Main.java');
+  });
+
+  describe('page heading (UUID-007)', () => {
+    const ID = '7a8b9c0d-1111-4222-8333-444455556666';
+    const heading = (): string =>
+      (fixture.nativeElement as HTMLElement).querySelector('generic-title')?.textContent?.trim() ??
+      '';
+    const open = (): void => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      fixture.componentRef.setInput('challengeId', ID);
+      fixture.detectChanges();
+    };
+
+    it('shows the challenge title', () => {
+      api.challenge.hasValue = (): boolean => true;
+      api.challenge.value = (): unknown => ({ ...challenge, id: ID, title: 'Suma' });
+      open();
+      expect(heading()).toBe('Suma');
+    });
+
+    it('says the challenge is loading instead of showing its id', () => {
+      api.challenge.isLoading = (): boolean => true;
+      open();
+      expect(heading()).toBe('Cargando desafío…');
+      expect(heading()).not.toContain(ID);
+    });
+
+    it('names an untitled challenge instead of showing its id', () => {
+      api.challenge.hasValue = (): boolean => true;
+      api.challenge.value = (): unknown => ({ ...challenge, id: ID, title: null });
+      open();
+      expect(heading()).toBe('Desafío sin título');
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(ID);
+    });
+
+    it('treats a blank title as untitled', () => {
+      api.challenge.hasValue = (): boolean => true;
+      api.challenge.value = (): unknown => ({ ...challenge, id: ID, title: '   ' });
+      open();
+      expect(heading()).toBe('Desafío sin título');
+    });
+
+    it('never shows the id when the challenge read fails', () => {
+      api.challenge.error = (): unknown => new Error('down');
+      open();
+      expect(heading()).toBe('Desafío sin título');
+      expect(heading()).not.toContain(ID);
+    });
+
+    it('trims the spaces around a real title', () => {
+      api.challenge.hasValue = (): boolean => true;
+      api.challenge.value = (): unknown => ({ ...challenge, id: ID, title: '  Suma  ' });
+      open();
+      expect(fixture.componentInstance.challengeTitle()).toBe('Suma');
+    });
   });
 
   it('renders loading and does not invent files before the response arrives', () => {
@@ -1332,7 +1400,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       [],
     );
     expect(page.isDirty()).toBe(false);
-    expect(api.templateFiles.reload).toHaveBeenCalledTimes(1);
+    expect(api.readTemplateBaseline).toHaveBeenCalledWith('challenge-1');
     expect(api.contentStatus.reload).toHaveBeenCalledTimes(1);
   });
 
@@ -1573,6 +1641,13 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(contentPanel.hidden).toBe(true);
     expect(host.querySelector('app-rubric-authoring-tab')).not.toBeNull();
     expect(fixture.debugElement.query(By.directive(MonacoEditorComponent))).toBe(editor);
+
+    fixture.componentInstance.selectTab('content');
+    fixture.detectChanges();
+
+    // The rubric tab stays mounted (hidden) so the header sees its draft from every tab.
+    expect(host.querySelector('app-rubric-authoring-tab')).not.toBeNull();
+    expect(host.querySelector<HTMLElement>('.rubric-panel')!.hidden).toBe(true);
   });
 
   it('restores the same workspace, with its edits, when going back to the content tab', () => {
@@ -1587,7 +1662,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     fixture.detectChanges();
 
     expect(host.querySelector<HTMLElement>('.challenge-actions')!.hidden).toBe(false);
-    expect(host.querySelector('app-rubric-authoring-tab')).toBeNull();
+    expect(host.querySelector<HTMLElement>('.rubric-panel')!.hidden).toBe(true);
     expect(fixture.componentInstance.isDirty()).toBe(true);
     expect(fixture.componentInstance.draftFiles()[0].content).toBe(
       'class Main { int answer = 42; }',
@@ -1595,33 +1670,27 @@ describe('TemplateAuthoringV2PageComponent', () => {
   });
 
   describe('rubric header and unsaved rubric changes', () => {
-    const storedRubric = {
-      mode: 'preset',
-      evaluationProfileId: 'profile-introductory',
-      profileName: 'introductory',
-      profileVersion: 1,
-      presetName: 'introductory',
-      presetVersion: 1,
-      language: 'java',
-      correctnessThreshold: 60,
-      weights: { correctness: 70, performance: 10, complexity: 10, style: 10 },
-      styleChecks: ['NAMING', 'LONG_METHOD', 'DUPLICATE_LITERAL'],
-    };
+    const storedRubric = TEST_DOCUMENT;
     const files = [{ path: 'Main.java', content: 'class Main {}' }];
 
     beforeEach(() => {
-      rubricApi.profiles.hasValue = (): boolean => true;
-      rubricApi.profiles.value = (): unknown => [storedRubric];
-      rubricApi.rubric.hasValue = (): boolean => true;
-      rubricApi.rubric.value = (): unknown => storedRubric;
-      rubricApi.save.mockClear();
-      rubricApi.save.mockReturnValue(of(storedRubric));
+      rubricApi.document.hasValue = (): boolean => true;
+      rubricApi.document.value = (): unknown => storedRubric;
+      rubricApi.catalog.hasValue = (): boolean => true;
+      rubricApi.catalog.value = (): unknown => TEST_CATALOG;
+      rubricApi.presets.hasValue = (): boolean => true;
+      rubricApi.presets.value = (): unknown => ({ language: 'JAVA', presets: [TEST_PRESET] });
+      rubricApi.saveDocument.mockClear();
+      rubricApi.saveDocument.mockReturnValue(of({}));
+      rubricApi.refreshDocument.mockReturnValue(of(storedRubric));
     });
     afterEach(() => {
-      rubricApi.profiles.hasValue = (): boolean => false;
-      rubricApi.profiles.value = (): unknown => undefined;
-      rubricApi.rubric.hasValue = (): boolean => false;
-      rubricApi.rubric.value = (): unknown => undefined;
+      rubricApi.document.hasValue = (): boolean => false;
+      rubricApi.document.value = (): unknown => undefined;
+      rubricApi.catalog.hasValue = (): boolean => false;
+      rubricApi.catalog.value = (): unknown => undefined;
+      rubricApi.presets.hasValue = (): boolean => false;
+      rubricApi.presets.value = (): unknown => undefined;
     });
 
     const openRubric = (): HTMLElement => {
@@ -1635,12 +1704,18 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.debugElement.query(By.directive(RubricEditorComponent))
         .componentInstance as RubricEditorComponent;
     const makeDirty = (): void => {
-      editor().chooseProfile('custom');
-      editor().changeWeight('style', 40);
+      editor().changeArea('performance', 50);
+      editor().changeArea('style', 40);
       fixture.detectChanges();
     };
     const headerButtons = (host: HTMLElement): HTMLButtonElement[] =>
       Array.from(host.querySelectorAll<HTMLButtonElement>('.challenge-actions button'));
+    const statusText = (host: HTMLElement): string =>
+      host.querySelector('.challenge-actions .status')?.textContent ?? '';
+    const editFile = (): void => {
+      fixture.componentInstance.editContent('class Main { int a; }');
+      fixture.detectChanges();
+    };
     const confirmButtons = (host: HTMLElement): HTMLButtonElement[] =>
       Array.from(host.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'));
 
@@ -1655,28 +1730,24 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(actions.hidden).toBe(true);
     });
 
-    it('starts unchanged and allows confirming the valid rubric from the header', () => {
+    it('starts unchanged with the header disabled on every tab', () => {
       const host = openRubric();
 
-      expect(host.querySelector('.challenge-actions .status')?.textContent).toContain(
-        'Sin cambios',
-      );
+      expect(statusText(host)).toContain('Sin cambios');
       expect(host.querySelector('.status-dirty')).toBeNull();
-      expect(headerButtons(host).map(button => button.disabled)).toEqual([true, false]);
+      expect(headerButtons(host).map(button => button.disabled)).toEqual([true, true]);
+
+      for (const tab of ['content', 'execution', 'rubric']) {
+        fixture.componentInstance.selectTab(tab);
+        fixture.detectChanges();
+        expect(statusText(host)).toContain('Sin cambios');
+        expect(headerButtons(host).map(button => button.disabled)).toEqual([true, true]);
+      }
     });
 
-    it('confirms the unchanged rubric from the header before saving edited IDE content', () => {
+    it('does not save an unchanged rubric from the header, only the edited IDE content', () => {
       const host = openRubric();
-
-      headerButtons(host)[1].click();
-      fixture.detectChanges();
-
-      expect(rubricApi.save).toHaveBeenCalledTimes(1);
-      expect(rubricApi.save.mock.calls[0] as unknown).toEqual([
-        { mode: 'preset', presetName: 'introductory', presetVersion: 1 },
-      ]);
-      expect(fixture.componentInstance.rubricDirty()).toBe(false);
-      expect(api.syncTemplate).not.toHaveBeenCalled();
+      expect(headerButtons(host)[1].disabled).toBe(true);
 
       fixture.componentInstance.selectTab('content');
       fixture.componentInstance.editContent('class Main { int answer = 42; }');
@@ -1684,6 +1755,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       headerButtons(host)[1].click();
       fixture.detectChanges();
 
+      expect(rubricApi.saveDocument).not.toHaveBeenCalled();
       expect(api.syncTemplate).toHaveBeenCalledTimes(1);
       expect(api.syncTemplate).toHaveBeenCalledWith(
         [{ path: 'Main.java', content: 'class Main { int answer = 42; }' }],
@@ -1710,10 +1782,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
       headerButtons(host)[1].click();
       fixture.detectChanges();
 
-      expect(rubricApi.save).toHaveBeenCalledTimes(1);
-      expect((rubricApi.save.mock.calls[0] as unknown as { mode: string }[])[0].mode).toBe(
-        'custom',
-      );
+      expect(rubricApi.saveDocument).toHaveBeenCalledTimes(1);
+      const saved = (rubricApi.saveDocument.mock.calls[0] as unknown as RubricDocument[])[0];
+      expect(saved.base.weights.style).toBeGreaterThan(20);
     });
 
     it('asks before cancelling from the header and keeps the rubric when the student stays', () => {
@@ -1727,13 +1798,13 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.discardTarget()).toBe('rubric');
       expect(dialog?.textContent).toContain('¿Descartar los cambios sin guardar?');
       expect(dialog?.textContent).toContain('La rúbrica vuelve a la última versión guardada');
-      expect(editor().isDirty()).toBe(true);
+      expect(editor().pendingChanges() > 0).toBe(true);
 
       confirmButtons(host)[0].click();
       fixture.detectChanges();
 
       expect(fixture.componentInstance.discardTarget()).toBeNull();
-      expect(editor().isDirty()).toBe(true);
+      expect(editor().pendingChanges() > 0).toBe(true);
     });
 
     it('cancels from the header and restores the saved rubric once confirmed', () => {
@@ -1746,8 +1817,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.detectChanges();
 
       expect(fixture.componentInstance.discardTarget()).toBeNull();
-      expect(editor().isDirty()).toBe(false);
-      expect(editor().draft().mode).toBe('preset');
+      expect(editor().pendingChanges() > 0).toBe(false);
       expect(host.querySelector('.challenge-actions .status-dirty')).toBeNull();
     });
 
@@ -1763,29 +1833,17 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.rubricDirty()).toBe(false);
     });
 
-    it('treats a changed base preset of a saved custom rubric as an unsaved change', () => {
-      const advancedPreset = {
-        ...storedRubric,
-        evaluationProfileId: 'profile-advanced',
-        profileName: 'advanced',
-        presetName: 'advanced',
-      };
-      const savedCustom = { ...storedRubric, mode: 'custom' };
-      rubricApi.profiles.value = (): unknown => [storedRubric, advancedPreset];
-      rubricApi.rubric.value = (): unknown => savedCustom;
+    it('treats loading a ready-made level as an unsaved change', () => {
       const host = openRubric();
       expect(host.querySelector('.challenge-actions .status-dirty')).toBeNull();
 
-      editor().chooseProfile('advanced@1');
-      editor().chooseProfile('custom');
+      editor().choosePreset('introductory');
       fixture.detectChanges();
 
       expect(host.querySelector('.challenge-actions .status-dirty')).not.toBeNull();
       expect(headerButtons(host).map(button => button.disabled)).toEqual([false, false]);
       expect(fixture.componentInstance.canLeave('/courses')).toBe(false);
       fixture.componentInstance.cancelLeave();
-      fixture.componentInstance.selectTab('content');
-      expect(fixture.componentInstance.pendingLeave()).toEqual({ tab: 'content' });
     });
 
     it('lets the navigation go with no rubric changes', () => {
@@ -1819,7 +1877,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.detectChanges();
 
       expect(fixture.componentInstance.pendingLeave()).toBeNull();
-      expect(editor().isDirty()).toBe(true);
+      expect(editor().pendingChanges() > 0).toBe(true);
     });
 
     it('navigates to the held URL once the departure is confirmed', async () => {
@@ -1837,30 +1895,252 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.canLeave('/courses')).toBe(false);
     });
 
-    it('asks before switching tabs with rubric changes and keeps the rubric tab selected', () => {
-      openRubric();
-      makeDirty();
-
-      fixture.componentInstance.selectTab('content');
-      fixture.detectChanges();
-
-      expect(fixture.componentInstance.activeTab()).toBe('rubric');
-      expect(fixture.componentInstance.shownTab()).toBe('rubric');
-      expect(fixture.componentInstance.pendingLeave()).toEqual({ tab: 'content' });
-    });
-
-    it('switches tab and drops the rubric edits once the switch is confirmed', () => {
+    it('switches tabs without asking and keeps the rubric edits, which stay visible to the header', () => {
       const host = openRubric();
       makeDirty();
-      fixture.componentInstance.selectTab('content');
 
-      fixture.componentInstance.confirmLeave();
+      fixture.componentInstance.selectTab('content');
       fixture.detectChanges();
 
       expect(fixture.componentInstance.activeTab()).toBe('content');
       expect(fixture.componentInstance.shownTab()).toBe('content');
-      expect(host.querySelector('app-rubric-authoring-tab')).toBeNull();
       expect(fixture.componentInstance.pendingLeave()).toBeNull();
+      expect(fixture.componentInstance.rubricDirty()).toBe(true);
+      expect(host.querySelector('.challenge-actions .status-dirty')).not.toBeNull();
+      expect(statusText(host)).toContain('pendiente');
+
+      fixture.componentInstance.selectTab('rubric');
+      fixture.detectChanges();
+      expect(editor().pendingChanges() > 0).toBe(true);
+    });
+
+    describe('global header save', () => {
+      beforeEach(() => {
+        toast.success.mockClear();
+        toast.error.mockClear();
+        toast.warning.mockClear();
+        api.syncTemplate.mockClear();
+      });
+      /** Puts the rubric in the state a 422 of the dry run leaves it in: dirty and unsavable. */
+      const blockRubric = (): void => {
+        const tab = fixture.debugElement.query(By.directive(RubricAuthoringTabComponent))
+          .componentInstance as RubricAuthoringTabComponent;
+        tab.validation.set({
+          status: 'invalid',
+          document: editor().builtDocument()!,
+          result: null,
+          issues: [{ field: 'criteria.items[0]', code: 'RUBRIC_OUT_OF_RANGE' }],
+        });
+        fixture.detectChanges();
+      };
+
+      it('explains why Save does nothing when only the rubric is dirty and invalid', () => {
+        const host = openRubric();
+        makeDirty();
+        blockRubric();
+        const save = headerButtons(host)[1];
+
+        expect(save.getAttribute('aria-disabled')).toBe('true');
+        expect(save.getAttribute('aria-describedby')).toBe('save-hint');
+        expect(host.querySelector('[data-testid="save-disabled-reason"]')?.textContent).toContain(
+          'Corregí los problemas de la rúbrica',
+        );
+
+        save.click();
+        fixture.detectChanges();
+
+        expect(rubricApi.saveDocument).not.toHaveBeenCalled();
+        expect(api.syncTemplate).not.toHaveBeenCalled();
+        expect(host.querySelector('.sr-status')?.textContent).toContain(
+          'Corregí los problemas de la rúbrica',
+        );
+      });
+
+      it('saves the files and says the invalid rubric is still pending', () => {
+        const host = openRubric();
+        makeDirty();
+        blockRubric();
+        fixture.componentInstance.selectTab('content');
+        editFile();
+
+        headerButtons(host)[1].click();
+        fixture.detectChanges();
+
+        expect(api.syncTemplate).toHaveBeenCalledTimes(1);
+        expect(rubricApi.saveDocument).not.toHaveBeenCalled();
+        expect(toast.warning).toHaveBeenCalledTimes(1);
+        expect(toast.warning).toHaveBeenCalledWith(
+          'Se guardaron los archivos. La rúbrica sigue con cambios pendientes.',
+        );
+        expect(fixture.componentInstance.isDirty()).toBe(false);
+        expect(fixture.componentInstance.rubricDirty()).toBe(true);
+      });
+
+      it('reports the partial save when the rubric stops being savable during the files save', () => {
+        const host = openRubric();
+        makeDirty();
+        fixture.componentInstance.selectTab('content');
+        editFile();
+        api.syncTemplate.mockImplementationOnce(() => {
+          blockRubric();
+          return of({ commitSha: 'sha-1', branch: 'main', timestamp: '' });
+        });
+
+        headerButtons(host)[1].click();
+        fixture.detectChanges();
+
+        expect(rubricApi.saveDocument).not.toHaveBeenCalled();
+        expect(toast.warning).toHaveBeenCalledTimes(1);
+        expect(toast.success).not.toHaveBeenCalled();
+      });
+
+      it('keeps the repository hint and saves only the rubric while the repository is provisioning', () => {
+        const host = openRubric();
+        makeDirty();
+        fixture.componentInstance.selectTab('content');
+        editFile();
+        fixture.componentInstance.provisioning.markProvisioning('challenge-1');
+        fixture.detectChanges();
+        const save = headerButtons(host)[1];
+
+        expect(save.getAttribute('aria-describedby')).toBe('save-hint');
+        expect(host.querySelector('[data-testid="save-disabled-reason"]')?.textContent).toContain(
+          'Podés guardar cuando termine de crearse el repositorio.',
+        );
+
+        save.click();
+        fixture.detectChanges();
+
+        expect(api.syncTemplate).not.toHaveBeenCalled();
+        expect(rubricApi.saveDocument).toHaveBeenCalledTimes(1);
+      });
+
+      it('disables the header and keeps the hint while provisioning with nothing but files dirty', () => {
+        const host = openRubric();
+        fixture.componentInstance.selectTab('content');
+        editFile();
+        fixture.componentInstance.provisioning.markProvisioning('challenge-1');
+        fixture.detectChanges();
+        const save = headerButtons(host)[1];
+
+        expect(save.getAttribute('aria-disabled')).toBe('true');
+        expect(host.querySelector('[data-testid="save-disabled-reason"]')).not.toBeNull();
+        save.click();
+        expect(api.syncTemplate).not.toHaveBeenCalled();
+      });
+
+      it('enables the header on the rubric tab when only the files are dirty', () => {
+        const host = openRubric();
+        fixture.componentInstance.selectTab('content');
+        editFile();
+        fixture.componentInstance.selectTab('rubric');
+        fixture.detectChanges();
+
+        expect(statusText(host)).toContain('1 cambio pendiente');
+        expect(headerButtons(host).map(button => button.disabled)).toEqual([false, false]);
+      });
+
+      it('counts files and rubric together on every tab', () => {
+        const host = openRubric();
+        makeDirty();
+        fixture.componentInstance.selectTab('content');
+        editFile();
+
+        const total = fixture.componentInstance.pendingChanges() + editor().pendingChanges();
+        expect(fixture.componentInstance.headerPending()).toBe(total);
+        expect(statusText(host)).toContain(`${total} cambios pendientes`);
+        fixture.componentInstance.selectTab('execution');
+        fixture.detectChanges();
+        expect(statusText(host)).toContain(`${total} cambios pendientes`);
+      });
+
+      it('saves the files and the rubric from the rubric tab with one success toast', () => {
+        const host = openRubric();
+        makeDirty();
+        fixture.componentInstance.selectTab('content');
+        editFile();
+        fixture.componentInstance.selectTab('rubric');
+        fixture.detectChanges();
+
+        headerButtons(host)[1].click();
+        fixture.detectChanges();
+
+        expect(api.syncTemplate).toHaveBeenCalledTimes(1);
+        expect(rubricApi.saveDocument).toHaveBeenCalledTimes(1);
+        expect(toast.success).toHaveBeenCalledTimes(1);
+        expect(toast.success).toHaveBeenCalledWith('Cambios guardados');
+        expect(toast.error).not.toHaveBeenCalled();
+        expect(fixture.componentInstance.isDirty()).toBe(false);
+      });
+
+      it('saves only the rubric from the content tab when the files are clean', () => {
+        const host = openRubric();
+        makeDirty();
+        fixture.componentInstance.selectTab('content');
+        fixture.detectChanges();
+
+        headerButtons(host)[1].click();
+        fixture.detectChanges();
+
+        expect(rubricApi.saveDocument).toHaveBeenCalledTimes(1);
+        expect(api.syncTemplate).not.toHaveBeenCalled();
+      });
+
+      it('keeps the files dirty and reports one error when the rubric saved but the sync failed', () => {
+        const host = openRubric();
+        makeDirty();
+        fixture.componentInstance.selectTab('content');
+        editFile();
+        api.syncTemplate.mockReturnValueOnce(throwError(() => new Error('unavailable')));
+
+        headerButtons(host)[1].click();
+        fixture.detectChanges();
+
+        expect(rubricApi.saveDocument).toHaveBeenCalledTimes(1);
+        expect(fixture.componentInstance.isDirty()).toBe(true);
+        expect(toast.success).not.toHaveBeenCalled();
+        expect(toast.error).toHaveBeenCalledTimes(1);
+        expect(toast.error).toHaveBeenCalledWith('No se pudieron guardar los cambios');
+      });
+
+      it('keeps the rubric dirty and the files saved when the rubric save fails', () => {
+        const host = openRubric();
+        makeDirty();
+        fixture.componentInstance.selectTab('content');
+        editFile();
+        rubricApi.saveDocument.mockReturnValueOnce(throwError(() => new Error('unavailable')));
+
+        headerButtons(host)[1].click();
+        fixture.detectChanges();
+
+        expect(api.syncTemplate).toHaveBeenCalledTimes(1);
+        expect(fixture.componentInstance.isDirty()).toBe(false);
+        expect(fixture.componentInstance.rubricDirty()).toBe(true);
+        expect(toast.success).not.toHaveBeenCalled();
+        expect(toast.error).toHaveBeenCalledTimes(1);
+      });
+
+      it('discards both from the header Cancel once confirmed', () => {
+        const host = openRubric();
+        makeDirty();
+        fixture.componentInstance.selectTab('content');
+        editFile();
+
+        headerButtons(host)[0].click();
+        fixture.detectChanges();
+        expect(fixture.componentInstance.discardTarget()).toBe('both');
+        expect(host.querySelector('generic-confirm-modal')?.textContent).toContain(
+          'Los archivos y la rúbrica vuelven',
+        );
+        expect(fixture.componentInstance.isDirty()).toBe(true);
+
+        confirmButtons(host)[1].click();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.isDirty()).toBe(false);
+        expect(fixture.componentInstance.rubricDirty()).toBe(false);
+        expect(statusText(host)).toContain('Sin cambios');
+      });
     });
 
     it('switches tabs without asking when the rubric has no changes', () => {
@@ -1988,20 +2268,6 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(fixture.componentInstance.isDirty()).toBe(true);
       });
 
-      it('keeps asking when leaving the rubric tab and only talks about the rubric', () => {
-        openRubric();
-        makeDirty();
-        editFile();
-
-        fixture.componentInstance.selectTab('content');
-        fixture.detectChanges();
-
-        expect(fixture.componentInstance.activeTab()).toBe('rubric');
-        expect(fixture.componentInstance.pendingLeave()).toEqual({ tab: 'content' });
-        expect(fixture.componentInstance.leaveScope()).toBe('rubric');
-        expect(document.body.textContent).not.toContain('borrador local');
-      });
-
       it('completes the held navigation when the departure is confirmed', async () => {
         openRubric();
         fixture.componentInstance.selectTab('content');
@@ -2084,10 +2350,17 @@ describe('TemplateAuthoringV2PageComponent', () => {
       it('leaves nothing unsaved after a successful rubric save', () => {
         openRubric();
         makeDirty();
-        rubricApi.rubric.set.mockImplementation((next: unknown) => {
-          rubricApi.rubric.value = (): unknown => next;
+        // Reading the document again is what makes the editor start over from what was published.
+        rubricApi.saveDocument.mockImplementation((document: RubricDocument) => {
+          rubricApi.refreshDocument.mockReturnValue(
+            of(document).pipe(
+              tap(stored => {
+                rubricApi.document.value = (): unknown => stored;
+              }),
+            ),
+          );
+          return of({});
         });
-        rubricApi.save.mockReturnValue(of({ ...storedRubric, mode: 'custom' }));
 
         headerButtons(fixture.nativeElement as HTMLElement)[1].click();
         fixture.detectChanges();
@@ -2610,12 +2883,31 @@ describe('TemplateAuthoringV2PageComponent', () => {
     }
   });
 
-  describe('dev sample challenge button', () => {
-    const SAMPLE_LABEL = 'Cargar desafío de ejemplo (dev)';
-    const originalProduction = environment.production;
-    afterEach(() => {
-      environment.production = originalProduction;
-    });
+  it('renders the explorer toolbar as icon-only buttons with an accessible name and a tooltip', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([]);
+
+    const buttons = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        '.explorer-actions button',
+      ),
+    );
+    expect(buttons.map(button => button.getAttribute('aria-label'))).toEqual([
+      'Crear archivo',
+      'Crear carpeta',
+      'Crear a partir de template',
+      'Cargar desafío de ejemplo',
+      'Contraer explorador de archivos',
+    ]);
+    for (const button of buttons) {
+      expect(button.textContent?.trim()).toBe('');
+      expect(button.title).not.toBe('');
+      expect(button.querySelector('i.codicon')).not.toBeNull();
+    }
+  });
+
+  describe('sample challenge button', () => {
+    const SAMPLE_LABEL = 'Cargar desafío de ejemplo';
     const sampleButton = (): HTMLButtonElement | null =>
       (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
         `button[aria-label="${SAMPLE_LABEL}"]`,
@@ -2625,7 +2917,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.detectChanges();
     };
 
-    it('is visible in dev and replaces an empty draft without asking', async () => {
+    it('is visible and replaces an empty draft without asking', async () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       render([]);
 
@@ -2642,15 +2934,14 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(api.syncTemplate).not.toHaveBeenCalled();
     });
 
-    it('is hidden in production builds', async () => {
-      environment.production = true;
+    it('is rendered whenever the editor has files and still asks before overwriting them', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
-      render([]);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
 
-      expect(fixture.componentInstance.devToolsEnabled).toBe(false);
-      expect(sampleButton()).toBeNull();
-      await fixture.componentInstance.loadSample();
-      expect(fixture.componentInstance.draftFiles()).toEqual([]);
+      expect(sampleButton()).not.toBeNull();
+      clickSampleButton();
+      expect(fixture.componentInstance.sampleConfirmOpen()).toBe(true);
+      expect(fixture.componentInstance.draftFiles().map(file => file.path)).toEqual(['Main.java']);
     });
 
     it('asks for confirmation before replacing existing files and keeps them on cancel', () => {

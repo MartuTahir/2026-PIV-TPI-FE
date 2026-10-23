@@ -41,10 +41,21 @@ import {
 } from '../../ui/section-reorder-list/section-reorder-list.component';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
-function backendErrorMessage(error: HttpErrorResponse, fallback: string): string {
-  const body: unknown = error.error;
-  if (typeof body !== 'object' || body === null || !('message' in body)) return fallback;
-  return typeof body.message === 'string' ? body.message : fallback;
+/** Known section failures by HTTP status; any other status uses the action's own fallback. */
+const SECTION_ERROR_KEYS: Readonly<Record<number, string>> = {
+  403: 'courses.sectionErrors.forbidden',
+  404: 'courses.sectionErrors.notFound',
+  409: 'courses.sectionErrors.conflict',
+  428: 'courses.sectionErrors.missingVersion',
+};
+
+/** Picks a translated message by status; never reads the server's response body. */
+function sectionErrorMessage(
+  error: HttpErrorResponse,
+  i18n: I18nPort,
+  fallbackKey: string,
+): string {
+  return i18n.t(SECTION_ERROR_KEYS[error.status] ?? fallbackKey);
 }
 
 /**
@@ -102,7 +113,7 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
       </header>
 
       @if (actionError()) {
-        <generic-callout tone="red" [title]="'courses.general.actionErrorTitle' | t">
+        <generic-callout tone="danger" [title]="'courses.general.actionErrorTitle' | t">
           <p>{{ actionError() }}</p>
         </generic-callout>
       }
@@ -114,7 +125,7 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
           <div class="reorder-panel">
             <p class="reorder-hint">{{ 'courses.sectionsPage.reorderHint' | t }}</p>
             @if (reorderError()) {
-              <generic-callout tone="red" [title]="'courses.general.reorderErrorTitle' | t">
+              <generic-callout tone="danger" [title]="'courses.general.reorderErrorTitle' | t">
                 <p>{{ reorderError() }}</p>
               </generic-callout>
             }
@@ -127,11 +138,11 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
                 <generic-spinner [label]="'courses.sectionsPage.loadingAll' | t" />
               </div>
             } @else if (orderLoadError()) {
-              <generic-callout tone="red" [title]="'courses.sectionsPage.loadErrorTitle' | t">
+              <generic-callout tone="danger" [title]="'courses.sectionsPage.loadErrorTitle' | t">
                 <p>{{ orderLoadError() }}</p>
                 <div class="retry-action">
                   <generic-button variant="ghost" size="sm" (click)="enterReorder()">
-                    {{ 'courses.common.retry' | t }}
+                    {{ 'common.actions.retry' | t }}
                   </generic-button>
                 </div>
               </generic-callout>
@@ -152,11 +163,11 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
             <generic-spinner [label]="'courses.sectionsPage.loading' | t" />
           </div>
         } @else if (error()) {
-          <generic-callout tone="red" [title]="'courses.sectionsPage.loadErrorTitle' | t">
+          <generic-callout tone="danger" [title]="'courses.sectionsPage.loadErrorTitle' | t">
             <p>{{ 'courses.sectionsPage.loadErrorBody' | t }}</p>
             <div class="retry-action">
               <generic-button variant="ghost" size="sm" (click)="reload()">
-                {{ 'courses.common.retry' | t }}
+                {{ 'common.actions.retry' | t }}
               </generic-button>
             </div>
           </generic-callout>
@@ -457,7 +468,7 @@ export class CohortSectionsPageComponent {
       },
       error: (error: HttpErrorResponse) => {
         this.requestError.set(
-          backendErrorMessage(error, this.i18n.t('courses.sectionsPage.saveError')),
+          sectionErrorMessage(error, this.i18n, 'courses.sectionsPage.saveError'),
         );
       },
     });
@@ -514,7 +525,7 @@ export class CohortSectionsPageComponent {
         },
         error: (error: HttpErrorResponse) => {
           this.actionError.set(
-            backendErrorMessage(error, this.i18n.t('courses.general.visibilityError')),
+            sectionErrorMessage(error, this.i18n, 'courses.general.visibilityError'),
           );
         },
       });
@@ -561,7 +572,7 @@ export class CohortSectionsPageComponent {
         },
         error: (error: HttpErrorResponse) => {
           this.deleteError.set(
-            backendErrorMessage(error, this.i18n.t('courses.sectionsPage.deleteError')),
+            sectionErrorMessage(error, this.i18n, 'courses.sectionsPage.deleteError'),
           );
         },
       });
@@ -584,7 +595,7 @@ export class CohortSectionsPageComponent {
         next: sections => this.orderedSections.set(sections),
         error: (error: HttpErrorResponse) => {
           this.orderLoadError.set(
-            backendErrorMessage(error, this.i18n.t('courses.general.loadOrderError')),
+            sectionErrorMessage(error, this.i18n, 'courses.general.loadOrderError'),
           );
         },
       });
@@ -625,7 +636,7 @@ export class CohortSectionsPageComponent {
           // Revert to the previous (server-consistent) order; no partial writes.
           this.orderedSections.set(previous);
           this.reorderError.set(
-            backendErrorMessage(error, this.i18n.t('courses.sectionsPage.saveOrderError')),
+            sectionErrorMessage(error, this.i18n, 'courses.sectionsPage.saveOrderError'),
           );
         },
       });

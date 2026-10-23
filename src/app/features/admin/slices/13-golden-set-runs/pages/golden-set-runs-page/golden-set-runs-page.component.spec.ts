@@ -107,6 +107,57 @@ describe('GoldenSetRunsPageComponent', () => {
     expect(levelOne[0].textContent?.trim()).toBe('Corridas de calibración');
   });
 
+  it('puts the help beside the page heading, out of the heading itself', () => {
+    // GIVEN
+    const { fixture } = setup();
+
+    // WHEN
+    const buttons = Array.from(
+      host(fixture).querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'),
+    );
+
+    // THEN
+    expect(buttons.map(button => button.getAttribute('aria-label'))).toEqual([
+      'Ayuda: Corridas de calibración',
+    ]);
+    expect(host(fixture).querySelector('.head .title-row app-help-hint')).not.toBeNull();
+    expect(buttons[0].closest('h1, h2, legend, label, [role="heading"]')).toBeNull();
+  });
+
+  it('lets the help replace the lines under the heading and the reading guide', () => {
+    // GIVEN
+    const { fixture } = setup();
+
+    // WHEN
+    const text = host(fixture).textContent ?? '';
+
+    // THEN
+    expect(host(fixture).querySelector('generic-disclosure, .lede')).toBeNull();
+    expect(text).not.toContain('¿Cómo leer una corrida?');
+    expect(text).not.toContain('Comprobá si el modelo candidato');
+  });
+
+  it('opens the help and reads its first step', async () => {
+    // GIVEN
+    const { fixture } = setup();
+    const trigger = host(fixture).querySelector<HTMLButtonElement>(
+      'app-help-hint button[aria-haspopup]',
+    )!;
+
+    // WHEN
+    trigger.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    // THEN
+    const panel = document.querySelector<HTMLElement>('[role="dialog"]');
+    expect(panel?.getAttribute('aria-label')).toBe('Corridas de calibración');
+    expect(panel?.querySelector('.step')?.textContent).toContain(
+      'Cada corrida hace calificar al modelo marcado como candidato a evaluador',
+    );
+  });
+
   it('labels the runs section with a visually hidden level 2 heading', () => {
     // GIVEN
     const { fixture } = setup();
@@ -300,6 +351,53 @@ describe('GoldenSetRunsPageComponent', () => {
     expect(component.failureOf({ state: 'FAILED', failure_detail: 'Sin cuota' })).toBe('Sin cuota');
   });
 
+  it('reads a FAILED run that missed the limits (PAR14_NOT_MET) as a disapproval, even with its detail', () => {
+    // GIVEN a run that finished: llm-service explains why it did not pass
+    const { component } = setup();
+    const missed = {
+      state: 'FAILED',
+      failure_code: 'PAR14_NOT_MET',
+      failure_detail: 'El modelo no alcanzó la precisión requerida',
+    };
+
+    // WHEN / THEN it judged the model, so it is not "Con error"
+    expect(component.verdictOf(missed)).toBe('FAILED');
+    expect(
+      component.verdictOf({ ...missed, failure_code: undefined, failureCode: 'PAR14_NOT_MET' }),
+    ).toBe('FAILED');
+    expect(component.failureTitleKey(missed)).toBe('admin.calibration.runs.notPassedTitle');
+    // A technical failure code keeps the run as an error
+    expect(component.verdictOf({ ...missed, failure_code: 'PROVIDER_UNAVAILABLE' })).toBe('ERROR');
+    expect(component.failureTitleKey({ ...missed, failure_code: 'PROVIDER_UNAVAILABLE' })).toBe(
+      'admin.calibration.runs.failureTitle',
+    );
+  });
+
+  it('shows a run that missed the limits as disapproved, with why it did not pass', () => {
+    // GIVEN
+    const { fixture, component, getRunMock } = setup();
+    const detailSubject = new Subject<unknown>();
+    getRunMock.mockReturnValueOnce(detailSubject.asObservable());
+
+    // WHEN its detail opens
+    component.showDetail(RUNS[1]);
+    detailSubject.next({
+      id: 'run-2',
+      state: 'FAILED',
+      failure_code: 'PAR14_NOT_MET',
+      failure_detail: 'En promedio se desvió 7,2 puntos del criterio docente',
+    });
+    fixture.detectChanges();
+
+    // THEN the badge, the reason and its title say it did not pass, not that it did not finish
+    const text = host(fixture).textContent ?? '';
+    expect(text).toContain('Desaprobado');
+    expect(text).toContain('Por qué no aprobó');
+    expect(text).toContain('En promedio se desvió 7,2 puntos');
+    expect(text).not.toContain('Con error');
+    expect(text).not.toContain('Por qué no terminó');
+  });
+
   it('shows why a run did not finish and closes the drawer', () => {
     const { fixture, component, getRunMock } = setup();
     const detailSubject = new Subject<unknown>();
@@ -325,48 +423,19 @@ describe('GoldenSetRunsPageComponent', () => {
     );
   });
 
-  it('explains the MAE and every run state in words in the legend', () => {
+  it('keeps the help in the active language after switching it', async () => {
+    // GIVEN
     const { fixture } = setup();
 
-    const legend = host(fixture).querySelector('generic-disclosure .legend');
-    const terms = Array.from(legend?.querySelectorAll('dt') ?? []).map(dt =>
-      dt.textContent?.trim(),
-    );
-
-    expect(terms).toEqual([
-      'MAE',
-      'En cola',
-      'En proceso',
-      'Aprobado',
-      'Desaprobado',
-      'Con error',
-      'Cancelada',
-      'Vencida',
-    ]);
-    expect(legend?.querySelectorAll('dd').length).toBe(terms.length);
-  });
-
-  it('keeps the legend in the active language after switching it', async () => {
-    const { fixture } = setup();
-
+    // WHEN
     await TestBed.inject(I18nPort).setLang('en');
     fixture.detectChanges();
 
-    const legend = host(fixture).querySelector('generic-disclosure .legend');
-    const terms = Array.from(legend?.querySelectorAll('dt') ?? []).map(dt =>
-      dt.textContent?.trim(),
+    // THEN
+    const trigger = host(fixture).querySelector<HTMLButtonElement>(
+      'app-help-hint button[aria-haspopup]',
     );
-
-    expect(terms).toEqual([
-      'MAE',
-      'Queued',
-      'In progress',
-      'Approved',
-      'Disapproved',
-      'Failed',
-      'Cancelled',
-      'Expired',
-    ]);
+    expect(trigger?.getAttribute('aria-label')).toBe('Help: Calibration runs');
   });
 
   it('refuses to open the detail of a run without an id', () => {

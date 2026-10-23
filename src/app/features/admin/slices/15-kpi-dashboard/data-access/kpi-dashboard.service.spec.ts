@@ -1,10 +1,11 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 
 import { CsatKpi } from './csat-kpi.models';
 import {
@@ -71,8 +72,14 @@ describe('KpiDashboardService', () => {
     service = TestBed.inject(KpiDashboardService);
   });
 
-  it('queries the platform KPIs through HttpGenericService', () => {
-    expect(httpService.capturedRequestFn?.()).toBe(KPI_ENDPOINT);
+  it('queries the platform KPIs through HttpGenericService, without the global toast', () => {
+    // Both screens that read the KPIs tell a failure themselves (ERR-097).
+    const request = httpService.capturedRequestFn?.() as unknown as {
+      url: string;
+      context: HttpContext;
+    };
+    expect(request.url).toBe(KPI_ENDPOINT);
+    expect(request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(KPI_ENDPOINT).toBe('/backoffice/reports/platform');
   });
 

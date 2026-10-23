@@ -12,11 +12,35 @@ try {
   // Already initialized
 }
 
-import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { EvaluationFormResponse } from '../../data-access/survey.models';
 import { SurveysService } from '../../data-access/surveys.service';
 import { SurveyRespondPageComponent } from './survey-respond-page.component';
+
+const LOAD_FAILED =
+  'No pudimos cargar la evaluación de la cohorte. Verificá si la encuesta sigue vigente o reintentá.';
+const SUBMIT_FAILED_TITLE = 'No pudimos enviar tu evaluación';
+const SUBMIT_FAILED_BODY = 'Tus respuestas no se perdieron. Revisá tu conexión y volvé a intentar.';
+const SERVICE_DOWN =
+  'El servicio no está respondiendo bien en este momento. No es algo que hayas hecho vos; probá de nuevo en unos minutos.';
+
+/** A course service failure with a contract code, as the auth interceptor hands it over. */
+function serviceDown(): ApiError {
+  return new ApiError(
+    {
+      type: 'about:blank',
+      title: 'Internal Server Error',
+      status: 500,
+      detail: 'NullPointerException in SurveyResponseService',
+      instance: '/course/course-cohorts/cohort-101/survey/responses',
+      requestId: 'req-1',
+      code: 'COURSE_UNEXPECTED_FAILURE',
+    },
+    null,
+  );
+}
 
 describe('SurveyRespondPageComponent', () => {
   let component: SurveyRespondPageComponent;
@@ -105,7 +129,7 @@ describe('SurveyRespondPageComponent', () => {
             },
           },
         },
-        provideFakeI18n(),
+        provideSpanishI18n(),
       ],
     }).compileComponents();
 
@@ -190,7 +214,51 @@ describe('SurveyRespondPageComponent', () => {
     component.loadForm();
     fixture.detectChanges();
 
-    expect(component.loadError()).not.toBeNull();
+    expect(component.loadError()).toBe(LOAD_FAILED);
     expect(component.loading()).toBe(false);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(LOAD_FAILED);
+  });
+
+  it('shows the shared status text, never the backend detail, when the form fails to load', () => {
+    mockSurveysService.getSurveyForm.mockReturnValue(throwError(() => serviceDown()));
+    component.loadForm();
+    fixture.detectChanges();
+
+    expect(component.loadError()).toBe(SERVICE_DOWN);
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+      'NullPointerException',
+    );
+  });
+
+  describe('when the submission fails', () => {
+    beforeEach(() => {
+      component.onAnswerSelected({ questionId: 'q-1', selectedOption: 'EXCELENTE' });
+      component.onAnswerSelected({
+        questionId: 'q-2',
+        targetProfessorId: 'p-1',
+        selectedOption: 'MUY_BUENO',
+      });
+    });
+
+    it('tells the student the service failed instead of blaming unanswered questions', () => {
+      mockSurveysService.submitResponses.mockReturnValue(throwError(() => serviceDown()));
+
+      component.submitSurvey();
+
+      expect(mockToast.error).toHaveBeenCalledWith(SUBMIT_FAILED_TITLE, SERVICE_DOWN);
+      expect(component.submitting()).toBe(false);
+      expect(router.navigate).not.toHaveBeenCalled();
+    });
+
+    it('keeps the answers and uses the screen text when the failure has no status text', () => {
+      mockSurveysService.submitResponses.mockReturnValue(
+        throwError(() => new Error('Http failure response: 0 Unknown Error')),
+      );
+
+      component.submitSurvey();
+
+      expect(mockToast.error).toHaveBeenCalledWith(SUBMIT_FAILED_TITLE, SUBMIT_FAILED_BODY);
+      expect(Object.keys(component.answers()).length).toBe(2);
+    });
   });
 });

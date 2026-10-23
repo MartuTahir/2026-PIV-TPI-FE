@@ -126,12 +126,15 @@ describe('DryRunSectionComponent', () => {
     expect(host.querySelector('generic-disclosure')?.textContent).toContain('Casos básicos');
   });
 
-  it('keepsTheSuiteIdWhenTheCardWasRemoved', () => {
+  // The suite id is never shown (UUID-009): a removed card is labelled instead.
+  it('labelsTheSuiteWhenTheCardWasRemoved', () => {
     cards.set([]);
     dryRun.set({ ...IDLE, phase: 'done', dryRunId: 'run-1', result: COMPLETED });
     fixture.detectChanges();
 
-    expect(host.querySelector('generic-disclosure')?.textContent).toContain('basicas');
+    const disclosure = host.querySelector('generic-disclosure')?.textContent;
+    expect(disclosure).toContain('Suite sin nombre');
+    expect(disclosure).not.toContain('basicas');
   });
 
   it('resumesTheSameRunAfterATimeout', () => {

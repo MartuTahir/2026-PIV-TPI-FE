@@ -25,6 +25,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { ApiError } from '../../../../../../core/models/problem-details.model';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
@@ -41,6 +42,7 @@ import {
 } from '../../data-access/report-builder.models';
 import { ReportExportSectionComponent } from '../../../07-admin-dashboard-shell/pages/report-export-section/report-export-section.component';
 import { ReportBuilderService } from '../../data-access/report-builder.service';
+import { REPORT_BUILDER_HELP_TOPICS } from '../../help-topics';
 import { ReportConfigFormComponent } from '../../ui/report-config-form/report-config-form.component';
 import { ReportResultsComponent } from '../../ui/report-results/report-results.component';
 
@@ -67,6 +69,7 @@ const SAFE_STATUS_MESSAGE_KEYS: Readonly<Record<number, string>> = {
     GenericEmptyState,
     GenericSpinner,
     GenericSkeleton,
+    HelpHintComponent,
     ReportConfigFormComponent,
     ReportExportSectionComponent,
     ReportResultsComponent,
@@ -92,6 +95,8 @@ export class ReportBuilderPageComponent {
 
   /** Active sub-view tab: 'builder' for interactive report generation, 'export' for async exports. */
   readonly activeView = signal<'builder' | 'export'>('builder');
+
+  protected readonly help = REPORT_BUILDER_HELP_TOPICS;
 
   readonly viewTabs = computed<GenericTabItem[]>(() => [
     { id: 'builder', label: 'Constructor dinámico' },

@@ -30,9 +30,12 @@ import {
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { errorCodeMessageKey } from '../../../../core/models/problem-details.model';
 import { CourseBaseResponse } from '../../data-access/course-base.models';
 import {
   addMonthsIso,
+  DEFAULT_CLASS_END_TIME,
+  DEFAULT_CLASS_START_TIME,
   DEFAULT_COHORT_LENGTH_MONTHS,
   formatDisplayDate,
   parseDisplayDate,
@@ -375,9 +378,22 @@ function cohortYear(startDate: string): number {
             } @else {
               <!-- Searchable Dropdown de Materia -->
               <div class="search-box">
-                <label class="field-label" for="course-search-input">
-                  {{ 'courses.cohortForm.subjectLabel' | t }}
-                </label>
+                <div class="subject-label-row">
+                  <label class="field-label" for="course-search-input">
+                    {{ 'courses.cohortForm.subjectLabel' | t }}
+                  </label>
+                  @if (canCreateCourseBase()) {
+                    <generic-button
+                      type="button"
+                      variant="link"
+                      size="sm"
+                      [disabled]="submitting()"
+                      (click)="requestCreateCourseBase()"
+                    >
+                      {{ 'courses.cohortForm.createSubject' | t }}
+                    </generic-button>
+                  }
+                </div>
                 <div class="search-inner">
                   <input
                     id="course-search-input"
@@ -1160,6 +1176,12 @@ function cohortYear(startDate: string): number {
       display: flex;
       align-items: center;
     }
+    .subject-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
     .arcade-search-input {
       width: 100%;
       height: 2.5rem;
@@ -1393,6 +1415,9 @@ export class CourseCohortFormModalComponent {
   readonly requestError = input('');
   /** True when the backend rejected the last submit because the course name is taken. */
   readonly nameConflict = input(false);
+  /** Shows the "new subject" action next to the subject picker; the parent opens the subject form. */
+  readonly canCreateCourseBase = input(false);
+  readonly createCourseBaseRequested = output<void>();
   readonly submitted = output<CreateCourseCohortRequest>();
   readonly cloneSubmitted = output<{ originCohortId: string; payload: CloneCourseCohortRequest }>();
   readonly cancelled = output<void>();
@@ -1409,6 +1434,7 @@ export class CourseCohortFormModalComponent {
   /** Last automatic clone name, to tell it apart from a name the user typed. */
   private lastSuggestedCloneName = '';
   private autoAssignedProfessor = false;
+  private scheduleDefaultsApplied = false;
   readonly inheritSettings = signal(true);
   readonly settingsInheritanceMode = signal<'ALL' | 'CUSTOM'>('ALL');
   readonly inheritModality = signal(true);
@@ -1627,7 +1653,7 @@ export class CourseCohortFormModalComponent {
     const conflicting = this.conflictingName();
     if (conflicting === null || conflicting !== this.submittedName()) return '';
     this.i18n.lang();
-    return this.i18n.t('courses.list.errors.duplicateCourseName');
+    return this.i18n.t(errorCodeMessageKey('COURSE_COHORT_NAME_TAKEN'));
   });
 
   private submittedName(): string {
@@ -1875,6 +1901,11 @@ export class CourseCohortFormModalComponent {
           this.courseBaseSearch.set(single.name);
         }
 
+        if (!this.scheduleDefaultsApplied) {
+          untracked(() => this.applyScheduleDefaults());
+          this.scheduleDefaultsApplied = true;
+        }
+
         if (!this.autoAssignedProfessor) {
           const user = this.authService?.currentUser();
           if (user) {
@@ -1969,8 +2000,18 @@ export class CourseCohortFormModalComponent {
 
   /**
    * Keeps the typed dd/mm/yyyy text and, once it is a full valid date, the ISO start date. The end
-   * date follows at start + 6 months while it is empty or still holds that suggestion.
+   * date follows at start + DEFAULT_COHORT_LENGTH_MONTHS while it is empty or still holds that
+   * suggestion.
    */
+  /** A new cohort starts today, lasts the usual length and has the usual class hours. */
+  private applyScheduleDefaults(): void {
+    if (!this.startDate()) {
+      this.onStartDateText(formatDisplayDate(this.todayIso));
+    }
+    if (!this.startTime()) this.startTime.set(DEFAULT_CLASS_START_TIME);
+    if (!this.endTime()) this.endTime.set(DEFAULT_CLASS_END_TIME);
+  }
+
   onStartDateText(text: string): void {
     this.startDateText.set(text);
     const iso = parseDisplayDate(text);
@@ -2048,6 +2089,11 @@ export class CourseCohortFormModalComponent {
     if (!val) {
       this.courseBaseId.set('');
     }
+  }
+
+  requestCreateCourseBase(): void {
+    this.isCourseDropdownOpen.set(false);
+    this.createCourseBaseRequested.emit();
   }
 
   selectCourseBase(course: CourseBaseResponse): void {

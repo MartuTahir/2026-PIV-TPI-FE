@@ -2,14 +2,10 @@
   <!-- One live region for the agent, always mounted so every change is announced. -->
   <p class="visually-hidden" role="status">{{ agentAnnouncement() }}</p>
   <div class="thread-top-nav">
-    <a
-      [routerLink]="['/courses', cohortId(), 'community']"
-      class="back-link"
-      [attr.aria-label]="'community.thread.back' | t"
-    >
-      <generic-icon name="arrow-left" [size]="16" />
-      <span>{{ 'community.thread.back' | t }}</span>
-    </a>
+    <app-back-link
+      [to]="['/courses', cohortId(), 'community']"
+      [label]="'community.thread.back' | t"
+    />
   </div>
 
   @if (isLoading()) {
@@ -24,8 +20,8 @@
     </div>
   } @else if (hasError() || !post()) {
     <div class="thread-error-container">
-      <generic-callout tone="danger" role="alert" [title]="'community.errorState.title' | t">
-        <p>{{ 'community.errorState.description' | t }}</p>
+      <generic-callout tone="danger" role="alert" [title]="loadErrorKey() + '.title' | t">
+        <p>{{ loadErrorKey() + '.description' | t }}</p>
         <div class="retry-action">
           <button genericButton variant="secondary" size="sm" type="button" (click)="loadThread()">
             <span>{{ 'community.errorState.retry' | t }}</span>
@@ -73,14 +69,12 @@
             <h1 id="thread-title" class="thread-title" tabindex="-1">{{ p.title }}</h1>
 
             <div class="thread-meta-row">
-              <div class="author-info">
-                <generic-avatar
-                  [name]="p.author.displayName ?? ''"
-                  [src]="p.author.avatarUrl ?? undefined"
-                  size="sm"
-                />
-                <span class="author-name">{{ p.author.displayName }}</span>
-              </div>
+              <app-community-author
+                class="author-info"
+                [name]="p.author.displayName"
+                [avatarUrl]="p.author.avatarUrl"
+                [showAvatar]="true"
+              />
 
               <span class="meta-dot" aria-hidden="true">·</span>
 
@@ -244,9 +238,7 @@
             </div>
           </div>
         } @else {
-          <div class="markdown-content">
-            {{ p.contentMarkdown }}
-          </div>
+          <app-community-markdown class="markdown-content" [source]="p.contentMarkdown" />
 
           @if (p.tags && p.tags.length > 0) {
             <div class="tags-row" [attr.aria-label]="'community.thread.tagsAria' | t">
@@ -290,6 +282,7 @@
             [score]="p.score"
             [myVote]="p.myVote"
             [disabled]="!canVote() || p.isDeleted"
+            [ownContent]="isAuthor()"
             [isVoting]="isVotingPost()"
             (vote)="onVotePost($event)"
           />
@@ -398,6 +391,7 @@
                     [score]="answer.score"
                     [myVote]="answer.myVote"
                     [disabled]="!canVote() || answer.isDeleted"
+                    [ownContent]="answer.authorUserId === currentUserId()"
                     [isVoting]="isVotingAnswer(answer.id)"
                     (vote)="onVoteAnswer(answer.id, $event)"
                   />
@@ -406,14 +400,12 @@
                 <div class="answer-content-col">
                   <header class="answer-header">
                     <div class="answer-header-main">
-                      <div class="author-info">
-                        <generic-avatar
-                          [name]="answer.author.displayName ?? ''"
-                          [src]="answer.author.avatarUrl ?? undefined"
-                          size="sm"
-                        />
-                        <span class="author-name">{{ answer.author.displayName }}</span>
-                      </div>
+                      <app-community-author
+                        class="author-info"
+                        [name]="answer.author.displayName"
+                        [avatarUrl]="answer.author.avatarUrl"
+                        [showAvatar]="true"
+                      />
 
                       <span class="meta-dot" aria-hidden="true">·</span>
 
@@ -547,9 +539,11 @@
                         </div>
                       </div>
                     } @else {
-                      <div class="markdown-content">
-                        {{ answer.contentMarkdown }}
-                      </div>
+                      <app-community-markdown
+                        class="markdown-content"
+                        [source]="answer.contentMarkdown"
+                        [topHeadingLevel]="3"
+                      />
                     }
                     @for (note of agentNotesOf(answer.id); track note.id) {
                       <app-agent-note class="answer-agent-note" [note]="note" />

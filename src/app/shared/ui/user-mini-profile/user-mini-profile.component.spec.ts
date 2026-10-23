@@ -13,6 +13,7 @@ import { UserMiniProfileComponent } from './user-mini-profile.component';
 
 const CARD: MiniProfile = {
   id: 'u-1',
+  publicRef: 'Kq3VnX8mTz2LwYb5RcDeFg',
   firstNames: 'Ana',
   lastNames: 'Torres',
   githubUsername: 'anat',
@@ -104,6 +105,16 @@ describe('UserMiniProfileComponent', () => {
     expect(panelText()).toContain('Ana Torres');
     expect(panelText()).toContain('@anat');
     expect(panelText()).toContain('Me gusta el backend');
+    const link = document.body.querySelector<HTMLAnchorElement>('[role="dialog"] a')!;
+    expect(link.getAttribute('href')).toBe('/profile/public/Kq3VnX8mTz2LwYb5RcDeFg');
+    expect(link.getAttribute('href')).not.toContain('u-1');
+  });
+
+  it('links with the id while the service does not send a reference', async () => {
+    await open();
+    service.response.next({ ...CARD, publicRef: undefined });
+    fixture.detectChanges();
+
     const link = document.body.querySelector<HTMLAnchorElement>('[role="dialog"] a')!;
     expect(link.getAttribute('href')).toBe('/profile/public/u-1');
   });
@@ -250,7 +261,9 @@ describe('UserMiniProfileComponent', () => {
     service.response.error(new HttpErrorResponse({ status: 404 }));
     fixture.detectChanges();
 
-    expect(panelText()).toContain('Esta persona ya no está disponible.');
+    expect(panelText()).toContain(
+      'No encontramos este perfil. Puede que la cuenta ya no esté disponible.',
+    );
   });
 
   it('says the person is unavailable when the interceptor turns the 404 into an ApiError', async () => {
@@ -270,7 +283,9 @@ describe('UserMiniProfileComponent', () => {
     );
     fixture.detectChanges();
 
-    expect(panelText()).toContain('Esta persona ya no está disponible.');
+    expect(panelText()).toContain(
+      'No encontramos este perfil. Puede que la cuenta ya no esté disponible.',
+    );
   });
 
   it('offers a retry when the card cannot be loaded', async () => {

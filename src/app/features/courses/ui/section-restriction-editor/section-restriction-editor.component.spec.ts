@@ -166,6 +166,20 @@ describe('SectionRestrictionEditorComponent', () => {
     });
   });
 
+  it('names a configured group or section that is no longer listed without its id', () => {
+    const groupId = '22222222-2222-4222-8222-222222222222';
+    const sectionId = '33333333-3333-4333-8333-333333333333';
+    const component = fixture.componentInstance;
+
+    const group = component.groupOptions(groupId).find(option => option.value === groupId);
+    const section = component.sectionOptions(sectionId).find(option => option.value === sectionId);
+
+    expect(group?.label).toBe('Grupo configurado que ya no está disponible');
+    expect(section?.label).toBe('Sección configurada que ya no está disponible');
+    expect(group?.label).not.toContain('2222');
+    expect(section?.label).not.toContain('3333');
+  });
+
   it('still rejects a replacement group that is not active in the cohort', () => {
     const component = fixture.componentInstance;
     fixture.componentRef.setInput('configuration', {

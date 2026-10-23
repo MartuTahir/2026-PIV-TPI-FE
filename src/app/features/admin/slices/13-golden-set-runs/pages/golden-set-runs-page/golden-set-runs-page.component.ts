@@ -15,7 +15,6 @@ import {
   GenericCallout,
   GenericDataItem,
   GenericDataList,
-  GenericDisclosure,
   GenericDrawer,
   GenericEmptyState,
   GenericSkeleton,
@@ -28,6 +27,7 @@ import {
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { describeCalibrationError } from '../../../../data-access/calibration-facade';
 import {
   CalibrationRun,
@@ -42,10 +42,8 @@ import {
   toCalibrationRuns,
 } from '../../data-access/calibration-run.models';
 import { CalibrationRunsService } from '../../data-access/calibration-runs.service';
-import {
-  CalibrationVerdictBadgeComponent,
-  verdictLabelKey,
-} from '../../ui/calibration-verdict-badge/calibration-verdict-badge.component';
+import { CalibrationVerdictBadgeComponent } from '../../ui/calibration-verdict-badge/calibration-verdict-badge.component';
+import { GOLDEN_SET_RUNS_HELP_TOPICS } from '../../help-topics';
 
 /** Local-time format of the run dates, readable and unambiguous in Spanish UI. */
 const RUN_DATE_FORMAT = 'dd/MM/yyyy HH:mm';
@@ -54,18 +52,11 @@ const RUN_DATE_FORMAT = 'dd/MM/yyyy HH:mm';
 const SCORE_FORMAT = '1.0-2';
 
 /**
- * States explained in the legend, in the order a run goes through them. `ERROR` is the
- * page's name for a FAILED run that did not get judged (see `verdictOf`).
+ * Code llm-service writes on a run that finished without meeting the calibration limits (MAE of
+ * 5 or less and no single error above 10). The run is FAILED, like one that did not finish, but it
+ * did judge the model: it is "Desaprobado", not "Con error".
  */
-const LEGEND_STATES = [
-  'QUEUED',
-  'RUNNING',
-  'PASSED',
-  'FAILED',
-  'ERROR',
-  'CANCELLED',
-  'EXPIRED',
-] as const;
+export const NOT_PASSED_CODE = 'PAR14_NOT_MET';
 
 /**
  * Golden set runs page (S13, HU06): the ADMIN starts an institutional (base)
@@ -80,7 +71,6 @@ const LEGEND_STATES = [
     GenericButton,
     GenericCallout,
     GenericDataList,
-    GenericDisclosure,
     GenericDrawer,
     GenericEmptyState,
     GenericSkeleton,
@@ -88,6 +78,7 @@ const LEGEND_STATES = [
     GenericTableCell,
     GenericTitle,
     CalibrationVerdictBadgeComponent,
+    HelpHintComponent,
     OverlayFocusDirective,
     TPipe,
   ],
@@ -104,6 +95,8 @@ export class GoldenSetRunsPageComponent {
   /** Sequence of the last detail request, to drop out-of-order responses. */
   private detailRequestId = 0;
 
+  protected readonly help = GOLDEN_SET_RUNS_HELP_TOPICS;
+
   /** Reactive query of the calibration runs (raw free object). */
   readonly runs = this.service.runsResource();
 
@@ -115,18 +108,6 @@ export class GoldenSetRunsPageComponent {
     // ui-review: UI-044; one action is a ghost sm button in its cell (standards.md §2), named per run.
     { key: 'actions', header: this.column('actions'), align: 'right' },
   ]);
-
-  /** Legend of the screen: what the MAE is and what each state means, each told in words. */
-  readonly legendItems = computed<GenericDataItem[]>(() => {
-    this.i18n.lang();
-    return [
-      { label: this.fact('mae'), value: this.i18n.t('admin.calibration.runs.help.mae') },
-      ...LEGEND_STATES.map(state => ({
-        label: this.i18n.t(verdictLabelKey(state) ?? state),
-        value: this.i18n.t(`admin.calibration.runs.help.${state}`),
-      })),
-    ];
-  });
 
   /** Normalized run rows for the table. */
   readonly runRows = computed<CalibrationRun[]>(() => toCalibrationRuns(this.runs.value()));
@@ -293,17 +274,41 @@ export class GoldenSetRunsPageComponent {
    * Verdict to render for a run, with a stable fallback for the open schema. A
    * run that FAILED and carries an explicit failure detail did not get
    * judged, so it reads `ERROR` ("Con error") instead of "Desaprobado", which would
-   * blame the model. A missing MAE alone never reclassifies a run.
+   * blame the model. The exception is {@link NOT_PASSED_CODE}: llm-service also
+   * explains a run that finished and missed the limits, and that one is
+   * "Desaprobado". A missing MAE alone never reclassifies a run.
    *
    * @param run the run.
    * @returns the verdict, or a translated fallback.
    */
   verdictOf(run: CalibrationRun): string {
     const verdict = readRunVerdict(run);
-    if (verdict === 'FAILED' && this.failureOf(run)) {
+    if (verdict === 'FAILED' && this.failureOf(run) && !this.missedTheLimits(run)) {
       return 'ERROR';
     }
     return verdict ?? this.i18n.t('admin.calibration.runs.noState');
+  }
+
+  /**
+   * Title of the reason a run did not get through: why it did not finish, or why it did not pass.
+   *
+   * @param run the run.
+   * @returns the i18n key of the title.
+   */
+  failureTitleKey(run: CalibrationRun): string {
+    return this.missedTheLimits(run)
+      ? 'admin.calibration.runs.notPassedTitle'
+      : 'admin.calibration.runs.failureTitle';
+  }
+
+  /**
+   * Whether the run finished and missed the limits of the calibration.
+   *
+   * @param run the run.
+   * @returns true when llm-service reports {@link NOT_PASSED_CODE}.
+   */
+  private missedTheLimits(run: CalibrationRun): boolean {
+    return readRunText(run, 'failureCode', 'failure_code') === NOT_PASSED_CODE;
   }
 
   /**

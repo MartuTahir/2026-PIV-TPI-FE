@@ -36,8 +36,11 @@ export function isOpenableMaterialUrl(url: string | undefined): url is string {
   }
 }
 
-/** How a material is shown inside the page (T-33.4, CA3 of HU-46). */
-export type EmbeddedViewer = 'pdf' | 'video' | 'image';
+/**
+ * How a material is shown inside the page (T-33.4, CA3 of HU-46). `html` is a page written by the
+ * professor: always shown sanitized in a sandboxed frame, never opened as a file.
+ */
+export type EmbeddedViewer = 'pdf' | 'video' | 'image' | 'html';
 
 /** File extensions the browser renders on its own, by viewer. Anything else opens in a new tab. */
 const EMBEDDED_VIEWER_BY_EXTENSION: Readonly<Record<string, EmbeddedViewer>> = {
@@ -50,13 +53,16 @@ const EMBEDDED_VIEWER_BY_EXTENSION: Readonly<Record<string, EmbeddedViewer>> = {
   jpeg: 'image',
   gif: 'image',
   webp: 'image',
+  html: 'html',
+  htm: 'html',
 };
 
 /**
  * The viewer that shows this URL inside the page, or `undefined` to keep the new tab. Only a URL
  * on the app's own origin is embedded: the front edge rewrites the storage URLs to `/_s3` on that
  * origin, and a third-party URL may refuse to be framed. The extension of the last path segment
- * picks the viewer, so an uploaded HTML page is never framed with the app's session.
+ * picks the viewer; an HTML page gets the `html` viewer, which frames its sanitized text in a
+ * sandbox and never the file itself, so it never runs with the app's session.
  */
 export function embeddedViewerOf(
   url: string | undefined,
@@ -109,6 +115,20 @@ export async function probeMaterialDisposition(
   } catch {
     return 'unknown';
   }
+}
+
+/**
+ * Reads the text of an HTML page material for its sandboxed viewer, without the app's cookies.
+ * @throws when the storage does not answer the page
+ */
+export async function loadMaterialHtml(
+  url: string,
+  signal: AbortSignal,
+  fetchFn: FetchLike = (u, init) => fetch(u, init),
+): Promise<string> {
+  const response = await fetchFn(url, { method: 'GET', credentials: 'omit', signal });
+  if (!response.ok) throw new Error(`material ${response.status}`);
+  return response.text();
 }
 
 /**

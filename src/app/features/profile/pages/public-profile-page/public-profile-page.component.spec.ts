@@ -125,7 +125,7 @@ describe('PublicProfilePageComponent', () => {
     });
 
     fixture = TestBed.createComponent(PublicProfilePageComponent);
-    fixture.componentRef.setInput('id', profile.id);
+    fixture.componentRef.setInput('ref', profile.id);
     fixture.detectChanges();
     compiled = fixture.nativeElement as HTMLElement;
   }

@@ -186,7 +186,7 @@ describe('InvitationPageComponent', () => {
   it('reports a missing token instead of offering a button that cannot work', () => {
     const { host } = setup('');
 
-    expect(host.textContent).toContain('El enlace no tiene un token de invitación válido');
+    expect(host.textContent).toContain('El enlace de invitación está incompleto');
     expect(buttonByText(host, 'Continuar con mi invitación')).toBeUndefined();
     expect(service.peekCalls).toBe(0);
   });
