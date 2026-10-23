@@ -7427,7 +7427,7 @@
         "noun": "alertas",
         "global": "Global",
         "unnamedCourse": "Curso sin nombre",
-        "metric": "Valor registrado al dispararse:",
+        "metric": "?ltimo valor medido:",
         "duration": "Duración configurada:",
         "minutes": "{{ count }} min",
         "triggeredAt": "Disparada: {{ date }}",

@@ -7427,7 +7427,7 @@
         "noun": "alerts",
         "global": "Global",
         "unnamedCourse": "Unnamed course",
-        "metric": "Value recorded when triggered:",
+        "metric": "Latest measured value:",
         "duration": "Configured duration:",
         "minutes": "{{ count }} min",
         "triggeredAt": "Triggered: {{ date }}",
