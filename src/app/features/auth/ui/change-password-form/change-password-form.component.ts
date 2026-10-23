@@ -11,7 +11,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { PasswordStrength } from '../password-strength/password-strength';
 
@@ -49,6 +49,7 @@ export class ChangePasswordFormComponent {
   private readonly formBuilder = inject(FormBuilder);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly i18n = inject(I18nPort);
 
   protected readonly newPassword = signal('');
   /** What the strength meter knows about the person, so a password built on it is flagged. */
@@ -105,14 +106,14 @@ export class ChangePasswordFormComponent {
         this.loading.set(false);
         if (error instanceof ApiError) {
           if (error.slug === 'invalid-credentials') {
-            this.errorMessage.set('La contraseña actual es incorrecta.');
+            this.errorMessage.set(this.i18n.t('auth.changePassword.errors.currentIncorrect'));
           } else if (error.slug === 'validation') {
-            this.errorMessage.set('La nueva contraseña no cumple la política requerida.');
+            this.errorMessage.set(this.i18n.t('auth.changePassword.errors.policy'));
           } else {
             this.errorMessage.set(error.message);
           }
         } else {
-          this.errorMessage.set('No pudimos cambiar la contraseña. Probá de nuevo.');
+          this.errorMessage.set(this.i18n.t('auth.changePassword.errors.generic'));
         }
       },
     });

@@ -2790,7 +2790,14 @@
       "successText": "Tu contraseña fue actualizada. Ya podés iniciar sesión.",
       "login": "Iniciar sesión",
       "updating": "Actualizando contraseña…",
-      "submit": "Restablecer contraseña"
+      "submit": "Restablecer contraseña",
+      "errorTitle": "No pudimos restablecer la contraseña",
+      "errors": {
+        "invalidToken": "El enlace no tiene un token válido.",
+        "expiredLink": "El enlace es inválido, ya fue usado, o venció (dura 15 minutos).",
+        "policy": "La contraseña no cumple la política requerida.",
+        "generic": "No pudimos restablecer la contraseña. Probá de nuevo."
+      }
     },
     "changePassword": {
       "sessionNoticeTitle": "Tu sesión se cerrará",
@@ -2803,7 +2810,13 @@
       "confirmPassword": "Confirmar nueva contraseña",
       "passwordMismatch": "Las contraseñas no coinciden.",
       "updating": "Cambiando contraseña…",
-      "submit": "Cambiar contraseña"
+      "submit": "Cambiar contraseña y cerrar sesión",
+      "errorTitle": "No pudimos cambiar la contraseña",
+      "errors": {
+        "currentIncorrect": "La contraseña actual es incorrecta.",
+        "policy": "La nueva contraseña no cumple la política requerida.",
+        "generic": "No pudimos cambiar la contraseña. Probá de nuevo."
+      }
     }
   },
   "profile": {
