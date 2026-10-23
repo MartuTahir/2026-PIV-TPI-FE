@@ -17,6 +17,7 @@ import {
   MAX_EXPORT_ROWS,
 } from './admin-audit.models';
 import { toAuditPage } from './audit-wire';
+import { ReportExportAuditFilters } from '../../07-admin-dashboard-shell/services/report-export.models';
 
 /**
  * Backoffice endpoint of the administrative audit history (PR BE #37).
@@ -60,10 +61,16 @@ interface ExportProgress {
 export class AdminAuditService {
   private readonly httpService = inject(HttpGenericService);
 
-  /** Reactive query of one page; re-fetches whenever the filters or the offset change. */
-  auditResource(query: () => AuditQuery): HttpResourceRef<AuditPage | undefined> {
+  /**
+   * Reactive query of one page; re-fetches whenever the filters or the offset change. Without a
+   * query (the filters are not known yet) it asks nothing.
+   */
+  auditResource(query: () => AuditQuery | undefined): HttpResourceRef<AuditPage | undefined> {
     return this.httpService.resource<AuditPage>(
-      (): HttpResourceRequest => buildAuditRequest(query()),
+      (): HttpResourceRequest | undefined => {
+        const current = query();
+        return current && buildAuditRequest(current);
+      },
       { parse: toAuditPage },
     );
   }
@@ -148,6 +155,41 @@ export function buildAuditParams(
   // 23:59:00.001 and 23:59:59.999 were silently left out.
   addInstant(params, 'to', toIsoInstant(filters.to, true));
   return params;
+}
+
+/**
+ * Filters of the PDF export job (#11866), from the filters applied on screen: the same bounds the
+ * query sends, so the file holds the rows of the table. An empty filter is left out.
+ *
+ * @param filters filters the ADMIN applied on the screen
+ * @returns the filters of the export request
+ */
+export function toExportFilters(filters: AuditFilters): ReportExportAuditFilters {
+  const exportFilters: ReportExportAuditFilters = {};
+  const resource = filters.resource.trim();
+  const actorId = filters.actorId.trim();
+  const eventType = filters.eventType
+    .split(',')
+    .map(type => type.trim())
+    .filter(type => type !== '');
+  const from = toIsoInstant(filters.from);
+  const to = toIsoInstant(filters.to, true);
+  if (resource) {
+    exportFilters.resource = resource;
+  }
+  if (actorId) {
+    exportFilters.actorId = actorId;
+  }
+  if (eventType.length > 0) {
+    exportFilters.eventType = eventType;
+  }
+  if (from) {
+    exportFilters.from = from;
+  }
+  if (to) {
+    exportFilters.to = to;
+  }
+  return exportFilters;
 }
 
 /**

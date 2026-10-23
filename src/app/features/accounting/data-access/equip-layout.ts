@@ -118,6 +118,19 @@ export function firstFreeSlot(layout: BagLayout, scope: ItemScope): BagSlot | nu
 }
 
 /**
+ * Free slot of the row of `slot`, starting at it and going on to the right, then from the start
+ * of the row; `null` when the row is full. Lets a chosen slot keep taking items one after another.
+ */
+export function freeSlotFrom(layout: BagLayout, slot: BagSlot): BagSlot | null {
+  const cells = layout[slot.row];
+  for (let step = 0; step < cells.length; step++) {
+    const index = (slot.index + step) % cells.length;
+    if (cells[index] === null) return { row: slot.row, index };
+  }
+  return null;
+}
+
+/**
  * Puts an instance in a slot. It must fit the row and the slot must be free (or hold the same
  * instance); an instance already in another slot moves. Returns `null` when it cannot go there.
  */

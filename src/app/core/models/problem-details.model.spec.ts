@@ -7,6 +7,7 @@ import {
   ApiError,
   codeToSlug,
   ERROR_MESSAGES,
+  GENERIC_ERROR_MESSAGE,
   ErrorTypeSlug,
   ProblemDetails,
   errorCodeMessageKey,
@@ -41,9 +42,29 @@ describe('ApiError message', () => {
     expect(new ApiError(p, problemTypeSlug(p)).message).toBe('El campo email es obligatorio');
   });
 
-  it('falls back to the title when there is no detail', () => {
-    const p = problem('some-unknown-type', '');
-    expect(new ApiError(p, problemTypeSlug(p)).message).toBe('Raw Title');
+  it('hides the detail and the title of an error with neither a code nor an agreed type', () => {
+    const p = problem('some-unknown-type', 'Raw backend detail');
+    expect(new ApiError(p, problemTypeSlug(p)).message).toBe(
+      'Ocurrió un error inesperado. Volvé a intentarlo en unos segundos.',
+    );
+  });
+
+  // Known gap, documented in AGENTS.md: until the dictionary is loaded an error with a code falls
+  // back to its detail rather than to a raw key. It is not a text meant to reach the person.
+  it('keeps the detail of an error with a code only while no dictionary can translate it', () => {
+    const p = toProblemDetails({
+      status: 409,
+      code: 'SOME_NEW_CODE',
+      params: {},
+      detail: 'Sin stock',
+    });
+    expect(new ApiError(p!, problemSlug(p)).message).toBe('Sin stock');
+  });
+});
+
+describe('GENERIC_ERROR_MESSAGE', () => {
+  it('mirrors the unexpected-error text of the Spanish dictionary', () => {
+    expect(GENERIC_ERROR_MESSAGE).toBe(es.errors.unexpected);
   });
 });
 
@@ -279,9 +300,13 @@ describe('resolveErrorMessage', () => {
     expect(new ApiError(p, problemSlug(p), undefined).message).toBe(p.detail);
   });
 
-  it('leaves a legacy body without a code as it was', () => {
-    const p = problem('some-unknown-type', 'Legacy detail');
-    expect(resolveErrorMessage(i18n, p, problemTypeSlug(p))).toBeUndefined();
+  it('gives a body without a code the text of its status, never its detail', () => {
+    const legacy = { ...problem('some-unknown-type', 'Legacy detail'), status: 403 };
+    expect(resolveErrorMessage(i18n, legacy, problemTypeSlug(legacy))).toBe('Forbidden text');
+    const noStatusText = problem('some-unknown-type', 'Legacy detail');
+    expect(resolveErrorMessage(i18n, noStatusText, problemTypeSlug(noStatusText))).toBe(
+      'Unexpected',
+    );
   });
 
   it('gives nothing without the i18n layer', () => {
@@ -289,6 +314,59 @@ describe('resolveErrorMessage', () => {
     expect(resolveErrorMessage(null, p, problemSlug(p))).toBeUndefined();
   });
 });
+
+const COMMUNITY_CODES = [
+  'COMMUNITY_READ_ONLY',
+  'COMMUNITY_SELF_VOTE',
+  'COMMUNITY_ATTACHMENT_TOO_LARGE',
+  'COMMUNITY_ATTACHMENT_TYPE_NOT_ALLOWED',
+  'COMMUNITY_CHALLENGE_NOT_FOUND',
+  'COMMUNITY_CHALLENGE_NOT_PUBLISHED',
+  'COMMUNITY_RESOLUTION_NOT_ALLOWED_YET',
+];
+
+const SANDBOX_CODES = [
+  'SANDBOX_UNSUPPORTED_LANGUAGE',
+  'SANDBOX_MISSING_IDEMPOTENCY_KEY',
+  'SANDBOX_IDEMPOTENCY_CONFLICT',
+  'SANDBOX_QUEUE_FULL',
+  'SANDBOX_STUDENT_LIMIT_EXCEEDED',
+  'SANDBOX_EXECUTION_NOT_FOUND',
+  'SANDBOX_DRY_RUN_NOT_FOUND',
+  'SANDBOX_EXECUTION_NOT_REGRADABLE',
+  'SANDBOX_TOKEN_EXPIRED',
+  'SANDBOX_INVALID_TOKEN',
+  'SANDBOX_TOKEN_ALREADY_USED',
+  'SANDBOX_UNKNOWN_KEY_ID',
+  'SANDBOX_GRADING_JOB_NOT_FOUND',
+  'SANDBOX_JOB_ALREADY_CLAIMED',
+  'SANDBOX_JOB_NOT_SERVABLE',
+  'SANDBOX_STALE_CLAIM',
+  'SANDBOX_MANIFEST_UNAVAILABLE',
+  'SANDBOX_STORED_CONFIG_UNREADABLE',
+  'SANDBOX_RESULT_LENGTH_REQUIRED',
+  'SANDBOX_RESULT_TOO_LARGE',
+  'SANDBOX_RESULT_BODY_INCOMPLETE',
+  'SANDBOX_RESULT_INVALID',
+  'SANDBOX_RESULT_JOB_MISMATCH',
+  'SANDBOX_PROFILE_NOT_FOUND',
+  'SANDBOX_PROFILE_ALREADY_EXISTS',
+  'SANDBOX_PROFILE_INVALID',
+  'SANDBOX_PROFILE_IN_USE',
+  'SANDBOX_INVALID_GRADING_CONFIG',
+  'SANDBOX_PIPELINE_TARGET_NOT_FOUND',
+  'SANDBOX_PIPELINE_TARGET_NAME_TAKEN',
+  'SANDBOX_PIPELINE_TARGET_DEFAULT_PROTECTED',
+  'SANDBOX_PIPELINE_TARGET_IN_USE',
+  'SANDBOX_PIPELINE_TARGET_CONFLICT',
+  'SANDBOX_PIPELINE_TARGET_INVALID',
+  'SANDBOX_PIPELINE_TARGET_KIND_UNSUPPORTED',
+  'SANDBOX_TARGET_ASSIGNMENT_LOCKED',
+  'SANDBOX_TARGET_NOT_ASSIGNABLE',
+  'SANDBOX_PIPELINE_TARGET_UNAVAILABLE',
+  'SANDBOX_DRY_RUN_RATE_LIMITED',
+  'SANDBOX_DRY_RUN_IN_PROGRESS',
+];
 
 describe('error code dictionary', () => {
   const codes = (dict: unknown): Record<string, string> =>
@@ -305,6 +383,11 @@ describe('error code dictionary', () => {
     }
   });
 
+  it('has a text for every business code the community service emits', () => {
+    expect(Object.keys(codes(es))).toEqual(expect.arrayContaining(COMMUNITY_CODES));
+    expect(Object.keys(codes(en))).toEqual(expect.arrayContaining(COMMUNITY_CODES));
+  });
+
   it('has a text for the codes of the chat the user can hit when opening it', () => {
     expect(Object.keys(codes(es))).toEqual(
       expect.arrayContaining([
@@ -312,5 +395,10 @@ describe('error code dictionary', () => {
         'NOTIFICATIONS_CHAT_CHANNEL_ACCESS_DENIED',
       ]),
     );
+  });
+
+  it('has a text for every code the sandbox service emits', () => {
+    expect(Object.keys(codes(es))).toEqual(expect.arrayContaining(SANDBOX_CODES));
+    expect(Object.keys(codes(en))).toEqual(expect.arrayContaining(SANDBOX_CODES));
   });
 });

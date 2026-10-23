@@ -32,7 +32,7 @@ describe('ALERTS_HELP_TOPICS', () => {
     const topicKeys = Object.keys(ALERTS_HELP_TOPICS).sort();
 
     // THEN
-    expect(topicKeys).toEqual(['alerts', 'thresholds']);
+    expect(topicKeys).toEqual(['alertsAndThresholds']);
   });
 
   for (const topic of topics) {
