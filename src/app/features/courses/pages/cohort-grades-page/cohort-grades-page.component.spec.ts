@@ -243,39 +243,7 @@ describe('CohortGradesPageComponent', () => {
     expect(fixture.componentInstance.challengeId()).toBe('c1');
   });
 
-  it('shows only the challenges of the chosen section, keeping each cell under its column', async () => {
-    const base = snapshot();
-    load = () =>
-      of({
-        ...base,
-        columns: [
-          ...base.columns,
-          {
-            challengeId: 'c2',
-            title: 'Arrays TP',
-            sectionId: 's2',
-            sectionName: 'Unit 2',
-            mandatory: true,
-            approvalThreshold: 60,
-          },
-        ],
-      });
-    await render();
-    const page = fixture.componentInstance;
-
-    expect(page.sectionOptions().map(option => option.label)).toEqual([
-      'Todas las secciones',
-      'Unit 1',
-      'Unit 2',
-    ]);
-    page.sectionId.set('s2');
-
-    expect(page.shownColumns().map(column => column.challengeId)).toEqual(['c2']);
-    expect(page.shownPageRows()[0].cells.map(cell => cell.challengeId)).toEqual(['c2']);
-    expect(page.columns()).toHaveLength(2);
-  });
-
-  it('filters shown columns and row progress by challenge modality (practical vs theoretical)', async () => {
+  it('shows every challenge column and its progress without challenge-level filters', async () => {
     const base = snapshot();
     load = () =>
       of({
@@ -285,8 +253,8 @@ describe('CohortGradesPageComponent', () => {
           {
             challengeId: 'c2',
             title: 'Quiz Teórico 1',
-            sectionId: 's1',
-            sectionName: 'Unit 1',
+            sectionId: 's2',
+            sectionName: 'Unit 2',
             mandatory: true,
             approvalThreshold: 60,
             contentType: 'THEORETICAL',
@@ -296,15 +264,10 @@ describe('CohortGradesPageComponent', () => {
     await render();
     const page = fixture.componentInstance;
 
-    expect(page.typeOptions().map(option => option.label)).toEqual([
-      'Todos los tipos',
-      'Prácticos',
-      'Teóricos',
-    ]);
-    page.contentType.set('THEORETICAL');
-
-    expect(page.shownColumns().map(column => column.challengeId)).toEqual(['c2']);
-    expect(page.shownPageRows()[0].cells.map(cell => cell.challengeId)).toEqual(['c2']);
+    expect(page.shownColumns().map(column => column.challengeId)).toEqual(['c1', 'c2']);
+    expect(page.shownPageRows()[0].cells.map(cell => cell.challengeId)).toEqual(['c1', 'c2']);
+    expect(page.shownPageRows()[0].passedChallenges).toBe(1);
+    expect(page.columns()).toHaveLength(2);
   });
 
   it('goes back to the first page when a filter changes', async () => {
@@ -312,7 +275,7 @@ describe('CohortGradesPageComponent', () => {
     const page = fixture.componentInstance;
 
     page.page.set(1);
-    page.status.set('APPROVED');
+    page.groupId.set('g2');
 
     expect(page.page()).toBe(0);
   });
@@ -386,7 +349,7 @@ describe('CohortGradesPageComponent', () => {
     const page = fixture.componentInstance;
 
     page.selectStudent('u1');
-    page.status.set('APPROVED');
+    page.groupId.set('g2');
 
     expect(page.selectedStudentId()).toBeNull();
   });

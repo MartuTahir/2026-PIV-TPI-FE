@@ -328,10 +328,9 @@ describe('filterGradebookRows', () => {
     expect(ids(filterGradebookRows(named, { ...none, search: 'gomez' }))).toEqual(['u2']);
   });
 
-  it('narrows by group and course status', () => {
+  it('narrows by group', () => {
     expect(ids(filterGradebookRows(rows, none))).toEqual(['u1', 'u2']);
     expect(ids(filterGradebookRows(rows, { ...none, groupId: 'g2' }))).toEqual(['u2']);
-    expect(ids(filterGradebookRows(rows, { ...none, status: 'APPROVED' }))).toEqual(['u2']);
   });
 });
 

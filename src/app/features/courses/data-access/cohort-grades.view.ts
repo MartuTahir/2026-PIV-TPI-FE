@@ -200,8 +200,7 @@ export function filterGradebookRows(
       (!query ||
         searchable(row.student.fullName).includes(query) ||
         searchable(row.student.studentNumber ?? '').includes(query)) &&
-      (!filters.groupId || row.student.groupIds.includes(filters.groupId)) &&
-      (!filters.status || row.status === filters.status),
+      (!filters.groupId || row.student.groupIds.includes(filters.groupId)),
   );
 }
 

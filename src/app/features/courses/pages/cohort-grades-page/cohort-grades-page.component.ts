@@ -164,11 +164,6 @@ export class CohortGradesPageComponent {
 
   readonly search = signal('');
   readonly groupId = signal('');
-  readonly status = signal('');
-  /** Challenge modality filter (`'PRACTICAL' | 'THEORETICAL'`), `''` for every modality. */
-  readonly contentType = signal('');
-  /** Section whose challenges are shown as columns, `''` for every section. */
-  readonly sectionId = signal('');
   readonly viewMode = signal<ViewMode>(readGradesView());
   /** Fixed by the screen: the kit's pager no longer offers a page size select. */
   readonly pageSize = PAGE_SIZE;
@@ -179,7 +174,6 @@ export class CohortGradesPageComponent {
   private readonly filters = computed<GradebookFilters>(() => ({
     search: this.search(),
     groupId: this.groupId() || null,
-    status: (this.status() || null) as CourseGradeStatus | null,
   }));
 
   /** Changing a filter goes back to the first page; toggling the view does not. */
@@ -207,33 +201,10 @@ export class CohortGradesPageComponent {
     return this.visibleRows().slice(start, start + this.pageSize);
   });
 
-  /** Indexes of the columns of the chosen section and modality, so a long roadmap still fits. */
-  private readonly shownIndexes = computed<number[]>(() => {
-    const sectionId = this.sectionId();
-    const contentType = this.contentType();
-    return this.columns().flatMap((column, index) => {
-      const matchesSection = !sectionId || column.sectionId === sectionId;
-      const resolvedType = column.contentType ?? 'PRACTICAL';
-      const matchesType = !contentType || resolvedType === contentType;
-      return matchesSection && matchesType ? [index] : [];
-    });
-  });
+  /** Every challenge of the roadmap is a column; the toolbar only filters the roster. */
+  readonly shownColumns = computed(() => this.columns());
 
-  readonly shownColumns = computed(() => this.shownIndexes().map(index => this.columns()[index]));
-
-  /** The grid only drops columns: the final grade is still the whole course's. */
-  readonly shownPageRows = computed<GradebookRow[]>(() => {
-    const indexes = this.shownIndexes();
-    return this.pageRows().map(row => {
-      const cells = indexes.map(index => row.cells[index]);
-      return {
-        ...row,
-        cells,
-        passedChallenges: cells.filter(cell => cell.state === 'passed').length,
-        pendingCorrections: cells.filter(cell => cell.state === 'pendingCorrection').length,
-      };
-    });
-  });
+  readonly shownPageRows = computed<GradebookRow[]>(() => this.pageRows());
 
   readonly view = computed<GradebookView>(() => {
     const snapshot = this.snapshot();
@@ -258,29 +229,6 @@ export class CohortGradesPageComponent {
     ];
   });
 
-  /** Roadmap sections in order, each once. */
-  readonly sectionOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    const sections = new Map<string, string>();
-    for (const column of this.columns()) {
-      sections.set(column.sectionId, column.sectionName);
-    }
-    return [
-      { value: '', label: this.i18n.t('courses.grades.toolbar.allSections') },
-      ...Array.from(sections, ([value, label]) => ({ value, label })),
-    ];
-  });
-
-  /** Challenge modality filter options (All, Practical, Theoretical). */
-  readonly typeOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return [
-      { value: '', label: this.i18n.t('courses.grades.toolbar.allTypes') },
-      { value: 'PRACTICAL', label: this.i18n.t('courses.grades.toolbar.typePractical') },
-      { value: 'THEORETICAL', label: this.i18n.t('courses.grades.toolbar.typeTheoretical') },
-    ];
-  });
-
   /**
    * TEMPORARY, while the challenges screen is retired: correcting stays reachable from here.
    * Both destinations are professor-only routes, so the shortcuts follow the same capability.
@@ -297,17 +245,6 @@ export class CohortGradesPageComponent {
       ? this.columns().map(column => ({ id: column.challengeId, label: column.title }))
       : [],
   );
-
-  readonly statusOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return [
-      { value: '', label: this.i18n.t('courses.grades.toolbar.allStatuses') },
-      ...COURSE_STATUSES.map(value => ({
-        value,
-        label: this.i18n.t('courses.grades.status.' + value),
-      })),
-    ];
-  });
 
   /** How Motor computed the final grade, so the number can be read without guessing. */
   readonly policy = computed<string | null>(() => {
@@ -510,9 +447,6 @@ export class CohortGradesPageComponent {
   clearFilters(): void {
     this.search.set(NO_GRADEBOOK_FILTERS.search);
     this.groupId.set('');
-    this.status.set('');
-    this.contentType.set('');
-    this.sectionId.set('');
   }
 
   /** A page change keeps keyboard and screen reader users at the top of the new results. */

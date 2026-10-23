@@ -198,19 +198,17 @@ export interface GradebookRow {
   pendingCorrections: number;
 }
 
-/** Gradebook filters; every one narrows the visible rows only. */
+/** Gradebook filters; every one narrows the visible students only. */
 export interface GradebookFilters {
   /** Free text matched against the student name and file number. */
   search: string;
   groupId: string | null;
-  status: CourseGradeStatus | null;
 }
 
 /** Filters that show every student. */
 export const NO_GRADEBOOK_FILTERS: GradebookFilters = {
   search: '',
   groupId: null,
-  status: null,
 };
 
 /** Inputs of the gradebook load. */

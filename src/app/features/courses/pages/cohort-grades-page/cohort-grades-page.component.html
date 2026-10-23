@@ -53,14 +53,8 @@
     @default {
       <app-cohort-grades-toolbar
         [groupOptions]="groupOptions()"
-        [statusOptions]="statusOptions()"
-        [typeOptions]="typeOptions()"
         [(search)]="search"
         [(groupId)]="groupId"
-        [(status)]="status"
-        [(contentType)]="contentType"
-        [sectionOptions]="sectionOptions()"
-        [(sectionId)]="sectionId"
         [(viewMode)]="viewMode"
         [canExport]="visibleRows().length > 0"
         [correctionsLink]="correctionsLink()"
