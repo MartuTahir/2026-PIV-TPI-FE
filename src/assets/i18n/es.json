@@ -8694,7 +8694,7 @@
         "next": "Página siguiente",
         "page": "Página"
       },
-      "unnamed": "Oferta sin nombre (#{{ id }})"
+      "unnamed": "Oferta sin nombre"
     },
     "failures": {
       "title": "Pedidos fallidos por motivo",
