@@ -1,5 +1,15 @@
 import type { I18nPort } from '../i18n/i18n.port';
 
+/** One invalid field of a validation error (`errors[]` of the common error contract). */
+export interface ProblemFieldError {
+  field: string;
+  /** Stable code, e.g. `VALIDATION_REQUIRED` or a prefixed business rule. */
+  code: string;
+  params: Record<string, unknown>;
+  /** Some services keep their human text next to the code while the front migrates. */
+  message?: string;
+}
+
 /** application/problem+json shape returned by the API Gateway for every error. */
 export interface ProblemDetails {
   type: string;
@@ -9,14 +19,22 @@ export interface ProblemDetails {
   instance: string;
   requestId: string;
   retryAfterSeconds?: number;
-  /** Stable backend business code, e.g. `PRACTICAL_STUDENT_GIT_NOT_CONFIGURED`. */
-  code?: string;
   /** Role the account already has. Present on `already-registered-other-role`. */
   currentRole?: string;
+  /**
+   * Stable `SCREAMING_SNAKE_CASE` identifier of the common error contract (for example
+   * `MARKET_OFFER_OUT_OF_STOCK` or `PRACTICAL_STUDENT_GIT_NOT_CONFIGURED`). Absent while a service
+   * has not migrated yet.
+   */
+  code?: string;
+  /** Named values for the message (`needed`, `max`, `dependency`...); e.g. `allowedDomains` on `email-not-whitelisted`. */
+  params?: Record<string, unknown>;
+  /** One entry per invalid field. Empty outside validation errors. */
+  errors?: ProblemFieldError[];
+  /** ISO-8601 instant, in UTC. */
+  timestamp?: string;
   /** Roadmap gate reason the Motor forwards on `student-not-eligible` (e.g. `no_lives`). */
   reason?: string;
-  /** Extra data some errors carry, e.g. `allowedDomains` on `email-not-whitelisted`. */
-  params?: Record<string, unknown>;
 }
 
 /** The stable discriminator suffix of `type` (after the last `/`). */
@@ -112,6 +130,76 @@ export function problemTypeSlug(problem: ProblemDetails | null | undefined): Err
   if (!problem?.type) return null;
   const slug = problem.type.split('/').pop();
   return (slug as ErrorTypeSlug) ?? null;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * Turns an error body into `ProblemDetails`, or `null` when it is not a problem body.
+ *
+ * Two shapes are recognised:
+ * - the legacy one: a string `type` and a numeric `status`;
+ * - the common error contract: a numeric `status`, a string `code` and an object `params`.
+ *   `type` may be missing or `about:blank` there, so the missing fields are filled in.
+ *
+ * A body that only has `status` and `code` (no `params`) is NOT recognised: some services still
+ * send `{ status, code: 'CONFLICT', message }`, and their screens read that raw body.
+ */
+export function toProblemDetails(value: unknown): ProblemDetails | null {
+  if (!isRecord(value) || typeof value['status'] !== 'number') return null;
+  const hasType = typeof value['type'] === 'string';
+  const followsContract = typeof value['code'] === 'string' && isRecord(value['params']);
+  if (!hasType && !followsContract) return null;
+  if (hasType && !followsContract) return value as unknown as ProblemDetails;
+  return {
+    ...(value as unknown as ProblemDetails),
+    type: hasType ? (value['type'] as string) : 'about:blank',
+    title: typeof value['title'] === 'string' ? value['title'] : '',
+    detail: typeof value['detail'] === 'string' ? value['detail'] : '',
+    instance: typeof value['instance'] === 'string' ? value['instance'] : '',
+    requestId: typeof value['requestId'] === 'string' ? value['requestId'] : '',
+    errors: Array.isArray(value['errors']) ? (value['errors'] as ProblemFieldError[]) : [],
+  };
+}
+
+/** Codes of the common contract that map one-to-one to a legacy slug the screens already know. */
+const GENERIC_CODE_TO_SLUG: Readonly<Record<string, ErrorTypeSlug>> = {
+  VALIDATION_ERROR: 'validation',
+  UNAUTHENTICATED: 'not-authenticated',
+  FORBIDDEN: 'access-denied',
+  NOT_FOUND: 'resource-not-found',
+  ROUTE_NOT_FOUND: 'route-not-found',
+  RATE_LIMITED: 'too-many-attempts',
+  SERVICE_UNAVAILABLE: 'service-unavailable',
+};
+
+/** Users codes keep the legacy slug as their kebab-case name: `USERS_SESSION_CLOSED` is `session-closed`. */
+const USERS_PREFIX = 'USERS_';
+
+/** The legacy slug a `code` stands for, or `null` when the code has no legacy equivalent. */
+export function codeToSlug(code: string | null | undefined): ErrorTypeSlug | null {
+  if (!code) return null;
+  const generic = GENERIC_CODE_TO_SLUG[code];
+  if (generic) return generic;
+  if (code.startsWith(USERS_PREFIX)) {
+    return code.slice(USERS_PREFIX.length).toLowerCase().replaceAll('_', '-') as ErrorTypeSlug;
+  }
+  return null;
+}
+
+/**
+ * The slug a screen or the interceptor branches on.
+ *
+ * Services that still send a real `type` URI keep winning, so nothing changes for them. A body
+ * without a usable `type` (missing, empty or `about:blank`, as the common contract allows) is
+ * resolved from its `code`. This makes `type` optional without touching any screen that compares
+ * `ApiError.slug`.
+ */
+export function problemSlug(problem: ProblemDetails | null | undefined): ErrorTypeSlug | null {
+  const typeSlug = problemTypeSlug(problem);
+  if (typeSlug && problem?.type !== 'about:blank') return typeSlug;
+  return codeToSlug(problem?.code);
 }
 
 /** i18n key holding the agreed user-facing message for `slug`. */
@@ -216,6 +304,11 @@ export function translatedAgreedMessage(
 
 /** Error thrown/propagated by the auth interceptor, wrapping the parsed ProblemDetails. */
 export class ApiError extends Error {
+  /** The contract `code`, or `null` while the service has not migrated. Use it to pick texts. */
+  public readonly code: string | null;
+  public readonly params: Readonly<Record<string, unknown>>;
+  public readonly errors: readonly ProblemFieldError[];
+
   /** `message`: the agreed message already translated; the Spanish one when left out. */
   constructor(
     public readonly problem: ProblemDetails,
@@ -225,5 +318,8 @@ export class ApiError extends Error {
     super(
       message ?? (slug ? ERROR_MESSAGES[slug] : undefined) ?? (problem.detail || problem.title),
     );
+    this.code = problem.code ?? null;
+    this.params = problem.params ?? {};
+    this.errors = problem.errors ?? [];
   }
 }

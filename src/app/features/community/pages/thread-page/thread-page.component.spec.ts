@@ -1,5 +1,6 @@
 import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
@@ -17,6 +18,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { PostDetail, ThreadAnswer } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
+import { ReportButtonComponent } from '../../ui/report-button/report-button.component';
 import { ThreadPageComponent } from './thread-page.component';
 
 describe('ThreadPageComponent', () => {
@@ -31,6 +33,7 @@ describe('ThreadPageComponent', () => {
     voteAnswer: ReturnType<typeof vi.fn>;
     getAttachmentDownloadUrl: ReturnType<typeof vi.fn>;
     deleteAttachment: ReturnType<typeof vi.fn>;
+    uploadAttachment: ReturnType<typeof vi.fn>;
     updatePost: ReturnType<typeof vi.fn>;
     deletePost: ReturnType<typeof vi.fn>;
     updateAnswer: ReturnType<typeof vi.fn>;
@@ -40,6 +43,7 @@ describe('ThreadPageComponent', () => {
     error: ReturnType<typeof vi.fn>;
     success: ReturnType<typeof vi.fn>;
     info: ReturnType<typeof vi.fn>;
+    dismiss: ReturnType<typeof vi.fn>;
   };
 
   const fakeDictionary = {
@@ -84,6 +88,29 @@ describe('ThreadPageComponent', () => {
     'community.thread.attachments.deleteSuccess': 'Archivo adjunto eliminado correctamente.',
     'community.thread.attachments.deleteError': 'No se pudo eliminar el archivo adjunto.',
     'community.thread.attachments.downloadError': 'No se pudo obtener el enlace de descarga.',
+    'community.attachments.title': 'Archivos adjuntos',
+    'community.attachments.description': 'Te quedan {{ remaining }} lugares.',
+    'community.attachments.chooseFiles': 'Elegir archivos',
+    'community.attachments.queueLabel': 'Archivos seleccionados',
+    'community.attachments.pickerTitle': 'Adjuntar archivos',
+    'community.attachments.pickerDescription': 'Hasta 10 archivos de 5 MB.',
+    'community.attachments.dropzoneLabel': 'Soltá los archivos acá',
+    'community.attachments.dropzoneHint': 'o elegilos desde tu dispositivo',
+    'community.attachments.maxSizeHint': 'Hasta {{ maxSizeMb }} MB',
+    'community.attachments.cancel': 'Cancelar',
+    'community.attachments.addSelected': 'Agregar seleccionados',
+    'community.attachments.upload': 'Subir archivos',
+    'community.attachments.retry': 'Reintentar',
+    'community.attachments.remove': 'Quitar archivo',
+    'community.attachments.removeAria': 'Quitar {{ filename }}',
+    'community.attachments.status.queued': 'En espera',
+    'community.attachments.status.uploading': 'Subiendo',
+    'community.attachments.status.confirming': 'Confirmando',
+    'community.attachments.status.failed': 'No se pudo subir',
+    'community.attachments.status.invalid': 'Revisá este archivo',
+    'community.attachments.status.percent': '{{ percent }} por ciento transferido',
+    'community.attachments.errors.uploadFailed': 'No se pudo subir {{ filename }}.',
+    'community.attachments.success': 'Archivos adjuntos cargados.',
     'community.thread.errors.submitFailed': 'No se pudo publicar la respuesta.',
     'community.thread.errors.acceptFailed': 'No se pudo actualizar la solución.',
     'community.thread.errors.locked': 'Esta publicación está cerrada.',
@@ -245,6 +272,16 @@ describe('ThreadPageComponent', () => {
         }),
       ),
       deleteAttachment: vi.fn().mockReturnValue(of(void 0)),
+      uploadAttachment: vi.fn().mockReturnValue(
+        of({
+          id: 'attachment-uploaded',
+          postId: 'post-1',
+          filename: 'Main.java',
+          fileSize: 4,
+          contentType: 'text/x-java',
+          uploadedByUserId: 'user-author',
+        }),
+      ),
       updatePost: vi.fn().mockReturnValue(of(mockPost)),
       deletePost: vi.fn().mockReturnValue(of(void 0)),
       updateAnswer: vi.fn().mockReturnValue(of(mockPost.answers[0])),
@@ -255,6 +292,7 @@ describe('ThreadPageComponent', () => {
       error: vi.fn(),
       success: vi.fn(),
       info: vi.fn(),
+      dismiss: vi.fn(),
     };
 
     await TestBed.configureTestingModule({
@@ -339,6 +377,103 @@ describe('ThreadPageComponent', () => {
 
     const answersHeading = compiled.querySelector('#answers-heading');
     expect(answersHeading?.textContent).toContain('Respuestas (1)');
+  });
+
+  it('shows the upload zone to the author and hides it from another viewer', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-post-attachment-upload'),
+    ).toBeTruthy();
+
+    store.setMe({
+      ...store.me()!,
+      userId: 'user-other',
+    });
+    fixture.detectChanges();
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-post-attachment-upload'),
+    ).toBeNull();
+  });
+
+  it('uploads an author-selected Java file and appends the confirmed attachment to the thread', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const file = new File(['code'], 'Main.java');
+    component.onAttachmentFilesSelected([file]);
+    component.onUploadAttachments();
+
+    expect(communityService.uploadAttachment).toHaveBeenCalledWith(
+      'post-1',
+      file,
+      { filename: 'Main.java', contentType: 'text/x-java', size: 4 },
+      expect.any(Function),
+    );
+    expect(component.post()?.attachments.some(item => item.id === 'attachment-uploaded')).toBe(
+      true,
+    );
+    expect(component.attachmentUploads()).toEqual([]);
+  });
+
+  it('keeps a failed thread upload retryable and does not add it before confirmation', async () => {
+    communityService.uploadAttachment
+      .mockReturnValueOnce(throwError(() => new Error('Garage unavailable')))
+      .mockReturnValueOnce(
+        of({
+          id: 'attachment-retried',
+          postId: 'post-1',
+          filename: 'Main.java',
+          fileSize: 4,
+          contentType: 'text/x-java',
+          uploadedByUserId: 'user-author',
+        }),
+      );
+    fixture.detectChanges();
+    await fixture.whenStable();
+    component.onAttachmentFilesSelected([new File(['code'], 'Main.java')]);
+    component.onUploadAttachments();
+
+    expect(component.attachmentUploads()[0]?.status).toBe('failed');
+    expect(component.post()?.attachments.some(item => item.id === 'attachment-retried')).toBe(
+      false,
+    );
+
+    const id = component.attachmentUploads()[0].id;
+    component.onRetryAttachmentUpload(id);
+
+    expect(communityService.uploadAttachment).toHaveBeenCalledTimes(2);
+    expect(component.attachmentUploads()).toEqual([]);
+    expect(component.post()?.attachments.some(item => item.id === 'attachment-retried')).toBe(true);
+  });
+
+  it('disables attachment uploads and replies when the post is HIDDEN', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.canUploadAttachments()).toBe(true);
+    component.post.update(p => (p ? { ...p, status: 'HIDDEN' } : p));
+    expect(component.canUploadAttachments()).toBe(false);
+    expect(component.canReply()).toBe(false);
+    expect(component.statusBadgeTone('HIDDEN')).toBe('danger');
+  });
+
+  it('ignores retrying non-retryable failed uploads in thread', async () => {
+    communityService.uploadAttachment.mockReturnValueOnce(throwError(() => ({ status: 409 })));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    component.onAttachmentFilesSelected([new File(['code'], 'Main.java')]);
+    component.onUploadAttachments();
+
+    expect(component.attachmentUploads()[0]?.status).toBe('failed');
+    expect(component.attachmentUploads()[0]?.retryable).toBe(false);
+
+    const id = component.attachmentUploads()[0].id;
+    component.onRetryAttachmentUpload(id);
+    expect(communityService.uploadAttachment).toHaveBeenCalledTimes(1);
   });
 
   it('displays answers list with teacher validated badge', async () => {
@@ -1096,6 +1231,82 @@ describe('ThreadPageComponent', () => {
       expect(component.isDeleteConfirmOpen()).toBe(false);
       expect(component.answers()[0].isDeleted).toBe(true);
       expect(toastService.success).toHaveBeenCalledWith('Respuesta eliminada correctamente.');
+    });
+  });
+
+  describe('HU-C6.1-T2: report action', () => {
+    const reportButtons = (): ReportButtonComponent[] =>
+      fixture.debugElement
+        .queryAll(By.directive(ReportButtonComponent))
+        .map(el => el.componentInstance as ReportButtonComponent);
+
+    const render = async (): Promise<void> => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    it('offers the report action on third-party content only', async () => {
+      // The viewer wrote the question, Alan Turing wrote the answer.
+      await render();
+
+      const buttons = reportButtons();
+      expect(buttons).toHaveLength(1);
+      expect(buttons[0].targetType()).toBe('ANSWER');
+      expect(buttons[0].targetId()).toBe('answer-1');
+      expect(buttons[0].cohortId()).toBe('c-100');
+      expect(buttons[0].author()).toBe('Alan Turing');
+    });
+
+    it('offers the report action on the question when someone else wrote it', async () => {
+      store.setMe({ ...store.me()!, userId: 'user-viewer' });
+      await render();
+
+      const post = reportButtons().find(button => button.targetType() === 'POST');
+      expect(post?.targetId()).toBe('post-1');
+      expect(post?.author()).toBe('Ada Lovelace');
+      expect(reportButtons()).toHaveLength(2);
+    });
+
+    it('hides the report action on deleted content', async () => {
+      store.setMe({ ...store.me()!, userId: 'user-viewer' });
+      communityService.getPostThread.mockReturnValue(
+        of({
+          ...mockPost,
+          isDeleted: true,
+          answers: [{ ...mockPost.answers[0], isDeleted: true }],
+        }),
+      );
+      await render();
+
+      expect(reportButtons()).toHaveLength(0);
+    });
+
+    it('hides the report action when the community is read-only', async () => {
+      store.setMe({ ...store.me()!, userId: 'user-viewer' });
+      store.setCommunity({
+        id: 'comm-1',
+        cohortId: 'c-100',
+        courseBaseId: 'base-1',
+        name: 'Prog IV',
+        status: 'READ_ONLY',
+        createdAt: '2026-10-19T00:00:00Z',
+        archivedAt: '2026-10-20T00:00:00Z',
+      });
+      await render();
+
+      expect(reportButtons()).toHaveLength(0);
+    });
+
+    it('keeps the report action next to the answer actions menu', async () => {
+      store.setMe({ ...store.me()!, userId: 'user-viewer', cohortRole: 'PROFESSOR' });
+      await render();
+
+      const actions = (fixture.nativeElement as HTMLElement).querySelector(
+        '#answer-answer-1 .answer-header-actions',
+      );
+      expect(actions?.querySelector('app-community-report-button')).not.toBeNull();
+      expect(actions?.querySelector('generic-dropdown')).not.toBeNull();
     });
   });
 });

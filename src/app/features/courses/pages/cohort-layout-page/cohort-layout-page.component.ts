@@ -151,6 +151,12 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
       min-height: 100vh;
     }
 
+    /* A tab that fits itself to the window (the question editor) needs no extra height below. */
+    :host:has([data-fit-viewport]),
+    :host:has([data-fit-viewport]) .cohort-layout-wrapper {
+      min-height: 0;
+    }
+
     .sticky-nav-sentinel {
       height: 1px;
       width: 100%;

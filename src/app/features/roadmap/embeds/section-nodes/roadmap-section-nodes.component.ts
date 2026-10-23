@@ -1177,8 +1177,11 @@ export class RoadmapSectionNodesComponent {
         ...(this.store.courseCohortId() ? { courseCohortId: this.store.courseCohortId() } : {}),
         ...(this.courseSectionId() ? { sectionId: this.courseSectionId() } : {}),
         nodeUnitId: sectionId,
-        // The node already chose the modality, so the authoring form starts locked to it.
-        type: r.nodeType === 'practical-challenge' ? 'PRACTICAL' : 'THEORETICAL',
+        // A new node has no modality yet: the authoring form lets the author pick it. An existing
+        // node already has one, so the form starts locked to it.
+        ...(e?.isNew
+          ? {}
+          : { type: r.nodeType === 'practical-challenge' ? 'PRACTICAL' : 'THEORETICAL' }),
         returnUrl,
       },
     });
