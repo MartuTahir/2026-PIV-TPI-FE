@@ -17,16 +17,6 @@
   gap: var(--space-4);
 }
 
-.alert {
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-card);
-  background: color-mix(in srgb, currentcolor 10%, transparent);
-}
-
-.alert-danger {
-  color: var(--tpi-danger);
-}
-
 .submit {
   width: 100%;
 }

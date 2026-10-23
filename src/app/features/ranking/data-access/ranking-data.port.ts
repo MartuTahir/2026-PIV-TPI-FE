@@ -1,5 +1,5 @@
 import { Observable } from 'rxjs';
-import { RankingOrder, RankingView } from './ranking.models';
+import { RankingView } from './ranking.models';
 
 /** Why the ranking could not be read; the page has one message per cause (T-45.7). */
 export type RankingFailure = 'forbidden' | 'notFound' | 'unavailable' | 'network' | 'unknown';
@@ -24,7 +24,7 @@ export class RankingLoadError extends Error {
  * and the adapter (Phases 0-2) or the BFF (Phase 3) returns it already filtered by the token.
  *
  * Switching implementation is one line in `ranking.providers.ts`:
- *   { provide: RankingDataPort, useClass: HttpRankingAdapter }  // or InMemoryRankingAdapter
+ *   { provide: RankingDataPort, useClass: HttpRankingAdapter }
  */
 export abstract class RankingDataPort {
   /**
@@ -52,9 +52,4 @@ export abstract class RankingDataPort {
     studentId: string,
     isOwn: boolean,
   ): Observable<number | null>;
-
-  /**
-   * Updates the ordering criterion (XP vs SCORE) of the roadmap (T-45.11).
-   */
-  abstract updateRankingOrder(roadmapId: string, order: RankingOrder): Observable<void>;
 }

@@ -29,6 +29,27 @@ describe('ParameterCreateDrawerComponent', () => {
     expect(element.querySelector('.create-form-body')).toBeTruthy();
   });
 
+  it('names the validation rules group by its heading and explains it beside it', () => {
+    // GIVEN
+    const group = element.querySelector<HTMLElement>('fieldset.rules-fieldset');
+
+    // WHEN
+    const nameElement = element.querySelector(`#${group?.getAttribute('aria-labelledby')}`);
+    const triggers = Array.from(
+      group?.querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]') ?? [],
+    );
+
+    // THEN: a legend cannot hold the button, so the group takes its name from the heading
+    expect(group?.getAttribute('role')).toBe('group');
+    expect(group?.querySelector('legend')).toBeNull();
+    expect(nameElement?.textContent?.trim()).toBe('Restricciones de validación (opcional)');
+    expect(triggers.map(button => button.getAttribute('aria-label'))).toEqual([
+      'Ayuda: Restricciones de validación',
+    ]);
+    expect(nameElement?.contains(triggers[0])).toBe(false);
+    expect(triggers[0].closest('h1, h2, h3, [role="heading"]')).toBeNull();
+  });
+
   it('does not render drawer body content when closed', () => {
     // WHEN
     fixture.componentRef.setInput('open', false);

@@ -163,6 +163,23 @@ describe('TriggerFormModalComponent', () => {
       expect(savedEmitted).toBe(true);
     });
 
+    it('never shows the raw message of the backend when the creation fails', () => {
+      serviceStub.shouldFail = true;
+      serviceStub.failureMessage = 'Duplicate key 3fa85f64-5717-4562-b3fc-2c963f66afa6';
+
+      component.form.setValue({
+        triggerId: 'DESAFIO_EXPIRADO',
+        triggerName: 'Desafío expirado',
+        templateId: 'TPL_EXP',
+        status: 'ACTIVO',
+        channel: 'IN_APP',
+        modificationReason: 'Motivo prueba',
+      });
+      component.onSubmit();
+
+      expect(component.errorMessage()).not.toContain('3fa85f64');
+    });
+
     it('handles backend error gracefully without clearing form inputs', () => {
       serviceStub.shouldFail = true;
 
@@ -245,7 +262,7 @@ describe('TriggerFormModalComponent', () => {
       const currentTemplateBox = compiled.querySelector('.current-template-box');
       expect(currentTemplateBox).not.toBeNull();
       expect(currentTemplateBox?.textContent).toContain('Plantilla actual:');
-      expect(currentTemplateBox?.textContent).toContain('TPL_CURSO_V1');
+      expect(currentTemplateBox?.textContent).not.toContain('TPL_CURSO_V1');
     });
 
     it('protects mandatory trigger (systemRequired = true) from deactivation', () => {

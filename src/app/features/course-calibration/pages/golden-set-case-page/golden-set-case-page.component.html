@@ -1,4 +1,9 @@
 <section class="page" aria-labelledby="case-editor-title">
+  <span class="tpi-sr-only" role="status">
+    @if (detail.isLoading() && !detail.value()) {
+      {{ 'courses.calibration.loading' | t }}
+    }
+  </span>
   <header class="header">
     <h2 id="case-editor-title">
       {{
@@ -185,7 +190,11 @@
 
     <div class="feedback" aria-live="polite">
       @if (saveError()) {
-        <generic-callout tone="danger" [title]="'courses.calibration.caseEditor.errors.title' | t">
+        <generic-callout
+          tone="danger"
+          [live]="false"
+          [title]="'courses.calibration.caseEditor.errors.title' | t"
+        >
           {{ 'courses.calibration.caseEditor.errors.generic' | t }}
         </generic-callout>
       }

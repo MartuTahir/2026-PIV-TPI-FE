@@ -108,7 +108,7 @@ interface SelectedCell {
     } @else if (history.error()) {
       <generic-callout tone="danger" [title]="'courses.attendance.history.loadError' | t">
         <generic-button variant="secondary" size="sm" (click)="history.reload()">
-          {{ 'courses.common.retry' | t }}
+          {{ 'common.actions.retry' | t }}
         </generic-button>
       </generic-callout>
     } @else if (history.value(); as data) {
@@ -344,7 +344,11 @@ interface SelectedCell {
     }
 
     /* A class label has at most 20 characters: this width keeps its header to two lines. */
-    :host ::ng-deep .matrix table.tpi-data th:not(:first-child):not(:nth-child(2)):not(:last-child) {
+    :host
+      ::ng-deep
+      .matrix
+      table.tpi-data
+      th:not(:first-child):not(:nth-child(2)):not(:last-child) {
       min-width: 10rem;
     }
 

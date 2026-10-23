@@ -9,7 +9,7 @@ import { vi } from 'vitest';
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { UserLookup, UserLookupService } from '../../../../data-access/user-lookup.service';
-import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
+import { ExportService } from '../../../../../../core/services/export.service';
 import {
   AUDIT_PAGE_SIZE,
   AuditEntry,
@@ -177,6 +177,20 @@ describe('AdminAuditPageComponent', () => {
     expect(element().querySelector('.visually-hidden')).toBeNull();
   });
 
+  it('init_explainsTheScreenBesideItsTitleNotInsideIt', async () => {
+    // GIVEN / WHEN
+    await createFixture({ isLoading: true });
+
+    // THEN
+    const triggers = Array.from(
+      element().querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'),
+    );
+    expect(triggers.length).toBe(1);
+    expect(triggers.map(button => button.getAttribute('aria-label'))).toEqual(['Ayuda: Auditoría']);
+    expect(triggers[0].closest('h1, h2, h3, [role="heading"]')).toBeNull();
+    expect(element().textContent).not.toContain('Historial de acciones administrativas.');
+  });
+
   it('init_firstLoad_showsTheTableShapeAndAnnouncesTheLoad', async () => {
     // GIVEN / WHEN
     await createFixture({ isLoading: true });
@@ -325,7 +339,7 @@ describe('AdminAuditPageComponent', () => {
       expect(text).not.toContain(ACTOR_UUID);
     });
 
-    it('exportHistory_csv_namesTheActorAndKeepsTheIdInItsColumn', async () => {
+    it('exportHistory_csv_namesTheActorAndLeavesTheIdOut', async () => {
       await createFixture({ value: { items: [uuidEntry], total: 1, nextOffset: null } });
       exportResult = of({ entries: [uuidEntry], truncated: false });
       lookupStub.users.set(
@@ -336,12 +350,9 @@ describe('AdminAuditPageComponent', () => {
 
       fixture.componentInstance.exportHistory('csv');
 
-      const rows = exportService.exportToCsv.mock.calls[0][0] as {
-        actor: string;
-        actorId: string;
-      }[];
+      const rows = exportService.exportToCsv.mock.calls[0][0] as { actor: string }[];
       expect(rows[0].actor).toBe('Ana Pérez');
-      expect(rows[0].actorId).toBe(ACTOR_UUID);
+      expect(JSON.stringify(rows[0])).not.toContain(ACTOR_UUID);
     });
   });
 
@@ -350,8 +361,8 @@ describe('AdminAuditPageComponent', () => {
     const otherEntry: AuditEntry = { ...entry, eventId: 'evt-other', actorId: OTHER };
     const person = { id: OTHER, firstNames: 'Beto', lastNames: 'Gómez', email: null };
 
-    function csvRows(): { actor: string; actorId: string }[] {
-      return exportService.exportToCsv.mock.calls[0][0] as { actor: string; actorId: string }[];
+    function csvRows(): { actor: string }[] {
+      return exportService.exportToCsv.mock.calls[0][0] as { actor: string }[];
     }
 
     afterEach(() => vi.useRealTimers());
@@ -378,7 +389,7 @@ describe('AdminAuditPageComponent', () => {
       await fixture.whenStable();
 
       expect(csvRows()[0].actor).toBe('Beto Gómez');
-      expect(csvRows()[0].actorId).toBe(OTHER);
+      expect(JSON.stringify(csvRows()[0])).not.toContain(OTHER);
       expect(fixture.componentInstance.exporting()).toBe(false);
     });
 
@@ -392,7 +403,7 @@ describe('AdminAuditPageComponent', () => {
       await fixture.whenStable();
 
       expect(csvRows()[0].actor).toBe('Usuario sin nombre');
-      expect(csvRows()[0].actorId).toBe(OTHER);
+      expect(JSON.stringify(csvRows()[0])).not.toContain(OTHER);
     });
 
     it('exportHistory_csv_namesTakingTooLong_goOnWithTheOnesItHas', async () => {

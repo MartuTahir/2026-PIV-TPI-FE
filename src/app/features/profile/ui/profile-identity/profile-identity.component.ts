@@ -83,8 +83,6 @@ interface IdentityFact {
       <div class="banner-status">
         @if (bannerError(); as message) {
           <generic-callout tone="danger" density="compact">{{ message }}</generic-callout>
-        } @else {
-          <p class="upload-hint">{{ 'profile.banner.hint' | t }}</p>
         }
       </div>
 

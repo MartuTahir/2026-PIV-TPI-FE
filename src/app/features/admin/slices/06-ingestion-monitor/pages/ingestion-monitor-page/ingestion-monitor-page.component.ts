@@ -17,6 +17,7 @@ import { GenericButton, GenericCallout, GenericSkeleton, GenericTitle } from '@2
 
 import { BreadcrumbService } from '../../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-link.component';
 
 import { IngestedEvent, SourceIngestionStats } from '../../data-access/ingestion-event.model';
@@ -28,6 +29,7 @@ import {
   IngestionSummaryPanelComponent,
 } from '../../ui/ingestion-summary-panel/ingestion-summary-panel.component';
 import { SourceHealthBadgeComponent } from '../../ui/source-health-badge/source-health-badge.component';
+import { INGESTION_MONITOR_HELP_TOPICS } from '../../help-topics';
 
 /** How often the freshness and the open source's events are reloaded while the page stays open. */
 export const FRESHNESS_REFRESH_MS = 5_000;
@@ -54,6 +56,7 @@ function readFine(resource: {
     GenericCallout,
     GenericSkeleton,
     GenericTitle,
+    HelpHintComponent,
     TPipe,
     IngestionSummaryPanelComponent,
     IngestionEventsTableComponent,
@@ -89,7 +92,11 @@ function readFine(resource: {
             [to]="['/admin/ingestion']"
             [label]="'admin.backoffice.ingestion.topics' | t"
           />
-          <generic-title [level]="2">{{ sourceName(team) }}</generic-title>
+          <!-- The help sits beside the heading, never inside it, so the heading keeps its name. -->
+          <div class="title-row">
+            <generic-title [level]="2">{{ sourceName(team) }}</generic-title>
+            <app-help-hint [topic]="help.events" />
+          </div>
           @if (selectedStats(); as stats) {
             <app-source-health-badge [stats]="stats" />
             <span class="view-age">{{ ageOf(stats) }}</span>
@@ -127,11 +134,10 @@ function readFine(resource: {
       } @else {
         <!-- Overview: only the state of each source; the events are one click away. -->
         <div class="view-head">
-          <div>
+          <!-- The help explains the sources, so it takes the place of a description (HU27). -->
+          <div class="title-row">
             <generic-title [level]="2">{{ 'admin.backoffice.ingestion.topics' | t }}</generic-title>
-            <p class="view-description">
-              {{ 'admin.backoffice.ingestion.topicsDescription' | t }}
-            </p>
+            <app-help-hint [topic]="help.sources" />
           </div>
         </div>
 
@@ -254,6 +260,9 @@ export class IngestionMonitorPageComponent {
       this.updatedAt.set(new Date());
     }
   });
+
+  /** Help of the overview and of the events of a team, beside their headings. */
+  protected readonly help = INGESTION_MONITOR_HELP_TOPICS;
 
   protected readonly sourceName = sourceLabel;
   protected readonly ageOf = (stats: SourceIngestionStats): string =>

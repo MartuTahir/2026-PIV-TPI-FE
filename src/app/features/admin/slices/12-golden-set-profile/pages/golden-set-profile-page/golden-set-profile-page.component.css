@@ -12,38 +12,23 @@
   gap: var(--space-1);
 }
 
+/* A heading and its help button side by side. */
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
 .page-subtitle {
+  max-width: 70ch;
   margin: 0;
   color: var(--tpi-text-secondary);
 }
 
-.profile-list {
-  display: grid;
-  margin: 0;
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
-  background: var(--tpi-surface);
-}
-
-.profile-row {
-  display: grid;
-  grid-template-columns: minmax(10rem, 1fr) 2fr;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-4);
-  border-bottom: 1px solid var(--tpi-border);
-}
-
-.profile-row:last-child {
-  border-bottom: 0;
-}
-
-.profile-row dt {
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.profile-row dd {
-  margin: 0;
+.notice-detail {
+  margin: var(--space-1) 0 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
   overflow-wrap: anywhere;
 }
 
@@ -51,18 +36,4 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
-}
-
-@media (width <= 40rem) {
-  .profile-row {
-    grid-template-columns: 1fr;
-    gap: var(--space-1);
-  }
-}
-
-.notice-detail {
-  margin: var(--space-1) 0 var(--space-2);
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
-  overflow-wrap: anywhere;
 }

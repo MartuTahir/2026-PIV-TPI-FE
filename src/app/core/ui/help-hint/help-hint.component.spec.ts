@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { vi } from 'vitest';
 
-import { GenericPopover } from '@2026-p4-fe/ui';
+import { GenericPopover, GenericStatusIcon } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../i18n/i18n-testing';
 import { HelpHintComponent } from './help-hint.component';
@@ -668,5 +668,19 @@ describe('HelpHintComponent', () => {
     const noSource: HelpSources = [];
 
     expect([tooLong.id, valid.id, noSource.length]).toEqual(['a', 'a', 0]);
+  });
+  it('draws the icon at 16 px by default and bigger when asked, inside the same touch target', () => {
+    create();
+    const icon = (): GenericStatusIcon =>
+      fixture.debugElement.query(By.directive(GenericStatusIcon))
+        .componentInstance as GenericStatusIcon;
+    expect(icon().size()).toBe(16);
+
+    fixture.componentRef.setInput('iconSize', 20);
+    fixture.detectChanges();
+
+    expect(icon().size()).toBe(20);
+    // The glyph wraps the icon and keeps the 24 x 24 px minimum target (help-hint.component.css).
+    expect(trigger()?.querySelector('.glyph generic-status-icon')).not.toBeNull();
   });
 });

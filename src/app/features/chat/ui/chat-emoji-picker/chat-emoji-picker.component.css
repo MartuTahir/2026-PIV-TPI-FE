@@ -1,0 +1,43 @@
+:host {
+  display: inline-flex;
+}
+
+.emoji-trigger {
+  color: var(--text-muted);
+  font-size: var(--fs-lead);
+  line-height: 1;
+}
+
+.picker {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+}
+
+.group {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.group-title {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-micro);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: 0;
+  font-size: var(--fs-lead);
+  line-height: 1;
+}

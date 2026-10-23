@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import { GenericBadge, GenericCallout, GenericSpinner, GenericStatusIcon } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericCallout, GenericSpinner, GenericStatusLabel } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
 
@@ -21,22 +21,29 @@ import { translateOrderStatus } from '../../data-access/order-status.text';
 @Component({
   selector: 'app-order-status',
   standalone: true,
-  imports: [GenericBadge, GenericCallout, GenericSpinner, GenericStatusIcon],
+  imports: [GenericBadge, GenericCallout, GenericSpinner, GenericStatusLabel],
   template: `
     <div class="order-status" aria-live="polite" aria-atomic="true">
       @if (view(); as v) {
         <!-- Visual only: the spinner and the callout carry their own live roles, which would
              duplicate the announcement of this region. -->
         @if (compact()) {
-          <div class="compact-status" aria-hidden="true">
-            <span [class]="'compact-label tone-' + v.calloutTone">
-              <generic-status-icon [tone]="v.calloutTone" [size]="20" />
+          <generic-status-label
+            [tone]="v.calloutTone"
+            [label]="v.label"
+            [detail]="v.calloutTone !== 'success' ? v.detail : ''"
+            aria-hidden="true"
+          />
+        } @else if (inline()) {
+          <!-- One line beside a heading: the badge, the spinner while busy and why, cut to fit. -->
+          <div class="inline-status" aria-hidden="true">
+            <generic-badge [tone]="v.badgeTone" appearance="outline" size="sm">
               {{ v.label }}
-            </span>
-            <!-- A confirmed purchase needs no explanation: only the ones that did not go through. -->
-            @if (v.calloutTone !== 'success') {
-              <p [title]="v.detail">{{ v.detail }}</p>
+            </generic-badge>
+            @if (v.busy) {
+              <generic-spinner size="sm" />
             }
+            <p [title]="v.detail">{{ v.detail }}</p>
           </div>
         } @else {
           <div class="order-status-visual" aria-hidden="true">
@@ -68,6 +75,8 @@ export class OrderStatusComponent {
   readonly event = input<OrderStatusEvent | null>(null);
   /** Compact purchase-history row, with the same accessible status announcement. */
   readonly compact = input(false);
+  /** Single line with no callout, for a heading row that must not grow (the showcase). */
+  readonly inline = input(false);
 
   readonly view = computed(() => {
     const event = this.event();
