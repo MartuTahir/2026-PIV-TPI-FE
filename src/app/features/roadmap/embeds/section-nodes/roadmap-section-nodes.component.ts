@@ -140,6 +140,10 @@ interface Editing extends Pick<
   difficulty?: Difficulty;
   /** Whether the node uses the platform AI (backend `uses_ai`); absent means off. */
   usesAi?: boolean;
+  availableFrom?: string;
+  availableUntil?: string;
+  allowedRetries?: number;
+  timeLimitMinutes?: number;
   /** Coming back from creating the challenge or resource: the dialog links it once listed. */
   pendingLink?: PendingLink;
 }

@@ -383,11 +383,17 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
   });
 
   it('edits a node keeping what the dialog does not show', () => {
-    const { fixture, section, node } = firstNodeWhere(() => true);
+    const { fixture, section, node } = firstNodeWhere(a => a.type === 'practical-challenge');
     const component = fixture.componentInstance;
 
     component.editNode(section.id, node);
-    component.onSave({ title: 'Nuevo nombre', description: 'Otra', nodeType: node.type });
+    component.onSave({
+      title: 'Nuevo nombre',
+      description: 'Otra',
+      nodeType: node.type,
+      allowedRetries: node.allowedRetries ?? null,
+      timeLimitMinutes: node.timeLimitMinutes ?? null,
+    });
 
     const saved = store()
       .sectionById(section.id)
@@ -395,8 +401,8 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(saved?.name).toBe('Nuevo nombre');
     expect(saved?.description).toBe('Otra');
     expect(saved?.isMandatory).toBe(node.isMandatory);
-    // Reading nodes have no challenge attempts override.
-    expect(saved?.allowedRetries).toBeUndefined();
+    // A challenge node keeps the attempts the teacher did not change.
+    expect(saved?.allowedRetries).toBe(node.allowedRetries ?? undefined);
   });
 
   it('changes mandatory reading of a content node from the dialog (HU-11, T-11.4)', () => {

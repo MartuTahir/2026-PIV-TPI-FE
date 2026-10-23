@@ -430,12 +430,15 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     await openChallenge(CHALLENGE_POOL, 'practical-challenge');
     component.activeTab.set('availability');
     fixture.detectChanges();
+    expect(text()).not.toContain('Al superarlo da');
 
     // A challenge node is only saved with its challenge (canSave).
     component.selectChallenge(CHALLENGE_POOL.PRACTICAL.challenges[0]);
+    component.activeTab.set('availability');
     fixture.detectChanges();
 
     expect(text()).toContain('250 XP');
+    expect(text()).toContain('Otorga 250 XP.');
     expect(component.difficultyXp()).toBe(250);
     const res = saved();
     expect(res.difficulty).toBe('MEDIUM');
@@ -619,6 +622,7 @@ describe('EntityEditorDialogComponent — challenge archived by the Motor (HU-01
   it('drops the notice once another challenge is picked and reminds to turn the node on', async () => {
     await openArchived();
     component.activeTab.set('availability');
+    fixture.detectChanges();
 
     component.challengeId.set('11111111-1111-1111-1111-111111111111');
     fixture.detectChanges();

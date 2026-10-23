@@ -2,7 +2,7 @@ import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { inject, signal } from '@angular/core';
+import { computed, inject, signal, type Signal } from '@angular/core';
 import { Observable, map, of, throwError } from 'rxjs';
 
 import { CoursesService } from '../../../courses/data-access/courses.service';
@@ -100,12 +100,25 @@ class FakeRoadmapGraphViewService {
   private readonly store = inject(RoadmapStore);
   private readonly i18n = inject(I18nPort);
 
-  readCourseGraph(courseId: string): Observable<RoadmapGraphView> {
-    return graphFails ? throwError(() => new Error('graph unavailable')) : of(this.view(courseId));
-  }
-
-  readRoadmapGraph(roadmapId: string): Observable<RoadmapGraphView> {
-    return graphFails ? throwError(() => new Error('graph unavailable')) : of(this.view(roadmapId));
+  graphResource(
+    request: () => {
+      courseCohortId: string | null;
+      roadmapId: string | null;
+    },
+  ): {
+    readonly error: Signal<Error | undefined>;
+    readonly value: Signal<RoadmapGraphView | undefined>;
+  } {
+    const error = computed(() => {
+      const current = request();
+      return current.courseCohortId && graphFails ? new Error('graph unavailable') : undefined;
+    });
+    const value = computed(() => {
+      const current = request();
+      if (!current.courseCohortId || graphFails) return undefined;
+      return this.view(current.roadmapId ?? current.courseCohortId);
+    });
+    return { error, value };
   }
 
   private view(id: string): RoadmapGraphView {
@@ -250,6 +263,49 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     expect(component.nodes().some(n => n.id === created?.id && n.kind === 'node')).toBe(true);
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelector(`#node-elem-${created?.id}`)).not.toBeNull();
+  });
+
+  it('does not PATCH item effects when an edit leaves them unchanged', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const section = component.sections()[0];
+    const activity = section?.activities[0];
+    if (!section || !activity) throw new Error('seed section without activities');
+    const updateItemEffects = vi.spyOn(component.store, 'updateItemEffects');
+
+    component.select(activity.id);
+    component.openEdit();
+    component.onSave({
+      title: activity.name,
+      description: activity.description ?? '',
+      allowedItemEffects: [],
+    });
+
+    expect(updateItemEffects).not.toHaveBeenCalled();
+  });
+
+  it('PATCHes item effects when an edit changes the allowed set', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    const section = component.sections()[0];
+    const activity = section?.activities[0];
+    if (!section || !activity) throw new Error('seed section without activities');
+    const updateItemEffects = vi.spyOn(component.store, 'updateItemEffects');
+
+    component.select(activity.id);
+    component.openEdit();
+    component.onSave({
+      title: activity.name,
+      description: activity.description ?? '',
+      allowedItemEffects: ['ABSORB_FAILURE'],
+    });
+
+    expect(updateItemEffects).toHaveBeenCalledWith(
+      activity.id,
+      ['ABSORB_FAILURE'],
+      expect.any(Function),
+      expect.any(Function),
+    );
   });
 
   it('edits a node keeping its type when the dialog omits it', async () => {
@@ -987,6 +1043,38 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
 
     const wireOf = (component: CourseMapPageComponent): BackendGraphView =>
       graphWireOf(component.store.roadmap(), COURSE_SEED_ID);
+
+    it('re-reads the graph after a rename but not after an identical roadmap reload', async () => {
+      const fixture = await create();
+      const internals = fixture.componentInstance as unknown as {
+        graphRequest: () => { revision: string };
+      };
+      const initialRevision = internals.graphRequest().revision;
+      const port = TestBed.inject(RoadmapDataPort);
+      const getRoadmap = port.getRoadmap.bind(port);
+      vi.spyOn(port, 'getRoadmap').mockImplementation(id =>
+        getRoadmap(id).pipe(
+          map(roadmap => ({
+            ...roadmap,
+            sections: roadmap.sections.map((section, sectionIndex) => ({
+              ...section,
+              activities: section.activities.map((activity, activityIndex) =>
+                sectionIndex === 0 && activityIndex === 0
+                  ? { ...activity, name: `${activity.name} renamed` }
+                  : activity,
+              ),
+            })),
+          })),
+        ),
+      );
+
+      await readAgain(fixture);
+      const renamedRevision = internals.graphRequest().revision;
+      expect(renamedRevision).not.toBe(initialRevision);
+
+      await readAgain(fixture);
+      expect(internals.graphRequest().revision).toBe(renamedRevision);
+    });
 
     it('draws a node where the teacher saved it instead of its automatic cell', async () => {
       const fixture = await create();

@@ -146,9 +146,9 @@ export interface EditorResult {
    * Attempts a challenge node allows, overriding the Motor's own (P-23). Absent is not zero: it
    * leaves the Motor deciding.
    */
-  allowedRetries?: number;
+  allowedRetries?: number | null;
   /** Time limit of a challenge node in minutes. Absent means the challenge has no time limit. */
-  timeLimitMinutes?: number;
+  timeLimitMinutes?: number | null;
   /**
    * Whether the node uses the platform AI. Saved by its own endpoint, not by the node body, so the
    * host writes it once the rest of the node is stored.

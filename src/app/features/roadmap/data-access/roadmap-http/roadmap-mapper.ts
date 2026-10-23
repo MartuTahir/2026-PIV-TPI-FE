@@ -427,6 +427,7 @@ export function toBackendNodePatchBody(changes: {
   positionX?: number;
   positionY?: number;
   biome?: Biome;
+  allowedRetries?: number | null;
 }): BackendNodePatch {
   const body: BackendNodePatch = {};
   if (changes.type !== undefined) body.type = frontNodeTypeToBackend(changes.type);
@@ -443,6 +444,7 @@ export function toBackendNodePatchBody(changes: {
   if (changes.positionX !== undefined) body.positionX = changes.positionX;
   if (changes.positionY !== undefined) body.positionY = changes.positionY;
   if (changes.biome !== undefined) body.biome = changes.biome;
+  if (changes.allowedRetries !== undefined) body.allowedRetries = changes.allowedRetries;
   return body;
 }
 
