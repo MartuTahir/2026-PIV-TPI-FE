@@ -102,6 +102,7 @@ export class DryRunPanelComponent {
 
   readonly phase = input<DryRunPhase>('idle');
   readonly disabledReason = input<DryRunDisabledReason | null>(null);
+  readonly remainingSeconds = input(0);
   readonly result = input<DryRunResult | null>(null);
   readonly suites = input<readonly DryRunSuiteView[]>([]);
   readonly error = input<DryRunError | null>(null);
@@ -145,6 +146,15 @@ export class DryRunPanelComponent {
       : `autoGrading.dryRun.disabled.${reason}`;
   });
 
+  /** Parameters for the disabled reason text (e.g. countdown seconds). */
+  readonly reasonParams = computed<I18nParams | undefined>(() => {
+    const reason = this.disabledReason();
+    if (reason === 'rateLimited' || reason === 'inProgress') {
+      return { seconds: this.remainingSeconds() };
+    }
+    return undefined;
+  });
+
   readonly statusLine = computed<StatusLine | null>(() => {
     switch (this.phase()) {
       case 'submitting':
@@ -185,6 +195,17 @@ export class DryRunPanelComponent {
   startRun(status: HTMLElement): void {
     this.run.emit();
     status.focus();
+  }
+
+  /**
+   * Title of a suite: the name of its card, or a localized label when the card was removed. Never
+   * the technical suite id (UUID-009).
+   * @param suite suite to name
+   * @returns the title
+   */
+  suiteName(suite: DryRunSuiteView): string {
+    this.i18n.lang();
+    return suite.name ?? this.i18n.t('autoGrading.dryRun.suite.unnamed');
   }
 
   /**

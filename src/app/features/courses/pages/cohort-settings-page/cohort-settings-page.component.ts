@@ -1,13 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  linkedSignal,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { catchError, finalize, forkJoin, of, switchMap } from 'rxjs';
@@ -22,8 +14,6 @@ import {
   GenericSpinner,
   GenericStatusIcon,
   GenericStatusTone,
-  GenericTabItem,
-  GenericTabs,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -40,29 +30,29 @@ import {
   cohortDisplayName,
   readCohortSettings,
 } from '../../data-access/cohort-settings.models';
-import {
-  CohortParametersPatchRequest,
-  CourseParameterKey,
-} from '../../data-access/cohort-parameters.models';
+import { cohortReadOnlyReasonKey } from '../../data-access/cohort-read-only';
 import { CourseBaseResponse } from '../../data-access/course-base.models';
 import { CloneCourseCohortRequest, CourseCohortItem } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
-import { errorDetail, errorStatus, nameConflictOf } from '../../data-access/http-error.utils';
+import { errorCodeMessageKey } from '../../../../core/models/problem-details.model';
+import {
+  courseCodeMessage,
+  errorDetail,
+  errorStatus,
+  nameConflictOf,
+} from '../../data-access/http-error.utils';
 import { CohortArchiveCardComponent } from '../../ui/cohort-archive-card/cohort-archive-card.component';
 import { LeaveConfirmable } from '../../../challenges/data-access/unsaved-changes.guard';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { CourseAlertRulesComponent } from '../../../notifications/ui/course-alert-rules/course-alert-rules.component';
 import { ExternalGroupsPanelComponent } from '../../../notifications/ui/external-groups-panel/external-groups-panel.component';
 import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
-import { CohortParametersEditorComponent } from '../../ui/cohort-parameters-editor/cohort-parameters-editor.component';
 import {
   CourseCohortFormModalComponent,
   ProfessorOption,
 } from '../../ui/course-cohort-form-modal/course-cohort-form-modal.component';
 
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
-
-type CohortSettingsTab = 'configuration' | 'parameters';
 
 /** Whether an activation requirement is met, still being checked, or could not be checked. */
 type RequirementState = 'met' | 'unmet' | 'checking' | 'unknown';
@@ -107,7 +97,16 @@ function activationErrorKey(error: HttpErrorResponse): string {
   return 'courses.settings.activationErrors.generic';
 }
 
-/** Maps a failed configuration update to the i18n key of a message the user can act on. */
+/**
+ * Message for a failed configuration update. The backend `code` decides, through the shared
+ * dictionary (`errors.byCode`); for deployments that do not send the code yet, the detail is only
+ * matched (never shown) to pick a key.
+ */
+function configurationErrorMessage(error: unknown, i18n: I18nPort): string {
+  return courseCodeMessage(error, i18n) ?? i18n.t(configurationErrorKey(error));
+}
+
+/** Key for a configuration failure without a known code, by status and legacy detail wording. */
 function configurationErrorKey(error: unknown): string {
   const detail = errorDetail(error, '');
   switch (errorStatus(error)) {
@@ -122,7 +121,7 @@ function configurationErrorKey(error: unknown): string {
         return 'courses.settings.configErrors.calibration';
       }
       if (nameConflictOf(error) === 'COURSE_COHORT_NAME_TAKEN') {
-        return 'courses.settings.configErrors.duplicateName';
+        return errorCodeMessageKey('COURSE_COHORT_NAME_TAKEN');
       }
       return detail.includes('maxStudents')
         ? 'courses.settings.configErrors.maxStudents'
@@ -164,7 +163,6 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
     OverlayFocusDirective,
     RouterLink,
     CohortSettingsFormComponent,
-    CohortParametersEditorComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -173,7 +171,6 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
     GenericModal,
     GenericSpinner,
     GenericStatusIcon,
-    GenericTabs,
     TPipe,
   ],
   template: `
@@ -233,7 +230,7 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
       }
 
       @if (cloneError()) {
-        <generic-callout tone="red" [title]="'courses.settings.cloneErrorTitle' | t">
+        <generic-callout tone="danger" [title]="'courses.settings.cloneErrorTitle' | t">
           <p>{{ cloneError() }}</p>
         </generic-callout>
       }
@@ -245,7 +242,7 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
       }
 
       @if (errorMessage()) {
-        <generic-callout tone="red" [title]="'courses.settings.activateErrorTitle' | t">
+        <generic-callout tone="danger" [title]="'courses.settings.activateErrorTitle' | t">
           <p>{{ errorMessage() }}</p>
           <p class="error-help">
             {{
@@ -263,125 +260,89 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
       }
 
       @if (archiveError()) {
-        <generic-callout tone="red" [title]="'courses.settings.archiveErrorTitle' | t">
+        <generic-callout tone="danger" [title]="'courses.settings.archiveErrorTitle' | t">
           <p>{{ archiveError() }}</p>
         </generic-callout>
       }
 
       @if (deleteError()) {
-        <generic-callout tone="red" [title]="'courses.settings.deleteErrorTitle' | t">
+        <generic-callout tone="danger" [title]="'courses.settings.deleteErrorTitle' | t">
           <p>{{ deleteError() }}</p>
         </generic-callout>
       }
 
-      <nav class="settings-tabs" [attr.aria-label]="'courses.settings.tabsAria' | t">
-        <generic-tabs
-          #tabs
-          idPrefix="cohort-settings"
-          [tabs]="settingsTabs()"
-          [activeId]="activeTab()"
-          (activeIdChange)="setActiveTab($event)"
-        />
-      </nav>
-
       @if (cohort(); as current) {
-        <!-- Both panels stay rendered: switching tabs must not drop the unsaved settings. -->
-        <div
-          role="tabpanel"
-          class="tab-panel"
-          [id]="tabs.panelId('parameters')"
-          [attr.aria-labelledby]="tabs.tabId('parameters')"
-          [hidden]="activeTab() !== 'parameters'"
+        <app-cohort-settings-form
+          [settings]="settings()"
+          (dirtyChange)="formDirty.set($event)"
+          [initialStartDate]="current.startDate"
+          [initialEndDate]="current.endDate"
+          [courseBaseName]="current.courseBaseName"
+          [readOnly]="readOnlyReason() !== ''"
+          [submitting]="isSaving()"
+          [connectedGroups]="connectedGroups()"
+          [aiEnabled]="aiEnabled()"
+          [aiCalibrationHint]="aiCalibrationHint()"
+          [aiTurnOnBlocked]="aiTurnOnBlocked()"
+          [saveError]="saveError()"
+          [saveSuccess]="saveSuccess()"
+          (saved)="save($event)"
         >
-          <app-cohort-parameters-editor
-            [configuration]="parametersConfiguration()"
-            [loading]="parametersResource.isLoading()"
-            [error]="parametersError()"
-            [readOnly]="readOnlyReason() !== ''"
-            [saving]="isSavingParameters()"
-            (saveRequested)="saveParameters($event)"
-            (restoreRequested)="restoreParameter($event)"
-            (retryRequested)="parametersResource.reload()"
+          <app-external-groups-panel
+            settingsIntegrations
+            [courseId]="current.id"
+            [canConfigure]="readOnlyReason() === ''"
           />
-        </div>
-        <div
-          role="tabpanel"
-          class="tab-panel"
-          [id]="tabs.panelId('configuration')"
-          [attr.aria-labelledby]="tabs.tabId('configuration')"
-          [hidden]="activeTab() !== 'configuration'"
-        >
-          <app-cohort-settings-form
-            [settings]="settings()"
-            [initialStartDate]="current.startDate"
-            [initialEndDate]="current.endDate"
-            [courseBaseName]="current.courseBaseName"
-            [readOnly]="readOnlyReason() !== ''"
-            [submitting]="isSaving()"
-            [connectedGroups]="connectedGroups()"
-            [aiEnabled]="aiEnabled()"
-            [aiCalibrationHint]="aiCalibrationHint()"
-            [aiTurnOnBlocked]="aiTurnOnBlocked()"
-            [saveError]="saveError()"
-            [saveSuccess]="saveSuccess()"
-            (saved)="save($event)"
-          >
-            <app-external-groups-panel
-              settingsIntegrations
-              [courseId]="current.id"
-              [canConfigure]="readOnlyReason() === ''"
-            />
-            <app-course-alert-rules
-              settingsIntegrations
-              [courseId]="current.id"
-              [canConfigure]="readOnlyReason() === ''"
+          <app-course-alert-rules
+            settingsIntegrations
+            [courseId]="current.id"
+            [canConfigure]="readOnlyReason() === ''"
+          />
+
+          <div settingsAi class="slot-stack">
+            <div class="links">
+              <a class="ai-link" routerLink="ai">{{ 'courses.settings.aiKeysLink' | t }} →</a>
+              <a class="ai-link" routerLink="calibration">
+                {{ 'courses.calibration.settingsLink' | t }} →
+              </a>
+            </div>
+          </div>
+
+          <div settingsDanger class="slot-stack">
+            <app-cohort-archive-card
+              [status]="current.status"
+              [cohortName]="cohortName()"
+              [endDate]="current.endDate"
+              [endsInFuture]="endsInFuture()"
+              [canWrite]="facade.canWrite()"
+              [archiving]="isArchiving()"
+              [(confirmationOpen)]="isArchiveConfirmationOpen"
+              (archive)="archiveCohort()"
             />
 
-            <div settingsAi class="slot-stack">
-              <div class="links">
-                <a class="ai-link" routerLink="ai">{{ 'courses.settings.aiKeysLink' | t }} →</a>
-                <a class="ai-link" routerLink="calibration">
-                  {{ 'courses.calibration.settingsLink' | t }} →
-                </a>
-              </div>
-            </div>
-
-            <div settingsDanger class="slot-stack">
-              <app-cohort-archive-card
-                [status]="current.status"
-                [cohortName]="cohortName()"
-                [endDate]="current.endDate"
-                [endsInFuture]="endsInFuture()"
-                [canWrite]="facade.canWrite()"
-                [archiving]="isArchiving()"
-                [(confirmationOpen)]="isArchiveConfirmationOpen"
-                (archive)="archiveCohort()"
-              />
-
-              @if (current.status !== 'ARCHIVED' && facade.canWrite()) {
-                <article class="danger-item delete-card">
-                  <div class="card-title">
-                    <generic-icon name="trash" [size]="20" />
-                    <h3>{{ 'courses.settings.deleteModalTitle' | t }}</h3>
-                  </div>
-                  <p class="card-desc">{{ 'courses.settings.deleteModalSubtitle' | t }}</p>
-                  <div>
-                    <generic-button
-                      variant="danger"
-                      size="sm"
-                      [disabled]="isDeleting()"
-                      (click)="openDeleteModal()"
-                    >
-                      {{
-                        (isDeleting() ? 'courses.settings.deleting' : 'courses.settings.delete') | t
-                      }}
-                    </generic-button>
-                  </div>
-                </article>
-              }
-            </div>
-          </app-cohort-settings-form>
-        </div>
+            @if (current.status !== 'ARCHIVED' && facade.canWrite()) {
+              <article class="danger-item delete-card">
+                <div class="card-title">
+                  <generic-icon name="trash" [size]="20" />
+                  <h3>{{ 'courses.settings.deleteModalTitle' | t }}</h3>
+                </div>
+                <p class="card-desc">{{ 'courses.settings.deleteModalSubtitle' | t }}</p>
+                <div>
+                  <generic-button
+                    variant="danger"
+                    size="sm"
+                    [disabled]="isDeleting()"
+                    (click)="openDeleteModal()"
+                  >
+                    {{
+                      (isDeleting() ? 'courses.settings.deleting' : 'courses.settings.delete') | t
+                    }}
+                  </generic-button>
+                </div>
+              </article>
+            }
+          </div>
+        </app-cohort-settings-form>
       }
 
       <generic-modal
@@ -548,27 +509,9 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     );
   });
   readonly settings = computed(() => readCohortSettings(this.cohort()?.settings));
-  readonly activeTab = signal<CohortSettingsTab>('configuration');
-  readonly settingsTabs = computed<GenericTabItem[]>(() => {
-    this.i18n.lang();
-    return [
-      { id: 'configuration', label: this.i18n.t('courses.settings.tabs.settings') },
-      { id: 'parameters', label: this.i18n.t('courses.settings.tabs.parameters') },
-    ];
-  });
-
   readonly isSaving = signal(false);
   readonly saveSuccess = signal(false);
   readonly saveError = signal('');
-
-  readonly parametersResource = this.service.getCohortParametersResource(() => this.cohort()?.id);
-  readonly parametersConfiguration = linkedSignal(() => this.parametersResource.value());
-  readonly isSavingParameters = signal(false);
-  readonly parametersMutationError = signal<string | null>(null);
-  readonly parametersError = computed(
-    () =>
-      this.parametersMutationError() ?? this.parameterErrorMessage(this.parametersResource.error()),
-  );
 
   readonly isConfirmationOpen = signal(false);
   readonly isActivating = signal(false);
@@ -693,13 +636,13 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   });
   /** The Gestor and professors with write access on the cohort can activate it. */
   readonly canActivate = computed(() => this.facade.canWrite());
-  /** Configuration form, when the configuration tab is shown. */
-  private readonly settingsForm = viewChild(CohortSettingsFormComponent);
+  /** Unsaved changes reported by the configuration form, rendered once the cohort is loaded. */
+  protected readonly formDirty = signal(false);
   /**
    * Whether the form holds changes that were not saved. Activation waits for them: it
    * uses the saved configuration, so an unsaved AI switch would not apply.
    */
-  readonly hasUnsavedChanges = computed(() => this.settingsForm()?.hasChanges() ?? false);
+  readonly hasUnsavedChanges = computed(() => this.cohort() !== null && this.formDirty());
   readonly activationDisabled = computed(
     () => !this.isDraft() || !this.canActivate() || this.isActivating() || this.hasUnsavedChanges(),
   );
@@ -707,13 +650,8 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   /** Why the form cannot be edited, or an empty string when it can. */
   readonly readOnlyReason = computed(() => {
     this.i18n.lang();
-    if (this.cohort()?.status === 'ARCHIVED') {
-      return this.i18n.t('courses.settings.readOnlyArchived');
-    }
-    if (!this.facade.canWrite()) {
-      return this.i18n.t('courses.settings.readOnlyAccess');
-    }
-    return '';
+    const key = cohortReadOnlyReasonKey(this.cohort()?.status, this.facade.canWrite());
+    return key ? this.i18n.t(key) : '';
   });
 
   readonly isLeaveConfirmationOpen = signal(false);
@@ -759,12 +697,6 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
 
   requirementTone(state: RequirementState): GenericStatusTone {
     return REQUIREMENT_TONES[state];
-  }
-
-  setActiveTab(tab: string): void {
-    if (tab === 'configuration' || tab === 'parameters') {
-      this.activeTab.set(tab);
-    }
   }
 
   openConfirmation(): void {
@@ -883,7 +815,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
           void this.router.navigate(['/courses', cloned.id, 'general']);
         },
         error: (error: unknown) => {
-          this.cloneError.set(this.i18n.t(configurationErrorKey(error)));
+          this.cloneError.set(configurationErrorMessage(error, this.i18n));
         },
       });
   }
@@ -933,71 +865,8 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
           this.saveSuccess.set(true);
         },
         error: (error: unknown) => {
-          this.saveError.set(this.i18n.t(configurationErrorKey(error)));
+          this.saveError.set(configurationErrorMessage(error, this.i18n));
         },
       });
-  }
-
-  saveParameters(payload: CohortParametersPatchRequest): void {
-    const cohortId = this.cohort()?.id;
-    const revision = this.parametersConfiguration()?.revision;
-    if (!cohortId || revision === undefined || this.readOnlyReason() || this.isSavingParameters())
-      return;
-
-    this.isSavingParameters.set(true);
-    this.parametersMutationError.set(null);
-    this.service
-      .patchCohortParameters(cohortId, revision, payload)
-      .pipe(finalize(() => this.isSavingParameters.set(false)))
-      .subscribe({
-        next: configuration => {
-          this.parametersConfiguration.set(configuration);
-          this.parametersResource.reload();
-        },
-        error: (error: HttpErrorResponse) => {
-          this.parametersMutationError.set(this.parameterMutationErrorMessage(error));
-          if (error.status === 409 || error.status === 428) this.parametersResource.reload();
-        },
-      });
-  }
-
-  restoreParameter(key: CourseParameterKey): void {
-    const cohortId = this.cohort()?.id;
-    const revision = this.parametersConfiguration()?.revision;
-    if (!cohortId || revision === undefined || this.readOnlyReason() || this.isSavingParameters())
-      return;
-
-    this.isSavingParameters.set(true);
-    this.parametersMutationError.set(null);
-    this.service
-      .restoreCohortParameter(cohortId, key, revision)
-      .pipe(finalize(() => this.isSavingParameters.set(false)))
-      .subscribe({
-        next: configuration => {
-          this.parametersConfiguration.set(configuration);
-          this.parametersResource.reload();
-        },
-        error: (error: HttpErrorResponse) => {
-          this.parametersMutationError.set(this.parameterMutationErrorMessage(error));
-          if (error.status === 409 || error.status === 428) this.parametersResource.reload();
-        },
-      });
-  }
-
-  private parameterErrorMessage(error: unknown): string | null {
-    if (!error) return null;
-    const status = error instanceof HttpErrorResponse ? error.status : 0;
-    if (status === 503) return this.i18n.t('courses.parameters.errors.unavailable');
-    if (status === 403) return this.i18n.t('courses.parameters.errors.forbidden');
-    return this.i18n.t('courses.parameters.errors.generic');
-  }
-
-  private parameterMutationErrorMessage(error: HttpErrorResponse): string {
-    if (error.status === 400) return this.i18n.t('courses.parameters.errors.invalid');
-    if (error.status === 403) return this.i18n.t('courses.parameters.errors.forbidden');
-    if (error.status === 409) return this.i18n.t('courses.parameters.errors.conflict');
-    if (error.status === 428) return this.i18n.t('courses.parameters.errors.revisionRequired');
-    if (error.status === 503) return this.i18n.t('courses.parameters.errors.unavailable');
-    return this.i18n.t('courses.parameters.errors.generic');
   }
 }

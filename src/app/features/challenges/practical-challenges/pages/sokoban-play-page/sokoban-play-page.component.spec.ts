@@ -262,12 +262,12 @@ describe('SokobanPlayPageComponent', () => {
 
     it('rains confetti only after winning in this visit', () => {
       render();
-      expect(host().querySelector('app-sokoban-confetti')).toBeNull();
+      expect(host().querySelector('app-confetti')).toBeNull();
 
       store.justSolved.set(true);
       fixture.detectChanges();
 
-      expect(host().querySelector('app-sokoban-confetti')).not.toBeNull();
+      expect(host().querySelector('app-confetti')).not.toBeNull();
     });
   });
 

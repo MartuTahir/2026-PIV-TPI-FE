@@ -48,13 +48,7 @@ describe('TeacherPanelStudentComparatorComponent', () => {
     levelXp: 500,
     lives: 5,
     maxLives: 5,
-    livesHearts: [
-      { filled: true },
-      { filled: true },
-      { filled: true },
-      { filled: true },
-      { filled: true },
-    ],
+    livesSource: 'COHORT',
     coins: 100,
     actions: [
       {
@@ -99,6 +93,32 @@ describe('TeacherPanelStudentComparatorComponent', () => {
     // THEN
     const drawer = fixture.debugElement.query(By.css('[role="dialog"]'));
     expect(drawer).toBeNull();
+  });
+
+  it('comparator_studentsWithoutAccountData_areNumberedInTheSelectsNeverShownByTheirId', () => {
+    // GIVEN two students the users directory does not know, and one it does
+    const ghostA = '0776184b-80eb-4727-b626-ad50de2c057b';
+    const ghostB = 'b6c0e3b7-b776-41a0-9ea9-d12681b0cfe9';
+    const unknown = { hasAccount: false, email: '', legajo: '—' };
+    fixture.componentRef.setInput('open', true);
+    fixture.componentRef.setInput('students', [
+      mockStudent(ghostA, 'Alumno sin datos de cuenta', unknown),
+      mockStudent('stu-1', 'Ana Pérez'),
+      mockStudent(ghostB, 'Alumno sin datos de cuenta', unknown),
+    ]);
+    fixture.detectChanges();
+
+    // THEN the selects tell them apart by a number, and no text carries an id
+    expect(component.optionsForA().map(option => option.label)).toEqual([
+      'Alumno sin datos de cuenta (1)',
+      'Ana Pérez (L-stu-1)',
+      'Alumno sin datos de cuenta (2)',
+    ]);
+    const shown = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(shown).not.toContain(ghostA.slice(0, 8));
+    expect(shown).not.toContain(ghostB.slice(0, 8));
+    // THEN the first student, without an email, shows only its legajo line; the second shows both
+    expect(fixture.debugElement.queryAll(By.css('.student-info .muted')).length).toBe(3);
   });
 
   it('comparator_whenOpenWithStudents_autoSelectsFirstTwoStudentsAndRendersComparison', () => {
@@ -217,7 +237,6 @@ describe('TeacherPanelStudentComparatorComponent', () => {
       'admin.teacherPanel.comparator.noRecentActions': 'No recent actions.',
       'admin.teacherPanel.comparator.attempts': 'attempts',
       'admin.teacherPanel.comparator.livesExhaustedPrefix': 'Exhausted lives: ',
-      'admin.teacherPanel.detail.livesSuffix': 'lives',
     });
     TestBed.configureTestingModule({
       imports: [TeacherPanelStudentComparatorComponent],

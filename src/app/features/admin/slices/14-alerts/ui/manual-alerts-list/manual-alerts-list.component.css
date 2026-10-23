@@ -1,0 +1,22 @@
+:host {
+  display: block;
+}
+
+.alert-title {
+  display: block;
+  font-weight: 600;
+}
+
+.alert-message {
+  display: block;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+
+/* Block, not flex: the kit's pager sizes itself by its own width (a container query), so a
+   flex wrapper shrinks it and it stacks; at full width it lays summary and pages in one row. */
+.pagination {
+  display: block;
+  padding-block: var(--space-4);
+}

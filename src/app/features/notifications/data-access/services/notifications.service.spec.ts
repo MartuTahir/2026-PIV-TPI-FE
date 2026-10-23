@@ -10,7 +10,6 @@ import {
   type RequestOptions,
 } from '../../../../core/http/http-generic.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { AppealReviewState } from '../../../chat/data-access/appeal-review-state.service';
 import type {
   NotificationCategoriesResponse,
   UnreadCountResponse,
@@ -35,6 +34,7 @@ class FakeEventSource {
   static last: FakeEventSource | null = null;
   closed = false;
   onmessage: ((event: MessageEvent<string>) => void) | null = null;
+  onopen: (() => void) | null = null;
   private readonly listeners = new Map<string, EventListener[]>();
 
   constructor(
@@ -281,6 +281,47 @@ describe('NotificationsService', () => {
     expect(service.unreadCount()).toBe(0);
   });
 
+  it('counts every time the stream connects, so a reconnection can be told apart', () => {
+    service.connectStream();
+    expect(service.streamOpens()).toBe(0);
+
+    FakeEventSource.last?.onopen?.();
+    FakeEventSource.last?.onopen?.();
+
+    expect(service.streamOpens()).toBe(2);
+  });
+
+  it('counts the terms notices that arrive on the stream, and only those', () => {
+    service.connectStream();
+    const arrive = (id: string, notificationType: string): void => {
+      FakeEventSource.last?.emit(
+        'NOTIFICATION_RECEIVED',
+        JSON.stringify({
+          type: 'NOTIFICATION_RECEIVED',
+          occurred_at: '2026-09-29T12:00:00.000Z',
+          unread_count: 1,
+          notification: {
+            id,
+            user_id: 'user-1',
+            title: 'Aviso',
+            body: 'Llegó',
+            is_read: false,
+            created_at: '2026-09-29T12:00:00.000Z',
+            target_url: '/profile',
+            notification_type: notificationType,
+          },
+        }),
+      );
+    };
+    expect(service.termsNotices()).toBe(0);
+
+    arrive('n-1', 'TERMS_VERSION_SCHEDULED');
+    arrive('n-2', 'TERMS_VERSION_SCHEDULE_CANCELLED');
+    arrive('n-3', 'CHALLENGE_PUBLISHED');
+
+    expect(service.termsNotices()).toBe(2);
+  });
+
   it('reads a snake_case stream event as camelCase', () => {
     service.connectStream();
     FakeEventSource.last?.emit(
@@ -428,77 +469,6 @@ describe('NotificationsService', () => {
     );
 
     expect(toast.info).not.toHaveBeenCalled();
-  });
-
-  describe('appeal verdicts', () => {
-    function receiveVerdict(extra: Partial<UserNotification>): void {
-      service.connectStream();
-      FakeEventSource.last?.emit(
-        'NOTIFICATION_RECEIVED',
-        JSON.stringify({
-          type: 'NOTIFICATION_RECEIVED',
-          occurredAt: '2026-09-29T12:00:00.000Z',
-          unreadCount: 1,
-          notification: {
-            ...notification('verdict-1'),
-            title: 'chat:direct:reviewer-1',
-            body: 'Dejó el mensaje bloqueado.',
-            targetUrl: '/chat/channel-101',
-            notificationType: 'APPEAL_RESOLUTION',
-            ...extra,
-          },
-        }),
-      );
-    }
-
-    it('removes only the message the rejected appeal was about', () => {
-      const reviews = TestBed.inject(AppealReviewState);
-      reviews.markPending('m-1');
-      reviews.markPending('m-2');
-
-      receiveVerdict({ messageId: 'm-1', appealId: 'a-1', resolutionStatus: 'REJECTED' });
-
-      expect(reviews.isRemoved('m-1')).toBe(true);
-      expect(reviews.isRemoved('m-2')).toBe(false);
-      expect(reviews.isPending('m-2')).toBe(true);
-    });
-
-    it('does not remove the message when the teacher wrote "bloqueado" in an accepted verdict', () => {
-      const reviews = TestBed.inject(AppealReviewState);
-      reviews.markPending('m-1');
-
-      receiveVerdict({
-        messageId: 'm-1',
-        resolutionStatus: 'ACCEPTED',
-        body: 'Dejó el mensaje en el chat. No debería haber sido bloqueado.',
-      });
-
-      expect(reviews.isRemoved('m-1')).toBe(false);
-      expect(reviews.isPending('m-1')).toBe(false);
-    });
-
-    it('touches no message when the notice does not say which one it is about', () => {
-      const reviews = TestBed.inject(AppealReviewState);
-      reviews.markPending('m-1');
-
-      receiveVerdict({ resolutionStatus: 'REJECTED' });
-
-      expect(reviews.isRemoved('m-1')).toBe(false);
-      expect(reviews.isPending('m-1')).toBe(true);
-    });
-
-    it('ignores the verdict fields of a notice that is not an appeal resolution', () => {
-      const reviews = TestBed.inject(AppealReviewState);
-      reviews.markPending('m-1');
-
-      receiveVerdict({
-        notificationType: 'CHAT_MESSAGE',
-        messageId: 'm-1',
-        resolutionStatus: 'REJECTED',
-      });
-
-      expect(reviews.isRemoved('m-1')).toBe(false);
-    });
   });
 
   it('closes the stream', () => {

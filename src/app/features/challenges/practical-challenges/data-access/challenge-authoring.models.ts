@@ -7,6 +7,8 @@
  * the standard `ApiResponse`/`PaginatedResponse` envelopes.
  */
 
+import { HttpErrorResponse } from '@angular/common/http';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { PracticalChallengeDetail, WorkspaceFileDto } from './practical-challenges.models';
 
 /**
@@ -26,6 +28,26 @@ export interface PracticalChallengeUpdateRequest {
 export interface TemplateSyncRequest {
   readonly files: readonly WorkspaceFileDto[];
   readonly deletedPaths?: readonly string[];
+  /** Refs the editor observed when it loaded the template; the backend rejects a stale save. */
+  readonly expectedRefs: readonly TemplateRefExpectation[];
+}
+
+/**
+ * One branch the editor observed, with the commit it loaded. A null `sha` means the branch did
+ * not exist when the template was loaded.
+ */
+export interface TemplateRefExpectation {
+  readonly ref: string;
+  readonly sha: string | null;
+}
+
+/**
+ * Template files read together with the refs they were served at. The editor installs both as
+ * one baseline: a save is only valid over the commits whose files the editor actually holds.
+ */
+export interface TemplateBaselineRead {
+  readonly files: WorkspaceFileDto[];
+  readonly refs: readonly TemplateRefExpectation[];
 }
 
 /**
@@ -36,6 +58,39 @@ export interface TemplateSyncRequest {
 export interface ChallengeContentStatus {
   readonly complete: boolean;
   readonly missing: readonly string[];
+}
+
+/**
+ * State of the run of the hidden tests against the original, buggy code of a bug-fixing
+ * challenge. Attempts open only when it is `READY`.
+ */
+export type BugFixBaselineStatus = 'PENDING' | 'READY' | 'INVALID' | 'FAILED';
+
+/**
+ * Last run of the hidden tests against the original code of a bug-fixing challenge
+ * (`GET /challenges/{id}/bug-fix-baseline`). The tests that fail there are the ones the
+ * student has to make pass. Wire keys are snake_case; the case-converter interceptor maps them.
+ */
+export interface BugFixBaseline {
+  readonly baselineId: string;
+  readonly status: BugFixBaselineStatus;
+  readonly templateCommitSha: string;
+  readonly testsCommitSha: string | null;
+  readonly failingTests: readonly string[];
+  readonly passingTests: readonly string[];
+  readonly reason: string | null;
+  readonly requestedAt: string;
+  readonly completedAt: string | null;
+}
+
+export interface BugFixPreview {
+  readonly previewId: string;
+  readonly status: BugFixBaselineStatus;
+  readonly failingTests: readonly string[];
+  readonly passingTests: readonly string[];
+  readonly reason: string | null;
+  readonly requestedAt: string;
+  readonly completedAt: string | null;
 }
 
 /**
@@ -93,3 +148,25 @@ export interface ChallengeProvisioningHint {
 
 /** Problem type slug the backend answers with while the repository is being created. */
 export const CHALLENGE_PROVISIONING_PROBLEM = 'challenge-provisioning';
+
+/** `code` of the same refusal when the body carries no usable `type`. */
+export const CHALLENGE_PROVISIONING_CODE = 'PRACTICAL_CHALLENGE_PROVISIONING';
+
+/**
+ * Whether a failed read is the transient "repository still being created" refusal: a 409 whose
+ * problem `type` ends in `challenge-provisioning` (or whose `code` is the provisioning one). The
+ * error may be the `ApiError` produced by the auth interceptor or a raw `HttpErrorResponse`.
+ */
+export function isChallengeProvisioningError(error: unknown): boolean {
+  const matches = (type: unknown, code: unknown): boolean =>
+    (typeof type === 'string' && type.endsWith(CHALLENGE_PROVISIONING_PROBLEM)) ||
+    code === CHALLENGE_PROVISIONING_CODE;
+  if (error instanceof ApiError) {
+    return error.problem.status === 409 && matches(error.problem.type, error.problem.code);
+  }
+  if (error instanceof HttpErrorResponse) {
+    const body = (error.error ?? {}) as { type?: unknown; code?: unknown };
+    return error.status === 409 && matches(body.type, body.code);
+  }
+  return false;
+}

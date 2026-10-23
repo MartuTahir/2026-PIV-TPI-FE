@@ -19,6 +19,7 @@ import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortCommunity, CohortMe, Forum } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
+import { CommunityFeedComponent } from '../../ui/community-feed/community-feed.component';
 import { CommunityForumSelectorComponent } from '../../ui/community-forum-selector/community-forum-selector.component';
 import { CommunityPageComponent } from './community-page.component';
 
@@ -161,6 +162,18 @@ describe('CommunityPageComponent', () => {
     expect(helpHint).toBeTruthy();
   });
 
+  it('hands the cohort color to the feed, for the outline of its cards', () => {
+    const feed = (): CommunityFeedComponent =>
+      fixture.debugElement.query(By.directive(CommunityFeedComponent))
+        .componentInstance as CommunityFeedComponent;
+    expect(feed().accentColor()).toBeNull();
+
+    store.setCommunity({ ...mockCommunity, cohortColor: '#3A86FF' });
+    fixture.detectChanges();
+
+    expect(feed().accentColor()).toBe('#3A86FF');
+  });
+
   it('shows read-only callout when community is archived', () => {
     store.setCommunity({ ...mockCommunity, status: 'READ_ONLY' });
     fixture.detectChanges();
@@ -183,7 +196,7 @@ describe('CommunityPageComponent', () => {
     const root = fixture.nativeElement as HTMLElement;
     const primaryAction = root.querySelector('.primary-action');
     expect(primaryAction).toBeTruthy();
-    expect(primaryAction?.textContent).toContain('community.askQuestion');
+    expect(primaryAction?.textContent).toContain('community.postEditor.titleQuestion');
   });
 
   it('hides primary action (ask question) when isReadOnly is true', () => {
@@ -226,7 +239,8 @@ describe('CommunityPageComponent', () => {
       expect(store.selectedForumId()).toBe('f-2');
       expect(navigateSpy).toHaveBeenCalledWith(
         [],
-        expect.objectContaining({ queryParams: { foro: 'f-2' }, replaceUrl: true }),
+        // Another forum starts at its first page.
+        expect.objectContaining({ queryParams: { foro: 'f-2', page: null }, replaceUrl: true }),
       );
     });
 
@@ -577,6 +591,30 @@ describe('CommunityPageComponent', () => {
 
       expect(communityService.loadCohortData).toHaveBeenCalledWith(mockCohortId);
       expect(store.error()).toBeNull();
+    });
+
+    it('navigates to the resolution editor when onPublishResolution is invoked', () => {
+      const router = TestBed.inject(Router);
+      const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      component.onPublishResolution();
+
+      expect(navSpy).toHaveBeenCalledTimes(1);
+      expect(navSpy.mock.calls[0]?.[0]).toEqual(['new']);
+      expect(navSpy.mock.calls[0]?.[1]?.queryParams).toEqual({
+        tipo: 'CHALLENGE_RESOLUTION',
+        foro: 'f-1',
+      });
+    });
+
+    it('does not navigate in onPublishResolution when community is read-only', () => {
+      store.setMe({ ...mockMe, isReadOnly: true });
+      const router = TestBed.inject(Router);
+      const navSpy = vi.spyOn(router, 'navigate');
+
+      component.onPublishResolution();
+
+      expect(navSpy).not.toHaveBeenCalled();
     });
   });
 });

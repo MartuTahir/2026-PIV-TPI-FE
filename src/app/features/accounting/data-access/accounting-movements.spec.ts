@@ -72,6 +72,26 @@ describe('accounting movements', () => {
     expect(movements[1].title).toBe('Vida perdida en un desafío');
   });
 
+  it('keeps the Mercado order of purchases and won auctions only', () => {
+    const [purchase, auction, credit] = toWalletMovements(
+      [
+        { ...coin('p', -150, '2026-10-07T10:00:00'), sourceReferenceId: 'order-1' },
+        {
+          ...coin('a', -90, '2026-10-06T10:00:00', null, 'AUCTION_WIN_DEBIT'),
+          sourceReferenceId: 'order-2',
+        },
+        { ...coin('c', 20, '2026-10-05T10:00:00'), sourceReferenceId: 'challenge-1' },
+      ],
+      [{ ...life('l', 1, '2026-10-04T10:00:00'), sourceReferenceId: 'order-3' }],
+      translateEs,
+    );
+
+    expect(purchase.orderId).toBe('order-1');
+    expect(auction.orderId).toBe('order-2');
+    expect(credit.orderId).toBeNull();
+    expect(movements.find(m => m.resource === 'lives')?.orderId).toBeNull();
+  });
+
   it('filters by resource and accent-insensitive query on the title', () => {
     expect(filterMovements(movements, 'lives', '')).toHaveLength(1);
     expect(filterMovements(movements, 'all', 'compra')).toHaveLength(1);

@@ -12,7 +12,7 @@ import { GradingProfile } from '../auto-grading.models';
 
 import { validateCards } from './card-validation';
 import { slugify, uniqueSlug } from './slug';
-import { TestCard, TestCardDraft } from './test-card.model';
+import { TestCard, TestCardDraft, TestCardVisibility } from './test-card.model';
 
 /**
  * Maximum number of test cards: each one is worth at least 1 of the 100 points.
@@ -172,6 +172,16 @@ export function withTestCards(selectedProfile: Signal<GradingProfile | null>) {
          */
         toggleCollapsed(uid: string): void {
           updateOne(uid, card => ({ ...card, collapsed: !card.collapsed }));
+        },
+
+        /**
+         * Sets what the student sees of a card's suite; `compileGradingYaml` writes it only when
+         * it is not `tests`.
+         * @param uid card to update
+         * @param visibility chosen visibility
+         */
+        setVisibility(uid: string, visibility: TestCardVisibility): void {
+          updateOne(uid, card => ({ ...card, visibility }));
         },
 
         /**

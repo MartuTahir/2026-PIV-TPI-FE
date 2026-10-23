@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   computed,
+  effect,
   inject,
   linkedSignal,
   signal,
@@ -49,8 +50,19 @@ import {
   equipmentSaveErrorKey,
   toAccountingLoadError,
 } from '../../data-access/accounting-error';
+import type {
+  AccountingLoadError,
+  AccountingLoadErrorKind,
+} from '../../data-access/accounting-error';
 import type { CourseRef } from '../../data-access/accounting.models';
 import { CourseAccountingService } from '../../data-access/course-accounting.service';
+import { courseSwitcherNames } from '../../data-access/course-switcher-names';
+import {
+  MovementItemService,
+  matchPurchaseOrders,
+  toMovementItem,
+} from '../../data-access/movement-item';
+import type { BackendMarketOrder } from '../../data-access/movement-item';
 import { AccountingLoadErrorComponent } from '../../ui/accounting-load-error/accounting-load-error.component';
 import { EconomyInventoryComponent } from '../../ui/economy-inventory/economy-inventory.component';
 import { EconomyNavComponent } from '../../../../core/layout/economy-nav/economy-nav.component';
@@ -59,6 +71,7 @@ import { WalletInventoryPanelComponent } from '../../ui/wallet-inventory-panel/w
 import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movements.component';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { LoggerService } from '../../../../core/logger/logger.service';
 import {
   CourseSwitcherComponent,
   SwitchableCourse,
@@ -74,6 +87,13 @@ const MOVEMENTS_PAGE_SIZE = 100;
 
 /** Movements and auctions the wallet shows before "Ver más" leads to the full list. */
 const RECENT_COUNT = 5;
+
+/** Load failures logged as errors: the service failed or the front sent a bad request. */
+const LOGGED_AS_ERROR: ReadonlySet<AccountingLoadErrorKind> = new Set([
+  'unknown',
+  'unavailable',
+  'client-error',
+]);
 
 /** Section of Economía a route of this page shows. */
 type AccountingView = 'wallet' | 'movements' | 'inventory';
@@ -121,10 +141,12 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
 export class AccountingPageComponent {
   private readonly data = inject(CourseAccountingService);
   private readonly api = inject(AccountingApiService);
+  private readonly movementItems = inject(MovementItemService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly logger = inject(LoggerService);
 
   /** Enrollments of the student in Course: the list of courses the page offers. */
   protected readonly enrollments = this.data.enrollments;
@@ -180,6 +202,10 @@ export class AccountingPageComponent {
       const course = this.selected()?.courseName;
       return [{ label: this.section().label }, ...(course ? [{ label: course }] : [])];
     });
+    // The screen never shows the request id: it goes to the logs, where support finds the case.
+    // The effects run after construction, once the errors below are defined.
+    effect(() => this.logLoadError('courses', this.coursesError()));
+    effect(() => this.logLoadError('course', this.courseError()));
   }
   protected readonly period = signal<MovementPeriod>('3');
   /** Days of the custom period (`yyyy-mm-dd`), only used while the period is `custom`. */
@@ -235,10 +261,17 @@ export class AccountingPageComponent {
     computation: ({ resource }) => resource,
   });
 
-  /** Courses of the picker, in the shape the shared course switcher takes. */
-  protected readonly switchableCourses = computed((): SwitchableCourse[] =>
-    this.data.courses().map(c => ({ id: c.courseId, name: c.courseName })),
-  );
+  /** Courses of the picker, with the dates of the cohorts that share a subject name. */
+  protected readonly switchableCourses = computed((): SwitchableCourse[] => {
+    this.i18n.lang();
+    return courseSwitcherNames(this.i18n, this.data.courses());
+  });
+
+  /** Name of the picked course in the picker: the same one its menu entry shows. */
+  protected readonly switcherName = computed(() => {
+    const id = this.selected()?.courseId;
+    return this.switchableCourses().find(course => course.id === id)?.name ?? '';
+  });
 
   /** Window of the custom range, or why it cannot be asked for yet; undefined for a fixed period. */
   private readonly customRange = computed(() => {
@@ -313,6 +346,45 @@ export class AccountingPageComponent {
   protected readonly movementsError = computed(
     () => !!this.coinsResource.error() || !!this.livesResource.error(),
   );
+
+  /**
+   * Logs a failed read with what support needs to find it in the Accounting logs. Only the
+   * failures nobody expects are errors, the level production emits; the states the page explains
+   * to the student (no account yet, expired session...) are warnings, so they do not flood it.
+   */
+  private logLoadError(read: 'courses' | 'course', error: AccountingLoadError | undefined): void {
+    if (error) {
+      const level = LOGGED_AS_ERROR.has(error.kind) ? 'error' : 'warn';
+      this.logger[level](`[Accounting] The ${read} could not be loaded`, error);
+    }
+  }
+  /** Movement whose detail is open in the full list. */
+  private readonly openMovement = signal<WalletMovement | null>(null);
+  /** True once a purchase was opened: the Mercado orders are only read from then on. */
+  private readonly ordersWanted = signal(false);
+  private readonly ordersResource = this.movementItems.ordersResource(() =>
+    this.ordersWanted() ? this.courseId() : undefined,
+  );
+  /** Mercado order of each purchase of the period, by movement id. */
+  private readonly purchaseOrders = computed(() =>
+    this.ordersResource.hasValue()
+      ? matchPurchaseOrders(this.movements(), this.ordersResource.value().content)
+      : new Map<string, BackendMarketOrder>(),
+  );
+  /** Item the open purchase bought; null while it loads, or when no order matches it. */
+  protected readonly openItem = computed(() => {
+    const movement = this.openMovement();
+    const order = movement ? this.purchaseOrders().get(movement.id) : undefined;
+    return order ? toMovementItem(order) : null;
+  });
+  protected readonly openItemLoading = computed(() => this.ordersResource.isLoading());
+
+  protected onMovementOpened(movement: WalletMovement | null): void {
+    this.openMovement.set(movement);
+    if (movement?.orderId) {
+      this.ordersWanted.set(true);
+    }
+  }
 
   /** Translation that follows the active language. */
   private label(key: string): string {

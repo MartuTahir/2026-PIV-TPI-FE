@@ -76,10 +76,15 @@
   min-width: 0;
 }
 
-.forum-welcome-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3, 0.75rem);
+.forum-feed {
+  display: grid;
+  gap: var(--space-4, 1rem);
+  min-width: 0;
+}
+
+.forum-header {
+  display: grid;
+  gap: var(--space-2, 0.5rem);
 }
 
 .forum-title {
@@ -91,12 +96,6 @@
 
 .forum-description {
   margin: 0;
-  font-size: var(--fs-body);
-  color: var(--tpi-text-secondary, inherit);
-}
-
-.forum-feed-placeholder {
-  margin: var(--space-4, 1rem) 0 0;
   font-size: var(--fs-body);
   color: var(--tpi-text-secondary, inherit);
 }

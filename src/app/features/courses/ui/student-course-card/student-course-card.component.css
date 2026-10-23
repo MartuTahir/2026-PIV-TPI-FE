@@ -3,26 +3,302 @@
   height: 100%;
 }
 
-.course-link {
-  display: block;
-  height: 100%;
-  color: var(--tpi-text);
-}
+/* One layout for both appearances; the kit's tpi-card/tpi-studs classes carry the look
+   (studs and hard shadow only in arcade). */
+.tile-card {
+  --tile-accent: var(--border-subtle);
 
-.course-link:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring-color);
-  outline-offset: var(--focus-ring-offset);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+  min-height: 20rem;
+  min-width: 0;
+  padding: 1.25rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-top: 5px solid var(--tile-accent);
   border-radius: var(--radius-card);
   cursor: pointer;
 }
 
+.grid-card {
+  gap: 0.75rem;
+}
+
+.status-active {
+  --tile-accent: var(--accent-success-fill);
+}
+
+/* The course color provides both an accent and a subtle gradient fill. */
+.has-color {
+  --tile-accent: var(--cohort-color);
+
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--cohort-color) 16%, var(--bg-surface)) 0%,
+    color-mix(in srgb, var(--cohort-color) 4%, var(--bg-surface)) 100%
+  );
+  border-color: color-mix(in srgb, var(--cohort-color) 40%, var(--border-subtle));
+}
+
+.tile-card:hover {
+  box-shadow: var(--shadow-card);
+}
+
+:root:not([data-appearance='sober']) .tile-card:hover {
+  box-shadow: 5px 5px 0 var(--tpi-text);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tile-card {
+    transition:
+      transform 120ms cubic-bezier(0.25, 1, 0.5, 1),
+      box-shadow 120ms cubic-bezier(0.25, 1, 0.5, 1);
+  }
+
+  .tile-card:hover {
+    transform: translateY(-2px);
+  }
+
+  :root:not([data-appearance='sober']) .tile-card:hover {
+    transform: translate(-2px, -2px);
+  }
+}
+
+.tile-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.header-main {
+  min-width: 0;
+  flex-grow: 1;
+}
+
 .course-name {
-  display: -webkit-box;
-  overflow: hidden;
-  overflow-wrap: anywhere;
   margin: 0;
-  font-size: var(--fs-title-2);
+  font-size: var(--fs-h2);
+  font-weight: 700;
+  color: var(--tpi-text);
   line-height: 1.3;
+}
+
+.color-mark {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-right: 0.4rem;
+  border-radius: 50%;
+}
+
+.status-badge-container {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.badge-content {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.tile-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.course-description,
+.course-desc {
+  display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  margin: 0;
+  font-size: var(--fs-ui);
+  line-height: 1.45;
+  color: var(--tpi-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.tile-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin: 0;
+  font-size: var(--fs-small);
+}
+
+.tile-period generic-icon {
+  color: var(--tpi-text-secondary);
+}
+
+.dates-text {
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+/* Two even rows: Adventure Mode + ranking, then Enter + Chat; the right column shares one width. */
+.tile-foot {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: stretch;
+  gap: 0.5rem;
+  margin-top: auto;
+}
+
+.tile-foot generic-button,
+.tile-foot a[genericButton],
+.row-action generic-button,
+.row-action a[genericButton] {
+  min-width: 0;
+}
+
+.arrow-icon {
+  width: 1rem;
+  height: 1rem;
+  margin-left: 0.35rem;
+  vertical-align: -0.15em;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Row / List layout */
+.period-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+  white-space: nowrap;
+}
+
+.badges-group {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.row-card {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+  padding: 0.75rem 1.15rem;
+  min-height: auto;
+  text-align: left;
+  border-top-width: 4px;
+}
+
+.row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.row-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.row-title-group {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.row-card .course-name {
+  font-size: var(--fs-title-3);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.row-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.35rem;
+  flex: 0 0 auto;
+}
+
+.row-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.4rem 0.6rem;
+}
+
+@media (width <= 48rem) {
+  .row-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-2);
+  }
+
+  .row-side {
+    align-items: flex-start;
+    width: 100%;
+  }
+
+  .row-action {
+    justify-content: flex-start;
+  }
+}
+
+.tile-card.summary-card {
+  min-height: auto;
+  gap: var(--space-3);
+}
+
+.summary-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.summary-foot {
+  margin-top: auto;
+  width: 100%;
+}
+
+.summary-actions {
+  display: flex;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.summary-actions generic-button {
+  flex: 1;
+}
+
+@media (width <= 480px) {
+  .summary-actions {
+    flex-direction: column;
+  }
 }

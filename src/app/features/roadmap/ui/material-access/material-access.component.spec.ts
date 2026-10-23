@@ -195,14 +195,25 @@ describe('MaterialAccessComponent', () => {
       expect(root.querySelector('a')?.textContent?.trim()).toBe('Descargar material');
     });
 
-    it('never frames an uploaded HTML page: it downloads it', async () => {
+    it('shows an HTML page sanitized in a sandbox, never as a file or in a new tab', async () => {
       const probe = vi.fn(inline);
       const { fixture, root } = setup(onAppOrigin('pagina.html'), { probe });
+      const loadHtml = vi.fn(() =>
+        Promise.resolve('<h1 style="color: blue">Hola</h1><script>alert(1)</script>'),
+      );
+      fixture.componentRef.setInput('loadHtml', loadHtml);
       await settle(fixture);
 
       expect(probe).not.toHaveBeenCalled();
-      expect(viewButton(root)).toBeNull();
-      expect(root.querySelector('a')?.textContent?.trim()).toBe('Descargar material');
+      expect(root.querySelector('a')).toBeNull();
+      clickView(root);
+      await settle(fixture);
+
+      const frame = document.querySelector('app-html-page-frame iframe');
+      expect(frame?.getAttribute('sandbox')).not.toContain('allow-scripts');
+      expect(frame?.getAttribute('srcdoc')).toContain('<h1 style="color: blue">Hola</h1>');
+      expect(frame?.getAttribute('srcdoc')).not.toContain('alert(1)');
+      expect(document.querySelector('.viewer-fallback')).toBeNull();
     });
 
     it('offers the viewer and the new tab once Courses signs it inline, with no change here', async () => {
@@ -214,6 +225,29 @@ describe('MaterialAccessComponent', () => {
       expect(probe).toHaveBeenCalledWith(material.accessUrl);
       expect(viewButton(root)).not.toBeNull();
       expect(root.querySelector('a')?.textContent?.trim()).toBe('Abrir en pestaña nueva');
+    });
+
+    it('shows a skeleton, announced as a status, while the local copy of the PDF loads', async () => {
+      const { fixture, root } = setup(onAppOrigin('guia.pdf'), { probe: inline });
+      let release: (blob: Blob) => void = () => undefined;
+      fixture.componentRef.setInput(
+        'loadPdf',
+        () => new Promise<Blob>(resolve => (release = resolve)),
+      );
+      vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:local-pdf');
+      vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+      await settle(fixture);
+
+      clickView(root);
+      fixture.detectChanges();
+
+      const status = root.querySelector('generic-drawer [role="status"][aria-busy="true"]');
+      expect(status?.querySelector('generic-skeleton')).not.toBeNull();
+      expect(root.querySelector('generic-spinner')).toBeNull();
+
+      release(new Blob(['%PDF-1.7']));
+      await settle(fixture);
+      expect(root.querySelector('generic-drawer iframe')).not.toBeNull();
     });
 
     it('opens the PDF in a drawer from a local copy, never the storage URL, and emits opened', async () => {

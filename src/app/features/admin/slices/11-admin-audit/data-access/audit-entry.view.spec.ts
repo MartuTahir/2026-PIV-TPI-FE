@@ -1,4 +1,5 @@
-import { formatDate } from '@angular/common';
+import { formatDate, registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
 
 import { AuditEntry } from './admin-audit.models';
 import {
@@ -26,6 +27,8 @@ const entry: AuditEntry = {
   payload: { resource: 'PAR-13', version: 3, reason: 'Meeting adjustment' },
 };
 
+beforeAll(() => registerLocaleData(localeEsAr, 'es-AR'));
+
 describe('toAuditExportRow', () => {
   it('toAuditExportRow_fullEntry_mapsTheTableColumnsAndThePayload', () => {
     // GIVEN / WHEN
@@ -35,12 +38,10 @@ describe('toAuditExportRow', () => {
     expect(row).toEqual({
       occurredAt: formatDate(entry.occurredAt, AUDIT_TIMESTAMP_FORMAT, 'en-US'),
       actor: 'usr-admin-1',
-      actorId: 'usr-admin-1',
       role: 'ADMIN',
       action: 'PARAMETER_CHANGED',
       resource: 'PAR-13',
       source: 'backoffice-service',
-      trace: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01',
       before: null,
       after: null,
       detail: { resource: 'PAR-13', version: 3, reason: 'Meeting adjustment' },
@@ -81,7 +82,6 @@ describe('toAuditExportRow', () => {
     expect(row.role).toBe(MISSING_VALUE);
     expect(row.resource).toBe(MISSING_VALUE);
     expect(row.source).toBe(MISSING_VALUE);
-    expect(row.trace).toBe(MISSING_VALUE);
     expect(row.detail).toBeNull();
   });
 });
@@ -165,14 +165,23 @@ describe('resourceOf', () => {
 });
 
 describe('toAuditExportRow with names', () => {
-  it('toAuditExportRow_uuidActor_namesThemAndKeepsTheIdInItsOwnColumn', () => {
+  it('toAuditExportRow_uuidActor_namesThemAndNeverExportsTheId', () => {
     const row = toAuditExportRow({ ...entry, actorId: ACTOR_UUID }, 'en-US', {
       names: new Map([[ACTOR_UUID, 'Ana Pérez']]),
       unnamed: 'Usuario sin nombre',
     });
 
     expect(row.actor).toBe('Ana Pérez');
-    expect(row.actorId).toBe(ACTOR_UUID);
+    expect(JSON.stringify(row)).not.toContain(ACTOR_UUID);
+  });
+
+  it('toAuditExportRow_entry_neverExportsTheTraceNorTheActorId', () => {
+    const row = toAuditExportRow(entry, 'en-US');
+
+    expect(Object.keys(row)).not.toContain('trace');
+    expect(Object.keys(row)).not.toContain('actorId');
+    expect(AUDIT_CSV_COLUMNS.map(column => column.key)).not.toContain('trace');
+    expect(AUDIT_CSV_COLUMNS.map(column => column.key)).not.toContain('actorId');
   });
 
   it('toAuditExportRow_unresolvedUuidActor_isUnnamedInTheActorColumn', () => {
@@ -182,7 +191,7 @@ describe('toAuditExportRow with names', () => {
     });
 
     expect(row.actor).toBe('Usuario sin nombre');
-    expect(row.actorId).toBe(ACTOR_UUID);
+    expect(JSON.stringify(row)).not.toContain(ACTOR_UUID);
   });
 });
 
@@ -205,12 +214,10 @@ describe('AUDIT_CSV_COLUMNS', () => {
     expect(headers).toEqual([
       'Fecha',
       'Actor',
-      'Id del actor',
       'Rol',
       'Acción',
       'Recurso',
       'Origen',
-      'Traza',
       'Antes',
       'Después',
       'Detalle',

@@ -138,6 +138,19 @@ describe('marketErrorMessage', () => {
     ).toBe('Campos inválidos');
   });
 
+  it('shows the default message instead of a detail with a technical id', () => {
+    const details = [
+      'Offer 3f2b1c9e-8a7d-4e6f-9b0a-1c2d3e4f5a6b not found',
+      'Order with id 42 is not cancellable',
+      'Oferta #17 agotada',
+    ];
+    for (const detail of details) {
+      expect(marketErrorMessage(i18n, apiError('conflict', 409, detail), 'fallback')).toBe(
+        'fallback',
+      );
+    }
+  });
+
   it('shows the real status when there is no detail', () => {
     expect(marketErrorMessage(i18n, new HttpErrorResponse({ status: 502 }), 'fallback')).toBe(
       'La solicitud falló (estado 502).',

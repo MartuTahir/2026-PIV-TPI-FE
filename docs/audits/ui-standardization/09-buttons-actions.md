@@ -6,7 +6,7 @@ Auditoría de estandarización de botones y acciones: `GenericButton` (variante 
 - La API del kit se verificó en la copia instalada 0.10.0 (`wt-g13-modes/node_modules/@2026-p4-fe/ui`, porque `wt-ui-audit` no tiene `node_modules`). Se cita como `node_modules/@2026-p4-fe/ui/types/2026-p4-fe-ui.d.ts:<línea>` y, para valores por defecto que el `.d.ts` no muestra, `node_modules/@2026-p4-fe/ui/fesm2022/2026-p4-fe-ui.mjs:<línea>`.
 - Alcance: todo `src/app/features/**` y `src/app/core/layout/**`, plantillas `.html` y plantillas inline de `.ts`, sin `*.spec.ts`. Análisis estático (lectura, grep y un extractor de etiquetas); no se ejecutó la app ni los tests.
 - La **intención** de cada acción se infiere de la clave i18n o del texto, del handler `(click)` y de si está dentro de un modal. Las acciones destructivas y los casos dudosos se verificaron leyendo el handler; el resto es clasificación automática y puede tener ruido en la categoría "secundaria/otra".
-- Escenas de juego excluidas por `docs/skills/ui-review/rules.md` ("Excluded from the audit": `arcade-walkway`, `rosco-*`, `avatar-sprite`, `roadmap/engine`, `roadmap/domain`, `worlds-page`): se cuentan en los totales pero no entran en la matriz ni en los desvíos.
+- Escenas de juego excluidas por `docs/skills/ui-review/rules.md` ("Excluded from the audit": `arcade-walkway`, `rosco-*`, `roadmap/engine`, `roadmap/domain`, `worlds-page`): se cuentan en los totales pero no entran en la matriz ni en los desvíos.
 
 ## 1. Resumen
 

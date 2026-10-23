@@ -23,6 +23,15 @@
       [(value)]="description"
     />
 
+    @if (kind() === 'node' && isNew() && isChallengeType() && canCreateChallenge()) {
+      <div class="create-challenge">
+        <generic-button variant="secondary" size="sm" (click)="requestNewChallenge()">
+          {{ 'entityEditor.createChallenge' | t }}
+        </generic-button>
+        <p class="field-hint">{{ 'entityEditor.createChallengeHint' | t }}</p>
+      </div>
+    }
+
     <!-- From «Actividad o recurso» the menu already chose the type. -->
     @if (kind() === 'node' && !hideNodeType() && !contentFromMenu()) {
       <generic-select
@@ -88,13 +97,26 @@
         }
         @if (offerResourceChoice()) {
           <div class="field-full">
-            <generic-option-cards
-              name="material-source"
-              [label]="'entityEditor.materialSourceLabel' | t"
-              [options]="materialSourceOptions()"
-              [value]="materialSource()"
-              (valueChange)="setMaterialSource($event)"
-            />
+            <!-- Three small actions of the same weight; each one explains itself in its tooltip. -->
+            <div class="material-source" role="group" aria-labelledby="material-source-label">
+              <p class="material-source-label" id="material-source-label">
+                {{ 'entityEditor.materialSourceLabel' | t }}
+              </p>
+              <div class="material-source-actions">
+                @for (option of materialSourceOptions(); track option.value) {
+                  <generic-tooltip class="material-source-tip" [text]="option.description">
+                    <generic-button
+                      size="sm"
+                      [variant]="option.value === materialSource() ? 'primary' : 'secondary'"
+                      (click)="setMaterialSource(option.value)"
+                    >
+                      <generic-icon [name]="option.icon" [size]="16" />
+                      {{ option.title }}
+                    </generic-button>
+                  </generic-tooltip>
+                }
+              </div>
+            </div>
           </div>
         }
         <div class="field-full">
@@ -124,6 +146,7 @@
                 [error]="materialError()"
                 [value]="contentId()"
                 (valueChange)="pickMaterial($event)"
+                (focusout)="materialTouched.set(true)"
               />
             }
           }
@@ -255,7 +278,7 @@
                         (click)="selectChallenge(challenge)"
                       >
                         <strong class="item-name">
-                          {{ challenge.title || challenge.challengeId }}
+                          {{ challenge.title || ('entityEditor.challengeList.untitled' | t) }}
                         </strong>
                         <span class="item-badge">
                           <generic-badge tone="neutral" appearance="soft" size="sm">
@@ -330,16 +353,20 @@
           <div class="icon-options">
             @for (code of iconKeys; track code) {
               <!-- ui-kit#164: the kit has no picker with a large preview per option. -->
-              <button
-                type="button"
-                class="icon-option"
-                [class.icon-option-on]="iconKey() === code"
-                [attr.aria-pressed]="iconKey() === code"
-                [attr.title]="iconKeyLabel[code] | t"
-                (click)="iconKey.set(code)"
-              >
-                <app-icon-3d [iconKey]="code" [size]="48" />
-              </button>
+              <generic-tooltip [text]="iconKeyLabel[code] | t">
+                <button
+                  type="button"
+                  genericButton
+                  variant="quiet"
+                  class="icon-option"
+                  [class.icon-option-on]="iconKey() === code"
+                  [attr.aria-pressed]="iconKey() === code"
+                  [attr.aria-label]="iconKeyLabel[code] | t"
+                  (click)="iconKey.set(code)"
+                >
+                  <app-icon-3d [iconKey]="code" [size]="48" />
+                </button>
+              </generic-tooltip>
             }
           </div>
         </div>

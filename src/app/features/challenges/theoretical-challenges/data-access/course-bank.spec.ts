@@ -21,13 +21,9 @@ describe('HU111 - the bank of a course', () => {
     ]);
   });
 
-  it('keeps the standalone bank and its editor outside a course', () => {
-    expect(bankUrl(undefined)).toEqual(['/challenges/theoretical/bank']);
-    expect(editQuestionUrl(7, undefined)).toEqual([
-      '/challenges/theoretical/questions',
-      '7',
-      'edit',
-    ]);
+  it('has no bank outside a course: without one it points to the list of courses', () => {
+    expect(bankUrl(undefined)).toEqual(['/courses']);
+    expect(editQuestionUrl(7, undefined)).toEqual(['/courses']);
   });
 
   it('reads the course from an ancestor route and follows it to another course', () => {

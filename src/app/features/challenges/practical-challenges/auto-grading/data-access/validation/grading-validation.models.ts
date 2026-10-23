@@ -36,7 +36,7 @@ export type ServerErrorParams = Readonly<
 
 /** Field of a card that a Sandbox error points at; `card` is card-level text. */
 export type CardServerErrorField =
-  'id' | 'name' | 'points' | 'scoring' | 'classes' | 'methods' | 'select' | 'card';
+  'id' | 'name' | 'points' | 'scoring' | 'visibility' | 'classes' | 'methods' | 'select' | 'card';
 
 /** Control of section 1 ("Ejecución y límites") that a Sandbox error points at. */
 export type ExecutionServerErrorField = 'profile' | 'timeoutSec' | 'memoryMb';

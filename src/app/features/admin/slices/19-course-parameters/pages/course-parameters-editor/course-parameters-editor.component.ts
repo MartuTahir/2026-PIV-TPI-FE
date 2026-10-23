@@ -24,6 +24,11 @@ import {
 
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import {
+  backofficeErrorStatus,
+  backofficeErrorText,
+  backofficeFieldErrorText,
+} from '../../../08-resilience-error-api';
 import { ParameterValueComponent } from '../../../01-parameters-catalog/ui/parameter-value/parameter-value.component';
 import { createParameterValueDraft } from '../../../02-parameter-mutation/data-access/parameter-value-draft';
 import { ParameterValueEditorComponent } from '../../../02-parameter-mutation/ui/parameter-value-editor/parameter-value-editor.component';
@@ -441,9 +446,13 @@ export class CourseParametersEditorComponent {
             return;
           }
           if (this.courseId() !== courseId) return;
+          // Each reason is read from its code: the message of the backend is English and may name ids.
           this.validationErrors.set(
             result.errors.length > 0
-              ? result.errors
+              ? result.errors.map(error => ({
+                  field: error.field,
+                  message: backofficeFieldErrorText(error, this.i18n),
+                }))
               : [
                   {
                     field: 'value',
@@ -453,11 +462,12 @@ export class CourseParametersEditorComponent {
           );
           this.busy.set(false);
         },
-        error: () => {
+        error: (error: unknown) => {
           if (this.courseId() !== courseId) return;
           this.fail(
             'admin.courseParameters.saveErrorTitle',
             'admin.courseParameters.validation.unavailable',
+            error,
           );
         },
       });
@@ -481,11 +491,12 @@ export class CourseParametersEditorComponent {
           this.status.set(this.i18n.t('admin.courseParameters.restored', { name: view.name }));
           this.busy.set(false);
         },
-        error: () => {
+        error: (error: unknown) => {
           if (this.courseId() !== courseId) return;
           this.fail(
             'admin.courseParameters.restoreErrorTitle',
             'admin.courseParameters.restoreError',
+            error,
           );
         },
       });
@@ -504,9 +515,13 @@ export class CourseParametersEditorComponent {
           this.status.set(this.i18n.t('admin.courseParameters.saved', { name: view.name }));
           this.busy.set(false);
         },
-        error: () => {
+        error: (error: unknown) => {
           if (this.courseId() !== courseId) return;
-          this.fail('admin.courseParameters.saveErrorTitle', 'admin.courseParameters.saveError');
+          this.fail(
+            'admin.courseParameters.saveErrorTitle',
+            'admin.courseParameters.saveError',
+            error,
+          );
         },
       });
   }
@@ -540,9 +555,18 @@ export class CourseParametersEditorComponent {
     return linkedSignal<string, T>({ source: this.courseId, computation: () => initial });
   }
 
-  private fail(titleKey: string, messageKey: string): void {
+  /**
+   * Shows a failed request: its title, and why it failed with what to do (no permission, no
+   * connection, a value the Backoffice refused...). A failure with no answer from a server keeps
+   * the message of the operation. The server's own text is never shown.
+   */
+  private fail(titleKey: string, messageKey: string, error: unknown): void {
     this.requestErrorTitle.set(titleKey);
-    this.requestError.set(this.i18n.t(messageKey));
+    this.requestError.set(
+      backofficeErrorStatus(error) === null
+        ? this.i18n.t(messageKey)
+        : backofficeErrorText(error, this.i18n).message,
+    );
     this.busy.set(false);
   }
 

@@ -33,7 +33,7 @@ export interface ProviderProtocol {
 }
 
 /** Model type: the Embeddings function only accepts `embedding` models, the rest only `chat`. */
-export type ModelKind = 'chat' | 'embedding';
+export type ModelKind = 'chat' | 'embedding' | 'moderation';
 
 /** A model registered for a provider (up to 3 per provider). */
 export interface ProviderModel {
@@ -70,6 +70,8 @@ export interface DiscoveredModel {
   readonly modelId: string;
   readonly displayName: string;
   readonly kind: ModelKind;
+  /** Functions llm-service suggests this model for (`tutor`, `evaluator`...); absent when none. */
+  readonly recommendedFor?: readonly string[];
 }
 
 /** Result of "Probar conexión". */
@@ -202,17 +204,92 @@ interface Translator {
  *
  * @param card the provider
  * @param i18n translation port
- * @param format Angular's `formatDate`
- * @returns the line under the mask
+ * @param formatDay the day of an instant with the system settings (`RegionalFormatService.date`),
+ *   so the pattern of SYS-03 and the zone of SYS-02 apply
+ * @returns the line under the mask, or an empty string when the provider carries no date
  */
 export function keyDateText(
   card: Pick<ProviderCard, 'createdAt' | 'rotatedAt'>,
-  i18n: Translator,
-  format: (value: string, pattern: string, locale: string) => string,
+  i18n: Pick<Translator, 't'>,
+  formatDay: (value: string) => string,
 ): string {
-  const date = format(card.rotatedAt ?? card.createdAt, 'dd/MM/yyyy', i18n.locale());
+  const instant = card.rotatedAt ?? card.createdAt;
+  if (!instant) {
+    return '';
+  }
   return i18n.t(
     card.rotatedAt ? 'admin.llm.providers.card.rotatedAt' : 'admin.llm.providers.card.createdAt',
-    { date },
+    { date: formatDay(instant) },
   );
+}
+
+/** Result of the last "Probar conexión" of a provider. */
+export type ProviderTestState =
+  | { readonly status: 'running' }
+  | { readonly status: 'ok'; readonly latencyMs: number }
+  | { readonly status: 'error'; readonly message: string };
+
+/** A badge of the provider status. */
+export interface ProviderBadge {
+  readonly tone: 'success' | 'danger' | 'neutral';
+  readonly text: string;
+}
+
+/**
+ * The state llm-service reports for the credential: "Activo", "Deshabilitado", or a neutral
+ * badge that names a state this screen does not know yet, never a green one.
+ *
+ * @param state `state` of the provider
+ * @param i18n translation port
+ * @returns the badge of the state
+ */
+export function providerStateBadge(state: string, i18n: Pick<Translator, 't'>): ProviderBadge {
+  switch (state) {
+    case 'ACTIVE':
+      return { tone: 'success', text: i18n.t('admin.llm.providers.status.active') };
+    case 'DISABLED':
+      return { tone: 'neutral', text: i18n.t('admin.llm.providers.status.disabled') };
+    default:
+      return {
+        tone: 'neutral',
+        text: i18n.t('admin.llm.providers.status.unknown', { state: state || '—' }),
+      };
+  }
+}
+
+/**
+ * The finished result of the last connection test, or null while it runs or when there is none.
+ *
+ * @param test result of the last test
+ * @param i18n translation port
+ * @returns the badge of the result
+ */
+export function providerTestBadge(
+  test: ProviderTestState | null,
+  i18n: Pick<Translator, 't'>,
+): ProviderBadge | null {
+  if (test?.status === 'error') {
+    return { tone: 'danger', text: test.message };
+  }
+  if (test?.status === 'ok') {
+    return { tone: 'success', text: i18n.t('admin.llm.common.testOk', { ms: test.latencyMs }) };
+  }
+  return null;
+}
+
+/**
+ * Name of a model type. A type llm-service adds later shows as it comes, not as "Chat".
+ *
+ * @param kind `kind` of the model
+ * @param i18n translation port
+ * @returns the translated type
+ */
+export function modelKindLabel(kind: string, i18n: Pick<Translator, 't'>): string {
+  if (kind === 'chat') {
+    return i18n.t('admin.llm.providers.detail.kindChat');
+  }
+  if (kind === 'embedding') {
+    return i18n.t('admin.llm.providers.detail.kindEmbedding');
+  }
+  return kind || '—';
 }

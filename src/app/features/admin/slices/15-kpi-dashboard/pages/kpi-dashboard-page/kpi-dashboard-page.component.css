@@ -20,10 +20,12 @@
   gap: var(--space-1);
 }
 
-.page-subtitle {
-  margin: 0;
-  max-width: 64ch;
-  color: var(--tpi-text-secondary);
+/* A heading and its help button side by side; the row never shrinks under the button. */
+.title-row {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 /* The picker and the CSV of the course on screen: the "General" tab only. */

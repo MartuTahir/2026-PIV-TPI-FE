@@ -198,6 +198,8 @@ export interface AttendanceRosterStudent {
   studentId: string;
   fullName?: string | null;
   email?: string | null;
+  /** Student number (legajo); null when the student declared none. */
+  studentNumber?: string | null;
   /** The present or the absent status; null or absent when nobody saved it, which counts as absent. */
   statusId?: string | null;
   /** Complementary statuses of the mark. */
@@ -227,6 +229,8 @@ export interface AttendanceHistoryStudent {
   studentId: string;
   fullName?: string | null;
   email?: string | null;
+  /** Student number (legajo); null when the student declared none. */
+  studentNumber?: string | null;
   /** Present or absent status id per class id; a class without entry counts as absent. */
   statusByClass: Record<string, string>;
   /** Complementary status ids per class id. */

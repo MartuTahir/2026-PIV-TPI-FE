@@ -136,6 +136,10 @@ describe('practical-challenge wire contract (snake_case)', () => {
     expect(syncRequest.request.body).toEqual({
       files: [{ path: 'a.java', content: 'x' }],
       deleted_paths: ['old.java'],
+      expected_refs: [
+        { ref: 'refs/heads/main', sha: null },
+        { ref: 'refs/heads/tests', sha: null },
+      ],
     });
     syncRequest.flush({
       commit_sha: 'sha-2',

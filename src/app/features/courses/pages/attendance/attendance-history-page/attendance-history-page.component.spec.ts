@@ -311,12 +311,12 @@ describe('AttendanceHistoryPageComponent', () => {
     ).not.toBeNull();
   });
 
-  it('explains how to edit in a "?" next to the title instead of a paragraph', () => {
+  it('explains how to edit in a "?" next to the status labels instead of a paragraph', () => {
     const host = fixture.nativeElement as HTMLElement;
     const help = fixture.debugElement.query(By.directive(AttendanceHelpComponent))
       .componentInstance as AttendanceHelpComponent;
 
-    expect(host.querySelector('.title-row app-attendance-help')).not.toBeNull();
+    expect(host.querySelector('.legend-group app-attendance-help')).not.toBeNull();
     expect(host.querySelector('p.hint')).toBeNull();
     expect(help.text()).toContain('Seleccioná una celda para editarla con las teclas');
     expect(help.text()).toContain('hacé clic en el ícono de la observación para verla');
@@ -342,7 +342,7 @@ describe('AttendanceHistoryPageComponent', () => {
   function studentNames(): string[] {
     return Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll(
-        'section[aria-labelledby="matrix-title"] tbody tr td:first-child',
+        'section[aria-labelledby="matrix-title"] tbody tr td:nth-child(2)',
       ),
     ).map(cell => cell.textContent?.trim() ?? '');
   }

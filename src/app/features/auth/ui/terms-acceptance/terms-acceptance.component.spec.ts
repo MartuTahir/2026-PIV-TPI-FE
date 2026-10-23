@@ -61,6 +61,11 @@ async function createFixture(
   return fixture;
 }
 
+/** The inline "Terms and Conditions" link of the acceptance sentence. */
+function termsLink(fixture: ComponentFixture<TermsAcceptanceComponent>): HTMLButtonElement | null {
+  return elementOf(fixture).querySelector<HTMLButtonElement>('.terms-link button');
+}
+
 describe('TermsAcceptanceComponent', () => {
   it('shows a spinner while the current version is loading', async () => {
     const fixture = await createFixture(fakeResource({ isLoading: true }));
@@ -76,13 +81,66 @@ describe('TermsAcceptanceComponent', () => {
     expect(elementOf(fixture).querySelector('generic-checkbox')).toBeFalsy();
   });
 
-  it('shows the change summary before the full text, and the section matching the role', async () => {
+  it('keeps the full text out of the page until the terms are opened, and never shows the change summary at registration', async () => {
     const fixture = await createFixture(fakeResource({ value: DOC }));
     fixture.detectChanges();
-    const text = textOf(fixture);
-    expect(text).toContain('Resumen de cambios de la v2.');
-    expect(text).toContain('Texto completo para estudiantes.');
-    expect(text).not.toContain('Texto completo para profesores.');
+    expect(textOf(fixture)).not.toContain('Resumen de cambios de la v2.');
+    expect(textOf(fixture)).not.toContain('Texto completo para estudiantes.');
+    expect(elementOf(fixture).querySelector('generic-drawer')).toBeNull();
+  });
+
+  it('opens a drawer with the section matching the role from the "Terms and Conditions" link', async () => {
+    const fixture = await createFixture(fakeResource({ value: DOC }));
+    fixture.detectChanges();
+    termsLink(fixture)?.click();
+    fixture.detectChanges();
+    const drawer = elementOf(fixture).querySelector('generic-drawer');
+    expect(drawer).toBeTruthy();
+    expect(drawer?.textContent).toContain('Texto completo para estudiantes.');
+    expect(drawer?.textContent).not.toContain('Texto completo para profesores.');
+  });
+
+  it('reads the section of the role it is given', async () => {
+    const fixture = await createFixture(fakeResource({ value: DOC }));
+    fixture.componentRef.setInput('role', 'PROFESSOR');
+    fixture.detectChanges();
+    termsLink(fixture)?.click();
+    fixture.detectChanges();
+    const drawer = elementOf(fixture).querySelector('generic-drawer');
+    expect(drawer?.textContent).toContain('Texto completo para profesores.');
+    expect(drawer?.textContent).not.toContain('Texto completo para estudiantes.');
+  });
+
+  it('puts the link inside the acceptance sentence, next to the checkbox', async () => {
+    const fixture = await createFixture(fakeResource({ value: DOC }));
+    fixture.detectChanges();
+    const row = elementOf(fixture).querySelector('.accept-row');
+    expect(row?.querySelector('generic-checkbox')).toBeTruthy();
+    expect(row?.textContent).toContain('termsAcceptance.acceptPrefix');
+    expect(row?.textContent).toContain('termsAcceptance.linkLabel');
+  });
+
+  it('names the drawer after the current version', async () => {
+    const fixture = await createFixture(fakeResource({ value: DOC }));
+    fixture.detectChanges();
+    termsLink(fixture)?.click();
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('generic-drawer')?.textContent).toContain(
+      'termsAcceptance.drawerVersion',
+    );
+  });
+
+  it('closes the drawer from its close button', async () => {
+    const fixture = await createFixture(fakeResource({ value: DOC }));
+    fixture.detectChanges();
+    termsLink(fixture)?.click();
+    fixture.detectChanges();
+    const close = [...elementOf(fixture).querySelectorAll('generic-drawer .actions button')].find(
+      button => button.textContent?.includes('termsAcceptance.close'),
+    ) as HTMLButtonElement | undefined;
+    close?.click();
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('generic-drawer')).toBeNull();
   });
 
   it('emits the resolved versionCode once the document loads', async () => {
@@ -115,38 +173,63 @@ describe('TermsAcceptanceComponent', () => {
     expect(resolved).toBe('v2');
   });
 
-  it('keeps the change summary above the disclosure by default', async () => {
+  it('keeps the change summary out of the drawer, at registration too', async () => {
     const fixture = await createFixture(fakeResource({ value: DOC }));
+    fixture.detectChanges();
+    termsLink(fixture)?.click();
     fixture.detectChanges();
     const root = elementOf(fixture);
-    expect(root.querySelector('.change-summary')).toBeTruthy();
-    expect(root.querySelector('generic-disclosure .change-summary')).toBeNull();
+    expect(root.querySelector('.change-summary')).toBeNull();
+    expect(root.querySelector('generic-drawer .change-summary')).toBeNull();
   });
 
-  it('folds the change summary into the disclosure when summaryInside is set', async () => {
-    const fixture = await createFixture(fakeResource({ value: DOC }));
-    fixture.componentRef.setInput('summaryInside', true);
-    fixture.detectChanges();
-    const root = elementOf(fixture);
-    expect(root.querySelector('generic-disclosure .change-summary')?.textContent).toContain(
-      'Resumen de cambios de la v2.',
-    );
-    expect(root.querySelectorAll('.change-summary').length).toBe(1);
-  });
-
-  it('describes the disclosure under its title, like the other collapsibles', async () => {
+  it('ends the drawer with an Accept button that closes it and ticks the checkbox', async () => {
     const fixture = await createFixture(fakeResource({ value: DOC }));
     fixture.detectChanges();
-    expect(elementOf(fixture).querySelector('.tpi-disc-sum')?.textContent).toContain(
-      'termsAcceptance.viewFullSummary',
-    );
+    expect(fixture.componentInstance.checked()).toBe(false);
+    termsLink(fixture)?.click();
+    fixture.detectChanges();
+
+    const accept = Array.from(
+      elementOf(fixture).querySelectorAll<HTMLButtonElement>('generic-drawer .actions button'),
+    ).find(button => button.textContent?.includes('termsAcceptance.accept'));
+    expect(accept).toBeTruthy();
+    accept?.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.checked()).toBe(true);
+    expect(elementOf(fixture).querySelector('generic-drawer')).toBeNull();
   });
 
-  it('hides the checkbox when showCheckbox is false', async () => {
+  it('re-acceptance: the version and what changed as plain text, no checkbox and no box', async () => {
     const fixture = await createFixture(fakeResource({ value: DOC }));
     fixture.componentRef.setInput('showCheckbox', false);
     fixture.detectChanges();
-    expect(elementOf(fixture).querySelector('generic-checkbox')).toBeFalsy();
+    const root = elementOf(fixture);
+    expect(root.querySelector('generic-checkbox')).toBeFalsy();
+    expect(root.querySelector('.accept-row')).toBeNull();
+    const current = root.querySelector('.current-terms');
+    expect(root.querySelector('generic-list-item')).toBeNull();
+    expect(current?.textContent).toContain('termsAcceptance.currentLabel');
+    expect(current?.querySelector('generic-badge')?.textContent).toContain('v2');
+    expect(current?.textContent).toContain('Resumen de cambios de la v2.');
+
+    expect(current?.querySelector('button')).toBeNull();
+    fixture.componentInstance.open();
+    fixture.detectChanges();
+    const drawer = root.querySelector('generic-drawer');
+    expect(drawer?.textContent).toContain('Texto completo para estudiantes.');
+    expect(drawer?.querySelector('.change-summary')).toBeNull();
+    expect(drawer?.textContent).not.toContain('termsAcceptance.accept');
+  });
+
+  it('shows the validation error under the sentence', async () => {
+    const fixture = await createFixture(fakeResource({ value: DOC }));
+    fixture.componentRef.setInput('error', 'Tenés que aceptar.');
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('.accept-error')?.textContent).toContain(
+      'Tenés que aceptar.',
+    );
   });
 
   it('emits checkboxBlur when focus leaves the checkbox, so the host can mark it touched', async () => {

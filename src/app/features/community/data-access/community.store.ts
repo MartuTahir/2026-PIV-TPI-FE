@@ -3,6 +3,12 @@ import { Injectable, computed, signal } from '@angular/core';
 import { CohortCommunity, CohortMe, Forum } from './community.models';
 
 /**
+ * The cohort color ends in a style binding, so only `#RRGGBB` goes through: the back checks it too,
+ * but a value that is not a color must never reach the CSS.
+ */
+const HEX_COLOR = /^#[0-9A-Fa-f]{6}$/;
+
+/**
  * Signal-based store holding the contextual state of the active cohort community.
  */
 @Injectable({
@@ -25,6 +31,12 @@ export class CommunityStore {
       this.me()?.isReadOnly === true ||
       this.readOnlyOverride(),
   );
+
+  /** Color of the cohort for the accent of the cards, or null for the neutral border. */
+  readonly cohortColor = computed<string | null>(() => {
+    const color = this.community()?.cohortColor;
+    return color && HEX_COLOR.test(color) ? color : null;
+  });
 
   /** Whether the user can create official forums in this cohort. */
   readonly canCreateForums = computed(

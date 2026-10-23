@@ -31,6 +31,7 @@ const ctx = (over: Partial<NpcChallengeContext> = {}): NpcChallengeContext => ({
   challengeTitle: 'Variables',
   challenge: 'theoretical',
   passed: false,
+  hasRealChallenge: false,
   annexes: [],
   unit: { annexesRead: 1, annexesTotal: 4, challengesPassed: 0, challengesTotal: 2 },
   ...over,
@@ -134,6 +135,61 @@ describe('challengeTalk', () => {
     const line = departureLine(i18n, ctx());
     expect(line.text).toContain('«Variables»');
     expect(line.options).toEqual([]);
+  });
+
+  it('offers feedback for a passed real practical challenge, but not a local tower', () => {
+    const practical = challengeTalk(
+      i18n,
+      ctx({ challenge: 'practical', passed: true, hasRealChallenge: true }),
+    );
+    expect(practical.at(-1)?.options.map(option => option.id)).toContain('feedback');
+    expect(practical.at(-1)?.options.find(option => option.id === 'feedback')?.label).toContain(
+      'feedback',
+    );
+
+    const localTower = challengeTalk(
+      i18n,
+      ctx({ challenge: 'practical', passed: true, hasRealChallenge: false }),
+    );
+    expect(localTower.at(-1)?.options.map(option => option.id)).not.toContain('attempts');
+  });
+
+  it('offers attempts instead of going to a practical tower pending correction', () => {
+    const last = challengeTalk(
+      i18n,
+      ctx({ challenge: 'practical', hasRealChallenge: true, pendingCorrection: true }),
+    ).at(-1)!;
+    expect(last.text).toContain('esperando la corrección del docente');
+    expect(last.options.map(option => option.id)).toEqual(['attempts', 'bye']);
+  });
+
+  it('reports a failed challenge and never offers to go when no attempts remain', () => {
+    const last = challengeTalk(
+      i18n,
+      ctx({
+        hasRealChallenge: true,
+        attemptState: 'COUNTED',
+        attemptVerdict: 'FAILED',
+        attemptsLeft: 0,
+      }),
+    ).at(-1)!;
+    expect(last.text).toContain('ya no te quedan intentos');
+    expect(last.options.map(option => option.id)).toEqual(['attempts', 'bye']);
+  });
+
+  it('offers a theoretical review and attempts for a Motor-passed challenge', () => {
+    const last = challengeTalk(
+      i18n,
+      ctx({
+        hasRealChallenge: true,
+        passed: true,
+        attemptState: 'COUNTED',
+        attemptVerdict: 'PASSED',
+        attemptsLeft: 2,
+        countedAttemptId: 'attempt-1',
+      }),
+    ).at(-1)!;
+    expect(last.options.map(option => option.id)).toEqual(['review', 'attempts', 'go', 'bye']);
   });
 });
 

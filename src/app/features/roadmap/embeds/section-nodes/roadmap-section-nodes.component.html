@@ -15,9 +15,11 @@
       <p class="unit-rule-text">{{ unitRuleText() }}</p>
       @if (un.visible === false) {
         <!-- Hidden in Courses: the unit and its nodes stay here, but no student receives it. -->
-        <generic-badge tone="neutral" size="sm" [attr.title]="'roadmapNodes.hiddenUnitHint' | t">
-          {{ 'roadmapNodes.hiddenUnit' | t }}
-        </generic-badge>
+        <generic-tooltip [text]="'roadmapNodes.hiddenUnitHint' | t">
+          <generic-badge tone="neutral" size="sm">
+            {{ 'roadmapNodes.hiddenUnit' | t }}
+          </generic-badge>
+        </generic-tooltip>
       }
     </div>
   }
@@ -122,6 +124,16 @@
                   (itemSelect)="onMoveMenuPick($event, row)"
                 />
               }
+              @if (resource?.htmlPage) {
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [ariaLabel]="'roadmapNodes.editHtmlAria' | t: { name: titleOf(row) }"
+                  (click)="editHtmlPage.emit(resource!.id)"
+                >
+                  {{ 'roadmapNodes.editHtml' | t }}
+                </generic-button>
+              }
               <generic-button
                 variant="ghost"
                 size="sm"
@@ -199,6 +211,7 @@
       [initialNodeType]="e.nodeType"
       [initialUrl]="e.url"
       [initialChallengeId]="e.challengeId ?? ''"
+      [initialChallengeTitle]="e.challengeTitle ?? ''"
       [initialIsMandatory]="e.isMandatory ?? true"
       [initialLivesPolicy]="e.livesPolicy ?? 'STANDARD'"
       [initialAvailable]="e.available ?? true"
@@ -207,8 +220,9 @@
       [initialContentId]="e.contentId"
       [initialDifficulty]="e.difficulty"
       [materials]="store.materialChoicesOf(e.sectionId)"
-      [challengePool]="ownChallenges()"
+      [challengePool]="challengePoolStore.catalog()"
       [isNew]="e.isNew"
+      [canCreateChallenge]="canAuthorChallenges()"
       [hideNodeType]="
         e.nodeType === 'theoretical-challenge' || e.nodeType === 'practical-challenge'
       "
@@ -221,9 +235,11 @@
       [pendingLink]="e.pendingLink ?? null"
       (cancelled)="cancelEditing()"
       (retryMaterials)="store.loadMaterials()"
-      (retryChallengePool)="loadOwnChallenges()"
+      (retryChallengePool)="challengePoolStore.reload()"
       (saveResult)="onSave($event)"
+      (createChallenge)="onCreateChallenge(e.sectionId, $event)"
       (addResource)="leaveToAddResource($event)"
+      (addHtmlPage)="leaveToAddResource($event, 'html')"
       (materialLinked)="confirmMaterialLinked()"
     />
   }

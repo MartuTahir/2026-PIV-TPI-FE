@@ -9,8 +9,7 @@ import {
   GenericPagination,
   GenericSearchField,
   GenericSelect,
-  GenericSkeleton,
-  GenericSwitch,
+  GenericSpinner,
   GenericTabItem,
   GenericTabs,
   GenericViewToggle,
@@ -20,13 +19,11 @@ import {
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
-import { CourseBalance } from '../../../accounting/data-access/accounting.models';
-import { AccountingService } from '../../../accounting/data-access/accounting.service';
+import { CourseStudentStatsService } from '../../data-access/course-student-stats.service';
 import {
   getCourseAccessTimestamps,
   recordCourseAccess,
 } from '../../data-access/course-access.util';
-import { loadOpensAdventure, saveOpensAdventure } from '../../data-access/card-mode-preference';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { cohortTeachingTeam, isTutorCurrentUser } from '../../data-access/cohort-tutors.util';
 import { CourseBaseResponse, CreateCourseBaseRequest } from '../../data-access/course-base.models';
@@ -39,11 +36,12 @@ import {
 } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
 import {
-  errorDetail,
+  courseCodeMessage,
   errorStatus,
-  NameConflict,
   nameConflictOf,
+  userErrorMessage,
 } from '../../data-access/http-error.utils';
+import { errorCodeMessageKey } from '../../../../core/models/problem-details.model';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import { toStudentCourse } from '../../data-access/student-courses.models';
 import { CohortCardComponent } from '../../ui/cohort-card/cohort-card.component';
@@ -56,15 +54,8 @@ import { StudentCoursesComponent } from '../../ui/student-courses/student-course
 import { PendingSurvey } from '../../data-access/survey.models';
 import { SurveysService } from '../../data-access/surveys.service';
 import { SurveyModalComponent } from '../../ui/survey-modal/survey-modal.component';
-import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
-
-/** i18n key of the message for a taken Course Base name or short name. */
-const SUBJECT_NAME_CONFLICT_KEYS: Partial<Record<NameConflict, string>> = {
-  COURSE_BASE_NAME_TAKEN: 'courses.list.errors.duplicateSubjectName',
-  COURSE_BASE_SHORT_NAME_TAKEN: 'courses.list.errors.duplicateSubjectShortName',
-};
 
 /** Upper bound of cohorts a student loads at once for the "Mis Cursos" list. */
 const STUDENT_COHORTS_PAGE_SIZE = 100;
@@ -80,7 +71,6 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
   selector: 'app-course-list-page',
   standalone: true,
   imports: [
-    AnnouncePaginationDirective,
     CohortCardComponent,
     CourseBaseFormModalComponent,
     CourseCohortFormModalComponent,
@@ -92,8 +82,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
     GenericPagination,
     GenericSearchField,
     GenericSelect,
-    GenericSkeleton,
-    GenericSwitch,
+    GenericSpinner,
     GenericTabs,
     GenericViewToggle,
     TPipe,
@@ -129,27 +118,27 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
           </div>
         }
 
-        <p class="tpi-sr-only" role="status">
-          {{ isLoading() ? ('courses.list.student.loading' | t) : '' }}
-        </p>
         @if (isLoading()) {
-          <div class="loading-skeleton">
-            <generic-skeleton variant="card" aria-hidden="true" />
-            <generic-skeleton variant="card" aria-hidden="true" />
-            <generic-skeleton variant="card" aria-hidden="true" />
+          <div
+            class="state-container"
+            [attr.aria-label]="'courses.list.loadingAria' | t"
+            aria-busy="true"
+          >
+            <generic-spinner [label]="'courses.list.student.loading' | t" />
           </div>
         } @else if (error()) {
           <generic-callout tone="danger" [title]="'courses.list.student.errorTitle' | t">
             <p>{{ 'courses.list.student.errorBody' | t }}</p>
             <div class="retry-action">
               <generic-button variant="ghost" size="sm" (click)="reloadCohorts()">
-                {{ 'courses.common.retry' | t }}
+                {{ 'common.actions.retry' | t }}
               </generic-button>
             </div>
           </generic-callout>
         } @else {
           <app-student-courses
             [courses]="studentCourses()"
+            [enterLabel]="enterLabel()"
             (opened)="openStudentCourse($event)"
             (openRoadmap)="onOpenRoadmapId($event)"
             (homeClicked)="onHomeClicked()"
@@ -170,7 +159,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
             <p class="page-subtitle">{{ 'courses.list.subtitle' | t }}</p>
           </div>
           <div class="header-actions">
-            @if (isGestor()) {
+            @if (canCreateSubject()) {
               <generic-button
                 variant="primary"
                 [disabled]="isLoadingInstitution()"
@@ -182,15 +171,18 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
                 }}
               </generic-button>
             }
-            <generic-button
-              variant="gold"
-              [disabled]="isLoadingCohortData()"
-              (click)="openCreateCohortModal()"
-            >
-              {{
-                (isLoadingCohortData() ? 'courses.common.loading' : 'courses.list.createCourse') | t
-              }}
-            </generic-button>
+            @if (canCreateCohort()) {
+              <generic-button
+                variant="gold"
+                [disabled]="isLoadingCohortData()"
+                (click)="openCreateCohortModal()"
+              >
+                {{
+                  (isLoadingCohortData() ? 'courses.common.loading' : 'courses.list.createCourse')
+                    | t
+                }}
+              </generic-button>
+            }
           </div>
         </header>
 
@@ -242,49 +234,40 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
               [clearLabel]="'courses.list.searchClear' | t"
               [(value)]="search"
             />
-            <div class="toolbar-sort">
+            <div class="toolbar-sort" role="group" [attr.aria-label]="'courses.list.sortAria' | t">
               <generic-select
-                [ariaLabel]="'courses.list.sortAria' | t"
                 [options]="sortOptions()"
                 [value]="sort()"
                 (valueChange)="onSortChange($event)"
               />
             </div>
           </div>
-          <div class="toolbar-actions">
-            <generic-switch
-              [label]="'courses.student.cardMode.label' | t"
-              [checked]="opensAdventure()"
-              (checkedChange)="onOpensAdventureChange($event)"
-            />
-            <generic-view-toggle
-              [groupLabel]="'courses.list.view.group' | t"
-              [cardsLabel]="'courses.list.view.cards' | t"
-              [cardsTitle]="'courses.list.view.cardsTitle' | t"
-              [listLabel]="'courses.list.view.list' | t"
-              [listTitle]="'courses.list.view.listTitle' | t"
-              [(mode)]="view"
-            />
-          </div>
+          <generic-view-toggle
+            [groupLabel]="'courses.list.view.group' | t"
+            [cardsLabel]="'courses.list.view.cards' | t"
+            [cardsTitle]="'courses.list.view.cardsTitle' | t"
+            [listLabel]="'courses.list.view.list' | t"
+            [listTitle]="'courses.list.view.listTitle' | t"
+            [(mode)]="view"
+          />
         </div>
 
         <!-- Cohorts Grid & UI States -->
-        <p class="tpi-sr-only" role="status">
-          {{ isLoading() ? ('courses.list.loadingBoard' | t) : '' }}
-        </p>
-        <main class="cohorts-section">
+        <main class="cohorts-section" aria-live="polite">
           @if (isLoading()) {
-            <div class="loading-skeleton">
-              <generic-skeleton variant="card" aria-hidden="true" />
-              <generic-skeleton variant="card" aria-hidden="true" />
-              <generic-skeleton variant="card" aria-hidden="true" />
+            <div
+              class="state-container"
+              [attr.aria-label]="'courses.list.loadingAria' | t"
+              aria-busy="true"
+            >
+              <generic-spinner [label]="'courses.list.loadingBoard' | t" />
             </div>
           } @else if (error()) {
             <generic-callout tone="danger" [title]="'courses.list.boardErrorTitle' | t">
               <p>{{ 'courses.list.boardErrorBody' | t }}</p>
               <div class="retry-action">
                 <generic-button variant="ghost" size="sm" (click)="reloadCohorts()">
-                  {{ 'courses.common.retry' | t }}
+                  {{ 'common.actions.retry' | t }}
                 </generic-button>
               </div>
             </generic-callout>
@@ -303,7 +286,6 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
                   [cohort]="cohort"
                   [currentUser]="currentUser()"
                   [view]="view()"
-                  [opensAdventure]="opensAdventure()"
                   (viewCohort)="onViewCohort($event)"
                   (openRoadmap)="onOpenRoadmap($event)"
                 />
@@ -316,7 +298,6 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
                   [cohort]="cohort"
                   [currentUser]="currentUser()"
                   [view]="view()"
-                  [opensAdventure]="opensAdventure()"
                   (viewCohort)="onViewCohort($event)"
                   (openRoadmap)="onOpenRoadmap($event)"
                 />
@@ -326,7 +307,6 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
 
           @if (totalPages() > 1 && visibleCohorts().length > 0) {
             <generic-pagination
-              appAnnouncePagination
               class="pagination"
               [page]="page()"
               (pageChange)="goToPage($event)"
@@ -475,13 +455,6 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
       flex: 0 1 15rem;
     }
 
-    .toolbar-actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 1rem;
-    }
-
     .cohorts-rows {
       display: grid;
       gap: 0.75rem;
@@ -494,10 +467,11 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
       min-height: 16rem;
     }
 
-    .loading-skeleton {
-      display: grid;
-      gap: 0.75rem;
-      padding: 1rem 0;
+    .state-container {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 4rem 1rem;
     }
 
     .retry-action {
@@ -532,7 +506,7 @@ export class CourseListPageComponent {
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   readonly currentUser = this.auth.currentUser;
-  private readonly accounting = inject(AccountingService);
+  private readonly studentStatsService = inject(CourseStudentStatsService);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
   private readonly surveysService = inject(SurveysService);
@@ -571,25 +545,26 @@ export class CourseListPageComponent {
    * enriched with accounting / gamification stats and the current teaching team.
    */
   readonly studentCourses = computed(() => {
-    const accountingData = this.accounting.userAccounting.value();
-    const courseAccountingMap = new Map<string, CourseBalance>();
-    accountingData?.courses.forEach(c => {
-      courseAccountingMap.set(c.courseId, c);
-    });
-
+    const statsMap = this.studentStatsService.statsByCourse();
     const currentUser = this.auth.currentUser();
     const staffByCohort = this.teachingStaff.value();
 
     return this.studentCohorts().map(cohort => {
-      const acc = courseAccountingMap.get(cohort.id);
+      const combinedStats = statsMap.get(cohort.id);
       const staff = staffByCohort?.get(cohort.id);
       const professors = staff
         ? cohortTeachingTeam(cohort.settings, staff).map(tutor =>
             isTutorCurrentUser(tutor, currentUser) ? { ...tutor, isCurrentUser: true } : tutor,
           )
         : undefined;
-      return toStudentCourse(cohort, acc, professors, undefined, currentUser);
+      return toStudentCourse(cohort, combinedStats, professors, undefined, currentUser);
     });
+  });
+
+  /** Appearance wording of the card action (mock formal/gamer labels). */
+  readonly enterLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('courses.list.student.enterFormal');
   });
 
   statusLabel(status: string): string {
@@ -648,18 +623,14 @@ export class CourseListPageComponent {
   readonly error = this.facade.error;
   readonly emptyStateDescription = this.facade.emptyStateDescription;
   readonly isGestor = this.facade.isGestor;
+  readonly isAdmin = this.facade.isAdmin;
+  readonly canCreateSubject = this.facade.isGestor;
+  readonly canCreateCohort = computed(() => !this.isAdmin());
 
   // Toolbar state
   readonly search = signal('');
   readonly sort = signal<'recent' | 'name'>('recent');
   readonly view = signal<ViewMode>('cards');
-  /** Same browser preference the student list uses. */
-  readonly opensAdventure = signal(loadOpensAdventure());
-
-  onOpensAdventureChange(value: boolean): void {
-    this.opensAdventure.set(value);
-    saveOpensAdventure(value);
-  }
 
   readonly sortOptions = computed(() => {
     this.i18n.lang();
@@ -731,12 +702,16 @@ export class CourseListPageComponent {
   readonly createdCohort = signal<CourseCohortResponse | null>(null);
   readonly deletedCohortMessage = signal('');
 
-  /** Toasts a failed lookup: a 403 explains the role limit, anything else shows the backend text. */
+  /**
+   * Toasts a failed lookup: the specific reason of the backend code first, then a 403 explains the
+   * role limit, anything else a translated message.
+   */
   private notifyError(error: unknown, fallbackKey: string, forbiddenKey: string): void {
     this.toast.error(
-      errorStatus(error) === 403
-        ? this.i18n.t(forbiddenKey)
-        : errorDetail(error, this.i18n.t(fallbackKey)),
+      courseCodeMessage(error, this.i18n) ??
+        (errorStatus(error) === 403
+          ? this.i18n.t(forbiddenKey)
+          : userErrorMessage(error, this.i18n, this.i18n.t(fallbackKey))),
     );
   }
 
@@ -863,18 +838,25 @@ export class CourseListPageComponent {
           this.isCreateModalOpen.set(false);
         },
         error: (error: unknown) => {
+          // The taken name is also told by the `type` slug of services that send no code yet.
           const conflict = nameConflictOf(error);
-          const conflictKey = conflict ? SUBJECT_NAME_CONFLICT_KEYS[conflict] : undefined;
           this.requestError.set(
-            conflictKey
-              ? this.i18n.t(conflictKey)
-              : errorDetail(error, this.i18n.t('courses.list.errors.createSubject')),
+            conflict
+              ? this.i18n.t(errorCodeMessageKey(conflict))
+              : userErrorMessage(
+                  error,
+                  this.i18n,
+                  this.i18n.t('courses.list.errors.createSubject'),
+                ),
           );
         },
       });
   }
 
   openCreateCohortModal(originCohort?: CourseCohortItem): void {
+    if (!this.canCreateCohort()) {
+      return;
+    }
     this.selectedCohortToClone.set(originCohort ?? null);
     this.cohortRequestError.set('');
     this.cohortNameConflict.set(false);
@@ -919,6 +901,9 @@ export class CourseListPageComponent {
   }
 
   createCourseCohort(payload: CreateCourseCohortRequest): void {
+    if (!this.canCreateCohort()) {
+      return;
+    }
     this.isSubmittingCohort.set(true);
     this.cohortRequestError.set('');
     this.cohortNameConflict.set(false);
@@ -937,6 +922,9 @@ export class CourseListPageComponent {
   }
 
   cloneCourseCohort(event: { originCohortId: string; payload: CloneCourseCohortRequest }): void {
+    if (!this.canCreateCohort()) {
+      return;
+    }
     this.isSubmittingCohort.set(true);
     this.cohortRequestError.set('');
     this.cohortNameConflict.set(false);
@@ -960,6 +948,6 @@ export class CourseListPageComponent {
       this.cohortNameConflict.set(true);
       return;
     }
-    this.cohortRequestError.set(errorDetail(error, this.i18n.t(fallbackKey)));
+    this.cohortRequestError.set(userErrorMessage(error, this.i18n, this.i18n.t(fallbackKey)));
   }
 }

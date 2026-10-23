@@ -80,6 +80,7 @@
             [vaultDown]="vaultDown()"
             [test]="tests()[card.id] ?? null"
             [layout]="mode() === 'list' ? 'row' : 'card'"
+            [detailOpen]="detailId() === card.id"
             (action)="onAction(card, $event)"
           />
         </li>
@@ -108,7 +109,18 @@
 </section>
 
 @if (overlay(); as open) {
-  @if (open.kind === 'remove') {
+  @if (open.kind === 'detail') {
+    @if (detailCard(); as detail) {
+      <app-llm-provider-detail-drawer
+        [card]="detail"
+        [protocolName]="protocolName(detail)"
+        [destination]="destination(detail)"
+        [needsKey]="needsKeyFor(detail)"
+        [test]="tests()[detail.id] ?? null"
+        (closed)="closeOverlay()"
+      />
+    }
+  } @else if (open.kind === 'remove') {
     <app-llm-remove-provider-modal
       [name]="open.card.displayName"
       [protocolName]="protocolName(open.card)"
@@ -121,7 +133,7 @@
   } @else {
     <app-llm-provider-drawer
       [mode]="open.kind"
-      [protocols]="protocols.value()"
+      [protocols]="addableProtocols()"
       [present]="present()"
       [card]="open.card"
       [usedBy]="overlayUsedBy()"

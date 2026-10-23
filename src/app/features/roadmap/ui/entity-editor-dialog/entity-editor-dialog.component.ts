@@ -12,13 +12,14 @@ import {
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericCheckbox,
   GenericDrawer,
   GenericIcon,
+  GenericTooltip,
   GenericInput,
-  type GenericOptionCard,
-  GenericOptionCards,
+  type GenericIconName,
   GenericSearchField,
   GenericSelect,
   type GenericSelectOption,
@@ -36,6 +37,7 @@ import {
   type ChallengePoolType,
 } from '../../data-access/challenge-pool/challenge-pool.models';
 import {
+  ICON_KEYS,
   XP_BY_DIFFICULTY,
   type Difficulty,
   type IconKey,
@@ -53,18 +55,6 @@ import {
   NODE_TYPE_LABEL,
 } from '../labels';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
-
-/** Catalog of challenge icons (HU-43, P-15) — same keys IconKey allows. */
-const ICON_KEYS: readonly IconKey[] = [
-  'generic_star',
-  'generic_gem',
-  'generic_sword',
-  'generic_book',
-  'generic_lightning',
-  'generic_medal',
-  'generic_key',
-  'generic_skull',
-];
 
 /** Value of the "no material" option of the selector (HU-04). */
 const NO_MATERIAL = '';
@@ -133,8 +123,19 @@ export interface PendingLink {
   readonly knownIds: readonly string[];
 }
 
-/** Where the content of a new reading comes from: the unit's files, or one uploaded now. */
-type MaterialSource = 'unit' | 'new';
+/**
+ * Where the content of a new reading comes from: the unit's files, a file uploaded now, or an HTML
+ * page written now.
+ */
+type MaterialSource = 'unit' | 'new' | 'html';
+
+/** One way to give a new reading its content: a small button with a tooltip that explains it. */
+interface MaterialSourceOption {
+  readonly value: MaterialSource;
+  readonly icon: GenericIconName;
+  readonly title: string;
+  readonly description: string;
+}
 
 @Component({
   selector: 'app-entity-editor-dialog',
@@ -143,12 +144,13 @@ type MaterialSource = 'unit' | 'new';
     OverlayFocusDirective,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericCheckbox,
     GenericDrawer,
     GenericIcon,
+    GenericTooltip,
     GenericInput,
-    GenericOptionCards,
     GenericSearchField,
     GenericSelect,
     GenericSpinner,
@@ -170,6 +172,8 @@ export class EntityEditorDialogComponent {
   readonly initialUrl = input('');
   readonly initialNodeType = input<NodeType>('theory');
   readonly initialChallengeId = input('');
+  /** Title the Motor answered for a challenge that may not be in the pool yet (hand-back). */
+  readonly initialChallengeTitle = input('');
   readonly initialIsMandatory = input(true);
   readonly initialLivesPolicy = input<LivesPolicy>('STANDARD');
   readonly initialAvailable = input(true);
@@ -186,6 +190,8 @@ export class EntityEditorDialogComponent {
   readonly retriesFromMotor = input<number | null>(null);
   /** New nodes are always created available (backend default); the flag is edited afterwards. */
   readonly isNew = input(false);
+  /** Whether the current role can complete the authoring flow this button starts. */
+  readonly canCreateChallenge = input(false);
   /** Hides the node type: a challenge node takes it from the challenge chosen in the list. */
   readonly hideNodeType = input(false);
 
@@ -215,6 +221,8 @@ export class EntityEditorDialogComponent {
   readonly saveResult = output<EditorResult>();
   /** The teacher leaves to upload the resource: carries what was typed, to come back to it. */
   readonly addResource = output<EditorResult>();
+  /** The teacher leaves to write an HTML page for the reading, carrying what was typed. */
+  readonly addHtmlPage = output<EditorResult>();
   /** The resource uploaded meanwhile got linked on its own: the host confirms it (a toast). */
   readonly materialLinked = output<string>();
   readonly cancelled = output<void>();
@@ -222,6 +230,11 @@ export class EntityEditorDialogComponent {
   readonly retryMaterials = output<void>();
   /** The teacher asks to read the Motor challenge pool again after it failed (HU-47). */
   readonly retryChallengePool = output<void>();
+  /**
+   * The teacher asks to author a new challenge for this node, starting from what the dialog
+   * already holds (title, description and node type); the entry URL locks that modality.
+   */
+  readonly createChallenge = output<EditorResult>();
 
   private readonly i18n = inject(I18nPort);
 
@@ -238,6 +251,8 @@ export class EntityEditorDialogComponent {
   readonly available = signal(true);
   readonly iconKey = signal<IconKey | undefined>(undefined);
   readonly contentId = signal(NO_MATERIAL);
+  /** Whether the material field was left once: only then does a missing material show as an error. */
+  readonly materialTouched = signal(false);
   /** Rule of the node: what has to be completed before it (edited in this same dialog). */
   readonly ruleIds = signal<string[]>([]);
   readonly ruleMode = signal<PrerequisiteMode>('AND');
@@ -284,7 +299,7 @@ export class EntityEditorDialogComponent {
       this.materials().status !== 'unmatched',
   );
 
-  readonly materialSourceOptions = computed<GenericOptionCard[]>(() => {
+  readonly materialSourceOptions = computed<MaterialSourceOption[]>(() => {
     this.i18n.lang();
     return [
       {
@@ -298,6 +313,12 @@ export class EntityEditorDialogComponent {
         icon: 'upload',
         title: this.i18n.t('entityEditor.materialSourceNew'),
         description: this.i18n.t('entityEditor.materialSourceNewHint'),
+      },
+      {
+        value: 'html',
+        icon: 'edit',
+        title: this.i18n.t('entityEditor.materialSourceHtml'),
+        description: this.i18n.t('entityEditor.materialSourceHtmlHint'),
       },
     ];
   });
@@ -393,7 +414,7 @@ export class EntityEditorDialogComponent {
         c =>
           (type === 'ALL' || c.type === type) &&
           (difficulty === 'ALL' || c.difficulty === difficulty) &&
-          (!query || (c.title || c.challengeId).toLowerCase().includes(query)),
+          (!query || c.title.toLowerCase().includes(query)),
       )
       .sort((a, b) => a.type.localeCompare(b.type) || a.title.localeCompare(b.title));
   });
@@ -431,10 +452,14 @@ export class EntityEditorDialogComponent {
 
   /** Name of the chosen challenge, or what is known of it when it is not in the catalog. */
   readonly selectedChallengeLabel = computed(() => {
+    this.i18n.lang();
     const id = this.challengeId();
     const match = this.challengeCatalog().challenges.find(c => c.challengeId === id);
     if (match?.title) return match.title;
-    return this.challengeOptions().find(o => o.value === id)?.label ?? id;
+    return (
+      this.challengeOptions().find(o => o.value === id)?.label ??
+      this.i18n.t('entityEditor.challengeList.untitled')
+    );
   });
 
   /**
@@ -446,7 +471,7 @@ export class EntityEditorDialogComponent {
     const options: GenericSelectOption[] = this.challengePoolChoices().challenges.map(
       challenge => ({
         value: challenge.challengeId,
-        label: challenge.title || challenge.challengeId,
+        label: challenge.title || this.i18n.t('entityEditor.challengeList.untitled'),
       }),
     );
     // Only the challenge the node was saved with: a choice of the other modality is cleared by
@@ -459,11 +484,9 @@ export class EntityEditorDialogComponent {
     ) {
       options.unshift({
         value: current,
-        label: this.i18n.t(
-          this.challengeUnavailable()
-            ? 'challengePool.currentArchived'
-            : 'challengePool.currentMissing',
-        ),
+        label: this.challengeUnavailable()
+          ? this.i18n.t('challengePool.currentArchived')
+          : this.initialChallengeTitle().trim() || this.i18n.t('challengePool.currentMissing'),
       });
     }
     return options;
@@ -493,11 +516,30 @@ export class EntityEditorDialogComponent {
       this.available.set(this.initialAvailable());
       this.iconKey.set(this.initialIconKey());
       this.contentId.set(this.initialContentId() ?? NO_MATERIAL);
+      this.materialTouched.set(false);
       this.ruleIds.set([...this.initialRuleIds()]);
       this.ruleMode.set(this.initialRuleMode());
 
       this.difficulty.set(this.initialDifficulty() ?? 'MEDIUM');
       this.initialized.set(true);
+    });
+    // The parent can select a challenge authored elsewhere on a dialog that is already open
+    // (hand-back from the authoring flow). The initial inputs are copied only once above, so
+    // mirror the fields that may change while the dialog stays open.
+    effect(() => {
+      const challengeId = this.initialChallengeId();
+      const nodeType = this.initialNodeType();
+      const available = this.initialAvailable();
+      const difficulty = this.initialDifficulty();
+      if (!this.initialized()) return;
+      untracked(() => {
+        if (this.challengeId() !== challengeId) this.challengeId.set(challengeId);
+        if (this.nodeType() !== nodeType) this.nodeType.set(nodeType);
+        if (this.available() !== available) this.available.set(available);
+        if (difficulty !== undefined && this.difficulty() !== difficulty) {
+          this.difficulty.set(difficulty);
+        }
+      });
     });
     // The difficulty is the chosen challenge's, as the Motor has it (also once a late catalog
     // arrives); a challenge out of the catalog keeps the one the node was saved with.
@@ -531,6 +573,10 @@ export class EntityEditorDialogComponent {
     // Uploading takes the teacher straight to the section resources; what was typed waits.
     if (value === 'new') {
       this.goAddResource();
+      return;
+    }
+    if (value === 'html') {
+      this.addHtmlPage.emit(this.snapshot());
       return;
     }
     this.materialSource.set('unit');
@@ -590,9 +636,13 @@ export class EntityEditorDialogComponent {
     return !this.isNew();
   });
 
-  /** Says the material is missing once the unit's files are listed and the node has none. */
+  /**
+   * Says the material is missing once the unit's files are listed, the teacher left the field and
+   * the node still has none. A dialog just opened is not red: saving is just not offered yet.
+   */
   readonly materialError = computed(() => {
     this.i18n.lang();
+    if (!this.materialTouched()) return '';
     if (this.materials().materials.length === 0 || this.hasMaterial()) return '';
     return this.i18n.t('entityEditor.materialRequired');
   });
@@ -766,6 +816,12 @@ export class EntityEditorDialogComponent {
 
   /** XP the node gives by the difficulty of its challenge (`XP_BY_DIFFICULTY`). */
   readonly difficultyXp = computed(() => XP_BY_DIFFICULTY[this.difficulty()]);
+
+  /** Hands the current choices to the challenge creation form; nothing is saved here. */
+  requestNewChallenge(): void {
+    if (!this.isChallengeType() || !this.canCreateChallenge()) return;
+    this.createChallenge.emit(this.snapshot());
+  }
 
   save(): void {
     if (!this.canSave()) return;

@@ -2,51 +2,52 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 
 import { GenericButton, GenericDropdown, GenericMenuItem } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../../../core/i18n';
+
 import { AuditExportFormat, MAX_EXPORT_ROWS } from '../../data-access/admin-audit.models';
 
-/** Formats the history can be downloaded in, as the parameter catalog offers them. */
+/** Formats the history can be downloaded in: JSON and CSV as the parameter catalog, and PDF. */
 const EXPORT_FORMATS: GenericMenuItem[] = [
   { id: 'json', label: 'JSON' },
   { id: 'csv', label: 'CSV' },
+  { id: 'pdf', label: 'PDF' },
 ];
 
 /**
- * Export menu of the audit screen (FX-02): one "Exportar" dropdown with JSON and CSV, the same
- * control the parameter catalog uses. Presentational: it only emits the format the ADMIN picked;
+ * Export menu of the audit screen (FX-02, #11866): one "Exportar" dropdown with JSON, CSV and PDF,
+ * the same control the parameter catalog uses. Presentational: it only emits the format the ADMIN picked;
  * the page reads the filtered history and saves the file. The dropdown has no disabled state, so
  * a disabled button takes its place while there is nothing to export or an export is running.
  */
 @Component({
   selector: 'app-admin-audit-export',
-  imports: [GenericButton, GenericDropdown],
+  imports: [GenericButton, GenericDropdown, TPipe],
   template: `
     <div
       class="audit-export"
       role="group"
-      [attr.aria-label]="'Exportar la auditoría filtrada, hasta ' + maxRows + ' registros'"
+      [attr.aria-label]="'admin.backoffice.audit.export.groupLabel' | t: { max: maxRows }"
     >
       @if (disabled() || exporting()) {
         <generic-button variant="ghost" size="sm" [disabled]="true">
-          {{ exporting() ? 'Exportando...' : 'Exportar' }}
+          {{
+            (exporting()
+              ? 'admin.backoffice.audit.export.exporting'
+              : 'admin.backoffice.audit.export.label'
+            ) | t
+          }}
         </generic-button>
       } @else {
         <generic-dropdown
           align="right"
-          label="Exportar"
+          [label]="'admin.backoffice.audit.export.label' | t"
           [items]="formats"
           (itemSelect)="onSelect($event)"
         />
       }
     </div>
   `,
-  styles: `
-    .audit-export {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.75rem;
-      align-items: center;
-    }
-  `,
+  styleUrl: './admin-audit-export.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AdminAuditExportComponent {

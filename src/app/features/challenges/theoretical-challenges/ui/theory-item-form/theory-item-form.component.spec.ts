@@ -118,12 +118,20 @@ describe('TheoryItemFormComponent', () => {
     );
   });
 
-  it('rejects a text whose ___ do not match the blanks configured', () => {
+  it('rejects a text whose blanks do not match the blanks configured', () => {
     const { component } = render('CLOZE', clozeItem('Uno ___ dos', 2, [50, 50]));
 
-    expect(component.validationError()).toContain(
-      'El texto tiene 1 ___ y hay 2 huecos configurados',
-    );
+    expect(component.validationError()).toContain('Huecos en el texto: 1; huecos configurados: 2');
+  });
+
+  it('takes a lone underscore as a blank and sends the canonical marker', () => {
+    const { component } = render('CLOZE');
+    component.setClozeText('Java corre sobre la _ y lo creó __ en null_answer.');
+
+    expect(component.clozeBlanks().length).toBe(2);
+    expect(component.buildRequest().payload).toMatchObject({
+      text: 'Java corre sobre la ___ y lo creó ___ en null_answer.',
+    });
   });
 
   it('rejects a text without any blank, and a blank without points', () => {
@@ -431,10 +439,16 @@ describe('TheoryItemFormComponent', () => {
       expect(renderColumns('ORDERING', true).textContent).not.toContain('Ingrese los elementos');
     });
 
-    it('keeps the explanations that teach a rule', () => {
+    it('keeps the explanations that teach a rule, in the help beside their section', () => {
+      const helpOf = (element: HTMLElement): (string | null)[] =>
+        Array.from(element.querySelectorAll('app-help-hint button[aria-haspopup]'), button =>
+          button.getAttribute('aria-label'),
+        );
       expect(renderColumns('MISSING_WORD', true).textContent).toContain('___');
-      expect(renderColumns('NUMERIC', true).textContent).toContain('tolerancia');
-      expect(renderColumns('ORDERING', true).textContent).toContain('desordenados');
+      expect(helpOf(renderColumns('NUMERIC', true))).toContain(
+        'Ayuda: Valor numérico y tolerancia',
+      );
+      expect(helpOf(renderColumns('ORDERING', true))).toContain('Ayuda: Elementos a ordenar');
     });
   });
 

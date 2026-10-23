@@ -143,33 +143,38 @@ describe('WorldsComponent (island map)', () => {
     const back = fixture.debugElement.query(By.css('a.worlds-back')).nativeElement as HTMLElement;
 
     expect(back.getAttribute('href')).toBe('/courses');
-    expect(back.textContent).toContain('Mis cursos');
+    expect(back.getAttribute('aria-label')).toContain('Mis cursos');
   });
 
   it('titles the archipelago with the course name from Courses', async () => {
     const fixture = await create();
     const title = fixture.debugElement.query(By.css('.worlds-title')).nativeElement as HTMLElement;
 
-    expect(title.textContent?.trim()).toBe('🌍 Archipiélago Programación IV');
+    expect(title.textContent?.trim()).toBe('Archipiélago Programación IV');
   });
 
   it('never shows the cohort id as the title when Courses does not answer', async () => {
     const fixture = await create({ cohort: () => throwError(() => new Error('down')) });
     const title = fixture.debugElement.query(By.css('.worlds-title')).nativeElement as HTMLElement;
 
-    expect(title.textContent?.trim()).toBe('🌍 Archipiélago');
+    expect(title.textContent?.trim()).toBe('Archipiélago');
   });
 
-  it('shows only the back link and the title in the header', async () => {
+  it('floats the navigation and the student status over the map', async () => {
     const fixture = await create();
-    const header = fixture.debugElement.query(By.css('.worlds-header'))
+    const hud = fixture.debugElement.query(By.css('.worlds-hud-layer'))
       .nativeElement as HTMLElement;
+    const left = hud.querySelector('.worlds-hud-left');
+    const right = hud.querySelector('.worlds-hud-right');
 
-    expect(header.querySelectorAll('button')).toHaveLength(0);
-    expect(header.querySelector('[role="tablist"]')).toBeNull();
-    expect(header.textContent).not.toContain('Mi personaje');
-    expect(header.textContent).not.toContain('Carta Náutica');
-    expect(header.textContent).not.toContain('Zarpa en tu barquito');
+    expect(left?.querySelector('a.worlds-back')).toBeTruthy();
+    expect(left?.querySelector('.worlds-title')).toBeTruthy();
+    expect(right?.querySelector('app-level-hud')).toBeTruthy();
+    expect(right?.querySelector('.worlds-atmosphere')).toBeTruthy();
+    expect(hud.querySelector('[role="tablist"]')).toBeNull();
+    expect(hud.textContent).not.toContain('Mi personaje');
+    expect(hud.textContent).not.toContain('Carta Náutica');
+    expect(hud.textContent).not.toContain('Zarpa en tu barquito');
   });
 
   it('starts the 3D engine with one island per section of the course', async () => {
@@ -314,10 +319,10 @@ describe('WorldsComponent (island map)', () => {
       };
     }
 
-    it('says it is loading, with the kit spinner, while the course is on its way', async () => {
+    it('says it is loading, with the kit page loading, while the course is on its way', async () => {
       const fixture = await create({ port: portAnswering(NEVER) });
 
-      expect(fixture.debugElement.query(By.css('generic-spinner'))).toBeTruthy();
+      expect(fixture.debugElement.query(By.css('generic-page-loading'))).toBeTruthy();
       expect(text(fixture)).toContain('Cargando…');
       expect(text(fixture)).not.toContain('Archipiélago no encontrado');
     });
@@ -454,11 +459,11 @@ describe('WorldsComponent (island map)', () => {
     expect(mock3d.updateSections).toHaveBeenCalledTimes(1);
   });
 
-  it('allows switching atmosphere lighting presets from the 3D diorama overlay', async () => {
+  it('allows switching atmosphere lighting presets from the floating HUD', async () => {
     const fixture = await create();
     TestBed.tick();
     const sunsetBtn = fixture.debugElement
-      .queryAll(By.css('.worlds-atmosphere-overlay button'))
+      .queryAll(By.css('.worlds-atmosphere button'))
       .find(el => (el.nativeElement as HTMLElement).textContent?.includes('Ocaso'));
     expect(sunsetBtn).toBeTruthy();
     (sunsetBtn?.nativeElement as HTMLButtonElement | undefined)?.click();
@@ -466,7 +471,7 @@ describe('WorldsComponent (island map)', () => {
     expect(mock3d.setAtmosphere).toHaveBeenCalledWith('sunset');
 
     const nightBtn = fixture.debugElement
-      .queryAll(By.css('.worlds-atmosphere-overlay button'))
+      .queryAll(By.css('.worlds-atmosphere button'))
       .find(el => (el.nativeElement as HTMLElement).textContent?.includes('Noche'));
     expect(nightBtn).toBeTruthy();
     (nightBtn?.nativeElement as HTMLButtonElement | undefined)?.click();
@@ -478,7 +483,7 @@ describe('WorldsComponent (island map)', () => {
     const fixture = await create();
     TestBed.tick();
     const zoomBtn = fixture.debugElement
-      .queryAll(By.css('.worlds-atmosphere-overlay button'))
+      .queryAll(By.css('.worlds-atmosphere button'))
       .find(el => (el.nativeElement as HTMLElement).textContent?.includes('100%'));
     expect(zoomBtn).toBeFalsy();
   });
