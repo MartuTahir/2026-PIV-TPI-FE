@@ -21,6 +21,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import {
@@ -31,15 +32,17 @@ import {
 } from '../../../../utils/date-range.util';
 import { formatCount, formatPercent } from '../../../../utils/kpi-format.util';
 import { ToastService } from '../../../../../../core/services/toast.service';
-import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
+import { ExportService } from '../../../../../../core/services/export.service';
 import { REPORT_CONFIG_ERROR_MESSAGES } from '../../../15-report-builder/data-access/report-config.validation';
 import { CsatKpi } from '../../data-access/csat-kpi.models';
-import { KpiDashboardService, courseKpiCsvFileName } from '../../data-access/kpi-dashboard.service';
 import {
-  CourseCsvButtonComponent,
-  CourseCsvDownloadRequest,
-} from '../../ui/course-csv-button/course-csv-button.component';
+  KpiDashboardService,
+  KpiExportRequest,
+  kpiExportFileName,
+} from '../../data-access/kpi-dashboard.service';
+import { KPI_DASHBOARD_HELP_TOPICS } from '../../help-topics';
 import { CourseKpiCardComponent } from '../../ui/course-kpi-card/course-kpi-card.component';
+import { KpiExportMenuComponent } from '../../ui/kpi-export-menu/kpi-export-menu.component';
 import { KpiStatCardComponent } from '../../ui/kpi-stat-card/kpi-stat-card.component';
 
 /** Star keys shown in the distribution, "1" to "5". */
@@ -53,16 +56,15 @@ const KPI_TAB_IDS: readonly KpiTab[] = ['general', 'courses'];
 
 /**
  * KPI dashboard page (HU13 / #322, HU22 / S3-25 and S3-26): the CSAT cards with the
- * sample-insufficient and course-close warnings, plus the per-star distribution and course CSV
- * export action. The "General" tab shows the consolidated ones of the platform until the admin
- * picks a course by its name, which shows that course's; the "Cursos" tab shows one card per
- * course. Data comes from the Backoffice platform endpoint, which already answers one entry per
- * course.
+ * sample-insufficient and course-close warnings, plus the per-star distribution and the
+ * "Descargar" menu (CSV, PDF, Excel) of the course on screen or of the whole platform. The
+ * "General" tab shows the consolidated ones of the platform until the admin picks a course by
+ * its name, which shows that course's; the "Cursos" tab shows one card per course. Data comes
+ * from the Backoffice platform endpoint, which already answers one entry per course.
  */
 @Component({
   selector: 'app-kpi-dashboard-page',
   imports: [
-    CourseCsvButtonComponent,
     CourseKpiCardComponent,
     CoursePickerComponent,
     GenericButton,
@@ -72,6 +74,8 @@ const KPI_TAB_IDS: readonly KpiTab[] = ['general', 'courses'];
     GenericSkeleton,
     GenericTabs,
     GenericTitle,
+    HelpHintComponent,
+    KpiExportMenuComponent,
     KpiStatCardComponent,
     TPipe,
   ],
@@ -87,6 +91,9 @@ export class KpiDashboardPageComponent {
   private readonly toastService = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+
+  /** Help of the heading of the page and of the distribution. */
+  protected readonly help = KPI_DASHBOARD_HELP_TOPICS;
 
   /** Star keys of the distribution. */
   readonly stars = STAR_KEYS;
@@ -117,6 +124,14 @@ export class KpiDashboardPageComponent {
       .filter((id): id is string => id !== null),
   );
 
+  /** Course the "General" menu downloads: the one picked, or null for the whole platform. */
+  readonly generalExportCourseId = computed(() => (this.course() === '' ? null : this.course()));
+
+  /** Whether the file of the "General" menu is the one on its way, not a card's. */
+  readonly generalDownloading = computed(
+    () => this.isDownloading() && this.downloadingCourseId() === this.generalExportCourseId(),
+  );
+
   /** CSAT KPIs on screen: the ones of the course picked, or the consolidated ones of the platform. */
   readonly kpi = computed<CsatKpi | null>(() => {
     const course = this.course();
@@ -125,22 +140,10 @@ export class KpiDashboardPageComponent {
       : (this.service.courseKpis().find(entry => entry.courseId === course) ?? null);
   });
 
-  /** Course currently selected for CSV download; defaults to the picked course or the first available course. */
-  readonly selectedCourseId = signal<string | null>(null);
-
-  /** Active course ID for CSV download (HU22 / S3-26). */
-  readonly activeCourseId = computed(
-    () =>
-      (this.course() !== '' ? this.course() : null) ??
-      this.selectedCourseId() ??
-      this.courseIds()[0] ??
-      null,
-  );
-
-  /** Start date filter for CSV export: the default period is the last 30 days (S3-24). */
+  /** Start of the period selector: the last 30 days by default (S3-24). The KPIs have no period. */
   readonly fromDate = signal<string>(defaultPeriodStartIsoDate());
 
-  /** End date filter for CSV export. */
+  /** End of the period selector. */
   readonly toDate = signal<string>(todayIsoDate());
 
   /** Calendar days of the selected period, both ends included, as the backend counts them. */
@@ -164,10 +167,10 @@ export class KpiDashboardPageComponent {
   /** Whether the current date range is invalid. */
   readonly isPeriodInvalid = computed(() => this.periodError() !== null);
 
-  /** Whether a CSV download request is currently executing. */
+  /** Whether a KPI file is being downloaded. */
   readonly isDownloading = signal(false);
 
-  /** Course whose CSV is being downloaded, so only its card says so; null when none is. */
+  /** Course whose file is being downloaded, so only its card says so; null for none or the platform. */
   readonly downloadingCourseId = signal<string | null>(null);
 
   /** Whether the platform KPIs are loading. */
@@ -211,36 +214,33 @@ export class KpiDashboardPageComponent {
   }
 
   /**
-   * Handles course KPI CSV download request.
+   * Downloads the KPIs of a course, or of the platform, in the format picked (HU22). The KPIs
+   * have no period, so the period selector neither travels nor blocks the download.
    *
-   * @param request optional parameters from the button event
+   * @param request the course (null for the platform) and the format.
    */
-  downloadCourseCsv(request?: CourseCsvDownloadRequest): void {
-    let courseId = this.activeCourseId()?.trim() ?? null;
-    const reqCourseId = request?.courseId?.trim();
-    if (reqCourseId && reqCourseId.length > 0) {
-      courseId = reqCourseId;
-    }
-
-    if (!courseId || this.isDownloading() || this.isPeriodInvalid()) {
+  downloadExport(request: KpiExportRequest): void {
+    if (this.isDownloading()) {
       return;
     }
-
+    // A blank course id downloads the platform, like a null one.
+    const courseId =
+      request.courseId === null || request.courseId.trim() === '' ? null : request.courseId.trim();
     this.isDownloading.set(true);
     this.downloadingCourseId.set(courseId);
 
-    const fromDate = request?.from ?? this.fromDate();
-    const toDate = request?.to ?? this.toDate();
-    const dateRange = fromDate || toDate ? { from: fromDate, to: toDate } : undefined;
-
-    let filename = courseKpiCsvFileName(courseId);
-    const customFilename = request?.filename?.trim();
-    if (customFilename && customFilename.length > 0) {
-      filename = customFilename;
-    }
+    const filename = kpiExportFileName(
+      courseId === null ? 'platform' : 'course',
+      request.format,
+      new Date(),
+    );
+    const target =
+      courseId === null
+        ? this.i18n.t('admin.kpiDashboard.export.platformName')
+        : this.courseName(courseId);
 
     this.service
-      .downloadCourseKpisCsv(courseId, dateRange)
+      .downloadKpisExport(courseId, request.format)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: blob => {
@@ -250,9 +250,10 @@ export class KpiDashboardPageComponent {
             return;
           }
 
+          // An error answered as JSON is not a file.
           if (blob.type.includes('application/json') || blob.type.includes('text/json')) {
             this.finishDownload();
-            this.downloadFailed('notCsv');
+            this.downloadFailed('notFile');
             return;
           }
 
@@ -260,9 +261,7 @@ export class KpiDashboardPageComponent {
             this.exportService.saveBlob(blob, filename);
             this.toastService.success(
               this.i18n.t('admin.kpiDashboard.toast.downloaded.title'),
-              this.i18n.t('admin.kpiDashboard.toast.downloaded.body', {
-                course: this.courseName(courseId),
-              }),
+              this.i18n.t('admin.kpiDashboard.toast.downloaded.body', { course: target }),
             );
           } catch {
             this.toastService.error(
@@ -288,11 +287,11 @@ export class KpiDashboardPageComponent {
   }
 
   /**
-   * Tells the user that the CSV could not be downloaded.
+   * Tells the user that the file could not be downloaded.
    *
    * @param reason which failure it was; its text lives under `admin.kpiDashboard.toast.downloadFailed`.
    */
-  private downloadFailed(reason: 'emptyFile' | 'notCsv' | 'requestFailed'): void {
+  private downloadFailed(reason: 'emptyFile' | 'notFile' | 'requestFailed'): void {
     this.toastService.error(
       this.i18n.t('admin.kpiDashboard.toast.downloadFailed.title'),
       this.i18n.t(`admin.kpiDashboard.toast.downloadFailed.${reason}`),
@@ -300,7 +299,7 @@ export class KpiDashboardPageComponent {
   }
 
   /**
-   * Ends the CSV download in course: every download button is free again.
+   * Ends the download in course: every download menu is free again.
    */
   private finishDownload(): void {
     this.isDownloading.set(false);

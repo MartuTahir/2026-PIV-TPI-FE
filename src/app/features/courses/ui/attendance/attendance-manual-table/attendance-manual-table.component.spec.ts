@@ -472,7 +472,7 @@ describe('AttendanceManualTableComponent', () => {
 
   it('shows the name of each student without a number before it', () => {
     render({ entryMode: 'CHECKS' });
-    const first = (fixture.nativeElement as HTMLElement).querySelector('tbody tr td:first-child')!;
+    const first = (fixture.nativeElement as HTMLElement).querySelector('tbody tr td:nth-child(2)')!;
 
     expect(first.textContent?.trim()).toBe('Ana Lopez');
     expect(first.querySelector('.num')).toBeNull();

@@ -26,20 +26,27 @@ import { TPipe } from '../../../../core/i18n';
 let nextId = 0;
 
 /** Smallest zoom of the content: below it the text would no longer be readable. */
-const MIN_SCALE = 0.45;
+const MIN_SCALE = 0.9;
 
 /**
  * Side card of a market section: auctions, goals, chests. A section that already has its
  * screens passes `link` and shows a link to them; the others say "Próximamente". When the page
  * gives it less height than its content (a small desktop screen that does not scroll), the card
- * keeps its layout and its content shrinks until it fits.
+ * keeps its layout and its content shrinks a little; when that is not enough, the card scrolls
+ * inside instead of shrinking the text any further.
  */
 @Component({
   selector: 'app-market-section-card',
   imports: [RouterLink, GenericBadge, GenericButtonStyle, GenericCard, GenericIcon, TPipe],
   template: `
     <generic-card padding="sm" [style.zoom]="scale()">
-      <section #widget class="soon-widget" [attr.aria-labelledby]="titleId">
+      <section
+        #widget
+        class="soon-widget"
+        [class.scrolls]="scrolls()"
+        [attr.tabindex]="scrolls() ? 0 : null"
+        [attr.aria-labelledby]="titleId"
+      >
         <header class="heading">
           <h2 [id]="titleId">{{ heading() }}</h2>
         </header>
@@ -93,6 +100,11 @@ export class MarketSectionCardComponent {
     source: () => [this.size(), this.description(), this.heading()],
     computation: () => 1,
   });
+  /** Whether the content still overflows at the smallest zoom, so the card scrolls (focusable). */
+  protected readonly scrolls = linkedSignal<unknown, boolean>({
+    source: () => [this.size(), this.description(), this.heading()],
+    computation: () => false,
+  });
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -106,12 +118,15 @@ export class MarketSectionCardComponent {
     });
     // After each render: while the content does not fit the card, shrink it by what is missing (a
     // smaller text needs fewer lines, so it may take a second pass). Reads the size too, so a new
-    // size is checked even when the zoom was already 1.
+    // size is checked even when the zoom was already 1. At the smallest zoom it scrolls instead.
     afterRenderEffect(() => {
       this.size();
       const scale = this.scale();
+      if (this.scrolls()) return;
       const fit = this.fitRatio();
-      if (fit < 1 && scale > MIN_SCALE) this.scale.set(Math.max(MIN_SCALE, scale * fit * 0.98));
+      if (fit >= 1) return;
+      if (scale > MIN_SCALE) this.scale.set(Math.max(MIN_SCALE, scale * fit * 0.98));
+      else this.scrolls.set(true);
     });
   }
 

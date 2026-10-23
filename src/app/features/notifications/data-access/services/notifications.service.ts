@@ -8,7 +8,6 @@ import {
   type RequestOptions,
 } from '../../../../core/http/http-generic.service';
 import { snakeToCamel, transformKeys } from '../../../../core/utils/case-converter.util';
-import { AppealReviewState } from '../../../chat/data-access/appeal-review-state.service';
 import {
   isNotificationStreamEvent,
   type ExecuteActionResponse,
@@ -39,6 +38,9 @@ export const NOTIFICATION_EVENT_SOURCE_FACTORY = new InjectionToken<Notification
 
 const NOTIFICATIONS_API = '/api/notifications';
 const NOTIFICATIONS_STREAM = '/api/notifications/stream';
+
+/** Notice types of the terms of service: `TERMS_VERSION_SCHEDULED`, `..._SCHEDULE_CANCELLED`, ... */
+const TERMS_NOTICE_PREFIX = 'TERMS_VERSION_';
 const NOTIFICATIONS_CHANNEL = 'notifications_channel';
 /** Translation key of the history load error; components render it with the `t` pipe. */
 const LOAD_ERROR_KEY = 'notifications.errors.load';
@@ -66,12 +68,13 @@ type NotificationBroadcastMessage =
 export class NotificationsService {
   private readonly http = inject(HttpGenericService);
   private readonly router = inject(Router);
-  private readonly reviews = inject(AppealReviewState);
   private readonly createEventSource = inject(NOTIFICATION_EVENT_SOURCE_FACTORY);
   private readonly channel =
     typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(NOTIFICATIONS_CHANNEL) : null;
 
   private readonly unreadCountState = signal(0);
+  private readonly termsNoticesState = signal(0);
+  private readonly streamOpensState = signal(0);
   private readonly isPanelOpenState = signal(false);
   private readonly categoriesState = signal<NotificationCategorySummary[]>([]);
   private readonly categoriesLoadedState = signal(false);
@@ -81,6 +84,13 @@ export class NotificationsService {
   private streamSubscribersCount = 0;
 
   readonly unreadCount = this.unreadCountState.asReadonly();
+  /**
+   * Counts the terms notices the live stream delivered (a version scheduled, cancelled, published
+   * or enforced). The terms dots read it to look again right away instead of waiting for a timer.
+   */
+  readonly termsNotices = this.termsNoticesState.asReadonly();
+  /** Counts the times the live stream connected, the first one and every reconnection. */
+  readonly streamOpens = this.streamOpensState.asReadonly();
   readonly notifications = this.bellFeed.items;
   readonly hasMore = this.bellFeed.hasMore;
   readonly currentPage = this.bellFeed.currentPage;
@@ -227,6 +237,9 @@ export class NotificationsService {
     if (this.streamSubscribersCount === 1 || !this.eventSource) {
       const source = this.createEventSource(NOTIFICATIONS_STREAM, true);
       this.eventSource = source;
+      source.onopen = (): void => {
+        this.streamOpensState.update(count => count + 1);
+      };
       for (const type of STREAM_EVENT_TYPES) {
         source.addEventListener(type, (event: Event) => {
           this.consumeStreamData(readEventData(event));
@@ -383,27 +396,14 @@ export class NotificationsService {
   }
 
   private handleReceivedNotification(notification: UserNotification): void {
-    this.applyAppealVerdict(notification);
+    if (notification.notificationType?.startsWith(TERMS_NOTICE_PREFIX)) {
+      this.termsNoticesState.update(count => count + 1);
+    }
     if (!this.isChatNotification(notification)) {
       return;
     }
     if (this.isActiveFocusedChat(notification)) {
       this.markAsRead(notification.id);
-    }
-  }
-
-  /**
-   * Passes the verdict of one appeal on to the message it was about. The title and the
-   * body are free text, so the decision uses the fields the backend sets for it; without
-   * them no message is touched.
-   */
-  private applyAppealVerdict(notification: UserNotification): void {
-    const type = notification.notificationType?.trim().toUpperCase() ?? '';
-    const verdict = notification.resolutionStatus;
-    const messageId = notification.messageId;
-    if (type !== 'APPEAL_RESOLUTION' || !messageId) return;
-    if (verdict === 'ACCEPTED' || verdict === 'REJECTED') {
-      this.reviews.resolve(messageId, verdict);
     }
   }
 

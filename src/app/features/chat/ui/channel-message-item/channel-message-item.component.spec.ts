@@ -133,12 +133,11 @@ describe('ChannelMessageItemComponent', () => {
       from: 'me',
       authorRole: 'STUDENT',
       status: 'BLOCKED',
-      displayMessage:
-        'Tu mensaje no fue enviado porque incumple las normas. Si creés que fue un error, solicitá una apelación.',
+      displayMessage: 'Tu mensaje no fue enviado porque incumple las normas.',
     });
 
     expect(element.textContent).toContain('incumple las normas');
-    expect(element.textContent).toContain('apelación');
+    expect(element.textContent).not.toContain('apelación');
     expect(element.textContent).not.toContain('texto original');
     expect(element.textContent).not.toContain('Enviando');
   });
@@ -362,12 +361,6 @@ describe('ChannelMessageItemComponent', () => {
 
     it('does not offer to report your own message', () => {
       open(delivered({ from: 'me' }));
-
-      expect(items().map(item => item.textContent?.trim())).toEqual(['Responder', 'Copiar']);
-    });
-
-    it('does not offer to report a message that already has an appeal', () => {
-      open(delivered({ appealPending: true }));
 
       expect(items().map(item => item.textContent?.trim())).toEqual(['Responder', 'Copiar']);
     });

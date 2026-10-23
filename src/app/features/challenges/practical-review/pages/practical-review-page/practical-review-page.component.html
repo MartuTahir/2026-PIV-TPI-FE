@@ -203,68 +203,74 @@
     />
   </ng-template>
   <ng-template #feedbackContent>
-    <section aria-labelledby="technical-title" class="block feedback">
-      <generic-title id="technical-title" [level]="2">
-        {{ 'practicalReview.technical.title' | t }}
-      </generic-title>
-      <p class="muted">{{ 'practicalReview.technical.scope' | t }}</p>
+    @if (inlineResult(); as inline) {
+      <div class="block feedback">
+        <app-inline-result [result]="inline" />
+      </div>
+    } @else {
+      <section aria-labelledby="technical-title" class="block feedback">
+        <generic-title id="technical-title" [level]="2">
+          {{ 'practicalReview.technical.title' | t }}
+        </generic-title>
+        <p class="muted">{{ 'practicalReview.technical.scope' | t }}</p>
 
-      @if (correction.isLoading() && !correctionData()) {
-        <generic-skeleton variant="text" [lines]="4" />
-      } @else if (correctionFailure(); as failure) {
-        @if (failure === 'unavailable') {
-          <generic-callout tone="info" [title]="'practicalReview.technical.unavailable' | t">
-            {{ 'practicalReview.technical.unavailableBody' | t }}
-          </generic-callout>
-        } @else {
-          <generic-callout tone="danger" [title]="'practicalReview.technical.failed' | t">
-            {{ 'practicalReview.technical.failedBody' | t }}
-            <generic-button action variant="secondary" size="sm" (click)="reloadCorrection()">
-              {{ 'practicalReview.retry' | t }}
-            </generic-button>
-          </generic-callout>
-        }
-      } @else if (correctionData()) {
-        @switch (technical()) {
-          @case ('pending') {
-            <generic-callout tone="info" [title]="'practicalReview.technical.pending' | t">
-              {{ 'practicalReview.technical.pendingBody' | t }}
+        @if ((correction.isLoading() && !correctionData()) || inlinePending()) {
+          <generic-skeleton variant="text" [lines]="4" />
+        } @else if (correctionFailure(); as failure) {
+          @if (failure === 'unavailable') {
+            <generic-callout tone="info" [title]="'practicalReview.technical.unavailable' | t">
+              {{ 'practicalReview.technical.unavailableBody' | t }}
+            </generic-callout>
+          } @else {
+            <generic-callout tone="danger" [title]="'practicalReview.technical.failed' | t">
+              {{ 'practicalReview.technical.failedBody' | t }}
+              <generic-button action variant="secondary" size="sm" (click)="reloadCorrection()">
+                {{ 'practicalReview.retry' | t }}
+              </generic-button>
             </generic-callout>
           }
-          @case ('noCompile') {
-            <generic-callout tone="warning" [title]="'practicalReview.technical.noCompile' | t">
-              {{ 'practicalReview.technical.noCompileBody' | t }}
-            </generic-callout>
+        } @else if (correctionData()) {
+          @switch (technical()) {
+            @case ('pending') {
+              <generic-callout tone="info" [title]="'practicalReview.technical.pending' | t">
+                {{ 'practicalReview.technical.pendingBody' | t }}
+              </generic-callout>
+            }
+            @case ('noCompile') {
+              <generic-callout tone="warning" [title]="'practicalReview.technical.noCompile' | t">
+                {{ 'practicalReview.technical.noCompileBody' | t }}
+              </generic-callout>
+            }
+            @case ('error') {
+              <generic-callout tone="warning" [title]="'practicalReview.technical.error' | t">
+                {{ 'practicalReview.technical.errorBody' | t }}
+              </generic-callout>
+            }
           }
-          @case ('error') {
-            <generic-callout tone="warning" [title]="'practicalReview.technical.error' | t">
-              {{ 'practicalReview.technical.errorBody' | t }}
-            </generic-callout>
+          @if (evaluatedAt(); as when) {
+            <p class="muted" data-testid="evaluated-at">
+              {{ 'practicalReview.technical.evaluatedAt' | t: { date: when } }}
+            </p>
+          }
+          @if (feedback() === 'legacy') {
+            <div class="legacy">
+              <ul class="legacy-lines">
+                @for (line of legacyLines(); track $index) {
+                  <li>{{ line }}</li>
+                }
+              </ul>
+            </div>
+          } @else if (feedback() === 'none') {
+            <p class="muted" data-testid="no-feedback">
+              {{ 'practicalReview.technical.noFeedback' | t }}
+            </p>
           }
         }
-        @if (evaluatedAt(); as when) {
-          <p class="muted" data-testid="evaluated-at">
-            {{ 'practicalReview.technical.evaluatedAt' | t: { date: when } }}
-          </p>
+        @if (findings().length > 0) {
+          <app-findings-list [groups]="findings()" />
         }
-        @if (feedback() === 'legacy') {
-          <div class="legacy">
-            <ul class="legacy-lines">
-              @for (line of legacyLines(); track $index) {
-                <li>{{ line }}</li>
-              }
-            </ul>
-          </div>
-        } @else if (feedback() === 'none') {
-          <p class="muted" data-testid="no-feedback">
-            {{ 'practicalReview.technical.noFeedback' | t }}
-          </p>
-        }
-      }
-      @if (findings().length > 0) {
-        <app-findings-list [groups]="findings()" />
-      }
-    </section>
+      </section>
+    }
   </ng-template>
 
   <ng-template #codeContent>
@@ -313,6 +319,12 @@
           (commentSave)="saveComment($event)"
           (commentDelete)="deleteComment($event)"
           (reviewPublish)="publishReview($event)"
+          [regrade]="latestRegrade()"
+          [regradeAvailable]="regradeOffered()"
+          [regradeHidden]="regradeHidden()"
+          [regradeNeedsSuggestion]="regradeRound() === null"
+          [regradeBusy]="regrades.isLoading()"
+          (regradeRequest)="requestRegrade()"
         />
       }
     </section>

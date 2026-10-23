@@ -55,3 +55,10 @@
   white-space: nowrap;
   border: 0;
 }
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
+}

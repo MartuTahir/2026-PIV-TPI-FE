@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IntegrityTelemetryService } from '../data-access/integrity-telemetry.service';
@@ -8,14 +8,14 @@ import { IntegrityCaptureDirective } from './integrity-capture.directive';
   standalone: true,
   imports: [IntegrityCaptureDirective],
   template: `
-    <section appIntegrityCapture [integrityItemVersionId]="12" [integritySnapshot]="answer">
+    <section appIntegrityCapture [integrityItemVersionId]="12" [integritySnapshot]="answer()">
       <p data-integrity-statement><span>Texto del enunciado</span></p>
-      <textarea></textarea>
+      <textarea (input)="answer.set({ answer: $any($event.target).value })"></textarea>
     </section>
   `,
 })
 class CaptureHostComponent {
-  answer = { answer: '' };
+  readonly answer = signal({ answer: '' });
 }
 
 describe('IntegrityCaptureDirective', () => {
@@ -82,9 +82,11 @@ describe('IntegrityCaptureDirective', () => {
     const field = host.querySelector('textarea')!;
     field.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'a' }));
     field.value = 'a'.repeat(40);
-    fixture.componentInstance.answer = { answer: field.value };
-    fixture.detectChanges();
+    // As in the browser: the input event comes first and the render that hands the answer to the
+    // directive after it, so the snapshot may not be read inside the event.
     field.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(record).not.toHaveBeenCalledWith('ANSWER_SNAPSHOT', expect.anything(), 12);
+    fixture.detectChanges();
     expect(record).toHaveBeenCalledWith(
       'ANSWER_SNAPSHOT',
       { text: JSON.stringify({ answer: field.value }) },

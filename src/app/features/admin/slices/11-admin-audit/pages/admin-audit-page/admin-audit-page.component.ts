@@ -23,8 +23,9 @@ import {
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
-import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
+import { ExportService } from '../../../../../../core/services/export.service';
 import {
   AuditExport,
   AuditExportFormat,
@@ -48,6 +49,7 @@ import { AdminAuditFiltersComponent } from '../../ui/admin-audit-filters/admin-a
 import { AdminAuditTableComponent } from '../../ui/admin-audit-table/admin-audit-table.component';
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { AuditChangeDrawerComponent } from '../../ui/audit-change-drawer/audit-change-drawer.component';
+import { ADMIN_AUDIT_HELP_TOPICS } from '../../help-topics';
 
 /** Shown when the export stopped at the cap: the file does not hold every match. */
 export const TRUNCATED_EXPORT_NOTICE = `Se exportaron los primeros ${MAX_EXPORT_ROWS} registros. Acotá los filtros para exportar el resto.`;
@@ -66,7 +68,11 @@ export function auditExportFileName(today: Date = new Date()): string {
  * Administrative audit screen (S2, HU03): the ADMIN filters the history the
  * Backoffice keeps (FX-03) through `GET /backoffice/audit`, pages it on the
  * server with `offset` and `nextOffset` and exports it as JSON or CSV (FX-02).
+ * Default view: a table only (list-views allows it for dense admin data such as the audit).
  */
+// UI-070: audit records are compared, not browsed (ui-standardization §13, decision 8).
+// UI-071: a page takes no max-width (standards §1). UI-072: skeleton, empty message, error callout.
+// ui-review: UI-070, UI-071 and UI-072 are justified in the two lines above.
 @Component({
   selector: 'app-admin-audit-page',
   standalone: true,
@@ -82,6 +88,7 @@ export function auditExportFileName(today: Date = new Date()): string {
     AdminAuditTableComponent,
     AuditChangeDrawerComponent,
     TPipe,
+    HelpHintComponent,
   ],
   // The page owns the lookup, so the names it has read live as long as the page does.
   providers: [UserLookupService],
@@ -99,6 +106,8 @@ export class AdminAuditPageComponent {
   private readonly format = inject(RegionalFormatService);
   private readonly systemSettings = inject(SystemSettingsService);
   protected readonly userLookup = inject(UserLookupService);
+
+  protected readonly help = ADMIN_AUDIT_HELP_TOPICS;
 
   readonly skeletonRows = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
   /** The headers of the loaded table, in its order, so the skeleton has its shape. */

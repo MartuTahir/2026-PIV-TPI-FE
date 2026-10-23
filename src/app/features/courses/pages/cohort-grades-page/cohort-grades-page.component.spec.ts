@@ -89,7 +89,12 @@ describe('CohortGradesPageComponent', () => {
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
-        { provide: PermissionsService, useValue: { can: () => isProfessor } },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: string) => isProfessor && capability === 'correctAttempts',
+          },
+        },
         { provide: CohortContextFacade, useValue: { cohort: signal({ id: 'cohort-1' }) } },
         {
           provide: CohortGradesService,
