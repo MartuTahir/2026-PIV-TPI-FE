@@ -221,6 +221,15 @@ export async function applyAcceptedDecision(
     expectation.draftFiles,
   );
   if (!validation.ok) failures.push(...validation.failures);
+
+  // ACCEPT may return a subset: the selected paths it omits were still reviewed, so a
+  // change to one of them during the decision must block every local application.
+  const selectionValidation = await validateAuthoringAcceptance(
+    expectation.proposalChanges,
+    expectation.selectedPaths,
+    expectation.draftFiles,
+  );
+  if (!selectionValidation.ok) failures.push(...selectionValidation.failures);
   if (failures.length) return { kind: 'invalid', failures: dedupe(failures) };
 
   const byPath = new Map(response.operations.map(operation => [operation.path, operation]));

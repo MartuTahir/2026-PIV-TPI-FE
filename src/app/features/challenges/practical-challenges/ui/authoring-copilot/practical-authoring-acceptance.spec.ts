@@ -358,6 +358,21 @@ describe('applyAcceptedDecision', () => {
     });
   });
 
+  it('applies nothing when a selected path omitted from the response changed in flight', async () => {
+    const { changes, files } = await fixtures();
+    const edited = [files[0], { path: 'src/old.txt', content: 'edited after review' }];
+
+    const result = await applyAcceptedDecision(
+      response([changes[0]]),
+      expectation(changes, edited, [changes[0].path, changes[1].path]),
+    );
+
+    expect(result).toEqual({
+      kind: 'invalid',
+      failures: [{ code: 'hash-mismatch', path: 'src/old.txt' }],
+    });
+  });
+
   it('rejects a response that is not ACCEPTED', async () => {
     const { changes, files } = await fixtures();
     const accepted = [changes[0]];
