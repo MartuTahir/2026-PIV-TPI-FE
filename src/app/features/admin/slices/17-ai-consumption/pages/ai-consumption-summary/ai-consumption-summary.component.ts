@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { GenericSelect, GenericSelectOption, GenericTitle } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
 import { toConsumptionProblem } from '../../data-access/consumption-error';
@@ -13,6 +14,7 @@ import {
   monthKeyOf,
   monthKeysOffered,
 } from '../../data-access/summary-month';
+import { AI_CONSUMPTION_HELP_TOPICS } from '../../help-topics';
 import { CeilingUsageComponent } from '../../ui/ceiling-usage/ceiling-usage.component';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
 import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/estimated-amounts-note.component';
@@ -43,13 +45,18 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
     FundsBalanceComponent,
     GenericSelect,
     GenericTitle,
+    HelpHintComponent,
     MonthMetricsComponent,
     TPipe,
   ],
   template: `
     <section class="summary" [attr.aria-busy]="summary.isLoading()">
       <header>
-        <generic-title [level]="1">{{ 'admin.aiConsumption.summary.title' | t }}</generic-title>
+        <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
+        <div class="title-row">
+          <generic-title [level]="1">{{ 'admin.aiConsumption.summary.title' | t }}</generic-title>
+          <app-help-hint [topic]="help.monthSummary" />
+        </div>
         <p class="description">{{ 'admin.aiConsumption.summary.description' | t }}</p>
       </header>
 
@@ -94,6 +101,9 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
 export class AiConsumptionSummaryComponent {
   private readonly service = inject(AiConsumptionService);
   private readonly i18n = inject(I18nPort);
+
+  /** Help of the page heading; the blocks under it bring their own. */
+  protected readonly help = AI_CONSUMPTION_HELP_TOPICS;
 
   /**
    * Instant the screen opened: it decides which month is the current one. It is read once, on

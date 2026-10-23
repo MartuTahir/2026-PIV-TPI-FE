@@ -31,7 +31,3 @@
 .panel-search {
   display: block;
 }
-
-.appeals-link {
-  background: color-mix(in srgb, var(--tpi-primary) 16%, transparent);
-}

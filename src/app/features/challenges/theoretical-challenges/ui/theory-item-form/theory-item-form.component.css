@@ -51,6 +51,10 @@
 }
 
 .section-legend {
+  /* With its help beside the text, vertically centered. */
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   font-weight: 600;
   font-size: 1.125rem;
   color: var(--accent-secondary);
@@ -188,7 +192,7 @@
 /* Missing Word (HU37) */
 .mw-toolbar {
   display: flex;
-  justify-content: flex-end;
+  justify-content: flex-start;
 }
 
 .mw-gaps-section {
@@ -245,4 +249,36 @@
   font-weight: 700;
   color: var(--accent-gold);
   min-width: 1.75rem;
+}
+
+/* A field and its help side by side, the "i" centered on the field box (38 px tall). */
+.field-help-row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-1);
+}
+
+.field-help-row > generic-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.field-help-row > app-help-hint {
+  margin-bottom: var(--space-2);
+}
+
+/* A checkbox with a short label and its help beside it. */
+.check-help-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* Two columns: the statement grows into the free height of its column, never past it. */
+:host(.columns) .statement-section {
+  flex: 1;
+
+  /* Never shorter than three lines: below that, the column scrolls instead of cutting it. */
+  min-height: 10.5rem;
+  overflow: hidden;
 }

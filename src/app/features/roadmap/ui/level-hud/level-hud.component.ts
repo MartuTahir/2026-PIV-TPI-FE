@@ -26,7 +26,7 @@ import type { StudentLevel } from '../../data-access/roadmap/roadmap.models';
           tone="gold"
         />
         <generic-progress
-          class="level-hud__bar"
+          class="level-hud-bar"
           [value]="v.value"
           [max]="v.max"
           [label]="v.hint"
@@ -36,22 +36,7 @@ import type { StudentLevel } from '../../data-access/roadmap/roadmap.models';
       </div>
     }
   `,
-  styles: `
-    :host {
-      display: inline-flex;
-      /* The world HUD is always a dark surface, whatever the app theme: the bar's label follows
-         the HUD's own text colour instead of the theme's muted grey (unreadable in light theme). */
-      --text-muted: currentColor;
-    }
-    .level-hud {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-    }
-    .level-hud__bar {
-      min-width: 9rem;
-    }
-  `,
+  styleUrl: './level-hud.component.css',
 })
 export class LevelHudComponent {
   readonly level = input<StudentLevel | null | undefined>();

@@ -1,0 +1,17 @@
+<div class="page-container">
+  <app-post-editor
+    [forums]="forums()"
+    [selectedForumId]="selectedForumId()"
+    [initialType]="initialType()"
+    [challenges]="challengesList()"
+    [initialChallengeId]="routeChallengeId()"
+    [loading]="loading()"
+    [attachmentUploads]="attachmentUploads()"
+    [postAlreadyCreated]="postAlreadyCreated()"
+    [serverError]="serverError()"
+    (submitted)="onSubmit($event)"
+    (attachmentFilesSelected)="onAttachmentFilesSelected($event)"
+    (attachmentUploadRemoved)="onAttachmentUploadRemoved($event)"
+    (cancelled)="onCancel()"
+  />
+</div>

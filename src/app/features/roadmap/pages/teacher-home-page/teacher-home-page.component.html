@@ -54,31 +54,34 @@
               </div>
 
               <div class="rm-bar-actions">
-                <generic-badge [tone]="statusTone(a.status)" appearance="solid" size="sm">
+                <generic-badge [tone]="statusTone(a.status)" size="sm">
                   {{ statusLabel(a.status) | t }}
                 </generic-badge>
 
                 @if (!isArchived(a)) {
-                  <generic-button
+                  <a
+                    genericButton
                     size="sm"
                     [routerLink]="['/roadmap/teacher/course', a.courseCohortId]"
                   >
                     {{ 'teacherHome.edit' | t }}
-                  </generic-button>
-                  <generic-button
+                  </a>
+                  <a
+                    genericButton
                     size="sm"
                     variant="gold"
                     [routerLink]="['/roadmap/badges', a.courseCohortId]"
                   >
                     {{ 'teacherHome.badges' | t }}
-                  </generic-button>
-                  <generic-button
+                  </a>
+                  <a
+                    genericButton
                     size="sm"
                     variant="secondary"
                     [routerLink]="['/roadmap/teacher/progress', a.courseCohortId]"
                   >
                     {{ 'groupProgress.openFromCourse' | t }}
-                  </generic-button>
+                  </a>
                 }
               </div>
             </div>

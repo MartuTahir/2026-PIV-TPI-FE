@@ -31,6 +31,74 @@ describe('CommunityService reports and moderation', () => {
 
   afterEach(() => controller.verify());
 
+  describe('createReport', () => {
+    it('sends the report in snake_case and returns the created report', async () => {
+      const promise = firstValueFrom(
+        service.createReport('cohort-1', {
+          targetType: 'ANSWER',
+          targetId: 'answer-9',
+          reason: 'OFFENSIVE',
+          description: 'insultos',
+        }),
+      );
+
+      const request = controller.expectOne(`${API}/cohorts/cohort-1/reports`);
+      expect(request.request.method).toBe('POST');
+      expect(request.request.body).toEqual({
+        target_type: 'ANSWER',
+        target_id: 'answer-9',
+        reason: 'OFFENSIVE',
+        description: 'insultos',
+      });
+      request.flush({
+        id: 'report-1',
+        cohort_id: 'cohort-1',
+        target_type: 'ANSWER',
+        target_id: 'answer-9',
+        reason: 'OFFENSIVE',
+        description: 'insultos',
+        status: 'PENDING',
+        created_at: '2026-10-19T12:00:00Z',
+      });
+
+      const report = await promise;
+      expect(report.id).toBe('report-1');
+      expect(report.status).toBe('PENDING');
+      expect(report.targetType).toBe('ANSWER');
+    });
+
+    it('keeps the description null when the reader left it out', async () => {
+      const promise = firstValueFrom(
+        service.createReport('cohort-1', {
+          targetType: 'POST',
+          targetId: 'post-1',
+          reason: 'SPAM',
+          description: null,
+        }),
+      );
+
+      const request = controller.expectOne(`${API}/cohorts/cohort-1/reports`);
+      expect(request.request.body).toEqual({
+        target_type: 'POST',
+        target_id: 'post-1',
+        reason: 'SPAM',
+        description: null,
+      });
+      request.flush({
+        id: 'report-2',
+        cohort_id: 'cohort-1',
+        target_type: 'POST',
+        target_id: 'post-1',
+        reason: 'SPAM',
+        description: null,
+        status: 'PENDING',
+        created_at: '2026-10-19T12:00:00Z',
+      });
+
+      const created = await promise;
+      expect(created.status).toBe('PENDING');
+    });
+  });
   describe('moderate', () => {
     it('posts the action to the segment of the moderated kind, in snake_case', async () => {
       const promise = firstValueFrom(

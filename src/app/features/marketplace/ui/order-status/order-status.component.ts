@@ -38,6 +38,17 @@ import { translateOrderStatus } from '../../data-access/order-status.text';
               <p [title]="v.detail">{{ v.detail }}</p>
             }
           </div>
+        } @else if (inline()) {
+          <!-- One line beside a heading: the badge, the spinner while busy and why, cut to fit. -->
+          <div class="inline-status" aria-hidden="true">
+            <generic-badge [tone]="v.badgeTone" appearance="outline" size="sm">
+              {{ v.label }}
+            </generic-badge>
+            @if (v.busy) {
+              <generic-spinner size="sm" />
+            }
+            <p [title]="v.detail">{{ v.detail }}</p>
+          </div>
         } @else {
           <div class="order-status-visual" aria-hidden="true">
             <div class="order-status-header">
@@ -68,6 +79,8 @@ export class OrderStatusComponent {
   readonly event = input<OrderStatusEvent | null>(null);
   /** Compact purchase-history row, with the same accessible status announcement. */
   readonly compact = input(false);
+  /** Single line with no callout, for a heading row that must not grow (the showcase). */
+  readonly inline = input(false);
 
   readonly view = computed(() => {
     const event = this.event();

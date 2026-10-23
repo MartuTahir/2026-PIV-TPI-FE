@@ -20,6 +20,13 @@ class CourseShellStub {}
 
 const LIST_URL = '/api/roadmap/courses/c-1/roadmaps';
 const SETTINGS_URL = '/api/roadmap/courses/c-1/settings';
+const GROUPS_URL = '/api/course/course-cohorts/c-1/groups';
+
+/** Groups of the course in Courses (HU-61, T-61.3). */
+const GROUPS = [
+  { id: 'g-1', courseCohortId: 'c-1', name: '2W1' },
+  { id: 'g-2', courseCohortId: 'c-1', name: '2W2' },
+];
 
 const PRIMARY: CourseRoadmap = {
   roadmapId: 'r-1',
@@ -29,6 +36,8 @@ const PRIMARY: CourseRoadmap = {
   progressScope: 'COURSE',
   archived: false,
   createdAt: '2026-10-01T00:00:00Z',
+  visibleToAll: true,
+  groupIds: [],
 };
 const PRACTICE: CourseRoadmap = {
   ...PRIMARY,
@@ -89,7 +98,11 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     harness.detectChanges();
   }
 
-  async function open(roadmaps: CourseRoadmap[] | 'error', allowed = true): Promise<void> {
+  async function open(
+    roadmaps: CourseRoadmap[] | 'error',
+    allowed = true,
+    groups: typeof GROUPS | 'error' = GROUPS,
+  ): Promise<void> {
     harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/teacher/course/c-1/roadmaps');
     harness.detectChanges();
@@ -102,6 +115,12 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     http
       .expectOne(SETTINGS_URL)
       .flush(envelope({ courseId: 'c-1', multipleRoadmapsAllowed: allowed }));
+    const groupsRead = http.expectOne(GROUPS_URL);
+    if (groups === 'error') {
+      groupsRead.flush(problem('internal'), { status: 503, statusText: 'Unavailable' });
+    } else {
+      groupsRead.flush(groups);
+    }
     await settle();
   }
 
@@ -337,6 +356,282 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     click('Editar Práctico');
 
     expect(page().textContent).toContain('El cambio rige desde ahora');
+  });
+
+  describe('who sees each roadmap (HU-61, T-61.3)', () => {
+    const FOR_2W1: CourseRoadmap = { ...PRACTICE, visibleToAll: false, groupIds: ['g-1'] };
+
+    /** Checkbox of one group in the edit drawer, by its visible name. */
+    function groupBox(name: string): HTMLInputElement {
+      const box = Array.from(page().querySelectorAll('generic-checkbox')).find(
+        host => host.textContent?.trim() === name,
+      );
+      const input = box?.querySelector<HTMLInputElement>('input');
+      if (!input) throw new Error(`no group checkbox "${name}"`);
+      return input;
+    }
+
+    it('says in the list who sees each roadmap: everyone or its groups by name', async () => {
+      await open([PRIMARY, { ...FOR_2W1, groupIds: ['g-1', 'g-2'] }]);
+      const rows = page().querySelectorAll('tbody tr');
+
+      expect(page().querySelector('thead')?.textContent).toContain('Lo ven');
+      expect(rows[0].textContent).toContain('Todos los alumnos');
+      expect(rows[1].textContent).toContain('2W1, 2W2');
+    });
+
+    it('reads a backend without HU-61 (no visible_to_all nor group_ids) as for everyone', async () => {
+      const { visibleToAll: _all, groupIds: _ids, ...older } = PRACTICE;
+      await open([PRIMARY, older]);
+
+      expect(page().querySelectorAll('tbody tr')[1].textContent).toContain('Todos los alumnos');
+      click('Editar Práctico');
+      expect(component().editAudience()).toBe('all');
+    });
+
+    it('says how many groups there are while Courses does not give their names', async () => {
+      await open([PRIMARY, FOR_2W1], true, 'error');
+
+      expect(page().querySelectorAll('tbody tr')[1].textContent).toContain('Comisiones: 1');
+    });
+
+    it('shows the audience in the cards too', async () => {
+      await open([PRIMARY, FOR_2W1]);
+
+      component().viewMode.set('cards');
+      await settle();
+
+      expect(page().querySelectorAll('.cards > li')[1].textContent).toContain('Lo ven: 2W1');
+    });
+
+    it('opens the drawer with the saved groups checked', async () => {
+      await open([PRIMARY, FOR_2W1]);
+
+      click('Editar Práctico');
+
+      expect(component().editAudience()).toBe('groups');
+      expect(groupBox('2W1').checked).toBe(true);
+      expect(groupBox('2W2').checked).toBe(false);
+    });
+
+    it('assigns groups with PUT /groups only, since the name and XP mode did not change', async () => {
+      await open([PRIMARY, FOR_2W1]);
+
+      click('Editar Práctico');
+      groupBox('2W2').click();
+      harness.detectChanges();
+      submit('form.edit-form');
+      const request = http.expectOne('/api/roadmap/roadmaps/r-2/groups');
+      expect(request.request.method).toBe('PUT');
+      expect(request.request.body).toEqual({ all: false, groupIds: ['g-1', 'g-2'] });
+      request.flush(envelope({ ...FOR_2W1, groupIds: ['g-1', 'g-2'] }));
+      await expectReload([PRIMARY, { ...FOR_2W1, groupIds: ['g-1', 'g-2'] }]);
+
+      expect(component().editOpen()).toBe(false);
+      expect(toast.success).toHaveBeenCalledWith('Se guardó «Práctico».');
+    });
+
+    it('marks a roadmap for everyone again', async () => {
+      await open([PRIMARY, FOR_2W1]);
+
+      click('Editar Práctico');
+      component().editAudience.set('all');
+      harness.detectChanges();
+      submit('form.edit-form');
+      const request = http.expectOne('/api/roadmap/roadmaps/r-2/groups');
+      expect(request.request.body).toEqual({ all: true, groupIds: [] });
+      request.flush(envelope(PRACTICE));
+      await expectReload([PRIMARY, PRACTICE]);
+    });
+
+    it('saves the name first and then the groups when both change', async () => {
+      await open([PRIMARY, PRACTICE]);
+
+      click('Editar Práctico');
+      component().editName.set('Práctico 2W1');
+      component().editAudience.set('groups');
+      harness.detectChanges();
+      groupBox('2W1').click();
+      harness.detectChanges();
+      submit('form.edit-form');
+      http
+        .expectOne('/api/roadmap/roadmaps/r-2')
+        .flush(envelope({ ...PRACTICE, name: 'Práctico 2W1' }));
+      const groups = http.expectOne('/api/roadmap/roadmaps/r-2/groups');
+      expect(groups.request.body).toEqual({ all: false, groupIds: ['g-1'] });
+      groups.flush(envelope({ ...FOR_2W1, name: 'Práctico 2W1' }));
+      await expectReload([PRIMARY, { ...FOR_2W1, name: 'Práctico 2W1' }]);
+
+      expect(toast.success).toHaveBeenCalledWith('Se guardó «Práctico 2W1».');
+    });
+
+    it('does not call the backend when the saved groups are picked again', async () => {
+      await open([PRIMARY, FOR_2W1]);
+
+      click('Editar Práctico');
+      submit('form.edit-form');
+
+      expect(component().editOpen()).toBe(false);
+    });
+
+    it('asks for a group before calling the backend', async () => {
+      await open([PRIMARY, FOR_2W1]);
+
+      click('Editar Práctico');
+      groupBox('2W1').click();
+      harness.detectChanges();
+      submit('form.edit-form');
+
+      const error = page().querySelector('.groups-error');
+      expect(error?.textContent).toContain('Elegí al menos una comisión');
+      expect(error?.getAttribute('role')).toBe('alert');
+      expect(page().querySelector('.groups-field')?.getAttribute('aria-describedby')).toBe(
+        'groups-error',
+      );
+      expect(component().editOpen()).toBe(true);
+    });
+
+    it('shows a group that no longer exists at the field and reads the groups again', async () => {
+      await open([PRIMARY, FOR_2W1]);
+
+      click('Editar Práctico');
+      groupBox('2W2').click();
+      harness.detectChanges();
+      submit('form.edit-form');
+      http
+        .expectOne('/api/roadmap/roadmaps/r-2/groups')
+        .flush(problem('roadmap.group-unknown'), { status: 400, statusText: 'Bad Request' });
+      harness.detectChanges();
+      http.expectOne(GROUPS_URL).flush([GROUPS[0]]);
+      await expectReload([PRIMARY, FOR_2W1]);
+
+      expect(page().querySelector('.groups-error')?.textContent).toContain(
+        'Una de las comisiones ya no existe',
+      );
+      expect(toast.error).not.toHaveBeenCalled();
+      expect(component().editOpen()).toBe(true);
+    });
+
+    describe('a group deleted in Courses never blocks the roadmap', () => {
+      const WITH_DELETED: CourseRoadmap = { ...FOR_2W1, groupIds: ['g-1', 'g-9'] };
+      const ONLY_DELETED: CourseRoadmap = { ...FOR_2W1, groupIds: ['g-9'] };
+
+      it('names the groups that still exist and counts the deleted ones in the list', async () => {
+        await open([PRIMARY, WITH_DELETED, { ...ONLY_DELETED, roadmapId: 'r-3', name: 'Otro' }]);
+        const rows = page().querySelectorAll('tbody tr');
+
+        expect(rows[1].textContent).toContain('2W1 (borradas: 1)');
+        expect(rows[2].textContent).toContain('Comisiones borradas: 1');
+      });
+
+      it('says in the drawer that a deleted group goes away on save', async () => {
+        await open([PRIMARY, WITH_DELETED]);
+
+        click('Editar Práctico');
+
+        expect(page().querySelector('.groups-note')?.textContent).toContain(
+          'Comisiones asignadas que ya no existen en el curso: 1. Se quitan al guardar.',
+        );
+      });
+
+      it('saves only the groups that still exist, so the roadmap is never stuck', async () => {
+        await open([PRIMARY, WITH_DELETED]);
+
+        click('Editar Práctico');
+        submit('form.edit-form');
+        const request = http.expectOne('/api/roadmap/roadmaps/r-2/groups');
+        expect(request.request.body).toEqual({ all: false, groupIds: ['g-1'] });
+        request.flush(envelope(FOR_2W1));
+        await expectReload([PRIMARY, FOR_2W1]);
+
+        expect(component().editOpen()).toBe(false);
+      });
+
+      it('asks for a group that exists when only deleted ones were assigned', async () => {
+        await open([PRIMARY, ONLY_DELETED]);
+
+        click('Editar Práctico');
+        submit('form.edit-form');
+        expect(page().querySelector('.groups-error')?.textContent).toContain(
+          'Elegí al menos una comisión',
+        );
+
+        groupBox('2W2').click();
+        harness.detectChanges();
+        submit('form.edit-form');
+        const request = http.expectOne('/api/roadmap/roadmaps/r-2/groups');
+        expect(request.request.body).toEqual({ all: false, groupIds: ['g-2'] });
+        request.flush(envelope({ ...FOR_2W1, groupIds: ['g-2'] }));
+        await expectReload([PRIMARY, { ...FOR_2W1, groupIds: ['g-2'] }]);
+      });
+    });
+
+    it('reads the list again when the name was saved but Courses failed the groups', async () => {
+      await open([PRIMARY, FOR_2W1]);
+
+      click('Editar Práctico');
+      component().editName.set('Práctico nuevo');
+      groupBox('2W2').click();
+      harness.detectChanges();
+      submit('form.edit-form');
+      http
+        .expectOne('/api/roadmap/roadmaps/r-2')
+        .flush(envelope({ ...FOR_2W1, name: 'Práctico nuevo' }));
+      http
+        .expectOne('/api/roadmap/roadmaps/r-2/groups')
+        .flush(problem('internal'), { status: 503, statusText: 'Service Unavailable' });
+      await expectReload([PRIMARY, { ...FOR_2W1, name: 'Práctico nuevo' }]);
+
+      expect(toast.error).toHaveBeenCalled();
+      expect(page().querySelector('tbody')?.textContent).toContain('Práctico nuevo');
+    });
+
+    it('reads the list again when the name was saved but the groups were not', async () => {
+      await open([PRIMARY, FOR_2W1]);
+
+      click('Editar Práctico');
+      component().editName.set('Práctico nuevo');
+      groupBox('2W2').click();
+      harness.detectChanges();
+      submit('form.edit-form');
+      http
+        .expectOne('/api/roadmap/roadmaps/r-2')
+        .flush(envelope({ ...FOR_2W1, name: 'Práctico nuevo' }));
+      http
+        .expectOne('/api/roadmap/roadmaps/r-2/groups')
+        .flush(problem('roadmap.group-unknown'), { status: 400, statusText: 'Bad Request' });
+      harness.detectChanges();
+      http.expectOne(GROUPS_URL).flush([GROUPS[0]]);
+      await expectReload([PRIMARY, { ...FOR_2W1, name: 'Práctico nuevo' }]);
+
+      expect(page().querySelector('tbody')?.textContent).toContain('Práctico nuevo');
+    });
+
+    it('explains that the course has no groups yet', async () => {
+      await open([PRIMARY, PRACTICE], true, []);
+
+      click('Editar Práctico');
+      component().editAudience.set('groups');
+      harness.detectChanges();
+
+      expect(page().querySelector('.groups-field')?.textContent).toContain(
+        'El curso todavía no tiene comisiones',
+      );
+    });
+
+    it('offers to read the groups again when Courses does not answer', async () => {
+      await open([PRIMARY, FOR_2W1], true, 'error');
+
+      click('Editar Práctico');
+      expect(page().querySelector('.groups-field')?.textContent).toContain(
+        'No pudimos cargar las comisiones del curso.',
+      );
+      click('Reintentar');
+      http.expectOne(GROUPS_URL).flush(GROUPS);
+      await settle();
+
+      expect(groupBox('2W1').checked).toBe(true);
+    });
   });
 
   it('archives after a confirmation that keeps the progress and has no undo', async () => {

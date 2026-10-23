@@ -60,29 +60,7 @@ import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
       </generic-callout>
     }
   `,
-  styles: `
-    :host {
-      display: block;
-    }
-    :host:empty {
-      display: none;
-    }
-    .sync-status {
-      min-height: 1.25rem;
-      margin: var(--space-2) 0 0;
-      font-size: 0.875rem;
-      opacity: 0.7;
-    }
-    .sync-error,
-    .retired-units {
-      display: block;
-      margin-top: var(--space-3);
-    }
-    .retired-list {
-      margin: var(--space-2) 0 0;
-      padding-left: 1.25rem;
-    }
-  `,
+  styleUrl: './roadmap-course-status.component.css',
 })
 export class RoadmapCourseStatusComponent {
   readonly store = inject(RoadmapStore);
