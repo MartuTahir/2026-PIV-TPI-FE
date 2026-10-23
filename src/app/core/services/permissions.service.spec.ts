@@ -151,6 +151,26 @@ describe('PermissionsService · capability table', () => {
 describe('PermissionsService · resource-level rules', () => {
   afterEach(() => TestBed.resetTestingModule());
 
+  it('grants challenge authoring to an account with the practical challenge write permission', () => {
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['practical-challenge.challenge.write']).can(
+        'authorChallenges',
+      ),
+    ).toBe(true);
+  });
+
+  it('does not grant the professor challenge catalog from Engine write permission alone', () => {
+    expect(
+      permissionsFor('GESTOR', 'ready', ['engine-challenge.challenge.write']).can(
+        'authorChallenges',
+      ),
+    ).toBe(false);
+  });
+
+  it('honors a ready permission snapshot that denies challenge authoring', () => {
+    expect(permissionsFor('PROFESSOR', 'ready').can('authorChallenges')).toBe(false);
+  });
+
   it('lets an ADMIN edit another ADMIN', () => {
     expect(permissionsFor('ADMIN').canEditUser({ role: 'ADMIN' })).toBe(true);
   });

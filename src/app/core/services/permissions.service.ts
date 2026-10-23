@@ -137,6 +137,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   inviteUsers: ['users.whitelist.write'],
   manageWhitelist: ['users.whitelist.read', 'users.whitelist-requests.read'],
   resolveWhitelistRequests: ['users.whitelist-requests.resolve'],
+  authorChallenges: ['practical-challenge.challenge.write'],
   editUsers: ['users.users.write'],
   manageUserRoles: ['users.roles.write'],
   managePlatformOrganizations: [
