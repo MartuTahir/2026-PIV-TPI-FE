@@ -30,7 +30,7 @@ import {
   type GenericRadioOption,
   GenericSelect,
   type GenericSelectOption,
-  GenericSkeleton,
+  GenericSpinner,
   GenericSwitch,
   GenericViewToggle,
 } from '@2026-p4-fe/ui';
@@ -98,7 +98,7 @@ const GROUP_ERRORS = new Set(['roadmap.groups-required', 'roadmap.group-unknown'
     GenericModal,
     GenericRadioGroup,
     GenericSelect,
-    GenericSkeleton,
+    GenericSpinner,
     GenericSwitch,
     GenericViewToggle,
     OverlayFocusDirective,

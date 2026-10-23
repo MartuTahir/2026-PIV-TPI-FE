@@ -17,6 +17,7 @@ import {
   CourseMaterials,
   CourseSummary,
   GroupOption,
+  type ItemEffect,
   NewActivity,
   NewSection,
   NodeDetail,
@@ -25,6 +26,7 @@ import {
   PrerequisiteMode,
   Progress,
   Roadmap,
+  RoadmapRelation,
   Section,
   SectionMaterials,
   SectionReadingProgress,
@@ -34,10 +36,17 @@ import {
   withSubsections,
 } from '../roadmap/roadmap.models';
 import { needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
-import { RoadmapDataPort, type RoadmapReadOptions } from '../roadmap/roadmap-data.port';
+import {
+  RoadmapDataPort,
+  type NewTypedRelation,
+  type RelationPatch,
+  type RoadmapReadOptions,
+} from '../roadmap/roadmap-data.port';
+import { CATALOG_TO_WIRE_RELATION } from '../roadmap/generic-graph.models';
 import type { RoadmapFieldError } from '../roadmap/roadmap-error-message';
 import { RoadmapSelection } from '../roadmap/roadmap-selection';
 import {
+  BackendAiUsageRequest,
   BackendAvailabilityRequest,
   BackendContentLinkRequest,
   BackendContentRead,
@@ -58,6 +67,7 @@ import {
   toLinkableMaterials,
 } from './courses-material';
 import {
+  availabilityOf,
   backendCourseMaterialsToCourseMaterials,
   backendNodeDetailToNodeDetail,
   backendLevelToStudentLevel,
@@ -74,6 +84,12 @@ import {
   fromBackendBiome,
   toBackendSectionBody,
 } from './roadmap-mapper';
+import type {
+  BackendTypedRelationPatch,
+  BackendTypedRelationRequest,
+  BackendTypedRelationResponse,
+} from './backend-graph-view.dto';
+import { backendRelationToRoadmapRelation } from './graph-view.mapper';
 
 /**
  * API prefix under `environment.apiUrl`. The gateway routes `/api/{name}/**`
@@ -268,6 +284,13 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   private readonly selection = inject(RoadmapSelection, { optional: true });
 
   /**
+   * Real id of each course's roadmap, as `GET /roadmaps/{id}` and `GET /courses/{id}` answer it.
+   * Typed relations are roadmap-scoped (`/roadmaps/{roadmapId}/relations`) while the port works by
+   * course, so the adapter remembers the id of the roadmap it last read for that course.
+   */
+  private readonly roadmapIds = new Map<string, string>();
+
+  /**
    * Path of the roadmap a course-scoped call works on: the one picked for the teacher map
    * (`GET /roadmaps/{id}`, T-57.3) when it belongs to this course, else the primary one
    * (`GET /courses/{id}`). Every mutation that re-reads the roadmap goes through `getRoadmap`.
@@ -277,6 +300,19 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     return roadmapId
       ? `${ROADMAP_API_PREFIX}/roadmaps/${roadmapId}`
       : `${ROADMAP_API_PREFIX}/courses/${courseCohortId}`;
+  }
+
+  /**
+   * Id of the roadmap the typed-relation endpoints are scoped to: the one last read for this
+   * course, or the one the teacher picked. Null before the roadmap was ever read, so the caller
+   * answers 404 instead of inventing a path.
+   */
+  private roadmapIdOf(courseCohortId: string): string | null {
+    // The selection is what the page is showing: a recently switched roadmap must win over the
+    // id cached by the last read, or the write lands on the roadmap the teacher just left.
+    return (
+      this.selection?.roadmapIdFor(courseCohortId) ?? this.roadmapIds.get(courseCohortId) ?? null
+    );
   }
 
   /**
@@ -329,9 +365,11 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
         groupRequestOptions(groupId, options?.quiet === true),
       )
       .pipe(
-        map((response: ApiResponse<BackendRoadmapResponse>) =>
-          backendRoadmapToRoadmap(courseCohortId, response.data),
-        ),
+        map((response: ApiResponse<BackendRoadmapResponse>) => {
+          // Typed relations are roadmap-scoped: remember the id of the roadmap just read.
+          this.roadmapIds.set(courseCohortId, response.data.id);
+          return backendRoadmapToRoadmap(courseCohortId, response.data);
+        }),
         this.fail('getRoadmap'),
       );
   }
@@ -366,6 +404,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           activities: created.nodes.map(backendNodeToActivity),
           // What the backend stored, not what was asked: it is what every student will see
           biome: fromBackendBiome(created.biome),
+          ...availabilityOf(created),
         };
       }),
       this.fail('addSection'),
@@ -388,7 +427,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
         return this.http.put<ApiResponse<BackendSectionResponse>>(
           `${ROADMAP_API_PREFIX}/sections/${sectionId}`,
           // Full replacement: without a biome in the edit, keep the one it has
-          toBackendSectionBody(dto.name, current.order, dto.biome ?? current.biome),
+          toBackendSectionBody(dto.name, current.order, dto.biome ?? current.biome, current),
         );
       }),
       // PUT /sections/{id} returns the updated section itself, not the whole roadmap.
@@ -401,6 +440,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           order: saved.sortOrder,
           activities: saved.nodes.map(backendNodeToActivity),
           biome: fromBackendBiome(saved.biome),
+          ...availabilityOf(saved),
         };
       }),
       this.fail('updateSection'),
@@ -434,7 +474,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           .put<ApiResponse<BackendSectionResponse>>(
             `${ROADMAP_API_PREFIX}/sections/${sectionId}`,
             // A move is a PUT too (full replacement): send the biome so it is not lost
-            toBackendSectionBody(current.name, neighbor.order, current.biome),
+            toBackendSectionBody(current.name, neighbor.order, current.biome, current),
           )
           .pipe(map((): void => undefined));
       }),
@@ -487,7 +527,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     let previousContentId: string | undefined;
     return this.getRoadmap(courseCohortId).pipe(
       switchMap((roadmap: Roadmap) => {
-        const activities = roadmap.sections.flatMap((section: Section) => section.activities);
+        const activities = withSubsections(roadmap.sections).flatMap(section => section.activities);
         const index = activities.findIndex((activity: Activity) => activity.id === activityId);
         const current = activities[index];
         if (index < 0 || !current) {
@@ -496,25 +536,27 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           );
         }
         previousContentId = current.contentId;
-        // T-41.1: PATCH parcial — solo campos editables. livesPolicy se preserva
-        // desde current/dto para que un RECOVERY no caiga a STANDARD.
+        // Window and challenge limits are only writable through the full PUT contract.
+        // Keep the node's order, position and lives policy while replacing the editor fields.
         const mergedLivesPolicy = dto.livesPolicy ?? current.livesPolicy;
-        return this.http.patch<ApiResponse<BackendNodeResponse>>(
+        return this.http.put<ApiResponse<BackendNodeResponse>>(
           `${ROADMAP_API_PREFIX}/nodes/${activityId}`,
-          toBackendNodePatchBody({
-            type: dto.type,
-            name: dto.name,
-            mandatory: dto.isMandatory,
-            challengeId: dto.challengeId ?? current.challengeId,
-            livesPolicy: mergedLivesPolicy,
-            iconKey: dto.iconKey ?? current.iconKey,
-            difficulty: dto.difficulty ?? current.difficulty,
-            resourceUrl: dto.resourceUrl,
-            resourceType: dto.resourceType,
-          }),
+          toBackendNodeBody(
+            {
+              ...dto,
+              challengeId: dto.challengeId ?? current.challengeId,
+              livesPolicy: mergedLivesPolicy,
+              iconKey: dto.iconKey ?? current.iconKey,
+              difficulty: dto.difficulty ?? current.difficulty,
+              positionX: dto.positionX ?? current.positionX,
+              positionY: dto.positionY ?? current.positionY,
+              biome: dto.biome ?? current.biome,
+            },
+            sortOrderOf(current, index),
+          ),
         );
       }),
-      // PATCH /nodes/{id} returns the updated node itself, not the whole roadmap.
+      // PUT /nodes/{id} returns the updated node itself, not the whole roadmap.
       map((response: ApiResponse<BackendNodeResponse>) => backendNodeToActivity(response.data)),
       switchMap((saved: Activity) => {
         const contentId = dto.contentId;
@@ -570,7 +612,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       switchMap((roadmap: Roadmap) => {
         // Only the node's own unit takes part: `sortOrder` is per unit, so resolving the node in a
         // global list would target the order of a node of another unit and make the move jump.
-        const section = roadmap.sections.find((s: Section) => s.id === sectionId);
+        const section = withSubsections(roadmap.sections).find((s: Section) => s.id === sectionId);
         const siblings = section?.activities ?? [];
         const index = siblings.findIndex((activity: Activity) => activity.id === activityId);
         const neighborIndex = direction === 'up' ? index - 1 : index + 1;
@@ -619,10 +661,10 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   ): Observable<void> {
     return this.getRoadmap(courseCohortId).pipe(
       switchMap((roadmap: Roadmap) => {
-        const section = roadmap.sections.find((s: Section) => s.id === sectionId);
+        const section = withSubsections(roadmap.sections).find((s: Section) => s.id === sectionId);
         const activities = section
           ? section.activities
-          : roadmap.sections.flatMap((s: Section) => s.activities);
+          : withSubsections(roadmap.sections).flatMap((s: Section) => s.activities);
         const draggedIndex = activities.findIndex((a: Activity) => a.id === activityId);
         const targetIndex = activities.findIndex((a: Activity) => a.id === targetActivityId);
         const dragged = activities[draggedIndex];
@@ -654,6 +696,72 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   }
 
   /**
+   * Exchanges the place of two siblings: two PATCH /nodes/{id} with the `sort_order` of the other
+   * one. The rest of the unit keeps its order, which is what dropping a node on a sibling means.
+   */
+  override swapActivityOrder(
+    courseCohortId: string,
+    sectionId: string,
+    firstActivityId: string,
+    secondActivityId: string,
+  ): Observable<void> {
+    return this.getRoadmap(courseCohortId).pipe(
+      switchMap((roadmap: Roadmap) => {
+        const section = withSubsections(roadmap.sections).find((s: Section) => s.id === sectionId);
+        const activities = section?.activities ?? [];
+        const firstIndex = activities.findIndex((a: Activity) => a.id === firstActivityId);
+        const secondIndex = activities.findIndex((a: Activity) => a.id === secondActivityId);
+        const first = activities[firstIndex];
+        const second = activities[secondIndex];
+        if (!first || !second || firstIndex === secondIndex) {
+          return throwError(
+            () => new RoadmapApiError('swapActivityOrder', 404, 'node.not-found', firstActivityId),
+          );
+        }
+        const firstOrder = sortOrderOf(first, firstIndex);
+        const secondOrder = sortOrderOf(second, secondIndex);
+        if (firstOrder === secondOrder) return of(undefined);
+        return this.http
+          .patch<ApiResponse<BackendNodeResponse>>(
+            `${ROADMAP_API_PREFIX}/nodes/${firstActivityId}`,
+            toBackendNodePatchBody({ sortOrder: secondOrder }),
+          )
+          .pipe(
+            switchMap(() =>
+              this.http.patch<ApiResponse<BackendNodeResponse>>(
+                `${ROADMAP_API_PREFIX}/nodes/${secondActivityId}`,
+                toBackendNodePatchBody({ sortOrder: firstOrder }),
+              ),
+            ),
+            map((): void => undefined),
+          );
+      }),
+      this.fail('swapActivityOrder'),
+    );
+  }
+
+  /**
+   * Moves a node to another unit — mirrors PATCH /nodes/{id}/section with `section_id` (added by
+   * the backend). The node is appended at the end of the destination unit.
+   */
+  override moveActivityToSection(
+    courseCohortId: string,
+    activityId: string,
+    sectionId: string,
+  ): Observable<void> {
+    void courseCohortId;
+    return this.http
+      .patch<ApiResponse<BackendNodeResponse>>(
+        `${ROADMAP_API_PREFIX}/nodes/${activityId}/section`,
+        { sectionId },
+      )
+      .pipe(
+        map((): void => undefined),
+        this.fail('moveActivityToSection'),
+      );
+  }
+
+  /**
    * Marks a node available or not (T-41.3) — mirrors PATCH /nodes/{nodeId}/availability.
    */
   override updateAvailability(
@@ -671,6 +779,43 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       .pipe(
         map((response: ApiResponse<BackendNodeResponse>) => backendNodeToActivity(response.data)),
         this.fail('updateAvailability'),
+      );
+  }
+
+  /**
+   * Turns the platform AI on or off for one node — mirrors PATCH /nodes/{nodeId}/ai. The body key
+   * becomes `uses_ai` on the wire through the case converter.
+   */
+  override updateAiUsage(
+    courseCohortId: string,
+    nodeId: string,
+    usesAi: boolean,
+  ): Observable<Activity> {
+    void courseCohortId;
+    const body: BackendAiUsageRequest = { usesAi };
+    return this.http
+      .patch<ApiResponse<BackendNodeResponse>>(`${ROADMAP_API_PREFIX}/nodes/${nodeId}/ai`, body)
+      .pipe(
+        map((response: ApiResponse<BackendNodeResponse>) => backendNodeToActivity(response.data)),
+        this.fail('updateAiUsage'),
+      );
+  }
+
+  override updateItemEffects(
+    courseCohortId: string,
+    nodeId: string,
+    effects: readonly ItemEffect[],
+  ): Observable<Activity> {
+    void courseCohortId;
+    // The case converter turns this key into `allowed_item_effects` on the wire.
+    return this.http
+      .patch<ApiResponse<BackendNodeResponse>>(
+        `${ROADMAP_API_PREFIX}/nodes/${nodeId}/allowed-item-effects`,
+        { allowedItemEffects: [...effects] },
+      )
+      .pipe(
+        map((response: ApiResponse<BackendNodeResponse>) => backendNodeToActivity(response.data)),
+        this.fail('updateItemEffects'),
       );
   }
 
@@ -740,7 +885,9 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   ): Observable<Connection> {
     return this.getRoadmap(courseCohortId).pipe(
       switchMap((roadmap: Roadmap) => {
-        const activities = roadmap.sections.flatMap((section: Section) => section.activities);
+        const activities = withSubsections(roadmap.sections).flatMap(
+          (section: Section) => section.activities,
+        );
         const destination = activities.find(
           (activity: Activity) => activity.id === nodeDestinationId,
         );
@@ -794,7 +941,9 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     const nodeDestinationId = connectionId.slice(separator + 2);
     return this.getRoadmap(courseCohortId).pipe(
       switchMap((roadmap: Roadmap) => {
-        const activities = roadmap.sections.flatMap((section: Section) => section.activities);
+        const activities = withSubsections(roadmap.sections).flatMap(
+          (section: Section) => section.activities,
+        );
         const destination = activities.find(
           (activity: Activity) => activity.id === nodeDestinationId,
         );
@@ -827,6 +976,135 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       }),
       this.fail('removeConnection'),
     );
+  }
+
+  /**
+   * Typed relation (HU-65): POST /roadmaps/{roadmapId}/relations, with the roadmap of the course
+   * read last. Only the four informative types go through here; `requires` is a rule, so the
+   * backend would answer 400 `relation.requires-uses-rules` and the front refuses first.
+   */
+  override addRelation(
+    courseCohortId: string,
+    relation: NewTypedRelation,
+  ): Observable<RoadmapRelation> {
+    if (relation.relationType === 'REQUIRES') {
+      return throwError(
+        () =>
+          new RoadmapApiError(
+            'addRelation',
+            400,
+            'relation.requires-uses-rules',
+            'requires comes from the node or unit rules',
+          ),
+      );
+    }
+    const wireRelationType = CATALOG_TO_WIRE_RELATION[relation.relationType];
+    if (!wireRelationType) {
+      return throwError(
+        () =>
+          new RoadmapApiError('addRelation', 400, 'relation.type-unknown', relation.relationType),
+      );
+    }
+    const roadmapId = this.roadmapIdOf(courseCohortId);
+    if (!roadmapId) {
+      return throwError(
+        () => new RoadmapApiError('addRelation', 404, 'roadmap.not-found-by-id', courseCohortId),
+      );
+    }
+    // The case converter turns these keys into source_id / target_id / relation_type on the wire.
+    const body: BackendTypedRelationRequest = {
+      sourceId: relation.sourceId,
+      targetId: relation.targetId,
+      relationType: wireRelationType,
+      ...(relation.label ? { label: relation.label } : {}),
+    };
+    return this.http
+      .post<ApiResponse<BackendTypedRelationResponse>>(
+        `${ROADMAP_API_PREFIX}/roadmaps/${roadmapId}/relations`,
+        body,
+      )
+      .pipe(
+        map((response: ApiResponse<BackendTypedRelationResponse>) => {
+          const created = backendRelationToRoadmapRelation(response.data);
+          if (!created) {
+            throw new RoadmapApiError(
+              'addRelation',
+              400,
+              'relation.type-unknown',
+              response.data.relationType,
+            );
+          }
+          return created;
+        }),
+        this.fail('addRelation'),
+      );
+  }
+
+  /**
+   * Edits a typed relation — mirror of PATCH /roadmaps/{roadmapId}/relations/{relationId}. Only
+   * the fields present in the patch travel; `requires` is refused, as it belongs to the rules.
+   */
+  override updateRelation(
+    courseCohortId: string,
+    relationId: string,
+    patch: RelationPatch,
+  ): Observable<RoadmapRelation> {
+    if (patch.relationType === 'REQUIRES') {
+      return throwError(
+        () =>
+          new RoadmapApiError(
+            'updateRelation',
+            400,
+            'relation.requires-uses-rules',
+            'requires comes from the node or unit rules',
+          ),
+      );
+    }
+    const roadmapId = this.roadmapIdOf(courseCohortId);
+    if (!roadmapId) {
+      return throwError(
+        () => new RoadmapApiError('updateRelation', 404, 'roadmap.not-found-by-id', courseCohortId),
+      );
+    }
+    const body: BackendTypedRelationPatch = {};
+    if (patch.relationType) body.relationType = CATALOG_TO_WIRE_RELATION[patch.relationType];
+    if (patch.label !== undefined) body.label = patch.label ?? '';
+    if (patch.visible !== undefined) body.visible = patch.visible;
+    return this.http
+      .patch<ApiResponse<BackendTypedRelationResponse>>(
+        `${ROADMAP_API_PREFIX}/roadmaps/${roadmapId}/relations/${encodeURIComponent(relationId)}`,
+        body,
+      )
+      .pipe(
+        map((response: ApiResponse<BackendTypedRelationResponse>) => {
+          const updated = backendRelationToRoadmapRelation(response.data);
+          if (!updated) {
+            throw new RoadmapApiError(
+              'updateRelation',
+              400,
+              'relation.type-unknown',
+              response.data.relationType,
+            );
+          }
+          return updated;
+        }),
+        this.fail('updateRelation'),
+      );
+  }
+
+  /** DELETE /roadmaps/{roadmapId}/relations/{relationId}: logical removal, 204 with no body. */
+  override removeRelation(courseCohortId: string, relationId: string): Observable<void> {
+    const roadmapId = this.roadmapIdOf(courseCohortId);
+    if (!roadmapId) {
+      return throwError(
+        () => new RoadmapApiError('removeRelation', 404, 'roadmap.not-found-by-id', courseCohortId),
+      );
+    }
+    return this.http
+      .delete<void>(
+        `${ROADMAP_API_PREFIX}/roadmaps/${roadmapId}/relations/${encodeURIComponent(relationId)}`,
+      )
+      .pipe(this.fail('removeRelation'));
   }
 
   /** Unit rules (PATCH /sections/{sectionId}/rules): the units to complete before this one. */

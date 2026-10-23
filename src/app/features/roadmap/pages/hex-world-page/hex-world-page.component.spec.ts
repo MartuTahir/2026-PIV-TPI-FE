@@ -217,14 +217,13 @@ describe('PlayComponent', () => {
     expect(init).toHaveBeenCalled();
   });
 
-  it('shows a skeleton, announced as a status, while the world loads', async () => {
+  it('shows a spinner, announced as a status, while the world loads', async () => {
     const { fixture } = await mountStudentWorld(() => new Promise<void>(() => undefined));
     const el = fixture.nativeElement as HTMLElement;
 
-    const status = el.querySelector('.hex-overlay [role="status"][aria-busy="true"]');
-    expect(status?.querySelector('generic-skeleton')).not.toBeNull();
-    expect(status?.textContent?.trim()).toBe('Cargando…');
-    expect(el.querySelector('generic-spinner')).toBeNull();
+    const status = el.querySelector('.hex-overlay [aria-busy="true"]');
+    expect(status?.querySelector('generic-spinner')).not.toBeNull();
+    expect(status?.querySelector('[role="status"]')?.getAttribute('aria-label')).toBe('Cargando…');
   });
 
   it('never shows the loader error to the user and offers to retry', async () => {

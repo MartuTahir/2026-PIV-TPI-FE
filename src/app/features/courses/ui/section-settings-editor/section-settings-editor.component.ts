@@ -24,6 +24,7 @@ import {
   GenericSwitch,
   GenericTabItem,
   GenericTabs,
+  GenericTextarea,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -37,6 +38,21 @@ import {
   ExternalContentFormValue,
   SectionResourcesEditorComponent,
 } from '../section-resources-editor/section-resources-editor.component';
+
+/** Longest `description` the backend accepts (`@Size(max = 1000)`); rich HTML goes in `settings.content.html`. */
+export const SECTION_DESCRIPTION_MAX_LENGTH = 1000;
+
+/**
+ * Plain-text summary for the 1000-char `description`. Sections saved before the split carry
+ * their whole rich HTML there, so the tags are dropped and the text cut to the limit.
+ */
+function toPlainSummary(value: string): string {
+  if (!/<[a-z!/]/i.test(value)) return value;
+  // Block tags become spaces first, or textContent glues «<h2>A</h2><p>B</p>» into «AB».
+  const spaced = value.replace(/<\/?(p|div|h[1-6]|li|br|tr|td|th|blockquote|pre)\b[^>]*>/gi, ' ');
+  const text = new DOMParser().parseFromString(spaced, 'text/html').body.textContent ?? '';
+  return text.replace(/\s+/g, ' ').trim().slice(0, SECTION_DESCRIPTION_MAX_LENGTH);
+}
 
 /** Complete editable value coordinated and persisted by the container page. */
 export interface SectionEditorValue {
@@ -81,6 +97,7 @@ export interface TinyMceEditorConfig {
     GenericSelect,
     GenericSwitch,
     GenericTabs,
+    GenericTextarea,
     SectionResourcesEditorComponent,
     FormsModule,
     EditorComponent,
@@ -134,17 +151,28 @@ export interface TinyMceEditorConfig {
                 [disabled]="saving()"
                 (valueChange)="title.set($event)"
               />
-              <label class="rich-text-label" for="section-description-editor">
-                {{ 'courses.sectionForm.description' | t }}
+              <generic-textarea
+                [label]="'courses.sectionEditor.summary' | t"
+                [hint]="'courses.sectionEditor.summaryHelp' | t"
+                [rows]="3"
+                [showCount]="true"
+                [maxLength]="descriptionMaxLength"
+                [disabled]="saving()"
+                [value]="description()"
+                [error]="descriptionError()"
+                (valueChange)="setDescription($event)"
+              />
+              <label class="rich-text-label" for="section-content-editor">
+                {{ 'courses.sectionEditor.content' | t }}
               </label>
               <editor
-                id="section-description-editor"
+                id="section-content-editor"
                 licenseKey="gpl"
                 [disabled]="saving()"
                 [init]="editorConfig"
-                [ngModel]="description()"
+                [ngModel]="contentHtml()"
                 [ngModelOptions]="{ standalone: true }"
-                (ngModelChange)="setDescription($event)"
+                (ngModelChange)="contentHtml.set($event)"
               />
               <p class="field-help">{{ 'courses.sectionEditor.descriptionHelp' | t }}</p>
               <generic-switch
@@ -318,9 +346,15 @@ export class SectionSettingsEditorComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly title = linkedSignal(() => this.section().title);
-  readonly description = linkedSignal(() => this.section().description ?? '');
+  readonly description = linkedSignal(() => toPlainSummary(this.section().description ?? ''));
+  /** Rich HTML body; falls back to the legacy HTML description so nothing is lost on first save. */
+  readonly contentHtml = linkedSignal(
+    () => this.section().settings.content.html || this.section().description || '',
+  );
   readonly isVisible = linkedSignal(() => this.section().isVisible);
   readonly titleError = signal('');
+  readonly descriptionError = signal('');
+  readonly descriptionMaxLength = SECTION_DESCRIPTION_MAX_LENGTH;
   readonly displayStyle = linkedSignal<SectionDisplayStyle>(
     () => this.section().settings.presentation.displayStyle,
   );
@@ -457,9 +491,19 @@ export class SectionSettingsEditorComponent {
       return;
     }
     this.titleError.set('');
+    const description = this.description().trim();
+    if (description.length > SECTION_DESCRIPTION_MAX_LENGTH) {
+      this.descriptionError.set(
+        this.i18n.t('courses.sectionForm.errors.descriptionLength', {
+          max: SECTION_DESCRIPTION_MAX_LENGTH,
+        }),
+      );
+      return;
+    }
+    this.descriptionError.set('');
     this.saved.emit({
       title,
-      description: this.description().trim(),
+      description,
       isVisible: this.isVisible(),
       settings: this.currentSettings(),
     });
@@ -468,7 +512,7 @@ export class SectionSettingsEditorComponent {
   private currentSettings(): SectionSettingsRequest {
     return {
       schemaVersion: 1,
-      content: { format: 'HTML', html: this.description() },
+      content: { format: 'HTML', html: this.contentHtml() },
       presentation: {
         displayStyle: this.displayStyle(),
         accentColor: this.accentColor(),

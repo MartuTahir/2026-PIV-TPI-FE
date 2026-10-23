@@ -7,6 +7,7 @@ import type {
   Roadmap,
   Section,
 } from '../data-access/roadmap/roadmap.models';
+import { isEditableActivity } from '../data-access/roadmap/roadmap.models';
 import { combinedRuleOf, ruleLeaves } from './rule-tree';
 
 /**
@@ -16,8 +17,9 @@ import { combinedRuleOf, ruleLeaves } from './rule-tree';
  */
 export function nodesBefore(sections: Section[], nodeId: string): Activity[] {
   for (const section of sections) {
-    const index = section.activities.findIndex(activity => activity.id === nodeId);
-    if (index >= 0) return section.activities.slice(0, index);
+    const editable = section.activities.filter(isEditableActivity);
+    const index = editable.findIndex(activity => activity.id === nodeId);
+    if (index >= 0) return editable.slice(0, index);
   }
   return [];
 }
@@ -54,8 +56,9 @@ export function nodeRuleCandidates(
 ): RuleCandidate[] {
   const beforeList = nodesBefore(sections, nodeId);
   const before = new Set(beforeList.map(node => node.id));
-  const saved = new Set(prerequisitesOf(connections, nodeId));
-  const blocked = nodesThatWouldCloseCycle(connections, nodeId);
+  const editableConnections = connectionsWithoutBoundary(sections, connections);
+  const saved = new Set(prerequisitesOf(editableConnections, nodeId));
+  const blocked = nodesThatWouldCloseCycle(editableConnections, nodeId);
   const editedUnitId = unitOfNode(sections, nodeId)?.id;
   // `nodesBefore` is exactly what sits above the node, so its length is the node's own position.
   const editedIndex = beforeList.length;
@@ -63,10 +66,11 @@ export function nodeRuleCandidates(
     // Only the node's own unit has an order to compare: a prerequisite saved in another unit keeps
     // its own position there, so this one never judges it.
     const sameUnit = section.id === editedUnitId;
-    return section.activities
+    const editable = section.activities.filter(isEditableActivity);
+    return editable
       .filter(node => before.has(node.id) || saved.has(node.id))
       .map(node => {
-        const index = section.activities.findIndex(activity => activity.id === node.id);
+        const index = editable.findIndex(activity => activity.id === node.id);
         return {
           id: node.id,
           name: node.name,
@@ -76,6 +80,30 @@ export function nodeRuleCandidates(
         };
       });
   });
+}
+
+/**
+ * Connections without the ones touching a boundary node. The system wires START and END to the
+ * unit, so they are never a prerequisite the teacher can pick or the student has to satisfy.
+ */
+export function connectionsWithoutBoundary(
+  sections: readonly Section[],
+  connections: readonly Connection[],
+): Connection[] {
+  const boundary = new Set(
+    sections.flatMap(section =>
+      section.activities.filter(activity => !isEditableActivity(activity)).map(node => node.id),
+    ),
+  );
+  return connections.filter(
+    connection =>
+      !boundary.has(connection.nodeOriginId) && !boundary.has(connection.nodeDestinationId),
+  );
+}
+
+/** Uses the roadmap connections without the boundary wiring, so a system edge never blocks a node. */
+function nodeConnectionsOf(roadmap: Pick<Roadmap, 'sections' | 'connections'>): Connection[] {
+  return connectionsWithoutBoundary(roadmap.sections, roadmap.connections);
 }
 
 /**
@@ -179,9 +207,10 @@ export function firstUnitWarnings(
 ): FirstUnitWarning[] {
   const firstUnit = sections[0];
   if (!firstUnit || prerequisiteIds.length === 0) return [];
-  const firstUnitIds = new Set(firstUnit.activities.map(a => a.id));
+  const editable = firstUnit.activities.filter(isEditableActivity);
+  const firstUnitIds = new Set(editable.map(a => a.id));
   if (!firstUnitIds.has(nodeId)) return [];
-  if (firstUnit.activities[0]?.id === nodeId) return ['first-node'];
+  if (editable[0]?.id === nodeId) return ['first-node'];
   return prerequisiteIds.some(id => !firstUnitIds.has(id))
     ? ['first-unit-depends-on-other-unit']
     : [];
@@ -211,7 +240,7 @@ function nodeGateReason(
   if (roadmap.archived) return 'course_archived';
   if (activity.available === false) return 'node_unavailable';
   if (isChallenge && progress.currentLives <= 0) return 'no_lives';
-  if (prerequisitesOf(roadmap.connections, activity.id).some(id => !completed.has(id))) {
+  if (prerequisitesOf(nodeConnectionsOf(roadmap), activity.id).some(id => !completed.has(id))) {
     return 'prerequisite_pending';
   }
   const evaluated = isChallenge || activity.type === 'boss';
@@ -260,7 +289,7 @@ function missingXpOf(section: Section, progress: Progress): number {
 /** A unit is complete once every mandatory node is passed. */
 function unitComplete(unit: Section, completed: ReadonlySet<string>): boolean {
   return unit.activities
-    .filter(activity => activity.isMandatory)
+    .filter(activity => isEditableActivity(activity) && activity.isMandatory)
     .every(activity => completed.has(activity.id));
 }
 
