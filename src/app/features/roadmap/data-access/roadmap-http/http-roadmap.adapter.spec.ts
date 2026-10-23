@@ -179,7 +179,14 @@ class HttpGenericServiceStub {
     this.lastOptions = options;
     // PUT /sections/{id} and PUT /nodes/{id} return the updated entity itself.
     const sent = body as Partial<BackendSectionRequest>;
-    return of(wrap({ ...ROADMAP.sections[0], biome: sent.biome ?? null }) as T);
+    return of(
+      wrap({
+        ...ROADMAP.sections[0],
+        biome: sent.biome ?? null,
+        availableFrom: sent.availableFrom ?? null,
+        availableUntil: sent.availableUntil ?? null,
+      }) as T,
+    );
   }
 
   patch<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
@@ -322,6 +329,55 @@ describe('HttpRoadmapAdapter', () => {
 
     expect(httpService.lastEndpoint).toBe('/roadmap/sections/s-1');
     expect(httpService.lastBody).toEqual({ name: 'Unit', sortOrder: 2, biome: 'SPACE' });
+  });
+
+  it('keeps the availability window when moving a section, so the move does not reset it', () => {
+    const twoSections: BackendRoadmapResponse = {
+      ...ROADMAP,
+      sections: [
+        { ...ROADMAP.sections[0], availableFrom: '2026-01-10T10:00:00Z' },
+        { id: 's-2', name: 'Next', sortOrder: 2, nodes: [] },
+      ],
+    };
+    httpService.get = <T>(): Observable<T> => of(wrap(twoSections) as T);
+    adapter.moveSection('c-1', 's-1', 'down').subscribe();
+
+    expect(httpService.lastBody).toEqual({
+      name: 'Unit',
+      sortOrder: 2,
+      biome: null,
+      availableFrom: '2026-01-10T10:00:00Z',
+    });
+  });
+
+  it('keeps the availability window of a section when an edit does not change it (PUT is a full replacement)', () => {
+    const withWindow: BackendRoadmapResponse = {
+      ...ROADMAP,
+      sections: [
+        {
+          ...ROADMAP.sections[0],
+          availableFrom: '2026-01-10T10:00:00Z',
+          availableUntil: '2026-02-01T00:00:00Z',
+        },
+      ],
+    };
+    httpService.get = <T>(): Observable<T> => of(wrap(withWindow) as T);
+    let saved: Section | undefined;
+    adapter
+      .updateSection('c-1', 's-1', { name: 'Renamed', xpThreshold: 0 })
+      .subscribe(section => (saved = section));
+
+    expect(httpService.lastBody).toEqual({
+      name: 'Renamed',
+      sortOrder: 1,
+      biome: null,
+      availableFrom: '2026-01-10T10:00:00Z',
+      availableUntil: '2026-02-01T00:00:00Z',
+    });
+    expect(saved).toMatchObject({
+      availableFrom: '2026-01-10T10:00:00Z',
+      availableUntil: '2026-02-01T00:00:00Z',
+    });
   });
 
   it('builds the roadmap from the template through POST /init-mvp', () => {

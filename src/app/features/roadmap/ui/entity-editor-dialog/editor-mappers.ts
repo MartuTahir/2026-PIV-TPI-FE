@@ -68,7 +68,6 @@ export function newNodeFromEditor(r: EditorResult): NewActivity {
     name: r.title.trim(),
     type: nodeType,
     isMandatory: hasMandatoryChoice(nodeType) ? (r.isMandatory ?? true) : true,
-    allowedRetries: 1,
     description: r.description,
     difficulty: isChallengeType(nodeType) ? r.difficulty : undefined,
     resourceUrl: nodeType === 'theory' ? r.url : undefined,

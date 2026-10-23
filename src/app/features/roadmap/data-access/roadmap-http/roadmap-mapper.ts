@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Front <-> backend translation for the roadmap. The ONLY place where front
  * names (`theory`, `isMandatory`, `order`) become backend names (`CONTENT`,
  * `mandatory`, `sortOrder`). Screens, the store and the 3D world keep the
@@ -64,7 +64,7 @@ const FRONT_TO_BACKEND_TYPE: Record<NodeType, BackendNodeType> = {
   'theoretical-challenge': 'THEORETICAL_CHALLENGE',
   'practical-challenge': 'PRACTICAL_CHALLENGE',
   boss: 'EXAM',
-  // Tech-debt D5: group decision per plan §6 table — `milestone` maps to UNIT.
+  // Tech-debt D5: group decision per plan Â§6 table â€” `milestone` maps to UNIT.
   milestone: 'UNIT',
 };
 
@@ -159,7 +159,7 @@ export interface AvailabilityWindow {
  * Backend availability window -> front one. Null and absent both mean "no bound", so neither
  * reaches the screen: the editor must not show an empty field as a configured date.
  */
-function availabilityOf(dto: {
+export function availabilityOf(dto: {
   availableFrom?: string | null;
   availableUntil?: string | null;
 }): AvailabilityWindow {
@@ -407,8 +407,8 @@ export function toBackendRule(rule: RuleNode): BackendRuleNode {
 
 /**
  * Backend rule tree -> front rule tree, only for the shapes this editor knows (groups of nodes or
- * units, with an optional `min_xp` on a group). Anything else — a leaf asking for XP, a negative or
- * fractional `min_xp` — gives `undefined` so the caller falls back to the flat fields instead of
+ * units, with an optional `min_xp` on a group). Anything else â€” a leaf asking for XP, a negative or
+ * fractional `min_xp` â€” gives `undefined` so the caller falls back to the flat fields instead of
  * showing half a rule.
  */
 export function fromBackendRule(dto: BackendRuleNode | null | undefined): RuleGroup | undefined {

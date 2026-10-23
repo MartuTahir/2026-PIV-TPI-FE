@@ -1,4 +1,4 @@
-import {
+﻿import {
   Component,
   ChangeDetectionStrategy,
   computed,
@@ -165,7 +165,7 @@ const NODE_NAME_MIN = 2;
         (stepClick)="onStepClick($event.index)"
       />
 
-      <!-- Paso 1: qué crear (nodo o unidad) -->
+      <!-- Paso 1: quÃ© crear (nodo o unidad) -->
       @if (activeStepId() === 'kind') {
         <div class="pane">
           <h3>{{ 'nodeWizard.kindQuestion' | t }}</h3>
@@ -326,7 +326,7 @@ const NODE_NAME_MIN = 2;
         </div>
       }
 
-      <!-- Paso 3: detalle según el tipo -->
+      <!-- Paso 3: detalle segÃºn el tipo -->
       @if (activeStepId() === 'detail') {
         <div class="pane">
           <h3>{{ 'nodeWizard.detailIntro' | t }}</h3>
@@ -453,7 +453,7 @@ const NODE_NAME_MIN = 2;
         </div>
       }
 
-      <!-- Paso 4: revisión y guardado -->
+      <!-- Paso 4: revisiÃ³n y guardado -->
       @if (activeStepId() === 'review') {
         <div class="pane">
           <h3>{{ 'nodeWizard.reviewTitle' | t }}</h3>
@@ -816,7 +816,7 @@ export class NodeCreationWizardComponent implements OnInit {
   );
 
   readonly sectionName = computed(
-    () => this.sections().find(s => s.id === this.sectionId())?.name ?? '—',
+    () => this.sections().find(s => s.id === this.sectionId())?.name ?? 'â€”',
   );
 
   /** Positions the assistant offers: start, after each existing node, or the end of the unit. */
@@ -1077,7 +1077,6 @@ export class NodeCreationWizardComponent implements OnInit {
       name,
       type,
       isMandatory: this.isMandatory(),
-      allowedRetries: 1,
       description,
       difficulty: theory ? undefined : this.difficulty(),
       contentId: theory ? this.contentId() : undefined,
