@@ -56,10 +56,12 @@
   }
 }
 
-/* Desktop: a fixed screen that never scrolls, at any size. The shop always shows its six offers,
-   shrunk to fit (the catalog measures its area), and each section gets a third of the height of a
-   narrow side column, shrinking its own content to fit it. Positioned so the visually hidden texts
-   (absolute) stay inside it instead of stretching the window into a scrollbar. */
+/* Desktop: a fixed screen that never scrolls, at any size. The shop shows the offers that fit its
+   area at full size (the catalog measures it), and each section gets a third of the height of a
+   narrow side column, scrolling inside when its text does not fit. Positioned so the visually
+   hidden texts (absolute) stay inside it instead of stretching the window into a scrollbar. On a
+   tall screen (a big monitor or a zoomed-out browser) the dashboard stops at 41rem, the heading
+   plus two 17rem rows of offers, so the cards keep their size and the space left stays below. */
 :host-context(.market-fixed-viewport) {
   position: relative;
   flex: 1;
@@ -78,6 +80,7 @@
   grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
   grid-template-rows: repeat(3, minmax(0, 1fr));
   min-height: 0;
+  max-height: 41rem;
 }
 
 :host-context(.market-fixed-viewport) .shop-widget {

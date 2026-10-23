@@ -14,6 +14,7 @@ import { TPipe } from '../../../../core/i18n';
  */
 @Component({
   selector: 'app-cancel-order',
+  host: { '[class.inline]': 'inline()' },
   standalone: true,
   imports: [GenericButton, GenericConfirmModal, TPipe],
   template: `
@@ -36,7 +37,7 @@ import { TPipe } from '../../../../core/i18n';
 
     @if (notice(); as message) {
       <div class="cancel-notice" role="status" aria-live="polite">
-        <p>{{ message }}</p>
+        <p [attr.title]="inline() ? message : null">{{ message }}</p>
       </div>
     }
 
@@ -65,6 +66,9 @@ export class CancelOrderComponent {
 
   /** Error or informative notice to announce politely. */
   readonly notice = input<string | null>(null);
+
+  /** Trigger and notice side by side on one line, for a heading row that must not grow. */
+  readonly inline = input(false);
 
   /** Emitted when the student confirms cancellation in the modal. */
   readonly cancelConfirmed = output<string | number>();
