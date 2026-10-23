@@ -279,10 +279,14 @@ export class FunctionModelsService {
       `${coursePath(courseId)}/model-assignments/${fn.toLowerCase()}`,
       {
         principalModelDeploymentId: principal,
-        backups: backups.map((modelDeploymentId, index) => ({
-          modelDeploymentId,
-          priority: index + 1,
-        })),
+        ...(backups.length > 0
+          ? {
+              backups: backups.map((modelDeploymentId, index) => ({
+                modelDeploymentId,
+                priority: index + 1,
+              })),
+            }
+          : {}),
       },
     );
   }

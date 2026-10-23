@@ -119,7 +119,10 @@ export class LlmFunctionsPanelComponent {
       if (fn.key === 'PRACTICAL_GRADER') {
         return readable(this.practicalGrader, isGraderUnassigned);
       }
-      return fn.key !== 'AUTHORING' || readable(this.authoring);
+      if (fn.key === 'AUTHORING') {
+        return this.isCourse() || readable(this.authoring);
+      }
+      return true;
     }),
   );
   /** The chat moderator shares a row with the practical grader, or goes before Embeddings. */
@@ -143,7 +146,7 @@ export class LlmFunctionsPanelComponent {
     () => this.scope().kind !== 'mine',
   );
   readonly generator = this.models.singleResource('GENERATOR', this.isGlobal);
-  readonly authoring = this.models.singleResource('AUTHORING', () => this.scope().kind !== 'mine');
+  readonly authoring = this.models.singleResource('AUTHORING', this.isGlobal);
   readonly embedding = this.models.singleResource('EMBEDDING', this.isGlobal);
   private readonly singles = (): readonly HttpResourceRef<SingleAssignment | undefined>[] => [
     this.moderator,

@@ -170,6 +170,14 @@ describe('FunctionModelsService', () => {
     });
     put.flush({});
 
+    service.saveForCourse('c 1', 'AUTHORING', 'd2', []).subscribe();
+    const putAuthoring = http.expectOne('/api/llm/courses/c%201/model-assignments/authoring');
+    expect(putAuthoring.request.method).toBe('PUT');
+    expect(putAuthoring.request.body).toEqual({
+      principal_model_deployment_id: 'd2',
+    });
+    putAuthoring.flush({});
+
     service.resetForCourse('c 1', 'MODERATOR').subscribe();
     expect(
       http.expectOne('/api/llm/courses/c%201/model-assignments/moderator').request.method,

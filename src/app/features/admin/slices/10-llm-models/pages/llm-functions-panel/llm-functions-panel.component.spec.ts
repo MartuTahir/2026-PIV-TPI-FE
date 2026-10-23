@@ -245,6 +245,26 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.savedDrafts().AUTHORING).toEqual({ principal: null, backups: [] });
   });
 
+  it('aCourseShowsAuthoringEvenIfTheGlobalAuthoringReadFailsWith403', () => {
+    const host = render(COURSE, [GROQ_CARD], {
+      assignments: [
+        {
+          function: 'AUTHORING',
+          source: 'GLOBAL',
+          principalModelDeploymentId: 'd1',
+          backups: [],
+          activationState: 'ACTIVE',
+        },
+      ],
+    });
+    resources['authoring'].error.set(problem(403));
+    resources['authoring'].value.set(undefined);
+    fixture.detectChanges();
+
+    expect(panel.functions().map(fn => fn.key)).toContain('AUTHORING');
+    expect(host.textContent).toContain('Generador prácticos');
+  });
+
   it('aFunctionWithoutModelShowsItEmpty_withoutBreakingTheScreen', () => {
     const host = render();
     resources['generator'].error.set(problem(409));
