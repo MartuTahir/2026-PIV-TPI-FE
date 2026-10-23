@@ -3,7 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { BackendAiEconomicBalance, toAiEconomicBalance, toUsdAmount } from './ai-balance.models';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { BackendAiEconomicBalance, toAiEconomicBalance, toDecimalUsd } from './ai-balance.models';
 import { AI_BALANCE_ENDPOINT, AiBalanceService } from './ai-balance.service';
 
 const BALANCE: BackendAiEconomicBalance = {
@@ -20,37 +21,40 @@ const BALANCE: BackendAiEconomicBalance = {
   queriedAt: '2026-10-23T12:00:00Z',
 };
 
-describe('toUsdAmount', () => {
-  const CASES: readonly (readonly [string, string | null | undefined, number | null])[] = [
-    ['a decimal string', '12.500000', 12.5],
-    ['zero', '0', 0],
+describe('toDecimalUsd', () => {
+  const CASES: readonly (readonly [string, string | null | undefined, string | null])[] = [
+    ['a decimal string', '12.5000', '12.5000'],
+    ['zero', '0', '0'],
+    ['a negative remaining amount', '-0.2500', '-0.2500'],
+    ['an amount with spaces around it', ' 3.0000 ', '3.0000'],
     ['an empty string', '', null],
     ['blank spaces', '   ', null],
     ['a null value', null, null],
     ['an undefined value', undefined, null],
     ['text that is not a number', 'abc', null],
     ['infinity', 'Infinity', null],
+    ['an exponent notation', '1e3', null],
   ];
 
   for (const [name, input, expected] of CASES) {
-    it(`toUsdAmount_${name.replaceAll(' ', '_')}_returns_${String(expected)}`, () => {
+    it(`toDecimalUsd_${name.replaceAll(' ', '_')}_returns_${String(expected)}`, () => {
       // GIVEN / WHEN / THEN
-      expect(toUsdAmount(input)).toBe(expected);
+      expect(toDecimalUsd(input)).toBe(expected);
     });
   }
 });
 
 describe('toAiEconomicBalance', () => {
-  it('toAiEconomicBalance_wireBalance_convertsEveryAmountToNumber', () => {
+  it('toAiEconomicBalance_wireBalance_keepsEveryAmountExactAsAString', () => {
     // GIVEN / WHEN
     const balance = toAiEconomicBalance(BALANCE);
 
     // THEN
-    expect(balance.allocatedUsd).toBe(5);
-    expect(balance.historicalDebitUsd).toBe(0.5);
-    expect(balance.settledUsd).toBe(1.25);
-    expect(balance.reservedUsd).toBe(0.25);
-    expect(balance.availableUsd).toBe(3);
+    expect(balance.allocatedUsd).toBe('5.000000');
+    expect(balance.historicalDebitUsd).toBe('0.500000');
+    expect(balance.settledUsd).toBe('1.250000');
+    expect(balance.reservedUsd).toBe('0.250000');
+    expect(balance.availableUsd).toBe('3.000000');
     expect(balance.enforcement).toBe('ENFORCE');
     expect(balance.queriedAt).toBe('2026-10-23T12:00:00Z');
   });
@@ -102,12 +106,13 @@ describe('AiBalanceService', () => {
       req =>
         req.url === `/api${AI_BALANCE_ENDPOINT}` && req.params.get('course_cohort_id') === 'c-1',
     );
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush(BALANCE);
     await new Promise(resolve => setTimeout(resolve));
     TestBed.tick();
 
     // THEN
-    expect(balance.value()?.availableUsd).toBe(3);
+    expect(balance.value()?.availableUsd).toBe('3.000000');
     expect(balance.value()?.courseCohortId).toBe('c-1');
   });
 
@@ -128,4 +133,29 @@ describe('AiBalanceService', () => {
       .expectOne(req => req.params.get('course_cohort_id') === 'c-2')
       .flush({ ...BALANCE, courseCohortId: 'c-2' });
   });
+
+  const FAILURES: readonly (readonly [string, number])[] = [
+    ['the student is not enrolled', 403],
+    ['the service is unavailable', 503],
+  ];
+
+  for (const [name, status] of FAILURES) {
+    it(`ownBalanceResource_${name.replaceAll(' ', '_')}_keepsTheErrorAndNoValueWithoutToast`, async () => {
+      // GIVEN
+      const courseId = signal<string | undefined>('c-1');
+      const balance = TestBed.runInInjectionContext(() => service.ownBalanceResource(courseId));
+
+      // WHEN
+      TestBed.tick();
+      const request = http.expectOne(req => req.params.get('course_cohort_id') === 'c-1');
+      request.flush({ title: 'problem' }, { status, statusText: 'problem' });
+      await new Promise(resolve => setTimeout(resolve));
+      TestBed.tick();
+
+      // THEN
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      expect(balance.error()).toBeTruthy();
+      expect(balance.hasValue()).toBe(false);
+    });
+  }
 });

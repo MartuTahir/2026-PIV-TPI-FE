@@ -1,8 +1,10 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
 import { HttpGenericService } from '../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { ApiResponse } from '../../../core/models/api-response.model';
+import { roadmapProgressEndpoint } from '../../accounting/data-access/roadmap-http/roadmap-progress-api.service';
 import type {
   BackendStudentLevel,
   BackendStudentProgress,
@@ -20,6 +22,11 @@ const ROADMAP_API_PREFIX = '/roadmap';
 export interface StudentCourseRef {
   courseId: string;
   studentId: string;
+  /**
+   * Group the student picked. Roadmap answers `400 group.selection-required` to a student with
+   * more than one group who sends none, so a dashboard of such a student must pass it.
+   */
+  groupId?: string;
 }
 
 /** The authenticated student in one course; the level endpoint answers `me` without an id. */
@@ -27,15 +34,6 @@ export interface OwnCourseRef {
   courseId: string;
   studentId?: undefined;
 }
-
-/**
- * Progress path of one student in one course (XP, lives, streak and the status of every node).
- *
- * @param ref course and student.
- * @returns the path, relative to `environment.apiUrl`.
- */
-export const studentProgressEndpoint = (ref: StudentCourseRef): string =>
-  `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(ref.courseId)}/students/${encodeURIComponent(ref.studentId)}/progress`;
 
 /**
  * Level path of a student in one course. Without `studentId` it is the authenticated student
@@ -48,12 +46,32 @@ export const studentLevelEndpoint = (ref: StudentCourseRef | OwnCourseRef): stri
   `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(ref.courseId)}/students/${encodeURIComponent(ref.studentId ?? 'me')}/level`;
 
 /**
+ * Request of a read that every dashboard block explains itself: the failure shows in the block, so
+ * the global error toast stays quiet (the same criterion as `ai-balance.service.ts`). That also
+ * covers the expected 400 `group.selection-required`, 403 `student.not-enrolled` and 503.
+ *
+ * @param url path of the read.
+ * @param groupId group the student picked, when there is one (only the progress read takes it).
+ * @returns the request for `HttpGenericService.resource`.
+ */
+function quietRead(url: string, groupId?: string): HttpResourceRequest {
+  return {
+    url,
+    ...(groupId ? { params: { group_id: groupId } } : {}),
+    context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+  };
+}
+
+/**
  * Reads the progress and the level of a student in a course for the dashboards. Roadmap (Tema
  * 10) owns both, and the level already comes resolved against PAR-09: the front never computes it.
  *
+ * Roadmap wraps both answers in `ApiResponse<T>` (unlike the llm-service, which sends a bare
+ * body). The progress path is the one `roadmapProgressEndpoint` already exports, so a change of
+ * that contract is fixed in one place; the DTOs and mappers are the Roadmap feature's.
+ *
  * Queries are `httpResource`s that skip the request while `ref` returns `undefined`. They must be
- * created in an injection context. They reuse the Roadmap DTOs and mappers, so a change in the
- * contract is fixed in one place.
+ * created in an injection context.
  */
 @Injectable({ providedIn: 'root' })
 export class StudentProgressService {
@@ -64,7 +82,9 @@ export class StudentProgressService {
     return this.http.resource<Progress>(
       () => {
         const value = ref();
-        return value ? studentProgressEndpoint(value) : undefined;
+        return value
+          ? quietRead(roadmapProgressEndpoint(value.courseId, value.studentId), value.groupId)
+          : undefined;
       },
       {
         parse: raw => backendProgressToProgress((raw as ApiResponse<BackendStudentProgress>).data),
@@ -79,7 +99,7 @@ export class StudentProgressService {
     return this.http.resource<StudentLevel>(
       () => {
         const value = ref();
-        return value ? studentLevelEndpoint(value) : undefined;
+        return value ? quietRead(studentLevelEndpoint(value)) : undefined;
       },
       {
         parse: raw => backendLevelToStudentLevel((raw as ApiResponse<BackendStudentLevel>).data),

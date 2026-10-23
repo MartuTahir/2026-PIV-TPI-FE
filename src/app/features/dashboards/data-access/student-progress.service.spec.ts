@@ -3,12 +3,12 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import {
   OwnCourseRef,
   StudentCourseRef,
   StudentProgressService,
   studentLevelEndpoint,
-  studentProgressEndpoint,
 } from './student-progress.service';
 
 const flushEnvelope = (http: HttpTestingController, url: string, data: unknown): void => {
@@ -21,13 +21,6 @@ const settle = async (): Promise<void> => {
 };
 
 describe('student progress endpoints', () => {
-  it('studentProgressEndpoint_idsWithReservedCharacters_encodesThem', () => {
-    // GIVEN / WHEN / THEN
-    expect(studentProgressEndpoint({ courseId: 'c/1', studentId: 's 1' })).toBe(
-      '/roadmap/courses/c%2F1/students/s%201/progress',
-    );
-  });
-
   it('studentLevelEndpoint_ownStudent_usesMe', () => {
     // GIVEN / WHEN / THEN
     expect(studentLevelEndpoint({ courseId: 'c-1' })).toBe(
@@ -167,5 +160,89 @@ describe('StudentProgressService', () => {
     expect(level.value()?.maxLevel).toBe(true);
     expect(level.value()?.nextLevelXp).toBeNull();
     expect(level.value()?.xpToNextLevel).toBeNull();
+  });
+
+  const EMPTY_PROGRESS = {
+    data: { studentId: 's-1', courseId: 'c-1', xpTotal: 0, currentLives: 3, nodes: [] },
+  };
+
+  it('progressResource_studentWithSeveralGroups_sendsTheGroupAndStaysQuiet', async () => {
+    // GIVEN
+    const ref = signal<StudentCourseRef | undefined>({
+      courseId: 'c-1',
+      studentId: 's-1',
+      groupId: 'g-2',
+    });
+    TestBed.runInInjectionContext(() => service.progressResource(ref));
+
+    // WHEN
+    TestBed.tick();
+    const request = http.expectOne(
+      req =>
+        req.url === '/api/roadmap/courses/c-1/students/s-1/progress' &&
+        req.params.get('group_id') === 'g-2',
+    );
+
+    // THEN
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush(EMPTY_PROGRESS);
+    await settle();
+  });
+
+  it('progressResource_noGroup_sendsNoGroupParameter', async () => {
+    // GIVEN
+    const ref = signal<StudentCourseRef | undefined>({ courseId: 'c-1', studentId: 's-1' });
+    TestBed.runInInjectionContext(() => service.progressResource(ref));
+
+    // WHEN
+    TestBed.tick();
+    const request = http.expectOne('/api/roadmap/courses/c-1/students/s-1/progress');
+
+    // THEN
+    expect(request.request.params.has('group_id')).toBe(false);
+    request.flush(EMPTY_PROGRESS);
+    await settle();
+  });
+
+  const FAILURES: readonly (readonly [string, number, string])[] = [
+    ['the student must pick a group', 400, 'group.selection-required'],
+    ['the student is not enrolled', 403, 'student.not-enrolled'],
+    ['the service is unavailable', 503, 'service.unavailable'],
+  ];
+
+  for (const [name, status, code] of FAILURES) {
+    it(`progressResource_${name.replaceAll(' ', '_')}_keepsTheErrorAndNoValueWithoutToast`, async () => {
+      // GIVEN
+      const ref = signal<StudentCourseRef | undefined>({ courseId: 'c-1', studentId: 's-1' });
+      const progress = TestBed.runInInjectionContext(() => service.progressResource(ref));
+
+      // WHEN
+      TestBed.tick();
+      const request = http.expectOne('/api/roadmap/courses/c-1/students/s-1/progress');
+      request.flush({ code }, { status, statusText: code });
+      await settle();
+
+      // THEN
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      expect(progress.error()).toBeTruthy();
+      expect(progress.hasValue()).toBe(false);
+    });
+  }
+
+  it('levelResource_notEnrolled_keepsTheErrorWithoutToast', async () => {
+    // GIVEN
+    const ref = signal<OwnCourseRef | undefined>({ courseId: 'c-1' });
+    const level = TestBed.runInInjectionContext(() => service.levelResource(ref));
+
+    // WHEN
+    TestBed.tick();
+    const request = http.expectOne('/api/roadmap/courses/c-1/students/me/level');
+    request.flush({ code: 'student.not-enrolled' }, { status: 403, statusText: 'Forbidden' });
+    await settle();
+
+    // THEN
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(level.error()).toBeTruthy();
+    expect(level.hasValue()).toBe(false);
   });
 });
