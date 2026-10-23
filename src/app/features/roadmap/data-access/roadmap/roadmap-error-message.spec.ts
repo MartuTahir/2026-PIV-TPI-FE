@@ -58,6 +58,16 @@ describe('roadmapErrorMessage', () => {
     expect(roadmapErrorMessage(err, FALLBACK, i18n)).toBe(FALLBACK);
   });
 
+  it('also catches an upper-case UUID in the middle of a longer detail', () => {
+    const err = new RoadmapApiError('addActivity', 409, 'unknown', 'x', {
+      detail:
+        'El nodo 123E4567-E89B-12D3-A456-426614174000 ya tiene progreso y no se puede borrar.',
+      backendCode: 'ROADMAP_NODE_HAS_PROGRESS',
+    });
+
+    expect(roadmapErrorMessage(err, FALLBACK, i18n)).toBe(FALLBACK);
+  });
+
   it('falls back to the translated message, never to the technical text of the adapter', () => {
     const err = new RoadmapApiError('addActivity', 0, 'unknown', 'Http failure response');
 

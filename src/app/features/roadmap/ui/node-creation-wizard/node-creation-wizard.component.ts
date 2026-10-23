@@ -927,7 +927,7 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly challengeTitle = computed(
     () =>
       this.challengeOptions().find(option => option.value === this.challengeId())?.label ??
-      this.i18n.t('challengePool.untitled'),
+      this.i18n.t('challengePool.currentMissing'),
   );
 
   readonly difficultyOptions = computed(() => {

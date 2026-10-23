@@ -439,7 +439,7 @@ export class EntityEditorDialogComponent {
     if (match?.title) return match.title;
     return (
       this.challengeOptions().find(o => o.value === id)?.label ??
-      this.i18n.t('challengePool.untitled')
+      this.i18n.t('challengePool.currentMissing')
     );
   });
 
