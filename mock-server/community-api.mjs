@@ -978,7 +978,6 @@ export function registerCommunityMock(app, { requireSession } = {}) {
     });
   });
 
-
   // Opt-in auxiliary course endpoints for local dev preview without Java backend
   if (process.env.COMMUNITY_COURSE_MOCK === '1') {
     app.get('/api/course/course-cohorts/me', (req, res) => {
@@ -1023,5 +1022,4 @@ export function registerCommunityMock(app, { requireSession } = {}) {
       });
     });
   }
-
 }
