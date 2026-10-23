@@ -27,6 +27,41 @@ export interface WalkLayout {
   slots: readonly number[];
   spotGap: number;
   spotCounts: readonly number[];
+  /**
+   * How far each spot of each question stands from its character, in px, when the spots are
+   * not one spot gap apart (a hole takes the room of a whole bridge). Without it every spot
+   * is one spot gap after the previous one.
+   */
+  spotOffsets?: readonly (readonly number[])[];
+}
+
+/** How wide a hole's stretch of bridge is, in spot gaps: a spot is 1, a hole is this many. */
+export const HOLE_SPAN = 2.5;
+
+/**
+ * How wide a spot is, in spot gaps.
+ * @param spot the spot
+ * @returns {@link HOLE_SPAN} for a hole, 1 for any other spot
+ */
+export const spanOfSpot = (spot: Spot): number => (spot.kind === 'hole' ? HOLE_SPAN : 1);
+
+/**
+ * Where each spot of a question stands from its character: the first one a spot gap away,
+ * then each one as far from the previous as the half of both spans, so a wide spot
+ * (a hole) leaves floor around it and a row of ordinary spots keeps one spot gap apart.
+ * @param spans how wide each spot is, in spot gaps (1 for an ordinary spot)
+ * @param spotGap the distance between two ordinary spots
+ * @returns the distance of each spot from its character, in px
+ */
+export function spotOffsetsOf(spans: readonly number[], spotGap: number): number[] {
+  const offsets: number[] = [];
+  spans.forEach((span, index) => {
+    const previous = offsets[index - 1];
+    offsets.push(
+      previous === undefined ? spotGap : previous + (spotGap * (spans[index - 1] + span)) / 2,
+    );
+  });
+  return offsets;
 }
 
 /**
@@ -35,17 +70,21 @@ export interface WalkLayout {
  * @param spacing the distance between two characters
  * @param spotGap the distance between two spots
  * @param spotCounts the number of spots of each question, from 0
+ * @param spotOffsets where the spots of each question stand from its character, when they are
+ *     not one spot gap apart: the room of a question is then up to its last spot
  * @returns the x position of each character, then of the door
  */
 export function walkwaySlots(
   spacing: number,
   spotGap: number,
   spotCounts: readonly number[],
+  spotOffsets?: readonly (readonly number[])[],
 ): number[] {
   const xs = [START_X + spacing];
-  for (const spots of spotCounts) {
-    xs.push(xs[xs.length - 1] + spacing + spots * spotGap);
-  }
+  spotCounts.forEach((spots, index) => {
+    const room = spotOffsets ? (spotOffsets[index]?.at(-1) ?? 0) : spots * spotGap;
+    xs.push(xs[xs.length - 1] + spacing + room);
+  });
   return xs;
 }
 
@@ -68,7 +107,8 @@ export function npcXAt(layout: WalkLayout, index: number): number {
  * @returns the x position in world pixels
  */
 export function spotXAt(layout: WalkLayout, index: number, spot: number): number {
-  return npcXAt(layout, index) + (spot + 1) * layout.spotGap;
+  const offset = layout.spotOffsets?.[index]?.[spot] ?? (spot + 1) * layout.spotGap;
+  return npcXAt(layout, index) + offset;
 }
 
 /**

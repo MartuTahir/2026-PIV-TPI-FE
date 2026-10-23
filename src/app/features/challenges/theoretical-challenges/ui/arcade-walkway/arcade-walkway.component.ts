@@ -118,12 +118,15 @@ import { ArcadeSentMarkComponent } from './arcade-sent-mark.component';
 import { ArcadeSealView, ArcadeSealsComponent } from './arcade-seals.component';
 import {
   gapOfSpot,
+  HOLE_SPAN,
   maxWalkX,
   nearbyCharacter,
   nearbySpotAt,
   nextWalkTarget,
   npcXAt,
   pendingQuestions,
+  spanOfSpot,
+  spotOffsetsOf,
   spotXAt,
   START_X,
   TALK_RANGE,
@@ -278,7 +281,7 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
  * on the floor as crates, to carry each one to the pedestal of its right
  * element. A short answer, a numeric one and an open answer put a typewriter, a
  * calculator and a lectern on the walkway: using one opens it in front of the scene,
- * with the question on top. A text with blanks (`CLOZE`, up to four) lays the spots of each
+ * with the question on top. A text with blanks (`CLOZE`) lays the spots of each
  * blank in a row, one after the other, and each spot answers its own blank: the question
  * closes when every blank has its answer.
  * The question shows on a sign while the player is near.
@@ -648,12 +651,20 @@ export class ArcadeWalkwayComponent {
   /** The fixed positions of the walkway: the characters, the door and the spots. */
   private readonly layout = computed<WalkLayout>(() => {
     const spotCounts = this.stations().map(station => station?.spots.length ?? 0);
+    // A hole takes the room of a whole bridge, so the planks of the next gap lie past its end.
+    const spotOffsets = this.stations().map(station =>
+      spotOffsetsOf((station?.spots ?? []).map(spanOfSpot), this.spotGap()),
+    );
     return {
-      slots: walkwaySlots(this.spacing(), this.spotGap(), spotCounts),
+      slots: walkwaySlots(this.spacing(), this.spotGap(), spotCounts, spotOffsets),
       spotGap: this.spotGap(),
       spotCounts,
+      spotOffsets,
     };
   });
+
+  /** How wide the stretch of bridge of a hole is, in px. */
+  readonly bridgeWidth = computed(() => this.spotGap() * HOLE_SPAN);
 
   /** Where the door is: one spacing after the last character (and its spots). */
   readonly doorX = computed(() => this.npcX(this.questions().length));
@@ -820,7 +831,9 @@ export class ArcadeWalkwayComponent {
       (station, i) =>
         station !== null &&
         x >= this.npcX(i) - TALK_RANGE &&
-        x <= this.spotX(i, station.spots.length - 1) + this.spotGap() / 2,
+        x <=
+          this.spotX(i, station.spots.length - 1) +
+            (this.spotGap() * spanOfSpot(station.spots[station.spots.length - 1])) / 2,
     );
   });
 
