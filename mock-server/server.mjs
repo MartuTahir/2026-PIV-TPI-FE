@@ -756,7 +756,7 @@ app.patch('/api/users/whitelist/requests/:id', (req, res) => {
 await loadDb();
 // --- AI usage (llm-service of Tema 07), for the Backoffice screens ------
 
-registerCommunityMock(app);
+registerCommunityMock(app, { requireSession });
 registerAiConsumptionMock(app, { requireSession });
 registerLlmKeysMock(app, { requireSession });
 registerLlmCalibrationMock(app, { requireSession });

@@ -1,6 +1,4 @@
-import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
@@ -20,8 +18,8 @@ import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortCommunity, CohortMe, Forum } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
-import { CommunityFeedStore } from '../../data-access/community-feed.store';
 import { CommunityFeedComponent } from '../../ui/community-feed/community-feed.component';
+import { CommunityForumSelectorComponent } from '../../ui/community-forum-selector/community-forum-selector.component';
 import { CommunityPageComponent } from './community-page.component';
 
 describe('CommunityPageComponent', () => {
@@ -126,44 +124,15 @@ describe('CommunityPageComponent', () => {
       updateForum: vi.fn(),
     };
 
-    const mockFeedStore = {
-      query: signal({ tab: 'unanswered', q: '', tag: '', page: 0, size: 12 }),
-      cards: signal([]),
-      total: signal(0),
-      feed: {
-        isLoading: signal(false),
-        error: signal(null),
-        reload: vi.fn(),
-      },
-      viewMode: signal('cards'),
-      searchText: signal(''),
-      setTab: vi.fn(),
-      setPage: vi.fn(),
-      setPageSize: vi.fn(),
-      setTag: vi.fn(),
-      clearTag: vi.fn(),
-      clearFilters: vi.fn(),
-      setViewMode: vi.fn(),
-      reload: vi.fn(),
-    };
-
-    TestBed.configureTestingModule({
+    await TestBed.configureTestingModule({
       imports: [CommunityPageComponent],
       providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
         CommunityStore,
         { provide: CommunityService, useValue: communityService },
         provideRouter([]),
         provideFakeI18n(),
       ],
-    });
-    TestBed.overrideComponent(CommunityPageComponent, {
-      set: {
-        providers: [{ provide: CommunityFeedStore, useValue: mockFeedStore }],
-      },
-    });
-    await TestBed.compileComponents();
+    }).compileComponents();
 
     store = TestBed.inject(CommunityStore);
     router = TestBed.inject(Router);
@@ -192,6 +161,18 @@ describe('CommunityPageComponent', () => {
     expect(helpHint).toBeTruthy();
   });
 
+  it('hands the cohort color to the feed, for the outline of its cards', () => {
+    const feed = (): CommunityFeedComponent =>
+      fixture.debugElement.query(By.directive(CommunityFeedComponent))
+        .componentInstance as CommunityFeedComponent;
+    expect(feed().accentColor()).toBeNull();
+
+    store.setCommunity({ ...mockCommunity, cohortColor: '#3A86FF' });
+    fixture.detectChanges();
+
+    expect(feed().accentColor()).toBe('#3A86FF');
+  });
+
   it('shows read-only callout when community is archived', () => {
     store.setCommunity({ ...mockCommunity, status: 'READ_ONLY' });
     fixture.detectChanges();
@@ -211,7 +192,8 @@ describe('CommunityPageComponent', () => {
       expect(store.selectedForumId()).toBe('f-2');
       expect(navigateSpy).toHaveBeenCalledWith(
         [],
-        expect.objectContaining({ queryParams: { foro: 'f-2' }, replaceUrl: true }),
+        // Another forum starts at its first page.
+        expect.objectContaining({ queryParams: { foro: 'f-2', page: null }, replaceUrl: true }),
       );
     });
 
@@ -247,26 +229,40 @@ describe('CommunityPageComponent', () => {
     });
   });
 
-  describe('forum list and feed', () => {
-    it('passes every forum, archived ones included, to the feed', () => {
-      const feed = fixture.debugElement.query(By.directive(CommunityFeedComponent));
-      const forums = (feed.componentInstance as CommunityFeedComponent).forums();
+  describe('forum list and panel', () => {
+    it('passes every forum, archived ones included, to the selector', () => {
+      const selector = fixture.debugElement.query(By.directive(CommunityForumSelectorComponent));
+      const forums = (selector.componentInstance as CommunityForumSelectorComponent).forums();
 
       expect(forums.length).toBe(3);
       expect(forums.some(f => f.isArchived)).toBe(true);
     });
 
-    it('marks an archived forum with an explanatory notice', () => {
+    it('links the tabpanel to the selected tab through the selector ids', () => {
+      const root = fixture.nativeElement as HTMLElement;
+      const tabpanel = root.querySelector('[role="tabpanel"]');
+      const selector = component.forumSelector();
+
+      expect(tabpanel?.getAttribute('id')).toBe(selector?.panelId('f-1'));
+      expect(tabpanel?.getAttribute('aria-labelledby')).toBe(selector?.tabId('f-1'));
+      expect(root.querySelector('#selected-forum-title')?.textContent).toBe('General');
+    });
+
+    it('marks an archived forum with a badge and an explanatory notice', () => {
       store.setSelectedForumId('f-archived');
       fixture.detectChanges();
 
       const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('generic-badge')?.textContent).toContain(
+        'community.forums.archivedBadge',
+      );
       expect(root.textContent).toContain('community.forums.archivedNotice');
     });
 
     it('shows no archived notice for an active forum', () => {
       const root = fixture.nativeElement as HTMLElement;
 
+      expect(root.querySelector('generic-badge')).toBeNull();
       expect(root.textContent).not.toContain('community.forums.archivedNotice');
     });
   });
@@ -548,6 +544,30 @@ describe('CommunityPageComponent', () => {
 
       expect(communityService.loadCohortData).toHaveBeenCalledWith(mockCohortId);
       expect(store.error()).toBeNull();
+    });
+
+    it('navigates to the resolution editor when onPublishResolution is invoked', () => {
+      const router = TestBed.inject(Router);
+      const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      component.onPublishResolution();
+
+      expect(navSpy).toHaveBeenCalledTimes(1);
+      expect(navSpy.mock.calls[0]?.[0]).toEqual(['new']);
+      expect(navSpy.mock.calls[0]?.[1]?.queryParams).toEqual({
+        tipo: 'CHALLENGE_RESOLUTION',
+        foro: 'f-1',
+      });
+    });
+
+    it('does not navigate in onPublishResolution when community is read-only', () => {
+      store.setMe({ ...mockMe, isReadOnly: true });
+      const router = TestBed.inject(Router);
+      const navSpy = vi.spyOn(router, 'navigate');
+
+      component.onPublishResolution();
+
+      expect(navSpy).not.toHaveBeenCalled();
     });
   });
 });

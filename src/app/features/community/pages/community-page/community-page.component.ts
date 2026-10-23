@@ -6,6 +6,7 @@ import {
   inject,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -30,23 +31,24 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { CommunityFeedStore } from '../../data-access/community-feed.store';
 import { ForumFieldErrors, ForumFormValue } from '../../data-access/community-forum-form.models';
 import { Forum, UpdateForumRequest } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { toForumMutationError } from '../../data-access/forum-errors';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
+import { CommunityFeedComponent } from '../../ui/community-feed/community-feed.component';
 import { CommunityForumActionsComponent } from '../../ui/community-forum-actions/community-forum-actions.component';
 import { CommunityForumFormComponent } from '../../ui/community-forum-form/community-forum-form.component';
-import { CommunityFeedStore } from '../../data-access/community-feed.store';
-import { CommunityFeedComponent } from '../../ui/community-feed/community-feed.component';
+import { CommunityForumSelectorComponent } from '../../ui/community-forum-selector/community-forum-selector.component';
 
 /** Query param that carries the selected forum, so a forum has a shareable URL. */
 const FORUM_QUERY_PARAM = 'foro';
 
 /**
  * Main container page for a cohort community, displaying navigation, community heading,
- * feed area, and forum creation/edit modals.
+ * forum selector and management actions, and the base content layout.
  */
 @Component({
   selector: 'app-community-page',
@@ -64,12 +66,14 @@ const FORUM_QUERY_PARAM = 'foro';
     GenericIcon,
     HelpHintComponent,
     OverlayFocusDirective,
+    CommunityFeedComponent,
     CommunityForumActionsComponent,
     CommunityForumFormComponent,
-    CommunityFeedComponent,
+    CommunityForumSelectorComponent,
     RouterLink,
     TPipe,
   ],
+  // The feed state lives and dies with this page (HU-C2.3-T3).
   providers: [CommunityFeedStore],
   templateUrl: './community-page.component.html',
   styleUrl: './community-page.component.css',
@@ -86,6 +90,8 @@ export class CommunityPageComponent {
 
   readonly helpTopic = COMMUNITY_HELP_TOPICS.community;
 
+  readonly forumSelector = viewChild(CommunityForumSelectorComponent);
+
   readonly cohortId = computed(
     () =>
       this.store.currentCohortId() ??
@@ -100,16 +106,9 @@ export class CommunityPageComponent {
   readonly selectedForum = this.store.selectedForum;
   readonly isReadOnly = this.store.isReadOnly;
   readonly canCreatePosts = this.store.canCreatePosts;
+  readonly cohortColor = this.store.cohortColor;
   readonly isLoading = this.store.isLoading;
   readonly error = this.store.error;
-  readonly cohortColor = this.store.cohortColor;
-
-  readonly courseDisplayName = computed(() => this.community()?.name ?? '');
-
-  /** Asking needs the permission, a writable community and a forum that is not archived. */
-  readonly canAskInForum = computed(
-    () => this.store.canCreatePosts() && !this.selectedForum()?.isArchived,
-  );
   readonly canManageForums = this.store.canManageForums;
 
   /** Create/edit drawer state. `editingForum` is null while creating. */
@@ -122,6 +121,16 @@ export class CommunityPageComponent {
   /** Forum waiting for the archive confirmation. */
   readonly isArchiveConfirmOpen = signal(false);
   readonly forumToArchive = signal<Forum | null>(null);
+
+  /** Tab and tabpanel ids shared with the selector, so `aria-controls` resolves. */
+  readonly selectedPanelId = computed(() => {
+    const forum = this.selectedForum();
+    return forum ? (this.forumSelector()?.panelId(forum.id) ?? null) : null;
+  });
+  readonly selectedTabId = computed(() => {
+    const forum = this.selectedForum();
+    return forum ? (this.forumSelector()?.tabId(forum.id) ?? null) : null;
+  });
 
   /** The URL is the source of truth for the selected forum (also on back/forward). */
   private readonly forumParam = toSignal(
@@ -145,9 +154,10 @@ export class CommunityPageComponent {
     });
   });
 
-  onAskQuestion(): void {
-    // Intentionally empty until the question editor route is implemented.
-  }
+  /** Asking needs the permission, a writable community and a forum that is not archived. */
+  readonly canAskInForum = computed(
+    () => this.store.canCreatePosts() && !this.selectedForum()?.isArchived,
+  );
 
   onForumSelected(forumId: string): void {
     this.store.setSelectedForumId(forumId);
@@ -228,6 +238,27 @@ export class CommunityPageComponent {
     if (forum?.isArchived) this.changeArchivedState(forum, false);
   }
 
+  /** The empty-state button of the feed opens the question editor, like the action of the header. */
+  onAskQuestion(): void {
+    if (!this.canAskInForum()) return;
+    void this.router.navigate(['new'], {
+      relativeTo: this.route,
+      queryParams: { [FORUM_QUERY_PARAM]: this.selectedForum()?.id },
+    });
+  }
+
+  /** The empty-state button of the resolutions tab opens the editor preconfigured for resolutions. */
+  onPublishResolution(): void {
+    if (!this.canAskInForum()) return;
+    void this.router.navigate(['new'], {
+      relativeTo: this.route,
+      queryParams: {
+        tipo: 'CHALLENGE_RESOLUTION',
+        [FORUM_QUERY_PARAM]: this.selectedForum()?.id,
+      },
+    });
+  }
+
   retry(): void {
     const cohortId = this.cohortId();
     if (!cohortId) return;
@@ -293,7 +324,8 @@ export class CommunityPageComponent {
   private navigateToForum(forumId: string | null): void {
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { [FORUM_QUERY_PARAM]: forumId },
+      // Another forum starts at its first page (HU-C2.3-T3).
+      queryParams: { [FORUM_QUERY_PARAM]: forumId, page: null },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });

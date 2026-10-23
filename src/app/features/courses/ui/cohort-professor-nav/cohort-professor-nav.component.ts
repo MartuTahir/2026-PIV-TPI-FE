@@ -231,9 +231,11 @@ export class CohortProfessorNavComponent {
   readonly isSticky = input<boolean>(false);
   readonly canWrite = input<boolean>(true);
   readonly isStudent = input<boolean>(false);
+  readonly aiEnabled = input<boolean>(false);
 
   private readonly allNavTabs: NavTab[] = [
     { id: 'general', label: 'courses.nav.general', path: 'general', icon: 'folder', exact: true },
+    { id: 'community', label: 'courses.nav.community', path: 'community', icon: 'users' },
     {
       id: 'participants',
       label: 'courses.nav.participants',
@@ -249,7 +251,6 @@ export class CohortProfessorNavComponent {
     },
     { id: 'attendance', label: 'courses.nav.attendance', path: 'attendance', icon: 'check' },
     { id: 'grades', label: 'courses.nav.grades', path: 'grades', icon: 'star' },
-    { id: 'community', label: 'courses.nav.community', path: 'community', icon: 'chat' },
     // HU111: the professor's question bank of this course.
     { id: 'question-bank', label: 'courses.nav.questionBank', path: 'question-bank', icon: 'quiz' },
     {
@@ -258,6 +259,12 @@ export class CohortProfessorNavComponent {
       path: 'settings',
       icon: 'sliders',
       isGearIcon: true,
+    },
+    {
+      id: 'ai-consumption',
+      label: 'courses.nav.aiConsumption',
+      path: 'ai-consumption',
+      icon: 'star',
     },
     {
       id: 'parameters',
@@ -270,12 +277,7 @@ export class CohortProfessorNavComponent {
   /** Tabs a student sees: course content, their attempts and their attendance. */
   private readonly studentNavTabs: NavTab[] = [
     this.allNavTabs[0],
-    {
-      id: 'community',
-      label: 'courses.nav.community',
-      path: 'community',
-      icon: 'chat',
-    },
+    this.allNavTabs[1],
     {
       id: 'my-attempts',
       label: 'courses.nav.myAttempts',
@@ -294,6 +296,6 @@ export class CohortProfessorNavComponent {
     if (this.isStudent()) {
       return this.studentNavTabs;
     }
-    return this.allNavTabs;
+    return this.allNavTabs.filter(tab => tab.id !== 'ai-consumption' || this.aiEnabled());
   });
 }

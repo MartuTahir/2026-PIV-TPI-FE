@@ -9,23 +9,22 @@ import {
   output,
   signal,
   viewChild,
+  inject,
 } from '@angular/core';
 
 import {
   GenericButtonStyle,
+  GenericCallout,
   GenericEmptyState,
   GenericPagination,
   GenericSearchField,
-  GenericSelect,
-  GenericSelectOption,
   GenericSkeleton,
   GenericTabs,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
-import { Forum } from '../../data-access/community.models';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { FEED_PAGE_SIZES, FeedTab } from '../../data-access/feed.models';
 import { FeedCard, FeedQuery } from '../../data-access/feed-view';
 import { CommunityPostCardComponent } from '../community-post-card/community-post-card.component';
@@ -37,20 +36,21 @@ const TABS_ID_PREFIX = 'community-feed';
 const SKELETON_CARDS = [0, 1, 2];
 
 /**
- * The feed of a forum: toolbar (forum selector, management actions, search),
- * tabs (Populares, Recientes, Sin respuesta, Destacadas, Resoluciones),
- * post list and pagination matching mock-comunidad-curso.html.
+ * The feed of a forum: tabs (Populares, Recientes, Sin respuesta, Destacadas, Resoluciones),
+ * search, the cards/list toggle, the posts and the pagination. Presentational: the filters arrive
+ * as a {@link FeedQuery} and every change goes out as an output, so the URL stays the only state.
+ * Cards is the default view (list-views skill: content to browse).
  */
 @Component({
   selector: 'app-community-feed',
-  standalone: true,
   imports: [
     CommunityPostCardComponent,
     GenericButtonStyle,
+    GenericCallout,
+    GenericCallout,
     GenericEmptyState,
     GenericPagination,
     GenericSearchField,
-    GenericSelect,
     GenericSkeleton,
     GenericTabs,
     GenericViewToggle,
@@ -73,13 +73,10 @@ export class CommunityFeedComponent {
   readonly canAskQuestion = input(false);
   /** Color of the cohort for the card outlines, or null for the neutral border. */
   readonly accentColor = input<string | null>(null);
-
-  /** Forums available for selection. */
-  readonly forums = input<Forum[]>([]);
-  readonly selectedForumId = input<string | null>(null);
-  readonly selectedForum = input<Forum | null>(null);
-  readonly canManageForums = input(false);
-  readonly isReadOnly = input(false);
+  /** Number of resolutions for this challenge/filter that are locked for this viewer (D18). */
+  readonly lockedCount = input(0);
+  /** Estimated release ISO timestamp for locked resolutions of a single challenge. */
+  readonly unlocksAt = input<string | null>(null);
 
   /** What the search field shows; the container searches after a pause. */
   readonly searchText = model('');
@@ -93,19 +90,34 @@ export class CommunityFeedComponent {
   readonly pageSizeChange = output<number>();
   readonly retry = output<void>();
   readonly askQuestion = output<void>();
-  readonly forumSelected = output<string>();
-  readonly createForumRequested = output<void>();
-  readonly editForumRequested = output<void>();
-  readonly archiveForumRequested = output<void>();
-  readonly restoreForumRequested = output<void>();
+  readonly publishResolution = output<void>();
 
   protected readonly tabsIdPrefix = TABS_ID_PREFIX;
   protected readonly pageSizes = [...FEED_PAGE_SIZES];
   protected readonly skeletons = SKELETON_CARDS;
 
-  protected readonly forumOptions = computed<GenericSelectOption[]>(() =>
-    this.forums().map(f => ({ value: f.id, label: f.title })),
+  private readonly i18n = inject(I18nPort);
+
+  protected readonly isResolutionsTab = computed(() => this.query().tab === 'resolutions');
+
+  protected readonly hasLockedResolutions = computed(
+    () => this.isResolutionsTab() && this.lockedCount() > 0,
   );
+
+  protected readonly formattedUnlocksAt = computed(() => {
+    const raw = this.unlocksAt();
+    if (!raw) return null;
+    try {
+      const date = new Date(raw);
+      if (isNaN(date.getTime())) return null;
+      return new Intl.DateTimeFormat(this.i18n.locale(), {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      }).format(date);
+    } catch {
+      return null;
+    }
+  });
 
   protected readonly isFiltered = computed(() => !!this.query().q || !!this.query().tag);
 

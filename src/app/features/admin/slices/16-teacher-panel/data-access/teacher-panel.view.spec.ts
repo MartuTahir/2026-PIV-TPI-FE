@@ -158,21 +158,21 @@ describe('toStudentRows', () => {
     expect(row.hasAccount).toBe(true);
   });
 
-  it('toStudentRows_accountMissingFromTheDirectory_keepsTheIdWhereTheEmailGoes', () => {
+  it('toStudentRows_accountMissingFromTheDirectory_saysSoWithoutShowingTheId', () => {
     // GIVEN
     const directory = identities();
 
     // WHEN
     const [row] = toStudentRows([student({ studentId: 'ghost-9' })], directory);
 
-    // THEN: the teacher can still tell who it is
+    // THEN: the id tells a teacher nothing, so no text of the row carries it
     expect(row.name).toBe(UNKNOWN_STUDENT_NAME);
-    expect(row.email).toBe('ghost-9');
+    expect(row.email).toBe('');
     expect(row.legajo).toBe(NO_LEGAJO_LABEL);
     expect(row.hasAccount).toBe(false);
   });
 
-  it('toStudentRows_accountWithPrivateEmail_keepsTheNameAndTheIdWhereTheEmailGoes', () => {
+  it('toStudentRows_accountWithPrivateEmail_keepsTheNameAndLeavesTheEmailEmpty', () => {
     // GIVEN: users-service names the account but does not show its email nor its legajo
     const directory = identities([['stu-1', identity({ email: null, legajo: null })]]);
 
@@ -181,7 +181,7 @@ describe('toStudentRows', () => {
 
     // THEN
     expect(row.name).toBe('Ana Pérez');
-    expect(row.email).toBe('stu-1');
+    expect(row.email).toBe('');
     expect(row.legajo).toBe(NO_LEGAJO_LABEL);
     expect(row.hasAccount).toBe(true);
   });
@@ -803,16 +803,28 @@ describe('toTableRows', () => {
     expect(STUDENT_TABLE_COLUMNS.some(column => column.sortable)).toBe(false);
   });
 
-  it('toTableRows_unknownAccount_showsTheNoticeTheIdAndADashForTheLegajo', () => {
+  it('toTableRows_unknownAccount_showsTheNoticeAndADashForTheLegajo_neverTheId', () => {
     // GIVEN
     const rows = toStudentRows([student({ studentId: 'stu-9' })], identities());
 
     // WHEN
     const [row] = toTableRows(rows);
 
-    // THEN: the id is all the teacher has to find the student
-    expect(row['student']).toBe(`${UNKNOWN_STUDENT_NAME} · stu-9`);
+    // THEN: the id is an internal code that tells a teacher nothing
+    expect(row['student']).toBe(UNKNOWN_STUDENT_NAME);
     expect(row['legajo']).toBe(NO_LEGAJO_LABEL);
+    expect(JSON.stringify({ ...row, id: undefined })).not.toContain('stu-9');
+  });
+
+  it('toTableRows_accountWithPrivateEmail_showsTheNameAlone', () => {
+    // GIVEN: users-service names the account but does not show its email
+    const rows = toStudentRows([student()], identities([['stu-1', identity({ email: null })]]));
+
+    // WHEN
+    const [row] = toTableRows(rows);
+
+    // THEN
+    expect(row['student']).toBe('Ana Pérez');
   });
 
   it('toTableRows_studentWithoutAttempts_showsZeroOverZero', () => {

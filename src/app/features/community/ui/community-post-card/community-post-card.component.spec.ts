@@ -3,11 +3,11 @@ import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { GenericContentCard } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericTooltip } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { FeedCard } from '../../data-access/feed-view';
-import { CommunityPostCardComponent } from './community-post-card.component';
+import { CommunityPostCardComponent, tagTone } from './community-post-card.component';
 
 const card = (overrides: Partial<FeedCard> = {}): FeedCard => ({
   id: 'p1',
@@ -38,6 +38,12 @@ describe('CommunityPostCardComponent', () => {
   const text = (host: HTMLElement, selector: string): string =>
     host.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 
+  /** What each kit tooltip of the card says, in the order they appear. */
+  const tooltipTexts = (): string[] =>
+    fixture.debugElement
+      .queryAll(By.directive(GenericTooltip))
+      .map(tooltip => (tooltip.componentInstance as GenericTooltip).text());
+
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [CommunityPostCardComponent],
@@ -46,17 +52,15 @@ describe('CommunityPostCardComponent', () => {
     fixture = TestBed.createComponent(CommunityPostCardComponent);
   });
 
-  it('renders a GenericContentCard with title, subtitle and thread url', () => {
-    render(card());
-    const contentCard = fixture.debugElement.query(By.directive(GenericContentCard));
-    expect(contentCard).toBeTruthy();
-    expect((contentCard.componentInstance as GenericContentCard).title()).toBe(
-      'Excepción en el controlador',
+  it('is an article whose heading is the one link to the thread', () => {
+    const host = render(card());
+    const link = host.querySelector('article h3 a');
+
+    expect(link?.textContent?.trim()).toBe('Excepción en el controlador');
+    expect(link?.getAttribute('href')).toBe('/courses/c1/community/posts/p1');
+    expect(host.querySelector('article')?.getAttribute('aria-labelledby')).toBe(
+      host.querySelector('article h3')?.id,
     );
-    expect((contentCard.componentInstance as GenericContentCard).href()).toBe(
-      '/courses/c1/community/posts/p1',
-    );
-    expect((contentCard.componentInstance as GenericContentCard).layout()).toBe('row');
   });
 
   it.each([
@@ -70,33 +74,53 @@ describe('CommunityPostCardComponent', () => {
     expect(text(host, 'generic-badge')).toBe(key);
   });
 
-  it('marks a featured post with a star badge', () => {
+  it('marks a featured post with a star that has accessible text', () => {
     const featured = render(card({ isFeatured: true }));
-    expect(featured.querySelectorAll('generic-badge')).toHaveLength(2);
-    expect(featured.textContent).toContain('community.feed.card.featured');
+    expect(featured.querySelector('.featured [role="img"]')?.getAttribute('aria-label')).toBe(
+      'community.feed.card.featured',
+    );
 
     const plain = render(card({ isFeatured: false }));
-    expect(plain.textContent).not.toContain('community.feed.card.featured');
+    expect(plain.querySelector('.featured')).toBeNull();
   });
 
-  it('passes cohort color to the content card', () => {
+  it('paints only the outline with the color of the cohort, and keeps it neutral without one', () => {
     fixture.componentRef.setInput('accentColor', '#3A86FF');
-    render(card());
-    const contentCard = fixture.debugElement.query(By.directive(GenericContentCard))
-      .componentInstance as GenericContentCard;
+    const painted = render(card()).querySelector('article')!;
 
-    expect(contentCard.color()).toBe('#3A86FF');
+    expect(painted.classList).toContain('has-color');
+    expect(painted.getAttribute('style')?.toLowerCase()).toContain('#3a86ff');
+
+    fixture.componentRef.setInput('accentColor', null);
+    fixture.detectChanges();
+    const neutral = (fixture.nativeElement as HTMLElement).querySelector('article')!;
+
+    expect(neutral.classList).not.toContain('has-color');
   });
 
-  it('shows tags in the footer and emits tagSelected when clicked', () => {
+  it('marks a hidden post, in text', () => {
+    expect(text(render(card({ isHidden: true })), '.hidden-mark')).toBe(
+      'community.feed.card.hidden',
+    );
+    expect(render(card({ isHidden: false })).querySelector('.hidden-mark')).toBeNull();
+  });
+
+  it('shows the tags it is given as filters, plus the count of the rest', () => {
+    const host = render(card({ tags: ['java', 'spring'], extraTagCount: 2 }));
+    const buttons = Array.from(host.querySelectorAll<HTMLButtonElement>('.tags button'));
+
+    expect(buttons.map(button => button.textContent?.trim())).toEqual(['java', 'spring']);
+    expect(buttons[0]?.getAttribute('aria-label')).toBe('community.feed.card.filterByTag');
+    expect(text(host, '.extra-tags')).toContain('+2');
+  });
+
+  it('emits the tag the person touches', () => {
     const host = render(card({ tags: ['java', 'spring'] }));
     const selected: string[] = [];
     fixture.componentInstance.tagSelected.subscribe(tag => selected.push(tag));
 
-    const badges = host.querySelectorAll('.tags generic-badge');
-    expect(badges).toHaveLength(2);
+    host.querySelectorAll<HTMLButtonElement>('.tags button')[1]?.click();
 
-    (badges[1] as HTMLElement).click();
     expect(selected).toEqual(['spring']);
   });
 
@@ -104,23 +128,72 @@ describe('CommunityPostCardComponent', () => {
     expect(render(card()).querySelector('.tags')).toBeNull();
   });
 
-  it('builds the subtitle with author, time, answers and votes', () => {
-    render(card({ score: -2, answersCount: 5 }));
-    const contentCard = fixture.debugElement.query(By.directive(GenericContentCard))
-      .componentInstance as GenericContentCard;
+  it('draws each tag as a kit badge inside its filter button, so the button keeps the focus', () => {
+    const host = render(card({ tags: ['java', 'spring'] }));
+    const chips = host.querySelectorAll(
+      '.tags li.tag-item > generic-tooltip > button > generic-badge',
+    );
 
-    expect(contentCard.subtitle()).toBe('Ana María López · hace 2 horas · 5 respuestas · -2 votos');
+    expect(chips).toHaveLength(2);
+    expect(Array.from(chips).map(chip => chip.textContent?.trim())).toEqual(['java', 'spring']);
   });
 
-  it('formats subtitle correctly for 0 and 1 answers and votes', () => {
-    render(card({ score: 1, answersCount: 0 }));
-    let contentCard = fixture.debugElement.query(By.directive(GenericContentCard))
-      .componentInstance as GenericContentCard;
-    expect(contentCard.subtitle()).toBe('Ana María López · hace 2 horas · sin respuestas · 1 voto');
+  it('paints each tag with its tone: the outline appearance would ignore it', () => {
+    render(card({ tags: ['java', 'spring'] }));
+    const chips = fixture.debugElement
+      .queryAll(By.css('.tag-chip'))
+      .map(chip => chip.componentInstance as GenericBadge);
 
-    render(card({ score: 4, answersCount: 1 }));
-    contentCard = fixture.debugElement.query(By.directive(GenericContentCard))
-      .componentInstance as GenericContentCard;
-    expect(contentCard.subtitle()).toBe('Ana María López · hace 2 horas · 1 respuesta · 4 votos');
+    expect(chips.map(chip => chip.appearance())).toEqual(['soft', 'soft']);
+    expect(chips.map(chip => chip.tone())).toEqual([tagTone('java'), tagTone('spring')]);
+  });
+
+  it('keeps the whole name of a long tag in the page and cuts only how it looks', () => {
+    // 50 characters is the longest name the back accepts for a tag (TAGS.md).
+    const longTag = 'programacion-orientada-a-objetos-con-herencia-multiple'.slice(0, 50);
+    const host = render(card({ tags: [longTag] }));
+    const label = host.querySelector('.tag-label');
+
+    expect(longTag).toHaveLength(50);
+    expect(label?.textContent?.trim()).toBe(longTag);
+    expect(tooltipTexts()).toContain(longTag);
+  });
+
+  it('shows the full name of the author in a tooltip, since a long one is cut with an ellipsis', () => {
+    const name = 'Juan Cruz Carreggio de la Vega Montenegro y Etcheverry';
+    const host = render(card({ authorName: name }));
+
+    expect(text(host, '.author')).toBe(name);
+    expect(tooltipTexts()).toEqual([name]);
+  });
+
+  describe('tagTone', () => {
+    it('is the same for the same tag, however it is written', () => {
+      expect(tagTone('Spring')).toBe(tagTone('  spring '));
+      expect(tagTone('java')).toBe(tagTone('java'));
+    });
+
+    it('stays inside the tones that paint a different color: never red, grey or secondary', () => {
+      const names = Array.from({ length: 200 }, (_, index) => `tag-${index}`);
+      const tones = new Set(names.map(tagTone));
+
+      expect([...tones].sort()).toEqual(['gold', 'primary', 'success']);
+    });
+
+    it('also takes emoji and accents without breaking', () => {
+      expect(() => ['🔥urgente', 'ñandú', 'c++', '', '   '].map(tagTone)).not.toThrow();
+    });
+  });
+
+  it('builds the bottom row from separate parts: author, time, votes and answers', () => {
+    const host = render(card({ score: -2, answersCount: 5 }));
+
+    expect(text(host, '.author')).toBe('Ana María López');
+    expect(host.querySelector('time')?.getAttribute('datetime')).toBe('2026-10-17T12:00:00Z');
+    expect(text(host, 'time')).toBe('hace 2 horas');
+    expect(text(host, '.votes .count-value')).toBe('-2');
+    expect(text(host, '.votes .visually-hidden')).toBe('community.feed.card.votes');
+    expect(text(host, '.answers .count-value')).toBe('5');
+    expect(text(host, '.answers .visually-hidden')).toBe('community.feed.card.answers');
   });
 });

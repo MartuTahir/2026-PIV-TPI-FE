@@ -3,11 +3,14 @@ import { Injectable, computed, signal } from '@angular/core';
 import { CohortCommunity, CohortMe, Forum } from './community.models';
 
 /**
- * Signal-based store holding the contextual state of the active cohort community.
+ * The cohort color ends in a style binding, so only `#RRGGBB` goes through: the back checks it too,
+ * but a value that is not a color must never reach the CSS.
  */
-/** Pattern ensuring only valid hex colors are accepted for cohort styling. */
 const HEX_COLOR = /^#[0-9A-Fa-f]{6}$/;
 
+/**
+ * Signal-based store holding the contextual state of the active cohort community.
+ */
 @Injectable({
   providedIn: 'root',
 })

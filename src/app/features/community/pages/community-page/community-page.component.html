@@ -1,45 +1,40 @@
 <div class="community-page-container">
-  <!-- Header with title, subtitle and contextual help button -->
-  <header class="head">
-    <div class="titles">
-      <div class="title-with-help">
-        <generic-title [level]="1" id="community-page-title">
-          {{ community()?.name || ('community.title' | t) }}
-        </generic-title>
-        <app-help-hint [topic]="helpTopic" />
+  <!-- Back navigation without full page reload -->
+  <div class="navigation-bar">
+    <a
+      genericButton
+      variant="ghost"
+      size="sm"
+      [routerLink]="['/courses', cohortId(), 'general']"
+      [attr.aria-label]="'community.backToCohort' | t"
+    >
+      <generic-icon name="arrow-left" [size]="16" />
+      <span>{{ 'community.backToCohort' | t }}</span>
+    </a>
+  </div>
+
+  <!-- Header with title and contextual help button -->
+  <header class="header-row">
+    <div class="title-with-help">
+      <generic-title [level]="1" id="community-page-title">
+        {{ community()?.name || ('community.title' | t) }}
+      </generic-title>
+      <app-help-hint [topic]="helpTopic" />
+    </div>
+    @if (canCreatePosts()) {
+      <div class="primary-action">
+        <a
+          genericButton
+          variant="primary"
+          size="md"
+          [routerLink]="['new']"
+          [queryParams]="selectedForumId() ? { foro: selectedForumId() } : null"
+        >
+          <generic-icon name="plus" [size]="16" />
+          <span>{{ 'community.postEditor.titleQuestion' | t }}</span>
+        </a>
       </div>
-      <p class="subtitle" data-muted>
-        {{ 'community.subtitle' | t: { course: courseDisplayName() } }}
-      </p>
-    </div>
-    <div class="head-actions">
-      @if (canManageForums()) {
-        <app-community-forum-actions
-          class="forums-actions"
-          [canManage]="canManageForums()"
-          [readOnly]="isReadOnly()"
-          [forum]="selectedForum()"
-          (createRequested)="openCreateForm()"
-          (editRequested)="openEditForm()"
-          (archiveRequested)="requestArchive()"
-          (restoreRequested)="restoreForum()"
-        />
-      }
-      @if (canCreatePosts()) {
-        <div class="primary-action">
-          <a
-            genericButton
-            variant="primary"
-            size="md"
-            [routerLink]="['new']"
-            [queryParams]="selectedForumId() ? { foro: selectedForumId() } : null"
-          >
-            <generic-icon name="plus" [size]="16" />
-            <span>{{ 'community.postEditor.titleQuestion' | t }}</span>
-          </a>
-        </div>
-      }
-    </div>
+    }
   </header>
 
   <!-- Archived / Read-Only Callout -->
@@ -52,8 +47,35 @@
     </div>
   }
 
+  <!-- Forums selector and management actions -->
+  @if (!error()) {
+    <section class="forums-section" [attr.aria-label]="'community.forums.sectionLabel' | t">
+      <app-community-forum-selector
+        class="forums-selector"
+        [forums]="forums()"
+        [selectedForumId]="selectedForumId()"
+        (forumSelected)="onForumSelected($event)"
+      />
+      <app-community-forum-actions
+        class="forums-actions"
+        [canManage]="canManageForums()"
+        [readOnly]="isReadOnly()"
+        [forum]="selectedForum()"
+        (createRequested)="openCreateForm()"
+        (editRequested)="openEditForm()"
+        (archiveRequested)="requestArchive()"
+        (restoreRequested)="restoreForum()"
+      />
+    </section>
+  }
+
   <!-- Content / Feed Area -->
-  <section class="content-area" id="community-content-area">
+  <section
+    class="content-area"
+    [attr.role]="selectedForum() && !isLoading() && !error() ? 'tabpanel' : null"
+    [attr.id]="selectedPanelId()"
+    [attr.aria-labelledby]="selectedTabId() ?? 'community-page-title'"
+  >
     @if (isLoading()) {
       <generic-card>
         <generic-skeleton [lines]="4" />
@@ -89,43 +111,51 @@
             {{ 'community.forums.archivedNotice' | t }}
           </generic-callout>
         }
-        <app-community-feed
-          [cohortId]="cohortId()"
-          [forums]="forums()"
-          [selectedForumId]="selectedForumId()"
-          [selectedForum]="selectedForum()"
-          [canManageForums]="canManageForums()"
-          [isReadOnly]="isReadOnly()"
-          [query]="feed.query()"
-          [cards]="feed.cards()"
-          [total]="feed.total()"
-          [isLoading]="feed.feed.isLoading()"
-          [hasError]="!!feed.feed.error()"
-          [viewMode]="feed.viewMode()"
-          [canAskQuestion]="canAskInForum()"
-          [accentColor]="cohortColor()"
-          [(searchText)]="feed.searchText"
-          (forumSelected)="onForumSelected($event)"
-          (createForumRequested)="openCreateForm()"
-          (editForumRequested)="openEditForm()"
-          (archiveForumRequested)="requestArchive()"
-          (restoreForumRequested)="restoreForum()"
-          (tabChange)="feed.setTab($event)"
-          (tagSelected)="feed.setTag($event)"
-          (tagCleared)="feed.clearTag()"
-          (clearFilters)="feed.clearFilters()"
-          (viewModeChange)="feed.setViewMode($event)"
-          (pageChange)="feed.setPage($event)"
-          (pageSizeChange)="feed.setPageSize($event)"
-          (retry)="feed.reload()"
-          (askQuestion)="onAskQuestion()"
-        />
+        <section class="forum-feed" aria-labelledby="selected-forum-title">
+          <header class="forum-header">
+            <div class="forum-heading">
+              <h2 id="selected-forum-title" class="forum-title">{{ forum.title }}</h2>
+              @if (forum.isArchived) {
+                <generic-badge tone="neutral">
+                  {{ 'community.forums.archivedBadge' | t }}
+                </generic-badge>
+              }
+            </div>
+            @if (forum.description) {
+              <p class="forum-description">{{ forum.description }}</p>
+            }
+          </header>
+          <app-community-feed
+            [cohortId]="cohortId()"
+            [query]="feed.query()"
+            [cards]="feed.cards()"
+            [total]="feed.total()"
+            [lockedCount]="feed.lockedCount()"
+            [unlocksAt]="feed.unlocksAt()"
+            [isLoading]="feed.feed.isLoading()"
+            [hasError]="!!feed.feed.error()"
+            [viewMode]="feed.viewMode()"
+            [canAskQuestion]="canAskInForum()"
+            [accentColor]="cohortColor()"
+            [(searchText)]="feed.searchText"
+            (tabChange)="feed.setTab($event)"
+            (tagSelected)="feed.setTag($event)"
+            (tagCleared)="feed.clearTag()"
+            (clearFilters)="feed.clearFilters()"
+            (viewModeChange)="feed.setViewMode($event)"
+            (pageChange)="feed.setPage($event)"
+            (pageSizeChange)="feed.setPageSize($event)"
+            (retry)="feed.reload()"
+            (askQuestion)="onAskQuestion()"
+            (publishResolution)="onPublishResolution()"
+          />
+        </section>
       }
     }
   </section>
 </div>
 
-<!-- Create / edit drawer -->
+<!-- Create / edit drawer. The form is rendered only while open, so it always starts fresh. -->
 <generic-drawer
   [open]="isFormOpen()"
   side="right"
@@ -157,7 +187,7 @@
   }
 </generic-drawer>
 
-<!-- Archive confirm modal -->
+<!-- Archiving blocks new questions for everybody in the forum, so it is always confirmed. -->
 <generic-confirm-modal
   [open]="isArchiveConfirmOpen()"
   [title]="'community.forums.archiveConfirm.title' | t"

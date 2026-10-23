@@ -134,18 +134,36 @@ export class LlmFunctionCardComponent {
   readonly options = computed<GenericSelectOption[]>(() => {
     const kind = this.spec().kind;
     const full = new Set(this.fullProviders());
-    return this.choices()
-      .filter(choice => fitsKind(choice, kind))
-      .map(choice => {
-        const blocked = choice.deploymentId === null && full.has(choice.credentialId);
-        return {
-          value: choice.ref,
-          label:
-            this.label(choice) +
-            (blocked ? ` ${this.i18n.t('admin.llm.functions.limitReached')}` : ''),
-          disabled: blocked,
-        };
-      });
+    const fn = this.spec().key;
+    const isRecommended = (choice: ModelChoice): number =>
+      choice.recommendedFor.includes(fn) ? 0 : 1;
+    return (
+      this.choices()
+        .filter(choice => fitsKind(choice, kind))
+        // Recommended models first; the stable sort keeps the provider order inside each group.
+        .sort((a, b) => isRecommended(a) - isRecommended(b))
+        .map(choice => {
+          const blocked = choice.deploymentId === null && full.has(choice.credentialId);
+          const recommended = this.i18n.t('admin.llm.functions.recommended');
+          return {
+            value: choice.ref,
+            label:
+              this.label(choice) +
+              (blocked ? ` ${this.i18n.t('admin.llm.functions.limitReached')}` : ''),
+            disabled: blocked,
+            // A text badge with its own accessible name, not only a color or the star.
+            ...(isRecommended(choice) === 0
+              ? {
+                  badge: {
+                    label: `☆ ${recommended}`,
+                    tone: 'primary' as const,
+                    ariaLabel: recommended,
+                  },
+                }
+              : {}),
+          };
+        })
+    );
   });
 
   readonly status = computed<{ tone: 'success' | 'gold' | 'primary'; text: string }>(() => {
@@ -166,9 +184,6 @@ export class LlmFunctionCardComponent {
     if (this.busy()) {
       return this.i18n.t('admin.llm.functions.saving');
     }
-    if (this.isEvaluator() && !this.isCourse()) {
-      return this.i18n.t('admin.llm.functions.saveCandidate');
-    }
     return this.i18n.t(
       this.isEmbedding() ? 'admin.llm.functions.saveReindex' : 'admin.llm.functions.save',
     );
@@ -182,13 +197,24 @@ export class LlmFunctionCardComponent {
       : this.isEvaluator() && !this.isCourse()
         ? 'admin.llm.functions.changeTo'
         : 'admin.llm.functions.model';
+    const options = this.options();
+    // The picked row already carries the listbox check: its badge would sit out of line with the rest.
+    const optionsFor = (ref: string | null): GenericSelectOption[] =>
+      options.map(option => (option.value === ref ? { ...option, badge: undefined } : option));
     return [
-      { index: 0, label: this.i18n.t(first), ref: draft.principal, removable: false },
+      {
+        index: 0,
+        label: this.i18n.t(first),
+        ref: draft.principal,
+        removable: false,
+        options: optionsFor(draft.principal),
+      },
       ...draft.backups.map((ref, i) => ({
         index: i + 1,
         label: this.i18n.t('admin.llm.functions.backup', { n: i + 1 }),
         ref,
         removable: true,
+        options: optionsFor(ref),
       })),
     ];
   });

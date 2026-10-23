@@ -6,6 +6,7 @@ import { unsavedChangesGuard as leaveConfirmationGuard } from '../../core/guards
 import { I18nPort } from '../../core/i18n';
 
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
+import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
 import { cohortStudentGuard } from './data-access/cohort-student.guard';
 import { pendingSurveyGuard } from './data-access/pending-survey.guard';
@@ -48,10 +49,6 @@ export const COURSES_ROUTES: Routes = [
     path: ':cohortId/chat',
     canActivate: [redirectChatGuard, pendingSurveyGuard],
     children: [],
-  },
-  {
-    path: 'community',
-    redirectTo: 'c-active/community',
   },
   {
     path: 'surveys',
@@ -333,6 +330,19 @@ export const COURSES_ROUTES: Routes = [
         data: {
           title: 'courses.routes.groups.title',
           description: 'courses.routes.groups.description',
+        },
+      },
+      {
+        path: 'ai-consumption',
+        title: titleOf('courses.routes.aiConsumption.title'),
+        canActivate: [cohortProfessorGuard, cohortAiEnabledGuard],
+        loadComponent: () =>
+          import('./pages/cohort-ai-consumption-page/cohort-ai-consumption-page.component').then(
+            m => m.CohortAiConsumptionPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.aiConsumption.title',
+          description: 'courses.routes.aiConsumption.description',
         },
       },
       // Course parameters, a nav tab next to Configuración; each parameter saves on its own.
