@@ -7413,7 +7413,11 @@
           "sending": "Saving…",
           "save": "Save total",
           "invalidAmount": "The amount must be a positive number with up to 4 decimals.",
-          "reasonRequired": "Tell us why you change the total."
+          "reasonRequired": "Tell us why you change the total.",
+          "maximumUsd": "The total cannot exceed {{ maximum }}.",
+          "confirmTitle": "Confirm the new total",
+          "confirmMessage": "You are about to set the total of {{ course }} to {{ total }}. This changes what the course can spend on AI.",
+          "confirm": "Confirm total"
         },
         "setBudgetEmpty": "No course to edit"
       },
