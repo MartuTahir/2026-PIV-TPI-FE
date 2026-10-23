@@ -245,9 +245,9 @@ export class SetCourseBudgetDrawerComponent {
 
   /**
    * Opens the confirmation when the client-side validation passes; `send` emits the payload. A
-   * submission already in flight is ignored (the Enter key fires the form while the buttons are disabled), so one request at a
-   * time: without an Idempotency-Key a double submit would mint two budget versions. Marking the
-   * form submitted shows the field errors even when nothing was typed.
+   * submission already in flight is ignored (the Enter key fires the form while the buttons are
+   * disabled), so one request at a time: without an Idempotency-Key a double submit would mint two
+   * budget versions. Marking the form submitted shows the field errors even when nothing was typed.
    */
   protected submit(): void {
     this.submitAttempted.set(true);
