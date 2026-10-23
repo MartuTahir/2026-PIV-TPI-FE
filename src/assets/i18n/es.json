@@ -9360,7 +9360,6 @@
       "slotWith": "{{ item }} en {{ scope }}",
       "remove": "Quitar",
       "equip": "Equipar",
-      "dragHint": "Arrastrá un ítem a una ranura libre de su fila, o tocalo y usá Equipar. También podés elegir una ranura libre y hacer doble clic en un ítem para equiparlo ahí. Para sacarlo, hacé doble clic en él, arrastralo de vuelta a la lista de ítems o usá Quitar.",
       "freeUnits": "{{ count }} libres",
       "inBackpack": "En la mochila",
       "noFreeSlot": "No queda una ranura libre donde entre este ítem.",
@@ -9548,6 +9547,12 @@
         "step1": "El estado dice en qué situación está cada ítem: Disponible, Equipado o En uso en un desafío.",
         "step2": "Solo los equipados entran a tus desafíos. Equipar o quitar es libre mientras no estén en uso.",
         "step3": "Los usos son las veces que se puede gastar un ítem. Cuando se acaban, desaparece de tu inventario."
+      },
+      "equip": {
+        "title": "Cómo equipar",
+        "step1": "Arrastrá un ítem a una ranura libre de su fila, o tocalo y usá Equipar.",
+        "step2": "También podés elegir una ranura libre y hacer doble clic en un ítem para equiparlo ahí.",
+        "step3": "Para sacarlo, hacé doble clic en él, arrastralo de vuelta a la lista de ítems o usá Quitar."
       }
     },
     "carousel": {}

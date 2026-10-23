@@ -93,29 +93,28 @@ describe('EconomyInventoryComponent', () => {
     show(course);
   });
 
-  it('explains the item statuses from a help button beside the backpack title', () => {
-    const trigger = host.querySelector<HTMLButtonElement>('app-help-hint button[aria-haspopup]');
+  it('explains how to equip by the backpack and the item statuses by the list title', () => {
+    const help = (selector: string): string | null =>
+      host
+        .querySelector(`${selector} app-help-hint button[aria-haspopup]`)
+        ?.getAttribute('aria-label') ?? null;
 
-    expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Ítems');
-    expect(host.querySelector('.title-row h2.title')).not.toBeNull();
-    expect(host.querySelector('h2 app-help-hint')).toBeNull();
+    expect(help('.suitcase .pack-head')).toBe('Ayuda: Cómo equipar');
+    expect(
+      host.querySelector('.title-hint button[aria-haspopup]')?.getAttribute('aria-label'),
+    ).toBe('Ayuda: Ítems');
   });
 
-  it('has the mascot peek over the suitcase, happy with a picked item and startled by an error', () => {
-    const mood = (): string | null =>
-      host.querySelector('.suitcase app-mascot [data-mood]')?.getAttribute('data-mood') ?? null;
-    expect(mood()).toBe('idle');
-
-    click(poolTile('Libro de Signals'));
-    expect(mood()).toBe('happy');
-
-    fixture.componentRef.setInput('saveError', 'accounting.inventory.saveFailed');
-    fixture.detectChanges();
-    expect(mood()).toBe('oops');
+  it('shows the backpack in 3D with no robot and no visible title, named after the course', () => {
+    expect(host.querySelector('.suitcase app-mascot')).toBeNull();
+    expect(host.querySelector('.suitcase h2')).toBeNull();
+    expect(host.querySelector('.suitcase app-item-viewer-3d')).not.toBeNull();
+    expect(host.querySelector('.suitcase')?.getAttribute('aria-label')).toBe(
+      'Maleta de Angular Avanzado',
+    );
   });
 
-  it('names the backpack after the course and counts the slots in use', () => {
-    expect(text()).toContain('Maleta de Angular Avanzado');
+  it('counts the slots in use', () => {
     expect(text()).toContain('3 de 9 ranuras ocupadas');
   });
 

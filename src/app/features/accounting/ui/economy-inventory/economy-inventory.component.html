@@ -1,20 +1,21 @@
 <div class="inventory" cdkDropListGroup>
   <section class="suitcase" [attr.aria-label]="backpackLabel()">
-    <!-- Same staging as the login: the mascot peeks over the top edge of the suitcase. -->
-    <app-mascot class="mascot" [mood]="mascotMood()" />
     <div class="suitcase-body">
+      <!-- The section is named after the backpack (aria-label), so it needs no visible title. -->
       <header class="pack-head">
-        <app-accounting-backpack
+        <app-item-viewer-3d
           class="pack-art"
-          [backpack]="course().backpack"
           [label]="backpackLabel()"
-        />
-        <div>
+          [modelUrl]="course().backpack.modelUrl ?? null"
+          [model]="backpackModel()"
+        >
+          <app-accounting-backpack [backpack]="course().backpack" [label]="backpackLabel()" />
+        </app-item-viewer-3d>
+        <div class="pack-meta">
           <div class="title-row">
-            <h2 class="title">{{ backpackLabel() }}</h2>
-            <app-help-hint [topic]="help.items" />
+            <p class="meta">{{ equippedLabel() }}</p>
+            <app-help-hint [topic]="help.equip" />
           </div>
-          <p class="meta">{{ equippedLabel() }}</p>
           <span class="slot-meter" aria-hidden="true">
             @for (n of [0, 1, 2, 3, 4, 5, 6, 7, 8]; track n) {
               <i [class.on]="n < placedCount()"></i>
@@ -99,11 +100,6 @@
         } @else if (targetInfo(); as target) {
           {{ 'accounting.inventory.targetHint' | t: { scope: target.scope } }}
         }
-      </p>
-
-      <p class="hint">
-        <generic-icon name="bag" [size]="16" />
-        <span>{{ 'accounting.inventory.dragHint' | t }}</span>
       </p>
     </div>
   </section>
@@ -256,6 +252,12 @@
       </div>
     }
   </generic-section-card>
+  <!-- What each item status means, beside the title of the list (the kit card has no slot there). -->
+  <app-help-hint
+    class="title-hint"
+    appHelpHintBesideTitle="generic-section-card.catalog header h2"
+    [topic]="help.items"
+  />
 
   <aside class="detail">
     <generic-section-card [headingLevel]="2" [title]="'accounting.inventory.detailTitle' | t">

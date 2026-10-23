@@ -4,6 +4,7 @@
 
 /* Backpack, available items and the picked item side by side; they stack on smaller screens. */
 .inventory {
+  position: relative;
   display: grid;
   grid-template-areas: 'bag items detail';
   grid-template-columns: minmax(0, 27.5rem) minmax(0, 1fr) minmax(0, 18rem);
@@ -18,26 +19,22 @@
   font-size: var(--fs-small);
 }
 
-/* Suitcase: a card with one compartment per scope; the mascot peeks over it. */
+/* Suitcase: a card with the backpack in 3D and one compartment per scope. */
 .suitcase {
-  --peek: 4.5rem;
-
   position: sticky;
   top: var(--space-4);
   grid-area: bag;
-  padding-top: var(--peek);
-}
-
-/* The suitcase body hides the lower edge of the mascot, as the login card does. */
-.mascot {
-  position: absolute;
-  top: 0;
-  left: var(--space-4);
-  width: 110px;
 }
 
 .catalog {
   grid-area: items;
+}
+
+/* Laid over the card header, right after its title (HelpHintBesideTitleDirective places it). */
+.title-hint {
+  position: absolute;
+  margin-left: var(--space-1);
+  visibility: hidden;
 }
 
 /* The picked item stays in view while the student scrolls the list. */
@@ -59,15 +56,24 @@
   border-radius: var(--radius-card);
 }
 
+/* The backpack showcase on top, centered, with the slots in use under it. */
 .pack-head {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
+.pack-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* The 3D showcase of the backpack, as large as the suitcase allows. */
 .pack-art {
-  flex: none;
-  width: 6.5rem;
+  width: min(100%, 20rem);
 }
 
 .slot-meter {
@@ -94,14 +100,6 @@
   align-items: center;
   gap: var(--space-1);
   min-width: 0;
-}
-
-.title {
-  margin: 0;
-  color: var(--text-primary);
-  font-family: var(--font-display);
-  font-size: var(--fs-lead);
-  line-height: 1.4;
 }
 
 .compartments {
@@ -180,20 +178,6 @@
   margin: 0;
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
-}
-
-.hint {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  margin: 0;
-  color: var(--text-muted);
-  font-size: var(--fs-micro);
-}
-
-.hint generic-icon {
-  flex: none;
-  color: var(--accent-primary-fill);
 }
 
 /* Available items: the search with the menu of filters and order beside it, then the list. */
@@ -459,16 +443,7 @@
   }
 }
 
-/* On a phone the mascot would only push the suitcase down, so it stays out. */
 @media (width < 620px) {
-  .suitcase {
-    --peek: 0;
-  }
-
-  .mascot {
-    display: none;
-  }
-
   .compartment {
     grid-template-columns: minmax(0, 1fr);
   }

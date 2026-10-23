@@ -97,6 +97,11 @@ export interface CourseBackpack {
   /** Short text (1-2 chars) drawn on the front pocket, e.g. "A" or "JS". */
   emblemText?: string;
   imageUrl?: string;
+  /**
+   * glTF/GLB model of the backpack for the 3D showcase. No backpack model exists yet, so no
+   * course sets it and the showcase shows the picture above; setting it is all a model needs.
+   */
+  modelUrl?: string;
 }
 
 /**

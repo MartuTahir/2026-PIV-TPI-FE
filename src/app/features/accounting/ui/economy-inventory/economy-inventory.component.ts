@@ -69,10 +69,12 @@ import {
 import type { InventoryFilters, InventorySort } from '../../data-access/inventory-filters';
 import { AccountingBackpackComponent } from '../accounting-backpack/accounting-backpack.component';
 import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-item-slot.component';
+import { ItemViewer3dComponent } from '../item-viewer-3d/item-viewer-3d.component';
+import type { ItemModelBuilder } from '../item-viewer-3d/item-viewer-3d.component';
+import { buildBackpackModel } from '../accounting-backpack/backpack-model';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { MascotComponent } from '../../../../core/ui/mascot/mascot.component';
-import type { MascotMood } from '../../../../core/ui/mascot/mascot.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
@@ -160,8 +162,9 @@ interface FilterMenu {
     GenericSectionCard,
     AccountingBackpackComponent,
     AccountingItemSlotComponent,
+    ItemViewer3dComponent,
     HelpHintComponent,
-    MascotComponent,
+    HelpHintBesideTitleDirective,
   ],
   templateUrl: './economy-inventory.component.html',
   styleUrl: './economy-inventory.component.css',
@@ -236,6 +239,12 @@ export class EconomyInventoryComponent {
   /** Tiles per page: as many as fit the list, measured as it resizes. */
   protected readonly pageSize = signal(POOL_PAGE_SIZE);
   protected readonly noPageSizeChoices = NO_PAGE_SIZE_CHOICES;
+
+  /** The backpack of the course in 3D, built in code: no backpack model file exists yet. */
+  protected readonly backpackModel = computed((): ItemModelBuilder => {
+    const backpack = this.course().backpack;
+    return theme => buildBackpackModel(backpack, theme);
+  });
 
   protected readonly backpackLabel = computed(() => {
     this.i18n.lang();
@@ -442,12 +451,6 @@ export class EconomyInventoryComponent {
       ...target,
       scope: this.i18n.t(this.sectionOfScope(target.row).labelKey),
     };
-  });
-
-  /** The mascot over the suitcase is startled by a failed save and happy with a picked item. */
-  protected readonly mascotMood = computed((): MascotMood => {
-    if (this.saveError()) return 'oops';
-    return this.selected() ? 'happy' : 'idle';
   });
 
   /** Scope of the item that would go into a slot now: the dragged one or the picked one. */
