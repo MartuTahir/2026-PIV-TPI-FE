@@ -7667,6 +7667,7 @@
           "removed": "— (quitado)",
           "noDetail": "Esta entrada no trae el detalle del cambio.",
           "reason": "Motivo:",
+          "support": "Datos técnicos (soporte)",
           "trace": "Traza",
           "noTrace": "Sin traza registrada",
           "copyTrace": "Copiar traza",
@@ -19843,7 +19844,8 @@
   "aiTutor": {
     "chatPage": {
       "title": "Chat con el Tutor IA",
-      "sampleData": "Datos de ejemplo. Reemplazar cuando exista el contrato real de la API."
+      "sampleData": "Datos de ejemplo. Reemplazar cuando exista el contrato real de la API.",
+      "challengeContext": "Estás consultando al tutor sobre un desafío puntual."
     }
   }
 }

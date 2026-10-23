@@ -20,6 +20,7 @@ import { GenericButton, GenericEmptyState, GenericSkeleton } from '@2026-p4-fe/u
 import { AuthService } from '../../../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { ToastService } from '../../../../../../core/services/toast.service';
+import { redactTechnicalIds } from '../../../../utils/redact-technical-ids.util';
 import {
   DiscoveredModel,
   LlmScope,
@@ -638,12 +639,12 @@ export class LlmFunctionsPanelComponent {
         ? this.i18n.t('admin.llm.functions.limitBody')
         : problem.status === 429
           ? this.i18n.t('admin.llm.common.rateLimited')
-          : (problem.detail ??
+          : (problem.detail ? redactTechnicalIds(problem.detail) : '') ||
             this.i18n.t(
               problem.status === 0 || problem.status >= 500
                 ? 'admin.llm.common.unavailable'
                 : 'admin.llm.common.unexpected',
-            ));
+            );
     this.toast.error(this.i18n.t('admin.llm.common.failedTitle'), detail);
   }
 }

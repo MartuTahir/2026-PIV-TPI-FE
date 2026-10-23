@@ -7667,6 +7667,7 @@
           "removed": "— (removed)",
           "noDetail": "This entry does not carry the detail of the change.",
           "reason": "Reason:",
+          "support": "Technical details (support)",
           "trace": "Trace",
           "noTrace": "No trace recorded",
           "copyTrace": "Copy trace",
@@ -19843,7 +19844,8 @@
   "aiTutor": {
     "chatPage": {
       "title": "Chat with the AI Tutor",
-      "sampleData": "Sample data. Replace it once the real API contract exists."
+      "sampleData": "Sample data. Replace it once the real API contract exists.",
+      "challengeContext": "You are asking the tutor about one specific challenge."
     }
   }
 }
