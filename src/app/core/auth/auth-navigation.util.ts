@@ -32,6 +32,25 @@ export function authScopedPath(router: Pick<Router, 'url'>, path: string): strin
   return scope ? `${scope}/${cleanPath}` : `/${cleanPath}`;
 }
 
+/** The session claims that decide where a signed-out person lands. */
+export interface SignOutSession {
+  organizationId?(): string | null | undefined;
+  organizationSlug?(): string | null;
+}
+
+/**
+ * The login a person returns to after signing out. The URL namespace wins (`/o/<slug>` or
+ * `/platform`); on a URL with no slug (`/profile`) the session's organization slug stands in, so an
+ * organization member never lands on the platform login. Read it before the session is cleared.
+ */
+export function signOutLoginPath(router: Pick<Router, 'url'>, session: SignOutSession): string {
+  const scope = authScopeBase(router);
+  if (scope) return `${scope}/login`;
+  const slug = session.organizationSlug?.();
+  if (slug) return `/o/${encodeURIComponent(slug)}/login`;
+  return session.organizationId?.() === null ? '/platform/login' : '/login';
+}
+
 /** Returns the appropriate landing page when an auth flow has no saved destination. */
 export function defaultAuthenticatedPath(router: Pick<Router, 'url'>): string {
   if (isPlatformNamespace(router)) return '/platform';

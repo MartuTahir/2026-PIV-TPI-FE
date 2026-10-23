@@ -36,6 +36,7 @@ describe('MainLayoutComponent', () => {
     avatarUrl: string | null = null,
     terms: { termsNoticePending?: boolean } = {},
     organizationId: string | null = 'org-tup',
+    organizationSlug: string | null = null,
   ): void {
     refreshAvatarUrl = vi.fn();
     termsCheck = vi.fn();
@@ -76,6 +77,7 @@ describe('MainLayoutComponent', () => {
             roles: signal<Role[]>([role]),
             userId: signal('user-1'),
             organizationId: signal<string | null>(organizationId),
+            organizationSlug: signal<string | null>(organizationSlug),
             hasAnyRole: (allowed: Role[]): boolean => allowed.includes(role),
             isAdmin: (): boolean => role === 'ADMIN',
             // The shell reads this for the account dots; no pending notice by default.
@@ -203,6 +205,41 @@ describe('MainLayoutComponent', () => {
 
     expect(logout).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith('/login');
+  });
+
+  function signOutTarget(
+    url: string,
+    slug: string | null,
+    orgId: string | null = 'org-tup',
+  ): unknown {
+    create('ADMIN', null, {}, orgId, slug);
+    vi.spyOn(router, 'url', 'get').mockReturnValue(url);
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+    (fixture.componentInstance as unknown as { signOut(): void }).signOut();
+
+    expect(logout).toHaveBeenCalled();
+    return navigate.mock.calls[0]?.[0];
+  }
+
+  it('signs out of an organization page into that organization login', () => {
+    const target = signOutTarget('/o/tup/dashboard', 'tup');
+    expect(target).toBe('/o/tup/login');
+  });
+
+  it('keeps the slug of the page, not the session, when they differ', () => {
+    const target = signOutTarget('/o/uba/courses?tab=1', 'tup');
+    expect(target).toBe('/o/uba/login');
+  });
+
+  it('falls back to the session slug when the page url has none', () => {
+    const target = signOutTarget('/profile', 'tup');
+    expect(target).toBe('/o/tup/login');
+  });
+
+  it('signs a platform session out into the platform login', () => {
+    const target = signOutTarget('/platform/organizations', null, null);
+    expect(target).toBe('/platform/login');
   });
 
   it('asks whether the terms have news when the shell starts, with no timer', () => {

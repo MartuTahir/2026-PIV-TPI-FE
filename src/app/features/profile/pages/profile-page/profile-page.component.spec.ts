@@ -2,7 +2,7 @@ import { HttpResourceRef } from '@angular/common/http';
 import { Component, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -313,6 +313,19 @@ describe('ProfilePageComponent logout confirmation', () => {
     fixture.detectChanges();
 
     expect(logoutCalls).toBe(1);
+  });
+
+  it('returns to the login of the organization after logging out', () => {
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'url', 'get').mockReturnValue('/o/uba/profile');
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    openSecurityTab();
+    clickButton('Cerrar sesión');
+
+    const dialog = host.querySelector('[role="alertdialog"]');
+    findButton('Cerrar sesión', dialog ?? host)?.click();
+
+    expect(navigate).toHaveBeenCalledWith('/o/uba/login');
   });
 
   it('loads three enabled notification preferences and updates only the selected key', () => {

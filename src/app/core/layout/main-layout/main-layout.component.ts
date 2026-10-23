@@ -17,6 +17,7 @@ import { filter, fromEvent, skip } from 'rxjs';
 import { GenericCallout } from '@2026-p4-fe/ui';
 
 import { MARKET_FIXED_VIEWPORT_QUERY } from '../market-viewport.constants';
+import { signOutLoginPath } from '../../auth/auth-navigation.util';
 import { AuthService } from '../../auth/auth.service';
 import { TermsNoticeSyncService } from '../../../features/auth/data-access/terms-notice-sync.service';
 import { NotificationsService } from '../../../features/notifications/data-access/services/notifications.service';
@@ -449,8 +450,7 @@ export class MainLayoutComponent {
   }
 
   protected signOut(): void {
-    const prefix = this.organizationRoutePrefix();
-    const loginPath = this.isPlatform() ? '/platform/login' : prefix ? `${prefix}/login` : '/login';
+    const loginPath = signOutLoginPath(this.router, this.tokenStore);
     this.authService.logout().subscribe({
       next: () => void this.router.navigateByUrl(loginPath),
       error: () => void this.router.navigateByUrl(loginPath),

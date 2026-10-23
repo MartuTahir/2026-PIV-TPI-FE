@@ -5,6 +5,7 @@ import {
   defaultAuthenticatedPath,
   gateReturnUrl,
   safeAuthReturnUrl,
+  signOutLoginPath,
 } from './auth-navigation.util';
 
 describe('auth navigation utilities', () => {
@@ -39,5 +40,28 @@ describe('auth navigation utilities', () => {
     expect(defaultAuthenticatedPath(router)).toBe('/platform');
     expect(safeAuthReturnUrl(router, '/platform?tab=users#list')).toBe('/platform?tab=users#list');
     expect(safeAuthReturnUrl(router, '/o/tup/dashboard')).toBeNull();
+  });
+
+  it('signs out into the login of the organization in the url', () => {
+    const session = { organizationSlug: () => 'tup', organizationId: () => 'org-tup' };
+
+    expect(signOutLoginPath({ url: '/o/uba/dashboard?x=1#a' }, session)).toBe('/o/uba/login');
+  });
+
+  it('signs out into the login of the session organization when the url has no slug', () => {
+    const session = { organizationSlug: () => 'tup', organizationId: () => 'org-tup' };
+
+    expect(signOutLoginPath({ url: '/profile' }, session)).toBe('/o/tup/login');
+  });
+
+  it('signs out of the platform into the platform login', () => {
+    const platform = { organizationSlug: () => null, organizationId: () => null };
+
+    expect(signOutLoginPath({ url: '/platform' }, platform)).toBe('/platform/login');
+    expect(signOutLoginPath({ url: '/profile' }, platform)).toBe('/platform/login');
+  });
+
+  it('falls back to the root login when nothing identifies the organization', () => {
+    expect(signOutLoginPath({ url: '/profile' }, {})).toBe('/login');
   });
 });
