@@ -2646,7 +2646,7 @@
       "accept": "Accept",
       "reject": "I don't accept",
       "errors": {
-        "acceptFailed": "We couldn't record your acceptance. Try again in a few seconds."
+        "acceptFailed": "We couldn't record your acceptance of the terms. Check your connection and try again in a few seconds."
       },
       "rejectConfirm": {
         "title": "Reject the terms?",

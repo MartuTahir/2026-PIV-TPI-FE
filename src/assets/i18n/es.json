@@ -2646,7 +2646,7 @@
       "accept": "Aceptar",
       "reject": "No acepto",
       "errors": {
-        "acceptFailed": "No pudimos registrar tu aceptación. Probá de nuevo en unos segundos."
+        "acceptFailed": "No pudimos registrar tu aceptación de los términos. Revisá tu conexión y probá de nuevo en unos segundos."
       },
       "rejectConfirm": {
         "title": "¿Rechazar los términos?",
