@@ -191,10 +191,24 @@ export class AccountingPageComponent {
       return [{ label: this.section().label }, ...(course ? [{ label: course }] : [])];
     });
   }
-  protected readonly period = signal<MovementPeriod>('3');
+  /**
+   * Period of the full list. The wallet reads its latest movements and auctions from the same
+   * query, so it goes back to three months whenever the tab changes; the page is kept across
+   * tabs, and the period picked in Movimientos would otherwise narrow the wallet too.
+   */
+  protected readonly period = linkedSignal<AccountingView, MovementPeriod>({
+    source: this.view,
+    computation: () => '3',
+  });
   /** Days of the custom period (`yyyy-mm-dd`), only used while the period is `custom`. */
-  protected readonly rangeFrom = signal('');
-  protected readonly rangeTo = signal('');
+  protected readonly rangeFrom = linkedSignal<AccountingView, string>({
+    source: this.view,
+    computation: () => '',
+  });
+  protected readonly rangeTo = linkedSignal<AccountingView, string>({
+    source: this.view,
+    computation: () => '',
+  });
   /** The course lives in the URL (`?course=`) so wallet and inventory share it and links keep it. */
   private readonly courseParam = toSignal(
     this.route.queryParamMap.pipe(map(params => params.get('course'))),
@@ -216,9 +230,12 @@ export class AccountingPageComponent {
 
   /** True while the last equipment selection is being saved. */
   protected readonly savingEquipment = signal(false);
-  /** Message key of the last save that did not go through; cleared when the course changes. */
-  protected readonly equipmentError = linkedSignal<string | undefined, string | null>({
-    source: this.courseId,
+  /** Message key of the last save that did not go through; cleared when the course or tab changes. */
+  protected readonly equipmentError = linkedSignal<
+    { courseId: string | undefined; view: AccountingView },
+    string | null
+  >({
+    source: () => ({ courseId: this.courseId(), view: this.view() }),
     computation: () => null,
   });
 

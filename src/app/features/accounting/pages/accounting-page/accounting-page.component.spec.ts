@@ -607,6 +607,21 @@ describe('AccountingPageComponent', () => {
       expect(accounting.reload).not.toHaveBeenCalled();
     });
 
+    it('forgets a failed save once the student leaves the inventory', async () => {
+      const { host, harness } = await open('/accounting/inventory', {
+        equipAnswer: throwError(() => new HttpErrorResponse({ status: 503 })),
+      });
+      harness.fixture.debugElement
+        .query(By.css('app-economy-inventory'))
+        .triggerEventHandler('selectionChange', []);
+      harness.detectChanges();
+
+      await harness.navigateByUrl('/accounting');
+      await harness.navigateByUrl('/accounting/inventory');
+
+      expect(host.textContent).not.toContain('No pudimos guardar tu equipamiento');
+    });
+
     it('shows a spinner while the courses load', async () => {
       const { host } = await open('/accounting', { enrollments: { loading: true } });
 
@@ -719,6 +734,29 @@ describe('AccountingPageComponent', () => {
 
       expect(daysAgo(asked.coins()?.from)).toBeGreaterThan(27);
       expect(daysAgo(asked.coins()?.from)).toBeLessThan(32);
+    });
+
+    it('brings the wallet back to three months after another period in the full list', async () => {
+      const { asked, harness, host } = await open('/accounting/movements');
+
+      pickPeriod(host, '1');
+      harness.detectChanges();
+      await harness.navigateByUrl('/accounting');
+
+      expect(daysAgo(asked.coins()?.from)).toBeGreaterThan(85);
+      expect(daysAgo(asked.coins()?.from)).toBeLessThan(95);
+    });
+
+    it('brings the wallet back to three months after an unfinished custom range', async () => {
+      const { asked, harness, host } = await open('/accounting/movements');
+
+      pickPeriod(host, 'custom');
+      harness.detectChanges();
+      expect(asked.coins()).toBeUndefined();
+      await harness.navigateByUrl('/accounting');
+
+      expect(asked.coins()?.courseId).toBe(first.courseId);
+      expect(daysAgo(asked.coins()?.from)).toBeGreaterThan(85);
     });
 
     /** Picks a period through the native select of the movements list, as the student does. */
