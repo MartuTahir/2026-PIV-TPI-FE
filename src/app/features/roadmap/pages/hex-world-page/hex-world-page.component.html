@@ -1,11 +1,11 @@
-@if (missing()) {
+﻿@if (missing()) {
   <generic-empty-state [title]="'hexWorld.notFound' | t">
     <a genericButton action variant="primary" size="sm" routerLink="/courses">
       {{ 'hexWorld.backToClasses' | t }}
     </a>
   </generic-empty-state>
 } @else if (unitRulesLock(); as lockText) {
-  <generic-empty-state [title]="'hexWorld.unitLockedTitle' | t" [description]="'🔒 ' + lockText">
+  <generic-empty-state [title]="'hexWorld.unitLockedTitle' | t" [description]="'ðŸ”’ ' + lockText">
     <a genericButton action variant="primary" size="sm" [routerLink]="['/roadmap/play', aid()]">
       {{ 'hexWorld.backToArchipelago' | t }}
     </a>
@@ -42,10 +42,10 @@
       </div>
 
       <div class="hud-progress">
-        <span class="hex-pill hex-pill-green">⭐ {{ visitedIds().length }}/{{ total() }}</span>
+        <span class="hex-pill hex-pill-green">â­ {{ visitedIds().length }}/{{ total() }}</span>
         @if (readingProgressLabel(); as label) {
           <span class="hex-pill hex-pill-violet" [title]="'hexWorld.readingTitle' | t">
-            📖 {{ label }}
+            ðŸ“– {{ label }}
           </span>
         }
         <app-level-hud class="hud-level" [level]="level()" />
@@ -62,7 +62,7 @@
             [title]="'hexWorld.cameraModes.third' | t"
             (click)="setCameraView('third')"
           >
-            3ª
+            3Âª
           </generic-button>
           <generic-button
             [variant]="view() === 'first' ? 'secondary' : 'ghost'"
@@ -70,7 +70,7 @@
             [title]="'hexWorld.cameraModes.first' | t"
             (click)="setCameraView('first')"
           >
-            1ª
+            1Âª
           </generic-button>
           <generic-button
             [variant]="view() === 'free' ? 'secondary' : 'ghost'"
@@ -205,7 +205,7 @@
             [attr.aria-label]="'npcDialogue.close' | t"
             (click)="contentsOpen.set(false)"
           >
-            ✕
+            âœ•
           </generic-button>
         </div>
         @if (unitContent.isLoading()) {
@@ -273,7 +273,7 @@
     } @else if (atCastle()) {
       <aside class="hud-panel hud-panel-center" aria-live="polite">
         @if (allComplete()) {
-          <p class="hud-icon hud-icon-bounce">🏆</p>
+          <p class="hud-icon hud-icon-bounce">ðŸ†</p>
           <generic-title [level]="2" class="hud-title">
             {{ 'hexWorld.completed' | t }}
           </generic-title>
@@ -306,7 +306,7 @@
             </a>
           </div>
         } @else {
-          <p class="hud-icon">🔒</p>
+          <p class="hud-icon">ðŸ”’</p>
           <generic-title [level]="2" class="hud-title">
             {{ 'hexWorld.finalWaits' | t }}
           </generic-title>
@@ -399,9 +399,11 @@
               <p class="hud-text">{{ a.description }}</p>
             }
             <p class="hud-hint">
-              {{ NODE_TYPE_LABEL[a.type] | t }}
+              @if (a.type) {
+                {{ NODE_TYPE_LABEL[a.type] | t }}
+              }
               @if (a.difficulty) {
-                · {{ DIFFICULTY_LABEL[a.difficulty] | t }}
+                Â· {{ DIFFICULTY_LABEL[a.difficulty] | t }}
               }
             </p>
           }
@@ -490,7 +492,7 @@
       <aside class="hud-panel hud-panel-center" aria-live="polite">
         <p class="hud-icon">
           @if (towerPassed(nearTower()!.moduleId)) {
-            ✅
+            âœ…
           } @else {
             <app-icon-3d [iconKey]="towerIcon(nearTower()!.moduleId)" [size]="40" />
           }

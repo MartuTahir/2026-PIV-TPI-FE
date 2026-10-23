@@ -766,6 +766,8 @@ export class CourseMapPageComponent {
         // A `requires` edge is removed through the roadmap connection it came from; an informative
         // one is deleted by its own id (DELETE /roadmaps/{id}/relations/{relationId}).
         const connectionId = requires ? this.connectionIdOf(edge.source, edge.target) : undefined;
+        // The system wires START and END: the teacher cannot take that edge out.
+        const touchesBoundary = !!source.boundary || !!target.boundary;
         link({
           id: connectionId ?? edge.id,
           source: edge.source,
@@ -776,7 +778,7 @@ export class CourseMapPageComponent {
           lineStyle: edge.lineStyle ?? 'solid',
           directed: edge.directed ?? true,
           variant: edge.variant === 'muted' ? 'muted' : 'default',
-          removable: requires ? connectionId !== undefined : true,
+          removable: touchesBoundary ? false : requires ? connectionId !== undefined : true,
         });
       }
       return es;
@@ -785,6 +787,8 @@ export class CourseMapPageComponent {
     // Fallback: without the graph view the map still draws the prerequisites and the saved typed
     // relations of the open roadmap, so the mock shows what was just created (HU-65).
     for (const connection of this.store.connections()) {
+      const origin = drawn.find(node => node.id === connection.nodeOriginId);
+      const target = drawn.find(node => node.id === connection.nodeDestinationId);
       link({
         id: connection.id,
         source: connection.nodeOriginId,
@@ -795,7 +799,7 @@ export class CourseMapPageComponent {
         lineStyle: 'solid',
         directed: true,
         variant: 'default',
-        removable: true,
+        removable: !origin?.boundary && !target?.boundary,
       });
     }
     for (const relation of this.store.roadmap()?.relations ?? []) {

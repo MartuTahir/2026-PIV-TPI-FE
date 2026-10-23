@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+﻿import { computed, inject, Injectable, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import {
   catchError,
@@ -25,6 +25,7 @@ import {
   NewSection,
   PrerequisiteMode,
   RuleGroup,
+  isEditableActivity,
   prerequisiteModeOf,
   Progress,
   RetiredUnit,
@@ -51,12 +52,12 @@ import { LoggerService } from '../../../../core/logger/logger.service';
 
 /**
  * Graph state shared between the editor (PROFESOR) and the map (ALUMNO): when adding
- * or removing a section in the editor, the map updates itself — it is the Phase 1 vertical
- * slice ("I add a section → the island appears"). Every mutation goes through the `RoadmapDataPort`,
+ * or removing a section in the editor, the map updates itself â€” it is the Phase 1 vertical
+ * slice ("I add a section â†’ the island appears"). Every mutation goes through the `RoadmapDataPort`,
  * so the Phase 3 swap to HTTP does not touch this.
  *
- * Each mutation reports to `SaveFeedbackService` (05 §6: "no invisible autosave")
- * — it is the only place that calls the port, so no screen forgets the feedback.
+ * Each mutation reports to `SaveFeedbackService` (05 Â§6: "no invisible autosave")
+ * â€” it is the only place that calls the port, so no screen forgets the feedback.
  */
 const noop = (): void => undefined;
 
@@ -99,8 +100,8 @@ function statusOf(err: unknown): number | undefined {
 
 /**
  * `RoadmapErrorCode.ROADMAP_COURSES_SECTION_ORDER_INVALID` of the backend: Courses answered the
- * units with a position the backend rejects. A 400 alone is not enough — request validation or
- * the gateway also answer 400 — so the sync failure is told apart by this code.
+ * units with a position the backend rejects. A 400 alone is not enough â€” request validation or
+ * the gateway also answer 400 â€” so the sync failure is told apart by this code.
  */
 const SECTION_ORDER_INVALID_CODE = 'ROADMAP_COURSES_SECTION_ORDER_INVALID';
 
@@ -157,8 +158,8 @@ function syncFailure(i18n: I18nPort, err: unknown): SectionSyncState {
         retryable: true,
       };
     // A 400 is the subject being inconsistent only when the backend stamps its own code (Courses
-    // answered the units with an invalid or duplicated position). Any other 400 — request
-    // validation or the gateway — gets a generic message instead of blaming the subject. Neither
+    // answered the units with an invalid or duplicated position). Any other 400 â€” request
+    // validation or the gateway â€” gets a generic message instead of blaming the subject. Neither
     // is worth a retry: asking again would fail the same way.
     case 400:
       return {
@@ -234,7 +235,7 @@ export class RoadmapStore {
   }
 
   // Course whose roadmap is open. Starts at null, and its roadmap/sections are not
-  // loaded until something calls `open()` — see `_hasOpened` below.
+  // loaded until something calls `open()` â€” see `_hasOpened` below.
   private readonly _courseCohortId = signal<string | null>(null);
   readonly courseCohortId = this._courseCohortId.asReadonly();
   // Non-primary roadmap the teacher map opened (`?roadmap=<id>`, T-57.3); null is the primary one.
@@ -620,9 +621,9 @@ export class RoadmapStore {
   }
 
   /**
-   * `onOk` closes the form that triggered the mutation — only when the save was
+   * `onOk` closes the form that triggered the mutation â€” only when the save was
    * confirmed. That way an error leaves the form open with what the teacher typed, instead
-   * of discarding it (05 §6: "do not lose the user's change in the form/canvas").
+   * of discarding it (05 Â§6: "do not lose the user's change in the form/canvas").
    */
   /**
    * Creates a unit (section) at `position` (`__start`, the id of the unit to follow, or `__end`).
@@ -765,7 +766,8 @@ export class RoadmapStore {
       onError();
       return;
     }
-    const activities = this.sectionById(sectionId)?.activities ?? [];
+    // Boundary nodes are the system's: they never anchor a rule or receive one.
+    const activities = (this.sectionById(sectionId)?.activities ?? []).filter(isEditableActivity);
     const total = activities.length;
     // Insert by the neighbors' own order (`sort_order` may have gaps after a delete), not by index.
     let targetOrder: number;
@@ -1278,8 +1280,8 @@ export class RoadmapStore {
       .subscribe({
         next: courses => this._courses.set(courses),
         error: err => {
-          // D6: listCourses() del port siempre da courses.not-owned-by-roadmap a propósito
-          // (listar cursos es de Cursos/Tema 02, no de Roadmap) — no es una falla real, no
+          // D6: listCourses() del port siempre da courses.not-owned-by-roadmap a propÃ³sito
+          // (listar cursos es de Cursos/Tema 02, no de Roadmap) â€” no es una falla real, no
           // corresponde alarmar con un toast; la lista real la trae CohortFacade aparte.
           if (this.isNotOwnedByRoadmap(err)) {
             this._courses.set([]);
@@ -1329,7 +1331,10 @@ export class RoadmapStore {
       map(roadmap => ({
         ...course,
         sections: roadmap.sections.length,
-        nodes: roadmap.sections.reduce((n, s) => n + s.activities.length, 0),
+        nodes: roadmap.sections.reduce(
+          (n, s) => n + s.activities.filter(isEditableActivity).length,
+          0,
+        ),
         firstBiome: roadmap.sections[0]?.biome,
       })),
       catchError(() => of({ ...course, sections: 0, nodes: 0 })),
