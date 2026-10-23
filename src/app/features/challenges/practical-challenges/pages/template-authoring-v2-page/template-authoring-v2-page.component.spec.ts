@@ -307,7 +307,11 @@ describe('TemplateAuthoringV2PageComponent', () => {
     isLoading: (): boolean => false,
     error: (): unknown => copilotProposalError(),
     hasValue: (): boolean => copilotProposalValue() !== undefined,
-    value: (): unknown => copilotProposalValue(),
+    value: (): unknown => {
+      // Angular's ResourceImpl.value throws while the read is in error.
+      if (copilotProposalError()) throw new Error('ResourceValueError');
+      return copilotProposalValue();
+    },
     headers: (): undefined => undefined,
     status: (): string => 'idle',
   };
@@ -4336,6 +4340,17 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(copilotPoller.observe).toHaveBeenCalledTimes(1);
     });
 
+    it('does not read the proposal value while the resource is in error', () => {
+      const page = openCopilot();
+      page.copilotPhase.set('active');
+      copilotProposalError.set(new PracticalAuthoringError(503, 'unavailable'));
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(page.copilotPhase()).toBe('failed');
+      expect(page.copilotError()).not.toBe('');
+    });
+
     it('presents a locally expired operation and lets the professor generate again', () => {
       const page = openCopilot();
       copilotOperation.set(operation({ status: 'EXPIRED' }));
@@ -4441,8 +4456,90 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(page.copilotPhase()).toBe('uncertain');
       expect(page.copilotConfirmed()).toBe(true);
       expect(page.copilotStatus()).toContain('El servidor registró la aceptación');
-      expect(page.copilotError()).toContain('El archivo Main.java cambió');
+      expect(page.copilotError()).toContain('Tu borrador cambió');
       expect(api.syncTemplate).not.toHaveBeenCalled();
+    });
+
+    it('does not merge an unselected edit made while the decision is in flight', async () => {
+      const page = openCopilot([
+        { path: 'Main.java', content: MAIN },
+        { path: 'Other.java', content: 'class Other {}' },
+      ]);
+      const ready = readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      const decision = new Subject<PracticalAuthoringProposal>();
+      copilotApi.decideProposal.mockReturnValue(decision.asObservable());
+
+      const pending = page.acceptCopilotProposal(['Main.java']);
+      await vi.waitFor(() => expect(copilotApi.decideProposal).toHaveBeenCalled());
+      const other = 'class Other { int changed; }';
+      page.editContent(other, 'Other.java');
+      decision.next({ ...ready, status: 'ACCEPTED', decidedAt: '2026-10-23T00:00:01Z' });
+      decision.complete();
+      await pending;
+
+      expect(page.draftFiles()).toEqual([
+        { path: 'Main.java', content: MAIN },
+        { path: 'Other.java', content: other },
+      ]);
+      expect(page.copilotPhase()).toBe('uncertain');
+      expect(page.copilotConfirmed()).toBe(true);
+      expect(page.copilotStatus()).toContain('El servidor registró la aceptación');
+      expect(page.copilotError()).toContain('Tu borrador cambió');
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+      expect(api.contentStatus.reload).not.toHaveBeenCalled();
+    });
+
+    it('ignores a create response that resolves after the page is destroyed', () => {
+      const page = openCopilot();
+      const create = new Subject<PracticalAuthoringOperation>();
+      copilotApi.createOperation.mockReturnValue(create.asObservable());
+      page.startCopilotGeneration('agregá una validación');
+      copilotApi.clearProposal.mockClear();
+      copilotPoller.observe.mockClear();
+
+      fixture.destroy();
+      create.next(operation({ status: 'PENDING_DISPATCH' }));
+      create.complete();
+
+      expect(copilotPoller.observe).not.toHaveBeenCalled();
+      expect(copilotApi.selectProposal).not.toHaveBeenCalled();
+      expect(copilotApi.clearProposal).toHaveBeenCalledTimes(1);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+    });
+
+    it('does not apply a decision that resolves after the page is destroyed', async () => {
+      const page = openCopilot();
+      const ready = readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      const decision = new Subject<PracticalAuthoringProposal>();
+      copilotApi.decideProposal.mockReturnValue(decision.asObservable());
+
+      const pending = page.acceptCopilotProposal(['Main.java']);
+      await vi.waitFor(() => expect(copilotApi.decideProposal).toHaveBeenCalled());
+      copilotApi.clearProposal.mockClear();
+      fixture.destroy();
+      decision.next({ ...ready, status: 'ACCEPTED', decidedAt: '2026-10-23T00:00:01Z' });
+      decision.complete();
+      await pending;
+
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: MAIN }]);
+      expect(page.copilotPhase()).toBe('idle');
+      expect(copilotApi.clearProposal).toHaveBeenCalledTimes(1);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+      expect(api.contentStatus.reload).not.toHaveBeenCalled();
     });
 
     it('rejects a draft change that lands while the pre-POST hashes are pending', async () => {

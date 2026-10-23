@@ -150,6 +150,7 @@ import {
   AcceptDecisionExpectation,
   AuthoringAcceptanceFailure,
   AuthoringContextSnapshot,
+  AuthoringDraftFile,
   applyAcceptedDecision,
   validateAuthoringAcceptance,
 } from '../../ui/authoring-copilot/practical-authoring-acceptance';
@@ -179,6 +180,8 @@ interface CopilotDecisionContext {
   readonly userId: string | null;
   readonly editorGeneration: number;
   readonly selectedPaths: readonly string[];
+  /** Immutable draft captured immediately before the decision POST. */
+  readonly draftFiles: readonly AuthoringDraftFile[];
 }
 
 const GRADING_YAML_PATH = 'tests/grading.yml';
@@ -1215,9 +1218,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * The authoring preference of the course cohort, read structurally so the gate
    * compiles before C1 is integrated. A missing or failed flag never enables.
    */
-  private readonly copilotAuthoringAvailable = computed<boolean>(() =>
-    isCohortAuthoringAvailable(this.calibrationCohort.value()),
-  );
+  private readonly copilotAuthoringAvailable = computed<boolean>(() => {
+    const cohort = this.calibrationCohort;
+    return cohort.hasValue() && !cohort.error()
+      ? isCohortAuthoringAvailable(cohort.value())
+      : false;
+  });
   /**
    * Why the copilot cannot generate right now, or null when it can. It is the
    * visual, fail-closed gate: the backend stays the authority on permission.
@@ -1940,6 +1946,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       attributeFilter: ['data-theme'],
     });
     inject(DestroyRef).onDestroy(() => themeObserver.disconnect());
+    // A pending create/decision must not touch the shared root proposal or the draft
+    // after this page is gone; the backend operation is not cancelled (no endpoint).
+    inject(DestroyRef).onDestroy(() => this.resetCopilot());
     effect(() => {
       const id = this.challengeId();
       this.service.select(id);
@@ -2282,7 +2291,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       if (operation) this.applyCopilotOperation(operation);
     });
     effect(() => {
-      const proposal = this.practicalAuthoring.proposal.value();
+      const resource = this.practicalAuthoring.proposal;
+      if (!resource.hasValue() || resource.error()) return;
+      const proposal = resource.value();
       if (proposal?.challengeId !== this.challengeId()) return;
       const phase = this.copilotPhase();
       if (phase === 'uncertain') {
@@ -3008,7 +3019,16 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     ) {
       return;
     }
-    const draftAtDecision = this.draftFiles();
+    // Compare against the draft captured immediately before the decision POST: any
+    // edit during the request (selected or not) is a confirmed read-only recovery.
+    if (this.draftFiles() !== context.draftFiles) {
+      this.showConfirmedAcceptance(
+        response,
+        this.i18n.t('practicalAuthoringCopilot.failure.draftChanged'),
+      );
+      return;
+    }
+    const draftAtDecision = context.draftFiles;
     const requestedContext: AuthoringContextSnapshot = {
       challengeId: context.challengeId,
       operationId: context.operationId,
@@ -3156,6 +3176,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       userId: this.auth.currentUser()?.id ?? null,
       editorGeneration: this.copilotAttempt,
       selectedPaths: [...selectedPaths],
+      draftFiles: this.draftFiles(),
     };
     this.copilotDecisionContext = context;
     return context;
@@ -3167,6 +3188,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     userId: string | null,
   ): boolean {
     return (
+      !this.destroyRef.destroyed &&
       this.challengeId() === challengeId &&
       this.copilotAttempt === attempt &&
       (this.auth.currentUser()?.id ?? null) === userId
