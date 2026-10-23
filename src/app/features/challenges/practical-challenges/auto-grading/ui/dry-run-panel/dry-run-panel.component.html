@@ -96,7 +96,7 @@
       <ul class="dry-run-panel-suite-list">
         @for (suite of suites(); track suite.id) {
           <li>
-            <generic-disclosure [title]="suite.name" [summary]="suiteSummary(suite)">
+            <generic-disclosure [title]="suiteName(suite)" [summary]="suiteSummary(suite)">
               <generic-data-list
                 [items]="testItems(suite)"
                 [emptyText]="'autoGrading.dryRun.suite.noTests' | t"

@@ -17907,7 +17907,8 @@
           "TIMEOUT": "Tiempo agotado",
           "OOM": "Sin memoria",
           "ERROR": "Con error"
-        }
+        },
+        "unnamed": "Suite sin nombre"
       },
       "test": {
         "PASSED": "Pasó",
