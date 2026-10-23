@@ -236,7 +236,7 @@ describe('LlmFunctionCardComponent', () => {
     expect(text(host)).toContain('Anthropic · claude-haiku-5-5');
     expect(text(host)).toContain('Pendiente de calibración del curso');
     const reset = Array.from(host.querySelectorAll('generic-button')).find(button =>
-      button.textContent?.includes('Restablecer'),
+      button.textContent?.includes('Volver a la configuración global'),
     );
     (reset as HTMLElement)?.click();
     expect(resets).toBe(1);

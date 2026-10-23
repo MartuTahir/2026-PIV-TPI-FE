@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
@@ -61,9 +62,6 @@ import {
   templateUrl: './chat-moderation-card.component.html',
   styleUrl: './chat-moderation-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: {
-    '(document:keydown.escape)': 'onEscape()',
-  },
 })
 export class ChatModerationCardComponent {
   private readonly i18n = inject(I18nPort);
@@ -90,6 +88,7 @@ export class ChatModerationCardComponent {
   readonly helpOpen = signal(false);
   readonly drawerHelpOpen = signal(false);
   readonly pipelineHelpOpen = signal(false);
+  readonly saving = signal(false);
 
   readonly name = computed(() => this.i18n.t('admin.llm.chatModeration.name'));
   readonly description = computed(() => this.i18n.t('admin.llm.chatModeration.description'));
@@ -128,14 +127,16 @@ export class ChatModerationCardComponent {
       ? { tone: 'primary', text: this.i18n.t('admin.llm.functions.unsaved') }
       : { tone: 'success', text: this.i18n.t('admin.llm.functions.active') },
   );
-  readonly canSave = computed(() => !this.busy() && !!this.principal() && !this.sameModel());
+  readonly canSave = computed(
+    () => !this.busy() && !this.saving() && !!this.principal() && !this.sameModel(),
+  );
 
   private readonly classifiers = computed(() =>
     this.choices().filter(choice => choice.kind === 'moderation'),
   );
   readonly hasClassifiers = computed(() => this.classifiers().length > 0);
-  readonly principalOptions = computed(() => this.options());
-  readonly backupOptions = computed(() => this.options());
+  readonly principalOptions = computed(() => this.optionsFor(this.principal()));
+  readonly backupOptions = computed(() => this.optionsFor(this.backup()));
 
   readonly principalDisplayLabel = computed(() => {
     const ref = this.draft().principal;
@@ -154,6 +155,22 @@ export class ChatModerationCardComponent {
     const choice = this.choices().find(c => c.ref === ref);
     return choice ? `${choice.providerName} · ${choice.modelId}` : ref;
   });
+
+  constructor() {
+    effect(() => {
+      const saved = this.savedValue();
+      if (this.saving() && sameDraft(this.draft(), saved)) {
+        this.saving.set(false);
+        this.drawerOpen.set(false);
+      }
+    });
+
+    effect(() => {
+      if (this.saving() && !this.busy() && this.dirty()) {
+        this.saving.set(false);
+      }
+    });
+  }
 
   /**
    * @param ref selector value
@@ -206,37 +223,11 @@ export class ChatModerationCardComponent {
     this.drawerOpen.set(true);
   }
 
-  saveOrClose(): void {
-    if (this.dirty() && this.canSave()) {
-      this.saveAndClose();
-    } else {
-      this.closeDrawer();
-    }
-  }
-
-  onDrawerClick(event: MouseEvent): void {
-    const target = event.target as HTMLElement | null;
-    if (target?.classList.contains('backdrop')) {
-      this.saveOrClose();
-    }
-  }
-
-  onEscape(): void {
-    if (this.drawerOpen()) {
-      this.saveOrClose();
-    }
-  }
-
   closeDrawer(): void {
-    this.discard();
-    this.drawerOpen.set(false);
-  }
-
-  saveAndClose(): void {
-    this.save();
-    if (this.canSave()) {
-      this.drawerOpen.set(false);
+    if (!this.busy() && !this.saving()) {
+      this.discard();
     }
+    this.drawerOpen.set(false);
   }
 
   discard(): void {
@@ -245,6 +236,7 @@ export class ChatModerationCardComponent {
 
   save(): void {
     if (this.canSave()) {
+      this.saving.set(true);
       this.saveRequested.emit({
         principal: this.principal(),
         backups: this.draft().backups.slice(0, MAX_CHAT_MODERATION_BACKUPS),
@@ -259,7 +251,7 @@ export class ChatModerationCardComponent {
    * @param picked what the selector has now
    * @returns the options of one selector
    */
-  private options(): GenericSelectOption[] {
+  private optionsFor(picked: string | null): GenericSelectOption[] {
     const full = new Set(this.fullProviders());
     const recommended = this.i18n.t('admin.llm.functions.recommended');
     const fits = (choice: ModelChoice): boolean =>
@@ -275,7 +267,7 @@ export class ChatModerationCardComponent {
             (blocked ? ` ${this.i18n.t('admin.llm.functions.limitReached')}` : ''),
           disabled: blocked,
           // A text badge with its own accessible name, not only a color or the star.
-          ...(fits(choice) && true
+          ...(fits(choice) && choice.ref !== picked
             ? {
                 badge: {
                   label: `☆ ${recommended}`,

@@ -14,28 +14,12 @@
         placement="bottom"
         [width]="360"
         [(open)]="introHelpOpen"
-        (mouseenter)="introHelpOpen.set(true)"
-        (mouseleave)="introHelpOpen.set(false)"
       >
-        <span
-          popoverTrigger
-          class="glyph"
-          tabindex="0"
-          role="button"
-          [attr.aria-label]="
-            (isCourse() ? 'admin.llm.functions.courseTitle' : 'admin.llm.functions.title') | t
-          "
-          (focusin)="introHelpOpen.set(true)"
-          (focusout)="introHelpOpen.set(false)"
-        >
+        <span popoverTrigger class="glyph">
           <generic-status-icon tone="info" [size]="16" />
         </span>
 
-        <div
-          class="hint-popover-content"
-          (mouseenter)="introHelpOpen.set(true)"
-          (mouseleave)="introHelpOpen.set(false)"
-        >
+        <div class="hint-popover-content">
           <p class="hint-text">
             {{ (isCourse() ? 'admin.llm.functions.courseLede' : 'admin.llm.functions.lede') | t }}
             {{

@@ -21,23 +21,12 @@
           placement="bottom"
           [width]="320"
           [(open)]="helpOpen"
-          (mouseenter)="helpOpen.set(true)"
-          (mouseleave)="helpOpen.set(false)"
         >
-          <span
-            popoverTrigger
-            class="glyph"
-            (focusin)="helpOpen.set(true)"
-            (focusout)="helpOpen.set(false)"
-          >
+          <span popoverTrigger class="glyph">
             <generic-status-icon tone="info" [size]="16" />
           </span>
 
-          <div
-            class="hint-popover-content"
-            (mouseenter)="helpOpen.set(true)"
-            (mouseleave)="helpOpen.set(false)"
-          >
+          <div class="hint-popover-content">
             <p class="hint-text">{{ description() }}</p>
           </div>
         </generic-popover>
@@ -127,11 +116,9 @@
 
 <generic-drawer
   [(open)]="drawerOpen"
-  [dismissable]="false"
   size="md"
   [closeLabel]="'admin.llm.common.close' | t"
   [ariaLabel]="name()"
-  (click)="onDrawerClick($event)"
   (closed)="closeDrawer()"
 >
   <div class="drawer-body">
@@ -145,23 +132,12 @@
           alignment="start"
           [width]="320"
           [(open)]="drawerHelpOpen"
-          (mouseenter)="drawerHelpOpen.set(true)"
-          (mouseleave)="drawerHelpOpen.set(false)"
         >
-          <span
-            popoverTrigger
-            class="glyph"
-            (focusin)="drawerHelpOpen.set(true)"
-            (focusout)="drawerHelpOpen.set(false)"
-          >
+          <span popoverTrigger class="glyph">
             <generic-status-icon tone="info" [size]="16" />
           </span>
 
-          <div
-            class="hint-popover-content"
-            (mouseenter)="drawerHelpOpen.set(true)"
-            (mouseleave)="drawerHelpOpen.set(false)"
-          >
+          <div class="hint-popover-content">
             <p class="hint-text">{{ description() }}</p>
           </div>
         </generic-popover>
@@ -269,23 +245,12 @@
               alignment="start"
               [width]="320"
               [(open)]="pipelineHelpOpen"
-              (mouseenter)="pipelineHelpOpen.set(true)"
-              (mouseleave)="pipelineHelpOpen.set(false)"
             >
-              <span
-                popoverTrigger
-                class="glyph"
-                (focusin)="pipelineHelpOpen.set(true)"
-                (focusout)="pipelineHelpOpen.set(false)"
-              >
+              <span popoverTrigger class="glyph">
                 <generic-status-icon tone="info" [size]="14" />
               </span>
 
-              <div
-                class="hint-popover-content"
-                (mouseenter)="pipelineHelpOpen.set(true)"
-                (mouseleave)="pipelineHelpOpen.set(false)"
-              >
+              <div class="hint-popover-content">
                 <p class="hint-text">
                   {{
                     (isCourse()
@@ -407,7 +372,7 @@
         <div class="single-model-flow">
           <div class="single-model-head">
             <span class="single-model-title">
-              {{ 'admin.llm.functions.changeTo' | t }}
+              {{ slots()[0].label }}
             </span>
           </div>
           <div class="single-model-body">
@@ -472,20 +437,25 @@
         <generic-button
           variant="ghost"
           size="sm"
-          [disabled]="busy()"
+          [disabled]="busy() || saving()"
           (click)="resetRequested.emit()"
         >
           {{ 'admin.llm.functions.reset' | t }}
         </generic-button>
       }
-      <generic-button variant="ghost" size="sm" (click)="closeDrawer()">
+      <generic-button
+        variant="ghost"
+        size="sm"
+        [disabled]="busy() || saving()"
+        (click)="closeDrawer()"
+      >
         {{ 'admin.llm.functions.discard' | t }}
       </generic-button>
       <generic-button
         variant="primary"
         size="sm"
-        [disabled]="busy() || !!problem()"
-        (click)="saveAndClose()"
+        [disabled]="busy() || saving() || !!problem()"
+        (click)="save()"
       >
         {{ saveLabel() }}
       </generic-button>
@@ -494,13 +464,18 @@
         <generic-button
           variant="ghost"
           size="sm"
-          [disabled]="busy()"
+          [disabled]="busy() || saving()"
           (click)="resetRequested.emit()"
         >
           {{ 'admin.llm.functions.reset' | t }}
         </generic-button>
       }
-      <generic-button variant="secondary" size="sm" (click)="closeDrawer()">
+      <generic-button
+        variant="secondary"
+        size="sm"
+        [disabled]="busy() || saving()"
+        (click)="closeDrawer()"
+      >
         {{ 'admin.llm.common.exit' | t }}
       </generic-button>
     }

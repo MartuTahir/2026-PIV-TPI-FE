@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
@@ -28,15 +29,27 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import type { HelpTopic } from '../../../../../../core/ui/help-hint/help-hint.models';
 import { ProviderTestState } from '../../../09-llm-providers/ui/llm-provider-card/llm-provider-card.component';
+import { LLM_MODELS_HELP_TOPICS } from '../../help-topics';
 import {
   FunctionDraft,
   FunctionSpec,
   fitsKind,
+  LlmFunction,
   MAX_BACKUPS,
   ModelChoice,
   sameDraft,
   tutorProblem,
 } from '../../data-access/function-models.models';
+
+const FUNCTION_HELP_KEY_MAP: Record<LlmFunction, keyof typeof LLM_MODELS_HELP_TOPICS> = {
+  TUTOR: 'tutor',
+  MODERATOR: 'moderator',
+  EVALUATOR: 'evaluator',
+  PRACTICAL_GRADER: 'practicalGrader',
+  GENERATOR: 'generator',
+  AUTHORING: 'authoring',
+  EMBEDDING: 'embedding',
+};
 
 /** How a course stands on a function, for the course variant of the card. */
 export interface CourseFunctionState {
@@ -44,12 +57,18 @@ export interface CourseFunctionState {
   readonly pending: boolean;
   /** What the course uses today, readable ("Groq · llama-3.3-70b-versatile"). */
   readonly currentLabel: string;
+  readonly currentModel?: string | null;
+  readonly currentProvider?: string | null;
+  readonly currentRef?: string | null;
   /** Who assigned it and when ("Asignado por vos el 16/10/2026"), or empty when GLOBAL. */
   readonly assignedLabel?: string;
 }
 
 /** The platform evaluator: the one in use and the candidate waiting for calibration. */
 export interface EvaluatorState {
+  readonly activeModel?: string | null;
+  readonly activeProvider?: string | null;
+  readonly activeRef?: string | null;
   readonly activeLabel: string | null;
   readonly candidateId: string | null;
   readonly candidateLabel: string | null;
@@ -78,9 +97,6 @@ export interface EvaluatorState {
   templateUrl: './llm-function-card.component.html',
   styleUrl: './llm-function-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: {
-    '(document:keydown.escape)': 'onEscape()',
-  },
 })
 export class LlmFunctionCardComponent {
   private readonly i18n = inject(I18nPort);
@@ -116,6 +132,7 @@ export class LlmFunctionCardComponent {
   readonly helpOpen = signal(false);
   readonly drawerHelpOpen = signal(false);
   readonly pipelineHelpOpen = signal(false);
+  readonly saving = signal(false);
 
   readonly key = computed(() => this.spec().key);
   readonly isTutor = computed(() => this.key() === 'TUTOR');
@@ -127,11 +144,10 @@ export class LlmFunctionCardComponent {
     this.i18n.t(`admin.llm.functions.${this.key()}.description`),
   );
 
-  readonly helpTopic = computed<HelpTopic>(() => ({
-    id: `function-${this.key().toLowerCase()}`,
-    titleKey: `admin.llm.functions.${this.key()}.name`,
-    stepKeys: [`admin.llm.functions.${this.key()}.description`],
-  }));
+  readonly helpTopic = computed<HelpTopic>(() => {
+    const helpKey = FUNCTION_HELP_KEY_MAP[this.key()];
+    return LLM_MODELS_HELP_TOPICS[helpKey];
+  });
 
   readonly principalModelInfo = computed(() => {
     const ref = this.draft().principal;
@@ -147,29 +163,19 @@ export class LlmFunctionCardComponent {
   });
 
   readonly evaluatorModelInfo = computed(() => {
-    const active = this.evaluator()?.activeLabel;
-    if (!active) {
+    const ev = this.evaluator();
+    if (!ev?.activeModel) {
       return null;
     }
-    const parts = active.split('·').map(s => s.trim());
-    if (parts.length >= 2) {
-      // activeLabel from panel is "modelId · credentialName"
-      return { model: parts[0] ?? '', provider: parts[1] ?? '' };
-    }
-    return { model: active, provider: '' };
+    return { model: ev.activeModel, provider: ev.activeProvider ?? '' };
   });
 
   readonly courseModelInfo = computed(() => {
-    const current = this.course()?.currentLabel;
-    if (!current) {
+    const c = this.course();
+    if (!c?.currentModel) {
       return null;
     }
-    const parts = current.split('·').map(s => s.trim());
-    if (parts.length >= 2) {
-      // currentLabel from panel is "providerName · modelId"
-      return { provider: parts[0] ?? '', model: parts[1] ?? '' };
-    }
-    return { provider: '', model: current };
+    return { model: c.currentModel, provider: c.currentProvider ?? '' };
   });
 
   readonly backupCount = computed(() => {
@@ -282,7 +288,11 @@ export class LlmFunctionCardComponent {
   /** Labels of the selectors: principal, then "Respaldo N". */
   readonly slots = computed(() => {
     const draft = this.draft();
-    const first = this.isTutor() ? 'admin.llm.functions.principal' : 'admin.llm.functions.changeTo';
+    const first = this.isTutor()
+      ? 'admin.llm.functions.principal'
+      : this.isEvaluator() && !this.isCourse()
+        ? 'admin.llm.functions.changeTo'
+        : 'admin.llm.functions.model';
     return [
       {
         index: 0,
@@ -301,12 +311,7 @@ export class LlmFunctionCardComponent {
     ];
   });
 
-  readonly pickedRef = computed(() => {
-    if (this.isTutor()) {
-      return this.draft().principal;
-    }
-    return this.dirty() ? this.draft().principal : null;
-  });
+  readonly pickedRef = computed(() => this.draft().principal);
 
   readonly activeModelLabel = computed(() => {
     if (this.isCourse()) {
@@ -333,18 +338,29 @@ export class LlmFunctionCardComponent {
 
   readonly activeModelRef = computed(() => {
     if (this.isCourse()) {
-      return this.saved().principal ?? null;
+      return this.course()?.currentRef ?? null;
     }
     if (this.isEvaluator()) {
-      const active = this.evaluator()?.activeLabel;
-      if (!active) {
-        return null;
-      }
-      const match = this.choices().find(c => active.includes(c.modelId));
-      return match?.ref ?? null;
+      return this.evaluator()?.activeRef ?? null;
     }
     return this.saved().principal ?? null;
   });
+
+  constructor() {
+    effect(() => {
+      const saved = this.savedValue();
+      if (this.saving() && sameDraft(this.draft(), saved)) {
+        this.saving.set(false);
+        this.drawerOpen.set(false);
+      }
+    });
+
+    effect(() => {
+      if (this.saving() && !this.busy() && this.dirty()) {
+        this.saving.set(false);
+      }
+    });
+  }
 
   /**
    * @param choice a model
@@ -424,41 +440,15 @@ export class LlmFunctionCardComponent {
     }));
   }
 
-  saveOrClose(): void {
-    if (this.dirty() && !this.problem()) {
-      this.saveAndClose();
-    } else {
-      this.closeDrawer();
-    }
-  }
-
-  onDrawerClick(event: MouseEvent): void {
-    const target = event.target as HTMLElement | null;
-    if (target?.classList.contains('backdrop')) {
-      this.saveOrClose();
-    }
-  }
-
-  onEscape(): void {
-    if (this.drawerOpen()) {
-      this.saveOrClose();
-    }
-  }
-
   openDrawer(): void {
     this.drawerOpen.set(true);
   }
 
   closeDrawer(): void {
-    this.discard();
-    this.drawerOpen.set(false);
-  }
-
-  saveAndClose(): void {
-    this.save();
-    if (!this.problem()) {
-      this.drawerOpen.set(false);
+    if (!this.busy() && !this.saving()) {
+      this.discard();
     }
+    this.drawerOpen.set(false);
   }
 
   discard(): void {
@@ -467,7 +457,8 @@ export class LlmFunctionCardComponent {
   }
 
   save(): void {
-    if (!this.problem()) {
+    if (!this.problem() && !this.busy()) {
+      this.saving.set(true);
       this.saveRequested.emit(this.draft());
     }
   }
