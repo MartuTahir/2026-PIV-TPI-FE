@@ -1,4 +1,5 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import {
   catchError,
@@ -11,7 +12,7 @@ import {
   type Subscription,
 } from 'rxjs';
 import { RoadmapDataPort, type RelationPatch } from './roadmap-data.port';
-import { roadmapErrorMessage } from './roadmap-error-message';
+import { roadmapErrorMessage, roadmapPartialErrorMessage } from './roadmap-error-message';
 import {
   Activity,
   CONTENT_LINK_FAILED,
@@ -234,6 +235,7 @@ export class RoadmapStore {
   private readonly syncChannel = inject(SyncChannelService, { optional: true });
   private readonly auth = inject(AuthService);
   private readonly logger = inject(LoggerService);
+  private readonly router = inject(Router);
   private readonly selection = inject(RoadmapSelection, { optional: true });
 
   /** Real id of the logged-in student, or undefined if no session is active. */
@@ -343,18 +345,33 @@ export class RoadmapStore {
    * the level HUD simply stays hidden instead of crashing the screen.
    */
   // The level is the cohort's, not the group's: switching groups must not refetch it (T-33.1).
+  private readonly _levelFailed = signal(false);
+  readonly levelFailed = this._levelFailed.asReadonly();
+  private readonly levelRetry = signal(0);
   private readonly levelQuery = computed(() => ({
+    retry: this.levelRetry(),
     courseCohortId: this._courseCohortId(),
     tick: this._progressTick(),
     opened: this._hasOpened(),
   }));
   readonly level = toSignal(
     toObservable(this.levelQuery).pipe(
-      switchMap(({ courseCohortId, opened }) =>
-        !opened || !courseCohortId
+      switchMap(({ courseCohortId, opened }) => {
+        this._levelFailed.set(false);
+        return !opened || !courseCohortId
           ? of(undefined)
-          : this.port.getMyLevel(courseCohortId).pipe(catchError(() => of(undefined))),
-      ),
+          : this.port.getMyLevel(courseCohortId).pipe(
+              catchError((error: unknown) => {
+                this.logger.error('Roadmap level load failed', {
+                  status: statusOf(error),
+                  code: codeOf(error),
+                  traceId: traceIdOf(error),
+                });
+                this._levelFailed.set(statusOf(error) !== 403 && statusOf(error) !== 401);
+                return of(undefined);
+              }),
+            );
+      }),
     ),
   );
   /**
@@ -395,6 +412,7 @@ export class RoadmapStore {
     const studentId = this.studentId;
     if (!studentId) {
       this.feedback.error(this.i18n.t('roadmapStore.sessionRequired'));
+      void this.router.navigate(['/login'], { queryParams: { returnUrl: this.router.url } });
       onError();
       return;
     }
@@ -419,6 +437,7 @@ export class RoadmapStore {
     const studentId = this.studentId;
     if (!studentId) {
       this.feedback.error(this.i18n.t('roadmapStore.sessionRequired'));
+      void this.router.navigate(['/login'], { queryParams: { returnUrl: this.router.url } });
       return;
     }
     const courseCohortId = this.courseCohortId();
@@ -434,11 +453,12 @@ export class RoadmapStore {
     });
   }
 
-  /**
-   * Re-reads the student's progress (XP, level and completed nodes) without reopening the course.
-   * A challenge approved in another screen broadcasts `roadmap_updated`; the checks and the map
-   * then show the newly completed node without a manual reload.
-   */
+  /** Retries only the level/XP read, without reloading the graph or submitting a mutation. */
+  retryLevel(): void {
+    this.levelRetry.update(value => value + 1);
+  }
+
+  /** Re-reads student progress and level without reopening the course. */
   refreshProgress(): void {
     this._progressTick.update(n => n + 1);
   }
@@ -546,7 +566,12 @@ export class RoadmapStore {
         this._materials.set(materials);
         this._materialsStatus.set('ready');
       },
-      error: () => {
+      error: (error: unknown) => {
+        this.logger.error('Roadmap materials load failed', {
+          status: statusOf(error),
+          code: codeOf(error),
+          traceId: traceIdOf(error),
+        });
         if (this.courseCohortId() !== courseCohortId) return;
         this._materialsStatus.set('error');
       },
@@ -740,7 +765,7 @@ export class RoadmapStore {
         if (isContentLinkFailure(err)) {
           // The node exists: show it and close the form, so saving again does not duplicate it.
           this.reload();
-          this.feedback.error(this.i18n.t('roadmapStore.linkFailedOnCreate'));
+          this.feedback.error(this.partialMessage(err, 'roadmapStore.linkFailedOnCreate'));
           onOk();
           return;
         }
@@ -880,7 +905,12 @@ export class RoadmapStore {
           return rules.length
             ? forkJoin(rules).pipe(
                 map(() => true),
-                catchError(() => of(false)),
+                catchError((error: unknown) => {
+                  this.feedback.error(
+                    this.partialMessage(error, 'roadmapStore.nodeAddedUnchained'),
+                  );
+                  return of(false);
+                }),
               )
             : of(true);
         }),
@@ -889,13 +919,12 @@ export class RoadmapStore {
         next: chained => {
           this.reload();
           if (chained) this.feedback.ok(this.i18n.t('roadmapStore.nodeAdded'));
-          else this.feedback.error(this.i18n.t('roadmapStore.nodeAddedUnchained'));
           onOk();
         },
         error: err => {
           if (isContentLinkFailure(err)) {
             this.reload();
-            this.feedback.error(this.i18n.t('roadmapStore.linkFailedOnCreate'));
+            this.feedback.error(this.partialMessage(err, 'roadmapStore.linkFailedOnCreate'));
             onOk();
             return;
           }
@@ -923,7 +952,7 @@ export class RoadmapStore {
         if (isContentLinkFailure(err)) {
           // The rest of the edit is stored: show it. The form stays open to pick the material again.
           this.reload();
-          this.feedback.error(this.i18n.t('roadmapStore.linkFailedOnEdit'));
+          this.feedback.error(this.partialMessage(err, 'roadmapStore.linkFailedOnEdit'));
           return;
         }
         this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeSaveFailed')));
@@ -1024,7 +1053,12 @@ export class RoadmapStore {
           return unlinks.length
             ? forkJoin(unlinks).pipe(
                 map(() => true),
-                catchError(() => of(false)),
+                catchError((error: unknown) => {
+                  this.feedback.error(
+                    this.partialMessage(error, 'roadmapStore.unlinkAfterMoveFailed'),
+                  );
+                  return of(false);
+                }),
               )
             : of(true);
         }),
@@ -1032,14 +1066,13 @@ export class RoadmapStore {
       .subscribe({
         next: pruned => {
           this.reload();
-          if (!pruned) this.feedback.error(this.i18n.t('roadmapStore.unlinkAfterMoveFailed'));
-          else if (count > 0) {
+          if (pruned && count > 0) {
             const key =
               count === 1
                 ? 'roadmapStore.orderSavedUnlinked.one'
                 : 'roadmapStore.orderSavedUnlinked.many';
             this.feedback.ok(this.i18n.t(key, { count }));
-          } else this.feedback.ok(this.i18n.t('roadmapStore.orderSaved'));
+          } else if (pruned) this.feedback.ok(this.i18n.t('roadmapStore.orderSaved'));
           onOk();
         },
         error: err => {
@@ -1542,7 +1575,21 @@ export class RoadmapStore {
   }
 
   /** Message for a failed request: never the adapter's technical text (see `roadmapErrorMessage`). */
+  private partialMessage(err: unknown, key: string): string {
+    this.logger.error('Roadmap partially saved; follow-up step failed', {
+      status: statusOf(err),
+      code: codeOf(err),
+      traceId: traceIdOf(err),
+    });
+    return roadmapPartialErrorMessage(err, this.i18n.t(key), this.i18n);
+  }
+
   private message(err: unknown, fallback: string): string {
+    this.logger.error('Roadmap operation failed', {
+      status: statusOf(err),
+      code: codeOf(err),
+      traceId: traceIdOf(err),
+    });
     return roadmapErrorMessage(err, fallback, this.i18n);
   }
 }
