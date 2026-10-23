@@ -281,13 +281,15 @@ describe('StudentOrdersPageComponent', () => {
           }),
       ),
     );
-    show([order(101, { status: 'PROCESSING' })]);
+    show([order(101, { status: 'PROCESSING', customName: 'Shield' })]);
 
     fixture.componentInstance.onCancelOrder(101);
     fixture.detectChanges();
     expect(cancelOrderMock).toHaveBeenCalledWith(101);
     expect(reload).not.toHaveBeenCalled();
     expect(fixture.componentInstance.cancelNotices().get(101)).toContain('Ya no se puede cancelar');
-    expect(host.querySelector('.cancel-notice')?.textContent).toContain('#101');
+    const notice = host.querySelector('.cancel-notice')?.textContent;
+    expect(notice).toContain('Shield: Ya no se puede cancelar');
+    expect(notice).not.toContain('101');
   });
 });
