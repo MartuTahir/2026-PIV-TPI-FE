@@ -52,7 +52,10 @@ describe('RegionalFormatService with the real system settings (cross-testing S3-
       providers: [
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
-        { provide: TokenStoreService, useValue: { isAuthenticated } },
+        {
+          provide: TokenStoreService,
+          useValue: { isAuthenticated, organizationId: signal('org-1') },
+        },
       ],
     });
     httpTesting = TestBed.inject(HttpTestingController);

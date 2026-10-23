@@ -14,14 +14,16 @@ describe('SystemSettingsService', () => {
   let service: SystemSettingsService;
   let httpMock: HttpTestingController;
   const isAuthenticated = signal(true);
+  const organizationId = signal<string | null>('org-1');
 
   beforeEach(() => {
     isAuthenticated.set(true);
+    organizationId.set('org-1');
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
-        { provide: TokenStoreService, useValue: { isAuthenticated } },
+        { provide: TokenStoreService, useValue: { isAuthenticated, organizationId } },
       ],
     });
     service = TestBed.inject(SystemSettingsService);
@@ -46,6 +48,14 @@ describe('SystemSettingsService', () => {
 
   it('does not ask for the settings while signed out', () => {
     isAuthenticated.set(false);
+    TestBed.tick();
+
+    httpMock.expectNone(URL);
+    expect(service.settings()).toEqual(DEFAULT_SYSTEM_SETTINGS);
+  });
+
+  it('does not ask for the settings from a platform account, which has no organization', () => {
+    organizationId.set(null);
     TestBed.tick();
 
     httpMock.expectNone(URL);
