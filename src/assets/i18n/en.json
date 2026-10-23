@@ -16887,23 +16887,24 @@
       "calibration": "Calibration"
     },
     "title": "Evaluation rubric",
-    "intro": "Define how much each area weighs in the automatic grading the system computes for each submission. The weight is relative: adjust the importance of each one and the system splits the grade proportionally.",
+    "intro": "Define what the system evaluates and how much each thing is worth. First split the grade between the areas; then, if you want, pick code quality criteria. The weight is relative: the system splits it proportionally until it adds up to 100%.",
     "loading": "Loading the rubric…",
     "loadError": "The rubric could not be loaded",
     "loadErrorDescription": "A temporary problem occurred. Check your connection and try again.",
     "retry": "Retry",
     "preset": {
-      "label": "Evaluation profile",
-      "placeholder": "Choose a profile",
-      "option": "{{ name }} (v{{ version }})",
+      "label": "Starting point",
+      "placeholder": "Choose a starting point",
+      "option": "{{ name }}",
       "custom": "Custom",
-      "customBase": "Based on: {{ name }}. Adjust the weights below."
+      "hint": "Load a ready-made level and adjust it. If you change anything, it becomes Custom."
     },
     "dimensions": {
       "correctness": "Correctness",
       "performance": "Performance",
       "complexity": "Complexity",
-      "style": "Style"
+      "style": "Style",
+      "customCriteria": "Custom criteria"
     },
     "weights": {
       "legend": "Relative weight per area"
@@ -16920,12 +16921,99 @@
       "correctness": "How much it matters that the solution passes the tests.",
       "performance": "How much efficiency (time and memory) matters.",
       "complexity": "How much avoiding tangled or over-nested code matters.",
-      "style": "How much readability and good practices matter."
+      "style": "How much readability and good practices matter.",
+      "customCriteria": "How much the quality criteria you pick below matter."
     },
     "split": {
       "title": "Split the system applies (adds up to 100%)",
       "allZero": "Raise at least one weight above 0 to be able to save."
-    }
+    },
+    "areas": {
+      "share": "{{ value }}% of the grade",
+      "shareLabel": "Relative weight {{ position }}. It ends up at {{ value }}% of the grade.",
+      "criteriaCount": "{{ active }} of {{ total }} criteria active",
+      "criteriaSeeBelow": "Chosen below"
+    },
+    "summary": {
+      "title": "How the grade is split",
+      "total": "Adds up to 100%",
+      "barLabel": "Split of the grade between the areas"
+    },
+    "criteria": {
+      "title": "Custom criteria",
+      "intro": "Choose what else you want to evaluate in the code. The criteria you turn on share the weight of the area according to their importance.",
+      "counter": "{{ active }} of {{ total }} active",
+      "blockOff": "The “Custom criteria” area weighs 0%: active criteria do not count in the grade until you give it weight.",
+      "empty": "This challenge has no criteria available.",
+      "categorySummary": "{{ active }} of {{ total }} active",
+      "pending": {
+        "label": "If a criterion cannot be evaluated",
+        "hint": "It happens when a tool fails or does not finish. It is not counted as zero.",
+        "hold": "Wait for a teacher to review it",
+        "exclude": "Leave it out and compute with the rest"
+      }
+    },
+    "criterion": {
+      "importanceLabel": "Importance of {{ name }}",
+      "importance": {
+        "LOW": "Low",
+        "MEDIUM": "Medium",
+        "HIGH": "High",
+        "EXACT": "Fixed {{ value }}%"
+      },
+      "adjust": "Adjust",
+      "adjustHide": "Hide settings",
+      "adjustAria": "Settings of {{ name }}",
+      "info": "More information about {{ name }}",
+      "weightOfTotal": "Weighs {{ value }}% of the grade",
+      "notApplicable": "Does not apply to this language",
+      "partial": "Covers only part of it",
+      "reason": "Reason: {{ reason }}",
+      "off": "Off"
+    },
+    "params": {
+      "listHint": "One per line.",
+      "range": "Between {{ min }} and {{ max }}.",
+      "rangeList": "Up to {{ max }} items.",
+      "optionPlaceholder": "Choose an option"
+    },
+    "validation": {
+      "checking": "Checking the rubric…",
+      "valid": "The rubric is ready to save.",
+      "failed": "We could not check the rubric right now. It is checked again when you save.",
+      "summaryTitle": "Fix this to be able to save",
+      "warningsTitle": "Worth knowing",
+      "where": {
+        "areas": "Weights per area",
+        "style": "Style",
+        "policy": "If a criterion cannot be evaluated",
+        "criteria": "Custom criteria"
+      }
+    },
+    "issues": {
+      "UNREADABLE": "We could not read the rubric.",
+      "REQUIRED": "This value is missing.",
+      "INVALID_TYPE": "The value does not have the expected format: check it is a number where one is needed.",
+      "OUT_OF_RANGE": "The value is outside the allowed limits.",
+      "UNKNOWN_FIELD": "There is a value the system does not recognize.",
+      "UNKNOWN_VALUE": "The chosen value is not one of the allowed options.",
+      "DUPLICATE": "This criterion is repeated.",
+      "WEIGHTS_TOTAL": "The weights do not add up to 100%.",
+      "UNKNOWN_CRITERION": "This criterion no longer exists in the catalog.",
+      "UNKNOWN_PARAM": "This criterion has no such setting.",
+      "INVALID_PARAM": "The value cannot be used as is (for example, a badly written pattern).",
+      "LANGUAGE_UNSUPPORTED": "This language is not enabled.",
+      "DIMENSION_NOT_APPLICABLE": "The language of the challenge does not evaluate this area: set it to 0.",
+      "STYLE_CHECK_NOT_APPLICABLE": "One of the style criteria does not apply to this language.",
+      "STYLE_WITHOUT_CHECKS": "Style has weight but no style criterion is active.",
+      "NO_APPLICABLE_CRITERION": "“Custom criteria” has weight, but no active criterion can be evaluated in this language. Turn one on or set its weight to 0.",
+      "WEIGHT_CONFLICT": "The fixed weights of the criteria do not fit with the rest.",
+      "INERT_CRITERIA": "There are active criteria but the “Custom criteria” area weighs 0%, so they do not count in the grade.",
+      "CRITERION_NOT_APPLICABLE": "An active criterion does not apply to this language and is left out.",
+      "CRITERION_PARTIAL": "An active criterion covers only part of its meaning in this language.",
+      "generic": "Check this value."
+    },
+    "saveInvalid": "The rubric has errors. Review the marked notices and save again."
   },
   "challengeProvisioning": {
     "creatingTitle": "Creating the GitHub repository…",
