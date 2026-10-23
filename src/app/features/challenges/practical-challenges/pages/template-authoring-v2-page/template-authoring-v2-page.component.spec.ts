@@ -81,6 +81,7 @@ import { ChallengeCalibrationPanelComponent } from '../../../../course-calibrati
 import { CohortMembershipService } from '../../../../courses/data-access/cohort-membership.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
+import { MonacoDiffEditorComponent } from '../../ui/monaco/monaco-diff-editor.component';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { PRACTICAL_CHALLENGES_ROUTES } from '../../practical-challenges.routes';
 import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
@@ -482,9 +483,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
         ],
       },
     });
-    // jsdom cannot run Monaco; the empty template keeps the component inputs available
+    // jsdom cannot run Monaco; the empty templates keep the component inputs available
     // without creating an editor that installs a window-level clipboard listener.
     TestBed.overrideComponent(MonacoEditorComponent, { set: { template: '', imports: [] } });
+    TestBed.overrideComponent(MonacoDiffEditorComponent, { set: { template: '', imports: [] } });
     TestBed.overrideComponent(AutoGradingPageComponent, {
       remove: { imports: [TestCardsSectionComponent] },
       add: { imports: [TestCardsSectionStubComponent] },
