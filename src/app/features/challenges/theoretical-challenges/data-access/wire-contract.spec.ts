@@ -343,7 +343,7 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
     expect(hasBackendProblem(error, 'points', 'content.points.total_mismatch')).toBe(true);
     expect(backendProblemValue(error, 'sum')).toBe('90.00');
     expect(parseBackendError(i18n, error).fieldErrors['points']).toBe(
-      i18n.t('theoryBank.unexpected'),
+      i18n.t('theoryBank.invalidField'),
     );
   });
 
