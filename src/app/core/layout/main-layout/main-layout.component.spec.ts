@@ -146,7 +146,11 @@ describe('MainLayoutComponent', () => {
     const links = Array.from(host.querySelectorAll('app-bottom-nav a.item')).map(link =>
       link.getAttribute('href'),
     );
-    expect(links).toEqual(NAVIGATION_BY_ROLE.PROFESSOR.primary.map(item => item.path));
+    expect(links).toEqual([
+      ...NAVIGATION_BY_ROLE.PROFESSOR.primary.slice(0, 2).map(item => item.path),
+      '/challenges',
+      ...NAVIGATION_BY_ROLE.PROFESSOR.primary.slice(2).map(item => item.path),
+    ]);
   });
 
   it('gives a GESTOR only the Backoffice groups they may open', () => {

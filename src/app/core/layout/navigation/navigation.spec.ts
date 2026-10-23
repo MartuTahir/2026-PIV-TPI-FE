@@ -46,6 +46,20 @@ describe('shell navigation', () => {
     expect(NAVIGATION_BY_ROLE.PROFESSOR.secondary).toEqual([]);
   });
 
+  it('offers professors the existing challenge catalog only when authoring is allowed', () => {
+    const basePaths = NAVIGATION_BY_ROLE.PROFESSOR.primary.map(item => item.path);
+    const allowed = navigationForRole('PROFESSOR', capability => capability === 'authorChallenges');
+    const denied = navigationForRole('PROFESSOR', () => false);
+
+    expect(allowed.primary.map(item => item.path)).toEqual([
+      ...basePaths.slice(0, 2),
+      '/challenges',
+      ...basePaths.slice(2),
+    ]);
+    expect(allowed.primary.find(item => item.path === '/challenges')?.icon).toBe('swords');
+    expect(denied.primary.map(item => item.path)).toEqual(basePaths);
+  });
+
   it('gives admins the overview and one item per Backoffice group', () => {
     expect(primaryPaths('ADMIN')).toEqual([
       '/admin',
