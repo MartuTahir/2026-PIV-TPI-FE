@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { I18nPort, type I18nParams } from '../../../../../core/i18n';
-import { ApiError } from '../../../../../core/models/problem-details.model';
+import { ApiError, errorCodeMessageKey } from '../../../../../core/models/problem-details.model';
 
 const KEYS = 'admin.backoffice.errors';
 
@@ -154,14 +154,46 @@ function codeMessage(contract: ContractError, i18n: I18nPort): string | null {
     if (range) {
       return range;
     }
-    // `t` answers the key itself when the dictionary has no text for it.
-    const key = `${KEYS}.codes.${code}`;
-    const text = i18n.t(key);
-    if (text !== key) {
+    const text = codeText(code, { ...contract.params, ...params }, i18n);
+    if (text !== null) {
       return text;
     }
   }
   return null;
+}
+
+/**
+ * The text of one code. A code of the Backoffice lives in `errors.byCode`, the dictionary every
+ * screen shares (AGENTS.md: backend error texts), with its `params` interpolated. The generic
+ * validation codes (`VALIDATION_*`, `OUT_OF_RANGE`...) stay under `admin.backoffice.errors.codes`:
+ * other services send the same names, and in `errors.byCode` they would hide the field-naming
+ * `detail` that validation keeps everywhere else.
+ */
+function codeText(
+  code: string,
+  params: Readonly<Record<string, unknown>>,
+  i18n: I18nPort,
+): string | null {
+  // `t` answers the key itself when the dictionary has no text for it.
+  const shared = errorCodeMessageKey(code);
+  const sharedText = i18n.t(shared, interpolable(params));
+  if (sharedText !== shared) {
+    return sharedText;
+  }
+  const own = `${KEYS}.codes.${code}`;
+  const text = i18n.t(own);
+  return text !== own ? text : null;
+}
+
+/** The params a translation can interpolate: texts and numbers. */
+function interpolable(params: Readonly<Record<string, unknown>>): I18nParams {
+  const values: I18nParams = {};
+  for (const [name, value] of Object.entries(params)) {
+    if (typeof value === 'string' || typeof value === 'number') {
+      values[name] = value;
+    }
+  }
+  return values;
 }
 
 /** "Between 1 and 10", "10 or more" or "up to 10"; null when the answer carries no limit. */

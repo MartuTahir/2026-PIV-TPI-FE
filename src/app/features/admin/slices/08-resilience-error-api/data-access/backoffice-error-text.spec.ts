@@ -170,6 +170,30 @@ describe('backofficeErrorText', () => {
       message: 'The value must be between 1 and 10.',
     });
   });
+
+  it('reads a Backoffice code from errors.byCode, the dictionary every screen shares', () => {
+    const error = backofficeError(400, 'CAPABILITY_MISMATCH', {
+      params: { paramKey: 't10.limit' },
+    });
+
+    expect(backofficeErrorText(error, es).message).toBe(
+      'La definición no coincide con lo que declaró el microservicio dueño del parámetro. Usá el mismo tipo de valor y las mismas reglas de validación.',
+    );
+    expect(backofficeErrorText(error, englishI18n()).message).toBe(
+      'The definition does not match what the owning microservice declared for this parameter. Use the same value type and the same validation rules.',
+    );
+  });
+
+  it('keeps every Backoffice code in errors.byCode and only the generic validation ones under admin', () => {
+    for (const dictionary of [es, englishI18n()]) {
+      expect(dictionary.has('errors.byCode.BACKOFFICE_ALERT_THRESHOLD_DUPLICATE')).toBe(true);
+      expect(dictionary.has('errors.byCode.BACKOFFICE_EXPORT_EXPIRED')).toBe(true);
+      expect(dictionary.has('admin.backoffice.errors.codes.BACKOFFICE_EXPORT_EXPIRED')).toBe(false);
+      // Other services send these names too: in errors.byCode they would hide the field detail.
+      expect(dictionary.has('errors.byCode.VALIDATION_REQUIRED')).toBe(false);
+      expect(dictionary.has('admin.backoffice.errors.codes.VALIDATION_REQUIRED')).toBe(true);
+    }
+  });
 });
 
 describe('backofficeFieldErrorText', () => {
