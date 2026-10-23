@@ -7953,7 +7953,8 @@
           "candidateBody": "Calibrate it so it starts grading.",
           "coursePendingBody": "It is pending the course calibration.",
           "candidateDropped": "Candidate dropped",
-          "reset": "{{ name }} is back to the platform settings"
+          "reset": "{{ name }} is back to the platform settings",
+          "courseConfigurationFailed": "We couldn't configure the model for this course. Check that the credentials are still valid."
         },
         "assignedByMe": "Assigned by you on {{ date }}",
         "assignedByOther": "Assigned by another teacher on {{ date }}"

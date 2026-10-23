@@ -114,6 +114,25 @@ describe('LlmFunctionsPanelComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  function renderCourseWithModel(): void {
+    const courseCard: ProviderCard = {
+      ...ANTHROPIC_CARD,
+      id: 'c-key',
+      displayName: 'Anthropic del curso',
+      models: [{ id: 'cd1', modelId: 'claude-haiku-5-5', kind: 'chat' }],
+    };
+    render(COURSE, [courseCard], {
+      deployments: [
+        {
+          id: 'cd1',
+          provider: 'anthropic',
+          modelId: 'claude-haiku-5-5',
+          state: 'ENABLED',
+        },
+      ],
+    });
+  }
+
   it('discoversTheModelsOfEachProviderOnce_andReadsWhatEachFunctionUses', () => {
     const host = render();
 
@@ -515,6 +534,44 @@ describe('LlmFunctionsPanelComponent', () => {
       status: 'error',
       message: 'Lo prueba la administración',
     });
+  });
+
+  it('inACourse_hidesServerDetailsWhenSavingAModelAssignmentFails', () => {
+    renderCourseWithModel();
+    models['saveForCourse'].mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 500,
+            error: { detail: 'SQL connection failed: database_password=secret' },
+          }),
+      ),
+    );
+
+    panel.save('TUTOR', { principal: 'c-key|claude-haiku-5-5', backups: [] });
+
+    expect(toast.error).toHaveBeenCalledWith(
+      'No se pudo completar la operación',
+      'No pudimos configurar el modelo en este curso. Comprobá que las credenciales sigan vigentes.',
+    );
+    expect(toast.error.mock.calls[0]?.[1]).not.toContain('database_password=secret');
+  });
+
+  it('inACourse_keepsTheRecognizedRateLimitGuidanceWhenSavingFails', () => {
+    renderCourseWithModel();
+    models['saveForCourse'].mockReturnValue(
+      throwError(
+        () => new HttpErrorResponse({ status: 429, error: { detail: 'worker detail=secret' } }),
+      ),
+    );
+
+    panel.save('TUTOR', { principal: 'c-key|claude-haiku-5-5', backups: [] });
+
+    expect(toast.error).toHaveBeenCalledWith(
+      'No se pudo completar la operación',
+      'Hiciste muchas solicitudes seguidas. Esperá un momento y probá de nuevo.',
+    );
+    expect(toast.error.mock.calls[0]?.[1]).not.toContain('worker detail=secret');
   });
 
   // Decision of 2026-10-21: the course functions never offer a personal key.

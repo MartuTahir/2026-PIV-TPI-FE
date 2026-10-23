@@ -378,7 +378,10 @@ export class LlmFunctionsPanelComponent {
         },
         error: (failure: unknown) => {
           this.setBusy(fn, false);
-          this.toastProblem(toProviderProblem(failure));
+          this.toastProblem(
+            toProviderProblem(failure),
+            this.isCourse() ? 'admin.llm.functions.toast.courseConfigurationFailed' : undefined,
+          );
           this.cards.reload();
         },
       });
@@ -632,18 +635,18 @@ export class LlmFunctionsPanelComponent {
     return this.i18n.t('admin.llm.functions.toast.savedBody');
   }
 
-  private toastProblem(problem: ProviderProblem): void {
+  private toastProblem(problem: ProviderProblem, fallbackKey?: string): void {
+    const fallback =
+      fallbackKey ??
+      (problem.status === 0 || problem.status >= 500
+        ? 'admin.llm.common.unavailable'
+        : 'admin.llm.common.unexpected');
     const detail =
       problem.error === 'model_limit'
         ? this.i18n.t('admin.llm.functions.limitBody')
         : problem.status === 429
           ? this.i18n.t('admin.llm.common.rateLimited')
-          : (problem.detail ??
-            this.i18n.t(
-              problem.status === 0 || problem.status >= 500
-                ? 'admin.llm.common.unavailable'
-                : 'admin.llm.common.unexpected',
-            ));
+          : this.i18n.t(fallback);
     this.toast.error(this.i18n.t('admin.llm.common.failedTitle'), detail);
   }
 }
