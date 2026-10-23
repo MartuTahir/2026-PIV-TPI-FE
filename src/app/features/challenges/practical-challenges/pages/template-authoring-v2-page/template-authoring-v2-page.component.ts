@@ -189,6 +189,11 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
 /** Isolated v2 authoring screen. Repository paths remain the identity for every edit and save. */
 @Component({
   selector: 'app-template-authoring-v2-page',
+  host: {
+    // The authoring editor owns the viewport instead of the shell's reading column.
+    '[attr.data-shell-mode]': "'fullbleed'",
+    '[attr.data-shell-fullbleed]': "''",
+  },
   imports: [
     GenericButton,
     GenericButtonStyle,
@@ -227,267 +232,272 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
         [attr.aria-busy]="service.challenge.isLoading() || filesResource.isLoading()"
       >
         <header class="challenge-header">
-          <div class="challenge-heading">
-            <a
-              genericButton
-              variant="ghost"
-              size="sm"
-              [routerLink]="backTarget()"
-              [state]="backState()"
-            >
-              <i class="codicon codicon-arrow-left" aria-hidden="true"></i>
-              {{ backLabelKey() | t }}
-            </a>
-            <generic-title [level]="1">{{ challengeTitle() }}</generic-title>
-          </div>
-          <div class="challenge-actions" [hidden]="activeTab() === 'calibration'">
-            @if (isBugFixing()) {
-              <div class="action-group action-group-tests" data-testid="action-group-tests">
-                <generic-badge
-                  [tone]="bugFixRunStatus().tone"
-                  [appearance]="bugFixRunStatus().appearance"
-                  data-testid="bug-fix-run-status"
-                >
-                  {{
-                    'practicalAuthoringV2.bugFixBaseline.savedStatus'
-                      | t: { status: (bugFixRunStatus().labelKey | t) }
-                  }}
-                </generic-badge>
-                <button
-                  genericButton
-                  type="button"
-                  class="rerun-baseline"
-                  variant="ghost"
-                  size="md"
-                  aria-describedby="bug-fix-preview-hint"
-                  [disabled]="
-                    !canPreviewBugFix() ||
-                    rerunningBaseline() ||
-                    bugFixPreviewPending() ||
-                    bugFixBaselinePending()
-                  "
-                  (click)="rerunBugFixBaseline()"
-                >
-                  {{
-                    (rerunningBaseline() || bugFixPreviewPending()
-                      ? 'practicalAuthoringV2.bugFixBaseline.previewRunning'
-                      : 'practicalAuthoringV2.bugFixBaseline.preview'
-                    ) | t
-                  }}
-                </button>
-                @if (bugFixPreviewStatus(); as previewStatus) {
-                  <generic-badge
-                    [tone]="previewStatus.tone"
-                    [appearance]="previewStatus.appearance"
-                    data-testid="bug-fix-preview-status"
-                  >
-                    {{
-                      'practicalAuthoringV2.bugFixBaseline.previewStatus'
-                        | t: { status: (previewStatus.labelKey | t) }
-                    }}
-                  </generic-badge>
-                }
-                @if (bugFixBaseline()?.status === 'FAILED' || bugFixBaselineLoadFailed()) {
-                  <generic-button
-                    variant="ghost"
-                    size="md"
-                    [disabled]="rerunningBaseline() || bugFixPreviewPending()"
-                    (click)="retryStoredBugFixBaseline()"
-                  >
-                    {{ 'practicalAuthoringV2.bugFixBaseline.retryStored' | t }}
-                  </generic-button>
-                }
-                <generic-tooltip
-                  [text]="'practicalAuthoringV2.bugFixBaseline.previewHint' | t"
-                  position="bottom"
-                  data-testid="preview-help"
-                >
-                  <button
-                    genericButton
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    [iconOnly]="true"
-                    [attr.aria-label]="'practicalAuthoringV2.bugFixBaseline.previewHint' | t"
-                  >
-                    <generic-status-icon tone="info" [size]="16" />
-                  </button>
-                </generic-tooltip>
-                <span id="bug-fix-preview-hint" class="preview-hint">
-                  {{ 'practicalAuthoringV2.bugFixBaseline.previewHint' | t }}
-                </span>
-              </div>
-            }
-            @if (isRefactoring()) {
-              <div class="action-group action-group-tests" data-testid="refactoring-action-group">
-                <generic-badge
-                  [tone]="refactoringRunStatus().tone"
-                  [appearance]="refactoringRunStatus().appearance"
-                  data-testid="refactoring-run-status"
-                >
-                  {{
-                    'practicalAuthoringV2.refactoringBaseline.savedStatus'
-                      | t: { status: (refactoringRunStatus().labelKey | t) }
-                  }}
-                </generic-badge>
-                <button
-                  genericButton
-                  type="button"
-                  class="preview-draft"
-                  variant="ghost"
-                  size="md"
-                  [disabled]="
-                    !canPreviewRefactoring() ||
-                    rerunningRefactoringBaseline() ||
-                    refactoringPreviewPending() ||
-                    refactoringBaselinePending() ||
-                    refactoringBaselineLoading() ||
-                    refactoringBaselineNotRun() ||
-                    refactoringBaselineStale() ||
-                    refactoringBaselineForbidden()
-                  "
-                  (click)="rerunRefactoringBaseline()"
-                >
-                  {{
-                    (rerunningRefactoringBaseline() || refactoringPreviewPending()
-                      ? 'practicalAuthoringV2.refactoringBaseline.previewRunning'
-                      : 'practicalAuthoringV2.refactoringBaseline.preview'
-                    ) | t
-                  }}
-                </button>
-                @if (refactoringPreviewStatus(); as previewStatus) {
-                  <generic-badge
-                    [tone]="previewStatus.tone"
-                    [appearance]="previewStatus.appearance"
-                    data-testid="refactoring-preview-status"
-                  >
-                    {{
-                      'practicalAuthoringV2.refactoringBaseline.previewStatus'
-                        | t: { status: (previewStatus.labelKey | t) }
-                    }}
-                  </generic-badge>
-                }
-                @if (refactoringPreviewStale()) {
-                  <generic-badge
-                    tone="gold"
-                    appearance="soft"
-                    data-testid="refactoring-preview-stale-badge"
-                  >
-                    {{ 'practicalAuthoringV2.refactoringBaseline.staleBadge' | t }}
-                  </generic-badge>
-                }
-                @if (refactoringCanRetryRead()) {
-                  <generic-button
-                    variant="ghost"
-                    size="md"
-                    [disabled]="refactoringBaselineLoading() || refactoringPreviewPending()"
-                    (click)="retryRefactoringBaselineRead()"
-                    data-testid="refactoring-retry-read"
-                  >
-                    {{ 'practicalAuthoringV2.refactoringBaseline.retryRead' | t }}
-                  </generic-button>
-                }
-                @if (refactoringCanRetryRun()) {
-                  <generic-button
-                    variant="ghost"
-                    size="md"
-                    [disabled]="rerunningRefactoringBaseline() || refactoringPreviewPending()"
-                    (click)="retryStoredRefactoringBaseline()"
-                    data-testid="refactoring-retry-run"
-                  >
-                    {{ 'practicalAuthoringV2.refactoringBaseline.retryStored' | t }}
-                  </generic-button>
-                }
-                <generic-tooltip
-                  [text]="'practicalAuthoringV2.refactoringBaseline.previewHint' | t"
-                  position="bottom"
-                  data-testid="refactoring-preview-help"
-                >
-                  <button
-                    genericButton
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    [iconOnly]="true"
-                    [attr.aria-label]="'practicalAuthoringV2.refactoringBaseline.previewHint' | t"
-                  >
-                    <generic-status-icon tone="info" [size]="16" />
-                  </button>
-                </generic-tooltip>
-              </div>
-            }
-            <div class="action-group action-group-status" data-testid="action-group-status">
-              @if (frontendBadgeText(); as badge) {
-                <generic-badge
-                  class="frontend-badge"
-                  tone="neutral"
-                  appearance="outline"
-                  data-testid="frontend-badge"
-                >
-                  {{ badge }}
-                </generic-badge>
-              }
-              <span class="status" [class.status-dirty]="headerDirty()">
-                <span class="status-dot" aria-hidden="true"></span>
-                {{
-                  (headerDirty()
-                    ? headerPending() === 1
-                      ? 'practicalAuthoringV2.pendingChange'
-                      : 'practicalAuthoringV2.pendingChanges'
-                    : 'practicalAuthoringV2.unchanged'
-                  ) | t: { count: headerPending() }
-                }}
-              </span>
+          <div class="challenge-top">
+            <div class="challenge-heading">
+              <a
+                genericButton
+                variant="ghost"
+                size="sm"
+                [routerLink]="backTarget()"
+                [state]="backState()"
+              >
+                <i class="codicon codicon-arrow-left" aria-hidden="true"></i>
+                {{ backLabelKey() | t }}
+              </a>
+              <generic-title [level]="1">{{ challengeTitle() }}</generic-title>
             </div>
-            <!-- The execution tab saves from its own bar, so the header has no second save button there. -->
-            @if (activeTab() !== 'execution') {
-              <div class="action-group action-group-save" data-testid="action-group-save">
-                @if (headerHint(); as hint) {
-                  <span id="save-hint" class="save-hint" data-testid="save-disabled-reason">
-                    {{ hint }}
+            <generic-tabs
+              #authoringTabs
+              class="authoring-tabs header-tabs"
+              idPrefix="template-authoring-tabs"
+              [tabs]="tabItems()"
+              [(activeId)]="shownTab"
+              align="start"
+              [attr.aria-label]="'rubricAuthoring.tabs.label' | t"
+              (tabChange)="selectTab($event.id)"
+            />
+            <div class="challenge-actions" [hidden]="activeTab() === 'calibration'">
+              @if (isBugFixing()) {
+                <div class="action-group action-group-tests" data-testid="action-group-tests">
+                  <generic-badge
+                    [tone]="bugFixRunStatus().tone"
+                    [appearance]="bugFixRunStatus().appearance"
+                    data-testid="bug-fix-run-status"
+                  >
+                    {{
+                      'practicalAuthoringV2.bugFixBaseline.savedStatus'
+                        | t: { status: (bugFixRunStatus().labelKey | t) }
+                    }}
+                  </generic-badge>
+                  <button
+                    genericButton
+                    type="button"
+                    class="rerun-baseline"
+                    variant="ghost"
+                    size="md"
+                    aria-describedby="bug-fix-preview-hint"
+                    [disabled]="
+                      !canPreviewBugFix() ||
+                      rerunningBaseline() ||
+                      bugFixPreviewPending() ||
+                      bugFixBaselinePending() ||
+                      bugFixBaselineNotRun()
+                    "
+                    (click)="rerunBugFixBaseline()"
+                  >
+                    {{
+                      (rerunningBaseline() || bugFixPreviewPending()
+                        ? 'practicalAuthoringV2.bugFixBaseline.previewRunning'
+                        : 'practicalAuthoringV2.bugFixBaseline.preview'
+                      ) | t
+                    }}
+                  </button>
+                  @if (bugFixPreviewStatus(); as previewStatus) {
+                    <generic-badge
+                      [tone]="previewStatus.tone"
+                      [appearance]="previewStatus.appearance"
+                      data-testid="bug-fix-preview-status"
+                    >
+                      {{
+                        'practicalAuthoringV2.bugFixBaseline.previewStatus'
+                          | t: { status: (previewStatus.labelKey | t) }
+                      }}
+                    </generic-badge>
+                  }
+                  @if (bugFixBaseline()?.status === 'FAILED' || bugFixBaselineLoadFailed()) {
+                    <generic-button
+                      variant="ghost"
+                      size="md"
+                      [disabled]="rerunningBaseline() || bugFixPreviewPending()"
+                      (click)="retryStoredBugFixBaseline()"
+                    >
+                      {{ 'practicalAuthoringV2.bugFixBaseline.retryStored' | t }}
+                    </generic-button>
+                  }
+                  <generic-tooltip
+                    [text]="'practicalAuthoringV2.bugFixBaseline.previewHint' | t"
+                    position="bottom"
+                    data-testid="preview-help"
+                  >
+                    <button
+                      genericButton
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      [iconOnly]="true"
+                      [attr.aria-label]="'practicalAuthoringV2.bugFixBaseline.previewHint' | t"
+                    >
+                      <generic-status-icon tone="info" [size]="16" />
+                    </button>
+                  </generic-tooltip>
+                  <span id="bug-fix-preview-hint" class="preview-hint">
+                    {{ 'practicalAuthoringV2.bugFixBaseline.previewHint' | t }}
                   </span>
+                </div>
+              }
+              @if (isRefactoring()) {
+                <div class="action-group action-group-tests" data-testid="refactoring-action-group">
+                  <generic-badge
+                    [tone]="refactoringRunStatus().tone"
+                    [appearance]="refactoringRunStatus().appearance"
+                    data-testid="refactoring-run-status"
+                  >
+                    {{
+                      'practicalAuthoringV2.refactoringBaseline.savedStatus'
+                        | t: { status: (refactoringRunStatus().labelKey | t) }
+                    }}
+                  </generic-badge>
+                  <button
+                    genericButton
+                    type="button"
+                    class="preview-draft"
+                    variant="ghost"
+                    size="md"
+                    [disabled]="
+                      !canPreviewRefactoring() ||
+                      rerunningRefactoringBaseline() ||
+                      refactoringPreviewPending() ||
+                      refactoringBaselinePending() ||
+                      refactoringBaselineLoading() ||
+                      refactoringBaselineNotRun() ||
+                      refactoringBaselineStale() ||
+                      refactoringBaselineForbidden()
+                    "
+                    (click)="rerunRefactoringBaseline()"
+                  >
+                    {{
+                      (rerunningRefactoringBaseline() || refactoringPreviewPending()
+                        ? 'practicalAuthoringV2.refactoringBaseline.previewRunning'
+                        : 'practicalAuthoringV2.refactoringBaseline.preview'
+                      ) | t
+                    }}
+                  </button>
+                  @if (refactoringPreviewStatus(); as previewStatus) {
+                    <generic-badge
+                      [tone]="previewStatus.tone"
+                      [appearance]="previewStatus.appearance"
+                      data-testid="refactoring-preview-status"
+                    >
+                      {{
+                        'practicalAuthoringV2.refactoringBaseline.previewStatus'
+                          | t: { status: (previewStatus.labelKey | t) }
+                      }}
+                    </generic-badge>
+                  }
+                  @if (refactoringPreviewStale()) {
+                    <generic-badge
+                      tone="gold"
+                      appearance="soft"
+                      data-testid="refactoring-preview-stale-badge"
+                    >
+                      {{ 'practicalAuthoringV2.refactoringBaseline.staleBadge' | t }}
+                    </generic-badge>
+                  }
+                  @if (refactoringCanRetryRead()) {
+                    <generic-button
+                      variant="ghost"
+                      size="md"
+                      [disabled]="refactoringBaselineLoading() || refactoringPreviewPending()"
+                      (click)="retryRefactoringBaselineRead()"
+                      data-testid="refactoring-retry-read"
+                    >
+                      {{ 'practicalAuthoringV2.refactoringBaseline.retryRead' | t }}
+                    </generic-button>
+                  }
+                  @if (refactoringCanRetryRun()) {
+                    <generic-button
+                      variant="ghost"
+                      size="md"
+                      [disabled]="rerunningRefactoringBaseline() || refactoringPreviewPending()"
+                      (click)="retryStoredRefactoringBaseline()"
+                      data-testid="refactoring-retry-run"
+                    >
+                      {{ 'practicalAuthoringV2.refactoringBaseline.retryStored' | t }}
+                    </generic-button>
+                  }
+                  <generic-tooltip
+                    [text]="'practicalAuthoringV2.refactoringBaseline.previewHint' | t"
+                    position="bottom"
+                    data-testid="refactoring-preview-help"
+                  >
+                    <button
+                      genericButton
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      [iconOnly]="true"
+                      [attr.aria-label]="'practicalAuthoringV2.refactoringBaseline.previewHint' | t"
+                    >
+                      <generic-status-icon tone="info" [size]="16" />
+                    </button>
+                  </generic-tooltip>
+                </div>
+              }
+              <div class="save-block">
+                @if (activeTab() !== 'execution') {
+                  <div class="action-group action-group-save" data-testid="action-group-save">
+                    @if (headerHint(); as hint) {
+                      <span id="save-hint" class="save-hint" data-testid="save-disabled-reason">
+                        {{ hint }}
+                      </span>
+                    }
+                    <generic-button
+                      variant="ghost"
+                      size="md"
+                      [disabled]="!headerDirty() || headerSaving()"
+                      (click)="cancelHeader()"
+                    >
+                      {{ 'practicalAuthoringV2.cancel' | t }}
+                    </generic-button>
+                    <button
+                      genericButton
+                      type="button"
+                      variant="primary"
+                      size="md"
+                      class="save-button"
+                      [attr.aria-disabled]="!headerCanSave() ? 'true' : null"
+                      [attr.aria-describedby]="headerHint() ? 'save-hint' : null"
+                      [disabled]="saveNativeDisabled()"
+                      (click)="saveHeader()"
+                    >
+                      {{
+                        (headerSaving()
+                          ? isBugFixing()
+                            ? 'practicalAuthoringV2.validatingSave'
+                            : 'practicalAuthoringV2.saving'
+                          : 'practicalAuthoringV2.save'
+                        ) | t
+                      }}
+                    </button>
+                  </div>
                 }
-                <generic-button
-                  variant="ghost"
-                  size="md"
-                  [disabled]="!headerDirty() || headerSaving()"
-                  (click)="cancelHeader()"
-                >
-                  {{ 'practicalAuthoringV2.cancel' | t }}
-                </generic-button>
-                <button
-                  genericButton
-                  type="button"
-                  variant="primary"
-                  size="md"
-                  class="save-button"
-                  [attr.aria-disabled]="!headerCanSave() ? 'true' : null"
-                  [attr.aria-describedby]="headerHint() ? 'save-hint' : null"
-                  [disabled]="saveNativeDisabled()"
-                  (click)="saveHeader()"
-                >
-                  {{
-                    (headerSaving()
-                      ? isBugFixing()
-                        ? 'practicalAuthoringV2.validatingSave'
-                        : 'practicalAuthoringV2.saving'
-                      : 'practicalAuthoringV2.save'
-                    ) | t
-                  }}
-                </button>
+                <div class="action-group action-group-status" data-testid="action-group-status">
+                  @if (frontendBadgeText(); as badge) {
+                    <generic-badge
+                      class="frontend-badge"
+                      tone="neutral"
+                      appearance="outline"
+                      data-testid="frontend-badge"
+                    >
+                      {{ badge }}
+                    </generic-badge>
+                  }
+                  <span class="status" [class.status-dirty]="headerDirty()">
+                    <span class="status-dot" aria-hidden="true"></span>
+                    {{
+                      (headerDirty()
+                        ? headerPending() === 1
+                          ? 'practicalAuthoringV2.pendingChange'
+                          : 'practicalAuthoringV2.pendingChanges'
+                        : 'practicalAuthoringV2.unchanged'
+                      ) | t: { count: headerPending() }
+                    }}
+                  </span>
+                </div>
               </div>
-            }
+            </div>
           </div>
         </header>
-        <generic-tabs
-          #authoringTabs
-          class="authoring-tabs"
-          idPrefix="template-authoring-tabs"
-          [tabs]="tabItems()"
-          [(activeId)]="shownTab"
-          [attr.aria-label]="'rubricAuthoring.tabs.label' | t"
-          (tabChange)="selectTab($event.id)"
-        />
         @if (calibrationVisited()) {
           <section
             class="tab-panel calibration-panel"
@@ -565,22 +575,6 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
               <p>{{ warning }}</p>
             </generic-callout>
           }
-          <app-practical-authoring-panel
-            [(open)]="copilotOpen"
-            [enabled]="copilotEnabled()"
-            [disabledReason]="copilotGateReason() ?? ''"
-            [phase]="copilotPhase()"
-            [proposal]="copilotProposal()"
-            [files]="draftFiles()"
-            [statusMessage]="copilotStatus()"
-            [errorMessage]="copilotError()"
-            [confirmed]="copilotConfirmed()"
-            [languageForPath]="copilotLanguageForPath"
-            (generate)="startCopilotGeneration($event)"
-            (accept)="acceptCopilotProposal($event)"
-            (reject)="rejectCopilotProposal()"
-            (consultStatus)="consultCopilotDecision()"
-          />
           <generic-page-loading
             [title]="'practicalAuthoringV2.loading' | t"
             [level]="2"
@@ -608,8 +602,10 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
             <section
               class="editor-layout"
               #editorLayout
-              [style.grid-template-columns]="explorerCollapsed() ? 'minmax(0, 1fr)' : null"
+              [class.explorer-collapsed]="explorerCollapsed()"
+              [class.copilot-open]="copilotOpen()"
               [style.--explorer-width.px]="explorerWidth()"
+              [style.--copilot-width.px]="copilotWidth()"
               [attr.aria-label]="'practicalAuthoringV2.workspace' | t"
             >
               <aside
@@ -762,15 +758,30 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                 (keydown)="resizeExplorerWithKeyboard($event)"
               ></div>
               <section class="editor" [attr.aria-label]="'practicalAuthoringV2.codeEditor' | t">
-                <app-authoring-open-files
-                  [files]="openFiles()"
-                  [selectedPath]="selectedPath()"
-                  [modifiedPaths]="dirtyPaths()"
-                  [explorerCollapsed]="explorerCollapsed()"
-                  (selected)="selectFile($event)"
-                  (closed)="closeFile($event)"
-                  (explorerToggled)="toggleExplorer()"
-                />
+                <div class="editor-toolbar">
+                  <app-authoring-open-files
+                    [files]="openFiles()"
+                    [selectedPath]="selectedPath()"
+                    [modifiedPaths]="dirtyPaths()"
+                    [explorerCollapsed]="explorerCollapsed()"
+                    (selected)="selectFile($event)"
+                    (closed)="closeFile($event)"
+                    (explorerToggled)="toggleExplorer()"
+                  />
+                  <button
+                    genericButton
+                    type="button"
+                    class="copilot-toggle"
+                    variant="ghost"
+                    size="sm"
+                    [attr.aria-expanded]="copilotOpen()"
+                    aria-controls="authoring-copilot"
+                    (click)="toggleCopilotPanel()"
+                  >
+                    <i class="codicon codicon-hubot" aria-hidden="true"></i>
+                    {{ 'practicalAuthoringCopilot.activator' | t }}
+                  </button>
+                </div>
                 <app-monaco-editor
                   class="code-editor"
                   [value]="selectedFile()?.content ?? ''"
@@ -781,6 +792,44 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                   (valueChange)="editContent($event)"
                 />
               </section>
+              <div
+                class="copilot-resizer"
+                role="separator"
+                tabindex="0"
+                aria-orientation="vertical"
+                aria-controls="authoring-copilot"
+                [attr.aria-label]="'practicalAuthoringV2.resizeCopilot' | t"
+                [attr.aria-valuemin]="copilotMinimumWidth()"
+                [attr.aria-valuemax]="copilotMaximumWidth()"
+                [attr.aria-valuenow]="copilotWidth()"
+                [style.display]="copilotOpen() ? null : 'none'"
+                (pointerdown)="startCopilotResize($event, editorLayout)"
+                (keydown)="resizeCopilotWithKeyboard($event)"
+              ></div>
+              <aside
+                id="authoring-copilot"
+                class="copilot-panel"
+                [hidden]="!copilotOpen()"
+                [attr.aria-label]="'practicalAuthoringCopilot.panelTitle' | t"
+              >
+                <app-practical-authoring-panel
+                  [showActivator]="false"
+                  [(open)]="copilotOpen"
+                  [enabled]="copilotEnabled()"
+                  [disabledReason]="copilotGateReason() ?? ''"
+                  [phase]="copilotPhase()"
+                  [proposal]="copilotProposal()"
+                  [files]="draftFiles()"
+                  [statusMessage]="copilotStatus()"
+                  [errorMessage]="copilotError()"
+                  [confirmed]="copilotConfirmed()"
+                  [languageForPath]="copilotLanguageForPath"
+                  (generate)="startCopilotGeneration($event)"
+                  (accept)="acceptCopilotProposal($event)"
+                  (reject)="rejectCopilotProposal()"
+                  (consultStatus)="consultCopilotDecision()"
+                />
+              </aside>
             </section>
           }
           @if (bugFixPreviewResults(); as results) {
@@ -1336,6 +1385,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly creationDirectory = signal('');
   readonly explorerWidth = signal(288);
   readonly explorerCollapsed = signal(false);
+  readonly copilotWidth = signal(416);
   readonly worktree = computed(() => buildAuthoringTree(this.draftFiles()));
   readonly treeTheme = signal<'vs-dark' | 'vs-light'>(
     document.documentElement.dataset['theme'] === 'dark' ? 'vs-dark' : 'vs-light',
@@ -3775,6 +3825,73 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         )?.focus(),
       { injector: this.injector },
     );
+  }
+  toggleCopilotPanel(): void {
+    this.copilotOpen.update(open => !open);
+  }
+  startCopilotResize(event: PointerEvent, layout: HTMLElement): void {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const resizer = event.currentTarget as HTMLElement;
+    const startX = event.clientX;
+    const startWidth = this.copilotWidth();
+    const move = (pointerEvent: PointerEvent): void =>
+      this.setCopilotWidth(startWidth - (pointerEvent.clientX - startX), layout);
+    const finish = (): void => {
+      resizer.removeEventListener('pointermove', move);
+      resizer.removeEventListener('pointerup', finish);
+      resizer.removeEventListener('pointercancel', finish);
+    };
+    resizer.setPointerCapture(event.pointerId);
+    resizer.addEventListener('pointermove', move);
+    resizer.addEventListener('pointerup', finish);
+    resizer.addEventListener('pointercancel', finish);
+  }
+  resizeCopilotWithKeyboard(event: KeyboardEvent): void {
+    const step = 16;
+    const layout = this.editorLayout()?.nativeElement;
+    let candidate: number;
+    switch (event.key) {
+      case 'ArrowLeft':
+        candidate = this.copilotWidth() + step;
+        break;
+      case 'ArrowRight':
+        candidate = this.copilotWidth() - step;
+        break;
+      case 'Home':
+        candidate = this.copilotMinimumWidth();
+        break;
+      case 'End':
+        candidate = this.copilotMaximumWidth(layout);
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    this.setCopilotWidth(candidate, layout);
+  }
+  copilotMinimumWidth(): number {
+    return Math.round(18 * this.rootFontSizePx());
+  }
+  copilotMaximumWidth(layout = this.editorLayout()?.nativeElement): number {
+    const rootFontSize = this.rootFontSizePx();
+    const minimum = 18 * rootFontSize;
+    const editorMinimum = 24 * rootFontSize;
+    const explorer = this.explorerCollapsed() ? 0 : this.explorerWidth() + 12;
+    const available = layout
+      ? layout.clientWidth - explorer - editorMinimum - 12
+      : Number.POSITIVE_INFINITY;
+    return Math.round(Math.min(40 * rootFontSize, Math.max(minimum, available)));
+  }
+  private setCopilotWidth(candidate: number, layout?: HTMLElement): void {
+    const maximum = this.copilotMaximumWidth(layout);
+    this.copilotWidth.set(
+      Math.round(Math.min(Math.max(candidate, this.copilotMinimumWidth()), maximum)),
+    );
+  }
+  private rootFontSizePx(): number {
+    const size = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+    return Number.isFinite(size) && size > 0 ? size : 16;
   }
   createEntry(event?: Event): void {
     event?.preventDefault();

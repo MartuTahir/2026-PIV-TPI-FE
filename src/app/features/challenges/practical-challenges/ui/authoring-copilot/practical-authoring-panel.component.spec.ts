@@ -119,6 +119,15 @@ describe('PracticalAuthoringPanelComponent', () => {
     expect(host().querySelector('[data-testid="copilot-panel"]')).not.toBeNull();
   });
 
+  it('hides its activator when the page hosts the side-panel trigger', () => {
+    setup('idle');
+    fixture.componentRef.setInput('showActivator', false);
+    fixture.detectChanges();
+
+    expect(host().querySelector('[data-testid="copilot-activator"]')).toBeNull();
+    expect(host().querySelector('[data-testid="copilot-panel"]')).not.toBeNull();
+  });
+
   it('keeps the panel title at level 2 and the section headings at level 3', () => {
     setup('ready', { proposal: PROPOSAL });
 

@@ -656,6 +656,133 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(editor.value()).toBe('');
   });
 
+  describe('editor layout', () => {
+    const openEditor = (): HTMLElement => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    it('fills the viewport and puts the tabs with the header actions', () => {
+      const host = openEditor();
+      const top = host.querySelector<HTMLElement>('.challenge-top');
+
+      expect(host.getAttribute('data-shell-fullbleed')).not.toBeNull();
+      expect(top).not.toBeNull();
+      expect(top!.querySelector('.challenge-heading')).not.toBeNull();
+      expect(top!.querySelector('generic-tabs')).not.toBeNull();
+      expect(top!.querySelector('.challenge-actions')).not.toBeNull();
+
+      const saveBlock = top!.querySelector<HTMLElement>('.save-block');
+      const save = saveBlock?.querySelector('[data-testid="action-group-save"]');
+      const status = saveBlock?.querySelector('[data-testid="action-group-status"]');
+      expect(saveBlock).not.toBeNull();
+      expect(save).not.toBeNull();
+      expect(status).not.toBeNull();
+      expect(
+        save!.compareDocumentPosition(status!) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(status!.querySelector('.status')?.textContent).toContain('Sin cambios');
+    });
+
+    it('toggles the right copilot side panel from the editor toolbar', () => {
+      const host = openEditor();
+      const toggle = host.querySelector<HTMLButtonElement>('.copilot-toggle');
+      const aside = host.querySelector<HTMLElement>('.copilot-panel');
+
+      expect(toggle).not.toBeNull();
+      expect(aside).not.toBeNull();
+      expect(toggle!.getAttribute('aria-expanded')).toBe('false');
+      expect(toggle!.getAttribute('aria-controls')).toBe('authoring-copilot');
+      expect(aside!.hidden).toBe(true);
+      expect(host.querySelector('[data-testid="copilot-panel"]')).toBeNull();
+
+      toggle!.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.copilotOpen()).toBe(true);
+      expect(toggle!.getAttribute('aria-expanded')).toBe('true');
+      expect(aside!.hidden).toBe(false);
+      expect(host.querySelector('[data-testid="copilot-panel"]')).not.toBeNull();
+      expect(host.querySelector('[data-testid="copilot-activator"]')).toBeNull();
+
+      toggle!.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.copilotOpen()).toBe(false);
+      expect(aside!.hidden).toBe(true);
+      expect(host.querySelector('.editor app-monaco-editor')).not.toBeNull();
+    });
+
+    it('resizes the copilot panel with the keyboard separator', () => {
+      const host = openEditor();
+      const page = fixture.componentInstance;
+      const layout = host.querySelector<HTMLElement>('.editor-layout')!;
+      Object.defineProperty(layout, 'clientWidth', { configurable: true, value: 1400 });
+      page.copilotOpen.set(true);
+      fixture.detectChanges();
+
+      const separator = host.querySelector<HTMLElement>('.copilot-resizer')!;
+      const maximum = page.copilotMaximumWidth(layout);
+      const start = page.copilotWidth();
+
+      separator.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
+      expect(page.copilotWidth()).toBe(start + 16);
+
+      separator.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+      expect(page.copilotWidth()).toBe(start);
+
+      separator.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home' }));
+      expect(page.copilotWidth()).toBe(page.copilotMinimumWidth());
+
+      separator.dispatchEvent(new KeyboardEvent('keydown', { key: 'End' }));
+      fixture.detectChanges();
+      expect(page.copilotWidth()).toBe(maximum);
+      expect(separator.getAttribute('aria-valuenow')).toBe(String(maximum));
+      expect(separator.getAttribute('aria-valuemin')).toBe(String(page.copilotMinimumWidth()));
+    });
+
+    it('resizes the copilot panel by dragging its separator', () => {
+      const host = openEditor();
+      const page = fixture.componentInstance;
+      const layout = host.querySelector<HTMLElement>('.editor-layout')!;
+      Object.defineProperty(layout, 'clientWidth', { configurable: true, value: 1400 });
+      page.copilotOpen.set(true);
+      fixture.detectChanges();
+
+      let onMove: ((event: PointerEvent) => void) | undefined;
+      let onUp: ((event: PointerEvent) => void) | undefined;
+      const separator = {
+        setPointerCapture: vi.fn(),
+        addEventListener: vi.fn((type: string, handler: (event: PointerEvent) => void) => {
+          if (type === 'pointermove') onMove = handler;
+          if (type === 'pointerup') onUp = handler;
+        }),
+        removeEventListener: vi.fn(),
+      };
+      const start = page.copilotWidth();
+      page.startCopilotResize(
+        {
+          button: 0,
+          clientX: 700,
+          pointerId: 7,
+          preventDefault: vi.fn(),
+          currentTarget: separator,
+        } as unknown as PointerEvent,
+        layout,
+      );
+
+      expect(separator.setPointerCapture).toHaveBeenCalledWith(7);
+      expect(onMove).toBeDefined();
+      onMove!({ clientX: 660 } as PointerEvent);
+      expect(page.copilotWidth()).toBe(start + 40);
+
+      expect(onUp).toBeDefined();
+      onUp!({} as PointerEvent);
+      expect(separator.removeEventListener).toHaveBeenCalledWith('pointermove');
+    });
+  });
+
   it('renders a fetch error with a retry action', () => {
     api.templateFiles.error = (): unknown => new Error('unavailable');
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);

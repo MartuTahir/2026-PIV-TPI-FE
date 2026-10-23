@@ -1,15 +1,17 @@
 <div class="copilot">
-  <generic-button
-    data-testid="copilot-activator"
-    variant="ghost"
-    size="md"
-    [ariaExpanded]="open()"
-    [ariaControls]="panelId"
-    (click)="toggle()"
-  >
-    <generic-icon name="bot" [size]="16" />
-    {{ 'practicalAuthoringCopilot.activator' | t }}
-  </generic-button>
+  @if (showActivator()) {
+    <generic-button
+      data-testid="copilot-activator"
+      variant="ghost"
+      size="md"
+      [ariaExpanded]="open()"
+      [ariaControls]="panelId"
+      (click)="toggle()"
+    >
+      <generic-icon name="bot" [size]="16" />
+      {{ 'practicalAuthoringCopilot.activator' | t }}
+    </generic-button>
+  }
 
   @if (!enabled() && disabledReason()) {
     <p class="disabled-reason">{{ disabledReason() }}</p>

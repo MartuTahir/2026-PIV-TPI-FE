@@ -80,6 +80,8 @@ export interface AuthoringPanelProposal {
 })
 export class PracticalAuthoringPanelComponent {
   readonly open = model(false);
+  /** The page can host its own side-panel trigger and keep only the panel body here. */
+  readonly showActivator = input(true);
   readonly enabled = input(false);
   readonly disabledReason = input('');
   readonly phase = input<AuthoringCopilotPhase>('idle');
