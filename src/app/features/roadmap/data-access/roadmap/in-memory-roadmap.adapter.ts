@@ -150,10 +150,9 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
   addSection(courseCohortId: string, dto: NewSection): Observable<Section> {
     // Like the backend, the first section creates the course's roadmap.
     const roadmap = this.roadmapOf(courseCohortId) ?? this.create(courseCohortId);
-    // A zone goes inside its unit (HU-58), like the backend's parent_section_id
-    const parent = dto.parentSectionId
-      ? roadmap.sections.find(unit => unit.id === dto.parentSectionId)
-      : undefined;
+    // A zone goes inside its section (HU-58), like the backend's parent_section_id: a unit or
+    // another zone
+    const parent = dto.parentSectionId ? this.section(roadmap, dto.parentSectionId) : undefined;
     if (dto.parentSectionId && !parent) {
       return throwError(
         () => new RoadmapApiError(`No existe la unidad ${dto.parentSectionId}`, 404),

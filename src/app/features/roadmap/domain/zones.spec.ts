@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  sectionPath,
   unitWithZoneNodes,
+  withSubsections,
   zoneOfNode,
   zonesOf,
   type Activity,
@@ -57,5 +59,45 @@ describe('zones of a unit (HU-58)', () => {
   it('finds the zone of a node and none for a node of the unit itself', () => {
     expect(zoneOfNode(unit(), 'c2')?.id).toBe('z2');
     expect(zoneOfNode(unit(), 'own')).toBeUndefined();
+  });
+
+  describe('zones inside zones', () => {
+    /** The unit with a zone inside its zone z1: u1 › z1 › z1a. */
+    function nested(): Section {
+      const inner = { ...zone('z1a', 1, [node('d1')]), parentSectionId: 'z1' };
+      const base = unit();
+      return {
+        ...base,
+        subsections: base.subsections!.map(z =>
+          z.id === 'z1' ? { ...z, subsections: [inner] } : z,
+        ),
+      };
+    }
+
+    it('lists every section at any depth, each one before its zones', () => {
+      expect(withSubsections([nested()]).map(s => s.id)).toEqual(['u1', 'z2', 'z1', 'z1a']);
+    });
+
+    it('counts the nodes of the deep zones with the unit and with their zone', () => {
+      expect(unitWithZoneNodes(nested()).activities.map(a => a.id)).toEqual([
+        'own',
+        'b1',
+        'd1',
+        'c1',
+        'c2',
+      ]);
+      const z1 = nested().subsections!.find(z => z.id === 'z1')!;
+      expect(unitWithZoneNodes(z1).activities.map(a => a.id)).toEqual(['b1', 'd1']);
+    });
+
+    it('gives the direct zone that holds a node of a deep zone', () => {
+      expect(zoneOfNode(nested(), 'd1')?.id).toBe('z1');
+    });
+
+    it('walks the path from the unit down to a deep zone', () => {
+      expect(sectionPath([nested()], 'z1a').map(s => s.id)).toEqual(['u1', 'z1', 'z1a']);
+      expect(sectionPath([nested()], 'u1').map(s => s.id)).toEqual(['u1']);
+      expect(sectionPath([nested()], 'missing')).toEqual([]);
+    });
   });
 });

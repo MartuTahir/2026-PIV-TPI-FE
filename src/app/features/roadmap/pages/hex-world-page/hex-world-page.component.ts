@@ -33,6 +33,8 @@ import {
   type Roadmap,
   type Section,
   type UnlockedNodeDetail,
+  sectionPath,
+  unitWithZoneNodes,
   withSubsections,
   zonesOf,
 } from '../../data-access/roadmap/roadmap.models';
@@ -50,7 +52,12 @@ import {
   prerequisiteRuleMetOf,
 } from '../../domain/world-unlock';
 import { DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
-import { isContentStretch, worldSectionOf, worldZoneOf } from '../../domain/world-gen/from-nodes';
+import {
+  isContentStretch,
+  worldSectionOf,
+  worldZoneOf,
+  zonePortalsOf,
+} from '../../domain/world-gen/from-nodes';
 import { fogNodeOf } from '../../domain/world-gen/fog-spots';
 import {
   prerequisitesOf,
@@ -258,7 +265,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const completed = new Set(this.store.completedNodeIds());
     const states = new Map<string, PortalState>();
     for (const zone of unit ? zonesOf(unit) : []) {
-      const mandatory = zone.activities.filter(activity => activity.isMandatory);
+      // A zone is complete with the zones inside it too
+      const mandatory = unitWithZoneNodes(zone).activities.filter(activity => activity.isMandatory);
       const complete = mandatory.length > 0 && mandatory.every(a => completed.has(a.id));
       const state: PortalState = complete
         ? 'complete'
@@ -1698,8 +1706,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.handleDeletedSection();
       return;
     }
-    const unit = this.store.sections().find(s => s.subsections?.some(z => z.id === u.id));
-    const title = unit ? `${unit.name} › ${u.name}` : u.name;
+    // The whole path of a zone, which may be inside another zone (HU-58)
+    const title = sectionPath(this.store.sections(), u.id)
+      .map(section => section.name)
+      .join(' › ');
     if (this.title() !== title) {
       this.title.set(title);
       this.showToast(this.i18n.t('hexWorld.toast.unitUpdated', { name: u.name }));
@@ -1762,15 +1772,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       return this.toGroupPicker(groupNeededIn[0]);
     }
     if (exact) {
-      const unit = exact.sections.find(s => s.id === sectionId);
-      const zoneUnit = exact.sections.find(s => s.subsections?.some(z => z.id === sectionId));
-      const zone = zoneUnit?.subsections?.find(z => z.id === sectionId);
+      // From the unit down to the section asked: a zone may be inside another zone
+      const path = sectionPath(exact.sections, sectionId);
+      const section = path[path.length - 1];
       return {
         courseCohortId: exact.courseCohortId,
         section:
-          unit || !zone || !zoneUnit
-            ? this.worldUnitOf(unit!, exact.connections)
-            : worldZoneOf(zone, zoneUnit, { connections: exact.connections }),
+          path.length === 1
+            ? this.worldUnitOf(section, exact.connections)
+            : worldZoneOf(section, path.slice(0, -1), { connections: exact.connections }),
       };
     }
     const fallback = roadmaps.find(r => r.sections.length > 0);
@@ -1793,7 +1803,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    * with a portal to each of its zones (HU-58).
    */
   private worldUnitOf(section: Section, connections: readonly Connection[]): WorldSection {
-    const portals = zonesOf(section).map(zone => ({ id: zone.id, title: zone.name }));
+    const portals = zonePortalsOf(section);
     return { ...worldSectionOf(section, { connections }), ...(portals.length ? { portals } : {}) };
   }
 

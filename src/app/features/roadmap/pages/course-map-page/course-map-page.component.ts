@@ -1,4 +1,5 @@
 import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -217,6 +218,7 @@ function linesFor(s: string, untitled: string): string[] {
   imports: [
     GenericTitle,
     GenericButtonStyle,
+    NgTemplateOutlet,
     RouterLink,
     EntityEditorDialogComponent,
     RulesWizardComponent,
@@ -394,6 +396,58 @@ export class CourseMapPageComponent {
         });
       }
     };
+    /** Height of a zone's own nodes: a short gap when it only holds other zones, or nothing. */
+    const zoneNodesHeightOf = (zone: Section): number => {
+      const height = sizeOf(columnsOf(zone.activities)).height;
+      if (height > 0) return height;
+      return (zone.subsections?.length ?? 0) > 0 ? 0 : NODE_HEIGHT / 2;
+    };
+    /** Width a zone's box needs: its name, its nodes and the boxes of the zones inside it. */
+    const zoneWidthOf = (zone: Section): number =>
+      Math.max(
+        NODE_WIDTH,
+        zone.name.length * 8 + 60,
+        sizeOf(columnsOf(zone.activities)).width,
+        ...zonesOf(zone).map(inner => zoneWidthOf(inner) + PADDING_X * 2),
+      ) +
+      PADDING_X * 2;
+    /** Height of a zone's box, with the boxes of the zones inside it. */
+    const zoneHeightOf = (zone: Section): number =>
+      ZONE_HEADER_H +
+      PADDING_Y +
+      zoneNodesHeightOf(zone) +
+      zonesOf(zone).reduce((sum, inner) => sum + ZONE_GAP + zoneHeightOf(inner), 0) +
+      PADDING_Y;
+    /**
+     * Places a zone's box, its nodes and, inside it, the boxes of its own zones (HU-58: a zone may
+     * hold zones). Returns the box's height.
+     */
+    const placeZone = (
+      zone: Section,
+      unitId: string,
+      left: number,
+      top: number,
+      width: number,
+    ): number => {
+      const height = zoneHeightOf(zone);
+      zones.push({
+        id: zone.id,
+        unitId,
+        name: zone.name,
+        x: left,
+        y: top,
+        width,
+        height,
+        nodeCount: zone.activities.length,
+      });
+      place(columnsOf(zone.activities), left + PADDING_X, top + ZONE_HEADER_H + PADDING_Y, zone.id);
+      let innerTop = top + ZONE_HEADER_H + PADDING_Y + zoneNodesHeightOf(zone);
+      for (const inner of zonesOf(zone)) {
+        innerTop += ZONE_GAP;
+        innerTop += placeZone(inner, unitId, left + PADDING_X, innerTop, width - PADDING_X * 2);
+      }
+      return height;
+    };
 
     let currentSectionX = 0;
     for (const u of roadmap.sections) {
@@ -418,28 +472,18 @@ export class CourseMapPageComponent {
 
       const own = columnsOf(u.activities);
       const ownSize = sizeOf(own);
-      const unitZones = zonesOf(u).map(zone => {
-        const byCol = columnsOf(zone.activities);
-        const size = sizeOf(byCol);
-        const minZoneWidth = Math.max(NODE_WIDTH, zone.name.length * 8 + 60);
-        return {
-          zone,
-          byCol,
-          width: Math.max(minZoneWidth, size.width) + PADDING_X * 2,
-          height: ZONE_HEADER_H + PADDING_Y + Math.max(size.height, NODE_HEIGHT / 2) + PADDING_Y,
-        };
-      });
+      const unitZones = zonesOf(u);
 
       const minHeaderWidth = Math.max(240, u.name.length * 8 + 80);
       const contentWidth = Math.max(
         PADDING_X * 2 + ownSize.width,
-        ...unitZones.map(z => z.width + PADDING_X * 2),
+        ...unitZones.map(zone => zoneWidthOf(zone) + PADDING_X * 2),
       );
       const uWidth = Math.max(minHeaderWidth, contentWidth);
       // A unit with only zones keeps a short gap where its own nodes would go
       const ownHeight =
         u.activities.length > 0 || unitZones.length === 0 ? ownSize.height || NODE_HEIGHT : 0;
-      const zonesHeight = unitZones.reduce((sum, z) => sum + ZONE_GAP + z.height, 0);
+      const zonesHeight = unitZones.reduce((sum, zone) => sum + ZONE_GAP + zoneHeightOf(zone), 0);
       const uHeight = HEADER_H + PADDING_Y + ownHeight + zonesHeight + PADDING_Y;
 
       ns.push({
@@ -458,22 +502,15 @@ export class CourseMapPageComponent {
       place(own, currentSectionX + PADDING_X, 70 + HEADER_H + PADDING_Y, u.id);
 
       let zoneTop = 70 + HEADER_H + PADDING_Y + ownHeight;
-      for (const z of unitZones) {
+      for (const zone of unitZones) {
         zoneTop += ZONE_GAP;
-        const zoneLeft = currentSectionX + PADDING_X;
-        const zoneWidth = uWidth - PADDING_X * 2;
-        zones.push({
-          id: z.zone.id,
-          unitId: u.id,
-          name: z.zone.name,
-          x: zoneLeft,
-          y: zoneTop,
-          width: zoneWidth,
-          height: z.height,
-          nodeCount: z.zone.activities.length,
-        });
-        place(z.byCol, zoneLeft + PADDING_X, zoneTop + ZONE_HEADER_H + PADDING_Y, z.zone.id);
-        zoneTop += z.height;
+        zoneTop += placeZone(
+          zone,
+          u.id,
+          currentSectionX + PADDING_X,
+          zoneTop,
+          uWidth - PADDING_X * 2,
+        );
       }
 
       currentSectionX += uWidth + SECTION_GAP;
@@ -810,23 +847,30 @@ export class CourseMapPageComponent {
   /** Same limits as the backend's section name (GraphValidation). */
   protected readonly zoneNameMin = 3;
   protected readonly zoneNameMax = 80;
-  /** Name typed for a new zone of the selected unit (HU-58); null while the form is closed. */
+  /** Levels of zones under a unit, as the backend accepts them (SubsectionGuard.MAX_DEPTH). */
+  protected readonly zoneMaxDepth = 5;
+  /** Section the new zone goes into (HU-58): a unit or a zone; null while the form is closed. */
+  readonly zoneParent = signal<string | null>(null);
+  /** Name typed for the new zone; null while the form is closed. */
   readonly zoneDraft = signal<string | null>(null);
   /** Shown after a submit with a name out of bounds. */
   readonly zoneError = signal('');
 
-  openNewZone(): void {
+  /** Opens the form of a new zone inside a unit or inside another zone. */
+  openNewZone(parentId: string): void {
     this.zoneError.set('');
     this.zoneDraft.set('');
+    this.zoneParent.set(parentId);
   }
 
   cancelNewZone(): void {
     this.zoneError.set('');
     this.zoneDraft.set(null);
+    this.zoneParent.set(null);
   }
 
-  /** Creates the zone in the unit; the form stays open with the name if the backend refuses it. */
-  saveNewZone(unitId: string, event: Event): void {
+  /** Creates the zone in its section; the form stays open with the name if the backend refuses it. */
+  saveNewZone(parentId: string, event: Event): void {
     event.preventDefault();
     const name = (this.zoneDraft() ?? '').trim();
     if (name.length < this.zoneNameMin || name.length > this.zoneNameMax) {
@@ -836,7 +880,7 @@ export class CourseMapPageComponent {
       return;
     }
     this.zoneError.set('');
-    this.store.addZone(unitId, name, () => this.zoneDraft.set(null));
+    this.store.addZone(parentId, name, () => this.cancelNewZone());
   }
 
   /** Zone whose rules are being edited (T-58.3); null while the editor is closed. */

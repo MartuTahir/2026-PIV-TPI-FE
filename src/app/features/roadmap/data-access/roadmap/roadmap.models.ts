@@ -307,40 +307,61 @@ export interface Section {
   // The same rule as a tree, only when it says more than mode + units: a minimum XP (HU-58).
   // Absent for no rule or a flat one, which is read from the two fields above.
   rule?: RuleGroup;
-  // Subsections of the unit (HU-58), nested as the backend sends them; one level, so a
-  // subsection has none. Absent when the unit has no subsections.
+  // Subsections of the section (HU-58), nested as the backend sends them: a subsection may
+  // have its own, like in Courses. Absent when it has none.
   subsections?: Section[];
-  // Unit that holds this subsection (HU-58); absent on a unit.
+  // Section that holds this subsection (HU-58); absent on a unit.
   parentSectionId?: string;
 }
 
-/** The units and, after each one, its subsections (HU-58): every section that can hold nodes. */
+/**
+ * The units and, after each one, its subsections at any depth (HU-58): every section that can hold
+ * nodes, each zone before its own zones.
+ */
 export function withSubsections(sections: readonly Section[]): Section[] {
-  return sections.flatMap(section => [section, ...(section.subsections ?? [])]);
+  return sections.flatMap(section => [section, ...withSubsections(section.subsections ?? [])]);
 }
 
-/** Zones (subsections) of a unit in their order among siblings (HU-58); empty without zones. */
+/** Zones (direct subsections) of a section in their order among siblings (HU-58). */
 export function zonesOf(section: Section): Section[] {
   return [...(section.subsections ?? [])].sort((a, b) => a.order - b.order);
 }
 
 /**
- * A unit as the student plays it (HU-58): its own nodes and, after them, the nodes of each zone in
- * order. The zones live on the unit's island, so the world, the node list and the unit's progress
- * count their nodes too. A unit without zones comes back as is.
+ * A section with the nodes of all its zones at any depth (HU-58): its own nodes first, then each
+ * zone's in order. A section is complete only with every zone inside it, so its counts and its
+ * completion use these. A section without zones comes back as is.
  */
 export function unitWithZoneNodes(section: Section): Section {
   const zones = zonesOf(section);
   if (zones.length === 0) return section;
   return {
     ...section,
-    activities: [...section.activities, ...zones.flatMap(zone => zone.activities)],
+    activities: [
+      ...section.activities,
+      ...zones.flatMap(zone => unitWithZoneNodes(zone).activities),
+    ],
   };
 }
 
-/** Zone of the unit that holds a node; undefined for a node of the unit itself. */
+/** Direct zone of a section that holds a node at any depth; undefined for the section's own. */
 export function zoneOfNode(section: Section, nodeId: string): Section | undefined {
-  return zonesOf(section).find(zone => zone.activities.some(activity => activity.id === nodeId));
+  return zonesOf(section).find(zone =>
+    unitWithZoneNodes(zone).activities.some(activity => activity.id === nodeId),
+  );
+}
+
+/**
+ * Sections from a unit down to the one asked (HU-58): `[unit, zone, …, section]`, empty when it is
+ * not in the roadmap. A unit's path is just itself.
+ */
+export function sectionPath(sections: readonly Section[], sectionId: string): Section[] {
+  for (const section of sections) {
+    if (section.id === sectionId) return [section];
+    const below = sectionPath(section.subsections ?? [], sectionId);
+    if (below.length > 0) return [section, ...below];
+  }
+  return [];
 }
 
 export interface Roadmap {

@@ -74,7 +74,7 @@ describe('zones as small islands of their own (HU-58)', () => {
   it('gives a zone the biome of its unit', () => {
     const units = roadmap();
 
-    expect(worldZoneOf(units[1].subsections![0], units[1]).biome).toBe('zombie');
+    expect(worldZoneOf(units[1].subsections![0], [units[1]]).biome).toBe('zombie');
   });
 
   it('puts the portals forward on the road, after the unit towers and before the castle', () => {
@@ -171,9 +171,51 @@ describe('zones as small islands of their own (HU-58)', () => {
       ...units[1],
       activities: ['a', 'b', 'c', 'd'].map(id => node(id, 'theoretical-challenge')),
     };
-    const zoneWorld = genSectionWorld(worldZoneOf(units[1].subsections![0], units[1]), 'course');
+    const zoneWorld = genSectionWorld(worldZoneOf(units[1].subsections![0], [units[1]]), 'course');
     const unitWorld = genSectionWorld(archipelagoSectionsOf([big])[0], 'course');
 
     expect(zoneWorld.tiles.length).toBeLessThan(unitWorld.tiles.length);
+  });
+
+  describe('zones inside zones', () => {
+    /** Condicionales › Bosque de práctica › Claro del bosque. */
+    function nested(): { unit: Section; forest: Section; clearing: Section } {
+      const unit = roadmap()[1];
+      const clearing: Section = {
+        ...zone('clearing', 'Claro del bosque', 1, [node('clear', 'theoretical-challenge')]),
+        parentSectionId: 'forest',
+      };
+      const forest = {
+        ...unit.subsections!.find(z => z.id === 'forest')!,
+        subsections: [clearing],
+      };
+      return { unit: { ...unit, subsections: [forest] }, forest, clearing };
+    }
+
+    it('leaves the deep zones off the archipelago: they are reached from their zone', () => {
+      const { unit } = nested();
+
+      expect(archipelagoSectionsOf([unit]).map(island => island.id)).toEqual(['u2', 'forest']);
+    });
+
+    it('gives a zone with zones a portal back to its unit and one to each of its zones', () => {
+      const { unit, forest } = nested();
+
+      expect(worldZoneOf(forest, [unit]).portals).toEqual([
+        { id: 'u2', title: 'Condicionales', back: true },
+        { id: 'clearing', title: 'Claro del bosque' },
+      ]);
+    });
+
+    it('takes a deep zone back to its own zone, with the whole path and the unit biome', () => {
+      const { unit, forest, clearing } = nested();
+
+      const world = worldZoneOf(clearing, [unit, forest]);
+      expect(world.parentId).toBe('forest');
+      expect(world.parentTitle).toBe('Condicionales › Bosque de práctica');
+      expect(world.portals).toEqual([{ id: 'forest', title: 'Bosque de práctica', back: true }]);
+      expect(world.biome).toBe('zombie');
+      expect(world.modules.map(m => m.id)).toEqual(['clear']);
+    });
   });
 });

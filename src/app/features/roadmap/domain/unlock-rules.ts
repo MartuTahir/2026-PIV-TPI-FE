@@ -7,7 +7,11 @@ import type {
   Roadmap,
   Section,
 } from '../data-access/roadmap/roadmap.models';
-import { unitWithZoneNodes, withSubsections } from '../data-access/roadmap/roadmap.models';
+import {
+  sectionPath,
+  unitWithZoneNodes,
+  withSubsections,
+} from '../data-access/roadmap/roadmap.models';
 import { combinedRuleOf, ruleLeaves } from './rule-tree';
 
 /**
@@ -81,38 +85,36 @@ export function nodeRuleCandidates(
 
 /**
  * What the rule of a unit or of a zone can require: the units and zones before it in the course
- * (each unit followed by its zones, T-58.3), plus any one saved before (so it can be removed,
- * marked `misplaced`). Requiring a later one never makes sense, so it is not offered. A zone never
- * offers its own unit, nor a unit its own zones: one waiting for the other would lock both. A zone
- * reads "Unit › Zone", so two zones with the same name in different units are told apart.
+ * (each section followed by its zones, at any depth, T-58.3), plus any one saved before (so it can
+ * be removed, marked `misplaced`). Requiring a later one never makes sense, so it is not offered. A
+ * zone never offers a section that holds it, nor a section the zones inside it: one waiting for the
+ * other would lock both. A zone reads with its path, "Unit › Zone › Inner zone", so two zones with
+ * the same name in different places are told apart.
  */
 export function unitRuleCandidates(sections: Section[], sectionId: string): RuleCandidate[] {
   const all = withSubsections(sections);
   const index = all.findIndex(section => section.id === sectionId);
   if (index < 0) return [];
-  const unitOf = new Map(
-    sections.flatMap(unit => (unit.subsections ?? []).map(zone => [zone.id, unit] as const)),
-  );
   const own = all[index];
+  const ancestors = new Set(sectionPath(sections, sectionId).map(section => section.id));
+  const inside = new Set(withSubsections(own.subsections ?? []).map(section => section.id));
   const saved = new Set(own.prerequisiteSectionIds ?? []);
   return all
     .map((section, i) => ({ section, i }))
     .filter(
       ({ section, i }) =>
         (i < index || saved.has(section.id)) &&
-        section.id !== sectionId &&
-        section.id !== unitOf.get(sectionId)?.id &&
-        unitOf.get(section.id)?.id !== sectionId,
+        !ancestors.has(section.id) &&
+        !inside.has(section.id),
     )
-    .map(({ section, i }) => {
-      const unit = unitOf.get(section.id);
-      return {
-        id: section.id,
-        name: unit ? `${unit.name} › ${section.name}` : section.name,
-        blocked: false,
-        misplaced: i > index,
-      };
-    });
+    .map(({ section, i }) => ({
+      id: section.id,
+      name: sectionPath(sections, section.id)
+        .map(step => step.name)
+        .join(' › '),
+      blocked: false,
+      misplaced: i > index,
+    }));
 }
 
 /** Node right above `nodeId` in its unit: the one it requires by default. Undefined for the first. */

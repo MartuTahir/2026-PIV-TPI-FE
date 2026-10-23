@@ -72,6 +72,24 @@ describe('unitRuleCandidates with zones (T-58.3)', () => {
 
     expect(z1?.name).toBe('U1 › Z1');
   });
+
+  it('never offers a deep zone its own zones above it nor the zones inside it', () => {
+    const sections = roadmap();
+    const z2 = sections[1].subsections![0];
+    z2.subsections = [
+      section('z2a', 1, {
+        parentSectionId: 'z2',
+        subsections: [section('z2b', 1, { parentSectionId: 'z2a' })],
+      }),
+    ];
+
+    const offered = unitRuleCandidates(sections, 'z2a');
+    expect(offered.map(c => c.id)).toEqual(['u1', 'z1']);
+    expect(unitRuleCandidates(sections, 'z2').map(c => c.id)).toEqual(['u1', 'z1']);
+    expect(unitRuleCandidates(sections, 'z3').find(c => c.id === 'z2b')?.name).toBe(
+      'U2 › Z2 › Z2A › Z2B',
+    );
+  });
 });
 
 describe('unitLockOf with zones (HU-58)', () => {

@@ -641,13 +641,14 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       const { unitId } = seedWithZoneNode();
       const fixture = await create();
       const component = fixture.componentInstance;
-      component.openNewZone();
+      component.openNewZone(unitId);
       component.zoneDraft.set('Zo');
 
       component.saveNewZone(unitId, new Event('submit'));
 
       expect(component.zoneError()).toBe('Entre 3 y 80 caracteres');
       expect(component.zoneDraft()).toBe('Zo');
+      expect(component.zoneParent()).toBe(unitId);
       expect(component.store.sectionById(unitId)?.subsections).toHaveLength(1);
     });
 
@@ -682,6 +683,35 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
 
       expect(component.store.sectionById('zone-1')?.prerequisiteSectionIds).toEqual([firstUnit]);
       expect(component.zoneRulesFor()).toBeNull();
+    });
+
+    it('creates a zone inside a zone from the zone row, and draws it inside its box', async () => {
+      const { unitId } = seedWithZoneNode();
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const root = fixture.nativeElement as HTMLElement;
+      component.select(unitId);
+      fixture.detectChanges();
+
+      root
+        .querySelector<HTMLButtonElement>('[aria-label="Nueva zona de Bosque de práctica"]')
+        ?.click();
+      fixture.detectChanges();
+      expect(component.zoneParent()).toBe('zone-1');
+      component.zoneDraft.set('Claro del bosque');
+      component.saveNewZone('zone-1', new Event('submit'));
+      fixture.detectChanges();
+
+      const inner = component.store.sectionById('zone-1')?.subsections ?? [];
+      expect(inner.map(zone => zone.name)).toEqual(['Claro del bosque']);
+      const outerBox = component.zoneBounds().find(box => box.id === 'zone-1')!;
+      const innerBox = component.zoneBounds().find(box => box.id === inner[0].id)!;
+      expect(innerBox.x).toBeGreaterThan(outerBox.x);
+      expect(innerBox.y).toBeGreaterThan(outerBox.y);
+      expect(innerBox.y + innerBox.height).toBeLessThanOrEqual(outerBox.y + outerBox.height);
+      expect(root.querySelector('.side-subsections-inner')?.textContent).toContain(
+        'Claro del bosque',
+      );
     });
   });
 
