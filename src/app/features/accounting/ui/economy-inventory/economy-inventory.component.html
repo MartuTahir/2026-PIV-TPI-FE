@@ -1,14 +1,18 @@
 <div class="inventory" cdkDropListGroup>
   <section class="suitcase" [attr.aria-label]="backpackLabel()">
-    <!-- Same staging as the login: the mascot peeks over the top edge of the suitcase. -->
-    <app-mascot class="mascot" [mood]="mascotMood()" />
     <div class="suitcase-body">
       <header class="pack-head">
-        <app-accounting-backpack
-          class="pack-art"
-          [backpack]="course().backpack"
-          [label]="backpackLabel()"
-        />
+        <!-- The mascot peeks out of the backpack: cut at the rim of its front. -->
+        <div class="pack-stage">
+          <div class="peek">
+            <app-mascot class="mascot" [mood]="mascotMood()" />
+          </div>
+          <app-accounting-backpack
+            class="pack-art"
+            [backpack]="course().backpack"
+            [label]="backpackLabel()"
+          />
+        </div>
         <div>
           <div class="title-row">
             <h2 class="title">{{ backpackLabel() }}</h2>

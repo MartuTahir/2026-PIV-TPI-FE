@@ -18,22 +18,11 @@
   font-size: var(--fs-small);
 }
 
-/* Suitcase: a card with one compartment per scope; the mascot peeks over it. */
+/* Suitcase: a card with one compartment per scope; the mascot peeks out of its backpack. */
 .suitcase {
-  --peek: 4.5rem;
-
   position: sticky;
   top: var(--space-4);
   grid-area: bag;
-  padding-top: var(--peek);
-}
-
-/* The suitcase body hides the lower edge of the mascot, as the login card does. */
-.mascot {
-  position: absolute;
-  top: 0;
-  left: var(--space-4);
-  width: 110px;
 }
 
 .catalog {
@@ -65,8 +54,36 @@
   gap: var(--space-3);
 }
 
-.pack-art {
+/* The backpack with the mascot inside it: the stage leaves room above it for the mascot's head. */
+.pack-stage {
+  position: relative;
   flex: none;
+  padding-top: var(--space-4);
+}
+
+/* In front of the open backpack's lid and inside, cut at the rim of its front (row 12 of its 32px
+   grid), so the mascot stands inside the opening with its head above the backpack. */
+.peek {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: calc(var(--space-4) + 6.5rem * 12 / 32);
+  overflow: hidden;
+}
+
+/* Ears included, about as wide as the opening (columns 8 to 24), so it reads as standing inside. */
+.mascot {
+  flex: none;
+  width: 4rem;
+  margin-bottom: calc(var(--space-2) * -1);
+}
+
+.pack-art {
+  position: relative;
+  z-index: 1;
   width: 6.5rem;
 }
 
@@ -352,10 +369,10 @@
   }
 }
 
-/* On a phone the mascot would only push the suitcase down, so it stays out. */
+/* On a phone the mascot would only crowd the header, so it stays out. */
 @media (width < 620px) {
-  .suitcase {
-    --peek: 0;
+  .pack-stage {
+    padding-top: 0;
   }
 
   .mascot {

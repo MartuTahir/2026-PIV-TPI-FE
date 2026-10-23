@@ -88,9 +88,12 @@ describe('EconomyInventoryComponent', () => {
     expect(host.querySelector('h2 app-help-hint')).toBeNull();
   });
 
-  it('has the mascot peek over the suitcase, happy with a picked item and startled by an error', () => {
+  it('has the mascot peek out of the backpack, happy with a picked item and startled by an error', () => {
     const mood = (): string | null =>
-      host.querySelector('.suitcase app-mascot [data-mood]')?.getAttribute('data-mood') ?? null;
+      host.querySelector('.pack-stage app-mascot [data-mood]')?.getAttribute('data-mood') ?? null;
+    // In the peek, cut at the rim of the open backpack drawing next to it.
+    expect(host.querySelector('.pack-stage > .peek > app-mascot')).not.toBeNull();
+    expect(host.querySelector('.pack-stage > .peek + app-accounting-backpack')).not.toBeNull();
     expect(mood()).toBe('idle');
 
     click(poolTile('Libro de Signals'));
