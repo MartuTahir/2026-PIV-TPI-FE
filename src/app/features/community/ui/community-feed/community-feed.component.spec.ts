@@ -3,12 +3,7 @@ import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
-import {
-  GenericPagination,
-  GenericSearchField,
-  GenericTabs,
-  GenericViewToggle,
-} from '@2026-p4-fe/ui';
+import { GenericPagination, GenericTabs, GenericViewToggle } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { FeedCard, FeedQuery } from '../../data-access/feed-view';
@@ -120,19 +115,6 @@ describe('CommunityFeedComponent', () => {
   });
 
   describe('toolbar', () => {
-    it('has a labelled search field bound two ways to the search text', () => {
-      render();
-      const field = kit(GenericSearchField);
-
-      expect(field.label()).toBe('community.feed.search.label');
-      field.value.set('spring');
-      expect(feed.searchText()).toBe('spring');
-
-      feed.searchText.set('jpa');
-      fixture.detectChanges();
-      expect(field.value()).toBe('jpa');
-    });
-
     it('shows the tag filter with a way to clear it', () => {
       const host = render({ query: { ...QUERY, tag: 'spring' } });
       const cleared = emitted<void>(next => feed.tagCleared.subscribe(next));

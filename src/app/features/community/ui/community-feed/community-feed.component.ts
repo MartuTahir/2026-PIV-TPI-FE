@@ -5,7 +5,6 @@ import {
   computed,
   effect,
   input,
-  model,
   output,
   signal,
   viewChild,
@@ -17,7 +16,6 @@ import {
   GenericCallout,
   GenericEmptyState,
   GenericPagination,
-  GenericSearchField,
   GenericSkeleton,
   GenericTabs,
   GenericViewToggle,
@@ -38,7 +36,8 @@ const SKELETON_CARDS = [0, 1, 2];
 
 /**
  * The feed of a forum: tabs (Populares, Recientes, Sin respuesta, Destacadas, Resoluciones),
- * search, the cards/list toggle, the posts and the pagination. Presentational: the filters arrive
+ * the active tag, the cards/list toggle, the posts and the pagination. The search lives in the
+ * page toolbar, next to the forum select, above these tabs. Presentational: the filters arrive
  * as a {@link FeedQuery} and every change goes out as an output, so the URL stays the only state.
  * Cards is the default view (list-views skill: content to browse).
  */
@@ -51,7 +50,6 @@ const SKELETON_CARDS = [0, 1, 2];
     GenericCallout,
     GenericEmptyState,
     GenericPagination,
-    GenericSearchField,
     GenericSkeleton,
     GenericTabs,
     GenericViewToggle,
@@ -78,9 +76,6 @@ export class CommunityFeedComponent {
   readonly lockedCount = input(0);
   /** Estimated release ISO timestamp for locked resolutions of a single challenge. */
   readonly unlocksAt = input<string | null>(null);
-
-  /** What the search field shows; the container searches after a pause. */
-  readonly searchText = model('');
 
   readonly tabChange = output<FeedTab>();
   readonly tagSelected = output<string>();

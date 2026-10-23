@@ -53,13 +53,20 @@ describe('CommunityForumSelectorComponent', () => {
   ];
 
   const dictionary: Record<string, string> = {
-    'community.forumSelector.ariaLabel': 'Foros oficiales de la comunidad',
+    'community.forumSelector.label': 'Foro',
     'community.forums.selector.archivedTab': '{{ title }} (archivado)',
   };
 
-  const tabButtons = (): HTMLButtonElement[] => {
-    const host = fixture.nativeElement as HTMLElement;
-    return Array.from(host.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+  const select = (): HTMLSelectElement | null =>
+    (fixture.nativeElement as HTMLElement).querySelector('select');
+
+  const optionLabels = (): string[] =>
+    Array.from(select()?.options ?? []).map(option => option.textContent?.trim() ?? '');
+
+  const choose = (forumId: string): void => {
+    const control = select()!;
+    control.value = forumId;
+    control.dispatchEvent(new Event('change'));
   };
 
   beforeEach(async () => {
@@ -74,77 +81,51 @@ describe('CommunityForumSelectorComponent', () => {
     fixture.detectChanges();
   });
 
-  it('transforms forums into tabItems with correct titles and count', () => {
-    const tabs = component.tabItems();
-    expect(tabs.length).toBe(3);
-    expect(tabs[0].label).toBe('General');
-    expect(tabs[1].label).toBe('Dudas TP');
+  it('renders a select labelled with the forum key, one option per forum in server order', () => {
+    const control = select();
+    const label = (fixture.nativeElement as HTMLElement).querySelector(
+      `label[for="${control?.id}"]`,
+    );
+
+    expect(label?.textContent?.trim()).toBe('Foro');
+    expect(Array.from(control?.options ?? []).map(option => option.value)).toEqual([
+      'f-1',
+      'f-2',
+      'f-3',
+    ]);
   });
 
-  it('lists every forum in server order, archived ones included', () => {
-    expect(tabButtons().map(tab => tab.dataset['tabId'])).toEqual(['f-1', 'f-2', 'f-3']);
+  it('marks an archived forum with text in its option, never by color alone', () => {
+    expect(optionLabels()).toEqual(['General', 'Dudas TP', 'Foro viejo (archivado)']);
   });
 
-  it('marks an archived forum with text in its tab name, never by color alone', () => {
-    const labels = tabButtons().map(tab => tab.textContent?.replace(/\s+/g, ' ').trim());
-    expect(labels).toEqual(['General', 'Dudas TP', 'Foro viejo (archivado)']);
+  it('shows the selected forum as the value of the select', () => {
+    fixture.componentRef.setInput('selectedForumId', 'f-2');
+    fixture.detectChanges();
+
+    expect(select()?.value).toBe('f-2');
   });
 
-  it('keeps an archived forum selectable', () => {
+  it('emits the forum id the person picks, archived ones included', () => {
     const spy = vi.fn();
     component.forumSelected.subscribe(spy);
 
-    tabButtons()[2].click();
+    choose('f-3');
 
     expect(spy).toHaveBeenCalledWith('f-3');
-    expect(tabButtons()[2].disabled).toBe(false);
-  });
-
-  it('can have an archived forum as the active tab', () => {
-    fixture.componentRef.setInput('selectedForumId', 'f-3');
-    fixture.detectChanges();
-
-    expect(tabButtons()[2].getAttribute('aria-selected')).toBe('true');
-  });
-
-  it('exposes the tabpanel and tab ids the page needs to wire aria-controls', () => {
-    const archived = tabButtons()[2];
-
-    expect(component.panelId('f-3')).toBe(archived.getAttribute('aria-controls'));
-    expect(component.tabId('f-3')).toBe(archived.id);
-  });
-
-  it('renders nothing but the navigation landmark when there are no forums', () => {
-    fixture.componentRef.setInput('forums', []);
-    fixture.detectChanges();
-
-    const nav = (fixture.nativeElement as HTMLElement).querySelector('nav');
-    expect(nav?.getAttribute('aria-label')).toBe('Foros oficiales de la comunidad');
-    expect(tabButtons().length).toBe(0);
-    expect(component.resolvedActiveId()).toBe('');
   });
 
   it('falls back to the first forum when the selected id is no longer listed', () => {
     fixture.componentRef.setInput('selectedForumId', 'gone');
     fixture.detectChanges();
 
-    expect(component.resolvedActiveId()).toBe('f-1');
+    expect(select()?.value).toBe('f-1');
   });
 
-  it('emits forumSelected when onTabChange is called', () => {
-    const spy = vi.fn();
-    component.forumSelected.subscribe(spy);
-
-    component.onTabChange({ id: 'f-2', label: 'Dudas TP' });
-
-    expect(spy).toHaveBeenCalledWith('f-2');
-  });
-
-  it('resolves activeId to selectedForumId or first forum id', () => {
-    expect(component.resolvedActiveId()).toBe('f-1');
-
-    fixture.componentRef.setInput('selectedForumId', 'f-2');
+  it('renders no select when there are no forums', () => {
+    fixture.componentRef.setInput('forums', []);
     fixture.detectChanges();
-    expect(component.resolvedActiveId()).toBe('f-2');
+
+    expect(select()).toBeNull();
   });
 });

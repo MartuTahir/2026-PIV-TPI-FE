@@ -12,7 +12,7 @@ try {
   // Already initialized
 }
 
-import { ToastService } from '@2026-p4-fe/ui';
+import { GenericSearchField, ToastService } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortCommunity, CohortMe, Forum } from '../../data-access/community.models';
@@ -238,14 +238,31 @@ describe('CommunityPageComponent', () => {
       expect(forums.some(f => f.isArchived)).toBe(true);
     });
 
-    it('links the tabpanel to the selected tab through the selector ids', () => {
+    it('puts the forum select and the search in one row above the status tabs', () => {
       const root = fixture.nativeElement as HTMLElement;
-      const tabpanel = root.querySelector('[role="tabpanel"]');
-      const selector = component.forumSelector();
+      const row = root.querySelector('.forums-section');
+      const statusTabs = root.querySelector('app-community-feed [role="tablist"]');
 
-      expect(tabpanel?.getAttribute('id')).toBe(selector?.panelId('f-1'));
-      expect(tabpanel?.getAttribute('aria-labelledby')).toBe(selector?.tabId('f-1'));
+      expect(row?.querySelector('app-community-forum-selector select')).toBeTruthy();
+      expect(row?.querySelector('generic-search-field')).toBeTruthy();
+      expect(statusTabs).toBeTruthy();
+      expect(row!.compareDocumentPosition(statusTabs!) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
       expect(root.querySelector('#selected-forum-title')?.textContent).toBe('General');
+    });
+
+    it('binds the search field two ways to the feed search text', () => {
+      const field = fixture.debugElement.query(By.directive(GenericSearchField))
+        .componentInstance as GenericSearchField;
+
+      expect(field.label()).toBe('community.feed.search.label');
+      field.value.set('spring');
+      expect(component.feed.searchText()).toBe('spring');
+
+      component.feed.searchText.set('jpa');
+      fixture.detectChanges();
+      expect(field.value()).toBe('jpa');
     });
 
     it('marks an archived forum with a badge and an explanatory notice', () => {

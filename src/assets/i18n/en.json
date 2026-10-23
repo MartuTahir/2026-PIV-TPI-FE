@@ -19742,7 +19742,7 @@
       "description": "No official forums have been created in this community yet."
     },
     "forumSelector": {
-      "ariaLabel": "Official community forums",
+      "label": "Forum",
       "newForum": "New forum"
     },
     "accessDenied": {

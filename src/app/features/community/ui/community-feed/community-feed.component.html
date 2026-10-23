@@ -20,14 +20,6 @@
   [attr.aria-labelledby]="tabs.tabId(query().tab)"
 >
   <div class="toolbar">
-    <generic-search-field
-      class="search"
-      [(value)]="searchText"
-      [label]="'community.feed.search.label' | t"
-      [placeholder]="'community.feed.search.placeholder' | t"
-      [clearLabel]="'community.feed.search.clear' | t"
-    />
-
     @if (query().tag; as tag) {
       <p class="active-tag">
         <span>{{ 'community.feed.activeTag' | t }}</span>

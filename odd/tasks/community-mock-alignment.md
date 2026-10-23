@@ -1,0 +1,80 @@
+# community-mock-alignment — frontend (2026-PIV-TPI-FE, community)
+
+## Objective
+
+Align the community screens with the design review of 2026-10-23 (the user's marks on the running app and
+on `mock-comunidad.html`): forum select instead of forum tabs, wider pages, and the thread meta row above
+the title.
+
+## Problem and why
+
+The user reviewed the feed, thread and editor against the mock and marked what is wrong. Some marks match
+`INFORME-FRONTEND-HALLAZGOS-2026-10-23.md` (F-01), others are new. Two marks correct the mock instead of
+the front (see "Decisions").
+
+## Scope (authorized)
+
+- Feed: forums as a labelled select («Foro»), in one toolbar with the search, above the status tabs, as in
+  the mock. Same options as today (official forums), no «Todos los foros».
+- Feed, thread and editor: remove the narrow page caps (`max-width: 72rem` / `48rem`) so the pages use the
+  layout width, as in the mock.
+- Thread: the meta row (avatar, author, time) and the status badges go above the title.
+- Out of scope: «Todos los foros» (F-01 plan in the report), forum badge on cards, other report findings,
+  UI kit, backend.
+
+## Decisions
+
+- The thread actions bar (votes, comments, answers, views in the footer) stays as it is: the front is right
+  and the mock is wrong (user, 2026-10-23).
+- In the thread, the meta row goes above the title, not below it as the mock shows (user, 2026-10-23).
+- Pending user answer: tags in the feed card (#5) — the user asked for bigger tags on the right, but the mock
+  has them the same size (`tpi-sm`) at the bottom left, with the status badge on the right.
+
+## Constraints
+
+- Branch `fix/community-mock-alignment` from `origin/develop` `5c3df3791` (last fetch; no network when
+  branching, rebase before pushing). Push and PR are the user's decision.
+- Strict TDD: RED observed before each GREEN. CSS-only width change has no meaningful unit RED (jsdom does
+  not lay out); it is checked structurally and visually.
+- `AGENTS.md`, `docs/design/SKILL.md`, `docs/skills/ui-standardization/SKILL.md`,
+  `docs/skills/accessibility/SKILL.md`. No `Co-Authored-By`.
+- Delivery strategy: `ask-on-risk`. Forecast: ~250 authored changed lines, single PR.
+
+## Tasks
+
+- [x] T1 — Forum select in the feed toolbar (route: delegated writer; trigger: 3+ non-trivial files)
+- [ ] T2 — Thread meta row above the title (route: delegated writer, same run)
+- [ ] T3 — Wider feed, thread and editor pages (route: delegated writer, same run)
+
+## Acceptance criteria
+
+- T1: the feed shows a select labelled «Foro» with every official forum, placed with the search in one row
+  above the status tabs; changing it navigates with `?foro=` like the tabs did; forum actions stay usable;
+  keyboard and screen reader can change forum.
+- T2: in the thread header the author/time row and the status badges render before the `h1`.
+- T3: the three page containers no longer cap their width below the layout width.
+
+## Checks
+
+`npx ng test --no-watch` (focused specs, then full suite), `npm run check:fast`, `npm run lint:all` at closure.
+
+## Progress
+
+- 2026-10-23: branch created, document written.
+- T1 done. The forum tabs are a `GenericSelect` labelled `community.forumSelector.label` («Foro» / «Forum»;
+  it replaces the unused `community.forumSelector.ariaLabel`), options = every forum as before (archived ones
+  marked with text), value = selected id, `(valueChange)` emits the same `forumSelected`, so `?foro=` keeps
+  working. Layout choice: the search moved from `community-feed` to the page's `.forums-section` row
+  (select · forum actions · search, `align-items: flex-end`, select `flex: 0 1 16rem`) instead of projecting
+  the select into the feed, because the forum actions must stay visible when there are no forums (the feed is
+  not rendered then). The row sits above the forum heading and the status tabs; the active tag and the view
+  toggle stay in the feed toolbar where they were. The page `content-area` no longer claims `role="tabpanel"`
+  (there are no forum tabs to label it).
+  RED: `community-forum-selector.component.spec.ts` 5 failing (e.g. "renders a select labelled with the forum
+  key…": `expected undefined to be 'Foro'`) and `community-page.component.spec.ts` "puts the forum select and
+  the search in one row above the status tabs": `expected null to be truthy`. GREEN: selector, community-page
+  (unit + integration), community-feed and `dictionaries.spec.ts`: 5 files, 84 tests passed. `check:fast` OK.
+
+## Next step
+
+T1.

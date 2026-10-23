@@ -47,7 +47,7 @@
     </div>
   }
 
-  <!-- Forums selector and management actions -->
+  <!-- Toolbar above the feed tabs: forum select, its management actions and the search -->
   @if (!error()) {
     <section class="forums-section" [attr.aria-label]="'community.forums.sectionLabel' | t">
       <app-community-forum-selector
@@ -66,16 +66,20 @@
         (archiveRequested)="requestArchive()"
         (restoreRequested)="restoreForum()"
       />
+      @if (selectedForum()) {
+        <generic-search-field
+          class="forums-search"
+          [(value)]="feed.searchText"
+          [label]="'community.feed.search.label' | t"
+          [placeholder]="'community.feed.search.placeholder' | t"
+          [clearLabel]="'community.feed.search.clear' | t"
+        />
+      }
     </section>
   }
 
   <!-- Content / Feed Area -->
-  <section
-    class="content-area"
-    [attr.role]="selectedForum() && !isLoading() && !error() ? 'tabpanel' : null"
-    [attr.id]="selectedPanelId()"
-    [attr.aria-labelledby]="selectedTabId() ?? 'community-page-title'"
-  >
+  <section class="content-area">
     @if (isLoading()) {
       <generic-card>
         <generic-skeleton [lines]="4" />
@@ -137,7 +141,6 @@
             [viewMode]="feed.viewMode()"
             [canAskQuestion]="canAskInForum()"
             [accentColor]="cohortColor()"
-            [(searchText)]="feed.searchText"
             (tabChange)="feed.setTab($event)"
             (tagSelected)="feed.setTag($event)"
             (tagCleared)="feed.clearTag()"

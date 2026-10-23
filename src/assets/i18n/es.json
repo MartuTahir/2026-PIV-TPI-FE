@@ -19742,7 +19742,7 @@
       "description": "Todavía no se crearon foros oficiales en esta comunidad."
     },
     "forumSelector": {
-      "ariaLabel": "Foros oficiales de la comunidad",
+      "label": "Foro",
       "newForum": "Nuevo foro"
     },
     "accessDenied": {

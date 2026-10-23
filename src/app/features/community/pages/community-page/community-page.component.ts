@@ -6,7 +6,6 @@ import {
   inject,
   signal,
   untracked,
-  viewChild,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -23,6 +22,7 @@ import {
   GenericDrawer,
   GenericEmptyState,
   GenericIcon,
+  GenericSearchField,
   GenericSkeleton,
   GenericTitle,
   ToastService,
@@ -65,6 +65,7 @@ const FORUM_QUERY_PARAM = 'foro';
     GenericConfirmModal,
     GenericDrawer,
     GenericIcon,
+    GenericSearchField,
     HelpHintComponent,
     OverlayFocusDirective,
     CommunityFeedComponent,
@@ -90,8 +91,6 @@ export class CommunityPageComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly helpTopic = COMMUNITY_HELP_TOPICS.community;
-
-  readonly forumSelector = viewChild(CommunityForumSelectorComponent);
 
   readonly cohortId = computed(
     () =>
@@ -122,16 +121,6 @@ export class CommunityPageComponent {
   /** Forum waiting for the archive confirmation. */
   readonly isArchiveConfirmOpen = signal(false);
   readonly forumToArchive = signal<Forum | null>(null);
-
-  /** Tab and tabpanel ids shared with the selector, so `aria-controls` resolves. */
-  readonly selectedPanelId = computed(() => {
-    const forum = this.selectedForum();
-    return forum ? (this.forumSelector()?.panelId(forum.id) ?? null) : null;
-  });
-  readonly selectedTabId = computed(() => {
-    const forum = this.selectedForum();
-    return forum ? (this.forumSelector()?.tabId(forum.id) ?? null) : null;
-  });
 
   /** The URL is the source of truth for the selected forum (also on back/forward). */
   private readonly forumParam = toSignal(
