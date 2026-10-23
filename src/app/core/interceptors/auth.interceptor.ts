@@ -91,6 +91,12 @@ const INLINE_HANDLED: ReadonlySet<ErrorTypeSlug> = new Set([
 const RETRIED_503 = new HttpContextToken<boolean>(() => false);
 
 /**
+ * Methods a 503 may resend on its own. A write (POST, PATCH, DELETE, PUT) may already have been
+ * applied behind a Gateway timeout, so resending it could repeat it: its caller decides instead.
+ */
+const RETRYABLE_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/**
  * Marks the requests of the session check made at app boot (AuthService.restoreSession). A 401
  * there is the expected answer for a visitor with no session, so the logging interceptor keeps it
  * out of the error stream. Narrower than SILENT_AUTH_CHECK on purpose: the scheduled background
@@ -238,7 +244,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         return throwError(() => apiError);
 
       case 'service-unavailable': {
-        if (currentReq.context.get(RETRIED_503)) {
+        if (currentReq.context.get(RETRIED_503) || !RETRYABLE_METHODS.has(currentReq.method)) {
           if (!currentReq.context.get(SKIP_ERROR_TOAST)) {
             toast.error(apiError.message);
           }

@@ -693,6 +693,33 @@ describe('authInterceptor', () => {
       httpTestingController.expectNone('/api/data');
     });
 
+    it('never resends a write on a 503: it may have been applied behind the timeout', async () => {
+      let errorResponse: unknown;
+
+      httpClient.patch('/api/course/course-cohorts/c-1/activate', {}).subscribe({
+        next: () => fail('should have failed'),
+        error: err => {
+          errorResponse = err;
+        },
+      });
+
+      httpTestingController.expectOne('/api/course/course-cohorts/c-1/activate').flush(
+        {
+          type: 'https://api.example.com/errors/service-unavailable',
+          status: 503,
+          title: 'Service Unavailable',
+        },
+        { status: 503, statusText: 'Service Unavailable', headers: { 'Retry-After': '0' } },
+      );
+
+      await new Promise(resolve => setTimeout(resolve, 10));
+
+      httpTestingController.expectNone('/api/course/course-cohorts/c-1/activate');
+      expect(errorResponse).toBeInstanceOf(ApiError);
+      expect((errorResponse as ApiError).slug).toBe('service-unavailable');
+      expect(toastSpy.error).toHaveBeenCalledWith(ERROR_MESSAGES['service-unavailable']);
+    });
+
     it('routes failed 503 retry returning 401 through handleHttpError', async () => {
       let errorResponse: unknown;
 
