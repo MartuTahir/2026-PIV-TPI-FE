@@ -7,8 +7,10 @@
 .detail-badge {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--space-2);
   flex-wrap: wrap;
+  width: 100%;
 }
 
 .tags {

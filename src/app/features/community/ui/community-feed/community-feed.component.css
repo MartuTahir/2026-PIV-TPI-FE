@@ -44,6 +44,14 @@
   width: 100%;
 }
 
+:host ::ng-deep .tpi-tabs {
+  justify-content: center;
+}
+
+.view-toggle {
+  display: none;
+}
+
 .active-tag-name {
   color: var(--tpi-text, inherit);
 }

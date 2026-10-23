@@ -96,6 +96,7 @@
 <generic-tabs
   #tabs
   class="tabs"
+  align="center"
   [idPrefix]="tabsIdPrefix"
   [tabs]="[
     { id: 'popular', label: 'community.feed.tabs.popular' | t },
@@ -217,7 +218,7 @@
         }
       </ul>
     } @else {
-      <ol class="list" role="list">
+      <ul class="list" role="list">
         @for (card of cards(); track card.id) {
           <li>
             <app-community-post-card
@@ -228,7 +229,7 @@
             />
           </li>
         }
-      </ol>
+      </ul>
     }
   </div>
 
