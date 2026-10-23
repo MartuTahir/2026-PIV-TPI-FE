@@ -16,13 +16,14 @@ import {
   GenericConfirmModal,
   GenericEmptyState,
   GenericSkeleton,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { FormLeave } from '../../data-access/form-leave';
-import { FormLeaveConfirmable } from '../../data-access/unsaved-form.guard';
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { CatalogManageService, mapOffer } from '../../data-access/catalog-manage.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { GoalProfessorView, GoalUpdateRequest } from '../../data-access/course-goals-manage.models';
@@ -52,6 +53,7 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
     GenericConfirmModal,
     GenericEmptyState,
     GenericSkeleton,
+    GenericTitle,
     CourseClosedNoticeComponent,
     GoalFormComponent,
     ManageForbiddenStateComponent,
@@ -64,7 +66,9 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
       <section class="editor-page">
         <div class="head-block">
           <header>
-            <h1>{{ 'marketplace.goals.manage.editTitle' | t }}</h1>
+            <generic-title [level]="1">
+              {{ 'marketplace.goals.manage.editTitle' | t }}
+            </generic-title>
             <p class="subtitle">{{ subtitle() }}</p>
           </header>
         </div>
@@ -132,7 +136,7 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
         } @else if (!goal()) {
           <generic-empty-state
             [title]="'marketplace.goals.manage.notFoundTitle' | t"
-            [description]="'marketplace.goals.manage.notFoundDescription' | t: { id: goalId() }"
+            [description]="'marketplace.goals.manage.notFoundDescription' | t"
           />
         } @else {
           <app-goal-form
@@ -165,7 +169,7 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
   styleUrl: './edit-goal-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class EditGoalPageComponent implements FormLeaveConfirmable {
+export class EditGoalPageComponent implements LeaveConfirmable {
   private readonly i18n = inject(I18nPort);
   private readonly goalsService = inject(CourseGoalsManageService);
   private readonly catalogManage = inject(CatalogManageService);
@@ -352,7 +356,7 @@ export class EditGoalPageComponent implements FormLeaveConfirmable {
       this.errorDetail.set(
         marketErrorMessage(this.i18n, err, this.i18n.t('marketplace.goals.manage.toasts.error')),
       );
-      this.fieldErrors.set(mapGoalApiError(err).fieldErrors);
+      this.fieldErrors.set(mapGoalApiError(err, this.i18n).fieldErrors);
     }
   }
 }

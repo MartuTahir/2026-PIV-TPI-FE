@@ -27,7 +27,8 @@ import { CardErrorsByUid } from '../cards/card-validation';
 import { TestCard } from '../cards/test-card.model';
 import { compileGradingYaml } from '../compile/compile-grading-yaml';
 
-import { DryRunError, toDryRunError } from './dry-run-error';
+import { DEFAULT_DRY_RUN_CLOCK, DRY_RUN_CLOCK } from './dry-run-clock.token';
+import { DryRunError, DryRunRateLimitCode, toDryRunError, toRateLimitInfo } from './dry-run-error';
 import { DryRunResult, isTerminalDryRunStatus } from './dry-run.models';
 import { DryRunService } from './dry-run.service';
 import { DRY_RUN_TARGET, NO_DRY_RUN_TARGET } from './dry-run-target.token';
@@ -61,6 +62,15 @@ export type DryRunPhase = 'idle' | 'submitting' | 'polling' | 'done' | 'failed' 
 
 /**
  * Why the dry-run button is disabled, as a code the UI translates.
+ * - `noProfile`: no profile selected
+ * - `yamlInvalid`: yaml syntax error
+ * - `noCards`: no test cards defined
+ * - `cardErrors`: validation errors in cards
+ * - `sandboxInvalid`: sandbox rejected validation
+ * - `noTarget`: challenge has no model solution target
+ * - `inFlight`: dry-run request or polling currently in progress
+ * - `rateLimited`: 429 received with DRY_RUN_RATE_LIMITED (HU-9.4-T3)
+ * - `inProgress`: 429 received with DRY_RUN_IN_PROGRESS (HU-9.4-T3)
  */
 export type DryRunDisabledReason =
   | 'noProfile'
@@ -69,7 +79,19 @@ export type DryRunDisabledReason =
   | 'cardErrors'
   | 'sandboxInvalid'
   | 'noTarget'
-  | 'inFlight';
+  | 'inFlight'
+  | 'rateLimited'
+  | 'inProgress';
+
+/**
+ * Active cooldown locking the dry-run action after receiving a 429 response (HU-9.4-T3).
+ */
+export interface DryRunCooldown {
+  readonly code: DryRunRateLimitCode;
+  readonly retryAfterSeconds: number;
+  readonly remainingSeconds: number;
+  readonly expiresAt: number;
+}
 
 /**
  * State of the dry-run of the current form.
@@ -85,6 +107,8 @@ export interface DryRunState {
   readonly error: DryRunError | null;
   /** Epoch milliseconds when the current wait began. */
   readonly startedAt: number | null;
+  /** Active cooldown locking the action, or null when not in cooldown (HU-9.4-T3). */
+  readonly cooldown: DryRunCooldown | null;
 }
 
 const initialDryRunState: DryRunState = {
@@ -95,6 +119,7 @@ const initialDryRunState: DryRunState = {
   result: null,
   error: null,
   startedAt: null,
+  cooldown: null,
 };
 
 /**
@@ -141,6 +166,10 @@ export function withDryRun(deps: DryRunDependencies) {
         const phase = store.dryRun().phase;
         if (phase === 'submitting' || phase === 'polling') {
           return 'inFlight';
+        }
+        const cooldown = store.dryRun().cooldown;
+        if (cooldown !== null && cooldown.remainingSeconds > 0) {
+          return cooldown.code === 'DRY_RUN_IN_PROGRESS' ? 'inProgress' : 'rateLimited';
         }
         if (!deps.selectedProfile()) {
           return 'noProfile';
@@ -193,10 +222,45 @@ export function withDryRun(deps: DryRunDependencies) {
     withMethods(store => {
       const service = inject(DryRunService);
       const target = inject(DRY_RUN_TARGET, { optional: true }) ?? NO_DRY_RUN_TARGET;
+      const clock = inject(DRY_RUN_CLOCK, { optional: true }) ?? DEFAULT_DRY_RUN_CLOCK;
       let submission: Subscription | null = null;
+      let cooldownSub: Subscription | null = null;
 
       const patch = (changes: Partial<DryRunState>): void =>
         patchState(store, { dryRun: { ...store.dryRun(), ...changes } });
+
+      const stopCooldown = (): void => {
+        cooldownSub?.unsubscribe();
+        cooldownSub = null;
+      };
+
+      const startCooldown = (code: DryRunRateLimitCode, retryAfterSeconds: number): void => {
+        stopCooldown();
+        const expiresAt = clock.now() + retryAfterSeconds * 1000;
+        patch({
+          phase: 'idle',
+          error: null,
+          cooldown: {
+            code,
+            retryAfterSeconds,
+            remainingSeconds: retryAfterSeconds,
+            expiresAt,
+          },
+        });
+
+        cooldownSub = clock.timer(1000, 1000).subscribe(() => {
+          const remaining = Math.max(0, Math.ceil((expiresAt - clock.now()) / 1000));
+          if (remaining <= 0) {
+            stopCooldown();
+            patch({ cooldown: null });
+          } else {
+            const currentCooldown = store.dryRun().cooldown;
+            if (currentCooldown !== null) {
+              patch({ cooldown: { ...currentCooldown, remainingSeconds: remaining } });
+            }
+          }
+        });
+      };
 
       const poll = rxMethod<string | null>(
         pipe(
@@ -208,8 +272,8 @@ export function withDryRun(deps: DryRunDependencies) {
               let failures = 0;
               return timer(DRY_RUN_FIRST_POLL_MS, DRY_RUN_POLL_EVERY_MS).pipe(
                 exhaustMap(() => {
-                  const startedAt = store.dryRun().startedAt ?? Date.now();
-                  if (Date.now() - startedAt >= DRY_RUN_MAX_WAIT_MS) {
+                  const startedAt = store.dryRun().startedAt ?? clock.now();
+                  if (clock.now() - startedAt >= DRY_RUN_MAX_WAIT_MS) {
                     patch({ phase: 'timedOut' });
                     return of(true);
                   }
@@ -242,15 +306,22 @@ export function withDryRun(deps: DryRunDependencies) {
         submission = null;
         poll(null);
       };
-      inject(DestroyRef).onDestroy(cancel);
+
+      inject(DestroyRef).onDestroy(() => {
+        cancel();
+        stopCooldown();
+      });
 
       return {
         /**
          * Sends the `grading.yml` of the form to the model solution and starts polling its status.
-         * It does nothing while the button is disabled (invalid form, no target, run in flight).
+         * It does nothing while the button is disabled (invalid form, no target, run in flight, or cooldown).
          */
         start(): void {
-          const challengeId = store.dryRunDisabledReason() === null ? deps.challengeId() : null;
+          if (store.dryRunDisabledReason() !== null) {
+            return;
+          }
+          const challengeId = deps.challengeId();
           const dryRunTarget = challengeId === null ? null : target(challengeId);
           const gradingConfig = store.dryRunYaml();
           if (dryRunTarget === null || gradingConfig === null) {
@@ -258,12 +329,13 @@ export function withDryRun(deps: DryRunDependencies) {
           }
 
           cancel();
+          stopCooldown();
           patchState(store, {
             dryRun: {
               ...initialDryRunState,
               phase: 'submitting',
               sentYaml: gradingConfig,
-              startedAt: Date.now(),
+              startedAt: clock.now(),
             },
           });
 
@@ -277,15 +349,23 @@ export function withDryRun(deps: DryRunDependencies) {
               current.add(
                 service.start({ gradingConfig, ...dryRunTarget }).subscribe({
                   next: accepted => {
+                    stopCooldown();
                     patch({
                       phase: 'polling',
                       dryRunId: accepted.dryRunId,
-                      startedAt: Date.now(),
+                      startedAt: clock.now(),
+                      cooldown: null,
                     });
                     poll(accepted.dryRunId);
                   },
-                  error: (error: unknown) =>
-                    patch({ phase: 'failed', error: toDryRunError(error) }),
+                  error: (error: unknown) => {
+                    const rateLimit = toRateLimitInfo(error);
+                    if (rateLimit !== null) {
+                      startCooldown(rateLimit.code, rateLimit.retryAfterSeconds);
+                    } else {
+                      patch({ phase: 'failed', error: toDryRunError(error) });
+                    }
+                  },
                 }),
               );
             },
@@ -306,15 +386,16 @@ export function withDryRun(deps: DryRunDependencies) {
           if (dryRunId === null || (phase !== 'failed' && phase !== 'timedOut')) {
             return;
           }
-          patch({ phase: 'polling', error: null, startedAt: Date.now() });
+          patch({ phase: 'polling', error: null, startedAt: clock.now() });
           poll(dryRunId);
         },
 
         /**
-         * Forgets the dry-run and cancels its request and polling.
+         * Forgets the dry-run, cancels its request/cooldown and polling.
          */
         resetDryRun(): void {
           cancel();
+          stopCooldown();
           patchState(store, { dryRun: initialDryRunState });
         },
       };

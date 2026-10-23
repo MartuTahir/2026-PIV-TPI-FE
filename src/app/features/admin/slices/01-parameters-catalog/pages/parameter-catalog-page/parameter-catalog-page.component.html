@@ -1,5 +1,9 @@
 <section class="parameter-catalog">
-  <generic-title class="visually-hidden" [level]="2">Parámetros globales</generic-title>
+  <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
+  <div class="title-row">
+    <generic-title [level]="1">{{ 'admin.backoffice.parameters.catalog.title' | t }}</generic-title>
+    <app-help-hint [topic]="help.catalog" />
+  </div>
 
   <header class="page-head">
     <div class="param-filters">

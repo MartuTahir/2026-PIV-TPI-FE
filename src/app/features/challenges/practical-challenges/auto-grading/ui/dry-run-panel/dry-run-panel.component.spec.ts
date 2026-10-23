@@ -1,11 +1,16 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+
 import { By } from '@angular/platform-browser';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { GenericButtonStyle } from '@2026-p4-fe/ui';
 
-import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n-testing';
+import {
+  provideEnglishI18n,
+  provideFakeI18n,
+  spanishSubset,
+} from '../../../../../../core/i18n/i18n-testing';
 import { DryRunError } from '../../data-access/dry-run/dry-run-error';
 import { DryRunResult, DryRunStatus } from '../../data-access/dry-run/dry-run.models';
 import { DryRunDisabledReason, DryRunPhase } from '../../data-access/dry-run/dry-run.store-slice';
@@ -57,6 +62,7 @@ describe('DryRunPanelComponent', () => {
   function render(inputs: {
     phase?: DryRunPhase;
     disabledReason?: DryRunDisabledReason | null;
+    remainingSeconds?: number;
     result?: DryRunResult | null;
     suites?: readonly DryRunSuiteView[];
     error?: DryRunError | null;
@@ -133,11 +139,98 @@ describe('DryRunPanelComponent', () => {
     ['cardErrors', 'Corregí los errores de las pruebas'],
     ['sandboxInvalid', 'Corregí los errores que marcó la validación'],
     ['noTarget', 'Falta la solución modelo del desafío.'],
+    ['rateLimited', 'Límite de pruebas alcanzado'],
+    ['inProgress', 'Hay una prueba en curso'],
   ])('disablesTheButtonAndShowsTheReasonAsText (%s)', (reason, expected) => {
     render({ disabledReason: reason });
 
     expect(startButton().disabled).toBe(true);
     expect(host.querySelector('[data-testid="dry-run-reason"]')?.textContent).toContain(expected);
+  });
+
+  describe('HU-9.4-T3 rate limit cooldown UI', () => {
+    it('showsRateLimitedReasonWithCountdownSecondsAndLinksWithAriaDescribedby', () => {
+      render({ disabledReason: 'rateLimited', remainingSeconds: 42 });
+
+      expect(startButton().disabled).toBe(true);
+      const reason = host.querySelector('[data-testid="dry-run-reason"]');
+      expect(reason).not.toBeNull();
+      expect(reason?.textContent).toContain(
+        'Límite de pruebas alcanzado. Podés volver a probar en 42 s.',
+      );
+      expect(reason?.getAttribute('aria-live')).toBe('polite');
+      expect(startButton().getAttribute('aria-describedby')).toBe(reason?.id);
+    });
+
+    it('showsInProgressReasonWithCountdownSecondsAndLinksWithAriaDescribedby', () => {
+      render({ disabledReason: 'inProgress', remainingSeconds: 15 });
+
+      expect(startButton().disabled).toBe(true);
+      const reason = host.querySelector('[data-testid="dry-run-reason"]');
+      expect(reason).not.toBeNull();
+      expect(reason?.textContent).toContain(
+        'Hay una prueba en curso. Podés volver a probar en 15 s.',
+      );
+      expect(reason?.getAttribute('aria-live')).toBe('polite');
+      expect(startButton().getAttribute('aria-describedby')).toBe(reason?.id);
+    });
+
+    it('updatesReasonCountdownDynamicallyWhenRemainingSecondsChanges', () => {
+      render({ disabledReason: 'rateLimited', remainingSeconds: 3 });
+      expect(host.querySelector('[data-testid="dry-run-reason"]')?.textContent).toContain('3 s');
+
+      render({ disabledReason: 'rateLimited', remainingSeconds: 2 });
+      expect(host.querySelector('[data-testid="dry-run-reason"]')?.textContent).toContain('2 s');
+
+      render({ disabledReason: null, remainingSeconds: 0 });
+      expect(startButton().disabled).toBe(false);
+      expect(host.querySelector('[data-testid="dry-run-reason"]')).toBeNull();
+      expect(startButton().hasAttribute('aria-describedby')).toBe(false);
+    });
+
+    it('handlesBoundarySecondsOneInSingularOrPluralFormatWithoutGrammaticalDrift', () => {
+      render({ disabledReason: 'rateLimited', remainingSeconds: 1 });
+
+      expect(startButton().disabled).toBe(true);
+      const reasonRateLimited = host.querySelector('[data-testid="dry-run-reason"]');
+      expect(reasonRateLimited?.textContent).toContain(
+        'Límite de pruebas alcanzado. Podés volver a probar en 1 s.',
+      );
+      expect(startButton().getAttribute('aria-describedby')).toBe(reasonRateLimited?.id);
+
+      render({ disabledReason: 'inProgress', remainingSeconds: 1 });
+      expect(startButton().disabled).toBe(true);
+      const reasonInProgress = host.querySelector('[data-testid="dry-run-reason"]');
+      expect(reasonInProgress?.textContent).toContain(
+        'Hay una prueba en curso. Podés volver a probar en 1 s.',
+      );
+      expect(startButton().getAttribute('aria-describedby')).toBe(reasonInProgress?.id);
+    });
+
+    it('clearsTheDisabledStateAndAriaAttributesWhenCountdownReachesZero', () => {
+      // Starts locked in rate limit cooldown
+      render({ disabledReason: 'rateLimited', remainingSeconds: 1 });
+      expect(startButton().disabled).toBe(true);
+      expect(startButton().hasAttribute('aria-describedby')).toBe(true);
+      expect(host.querySelector('[data-testid="dry-run-reason"]')).not.toBeNull();
+
+      // Timer reaches zero and cooldown expires in the store
+      render({ disabledReason: null, remainingSeconds: 0 });
+      expect(startButton().disabled).toBe(false);
+      expect(startButton().hasAttribute('aria-describedby')).toBe(false);
+      expect(host.querySelector('[data-testid="dry-run-reason"]')).toBeNull();
+    });
+
+    it('announcesReasonUpdatesViaAriaLivePoliteWithoutColorReliance', () => {
+      render({ disabledReason: 'rateLimited', remainingSeconds: 30 });
+
+      const reason = host.querySelector('[data-testid="dry-run-reason"]');
+      expect(reason?.getAttribute('aria-live')).toBe('polite');
+      // Content conveys full context textually without relying on color (WCAG 1.4.1)
+      expect(reason?.textContent?.trim()).toBe(
+        'Límite de pruebas alcanzado. Podés volver a probar en 30 s.',
+      );
+    });
   });
 
   it('emitsStartOnlyWhenTheButtonIsEnabled', () => {
@@ -367,5 +460,77 @@ describe('DryRunPanelComponent', () => {
       expect(text()).toContain('No se pudo publicar la corrección');
       expect(text()).toContain('Los cambios siguen como borrador');
     });
+  });
+
+  describe('suite title (UUID-009)', () => {
+    const removed: DryRunSuiteView = { ...SUITES[0], id: 'suite-7f3a9c', name: null };
+
+    it('labelsASuiteWhoseCardWasRemovedInsteadOfShowingItsId', () => {
+      render({ phase: 'done', result: result('COMPLETED'), suites: [removed] });
+
+      const disclosure = host.querySelector('generic-disclosure');
+      expect(disclosure?.textContent).toContain('Suite sin nombre');
+      expect(text()).not.toContain('suite-7f3a9c');
+    });
+
+    it('keepsTheCardNameWhenTheCardExists', () => {
+      render({ phase: 'done', result: result('COMPLETED'), suites: SUITES });
+
+      expect(fixture.componentInstance.suiteName(SUITES[0])).toBe('Casos básicos');
+      expect(text()).not.toContain('Suite sin nombre');
+    });
+
+    it('labelsOnlyTheSuitesWithoutName', () => {
+      render({ phase: 'done', result: result('COMPLETED'), suites: [SUITES[0], removed] });
+
+      const titles = Array.from(host.querySelectorAll('generic-disclosure')).map(
+        node => node.textContent ?? '',
+      );
+      expect(titles[0]).toContain('Casos básicos');
+      expect(titles[1]).toContain('Suite sin nombre');
+    });
+
+    it('keepsTheSummaryOfAnUnnamedSuite', () => {
+      render({ phase: 'done', result: result('COMPLETED'), suites: [removed] });
+
+      expect(host.querySelector('generic-disclosure')?.textContent).toContain('30 de 40 pts');
+    });
+  });
+});
+
+describe('DryRunPanelComponent with English i18n', () => {
+  let fixture: ComponentFixture<DryRunPanelComponent>;
+  let host: HTMLElement;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [DryRunPanelComponent],
+      providers: [provideEnglishI18n()],
+    });
+    fixture = TestBed.createComponent(DryRunPanelComponent);
+    host = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(host);
+  });
+
+  it('smokeTest_rendersEnglishTranslationsForRateLimitedAndInProgressCorrectly', () => {
+    fixture.componentRef.setInput('disabledReason', 'rateLimited');
+    fixture.componentRef.setInput('remainingSeconds', 45);
+    fixture.detectChanges();
+
+    const startButton = host.querySelector<HTMLButtonElement>(
+      'button[data-testid="dry-run-start"]',
+    )!;
+    expect(startButton.disabled).toBe(true);
+    expect(host.querySelector('[data-testid="dry-run-reason"]')?.textContent).toContain(
+      'Test limit reached. You can try again in 45 s.',
+    );
+
+    fixture.componentRef.setInput('disabledReason', 'inProgress');
+    fixture.componentRef.setInput('remainingSeconds', 10);
+    fixture.detectChanges();
+
+    expect(host.querySelector('[data-testid="dry-run-reason"]')?.textContent).toContain(
+      'A run is already in progress. You can try again in 10 s.',
+    );
   });
 });

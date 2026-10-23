@@ -9,6 +9,7 @@ import { Observable, of, Subject, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
 import { FakeI18nPort, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../../../core/models/problem-details.model';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
@@ -18,7 +19,7 @@ import {
   UpdateParameterPayload,
 } from '../../../02-parameter-mutation/data-access/parameter-mutation.models';
 import { ParameterMutationService } from '../../../02-parameter-mutation/data-access/parameter-mutation.service';
-import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
+import { ExportService } from '../../../../../../core/services/export.service';
 import { ParameterEditModalComponent } from '../../../02-parameter-mutation/ui/parameter-edit-modal/parameter-edit-modal.component';
 import { EXTERNAL_PARAMETERS, GlobalParameter } from '../../data-access/global-parameter.model';
 import { ParametersService } from '../../data-access/parameters.service';
@@ -251,6 +252,28 @@ describe('ParameterCatalogPageComponent', () => {
     return (debugElement?.componentInstance as ParameterEditModalComponent | undefined) ?? null;
   }
 
+  it('should name the page with a visible level 1 heading and explain it beside it', async () => {
+    // GIVEN / WHEN
+    await createFixture();
+
+    // THEN: the page owns the only h1 under the Backoffice tabs (AD-07), and it is on screen
+    const title = element().querySelector('generic-title [role="heading"]');
+    expect(title?.textContent?.trim()).toBe('Parámetros globales');
+    expect(title?.getAttribute('aria-level')).toBe('1');
+    expect(element().querySelectorAll('[aria-level="1"]').length).toBe(1);
+    expect(element().querySelector('.visually-hidden')).toBeNull();
+
+    const triggers = Array.from(
+      element().querySelectorAll<HTMLButtonElement>(
+        '.title-row app-help-hint button[aria-haspopup]',
+      ),
+    );
+    expect(triggers.map(button => button.getAttribute('aria-label'))).toEqual([
+      'Ayuda: Parámetros globales',
+    ]);
+    expect(triggers[0].closest('h1, h2, h3, [role="heading"]')).toBeNull();
+  });
+
   it('should merge the registry with the 5 external parameters sorted by key', async () => {
     await createFixture();
 
@@ -439,7 +462,10 @@ describe('ParameterCatalogPageComponent', () => {
   it('should show the error and reload on retry', async () => {
     await createFixture({ error: new Error('boom') });
 
-    expect(element().textContent).toContain('No se pudieron cargar los parámetros.');
+    expect(element().textContent).toContain(
+      'Ocurrió un error inesperado. Recargá la página e intentá de nuevo.',
+    );
+    expect(element().textContent).not.toContain('boom');
     element().querySelector<HTMLElement>('.error-state generic-button')?.click();
 
     expect(resource.reloadCalls).toBe(1);
@@ -581,7 +607,7 @@ describe('ParameterCatalogPageComponent', () => {
     expect(pending.observed).toBe(false);
   });
 
-  it('should keep the modal open with the backend message when the save fails', async () => {
+  it('should keep the modal open and explain the failure without the backend message (ERR-076)', async () => {
     await createFixture();
     pickAction('PAR-01', 'Editar');
     fixture.detectChanges();
@@ -590,12 +616,45 @@ describe('ParameterCatalogPageComponent', () => {
 
     modal()?.confirmed.emit({ value: -1, reason: 'Ajuste por calibración' });
     failure.error(
-      new HttpErrorResponse({ status: 422, error: { message: 'El valor debe ser positivo' } }),
+      new HttpErrorResponse({ status: 422, error: { message: 'value must be positive' } }),
     );
     fixture.detectChanges();
 
-    expect(modal()?.requestError()).toBe('El valor debe ser positivo');
+    expect(modal()?.requestError()).toBe(
+      'Hay datos que no son válidos. Revisalos e intentá de nuevo.',
+    );
     expect(fixture.componentInstance.saving()).toBe(false);
+  });
+
+  it('should say the limits of a value out of range, as the Backoffice reports them', async () => {
+    // GIVEN: the answer as the auth interceptor hands it to the page
+    await createFixture();
+    pickAction('PAR-01', 'Editar');
+    fixture.detectChanges();
+    const failure = new Subject<ParameterToEdit>();
+    updateResult = failure;
+
+    // WHEN
+    modal()?.confirmed.emit({ value: 0, reason: 'Ajuste por calibración' });
+    failure.error(
+      new ApiError(
+        {
+          type: 'about:blank',
+          title: 'Bad Request',
+          status: 400,
+          detail: 'Value for PAR-01 must be between 1 and 10',
+          instance: '/api/backoffice/parameters/PAR-01',
+          requestId: '',
+          code: 'BACKOFFICE_PARAMETER_VALUE_OUT_OF_RANGE',
+          params: { key: 'PAR-01', min: 1, max: 10, field: 'value' },
+        },
+        null,
+      ),
+    );
+    fixture.detectChanges();
+
+    // THEN
+    expect(modal()?.requestError()).toBe('El valor tiene que estar entre 1 y 10.');
   });
 
   it('should explain a 403 when saving', async () => {
@@ -609,7 +668,9 @@ describe('ParameterCatalogPageComponent', () => {
     failure.error(new HttpErrorResponse({ status: 403 }));
     fixture.detectChanges();
 
-    expect(modal()?.requestError()).toBe('No tenés permisos para modificar parámetros.');
+    expect(modal()?.requestError()).toBe(
+      'No tenés permisos para modificar parámetros. Si necesitás cambiar uno, pedíselo a un administrador.',
+    );
   });
 
   describe('focus when a drawer closes', () => {
@@ -819,9 +880,8 @@ describe('ParameterCatalogPageComponent', () => {
 
       /** Authors of the versions listed in the panel, newest first. */
       const authorNames = (): (string | undefined)[] =>
-        Array.from(
-          historyPanel()?.querySelectorAll('.version-actor strong[tabindex]') ?? [],
-          node => node.textContent?.trim(),
+        Array.from(historyPanel()?.querySelectorAll('.version-actor strong') ?? [], node =>
+          node.textContent?.trim(),
         );
 
       const openLookups = (): number =>
@@ -874,7 +934,8 @@ describe('ParameterCatalogPageComponent', () => {
           .flush({ message: 'x' }, { status: 404, statusText: 'x' });
         fixture.detectChanges();
 
-        expect(authorNames()).toEqual(['usr-admin-1', 'Sistema']);
+        expect(authorNames()).toEqual(['Usuario sin nombre', 'Sistema']);
+        expect(historyPanel()?.textContent).not.toContain('usr-admin-1');
         expect(historyPanel()?.querySelector('generic-callout')).toBeNull();
       });
 
@@ -901,7 +962,8 @@ describe('ParameterCatalogPageComponent', () => {
           .expectOne(`${PROFILE_URL}usr-admin-1`)
           .flush({ message: 'x' }, { status: 503, statusText: 'x' });
         fixture.detectChanges();
-        expect(authorNames()).toEqual(['usr-admin-1', 'Sistema']);
+        expect(authorNames()).toEqual(['Usuario sin nombre', 'Sistema']);
+        expect(historyPanel()?.textContent).not.toContain('usr-admin-1');
 
         fixture.componentInstance.reloadHistory();
         fixture.detectChanges();
@@ -926,7 +988,7 @@ describe('ParameterCatalogPageComponent', () => {
         );
 
         expect(fixture.componentInstance.historyError()).toBe(
-          'No se pudo cargar el historial del parámetro.',
+          'No se pudo cargar el historial del parámetro. Tocá Reintentar; si sigue pasando, recargá la página.',
         );
 
         english = true;

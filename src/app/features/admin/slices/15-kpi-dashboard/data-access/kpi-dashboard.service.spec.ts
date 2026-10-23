@@ -1,18 +1,22 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 
 import { CsatKpi } from './csat-kpi.models';
 import {
   KpiDashboardService,
   KPI_ENDPOINT,
-  courseKpisCsvEndpoint,
-  courseKpiCsvFileName,
+  KPI_EXPORT_EXTENSIONS,
+  PLATFORM_KPIS_EXPORT_ENDPOINT,
+  courseKpisExportEndpoint,
+  kpiExportFileName,
 } from './kpi-dashboard.service';
+import { REPORT_EXPORT_FORMATS } from '../../07-admin-dashboard-shell/services/report-export.models';
 
 const CONSOLIDATED: CsatKpi = {
   courseId: 'ALL',
@@ -68,8 +72,14 @@ describe('KpiDashboardService', () => {
     service = TestBed.inject(KpiDashboardService);
   });
 
-  it('queries the platform KPIs through HttpGenericService', () => {
-    expect(httpService.capturedRequestFn?.()).toBe(KPI_ENDPOINT);
+  it('queries the platform KPIs through HttpGenericService, without the global toast', () => {
+    // Both screens that read the KPIs tell a failure themselves (ERR-097).
+    const request = httpService.capturedRequestFn?.() as unknown as {
+      url: string;
+      context: HttpContext;
+    };
+    expect(request.url).toBe(KPI_ENDPOINT);
+    expect(request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(KPI_ENDPOINT).toBe('/backoffice/reports/platform');
   });
 
@@ -107,42 +117,53 @@ describe('KpiDashboardService', () => {
     expect(service.kpi()?.responses).toBe(COURSE_KPI.responses);
   });
 
-  describe('CSV download helpers and methods (HU22 / S3-26)', () => {
-    it('builds the correct CSV endpoint for a course', () => {
-      expect(courseKpisCsvEndpoint('CURS-101')).toBe(
-        '/backoffice/reports/courses/CURS-101/kpis.csv',
+  describe('KPI export (HU22)', () => {
+    it('builds the export endpoint of a course, encoding its id', () => {
+      expect(courseKpisExportEndpoint('CURS-101')).toBe(
+        '/backoffice/reports/courses/CURS-101/kpis/export',
       );
-      expect(courseKpisCsvEndpoint('curso con espacios')).toBe(
-        '/backoffice/reports/courses/curso%20con%20espacios/kpis.csv',
+      expect(courseKpisExportEndpoint('curso con espacios')).toBe(
+        '/backoffice/reports/courses/curso%20con%20espacios/kpis/export',
+      );
+      expect(PLATFORM_KPIS_EXPORT_ENDPOINT).toBe('/backoffice/reports/platform/kpis/export');
+    });
+
+    it('has an extension for every format of the export panel', () => {
+      for (const option of REPORT_EXPORT_FORMATS) {
+        expect(KPI_EXPORT_EXTENSIONS[option.format]).toMatch(/^[a-z]+$/);
+      }
+    });
+
+    it('names the saved file by scope, day and format, never by the course id', () => {
+      const day = new Date(2026, 9, 22, 18, 30);
+
+      expect(kpiExportFileName('course', 'CSV', day)).toBe('kpis-curso_20261022.csv');
+      expect(kpiExportFileName('course', 'PDF', day)).toBe('kpis-curso_20261022.pdf');
+      expect(kpiExportFileName('platform', 'XLSX', day)).toBe('kpis-plataforma_20261022.xlsx');
+      expect(kpiExportFileName('course', 'CSV', new Date(2026, 0, 5))).toBe(
+        'kpis-curso_20260105.csv',
       );
     });
 
-    it('formats a clean readable CSV filename without special characters', () => {
-      expect(courseKpiCsvFileName('CURS-101')).toBe('kpis-curso-curs-101.csv');
-      expect(courseKpiCsvFileName('CURSO 2W2')).toBe('kpis-curso-curso-2w2.csv');
-    });
+    it('asks for the file of a course with the format and no dates', () => {
+      httpService.getBlobMock.mockReturnValue(of(new Blob(['data'], { type: 'application/pdf' })));
 
-    it('calls httpService.getBlob with the course CSV endpoint and optional date params', () => {
-      const mockBlob = new Blob(['data'], { type: 'text/csv' });
-      httpService.getBlobMock.mockReturnValue(of(mockBlob));
-
-      service.downloadCourseKpisCsv('CURS-101', { from: '2026-09-18', to: '2026-10-18' });
+      service.downloadKpisExport('CURS-101', 'PDF');
 
       expect(httpService.getBlobMock).toHaveBeenCalledWith(
-        '/backoffice/reports/courses/CURS-101/kpis.csv',
-        { params: { from: '2026-09-18', to: '2026-10-18' } },
+        '/backoffice/reports/courses/CURS-101/kpis/export',
+        { params: { format: 'PDF' } },
       );
     });
 
-    it('calls httpService.getBlob without params when date range is omitted', () => {
-      const mockBlob = new Blob(['data'], { type: 'text/csv' });
-      httpService.getBlobMock.mockReturnValue(of(mockBlob));
+    it('asks for the platform file when there is no course', () => {
+      httpService.getBlobMock.mockReturnValue(of(new Blob(['data'], { type: 'text/csv' })));
 
-      service.downloadCourseKpisCsv('CURS-101');
+      service.downloadKpisExport(null, 'XLSX');
 
       expect(httpService.getBlobMock).toHaveBeenCalledWith(
-        '/backoffice/reports/courses/CURS-101/kpis.csv',
-        { params: undefined },
+        '/backoffice/reports/platform/kpis/export',
+        { params: { format: 'XLSX' } },
       );
     });
   });

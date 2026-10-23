@@ -1,0 +1,164 @@
+import { describe, expect, it } from 'vitest';
+
+import { FeedPost, FeedTag } from './feed.models';
+import {
+  FeedQuery,
+  parseFeedQuery,
+  relativeTime,
+  toFeedCard,
+  toFeedQueryParams,
+  toFeedReturnParams,
+} from './feed-view';
+
+const params = (values: Record<string, string>): { get(name: string): string | null } => ({
+  get: (name: string): string | null => values[name] ?? null,
+});
+
+const DEFAULTS: FeedQuery = { tab: 'recent', q: '', tag: '', page: 0, size: 20 };
+
+const post = (overrides: Partial<FeedPost> = {}): FeedPost => ({
+  id: 'p1',
+  forumId: 'f1',
+  postType: 'QUESTION',
+  title: 'Excepción en el controlador',
+  status: 'OPEN',
+  author: { userId: 'u1', displayName: 'Ana María López', avatarUrl: null },
+  tags: [],
+  score: 3,
+  answersCount: 0,
+  isFeatured: false,
+  hasAcceptedAnswer: false,
+  createdAt: '2026-10-17T12:00:00Z',
+  ...overrides,
+});
+
+const tag = (name: string): FeedTag => ({ id: name, name, normalizedName: name, usageCount: 1 });
+
+describe('parseFeedQuery', () => {
+  it('reads every filter from the URL, with the page one based for people', () => {
+    expect(
+      parseFeedQuery(
+        params({ tab: 'popular', q: 'spring boot', tag: 'java', page: '3', size: '12' }),
+      ),
+    ).toEqual({ tab: 'popular', q: 'spring boot', tag: 'java', page: 2, size: 12 });
+  });
+
+  it('falls back to the defaults when the URL has nothing', () => {
+    expect(parseFeedQuery(params({}))).toEqual(DEFAULTS);
+  });
+
+  it.each([
+    ['an unknown tab', { tab: 'trending' }],
+    ['a page that is not a number', { page: 'dos' }],
+    ['page zero', { page: '0' }],
+    ['a negative page', { page: '-1' }],
+    ['a size the screen does not offer', { size: '50' }],
+  ])('ignores %s', (_name, values) => {
+    expect(parseFeedQuery(params(values))).toEqual(DEFAULTS);
+  });
+
+  it('trims the search text and caps it at the 200 characters the backend accepts', () => {
+    expect(parseFeedQuery(params({ q: `  ${'a'.repeat(250)}  ` })).q).toBe('a'.repeat(200));
+  });
+});
+
+describe('toFeedQueryParams', () => {
+  it('writes only what differs from the defaults, so a clean feed has a clean URL', () => {
+    expect(toFeedQueryParams(DEFAULTS)).toEqual({
+      tab: null,
+      q: null,
+      tag: null,
+      page: null,
+      size: null,
+    });
+  });
+
+  it('writes the page one based', () => {
+    expect(
+      toFeedQueryParams({ tab: 'unanswered', q: 'jpa', tag: 'spring', page: 1, size: 10 }),
+    ).toEqual({
+      tab: 'unanswered',
+      q: 'jpa',
+      tag: 'spring',
+      page: 2,
+      size: 10,
+    });
+  });
+});
+
+describe('toFeedReturnParams', () => {
+  it('carries the forum and a non-default tab', () => {
+    expect(toFeedReturnParams('f1', 'unanswered')).toEqual({ foro: 'f1', tab: 'unanswered' });
+  });
+
+  it('leaves out the default tab and a missing forum', () => {
+    expect(toFeedReturnParams(null, 'recent')).toEqual({ foro: null, tab: null });
+    expect(toFeedReturnParams(undefined, 'recent')).toEqual({ foro: null, tab: null });
+  });
+});
+
+describe('toFeedCard', () => {
+  const now = new Date('2026-10-17T14:00:00Z');
+
+  it.each([
+    ['resolved', { hasAcceptedAnswer: true, answersCount: 2 }],
+    ['answered', { answersCount: 2 }],
+    ['unanswered', { answersCount: 0 }],
+  ] as const)('gives a single status: %s', (status, overrides) => {
+    expect(toFeedCard(post(overrides), now, 'es-AR').status).toBe(status);
+  });
+
+  it('shows at most two tags and counts the rest', () => {
+    const card = toFeedCard(
+      post({ tags: ['java', 'spring', 'jpa', 'sql'].map(tag) }),
+      now,
+      'es-AR',
+    );
+
+    expect(card.tags).toEqual(['java', 'spring']);
+    expect(card.extraTagCount).toBe(2);
+  });
+
+  it('keeps the author, the counts and the marks as separate parts', () => {
+    const card = toFeedCard(
+      post({ score: -2, answersCount: 5, isFeatured: true, status: 'HIDDEN' }),
+      now,
+      'es-AR',
+    );
+
+    expect(card).toMatchObject({
+      id: 'p1',
+      title: 'Excepción en el controlador',
+      authorName: 'Ana María López',
+      score: -2,
+      answersCount: 5,
+      isFeatured: true,
+      isHidden: true,
+      createdAt: '2026-10-17T12:00:00Z',
+      createdAgo: 'hace 2 horas',
+    });
+  });
+});
+
+describe('relativeTime', () => {
+  const now = new Date('2026-10-17T14:00:00Z');
+
+  it.each([
+    ['2026-10-17T13:59:40Z', 'es-AR', 'ahora'],
+    ['2026-10-17T13:45:00Z', 'es-AR', 'hace 15 minutos'],
+    ['2026-10-16T14:00:00Z', 'es-AR', 'ayer'],
+    ['2026-10-03T14:00:00Z', 'es-AR', 'hace 2 semanas'],
+    ['2026-07-17T14:00:00Z', 'es-AR', 'hace 3 meses'],
+    ['2026-10-17T12:00:00Z', 'en', '2 hours ago'],
+  ])('%s in %s is "%s"', (iso, locale, expected) => {
+    expect(relativeTime(iso, now, locale)).toBe(expected);
+  });
+
+  it('says "ahora" for a clock slightly ahead of the browser instead of a future time', () => {
+    expect(relativeTime('2026-10-17T14:00:30Z', now, 'es-AR')).toBe('ahora');
+  });
+
+  it('gives an empty text for an unreadable date', () => {
+    expect(relativeTime('no-es-fecha', now, 'es-AR')).toBe('');
+  });
+});

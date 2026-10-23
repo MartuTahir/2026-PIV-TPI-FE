@@ -16,7 +16,7 @@
         <app-course-switcher
           [courses]="switchableCourses()"
           [courseId]="current.courseId"
-          [currentName]="current.courseName"
+          [currentName]="switcherName()"
           (courseChange)="onCourseChange($event)"
         />
       }
@@ -64,6 +64,9 @@
           [error]="movementsError()"
           [truncatedAt]="truncatedAt()"
           [rangeProblem]="rangeProblem()"
+          [openItem]="openItem()"
+          [openItemLoading]="openItemLoading()"
+          (opened)="onMovementOpened($event)"
           [(resource)]="resourceFilter"
           [(period)]="period"
           [(rangeFrom)]="rangeFrom"

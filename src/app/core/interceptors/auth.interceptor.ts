@@ -12,9 +12,9 @@ import { I18nPort } from '../i18n';
 import {
   ApiError,
   ErrorTypeSlug,
-  ProblemDetails,
-  problemTypeSlug,
-  translatedAgreedMessage,
+  problemSlug,
+  toProblemDetails,
+  resolveErrorMessage,
 } from '../models/problem-details.model';
 import { ToastService } from '../services/toast.service';
 import { TokenStoreService } from '../services/token-store.service';
@@ -115,17 +115,9 @@ export function httpStatusOf(error: unknown): number | null {
  */
 export const SKIP_ERROR_TOAST = new HttpContextToken<boolean>(() => false);
 
-function isProblemDetails(value: unknown): value is ProblemDetails {
-  return (
-    !!value &&
-    typeof value === 'object' &&
-    typeof (value as Record<string, unknown>)['type'] === 'string' &&
-    typeof (value as Record<string, unknown>)['status'] === 'number'
-  );
-}
-
 /**
- * Branches on the ProblemDetails `type`, never on the HTTP status alone —
+ * Branches on the ProblemDetails slug (its `type`, or its `code` when the body has no usable
+ * `type`; see `problemSlug`), never on the HTTP status alone —
  * see HANDOFF-frontend.md §0/§1. A 401 always means "go to /login"; a 403
  * means one of three independent gates (account/password/onboarding).
  */
@@ -141,12 +133,12 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     error: unknown,
     currentReq: HttpRequest<unknown>,
   ): Observable<HttpEvent<unknown>> => {
-    if (!(error instanceof HttpErrorResponse) || !isProblemDetails(error.error)) {
+    const problem = error instanceof HttpErrorResponse ? toProblemDetails(error.error) : null;
+    if (!(error instanceof HttpErrorResponse) || !problem) {
       return throwError(() => error);
     }
-    const problem = error.error;
-    const slug = problemTypeSlug(problem);
-    const apiError = new ApiError(problem, slug, translatedAgreedMessage(i18n, slug));
+    const slug = problemSlug(problem);
+    const apiError = new ApiError(problem, slug, resolveErrorMessage(i18n, problem, slug));
 
     switch (slug) {
       case 'session-closed':

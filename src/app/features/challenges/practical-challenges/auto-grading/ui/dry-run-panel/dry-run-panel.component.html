@@ -20,8 +20,8 @@
       {{ (inFlight() ? 'autoGrading.dryRun.starting' : 'autoGrading.dryRun.start') | t }}
     </button>
     @if (reasonKey(); as key) {
-      <generic-text size="sm" data-testid="dry-run-reason" [id]="reasonId">
-        {{ key | t }}
+      <generic-text size="sm" data-testid="dry-run-reason" [id]="reasonId" aria-live="polite">
+        {{ key | t: reasonParams() }}
       </generic-text>
     }
   </div>
@@ -96,7 +96,7 @@
       <ul class="dry-run-panel-suite-list">
         @for (suite of suites(); track suite.id) {
           <li>
-            <generic-disclosure [title]="suite.name" [summary]="suiteSummary(suite)">
+            <generic-disclosure [title]="suiteName(suite)" [summary]="suiteSummary(suite)">
               <generic-data-list
                 [items]="testItems(suite)"
                 [emptyText]="'autoGrading.dryRun.suite.noTests' | t"

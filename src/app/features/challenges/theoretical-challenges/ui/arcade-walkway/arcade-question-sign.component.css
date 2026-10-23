@@ -47,8 +47,7 @@
   background: var(--walk-ink);
 }
 
-.sign-order,
-.sign-options {
+.sign-order {
   display: flex;
   flex-wrap: wrap;
   gap: 0.8cqh 3cqh;
@@ -70,11 +69,6 @@
 .sign-order li:not(.pending) .sign-letter,
 .sign-choices li.chosen .sign-letter {
   background: var(--walk-gold);
-}
-
-.sign-options {
-  margin-top: 1cqh;
-  color: var(--walk-gold);
 }
 
 .sign-text {

@@ -12,6 +12,7 @@ import {
   validateRestrictedUpdate,
 } from './course-goals-manage-rules';
 import { GoalCreateRequest, GoalProfessorView } from './course-goals-manage.models';
+import { toMarketDateTime } from './goal-closes-at';
 
 describe('course-goals-manage-rules', () => {
   describe('isWholeCoin', () => {
@@ -393,8 +394,9 @@ describe('course-goals-manage-rules', () => {
   describe('max closing date, precise to the minute (issue #11153)', () => {
     /** The form works on local times picked with minute precision; the clock has seconds. */
     const reference = new Date(2026, 9, 18, 12, 0, 30, 500);
-    const atMax = '2026-12-18T12:00';
-    const oneMinuteAfterMax = '2026-12-18T12:01';
+    // The rules get tpi-market values (UTC, no offset); the input value is converted first.
+    const atMax = toMarketDateTime('2026-12-18T12:00');
+    const oneMinuteAfterMax = toMarketDateTime('2026-12-18T12:01');
 
     it('is two calendar months after the reference, floored to the minute', () => {
       expect(goalMaxClosesAt(null, reference)).toEqual(new Date(2026, 11, 18, 12, 0, 0, 0));
@@ -430,7 +432,8 @@ describe('course-goals-manage-rules', () => {
         remainingSeconds: 1000,
         onFailure: 'REFUND',
         hasContributions: false,
-        publishedAt: '2026-10-18T12:00:30.500',
+        // The reference clock, as tpi-market sends it: UTC without offset.
+        publishedAt: `${toMarketDateTime('2026-10-18T12:00:30')}.500`,
       };
 
       expect(validateGoalUpdate(published, { closesAt: atMax }, reference)['closesAt']).toBe(
@@ -757,5 +760,93 @@ describe('course-goals-manage-rules', () => {
       expect(parseGoalAmountText(text)).toBe(parsed);
       expect(errors['targetAmount'] === undefined).toBe(valid);
     });
+  });
+});
+
+// tpi-market reads closes_at and published_at as UTC without offset (#11165).
+// Every value below has no offset, so the expectations hold in any time zone.
+describe('goal closing time in UTC', () => {
+  const now = new Date(Date.UTC(2026, 9, 19, 18, 1, 0)); // 15:01 in Argentina
+
+  const openGoal: GoalProfessorView = {
+    goalId: 20,
+    title: 'Meta',
+    status: 'OPEN',
+    benefitType: 'EXTERNAL',
+    externalBenefit: { title: 'Bono' },
+    contributionMode: 'FREE',
+    targetAmount: 500,
+    confirmedAmount: 0,
+    committedAmount: 0,
+    progressPercent: 0,
+    contributorsCount: 0,
+    closesAt: '2026-11-01T23:00:00',
+    publishedAt: '2026-10-19T02:00:00',
+    remainingSeconds: 0,
+    onFailure: 'REFUND',
+    hasContributions: false,
+  };
+
+  it('accepts a closing time a few minutes ahead', () => {
+    expect(
+      validateGoalCreate({ closesAt: '2026-10-19T18:03:00' }, now)['closesAt'],
+    ).toBeUndefined();
+  });
+
+  it('rejects a closing time that is already past in UTC', () => {
+    expect(validateGoalCreate({ closesAt: '2026-10-19T17:59:00' }, now)['closesAt']).toBe(
+      'marketplace.goals.validation.closesAtMustBeFuture',
+    );
+  });
+
+  it('measures the 2 months of a new goal from now', () => {
+    expect(
+      validateGoalCreate({ closesAt: '2026-12-19T18:01:00' }, now)['closesAt'],
+    ).toBeUndefined();
+    expect(validateGoalCreate({ closesAt: '2026-12-19T18:02:00' }, now)['closesAt']).toBe(
+      'marketplace.goals.validation.closesAtDurationExceeded',
+    );
+  });
+
+  it('measures the 2 months of a published goal from published_at in UTC', () => {
+    expect(
+      validateGoalUpdate(openGoal, { closesAt: '2026-12-19T02:00:00' }, now)['closesAt'],
+    ).toBeUndefined();
+    expect(validateGoalUpdate(openGoal, { closesAt: '2026-12-19T02:01:00' }, now)['closesAt']).toBe(
+      'marketplace.goals.validation.closesAtDurationExceeded',
+    );
+  });
+
+  it('adds the months on the UTC date, as tpi-market does', () => {
+    const published = { ...openGoal, publishedAt: '2026-12-01T01:00:00' };
+
+    expect(
+      validateGoalUpdate(published, { closesAt: '2027-02-01T00:30:00' }, now)['closesAt'],
+    ).toBeUndefined();
+  });
+
+  it('does not count the same instant written with an offset as a change', () => {
+    const contributed: GoalProfessorView = {
+      ...openGoal,
+      confirmedAmount: 100,
+      committedAmount: 100,
+      contributorsCount: 1,
+      hasContributions: true,
+    };
+
+    expect(
+      validateGoalUpdate(contributed, { closesAt: '2026-11-01T23:00:00Z' }, now)['closesAt'],
+    ).toBeUndefined();
+    expect(
+      validateGoalUpdate(contributed, { closesAt: '2026-11-01T23:00:00.000' }, now)['closesAt'],
+    ).toBeUndefined();
+  });
+});
+
+describe('addCalendarMonths in UTC', () => {
+  it('adds months to the UTC date, not to the local one', () => {
+    const published = new Date(Date.UTC(2026, 11, 1, 1, 0, 0)); // Nov 30 22:00 in Argentina
+
+    expect(addCalendarMonths(published, 2).getTime()).toBe(Date.UTC(2027, 1, 1, 1, 0, 0));
   });
 });

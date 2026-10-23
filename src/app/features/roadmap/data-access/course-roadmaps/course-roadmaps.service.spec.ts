@@ -4,6 +4,7 @@ import { ApplicationRef, Injector, runInInjectionContext, signal } from '@angula
 import { TestBed } from '@angular/core/testing';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { Observable } from 'rxjs';
 
 import { RoadmapApiError } from '../roadmap-http/http-roadmap.adapter';
 import type { ClonedRoadmap, CourseRoadmap } from './course-roadmaps.models';
@@ -18,6 +19,8 @@ const PRIMARY: CourseRoadmap = {
   progressScope: 'COURSE',
   archived: false,
   createdAt: '2026-10-01T00:00:00Z',
+  visibleToAll: true,
+  groupIds: [],
 };
 
 function envelope<T>(data: T): { data: T; success: boolean; timestamp: string } {
@@ -31,6 +34,31 @@ function problem(code: string): { type: string; title: string; detail: string } 
 describe('CourseRoadmapsService', () => {
   let service: CourseRoadmapsService;
   let http: HttpTestingController;
+
+  it.each(['settings', 'create', 'update', 'clone', 'archive'] as const)(
+    'does not expose transport or backend text when %s fails',
+    operation => {
+      const request: () => Observable<unknown> = {
+        settings: () => service.updateSettings('c-1', true),
+        create: () => service.create('c-1', 'Roadmap'),
+        update: () => service.update('r-1', { name: 'Roadmap' }),
+        clone: () => service.clone('r-1', 'c-2', 'Copy'),
+        archive: () => service.archive('r-1'),
+      }[operation];
+      let failure: RoadmapApiError | undefined;
+      request().subscribe({ error: (error: RoadmapApiError) => (failure = error) });
+      http
+        .expectOne(() => true)
+        .flush(
+          { status: 503, code: 'ROADMAP_UNAVAILABLE', detail: 'SQL exception at /api/private' },
+          { status: 503, statusText: 'Unavailable' },
+        );
+      expect(failure?.status).toBe(503);
+      expect(failure?.code).toBe('ROADMAP_UNAVAILABLE');
+      expect(failure?.message).not.toContain('SQL');
+      expect(failure?.detail).toBeUndefined();
+    },
+  );
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -116,6 +144,42 @@ describe('CourseRoadmapsService', () => {
     request.flush(envelope({ ...PRIMARY, roadmapId: 'r-2' }));
   });
 
+  it('assigns a roadmap to groups with PUT /roadmaps/{id}/groups (T-61.3)', () => {
+    let saved: CourseRoadmap | undefined;
+    service.assignGroups('r-2', false, ['g-1', 'g-2']).subscribe(roadmap => (saved = roadmap));
+
+    const request = http.expectOne('/api/roadmap/roadmaps/r-2/groups');
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({ all: false, groupIds: ['g-1', 'g-2'] });
+    request.flush(
+      envelope({ ...PRIMARY, roadmapId: 'r-2', visibleToAll: false, groupIds: ['g-1'] }),
+    );
+
+    expect(saved?.groupIds).toEqual(['g-1']);
+  });
+
+  it('marks a roadmap for everyone without sending groups', () => {
+    service.assignGroups('r-2', true, ['g-1']).subscribe();
+
+    const request = http.expectOne('/api/roadmap/roadmaps/r-2/groups');
+    expect(request.request.body).toEqual({ all: true, groupIds: [] });
+    request.flush(envelope({ ...PRIMARY, roadmapId: 'r-2' }));
+  });
+
+  it('fails the group assignment with the backend code', () => {
+    let failure: unknown;
+    service.assignGroups('r-2', false, ['g-9']).subscribe({
+      error: (error: unknown) => (failure = error),
+    });
+
+    http
+      .expectOne('/api/roadmap/roadmaps/r-2/groups')
+      .flush(problem('roadmap.group-unknown'), { status: 400, statusText: 'Bad Request' });
+
+    expect(failure).toBeInstanceOf(RoadmapApiError);
+    expect((failure as RoadmapApiError).code).toBe('roadmap.group-unknown');
+  });
+
   it('clones a roadmap with POST /roadmaps/{id}/clone and returns what lost its anchor', () => {
     let cloned: ClonedRoadmap | undefined;
     service.clone('r-1', 'c-2', 'Práctico B').subscribe(roadmap => (cloned = roadmap));
@@ -195,6 +259,8 @@ describe('CourseRoadmapsService', () => {
 
 describe('roadmap management error messages', () => {
   it.each([
+    ['ROADMAP_NAME_TAKEN', 'courseRoadmaps.errors.nameTaken'],
+    ['ROADMAP_COURSE_ARCHIVED', 'courseRoadmaps.errors.courseArchived'],
     ['roadmap.multiple-not-allowed', 'courseRoadmaps.errors.multipleNotAllowed'],
     ['roadmap.name-taken', 'courseRoadmaps.errors.nameTaken'],
     ['roadmap.name-required', 'courseRoadmaps.errors.nameRequired'],
@@ -204,12 +270,16 @@ describe('roadmap management error messages', () => {
     ['course.not-owner', 'courseRoadmaps.errors.notOwner'],
     ['roadmap.not-found-by-id', 'courseRoadmaps.errors.notFound'],
     ['roadmap.conflict', 'courseRoadmaps.errors.conflict'],
+    ['roadmap.groups-required', 'courseRoadmaps.errors.groupsRequired'],
+    ['roadmap.group-unknown', 'courseRoadmaps.errors.groupUnknown'],
     ['something-else', 'courseRoadmaps.errors.unknown'],
   ])('explains %s with %s', (code, key) => {
     expect(roadmapErrorKey(code)).toBe(key);
   });
 
   it.each([
+    ['ROADMAP_MULTIPLE_NOT_ALLOWED', 'courseRoadmaps.clone.errors.multipleNotAllowed'],
+    ['ROADMAP_COURSE_ARCHIVED', 'courseRoadmaps.clone.errors.courseArchived'],
     ['roadmap.multiple-not-allowed', 'courseRoadmaps.clone.errors.multipleNotAllowed'],
     ['course.archived', 'courseRoadmaps.clone.errors.courseArchived'],
     ['course.not-owner', 'courseRoadmaps.clone.errors.notOwner'],
@@ -222,6 +292,8 @@ describe('roadmap management error messages', () => {
   it('shows only the name errors at the name field', () => {
     expect(isNameError('roadmap.name-taken')).toBe(true);
     expect(isNameError('roadmap.name-required')).toBe(true);
+    expect(isNameError('ROADMAP_NAME_TAKEN')).toBe(true);
+    expect(isNameError('ROADMAP_NAME_REQUIRED')).toBe(true);
     expect(isNameError('roadmap.conflict')).toBe(false);
   });
 });

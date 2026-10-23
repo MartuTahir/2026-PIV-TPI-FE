@@ -123,6 +123,28 @@ describe('AvatarPanel (guitar picker)', () => {
     expect(options.has(saved()['pet'])).toBe(true);
   });
 
+  it('shows the original hair and face colour as the black they paint, keeping the stored value', async () => {
+    const fixture = await create();
+    const html = fixture.nativeElement as HTMLElement;
+    const dots = [...html.querySelectorAll<HTMLElement>('.extra .dot')];
+    expect(dots.length).toBeGreaterThanOrEqual(2);
+    // "Original" leaves the model texture untouched (it stores no tint) and that texture is black.
+    expect(dots[0].style.background).toBe('rgb(30, 23, 38)');
+    expect(dots[1].style.background).toBe('rgb(30, 23, 38)');
+
+    const hair = selectWithOption(html, '#ffffff');
+    choose(hair, '#1E1726');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(saved()['hairColor']).toBe('#1E1726');
+
+    choose(hair, '#ffffff');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    // Back to "Original": the value that is saved is still the no-tint sentinel.
+    expect(saved()['hairColor']).toBe('#ffffff');
+  });
+
   it('canvas provides an accessible name and keyboard focusability', async () => {
     const fixture = await create();
     const html = fixture.nativeElement as HTMLElement;

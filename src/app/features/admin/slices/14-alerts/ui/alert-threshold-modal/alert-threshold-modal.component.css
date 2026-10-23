@@ -4,17 +4,17 @@
 
 .threshold-form {
   display: grid;
-  gap: 1.25rem;
+  gap: var(--space-4);
 }
 
 .form-row {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .drawer-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }

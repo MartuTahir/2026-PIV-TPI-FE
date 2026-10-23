@@ -1,7 +1,8 @@
 <section class="admin-audit-page">
-  <header class="page-header">
+  <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
+  <header class="title-row">
     <generic-title [level]="1">{{ 'admin.backoffice.audit.page.title' | t }}</generic-title>
-    <p class="page-description">{{ 'admin.backoffice.audit.page.description' | t }}</p>
+    <app-help-hint [topic]="help.overview" />
   </header>
 
   <app-admin-audit-filters (filtersApplied)="applyFilters($event)">
@@ -16,12 +17,12 @@
 
   <!-- Always mounted, so the start of a load is announced; the skeleton itself is hidden from readers -->
   <p class="tpi-sr-only" role="status">
-    @if (auditResource.isLoading()) {
+    @if (loading()) {
       {{ 'admin.backoffice.audit.table.loading' | t }}
     }
   </p>
 
-  @if (auditResource.isLoading()) {
+  @if (loading()) {
     <div class="table-card tpi-table-wrap" aria-busy="true">
       <div aria-hidden="true">
         <div class="skeleton-row skeleton-head">
@@ -41,12 +42,9 @@
   } @else {
     @if (failure(); as error) {
       <!-- ui-review: UI-072; a callout and not an empty state, because the filters stay on screen
-           (a partial error) and the detail line is what support asks for. -->
+           (a partial error). -->
       <generic-callout tone="danger" [title]="'admin.backoffice.audit.page.loadErrorTitle' | t">
         <p>{{ error.message }}</p>
-        @if (error.detail) {
-          <p class="detail">{{ error.detail }}</p>
-        }
         @if (error.retryable) {
           <generic-button action variant="ghost" size="sm" (click)="retry()">
             {{ 'common.actions.retry' | t }}
@@ -65,9 +63,6 @@
       @if (exportFailure(); as error) {
         <generic-callout tone="danger" [title]="'admin.backoffice.audit.page.exportErrorTitle' | t">
           <p>{{ error.message }}</p>
-          @if (error.detail) {
-            <p class="detail">{{ error.detail }}</p>
-          }
         </generic-callout>
       }
       <app-admin-audit-table

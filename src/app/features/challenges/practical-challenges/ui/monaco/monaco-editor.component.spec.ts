@@ -8,6 +8,13 @@ import monaco from './monaco-setup';
 
 const mocked = { updateOptions: vi.fn(), setModelLanguage: vi.fn() };
 
+/** Scroll and layout events every editor subscribes to, to keep the line mark tags in place. */
+const layoutEvents = (): Record<string, () => { dispose: () => void }> => ({
+  onDidScrollChange: vi.fn(() => ({ dispose: vi.fn() })),
+  onDidLayoutChange: vi.fn(() => ({ dispose: vi.fn() })),
+  onDidChangeConfiguration: vi.fn(() => ({ dispose: vi.fn() })),
+});
+
 describe('MonacoEditorComponent reactive options', () => {
   beforeEach(() => {
     const model = {
@@ -19,12 +26,52 @@ describe('MonacoEditorComponent reactive options', () => {
     const editor = {
       updateOptions: mocked.updateOptions,
       dispose: vi.fn(),
+      ...layoutEvents(),
     } as unknown as ReturnType<typeof monaco.editor.create>;
     vi.spyOn(monaco.editor, 'createModel').mockReturnValue(model);
     vi.spyOn(monaco.editor, 'create').mockReturnValue(editor);
     vi.spyOn(monaco.editor, 'setModelLanguage').mockImplementation(mocked.setModelLanguage);
+    vi.spyOn(monaco.editor, 'setModelMarkers').mockImplementation(() => undefined);
   });
   afterEach(() => vi.restoreAllMocks());
+  it('keeps Tab indenting after Escape and toggles Tab focus only with Control+M', () => {
+    const fixture = TestBed.createComponent(MonacoEditorComponent);
+    fixture.componentRef.setInput('tabFocusHint', 'Tab moves the focus');
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const host = element.querySelector<HTMLElement>('.monaco-host')!;
+    const status = (): string =>
+      element.querySelector('.tab-focus-status')?.textContent?.trim() ?? '';
+    const announcement = element.querySelector('.tab-focus-announcement');
+    expect(announcement?.getAttribute('aria-live')).toBe('polite');
+    expect(element.querySelector('.tab-focus-status')).toBeNull();
+    mocked.updateOptions.mockClear();
+    host.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(mocked.updateOptions).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.tabFocusMode()).toBe(false);
+    const toggle = new KeyboardEvent('keydown', {
+      key: 'm',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    host.dispatchEvent(toggle);
+    fixture.detectChanges();
+    expect(toggle.defaultPrevented).toBe(true);
+    expect(mocked.updateOptions).toHaveBeenLastCalledWith({ tabFocusMode: true });
+    expect(status()).toBe('Tab moves the focus');
+    expect(element.querySelector('.tab-focus-announcement')).toBe(announcement);
+    host.dispatchEvent(new KeyboardEvent('keydown', { key: 'M', ctrlKey: true, bubbles: true }));
+    fixture.detectChanges();
+    expect(mocked.updateOptions).toHaveBeenLastCalledWith({ tabFocusMode: false });
+    expect(status()).toBe('');
+    expect(element.querySelector('.tab-focus-status')).toBeNull();
+    expect(element.querySelector('.tab-focus-announcement')).toBe(announcement);
+    fixture.destroy();
+    mocked.updateOptions.mockClear();
+    host.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', ctrlKey: true, bubbles: true }));
+    expect(mocked.updateOptions).not.toHaveBeenCalled();
+  });
   it('unlocks the existing editor after a file is opened from the read-only empty state', () => {
     const fixture = TestBed.createComponent(MonacoEditorComponent);
     fixture.componentRef.setInput('readOnly', true);
@@ -53,11 +100,13 @@ describe('MonacoEditorComponent selection action', () => {
   const editor = {
     updateOptions: vi.fn(),
     dispose: vi.fn(),
+    ...layoutEvents(),
     focus: vi.fn(),
     addContentWidget: vi.fn(),
     removeContentWidget: vi.fn(),
     layoutContentWidget: vi.fn(),
     executeEdits: vi.fn(),
+    pushUndoStop: vi.fn(),
     addAction: vi.fn(() => ({ dispose: vi.fn() })),
     createDecorationsCollection: vi.fn(),
     onDidChangeCursorSelection: vi.fn((listener: () => void) => {
@@ -94,6 +143,7 @@ describe('MonacoEditorComponent selection action', () => {
     vi.spyOn(monaco.editor, 'create').mockReturnValue(
       editor as unknown as ReturnType<typeof monaco.editor.create>,
     );
+    vi.spyOn(monaco.editor, 'setModelMarkers').mockImplementation(() => undefined);
   });
   afterEach(() => vi.restoreAllMocks());
 
@@ -159,6 +209,7 @@ describe('MonacoEditorComponent selection action', () => {
     expect(editor.executeEdits).toHaveBeenCalledWith('app.selection-action', [
       expect.objectContaining({ text: '/*@blank id=blank-1@*/' }),
     ]);
+    expect(editor.pushUndoStop).toHaveBeenCalledTimes(2);
   });
 
   it('highlights every fragment that matches the pattern', () => {
@@ -182,17 +233,22 @@ describe('MonacoEditorComponent line marks', () => {
   const ranges = { set: vi.fn(), getRanges: vi.fn(() => tracked) };
   const tags = { set: vi.fn(), getRanges: vi.fn(() => []) };
   let onConfiguration: (() => void) | undefined;
+  let onScroll: (() => void) | undefined;
   let font = { fontFamily: 'mono', fontSize: 14, lineHeight: 20 };
   const editor = {
     updateOptions: vi.fn(),
     dispose: vi.fn(),
     addOverlayWidget: vi.fn(),
     removeOverlayWidget: vi.fn(),
+    layoutOverlayWidget: vi.fn(),
     getOption: vi.fn(() => font),
     getLayoutInfo: vi.fn(() => ({ width: 500, height: 300, verticalScrollbarWidth: 14 })),
     getTopForLineNumber: vi.fn((line: number) => (line - 1) * font.lineHeight),
     getScrollTop: vi.fn(() => 0),
-    onDidScrollChange: vi.fn(() => ({ dispose: vi.fn() })),
+    onDidScrollChange: vi.fn((listener: () => void) => {
+      onScroll = listener;
+      return { dispose: vi.fn() };
+    }),
     onDidLayoutChange: vi.fn(() => ({ dispose: vi.fn() })),
     onDidChangeConfiguration: vi.fn((listener: () => void) => {
       onConfiguration = listener;
@@ -209,6 +265,7 @@ describe('MonacoEditorComponent line marks', () => {
     vi.clearAllMocks();
     onMouseDown = undefined;
     onConfiguration = undefined;
+    onScroll = undefined;
     font = { fontFamily: 'mono', fontSize: 14, lineHeight: 20 };
     tracked = [{ startLineNumber: 2, endLineNumber: 3 }];
     editor.createDecorationsCollection.mockReturnValueOnce(ranges).mockReturnValueOnce(tags);
@@ -227,6 +284,7 @@ describe('MonacoEditorComponent line marks', () => {
     vi.spyOn(monaco.editor, 'create').mockReturnValue(
       editor as unknown as ReturnType<typeof monaco.editor.create>,
     );
+    vi.spyOn(monaco.editor, 'setModelMarkers').mockImplementation(() => undefined);
   });
   afterEach(() => vi.restoreAllMocks());
 
@@ -258,6 +316,77 @@ describe('MonacoEditorComponent line marks', () => {
     expect(tag.style.left).toBe('478px');
     expect(tag.style.fontSize).toBe('14px');
     expect(tag.style.lineHeight).toBe('20px');
+    expect(widget.getPosition()).toEqual({ preference: { top: 20, left: 478 } });
+  });
+
+  it('keeps the tags on their line when the editor scrolls after the marks arrive late', () => {
+    const fixture = TestBed.createComponent(MonacoEditorComponent);
+    fixture.componentRef.setInput('value', 'a\nb\nc\nd');
+    fixture.detectChanges();
+
+    fixture.componentRef.setInput('lineMarks', [{ from: 2, to: 3, label: 'Bug 1' }]);
+    fixture.detectChanges();
+    const tag = (
+      editor.addOverlayWidget.mock.lastCall?.[0] as monaco.editor.IOverlayWidget
+    ).getDomNode();
+    expect(tag.style.top).toBe('20px');
+
+    editor.getScrollTop.mockReturnValue(15);
+    onScroll?.();
+
+    expect(tag.style.top).toBe('5px');
+    editor.getScrollTop.mockReturnValue(0);
+  });
+
+  it('colors a mark and its tag by its tone, warning when it has none', () => {
+    const fixture = create();
+    const classesOf = (): { className: string; linesDecorationsClassName: string }[] =>
+      (
+        ranges.set.mock.lastCall?.[0] as {
+          options: { className: string; linesDecorationsClassName: string };
+        }[]
+      ).map(decoration => decoration.options);
+    expect(classesOf()[0].className).toBe('monaco-line-mark tone-warning');
+
+    fixture.componentRef.setInput('lineMarks', [
+      { from: 1, to: 1, label: 'Pasa', tone: 'success' },
+      { from: 2, to: 3, label: 'Falla', tone: 'danger' },
+    ]);
+    fixture.detectChanges();
+
+    expect(classesOf().map(options => options.className)).toEqual([
+      'monaco-line-mark tone-success',
+      'monaco-line-mark tone-danger',
+    ]);
+    expect(classesOf()[1].linesDecorationsClassName).toBe('monaco-line-mark-gutter tone-danger');
+    const tag = (
+      editor.addOverlayWidget.mock.lastCall?.[0] as monaco.editor.IOverlayWidget
+    ).getDomNode();
+    expect(tag.className).toBe('monaco-line-mark-label tone-danger');
+    expect(tag.textContent).toBe('Falla');
+  });
+
+  it('keeps every visible tag on its own tracked mark', () => {
+    const fixture = create();
+    editor.addOverlayWidget.mockClear();
+    tracked = [
+      { startLineNumber: 1, endLineNumber: 1 },
+      { startLineNumber: 3, endLineNumber: 4 },
+    ];
+
+    fixture.componentRef.setInput('lineMarks', [
+      { from: 1, to: 1, label: 'Pasa', tone: 'success' },
+      { from: 3, to: 4, label: 'Bug 1' },
+    ]);
+    fixture.detectChanges();
+
+    expect(editor.addOverlayWidget).toHaveBeenCalledTimes(2);
+    const tag = (
+      editor.addOverlayWidget.mock.lastCall?.[0] as monaco.editor.IOverlayWidget
+    ).getDomNode();
+    expect(tag.textContent).toBe('Bug 1');
+    // It sits on line 3, the first line of its own tracked mark.
+    expect(tag.style.top).toBe('40px');
   });
 
   it('zooms the tag with the code and points at the line numbers it picks', () => {

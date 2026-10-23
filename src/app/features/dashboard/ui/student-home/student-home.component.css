@@ -20,6 +20,10 @@
   height: 100%;
 }
 
+.progress-section {
+  grid-column: 1 / -1;
+}
+
 .panel-head {
   display: flex;
   align-items: center;
@@ -48,4 +52,15 @@
   .details {
     grid-template-columns: 1fr;
   }
+}
+
+.courses {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.courses-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-4);
 }

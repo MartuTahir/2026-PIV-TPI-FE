@@ -1,5 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
-
 import {
   DraftCounts,
   DraftQuestion,
@@ -9,7 +7,7 @@ import {
   GeneratorProblem,
 } from './question-generator.models';
 import { TheoryTranslate } from './theory-translate';
-import { describeGeneratorError } from './question-generator.rules';
+import { describeGeneratorError, httpFailureOf } from './question-generator.rules';
 
 /** Shortest statement llm-service accepts. */
 export const STATEMENT_MIN_LENGTH = 10;
@@ -233,11 +231,10 @@ export const describeDraftError = (
   error: unknown,
   t: TheoryTranslate = key => key,
 ): DraftErrorView => {
-  if (error instanceof HttpErrorResponse && error.status === 409) {
-    const problem: GeneratorProblem =
-      error.error !== null && typeof error.error === 'object'
-        ? (error.error as GeneratorProblem)
-        : {};
+  const failure = httpFailureOf(error);
+  // A regeneration in a course without AI: the generator's own message, not "the draft changed".
+  if (failure?.status === 409 && failure.problem.error !== 'ai_disabled') {
+    const problem: GeneratorProblem = failure.problem;
     if (isDraftConflict(problem.error)) {
       return {
         message: t(DRAFT_CONFLICT_MESSAGES[problem.error], { max: MAX_REGENERATIONS }),
@@ -252,7 +249,7 @@ export const describeDraftError = (
       retryable: false,
     };
   }
-  if (error instanceof HttpErrorResponse && error.status === 404) {
+  if (failure?.status === 404) {
     return {
       message: t('theoretical.draftReview.errors.notFound'),
       questionIds: [],

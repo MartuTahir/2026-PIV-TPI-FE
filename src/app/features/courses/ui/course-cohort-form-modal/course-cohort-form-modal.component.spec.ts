@@ -1,9 +1,11 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseBaseResponse } from '../../data-access/course-base.models';
+import { addMonthsIso } from '../../data-access/cohort-dates';
 import {
   CloneCourseCohortRequest,
   CourseCohortItem,
@@ -72,6 +74,45 @@ describe('CourseCohortFormModalComponent', () => {
     fixture.componentRef.setInput('existingCohorts', MOCK_EXISTING_COHORTS);
     fixture.detectChanges();
     component = fixture.componentInstance;
+  });
+
+  it('starts a new cohort today, four months long, with classes from 08:00 to 14:00', () => {
+    expect(component.startDate()).toBe(component.todayIso);
+    expect(component.endDate()).toBe(addMonthsIso(component.todayIso, 4));
+    expect(component.startTime()).toBe('08:00');
+    expect(component.endTime()).toBe('14:00');
+  });
+
+  it('hides the new subject action unless the parent allows it', () => {
+    const findAction = (): HTMLButtonElement | undefined =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
+      ).find(button => button.textContent?.includes('Nueva materia'));
+
+    expect(findAction()).toBeUndefined();
+
+    fixture.componentRef.setInput('canCreateCourseBase', true);
+    fixture.detectChanges();
+    const requested = vi.fn();
+    component.createCourseBaseRequested.subscribe(requested);
+    findAction()?.click();
+
+    expect(requested).toHaveBeenCalledTimes(1);
+  });
+
+  it('picks the subject the parent created from the form', () => {
+    const created: CourseBaseResponse = {
+      id: 'course-base-new',
+      institutionId: 'institution-1',
+      name: 'Redes',
+      createdAt: '2026-10-23T00:00:00Z',
+    };
+    fixture.componentRef.setInput('courseBases', [...MOCK_COURSE_BASES, created]);
+    fixture.componentRef.setInput('initialCourseBaseId', created.id);
+    fixture.detectChanges();
+
+    expect(component.courseBaseId()).toBe(created.id);
+    expect(component.courseBaseSearch()).toBe('Redes');
   });
 
   it('filters course bases when courseBaseSearch is typed in searchable dropdown', () => {
@@ -216,6 +257,77 @@ describe('CourseCohortFormModalComponent', () => {
     expect(component.endDateError()).toBe(
       'La fecha de fin debe ser posterior a la fecha de inicio.',
     );
+  });
+
+  describe('dates typed as dd/mm/yyyy', () => {
+    it('shows the ISO dates as dd/mm/yyyy', () => {
+      component.startDate.set('2027-03-15');
+      expect(component.startDateText()).toBe('15/03/2027');
+    });
+
+    it('fills the end date four months after the start', () => {
+      component.onStartDateText('15/03/2027');
+      expect(component.startDate()).toBe('2027-03-15');
+      expect(component.endDate()).toBe('2027-07-15');
+      expect(component.endDateText()).toBe('15/07/2027');
+    });
+
+    it('moves the suggested end date when the start changes again', () => {
+      component.onStartDateText('15/03/2027');
+      component.onStartDateText('01/04/2027');
+      expect(component.endDate()).toBe('2027-08-01');
+    });
+
+    it('keeps an end date the teacher typed', () => {
+      component.onStartDateText('15/03/2027');
+      component.onEndDateText('30/11/2027');
+      component.onStartDateText('01/04/2027');
+      expect(component.endDate()).toBe('2027-11-30');
+    });
+
+    it('keeps partial typing without an error until the date is complete', () => {
+      component.onStartDateText('15/0');
+      expect(component.startDateText()).toBe('15/0');
+      expect(component.startDateError()).toBe('');
+
+      component.onStartDateText('31/02/2027');
+      expect(component.startDateError()).toBe(
+        'Escribí la fecha como dd/mm/aaaa, por ejemplo 15/03/2027.',
+      );
+    });
+
+    it('blocks step 1 while a date text is not a valid date', () => {
+      component.selectCourseBase(MOCK_COURSE_BASES[0]);
+      component.currentStep.set(1);
+      component.onStartDateText('15/03/2027');
+      component.onEndDateText('15/09/20');
+
+      component.nextStep();
+      expect(component.currentStep()).toBe(1);
+      expect(component.endDateError()).toBe(
+        'Escribí la fecha como dd/mm/aaaa, por ejemplo 15/03/2027.',
+      );
+    });
+  });
+
+  it('titles the visibility switch above it and keeps an accessible name on the switch', () => {
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const group = host.querySelector('[role="group"][aria-labelledby="visible-to-students-label"]');
+    expect(host.querySelector('#visible-to-students-label')?.textContent?.trim()).toBe(
+      'Visible para los alumnos',
+    );
+    const switchInput = group?.querySelector('input[role="switch"]');
+    expect(switchInput?.closest('label')?.textContent?.trim()).toBe(
+      'Si está apagado, solo lo ven profesores.',
+    );
+  });
+
+  it('maps the visible-to-students switch to the course visibility', () => {
+    component.onVisibleToStudentsChange(true);
+    expect(component.visibility()).toBe('PUBLIC');
+    component.onVisibleToStudentsChange(false);
+    expect(component.visibility()).toBe('PRIVATE');
   });
 
   it('emits complete payload when form is submitted on final step', () => {

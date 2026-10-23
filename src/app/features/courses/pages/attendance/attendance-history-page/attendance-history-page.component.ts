@@ -108,7 +108,7 @@ interface SelectedCell {
     } @else if (history.error()) {
       <generic-callout tone="danger" [title]="'courses.attendance.history.loadError' | t">
         <generic-button variant="secondary" size="sm" (click)="history.reload()">
-          {{ 'courses.common.retry' | t }}
+          {{ 'common.actions.retry' | t }}
         </generic-button>
       </generic-callout>
     } @else if (history.value(); as data) {
@@ -190,15 +190,6 @@ interface SelectedCell {
         <section class="block" aria-labelledby="matrix-title">
           <div class="title-row">
             <h2 id="matrix-title">{{ 'courses.attendance.history.matrix.title' | t }}</h2>
-            <app-attendance-help
-              [text]="
-                (canWrite()
-                  ? 'courses.attendance.history.matrix.hint'
-                  : 'courses.attendance.history.matrix.hintReadOnly'
-                ) | t
-              "
-              [label]="'courses.attendance.history.matrix.helpLabel' | t"
-            />
           </div>
 
           @if (data.classes.length === 0 || data.students.length === 0) {
@@ -214,17 +205,28 @@ interface SelectedCell {
                 [clearLabel]="'courses.attendance.history.matrix.search.clear' | t"
                 [(value)]="query"
               />
-              <ul class="legend" [attr.aria-label]="'courses.attendance.manual.legendAria' | t">
-                @for (status of legend(); track status.id) {
-                  <li>
-                    <app-attendance-status-chip
-                      [letter]="status.letter"
-                      [color]="status.color"
-                      [name]="status.name"
-                    />
-                  </li>
-                }
-              </ul>
+              <div class="legend-group">
+                <ul class="legend" [attr.aria-label]="'courses.attendance.manual.legendAria' | t">
+                  @for (status of legend(); track status.id) {
+                    <li>
+                      <app-attendance-status-chip
+                        [letter]="status.letter"
+                        [color]="status.color"
+                        [name]="status.name"
+                      />
+                    </li>
+                  }
+                </ul>
+                <app-attendance-help
+                  [text]="
+                    (canWrite()
+                      ? 'courses.attendance.history.matrix.hint'
+                      : 'courses.attendance.history.matrix.hintReadOnly'
+                    ) | t
+                  "
+                  [label]="'courses.attendance.history.matrix.helpLabel' | t"
+                />
+              </div>
             </div>
 
             <div class="feedback" aria-live="polite">
@@ -344,7 +346,11 @@ interface SelectedCell {
     }
 
     /* A class label has at most 20 characters: this width keeps its header to two lines. */
-    :host ::ng-deep .matrix table.tpi-data th:not(:first-child):not(:nth-child(2)):not(:last-child) {
+    :host
+      ::ng-deep
+      .matrix
+      table.tpi-data
+      th:not(:first-child):not(:nth-child(2)):not(:last-child) {
       min-width: 10rem;
     }
 
@@ -467,6 +473,12 @@ interface SelectedCell {
       margin: 0;
       padding: 0;
       list-style: none;
+    }
+
+    .legend-group {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
     }
 
     .title-row {

@@ -46,8 +46,11 @@ import { MyAttemptsService } from '../../data-access/my-attempts.service';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
-import { persistViewMode, readPersistedViewMode } from '../../utils/persisted-view-mode.util';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../core/utils/persisted-view-mode.util';
 
 const VIEW_KEY = 'tpi.view.challenges.myAttempts';
 
@@ -167,7 +170,8 @@ export class MyAttemptsPageComponent {
       return {
         id: detail.attemptId,
         title: attempt.title ?? this.i18n.t('myAttempts.unknownTitle'),
-        course: courses.get(attempt.courseId) ?? attempt.courseId,
+        // Never the raw course id: a course missing from the student's cohorts gets a label.
+        course: courses.get(attempt.courseId) ?? this.i18n.t('myAttempts.unknownCourse'),
         type: this.i18n.t(`myAttempts.types.${attempt.type ?? 'unknown'}`),
         number: detail.attemptNumber ?? this.i18n.t('myAttempts.notAvailable'),
         date:

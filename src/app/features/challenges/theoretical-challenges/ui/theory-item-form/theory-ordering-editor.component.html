@@ -1,6 +1,12 @@
-<fieldset class="form-section">
-  <legend class="section-legend">{{ 'theoryForm.orderingTitle' | t }}</legend>
-  <p class="section-desc">{{ 'theoryForm.orderingHelp' | t }}</p>
+<fieldset class="form-section" aria-labelledby="theory-ordering-title">
+  <legend class="section-legend">
+    <span id="theory-ordering-title">{{ 'theoryForm.orderingTitle' | t }}</span>
+    <app-help-hint
+      [iconSize]="20"
+      [title]="'theoryForm.orderingTitle' | t"
+      [steps]="['theoryForm.orderingHelp' | t]"
+    />
+  </legend>
 
   @if (error('payload.items') || error('payload') || error('criterion.order')) {
     <generic-callout class="field-error-banner" tone="danger" density="compact">

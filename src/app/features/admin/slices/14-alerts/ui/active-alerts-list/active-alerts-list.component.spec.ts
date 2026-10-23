@@ -91,6 +91,7 @@ describe('ActiveAlertsListComponent', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     localStorage.removeItem(ALERTS_VIEW_KEY);
   });
 
@@ -169,12 +170,35 @@ describe('ActiveAlertsListComponent', () => {
     render(mockAlerts);
 
     // THEN: the colour always comes with its word
-    const badges = root().querySelectorAll('.alert-status-badge generic-badge');
+    const badges = root().querySelectorAll('generic-badge.alert-status-badge');
     expect(badges.length).toBe(2);
     expect(badges[0].textContent?.trim()).toBe('Activa');
     expect(component.statusTone(mockAlerts[0])).toBe('success');
     expect(badges[1].textContent?.trim()).toBe('Inactiva');
     expect(component.statusTone(mockAlerts[1])).toBe('danger');
+  });
+
+  it('badges_statusAndCourse_shareOneRowWithTheStatusFirst', () => {
+    // GIVEN / WHEN
+    render([mockAlerts[0]]);
+
+    // THEN: both badges live in the same row, under the title
+    const badges = Array.from(
+      root().querySelectorAll('.alert-header > .alert-badges > generic-badge'),
+      badge => badge.textContent?.trim(),
+    );
+    expect(badges).toEqual(['Activa', 'Programación IV']);
+  });
+
+  it('timestamps_triggeredAt_isHighlightedAndTheInactiveDateIsNot', () => {
+    // GIVEN / WHEN
+    render([mockAlerts[1]]);
+
+    // THEN: only the moment it fired takes the strong style
+    const triggered = root().querySelectorAll('.timestamps-row .timestamp-triggered');
+    expect(triggered.length).toBe(1);
+    expect(triggered[0].textContent).toContain('Disparada:');
+    expect(triggered[0].textContent).not.toContain('Inactiva desde');
   });
 
   it('timestamps_inactiveAlert_saysSinceWhenItIsInactive', () => {
@@ -483,24 +507,106 @@ describe('ActiveAlertsListComponent', () => {
     });
 
     it('mode_storageUnavailable_fallsBackToCards', () => {
-      // GIVEN
-      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-        throw new Error('blocked');
+      // GIVEN: mock the storage the component reads, independent of the DOM realm's prototype.
+      localStorage.setItem(ALERTS_VIEW_KEY, 'list');
+      const getItem = vi.fn<Storage['getItem']>((): string | null => {
+        throw new DOMException('Storage is blocked', 'SecurityError');
       });
-      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-        throw new Error('blocked');
-      });
+      vi.stubGlobal('localStorage', { getItem });
 
       // WHEN
       const again = TestBed.createComponent(ActiveAlertsListComponent);
-      again.componentInstance.setMode('list');
+
+      // THEN: check the fallback while storage is still unavailable.
+      expect(again.componentInstance.mode()).toBe('cards');
+      expect(getItem).toHaveBeenCalledWith(ALERTS_VIEW_KEY);
+    });
+
+    it('mode_storageWriteUnavailable_keepsTheChosenViewWithoutPersistingIt', () => {
+      // GIVEN
+      const realStorage = localStorage;
+      const setItem = vi.fn<Storage['setItem']>((): void => {
+        throw new DOMException('Storage is blocked', 'SecurityError');
+      });
+      vi.stubGlobal('localStorage', { setItem });
+
+      // WHEN
+      component.setMode('list');
 
       // THEN
-      expect(again.componentInstance.mode()).toBe('list');
-      vi.restoreAllMocks();
-      expect(TestBed.createComponent(ActiveAlertsListComponent).componentInstance.mode()).toBe(
-        'cards',
+      expect(component.mode()).toBe('list');
+      expect(setItem).toHaveBeenCalledWith(ALERTS_VIEW_KEY, 'list');
+      expect(realStorage.getItem(ALERTS_VIEW_KEY)).toBeNull();
+    });
+  });
+
+  describe('order', () => {
+    /** An inactive alert of the course, with the given id. */
+    function inactive(id: string): Alert {
+      return { ...mockAlerts[1], id, courseId: 'CURS-2W2' };
+    }
+
+    it('cards_inactiveSentFirst_showsTheActiveAlertsFirst', () => {
+      // GIVEN: the backend sends an inactive alert before the active ones
+      const alerts = [
+        inactive('al-old'),
+        { ...mockAlerts[0], id: 'al-a' },
+        { ...mockAlerts[0], id: 'al-b' },
+      ];
+
+      // WHEN
+      render(alerts);
+
+      // THEN: active first, each status in the order it arrived
+      expect(component.visible().map(alert => alert.id)).toEqual(['al-a', 'al-b', 'al-old']);
+      const badges = [...root().querySelectorAll('.alert-status-badge')].map(badge =>
+        badge.textContent?.trim(),
       );
+      expect(badges).toEqual(['Activa', 'Activa', 'Inactiva']);
+    });
+
+    it('table_inactiveSentFirst_listsTheActiveAlertsFirst', () => {
+      // GIVEN
+      render([inactive('al-old'), mockAlerts[0]]);
+
+      // WHEN
+      component.setMode('list');
+      fixture.detectChanges();
+
+      // THEN
+      expect(component.rows().map(row => [row['id'], row['status']])).toEqual([
+        ['al-1', 'Activa'],
+        ['al-old', 'Inactiva'],
+      ]);
+    });
+
+    it('page_aFullPageOfInactiveSentFirst_keepsTheActiveAlertsOnTheFirstPage', () => {
+      // GIVEN: more inactive alerts than fit in a page, then two active ones
+      const old = Array.from({ length: CARDS_PAGE_SIZE }, (_, index) =>
+        inactive(`al-old-${index}`),
+      );
+
+      // WHEN
+      render([...old, { ...mockAlerts[0], id: 'al-a' }, { ...mockAlerts[0], id: 'al-b' }]);
+
+      // THEN
+      expect(
+        component
+          .visible()
+          .slice(0, 2)
+          .map(alert => alert.id),
+      ).toEqual(['al-a', 'al-b']);
+    });
+
+    it('statusFilter_inactive_keepsTheOrderTheBackendSent', () => {
+      // GIVEN
+      render([inactive('al-x'), mockAlerts[0], inactive('al-y')]);
+
+      // WHEN
+      component.setStatusFilter('RESOLVED');
+
+      // THEN
+      expect(component.filteredAlerts().map(alert => alert.id)).toEqual(['al-x', 'al-y']);
     });
   });
 

@@ -113,7 +113,7 @@ describe('gradebookColumns', () => {
 });
 
 describe('gradedColumns', () => {
-  it('keeps only the challenges Motor graded, with its title, content type and threshold', () => {
+  it('keeps only the challenges Motor graded, with its title and threshold', () => {
     const graded = gradedColumns(
       [column('c1'), column('draft')],
       matrix({
@@ -128,49 +128,10 @@ describe('gradedColumns', () => {
           },
         ],
       }),
+      'Desafío sin título',
     );
 
-    expect(graded).toEqual([
-      { ...column('c1'), title: 'Loops TP', approvalThreshold: 70, contentType: 'PRACTICAL' },
-    ]);
-  });
-
-  it('preserves the roadmap node content type when Motor sends null', () => {
-    const fromRoadmap = gradebookColumns({
-      sections: [
-        {
-          id: 's1',
-          name: 'Unit 1',
-          sortOrder: 1,
-          nodes: [
-            {
-              type: 'THEORETICAL_CHALLENGE',
-              name: 'Quiz 1',
-              sortOrder: 1,
-              mandatory: true,
-              challengeId: 't1',
-            },
-          ],
-        },
-      ],
-    });
-    const graded = gradedColumns(
-      fromRoadmap,
-      matrix({
-        challenges: [
-          {
-            challengeId: 't1',
-            title: 'Quiz 1',
-            contentType: null,
-            mandatory: true,
-            weight: 1,
-            approvalThreshold: 60,
-          },
-        ],
-      }),
-    );
-
-    expect(graded[0]?.contentType).toBe('THEORETICAL');
+    expect(graded).toEqual([{ ...column('c1'), title: 'Loops TP', approvalThreshold: 70 }]);
   });
 
   it('falls back to the roadmap name when Motor has no title', () => {
@@ -188,13 +149,46 @@ describe('gradedColumns', () => {
           },
         ],
       }),
+      'Desafío sin título',
     );
 
     expect(graded[0].title).toBe('Node c1');
   });
 
+  it('names a challenge without a title anywhere as untitled, never by its id', () => {
+    const [nameless] = gradebookColumns({
+      sections: [
+        {
+          id: 's1',
+          sortOrder: 1,
+          nodes: [{ name: ' ', sortOrder: 1, mandatory: true, challengeId: 'c-3fa85f64' }],
+        },
+      ],
+    });
+    expect(nameless.title).toBe('');
+
+    const graded = gradedColumns(
+      [nameless],
+      matrix({
+        challenges: [
+          {
+            challengeId: 'c-3fa85f64',
+            title: null,
+            contentType: null,
+            mandatory: null,
+            weight: null,
+            approvalThreshold: null,
+          },
+        ],
+      }),
+      'Desafío sin título',
+    );
+
+    expect(graded[0].title).toBe('Desafío sin título');
+  });
+
   it('has no columns without a matrix', () => {
-    expect(gradedColumns([column('c1')], null)).toEqual([]);
+    expect(gradedColumns([column('c1')], null, 'Desafío sin título')).toEqual([]);
   });
 });
 

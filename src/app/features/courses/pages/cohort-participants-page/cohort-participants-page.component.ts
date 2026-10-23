@@ -33,10 +33,20 @@ import {
   CohortParticipantRole,
   getParticipantDisplayName,
   getParticipantLastConnection,
+  getParticipantRoleBadge,
+  getParticipantStatusBadge,
   isParticipantInactive,
 } from '../../data-access/cohort-participant.models';
+import {
+  PARTICIPANT_CSV_COLUMNS,
+  ParticipantCsvColumn,
+  participantsCsv,
+} from '../../data-access/participants-csv';
+import { ParticipantsExportModalComponent } from '../../ui/participants-export-modal/participants-export-modal.component';
 import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
+import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
+import { userErrorMessage } from '../../data-access/http-error.utils';
 import {
   buildRosterTemplateCsv,
   CsvImportResult,
@@ -125,6 +135,7 @@ function safeResourceContent<T>(
     InvitationCodeChipComponent,
     InvitationCodeModalComponent,
     RosterUploadModalComponent,
+    ParticipantsExportModalComponent,
     HelpHintComponent,
     TPipe,
   ],
@@ -321,11 +332,8 @@ export class CohortParticipantsPageComponent {
   /** Active segmented view tab ('participants' | 'requests'). */
   readonly activeViewTab = signal<ParticipantsViewTab>('participants');
 
-  /** In-flight indicator for exporting participants to CSV. */
-  readonly isExporting = signal<boolean>(false);
-
-  /** Error message if CSV export fails. */
-  readonly exportError = signal<string>('');
+  /** Whether the dialog that picks the columns of the CSV is open. */
+  readonly isExportModalOpen = signal<boolean>(false);
 
   /** Whether the CSV import modal is open. */
   readonly isImportModalOpen = signal<boolean>(false);
@@ -708,11 +716,8 @@ export class CohortParticipantsPageComponent {
       if (status === 404) {
         return this.i18n.t('courses.participants.errors.notFound');
       }
-      if ('message' in err && typeof (err as { message?: unknown }).message === 'string') {
-        return (err as { message: string }).message;
-      }
     }
-    return this.i18n.t('courses.participants.errors.generic');
+    return userErrorMessage(err, this.i18n, this.i18n.t('courses.participants.errors.generic'));
   });
 
   onSearchChange(term: string): void {
@@ -850,13 +855,14 @@ export class CohortParticipantsPageComponent {
           }
           return next;
         });
-        const message =
-          err instanceof Error && err.message
-            ? err.message
-            : this.i18n.t('courses.participants.errors.withdraw');
+        const message = userErrorMessage(
+          err,
+          this.i18n,
+          this.i18n.t('courses.participants.errors.withdraw'),
+        );
         this.statusModalError.set(message);
         this.actionError.set(message);
-        this.toast.show(message, { tone: 'red' });
+        this.toast.show(message, { tone: 'danger' });
       },
     });
   }
@@ -921,12 +927,13 @@ export class CohortParticipantsPageComponent {
           }
           return next;
         });
-        const message =
-          err instanceof Error && err.message
-            ? err.message
-            : this.i18n.t('courses.participants.errors.reactivate');
+        const message = userErrorMessage(
+          err,
+          this.i18n,
+          this.i18n.t('courses.participants.errors.reactivate'),
+        );
         this.actionError.set(message);
-        this.toast.show(message, { tone: 'red' });
+        this.toast.show(message, { tone: 'danger' });
       },
     });
   }
@@ -987,9 +994,13 @@ export class CohortParticipantsPageComponent {
             }
             return next;
           });
-          const message =
-            err instanceof Error ? err.message : this.i18n.t('courses.participants.errors.role');
+          const message = userErrorMessage(
+            err,
+            this.i18n,
+            this.i18n.t('courses.participants.errors.role'),
+          );
           this.actionError.set(message);
+          this.toast.show(message, { tone: 'red' });
         },
       });
   }
@@ -1045,10 +1056,13 @@ export class CohortParticipantsPageComponent {
           }
           return next;
         });
-        const message =
-          err instanceof Error ? err.message : this.i18n.t('courses.participants.errors.group');
+        const message = userErrorMessage(
+          err,
+          this.i18n,
+          this.i18n.t('courses.participants.errors.group'),
+        );
         this.actionError.set(message);
-        this.toast.show(message, { tone: 'red' });
+        this.toast.show(message, { tone: 'danger' });
       },
     });
   }
@@ -1093,28 +1107,58 @@ export class CohortParticipantsPageComponent {
     this.contextFacade.setInvitationCode(code, () => this.isCodeModalOpen.set(false));
   }
 
+  /** CSV name built from the cohort name: the file must not expose the cohort id. */
+  private exportFileName(): string {
+    const cohort = this.contextFacade.cohort();
+    const slug = (cohort ? cohortDisplayName(cohort) : '')
+      .normalize('NFD')
+      .replace(/[̀-ͯ]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    return slug ? `participantes-${slug}.csv` : 'participantes-curso.csv';
+  }
+
+  /** Opens the dialog where the professor picks the columns of the CSV. */
   exportCsv(): void {
-    const id = this.effectiveCohortId();
-    if (!id) {
+    if (!this.effectiveCohortId()) {
       return;
     }
-    this.isExporting.set(true);
-    this.exportError.set('');
-    this.coursesService
-      .exportCohortRosterCsv(id)
-      .pipe(finalize(() => this.isExporting.set(false)))
-      .subscribe({
-        next: (blob: Blob) => {
-          this.blobSaver(blob, `participantes-curso-${id}.csv`);
-          this.toast.show(this.i18n.t('courses.participants.toasts.exported'), { tone: 'green' });
-        },
-        error: (err: unknown) => {
-          const msg =
-            err instanceof Error ? err.message : this.i18n.t('courses.participants.errors.export');
-          this.exportError.set(msg);
-          this.toast.show(msg, { tone: 'red' });
-        },
-      });
+    this.isExportModalOpen.set(true);
+  }
+
+  closeExportModal(): void {
+    this.isExportModalOpen.set(false);
+  }
+
+  /**
+   * Downloads what the professor is looking at (current filters and order) with the chosen
+   * columns. The roster CSV only had the emails; this file carries the data of the table.
+   */
+  exportParticipants(columns: readonly ParticipantCsvColumn[]): void {
+    const id = this.effectiveCohortId();
+    if (!id || columns.length === 0) {
+      return;
+    }
+    const header = Object.fromEntries(
+      PARTICIPANT_CSV_COLUMNS.map(column => [
+        column,
+        this.i18n.t('courses.participants.exportModal.column.' + column),
+      ]),
+    ) as Record<ParticipantCsvColumn, string>;
+    const csv = participantsCsv(
+      this.filteredParticipants(),
+      columns,
+      {
+        header,
+        role: role => this.i18n.t(getParticipantRoleBadge(role).label),
+        status: status => this.i18n.t(getParticipantStatusBadge(status).label),
+      },
+      this.i18n.locale(),
+    );
+    this.blobSaver(new Blob([csv], { type: 'text/csv;charset=utf-8' }), this.exportFileName());
+    this.isExportModalOpen.set(false);
+    this.toast.show(this.i18n.t('courses.participants.toasts.exported'), { tone: 'green' });
   }
 
   openImportModal(): void {

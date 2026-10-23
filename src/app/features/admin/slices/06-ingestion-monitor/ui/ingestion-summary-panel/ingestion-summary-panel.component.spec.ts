@@ -7,11 +7,7 @@ import { I18nPort } from '../../../../../../core/i18n';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { SourceIngestionStats } from '../../data-access/ingestion-event.model';
-import {
-  describeAge,
-  IngestionSummaryPanelComponent,
-  sourceStatusLabel,
-} from './ingestion-summary-panel.component';
+import { describeAge, IngestionSummaryPanelComponent } from './ingestion-summary-panel.component';
 
 function buildStats(overrides: Partial<SourceIngestionStats> = {}): SourceIngestionStats {
   return {
@@ -34,14 +30,6 @@ describe('describeAge', () => {
     expect(describeAge(60)).toBe('hace 1 h');
     expect(describeAge(79)).toBe('hace 1 h 19 min');
     expect(describeAge(3 * 24 * 60 + 5)).toBe('hace 3 d');
-  });
-});
-
-describe('sourceStatusLabel', () => {
-  it('sourceStatusLabel_mapsAllHealthStates', () => {
-    expect(sourceStatusLabel('HEALTHY')).toBe('Saludable');
-    expect(sourceStatusLabel('DEGRADED')).toBe('Con errores');
-    expect(sourceStatusLabel('STALE')).toBe('Sin actividad');
   });
 });
 
@@ -111,7 +99,7 @@ describe('IngestionSummaryPanelComponent', () => {
     ]);
     expect(
       cards.map(card => card.querySelector('.source-open')?.getAttribute('aria-label')),
-    ).toEqual(['Ver eventos de Banco, estado Saludable', 'Ver eventos de T99, estado Saludable']);
+    ).toEqual(['Ver eventos de Banco, estado Al día', 'Ver eventos de T99, estado Al día']);
     expect((fixture.nativeElement as HTMLElement).innerHTML).not.toContain('Dead Letter');
   });
 
@@ -221,7 +209,7 @@ describe('IngestionSummaryPanelComponent', () => {
     expect(opened).toEqual(['T02']);
   });
 
-  it('render_cardOpenHint_showsEventStatus', () => {
+  it('render_cardOpenHint_namesTheStateWithTheWordsOfTheLight', () => {
     // GIVEN
     fixture.componentRef.setInput('stats', [
       buildStats({ sourceTeam: 'T01', healthStatus: 'HEALTHY' }),
@@ -236,9 +224,9 @@ describe('IngestionSummaryPanelComponent', () => {
     const hints = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll('.open-hint'),
     ).map(el => el.textContent?.trim());
-    expect(hints).toContain('Ver eventos (Saludable) →');
+    expect(hints).toContain('Ver eventos (Al día) →');
     expect(hints).toContain('Ver eventos (Con errores) →');
-    expect(hints).toContain('Ver eventos (Sin actividad) →');
+    expect(hints).toContain('Ver eventos (Atrasado) →');
   });
 
   it('cards_degradedSource_goesAfterTheLateOnesAndBeforeTheHealthyOnes', () => {
@@ -462,7 +450,8 @@ describe('IngestionSummaryPanelComponent', () => {
     expect(rows[0]['deadLettered']).toBe(2);
     expect(rows[0]['errorRatioDisplay']).toBe('10 %');
     expect(rows[0]['eventsLastHour']).toBe(7);
-    expect(rows[0]['statusLabel']).toBe('Saludable');
+    // The words of the light of the card, not a second vocabulary
+    expect(rows[0]['statusLabel']).toBe('Al día');
     expect(fixture.componentInstance.tableColumns.map(c => c.key)).toContain('errorRatio');
     expect(fixture.componentInstance.tableColumns.map(c => c.key)).not.toContain('actions');
   });
@@ -517,10 +506,18 @@ describe('IngestionSummaryPanelComponent', () => {
       const cards = enFixture.componentInstance.cards();
       expect(cards[0].health).toBe('STALE');
       expect(cards[0].age).toBe('40 min ago');
-      expect(cards[0].statusLabel).toBe('Inactive');
+      expect(cards[0].statusLabel).toBe('Delayed');
       expect(enFixture.componentInstance.summaryLabel()).toBe('1 of 2 delayed');
       const openButton = (enFixture.nativeElement as HTMLElement).querySelector('.source-open');
-      expect(openButton?.getAttribute('aria-label')).toBe('View events of Cursos, status Inactive');
+      expect(openButton?.getAttribute('aria-label')).toBe('View events of Cursos, status Delayed');
+      // The light of the card speaks English too, with the same word
+      const badges = Array.from(
+        (enFixture.nativeElement as HTMLElement).querySelectorAll(
+          'app-source-health-badge generic-badge',
+        ),
+        badge => badge.textContent?.trim(),
+      );
+      expect(badges).toEqual(['Delayed', 'Up to date']);
     });
 
     it('summaryLabel_bothLateAndDegradedInEnglish', () => {

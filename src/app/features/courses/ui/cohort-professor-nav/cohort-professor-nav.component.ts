@@ -201,13 +201,9 @@ interface NavTab {
     }
 
     .nav-link.active {
-      color: var(--tpi-text);
-      border-bottom-color: var(--tpi-primary);
-      font-weight: 700;
-    }
-
-    .nav-link.active generic-icon {
       color: var(--tpi-primary);
+      border-bottom-color: var(--tpi-primary);
+      font-weight: 600;
     }
 
     .gear-icon {
@@ -235,6 +231,7 @@ export class CohortProfessorNavComponent {
   readonly isSticky = input<boolean>(false);
   readonly canWrite = input<boolean>(true);
   readonly isStudent = input<boolean>(false);
+  readonly aiEnabled = input<boolean>(false);
 
   private readonly allNavTabs: NavTab[] = [
     { id: 'general', label: 'courses.nav.general', path: 'general', icon: 'folder', exact: true },
@@ -263,6 +260,12 @@ export class CohortProfessorNavComponent {
       isGearIcon: true,
     },
     {
+      id: 'ai-consumption',
+      label: 'courses.nav.aiConsumption',
+      path: 'ai-consumption',
+      icon: 'star',
+    },
+    {
       id: 'parameters',
       label: 'courses.nav.parameters',
       path: 'parameters',
@@ -270,9 +273,15 @@ export class CohortProfessorNavComponent {
     },
   ];
 
-  /** Tabs a student sees: course content, their attempts and their attendance. */
+  /** Tabs a student sees: course content, their progress, attempts and attendance. */
   private readonly studentNavTabs: NavTab[] = [
     this.allNavTabs[0],
+    {
+      id: 'progress',
+      label: 'courses.nav.myProgress',
+      path: 'progress',
+      icon: 'map',
+    },
     {
       id: 'my-attempts',
       label: 'courses.nav.myAttempts',
@@ -291,6 +300,6 @@ export class CohortProfessorNavComponent {
     if (this.isStudent()) {
       return this.studentNavTabs;
     }
-    return this.allNavTabs;
+    return this.allNavTabs.filter(tab => tab.id !== 'ai-consumption' || this.aiEnabled());
   });
 }

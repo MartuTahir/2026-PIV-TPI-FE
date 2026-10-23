@@ -168,6 +168,8 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
         return this.i18n.t('autoGrading.target.saveFailed');
       case 'locked':
         return this.i18n.t('autoGrading.target.locked');
+      case 'unavailable':
+        return this.i18n.t('autoGrading.target.unavailable');
       default:
         return '';
     }
@@ -308,10 +310,30 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
    * were made; the target is the only part saved now, and the form stays open if that fails.
    */
   saveLimitsEditing(): void {
+    this.applyTarget(() => this.limitsSnapshot.set(null));
+  }
+
+  /**
+   * Publishes the correction (HU-10.3-T6). A target picked in the form and not saved yet is
+   * assigned first, and the publish only goes on once the Sandbox accepted it: a refusal keeps the
+   * form open with its reason and publishes nothing.
+   */
+  requestPublish(): void {
+    this.applyTarget(() => {
+      this.limitsSnapshot.set(null);
+      this.publish.emit();
+    });
+  }
+
+  /**
+   * Saves the CI chosen in the form when it differs from the one the form opened with.
+   * @param onSettled runs once there is nothing left to save, right away when nothing changed
+   */
+  private applyTarget(onSettled: () => void): void {
     const scope = this.testsScope();
     const snapshot = this.limitsSnapshot();
     if (scope === null || snapshot === null || snapshot.target === this.draftTarget()) {
-      this.limitsSnapshot.set(null);
+      onSettled();
       return;
     }
     const target = this.executionTarget.targetOfKind(this.draftTarget() as ExecutionTargetKind);
@@ -321,7 +343,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     // Choosing the CI of the default target goes back to the default instead of pinning it.
     this.executionTarget.assign(scope, target.isDefault ? null : target.id, saved => {
       if (saved) {
-        this.limitsSnapshot.set(null);
+        onSettled();
       }
     });
   }

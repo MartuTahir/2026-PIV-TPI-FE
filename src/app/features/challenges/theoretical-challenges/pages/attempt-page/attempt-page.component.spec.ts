@@ -7,7 +7,11 @@ import { Observable, map, of, Subject, throwError, timer } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideFakeI18n, spanishSubset } from '../../../../../core/i18n/i18n-testing';
-import { ApiError } from '../../../../../core/models/problem-details.model';
+import {
+  ApiError,
+  ProblemDetails,
+  problemTypeSlug,
+} from '../../../../../core/models/problem-details.model';
 import { DEV_GATE } from '../../data-access/dev-attempts';
 import {
   ENGINE_CLOSE_POLL_LIMIT,
@@ -16,10 +20,12 @@ import {
 } from '../../data-access/engine-closure';
 import { ARCADE_ENABLED } from '../../data-access/presentation-features';
 import { ChallengeWorldService } from '../../data-access/roadmap-world';
+import { StudentPetService } from '../../data-access/student-pet';
 import { ArcadeWalkwayComponent } from '../../ui/arcade-walkway/arcade-walkway.component';
 import { AttemptLinesComponent } from '../../ui/attempt-lines/attempt-lines.component';
 import { AttemptResult } from '../../data-access/student-attempt.models';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
+import { IntegrityTelemetryService } from '../../data-access/integrity-telemetry.service';
 import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
 import {
   ARCADE_SENT_MS,
@@ -122,6 +128,36 @@ describe('AttemptPageComponent', () => {
         // These specs cover the arcade (HU74), which the app ships turned off.
         { provide: ARCADE_ENABLED, useFactory: (): boolean => arcadeEnabled },
         { provide: StudentAttemptService, useValue: service },
+        {
+          provide: IntegrityTelemetryService,
+          useValue: {
+            start: vi.fn(),
+            stop: vi.fn(),
+            flushOnExit: vi.fn(),
+            drain: vi.fn(() => of(undefined)),
+            record: vi.fn(),
+            markCopied: vi.fn(),
+            wasCopied: vi.fn(),
+          },
+        },
+        // Roadmap answers at once, so the arcade draws as soon as the attempt loads: the specs
+        // that are about the wait replace these answers.
+        {
+          provide: ChallengeWorldService,
+          useFactory: (): ChallengeWorldService => {
+            const worlds = new ChallengeWorldService();
+            vi.spyOn(worlds, 'resolve').mockReturnValue(of(null));
+            return worlds;
+          },
+        },
+        {
+          provide: StudentPetService,
+          useFactory: (): StudentPetService => {
+            const pets = new StudentPetService();
+            vi.spyOn(pets, 'load').mockReturnValue(of(undefined));
+            return pets;
+          },
+        },
         provideFakeI18n(spanishSubset('attemptResult')),
         provideRouter([]),
       ],
@@ -368,6 +404,29 @@ describe('AttemptPageComponent', () => {
     expect(page.view()?.contentId).toBe('b');
   });
 
+  it('HU113: captures integrity events while the attempt is open and stops when it is delivered', () => {
+    service.submit.mockReturnValue(of({ ...open, status: 'GRADED', submitted: true }));
+    const integrity = TestBed.inject(IntegrityTelemetryService);
+    const page = render();
+    expect(integrity.start).toHaveBeenCalledTimes(1);
+    expect(integrity.stop).not.toHaveBeenCalled();
+
+    page.submit();
+
+    expect(integrity.drain).toHaveBeenCalled();
+    expect(integrity.stop).toHaveBeenCalled();
+  });
+
+  it('HU113: does not start the capture for an attempt that was already delivered', () => {
+    service.result.mockReturnValue(
+      of({ ...open, status: 'GRADED', submitted: true, correction: 'IMMEDIATE', grade: 100 }),
+    );
+    const integrity = TestBed.inject(IntegrityTelemetryService);
+    render();
+
+    expect(integrity.start).not.toHaveBeenCalled();
+  });
+
   it('PR475: waits for an in-flight draft and saves newer answers before submitting', () => {
     const saving = new Subject<{ savedAt: string }>();
     service.saveDraft.mockReturnValueOnce(saving);
@@ -547,7 +606,7 @@ describe('AttemptPageComponent', () => {
     expect(page.saveError()).toBe('theoretical.attempt.errors.forwardOnly');
   });
 
-  it('keeps the message of any other save error (HU74)', () => {
+  it('answers a save failure with the localized fallback, never the backend message (UUID-011)', () => {
     service.saveDraft.mockReturnValue(
       throwError(
         () =>
@@ -559,7 +618,8 @@ describe('AttemptPageComponent', () => {
     page.answer(7, { value: true });
     vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
 
-    expect(page.saveError()).toBe('El intento ya se entregó');
+    // The fake i18n answers with the key: the raw text of the backend is not shown.
+    expect(page.saveError()).toBe('theoretical.attempt.errors.save');
   });
 
   describe('problem responses wrapped by the HTTP interceptor', () => {
@@ -589,7 +649,7 @@ describe('AttemptPageComponent', () => {
       expect(page.saveError()).toBe('theoretical.attempt.errors.forwardOnly');
     });
 
-    it('keeps the detail of any other save error', () => {
+    it('shows its own text, not the backend detail, for any other save error', () => {
       service.saveDraft.mockReturnValue(throwError(() => problem(409, 'El intento ya se entregó')));
       const page = render();
 
@@ -597,7 +657,7 @@ describe('AttemptPageComponent', () => {
       vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
 
       expect(page.saveState()).toBe('error');
-      expect(page.saveError()).toBe('El intento ya se entregó');
+      expect(page.saveError()).toBe('theoretical.attempt.errors.save');
     });
 
     it('never shows the generic engine placeholder as the save error', () => {
@@ -619,6 +679,44 @@ describe('AttemptPageComponent', () => {
     it("explains a 403 as someone else's attempt", () => {
       service.view.mockReturnValue(throwError(() => problem(403, 'Forbidden')));
       expect(render().loadError()).toBe('theoretical.attempt.errors.forbidden');
+    });
+
+    /** The backend's deadline 409 as the interceptor throws it (HU102). */
+    const deadlinePassed = (): ApiError => {
+      const body: ProblemDetails = {
+        type: 'about:blank',
+        title: 'Conflict',
+        status: 409,
+        detail: 'el plazo del intento ya paso',
+        instance: '/attempts/a1/draft',
+        requestId: 'r1',
+        code: 'THEORY_ATTEMPT_DEADLINE_PASSED',
+      };
+      return new ApiError(body, problemTypeSlug(body));
+    };
+
+    it('submits when the time is up even if the last save arrives after the deadline (HU102 CA2)', () => {
+      service.saveDraft.mockReturnValue(throwError(() => deadlinePassed()));
+      service.submit.mockReturnValue(
+        of({ ...open, status: 'NO_ANSWERS', submitted: true, correction: 'IMMEDIATE' }),
+      );
+      const page = render();
+
+      page.answer(7, { value: true });
+      page.timeUp();
+
+      expect(service.submit).toHaveBeenCalledWith(ATTEMPT);
+      expect(page.submitted()).toBe(true);
+      expect(page.submitError()).toBeNull();
+    });
+
+    it("says the deadline passed in the student's words, not the backend's (HU102)", () => {
+      service.submit.mockReturnValue(throwError(() => deadlinePassed()));
+      const page = render();
+
+      page.submit();
+
+      expect(page.submitError()).toBe('theoretical.attempt.errors.deadlinePassed');
     });
   });
 
@@ -1122,6 +1220,8 @@ describe('AttemptPageComponent', () => {
     expect(pageText()).not.toContain('Incorrecta');
     expect(pageText()).not.toContain('theoretical.attempt.stepper.submit');
     expect(page.canAnswer()).toBe(false);
+    // The walkway still gets what was corrected and the open answer waiting, to end with its sign.
+    expect(page.outcomes()).toEqual({ 7: 'correct', 8: 'pending' });
   });
 
   it('autosaves multipleAnswers question answers with selectedIndexes in the draft (HU70 #3473)', () => {
@@ -1309,6 +1409,28 @@ describe('AttemptPageComponent', () => {
       expect(host().querySelector('app-arcade-walkway')).not.toBeNull();
       expect(host().querySelectorAll('.npc').length).toBe(2);
       expect(pageText()).not.toContain('theoretical.attempt.stepper.submit');
+    });
+
+    it('does not show the student the monitoring notice', () => {
+      render();
+
+      expect(pageText()).not.toContain('theoretical.attempt.monitoring');
+      expect(host().querySelector('[role="status"] generic-callout')).toBeNull();
+    });
+
+    it("waits for roadmap's world and pet before drawing the walkway, but never longer than the wait", () => {
+      const pending = new Subject<string | null>();
+      vi.spyOn(TestBed.inject(ChallengeWorldService), 'resolve').mockReturnValue(pending);
+      const page = render();
+
+      expect(page.sceneReady()).toBe(false);
+      expect(host().querySelector('app-arcade-walkway')).toBeNull();
+
+      vi.advanceTimersByTime(3000);
+      fixture.detectChanges();
+
+      expect(page.sceneReady()).toBe(true);
+      expect(host().querySelector('app-arcade-walkway')).not.toBeNull();
     });
 
     it('saves what the student answers in a dialog', () => {
@@ -1867,7 +1989,7 @@ describe('AttemptPageComponent', () => {
         expect(page.submitted()).toBe(false);
       });
 
-      it('shares the same delivery with the arcade: the result comes up for a review', () => {
+      it('shares the same delivery with the arcade: a review waits for the walkway, which takes the student to the detail', () => {
         service.view.mockReturnValue(
           of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),
         );
@@ -1878,6 +2000,13 @@ describe('AttemptPageComponent', () => {
 
         fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('exit');
         vi.advanceTimersByTime(ANIMATION_MS);
+        fixture.detectChanges();
+
+        // Like a grade, the tick stays longer: the tour back and the sign come next, and the
+        // page does not scroll to the detail by itself before them.
+        expect(page.delivery()).toBe('sent');
+
+        vi.advanceTimersByTime(ARCADE_ANIMATION_MS - ANIMATION_MS);
         fixture.detectChanges();
 
         expect(page.delivery()).toBe('idle');
@@ -2486,7 +2615,7 @@ describe('AttemptPageComponent', () => {
       expect(service.submit).toHaveBeenCalledWith(ATTEMPT);
     });
 
-    it('in FORWARD_ONLY shows the error the back gives when it refuses a save', () => {
+    it('in FORWARD_ONLY answers with the localized fallback, not the message the back gives (UUID-011)', () => {
       service.view.mockReturnValue(of(forwardView));
       service.saveDraft.mockReturnValue(
         throwError(
@@ -2504,8 +2633,8 @@ describe('AttemptPageComponent', () => {
       vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
       fixture.detectChanges();
 
-      expect(page.saveError()).toBe('La respuesta ya estaba fijada.');
-      expect(pageText()).toContain('La respuesta ya estaba fijada.');
+      expect(page.saveError()).toBe('theoretical.attempt.errors.save');
+      expect(pageText()).toContain('theoretical.attempt.errors.save');
     });
 
     it('gives the walkway the fixed questions when the student comes back to it (HU74)', () => {

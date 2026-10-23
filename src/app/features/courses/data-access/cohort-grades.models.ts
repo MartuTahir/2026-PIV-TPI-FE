@@ -110,10 +110,6 @@ export interface CourseGradeChallenge extends CourseGradeMatrixChallenge {
   attemptsLeft: number | null;
   pendingCorrection: boolean | null;
   attempts: CourseGradeAttempt[];
-  xp?: number | null;
-  coins?: number | null;
-  xpReward?: number | null;
-  coinsReward?: number | null;
 }
 
 /** `GET /engine-challenge/courses/{courseId}/students/{studentId}/grade/breakdown` response. */
@@ -129,7 +125,6 @@ export interface CourseGradeBreakdown {
 
 /** Roadmap node fields the gradebook needs; the rest of the editor contract is ignored. */
 export interface GradebookRoadmapNodeDto {
-  type?: string | null;
   name?: string | null;
   sortOrder?: number | null;
   mandatory?: boolean | null;
@@ -158,7 +153,6 @@ export interface GradebookColumn {
   sectionName: string;
   mandatory: boolean;
   approvalThreshold: number | null;
-  contentType?: GradeContentType | null;
 }
 
 /** A student row source: a validated student of the cohort. */

@@ -6,6 +6,7 @@ import { unsavedChangesGuard as leaveConfirmationGuard } from '../../core/guards
 import { I18nPort } from '../../core/i18n';
 
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
+import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
 import { cohortStudentGuard } from './data-access/cohort-student.guard';
 import { pendingSurveyGuard } from './data-access/pending-survey.guard';
@@ -16,6 +17,7 @@ import { CourseListPageComponent } from './pages/course-list-page/course-list-pa
 import { pendingCorrectionsGuard } from '../course-calibration/data-access/pending-corrections.guard';
 import { provideRoadmapEditor } from '../roadmap/embeds';
 import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
+import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
 
 /**
  * Breadcrumb title of a route, from an i18n key. Resolved on each navigation, so it follows the
@@ -89,6 +91,26 @@ export const COURSES_ROUTES: Routes = [
             m => m.SectionSettingsPageComponent,
           ),
       },
+      // «Código HTML»: the professor writes an HTML page for the section and previews it.
+      {
+        path: 'general/sections/:sectionId/html-page',
+        title: titleOf('courses.htmlPage.title'),
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [unsavedChangesGuard],
+        loadComponent: () =>
+          import('./pages/section-html-page-editor-page/section-html-page-editor-page.component').then(
+            m => m.SectionHtmlPageEditorPageComponent,
+          ),
+      },
+      // An HTML page of the course, shown as a web page and never as source.
+      {
+        path: 'general/pages/:contentId',
+        title: titleOf('courses.htmlPage.viewTitle'),
+        loadComponent: () =>
+          import('./pages/course-html-page-view-page/course-html-page-view-page.component').then(
+            m => m.CourseHtmlPageViewPageComponent,
+          ),
+      },
       // The course content also edits the roadmap nodes of each section: one roadmap store per page.
       {
         path: 'general',
@@ -98,12 +120,30 @@ export const COURSES_ROUTES: Routes = [
       },
       { path: 'sections', pathMatch: 'full', redirectTo: 'general' },
       {
+        path: 'files/:contentId',
+        title: titleOf('courses.preview.routeTitle'),
+        loadComponent: () =>
+          import('./pages/content-preview-page/content-preview-page.component').then(
+            m => m.ContentPreviewPageComponent,
+          ),
+      },
+      {
         path: 'my-attempts',
         title: () => inject(I18nPort).t('courses.nav.myAttempts'),
         canActivate: [cohortStudentGuard],
         loadComponent: () =>
           import('./pages/cohort-attempts-page/cohort-attempts-page.component').then(
             m => m.CohortAttemptsPageComponent,
+          ),
+      },
+      {
+        path: 'progress',
+        title: titleOf('dashboard.studentProgress.title'),
+        canActivate: [cohortStudentGuard],
+        providers: RANKING_PROVIDERS,
+        loadComponent: () =>
+          import('./pages/student-progress-page/student-progress-page.component').then(
+            m => m.StudentProgressPageComponent,
           ),
       },
       {
@@ -270,7 +310,7 @@ export const COURSES_ROUTES: Routes = [
         // queue, reached from the gradebook and kept inside the course shell.
         path: 'grades/corrections',
         title: titleOf('courses.routes.gradesCorrections.title'),
-        canMatch: [permissionGuard('authorChallenges')],
+        canMatch: [permissionGuard('correctAttempts')],
         canActivate: [cohortProfessorGuard],
         loadComponent: () =>
           import('../challenges/theoretical-challenges/pages/manual-correction-page/manual-correction-page.component').then(
@@ -329,6 +369,19 @@ export const COURSES_ROUTES: Routes = [
         data: {
           title: 'courses.routes.groups.title',
           description: 'courses.routes.groups.description',
+        },
+      },
+      {
+        path: 'ai-consumption',
+        title: titleOf('courses.routes.aiConsumption.title'),
+        canActivate: [cohortProfessorGuard, cohortAiEnabledGuard],
+        loadComponent: () =>
+          import('./pages/cohort-ai-consumption-page/cohort-ai-consumption-page.component').then(
+            m => m.CohortAiConsumptionPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.aiConsumption.title',
+          description: 'courses.routes.aiConsumption.description',
         },
       },
       // Course parameters, a nav tab next to Configuración; each parameter saves on its own.

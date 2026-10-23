@@ -13,9 +13,20 @@ import {
 } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { llmProblem } from '../../data-access/calibration-error.testing';
-import { ActiveCalibration, HistoryPage, HistoryRun } from '../../data-access/calibration.models';
+import {
+  ActiveCalibration,
+  GoldenSetVersion,
+  HistoryPage,
+  HistoryRun,
+  Page,
+  RubricVersion,
+} from '../../data-access/calibration.models';
 import { CourseCalibrationVerificationService } from '../../data-access/calibration-verification-api';
-import { CourseCalibrationRunsService } from '../../data-access/course-calibration-api';
+import {
+  CourseCalibrationRunsService,
+  CourseGoldenSetsService,
+  CourseRubricsService,
+} from '../../data-access/course-calibration-api';
 import { CalibrationHistoryPageComponent } from './calibration-history-page.component';
 
 function run(id: string, state: HistoryRun['state'], extra: Partial<HistoryRun> = {}): HistoryRun {
@@ -28,6 +39,21 @@ function run(id: string, state: HistoryRun['state'], extra: Partial<HistoryRun> 
     ...extra,
   };
 }
+
+/** The course lists the rubric of the runs, but not their Golden Set version. */
+const RUBRICS = {
+  items: [
+    {
+      id: 'rubric-1234567890',
+      family_id: 'rf',
+      version: 2,
+      name: 'Rúbrica del tutor',
+      state: 'PUBLISHED',
+      revision: 1,
+    },
+  ],
+} as Page<RubricVersion>;
+const GOLDEN_SETS = { items: [] as GoldenSetVersion[] } as Page<GoldenSetVersion>;
 
 describe('CalibrationHistoryPageComponent', () => {
   let fixture: ComponentFixture<CalibrationHistoryPageComponent>;
@@ -63,6 +89,20 @@ describe('CalibrationHistoryPageComponent', () => {
             activeResource: (): FakeResource<ActiveCalibration | undefined> => active,
           },
         },
+        {
+          provide: CourseRubricsService,
+          useValue: {
+            rubricsResource: (): FakeResource<Page<RubricVersion> | undefined> =>
+              fakeResource<Page<RubricVersion> | undefined>(RUBRICS),
+          },
+        },
+        {
+          provide: CourseGoldenSetsService,
+          useValue: {
+            goldenSetsResource: (): FakeResource<Page<GoldenSetVersion> | undefined> =>
+              fakeResource<Page<GoldenSetVersion> | undefined>(GOLDEN_SETS),
+          },
+        },
         { provide: CourseCalibrationVerificationService, useValue: verification },
         { provide: ToastService, useValue: toast },
         {
@@ -88,14 +128,60 @@ describe('CalibrationHistoryPageComponent', () => {
     total_elements: 23,
   };
 
+  it('announces the first load in one status region and the refresh button says it is working', () => {
+    const element = render(undefined);
+    const statusRegions = (): NodeListOf<Element> =>
+      element.querySelectorAll('.tpi-sr-only[role="status"]');
+    expect(statusRegions()).toHaveLength(1);
+    expect(statusRegions()[0]?.textContent?.trim()).toBe('');
+
+    resource.isLoading.set(true);
+    fixture.detectChanges();
+
+    expect(statusRegions()).toHaveLength(1);
+    expect(statusRegions()[0]?.textContent).toContain('courses.calibration.loading');
+    // The skeleton is hidden from assistive technology: aria on it would say nothing.
+    expect(
+      element.querySelector('generic-skeleton[aria-busy], generic-skeleton[aria-label]'),
+    ).toBeNull();
+    const refresh = element.querySelector<HTMLButtonElement>('.title-row button');
+    expect(refresh?.disabled).toBe(true);
+    expect(refresh?.textContent).toContain('courses.calibration.history.refreshing');
+
+    resource.isLoading.set(false);
+    fixture.detectChanges();
+
+    expect(statusRegions()[0]?.textContent?.trim()).toBe('');
+    expect(refresh?.textContent).toContain('courses.calibration.history.refresh');
+    expect(refresh?.textContent).not.toContain('refreshing');
+  });
+
   it('asks for the first page of the course and lists its runs with a link to each detail', () => {
     const element = render(PAGE);
 
     expect(asked()).toEqual({ courseId: 'c1', page: 0, size: 20 });
     expect(page.rows()).toHaveLength(3);
-    expect(page.rows()[0]['rubric']).toBe('rubric-1');
+    expect(page.rows()[0]['rubric']).toBe('courses.calibration.start.versionOption');
     expect(page.runLink(page.rows()[0])).toBe('/courses/c1/settings/calibration/runs/run-aaaa1111');
     expect(element.textContent).toContain('courses.calibration.history.open');
+  });
+
+  it('names the rubric and the Golden Set of each run, never by a piece of their id', () => {
+    const element = render(PAGE);
+
+    expect(page.rows()[0]['rubric']).toBe('courses.calibration.start.versionOption');
+    expect(page.rows()[0]['golden_set']).toBe('courses.calibration.history.versionUnavailable');
+    expect(element.textContent).not.toContain('rubric-1');
+    expect(element.textContent).not.toContain('golden-1');
+  });
+
+  it('shows a dash for a run without a version', () => {
+    render({
+      ...PAGE,
+      items: [run('run-dddd4444', 'QUEUED', { golden_set_version_id: undefined })],
+    });
+
+    expect(page.rows()[0]['golden_set']).toBe('—');
   });
 
   it('tells whether a finished run meets PAR-14 next to its state', () => {
@@ -115,6 +201,16 @@ describe('CalibrationHistoryPageComponent', () => {
     page.setFilter('NOPE');
     expect(page.filter()).toBe('FAILED');
     expect(page.filterOptions().find(option => option.value === 'PASSED')?.count).toBe(1);
+  });
+
+  it('filters the page on screen without asking the backend again', () => {
+    render(PAGE);
+    page.setPage(1);
+
+    page.setFilter('FAILED');
+
+    expect(page.page()).toBe(1);
+    expect(asked()).toEqual({ courseId: 'c1', page: 1, size: 20 });
   });
 
   it('moves to another page of the history', () => {

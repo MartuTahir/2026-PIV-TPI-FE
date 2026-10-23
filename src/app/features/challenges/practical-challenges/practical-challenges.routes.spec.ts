@@ -136,6 +136,16 @@ describe('practical challenge authorization', () => {
     expect(setupRoute?.canDeactivate).toEqual([unsavedChangesGuard]);
   });
 
+  it('titles the screen where an attempt is solved as such, not as its review', () => {
+    const attemptRoute = PRACTICAL_CHALLENGES_ROUTES.find(
+      route => route.path === 'attempts/:attemptId',
+    );
+
+    expect(TestBed.runInInjectionContext(() => (attemptRoute?.title as () => string)())).toBe(
+      'Desafío práctico',
+    );
+  });
+
   it('mounts the Sokoban game for the student on a lazy route without a capability guard', () => {
     const sokobanRoute = PRACTICAL_CHALLENGES_ROUTES.find(
       route => route.path === 'sokoban/:challengeId',

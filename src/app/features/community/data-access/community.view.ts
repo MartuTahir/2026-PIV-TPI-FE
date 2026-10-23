@@ -54,6 +54,25 @@ export function reasonLabelKey(reason: ReportReason): string {
 }
 
 /**
+ * Whether the reason forces the free-text description, mirroring the backend rule.
+ *
+ * @param reason Reason picked in the report form.
+ * @returns True when a description is mandatory.
+ */
+export function reasonRequiresDescription(reason: ReportReason): boolean {
+  return reason === 'OTHER';
+}
+
+/** Reasons a report can carry, in the order the pickers list them. */
+export const REPORT_REASONS: readonly ReportReason[] = [
+  'SPAM',
+  'OFFENSIVE',
+  'DUPLICATE',
+  'INAPPROPRIATE',
+  'OTHER',
+];
+
+/**
  * i18n key of a kind of content.
  *
  * @param targetType Kind of the reported content.

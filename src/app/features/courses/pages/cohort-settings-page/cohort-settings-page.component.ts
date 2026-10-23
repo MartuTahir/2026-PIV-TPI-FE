@@ -1,12 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { catchError, finalize, forkJoin, of, switchMap } from 'rxjs';
@@ -41,7 +34,13 @@ import { cohortReadOnlyReasonKey } from '../../data-access/cohort-read-only';
 import { CourseBaseResponse } from '../../data-access/course-base.models';
 import { CloneCourseCohortRequest, CourseCohortItem } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
-import { errorDetail, errorStatus, nameConflictOf } from '../../data-access/http-error.utils';
+import { errorCodeMessageKey } from '../../../../core/models/problem-details.model';
+import {
+  courseCodeMessage,
+  errorDetail,
+  errorStatus,
+  nameConflictOf,
+} from '../../data-access/http-error.utils';
 import { CohortArchiveCardComponent } from '../../ui/cohort-archive-card/cohort-archive-card.component';
 import { LeaveConfirmable } from '../../../challenges/data-access/unsaved-changes.guard';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
@@ -98,7 +97,16 @@ function activationErrorKey(error: HttpErrorResponse): string {
   return 'courses.settings.activationErrors.generic';
 }
 
-/** Maps a failed configuration update to the i18n key of a message the user can act on. */
+/**
+ * Message for a failed configuration update. The backend `code` decides, through the shared
+ * dictionary (`errors.byCode`); for deployments that do not send the code yet, the detail is only
+ * matched (never shown) to pick a key.
+ */
+function configurationErrorMessage(error: unknown, i18n: I18nPort): string {
+  return courseCodeMessage(error, i18n) ?? i18n.t(configurationErrorKey(error));
+}
+
+/** Key for a configuration failure without a known code, by status and legacy detail wording. */
 function configurationErrorKey(error: unknown): string {
   const detail = errorDetail(error, '');
   switch (errorStatus(error)) {
@@ -113,7 +121,7 @@ function configurationErrorKey(error: unknown): string {
         return 'courses.settings.configErrors.calibration';
       }
       if (nameConflictOf(error) === 'COURSE_COHORT_NAME_TAKEN') {
-        return 'courses.settings.configErrors.duplicateName';
+        return errorCodeMessageKey('COURSE_COHORT_NAME_TAKEN');
       }
       return detail.includes('maxStudents')
         ? 'courses.settings.configErrors.maxStudents'
@@ -222,7 +230,7 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
       }
 
       @if (cloneError()) {
-        <generic-callout tone="red" [title]="'courses.settings.cloneErrorTitle' | t">
+        <generic-callout tone="danger" [title]="'courses.settings.cloneErrorTitle' | t">
           <p>{{ cloneError() }}</p>
         </generic-callout>
       }
@@ -234,7 +242,7 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
       }
 
       @if (errorMessage()) {
-        <generic-callout tone="red" [title]="'courses.settings.activateErrorTitle' | t">
+        <generic-callout tone="danger" [title]="'courses.settings.activateErrorTitle' | t">
           <p>{{ errorMessage() }}</p>
           <p class="error-help">
             {{
@@ -252,13 +260,13 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
       }
 
       @if (archiveError()) {
-        <generic-callout tone="red" [title]="'courses.settings.archiveErrorTitle' | t">
+        <generic-callout tone="danger" [title]="'courses.settings.archiveErrorTitle' | t">
           <p>{{ archiveError() }}</p>
         </generic-callout>
       }
 
       @if (deleteError()) {
-        <generic-callout tone="red" [title]="'courses.settings.deleteErrorTitle' | t">
+        <generic-callout tone="danger" [title]="'courses.settings.deleteErrorTitle' | t">
           <p>{{ deleteError() }}</p>
         </generic-callout>
       }
@@ -266,6 +274,7 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
       @if (cohort(); as current) {
         <app-cohort-settings-form
           [settings]="settings()"
+          (dirtyChange)="formDirty.set($event)"
           [initialStartDate]="current.startDate"
           [initialEndDate]="current.endDate"
           [courseBaseName]="current.courseBaseName"
@@ -627,13 +636,13 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   });
   /** The Gestor and professors with write access on the cohort can activate it. */
   readonly canActivate = computed(() => this.facade.canWrite());
-  /** Configuration form, rendered once the cohort is loaded. */
-  private readonly settingsForm = viewChild(CohortSettingsFormComponent);
+  /** Unsaved changes reported by the configuration form, rendered once the cohort is loaded. */
+  protected readonly formDirty = signal(false);
   /**
    * Whether the form holds changes that were not saved. Activation waits for them: it
    * uses the saved configuration, so an unsaved AI switch would not apply.
    */
-  readonly hasUnsavedChanges = computed(() => this.settingsForm()?.hasChanges() ?? false);
+  readonly hasUnsavedChanges = computed(() => this.cohort() !== null && this.formDirty());
   readonly activationDisabled = computed(
     () => !this.isDraft() || !this.canActivate() || this.isActivating() || this.hasUnsavedChanges(),
   );
@@ -806,7 +815,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
           void this.router.navigate(['/courses', cloned.id, 'general']);
         },
         error: (error: unknown) => {
-          this.cloneError.set(this.i18n.t(configurationErrorKey(error)));
+          this.cloneError.set(configurationErrorMessage(error, this.i18n));
         },
       });
   }
@@ -856,7 +865,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
           this.saveSuccess.set(true);
         },
         error: (error: unknown) => {
-          this.saveError.set(this.i18n.t(configurationErrorKey(error)));
+          this.saveError.set(configurationErrorMessage(error, this.i18n));
         },
       });
   }
