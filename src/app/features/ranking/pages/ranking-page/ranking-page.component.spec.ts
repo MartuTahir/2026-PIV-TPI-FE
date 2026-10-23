@@ -1001,7 +1001,8 @@ describe('RankingPageComponent', () => {
     Element.prototype.scrollIntoView = scroll;
 
     page.goToMe();
-    fixture.detectChanges();
+    // Flush the application render that runs goToMe's afterNextRender callback.
+    TestBed.tick();
     await fixture.whenStable();
 
     expect(page.page()).toBe(1);
