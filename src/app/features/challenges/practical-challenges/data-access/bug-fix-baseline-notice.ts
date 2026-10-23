@@ -4,6 +4,9 @@ import { WorkspaceFileDto } from './practical-challenges.models';
 /** How often a pending run against the original code is read again, in milliseconds. */
 export const BUG_FIX_BASELINE_POLL_MS = 4000;
 
+/** Stop waiting after five minutes and let the professor retry a missing or stuck run. */
+export const BUG_FIX_BASELINE_TIMEOUT_MS = 5 * 60 * 1000;
+
 /** Most files a draft preview may send, as the backend accepts them. */
 export const BUG_FIX_PREVIEW_MAX_FILES = 100;
 

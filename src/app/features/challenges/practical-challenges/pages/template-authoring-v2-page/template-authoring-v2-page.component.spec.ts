@@ -22,9 +22,15 @@ import { ToastService } from '../../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 
 import { ChallengeProvisioningHint } from '../../data-access/challenge-authoring.models';
-import { BUG_FIX_BASELINE_POLL_MS } from '../../data-access/bug-fix-baseline-notice';
+import {
+  BUG_FIX_BASELINE_POLL_MS,
+  BUG_FIX_BASELINE_TIMEOUT_MS,
+} from '../../data-access/bug-fix-baseline-notice';
 import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
-import { ChallengeAuthoringService } from '../../data-access/challenge-authoring.service';
+import {
+  ChallengeAuthoringService,
+  ChallengeAuthoringWriteError,
+} from '../../data-access/challenge-authoring.service';
 import {
   AUTHORING_DRAFT_VERSION,
   readAuthoringDraft,
@@ -1004,7 +1010,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       }
     });
 
-    it('keeps production packages named tests in the preview and excludes only the hidden root', () => {
+    it('keeps production packages named tests but excludes private and visible test trees', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       const source = { path: 'src/main/java/com/acme/tests/Main.java', content: 'class Main {}' };
       const helper = {
@@ -1016,11 +1022,94 @@ describe('TemplateAuthoringV2PageComponent', () => {
         helper,
         { path: 'tests/src/test/java/HiddenTest.java', content: 'class HiddenTest {}' },
         { path: 'tests\\grading.yml', content: 'hidden' },
+        { path: 'src/test/java/ar/edu/utn/visible/VisibleTest.java', content: 'visible' },
+        { path: 'src\\test\\java\\VisibleTest.java', content: 'visible' },
+        { path: 'template/src/test/java/VisibleTest.java', content: 'visible' },
       ]);
 
       fixture.componentInstance.rerunBugFixBaseline();
 
       expect(api.rerunBugFixBaseline).toHaveBeenCalledWith([source, helper]);
+    });
+
+    it('expires an old saved run, stops polling, and allows retrying the saved validation', () => {
+      vi.useFakeTimers();
+      try {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        const next = givenChangingRun({ status: 'READY', templateCommitSha: 'sha-0' });
+        renderBugFixing();
+        fixture.componentInstance.editContent('class Main { int changed; }');
+        fixture.componentInstance.save();
+        fixture.detectChanges();
+
+        vi.advanceTimersByTime(BUG_FIX_BASELINE_POLL_MS);
+        fixture.detectChanges();
+        api.syncTemplate.mockReturnValueOnce(
+          of({ commitSha: 'sha-2', branch: 'main', timestamp: '' }),
+        );
+        fixture.componentInstance.editContent('class Main { int changedAgain; }');
+        fixture.componentInstance.save();
+        fixture.detectChanges();
+        vi.advanceTimersByTime(BUG_FIX_BASELINE_TIMEOUT_MS - BUG_FIX_BASELINE_POLL_MS);
+        fixture.detectChanges();
+        expect(fixture.componentInstance.bugFixBaselinePending()).toBe(true);
+        vi.advanceTimersByTime(BUG_FIX_BASELINE_POLL_MS);
+        fixture.detectChanges();
+        expect(fixture.componentInstance.bugFixBaselinePending()).toBe(false);
+        expect(text('[data-testid="bug-fix-run-status"]')).toContain('Estado no disponible');
+        const retry = page().querySelector<HTMLButtonElement>(
+          '.action-group-tests generic-button button',
+        )!;
+        expect(retry.textContent).toContain('Reintentar validación guardada');
+        const reloads = api.bugFixBaseline.reload.mock.calls.length;
+        vi.advanceTimersByTime(BUG_FIX_BASELINE_POLL_MS * 2);
+        expect(api.bugFixBaseline.reload.mock.calls.length).toBe(reloads);
+
+        retry.click();
+        fixture.detectChanges();
+        expect(api.retryStoredBugFixBaseline).toHaveBeenCalledTimes(1);
+        expect(fixture.componentInstance.bugFixBaselinePending()).toBe(true);
+        expect(text('[data-testid="bug-fix-run-status"]')).toContain('En ejecución');
+        next({ baselineId: 'retried-run', templateCommitSha: 'sha-2', status: 'READY' });
+        expect(fixture.componentInstance.bugFixBaselinePending()).toBe(false);
+        expect(text('[data-testid="bug-fix-run-status"]')).toContain('Válido');
+      } finally {
+        fixture.destroy();
+        vi.useRealTimers();
+      }
+    });
+
+    it('polls a missing run without reading its throwing value and stops at the deadline', () => {
+      vi.useFakeTimers();
+      try {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        const failure = signal<unknown>({ status: 404 });
+        api.bugFixBaseline.error = (): unknown => failure();
+        api.bugFixBaseline.value = (): never => {
+          throw new Error('Resource has no value');
+        };
+        api.bugFixBaseline.reload.mockImplementation(() => failure.set({ status: 404 }));
+        renderBugFixing();
+        fixture.componentInstance.editContent('class Main { int changed; }');
+        expect(() => fixture.componentInstance.save()).not.toThrow();
+        fixture.detectChanges();
+
+        for (let i = 0; i < 2; i++) {
+          vi.advanceTimersByTime(BUG_FIX_BASELINE_POLL_MS);
+          expect(() => fixture.detectChanges()).not.toThrow();
+        }
+        expect(api.bugFixBaseline.reload.mock.calls.length).toBeGreaterThan(2);
+        vi.advanceTimersByTime(BUG_FIX_BASELINE_TIMEOUT_MS);
+        fixture.detectChanges();
+        expect(fixture.componentInstance.bugFixBaselinePending()).toBe(false);
+        expect(fixture.componentInstance.bugFixBaselineNotRun()).toBe(false);
+        expect(text('[data-testid="bug-fix-run-status"]')).toContain('Estado no disponible');
+        expect(page().querySelector('.action-group-tests generic-button')).not.toBeNull();
+      } finally {
+        api.bugFixBaseline.reload.mockReset();
+        fixture.destroy();
+        vi.useRealTimers();
+      }
     });
 
     it('tests the draft from the header without the hidden tests', () => {
@@ -1060,6 +1149,21 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
       expect(toast.error).toHaveBeenCalledWith(
         'No se pudo pedir la prueba del borrador. Volvé a intentar.',
+      );
+      expect(fixture.componentInstance.rerunningBaseline()).toBe(false);
+    });
+
+    it('explains a rejected preview instead of suggesting an unchanged retry', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.rerunBugFixBaseline.mockReturnValueOnce(
+        throwError(() => new ChallengeAuthoringWriteError(400, 'Invalid source paths')),
+      );
+      renderBugFixing();
+
+      fixture.componentInstance.rerunBugFixBaseline();
+
+      expect(toast.error).toHaveBeenCalledWith(
+        'El borrador fue rechazado. Revisá las rutas y los límites de los archivos; esta prueba usa los tests privados guardados.',
       );
       expect(fixture.componentInstance.rerunningBaseline()).toBe(false);
     });

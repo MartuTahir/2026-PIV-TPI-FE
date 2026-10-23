@@ -16583,7 +16583,7 @@
         "READY": "{{ passing }} test(s) pass (in green) and {{ failing }} must be fixed by the student (in red).",
         "INVALID": "Your changes were saved. Every test passes with the original code: check that it has the bug or add a test that detects it. The challenge does not allow attempts yet.",
         "FAILED": "The original code could not be run. Check that it compiles and run the tests again.",
-        "LOAD_FAILED": "Check your connection and open the challenge again."
+        "LOAD_FAILED": "The result could not be retrieved. Use “Retry saved validation” to request a new run."
       },
       "rerunFailed": "A new run of the original code could not be requested. Try again.",
       "previewFinished": "Test preview finished",
@@ -16606,7 +16606,8 @@
       },
       "testsTitle": "Tests of the saved validation",
       "testsNone": "None.",
-      "previewRequestFailed": "The draft test could not be requested. Try again."
+      "previewRequestFailed": "The draft test could not be requested. Try again.",
+      "previewRejected": "The draft was rejected. Check the file paths and limits; this preview uses the saved private tests."
     },
     "fromTemplateShort": "From template",
     "collapseExplorerShort": "Hide explorer",

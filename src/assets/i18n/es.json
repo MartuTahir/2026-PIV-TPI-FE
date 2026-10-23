@@ -16583,7 +16583,7 @@
         "READY": "{{ passing }} test/s pasan exitosamente (en verde) y {{ failing }} deben ser corregidos por el alumno (en rojo).",
         "INVALID": "Los cambios se guardaron. Todos los tests pasan con el código original: revisá que tenga el bug o agregá un test que lo detecte. El desafío todavía no habilita intentos.",
         "FAILED": "No se pudo ejecutar el código original. Revisá que compile y volvé a correr los tests.",
-        "LOAD_FAILED": "Revisá tu conexión y volvé a abrir el desafío."
+        "LOAD_FAILED": "No se pudo obtener el resultado. Usá «Reintentar validación guardada» para solicitar una nueva corrida."
       },
       "rerunFailed": "No se pudo pedir una nueva corrida del código original. Volvé a intentar.",
       "previewFinished": "Vista previa de los tests finalizada",
@@ -16606,7 +16606,8 @@
       },
       "testsTitle": "Tests de la validación guardada",
       "testsNone": "Ninguno.",
-      "previewRequestFailed": "No se pudo pedir la prueba del borrador. Volvé a intentar."
+      "previewRequestFailed": "No se pudo pedir la prueba del borrador. Volvé a intentar.",
+      "previewRejected": "El borrador fue rechazado. Revisá las rutas y los límites de los archivos; esta prueba usa los tests privados guardados."
     },
     "fromTemplateShort": "Desde template",
     "collapseExplorerShort": "Ocultar explorador",
