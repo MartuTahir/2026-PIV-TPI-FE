@@ -9,6 +9,10 @@
 }
 
 .section-legend {
+  /* With its help beside the text, vertically centered. */
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   font-weight: 600;
   font-size: 1.125rem;
   color: var(--accent-secondary);

@@ -1194,6 +1194,25 @@ describe('ChallengeCreatePageComponent', () => {
       expect(navigateByUrl).toHaveBeenCalledWith(COURSE_RETURN_URL);
     });
 
+    it('leaves the modality unlocked and practical by default when the course entry carries none', async () => {
+      await openWithContext({
+        origin: 'course',
+        courseCohortId: COHORT_ID,
+        sectionId: SECTION_ID,
+        returnUrl: COURSE_RETURN_URL,
+      });
+
+      expect(component.type()).toBe('PRACTICAL');
+      expect(component.isTypeLocked()).toBe(false);
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector<HTMLSelectElement>('generic-select select')?.disabled).toBe(false);
+      expect(host.textContent).not.toContain('Modalidad fijada desde la sección del curso');
+
+      component.type.set('THEORETICAL');
+      fixture.detectChanges();
+      expect(component.type()).toBe('THEORETICAL');
+    });
+
     it('follows a new requested modality when the reused create page gets a new context', async () => {
       const route = await openWithContext({});
       component.type.set('THEORETICAL');

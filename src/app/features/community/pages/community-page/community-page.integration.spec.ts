@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { provideRouter, Router } from '@angular/router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 try {
   TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
@@ -72,6 +72,18 @@ describe('CommunityPageComponent with the forums API', () => {
   let store: CommunityStore;
   let router: Router;
 
+  /**
+   * The page also loads the feed of the selected forum. This suite is about the forums API, so
+   * the feed gets an empty page: left unanswered, the app would never become stable.
+   */
+  const answerFeed = (): void => {
+    http
+      .match(request => request.url.endsWith('/posts'))
+      // Changing the forum cancels the request of the previous one, which cannot be answered.
+      .filter(request => !request.cancelled)
+      .forEach(request => request.flush({ items: [], page: 0, size: 20, total: 0 }));
+  };
+
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [CommunityPageComponent],
@@ -114,6 +126,7 @@ describe('CommunityPageComponent with the forums API', () => {
         wireForum('f-old', 'Viejo', 2, true),
       ]);
     fixture.detectChanges();
+    answerFeed();
   });
 
   it('reads the snake_case payload into the camelCase models', () => {
@@ -141,7 +154,13 @@ describe('CommunityPageComponent with the forums API', () => {
         wireForum('f-new', 'Nuevo', 1),
         wireForum('f-old', 'Viejo', 2, true),
       ]);
-    await fixture.whenStable();
+    // The URL follows the selection asynchronously and only then does the feed ask for the first
+    // page of the new forum: it has to be answered while waiting, or the app never settles.
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      answerFeed();
+      expect(router.url).toContain('foro=f-new');
+    });
 
     expect(store.forums().map(f => f.id)).toEqual(['f-1', 'f-2', 'f-new', 'f-old']);
     expect(store.selectedForumId()).toBe('f-new');
@@ -209,5 +228,38 @@ describe('CommunityPageComponent with the forums API', () => {
 
     expect(component.formError()).toBe('community.forums.errors.readOnly');
     http.expectNone(forumsUrl);
+  });
+
+  it('converts wire snake_case locked_count and unlocks_at in the resolutions tab and displays the blocking notice (HU-C7.2-T3)', async () => {
+    component.feed.setTab('resolutions');
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      const open = http
+        .match(req => req.url.endsWith('/posts') && req.params.get('tab') === 'resolutions')
+        .filter(req => !req.cancelled);
+      expect(open.length).toBeGreaterThan(0);
+      open.forEach(req =>
+        req.flush({
+          items: [],
+          page: 0,
+          size: 20,
+          total: 0,
+          locked_count: 2,
+          unlocks_at: '2026-10-25T18:00:00Z',
+        }),
+      );
+    });
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const banner = host.querySelector('.locked-banner');
+      expect(banner).not.toBeNull();
+      expect(banner?.textContent).toContain('community.feed.lockedResolutions.multiple');
+      expect(host.querySelector('.locked-date')?.textContent).toContain(
+        'community.feed.lockedResolutions.unlocksAt',
+      );
+    });
   });
 });
