@@ -163,6 +163,8 @@ export interface NpcChallengeContext {
   passed: boolean;
   /** False for the local practice towers that do not reference a real challenge. */
   hasRealChallenge: boolean;
+  /** A practical challenge attempt is waiting for teacher correction. */
+  pendingCorrection?: boolean;
   /** Annexes of this challenge's stretch: they unlock it. */
   annexes: NpcAnnex[];
   unit: NpcUnitProgress;
@@ -261,6 +263,12 @@ function challengeStep(i18n: I18nPort, ctx: NpcChallengeContext): NpcLine {
     };
   }
   if (ctx.challenge === 'practical') {
+    if (ctx.hasRealChallenge && ctx.pendingCorrection) {
+      return {
+        text: t(i18n, 'towerPendingCorrection', { title }),
+        options: [{ id: 'attempts', label: t(i18n, 'viewAttempts') }, bye(i18n)],
+      };
+    }
     return ctx.passed
       ? {
           text: t(i18n, 'towerPassed', { title }),

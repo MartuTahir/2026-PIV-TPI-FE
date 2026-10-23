@@ -3181,6 +3181,60 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       expect(JSON.parse(raw!)).toEqual({ x: 3, z: 7, rotY: 0.5, camYaw: 1.0 });
     });
 
+    it('shows pending correction instead of a start button on a not-passed practical tower', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: tower.moduleId,
+        type: 'practical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt').mockReturnValue(
+        of({
+          state: 'PENDING_CORRECTION',
+          countedAttemptId: null,
+          countedScore: null,
+          verdict: null,
+          attemptsLeft: null,
+        }),
+      );
+      const open = vi.spyOn(TestBed.inject(ChallengeAttemptService), 'open');
+
+      comp.nearTower.set(tower);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      expect(html(fixture).textContent).toContain('Esperando la corrección del docente');
+      expect(html(fixture).textContent).toContain('Ver mis intentos');
+      expect(html(fixture).textContent).not.toContain('Desafío ⚔️');
+      expect(html(fixture).querySelector('[role="status"]')).not.toBeNull();
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it('keeps the start button available when counted-attempt prefetch fails', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: tower.moduleId,
+        type: 'practical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt').mockReturnValue(
+        throwError(() => new Error('offline')),
+      );
+
+      comp.nearTower.set(tower);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      expect(html(fixture).textContent).toContain('Desafío ⚔️');
+      expect(html(fixture).textContent).not.toContain('Esperando la corrección del docente');
+    });
+
     it('navigates to all attempts without opening a challenge attempt', async () => {
       const fixture = await mountWorldForFeedback();
       const comp = fixture.componentInstance;

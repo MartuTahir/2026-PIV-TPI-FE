@@ -286,6 +286,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       challenge: tower?.challenge ?? 'practical',
       passed: this.towerPassed(npc.moduleId),
       hasRealChallenge: !!this.activityOf(npc.moduleId)?.challengeId,
+      pendingCorrection: this.countedAttempts().get(npc.moduleId)?.state === 'PENDING_CORRECTION',
       annexes: this.annexesOf(npc.moduleId),
       unit: {
         annexesRead: this.visitedIds().length,
@@ -690,6 +691,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   } | null>(null);
   private readonly countedAttempts = signal(new Map<string, NodeCountedAttempt>());
   private readonly countedAttemptReads = new Set<string>();
+  private readonly countedAttemptPrefetch = effect(() => {
+    const tower = this.nearTower();
+    if (tower) this.prefetchCountedAttempt(tower);
+  });
   readonly wrongMsg = signal('');
   readonly atCastle = signal(false);
   // What this browser marked (VisitService). Kept so the island still plays offline, but the
@@ -969,7 +974,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
           onNearAttachment: attachment => this.near.set(attachment),
           onNearTower: tower => {
             this.nearTower.set(tower);
-            if (tower) this.prefetchCountedAttempt(tower);
             // Space: a locked tower points out right away who has its annexes
             if (this.towerHint()) this.showHolder();
           },
@@ -978,7 +982,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
             this.atCastle.set(atCastle);
             if (atCastle) this.maybeCelebrate();
           },
-          onNearNpc: near => this.nearNpc.set(near),
+          onNearNpc: near => {
+            this.nearNpc.set(near);
+            if (near?.role === 'keeper') {
+              const tower = this.layout?.modules.find(module => module.moduleId === near.moduleId);
+              if (tower) this.prefetchCountedAttempt(tower);
+            }
+          },
           isOpenNode: nodeId => this.isOpenNode(nodeId),
         },
         this.theme.environment(),
@@ -1495,6 +1505,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       }
       // Real challenge: the unified service pre-checks the gate and opens the Motor attempt in
       // this same tab. Towers without a real challengeId keep the local quiz below.
+      if (activity.type === 'practical-challenge') {
+        // Returning from the attempt must read its latest state, not the pre-launch cache.
+        this.countedAttempts.update(current => {
+          const next = new Map(current);
+          next.delete(t.moduleId);
+          return next;
+        });
+        this.countedAttemptReads.delete(t.moduleId);
+      }
       this.challengeAttempts.open({
         courseId: this.aid(),
         nodeId: t.moduleId,
@@ -1547,11 +1566,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return this.countedAttempts().get(tower.moduleId)?.attemptsLeft ?? null;
   }
 
+  countedAttemptState(tower: ModulePlaced): NodeCountedAttempt['state'] | null {
+    return this.countedAttempts().get(tower.moduleId)?.state ?? null;
+  }
+
   private prefetchCountedAttempt(tower: ModulePlaced): void {
     const activity = this.activityOf(tower.moduleId);
     if (
       !this.isStudentSession() ||
-      !this.towerPassed(tower.moduleId) ||
       activity?.type !== 'practical-challenge' ||
       !activity.challengeId ||
       this.countedAttempts().has(tower.moduleId) ||
@@ -1654,7 +1676,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     } else if (id === 'attempts') {
       const tower = this.layout?.modules.find(m => m.moduleId === talk.npc.moduleId);
       this.closeTalk();
-      if (tower) void this.viewFeedback(tower);
+      if (tower) {
+        if (this.countedAttemptState(tower) === 'PENDING_CORRECTION') {
+          this.viewAttempts(tower);
+        } else {
+          void this.viewFeedback(tower);
+        }
+      }
     } else {
       this.closeTalk();
     }

@@ -565,6 +565,20 @@
               {{ 'hexWorld.viewDetail' | t }}
             </generic-button>
             <p class="hud-hint">{{ 'hexWorld.previewNotice' | t }}</p>
+          } @else if (countedAttemptState(nearTower()!) === 'PENDING_CORRECTION') {
+            <div role="status">
+              <generic-callout tone="info">
+                {{ 'hexWorld.feedback.state.PENDING_CORRECTION' | t }}
+              </generic-callout>
+            </div>
+            <generic-button
+              variant="secondary"
+              size="sm"
+              class="hud-btn"
+              (click)="viewAttempts(nearTower()!)"
+            >
+              {{ 'hexWorld.viewAttempts' | t }}
+            </generic-button>
           } @else if (canChallenge(nearTower()!.moduleId)) {
             <generic-button
               variant="primary"

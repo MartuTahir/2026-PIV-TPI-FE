@@ -150,6 +150,15 @@ describe('challengeTalk', () => {
     );
     expect(localTower.at(-1)?.options.map(option => option.id)).not.toContain('attempts');
   });
+
+  it('offers attempts instead of going to a practical tower pending correction', () => {
+    const last = challengeTalk(
+      i18n,
+      ctx({ challenge: 'practical', hasRealChallenge: true, pendingCorrection: true }),
+    ).at(-1)!;
+    expect(last.text).toContain('esperando la corrección del docente');
+    expect(last.options.map(option => option.id)).toEqual(['attempts', 'bye']);
+  });
 });
 
 describe('librarianTalk', () => {
