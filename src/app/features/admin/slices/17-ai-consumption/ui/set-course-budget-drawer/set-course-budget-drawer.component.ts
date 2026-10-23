@@ -17,6 +17,7 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
 import { compareUsd, DecimalUsd, formatUsd, isValidUsdAmount } from '../../data-access/decimal-usd';
@@ -57,6 +58,7 @@ export const MINIMUM_USD_KEY = 'admin.aiConsumption.users.budget.minimumUsd';
     GenericDrawer,
     GenericInput,
     GenericTextarea,
+    OverlayFocusDirective,
     TPipe,
   ],
   template: `
