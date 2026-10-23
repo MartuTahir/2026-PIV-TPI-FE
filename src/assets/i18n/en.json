@@ -10931,6 +10931,7 @@
       "subjectPlaceholder": "Type to search or pick a subject...",
       "subjectToggle": "Show subject options",
       "subjectEmpty": "No matching subjects found.",
+      "createSubject": "+ New subject",
       "courseName": "Course name (optional)",
       "courseNamePlaceholder": "E.g. PROGRAMACION-IV-{{ year }}",
       "description": "Short description (optional)",
@@ -10956,7 +10957,7 @@
       "endDate": "End date *",
       "datePlaceholder": "dd/mm/yyyy",
       "startDateHint": "Format dd/mm/yyyy.",
-      "endDateHint": "Filled in 6 months after the start; you can change it.",
+      "endDateHint": "Filled in 4 months after the start; you can change it.",
       "modalityLabel": "Course modality",
       "modalityPills": {
         "PRESENTIAL": "In person (On site)",
