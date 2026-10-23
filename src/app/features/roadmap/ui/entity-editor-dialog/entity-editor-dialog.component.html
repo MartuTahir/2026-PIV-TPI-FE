@@ -106,7 +106,6 @@
                 @for (option of materialSourceOptions(); track option.value) {
                   <generic-tooltip class="material-source-tip" [text]="option.description">
                     <generic-button
-                      block
                       size="sm"
                       [variant]="option.value === materialSource() ? 'primary' : 'secondary'"
                       (click)="setMaterialSource(option.value)"
@@ -147,6 +146,7 @@
                 [error]="materialError()"
                 [value]="contentId()"
                 (valueChange)="pickMaterial($event)"
+                (focusout)="materialTouched.set(true)"
               />
             }
           }

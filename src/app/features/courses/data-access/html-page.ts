@@ -63,7 +63,8 @@ const URL_ATTRIBUTES = [
 ];
 const UNSAFE_SCHEME = /^\s*(javascript|vbscript|data):/i;
 const SAFE_DATA_IMAGE = /^\s*data:image\/(png|jpe?g|gif|webp|avif);/i;
-const UNSAFE_STYLE = /expression\s*\(|javascript:|vbscript:|-moz-binding|behavior\s*:/i;
+// `behavior` alone is the old IE script hook; `scroll-behavior` and other `*-behavior` are not.
+const UNSAFE_STYLE = /expression\s*\(|javascript:|vbscript:|-moz-binding|(?<![\w-])behavior\s*:/i;
 
 /** Whether a content of the section is one of these pages. */
 export function isHtmlPage(

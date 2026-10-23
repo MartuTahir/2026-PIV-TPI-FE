@@ -251,6 +251,8 @@ export class EntityEditorDialogComponent {
   readonly available = signal(true);
   readonly iconKey = signal<IconKey | undefined>(undefined);
   readonly contentId = signal(NO_MATERIAL);
+  /** Whether the material field was left once: only then does a missing material show as an error. */
+  readonly materialTouched = signal(false);
   /** Rule of the node: what has to be completed before it (edited in this same dialog). */
   readonly ruleIds = signal<string[]>([]);
   readonly ruleMode = signal<PrerequisiteMode>('AND');
@@ -514,6 +516,7 @@ export class EntityEditorDialogComponent {
       this.available.set(this.initialAvailable());
       this.iconKey.set(this.initialIconKey());
       this.contentId.set(this.initialContentId() ?? NO_MATERIAL);
+      this.materialTouched.set(false);
       this.ruleIds.set([...this.initialRuleIds()]);
       this.ruleMode.set(this.initialRuleMode());
 
@@ -633,9 +636,13 @@ export class EntityEditorDialogComponent {
     return !this.isNew();
   });
 
-  /** Says the material is missing once the unit's files are listed and the node has none. */
+  /**
+   * Says the material is missing once the unit's files are listed, the teacher left the field and
+   * the node still has none. A dialog just opened is not red: saving is just not offered yet.
+   */
   readonly materialError = computed(() => {
     this.i18n.lang();
+    if (!this.materialTouched()) return '';
     if (this.materials().materials.length === 0 || this.hasMaterial()) return '';
     return this.i18n.t('entityEditor.materialRequired');
   });

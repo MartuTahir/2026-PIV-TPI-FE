@@ -96,13 +96,22 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     expect(saved().contentId).toBe('mat-1');
   });
 
-  it('does not save a reading left without material, and says why', async () => {
+  it('does not save a reading left without material, and says why once the field is left', async () => {
     await open(READY, 'mat-1');
 
     component.contentId.set('');
     fixture.detectChanges();
 
     expect(component.canSave()).toBe(false);
+    expect(text()).not.toContain(es.entityEditor.materialRequired);
+
+    const select = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('generic-select'),
+    ).find(field => field.textContent?.includes(es.entityEditor.material));
+    expect(select).toBeDefined();
+    select?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    await fixture.whenStable();
+
     expect(text()).toContain(es.entityEditor.materialRequired);
   });
 

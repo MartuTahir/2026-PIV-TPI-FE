@@ -73,6 +73,20 @@ describe('sanitizeHtmlPage', () => {
     expect(result.removed).toEqual({ scripts: 2, embeds: 5, handlers: 1, unsafeUrls: 5 });
     expect(result.html).toContain('<p>a</p>');
   });
+
+  it('keeps a style that uses scroll-behavior and drops only the old IE behavior', () => {
+    const page = sanitizeHtmlPage(
+      '<style>html { scroll-behavior: smooth } .a { overscroll-behavior:none }</style><p>a</p>',
+    );
+    expect(page.html).toContain('scroll-behavior: smooth');
+    expect(page.removed.unsafeUrls).toBe(0);
+
+    const ie = sanitizeHtmlPage(
+      '<style>p { behavior: url(x.htc) }</style><p style="behavior:url(y)">b</p>',
+    );
+    expect(ie.html).not.toMatch(/behavior/);
+    expect(ie.removed.unsafeUrls).toBe(2);
+  });
 });
 
 describe('htmlPageFragment', () => {
