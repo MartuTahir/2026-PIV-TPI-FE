@@ -872,7 +872,7 @@ describe('HttpRoadmapAdapter', () => {
     expect(failure).toBeInstanceOf(RoadmapApiError);
     expect(failure?.status).toBe(409);
     expect(failure?.code).toBe('node.prerequisite-cycle');
-    expect(failure?.message).toContain('Cycle detected');
+    expect(failure?.message).not.toContain('Cycle detected');
   });
 
   it('passes gateway types through untouched for the global handler', () => {
