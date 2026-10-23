@@ -345,6 +345,22 @@ describe('RosterUploadService', () => {
       );
     });
 
+    it('falls back to the status text when the 400 body has no message', async () => {
+      http.postResponse = new Observable(subscriber =>
+        subscriber.error(
+          new HttpErrorResponse({
+            status: 400,
+            statusText: 'Bad Request',
+            error: { code: 'BAD_REQUEST', status: 400 },
+          }),
+        ),
+      );
+
+      expect(await messageOf(service.enrollManually('c', { institutionalEmail: 'x@y.com' }))).toBe(
+        'No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.',
+      );
+    });
+
     it('reports the alta even when the backend body is empty', () => {
       http.postResponse = of(undefined);
 
