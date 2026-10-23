@@ -44,8 +44,13 @@ async function navigateAs(
   return router.url;
 }
 
-const AUTH_SCREENS = ['/login', '/verify-code', '/forgot-password', '/resend-activation'];
-const EMAIL_LINKS = ['/activate?token=abc', '/reset?token=abc', '/secondary-email?token=abc'];
+const AUTH_SCREENS = ['/login', '/verify-code', '/resend-activation'];
+const PUBLIC_SCREENS = [
+  '/forgot-password',
+  '/activate?token=abc',
+  '/reset?token=abc',
+  '/secondary-email?token=abc',
+];
 const GATE_SCREENS = ['/account-pending', '/change-password', '/accept-terms'];
 const GITHUB_RETURNS = [
   '/onboarding/github/callback?code=c&state=s',
@@ -62,8 +67,8 @@ describe('app routes', () => {
       });
     }
 
-    for (const url of EMAIL_LINKS) {
-      it(`reaches the email link ${url} with its token intact`, async () => {
+    for (const url of PUBLIC_SCREENS) {
+      it(`reaches the public screen ${url} with its URL intact`, async () => {
         expect(await navigateAs(false, url)).toBe(url);
       });
     }
@@ -98,8 +103,8 @@ describe('app routes', () => {
       });
     }
 
-    for (const url of EMAIL_LINKS) {
-      it(`still reaches the email link ${url} with its token intact`, async () => {
+    for (const url of PUBLIC_SCREENS) {
+      it(`still reaches the public screen ${url} with its URL intact`, async () => {
         expect(await navigateAs(true, url)).toBe(url);
       });
     }

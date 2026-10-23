@@ -211,12 +211,19 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
       (fixture.nativeElement as HTMLElement).querySelector('[aria-live="polite"]'),
     ).toBeTruthy();
 
+    // The live line exists before the notice, so the notice is read when it appears.
+    const live = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      'p.tpi-sr-only[aria-live="polite"]',
+    );
+    expect(live?.textContent?.trim()).toBe('');
+
     fixture.componentRef.setInput('challengePool', {
       PRACTICAL: { status: 'empty', challenges: [] },
       THEORETICAL: { status: 'empty', challenges: [] },
     });
     fixture.detectChanges();
     expect(text(fixture)).toContain('Sin desafíos disponibles');
+    expect(live?.textContent).toContain('Sin desafíos disponibles');
 
     fixture.componentRef.setInput('challengePool', {
       PRACTICAL: { status: 'error', challenges: [] },
@@ -224,6 +231,7 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     });
     fixture.detectChanges();
     expect(text(fixture)).toContain('No se pudieron cargar los desafíos');
+    expect(live?.textContent).toContain('No se pudieron cargar los desafíos');
   });
 
   it('asks to read the challenge pool again from the error message', async () => {

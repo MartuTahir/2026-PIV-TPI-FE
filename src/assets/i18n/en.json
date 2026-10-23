@@ -2895,7 +2895,7 @@
       "accept": "Accept",
       "reject": "I don't accept",
       "errors": {
-        "acceptFailed": "We couldn't record your acceptance. Try again in a few seconds."
+        "acceptFailed": "We couldn't record your acceptance of the terms. Check your connection and try again in a few seconds."
       },
       "rejectConfirm": {
         "title": "Reject the terms?",
@@ -3008,7 +3008,7 @@
       "signIn": "Sign in normally",
       "errors": {
         "title": "We couldn't validate the invitation",
-        "invalid": "The invitation link is invalid or expired.",
+        "invalid": "The invitation link is invalid or has expired. Ask whoever sent it to you for a new invitation.",
         "firstNames": "Enter your first name.",
         "lastNames": "Enter your last name.",
         "password": "Use at least 12 characters with uppercase, lowercase, and a number.",
@@ -3016,7 +3016,9 @@
         "passwordMismatch": "The passwords do not match.",
         "acceptTerms": "You must accept the terms.",
         "termsUnavailable": "We couldn't load the current terms. Reload the page.",
-        "validation": "Check the details you entered."
+        "validation": "Check the details you entered.",
+        "unavailable": "We couldn't complete this step because of a connection or server problem. Try again in a few minutes.",
+        "verificationUncertain": "We couldn't confirm whether verification completed. Try signing in with the invitation email and your password."
       },
       "otp": {
         "title": "Verify your email",
@@ -3044,7 +3046,11 @@
       "sendSecondary": "Send to the backup address",
       "sentTo": "We sent the link to {{ email }}.",
       "noAlternate": "There is no verified backup address. Contact support.",
-      "httpError": "We couldn't send the link",
+      "httpError": "We couldn't send the link to your backup email. Try again in a few minutes.",
+      "errors": {
+        "tooManyAttempts": "You requested the link several times in a row. Wait {{ minutes }} min and try again.",
+        "generic": "Check that the email is spelled correctly and try again in a few minutes."
+      },
       "title": "Reset password",
       "subtitle": "We will send you a link to reset it",
       "emailValid": "Enter a valid email address.",
@@ -3110,9 +3116,10 @@
       "updating": "Updating password…",
       "submit": "Reset password",
       "errorTitle": "We couldn't reset the password",
+      "requestNewLink": "Request a new link",
       "errors": {
-        "invalidToken": "The link does not have a valid token.",
-        "expiredLink": "The link is invalid, was already used, or has expired (it lasts 15 minutes).",
+        "invalidToken": "The recovery link is incomplete. Open the full link from the email or request a new one.",
+        "expiredLink": "The link was already used or has expired (it lasts 15 minutes). Request a new one to reset your password.",
         "policy": "The password does not meet the required policy.",
         "generic": "We couldn't reset the password. Please try again."
       }
@@ -7367,8 +7374,6 @@
         "professorsTab": "Professors",
         "courseFilter": {
           "label": "Course",
-          "placeholder": "Course id (UUID)",
-          "invalid": "Enter a valid course id (UUID).",
           "clear": "Clear course",
           "hint": "Leave it empty to see every course."
         },
@@ -7391,13 +7396,12 @@
           "total": "Total",
           "allocated": "Allocated",
           "available": "Available",
-          "course": "Course {{ id }}",
           "courseColumn": "Course",
           "actions": "Actions",
           "noun": "courses",
           "empty": "There are no course pools to show.",
           "setBudget": "Set total",
-          "setBudgetLabel": "Set the total of course {{ id }}",
+          "setBudgetLabel": "Set the total of course {{ course }}",
           "view": {
             "label": "Show the pools as",
             "cards": "Cards",
@@ -7467,7 +7471,11 @@
           "sending": "Saving…",
           "save": "Save total",
           "invalidAmount": "The amount must be a positive number with up to 4 decimals.",
-          "reasonRequired": "Tell us why you change the total."
+          "reasonRequired": "Tell us why you change the total.",
+          "maximumUsd": "The total cannot exceed {{ maximum }}.",
+          "confirmTitle": "Confirm the new total",
+          "confirmMessage": "You are about to set the total of {{ course }} to {{ total }}. This changes what the course can spend on AI.",
+          "confirm": "Confirm total"
         },
         "setBudgetEmpty": "No course to edit"
       },
@@ -9647,7 +9655,7 @@
       "intro": "You received an invitation to enroll in a cohort. Select the button to view it; viewing it does not use it.",
       "loading": "Checking…",
       "continue": "Continue with my invitation",
-      "invalidLink": "The link does not have a valid invitation token.",
+      "invalidLink": "The invitation link is incomplete. Open the full link from the email or ask whoever sent it to you for a new invitation.",
       "peekFailed": "We couldn't read the invitation. Please try again in a few minutes.",
       "kind": {
         "new": "You don't have an account on the platform yet. Fill in your details and upload a photo to create one and enroll.",
@@ -14929,9 +14937,9 @@
     "courseQuestion": "Which course is this challenge taught in?",
     "courseHint": "Choose the course and, if you already know it, the cohort where it will be solved, so we can prepare the challenge's working template.",
     "course": "Course",
-    "coursePlaceholder": "Course ID",
+    "coursePlaceholder": "Course code",
     "cohortOptional": "Cohort (optional)",
-    "cohortPlaceholder": "Cohort ID",
+    "cohortPlaceholder": "Cohort code",
     "language": "Language",
     "challengeType": "Challenge type",
     "javaOnly": "For now, Java is the only supported language.",
@@ -20488,7 +20496,8 @@
       "noSnapshots": "There are no text snapshots to show.",
       "play": "Play",
       "pause": "Pause",
-      "progress": "Answer playback progress"
+      "progress": "Answer playback progress",
+      "purged": "The text snapshots are no longer kept: they were cleared on {{ date }}, after the attempt's integrity was resolved."
     }
   },
   "npcDialogue": {

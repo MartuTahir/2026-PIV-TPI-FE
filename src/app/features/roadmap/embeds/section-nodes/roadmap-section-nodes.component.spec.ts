@@ -1231,7 +1231,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       fixture.componentInstance.openChallenge.subscribe(node => (clickedNode = node));
 
       const row = rowOf(fixture, challengeNode.name);
-      row.querySelector<HTMLElement>('generic-button.node-title-link')?.click();
+      row.querySelector<HTMLElement>('button.node-title-link')?.click();
 
       expect(clickedNode).toEqual(challengeNode);
     });

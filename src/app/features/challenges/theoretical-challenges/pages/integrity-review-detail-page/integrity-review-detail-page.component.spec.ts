@@ -153,6 +153,23 @@ describe('IntegrityReviewDetailPageComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Alumno no disponible');
   });
 
+  it('says the text snapshots are no longer kept when retention cleared them (HU118)', () => {
+    detail.update(value => value && { ...value, snapshotsPurgedAt: '2026-10-22T12:00:00Z' });
+    fixture.detectChanges();
+    const notices = (fixture.nativeElement as HTMLElement).querySelectorAll('.snapshots-purged');
+    expect(notices.length).toBe(2);
+    expect(notices[0].textContent).toContain('Las fotos del texto ya no se conservan');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Pegó 60 caracteres de afuera',
+    );
+  });
+
+  it('shows no retention notice while the snapshots are kept (HU118)', () => {
+    detail.update(value => value && { ...value, snapshotsPurgedAt: null });
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.snapshots-purged')).toBeNull();
+  });
+
   it('offers the decisions for an OPEN alert and not for a DISMISSED one (HU116)', () => {
     const host = fixture.nativeElement as HTMLElement;
 
