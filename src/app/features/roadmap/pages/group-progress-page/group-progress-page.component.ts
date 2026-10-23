@@ -34,15 +34,11 @@ import {
 } from '../../data-access/group-progress/group-progress-summary';
 import { GroupComparisonTableComponent } from '../../ui/group-comparison-table/group-comparison-table.component';
 
-/** Characters of the student id shown when Courses does not bring the name. */
-const SHORT_ID_LENGTH = 8;
-
 /** One row of the table, ready to render. */
 interface ProgressLine {
   studentId: string;
   /** Name from Courses; null when the roster does not bring this student. */
   name: string | null;
-  shortId: string;
   xp: number;
   completed: number;
   total: number;
@@ -152,9 +148,7 @@ interface ProgressLine {
               >
                 <ng-template genericTableCell="name" let-row>
                   @let line = lineOf(row);
-                  <generic-cell-name
-                    [name]="line.name ?? ('groupProgress.unknownStudent' | t: { id: line.shortId })"
-                  />
+                  <generic-cell-name [name]="line.name ?? ('groupProgress.unknownStudent' | t)" />
                 </ng-template>
                 <ng-template genericTableCell="progress" let-row>
                   @let line = lineOf(row);
@@ -274,7 +268,6 @@ export class GroupProgressPageComponent {
     return students.map(student => ({
       studentId: student.studentId,
       name: names.get(student.studentId) ?? null,
-      shortId: student.studentId.slice(0, SHORT_ID_LENGTH),
       xp: student.xpTotal,
       completed: student.completedNodes,
       total: student.totalNodes,

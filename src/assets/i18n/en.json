@@ -4386,7 +4386,7 @@
       "loadingOffer": "Loading offer...",
       "offerLoadFailedTitle": "We could not load the offer",
       "offerNotFoundTitle": "We could not find the offer",
-      "offerNotFoundDescription": "There is no offer with id {{ id }} in the course catalog.",
+      "offerNotFoundDescription": "The requested offer does not exist or is no longer available in the course catalog.",
       "saveFallback": "We could not save the changes.",
       "saved": "You saved the changes to \"{{ name }}\".",
       "searchLabel": "Search offers"
@@ -4697,7 +4697,7 @@
         "editSubtitle": "Modify the goal for {{ name }}.",
         "editFailedTitle": "Could not save changes",
         "notFoundTitle": "Goal not found",
-        "notFoundDescription": "Goal #{{ id }} does not exist or does not belong to this course.",
+        "notFoundDescription": "The requested goal does not exist, was deleted or does not belong to this course.",
         "benefit": "Benefit",
         "contributorsCount": "{{ count }} contributors",
         "contributorsCountOne": "{{ count }} contributor",
@@ -6482,7 +6482,7 @@
         "filterTo": "To",
         "clear": "Clear filters",
         "system": "System",
-        "draftOf": "Draft {{ id }}",
+        "draftOf": "Draft",
         "about": "about {{ person }}",
         "details": {
           "signUp": "On sign-up",
@@ -9189,7 +9189,7 @@
       "subtitle": "Track roster invitations: who has received one, who has registered, and who has not enrolled yet.",
       "exporting": "Exporting...",
       "export": "Export undelivered",
-      "exportFileName": "undelivered-invitations-{{ cohortId }}.csv",
+      "exportFileName": "undelivered-invitations",
       "sendToNotInvited": "Invite those not yet invited",
       "refresh": "Refresh",
       "summary": {
@@ -9645,6 +9645,7 @@
     "reload": "Search again",
     "currentMissing": "Current challenge (not in the catalog)",
     "currentArchived": "Challenge archived by the Engine",
+    "untitled": "Untitled challenge",
     "required": "The Engine challenge is required.",
     "blocked": "Pick an Engine challenge to continue.",
     "toggle": "Toggle challenges list",
@@ -11465,7 +11466,7 @@
       "loadErrorBody": "Check that the backend is running and try again.",
       "studentNumber": "Student ID {{ value }}",
       "noStudentNumber": "No student ID declared",
-      "requestedAt": "Requested on {{ date }} · Student ID: {{ id }}",
+      "requestedAt": "Requested on {{ date }}",
       "reject": "Reject",
       "approve": "Approve",
       "withdraw": "Withdraw",
@@ -12571,7 +12572,7 @@
       "export": {
         "button": "Export CSV",
         "done": "Downloaded the CSV with {{ count }} students.",
-        "fileName": "grades-course-{{ id }}.csv"
+        "fileName": "grades"
       },
       "csv": {
         "studentNumber": "File number"
@@ -16316,7 +16317,7 @@
     "pageStatus": "Page {{ page }} of {{ pages }}",
     "generate": "Generate with AI",
     "newQuestion": "New question",
-    "createdNumbered": "Question #{{ id }} created",
+    "created": "Question created",
     "close": "Close",
     "searchLabel": "Search by statement",
     "searchPlaceholder": "E.g.: encapsulation",
@@ -16376,11 +16377,11 @@
       "discarding": "Retiring...",
       "notFound": "The question does not exist or is not yours.",
       "loadFailed": "The question could not be loaded",
-      "updated": "Question #{{ id }} saved as v{{ number }}",
+      "updated": "Question saved as v{{ number }}",
       "discardFailed": "The question could not be retired",
       "createAnother": "Create and add another",
       "typeLocked": "The type of a saved question cannot be changed.",
-      "copyOf": "Copy of question #{{ id }}: change what you need before creating it.",
+      "copyOf": "Copy of an existing question: change what you need before creating it.",
       "copyFailed": "We could not load the question to duplicate. You can start from scratch."
     },
     "impact": {
@@ -16442,7 +16443,7 @@
         "confirm": "Delete category"
       },
       "rowAction": "Categories",
-      "assignTitle": "Categories of question #{{ id }}",
+      "assignTitle": "Question categories",
       "assignFailed": "The categories could not be saved",
       "pickerLabel": "Categories of the question",
       "pickerEmpty": "You have no categories yet. Create them from the “Categories” button of the bank.",
@@ -16463,7 +16464,7 @@
     },
     "questionsNoun": "questions",
     "clearSearchLabel": "Clear the search",
-    "discarded": "Question #{{ id }} retired",
+    "discarded": "Question retired",
     "actions": {
       "view": "View",
       "edit": "Edit",
@@ -16471,7 +16472,7 @@
       "discard": "Retire"
     },
     "preview": {
-      "title": "Question #{{ id }}",
+      "title": "Question",
       "studentView": "How the student sees it",
       "loading": "Loading the question...",
       "failed": "We could not load the question"
@@ -17125,7 +17126,7 @@
     "emptyDescription": "When students are assigned to the group, their progress will show up here.",
     "summary": "{{ count }} students in {{ group }}",
     "tableLabel": "Progress of the students of {{ group }}",
-    "unknownStudent": "Student {{ id }}",
+    "unknownStudent": "Unidentified student",
     "nodes": "{{ completed }} of {{ total }} nodes",
     "noNodes": "No nodes available",
     "columns": {

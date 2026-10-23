@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { JsonPipe } from '@angular/common';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
@@ -11,7 +10,6 @@ import { AiTutorService } from '../../data-access/ai-tutor.service';
   selector: 'app-ai-chat-page',
   standalone: true,
   imports: [
-    JsonPipe,
     GenericEmptyState,
     GenericCallout,
     GenericButton,
@@ -52,7 +50,7 @@ import { AiTutorService } from '../../data-access/ai-tutor.service';
         <ul class="items-list">
           @for (item of itemsResource.value() ?? []; track $index) {
             <li>
-              <pre class="item-card">{{ item | json }}</pre>
+              <p class="item-card">{{ label(item) }}</p>
             </li>
           }
         </ul>
@@ -111,6 +109,13 @@ export class AiChatPageComponent {
 
   readonly challengeId = input<string>();
   readonly itemsResource = this.service.items;
+
+  // ponytail: placeholder until the API contract exists; shows only a readable name, never raw ids.
+  label(item: unknown): string {
+    const { title, titulo, name, nombre } = (item ?? {}) as Record<string, unknown>;
+    const text = [title, titulo, name, nombre].find(v => typeof v === 'string' && v.trim());
+    return (text as string | undefined) ?? 'Elemento sin nombre';
+  }
 
   /** Thinks while the tutor loads, is startled when it fails. */
   protected readonly mood = computed<MascotMood>(() => {

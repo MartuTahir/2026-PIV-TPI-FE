@@ -402,6 +402,18 @@ describe('EditGoalPageComponent', () => {
       expect(contextRetries).toBe(1);
     });
 
+    it('says the goal does not exist without printing the id the URL carried', async () => {
+      await renderAs('PROFESSOR');
+      http.expectOne('/api/market/courses/C1/goals/10').flush(null);
+      http.expectOne('/api/market/courses/C1/catalog/manage').flush([]);
+      http.expectOne('/api/market/templates').flush([]);
+      await settle();
+
+      expect(textOf(fixture)).toContain('Meta no encontrada');
+      expect(textOf(fixture)).toContain('La meta solicitada no existe');
+      expect(textOf(fixture)).not.toContain('#10');
+    });
+
     it('shows why the goal failed to load and reloads it', async () => {
       await renderAs('PROFESSOR');
       http
