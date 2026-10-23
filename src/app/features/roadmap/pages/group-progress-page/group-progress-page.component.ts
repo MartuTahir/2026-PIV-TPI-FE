@@ -11,6 +11,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericCellName,
   GenericEmptyState,
@@ -56,6 +57,7 @@ interface ProgressLine {
   selector: 'app-group-progress-page',
   imports: [
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericCellName,
     GenericEmptyState,
