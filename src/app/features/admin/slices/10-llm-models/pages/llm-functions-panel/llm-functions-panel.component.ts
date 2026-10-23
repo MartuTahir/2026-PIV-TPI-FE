@@ -380,7 +380,9 @@ export class LlmFunctionsPanelComponent {
           this.setBusy(fn, false);
           this.toastProblem(
             toProviderProblem(failure),
-            this.isCourse() ? 'admin.llm.functions.toast.courseConfigurationFailed' : undefined,
+            this.isCourse()
+              ? 'admin.llm.functions.toast.courseConfigurationFailed'
+              : 'admin.llm.functions.toast.assignmentFailed',
           );
           this.cards.reload();
         },

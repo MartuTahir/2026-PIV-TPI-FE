@@ -348,6 +348,43 @@ describe('LlmFunctionsPanelComponent', () => {
     );
   });
 
+  it('aGlobalAssignmentFailureUsesOperationSpecificCopyWithoutTheBackendDetail', () => {
+    render();
+    models['saveSingle'].mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 500,
+            error: { detail: 'SQL failure: credentials table password=secret' },
+          }),
+      ),
+    );
+
+    panel.save('GENERATOR', { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] });
+
+    expect(models['saveSingle']).toHaveBeenCalledWith('GENERATOR', 'd2', expect.any(String));
+    expect(toast.error).toHaveBeenCalledWith(
+      'No se pudo completar la operación',
+      'No se pudo actualizar la asignación de modelos para la función seleccionada. Reintentá la operación.',
+    );
+    expect(toast.error.mock.calls[0]?.[1]).not.toContain('password=secret');
+  });
+
+  it('aGlobalAssignmentRateLimitKeepsItsRecognizedGuidance', () => {
+    render();
+    models['saveSingle'].mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 429, error: { detail: 'worker secret' } })),
+    );
+
+    panel.save('GENERATOR', { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] });
+
+    expect(toast.error).toHaveBeenCalledWith(
+      'No se pudo completar la operación',
+      'Hiciste muchas solicitudes seguidas. Esperá un momento y probá de nuevo.',
+    );
+    expect(toast.error.mock.calls[0]?.[1]).not.toContain('worker secret');
+  });
+
   it('theChatModeratorSavesItsClassifiers_registeringTheDiscoveredOneAsModeration', () => {
     render();
     panel.discovered.set({
@@ -465,6 +502,26 @@ describe('LlmFunctionsPanelComponent', () => {
 
     panel.test('p1|llama-3.1-8b-instant');
     expect(panel.tests()['p1|llama-3.1-8b-instant']).toEqual({ status: 'ok', latencyMs: 50 });
+  });
+
+  it('aProviderTestFailureUsesSafeLocalizedCopy', () => {
+    render();
+    providers['testExisting'].mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 500,
+            error: { detail: 'worker failure: credentials=password=secret' },
+          }),
+      ),
+    );
+
+    panel.test('p1|llama-3.1-8b-instant');
+
+    expect(panel.tests()['p1|llama-3.1-8b-instant']).toEqual({
+      status: 'error',
+      message: 'No responde',
+    });
   });
 
   it('dropsTheEvaluatorCandidate', () => {

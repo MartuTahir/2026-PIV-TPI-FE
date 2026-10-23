@@ -7954,7 +7954,8 @@
           "coursePendingBody": "Queda pendiente de la calibración del curso.",
           "candidateDropped": "Candidato descartado",
           "reset": "{{ name }} vuelve a la configuración global",
-          "courseConfigurationFailed": "No pudimos configurar el modelo en este curso. Comprobá que las credenciales sigan vigentes."
+          "courseConfigurationFailed": "No pudimos configurar el modelo en este curso. Comprobá que las credenciales sigan vigentes.",
+          "assignmentFailed": "No se pudo actualizar la asignación de modelos para la función seleccionada. Reintentá la operación."
         },
         "assignedByMe": "Asignado por vos el {{ date }}",
         "assignedByOther": "Asignado por otro docente el {{ date }}"

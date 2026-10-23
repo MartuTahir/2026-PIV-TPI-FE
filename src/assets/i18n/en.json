@@ -7954,7 +7954,8 @@
           "coursePendingBody": "It is pending the course calibration.",
           "candidateDropped": "Candidate dropped",
           "reset": "{{ name }} is back to the platform settings",
-          "courseConfigurationFailed": "We couldn't configure the model for this course. Check that the credentials are still valid."
+          "courseConfigurationFailed": "We couldn't configure the model for this course. Check that the credentials are still valid.",
+          "assignmentFailed": "The model assignment for the selected function could not be updated. Try the operation again."
         },
         "assignedByMe": "Assigned by you on {{ date }}",
         "assignedByOther": "Assigned by another teacher on {{ date }}"
