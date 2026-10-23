@@ -19,8 +19,16 @@ import {
   CourseAttempt,
   StudentInfo,
 } from '../../data-access/student-attempts.models';
-import { StudentAttemptsService } from '../../data-access/student-attempts.service';
+import {
+  CourseStudentsResult,
+  StudentAttemptsService,
+} from '../../data-access/student-attempts.service';
 import { ChallengeStudentAttemptsPageComponent } from './challenge-student-attempts-page.component';
+
+/** Directory result of a fully successful load. */
+function loaded(directory: Map<string, StudentInfo>): CourseStudentsResult {
+  return { directory, enrollmentsFailed: false, rosterFailed: false };
+}
 
 describe('ChallengeStudentAttemptsPageComponent', () => {
   let fixture: ComponentFixture<ChallengeStudentAttemptsPageComponent>;
@@ -46,7 +54,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
   ]);
 
   let assignedCourses$: Observable<ChallengeCourseAssignment[]>;
-  let studentsDirectory$: Observable<Map<string, StudentInfo>>;
+  let studentsDirectory$: Observable<CourseStudentsResult>;
   let cohortResponse$: Observable<{
     id: string;
     courseBaseName: string;
@@ -67,7 +75,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
         void 0;
       },
     }),
-    getCourseStudents: (): Observable<Map<string, StudentInfo>> => studentsDirectory$,
+    getCourseStudents: (): Observable<CourseStudentsResult> => studentsDirectory$,
     getChallengeAssignedCourses: (): Observable<ChallengeCourseAssignment[]> => assignedCourses$,
   };
 
@@ -115,7 +123,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
       }),
     );
     queryParamMap$ = new BehaviorSubject<ParamMap>(convertToParamMap({}));
-    studentsDirectory$ = of(mockStudentsMap);
+    studentsDirectory$ = of(loaded(mockStudentsMap));
     cohortResponse$ = of({
       id: 'course-1',
       courseBaseName: 'Algoritmos y Estructuras de Datos',
@@ -240,7 +248,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
   });
 
   it('shows an informational callout without hiding attempts when names are unavailable', () => {
-    studentsDirectory$ = of(new Map<string, StudentInfo>());
+    studentsDirectory$ = of(loaded(new Map<string, StudentInfo>()));
     mockAttempts.set([
       {
         attemptId: 'att-3',
@@ -280,8 +288,38 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     const failureFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
     failureFixture.detectChanges();
 
-    expect(failureFixture.componentInstance.namesUnavailable()).toBe(true);
+    expect(failureFixture.componentInstance.enrollmentsFailed()).toBe(true);
+    expect(failureFixture.componentInstance.rosterFailed()).toBe(true);
     expect(failureFixture.componentInstance.studentsMap().size).toBe(0);
+  });
+
+  it('warns about a failed enrollments query instead of showing an empty list silently', () => {
+    studentsDirectory$ = of({
+      directory: new Map<string, StudentInfo>(),
+      enrollmentsFailed: true,
+      rosterFailed: false,
+    });
+    const failureFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
+    failureFixture.detectChanges();
+
+    expect(failureFixture.componentInstance.enrollmentsFailed()).toBe(true);
+    expect(failureFixture.componentInstance.namesUnavailable()).toBe(false);
+    const text = (failureFixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('No pudimos consultar los alumnos inscriptos');
+  });
+
+  it('warns about a failed roster query instead of swallowing it', () => {
+    studentsDirectory$ = of({
+      directory: new Map<string, StudentInfo>(),
+      enrollmentsFailed: false,
+      rosterFailed: true,
+    });
+    const failureFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
+    failureFixture.detectChanges();
+
+    expect(failureFixture.componentInstance.rosterFailed()).toBe(true);
+    const text = (failureFixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('No pudimos obtener el padrón de alumnos');
   });
 
   it('falls back to unnamed course when the cohort lookup fails and no assigned name exists', () => {
@@ -786,7 +824,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
   });
 
   it('ignores the previous student directory after switching courses', () => {
-    const oldDirectory = new Subject<Map<string, StudentInfo>>();
+    const oldDirectory = new Subject<CourseStudentsResult>();
     studentsDirectory$ = oldDirectory;
     const switchingFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
     switchingFixture.detectChanges();
@@ -794,11 +832,11 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     const currentDirectory = new Map<string, StudentInfo>([
       ['student-2', { studentId: 'student-2', fullName: 'Ana', studentNumber: null, email: null }],
     ]);
-    studentsDirectory$ = of(currentDirectory);
+    studentsDirectory$ = of(loaded(currentDirectory));
     switchingFixture.componentInstance.onCourseChange('course-2');
     switchingFixture.detectChanges();
 
-    oldDirectory.next(mockStudentsMap);
+    oldDirectory.next(loaded(mockStudentsMap));
     expect(switchingFixture.componentInstance.studentsMap()).toBe(currentDirectory);
   });
 

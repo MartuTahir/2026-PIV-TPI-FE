@@ -380,7 +380,7 @@ describe('StudentAttemptsService', () => {
 
   it('resolves the directory from the enrollments and roster endpoints', () => {
     let result: Map<string, StudentInfo> | undefined;
-    service.getCourseStudents('course-1').subscribe(directory => (result = directory));
+    service.getCourseStudents('course-1').subscribe(res => (result = res.directory));
 
     http.expectOne('/api/course/course-cohorts/course-1/enrollments?page=0&size=100').flush({
       content: [
@@ -433,7 +433,7 @@ describe('StudentAttemptsService', () => {
     let result: Map<string, StudentInfo> | undefined;
     let failed = false;
     service.getCourseStudents('course-1').subscribe({
-      next: directory => (result = directory),
+      next: res => (result = res.directory),
       error: () => (failed = true),
     });
 
@@ -470,11 +470,15 @@ describe('StudentAttemptsService', () => {
     });
   });
 
-  it('falls back to the demo directory when both sources fail, without throwing', () => {
+  it('reports both sources as failed without throwing when both fail', () => {
     let result: Map<string, StudentInfo> | undefined;
     let failed = false;
+    let flags: { enrollmentsFailed: boolean; rosterFailed: boolean } | undefined;
     service.getCourseStudents('course-1').subscribe({
-      next: directory => (result = directory),
+      next: res => {
+        result = res.directory;
+        flags = { enrollmentsFailed: res.enrollmentsFailed, rosterFailed: res.rosterFailed };
+      },
       error: () => (failed = true),
     });
 
@@ -487,6 +491,7 @@ describe('StudentAttemptsService', () => {
 
     expect(failed).toBe(false);
     expect(result?.size).toBe(0);
+    expect(flags).toEqual({ enrollmentsFailed: true, rosterFailed: true });
   });
 
   function cohortPage(cohorts: { id: string; courseBaseName?: string }[]): Record<string, unknown> {

@@ -101,6 +101,8 @@ export class ChallengeStudentAttemptsPageComponent {
   readonly isLoadingStudents = signal(true);
   readonly isLoadingCourse = signal(true);
   readonly namesUnavailable = signal(false);
+  readonly enrollmentsFailed = signal(false);
+  readonly rosterFailed = signal(false);
   readonly courseName = signal<string>('');
 
   readonly courseError = signal<unknown>(null);
@@ -424,24 +426,32 @@ export class ChallengeStudentAttemptsPageComponent {
       if (!cId) {
         this.studentsMap.set(new Map());
         this.namesUnavailable.set(false);
+        this.enrollmentsFailed.set(false);
+        this.rosterFailed.set(false);
         this.isLoadingStudents.set(false);
         return;
       }
 
       this.isLoadingStudents.set(true);
       this.namesUnavailable.set(false);
+      this.enrollmentsFailed.set(false);
+      this.rosterFailed.set(false);
       const subscription = this.attemptsService.getCourseStudents(cId).subscribe({
-        next: directory => {
+        next: ({ directory, enrollmentsFailed, rosterFailed }) => {
           this.studentsMap.set(directory);
-          // An empty directory means the roster added no names: either both
-          // sources failed or the course has no students yet. Either way the
+          this.enrollmentsFailed.set(enrollmentsFailed);
+          this.rosterFailed.set(rosterFailed);
+          // A failed source gets its own warning; an empty directory without a
+          // failure means the course has no students yet. Either way the
           // attempts stay visible and the fallback identifiers apply.
-          this.namesUnavailable.set(directory.size === 0);
+          this.namesUnavailable.set(directory.size === 0 && !enrollmentsFailed && !rosterFailed);
           this.isLoadingStudents.set(false);
         },
         error: () => {
           this.studentsMap.set(new Map());
-          this.namesUnavailable.set(true);
+          this.namesUnavailable.set(false);
+          this.enrollmentsFailed.set(true);
+          this.rosterFailed.set(true);
           this.isLoadingStudents.set(false);
         },
       });
