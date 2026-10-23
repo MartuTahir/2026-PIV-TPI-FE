@@ -37,41 +37,78 @@
 }
 
 .challenge-header {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  column-gap: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
 }
 
 .challenge-heading {
-  display: contents;
-}
-
-.challenge-heading a {
-  grid-column: 1;
-  justify-self: start;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
 }
 
 .challenge-heading generic-title {
   display: block;
-  grid-column: 1;
-  grid-row: 2;
-  margin: var(--space-3) 0 var(--space-2);
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .challenge-actions {
   display: flex;
-  grid-column: 2;
-  grid-row: 2;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-3) var(--space-4);
+  min-width: 0;
+}
+
+.action-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.action-group-tests {
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.bug-fix-tests {
+  display: block;
+  flex: none;
+}
+
+.bug-fix-tests h3 {
+  margin: var(--space-2) 0 var(--space-1);
+  font-size: var(--fs-small);
+}
+
+.bug-fix-tests ul {
+  margin: 0;
+  padding-inline-start: var(--space-4);
+}
+
+.bug-fix-tests code {
+  overflow-wrap: anywhere;
+}
+
+.action-group-save {
+  flex-wrap: wrap;
+  flex-shrink: 1;
+  min-width: 0;
+  margin-inline-start: auto;
 }
 
 .status {
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  margin-right: 0.5rem;
+  white-space: nowrap;
   color: var(--tpi-text-secondary);
   font-size: var(--fs-micro);
 }
@@ -185,7 +222,8 @@
   line-height: 1.5;
 }
 
-.sr-status {
+.sr-status,
+.preview-hint {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -205,19 +243,25 @@
   min-height: 0;
 }
 
-@media (width <= 52rem) {
+@media (width <= 64rem) {
   .ide-shell {
     height: auto;
     min-height: 0;
   }
 
-  .challenge-header {
-    align-items: flex-start;
-    flex-direction: column;
+  .workspace {
+    height: auto;
   }
 
-  .challenge-actions {
-    flex-wrap: wrap;
+  .editor-layout {
+    flex: none;
+    min-height: 36rem;
+  }
+}
+
+@media (width <= 52rem) {
+  .action-group-save {
+    margin-inline-start: 0;
   }
 
   .editor-layout {
@@ -248,8 +292,8 @@
     gap: 0.25rem;
   }
 
-  .status {
-    flex-basis: 100%;
+  .action-group {
+    flex-wrap: wrap;
   }
 }
 
@@ -298,7 +342,8 @@ app-authoring-worktree {
   color: var(--tpi-text-secondary);
 }
 
-.save-disabled-reason {
-  color: var(--tpi-danger);
-  max-width: 20rem;
+.save-hint {
+  color: var(--tpi-warning);
+  font-size: var(--fs-small);
+  max-width: 30rem;
 }

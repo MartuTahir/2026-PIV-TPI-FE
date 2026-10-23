@@ -14,6 +14,7 @@ import {
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { PasswordStrength } from '../../ui/password-strength/password-strength';
 
@@ -38,6 +39,7 @@ function passwordsMatch(group: {
     GenericProgress,
     GenericText,
     GenericTitle,
+    TPipe,
   ],
   templateUrl: './reset-password-page.component.html',
   styleUrl: './reset-password-page.component.css',
@@ -49,6 +51,7 @@ export class ResetPasswordPageComponent {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   protected readonly loginUrl = authScopedPath(this.router, 'login');
+  private readonly i18n = inject(I18nPort);
 
   protected readonly token = this.route.snapshot.queryParamMap.get('token') ?? '';
   protected readonly newPassword = signal('');
@@ -72,7 +75,7 @@ export class ResetPasswordPageComponent {
   protected readonly loading = signal(false);
   protected readonly success = signal(false);
   protected readonly errorMessage = signal<string | null>(
-    this.token ? null : 'El enlace no tiene un token válido.',
+    this.token ? null : this.i18n.t('auth.resetPassword.errors.invalidToken'),
   );
 
   protected updateNewPassword(value: string): void {
@@ -104,13 +107,11 @@ export class ResetPasswordPageComponent {
         error: (error: unknown) => {
           this.loading.set(false);
           if (error instanceof ApiError && error.slug === 'invalid-code') {
-            this.errorMessage.set(
-              'El enlace es inválido, ya fue usado, o venció (dura 15 minutos).',
-            );
+            this.errorMessage.set(this.i18n.t('auth.resetPassword.errors.expiredLink'));
           } else if (error instanceof ApiError && error.slug === 'validation') {
-            this.errorMessage.set('La contraseña no cumple la política requerida.');
+            this.errorMessage.set(this.i18n.t('auth.resetPassword.errors.policy'));
           } else {
-            this.errorMessage.set('No pudimos restablecer la contraseña. Probá de nuevo.');
+            this.errorMessage.set(this.i18n.t('auth.resetPassword.errors.generic'));
           }
         },
       });

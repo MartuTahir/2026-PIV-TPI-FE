@@ -4,7 +4,20 @@ import { ApiError } from '../../../../../core/models/problem-details.model';
 import { ModelKind, ProviderCard } from '../../09-llm-providers/data-access/llm-provider.models';
 
 /** The AI functions an admin or a teacher assigns a model to (llm-service `ModelFunction`). */
-export type LlmFunction = 'TUTOR' | 'MODERATOR' | 'EVALUATOR' | 'GENERATOR' | 'EMBEDDING';
+export type LlmFunction =
+  | 'TUTOR'
+  | 'MODERATOR'
+  | 'EVALUATOR'
+  | 'PRACTICAL_GRADER'
+  | 'GENERATOR'
+  | 'AUTHORING'
+  | 'EMBEDDING';
+
+/**
+ * What llm-service can recommend a model for: the card functions and the chat moderation, which is
+ * assigned from its own card (`social_moderation`).
+ */
+export type RecommendedFor = LlmFunction | 'SOCIAL_MODERATION';
 
 /** A function card: its key and which model kind it accepts. Names and texts come from i18n. */
 export interface FunctionSpec {
@@ -20,6 +33,8 @@ export const FUNCTIONS: readonly FunctionSpec[] = [
   { key: 'MODERATOR', kind: 'chat' },
   { key: 'EVALUATOR', kind: 'chat' },
   { key: 'GENERATOR', kind: 'chat', platformOnly: true },
+  { key: 'AUTHORING', kind: 'chat' },
+  { key: 'PRACTICAL_GRADER', kind: 'chat' },
   { key: 'EMBEDDING', kind: 'embedding' },
 ];
 
@@ -34,10 +49,39 @@ export const COURSE_FUNCTIONS: readonly FunctionSpec[] = FUNCTIONS.filter(fn => 
  * @returns whether the function simply has no model assigned
  */
 export function isUnassigned(error: unknown): boolean {
+  return statusOf(error) === 409;
+}
+
+/**
+ * The practical grader without a model answers 503 instead of 409: llm-service turns its "no model"
+ * into a storage failure, and the Gateway retries it and answers its own 503. Until that is fixed,
+ * a 503 on that read means "no model": saving a model takes another path and ends it.
+ *
+ * @param error what the practical grader read failed with
+ * @returns whether to show its card empty
+ */
+export function isGraderUnassigned(error: unknown): boolean {
+  const status = statusOf(error);
+  return status === 409 || status === 503;
+}
+
+/**
+ * The chat moderation without an assignment answers 404 on its candidates read (409, like the other
+ * functions, is taken the same way): its card shows it empty. Any other failure is a load error.
+ *
+ * @param error what the chat moderation read failed with
+ * @returns whether the chat moderation simply has no assignment
+ */
+export function isModerationUnassigned(error: unknown): boolean {
+  const status = statusOf(error);
+  return status === 404 || status === 409;
+}
+
+function statusOf(error: unknown): number | null {
   if (error instanceof ApiError) {
-    return error.problem.status === 409;
+    return error.problem.status;
   }
-  return error instanceof HttpErrorResponse && error.status === 409;
+  return error instanceof HttpErrorResponse ? error.status : null;
 }
 
 /** The Tutor takes a principal and up to this many backups. */
@@ -60,6 +104,8 @@ export interface ModelChoice {
   /** Null while the model is only discovered; registering it happens on save. */
   readonly deploymentId: string | null;
   readonly origin: 'platform' | 'course';
+  /** Functions llm-service suggests this model for; only a visual hint. */
+  readonly recommendedFor: readonly RecommendedFor[];
 }
 
 /** What a function card is editing: the principal and, for the Tutor, its backups. */
@@ -79,6 +125,52 @@ export function choiceRef(credentialId: string, modelId: string): string {
   return `${credentialId}|${modelId}`;
 }
 
+/** A model a connection test found, as the selectors need it. */
+interface Discovered {
+  readonly modelId: string;
+  readonly kind: ModelKind;
+  readonly recommendedFor?: readonly string[];
+}
+
+const FUNCTION_CODES: Readonly<Record<string, RecommendedFor>> = {
+  tutor: 'TUTOR',
+  evaluator: 'EVALUATOR',
+  generator: 'GENERATOR',
+  authoring: 'AUTHORING',
+  moderator: 'MODERATOR',
+  social_moderation: 'SOCIAL_MODERATION',
+};
+
+/**
+ * @param values `recommended_for` as llm-service sends it (`tutor`, `evaluator`...)
+ * @returns the functions it names; unknown values are ignored, a missing field gives none
+ */
+export function recommendedFunctions(values?: readonly string[]): RecommendedFor[] {
+  return (values ?? []).flatMap(value => (FUNCTION_CODES[value] ? [FUNCTION_CODES[value]] : []));
+}
+
+/**
+ * The recommendation is per model id: the same model is recommended in every provider that offers
+ * it, registered or only discovered.
+ *
+ * @param discovered models each provider offers, by provider id
+ * @returns the recommended functions of each model id
+ */
+function recommendationsOf(
+  discovered: Readonly<Record<string, readonly Discovered[]>>,
+): Map<string, RecommendedFor[]> {
+  const byModel = new Map<string, RecommendedFor[]>();
+  for (const model of Object.values(discovered).flat()) {
+    const functions = recommendedFunctions(model.recommendedFor);
+    if (functions.length) {
+      byModel.set(model.modelId, [
+        ...new Set([...(byModel.get(model.modelId) ?? []), ...functions]),
+      ]);
+    }
+  }
+  return byModel;
+}
+
 /**
  * Registered and discovered models of every provider, without repeats.
  *
@@ -89,11 +181,10 @@ export function choiceRef(credentialId: string, modelId: string): string {
  */
 export function choicesOf(
   cards: readonly ProviderCard[],
-  discovered: Readonly<
-    Record<string, readonly { readonly modelId: string; readonly kind: ModelKind }[]>
-  >,
+  discovered: Readonly<Record<string, readonly Discovered[]>>,
   origin: ModelChoice['origin'],
 ): ModelChoice[] {
+  const recommended = recommendationsOf(discovered);
   return cards.flatMap(card => {
     const registered = card.models.map(model => ({
       ref: choiceRef(card.id, model.modelId),
@@ -103,6 +194,7 @@ export function choicesOf(
       kind: model.kind,
       deploymentId: model.id,
       origin,
+      recommendedFor: recommended.get(model.modelId) ?? [],
     }));
     const known = new Set(card.models.map(model => model.modelId));
     const extra = (discovered[card.id] ?? [])
@@ -115,6 +207,7 @@ export function choicesOf(
         kind: model.kind,
         deploymentId: null,
         origin,
+        recommendedFor: recommended.get(model.modelId) ?? [],
       }));
     return [...registered, ...extra];
   });
@@ -178,6 +271,12 @@ export interface TutorChain {
   readonly backups: readonly BackupEntry[];
 }
 
+/** `GET /llm/model-assignments/social_moderation/candidates`: the same chain as the Tutor's. */
+export type ChatModerationChain = TutorChain;
+
+/** The chat moderation takes a principal that decides and at most one backup (OpenAPI 4.6.0). */
+export const MAX_CHAT_MODERATION_BACKUPS = 1;
+
 /** `GET /llm/model-assignments/{function}`. */
 export interface SingleAssignment {
   readonly modelDeploymentId: string;
@@ -232,27 +331,6 @@ export interface PersonalKeyActivation {
   readonly updatedAt: string;
 }
 
-/** A chat moderation provider (`GET /llm/admin/moderation/providers`). */
-export interface ChatModerationProvider {
-  readonly provider: string;
-  /** Null when it is not registered (no key). */
-  readonly model: string | null;
-  /** Place in the routing order (1 is the first); null when it is not in the order. */
-  readonly position: number | null;
-  /** Answers in normal operation: the first one with PRIORITY, every one with ROUND_ROBIN. */
-  readonly deciding: boolean;
-  readonly registered: boolean;
-  readonly breaker: 'CLOSED' | 'HALF_OPEN' | 'OPEN';
-  /** Null when it uses the general timeout. */
-  readonly timeoutMs: number | null;
-}
-
-/** How the chat moderation picks a provider; its models are not assigned from the UI. */
-export interface ChatModerationStatus {
-  readonly routingMode: 'PRIORITY' | 'ROUND_ROBIN';
-  readonly providers: readonly ChatModerationProvider[];
-}
-
 /** A course that overrides a function (`GET /llm/admin/course-model-overrides`). */
 export interface CourseOverride {
   readonly function: LlmFunction;
@@ -293,12 +371,11 @@ export interface CourseDeployment {
  */
 export function courseChoicesOf(
   courseCards: readonly ProviderCard[],
-  discovered: Readonly<
-    Record<string, readonly { readonly modelId: string; readonly kind: ModelKind }[]>
-  >,
+  discovered: Readonly<Record<string, readonly Discovered[]>>,
   deployments: readonly CourseDeployment[],
 ): ModelChoice[] {
   const own = choicesOf(courseCards, discovered, 'course');
+  const recommended = recommendationsOf(discovered);
   const ownIds = new Set(own.map(choice => choice.deploymentId).filter(Boolean));
   // The course functions never use a personal key (decision of 2026-10-21).
   const platform = deployments
@@ -312,6 +389,7 @@ export function courseChoicesOf(
       kind: deployment.kind ?? null,
       deploymentId: deployment.id,
       origin: 'platform' as const,
+      recommendedFor: recommended.get(deployment.modelId) ?? [],
     }));
   return [...own, ...platform];
 }

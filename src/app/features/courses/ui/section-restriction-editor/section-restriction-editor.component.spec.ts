@@ -102,7 +102,7 @@ describe('SectionRestrictionEditorComponent', () => {
     component.updateGroup(component.conditions()[0].clientId, 'not-a-uuid');
     component.submit();
 
-    expect(component.validationError()).toContain('UUID válido');
+    expect(component.validationError()).toContain('Elegí un grupo');
   });
 
   it('emits a group restriction selected from the current cohort groups', () => {

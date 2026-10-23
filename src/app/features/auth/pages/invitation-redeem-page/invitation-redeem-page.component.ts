@@ -11,7 +11,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { interval, Subscription, timer } from 'rxjs';
 
-import { GenericButton, GenericInput } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericInput } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import {
@@ -43,7 +43,14 @@ import { InvitationEnrollmentStatusComponent } from '../../ui/invitation-enrollm
 @Component({
   selector: 'app-invitation-redeem-page',
   standalone: true,
-  imports: [AuthShell, GenericButton, GenericInput, InvitationEnrollmentStatusComponent, TPipe],
+  imports: [
+    AuthShell,
+    GenericButton,
+    GenericCallout,
+    GenericInput,
+    InvitationEnrollmentStatusComponent,
+    TPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-auth-shell [title]="'invitation.redeem.title' | t" [subtitle]="subtitle()">
@@ -60,7 +67,7 @@ import { InvitationEnrollmentStatusComponent } from '../../ui/invitation-enrollm
         </div>
 
         @if (errorMessage()) {
-          <div class="alert" role="alert">{{ errorMessage() }}</div>
+          <generic-callout tone="danger">{{ errorMessage() }}</generic-callout>
         }
 
         @if (sessionFailed()) {

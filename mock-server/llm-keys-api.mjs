@@ -52,33 +52,34 @@ const PROTOCOLS = [
   { key: 'onnx-local', display_name: 'Local ONNX', credential_fields: [] },
 ];
 
-/** What each destination "offers" on a connection test. */
+/**
+ * What each destination "offers" on a connection test. Groq, OpenRouter and Gemini follow the fixed
+ * lists of llm-service (OpenAPI 4.4.0); the third item is `recommended_for`.
+ */
+const GPT_OSS = [
+  ['openai/gpt-oss-120b', 'chat', ['tutor', 'generator']],
+  ['openai/gpt-oss-20b', 'chat', ['moderator']],
+  ['qwen/qwen3.8-27b', 'chat', ['evaluator']],
+];
+// The chat moderation classifiers (OpenAPI 4.6.0): the safeguard of Groq is the recommended
+// principal and omni-moderation of OpenAI the recommended backup.
+const SAFEGUARD = ['openai/gpt-oss-safeguard-20b', 'moderation', ['social_moderation']];
+const OMNI = ['omni-moderation-latest', 'moderation', ['social_moderation']];
 const CATALOG = {
-  'api.groq.com': [
-    ['llama-3.3-70b-versatile', 'chat'],
-    ['llama-3.1-8b-instant', 'chat'],
-    ['openai/gpt-oss-120b', 'chat'],
-    ['meta-llama/llama-guard-4-12b', 'chat'],
-  ],
+  'api.groq.com': [...GPT_OSS, SAFEGUARD],
   'api.openai.com': [
     ['gpt-4.1', 'chat'],
     ['gpt-4.1-mini', 'chat'],
     ['text-embedding-3-small', 'embedding'],
+    OMNI,
   ],
-  'openrouter.ai': [
-    ['deepseek/deepseek-chat', 'chat'],
-    ['qwen/qwen-2.5-72b-instruct', 'chat'],
-  ],
+  'openrouter.ai': GPT_OSS,
   anthropic: [
     ['claude-opus-5-5', 'chat'],
     ['claude-sonnet-5-5', 'chat'],
     ['claude-haiku-5-5', 'chat'],
   ],
-  gemini: [
-    ['gemini-2.5-pro', 'chat'],
-    ['gemini-2.5-flash', 'chat'],
-    ['text-embedding-004', 'embedding'],
-  ],
+  gemini: [['gemini-3.5-flash-lite', 'chat']],
   'onnx-local': [['all-MiniLM-L6-v2', 'embedding']],
 };
 
@@ -103,14 +104,20 @@ const hostOf = url => {
     return url;
   }
 };
+const destinationOf = credential =>
+  credential.configuration.baseUrl
+    ? hostOf(credential.configuration.baseUrl)
+    : credential.provider_key;
 const catalogOf = credential =>
-  (
-    CATALOG[
-      credential.configuration.baseUrl
-        ? hostOf(credential.configuration.baseUrl)
-        : credential.provider_key
-    ] ?? [['modelo-propio', 'chat']]
-  ).map(([model_id, kind]) => ({ model_id, display_name: model_id, kind }));
+  (CATALOG[destinationOf(credential)] ?? [['modelo-propio', 'chat']]).map(
+    ([model_id, kind, recommended_for]) => ({
+      model_id,
+      display_name: model_id,
+      kind,
+      // Like llm-service 4.4.0: only present when the model is recommended for some function.
+      ...(recommended_for ? { recommended_for } : {}),
+    }),
+  );
 
 function seed() {
   const credential = (
@@ -460,10 +467,23 @@ export function registerLlmKeysMock(app, { requireSession }) {
           return problem(res, 409, 'model_limit', 'El proveedor ya tiene 3 modelos.');
         }
         const offered = catalogOf(credential).find(m => m.model_id === req.body.model_id);
+        // Like llm-service: a chat model outside a fixed list is not registered.
+        const fixedList = ['api.groq.com', 'openrouter.ai', 'gemini'].includes(
+          destinationOf(credential),
+        );
+        const kind = req.body.kind ?? offered?.kind ?? 'chat';
+        if (fixedList && kind === 'chat' && !offered) {
+          return problem(
+            res,
+            400,
+            'validation_error',
+            `El modelo ${req.body.model_id} no está disponible en «${credential.display_name}».`,
+          );
+        }
         const model = {
           id: randomUUID(),
           model_id: req.body.model_id,
-          kind: req.body.kind ?? offered?.kind ?? 'chat',
+          kind,
         };
         credential.models.push(model);
         return send(res, 201, model);
@@ -532,7 +552,60 @@ export function registerLlmKeysMock(app, { requireSession }) {
       return send(res, 200, { function: 'TUTOR', enabled: true, ...req.body });
     }),
   );
-  for (const fn of ['MODERATOR', 'EMBEDDING']) {
+  // Chat moderation (OpenAPI 4.6.0): a principal that decides and at most one backup, both
+  // moderation classifiers of different kinds. Without an assignment the server configuration rules.
+  // Safeguard (Groq) and omni-moderation (OpenAI) are the two kinds of classifier.
+  const classifierOf = modelId => (modelId.includes('omni') ? 'omni' : 'safeguard');
+  const moderationChain = () => {
+    const a = state.global.SOCIAL_MODERATION;
+    return (
+      a && {
+        function: 'SOCIAL_MODERATION',
+        enabled: true,
+        principal_model_deployment_id: a.principal,
+        backups: a.backups.map((id, i) => ({ model_deployment_id: id, priority: i + 1 })),
+      }
+    );
+  };
+  app.get(
+    '/api/llm/model-assignments/social_moderation/candidates',
+    route((req, res) => {
+      const chain = moderationChain();
+      return chain
+        ? send(res, 200, chain)
+        : problem(res, 404, 'not_assigned', 'La moderación del chat no tiene asignación.');
+    }),
+  );
+  app.put(
+    '/api/llm/model-assignments/social_moderation/candidates',
+    route((req, res) => {
+      const ids = [
+        req.body.principal_model_deployment_id,
+        ...(req.body.backups ?? []).map(b => b.model_deployment_id),
+      ];
+      const found = ids.map(id => deployment(id));
+      if (found.some(d => !d)) return problem(res, 400, 'validation_error', 'Modelo desconocido.');
+      if (ids.length > 2 || found.some(d => d.kind !== 'moderation')) {
+        return problem(
+          res,
+          422,
+          'validation_error',
+          'Solo se admiten clasificadores de moderación: un principal y, como mucho, un respaldo.',
+        );
+      }
+      if (new Set(found.map(d => classifierOf(d.model_id))).size !== found.length) {
+        return problem(
+          res,
+          422,
+          'validation_error',
+          'El principal y el respaldo tienen que ser de tipos distintos.',
+        );
+      }
+      state.global.SOCIAL_MODERATION = { principal: ids[0], backups: ids.slice(1) };
+      return send(res, 200, moderationChain());
+    }),
+  );
+  for (const fn of ['MODERATOR', 'PRACTICAL_GRADER', 'GENERATOR', 'AUTHORING', 'EMBEDDING']) {
     app.get(`/api/llm/model-assignments/${fn.toLowerCase()}`, route(single(fn)));
     app.put(`/api/llm/model-assignments/${fn.toLowerCase()}`, route(putSingle(fn)));
   }
@@ -591,7 +664,14 @@ export function registerLlmKeysMock(app, { requireSession }) {
   );
 
   // Course assignments.
-  const FUNCTIONS = ['TUTOR', 'MODERATOR', 'EVALUATOR', 'EMBEDDING'];
+  const FUNCTIONS = [
+    'TUTOR',
+    'MODERATOR',
+    'EVALUATOR',
+    'PRACTICAL_GRADER',
+    'AUTHORING',
+    'EMBEDDING',
+  ];
   const courseView = (courseId, fn) => {
     const own = courseState(courseId)[fn];
     const inherited =

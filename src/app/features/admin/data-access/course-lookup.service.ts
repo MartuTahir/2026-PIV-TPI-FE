@@ -13,9 +13,6 @@ import { AdminCourseCatalogService } from './admin-course-catalog.service';
 /** Lookups in flight at once: a screen with a dozen courses never sends a burst. */
 export const COURSE_LOOKUP_CONCURRENCY = 4;
 
-/** Characters of the id shown when a course has no readable name. */
-export const COURSE_ID_VISIBLE = 8;
-
 /** The part of a T02 cohort the screens read to name a course. */
 interface CohortNameResponse {
   courseBaseName?: string | null;
@@ -60,15 +57,6 @@ function isFinalAnswer(error: unknown): boolean {
         ? error.status
         : undefined;
   return status === 400 || status === 403 || status === 404;
-}
-
-/**
- * Short form of a course id. A screen never shows it as the name of a course: it is a piece of an
- * identifier, so it tells a person nothing. It is only kept for a tooltip, or to tell two courses
- * apart that have no name.
- */
-export function shortCourseId(id: string): string {
-  return id.length > COURSE_ID_VISIBLE ? `${id.slice(0, COURSE_ID_VISIBLE)}…` : id;
 }
 
 /**

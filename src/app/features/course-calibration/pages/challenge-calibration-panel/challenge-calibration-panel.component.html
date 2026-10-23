@@ -72,7 +72,12 @@
             [disabled]="busy() || (!rebaseReady() && !draft.error())"
             (click)="rebase()"
           >
-            {{ 'courses.calibration.challenge.rebase' | t }}
+            {{
+              (running('rebase')
+                ? 'courses.calibration.challenge.rebasing'
+                : 'courses.calibration.challenge.rebase'
+              ) | t
+            }}
           </generic-button>
         }
       </generic-callout>
@@ -96,7 +101,12 @@
                 {{ 'courses.calibration.challenge.inheritConfirm.cancel' | t }}
               </generic-button>
               <generic-button variant="secondary" size="sm" [disabled]="busy()" (click)="inherit()">
-                {{ 'courses.calibration.challenge.inheritConfirm.confirm' | t }}
+                {{
+                  (running('inherit')
+                    ? 'courses.calibration.challenge.inheritConfirm.inheriting'
+                    : 'courses.calibration.challenge.inheritConfirm.confirm'
+                  ) | t
+                }}
               </generic-button>
             </div>
           </generic-callout>
@@ -175,7 +185,12 @@
                 [disabled]="busy() || !selectedGoldenSet()"
                 (click)="applyGoldenSet()"
               >
-                {{ 'courses.calibration.challenge.own.useGoldenSet' | t }}
+                {{
+                  (running('goldenSet')
+                    ? 'courses.calibration.challenge.own.applyingGoldenSet'
+                    : 'courses.calibration.challenge.own.useGoldenSet'
+                  ) | t
+                }}
               </generic-button>
             }
           }
@@ -263,7 +278,12 @@
                       [disabled]="busy()"
                       (click)="activate()"
                     >
-                      {{ 'courses.calibration.challenge.own.activate' | t }}
+                      {{
+                        (running('activate')
+                          ? 'courses.calibration.challenge.own.activating'
+                          : 'courses.calibration.challenge.own.activate'
+                        ) | t
+                      }}
                     </generic-button>
                   } @else {
                     <generic-button

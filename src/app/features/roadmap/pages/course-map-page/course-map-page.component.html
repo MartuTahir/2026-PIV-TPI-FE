@@ -515,6 +515,29 @@
             <generic-button variant="gold" size="sm" class="wide" (click)="openNewNode(s.id)">
               {{ 'courseMap.newNodeHere' | t }}
             </generic-button>
+            @if (subsectionsOf(s.id); as subsections) {
+              <!-- Subsections of the unit (HU-58): a challenge can go straight into one of them. -->
+              <ul class="side-subsections wide" [attr.aria-label]="'courseMap.subsections' | t">
+                @for (sub of subsections; track sub.id) {
+                  <li class="side-subsection">
+                    <span class="side-text">
+                      {{
+                        'courseMap.subsectionNodes'
+                          | t: { name: sub.name, n: sub.activities.length }
+                      }}
+                    </span>
+                    <generic-button
+                      variant="secondary"
+                      size="sm"
+                      [ariaLabel]="'courseMap.newNodeInSubsectionOf' | t: { name: sub.name }"
+                      (click)="openNewNode(sub.id)"
+                    >
+                      {{ 'courseMap.newNodeInSubsection' | t }}
+                    </generic-button>
+                  </li>
+                }
+              </ul>
+            }
             <generic-button variant="ghost" size="sm" class="wide" (click)="toggleCollapse(s.id)">
               {{ (isCollapsed(s.id) ? 'courseMap.expandBranch' : 'courseMap.collapseBranch') | t }}
             </generic-button>
