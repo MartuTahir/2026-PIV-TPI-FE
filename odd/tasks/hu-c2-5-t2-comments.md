@@ -19,7 +19,7 @@ Mostrar y escribir comentarios bajo la pregunta y bajo cada respuesta del hilo (
   - `community.service.ts`: `commentPost`, `commentAnswer`, `deleteComment`.
   - `ui/comment-button`: botón de ícono con contador y `GenericTooltip` (fila de acciones, abajo a la izquierda).
   - `ui/comment-thread`: lista compacta con sangría y superficie sutil (sin borde izquierdo de color), campo `GenericTextarea` (`showCount`, `maxLength` 1000) con errores que se recalculan tras el primer envío, borrar propio como botón de ícono con tooltip, «Comentario eliminado».
-  - `ThreadPageComponent`: estado del compositor por destino (pregunta / respuesta), alta con actualización local, borrado con `GenericConfirmModal` destructivo, foco de vuelta al botón.
+  - `ThreadPageComponent`: estado del compositor por destino (pregunta / respuesta), alta con actualización local, borrado con confirmación en línea (`.comment-confirm`, sin modal), foco de vuelta al botón.
   - i18n `community.thread.comments.*` en `es.json` y `en.json`.
 - **OUT**
   - Reportar un comentario: pertenece al flujo de reportes (HU-C6.1), todavía sin UI en el hilo.
@@ -30,7 +30,7 @@ Mostrar y escribir comentarios bajo la pregunta y bajo cada respuesta del hilo (
 
 - Solo `@2026-p4-fe/ui` y tokens; sin controles nativos fuera de `genericButton`.
 - Comentar y borrar: botones de ícono con `GenericTooltip` y nombre accesible traducido.
-- Confirmación de borrado: `GenericConfirmModal` con `destructive`.
+- Confirmación de borrado: en línea, dentro del mismo comentario (`GenericButton` Cancelar y Eliminar, `GenericCallout` para los errores); sin modal por pedido del profesor.
 - Error de alta: `GenericCallout tone="danger"` junto al campo; el interceptor no repite el toast (`SKIP_ERROR_TOAST`).
 - Mismos ajustes claro/oscuro y arcade/sobrio por tokens.
 
