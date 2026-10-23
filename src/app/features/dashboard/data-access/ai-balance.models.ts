@@ -35,9 +35,14 @@ export interface BackendAiEconomicBalance {
 
 /**
  * AI budget of a student in one course. The amounts stay `DecimalUsd` strings, the same
- * convention as the AI consumption screens of Tema 12 (`decimal-usd.ts`): they are exact, and a
- * dashboard that needs a number to draw a bar converts there with `Number(...)`, never to add or
- * compare money (use `sumUsd` and `compareUsd` for that).
+ * convention as the AI consumption screens of Tema 12 (`decimal-usd.ts`), and keep every decimal
+ * the llm-service sends (`EconomicMoney` writes eight, for example `"5.00000000"`).
+ *
+ * A dashboard that needs a number to draw a bar converts there with `Number(...)`. Do not add or
+ * compare these amounts with `sumUsd` or `compareUsd`: those helpers belong to the amounts of
+ * Tema 12, truncate to four decimals (`USD_SCALE`) and would treat two amounts that differ by
+ * less than 0.0001 USD as equal. There is no exact eight-decimal helper yet; it should arrive
+ * together with the move of `decimal-usd.ts` out of the admin slice.
  */
 export interface AiEconomicBalance {
   courseCohortId: string;
@@ -50,11 +55,13 @@ export interface AiEconomicBalance {
   settledUsd: DecimalUsd | null;
   /** USD held by calls still in flight. */
   reservedUsd: DecimalUsd | null;
-  /** USD the student can still spend; may be negative once the budget is overspent. */
+  /** USD the student can still spend. */
   availableUsd: DecimalUsd | null;
   initializationStatus: AiBudgetInitialization;
   enforcement: AiBudgetEnforcement;
-  /** ISO timestamp of the read; absent when the service did not send it. */
+  /** Version of the allocation behind the amounts; `null` when the service did not send it. */
+  allocationVersion: string | null;
+  /** ISO timestamp of the read; `null` when the service did not send it. */
   queriedAt: string | null;
 }
 
@@ -93,6 +100,7 @@ export function toAiEconomicBalance(dto: BackendAiEconomicBalance): AiEconomicBa
     availableUsd: toDecimalUsd(dto.availableUsd),
     initializationStatus: dto.initializationStatus,
     enforcement: dto.enforcement,
+    allocationVersion: dto.allocationVersion ?? null,
     queriedAt: dto.queriedAt ?? null,
   };
 }

@@ -10,12 +10,12 @@ import { AI_BALANCE_ENDPOINT, AiBalanceService } from './ai-balance.service';
 const BALANCE: BackendAiEconomicBalance = {
   courseCohortId: 'c-1',
   studentId: 's-1',
-  allocatedUsd: '5.000000',
-  historicalDebitUsd: '0.500000',
-  settledUsd: '1.250000',
-  reservedUsd: '0.250000',
-  availableUsd: '3.000000',
-  initializationStatus: 'INITIALIZED',
+  allocatedUsd: '5.00000000',
+  historicalDebitUsd: '0.50000000',
+  settledUsd: '1.25000000',
+  reservedUsd: '0.25000000',
+  availableUsd: '3.00000000',
+  initializationStatus: 'READY',
   enforcement: 'ENFORCE',
   allocationVersion: 'v-1',
   queriedAt: '2026-10-23T12:00:00Z',
@@ -50,21 +50,28 @@ describe('toAiEconomicBalance', () => {
     const balance = toAiEconomicBalance(BALANCE);
 
     // THEN
-    expect(balance.allocatedUsd).toBe('5.000000');
-    expect(balance.historicalDebitUsd).toBe('0.500000');
-    expect(balance.settledUsd).toBe('1.250000');
-    expect(balance.reservedUsd).toBe('0.250000');
-    expect(balance.availableUsd).toBe('3.000000');
+    expect(balance.allocatedUsd).toBe('5.00000000');
+    expect(balance.historicalDebitUsd).toBe('0.50000000');
+    expect(balance.settledUsd).toBe('1.25000000');
+    expect(balance.reservedUsd).toBe('0.25000000');
+    expect(balance.availableUsd).toBe('3.00000000');
     expect(balance.enforcement).toBe('ENFORCE');
+    expect(balance.allocationVersion).toBe('v-1');
     expect(balance.queriedAt).toBe('2026-10-23T12:00:00Z');
   });
 
   it('toAiEconomicBalance_amountThatCannotBeRead_isNullNotZero', () => {
     // GIVEN / WHEN
-    const balance = toAiEconomicBalance({ ...BALANCE, availableUsd: 'n/a', queriedAt: null });
+    const balance = toAiEconomicBalance({
+      ...BALANCE,
+      availableUsd: 'n/a',
+      allocationVersion: undefined,
+      queriedAt: null,
+    });
 
     // THEN
     expect(balance.availableUsd).toBeNull();
+    expect(balance.allocationVersion).toBeNull();
     expect(balance.queriedAt).toBeNull();
   });
 });
@@ -112,7 +119,7 @@ describe('AiBalanceService', () => {
     TestBed.tick();
 
     // THEN
-    expect(balance.value()?.availableUsd).toBe('3.000000');
+    expect(balance.value()?.availableUsd).toBe('3.00000000');
     expect(balance.value()?.courseCohortId).toBe('c-1');
   });
 
