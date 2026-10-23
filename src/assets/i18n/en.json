@@ -2766,7 +2766,8 @@
         "acceptTerms": "You must accept the terms.",
         "termsUnavailable": "We couldn't load the current terms. Reload the page.",
         "validation": "Check the details you entered.",
-        "unavailable": "We couldn't complete this step because of a connection or server problem. Try again in a few minutes."
+        "unavailable": "We couldn't complete this step because of a connection or server problem. Try again in a few minutes.",
+        "verificationUncertain": "We couldn't confirm whether verification completed. Try signing in with the invitation email and your password."
       },
       "otp": {
         "title": "Verify your email",

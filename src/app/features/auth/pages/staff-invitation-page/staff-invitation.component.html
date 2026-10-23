@@ -140,7 +140,11 @@
       "
     />
     @if (message()) {
-      <p class="meta" role="status" aria-live="polite">{{ message() }}</p>
+      @if (verificationUncertain()) {
+        <generic-callout tone="danger">{{ message() }}</generic-callout>
+      } @else {
+        <p class="meta" role="status" aria-live="polite">{{ message() }}</p>
+      }
     }
     <generic-button type="submit" variant="primary" [block]="true" [disabled]="busy()">
       {{ 'auth.staffInvitation.otp.verify' | t }}
@@ -157,6 +161,13 @@
       {{ 'auth.staffInvitation.otp.resend' | t }}
     </button>
   </form>
+  @if (verificationUncertain()) {
+    <p class="foot">
+      <a genericButton variant="secondary" size="sm" routerLink="/login">
+        {{ 'auth.staffInvitation.signIn' | t }}
+      </a>
+    </p>
+  }
 } @else if (state() === 'signIn') {
   <app-auth-card-head titleId="signin-title" [title]="'auth.staffInvitation.existing.title' | t">
     {{ 'auth.staffInvitation.existing.description' | t }}

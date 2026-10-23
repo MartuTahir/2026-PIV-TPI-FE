@@ -83,6 +83,8 @@ export class StaffInvitationComponent {
   protected readonly message = signal('');
   protected readonly invitation = signal<StaffInvitationPeek | null>(null);
   protected readonly busy = signal(false);
+  /** A lost verification response may arrive after the account was already activated. */
+  protected readonly verificationUncertain = signal(false);
   protected readonly form = this.fb.nonNullable.group(
     {
       firstNames: ['', Validators.required],
@@ -211,7 +213,8 @@ export class StaffInvitationComponent {
             },
             error: () => {
               this.busy.set(false);
-              this.showInvalid();
+              // Verification succeeded; only adopting its session failed. The account can sign in.
+              this.state.set('signIn');
             },
           });
           return;
@@ -263,16 +266,32 @@ export class StaffInvitationComponent {
 
   /** A transient failure keeps the person on `step` to retry; anything else ends the flow. */
   private showFailure(error: unknown, step: InvitationState): void {
+    const status = httpStatusOf(error);
+    if (step === 'otp' && (status === 0 || (status !== null && status >= 500))) {
+      this.verificationUncertain.set(true);
+    }
     if (!isTransientFailure(error)) {
       this.showInvalid();
       return;
     }
     this.state.set(step);
-    this.message.set(this.i18n.t('auth.staffInvitation.errors.unavailable'));
+    this.message.set(
+      this.i18n.t(
+        this.verificationUncertain()
+          ? 'auth.staffInvitation.errors.verificationUncertain'
+          : 'auth.staffInvitation.errors.unavailable',
+      ),
+    );
   }
 
   private showInvalid(): void {
     this.state.set('error');
-    this.message.set(this.i18n.t('auth.staffInvitation.errors.invalid'));
+    this.message.set(
+      this.i18n.t(
+        this.verificationUncertain()
+          ? 'auth.staffInvitation.errors.verificationUncertain'
+          : 'auth.staffInvitation.errors.invalid',
+      ),
+    );
   }
 }
