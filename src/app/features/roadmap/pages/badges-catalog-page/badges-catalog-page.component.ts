@@ -25,7 +25,7 @@ import {
   GenericInput,
   GenericSelect,
   type GenericSelectOption,
-  GenericSkeleton,
+  GenericSpinner,
   GenericSubtitle,
   GenericText,
   GenericTextarea,
@@ -98,7 +98,7 @@ function createErrorKey(err: unknown, editing = false): string {
 
 /**
  * Badge catalog (PROFESOR — the student sees the ones earned from their row in the
- * ranking or their inventory, not this full catalog). Creating ("＋ Nueva insignia") is PROFESOR only
+ * ranking or their inventory, not this full catalog). Creating ("ï¼‹ Nueva insignia") is PROFESOR only
  * (roadmap-requerimientos.md §9).
  */
 @Component({
@@ -116,7 +116,7 @@ function createErrorKey(err: unknown, editing = false): string {
     GenericEmptyState,
     GenericInput,
     GenericSelect,
-    GenericSkeleton,
+    GenericSpinner,
     GenericSubtitle,
     GenericText,
     GenericTextarea,
@@ -195,7 +195,7 @@ export class BadgesCatalogPageComponent {
     this.load();
   }
 
-  // ── creation ("＋ New badge") ──────────────────────────────
+  // â”€â”€ creation ("ï¼‹ New badge") â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   protected readonly showForm = signal(false);
   /** Badge being edited (HU-20, T-30.1); null while creating a new one. */
   protected readonly editing = signal<BadgeCatalog | null>(null);
@@ -362,7 +362,7 @@ export class BadgesCatalogPageComponent {
     });
   }
 
-  // ── removal ("Dar de baja", HU-20, T-30.2) ─────────────────
+  // â”€â”€ removal ("Dar de baja", HU-20, T-30.2) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   /** Badge the teacher asked to remove; null when the confirmation is closed. */
   protected readonly removing = signal<BadgeCatalog | null>(null);
   /** Two-way `open` of the confirmation modal, derived from `removing`; closing it clears the badge. */

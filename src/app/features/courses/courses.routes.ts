@@ -17,6 +17,7 @@ import { CourseListPageComponent } from './pages/course-list-page/course-list-pa
 import { pendingCorrectionsGuard } from '../course-calibration/data-access/pending-corrections.guard';
 import { provideRoadmapEditor } from '../roadmap/embeds';
 import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
+import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
 
 /**
  * Breadcrumb title of a route, from an i18n key. Resolved on each navigation, so it follows the
@@ -133,6 +134,16 @@ export const COURSES_ROUTES: Routes = [
         loadComponent: () =>
           import('./pages/cohort-attempts-page/cohort-attempts-page.component').then(
             m => m.CohortAttemptsPageComponent,
+          ),
+      },
+      {
+        path: 'progress',
+        title: titleOf('dashboard.studentProgress.title'),
+        canActivate: [cohortStudentGuard],
+        providers: RANKING_PROVIDERS,
+        loadComponent: () =>
+          import('./pages/student-progress-page/student-progress-page.component').then(
+            m => m.StudentProgressPageComponent,
           ),
       },
       {
