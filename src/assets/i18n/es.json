@@ -6574,7 +6574,15 @@
         "actions": "Acciones",
         "scopeGlobal": "Global (plataforma)",
         "statusActive": "Activo",
-        "statusDisabled": "Deshabilitado"
+        "statusDisabled": "Deshabilitado",
+        "columns": {
+          "indicator": "Indicador",
+          "scope": "Alcance (curso)",
+          "range": "Rango aceptable",
+          "status": "Estado"
+        },
+        "noMin": "Sin mín.",
+        "noMax": "Sin máx."
       },
       "thresholdModal": {
         "createTitle": "Nuevo umbral de alerta",
@@ -6633,7 +6641,8 @@
           "active": "Activo",
           "high": "Alto riesgo",
           "medium": "Riesgo medio",
-          "failures": "{{ count }} fallos"
+          "failuresOne": "{{ count }} fallo",
+          "failuresMany": "{{ count }} fallos"
         }
       },
       "createThreshold": "Nuevo umbral",
@@ -6742,9 +6751,39 @@
           "notification": "Notificación"
         }
       },
-      "scopeGlobal": "Global",
       "units": {
         "days": "días"
+      },
+      "tabs": {
+        "thresholds": "Umbrales configurados",
+        "alerts": "Alertas"
+      },
+      "feedback": {
+        "thresholdCreated": "Umbral creado correctamente.",
+        "thresholdUpdated": "Umbral actualizado correctamente.",
+        "thresholdDeleted": "Umbral eliminado correctamente.",
+        "duplicate": "Ya existe un umbral configurado para ese indicador y curso.",
+        "saveFailed": "No se pudo guardar el umbral de alerta. {{ reason }}",
+        "deleteFailed": "No se pudo eliminar el umbral. {{ reason }}",
+        "notifySent": "Notificación enviada a los alumnos afectados.",
+        "notifyFailed": "Error al enviar la notificación a los alumnos afectados."
+      },
+      "deleteDialog": {
+        "title": "Confirmar eliminación",
+        "message": "¿Estás seguro de que querés eliminar este umbral de alerta? Esta acción no se puede deshacer.",
+        "confirm": "Eliminar umbral"
+      },
+      "alertDescription": {
+        "none": "Sin detalles adicionales registrados.",
+        "manualOnly": "Alerta resuelta manualmente por el administrador.",
+        "manualSuffix": "(Resuelta manualmente por el administrador)",
+        "restored": "El valor registrado ({{ value }}) se restableció dentro del rango aceptable ({{ min }} — {{ max }}).",
+        "aboveMax": "El valor registrado ({{ value }}) superó el límite máximo tolerado de {{ max }}.",
+        "belowMin": "El valor registrado ({{ value }}) cayó por debajo del límite mínimo tolerado de {{ min }}.",
+        "outOfRange": "El valor registrado ({{ value }}) transgredió el rango aceptable ({{ min }} — {{ max }}).",
+        "breached": "El valor registrado ({{ value }}) transgredió el umbral configurado.",
+        "noMin": "sin mín.",
+        "noMax": "sin máx."
       }
     },
     "reportBuilder": {
