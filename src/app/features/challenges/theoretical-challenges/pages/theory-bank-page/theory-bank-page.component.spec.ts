@@ -611,14 +611,16 @@ describe('TheoryBankPageComponent', () => {
       expect(toastStub.success).toHaveBeenCalledWith('Pregunta #4 dada de baja');
     });
 
-    it('says why a question could not be retired', () => {
+    it('says a generic localized message when the retirement fails, not the raw text (UUID-013)', () => {
       deleteItem.mockReturnValue(throwError(() => new Error('El servicio no respondió')));
       const page = render();
 
       page.askDiscard(question(4));
       page.confirmDiscard();
 
-      expect(toastStub.error).toHaveBeenCalledWith('El servicio no respondió');
+      expect(toastStub.error).toHaveBeenCalledWith(
+        'Ocurrió un error inesperado al procesar la solicitud',
+      );
       expect(toastStub.success).not.toHaveBeenCalled();
       expect(page.discardBusy()).toBe(false);
     });

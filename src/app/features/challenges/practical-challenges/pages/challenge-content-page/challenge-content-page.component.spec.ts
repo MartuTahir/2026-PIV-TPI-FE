@@ -1020,7 +1020,7 @@ describe('ChallengeContentPageComponent', () => {
     expect(fixture.componentInstance.contentError()).toContain('Revisá lo que falta');
   });
 
-  it('shows the problem title, detail, type and retry delay for a rejected save', () => {
+  it('shows status, problem type and retry delay for a rejected save, never the backend text (UUID-012)', () => {
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
     serviceStub.syncTemplate.mockReturnValue(
       throwError(
@@ -1037,8 +1037,9 @@ describe('ChallengeContentPageComponent', () => {
 
     fixture.componentInstance.saveContent();
 
-    expect(fixture.componentInstance.contentError()).toContain('Límite de uso alcanzado');
-    expect(fixture.componentInstance.contentError()).toContain(
+    expect(fixture.componentInstance.contentError()).toContain('(HTTP 429)');
+    expect(fixture.componentInstance.contentError()).not.toContain('Límite de uso alcanzado');
+    expect(fixture.componentInstance.contentError()).not.toContain(
       'Esperá antes de sincronizar nuevamente.',
     );
     expect(fixture.componentInstance.contentError()).toContain(
