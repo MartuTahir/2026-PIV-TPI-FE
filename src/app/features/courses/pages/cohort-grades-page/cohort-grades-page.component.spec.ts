@@ -95,7 +95,10 @@ describe('CohortGradesPageComponent', () => {
             can: (capability: string) => isProfessor && capability === 'correctAttempts',
           },
         },
-        { provide: CohortContextFacade, useValue: { cohort: signal({ id: 'cohort-1' }) } },
+        {
+          provide: CohortContextFacade,
+          useValue: { cohort: signal({ id: 'cohort-1', courseBaseName: 'Programación IV' }) },
+        },
         {
           provide: CohortGradesService,
           useValue: {
@@ -382,7 +385,8 @@ describe('CohortGradesPageComponent', () => {
 
     expect(saveBlob).toHaveBeenCalledTimes(1);
     const [blob, filename] = saveBlob.mock.calls[0];
-    expect(filename).toBe('calificaciones-curso-cohort-1.csv');
+    expect(filename).toMatch(/^calificaciones-programacion-iv-\d{4}-\d{2}-\d{2}\.csv$/);
+    expect(filename).not.toContain('cohort-1');
     const csv = await blob.text();
     expect(csv).toContain('Alumno;Legajo;Loops TP;Nota final;Estado');
     expect(csv).toContain('Pérez, Ana');

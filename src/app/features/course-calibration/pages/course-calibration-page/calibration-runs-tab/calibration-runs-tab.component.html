@@ -1,9 +1,16 @@
 <p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
+<span class="tpi-sr-only" role="status">
+  @if (
+    (active.isLoading() && !active.value()) || (groups.isLoading() && sortedGroups().length === 0)
+  ) {
+    {{ 'courses.calibration.loading' | t }}
+  }
+</span>
 
 <section class="block" aria-labelledby="calibration-active-title">
   <h3 id="calibration-active-title">{{ 'courses.calibration.active.title' | t }}</h3>
   @if (active.isLoading() && !active.value()) {
-    <generic-skeleton variant="text" [lines]="2" aria-busy="true" />
+    <generic-skeleton variant="text" [lines]="2" />
   } @else if (activeFailed()) {
     <generic-callout tone="danger" [title]="'courses.calibration.errors.loadTitle' | t">
       {{ 'courses.calibration.errors.load' | t }}
@@ -171,7 +178,7 @@
 
   <!-- A failed check keeps the groups already on screen: only an empty list shows the error. -->
   @if (groups.isLoading() && sortedGroups().length === 0) {
-    <div class="skeletons" role="status" [attr.aria-label]="'courses.calibration.loading' | t">
+    <div class="skeletons">
       <generic-skeleton variant="card" />
       <generic-skeleton variant="card" />
     </div>
@@ -192,7 +199,7 @@
     />
   } @else {
     @if (groups.error()) {
-      <generic-callout tone="warning" [title]="'courses.calibration.errors.loadTitle' | t">
+      <generic-callout tone="danger" [title]="'courses.calibration.errors.loadTitle' | t">
         <p>{{ 'courses.calibration.errors.load' | t }}</p>
         <generic-button variant="ghost" size="sm" (click)="retryAll()">
           {{ 'courses.calibration.retry' | t }}
@@ -287,6 +294,9 @@
                   >
                     @switch (metricsStatus(run.id)) {
                       @case ('loading') {
+                        <span class="tpi-sr-only" role="status">
+                          {{ 'courses.calibration.loading' | t }}
+                        </span>
                         <generic-skeleton variant="text" [lines]="3" />
                       }
                       @case ('error') {
@@ -323,7 +333,10 @@
                   </generic-callout>
                 }
                 @if (state.phase === 'loading') {
-                  <generic-skeleton variant="text" [lines]="3" aria-busy="true" />
+                  <span class="tpi-sr-only" role="status">
+                    {{ 'courses.calibration.loading' | t }}
+                  </span>
+                  <generic-skeleton variant="text" [lines]="3" />
                 } @else if (state.preview; as preview) {
                   <p>{{ 'courses.calibration.activation.intro' | t }}</p>
                   @if (
