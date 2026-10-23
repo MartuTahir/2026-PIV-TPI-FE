@@ -5090,6 +5090,17 @@
     }
   },
   "chat": {
+    "emoji": {
+      "trigger": "Elegir un emoji",
+      "panel": "Selector de emojis",
+      "removed": "Solo se permiten los emojis del selector.",
+      "groups": {
+        "faces": "Caritas",
+        "sad": "Tristes y enojadas",
+        "gestures": "Gestos",
+        "hearts": "Corazones y símbolos"
+      }
+    },
     "channel": {
       "send": "Enviar",
       "saveAndResend": "Guardar y reenviar",
