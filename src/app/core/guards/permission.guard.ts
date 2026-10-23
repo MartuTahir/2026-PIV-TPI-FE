@@ -1,6 +1,6 @@
 import { inject } from '@angular/core';
 import { CanMatchFn, Router } from '@angular/router';
-import { map } from 'rxjs';
+import { defaultIfEmpty, map } from 'rxjs';
 
 import { UserCapabilitiesService } from '../services/user-capabilities.service';
 import { Capability, PermissionsService } from '../services/permissions.service';
@@ -52,6 +52,8 @@ export function permissionGuard(capability: Capability, redirectTo = '/dashboard
       });
     };
     if (capabilities.state() !== 'loading') return result();
-    return capabilities.ensureLoaded().pipe(map(result));
+    // A load that ends without a value must still answer: an empty guard makes the router throw
+    // EmptyError and leaves a blank page, so it counts as an unknown snapshot and takes the denial path.
+    return capabilities.ensureLoaded().pipe(defaultIfEmpty('error' as const), map(result));
   };
 }

@@ -7,7 +7,7 @@ import {
   UrlTree,
   provideRouter,
 } from '@angular/router';
-import { Observable, of } from 'rxjs';
+import { EMPTY, Observable, firstValueFrom, of } from 'rxjs';
 import { vi } from 'vitest';
 import { Role } from '../models/auth.model';
 import {
@@ -39,6 +39,7 @@ function stubStore(
   | 'isAuthenticated'
   | 'roles'
   | 'isAdmin'
+  | 'organizationId'
   | 'hasAnyRole'
   | 'accountStatus'
   | 'mustChangePassword'
@@ -51,6 +52,7 @@ function stubStore(
     isAuthenticated: authenticatedSignal.asReadonly(),
     roles: rolesSignal.asReadonly(),
     isAdmin: signal(roles.includes('ADMIN')).asReadonly(),
+    organizationId: signal<string | null>('org-1').asReadonly(),
     hasAnyRole: (allowed: Role[]) => roles.some(role => allowed.includes(role)),
     accountStatus: signal(gates.accountStatus ?? 'ACTIVE').asReadonly(),
     mustChangePassword: signal(gates.mustChangePassword ?? false).asReadonly(),
@@ -256,6 +258,29 @@ describe('permissionGuard', () => {
         permissionGuard('createUsers')({}, [], {} as PartialMatchRouteSnapshot),
       ),
     );
+    expect(tree.toString()).toBe('/dashboard');
+  });
+
+  it('redirects instead of throwing when the capability load ends without a value', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        {
+          provide: UserCapabilitiesService,
+          useValue: {
+            state: (): CapabilityLoadState => 'loading',
+            ensureLoaded: (): Observable<CapabilityLoadState> => EMPTY,
+            has: (_permission: string): boolean => false,
+          },
+        },
+        { provide: TokenStoreService, useValue: stubStore(true, ['PROFESSOR']) },
+      ],
+    });
+    const result = TestBed.runInInjectionContext(() =>
+      permissionGuard('readOrganizationPacks')({}, [], {} as PartialMatchRouteSnapshot),
+    );
+
+    const tree = asUrlTree(await firstValueFrom(result as Observable<unknown>));
     expect(tree.toString()).toBe('/dashboard');
   });
 
