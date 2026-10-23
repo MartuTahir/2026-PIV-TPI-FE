@@ -5,6 +5,7 @@ import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.
 import { ApiError, ProblemDetails } from '../../../core/models/problem-details.model';
 
 import {
+  type CalibrationErrorContext,
   GOLDEN_SET_API_BASE,
   describeCalibrationError,
   flattenFreeObject,
@@ -97,6 +98,15 @@ describe('flattenFreeObject', () => {
 describe('describeCalibrationError', () => {
   const i18n = spanishI18n();
 
+  it('limits error contexts to the reachable load and start operations', () => {
+    const contexts: Record<CalibrationErrorContext, true> = {
+      load: true,
+      start: true,
+    };
+
+    expect(Object.keys(contexts)).toEqual(['load', 'start']);
+  });
+
   function http(status: number, body?: unknown): HttpErrorResponse {
     return new HttpErrorResponse({ status, error: body });
   }
@@ -129,40 +139,9 @@ describe('describeCalibrationError', () => {
     expect(conflict.message).not.toContain(runId);
   });
 
-  it('uses the preparation fallback only for preparation errors', () => {
-    const expectedSpanish = i18n.t('admin.calibration.errors.prepareFailed');
-    const expectedEnglish = englishI18n().t('admin.calibration.errors.prepareFailed');
-
-    expect(
-      describeCalibrationError(new Error('Cannot read properties of undefined'), i18n, 'prepare')
-        .message,
-    ).toBe(expectedSpanish);
-    expect(
-      describeCalibrationError('unknown preparation error', englishI18n(), 'prepare').message,
-    ).toBe(expectedEnglish);
-  });
-
-  it('uses the evaluation fallback only for evaluation errors', () => {
-    const expectedSpanish = i18n.t('admin.calibration.errors.evaluationFailed');
-    const expectedEnglish = englishI18n().t('admin.calibration.errors.evaluationFailed');
-
-    expect(
-      describeCalibrationError(http(500, { detail: 'worker password' }), i18n, 'evaluate').message,
-    ).toBe(expectedSpanish);
-    expect(
-      describeCalibrationError(http(0, { message: 'network details' }), englishI18n(), 'evaluate')
-        .message,
-    ).toBe(expectedEnglish);
-    expect(describeCalibrationError(new Error('secret internals'), i18n, 'evaluate').message).toBe(
-      expectedSpanish,
-    );
-  });
-
   it('preserves the expected unavailable domain state and uses operation-specific copy', () => {
     const cases = [
       { context: 'load', key: 'admin.calibration.errors.loadFailed' },
-      { context: 'prepare', key: 'admin.calibration.errors.prepareFailed' },
-      { context: 'evaluate', key: 'admin.calibration.errors.evaluationFailed' },
       { context: 'start', key: 'admin.calibration.runs.startFailed' },
     ] as const;
 
@@ -201,14 +180,14 @@ describe('describeCalibrationError', () => {
   it('does not expose backend details, status text, or JavaScript exception text', () => {
     const messages = [
       describeCalibrationError(http(500, { detail: 'database password' }), i18n, 'load').message,
-      describeCalibrationError(http(500), i18n, 'evaluate').message,
-      describeCalibrationError(new TypeError('internal token'), i18n, 'prepare').message,
+      describeCalibrationError(http(500), i18n, 'start').message,
+      describeCalibrationError(new TypeError('internal token'), i18n, 'start').message,
     ];
 
     expect(messages).toEqual([
       i18n.t('admin.calibration.errors.loadFailed'),
-      i18n.t('admin.calibration.errors.evaluationFailed'),
-      i18n.t('admin.calibration.errors.prepareFailed'),
+      i18n.t('admin.calibration.runs.startFailed'),
+      i18n.t('admin.calibration.runs.startFailed'),
     ]);
     expect(messages.join(' ')).not.toContain('database password');
     expect(messages.join(' ')).not.toContain('internal token');
