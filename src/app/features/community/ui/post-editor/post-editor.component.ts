@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -37,11 +38,23 @@ import {
   Forum,
   PostType,
 } from '../../data-access/community.models';
+import {
+  QuestionDraft,
+  QuestionErrors,
+  QuestionField,
+  QuestionTag,
+} from '../../data-access/question-editor.models';
+import {
+  QUESTION_CONTENT_MAX_LENGTH,
+  QUESTION_TITLE_MAX_LENGTH,
+  normalizeQuestionTag,
+  parseQuestionTags,
+  validateQuestion,
+} from '../../data-access/question-editor.validation';
 import { CommunityMarkdownComponent } from '../community-markdown/community-markdown.component';
 import { PostAttachmentUploadComponent } from '../post-attachment-upload/post-attachment-upload.component';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const TAG_REGEX = /^[\p{L}0-9_-]+$/u;
 
 /** Selectable challenge option for resolution posts. */
 export interface ChallengeOption {
@@ -81,8 +94,15 @@ export interface SubmitPostEvent extends CreatePostRequest {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PostEditorComponent {
+  readonly titleMaxLength = QUESTION_TITLE_MAX_LENGTH;
+  readonly contentMaxLength = QUESTION_CONTENT_MAX_LENGTH;
+
   private readonly i18n = inject(I18nPort);
   private readonly injector = inject(Injector);
+  private readonly document = inject(DOCUMENT);
+  private readonly titleInput = viewChild<GenericInput>('titleInput');
+  private readonly bodyInput = viewChild(GenericTextarea);
+  private readonly tagsField = viewChild<GenericInput>('tagsField');
 
   readonly errorSummary = viewChild<ElementRef<HTMLElement>>('errorSummaryRef');
 
@@ -97,6 +117,9 @@ export class PostEditorComponent {
 
   /** List of available challenges for selection in resolution posts. */
   readonly challenges = input<ChallengeOption[]>([]);
+  readonly attemptsLoading = input(false);
+  readonly attemptsFailed = input(false);
+  readonly retryAttempts = output<void>();
 
   /** Initial challenge identifier if pre-selected via navigation. */
   readonly initialChallengeId = input<string>('');
@@ -113,6 +136,17 @@ export class PostEditorComponent {
 
   /** Server error message returned by backend, if any. */
   readonly serverError = input<string | null>(null);
+
+  /** Field rejection codes from the container, translated without exposing backend text. */
+  readonly fieldErrors = input<QuestionErrors>({});
+  readonly tagSuggestions = input<readonly QuestionTag[]>([]);
+  readonly suggestionsLoading = input(false);
+  readonly suggestionsFailed = input(false);
+
+  readonly tagsQueryChanged = output<string>();
+  readonly dirtyChanged = output<boolean>();
+  readonly fieldChanged = output<QuestionField>();
+  readonly retrySuggestions = output<void>();
 
   /** Emitted with validated post payload upon submission. */
   readonly submitted = output<SubmitPostEvent>();
@@ -142,8 +176,16 @@ export class PostEditorComponent {
   readonly typeOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
     return [
-      { value: 'QUESTION', label: this.i18n.t('community.postEditor.typeQuestion') },
-      { value: 'CHALLENGE_RESOLUTION', label: this.i18n.t('community.postEditor.typeResolution') },
+      {
+        value: 'QUESTION',
+        label: this.i18n.t('community.postEditor.typeQuestion'),
+        disabled: this.isFormDisabled(),
+      },
+      {
+        value: 'CHALLENGE_RESOLUTION',
+        label: this.i18n.t('community.postEditor.typeResolution'),
+        disabled: this.isFormDisabled(),
+      },
     ];
   });
 
@@ -169,18 +211,25 @@ export class PostEditorComponent {
 
   /** Adds "@agente" to the post, so the course agent answers it with the course material. */
   insertAgentMention(): void {
-    this.content.update(appendAgentMention);
+    if (this.isFormDisabled()) return;
+    this.edit('contentMarkdown', appendAgentMention(this.content()));
   }
 
-  readonly parsedTags = computed<string[]>(() => {
-    const raw = this.tagsInput();
-    if (!raw.trim()) return [];
-    const parts = raw
-      .split(',')
-      .map(t => t.trim().toLowerCase())
-      .filter(t => t.length > 0);
-    return Array.from(new Set(parts));
-  });
+  readonly parsedTags = computed<string[]>(() =>
+    Array.from(new Set(parseQuestionTags(this.tagsInput()).map(tag => tag.toLowerCase()))),
+  );
+
+  private readonly completedTags = computed(() =>
+    parseQuestionTags(this.tagsInput().split(',').slice(0, -1).join(',')),
+  );
+  readonly canSuggest = computed(() => this.completedTags().length < 5);
+
+  private readonly draft = computed<QuestionDraft>(() => ({
+    title: this.title().trim(),
+    contentMarkdown: this.content().trim(),
+    tags: this.parsedTags(),
+  }));
+  private readonly validationErrors = computed(() => validateQuestion(this.draft()));
 
   readonly challengeError = computed<string | null>(() => {
     if (!this.isResolution()) return null;
@@ -201,51 +250,108 @@ export class PostEditorComponent {
     return null;
   });
 
-  readonly titleError = computed<string | null>(() => {
-    const trimmed = this.title().trim();
-    if (trimmed.length < 10 || this.title().length > 255) {
-      return this.i18n.t('community.errors.field.postTitle');
-    }
-    return null;
-  });
+  readonly titleError = computed<string | null>(() =>
+    this.validationErrors().title ? this.i18n.t('community.questionEditor.validation.title') : null,
+  );
 
-  readonly contentError = computed<string | null>(() => {
-    const trimmed = this.content().trim();
-    if (trimmed.length === 0 || this.content().length > 30000) {
-      return this.i18n.t('community.errors.field.content');
-    }
-    return null;
-  });
+  readonly contentError = computed<string | null>(() =>
+    this.validationErrors().contentMarkdown
+      ? this.i18n.t('community.questionEditor.validation.body')
+      : null,
+  );
 
-  readonly tagsError = computed<string | null>(() => {
-    const tags = this.parsedTags();
-    if (tags.length === 0 || tags.length > 5) {
-      return this.i18n.t('community.errors.field.tags');
-    }
-    if (tags.some(t => !TAG_REGEX.test(t))) {
-      return this.i18n.t('community.errors.field.tags');
-    }
-    return null;
-  });
+  readonly tagsError = computed<string | null>(() =>
+    this.validationErrors().tags ? this.i18n.t('community.questionEditor.validation.tags') : null,
+  );
 
-  /**
-   * Computed list of all active validation error messages, automatically empty
-   * when all fields are valid or before the first submit attempt.
-   */
+  /** Errors stay next to their field and in the summary until corrected. */
   readonly errorsList = computed<string[]>(() => {
-    if (!this.hasAttemptedSubmit()) return [];
     const errors: string[] = [];
-    if (this.isResolution() && this.challengeError()) {
-      errors.push(this.challengeError()!);
+    if (this.hasAttemptedSubmit()) {
+      if (this.isResolution() && this.challengeError()) errors.push(this.challengeError()!);
+      if (this.forumError()) errors.push(this.forumError()!);
     }
-    if (this.forumError()) errors.push(this.forumError()!);
-    if (this.titleError()) errors.push(this.titleError()!);
-    if (this.contentError()) errors.push(this.contentError()!);
-    if (this.tagsError()) errors.push(this.tagsError()!);
-    return errors;
+    for (const field of ['title', 'contentMarkdown', 'tags'] as const) {
+      const message = this.fieldError(field);
+      if (message) errors.push(message);
+    }
+    return [...new Set(errors)];
   });
+
+  fieldError(field: QuestionField): string {
+    this.i18n.lang();
+    const serverError = this.fieldErrors()[field];
+    if (serverError) {
+      const key =
+        serverError === 'serverField'
+          ? 'community.questionEditor.errors.serverField'
+          : `community.questionEditor.validation.${serverError}`;
+      return this.i18n.t(key);
+    }
+    if (!this.hasAttemptedSubmit()) return '';
+    const error = this.validationErrors()[field];
+    return error ? this.i18n.t(`community.questionEditor.validation.${error}`) : '';
+  }
+
+  edit(field: QuestionField, value: string): void {
+    if (this.isFormDisabled()) return;
+    if (field === 'title') this.title.set(value);
+    if (field === 'contentMarkdown') this.content.set(value);
+    if (field === 'tags') this.tagsInput.set(value);
+    this.fieldChanged.emit(field);
+  }
+
+  chooseTag(tag: QuestionTag): void {
+    if (this.isFormDisabled() || !this.canSuggest()) return;
+    const completed = [...this.completedTags()];
+    if (!completed.some(value => normalizeQuestionTag(value) === tag.normalizedName))
+      completed.push(tag.name);
+    this.edit('tags', `${completed.join(', ')}, `);
+    this.document.getElementById(this.tagsField()?.inputId ?? '')?.focus();
+  }
+
+  onForumChange(value: string): void {
+    if (!this.isFormDisabled()) this.forumId.set(value);
+  }
+
+  onChallengeChange(value: string): void {
+    if (!this.isFormDisabled()) this.challengeId.set(value);
+  }
+
+  /** Return to the write tab before focusing a body error hidden by preview. */
+  focusErrors(): void {
+    afterNextRender(
+      () => {
+        const focus = (): void => {
+          const id = this.fieldError('title')
+            ? this.titleInput()?.inputId
+            : this.fieldError('contentMarkdown')
+              ? this.bodyInput()?.textareaId
+              : this.fieldError('tags')
+                ? this.tagsField()?.inputId
+                : undefined;
+          if (id) this.document.getElementById(id)?.focus();
+          else this.errorSummary()?.nativeElement.focus();
+        };
+        if (
+          !this.fieldError('title') &&
+          this.fieldError('contentMarkdown') &&
+          this.activeTab() !== 'write'
+        ) {
+          this.activeTab.set('write');
+          afterNextRender(focus, { injector: this.injector });
+        } else focus();
+      },
+      { injector: this.injector },
+    );
+  }
 
   constructor() {
+    effect(() => {
+      const prefix = this.tagsInput().split(',').at(-1) ?? '';
+      this.tagsQueryChanged.emit(normalizeQuestionTag(prefix));
+    });
+
     effect(() => {
       const initial = this.initialType();
       if (initial) {
@@ -272,10 +378,32 @@ export class PostEditorComponent {
         this.forumId.set(available[0].id);
       }
     });
+
+    effect(() => {
+      const available = this.forums();
+      const preferred = this.selectedForumId();
+      const initialForumId = available.some(forum => forum.id === preferred)
+        ? preferred
+        : (available[0]?.id ?? '');
+      const dirty = Boolean(
+        this.title() ||
+        this.content() ||
+        this.tagsInput() ||
+        this.selectedType() !== this.initialType() ||
+        this.challengeId() !== this.initialChallengeId() ||
+        this.forumId() !== initialForumId,
+      );
+      this.dirtyChanged.emit(dirty);
+    });
+
+    effect(() => {
+      if (Object.keys(this.fieldErrors()).length > 0 && this.hasAttemptedSubmit())
+        this.focusErrors();
+    });
   }
 
   onTypeChange(val: string): void {
-    if (this.postAlreadyCreated()) return;
+    if (this.isFormDisabled()) return;
     this.selectedType.set(val === 'CHALLENGE_RESOLUTION' ? 'CHALLENGE_RESOLUTION' : 'QUESTION');
   }
 
@@ -286,12 +414,7 @@ export class PostEditorComponent {
       this.loading() ||
       this.attachmentUploads().some(item => item.status === 'invalid')
     ) {
-      afterNextRender(
-        () => {
-          this.errorSummary()?.nativeElement.focus();
-        },
-        { injector: this.injector },
-      );
+      this.focusErrors();
       return;
     }
 
