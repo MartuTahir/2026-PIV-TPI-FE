@@ -174,7 +174,7 @@ describe('StudentProgressPageComponent', () => {
           provide: StudentProgressService,
           useValue: {
             progressResource: progressResourceSpy,
-            levelResource: levelResourceSpy,
+            ownLevelResource: levelResourceSpy,
           },
         },
         { provide: AccountingService, useValue: { userAccounting: accountResource } },
@@ -209,8 +209,8 @@ describe('StudentProgressPageComponent', () => {
   });
 
   it('levelRef_whenTheCohortChanges_tracksTheCourseOrBecomesUndefined', () => {
-    const ref = levelResourceSpy.mock.calls[0][0] as () => { courseId: string } | undefined;
-    expect(ref()).toEqual({ courseId: 'cohort-1' });
+    const ref = levelResourceSpy.mock.calls[0][0] as () => string | undefined;
+    expect(ref()).toBe('cohort-1');
     cohort.set(null);
     expect(ref()).toBeUndefined();
   });

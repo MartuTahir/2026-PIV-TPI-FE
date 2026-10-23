@@ -68,10 +68,7 @@ export class StudentProgressPageComponent {
   readonly progress = this.progressService.progressResource(this.progressRef);
 
   /** Level and XP bar, resolved by Roadmap against the level curve. */
-  readonly level = this.progressService.levelResource(() => {
-    const courseId = this.cohortId();
-    return courseId ? { courseId } : undefined;
-  });
+  readonly level = this.progressService.ownLevelResource(() => this.cohortId());
 
   /** Coins and lives of the course, from Accounting. */
   private readonly accountResource = this.accounting.userAccounting;
