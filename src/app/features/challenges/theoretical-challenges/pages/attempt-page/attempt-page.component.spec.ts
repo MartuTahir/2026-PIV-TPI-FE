@@ -24,6 +24,7 @@ import { ArcadeWalkwayComponent } from '../../ui/arcade-walkway/arcade-walkway.c
 import { AttemptLinesComponent } from '../../ui/attempt-lines/attempt-lines.component';
 import { AttemptResult } from '../../data-access/student-attempt.models';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
+import { IntegrityTelemetryService } from '../../data-access/integrity-telemetry.service';
 import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
 import {
   ARCADE_SENT_MS,
@@ -126,6 +127,18 @@ describe('AttemptPageComponent', () => {
         // These specs cover the arcade (HU74), which the app ships turned off.
         { provide: ARCADE_ENABLED, useFactory: (): boolean => arcadeEnabled },
         { provide: StudentAttemptService, useValue: service },
+        {
+          provide: IntegrityTelemetryService,
+          useValue: {
+            start: vi.fn(),
+            stop: vi.fn(),
+            flushOnExit: vi.fn(),
+            drain: vi.fn(() => of(undefined)),
+            record: vi.fn(),
+            markCopied: vi.fn(),
+            wasCopied: vi.fn(),
+          },
+        },
         provideFakeI18n(spanishSubset('attemptResult')),
         provideRouter([]),
       ],
@@ -370,6 +383,29 @@ describe('AttemptPageComponent', () => {
     slow.next(view);
     slow.complete();
     expect(page.view()?.contentId).toBe('b');
+  });
+
+  it('HU113: captures integrity events while the attempt is open and stops when it is delivered', () => {
+    service.submit.mockReturnValue(of({ ...open, status: 'GRADED', submitted: true }));
+    const integrity = TestBed.inject(IntegrityTelemetryService);
+    const page = render();
+    expect(integrity.start).toHaveBeenCalledTimes(1);
+    expect(integrity.stop).not.toHaveBeenCalled();
+
+    page.submit();
+
+    expect(integrity.drain).toHaveBeenCalled();
+    expect(integrity.stop).toHaveBeenCalled();
+  });
+
+  it('HU113: does not start the capture for an attempt that was already delivered', () => {
+    service.result.mockReturnValue(
+      of({ ...open, status: 'GRADED', submitted: true, correction: 'IMMEDIATE', grade: 100 }),
+    );
+    const integrity = TestBed.inject(IntegrityTelemetryService);
+    render();
+
+    expect(integrity.start).not.toHaveBeenCalled();
   });
 
   it('PR475: waits for an in-flight draft and saves newer answers before submitting', () => {

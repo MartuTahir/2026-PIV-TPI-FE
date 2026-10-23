@@ -74,7 +74,7 @@ const PAGE_SIZE = 10;
           [description]="'courses.attendance.mine.loadErrorHint' | t"
         >
           <generic-button action variant="secondary" size="sm" (click)="history.reload()">
-            {{ 'courses.common.retry' | t }}
+            {{ 'common.actions.retry' | t }}
           </generic-button>
         </generic-empty-state>
       } @else if (history.value(); as data) {

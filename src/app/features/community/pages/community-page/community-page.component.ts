@@ -31,12 +31,14 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { CommunityFeedStore } from '../../data-access/community-feed.store';
 import { ForumFieldErrors, ForumFormValue } from '../../data-access/community-forum-form.models';
 import { Forum, UpdateForumRequest } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { toForumMutationError } from '../../data-access/forum-errors';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
+import { CommunityFeedComponent } from '../../ui/community-feed/community-feed.component';
 import { CommunityForumActionsComponent } from '../../ui/community-forum-actions/community-forum-actions.component';
 import { CommunityForumFormComponent } from '../../ui/community-forum-form/community-forum-form.component';
 import { CommunityFeedStore } from '../../data-access/community-feed.store';
@@ -66,6 +68,7 @@ const FORUM_QUERY_PARAM = 'foro';
     GenericIcon,
     HelpHintComponent,
     OverlayFocusDirective,
+    CommunityFeedComponent,
     CommunityForumActionsComponent,
     CommunityForumFormComponent,
     CommunityFeedComponent,
@@ -73,6 +76,8 @@ const FORUM_QUERY_PARAM = 'foro';
     RouterLink,
     TPipe,
   ],
+  // The feed state lives and dies with this page (HU-C2.3-T3).
+  providers: [CommunityFeedStore],
   templateUrl: './community-page.component.html',
   styleUrl: './community-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -104,6 +109,7 @@ export class CommunityPageComponent {
   readonly selectedForum = this.store.selectedForum;
   readonly isReadOnly = this.store.isReadOnly;
   readonly canCreatePosts = this.store.canCreatePosts;
+  readonly cohortColor = this.store.cohortColor;
   readonly isLoading = this.store.isLoading;
   readonly error = this.store.error;
   readonly cohortColor = this.store.cohortColor;
@@ -157,9 +163,10 @@ export class CommunityPageComponent {
     });
   });
 
-  onAskQuestion(): void {
-    // Intentionally empty until the question editor route is implemented.
-  }
+  /** Asking needs the permission, a writable community and a forum that is not archived. */
+  readonly canAskInForum = computed(
+    () => this.store.canCreatePosts() && !this.selectedForum()?.isArchived,
+  );
 
   onForumSelected(forumId: string): void {
     this.store.setSelectedForumId(forumId);
@@ -240,6 +247,27 @@ export class CommunityPageComponent {
     if (forum?.isArchived) this.changeArchivedState(forum, false);
   }
 
+  /** The empty-state button of the feed opens the question editor, like the action of the header. */
+  onAskQuestion(): void {
+    if (!this.canAskInForum()) return;
+    void this.router.navigate(['new'], {
+      relativeTo: this.route,
+      queryParams: { [FORUM_QUERY_PARAM]: this.selectedForum()?.id },
+    });
+  }
+
+  /** The empty-state button of the resolutions tab opens the editor preconfigured for resolutions. */
+  onPublishResolution(): void {
+    if (!this.canAskInForum()) return;
+    void this.router.navigate(['new'], {
+      relativeTo: this.route,
+      queryParams: {
+        tipo: 'CHALLENGE_RESOLUTION',
+        [FORUM_QUERY_PARAM]: this.selectedForum()?.id,
+      },
+    });
+  }
+
   retry(): void {
     const cohortId = this.cohortId();
     if (!cohortId) return;
@@ -305,7 +333,8 @@ export class CommunityPageComponent {
   private navigateToForum(forumId: string | null): void {
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { [FORUM_QUERY_PARAM]: forumId },
+      // Another forum starts at its first page (HU-C2.3-T3).
+      queryParams: { [FORUM_QUERY_PARAM]: forumId, page: null },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });

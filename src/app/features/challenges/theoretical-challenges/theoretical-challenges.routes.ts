@@ -63,37 +63,9 @@ export const GENERATOR_ROUTES: Routes = [
 export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
   // Sin pestaña de listado, la entrada por defecto es la corrección pendiente.
   { path: '', pathMatch: 'full', redirectTo: 'corrections' },
-  {
-    // Banco de preguntas › Generador › Revisión, and the editor of a question: the group names the bank
-    // in the top bar and sends its crumb to the bank screen.
-    path: '',
-    title: () => inject(I18nPort).t('theoryBankUi.title'),
-    data: { breadcrumbPath: '/challenges/theoretical/bank' },
-    children: [
-      {
-        path: 'bank',
-        canActivate: [localRoleGuard('PROFESSOR')],
-        title: () => inject(I18nPort).t('theoryBankUi.title'),
-        loadComponent: () =>
-          import('./pages/theory-bank-page/theory-bank-page.component').then(
-            m => m.TheoryBankPageComponent,
-          ),
-      },
-      ...(GENERATOR_ENABLED ? GENERATOR_ROUTES : []),
-      // HU111: no `questions/new` here. A question of the bank is created only inside a course
-      // (`/courses/:cohortId/question-bank/questions/new`); this bank lists them all and edits them.
-      {
-        path: 'questions/:itemId/edit',
-        canActivate: [localRoleGuard('PROFESSOR')],
-        canDeactivate: [unsavedChangesGuard],
-        title: () => inject(I18nPort).t('theoryBankUi.editor.editTitle'),
-        loadComponent: () =>
-          import('./pages/question-editor-page/question-editor-page.component').then(
-            m => m.QuestionEditorPageComponent,
-          ),
-      },
-    ],
-  },
+  // The question bank and its editor live only in the course (`/courses/:cohortId/question-bank`,
+  // see courses.routes.ts): there is no bank of every course here.
+  ...(GENERATOR_ENABLED ? GENERATOR_ROUTES : []),
   {
     path: '',
     title: () => inject(I18nPort).t('myQuizzes.title'),
@@ -163,6 +135,24 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
     loadComponent: () =>
       import('./pages/manual-correction-page/manual-correction-page.component').then(
         m => m.ManualCorrectionPageComponent,
+      ),
+  },
+  {
+    path: 'integrity',
+    canActivate: [localRoleGuard('PROFESSOR')],
+    title: () => inject(I18nPort).t('integrity.title'),
+    loadComponent: () =>
+      import('./pages/integrity-review-page/integrity-review-page.component').then(
+        m => m.IntegrityReviewPageComponent,
+      ),
+  },
+  {
+    path: 'integrity/:evaluationId',
+    canActivate: [localRoleGuard('PROFESSOR')],
+    title: () => inject(I18nPort).t('integrity.detailTitleShort'),
+    loadComponent: () =>
+      import('./pages/integrity-review-detail-page/integrity-review-detail-page.component').then(
+        m => m.IntegrityReviewDetailPageComponent,
       ),
   },
 ];

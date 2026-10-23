@@ -211,6 +211,34 @@ describe('AuditChangeDrawerComponent (S3-15)', () => {
       expect(page.querySelector('[aria-live="polite"]')?.textContent?.trim()).toBe('');
     });
 
+    it('copyTrace_withATraceThatIsNotText_neverTouchesTheClipboard', async () => {
+      // GIVEN a malformed payload reached the drawer
+      const writeText = stubClipboard();
+      render({ ...CHANGE, correlationId: TRACEPARENT });
+
+      // WHEN
+      await fixture.componentInstance.copyTrace(42);
+      fixture.detectChanges();
+
+      // THEN
+      expect(writeText).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.copied()).toBeNull();
+    });
+
+    it('copyTrace_withoutAClipboard_announcesNothing', async () => {
+      // GIVEN a browser where the clipboard API is not exposed
+      Reflect.deleteProperty(navigator, 'clipboard');
+      const page = render({ ...CHANGE, correlationId: TRACEPARENT });
+
+      // WHEN
+      await fixture.componentInstance.copyTrace(TRACEPARENT);
+      fixture.detectChanges();
+
+      // THEN: the button still works, it just has nothing to confirm
+      expect(fixture.componentInstance.copied()).toBeNull();
+      expect(page.querySelector('[aria-live="polite"]')?.textContent?.trim()).toBe('');
+    });
+
     it('copyButton_afterTheFeedbackTime_goesBackToCopy', async () => {
       // GIVEN
       vi.useFakeTimers();

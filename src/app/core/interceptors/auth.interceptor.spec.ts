@@ -11,6 +11,7 @@ import { TokenStoreService } from '../services/token-store.service';
 import { ApiError, ERROR_MESSAGES } from '../models/problem-details.model';
 import { I18nPort } from '../i18n/i18n.port';
 import en from '../../../assets/i18n/en.json';
+import es from '../../../assets/i18n/es.json';
 
 describe('authInterceptor', () => {
   let httpClient: HttpClient;
@@ -406,6 +407,120 @@ describe('authInterceptor', () => {
     });
   });
 
+  describe('common error contract (code instead of type)', () => {
+    function flushError(url: string, body: object, status: number, headers = {}): unknown {
+      let captured: unknown;
+      httpClient.get(url).subscribe({
+        next: () => fail('should have failed'),
+        error: err => {
+          captured = err;
+        },
+      });
+      httpTestingController.expectOne(url).flush(body, { status, statusText: 'Error', headers });
+      return captured;
+    }
+
+    it('closes the session on UNAUTHENTICATED even when the type is about:blank', () => {
+      const error = flushError(
+        '/api/anything',
+        { type: 'about:blank', status: 401, code: 'UNAUTHENTICATED', params: {}, errors: [] },
+        401,
+      );
+
+      expect(authServiceSpy.clearLocalSession).toHaveBeenCalledTimes(1);
+      expect(routerSpy.navigate).toHaveBeenCalledWith(['/login'], {
+        queryParams: { reason: 'not-authenticated' },
+      });
+      expect(error).toBeInstanceOf(ApiError);
+      expect((error as ApiError).code).toBe('UNAUTHENTICATED');
+    });
+
+    it('recognises a body with no type at all', () => {
+      const error = flushError(
+        '/api/anything',
+        { status: 403, code: 'USERS_PENDING_ACCOUNT', params: { accountStatus: 'PENDING' } },
+        403,
+      );
+
+      expect(routerSpy.navigateByUrl).toHaveBeenCalledWith('/account-pending');
+      expect((error as ApiError).slug).toBe('pending-account');
+      expect((error as ApiError).params).toEqual({ accountStatus: 'PENDING' });
+    });
+
+    it('routes the password gate by code', () => {
+      flushError(
+        '/api/a',
+        { type: 'about:blank', status: 403, code: 'USERS_PASSWORD_CHANGE_REQUIRED', params: {} },
+        403,
+      );
+      expect(routerSpy.navigateByUrl).toHaveBeenCalledWith('/change-password');
+    });
+
+    it('shows the backend detail in a toast for a code it has no text for while no dictionary is loaded', () => {
+      const error = flushError(
+        '/api/orders',
+        {
+          type: 'about:blank',
+          status: 409,
+          code: 'MARKET_OFFER_OUT_OF_STOCK',
+          params: { offerId: 34 },
+          detail: 'La oferta no tiene stock disponible.',
+        },
+        409,
+      );
+
+      expect(toastSpy.error).toHaveBeenCalledWith('La oferta no tiene stock disponible.');
+      expect((error as ApiError).code).toBe('MARKET_OFFER_OUT_OF_STOCK');
+      expect((error as ApiError).slug).toBeNull();
+    });
+
+    it('keeps the type authoritative while the service still sends one', () => {
+      const error = flushError(
+        '/api/users/me',
+        {
+          type: 'https://tpi.utn.frc/errors/session-closed',
+          status: 401,
+          code: 'FORBIDDEN',
+          params: {},
+        },
+        401,
+      );
+
+      expect((error as ApiError).slug).toBe('session-closed');
+    });
+
+    it('leaves a legacy body with status and code (no params) untouched', () => {
+      const error = flushError(
+        '/api/courses/1/professors',
+        { status: 409, code: 'CONFLICT', message: 'Professor assignment is already active' },
+        409,
+      );
+
+      expect(error).not.toBeInstanceOf(ApiError);
+      expect(toastSpy.error).not.toHaveBeenCalled();
+      expect(routerSpy.navigate).not.toHaveBeenCalled();
+    });
+
+    it('retries a 503 once when it is identified by SERVICE_UNAVAILABLE', async () => {
+      let result: unknown;
+      httpClient.get('/api/data').subscribe(res => (result = res));
+
+      httpTestingController.expectOne('/api/data').flush(
+        {
+          type: 'about:blank',
+          status: 503,
+          code: 'SERVICE_UNAVAILABLE',
+          params: { dependency: 'courses', retryAfterSeconds: 0 },
+        },
+        { status: 503, statusText: 'Service Unavailable', headers: { 'Retry-After': '0' } },
+      );
+      await new Promise(resolve => setTimeout(resolve, 10));
+      httpTestingController.expectOne('/api/data').flush({ ok: true });
+
+      expect(result).toEqual({ ok: true });
+    });
+  });
+
   describe('503 service-unavailable retry', () => {
     it('retries and succeeds when the retry request succeeds', async () => {
       let result: unknown;
@@ -590,5 +705,44 @@ describe('authInterceptor in the language the user picked', () => {
 
     expect(toastSpy.error).toHaveBeenCalledWith(en.errors.byType['edit-conflict']);
     expect((caught as ApiError).message).toBe(en.errors.byType['edit-conflict']);
+  });
+
+  it.each([
+    ['en', en.errors.byCode.NOTIFICATIONS_CHAT_NOT_A_MEMBER],
+    ['es', es.errors.byCode.NOTIFICATIONS_CHAT_NOT_A_MEMBER],
+  ] as const)('shows the %s text of a chat error code, not the backend detail', (lang, text) => {
+    const errors = (lang === 'en' ? en : es).errors;
+    const dictionary: Record<string, string> = { 'errors.unexpected': errors.unexpected };
+    for (const [code, message] of Object.entries(errors.byCode)) {
+      dictionary[`errors.byCode.${code}`] = message;
+    }
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([authInterceptor])),
+        provideHttpClientTesting(),
+        { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
+        { provide: Router, useValue: { navigate: vi.fn(), navigateByUrl: vi.fn(), url: '/x' } },
+        { provide: ToastService, useValue: toastSpy },
+        provideFakeI18n(dictionary),
+      ],
+    });
+    let caught: unknown;
+    TestBed.inject(HttpClient)
+      .get('/api/chat/channels/1/read')
+      .subscribe({ error: (err: unknown) => (caught = err) });
+
+    TestBed.inject(HttpTestingController).expectOne('/api/chat/channels/1/read').flush(
+      {
+        status: 403,
+        code: 'NOTIFICATIONS_CHAT_NOT_A_MEMBER',
+        params: {},
+        detail: 'The caller is not a member of the channel.',
+      },
+      { status: 403, statusText: 'Forbidden' },
+    );
+
+    expect(toastSpy.error).toHaveBeenCalledWith(text);
+    expect((caught as ApiError).message).toBe(text);
   });
 });

@@ -27,15 +27,17 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 1rem;
+  gap: var(--space-1);
 }
 
 .scoring-mode {
   flex: 0 1 18rem;
 }
 
-.scoring-row .section-desc {
-  flex: 1 1 16rem;
+.penalty-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 .weights-summary {
@@ -119,4 +121,9 @@
   display: flex;
   gap: 0.75rem;
   padding-top: 0.5rem;
+}
+
+/* Centered on the select box (38 px tall), not on its label above. */
+.control-help {
+  margin-bottom: var(--space-2);
 }

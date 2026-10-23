@@ -88,7 +88,7 @@ export interface TheoryItem extends TheoryItemBase {
 /** Questions per page of the bank in the composer: five fit the drawer without scrolling (1 to 50). */
 export const BANK_PAGE_SIZE = 5;
 
-/** Questions per page of the bank page: eight rows fit the screen without scrolling. */
+/** Questions per page of the bank page until it measures how many fit the window. */
 export const BANK_LIST_PAGE_SIZE = 8;
 
 /** Largest page the service serves for the bank (`size` up to 50). */

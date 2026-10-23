@@ -111,23 +111,27 @@
             {{ 'community.forums.archivedNotice' | t }}
           </generic-callout>
         }
-        <generic-card class="forum-welcome-card">
-          <div class="forum-heading">
-            <h2 id="selected-forum-title" class="forum-title">{{ forum.title }}</h2>
-            @if (forum.isArchived) {
-              <generic-badge tone="neutral">
-                {{ 'community.forums.archivedBadge' | t }}
-              </generic-badge>
+        <section class="forum-feed" aria-labelledby="selected-forum-title">
+          <header class="forum-header">
+            <div class="forum-heading">
+              <h2 id="selected-forum-title" class="forum-title">{{ forum.title }}</h2>
+              @if (forum.isArchived) {
+                <generic-badge tone="neutral">
+                  {{ 'community.forums.archivedBadge' | t }}
+                </generic-badge>
+              }
+            </div>
+            @if (forum.description) {
+              <p class="forum-description">{{ forum.description }}</p>
             }
-          </div>
-          @if (forum.description) {
-            <p class="forum-description">{{ forum.description }}</p>
-          }
+          </header>
           <app-community-feed
             [cohortId]="cohortId()"
             [query]="feed.query()"
             [cards]="feed.cards()"
             [total]="feed.total()"
+            [lockedCount]="feed.lockedCount()"
+            [unlocksAt]="feed.unlocksAt()"
             [isLoading]="feed.feed.isLoading()"
             [hasError]="!!feed.feed.error()"
             [viewMode]="feed.viewMode()"
@@ -143,8 +147,9 @@
             (pageSizeChange)="feed.setPageSize($event)"
             (retry)="feed.reload()"
             (askQuestion)="onAskQuestion()"
+            (publishResolution)="onPublishResolution()"
           />
-        </generic-card>
+        </section>
       }
     }
   </section>

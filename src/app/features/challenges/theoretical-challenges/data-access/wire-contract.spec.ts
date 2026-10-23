@@ -50,6 +50,7 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
     'sends the bank sort value %s unchanged through the interceptor',
     async field => {
       const bank = TestBed.inject(TheoryBankService);
+      bank.setPageSize(10);
       bank.sortBy({ field, direction: 'desc' });
       TestBed.tick();
       controller

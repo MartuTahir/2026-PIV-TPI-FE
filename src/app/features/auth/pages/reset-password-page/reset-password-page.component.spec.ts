@@ -13,6 +13,7 @@ describe('ResetPasswordPageComponent', () => {
     TestBed.configureTestingModule({
       imports: [ResetPasswordPageComponent],
       providers: [
+        provideFakeI18n(),
         provideRouter([]),
         { provide: AuthService, useValue: { confirmPasswordReset } },
         {
