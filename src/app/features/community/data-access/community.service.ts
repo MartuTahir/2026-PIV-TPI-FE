@@ -13,12 +13,14 @@ import {
   CohortCommunity,
   CohortMe,
   CreateAnswerRequest,
+  CreateCommentRequest,
   CreateForumRequest,
   CreatePostRequest,
   CreateReportRequest,
   Forum,
   ModerationActionRequest,
   ModerationActionResponse,
+  PostComment,
   PostDetail,
   PostAttachment,
   PostResponse,
@@ -442,5 +444,44 @@ export class CommunityService {
    */
   deleteAnswer(answerId: string): Observable<void> {
     return this.http.delete<void>(`${COMMUNITY_BASE}/answers/${answerId}`);
+  }
+
+  /**
+   * Comments a question. The composer renders the failure, so no global toast is raised.
+   *
+   * @param postId Commented question.
+   * @param contentText Plain text, 1 to 1000 characters.
+   * @returns The created comment.
+   */
+  commentPost(postId: string, contentText: string): Observable<PostComment> {
+    return this.http.post<PostComment, CreateCommentRequest>(
+      `${COMMUNITY_BASE}/posts/${postId}/comments`,
+      { contentText },
+      INLINE_FAILURE,
+    );
+  }
+
+  /**
+   * Comments an answer. The composer renders the failure, so no global toast is raised.
+   *
+   * @param answerId Commented answer.
+   * @param contentText Plain text, 1 to 1000 characters.
+   * @returns The created comment.
+   */
+  commentAnswer(answerId: string, contentText: string): Observable<PostComment> {
+    return this.http.post<PostComment, CreateCommentRequest>(
+      `${COMMUNITY_BASE}/answers/${answerId}/comments`,
+      { contentText },
+      INLINE_FAILURE,
+    );
+  }
+
+  /**
+   * Soft deletes the caller's own comment (the backend refuses any other caller).
+   *
+   * @param commentId Comment to delete.
+   */
+  deleteComment(commentId: string): Observable<void> {
+    return this.http.delete<void>(`${COMMUNITY_BASE}/comments/${commentId}`, INLINE_FAILURE);
   }
 }
