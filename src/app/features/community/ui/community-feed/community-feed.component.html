@@ -217,7 +217,7 @@
         }
       </ul>
     } @else {
-      <ol class="list" role="list">
+      <ul class="list" role="list">
         @for (card of cards(); track card.id) {
           <li>
             <app-community-post-card
@@ -228,7 +228,7 @@
             />
           </li>
         }
-      </ol>
+      </ul>
     }
   </div>
 

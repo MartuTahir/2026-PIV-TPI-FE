@@ -4,7 +4,7 @@
     <div class="titles">
       <div class="title-with-help">
         <generic-title [level]="1" id="community-page-title">
-          {{ 'community.title' | t }}
+          {{ community()?.name || ('community.title' | t) }}
         </generic-title>
         <app-help-hint [topic]="helpTopic" />
       </div>

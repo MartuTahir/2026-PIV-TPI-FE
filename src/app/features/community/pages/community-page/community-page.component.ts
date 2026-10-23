@@ -303,7 +303,7 @@ export class CommunityPageComponent {
   private navigateToForum(forumId: string | null): void {
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { [FORUM_QUERY_PARAM]: forumId },
+      queryParams: { [FORUM_QUERY_PARAM]: forumId, page: null },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });

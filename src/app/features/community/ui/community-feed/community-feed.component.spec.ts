@@ -216,7 +216,11 @@ describe('CommunityFeedComponent', () => {
       const host = render();
       const tags = emitted<string>(next => feed.tagSelected.subscribe(next));
 
-      host.querySelector<HTMLButtonElement>('app-community-post-card .tags button')?.click();
+      host
+        .querySelector<HTMLElement>(
+          'app-community-post-card .tags generic-badge, app-community-post-card .tags button',
+        )
+        ?.click();
 
       expect(host.querySelector('ul.cards')?.getAttribute('role')).toBe('list');
       expect(tags).toEqual(['java']);
