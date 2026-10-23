@@ -10142,9 +10142,11 @@
         "VIRTUAL": "Virtual (Online)",
         "HYBRID": "Hybrid (Mixed)"
       },
-      "startTime": "Start time (optional)",
+      "startTime": "Class start time (optional)",
+      "startTimeHint": "When each class starts.",
       "startTimePlaceholder": "E.g. 18:30",
-      "endTime": "End time (optional)",
+      "endTime": "Class end time (optional)",
+      "endTimeHint": "When each class ends.",
       "endTimePlaceholder": "E.g. 22:30",
       "classroom": "Classroom / Space or meeting link (optional)",
       "classroomPlaceholder": "E.g. Room 304 / https://meet.google.com/xyz",

@@ -729,6 +729,7 @@ function cohortYear(startDate: string): number {
                 <generic-input
                   type="time"
                   [label]="'courses.cohortForm.startTime' | t"
+                  [hint]="'courses.cohortForm.startTimeHint' | t"
                   [placeholder]="'courses.cohortForm.startTimePlaceholder' | t"
                   [disabled]="submitting()"
                   [(value)]="startTime"
@@ -737,6 +738,7 @@ function cohortYear(startDate: string): number {
                 <generic-input
                   type="time"
                   [label]="'courses.cohortForm.endTime' | t"
+                  [hint]="'courses.cohortForm.endTimeHint' | t"
                   [placeholder]="'courses.cohortForm.endTimePlaceholder' | t"
                   [disabled]="submitting()"
                   [(value)]="endTime"
