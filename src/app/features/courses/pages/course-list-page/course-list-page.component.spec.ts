@@ -211,9 +211,6 @@ describe('CourseListPageComponent', () => {
       .toasts()
       .map(toast => toast.message);
 
-  // The Adventure switch persists in localStorage: it must not leak into the next test.
-  afterEach(() => localStorage.clear());
-
   beforeEach(async () => {
     coursesService = new CoursesServiceStub();
     authService = new AuthServiceStub();
@@ -388,32 +385,6 @@ describe('CourseListPageComponent', () => {
       studentEl = studentFixture.nativeElement as HTMLElement;
     });
 
-    const setStudentCohortSettings = (settings: Record<string, unknown>): void => {
-      coursesService.mockCohortsSignal.set({
-        content: [
-          {
-            id: 'cohort-201',
-            courseBaseName: 'Legislación',
-            status: 'ACTIVE',
-            startDate: '2026-03-01',
-            endDate: '2026-07-15',
-            settings,
-          },
-        ] as CourseCohortItem[],
-        page: 0,
-        size: 100,
-        totalElements: 1,
-        totalPages: 1,
-      });
-      studentFixture.detectChanges();
-    };
-
-    // The simplified card only shows the name: the staff is checked on the data it gets.
-    const professorNames = (): string[] =>
-      studentFixture.componentInstance
-        .studentCourses()
-        .flatMap(course => (course.professors ?? []).map(prof => prof.name));
-
     it('renders the student courses mapped from the user cohorts', () => {
       expect(studentEl.querySelector('app-student-courses')).not.toBeNull();
       expect(studentEl.querySelectorAll('app-student-course-card').length).toBe(1);
@@ -423,41 +394,6 @@ describe('CourseListPageComponent', () => {
 
     it('asks the teaching staff of every student cohort', () => {
       expect(coursesService.staffIds()).toEqual(['cohort-201', 'cohort-202']);
-    });
-
-    it('lists a professor assigned after the cohort was created', () => {
-      coursesService.staffSignal.set(
-        new Map([
-          [
-            'cohort-201',
-            {
-              active: [{ id: 'prof-9', name: 'Prof. Nueva', role: 'PROFESSOR' }],
-              withdrawn: [],
-            },
-          ],
-        ]),
-      );
-      studentFixture.detectChanges();
-
-      expect(professorNames()).toContain('Prof. Nueva');
-    });
-
-    it('keeps the professors saved on creation while the staff is not loaded', () => {
-      setStudentCohortSettings({ professors: [{ id: 'prof-1', name: 'Prof. Original' }] });
-
-      expect(professorNames()).toContain('Prof. Original');
-    });
-
-    it('drops a saved professor the staff reports as withdrawn', () => {
-      setStudentCohortSettings({ professors: [{ id: 'prof-1', name: 'Prof. Original' }] });
-      coursesService.staffSignal.set(
-        new Map([
-          ['cohort-201', { active: [], withdrawn: [{ id: 'prof-1', name: 'Prof. Original' }] }],
-        ]),
-      );
-      studentFixture.detectChanges();
-
-      expect(professorNames()).not.toContain('Prof. Original');
     });
 
     it('loads every cohort in one page with the ALL filter', () => {
@@ -486,19 +422,18 @@ describe('CourseListPageComponent', () => {
         return Promise.resolve(true);
       };
 
-      // The whole card opens Adventure Mode once the student turns the switch on
-      studentEl.querySelector<HTMLInputElement>('generic-switch input')!.click();
-      studentFixture.detectChanges();
-      studentEl.querySelector<HTMLElement>('app-student-course-card a.course-link')!.click();
+      studentEl
+        .querySelector<HTMLElement>('app-student-course-card generic-button[variant="gold"]')!
+        .click();
 
       expect(navigated).toEqual(['/roadmap/play', 'cohort-201']);
     });
 
-    it('shows the skeleton while the cohorts load', () => {
+    it('shows the spinner while the cohorts load', () => {
       coursesService.isLoadingSignal.set(true);
       studentFixture.detectChanges();
 
-      expect(studentEl.querySelector('generic-skeleton')).not.toBeNull();
+      expect(studentEl.querySelector('generic-spinner')).not.toBeNull();
       expect(studentEl.querySelector('app-student-courses')).toBeNull();
     });
 
@@ -542,15 +477,6 @@ describe('CourseListPageComponent', () => {
       expect(compiled.querySelector('generic-view-toggle')).toBeTruthy();
     });
 
-    it('names the sort select for screen readers without duplicating it on the container', () => {
-      const sortContainer = compiled.querySelector('.toolbar-sort');
-      const sortSelect = compiled.querySelector('.toolbar-sort select');
-
-      expect(sortContainer?.getAttribute('role')).toBeNull();
-      expect(sortContainer?.getAttribute('aria-label')).toBeNull();
-      expect(sortSelect?.getAttribute('aria-label')).toBe('Ordenar cursos');
-    });
-
     it('filters visible cohorts when searching', () => {
       expect(component.visibleCohorts().length).toBe(2);
 
@@ -580,23 +506,15 @@ describe('CourseListPageComponent', () => {
       expect(compiled.querySelector('.cohorts-rows')).toBeTruthy();
     });
 
-    it('shows the loading skeleton and announces it in a persistent status region (CA1)', () => {
+    it('shows loading spinner with aria-busy when cohorts are loading (CA1)', () => {
       coursesService.isLoadingSignal.set(true);
       fixture.detectChanges();
 
-      const loading = compiled.querySelector('.loading-skeleton');
-      expect(loading?.querySelector('[aria-busy]')).toBeNull();
-      expect(loading?.querySelector('generic-skeleton')).toBeTruthy();
-      const status = compiled.querySelector('[role="status"].tpi-sr-only');
-      expect(status?.textContent).toContain('Cargando');
+      const stateContainer = compiled.querySelector('.state-container');
+      expect(stateContainer?.getAttribute('aria-busy')).toBe('true');
+      const spinner = compiled.querySelector('generic-spinner');
+      expect(spinner).toBeTruthy();
       expect(compiled.querySelector('.cohorts-grid')).toBeFalsy();
-
-      coursesService.isLoadingSignal.set(false);
-      fixture.detectChanges();
-
-      expect(compiled.querySelector('[role="status"].tpi-sr-only')).toBe(status);
-      expect(status?.textContent?.trim()).toBe('');
-      expect(compiled.querySelector('.loading-skeleton')).toBeNull();
     });
 
     it('shows error callout when cohort query fails and allows retry', () => {

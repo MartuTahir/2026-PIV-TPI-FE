@@ -30,6 +30,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { appendAgentMention } from '../../../../shared/agent/agent.models';
 import {
   AttachmentUploadItem,
   CreatePostRequest,
@@ -165,6 +166,11 @@ export class PostEditorComponent {
   });
 
   readonly isResolution = computed(() => this.selectedType() === 'CHALLENGE_RESOLUTION');
+
+  /** Adds "@agente" to the post, so the course agent answers it with the course material. */
+  insertAgentMention(): void {
+    this.content.update(appendAgentMention);
+  }
 
   readonly parsedTags = computed<string[]>(() => {
     const raw = this.tagsInput();

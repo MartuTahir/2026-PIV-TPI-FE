@@ -20,6 +20,7 @@ import { ChatPeopleDirectory } from '../../data-access/chat-people-directory';
 import { ChatStompService } from '../../data-access/chat-stomp.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
+  AgentNotice,
   ChannelMessagePage,
   ChannelMuteState,
   Conversation,
@@ -112,7 +113,10 @@ class MockChatChannelStateService {
   readonly pendingCount = signal(0);
 
   readonly replyTarget = signal<LocalChatMessage | null>(null);
+  readonly agentWaiting = signal<ReadonlySet<string>>(new Set());
+  readonly agentNotice = signal<AgentNotice | null>(null);
   initializeChannel = vi.fn();
+  dismissAgentNotice = vi.fn();
   leaveChannel = vi.fn();
   seedDelivered = vi.fn();
   sendMessage = vi.fn();
@@ -277,6 +281,7 @@ describe('CourseChannelPageComponent', () => {
       'STUDENT',
     ]);
     expect(fixture.componentInstance.mentionCandidates()).toEqual([
+      { userId: 'agent', name: 'agente', role: 'AGENT' },
       { userId: 'teacher-1', name: 'Brenda Gil', role: 'PROFESSOR' },
     ]);
   });
@@ -311,8 +316,9 @@ describe('CourseChannelPageComponent', () => {
       ]);
     });
 
-    it('offers the named members of an active group, without the author', () => {
+    it('offers the agent and the named members of an active group, without the author', () => {
       expect(fixture.componentInstance.mentionCandidates()).toEqual([
+        { userId: 'agent', name: 'agente', role: 'AGENT' },
         { userId: 'teacher-1', name: 'Brenda Gil', role: 'PROFESSOR' },
         { userId: 'student-2', name: 'Bruno Pérez', role: 'STUDENT' },
       ]);
@@ -332,12 +338,60 @@ describe('CourseChannelPageComponent', () => {
       ]);
     });
 
+    it('calls the agent by the text and never sends it as a person', () => {
+      fixture.componentInstance.send({
+        text: '@agente ¿qué es una pila? @Bruno Pérez',
+        mentions: ['agent', 'student-2'],
+      });
+
+      expect(channelState.sendMessage).toHaveBeenCalledWith(
+        'student-1',
+        '@agente ¿qué es una pila? @Bruno Pérez',
+        ['student-2'],
+      );
+    });
+
     it('shows the names of the people a line mentions, leaving unknown ones out', () => {
       channelState.messages.set([
         delivered('m-1', '@Bruno Pérez mirá', ['student-2', 'student-3']),
       ]);
 
       expect(fixture.componentInstance.messages()[0].mentions).toEqual(['Bruno Pérez']);
+    });
+  });
+
+  describe('the course @agente', () => {
+    it('names the agent lines as the agent and keeps their sources', () => {
+      channelState.messages.set([
+        {
+          ...delivered('m-1', 'Una pila es LIFO.'),
+          authorId: 'llm-service',
+          agent: true,
+          citations: [{ documentName: 'apunte.pdf', pageNumber: 3, excerpt: 'LIFO' }],
+        },
+      ]);
+
+      const [line] = fixture.componentInstance.messages();
+      expect(line.agent).toBe(true);
+      expect(line.authorRole).toBe('AGENT');
+      expect(line.authorName).toBe('Agente');
+      expect(line.citations).toEqual([
+        { documentName: 'apunte.pdf', pageNumber: 3, excerpt: 'LIFO' },
+      ]);
+    });
+
+    it('says the agent is thinking while a mention waits and forwards the notice', () => {
+      expect(fixture.componentInstance.agentThinking()).toBe(false);
+      channelState.agentWaiting.set(new Set(['m-1']));
+      channelState.agentNotice.set({ reason: 'QUOTA_EXCEEDED', retryAfterSeconds: 120 });
+
+      expect(fixture.componentInstance.agentThinking()).toBe(true);
+      expect(fixture.componentInstance.agentNotice()).toEqual({
+        reason: 'QUOTA_EXCEEDED',
+        retryAfterSeconds: 120,
+      });
+      fixture.componentInstance.dismissAgentNotice();
+      expect(channelState.dismissAgentNotice).toHaveBeenCalled();
     });
   });
 
