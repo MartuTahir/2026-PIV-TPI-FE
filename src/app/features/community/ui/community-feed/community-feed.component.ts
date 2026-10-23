@@ -16,13 +16,15 @@ import {
   GenericEmptyState,
   GenericPagination,
   GenericSearchField,
+  GenericSelect,
+  GenericSelectOption,
   GenericSkeleton,
   GenericTabs,
-  GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { Forum } from '../../data-access/community.models';
 import { FEED_PAGE_SIZES, FeedTab } from '../../data-access/feed.models';
 import { FeedCard, FeedQuery } from '../../data-access/feed-view';
 import { CommunityPostCardComponent } from '../community-post-card/community-post-card.component';
@@ -34,22 +36,22 @@ const TABS_ID_PREFIX = 'community-feed';
 const SKELETON_CARDS = [0, 1, 2];
 
 /**
- * The feed of a forum: tabs (Populares, Recientes, Sin respuesta, Destacadas, Resoluciones),
- * search, the cards/list toggle, the posts and the pagination. Presentational: the filters arrive
- * as a {@link FeedQuery} and every change goes out as an output, so the URL stays the only state.
- * Cards is the default view (list-views skill: content to browse).
+ * The feed of a forum: toolbar (forum selector, management actions, search),
+ * tabs (Populares, Recientes, Sin respuesta, Destacadas, Resoluciones),
+ * post list and pagination matching mock-comunidad-curso.html.
  */
 @Component({
   selector: 'app-community-feed',
+  standalone: true,
   imports: [
     CommunityPostCardComponent,
     GenericButtonStyle,
     GenericEmptyState,
     GenericPagination,
     GenericSearchField,
+    GenericSelect,
     GenericSkeleton,
     GenericTabs,
-    GenericViewToggle,
     TPipe,
   ],
   templateUrl: './community-feed.component.html',
@@ -70,6 +72,13 @@ export class CommunityFeedComponent {
   /** Color of the cohort for the card outlines, or null for the neutral border. */
   readonly accentColor = input<string | null>(null);
 
+  /** Forums available for selection. */
+  readonly forums = input<Forum[]>([]);
+  readonly selectedForumId = input<string | null>(null);
+  readonly selectedForum = input<Forum | null>(null);
+  readonly canManageForums = input(false);
+  readonly isReadOnly = input(false);
+
   /** What the search field shows; the container searches after a pause. */
   readonly searchText = model('');
 
@@ -82,10 +91,19 @@ export class CommunityFeedComponent {
   readonly pageSizeChange = output<number>();
   readonly retry = output<void>();
   readonly askQuestion = output<void>();
+  readonly forumSelected = output<string>();
+  readonly createForumRequested = output<void>();
+  readonly editForumRequested = output<void>();
+  readonly archiveForumRequested = output<void>();
+  readonly restoreForumRequested = output<void>();
 
   protected readonly tabsIdPrefix = TABS_ID_PREFIX;
   protected readonly pageSizes = [...FEED_PAGE_SIZES];
   protected readonly skeletons = SKELETON_CARDS;
+
+  protected readonly forumOptions = computed<GenericSelectOption[]>(() =>
+    this.forums().map(f => ({ value: f.id, label: f.title })),
+  );
 
   protected readonly isFiltered = computed(() => !!this.query().q || !!this.query().tag);
 

@@ -6,7 +6,6 @@ import {
   inject,
   signal,
   untracked,
-  viewChild,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -37,18 +36,16 @@ import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { toForumMutationError } from '../../data-access/forum-errors';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
-import { CommunityForumActionsComponent } from '../../ui/community-forum-actions/community-forum-actions.component';
 import { CommunityForumFormComponent } from '../../ui/community-forum-form/community-forum-form.component';
 import { CommunityFeedStore } from '../../data-access/community-feed.store';
 import { CommunityFeedComponent } from '../../ui/community-feed/community-feed.component';
-import { CommunityForumSelectorComponent } from '../../ui/community-forum-selector/community-forum-selector.component';
 
 /** Query param that carries the selected forum, so a forum has a shareable URL. */
 const FORUM_QUERY_PARAM = 'foro';
 
 /**
  * Main container page for a cohort community, displaying navigation, community heading,
- * forum selector and management actions, and the base content layout.
+ * feed area, and forum creation/edit modals.
  */
 @Component({
   selector: 'app-community-page',
@@ -66,10 +63,8 @@ const FORUM_QUERY_PARAM = 'foro';
     GenericIcon,
     HelpHintComponent,
     OverlayFocusDirective,
-    CommunityForumActionsComponent,
     CommunityForumFormComponent,
     CommunityFeedComponent,
-    CommunityForumSelectorComponent,
     RouterLink,
     TPipe,
   ],
@@ -89,8 +84,6 @@ export class CommunityPageComponent {
 
   readonly helpTopic = COMMUNITY_HELP_TOPICS.community;
 
-  readonly forumSelector = viewChild(CommunityForumSelectorComponent);
-
   readonly cohortId = computed(
     () =>
       this.store.currentCohortId() ??
@@ -109,6 +102,8 @@ export class CommunityPageComponent {
   readonly error = this.store.error;
   readonly cohortColor = this.store.cohortColor;
 
+  readonly courseDisplayName = computed(() => this.community()?.name ?? '');
+
   /** Asking needs the permission, a writable community and a forum that is not archived. */
   readonly canAskInForum = computed(
     () => this.store.canCreatePosts() && !this.selectedForum()?.isArchived,
@@ -125,16 +120,6 @@ export class CommunityPageComponent {
   /** Forum waiting for the archive confirmation. */
   readonly isArchiveConfirmOpen = signal(false);
   readonly forumToArchive = signal<Forum | null>(null);
-
-  /** Tab and tabpanel ids shared with the selector, so `aria-controls` resolves. */
-  readonly selectedPanelId = computed(() => {
-    const forum = this.selectedForum();
-    return forum ? (this.forumSelector()?.panelId(forum.id) ?? null) : null;
-  });
-  readonly selectedTabId = computed(() => {
-    const forum = this.selectedForum();
-    return forum ? (this.forumSelector()?.tabId(forum.id) ?? null) : null;
-  });
 
   /** The URL is the source of truth for the selected forum (also on back/forward). */
   private readonly forumParam = toSignal(

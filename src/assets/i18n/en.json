@@ -18462,7 +18462,10 @@
         "edit": "Edit",
         "archive": "Archive",
         "restore": "Restore",
-        "readOnlyHint": "This community is archived, so forums cannot be created or changed."
+        "readOnlyHint": "This community is archived, so forums cannot be created or changed.",
+        "createShort": "+ New forum",
+        "editShort": "Edit forum",
+        "archiveShort": "Archive"
       },
       "sectionLabel": "Community forums",
       "archivedBadge": "Archived",
@@ -18486,7 +18489,8 @@
         "message": "\"{{ title }}\" will stay visible and readable, but nobody will be able to ask new questions. You can restore it whenever you want.",
         "confirm": "Archive",
         "cancel": "Cancel"
-      }
+      },
+      "selectLabel": "Forum"
     },
     "thread": {
       "back": "Back to community",
@@ -18696,7 +18700,8 @@
       "successToastTitle": "Post published",
       "successQuestionBody": "Your question was successfully published.",
       "successResolutionBody": "Your resolution was successfully published."
-    }
+    },
+    "subtitle": "Questions and answers from your cohort · {{ course }}"
   },
   "homeSummary": {
     "unavailable": "Unavailable for now",

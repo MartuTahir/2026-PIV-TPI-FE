@@ -19,7 +19,7 @@ import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortCommunity, CohortMe, Forum } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
-import { CommunityForumSelectorComponent } from '../../ui/community-forum-selector/community-forum-selector.component';
+import { CommunityFeedComponent } from '../../ui/community-feed/community-feed.component';
 import { CommunityPageComponent } from './community-page.component';
 
 describe('CommunityPageComponent', () => {
@@ -218,40 +218,26 @@ describe('CommunityPageComponent', () => {
     });
   });
 
-  describe('forum list and panel', () => {
-    it('passes every forum, archived ones included, to the selector', () => {
-      const selector = fixture.debugElement.query(By.directive(CommunityForumSelectorComponent));
-      const forums = (selector.componentInstance as CommunityForumSelectorComponent).forums();
+  describe('forum list and feed', () => {
+    it('passes every forum, archived ones included, to the feed', () => {
+      const feed = fixture.debugElement.query(By.directive(CommunityFeedComponent));
+      const forums = (feed.componentInstance as CommunityFeedComponent).forums();
 
       expect(forums.length).toBe(3);
       expect(forums.some(f => f.isArchived)).toBe(true);
     });
 
-    it('links the tabpanel to the selected tab through the selector ids', () => {
-      const root = fixture.nativeElement as HTMLElement;
-      const tabpanel = root.querySelector('[role="tabpanel"]');
-      const selector = component.forumSelector();
-
-      expect(tabpanel?.getAttribute('id')).toBe(selector?.panelId('f-1'));
-      expect(tabpanel?.getAttribute('aria-labelledby')).toBe(selector?.tabId('f-1'));
-      expect(root.querySelector('#selected-forum-title')?.textContent).toBe('General');
-    });
-
-    it('marks an archived forum with a badge and an explanatory notice', () => {
+    it('marks an archived forum with an explanatory notice', () => {
       store.setSelectedForumId('f-archived');
       fixture.detectChanges();
 
       const root = fixture.nativeElement as HTMLElement;
-      expect(root.querySelector('generic-badge')?.textContent).toContain(
-        'community.forums.archivedBadge',
-      );
       expect(root.textContent).toContain('community.forums.archivedNotice');
     });
 
     it('shows no archived notice for an active forum', () => {
       const root = fixture.nativeElement as HTMLElement;
 
-      expect(root.querySelector('generic-badge')).toBeNull();
       expect(root.textContent).not.toContain('community.forums.archivedNotice');
     });
   });

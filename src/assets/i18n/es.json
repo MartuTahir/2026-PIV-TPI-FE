@@ -18462,7 +18462,10 @@
         "edit": "Editar",
         "archive": "Archivar",
         "restore": "Restaurar",
-        "readOnlyHint": "La comunidad está archivada: por eso no podés crear ni modificar foros."
+        "readOnlyHint": "La comunidad está archivada: por eso no podés crear ni modificar foros.",
+        "createShort": "+ Nuevo foro",
+        "editShort": "Editar foro",
+        "archiveShort": "Archivar"
       },
       "sectionLabel": "Foros de la comunidad",
       "archivedBadge": "Archivado",
@@ -18486,7 +18489,8 @@
         "message": "«{{ title }}» seguirá visible y se podrá leer, pero nadie va a poder hacer preguntas nuevas. Podés restaurarlo cuando quieras.",
         "confirm": "Archivar",
         "cancel": "Cancelar"
-      }
+      },
+      "selectLabel": "Foro"
     },
     "thread": {
       "back": "Volver a la comunidad",
@@ -18696,7 +18700,8 @@
       "successToastTitle": "Publicación creada",
       "successQuestionBody": "Tu pregunta ha sido publicada con éxito.",
       "successResolutionBody": "Tu resolución ha sido publicada con éxito."
-    }
+    },
+    "subtitle": "Preguntas y respuestas de tu cohorte · {{ course }}"
   },
   "homeSummary": {
     "unavailable": "No disponible por ahora",
