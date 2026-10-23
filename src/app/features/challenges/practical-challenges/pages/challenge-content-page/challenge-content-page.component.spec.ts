@@ -54,6 +54,9 @@ describe('ChallengeContentPageComponent', () => {
     ensureFromMotor: vi.fn(),
     updateStatement: vi.fn(),
     syncTemplate: vi.fn(),
+    readTemplateBaseline: vi.fn(),
+    adoptBaselineRefs: vi.fn(),
+    templateResourceRefs: vi.fn((): { ref: string; sha: string | null }[] => []),
   };
 
   const readyChallenge = {
@@ -135,6 +138,8 @@ describe('ChallengeContentPageComponent', () => {
       (_id: string, _course: string, _type: ChallengeType, cohort?: string) =>
         of({ ...readyChallenge, courseCohortId: cohort }),
     );
+    serviceStub.readTemplateBaseline.mockReset();
+    serviceStub.readTemplateBaseline.mockReturnValue(NEVER);
     serviceStub.updateStatement.mockImplementation(() => of(readyChallenge));
     serviceStub.syncTemplate.mockImplementation(() =>
       of({ commitSha: 'sha-1', branch: 'main', timestamp: '2026-01-01T00:00:00Z' }),
@@ -1310,6 +1315,48 @@ describe('ChallengeContentPageComponent', () => {
       { id: 'bug-1', lines: { from: 2, to: 3 }, description: 'Wrong line' },
     ]);
     expect(files[2].content).toContain('# Suma');
+  });
+
+  it('adopts the refs of the template at seeding and those of the repository after a save', () => {
+    serviceStub.challenge.hasValue = (): boolean => true;
+    serviceStub.challenge.value = (): unknown => ({
+      ...readyChallenge,
+      type: ChallengeType.BugHunting,
+    });
+    serviceStub.templateFiles.hasValue = (): boolean => true;
+    serviceStub.templateFiles.value = (): unknown => [
+      { path: 'src/main/java/ar/edu/utn/Main.java', content: 'a\nb\nc\n' },
+    ];
+    const seededRefs = [{ ref: 'refs/heads/main', sha: 'main-sha-0' }];
+    serviceStub.templateResourceRefs.mockReturnValue(seededRefs);
+    setChallenge();
+    fixture.detectChanges();
+    expect(serviceStub.adoptBaselineRefs).toHaveBeenCalledWith(seededRefs);
+
+    // The repository serves the saved content plus another writer's file.
+    const savedRefs = [{ ref: 'refs/heads/main', sha: 'main-sha-1' }];
+    serviceStub.readTemplateBaseline.mockReturnValue(
+      of({
+        files: [
+          { path: 'src/main/java/ar/edu/utn/Main.java', content: 'a\nb\nc\n' },
+          { path: 'src/main/java/ar/edu/utn/Other.java', content: 'other writer' },
+        ],
+        refs: savedRefs,
+      }),
+    );
+    fixture.componentInstance.onInlineKey({
+      type: ChallengeType.BugHunting,
+      scoringMode: 'ALL_OR_NOTHING',
+      answerMode: 'OPTIONS',
+      bugs: [{ id: 'bug-1', lines: { from: 2, to: 3 }, description: 'Wrong line' }],
+      blanks: [],
+    });
+    fixture.componentInstance.saveContent();
+
+    expect(serviceStub.adoptBaselineRefs).toHaveBeenCalledWith(savedRefs);
+    expect(fixture.componentInstance.draft().map(file => file.path)).toContain(
+      'src/main/java/ar/edu/utn/Other.java',
+    );
   });
 
   it('keeps one blank per marker when the code of a code completion changes', () => {

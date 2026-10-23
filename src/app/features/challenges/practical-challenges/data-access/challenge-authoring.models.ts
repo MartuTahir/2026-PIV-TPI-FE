@@ -42,6 +42,15 @@ export interface TemplateRefExpectation {
 }
 
 /**
+ * Template files read together with the refs they were served at. The editor installs both as
+ * one baseline: a save is only valid over the commits whose files the editor actually holds.
+ */
+export interface TemplateBaselineRead {
+  readonly files: WorkspaceFileDto[];
+  readonly refs: readonly TemplateRefExpectation[];
+}
+
+/**
  * Readiness of the authoring content of a challenge, matching
  * `ChallengeContentStatusResponse`. `missing` names every piece that is still
  * required, so the editor can tell the professor what is left.

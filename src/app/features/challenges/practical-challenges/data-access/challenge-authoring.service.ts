@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal, untracked } from '@angular/core';
-import { HttpContext } from '@angular/common/http';
+import { HttpContext, HttpHeaders } from '@angular/common/http';
 
 import { Observable, catchError, map, tap, throwError } from 'rxjs';
 
@@ -14,6 +14,7 @@ import {
   ChallengeProvisioningStatusResponse,
   PracticalChallengeResponse,
   PracticalChallengeUpdateRequest,
+  TemplateBaselineRead,
   TemplateSource,
   TemplateRefExpectation,
   TemplateSyncRequest,
@@ -101,6 +102,21 @@ const MAIN_REF = 'refs/heads/main';
 const TESTS_REF = 'refs/heads/tests';
 
 /**
+ * Refs a template read was served at. A read that carries no ref headers (the template
+ * snapshot, or a branch that does not exist yet) reports a null sha for them.
+ * @param headers response headers of a template files read
+ * @returns the observed `main` and `tests` refs
+ */
+export function templateRefsFromHeaders(
+  headers: HttpHeaders | null | undefined,
+): TemplateRefExpectation[] {
+  return [
+    { ref: MAIN_REF, sha: headers?.get(TEMPLATE_MAIN_SHA_HEADER) ?? null },
+    { ref: TESTS_REF, sha: headers?.get(TEMPLATE_TESTS_SHA_HEADER) ?? null },
+  ];
+}
+
+/**
  * Professor authoring of a practical challenge (G05).
  *
  * Reads are declarative `httpResource` queries: the selected challenge detail,
@@ -114,6 +130,12 @@ export class ChallengeAuthoringService {
   private readonly challengeId = signal<string | undefined>(undefined);
   private readonly provisioningHintState = signal<ChallengeProvisioningHint | undefined>(undefined);
   private readonly bugFixPreviewId = signal<string | undefined>(undefined);
+  /**
+   * Refs of the baseline the editor holds. Set explicitly by whoever installs a baseline, never
+   * derived from the live resource: a reload can advance the headers while the editor keeps its
+   * old files, and a save with the new sha over the old content would overwrite another writer.
+   */
+  private baselineRefs: readonly TemplateRefExpectation[] | undefined;
 
   /**
    * Provisioning state announced by the create response (`POST /challenges`),
@@ -216,7 +238,10 @@ export class ChallengeAuthoringService {
    * @param challengeId challenge identifier, or undefined to clear the selection
    */
   select(challengeId: string | undefined): void {
-    if (untracked(this.challengeId) !== challengeId) this.bugFixPreviewId.set(undefined);
+    if (untracked(this.challengeId) !== challengeId) {
+      this.bugFixPreviewId.set(undefined);
+      this.baselineRefs = undefined;
+    }
     this.challengeId.set(challengeId);
   }
 
@@ -333,15 +358,40 @@ export class ChallengeAuthoringService {
 
   /**
    * Reads the template files of a challenge once, outside the declarative
-   * resource. Used after the repository is ready to compare the real content
-   * with the snapshot the editor was seeded from.
+   * resource, together with the refs they were served at. Used after the repository
+   * is ready, or after a save, to reconcile the editor with the real content.
    * @param challengeId challenge identifier
-   * @returns the template files the backend serves now
+   * @returns the template files the backend serves now and their refs
    */
-  readTemplateFiles(challengeId: string): Observable<WorkspaceFileDto[]> {
-    return this.httpService.get<WorkspaceFileDto[]>(templateFilesEndpoint(challengeId), {
-      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
-    });
+  readTemplateBaseline(challengeId: string): Observable<TemplateBaselineRead> {
+    return this.httpService
+      .getResponse<WorkspaceFileDto[]>(templateFilesEndpoint(challengeId), {
+        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      })
+      .pipe(
+        map(response => ({
+          files: response.body ?? [],
+          refs: templateRefsFromHeaders(response.headers),
+        })),
+      );
+  }
+
+  /**
+   * Refs of the template resource as it is loaded now. A page adopts them in the same step in
+   * which it installs the resource files as its baseline.
+   * @returns the refs the files resource was served at
+   */
+  templateResourceRefs(): TemplateRefExpectation[] {
+    return templateRefsFromHeaders(this.templateFiles.headers());
+  }
+
+  /**
+   * Records the refs of the baseline the editor holds. Call it atomically with installing the
+   * files those refs belong to, and never with refs whose files were not incorporated.
+   * @param refs refs served together with the installed baseline files
+   */
+  adoptBaselineRefs(refs: readonly TemplateRefExpectation[]): void {
+    this.baselineRefs = refs;
   }
 
   /**
@@ -380,23 +430,9 @@ export class ChallengeAuthoringService {
     const body: TemplateSyncRequest = {
       files,
       deletedPaths,
-      expectedRefs: this.observedTemplateRefs(),
+      expectedRefs: this.baselineRefs ?? templateRefsFromHeaders(undefined),
     };
     return this.writeJson<WorkspaceSyncResult>('POST', templateSyncEndpoint(id, message), body);
-  }
-
-  /**
-   * Refs the backend reported when the template files were last loaded. The sync is a
-   * compare-and-swap: it only commits over the commits the editor actually read, so the
-   * save must echo them. An absent header means the branch did not exist at load time.
-   * @returns the observed `main` and `tests` refs
-   */
-  private observedTemplateRefs(): TemplateRefExpectation[] {
-    const headers = this.templateFiles.headers();
-    return [
-      { ref: MAIN_REF, sha: headers?.get(TEMPLATE_MAIN_SHA_HEADER) ?? null },
-      { ref: TESTS_REF, sha: headers?.get(TEMPLATE_TESTS_SHA_HEADER) ?? null },
-    ];
   }
 
   // The practical-challenge backend travels snake_case on the wire (org

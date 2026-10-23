@@ -75,6 +75,7 @@ import { DRAFT_STORAGE } from '../../data-access/workspace-draft.store';
 import {
   CHALLENGE_PROVISIONING_PROBLEM,
   ChallengeProvisioningStatus,
+  TemplateBaselineRead,
   TemplateSource,
 } from '../../data-access/challenge-authoring.models';
 import {
@@ -1332,6 +1333,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.seededSource.set(seededFromSnapshot ? 'SNAPSHOT' : 'REPOSITORY');
       this.conflictPaths.set(conflicts);
       this.baseline.set(files.map(file => ({ ...file })));
+      // The refs travel with the files they were served with: both are the editor baseline.
+      this.service.adoptBaselineRefs(this.service.templateResourceRefs());
       this.draftFiles.set(draftFiles.map(file => ({ ...file })));
       if (source === 'SNAPSHOT') {
         this.provisioning.observe(id, 'PROVISIONING');
@@ -1516,12 +1519,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.verifyingBaseline.set(true);
     this.verifyFailed.set(false);
     this.service
-      .readTemplateFiles(id)
+      .readTemplateBaseline(id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: repositoryFiles => {
+        next: read => {
           if (id !== this.challengeId()) return;
-          this.applyRepositoryBaseline(repositoryFiles);
+          this.applyRepositoryBaseline(read);
         },
         error: () => {
           this.verifyingBaseline.set(false);
@@ -1529,10 +1532,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         },
       });
   }
-  private applyRepositoryBaseline(repositoryFiles: readonly WorkspaceFileDto[]): void {
-    const result = reconcileBaseline(this.baseline(), repositoryFiles, this.draftFiles());
+  private applyRepositoryBaseline(read: TemplateBaselineRead): void {
+    const result = reconcileBaseline(this.baseline(), read.files, this.draftFiles());
     const paths = new Set(result.files.map(file => file.path));
-    this.baseline.set(repositoryFiles.map(file => ({ ...file })));
+    this.baseline.set(read.files.map(file => ({ ...file })));
+    // The refs are adopted with the files they were read with, which are now incorporated.
+    this.service.adoptBaselineRefs(read.refs);
     this.draftFiles.set(result.files);
     this.openPaths.update(open => open.filter(path => paths.has(path)));
     const selected = this.selectedPath();
@@ -1839,7 +1844,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           this.conflictPaths.set([]);
           this.baselineNotice.set(false);
           this.clearDraft();
-          this.filesResource.reload();
+          this.refreshBaselineAfterSave(this.challengeId());
           this.service.contentStatus.reload();
           // Each save of a bug-fixing template runs its tests against the original code again.
           if (this.isBugFixing()) this.awaitNewBaseline(result.commitSha);
@@ -1866,6 +1871,40 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           this.saving.set(false);
           onSettled?.(false);
         },
+      });
+  }
+
+  /**
+   * Reads what the repository serves after a save and incorporates it into the editor, so the
+   * refs of the next save never get ahead of the files the editor holds. If another writer
+   * committed in between, their changes are merged into the baseline and the working copy. When
+   * the read fails the previous refs stay: the next save is rejected as stale instead of
+   * overwriting content the editor never saw.
+   */
+  private refreshBaselineAfterSave(id: string): void {
+    this.service
+      .readTemplateBaseline(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: read => {
+          if (id !== this.challengeId()) return;
+          const result = reconcileBaseline(this.baseline(), read.files, this.draftFiles());
+          const paths = new Set(result.files.map(file => file.path));
+          this.baseline.set(read.files.map(file => ({ ...file })));
+          this.service.adoptBaselineRefs(read.refs);
+          this.draftFiles.set(result.files);
+          this.openPaths.update(open => open.filter(path => paths.has(path)));
+          const selected = this.selectedPath();
+          if (selected && !paths.has(selected)) this.selectedPath.set(this.openPaths()[0] ?? null);
+          this.verifyFailed.set(false);
+          if (result.baselineChanged) {
+            this.conflictPaths.set(result.conflictingPaths);
+            this.baselineNotice.set(result.conflictingPaths.length === 0);
+            this.saveMessage.set(this.i18n.t('challengeProvisioning.baselineUpdated'));
+            this.persistDraft();
+          }
+        },
+        error: () => this.verifyFailed.set(true),
       });
   }
 

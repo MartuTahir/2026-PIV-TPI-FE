@@ -222,7 +222,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
     provisioningHint: (): ChallengeProvisioningHint | undefined => undefined,
     provisioningStatus: vi.fn(),
     retryProvisioning: vi.fn(),
-    readTemplateFiles: vi.fn(),
+    readTemplateBaseline: vi.fn(),
+    adoptBaselineRefs: vi.fn(),
+    templateResourceRefs: vi.fn(() => []),
     syncTemplate: vi.fn(
       (_files: readonly { path: string; content: string }[], _deleted: readonly string[] = []) =>
         of({ commitSha: 'sha-1', branch: 'main', timestamp: '' }),
@@ -317,7 +319,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
     api.provisioningHint = (): ChallengeProvisioningHint | undefined => undefined;
     api.provisioningStatus.mockReset();
     api.retryProvisioning.mockReset();
-    api.readTemplateFiles.mockReset();
+    api.readTemplateBaseline.mockReset();
+    api.readTemplateBaseline.mockReturnValue(NEVER);
     storage = new MemoryDraftStorage();
     originalScrollIntoView = Object.getOwnPropertyDescriptor(
       HTMLElement.prototype,
@@ -1342,7 +1345,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       [],
     );
     expect(page.isDirty()).toBe(false);
-    expect(api.templateFiles.reload).toHaveBeenCalledTimes(1);
+    expect(api.readTemplateBaseline).toHaveBeenCalledWith('challenge-1');
     expect(api.contentStatus.reload).toHaveBeenCalledTimes(1);
   });
 
