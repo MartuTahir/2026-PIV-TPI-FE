@@ -29,8 +29,8 @@ import { AiTutorService } from '../../data-access/ai-tutor.service';
         </div>
       </header>
 
-      @if (challengeId(); as currentContext) {
-        <p class="context">Contexto del desafío: {{ currentContext }}</p>
+      @if (challengeId()) {
+        <p class="context">{{ 'aiTutor.chatPage.challengeContext' | t }}</p>
       }
 
       @if (itemsResource.isLoading()) {
