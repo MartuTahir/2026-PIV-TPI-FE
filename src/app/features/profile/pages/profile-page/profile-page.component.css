@@ -19,6 +19,15 @@
   margin: var(--space-2) 0 var(--space-1);
 }
 
+/*
+ * ui-kit 0.10.0 `align="center"` centres without `safe`: on a narrow screen the strip scrolls and
+ * the first tab ends up past the left edge, unreachable. `safe` keeps it reachable.
+ * TODO: drop this ::ng-deep once `.tpi-tabs-center` in @2026-p4-fe/ui uses `safe center`.
+ */
+.tabs ::ng-deep .tpi-tabs {
+  justify-content: safe center;
+}
+
 /* Dot after the "Security and session" label while there is a terms notice waiting. */
 
 /* ui-review: GenericTabs has no per-tab indicator yet; it exposes data-tab-id on each button. */
