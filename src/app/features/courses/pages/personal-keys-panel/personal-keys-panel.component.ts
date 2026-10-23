@@ -53,6 +53,9 @@ const FUNCTION_OF_USE: Readonly<Record<PersonalKeyUse, LlmFunction>> = {
   tutor: 'TUTOR',
 };
 
+/** Provider key of the embeddings that run inside llm-service. */
+const LOCAL_EMBEDDINGS = 'onnx-local';
+
 /** How a use stands for the teacher looking at it. */
 export interface PersonalKeyRow {
   readonly use: PersonalKeyUse;
@@ -69,9 +72,6 @@ export interface PersonalKeyRow {
  * generate (only their requests) or for the course tutor (every student; one per course). The rest
  * of the course AI keeps the platform key. The keys themselves live in the account ("Mis keys").
  */
-/** Provider key of the embeddings that run inside llm-service. */
-const LOCAL_EMBEDDINGS = 'onnx-local';
-
 @Component({
   selector: 'app-personal-keys-panel',
   imports: [

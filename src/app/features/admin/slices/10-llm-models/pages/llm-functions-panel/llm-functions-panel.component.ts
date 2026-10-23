@@ -54,11 +54,6 @@ import {
 } from '../../ui/llm-function-card/llm-function-card.component';
 
 /**
- * Which model each AI function uses, for the platform or a course (ADMIN only since 2026-10-21; a
- * teacher sees the course functions read only), as the approved mockup shows it. The selectors offer the registered and the discovered
- * models of every provider; picking one that is not registered registers it on save (ADR-027).
- */
-/**
  * Whether an optional function's card can show: hidden until the first answer and when the read
  * fails for a reason other than "no model" (409); a reload keeps it while the last value stays.
  *
@@ -77,6 +72,11 @@ function readable(
   return !resource.isLoading() || resource.value() !== undefined;
 }
 
+/**
+ * Which model each AI function uses, for the platform or a course (ADMIN only since 2026-10-21; a
+ * teacher sees the course functions read only), as the approved mockup shows it. The selectors offer the registered and the discovered
+ * models of every provider; picking one that is not registered registers it on save (ADR-027).
+ */
 @Component({
   selector: 'app-llm-functions-panel',
   imports: [
