@@ -29,7 +29,9 @@ import {
   UpdatePersonalPreferencesRequest,
 } from '../../data-access/models/personal-preferences.model';
 import { PersonalPreferencesService } from '../../data-access/services/personal-preferences.service';
+import { DiscordMarkComponent } from '../discord-mark/discord-mark.component';
 import { NotificationGuideDrawerComponent } from '../notification-guide-drawer/notification-guide-drawer.component';
+import { TelegramMarkComponent } from '../telegram-mark/telegram-mark.component';
 
 /**
  * 1:1 Personal notification channel management and category preference matrix component.
@@ -50,7 +52,9 @@ import { NotificationGuideDrawerComponent } from '../notification-guide-drawer/n
     GenericIcon,
     GenericInput,
     GenericSpinner,
+    DiscordMarkComponent,
     NotificationGuideDrawerComponent,
+    TelegramMarkComponent,
     TPipe,
   ],
   templateUrl: './personal-notification-preferences.component.html',

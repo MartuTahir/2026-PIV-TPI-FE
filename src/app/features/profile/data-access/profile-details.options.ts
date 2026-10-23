@@ -273,6 +273,89 @@ export function countryOptions(locale = 'es-AR'): GenericSelectOption[] {
   );
 }
 
+/** The country whose cities the profile offers as a list; any other country is typed by hand. */
+export const CITY_LIST_COUNTRY = 'AR';
+
+/** Argentine cities: the provincial capitals and the main cities of each province, A to Z. */
+const ARGENTINE_CITIES: readonly string[] = [
+  'Avellaneda',
+  'Bahía Blanca',
+  'Bariloche',
+  'Bernal',
+  'Buenos Aires',
+  'Campana',
+  'Catamarca',
+  'Comodoro Rivadavia',
+  'Concordia',
+  'Corrientes',
+  'Córdoba',
+  'El Calafate',
+  'Formosa',
+  'General Roca',
+  'Godoy Cruz',
+  'Gualeguaychú',
+  'Junín',
+  'La Plata',
+  'La Rioja',
+  'Lanús',
+  'Lomas de Zamora',
+  'Mar del Plata',
+  'Mendoza',
+  'Merlo',
+  'Mercedes',
+  'Morón',
+  'Neuquén',
+  'Olavarría',
+  'Paraná',
+  'Pergamino',
+  'Posadas',
+  'Puerto Madryn',
+  'Quilmes',
+  'Rafaela',
+  'Rawson',
+  'Resistencia',
+  'Río Cuarto',
+  'Río Gallegos',
+  'Rosario',
+  'Salta',
+  'San Fernando del Valle de Catamarca',
+  'San Juan',
+  'San Luis',
+  'San Miguel de Tucumán',
+  'San Nicolás de los Arroyos',
+  'San Rafael',
+  'San Salvador de Jujuy',
+  'Santa Fe',
+  'Santa Rosa',
+  'Santiago del Estero',
+  'Tandil',
+  'Trelew',
+  'Ushuaia',
+  'Venado Tuerto',
+  'Viedma',
+  'Villa Carlos Paz',
+  'Villa María',
+  'Zárate',
+];
+
+/**
+ * The city list for a country, or null when that country's cities are typed by hand. A city
+ * saved earlier that is not in the list is kept as an option, so editing never hides it.
+ */
+export function cityOptions(country: string, current: string): GenericSelectOption[] | null {
+  if (country !== CITY_LIST_COUNTRY) return null;
+  const names =
+    ARGENTINE_CITIES.includes(current) || !current
+      ? ARGENTINE_CITIES
+      : [current, ...ARGENTINE_CITIES];
+  return names.map(name => ({ value: name, label: name }));
+}
+
+/** Whether a city belongs to the list offered for the country. */
+export function isListedCity(country: string, city: string): boolean {
+  return country === CITY_LIST_COUNTRY && ARGENTINE_CITIES.includes(city);
+}
+
 /**
  * The zones the profile offers, each with the translation key of its name under
  * `profile.details.timeZones`. A zone reads as its country, never as an IANA id: one entry per

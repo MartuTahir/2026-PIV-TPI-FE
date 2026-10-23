@@ -41,7 +41,9 @@ import {
 import { SocialNetwork, describeSocialLink } from '../../../../core/utils/social-link.util';
 import {
   countryLabel,
+  cityOptions,
   countryOptions,
+  isListedCity,
   timeZoneLabel,
   timeZoneOptions,
 } from '../../data-access/profile-details.options';
@@ -53,7 +55,7 @@ function textOrNull(value: string | null): string | null {
 }
 
 /** Form fields drawn with the kit's select. */
-type KitSelectField = 'country' | 'timeZone';
+type KitSelectField = 'country' | 'city' | 'timeZone';
 
 interface SocialRow {
   network: SocialNetwork;
@@ -120,6 +122,12 @@ export class ProfileDetailsCardComponent {
   protected readonly timeZones = computed(() =>
     timeZoneOptions(this.details().timeZone, this.i18n, this.offsetDate()),
   );
+
+  /** The city list while the country has one (Argentina); null means the city is typed by hand. */
+  protected readonly cities = computed(() => {
+    const value = this.formValue();
+    return cityOptions(value.country ?? '', value.city ?? '');
+  });
 
   protected readonly form = this.fb.nonNullable.group({
     country: '',
@@ -234,6 +242,10 @@ export class ProfileDetailsCardComponent {
     if (control.value !== value) {
       control.setValue(value);
       control.markAsDirty();
+      // A typed city is not one of the list: moving to a country with a list asks for a new pick.
+      if (name === 'country' && !isListedCity(value, this.form.controls.city.value)) {
+        if (cityOptions(value, '')) this.form.controls.city.setValue('');
+      }
     }
     control.markAsTouched();
   }

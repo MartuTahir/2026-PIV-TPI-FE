@@ -22,7 +22,7 @@ import { I18nPort, TPipe, isSupportedLang } from '../../i18n';
   styles: [
     `
       .language-switcher {
-        width: 8.5rem;
+        width: var(--language-switcher-width, 8.5rem);
       }
     `,
   ],

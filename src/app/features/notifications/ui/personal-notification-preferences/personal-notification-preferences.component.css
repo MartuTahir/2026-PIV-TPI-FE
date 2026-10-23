@@ -113,6 +113,7 @@
   gap: 0.75rem;
 }
 
+/* Same look as the social network marks of the profile: a one-colour outline in a framed square. */
 .channel-card-icon {
   display: flex;
   align-items: center;
@@ -120,9 +121,10 @@
   flex-shrink: 0;
   width: 2.5rem;
   height: 2.5rem;
-  border-radius: var(--radius-control);
-  background: var(--tpi-bg);
-  color: var(--tpi-primary);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--tpi-surface) 50%, var(--tpi-bg));
+  color: var(--tpi-text-secondary);
 }
 
 .channel-card-info {

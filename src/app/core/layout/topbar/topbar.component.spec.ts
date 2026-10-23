@@ -5,7 +5,6 @@ import { signal } from '@angular/core';
 import { Router, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { VisionService } from '../../a11y/vision.service';
 import { provideSystemSettingsTesting } from '../../config/system-settings/system-settings.testing';
 import { NOTIFICATION_EVENT_SOURCE_FACTORY } from '../../../features/notifications/data-access/services/notifications.service';
 import { ChatPanelStateService } from '../../../features/chat/data-access/chat-panel-state.service';
@@ -119,24 +118,16 @@ describe('TopbarComponent', () => {
     });
   });
 
-  it('turns the color blind mode on and off from the account menu', () => {
-    localStorage.removeItem('tpi-vision');
-    const vision = TestBed.inject(VisionService);
-    vision.set('default');
+  it('offers the light and dark theme in the account menu, with no color blind or dyslexia switch', () => {
     trigger().click();
     fixture.detectChanges();
-    const toggle = menu()!.querySelector<HTMLInputElement>('generic-switch input[role="switch"]')!;
+    const labels = Array.from(menu()!.querySelectorAll('generic-segmented button')).map(button =>
+      button.textContent?.trim(),
+    );
 
-    expect(toggle.checked).toBe(false);
-    toggle.click();
-    fixture.detectChanges();
-    expect(vision.mode()).toBe('colorblind');
-    expect(document.documentElement.getAttribute('data-vision')).toBe('colorblind');
-
-    toggle.click();
-    fixture.detectChanges();
-    expect(vision.mode()).toBe('default');
-    expect(document.documentElement.hasAttribute('data-vision')).toBe(false);
+    expect(labels).toContain('auth.stage.dark');
+    expect(labels).toContain('auth.stage.light');
+    expect(menu()!.querySelector('generic-switch')).toBeNull();
   });
 
   it('puts the chat panel trigger next to the notifications for students, professors and admins', () => {
