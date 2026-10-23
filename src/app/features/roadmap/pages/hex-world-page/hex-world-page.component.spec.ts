@@ -122,7 +122,8 @@ async function mountWorldForFeedback(): Promise<ComponentFixture<HexWorldPageCom
     .compileComponents();
   const fixture = TestBed.createComponent(HexWorldPageComponent);
   fixture.detectChanges();
-  await settle();
+  if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(0);
+  else await settle();
   fixture.detectChanges();
   return fixture;
 }
@@ -3179,6 +3180,148 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       const raw = sessionStorage.getItem(`educa_return_pos:${COURSE_SEED_ID}:u1`);
       expect(raw).not.toBeNull();
       expect(JSON.parse(raw!)).toEqual({ x: 3, z: 7, rotY: 0.5, camYaw: 1.0 });
+    });
+
+    describe('pending correction polling', () => {
+      beforeEach(() => vi.useFakeTimers());
+      afterEach(() => vi.useRealTimers());
+
+      const pendingAttempt = {
+        state: 'PENDING_CORRECTION',
+        countedAttemptId: null,
+        countedScore: null,
+        verdict: null,
+        attemptsLeft: null,
+      };
+
+      it('refreshes a pending tower, updates its look and reloads roadmap progress once', async () => {
+        const fixture = await mountWorldForFeedback();
+        const comp = fixture.componentInstance;
+        const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+        vi.spyOn(comp, 'activityOf').mockReturnValue({
+          id: tower.moduleId,
+          type: 'practical-challenge',
+          challengeId: 'challenge-1',
+        } as never);
+        const countedAttempt = vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt');
+        countedAttempt.mockReturnValueOnce(of(pendingAttempt)).mockReturnValueOnce(
+          of({
+            state: 'COUNTED',
+            countedAttemptId: 'attempt-1',
+            countedScore: 92,
+            verdict: 'PASSED',
+            attemptsLeft: 2,
+          }),
+        );
+        const open = vi.spyOn(TestBed.inject(ChallengeAttemptService), 'open');
+        const reload = vi.spyOn(TestBed.inject(RoadmapStore), 'reload');
+        comp.nearTower.set(tower);
+        fixture.detectChanges();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(countedAttempt).toHaveBeenCalledTimes(1);
+        expect(comp.countedAttemptState(tower)).toBe('PENDING_CORRECTION');
+
+        await vi.advanceTimersByTimeAsync(15_000);
+        fixture.detectChanges();
+
+        expect(countedAttempt).toHaveBeenCalledTimes(2);
+        expect(comp.towerDisplayState(tower.moduleId)).toBe('passed');
+        expect(html(fixture).textContent).toContain('Torre superada');
+        expect(reload).toHaveBeenCalledTimes(1);
+        expect(open).not.toHaveBeenCalled();
+      });
+
+      it('does no background read when no cached towers are pending', async () => {
+        const fixture = await mountWorldForFeedback();
+        const countedAttempt = vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt');
+
+        await vi.advanceTimersByTimeAsync(15_000);
+
+        expect(countedAttempt).not.toHaveBeenCalled();
+        fixture.destroy();
+      });
+
+      it('keeps a counted attempt with a pending verdict pending until a final verdict arrives', async () => {
+        const fixture = await mountWorldForFeedback();
+        const comp = fixture.componentInstance;
+        const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+        vi.spyOn(comp, 'activityOf').mockReturnValue({
+          id: tower.moduleId,
+          type: 'practical-challenge',
+          challengeId: 'challenge-1',
+        } as never);
+        const countedAttempt = vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt');
+        countedAttempt
+          .mockReturnValueOnce(of(pendingAttempt))
+          .mockReturnValueOnce(
+            of({
+              state: 'COUNTED',
+              countedAttemptId: 'attempt-1',
+              countedScore: null,
+              verdict: 'PENDING',
+              attemptsLeft: null,
+            }),
+          )
+          .mockReturnValueOnce(
+            of({
+              state: 'COUNTED',
+              countedAttemptId: 'attempt-1',
+              countedScore: 92,
+              verdict: 'PASSED',
+              attemptsLeft: 2,
+            }),
+          );
+        const reload = vi.spyOn(TestBed.inject(RoadmapStore), 'reload');
+        comp.nearTower.set(tower);
+        fixture.detectChanges();
+        await vi.advanceTimersByTimeAsync(0);
+
+        await vi.advanceTimersByTimeAsync(15_000);
+        expect(comp.countedAttemptState(tower)).toBe('COUNTED');
+        expect(comp.towerDisplayState(tower.moduleId)).toBe('pending');
+        expect(reload).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(15_000);
+
+        expect(comp.towerDisplayState(tower.moduleId)).toBe('passed');
+        expect(reload).toHaveBeenCalledTimes(1);
+        fixture.destroy();
+      });
+
+      it('keeps a failed background read cached and retries it on the next tick', async () => {
+        const fixture = await mountWorldForFeedback();
+        const comp = fixture.componentInstance;
+        const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+        vi.spyOn(comp, 'activityOf').mockReturnValue({
+          id: tower.moduleId,
+          type: 'theoretical-challenge',
+          challengeId: 'challenge-1',
+        } as never);
+        const countedAttempt = vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt');
+        countedAttempt
+          .mockReturnValueOnce(of(pendingAttempt))
+          .mockReturnValueOnce(throwError(() => new Error('offline')))
+          .mockReturnValueOnce(
+            of({
+              state: 'COUNTED',
+              countedAttemptId: 'attempt-1',
+              countedScore: 92,
+              verdict: 'PASSED',
+              attemptsLeft: 2,
+            }),
+          );
+        comp.nearTower.set(tower);
+        fixture.detectChanges();
+        await vi.advanceTimersByTimeAsync(0);
+
+        await vi.advanceTimersByTimeAsync(15_000);
+        expect(comp.countedAttemptState(tower)).toBe('PENDING_CORRECTION');
+        expect(comp.towerDisplayState(tower.moduleId)).toBe('pending');
+        await vi.advanceTimersByTimeAsync(15_000);
+
+        expect(countedAttempt).toHaveBeenCalledTimes(3);
+        expect(comp.towerDisplayState(tower.moduleId)).toBe('passed');
+        fixture.destroy();
+      });
     });
 
     it('shows pending correction instead of a start button on a not-passed practical tower', async () => {

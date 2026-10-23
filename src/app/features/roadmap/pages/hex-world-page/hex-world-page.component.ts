@@ -84,6 +84,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { pollEvery } from '../../../../core/utils/poll-every';
 
 /** G09 Market screen, lazily loaded under `marketplace` in app.routes.ts. */
 const MARKET_ROUTE = '/marketplace';
@@ -695,6 +696,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   } | null>(null);
   private readonly countedAttempts = signal(new Map<string, NodeCountedAttempt>());
   private readonly countedAttemptReads = new Set<string>();
+  private countedAttemptPollBusy = false;
   private readonly countedAttemptPrefetch = effect(() => {
     const tower = this.nearTower();
     if (tower) this.prefetchCountedAttempt(tower);
@@ -821,6 +823,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   };
 
   constructor() {
+    pollEvery(() => void this.refreshPendingCountedAttempts(), {
+      intervalMs: 15_000,
+      isBusy: () => this.countedAttemptPollBusy,
+    });
     document.addEventListener('visibilitychange', this.onVisibility);
     // A renewal ends when the reload brings a new detail of the SAME node (or fails); `reload()`
     // only schedules the request, so a still-resolved status with the old detail is not the end.
@@ -1205,7 +1211,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   towerDisplayState(moduleId: string): 'passed' | 'pending' | 'failed' | 'normal' {
     if (this.towerPassed(moduleId)) return 'passed';
     const attempt = this.countedAttempts().get(moduleId);
-    if (attempt?.state === 'PENDING_CORRECTION') return 'pending';
+    if (attempt && this.isPendingCountedAttempt(attempt)) return 'pending';
     if (attempt?.state === 'COUNTED' && attempt.verdict === 'PASSED') return 'passed';
     if (attempt?.state === 'COUNTED' && attempt.verdict === 'FAILED') return 'failed';
     return 'normal';
@@ -1620,6 +1626,52 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       .catch(() => undefined);
   }
 
+  private isPendingCountedAttempt(attempt: NodeCountedAttempt): boolean {
+    return (
+      attempt.state === 'PENDING_CORRECTION' ||
+      (attempt.state === 'COUNTED' && attempt.verdict === 'PENDING')
+    );
+  }
+
+  /** Re-reads only cached correction-pending towers; this is a read, never an attempt launch. */
+  private async refreshPendingCountedAttempts(): Promise<void> {
+    if (!this.isStudentSession()) return;
+    const pending = [...this.countedAttempts().entries()].filter(([nodeId, attempt]) => {
+      const activity = this.activityOf(nodeId);
+      return (
+        this.isPendingCountedAttempt(attempt) &&
+        (activity?.type === 'practical-challenge' || activity?.type === 'theoretical-challenge') &&
+        !!activity.challengeId
+      );
+    });
+    if (!pending.length) return;
+
+    this.countedAttemptPollBusy = true;
+    let didSettle = false;
+    try {
+      await Promise.all(
+        pending.map(async ([nodeId]) => {
+          const activity = this.activityOf(nodeId);
+          if (!activity?.challengeId) return;
+          try {
+            const attempt = await firstValueFrom(
+              this.nodeFeedback.countedAttempt(this.aid(), nodeId, activity.challengeId),
+            );
+            if (attempt.state === 'IN_PROGRESS' || attempt.state === 'PENDING_CORRECTION') return;
+            this.countedAttempts.update(current => new Map(current).set(nodeId, attempt));
+            if (this.isPendingCountedAttempt(attempt)) return;
+            didSettle = true;
+          } catch {
+            // A background read is intentionally silent; retain the cached state and retry later.
+          }
+        }),
+      );
+      if (didSettle) this.store.reload();
+    } finally {
+      this.countedAttemptPollBusy = false;
+    }
+  }
+
   openReview(): void {
     const fb = this.feedback();
     const attemptId = fb?.counted?.countedAttemptId;
@@ -1708,7 +1760,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.closeTalk();
       if (tower) {
         if (
-          this.countedAttemptState(tower) === 'PENDING_CORRECTION' ||
+          this.towerDisplayState(tower.moduleId) === 'pending' ||
           this.activityOf(tower.moduleId)?.type !== 'practical-challenge'
         ) {
           this.viewAttempts(tower);
