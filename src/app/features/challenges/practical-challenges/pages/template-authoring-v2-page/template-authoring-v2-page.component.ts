@@ -445,7 +445,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                       {{ 'practicalAuthoringV2.cancel' | t }}
                     </generic-button>
                     <generic-tooltip
-                      position="bottom"
+                      position="left"
                       [text]="headerHint() ?? ''"
                       [disabled]="!headerHint()"
                     >
