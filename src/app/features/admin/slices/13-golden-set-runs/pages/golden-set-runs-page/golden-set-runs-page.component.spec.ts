@@ -3,7 +3,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { vi } from 'vitest';
 
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../../../core/i18n';
+import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing';
 import { CalibrationRun } from '../../data-access/calibration-run.models';
 import { CalibrationRunsService } from '../../data-access/calibration-runs.service';
 import { GoldenSetRunsPageComponent } from './golden-set-runs-page.component';
@@ -59,7 +60,7 @@ function setup(overrides?: { runs?: ResourceState<unknown> }): SetupResult {
   TestBed.configureTestingModule({
     imports: [GoldenSetRunsPageComponent],
     providers: [
-      provideSpanishI18n(),
+      provideSwitchableI18n(),
       {
         provide: CalibrationRunsService,
         useValue: {
@@ -299,6 +300,29 @@ describe('GoldenSetRunsPageComponent', () => {
       'Vencida',
     ]);
     expect(legend?.querySelectorAll('dd').length).toBe(terms.length);
+  });
+
+  it('keeps the legend in the active language after switching it', async () => {
+    const { fixture } = setup();
+
+    await TestBed.inject(I18nPort).setLang('en');
+    fixture.detectChanges();
+
+    const legend = host(fixture).querySelector('generic-disclosure .legend');
+    const terms = Array.from(legend?.querySelectorAll('dt') ?? []).map(dt =>
+      dt.textContent?.trim(),
+    );
+
+    expect(terms).toEqual([
+      'MAE',
+      'Queued',
+      'In progress',
+      'Approved',
+      'Disapproved',
+      'Failed',
+      'Cancelled',
+      'Expired',
+    ]);
   });
 
   it('refuses to open the detail of a run without an id', () => {

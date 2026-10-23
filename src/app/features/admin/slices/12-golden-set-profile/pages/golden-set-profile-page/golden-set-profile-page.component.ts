@@ -69,9 +69,10 @@ export class GoldenSetProfilePageComponent {
   );
 
   /** The profile lines as label–value pairs, with each field named in the active language. */
-  readonly profileItems = computed<GenericDataItem[]>(() =>
-    this.entries().map(entry => ({ label: this.labelOf(entry.key), value: entry.value })),
-  );
+  readonly profileItems = computed<GenericDataItem[]>(() => {
+    this.i18n.lang();
+    return this.entries().map(entry => ({ label: this.labelOf(entry.key), value: entry.value }));
+  });
 
   /** What to tell the ADMIN when the profile query failed; null while it did not. */
   readonly failure = computed<CalibrationNotice | null>(() => {

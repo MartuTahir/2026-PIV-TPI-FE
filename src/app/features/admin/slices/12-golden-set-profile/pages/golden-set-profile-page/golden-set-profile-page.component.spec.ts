@@ -5,7 +5,8 @@ import { provideRouter } from '@angular/router';
 
 import { GenericCallout } from '@2026-p4-fe/ui';
 
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../../../core/i18n';
+import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing';
 
 import { CalibrationProfileService } from '../../data-access/calibration-profile.service';
 import { GoldenSetProfilePageComponent } from './golden-set-profile-page.component';
@@ -59,7 +60,7 @@ function setup(state: ResourceState = { value: PROFILE }): SetupResult {
     imports: [GoldenSetProfilePageComponent],
     providers: [
       provideRouter([]),
-      provideSpanishI18n(),
+      provideSwitchableI18n(),
       {
         provide: CalibrationProfileService,
         useValue: {
@@ -115,6 +116,19 @@ describe('GoldenSetProfilePageComponent', () => {
       '2026-10-04T12:00:00Z',
       'true',
     ]);
+  });
+
+  it('keeps the names of the fields in the active language after switching it', async () => {
+    const { fixture } = setup();
+
+    await TestBed.inject(I18nPort).setLang('en');
+    fixture.detectChanges();
+
+    const terms = Array.from(host(fixture).querySelectorAll('dt')).map(dt =>
+      dt.textContent?.trim(),
+    );
+
+    expect(terms).toEqual(['Golden set version', 'Rubric version', 'Configured at', 'extra.kept']);
   });
 
   describe('help', () => {

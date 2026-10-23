@@ -117,13 +117,16 @@ export class GoldenSetRunsPageComponent {
   ]);
 
   /** Legend of the screen: what the MAE is and what each state means, each told in words. */
-  readonly legendItems = computed<GenericDataItem[]>(() => [
-    { label: this.fact('mae'), value: this.i18n.t('admin.calibration.runs.help.mae') },
-    ...LEGEND_STATES.map(state => ({
-      label: this.i18n.t(verdictLabelKey(state) ?? state),
-      value: this.i18n.t(`admin.calibration.runs.help.${state}`),
-    })),
-  ]);
+  readonly legendItems = computed<GenericDataItem[]>(() => {
+    this.i18n.lang();
+    return [
+      { label: this.fact('mae'), value: this.i18n.t('admin.calibration.runs.help.mae') },
+      ...LEGEND_STATES.map(state => ({
+        label: this.i18n.t(verdictLabelKey(state) ?? state),
+        value: this.i18n.t(`admin.calibration.runs.help.${state}`),
+      })),
+    ];
+  });
 
   /** Normalized run rows for the table. */
   readonly runRows = computed<CalibrationRun[]>(() => toCalibrationRuns(this.runs.value()));
