@@ -8569,7 +8569,6 @@
         "eventsErrorTitle": "The events could not be loaded",
         "freshnessErrorTitle": "The freshness by topic could not be loaded",
         "retry": "Retry",
-        "updatedAtMinute": "Updated {{ time }} · updates every minute",
         "help": {
           "dataMonitor": {
             "title": "Data monitor",

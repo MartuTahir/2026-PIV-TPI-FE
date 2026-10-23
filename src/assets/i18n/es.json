@@ -8569,7 +8569,6 @@
         "eventsErrorTitle": "No se pudieron cargar los eventos",
         "freshnessErrorTitle": "No se pudo cargar la frescura por tema",
         "retry": "Reintentar",
-        "updatedAtMinute": "Actualizado {{ time }} · se actualiza cada minuto",
         "help": {
           "dataMonitor": {
             "title": "Monitor de datos",
