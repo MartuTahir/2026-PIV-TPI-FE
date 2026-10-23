@@ -142,7 +142,10 @@ describe('challengeTalk', () => {
       i18n,
       ctx({ challenge: 'practical', passed: true, hasRealChallenge: true }),
     );
-    expect(practical.at(-1)?.options.map(option => option.id)).toContain('attempts');
+    expect(practical.at(-1)?.options.map(option => option.id)).toContain('feedback');
+    expect(practical.at(-1)?.options.find(option => option.id === 'feedback')?.label).toContain(
+      'feedback',
+    );
 
     const localTower = challengeTalk(
       i18n,

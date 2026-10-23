@@ -85,6 +85,7 @@ async function mountWorldForFeedback(): Promise<ComponentFixture<HexWorldPageCom
     applyTheme: vi.fn(),
     setEffectsEnabled: vi.fn(),
     refreshVisibility: vi.fn(),
+    finishDialogue: vi.fn(),
     destroy: vi.fn(),
     dispose: vi.fn(),
   };
@@ -3378,6 +3379,40 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       expect(html(fixture).textContent).not.toContain('Esperando la corrección del docente');
     });
 
+    it('retries counted-attempt prefetch after a transient failure on re-approach', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: tower.moduleId,
+        type: 'practical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      const read = vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt');
+      read.mockReturnValueOnce(throwError(() => new Error('offline'))).mockReturnValueOnce(
+        of({
+          state: 'COUNTED',
+          countedAttemptId: 'attempt-1',
+          countedScore: 92,
+          verdict: 'PASSED',
+          attemptsLeft: 1,
+        }),
+      );
+
+      comp.nearTower.set(tower);
+      fixture.detectChanges();
+      await settle();
+      comp.nearTower.set(null);
+      fixture.detectChanges();
+      comp.nearTower.set(tower);
+      fixture.detectChanges();
+      await settle();
+
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(comp.towerDisplayState(tower.moduleId)).toBe('passed');
+      fixture.destroy();
+    });
+
     it('silently falls back to the current start button when theoretical count lookup fails', async () => {
       const fixture = await mountWorldForFeedback();
       const comp = fixture.componentInstance;
@@ -3522,10 +3557,36 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       const router = TestBed.inject(Router);
       const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
-      comp.viewAttempts({ moduleId: 'tower-1' } as ModulePlaced);
+      comp.viewAttempts();
 
       expect(navigateSpy).toHaveBeenCalledWith(['/attempts']);
       expect(openSpy).not.toHaveBeenCalled();
+    });
+
+    it('routes the NPC attempts choice to the attempt list even for a failed practical', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+      const npc = comp.currentLayout()!.npcs.find(item => item.moduleId === tower.moduleId)!;
+      vi.spyOn(comp, 'towerDisplayState').mockReturnValue('failed');
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: tower.moduleId,
+        type: 'practical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      const attempts = vi.spyOn(comp, 'viewAttempts').mockImplementation(() => undefined);
+      const feedback = vi.spyOn(comp, 'viewFeedback').mockResolvedValue();
+      const internal = comp as unknown as {
+        talk: { set(value: { npc: NpcSpot; step: number }): void };
+        onTalkChoice(id: string): void;
+      };
+      internal.talk.set({ npc, step: 2 });
+
+      internal.onTalkChoice('attempts');
+
+      expect(attempts).toHaveBeenCalledOnce();
+      expect(feedback).not.toHaveBeenCalled();
+      fixture.destroy();
     });
 
     it('shows three available findings and a no-historical-reference result', async () => {
@@ -3574,6 +3635,42 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       expect((fixture.nativeElement as HTMLElement).textContent).toContain(
         'Resultado no disponible',
       );
+      expect(comp.feedbackStateKey('FUTURE_BACKEND_STATE')).toBe(
+        'hexWorld.feedback.state.NO_HISTORICAL_REFERENCE',
+      );
+      expect(comp.feedbackVerdictKey('UNKNOWN')).toBe(
+        'hexWorld.feedback.state.NO_HISTORICAL_REFERENCE',
+      );
+    });
+
+    it('includes challenge and course context when opening the full practical review', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const tower = { moduleId: 'tower-1', title: 'Práctica' } as ModulePlaced;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: tower.moduleId,
+        type: 'practical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      comp.feedback.set({
+        tower,
+        status: 'ready',
+        counted: {
+          state: 'COUNTED',
+          countedAttemptId: 'attempt-1',
+          countedScore: 82,
+          verdict: 'PASSED',
+          attemptsLeft: 1,
+        },
+      });
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      comp.openReview();
+
+      expect(navigate).toHaveBeenCalledWith(['/attempts', 'attempt-1', 'review'], {
+        queryParams: { challengeId: 'challenge-1', courseId: comp.aid() },
+      });
+      fixture.destroy();
     });
 
     it('keeps a failed feedback read in an error state without opening an attempt', async () => {

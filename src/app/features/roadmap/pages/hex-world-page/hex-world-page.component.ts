@@ -710,6 +710,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private readonly localPassed = signal<string[]>([]);
   // Chest and tower ids of this island's layout, so a completed node is counted only where it is.
   private readonly layoutIds = signal({ chests: new Set<string>(), towers: new Set<string>() });
+  private readonly activitiesByNodeId = computed(() => {
+    const activities = new Map<string, Activity>();
+    for (const section of this.store.roadmap()?.sections ?? []) {
+      for (const activity of section.activities) activities.set(activity.id, activity);
+    }
+    return activities;
+  });
   readonly visitedIds = computed(() =>
     this.mergeWithCompleted(this.localVisited(), this.layoutIds().chests),
   );
@@ -717,7 +724,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const completed = new Set(this.store.completedNodeIds());
     return [...new Set([...this.localPassed(), ...completed])].filter(id => {
       if (!this.layoutIds().towers.has(id)) return false;
-      const activity = this.activityOf(id);
+      const activity = this.activitiesByNodeId().get(id);
       return !activity?.challengeId || completed.has(id);
     });
   });
@@ -1217,6 +1224,40 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return 'normal';
   }
 
+  /** Known backend states mapped to translation keys, with safe copy for future values. */
+  feedbackStateKey(state: string): string {
+    const knownStates = [
+      'AVAILABLE',
+      'IN_PROGRESS',
+      'PENDING_CORRECTION',
+      'NO_RESULT',
+      'NO_ATTEMPTS',
+      'NO_HISTORICAL_REFERENCE',
+      'NOT_PRACTICAL',
+      'WITHHELD_BY_POLICY',
+      'NOT_CORRECTED',
+      'TEMPORARILY_UNAVAILABLE',
+    ];
+    return knownStates.includes(state)
+      ? `hexWorld.feedback.state.${state}`
+      : 'hexWorld.feedback.state.NO_HISTORICAL_REFERENCE';
+  }
+
+  feedbackVerdictKey(verdict: string | null | undefined): string {
+    return verdict === 'PASSED' || verdict === 'FAILED'
+      ? `hexWorld.feedback.verdict.${verdict}`
+      : 'hexWorld.feedback.state.NO_HISTORICAL_REFERENCE';
+  }
+
+  findingTrackKey(item: {
+    code: string | null;
+    file: string | null;
+    line: number | null;
+    message: string;
+  }): string {
+    return `${item.code ?? ''}:${item.file ?? ''}:${item.line ?? ''}:${item.message}`;
+  }
+
   isVisited(attachmentId: string): boolean {
     return this.visitedIds().includes(attachmentId);
   }
@@ -1573,7 +1614,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.feedback.set(null);
   }
 
-  viewAttempts(_tower: ModulePlaced): void {
+  viewAttempts(): void {
     this.audio.playClick();
     const pose = this.world3d.characterPose?.();
     if (pose) saveReturnPosition(this.aid(), this.activeUnitId(), pose);
@@ -1623,7 +1664,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       .then(attempt =>
         this.countedAttempts.update(current => new Map(current).set(tower.moduleId, attempt)),
       )
-      .catch(() => undefined);
+      .catch(() => this.countedAttemptReads.delete(tower.moduleId));
   }
 
   private isPendingCountedAttempt(attempt: NodeCountedAttempt): boolean {
@@ -1676,9 +1717,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const fb = this.feedback();
     const attemptId = fb?.counted?.countedAttemptId;
     if (!fb || !attemptId) return;
+    const challengeId = this.activityOf(fb.tower.moduleId)?.challengeId;
+    if (!challengeId) return;
     const pose = this.world3d.characterPose?.();
     if (pose) saveReturnPosition(this.aid(), this.activeUnitId(), pose);
-    void this.router.navigate(['/attempts', attemptId, 'review']);
+    void this.router.navigate(['/attempts', attemptId, 'review'], {
+      queryParams: { challengeId, courseId: this.aid() },
+    });
   }
 
   answer(n: number): void {
@@ -1756,18 +1801,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         HexWorldPageComponent.DEPARTURE_MS,
       );
     } else if (id === 'attempts') {
+      this.closeTalk();
+      this.viewAttempts();
+    } else if (id === 'feedback') {
       const tower = this.layout?.modules.find(m => m.moduleId === talk.npc.moduleId);
       this.closeTalk();
-      if (tower) {
-        if (
-          this.towerDisplayState(tower.moduleId) === 'pending' ||
-          this.activityOf(tower.moduleId)?.type !== 'practical-challenge'
-        ) {
-          this.viewAttempts(tower);
-        } else {
-          void this.viewFeedback(tower);
-        }
-      }
+      if (tower) void this.viewFeedback(tower);
     } else if (id === 'review') {
       const tower = this.layout?.modules.find(m => m.moduleId === talk.npc.moduleId);
       this.closeTalk();

@@ -178,7 +178,8 @@ export interface NpcChallengeContext {
 }
 
 /** What picking an option does: continue, go to the challenge, leave, or open an annex. */
-export type NpcAction = 'next' | 'go' | 'bye' | 'attempts' | 'review' | `annex:${string}`;
+export type NpcAction =
+  'next' | 'go' | 'bye' | 'attempts' | 'feedback' | 'review' | `annex:${string}`;
 
 export interface NpcLine {
   text: string;
@@ -290,7 +291,7 @@ function challengeStep(i18n: I18nPort, ctx: NpcChallengeContext): NpcLine {
           text: t(i18n, 'towerPassed', { title }),
           options: [
             ...(ctx.hasRealChallenge
-              ? [{ id: 'attempts' as const, label: t(i18n, 'viewFeedback') }]
+              ? [{ id: 'feedback' as const, label: t(i18n, 'viewFeedback') }]
               : []),
             bye(i18n),
           ],

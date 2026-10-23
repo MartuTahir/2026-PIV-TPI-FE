@@ -369,13 +369,13 @@
       <aside
         class="hud-panel hud-panel-center"
         aria-live="polite"
-        aria-busy="{{ fb.status === 'loading' }}"
+        [attr.aria-busy]="fb.status === 'loading'"
       >
         <generic-title [level]="2" class="hud-title">
           {{ 'hexWorld.feedback.title' | t }}
         </generic-title>
         @if (fb.status === 'loading') {
-          <div role="status" aria-busy="true">
+          <div aria-busy="true">
             <span class="visually-hidden">{{ 'hexWorld.feedback.loading' | t }}</span>
             <generic-skeleton variant="text" [lines]="3" />
           </div>
@@ -388,11 +388,11 @@
           @if (counted.state === 'COUNTED') {
             <p>{{ 'hexWorld.feedback.score' | t }}: {{ counted.countedScore ?? '—' }}</p>
             @if (counted.verdict === 'PASSED' || counted.verdict === 'FAILED') {
-              <p>{{ 'hexWorld.feedback.verdict.' + counted.verdict | t }}</p>
+              <p>{{ feedbackVerdictKey(counted.verdict) | t }}</p>
             }
             @if (fb.summary?.feedbackState === 'AVAILABLE') {
               <ul>
-                @for (item of fb.summary.summaryItems.slice(0, 3); track $index) {
+                @for (item of fb.summary.summaryItems.slice(0, 3); track findingTrackKey(item)) {
                   <li>
                     {{ item.severity }}: {{ item.message }}
                     @if (item.file) {
@@ -405,17 +405,17 @@
                 }
               </ul>
             } @else if (fb.summary) {
-              <p>{{ 'hexWorld.feedback.state.' + fb.summary.feedbackState | t }}</p>
+              <p>{{ feedbackStateKey(fb.summary.feedbackState) | t }}</p>
             }
           } @else {
-            <p>{{ 'hexWorld.feedback.state.' + counted.state | t }}</p>
+            <p>{{ feedbackStateKey(counted.state) | t }}</p>
           }
           @if (counted.state === 'COUNTED' && counted.countedAttemptId) {
             <generic-button variant="primary" size="sm" (click)="openReview()">
               {{ 'hexWorld.feedback.fullReview' | t }}
             </generic-button>
           }
-          <generic-button variant="secondary" size="sm" (click)="viewAttempts(fb.tower)">
+          <generic-button variant="secondary" size="sm" (click)="viewAttempts()">
             {{ 'hexWorld.feedback.allAttempts' | t }}
           </generic-button>
         }
@@ -571,24 +571,14 @@
                 {{ 'hexWorld.feedback.state.PENDING_CORRECTION' | t }}
               </generic-callout>
             </div>
-            <generic-button
-              variant="secondary"
-              size="sm"
-              class="hud-btn"
-              (click)="viewAttempts(nearTower()!)"
-            >
+            <generic-button variant="secondary" size="sm" class="hud-btn" (click)="viewAttempts()">
               {{ 'hexWorld.viewAttempts' | t }}
             </generic-button>
           } @else if (towerDisplayState(nearTower()!.moduleId) === 'failed') {
             <generic-callout tone="warning">
               {{ 'hexWorld.failedScore' | t: { score: countedScore(nearTower()!) ?? '—' } }}
             </generic-callout>
-            <generic-button
-              variant="secondary"
-              size="sm"
-              class="hud-btn"
-              (click)="viewAttempts(nearTower()!)"
-            >
+            <generic-button variant="secondary" size="sm" class="hud-btn" (click)="viewAttempts()">
               {{ 'hexWorld.viewAttempts' | t }}
             </generic-button>
             @if (attemptsLeft(nearTower()!) === 0) {
@@ -686,7 +676,7 @@
                   variant="secondary"
                   size="sm"
                   class="hud-btn"
-                  (click)="viewAttempts(nearTower()!)"
+                  (click)="viewAttempts()"
                 >
                   {{ 'hexWorld.viewAttempts' | t }}
                 </generic-button>
