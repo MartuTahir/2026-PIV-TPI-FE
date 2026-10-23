@@ -4,6 +4,7 @@ import { GenericButton, GenericCheckbox, GenericIcon, GenericSpinner } from '@20
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
+import { contentPreviewKindOf } from '../../data-access/content-preview';
 import { CourseContent } from '../../data-access/course-content.models';
 
 /** Accessible list of ready resources assigned to one course section node. */
@@ -26,12 +27,17 @@ import { CourseContent } from '../../data-access/course-content.models';
                 <generic-icon [name]="iconName(content)" [size]="20" />
               </span>
               <span class="resource-copy">
-                @if (content.type === 'FILE') {
+                @if (opensInViewer(content)) {
                   <generic-button
                     class="resource-title-link"
                     variant="link"
                     size="sm"
-                    [ariaLabel]="'courses.resourceList.openFileAria' | t: { title: content.title }"
+                    [ariaLabel]="
+                      (content.type === 'FILE'
+                        ? 'courses.resourceList.openFileAria'
+                        : 'courses.resourceList.openVideoAria'
+                      ) | t: { title: content.title }
+                    "
                     (click)="openFileRequested.emit(content)"
                   >
                     {{ content.title }}
@@ -175,10 +181,16 @@ export class SectionResourceListComponent {
   readonly completionDescription = input('');
   readonly completionChecked = input(false);
   readonly completionDisabled = input(false);
+  /** A file, or a YouTube or Vimeo video, to show in the viewer page. */
   readonly openFileRequested = output<CourseContent>();
   readonly completionRequested = output<void>();
 
   private readonly i18n = inject(I18nPort);
+
+  /** Files and YouTube or Vimeo videos open in the viewer; any other address opens in a new tab. */
+  protected opensInViewer(content: CourseContent): boolean {
+    return content.type === 'FILE' || contentPreviewKindOf(content) === 'video';
+  }
 
   protected iconName(content: CourseContent): ContentIconName {
     return contentIconName(content);

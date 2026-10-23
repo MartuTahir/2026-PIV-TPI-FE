@@ -8,6 +8,7 @@ import {
   PREVIEW_TABLE_MAX_ROWS,
   PREVIEW_TEXT_MAX_CHARS,
   type PreviewFetch,
+  videoEmbedUrlOf,
 } from './content-preview';
 import { CourseContent } from './course-content.models';
 
@@ -168,5 +169,54 @@ describe('loadContentPreview', () => {
     await expect(
       loadContentPreview('text', 'https://s/n.txt', signal, answering('', false)),
     ).rejects.toThrow('403');
+  });
+});
+
+describe('videoEmbedUrlOf', () => {
+  it.each([
+    [
+      'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ',
+    ],
+    [
+      'https://youtu.be/dQw4w9WgXcQ?t=90',
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=90',
+    ],
+    [
+      'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1m30s',
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=90',
+    ],
+    [
+      'https://m.youtube.com/shorts/dQw4w9WgXcQ',
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ',
+    ],
+    ['https://vimeo.com/76979871', 'https://player.vimeo.com/video/76979871'],
+    ['https://vimeo.com/76979871/abc123', 'https://player.vimeo.com/video/76979871?h=abc123'],
+  ])('plays %s from %s', (url, embed) => {
+    expect(videoEmbedUrlOf(url)).toBe(embed);
+  });
+
+  it.each([
+    'https://example.com/video.mp4',
+    'https://www.youtube.com/watch?v=short',
+    'https://www.youtube.com/@canal',
+    'javascript:alert(1)',
+    'no es una url',
+    null,
+  ])('has no player for %s', url => {
+    expect(videoEmbedUrlOf(url)).toBeNull();
+  });
+
+  it('gives the player to YouTube and Vimeo videos only', () => {
+    const video = (externalUrl: string): CourseContent => ({
+      ...FILE,
+      type: 'VIDEO_EXTERNAL',
+      externalUrl,
+      fileName: null,
+      contentType: null,
+    });
+
+    expect(contentPreviewKindOf(video('https://youtu.be/dQw4w9WgXcQ'))).toBe('video');
+    expect(contentPreviewKindOf(video('https://example.com/clase.mp4'))).toBe('none');
   });
 });

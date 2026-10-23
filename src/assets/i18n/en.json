@@ -10916,7 +10916,8 @@
       "externalLink": "External link",
       "externalVideo": "External video",
       "file": "File · {{ size }}",
-      "sizeUnavailable": "Size not available"
+      "sizeUnavailable": "Size not available",
+      "openVideoAria": "Watch the video {{ title }}"
     },
     "content": {
       "types": {
@@ -13626,7 +13627,8 @@
       "textTruncated": "The file is very long: only the beginning is shown. Download it to see all of it.",
       "tableTruncated": "The first {{ rows }} rows are shown. Download it to see all of it.",
       "emptyTable": "The file has no rows.",
-      "column": "Column {{ number }}"
+      "column": "Column {{ number }}",
+      "openVideoSite": "Open on {{ site }}"
     }
   },
   "attemptLaunch": {

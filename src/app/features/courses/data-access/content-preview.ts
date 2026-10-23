@@ -3,11 +3,12 @@ import { InjectionToken } from '@angular/core';
 import { CourseContent, extensionOf } from './course-content.models';
 
 /**
- * How a course file is shown inside the page: `pdf` in the browser's PDF viewer, `image` as an
- * image, `text` as plain text, `table` as a table (CSV) and `none` when the browser cannot render
- * it (Word, Excel and PowerPoint), so the page offers the download instead.
+ * How a course content is shown inside the page: `pdf` in the browser's PDF viewer, `image` as an
+ * image, `text` as plain text, `table` as a table (CSV), `video` in the player of YouTube or Vimeo,
+ * and `none` when the browser cannot render it (Word, Excel and PowerPoint, or a video from any
+ * other site), so the page offers the download or the link instead.
  */
-export type ContentPreviewKind = 'pdf' | 'image' | 'text' | 'table' | 'none';
+export type ContentPreviewKind = 'pdf' | 'image' | 'text' | 'table' | 'video' | 'none';
 
 /** Largest text shown in the viewer; the rest is left to the download. */
 export const PREVIEW_TEXT_MAX_CHARS = 200_000;
@@ -21,6 +22,7 @@ export type ContentPreview =
   | { kind: 'image'; url: string }
   | { kind: 'text'; text: string; truncated: boolean }
   | { kind: 'table'; header: string[]; rows: string[][]; truncated: boolean }
+  | { kind: 'video'; embedUrl: string }
   | { kind: 'none' };
 
 const KIND_BY_MIME: Readonly<Record<string, ContentPreviewKind>> = {
@@ -43,13 +45,73 @@ const KIND_BY_EXTENSION: Readonly<Record<string, ContentPreviewKind>> = {
 };
 
 /**
- * The viewer for a file content, from its declared MIME type and, when the type is missing or
- * generic, from the extension of its name. Links and external videos never reach the viewer.
+ * The viewer for a content. A file's comes from its declared MIME type and, when the type is
+ * missing or generic, from the extension of its name. An external video has the player when it is
+ * on YouTube or Vimeo. Links never reach the viewer.
  */
 export function contentPreviewKindOf(content: CourseContent): ContentPreviewKind {
+  if (content.type === 'VIDEO_EXTERNAL') {
+    return videoEmbedUrlOf(content.externalUrl) ? 'video' : 'none';
+  }
   if (content.type !== 'FILE') return 'none';
   const mime = (content.contentType ?? '').split(';')[0].trim().toLowerCase();
   return KIND_BY_MIME[mime] ?? KIND_BY_EXTENSION[extensionOf(content.fileName ?? '')] ?? 'none';
+}
+
+/** Embedded players the viewer frames: the only addresses a video frame may point at. */
+export const VIDEO_EMBED_ORIGINS: readonly string[] = [
+  'https://www.youtube-nocookie.com/embed/',
+  'https://player.vimeo.com/video/',
+];
+
+const YOUTUBE_HOSTS = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com']);
+const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
+const YOUTUBE_PATH_ID = /^\/(?:shorts|embed|live)\/([^/]+)/;
+
+/**
+ * Player address of a YouTube or Vimeo video, or null for any other address. YouTube plays from
+ * its no-cookie domain, so it sets no tracking cookie until the student plays the video; a start
+ * time in the link (`t=90`, `t=1m30s`) is kept.
+ */
+export function videoEmbedUrlOf(url: string | null | undefined): string | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(url ?? '');
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+  const host = parsed.hostname.toLowerCase();
+  if (YOUTUBE_HOSTS.has(host) || host === 'youtu.be') {
+    const id =
+      host === 'youtu.be'
+        ? parsed.pathname.slice(1).split('/')[0]
+        : parsed.pathname === '/watch'
+          ? parsed.searchParams.get('v')
+          : YOUTUBE_PATH_ID.exec(parsed.pathname)?.[1];
+    if (!id || !YOUTUBE_ID.test(id)) return null;
+    const start = secondsOf(parsed.searchParams.get('t') ?? parsed.searchParams.get('start'));
+    return `${VIDEO_EMBED_ORIGINS[0]}${id}${start ? `?start=${start}` : ''}`;
+  }
+  if (host === 'vimeo.com' || host === 'www.vimeo.com' || host === 'player.vimeo.com') {
+    const [first, second, third] = parsed.pathname.split('/').filter(Boolean);
+    const [id, hash] = first === 'video' ? [second, third] : [first, second];
+    if (!id || !/^\d+$/.test(id)) return null;
+    const privateHash =
+      parsed.searchParams.get('h') ?? (hash && /^[a-f0-9]+$/i.test(hash) ? hash : null);
+    return `${VIDEO_EMBED_ORIGINS[1]}${id}${privateHash ? `?h=${privateHash}` : ''}`;
+  }
+  return null;
+}
+
+/** Seconds of a YouTube start time: `90`, `90s` or `1h2m3s`; 0 when it has none. */
+function secondsOf(value: string | null): number {
+  if (!value) return 0;
+  if (/^\d+s?$/.test(value)) return Number.parseInt(value, 10);
+  const match = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/.exec(value);
+  if (!match) return 0;
+  const [, hours = '0', minutes = '0', seconds = '0'] = match;
+  return Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds);
 }
 
 /** The part of `fetch` the loader needs, so tests can pass a fake. */
@@ -60,7 +122,7 @@ export type PreviewFetch = (url: string, init: RequestInit) => Promise<Response>
  * signature in the URL authorizes the read. A PDF is shown from a local copy typed
  * `application/pdf`, so the browser renders it even when the storage would answer the frame's own
  * request as a download; the caller releases `objectUrl` with `URL.revokeObjectURL`. An image is
- * shown straight from the signed URL.
+ * shown straight from the signed URL, and a video from its player address.
  * @throws when the storage does not answer the file
  */
 export async function loadContentPreview(
@@ -71,6 +133,7 @@ export async function loadContentPreview(
 ): Promise<ContentPreview> {
   if (kind === 'none') return { kind };
   if (kind === 'image') return { kind, url };
+  if (kind === 'video') return { kind, embedUrl: url };
   const response = await fetchFn(url, { method: 'GET', credentials: 'omit', signal });
   if (!response.ok) throw new Error(`course content ${response.status}`);
   if (kind === 'pdf') {
@@ -97,12 +160,21 @@ export async function loadContentPreview(
   };
 }
 
-/** Reads a file for its viewer; a token so tests can swap the storage read. */
-export const CONTENT_PREVIEW_LOADER = new InjectionToken<
-  (kind: ContentPreviewKind, url: string, signal: AbortSignal) => Promise<ContentPreview>
->('ContentPreviewLoader', {
-  factory: () => (kind, url, signal) => loadContentPreview(kind, url, signal),
-});
+/** Reads a content for its viewer. */
+export type ContentPreviewLoader = (
+  kind: ContentPreviewKind,
+  url: string,
+  signal: AbortSignal,
+) => Promise<ContentPreview>;
+
+/** The viewer's reader; a token so tests can swap the storage read. */
+export const CONTENT_PREVIEW_LOADER = new InjectionToken<ContentPreviewLoader>(
+  'ContentPreviewLoader',
+  {
+    factory: (): ContentPreviewLoader => (kind, url, signal) =>
+      loadContentPreview(kind, url, signal),
+  },
+);
 
 /**
  * Delimiter of a CSV, guessed from its first line: spreadsheets set to Spanish save with `;`, the

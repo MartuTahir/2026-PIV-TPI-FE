@@ -71,6 +71,23 @@ describe('ContentPreviewComponent', () => {
     expect(host.textContent).not.toContain('Vista previa parcial');
   });
 
+  it('plays a YouTube video in its no-cookie player', () => {
+    const frame = render({
+      kind: 'video',
+      embedUrl: 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ',
+    }).querySelector('iframe');
+
+    expect(frame?.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+    expect(frame?.getAttribute('title')).toBe('Guía');
+    expect(frame?.hasAttribute('allowfullscreen')).toBe(true);
+  });
+
+  it('never frames a video address that is not a known player', () => {
+    expect(
+      render({ kind: 'video', embedUrl: 'https://elsewhere.test/embed/x' }).querySelector('iframe'),
+    ).toBeNull();
+  });
+
   it('explains that Office files have no preview', () => {
     expect(render({ kind: 'none' }).textContent).toContain('Este archivo no tiene vista previa');
   });

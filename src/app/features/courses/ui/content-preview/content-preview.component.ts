@@ -12,14 +12,19 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
-import { PREVIEW_TABLE_MAX_ROWS, type ContentPreview } from '../../data-access/content-preview';
+import {
+  PREVIEW_TABLE_MAX_ROWS,
+  VIDEO_EMBED_ORIGINS,
+  type ContentPreview,
+} from '../../data-access/content-preview';
 
 /** Rows of a CSV shown per page of the table. */
 const TABLE_PAGE_SIZE = 25;
 
 /**
- * Viewer of one course file, already read: a PDF in the browser's viewer, an image, plain text,
- * a CSV as a table, or a notice when the browser cannot show the file (Word, Excel, PowerPoint).
+ * Viewer of one course content, already read: a PDF in the browser's viewer, an image, plain text,
+ * a CSV as a table, a YouTube or Vimeo video in its player, or a notice when the browser cannot
+ * show the file (Word, Excel, PowerPoint).
  */
 @Component({
   selector: 'app-content-preview',
@@ -30,6 +35,18 @@ const TABLE_PAGE_SIZE = 25;
       @case ('pdf') {
         @if (frameUrl(); as frame) {
           <iframe class="viewer viewer-frame" [src]="frame" [title]="title()"></iframe>
+        }
+      }
+      @case ('video') {
+        @if (videoUrl(); as video) {
+          <iframe
+            class="viewer viewer-video"
+            [src]="video"
+            [title]="title()"
+            allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowfullscreen
+            referrerpolicy="strict-origin-when-cross-origin"
+          ></iframe>
         }
       }
       @case ('image') {
@@ -90,6 +107,14 @@ const TABLE_PAGE_SIZE = 25;
       border-radius: var(--radius-control);
       background: var(--tpi-surface);
     }
+    .viewer-video {
+      aspect-ratio: 16 / 9;
+      height: auto;
+      max-height: 80vh;
+      border: 0;
+      border-radius: var(--radius-control);
+      background: var(--tpi-surface);
+    }
     .viewer-image {
       max-height: 80vh;
       object-fit: contain;
@@ -122,6 +147,18 @@ export class ContentPreviewComponent {
     const preview = this.preview();
     return preview.kind === 'pdf' && preview.objectUrl.startsWith('blob:')
       ? this.sanitizer.bypassSecurityTrustResourceUrl(preview.objectUrl)
+      : null;
+  });
+
+  /**
+   * The player trusted for the frame: only the YouTube (no-cookie) and Vimeo player addresses, so a
+   * video frame never shows a page from any other site.
+   */
+  protected readonly videoUrl = computed((): SafeResourceUrl | null => {
+    const preview = this.preview();
+    return preview.kind === 'video' &&
+      VIDEO_EMBED_ORIGINS.some(origin => preview.embedUrl.startsWith(origin))
+      ? this.sanitizer.bypassSecurityTrustResourceUrl(preview.embedUrl)
       : null;
   });
 

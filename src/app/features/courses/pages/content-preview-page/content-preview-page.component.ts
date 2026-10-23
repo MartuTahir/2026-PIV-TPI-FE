@@ -15,6 +15,7 @@ import { finalize, firstValueFrom } from 'rxjs';
 import {
   GenericBackLink,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericPageLoading,
   GenericSkeleton,
@@ -28,6 +29,8 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
   CONTENT_PREVIEW_LOADER,
   contentPreviewKindOf,
+  VIDEO_EMBED_ORIGINS,
+  videoEmbedUrlOf,
   type ContentPreview,
 } from '../../data-access/content-preview';
 import { CourseContent } from '../../data-access/course-content.models';
@@ -41,7 +44,7 @@ type FileAction = 'open' | 'download';
 /**
  * Viewer page of one course file (`/courses/:cohortId/files/:contentId`). It shows the file inside
  * the page when the browser can (PDF, image, text, CSV) and always offers to open it in a new tab
- * or download it. The way back is the page the user came from (`returnUrl`), or the course.
+ * or download it. A YouTube or Vimeo video plays in its player, with the way to open it there. The way back is the page the user came from (`returnUrl`), or the course.
  */
 @Component({
   selector: 'app-content-preview-page',
@@ -51,6 +54,7 @@ type FileAction = 'open' | 'download';
     ErrorStateComponent,
     GenericBackLink,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericPageLoading,
     GenericSkeleton,
@@ -74,32 +78,46 @@ type FileAction = 'open' | 'download';
             <p class="page-details">{{ details() }}</p>
           </div>
           <div class="page-actions">
-            <generic-button
-              variant="secondary"
-              size="sm"
-              [disabled]="pendingAction() !== null"
-              (click)="openInNewTab(file)"
-            >
-              {{
-                (pendingAction() === 'open'
-                  ? 'courses.preview.opening'
-                  : 'courses.preview.openInNewTab'
-                ) | t
-              }}
-            </generic-button>
-            <generic-button
-              variant="primary"
-              size="sm"
-              [disabled]="pendingAction() !== null"
-              (click)="download(file)"
-            >
-              {{
-                (pendingAction() === 'download'
-                  ? 'courses.preview.downloading'
-                  : 'courses.preview.download'
-                ) | t
-              }}
-            </generic-button>
+            @if (file.type !== 'FILE') {
+              <a
+                genericButton
+                variant="primary"
+                size="sm"
+                [href]="file.externalUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {{ 'courses.preview.openVideoSite' | t: { site: videoSite() } }}
+                <span class="visually-hidden">{{ 'courses.resourceList.newTab' | t }}</span>
+              </a>
+            } @else {
+              <generic-button
+                variant="secondary"
+                size="sm"
+                [disabled]="pendingAction() !== null"
+                (click)="openInNewTab(file)"
+              >
+                {{
+                  (pendingAction() === 'open'
+                    ? 'courses.preview.opening'
+                    : 'courses.preview.openInNewTab'
+                  ) | t
+                }}
+              </generic-button>
+              <generic-button
+                variant="primary"
+                size="sm"
+                [disabled]="pendingAction() !== null"
+                (click)="download(file)"
+              >
+                {{
+                  (pendingAction() === 'download'
+                    ? 'courses.preview.downloading'
+                    : 'courses.preview.download'
+                  ) | t
+                }}
+              </generic-button>
+            }
           </div>
         </header>
 
@@ -212,13 +230,23 @@ export class ContentPreviewPageComponent {
     () => !this.sectionId(),
   );
 
-  /** The file to show, once it is uploaded; links and videos have no viewer. */
+  /** The file to show once it is uploaded, or the YouTube or Vimeo video; links have no viewer. */
   readonly content = computed<CourseContent | undefined>(() => {
     if (this.contentsResource.error()) return undefined;
     return (this.contentsResource.value() ?? []).find(
-      item => item.id === this.contentId() && item.type === 'FILE' && item.status === 'READY',
+      item =>
+        item.id === this.contentId() &&
+        item.status === 'READY' &&
+        (item.type === 'FILE' || contentPreviewKindOf(item) === 'video'),
     );
   });
+
+  /** Site of the video, named on the button that opens it there. */
+  readonly videoSite = computed(() =>
+    videoEmbedUrlOf(this.content()?.externalUrl)?.startsWith(VIDEO_EMBED_ORIGINS[1])
+      ? 'Vimeo'
+      : 'YouTube',
+  );
 
   readonly isLoadingContent = computed(() => !this.cohortId() || this.contentsResource.isLoading());
 
@@ -239,16 +267,26 @@ export class ContentPreviewPageComponent {
   });
 
   /**
-   * The file read for its viewer. The signed URL is asked for `inline` each time the page opens:
-   * it is short-lived, so it is never kept for later. A file without viewer is not read.
+   * The content read for its viewer. A file's signed URL is asked for `inline` each time the page
+   * opens: it is short-lived, so it is never kept for later. A file without viewer is not read, and
+   * a video plays from its player address, with no request to the storage.
    */
   readonly preview = resource({
     params: () => {
       const content = this.content();
-      return content ? { id: content.id, kind: contentPreviewKindOf(content) } : undefined;
+      return content
+        ? {
+            id: content.id,
+            kind: contentPreviewKindOf(content),
+            embedUrl: videoEmbedUrlOf(content.externalUrl),
+          }
+        : undefined;
     },
     loader: async ({ params, abortSignal }): Promise<ContentPreview> => {
       if (params.kind === 'none') return { kind: 'none' };
+      if (params.kind === 'video' && params.embedUrl) {
+        return { kind: 'video', embedUrl: params.embedUrl };
+      }
       const download = await firstValueFrom(this.contentService.getDownloadUrl(params.id, true));
       return this.keepObjectUrl(await this.loadPreview(params.kind, download.url, abortSignal));
     },

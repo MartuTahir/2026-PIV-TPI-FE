@@ -41,8 +41,26 @@ const DOCX: CourseContent = {
   contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 };
 
+const VIDEO: CourseContent = {
+  ...PDF,
+  id: 'content-3',
+  type: 'VIDEO_EXTERNAL',
+  title: 'Qué es Angular',
+  externalUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+  fileName: null,
+  contentType: null,
+  size: null,
+};
+
+const LINK: CourseContent = {
+  ...VIDEO,
+  id: 'content-4',
+  type: 'LINK',
+  externalUrl: 'https://angular.dev',
+};
+
 class CourseContentServiceStub {
-  readonly contentsValue = signal<CourseContent[] | undefined>([PDF, DOCX]);
+  readonly contentsValue = signal<CourseContent[] | undefined>([PDF, DOCX, VIDEO, LINK]);
   readonly contentsError = signal<unknown>(undefined);
   readonly cohortIdSignal: {
     fn?: () => string | undefined;
@@ -147,6 +165,27 @@ describe('ContentPreviewPageComponent', () => {
     expect(host.textContent).toContain('Este archivo no tiene vista previa');
     expect(host.textContent).toContain('Descargar');
     expect(host.textContent).toContain('Abrir en pestaña nueva');
+  });
+
+  it('plays a YouTube video in the page, with the way to open it on YouTube', async () => {
+    const host = await open(VIDEO.id);
+
+    expect(service.getDownloadUrl).not.toHaveBeenCalled();
+    expect(loadPreview).not.toHaveBeenCalled();
+    expect(host.querySelector('app-content-preview iframe')?.getAttribute('src')).toBe(
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ',
+    );
+    const site = host.querySelector<HTMLAnchorElement>('.page-actions a');
+    expect(site?.textContent).toContain('Abrir en YouTube');
+    expect(site?.getAttribute('href')).toBe(VIDEO.externalUrl);
+    expect(site?.getAttribute('target')).toBe('_blank');
+    expect(host.textContent).not.toContain('Descargar');
+  });
+
+  it('has no viewer for a link', async () => {
+    const host = await open(LINK.id);
+
+    expect(host.textContent).toContain('No encontramos este archivo');
   });
 
   it('offers a retry when the preview cannot be read', async () => {

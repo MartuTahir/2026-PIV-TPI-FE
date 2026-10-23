@@ -10916,7 +10916,8 @@
       "externalLink": "Enlace externo",
       "externalVideo": "Video externo",
       "file": "Archivo · {{ size }}",
-      "sizeUnavailable": "Tamaño no disponible"
+      "sizeUnavailable": "Tamaño no disponible",
+      "openVideoAria": "Ver el video {{ title }}"
     },
     "content": {
       "types": {
@@ -13626,7 +13627,8 @@
       "textTruncated": "El archivo es muy largo: se muestra solo el comienzo. Descargalo para verlo completo.",
       "tableTruncated": "Se muestran las primeras {{ rows }} filas. Descargalo para verlo completo.",
       "emptyTable": "El archivo no tiene filas.",
-      "column": "Columna {{ number }}"
+      "column": "Columna {{ number }}",
+      "openVideoSite": "Abrir en {{ site }}"
     }
   },
   "attemptLaunch": {

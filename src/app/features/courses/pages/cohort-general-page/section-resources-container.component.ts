@@ -23,6 +23,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
+import { contentPreviewKindOf } from '../../data-access/content-preview';
 import { CourseContent } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
 import { SectionsService } from '../../data-access/sections.service';
@@ -252,11 +253,12 @@ export class SectionResourcesContainerComponent {
   }
 
   /**
-   * Opens a file in the viewer page of the course, with the way back to this page. The viewer shows
-   * it inside the page when the browser can, and offers the new tab and the download.
+   * Opens a file, or a YouTube or Vimeo video, in the viewer page of the course, with the way back
+   * to this page. The viewer shows it inside the page when the browser can, and offers the new tab
+   * and the download.
    */
   openFile(content: CourseContent): void {
-    if (content.type !== 'FILE') return;
+    if (content.type !== 'FILE' && contentPreviewKindOf(content) !== 'video') return;
     void this.router.navigate(['/courses', this.courseCohortId(), 'files', content.id], {
       queryParams: { sectionId: content.courseSectionId ?? undefined, returnUrl: this.router.url },
     });
