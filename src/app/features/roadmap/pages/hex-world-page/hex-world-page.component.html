@@ -100,7 +100,15 @@
             {{ label }}
           </span>
         }
-        <app-level-hud class="hud-level" [level]="level()" />
+        @if (levelFailed()) {
+          <generic-callout tone="warning" [title]="'roadmapStore.levelFailed' | t">
+            <generic-button variant="secondary" size="sm" (click)="retryLevel()">
+              {{ 'hexWorld.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        } @else {
+          <app-level-hud class="hud-level" [level]="level()" />
+        }
         @if (isStudentSession()) {
           <app-streak class="hud-streak" [current]="streak()" [max]="maxStreak()" />
         }

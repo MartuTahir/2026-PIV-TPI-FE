@@ -1,7 +1,8 @@
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { firstValueFrom, of, Subject, switchMap, throwError } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Router } from '@angular/router';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RoadmapStore, groupChoicesOf } from './roadmap.store';
 import { RoadmapDataPort } from './roadmap-data.port';
 import { InMemoryRoadmapAdapter } from './in-memory-roadmap.adapter';
@@ -26,6 +27,37 @@ const OTHER_COURSE = '22222222-2222-2222-2222-222222222222';
 describe('RoadmapStore', () => {
   let store: RoadmapStore;
   let port: RoadmapDataPort;
+
+  beforeAll(() => {
+    if (!globalThis.localStorage || typeof globalThis.localStorage.getItem !== 'function') {
+      const store = new Map<string, string>();
+      const mockStorage: Storage = {
+        get length() {
+          return store.size;
+        },
+        clear() {
+          store.clear();
+        },
+        getItem(key: string) {
+          return store.get(key) ?? null;
+        },
+        key(index: number) {
+          return Array.from(store.keys())[index] ?? null;
+        },
+        removeItem(key: string) {
+          store.delete(key);
+        },
+        setItem(key: string, value: string) {
+          store.set(key, String(value));
+        },
+      };
+      Object.defineProperty(globalThis, 'localStorage', {
+        value: mockStorage,
+        configurable: true,
+        writable: true,
+      });
+    }
+  });
 
   beforeEach(() => {
     localStorage.clear();
@@ -855,6 +887,30 @@ describe('RoadmapStore', () => {
     TestBed.tick();
 
     expect(store.level()).toBeUndefined();
+    expect(store.levelFailed()).toBe(false);
+  });
+
+  it('exposes a failed level read and retries it without reopening the course', () => {
+    const read = vi.spyOn(port, 'getMyLevel').mockReturnValue(throwError(() => ({ status: 503 })));
+    store.open(OTHER_COURSE);
+    TestBed.tick();
+    expect(store.levelFailed()).toBe(true);
+
+    read.mockReturnValue(
+      of({
+        level: 2,
+        totalXp: 600,
+        currentLevelXp: 500,
+        nextLevelXp: 1200,
+        xpToNextLevel: 600,
+        maxLevel: false,
+      }),
+    );
+    store.retryLevel();
+    TestBed.tick();
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(store.levelFailed()).toBe(false);
+    expect(store.level()?.totalXp).toBe(600);
   });
 
   it('completedNodeIds() keeps only the nodes the backend reports as completed', () => {
@@ -1111,6 +1167,8 @@ describe('RoadmapStore', () => {
   });
 
   it('refuses mutations without a session and announces error via SaveFeedbackService (T-14.1)', () => {
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     const registerSpy = vi.spyOn(port, 'registerProgress');
     const readSpy = vi.spyOn(port, 'markContentRead');
     const feedback = TestBed.inject(SaveFeedbackService);
@@ -1139,6 +1197,10 @@ describe('RoadmapStore', () => {
 
     expect(readSpy).not.toHaveBeenCalled();
     expect(feedbackErrorSpy).toHaveBeenCalledWith(expect.stringContaining('Iniciá sesión'));
+    expect(navigate).toHaveBeenCalledTimes(2);
+    expect(navigate).toHaveBeenLastCalledWith(['/login'], {
+      queryParams: { returnUrl: router.url },
+    });
   });
 
   it('refreshProgress() re-reads the student progress without reopening the course', () => {
@@ -1234,6 +1296,25 @@ describe('RoadmapStore', () => {
       expect(store.materialChoicesOf(sectionId).status).toBe('ready');
     });
 
+    it('logs structured material diagnostics without rendering server text', () => {
+      store.open(COURSE_SEED_ID);
+      const log = vi.spyOn(TestBed.inject(LoggerService), 'error');
+      vi.spyOn(port, 'listSectionMaterials').mockReturnValue(
+        throwError(() => ({
+          status: 503,
+          code: 'SERVICE_UNAVAILABLE',
+          traceId: 'trace-material',
+          detail: 'SQL secret',
+        })),
+      );
+      store.loadMaterials();
+      expect(log).toHaveBeenCalledWith('Roadmap materials load failed', {
+        status: 503,
+        code: 'SERVICE_UNAVAILABLE',
+        traceId: 'trace-material',
+      });
+    });
+
     it('forgets the materials of the previous course when another one is opened', () => {
       store.open(COURSE_SEED_ID);
       const sectionId = store.sections()[0].id;
@@ -1249,6 +1330,26 @@ describe('RoadmapStore', () => {
     const linkFailure = (): Error =>
       Object.assign(new Error('material rejected'), { code: CONTENT_LINK_FAILED });
     const reading = { name: 'Lectura', type: 'theory', isMandatory: true, allowedRetries: 0 };
+
+    it('preserves the confirmed save and explains why the material was rejected', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      const failure = Object.assign(new Error('SQL secret'), {
+        status: 409,
+        code: CONTENT_LINK_FAILED,
+        backendCode: 'ROADMAP_NODE_CONTENT_NOT_PUBLISHED',
+      });
+      vi.spyOn(port, 'addActivity').mockReturnValue(throwError(() => failure));
+      const error = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+      const closed = vi.fn();
+      store.addActivity(section.id, reading as NewActivity, closed);
+      expect(error).toHaveBeenCalledWith(expect.stringContaining('El nodo ya se creó'));
+      expect(error).toHaveBeenCalledWith(
+        expect.stringContaining('ya no está disponible o publicado'),
+      );
+      expect(error).not.toHaveBeenCalledWith(expect.stringContaining('SQL'));
+      expect(closed).toHaveBeenCalledOnce();
+    });
 
     it('shows the node that was created and closes the form, so saving again cannot duplicate it', () => {
       store.open(COURSE_SEED_ID);
@@ -1416,7 +1517,9 @@ describe('RoadmapStore', () => {
       store.moveActivityTo(section.id, first.id, third.id, false, onOk);
 
       expect(reload).toHaveBeenCalledTimes(1);
-      expect(error).toHaveBeenCalledWith(expect.stringContaining('no se pudieron quitar'));
+      expect(error).toHaveBeenCalledWith(
+        expect.stringContaining('algunas reglas todavía exigen nodos que ahora están después'),
+      );
       expect(onOk).toHaveBeenCalledOnce();
     });
   });

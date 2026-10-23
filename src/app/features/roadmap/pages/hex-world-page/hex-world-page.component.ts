@@ -210,6 +210,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private store = inject(RoadmapStore);
   /** Backend-resolved level of the student in this course (HU-38); empty when not available. */
   protected readonly level = this.store.level;
+  protected readonly levelFailed = this.store.levelFailed;
+
+  protected retryLevel(): void {
+    this.store.retryLevel();
+  }
   /**
    * Current streak of consecutive days with activity (HU-73, T-73.3), read from the same progress
    * payload the world already loads. 0 while the progress is not available, so the flame stays
