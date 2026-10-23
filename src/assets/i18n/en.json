@@ -19345,7 +19345,11 @@
         "title": "There are no resolutions here yet.",
         "description": "Solutions shared by students and teachers will show up here once released."
       },
-      "publishResolution": "Publish resolution"
+      "publishResolution": "Publish resolution",
+      "pageUnavailable": {
+        "title": "No questions are available on this page.",
+        "description": "Reload this page or use the pager to find available questions."
+      }
     },
     "emptyForums": {
       "title": "No forums available",
@@ -20092,7 +20096,65 @@
       "validationSummary": "Please check the errors before submitting:",
       "successToastTitle": "Post published",
       "successQuestionBody": "Your question was successfully published.",
-      "successResolutionBody": "Your resolution was successfully published."
+      "successResolutionBody": "Your resolution was successfully published.",
+      "challengesLoading": "Loading completed challenges…",
+      "challengesFailure": "Completed challenges could not be loaded. Retry or enter the challenge identifier.",
+      "titleCount": "{{ count }}/{{ max }} characters"
+    },
+    "questionEditor": {
+      "heading": "Ask a question",
+      "back": "Back to the community",
+      "forumContext": "Publishing in",
+      "titleLabel": "Title (required)",
+      "titleHint": "Between 10 and 255 characters. Describe what you need to solve.",
+      "bodyLabel": "Question (required)",
+      "bodyHint": "Use Markdown to explain the problem, what you tried and the expected result. Up to 30,000 characters.",
+      "tagsLabel": "Tags (required)",
+      "tagsHint": "Between 1 and 5, separated by commas.",
+      "selectedTags": "Question tags",
+      "write": "Write",
+      "preview": "Preview",
+      "previewEmpty": "Write your question to see the preview.",
+      "suggestions": "Choose a suggestion or write a new tag.",
+      "tagsLoading": "Finding tags…",
+      "tagsFailure": "We could not load suggestions. You can write your tags or try again.",
+      "retry": "Try again",
+      "publish": "Publish question",
+      "publishing": "Publishing…",
+      "loading": "Loading the community…",
+      "readOnly": "This community is read-only. You can read questions but cannot publish new ones.",
+      "forumUnavailable": "This forum is not available for publication. Return to the community and choose an active forum.",
+      "forbidden": "You do not have permission to publish in this community. Contact the teaching team.",
+      "leaveTitle": "Leave without publishing?",
+      "leaveMessage": "The content of this question will be lost.",
+      "leaveConfirm": "Leave without publishing",
+      "leaveCancel": "Keep writing",
+      "validation": {
+        "summary": "Review the marked fields before publishing.",
+        "title": "Enter a title between 10 and 255 characters, without null characters.",
+        "body": "Enter a question up to 30,000 characters, without null characters.",
+        "tags": "Enter between 1 and 5 tags. Each must contain between 1 and 50 valid characters.",
+        "serverField": "The server did not accept this field. Review it and publish again."
+      },
+      "errors": {
+        "offline": "You are offline. Your question is still here; check your connection and publish again.",
+        "session": "Your session expired. Sign in to publish.",
+        "forbidden": "You no longer have permission to publish. Your question is still here; contact the teaching team.",
+        "notFound": "This forum is no longer available. Copy your question and return to the community to choose another.",
+        "conflict": "The forum changed or was archived. Copy your question and return to the community.",
+        "readOnly": "The community became read-only. Your question is still here so you can copy it.",
+        "invalid": "We could not validate the question. Review the title, body and tags, then publish again.",
+        "tooMany": "You made several attempts in a row. Wait a moment and publish again.",
+        "unavailable": "The community is unavailable. Your question is still here; try again in a few minutes.",
+        "server": "We could not publish the question. Your content is still here; try again.",
+        "contract": "We could not contact the community. Your question is still here; try again later.",
+        "unexpected": "We could not publish the question. Your content is still here; try again.",
+        "serverField": "Check this field and try again."
+      },
+      "newTags": "You can create a new tag by typing it in the field."
+    },
+    "author": {
+      "unknown": "Unknown author"
     }
   },
   "homeSummary": {
