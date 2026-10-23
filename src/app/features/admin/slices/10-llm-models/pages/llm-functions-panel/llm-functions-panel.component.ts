@@ -15,7 +15,13 @@ import { HttpResourceRef } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { concatMap, from, map, Observable, of, switchMap, toArray } from 'rxjs';
 
-import { GenericButton, GenericEmptyState, GenericSkeleton } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericEmptyState,
+  GenericPopover,
+  GenericSkeleton,
+  GenericStatusIcon,
+} from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
@@ -85,6 +91,8 @@ function readable(
     GenericButton,
     GenericEmptyState,
     GenericSkeleton,
+    GenericPopover,
+    GenericStatusIcon,
     LlmFunctionCardComponent,
     TPipe,
   ],
@@ -93,6 +101,8 @@ function readable(
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LlmFunctionsPanelComponent {
+  readonly introHelpOpen = signal(false);
+
   private readonly providers = inject(LlmProvidersService);
   private readonly models = inject(FunctionModelsService);
   private readonly toast = inject(ToastService);

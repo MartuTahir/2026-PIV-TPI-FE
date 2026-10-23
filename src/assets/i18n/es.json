@@ -8406,6 +8406,7 @@
         "back": "Atrás",
         "cancel": "Cancelar",
         "close": "Cerrar",
+        "exit": "Salir",
         "failedTitle": "No se pudo completar la operación",
         "pagination": {
           "nav": "Paginación",
@@ -8647,8 +8648,11 @@
         "pendingCalibration": "Pendiente de calibración del curso",
         "pendingCalibrationBody": "Mientras tanto se sigue usando el evaluador anterior.",
         "overrides": "Cursos que la personalizan: {{ count }}",
+        "configure": "Configurar",
+        "noModelAssigned": "Sin modelo asignado",
+        "noBackupAssigned": "Sin respaldo",
         "principal": "Principal",
-        "backup": "Respaldo {{ n }}",
+        "backup": "Respaldo {{ n }} (opcional)",
         "model": "Modelo",
         "changeTo": "Cambiar a",
         "pickModel": "Elegí un modelo…",
@@ -8658,6 +8662,9 @@
         "test": "Probar",
         "testSlot": "Probar {{ slot }}",
         "removeBackup": "Quitar respaldo {{ n }}",
+        "remove": "Quitar",
+        "pipelineTitle": "Cadena de ejecución",
+        "failoverStep": "si falla o agota cuota",
         "addBackup": "Agregar respaldo",
         "maxBackups": "(máximo 2)",
         "fallbackHint": "Si el principal falla o no responde a tiempo, se usa el siguiente.",
@@ -8670,7 +8677,7 @@
         "none": "ninguno",
         "candidate": "Candidato:",
         "candidateRole": "candidato",
-        "candidateBody": "Sigue evaluando el modelo en uso hasta que el candidato pase la calibración.",
+        "candidateBody": "Este modelo reemplazará al evaluador actual una vez que supere la calibración. Mientras tanto, el evaluador activo sigue corrigiendo los desafíos.",
         "goToCalibration": "Ir a Calibración",
         "dropCandidate": "Descartar candidato",
         "usesGlobal": "Usa la configuración global ·",
@@ -8697,7 +8704,11 @@
           "reset": "{{ name }} vuelve a la configuración global"
         },
         "assignedByMe": "Asignado por vos el {{ date }}",
-        "assignedByOther": "Asignado por otro docente el {{ date }}"
+        "assignedByOther": "Asignado por otro docente el {{ date }}",
+        "primaryModel": "Modelo principal",
+        "noBackups": "Sin respaldos",
+        "backupCountOne": "1 respaldo",
+        "backupCountMany": "{{ count }} respaldos"
       }
     },
     "calibration": {
