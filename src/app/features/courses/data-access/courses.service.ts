@@ -187,6 +187,7 @@ export class CoursesService {
   /**
    * Retrieves available professors for cohort assignment.
    * Queries GET /api/users on the User/Identity microservice via the API gateway.
+   * The staff directory (`users.directory.read`) is enough; account administration is not needed.
    */
   getProfessors(): Observable<{ id: string; name: string; email?: string; role?: string }[]> {
     return this.httpService

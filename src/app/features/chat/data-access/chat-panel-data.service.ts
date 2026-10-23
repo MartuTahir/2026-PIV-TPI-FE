@@ -398,7 +398,7 @@ export class ChatPanelDataService {
     return [...course, ...admins];
   }
 
-  /** Admins and professors from the platform directory. A forbidden call stays empty. */
+  /** Admins and professors from the staff directory (`users.directory.read`). A forbidden call stays empty. */
   private loadStaff(): void {
     const role = this.actorRole();
     if (role !== 'ADMIN' && role !== 'PROFESSOR') return;

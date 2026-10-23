@@ -259,8 +259,26 @@ describe('PermissionsService · resource-level rules', () => {
     ).toBe(true);
   });
 
-  it('grants the read-only staff directory to any role with the catalogue permission', () => {
+  it('grants the accounts admin to any role with the account administration permission', () => {
     expect(permissionsFor('PROFESSOR', 'ready', ['users.users.read']).can('readUsers')).toBe(true);
+  });
+
+  it('keeps the accounts admin and the Backoffice closed to a staff-directory-only professor', () => {
+    const professor = permissionsFor('PROFESSOR', 'ready', ['users.directory.read']);
+
+    expect(professor.can('readUsers')).toBe(false);
+    expect(professor.can('openBackoffice')).toBe(false);
+  });
+
+  it('keeps the teacher panel of a professor who has the directory and the reports permission', () => {
+    const professor = permissionsFor('PROFESSOR', 'ready', [
+      'users.directory.read',
+      'backoffice.reports.read',
+    ]);
+
+    expect(professor.can('readUsers')).toBe(false);
+    expect(professor.can('viewTeacherPanel')).toBe(true);
+    expect(professor.can('openBackoffice')).toBe(true);
   });
 
   it('denies the staff directory when a ready snapshot has no read permission', () => {
