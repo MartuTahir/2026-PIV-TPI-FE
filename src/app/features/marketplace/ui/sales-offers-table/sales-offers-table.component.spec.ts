@@ -111,4 +111,17 @@ describe('SalesOffersTableComponent', () => {
       expect(requested).toEqual([1]);
     });
   });
+  it('announces how many offers match the search', () => {
+    const offerOf = (id: number): SalesSummaryOffer => ({
+      offerId: id,
+      offerName: `Oferta ${id}`,
+      unitsSold: 1,
+      coinsSpent: 10,
+    });
+    let element = render([offerOf(1)], 1);
+    expect(element.querySelector('[role="status"]')?.textContent?.trim()).toBe('1 oferta');
+
+    element = render([offerOf(1), offerOf(2)], 7);
+    expect(element.querySelector('[role="status"]')?.textContent?.trim()).toBe('7 ofertas');
+  });
 });

@@ -4717,7 +4717,8 @@
       "offerNotFoundDescription": "The requested offer does not exist or is no longer available in the course catalog.",
       "saveFallback": "We could not save the changes.",
       "saved": "You saved the changes to \"{{ name }}\".",
-      "searchLabel": "Search offers"
+      "searchLabel": "Search offers",
+      "clearSearch": "Clear search"
     },
     "misc": {
       "list": {
@@ -5848,7 +5849,8 @@
             "finalPhase": "Enter the final phase minutes; it must be shorter than the duration.",
             "start": "Choose an opening in the future."
           }
-        }
+        },
+        "viewLabel": "Auctions view"
       },
       "time": {
         "dayUnit": "d",
@@ -9625,7 +9627,9 @@
         "next": "Next page",
         "page": "Page"
       },
-      "unnamed": "Unnamed offer"
+      "unnamed": "Unnamed offer",
+      "countOne": "1 offer",
+      "countMany": "{{ count }} offers"
     },
     "failures": {
       "title": "Failed orders by reason",

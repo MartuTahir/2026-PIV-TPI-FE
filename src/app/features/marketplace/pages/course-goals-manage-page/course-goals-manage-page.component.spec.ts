@@ -630,7 +630,7 @@ describe('CourseGoalsManagePageComponent', () => {
     expect(element().querySelectorAll('ul.goals-grid > li app-goal-card').length).toBe(2);
   });
 
-  it('moves focus to the results and announces the loaded range on page change', async () => {
+  it('moves focus to the results on page change and leaves the range to the pager', async () => {
     localStorage.removeItem('tpi.view.marketplace.goals');
     await renderAs('PROFESSOR');
     http
@@ -641,9 +641,12 @@ describe('CourseGoalsManagePageComponent', () => {
       });
     await settle();
 
-    expect(element().querySelector('.page-announcement')?.textContent?.trim()).toBe(
-      'Mostrando 1–2 de 14 metas',
-    );
+    // The pager announces the range itself; a second live region would read it twice.
+    const rangeRegions = (): Element[] =>
+      Array.from(element().querySelectorAll('[role="status"], [aria-live]')).filter(region =>
+        region.textContent?.includes('Mostrando'),
+      );
+    expect(rangeRegions()).toEqual([]);
 
     fixture.componentInstance.onPageChange(1);
     fixture.detectChanges();
@@ -657,9 +660,7 @@ describe('CourseGoalsManagePageComponent', () => {
       });
     await settle();
 
-    expect(element().querySelector('.page-announcement')?.textContent?.trim()).toBe(
-      'Mostrando 13–14 de 14 metas',
-    );
+    expect(rangeRegions()).toEqual([]);
   });
 
   it('moves back to the last existing page when cancelling the only goal of a filtered page', async () => {

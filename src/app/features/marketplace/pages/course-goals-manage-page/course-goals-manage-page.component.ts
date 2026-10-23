@@ -153,6 +153,7 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
               class="search"
               size="lg"
               [label]="'marketplace.professor.goals.searchLabel' | t"
+              [clearLabel]="'marketplace.manage.clearSearch' | t"
               [placeholder]="'marketplace.professor.goals.searchPlaceholder' | t"
               [(value)]="searchQuery"
             />
@@ -274,9 +275,6 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
                 />
               </div>
             }
-            <p class="tpi-sr-only page-announcement" aria-live="polite" role="status">
-              {{ pageAnnouncement() }}
-            </p>
           </div>
         </app-manage-market-frame>
       </section>
@@ -527,19 +525,6 @@ export class CourseGoalsManagePageComponent {
     this.searchQuery.set('');
     this.onStatusChange('ALL');
   }
-
-  /** Announces the loaded range, e.g. "Mostrando 13–24 de 30 metas". */
-  readonly pageAnnouncement = computed(() => {
-    this.i18n.lang();
-    const total = this.totalElements();
-    if (total === 0 || this.goals().length === 0) return '';
-    const from = this.page() * this.pageSize + 1;
-    return this.i18n.t('marketplace.goals.manage.pager.range', {
-      from,
-      to: from + this.goals().length - 1,
-      total,
-    });
-  });
 
   // Action modals state
   readonly publishModalOpen = signal(false);

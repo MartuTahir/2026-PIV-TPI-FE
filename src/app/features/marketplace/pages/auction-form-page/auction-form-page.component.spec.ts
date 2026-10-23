@@ -55,7 +55,7 @@ describe('AuctionFormPageComponent', () => {
   let http: HttpTestingController;
   let navigate: ReturnType<typeof vi.spyOn>;
 
-  async function render(auctionId?: string): Promise<void> {
+  async function render(auctionId?: string, flushTemplates = true): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [AuctionFormPageComponent],
       providers: [
@@ -74,7 +74,7 @@ describe('AuctionFormPageComponent', () => {
     if (auctionId) fixture.componentRef.setInput('auctionId', auctionId);
     fixture.detectChanges();
     TestBed.tick();
-    http.expectOne('/api/market/templates').flush(TEMPLATES);
+    if (flushTemplates) http.expectOne('/api/market/templates').flush(TEMPLATES);
   }
 
   async function settle(): Promise<void> {
@@ -107,6 +107,15 @@ describe('AuctionFormPageComponent', () => {
         .templates()
         .map(template => template.templateId),
     ).toEqual(['shield']);
+  });
+
+  it('keeps a single page heading while the templates load', async () => {
+    await render(undefined, false);
+    fixture.detectChanges();
+
+    const topHeadings = elementOf(fixture).querySelectorAll('h1, [role="heading"][aria-level="1"]');
+    expect(topHeadings.length).toBe(1);
+    http.expectOne('/api/market/templates').flush(TEMPLATES);
   });
 
   it('saves a draft and goes back to the list with a toast', async () => {

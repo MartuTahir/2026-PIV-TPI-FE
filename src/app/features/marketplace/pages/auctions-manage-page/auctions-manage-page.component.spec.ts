@@ -196,6 +196,9 @@ describe('AuctionsManagePageComponent', () => {
       link => link.textContent?.trim() === 'Nueva subasta',
     );
     expect(create?.getAttribute('href')).toBe('/marketplace/manage/C1/auctions/new');
+    expect(
+      element().querySelector('generic-view-toggle [role="group"]')?.getAttribute('aria-label'),
+    ).toBe('Vista de las subastas');
   });
 
   it('lists open, scheduled, draft and ended auctions, next to open or close first', async () => {

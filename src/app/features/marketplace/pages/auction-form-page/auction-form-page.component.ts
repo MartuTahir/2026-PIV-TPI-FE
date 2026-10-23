@@ -88,6 +88,7 @@ import { OfferEditorHeadComponent } from '../../ui/offer-editor-head/offer-edito
         }
 
         <generic-page-loading
+          [level]="2"
           [loading]="loading()"
           [title]="'marketplace.professor.auctions.form.templatesLoading' | t"
         />

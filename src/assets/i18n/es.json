@@ -4717,7 +4717,8 @@
       "offerNotFoundDescription": "La oferta solicitada no existe o ya no está disponible en el catálogo del curso.",
       "saveFallback": "No pudimos guardar los cambios.",
       "saved": "Guardaste los cambios de \"{{ name }}\".",
-      "searchLabel": "Buscar ofertas"
+      "searchLabel": "Buscar ofertas",
+      "clearSearch": "Borrar búsqueda"
     },
     "misc": {
       "list": {
@@ -5848,7 +5849,8 @@
             "finalPhase": "Ingresá los minutos de la fase final; tiene que ser menor que la duración.",
             "start": "Elegí una apertura en el futuro."
           }
-        }
+        },
+        "viewLabel": "Vista de las subastas"
       },
       "time": {
         "dayUnit": "d",
@@ -9625,7 +9627,9 @@
         "next": "Página siguiente",
         "page": "Página"
       },
-      "unnamed": "Oferta sin nombre"
+      "unnamed": "Oferta sin nombre",
+      "countOne": "1 oferta",
+      "countMany": "{{ count }} ofertas"
     },
     "failures": {
       "title": "Pedidos fallidos por motivo",

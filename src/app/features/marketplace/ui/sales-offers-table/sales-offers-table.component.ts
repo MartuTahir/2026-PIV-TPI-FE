@@ -38,6 +38,8 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
         [value]="search()"
         (valueChange)="searchChange.emit($event)"
       />
+      <!-- GenericTable has no live region: the count tells how many offers the search left. -->
+      <p class="tpi-sr-only" role="status">{{ countLabel() }}</p>
       <generic-table
         [caption]="'salesSummary.offers.title' | t"
         [columns]="columns()"
@@ -89,6 +91,14 @@ export class SalesOffersTableComponent {
     return this.i18n.t(
       this.search().trim() ? 'salesSummary.offers.noMatch' : 'salesSummary.offers.empty',
     );
+  });
+
+  readonly countLabel = computed(() => {
+    this.i18n.lang();
+    const count = this.total();
+    return count === 1
+      ? this.i18n.t('salesSummary.offers.countOne')
+      : this.i18n.t('salesSummary.offers.countMany', { count });
   });
 
   readonly noPageSizeChoices: number[] = [];

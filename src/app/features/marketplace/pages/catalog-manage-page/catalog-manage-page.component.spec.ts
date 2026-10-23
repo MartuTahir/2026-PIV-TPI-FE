@@ -342,7 +342,7 @@ describe('CatalogManagePageComponent', () => {
         fixture.detectChanges();
       };
       const found = (): string[] =>
-        offerCards().map(card => card.querySelector('h3')?.textContent?.trim() ?? '');
+        offerCards().map(card => card.querySelector('h2, h3')?.textContent?.trim() ?? '');
 
       type('  ESCUDO  ');
       expect(found()).toEqual(['Escudo Arcano']);
@@ -390,7 +390,7 @@ describe('CatalogManagePageComponent', () => {
       await renderOffers();
       const page = fixture.componentInstance;
       const names = (): string[] =>
-        offerCards().map(card => card.querySelector('h3')?.textContent?.trim() ?? '');
+        offerCards().map(card => card.querySelector('h2, h3')?.textContent?.trim() ?? '');
 
       // Newest first by default.
       expect(names()).toEqual(['Potenciador de temporada', 'Vida extra', 'Escudo Arcano']);

@@ -200,6 +200,7 @@ function searchable(text: string | null | undefined): string {
                 class="search"
                 size="lg"
                 [label]="'marketplace.professor.auctions.searchLabel' | t"
+                [clearLabel]="'marketplace.manage.clearSearch' | t"
                 [placeholder]="'marketplace.professor.auctions.searchPlaceholder' | t"
                 [(value)]="searchQuery"
               />
@@ -213,7 +214,7 @@ function searchable(text: string | null | undefined): string {
               <generic-view-toggle
                 class="view-toggle"
                 size="control"
-                [groupLabel]="'marketplace.professor.auctions.title' | t"
+                [groupLabel]="'marketplace.professor.auctions.viewLabel' | t"
                 [cardsLabel]="'marketplace.catalog.store.viewCards' | t"
                 [cardsTitle]="'marketplace.catalog.store.viewCardsTitle' | t"
                 [listLabel]="'marketplace.catalog.store.viewList' | t"

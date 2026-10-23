@@ -187,6 +187,7 @@ function isSort(value: string): value is CatalogManageSort {
                 class="search"
                 size="lg"
                 [label]="'marketplace.manage.searchLabel' | t"
+                [clearLabel]="'marketplace.manage.clearSearch' | t"
                 [placeholder]="'marketplace.manage.searchPlaceholder' | t"
                 [(value)]="searchQuery"
               />

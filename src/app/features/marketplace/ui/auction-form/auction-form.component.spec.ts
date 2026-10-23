@@ -92,6 +92,9 @@ describe('AuctionFormComponent', () => {
     const preview = elementOf(fixture).querySelector('aside app-auction-card');
     expect(preview?.textContent).toContain('Escudo del final');
     expect(preview?.querySelector('button')).toBeNull();
+    // The card name sits under the "Vista previa" heading, not next to it.
+    expect(preview?.querySelector('h3')?.textContent).toContain('Escudo del final');
+    expect(preview?.querySelector('h2')).toBeNull();
   });
 
   it('submits the whole form with the chosen opening', () => {
@@ -116,5 +119,27 @@ describe('AuctionFormComponent', () => {
     fixture.detectChanges();
 
     expect(button('Guardando…')?.disabled).toBe(true);
+  });
+  function focusedStep(): string | undefined {
+    const focused = document.activeElement;
+    return focused?.matches('fieldset.pane')
+      ? focused.querySelector('legend')?.textContent?.trim()
+      : undefined;
+  }
+
+  it('moves the focus to the step it opens, or back to the step with errors', async () => {
+    next();
+    await fixture.whenStable();
+    expect(focusedStep()).toBe('Elegí qué vas a subastar');
+
+    fixture.componentInstance.patch({ templateId: 'shield', itemType: 'SHIELD' });
+    next();
+    await fixture.whenStable();
+    expect(focusedStep()).toBe('Información y mecánica');
+
+    button('Atrás')?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(focusedStep()).toBe('Elegí qué vas a subastar');
   });
 });

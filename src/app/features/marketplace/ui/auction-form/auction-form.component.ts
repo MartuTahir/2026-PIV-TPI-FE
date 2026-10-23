@@ -1,6 +1,9 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   inject,
   input,
@@ -86,7 +89,7 @@ const APPLIES = ['ALL', 'THEORETICAL_ONLY', 'PRACTICAL_ONLY', 'NO_EXAMS'] as con
 
           @switch (step()) {
             @case (0) {
-              <fieldset class="pane">
+              <fieldset class="pane" tabindex="-1">
                 <legend class="pane-title">{{ t('typeTitle') }}</legend>
                 <p class="pane-sub">{{ t('typeHint') }}</p>
                 <!-- TODO(ui-kit#pending): GenericOptionCards has no disabled option, so the life
@@ -106,7 +109,7 @@ const APPLIES = ['ALL', 'THEORETICAL_ONLY', 'PRACTICAL_ONLY', 'NO_EXAMS'] as con
               </fieldset>
             }
             @case (1) {
-              <fieldset class="pane">
+              <fieldset class="pane" tabindex="-1">
                 <legend class="pane-title">{{ t('infoTitle') }}</legend>
                 <p class="pane-sub">{{ t('infoHint') }}</p>
                 <div class="grid">
@@ -197,7 +200,7 @@ const APPLIES = ['ALL', 'THEORETICAL_ONLY', 'PRACTICAL_ONLY', 'NO_EXAMS'] as con
               </fieldset>
             }
             @case (2) {
-              <fieldset class="pane">
+              <fieldset class="pane" tabindex="-1">
                 <legend class="pane-title">{{ t('rulesTitle') }}</legend>
                 <p class="pane-sub">{{ t('rulesHint') }}</p>
                 <generic-option-cards
@@ -273,7 +276,7 @@ const APPLIES = ['ALL', 'THEORETICAL_ONLY', 'PRACTICAL_ONLY', 'NO_EXAMS'] as con
               </fieldset>
             }
             @default {
-              <fieldset class="pane">
+              <fieldset class="pane" tabindex="-1">
                 <legend class="pane-title">{{ t('launchTitle') }}</legend>
                 <p class="pane-sub">{{ t('launchHint') }}</p>
                 <generic-radio-group
@@ -327,6 +330,8 @@ const APPLIES = ['ALL', 'THEORETICAL_ONLY', 'PRACTICAL_ONLY', 'NO_EXAMS'] as con
 })
 export class AuctionFormComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   /** Templates that can be auctioned (shields and boosters). */
   readonly templates = input<readonly AuctionTemplateOption[]>([]);
@@ -499,6 +504,7 @@ export class AuctionFormComponent {
     if (Object.keys(errors).length === 0) {
       this.step.update(step => Math.min(step + 1, AUCTION_FORM_STEPS.length - 1));
     }
+    this.focusStep();
   }
 
   back(): void {
@@ -507,6 +513,7 @@ export class AuctionFormComponent {
       this.cancelled.emit();
     } else {
       this.step.update(step => step - 1);
+      this.focusStep();
     }
   }
 
@@ -517,11 +524,13 @@ export class AuctionFormComponent {
       if (Object.keys(errors).length > 0) {
         this.step.set(step);
         this.errors.set(errors);
+        this.focusStep();
         return;
       }
     }
     this.errors.set({});
     this.step.set(index);
+    this.focusStep();
   }
 
   /** Checks every step and emits the form, or opens the first step with errors. */
@@ -532,9 +541,24 @@ export class AuctionFormComponent {
       if (Object.keys(errors).length > 0) {
         this.step.set(step);
         this.errors.set(errors);
+        this.focusStep();
         return;
       }
     }
     this.submitted.emit(this.value());
+  }
+
+  /**
+   * After the step changes or a check fails, the swapped content would leave the focus on a
+   * removed button: it goes to the first invalid field of the step, or to the step itself.
+   */
+  private focusStep(): void {
+    afterNextRender(
+      () => {
+        const pane = this.host.nativeElement.querySelector<HTMLElement>('.pane');
+        (pane?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? pane)?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 }
