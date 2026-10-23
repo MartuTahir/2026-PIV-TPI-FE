@@ -22,8 +22,8 @@ export interface KeyFundsRequest {
 }
 
 /**
- * The approximate balance of each global and course key, one row per key, ordered by provider so
- * the keys of an account sit together. Each row's ⋮ menu asks to top up or correct that key; the
+ * The approximate balance of each global and course key, and what it spent in the period of the
+ * page, one row per key, ordered by provider so the keys of an account sit together. Each row's ⋮ menu asks to top up or correct that key; the
  * page opens the form.
  */
 @Component({
@@ -64,6 +64,10 @@ export interface KeyFundsRequest {
 
       <ng-template genericTableCell="consumedPct" let-row>
         <span class="amount-cell">{{ row['consumedPct'] }}</span>
+      </ng-template>
+
+      <ng-template genericTableCell="periodSpent" let-row>
+        <span class="amount-cell">{{ row['periodSpent'] }}</span>
       </ng-template>
 
       <ng-template genericTableCell="lastMovement" let-row>
@@ -109,13 +113,14 @@ export class KeyFundsTableComponent {
     this.i18n.lang();
     const header = (key: string): string => this.i18n.t(`admin.aiConsumption.keys.columns.${key}`);
     return [
-      { key: 'key', header: header('key'), width: '26%' },
-      { key: 'funded', header: header('funded'), align: 'right', width: '12%' },
-      { key: 'consumed', header: header('consumed'), align: 'right', width: '12%' },
-      { key: 'remaining', header: header('remaining'), align: 'right', width: '12%' },
-      { key: 'consumedPct', header: header('consumedPct'), align: 'right', width: '10%' },
-      { key: 'lastMovement', header: header('lastMovement'), width: '20%' },
-      { key: 'actions', header: header('actions'), align: 'right', width: '8%' },
+      { key: 'key', header: header('key'), width: '24%' },
+      { key: 'funded', header: header('funded'), align: 'right', width: '11%' },
+      { key: 'consumed', header: header('consumed'), align: 'right', width: '11%' },
+      { key: 'remaining', header: header('remaining'), align: 'right', width: '11%' },
+      { key: 'consumedPct', header: header('consumedPct'), align: 'right', width: '9%' },
+      { key: 'periodSpent', header: header('periodSpent'), align: 'right', width: '11%' },
+      { key: 'lastMovement', header: header('lastMovement'), width: '16%' },
+      { key: 'actions', header: header('actions'), align: 'right', width: '7%' },
     ];
   });
 
@@ -137,6 +142,7 @@ export class KeyFundsTableComponent {
         remaining: formatUsd(item.remainingUsd, locale),
         spent: Number(item.remainingUsd) < 0,
         consumedPct: formatPercent(percentOf(item.consumedUsd, item.fundedUsd), locale),
+        periodSpent: formatUsd(item.periodSpentUsd ?? '0', locale),
         lastMovement: item.lastMovement ? this.movementText(item, locale) : null,
       }));
   });

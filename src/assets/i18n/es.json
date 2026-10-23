@@ -7041,7 +7041,7 @@
         },
         "balanceByProvider": {
           "title": "Saldo por proveedor",
-          "step1": "El saldo se lleva por key: lo cargado menos el costo de los tokens que usó. Cada proveedor suma sus keys globales y de curso, y % Consumido es Consumido sobre Aportado.",
+          "step1": "El saldo se lleva por key: lo cargado menos el costo de los tokens que usó. Cada proveedor suma sus keys globales y de curso, y % Consumido es Consumido sobre Aportado. El gasto del período es lo que gastó cada key entre las fechas elegidas (por defecto, el mes en curso), sumado por proveedor; no cambia el saldo.",
           "step2": "«Agregar saldo» suma un monto a la key; «Corregir saldo» fija lo que tiene ahora y el consumo se cuenta desde ahí. El consumo sin key no tiene saldo y se muestra aparte.",
           "step3": "Los importes se estiman con los tokens y una tabla de precios, así que pueden diferir de lo que cobra el proveedor. No incluyen los cursos con la IA desactivada."
         },
@@ -7435,7 +7435,8 @@
           "consumedPct": "% Consumido",
           "status": "Estado del saldo",
           "lastUpdate": "Última carga",
-          "keys": "Keys"
+          "keys": "Keys",
+          "periodSpent": "Gasto del período"
         },
         "status": {
           "declaredOnly": "Saldo declarado",
@@ -7447,7 +7448,8 @@
           "remaining": "Restante",
           "consumedPct": "% Consumido",
           "status": "Estado",
-          "lastUpdate": "Última carga"
+          "lastUpdate": "Última carga",
+          "periodSpent": "Gasto del período"
         },
         "filters": {
           "search": "Buscar proveedor",
@@ -7461,7 +7463,10 @@
           "sortConsumedDesc": "Mayor consumo",
           "sortRemainingDesc": "Mayor saldo restante",
           "sortRemainingAsc": "Menor saldo restante",
-          "sortLastUpdateDesc": "Última carga más reciente"
+          "sortLastUpdateDesc": "Última carga más reciente",
+          "from": "Desde",
+          "to": "Hasta",
+          "sortPeriodSpentDesc": "Mayor gasto del período"
         },
         "pagination": {
           "noun": "proveedores",
@@ -7474,7 +7479,8 @@
         "noFilteredResults": "No se encontraron proveedores que coincidan con los filtros aplicados.",
         "keysOne": "{{ count }} key",
         "keysMany": "{{ count }} keys",
-        "keysWithoutKey": "{{ keys }} · {{ amount }} sin key"
+        "keysWithoutKey": "{{ keys }} · {{ amount }} sin key",
+        "periodWithoutKey": "+ {{ amount }} sin key"
       },
       "drawer": {
         "title": "Fijar saldo total — {{ provider }}",
@@ -7505,7 +7511,7 @@
       },
       "keys": {
         "title": "Saldo por key",
-        "lede": "Cada key lleva un saldo aproximado: lo cargado menos el costo de los tokens que usó desde la última corrección. Es informativo y no corta ninguna llamada. Las keys personales de cada docente no se listan.",
+        "lede": "Cada key lleva un saldo aproximado: lo cargado menos el costo de los tokens que usó desde la última corrección. Es informativo y no corta ninguna llamada. Las keys personales de cada docente no se listan. El gasto del período es lo que usó cada key entre las fechas elegidas; cada proveedor suma el de sus keys.",
         "tableCaption": "Saldo aproximado de cada key global y de curso",
         "empty": "No hay keys globales ni de curso activas.",
         "notLoaded": "Sin cargar",
@@ -7519,7 +7525,8 @@
           "remaining": "Restante",
           "consumedPct": "% Consumido",
           "lastMovement": "Última carga",
-          "actions": "Acciones"
+          "actions": "Acciones",
+          "periodSpent": "Gasto del período"
         },
         "scope": {
           "GLOBAL": "Global",

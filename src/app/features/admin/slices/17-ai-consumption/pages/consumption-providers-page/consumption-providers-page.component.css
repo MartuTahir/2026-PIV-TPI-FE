@@ -67,13 +67,17 @@
 
 .filter-controls {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   gap: var(--space-3);
   flex-wrap: wrap;
 }
 
 .filter-item {
   min-width: 11rem;
+}
+
+.filter-date {
+  min-width: 9.5rem;
 }
 
 .table-container {
@@ -251,6 +255,20 @@
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
   white-space: nowrap;
+}
+
+.period-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+}
+
+.period-without-key {
+  display: block;
+  font-size: var(--fs-small);
+  font-weight: normal;
+  color: var(--tpi-text-secondary);
 }
 
 /* The keys carry the balance; the providers above are their subtotals. */

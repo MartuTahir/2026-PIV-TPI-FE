@@ -131,7 +131,7 @@ export function createAiConsumptionApi(dataset, { scenario = 'ok' } = {}) {
   }
   const today = parseDate(state.today);
   const idempotency = new Map();
-  // Since 4.15.0 the balance is kept per key: one global key per provider, which takes all of the
+  // Since 4.17.0 the balance is kept per key: one global key per provider, which takes all of the
   // provider's usage; the funds the dataset declared for the provider are that key's correction.
   const keys = state.providers.map((provider, index) => ({
     credential_id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
@@ -215,6 +215,17 @@ export function createAiConsumptionApi(dataset, { scenario = 'ok' } = {}) {
       last_updated_at: last?.at ?? null,
     };
   };
+
+  /** What a provider's single key spent in the period of the filters. */
+  const periodSpent = (providerKey, filters) =>
+    fromUnits(
+      sumUnits(
+        usageFor(filters.from, filters.to, filters.includeNonAi).filter(
+          row => row.provider_key === providerKey,
+        ),
+        row => row.cost_usd,
+      ),
+    );
 
   /** A provider is the sum of its keys. */
   const providerItem = (provider, includeNonAi) => {
@@ -315,10 +326,18 @@ export function createAiConsumptionApi(dataset, { scenario = 'ok' } = {}) {
       };
     },
 
-    /** GET /api/llm/admin/consumption/providers */
+    /** GET /api/llm/admin/consumption/providers, with what the keys spent in the period [4.17.0] */
     providers(query) {
-      const { includeNonAi } = readFilters({ include_non_ai: query.include_non_ai });
-      return { estimated: true, items: providersWithUsage(includeNonAi) };
+      const filters = readFilters(query);
+      return {
+        estimated: true,
+        period: period(filters),
+        items: providersWithUsage(filters.includeNonAi).map(item => ({
+          ...item,
+          period_spent_usd: periodSpent(item.provider_key, filters),
+          period_without_key_usd: '0.0000',
+        })),
+      };
     },
 
     /** PUT /api/llm/admin/consumption/providers/{provider_key}/funds */
@@ -337,9 +356,16 @@ export function createAiConsumptionApi(dataset, { scenario = 'ok' } = {}) {
       });
     },
 
-    /** GET /api/llm/admin/consumption/credentials */
-    credentials() {
-      return { items: keys.map(key => keyItem(key, false)) };
+    /** GET /api/llm/admin/consumption/credentials, with what each key spent in the period [4.17.0] */
+    credentials(query = {}) {
+      const filters = readFilters(query);
+      return {
+        period: period(filters),
+        items: keys.map(key => ({
+          ...keyItem(key, false),
+          period_spent_usd: periodSpent(key.provider_key, filters),
+        })),
+      };
     },
 
     /** PUT .../credentials/{id}/funds (SET) and POST .../credentials/{id}/funds/top-ups (TOP_UP) */
@@ -615,7 +641,7 @@ export function registerAiConsumptionMock(app, { requireSession }) {
   );
   app.get(
     `${base}/credentials`,
-    handle(() => api.credentials()),
+    handle(req => api.credentials(req.query)),
   );
   app.put(
     `${base}/credentials/:credentialId/funds`,

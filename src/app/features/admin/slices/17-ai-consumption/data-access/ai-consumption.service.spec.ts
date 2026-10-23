@@ -99,16 +99,25 @@ describe('AiConsumptionService', () => {
     controller.expectNone(() => true);
   });
 
-  it('asks for the providers with include_non_ai', () => {
-    start(() => service.providersResource(() => true));
+  it('asks for the providers with the period and include_non_ai', () => {
+    start(() =>
+      service.providersResource(() => ({
+        from: '2026-10-01',
+        to: '2026-10-23',
+        includeNonAi: true,
+      })),
+    );
 
-    expect(expectGet('/providers').request.params.get('include_non_ai')).toBe('true');
+    const params = expectGet('/providers').request.params;
+    expect(params.get('include_non_ai')).toBe('true');
+    expect(params.get('from')).toBe('2026-10-01');
+    expect(params.get('to')).toBe('2026-10-23');
   });
 
-  it('asks for the providers without include_non_ai when omitted', () => {
+  it('asks for the providers without filters when omitted, so the backend uses the month', () => {
     start(() => service.providersResource());
 
-    expect(expectGet('/providers').request.params.has('include_non_ai')).toBe(false);
+    expect(expectGet('/providers').request.params.keys()).toEqual([]);
   });
 
   it('asks for the domain ranking with the filters', () => {
@@ -261,6 +270,28 @@ describe('AiConsumptionService', () => {
       fundedUsd: '20.0000',
       lastMovement: null,
     });
+  });
+
+  it('credentialsResource_withAPeriod_asksForTheSpendingOfEachKeyInIt', async () => {
+    const keys = start(() =>
+      service.credentialsResource(() => ({
+        from: '2026-10-01',
+        to: '2026-10-23',
+        includeNonAi: false,
+      })),
+    );
+
+    const request = expectGet('/credentials');
+    expect(request.request.params.get('from')).toBe('2026-10-01');
+    expect(request.request.params.get('to')).toBe('2026-10-23');
+    request.flush({
+      period: { from: '2026-10-01', to: '2026-10-23' },
+      items: [{ credential_id: 'k-1', period_spent_usd: '1.2500' }],
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(keys.value()?.period).toEqual({ from: '2026-10-01', to: '2026-10-23' });
+    expect(keys.value()?.items[0]?.periodSpentUsd).toBe('1.2500');
   });
 
   it.each<[string, LlmScope, 'SET' | 'TOP_UP', string, string]>([

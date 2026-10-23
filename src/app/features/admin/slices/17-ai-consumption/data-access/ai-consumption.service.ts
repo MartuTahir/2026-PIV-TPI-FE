@@ -95,23 +95,20 @@ export class AiConsumptionService {
   }
 
   /**
-   * Providers with usage and their funds.
+   * Providers with usage and their funds, with what their keys spent in the period [4.17.0].
    *
-   * @param includeNonAi whether courses without AI are counted (optional).
+   * @param filters period and courses without AI (optional); undefined lets the backend use the
+   *   current month.
    * @returns the reactive query.
    */
   providersResource(
-    includeNonAi?: () => boolean,
+    filters?: () => ConsumptionFilters | undefined,
   ): HttpResourceRef<ProvidersConsumption | undefined> {
     return this.query<ProvidersConsumption>(() => {
-      const include = includeNonAi?.();
-      const params: QueryParams = {};
-      if (include !== undefined) {
-        params['include_non_ai'] = include;
-      }
+      const current = filters?.();
       return {
         url: `${AI_CONSUMPTION_API_BASE}/providers`,
-        params,
+        params: current ? toFilterParams(current) : {},
       };
     });
   }
@@ -243,20 +240,27 @@ export class AiConsumptionService {
   }
 
   /**
-   * Approximate balance of every global and course key [4.15.0]; personal keys are each
-   * teacher's and are not listed.
+   * Approximate balance of every global and course key, with what each one spent in the period
+   * [4.17.0]; personal keys are each teacher's and are not listed.
    *
+   * @param filters period and courses without AI (optional); undefined lets the backend use the
+   *   current month.
    * @returns the reactive query.
    */
-  credentialsResource(): HttpResourceRef<CredentialsConsumption | undefined> {
-    return this.query<CredentialsConsumption>(() => ({
-      url: `${AI_CONSUMPTION_API_BASE}/credentials`,
-      params: {},
-    }));
+  credentialsResource(
+    filters?: () => ConsumptionFilters | undefined,
+  ): HttpResourceRef<CredentialsConsumption | undefined> {
+    return this.query<CredentialsConsumption>(() => {
+      const current = filters?.();
+      return {
+        url: `${AI_CONSUMPTION_API_BASE}/credentials`,
+        params: current ? toFilterParams(current) : {},
+      };
+    });
   }
 
   /**
-   * Loads the balance of one key [4.15.0]: `SET` ("Corregir saldo") fixes it and its usage counts
+   * Loads the balance of one key [4.17.0]: `SET` ("Corregir saldo") fixes it and its usage counts
    * from now; `TOP_UP` ("Agregar saldo") adds the amount. The admin loads global and course keys
    * through the consumption API; each teacher loads their own keys through `/me`.
    *

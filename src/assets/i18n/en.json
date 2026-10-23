@@ -7041,7 +7041,7 @@
         },
         "balanceByProvider": {
           "title": "Balance by provider",
-          "step1": "The balance is kept per key: what was loaded minus the cost of the tokens it used. Each provider adds up its global and course keys, and % Consumed is Consumed over Funded.",
+          "step1": "The balance is kept per key: what was loaded minus the cost of the tokens it used. Each provider adds up its global and course keys, and % Consumed is Consumed over Funded. Spent in period is what each key spent between the chosen dates (the current month by default), summed per provider; it does not change the balance.",
           "step2": "“Add funds” adds an amount to the key; “Correct balance” sets what it has now and usage counts from then. Usage without a key has no balance and is shown apart.",
           "step3": "Amounts are estimated from the tokens and a price table, so they may differ from what the provider charges. Courses with AI turned off are left out."
         },
@@ -7435,7 +7435,8 @@
           "consumedPct": "% Consumed",
           "status": "Balance status",
           "lastUpdate": "Last update",
-          "keys": "Keys"
+          "keys": "Keys",
+          "periodSpent": "Spent in period"
         },
         "status": {
           "declaredOnly": "Declared balance",
@@ -7447,7 +7448,8 @@
           "remaining": "Remaining",
           "consumedPct": "% Consumed",
           "status": "Status",
-          "lastUpdate": "Last update"
+          "lastUpdate": "Last update",
+          "periodSpent": "Spent in period"
         },
         "filters": {
           "search": "Search provider",
@@ -7461,7 +7463,10 @@
           "sortConsumedDesc": "Highest consumed",
           "sortRemainingDesc": "Highest remaining",
           "sortRemainingAsc": "Lowest remaining",
-          "sortLastUpdateDesc": "Most recent update"
+          "sortLastUpdateDesc": "Most recent update",
+          "from": "From",
+          "to": "To",
+          "sortPeriodSpentDesc": "Highest spent in period"
         },
         "pagination": {
           "noun": "providers",
@@ -7474,7 +7479,8 @@
         "noFilteredResults": "No providers match the applied filters.",
         "keysOne": "{{ count }} key",
         "keysMany": "{{ count }} keys",
-        "keysWithoutKey": "{{ keys }} · {{ amount }} without a key"
+        "keysWithoutKey": "{{ keys }} · {{ amount }} without a key",
+        "periodWithoutKey": "+ {{ amount }} without a key"
       },
       "drawer": {
         "title": "Set total balance — {{ provider }}",
@@ -7505,7 +7511,7 @@
       },
       "keys": {
         "title": "Balance per key",
-        "lede": "Each key carries an approximate balance: what was loaded minus the cost of the tokens it used since its last correction. It is informative and never blocks a call. Teachers’ personal keys are not listed.",
+        "lede": "Each key carries an approximate balance: what was loaded minus the cost of the tokens it used since its last correction. It is informative and never blocks a call. Teachers’ personal keys are not listed. Spent in period is what each key used between the chosen dates; each provider adds up its keys.",
         "tableCaption": "Approximate balance of each global and course key",
         "empty": "There are no active global or course keys.",
         "notLoaded": "Not loaded",
@@ -7519,7 +7525,8 @@
           "remaining": "Remaining",
           "consumedPct": "% Consumed",
           "lastMovement": "Last load",
-          "actions": "Actions"
+          "actions": "Actions",
+          "periodSpent": "Spent in period"
         },
         "scope": {
           "GLOBAL": "Global",

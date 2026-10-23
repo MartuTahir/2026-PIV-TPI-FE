@@ -127,7 +127,7 @@ export interface FundsUpdate {
 }
 
 /**
- * One provider with usage. Since 4.15.0 its money is the sum of its global and course keys: the
+ * One provider with usage. Since 4.17.0 its money is the sum of its global and course keys: the
  * balance is kept per key, so a provider with no keys has no balance.
  */
 export interface ProviderConsumption extends FundsBalance {
@@ -136,10 +136,14 @@ export interface ProviderConsumption extends FundsBalance {
   liveStatus: LiveStatus;
   liveCredit: LiveCredit | null;
   lastFundsUpdate: FundsUpdate | null;
-  /** How many keys it adds up [4.15.0]. */
+  /** How many keys it adds up [4.17.0]. */
   keys?: number;
   /** Usage recorded without a key (older calls, keys from the environment): it has no balance. */
   withoutKeyUsd?: DecimalUsd;
+  /** What its keys spent in the period asked for [4.17.0]. */
+  periodSpentUsd?: DecimalUsd;
+  /** What it spent without a key in that period [4.17.0]. */
+  periodWithoutKeyUsd?: DecimalUsd;
 }
 
 /** `SET` fixes the balance of a key and its usage counts from then; `TOP_UP` adds an amount. */
@@ -155,7 +159,7 @@ export interface KeyFundsMovement {
 }
 
 /**
- * Approximate balance of one key [4.15.0]: what was loaded since its last correction minus the
+ * Approximate balance of one key [4.17.0]: what was loaded since its last correction minus the
  * cost of the tokens its calls used since then. Informative only, it never blocks a call.
  */
 export interface KeyFunds {
@@ -178,16 +182,22 @@ export interface CredentialFunds extends KeyFunds {
   displayName: string;
   scope: KeyScope;
   courseCohortId: string | null;
+  /** What the key spent in the period asked for; only in the listing [4.17.0]. */
+  periodSpentUsd?: DecimalUsd;
 }
 
-/** `GET /api/llm/admin/consumption/credentials` [4.15.0]: global and course keys. */
+/** `GET /api/llm/admin/consumption/credentials` [4.17.0]: global and course keys. */
 export interface CredentialsConsumption {
+  /** Period the spending was asked for [4.17.0]. */
+  period?: ConsumptionPeriod;
   items: CredentialFunds[];
 }
 
 /** `GET /api/llm/admin/consumption/providers` [3.6.0]. Providers without usage are left out. */
 export interface ProvidersConsumption {
   estimated: boolean;
+  /** Period the spending was asked for [4.17.0]; the balances do not depend on it. */
+  period?: ConsumptionPeriod;
   items: ProviderConsumption[];
 }
 

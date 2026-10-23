@@ -62,6 +62,15 @@ describe('KeyFundsTableComponent', () => {
     expect(text).toMatch(/Recarga de US\$\s?10,00/);
   });
 
+  it('row_showsWhatTheKeySpentInThePeriod_orZeroWhenLlmServiceSendsNothing', () => {
+    render([{ ...GROQ_B, periodSpentUsd: '1.2500' }, ANTHROPIC]);
+
+    const rows = fixture.componentInstance.rows();
+    expect(fixture.componentInstance.columns().map(column => column.key)).toContain('periodSpent');
+    expect(rows.find(row => row['id'] === 'b')?.['periodSpent']).toMatch(/US\$\s?1,25/);
+    expect(rows.find(row => row['id'] === 'z')?.['periodSpent']).toMatch(/US\$\s?0,00/);
+  });
+
   it('row_spentAndNeverLoaded_isRedAndSaysSo', () => {
     const host = render([GROQ_A]);
 

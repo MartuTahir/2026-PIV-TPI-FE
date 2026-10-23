@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { GLOBAL_SCOPE } from '../../../09-llm-providers/data-access/llm-provider.models';
 import {
+  ConsumptionFilters,
   CredentialFunds,
   CredentialsConsumption,
   ProvidersConsumption,
@@ -50,6 +51,8 @@ const MOCK_PROVIDERS_DATA: ProvidersConsumption = {
       lastFundsUpdate: { by: 'admin-1', at: '2026-10-01T10:00:00Z' },
       keys: 2,
       withoutKeyUsd: '0.0800',
+      periodSpentUsd: '12.3400',
+      periodWithoutKeyUsd: '0.0200',
     },
     {
       providerKey: 'anthropic',
@@ -62,6 +65,8 @@ const MOCK_PROVIDERS_DATA: ProvidersConsumption = {
       lastFundsUpdate: null,
       keys: 1,
       withoutKeyUsd: '0.0000',
+      periodSpentUsd: '0.5000',
+      periodWithoutKeyUsd: '0.0000',
     },
   ],
 };
@@ -103,6 +108,8 @@ describe('ConsumptionProvidersPageComponent', () => {
   let keysResource: HttpResourceRef<CredentialsConsumption | undefined> & {
     reload: ReturnType<typeof vi.fn>;
   };
+  let providersFilters: (() => ConsumptionFilters | undefined) | undefined;
+  let keysFilters: (() => ConsumptionFilters | undefined) | undefined;
 
   const createComponent = async (
     serviceResponse: ProvidersConsumption | null = MOCK_PROVIDERS_DATA,
@@ -112,8 +119,14 @@ describe('ConsumptionProvidersPageComponent', () => {
     mockResource = createMockResource(serviceResponse, serviceError);
     keysResource = createMockResource(MOCK_CREDENTIALS);
     const mockService: Partial<AiConsumptionService> = {
-      providersResource: () => mockResource,
-      credentialsResource: () => keysResource,
+      providersResource: filters => {
+        providersFilters = filters;
+        return mockResource;
+      },
+      credentialsResource: filters => {
+        keysFilters = filters;
+        return keysResource;
+      },
       changeKeyFunds: vi.fn(),
     };
 
@@ -368,7 +381,7 @@ describe('ConsumptionProvidersPageComponent', () => {
   });
 
   it('providerRows_carryNoFundsAction_andSayWhatTheyAddUp', async () => {
-    // GIVEN the balance is kept per key since 4.15.0
+    // GIVEN the balance is kept per key since 4.17.0
     await createComponent();
     const providers = host().querySelector<HTMLElement>('.table-container')!;
 
@@ -381,6 +394,72 @@ describe('ConsumptionProvidersPageComponent', () => {
     expect(providers.textContent).toMatch(/2 keys · US\$\s?0,08 sin key/);
   });
 
+  it('period_byDefault_isTheCurrentMonth_forTheProvidersAndTheKeys', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 9, 23, 12, 0, 0));
+    try {
+      await createComponent();
+
+      const expected = { from: '2026-10-01', to: '2026-10-23', includeNonAi: false };
+      expect(providersFilters?.()).toEqual(expected);
+      expect(keysFilters?.()).toEqual(expected);
+      expect(component.from()).toBe('2026-10-01');
+      expect(component.to()).toBe('2026-10-23');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('period_inTheUrl_isWhatTheProvidersAndTheKeysAskFor', async () => {
+    await createComponent(MOCK_PROVIDERS_DATA, null, `${PAGE_URL}?from=2026-09-01&to=2026-09-30`);
+
+    expect(providersFilters?.()).toEqual({
+      from: '2026-09-01',
+      to: '2026-09-30',
+      includeNonAi: false,
+    });
+    expect(keysFilters?.()).toEqual(providersFilters?.());
+  });
+
+  it('period_startMovedAfterTheEnd_movesTheEndWithIt_andAnEndBeforeTheStartMovesTheStart', async () => {
+    await createComponent(MOCK_PROVIDERS_DATA, null, `${PAGE_URL}?from=2026-09-01&to=2026-09-30`);
+    const router = TestBed.inject(Router);
+
+    component.onFromChange('2026-10-05');
+    await harness.fixture.whenStable();
+    expect(router.url).toContain('from=2026-10-05');
+    expect(router.url).toContain('to=2026-10-05');
+
+    component.onToChange('2026-09-15');
+    await harness.fixture.whenStable();
+    expect(router.url).toContain('from=2026-09-15');
+    expect(router.url).toContain('to=2026-09-15');
+
+    component.onFromChange('');
+    await harness.fixture.whenStable();
+    expect(router.url).toContain('from=2026-09-15');
+  });
+
+  it('periodSpent_shownPerProvider_withWhatItSpentWithoutAKeyBelow', async () => {
+    await createComponent();
+    const providers = host().querySelector<HTMLElement>('.table-container')!;
+
+    const text = providers.textContent?.replace(/\s+/g, ' ') ?? '';
+    expect(text).toContain('Gasto del período');
+    expect(text).toMatch(/US\$\s?12,34/);
+    expect(text).toMatch(/\+ US\$\s?0,02 sin key/);
+    expect(providers.querySelectorAll('.period-without-key').length).toBe(1);
+  });
+
+  it('periodSpent_sortedDescending_putsTheProviderThatSpentMoreFirst', async () => {
+    await createComponent(MOCK_PROVIDERS_DATA, null, `${PAGE_URL}?sort=periodSpent-desc`);
+
+    expect(component.filteredItems().map(item => item.providerKey)).toEqual([
+      'openai',
+      'anthropic',
+    ]);
+  });
+
   it('cards_showWhatEachProviderAddsUp_withoutAFundsButton', async () => {
     await createComponent(MOCK_PROVIDERS_DATA, null, `${PAGE_URL}?view=cards`);
 
@@ -388,6 +467,8 @@ describe('ConsumptionProvidersPageComponent', () => {
 
     expect(cards.querySelector('generic-button')).toBeNull();
     expect(cards.textContent).toContain('2 keys');
+    expect(cards.textContent).toContain('Gasto del período');
+    expect(cards.textContent).toMatch(/\+ US\$\s?0,02 sin key/);
   });
 
   it('keys_listedBelow_withTheirScopeAndTheSpentOnesInRed', async () => {
@@ -441,8 +522,8 @@ describe('ConsumptionProvidersPageComponent', () => {
     const sortable = providers.querySelectorAll('th.tpi-sortable-th');
     const headers = providers.querySelectorAll('th');
 
-    expect(sortable.length).toBe(7);
-    expect(headers.length).toBe(8);
+    expect(sortable.length).toBe(8);
+    expect(headers.length).toBe(9);
   });
 
   it('sortHeader_clicked_ordersEveryProviderAndKeepsTheSortInTheUrl', async () => {

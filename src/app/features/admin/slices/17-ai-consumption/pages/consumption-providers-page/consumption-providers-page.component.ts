@@ -31,7 +31,12 @@ import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { formatPercent, formatUsd, percentOf } from '../../data-access/decimal-usd';
 import { ConsumptionProblem, toConsumptionProblem } from '../../data-access/consumption-error';
-import { CredentialFunds, ProviderConsumption } from '../../data-access/ai-consumption.models';
+import {
+  ConsumptionFilters,
+  CredentialFunds,
+  normalizeConsumptionFilters,
+  ProviderConsumption,
+} from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
 import { AI_CONSUMPTION_HELP_TOPICS } from '../../help-topics';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
@@ -42,6 +47,7 @@ import {
 } from '../../ui/key-funds-table/key-funds-table.component';
 import { GLOBAL_SCOPE } from '../../../09-llm-providers/data-access/llm-provider.models';
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
+import { todayIsoDate } from '../../../../utils/date-range.util';
 
 /** A provider as the table and the cards show it: every amount already formatted once. */
 export interface ProviderView {
@@ -51,6 +57,10 @@ export interface ProviderView {
   consumed: string;
   remaining: string;
   consumedPct: string;
+  /** What its keys spent in the period of the filter. */
+  periodSpent: string;
+  /** "+ US$ 0,02 sin key" when it also spent without a key in the period, else null. */
+  periodWithoutKey: string | null;
   liveStatus: ProviderConsumption['liveStatus'];
   /** Date and time of the last funds update, or null when it was never set. */
   lastUpdate: string | null;
@@ -67,6 +77,7 @@ const SORT_FIELD_BY_COLUMN: Readonly<Record<string, string>> = {
   consumed: 'consumed',
   remaining: 'remaining',
   consumedPct: 'consumedPct',
+  periodSpent: 'periodSpent',
   status: 'status',
   lastUpdate: 'lastUpdate',
 };
@@ -96,6 +107,8 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
       return Number(item.remainingUsd) || 0;
     case 'consumedPct':
       return percentOf(item.consumedUsd, item.fundedUsd) ?? 0;
+    case 'periodSpent':
+      return Number(item.periodSpentUsd) || 0;
     case 'status':
       return item.liveStatus;
     case 'lastUpdate':
@@ -109,11 +122,13 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
  * Administration screen: Balance per provider.
  * Route: /admin/ai-consumption/providers
  *
- * Since 4.15.0 the balance is kept per key, so a provider's money is the sum of its global and
+ * Since 4.17.0 the balance is kept per key, so a provider's money is the sum of its global and
  * course keys: the providers above are the subtotals, and the keys below carry the balance, with
  * "Agregar saldo" and "Corregir saldo" on each one. A provider's usage without a key (older
- * calls) is shown apart, since it has no balance to come off. The view (`view=cards`), search,
- * status and sort filters live in the URL; the search filters the keys too.
+ * calls) is shown apart, since it has no balance to come off. "Gasto del período" is what the
+ * keys spent between the dates of the filter (the current month by default), per key and summed
+ * by provider; the balances do not depend on it. The view (`view=cards`), period (`from`, `to`),
+ * search, status and sort filters live in the URL; the search filters the keys too.
  */
 @Component({
   selector: 'app-consumption-providers-page',
@@ -173,6 +188,27 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
         </div>
 
         <div class="filter-controls">
+          <div class="filter-item filter-date">
+            <generic-input
+              type="date"
+              [label]="'admin.aiConsumption.providers.filters.from' | t"
+              [value]="from()"
+              [max]="to()"
+              (valueChange)="onFromChange($event)"
+            />
+          </div>
+
+          <div class="filter-item filter-date">
+            <generic-input
+              type="date"
+              [label]="'admin.aiConsumption.providers.filters.to' | t"
+              [value]="to()"
+              [min]="from()"
+              [max]="today"
+              (valueChange)="onToChange($event)"
+            />
+          </div>
+
           <div class="filter-item">
             <generic-select
               variant="native"
@@ -240,6 +276,15 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
 
               <ng-template genericTableCell="consumedPct" let-row>
                 <span class="amount-cell">{{ row['consumedPctLabel'] }}</span>
+              </ng-template>
+
+              <ng-template genericTableCell="periodSpent" let-row>
+                <div class="period-cell">
+                  <span class="amount-cell">{{ row['periodSpentLabel'] }}</span>
+                  @if (row['periodWithoutKeyLabel']; as withoutKey) {
+                    <span class="period-without-key">{{ withoutKey }}</span>
+                  }
+                </div>
               </ng-template>
 
               <ng-template genericTableCell="status" let-row>
@@ -314,6 +359,17 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
                         {{ 'admin.aiConsumption.providers.cards.consumedPct' | t }}
                       </dt>
                       <dd class="metric-value">{{ item.consumedPct }}</dd>
+                    </div>
+                    <div class="metric">
+                      <dt class="metric-label">
+                        {{ 'admin.aiConsumption.providers.cards.periodSpent' | t }}
+                      </dt>
+                      <dd class="metric-value">
+                        {{ item.periodSpent }}
+                        @if (item.periodWithoutKey; as withoutKey) {
+                          <span class="period-without-key">{{ withoutKey }}</span>
+                        }
+                      </dd>
                     </div>
                   </dl>
 
@@ -446,12 +502,25 @@ export class ConsumptionProvidersPageComponent {
   /** Page size */
   readonly pageSize = signal(10);
 
+  readonly today = todayIsoDate();
+
+  /** The spending is of the current month by default, as llm-service resolves a missing start. */
+  readonly defaultFrom = monthStartIsoDate();
+
+  readonly from = computed(() => this.queryParamMap().get('from') ?? this.defaultFrom);
+  readonly to = computed(() => this.queryParamMap().get('to') ?? this.today);
+
+  /** Period of "Gasto del período", for the providers and the keys; the balances ignore it. */
+  readonly filters = computed<ConsumptionFilters>(() =>
+    normalizeConsumptionFilters({ from: this.from(), to: this.to(), includeNonAi: false }),
+  );
+
   /** Table by default; `view=cards` in the URL shows the cards. */
   readonly viewMode = computed<ViewMode>(() =>
     this.queryParamMap().get('view') === 'cards' ? 'cards' : 'list',
   );
 
-  readonly query = this.service.providersResource();
+  readonly query = this.service.providersResource(this.filters);
 
   readonly rawItems = computed<ProviderConsumption[]>(() =>
     this.query.hasValue() ? (this.query.value()?.items ?? []) : [],
@@ -501,7 +570,7 @@ export class ConsumptionProvidersPageComponent {
   });
 
   /** Global and course keys with their approximate balance. */
-  readonly credentials = this.service.credentialsResource();
+  readonly credentials = this.service.credentialsResource(this.filters);
 
   readonly credentialsProblem = computed<ConsumptionProblem | null>(() => {
     const error = this.credentials.error();
@@ -572,6 +641,10 @@ export class ConsumptionProvidersPageComponent {
         label: this.i18n.t('admin.aiConsumption.providers.filters.sortRemainingAsc'),
       },
       {
+        value: 'periodSpent-desc',
+        label: this.i18n.t('admin.aiConsumption.providers.filters.sortPeriodSpentDesc'),
+      },
+      {
         value: 'lastUpdate-desc',
         label: this.i18n.t('admin.aiConsumption.providers.filters.sortLastUpdateDesc'),
       },
@@ -580,59 +653,36 @@ export class ConsumptionProvidersPageComponent {
 
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
+    const header = (key: string): string =>
+      this.i18n.t(`admin.aiConsumption.providers.columns.${key}`);
     return [
-      {
-        key: 'provider',
-        sortable: true,
-        header: this.i18n.t('admin.aiConsumption.providers.columns.provider'),
-        width: '24%',
-      },
-      {
-        key: 'funded',
-        sortable: true,
-        header: this.i18n.t('admin.aiConsumption.providers.columns.funded'),
-        align: 'right',
-        width: '12%',
-      },
-      {
-        key: 'consumed',
-        sortable: true,
-        header: this.i18n.t('admin.aiConsumption.providers.columns.consumed'),
-        align: 'right',
-        width: '12%',
-      },
+      { key: 'provider', sortable: true, header: header('provider'), width: '18%' },
+      { key: 'funded', sortable: true, header: header('funded'), align: 'right', width: '10%' },
+      { key: 'consumed', sortable: true, header: header('consumed'), align: 'right', width: '10%' },
       {
         key: 'remaining',
         sortable: true,
-        header: this.i18n.t('admin.aiConsumption.providers.columns.remaining'),
-        align: 'right',
-        width: '12%',
-      },
-      {
-        key: 'consumedPct',
-        sortable: true,
-        header: this.i18n.t('admin.aiConsumption.providers.columns.consumedPct'),
+        header: header('remaining'),
         align: 'right',
         width: '10%',
       },
       {
-        key: 'status',
+        key: 'consumedPct',
         sortable: true,
-        header: this.i18n.t('admin.aiConsumption.providers.columns.status'),
-        width: '13%',
-      },
-      {
-        key: 'lastUpdate',
-        sortable: true,
-        header: this.i18n.t('admin.aiConsumption.providers.columns.lastUpdate'),
-        width: '13%',
-      },
-      {
-        key: 'keys',
-        header: this.i18n.t('admin.aiConsumption.providers.columns.keys'),
+        header: header('consumedPct'),
         align: 'right',
-        width: '14%',
+        width: '8%',
       },
+      {
+        key: 'periodSpent',
+        sortable: true,
+        header: header('periodSpent'),
+        align: 'right',
+        width: '12%',
+      },
+      { key: 'status', sortable: true, header: header('status'), width: '10%' },
+      { key: 'lastUpdate', sortable: true, header: header('lastUpdate'), width: '11%' },
+      { key: 'keys', header: header('keys'), align: 'right', width: '11%' },
     ];
   });
 
@@ -646,6 +696,8 @@ export class ConsumptionProvidersPageComponent {
       consumed: formatUsd(item.consumedUsd, locale),
       remaining: formatUsd(item.remainingUsd, locale),
       consumedPct: formatPercent(percentOf(item.consumedUsd, item.fundedUsd), locale),
+      periodSpent: formatUsd(item.periodSpentUsd ?? '0', locale),
+      periodWithoutKey: this.periodWithoutKey(item, locale),
       liveStatus: item.liveStatus,
       lastUpdate: item.lastFundsUpdate ? formatDateTime(item.lastFundsUpdate.at, locale) : null,
       keysSummary: this.keysSummary(item, locale),
@@ -668,12 +720,15 @@ export class ConsumptionProvidersPageComponent {
       consumed: sortValue(items[index], 'consumed'),
       remaining: sortValue(items[index], 'remaining'),
       consumedPct: sortValue(items[index], 'consumedPct'),
+      periodSpent: sortValue(items[index], 'periodSpent'),
       status: card.liveStatus,
       lastUpdate: sortValue(items[index], 'lastUpdate'),
       fundedLabel: card.funded,
       consumedLabel: card.consumed,
       remainingLabel: card.remaining,
       consumedPctLabel: card.consumedPct,
+      periodSpentLabel: card.periodSpent,
+      periodWithoutKeyLabel: card.periodWithoutKey,
       lastUpdateLabel: card.lastUpdate,
       keysSummary: card.keysSummary,
     }));
@@ -713,6 +768,24 @@ export class ConsumptionProvidersPageComponent {
   onPageSizeChange(size: number): void {
     this.pageSize.set(size);
     this.navigate({ page: null });
+  }
+
+  /** A new start, never after today; the end moves with it when it would be left before. */
+  onFromChange(value: string): void {
+    if (!value) {
+      return;
+    }
+    const from = value > this.today ? this.today : value;
+    this.navigate({ from, to: from > this.to() ? from : this.to() });
+  }
+
+  /** A new end, never after today; the start moves with it when it would be left after. */
+  onToChange(value: string): void {
+    if (!value) {
+      return;
+    }
+    const to = value > this.today ? this.today : value;
+    this.navigate({ from: to < this.from() ? to : this.from(), to });
   }
 
   /**
@@ -755,6 +828,17 @@ export class ConsumptionProvidersPageComponent {
     return this.i18n.t('admin.aiConsumption.providers.keysWithoutKey', {
       keys,
       amount: formatUsd(withoutKey, locale),
+    });
+  }
+
+  /** "+ US$ 0,02 sin key" when the provider also spent without a key in the period. */
+  private periodWithoutKey(item: ProviderConsumption, locale: string): string | null {
+    const amount = item.periodWithoutKeyUsd;
+    if (!amount || Number(amount) <= 0) {
+      return null;
+    }
+    return this.i18n.t('admin.aiConsumption.providers.periodWithoutKey', {
+      amount: formatUsd(amount, locale),
     });
   }
 
@@ -801,4 +885,9 @@ export function formatDateTime(isoString: string, locale: string): string {
     hour: '2-digit',
     minute: '2-digit',
   });
+}
+
+/** First day of the month of `now`, `yyyy-MM-dd` in local time. */
+function monthStartIsoDate(now: Date = new Date()): string {
+  return todayIsoDate(new Date(now.getFullYear(), now.getMonth(), 1));
 }

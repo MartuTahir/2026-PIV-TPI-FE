@@ -65,7 +65,7 @@ export interface ProviderCard {
   readonly rotatedAt: string | null;
   readonly models: readonly ProviderModel[];
   readonly usage: readonly ProviderUsage[];
-  /** Approximate balance of the key [4.15.0]; absent or null when llm-service does not compute it. */
+  /** Approximate balance of the key [4.17.0]; absent or null when llm-service does not compute it. */
   readonly funds?: KeyFunds | null;
 }
 

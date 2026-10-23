@@ -272,7 +272,7 @@ export function registerLlmKeysMock(app, { requireSession }) {
   }
 
   /**
-   * Approximate balance of a key (4.15.0): the last correction plus the top-ups after it, minus a
+   * Approximate balance of a key (4.17.0): the last correction plus the top-ups after it, minus a
    * fixed usage, since this mock does not record calls.
    */
   const MOCK_CONSUMED_UNITS = 12500n;
