@@ -827,7 +827,7 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     component.select(src);
     component.startConnectMode();
     component.confirmConnect(src);
-    expect(component.liveAnnouncement()).toBe('No se pueden conectar estos nodos');
+    expect(component.liveAnnouncement()).toBe('No se puede crear la relación: formaría un ciclo');
 
     // Error from store / API
     const storeSpy = vi

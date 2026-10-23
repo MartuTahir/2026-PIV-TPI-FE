@@ -15729,6 +15729,7 @@
     "connectTypeSelected": "Tipo de relación: {{ type }}",
     "legendRelationTypes": "Tipos de relación",
     "shortcuts": "Atajos de teclado",
+    "shortcutOpenPanel": "Abrir el panel del nodo",
     "shortcutHelp": "Tab: entrar al grafo · Flechas: navegar nodos · Espacio: seleccionar · Enter: editar · C: unir · E: recorrer aristas · Supr: borrar · +/-/0: zoom",
     "viewPath": "Camino de aprendizaje",
     "viewGraph": "Grafo de autor",

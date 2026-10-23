@@ -15729,6 +15729,7 @@
     "connectTypeSelected": "Relationship type: {{ type }}",
     "legendRelationTypes": "Relationship types",
     "shortcuts": "Keyboard shortcuts",
+    "shortcutOpenPanel": "Open the node panel",
     "shortcutHelp": "Tab: enter graph · Arrows: navigate nodes · Space: select · Enter: edit · C: connect · E: cycle edges · Del: delete · +/-/0: zoom",
     "viewPath": "Learning path",
     "viewGraph": "Author graph",

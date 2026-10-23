@@ -712,7 +712,7 @@ describe('EntityEditorDialogComponent — node whose rule has groups (HU-59)', (
     fixture.detectChanges();
 
     const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelectorAll('.rules-field generic-checkbox').length).toBe(2);
+    expect(root.querySelectorAll('.rule-options generic-checkbox').length).toBe(2);
     expect(saved().ruleIds).toEqual(['a', 'b']);
   });
 
@@ -722,7 +722,7 @@ describe('EntityEditorDialogComponent — node whose rule has groups (HU-59)', (
     fixture.detectChanges();
 
     const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelectorAll('.rules-field generic-checkbox').length).toBe(0);
+    expect(root.querySelectorAll('.rule-options generic-checkbox').length).toBe(0);
     expect(root.textContent).toContain('Este nodo tiene reglas combinadas');
     const result = saved();
     expect(result.ruleIds).toBeUndefined();

@@ -488,9 +488,7 @@ export class CourseMapPageComponent {
   }
 
   /**
-   * Fingerprint of what the graph read depends on: the units and their nodes, plus the connections.
-   * The roadmap object itself changes on every progress reload, so depending on it re-read the
-   * graph on each approval during class; this only changes when the structure does.
+   * The graph follows the latest roadmap snapshot, including edits that keep the same node ids.
    */
   /**
    * Bumped when a typed relation is created or removed: those rows are not part of the roadmap
