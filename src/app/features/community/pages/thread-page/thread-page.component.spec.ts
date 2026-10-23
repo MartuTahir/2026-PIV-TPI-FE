@@ -448,6 +448,32 @@ describe('ThreadPageComponent', () => {
     expect(component.post()?.attachments.some(item => item.id === 'attachment-retried')).toBe(true);
   });
 
+  it('disables attachment uploads and replies when the post is HIDDEN', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.canUploadAttachments()).toBe(true);
+    component.post.update(p => (p ? { ...p, status: 'HIDDEN' } : p));
+    expect(component.canUploadAttachments()).toBe(false);
+    expect(component.canReply()).toBe(false);
+    expect(component.statusBadgeTone('HIDDEN')).toBe('danger');
+  });
+
+  it('ignores retrying non-retryable failed uploads in thread', async () => {
+    communityService.uploadAttachment.mockReturnValueOnce(throwError(() => ({ status: 409 })));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    component.onAttachmentFilesSelected([new File(['code'], 'Main.java')]);
+    component.onUploadAttachments();
+
+    expect(component.attachmentUploads()[0]?.status).toBe('failed');
+    expect(component.attachmentUploads()[0]?.retryable).toBe(false);
+
+    const id = component.attachmentUploads()[0].id;
+    component.onRetryAttachmentUpload(id);
+    expect(communityService.uploadAttachment).toHaveBeenCalledTimes(1);
+  });
+
   it('displays answers list with teacher validated badge', async () => {
     fixture.detectChanges();
     await fixture.whenStable();

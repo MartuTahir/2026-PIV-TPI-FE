@@ -57,3 +57,13 @@
 ## Resolved transport decision
 
 The requester chose direct XHR for the signed transfer so `GenericProgress` can report real per-file bytes transferred. This explicitly supersedes the initial `fetch` transport wording while preserving the security contract: XHR is created by the feature upload adapter, credentials remain disabled, no Authorization header is set, and the signed URL never traverses the authenticated HTTP client/interceptors.
+
+## Code review findings and resolutions (PR #1073)
+
+1. **Editor attachment retry blockage (Fixed)**: `PostEditorComponent.onSubmit` now filters only `item.status === 'invalid'` instead of checking `item.errorKey !== null`. Failed items remain retryable when clicking "Reintentar archivos adjuntos" without getting blocked by the form guard.
+2. **Granular error classification (Fixed)**: Implemented `classifyAttachmentUploadError` mapping HTTP 403, 409, 413, and 415 to specific non-retryable error keys and disabling retry for those files.
+3. **Editable post form post-creation (Fixed)**: Form fields (`title`, `content`, `tags`, `forumId`, `challengeId`, and type switcher) are disabled via `isFormDisabled` when `postAlreadyCreated` is true. Notice copy updated in `es.json` and `en.json`.
+4. **Lifecycle management with takeUntilDestroyed (Fixed)**: Added `takeUntilDestroyed(this.destroyRef)` to `createPost` and `uploadAttachment` in `PostEditorPageComponent`.
+5. **Thread HIDDEN post status (Fixed)**: Added `HIDDEN` to `PostStatus` and excluded it from `canUploadAttachments` and `canReply` in `ThreadPageComponent`.
+6. **Required headers support (Fixed)**: `AttachmentUploadUrl.requiredHeaders` is mapped and forwarded to `CommunityService.uploadAttachmentBytes` to properly sign transfers.
+7. **Constants consistency (Fixed)**: Replaced hardcoded limits with `COMMUNITY_ATTACHMENT_MAX_COUNT` and `COMMUNITY_ATTACHMENT_MAX_BYTES`.

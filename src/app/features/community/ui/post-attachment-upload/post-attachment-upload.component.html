@@ -37,12 +37,12 @@
 
           @if (item.errorKey) {
             <generic-callout tone="danger" role="alert">
-              <p>{{ item.errorKey | t: { filename: item.file.name, maxSizeMb: 5 } }}</p>
+              <p>{{ item.errorKey | t: { filename: item.file.name, maxSizeMb: maxFileSizeMb } }}</p>
             </generic-callout>
           }
 
           <div class="upload-item-actions">
-            @if (item.status === 'failed' && showRetryAction()) {
+            @if (item.status === 'failed' && showRetryAction() && item.retryable !== false) {
               <generic-button
                 variant="secondary"
                 size="sm"
@@ -91,7 +91,7 @@
   [maxSizeHint]="maxSizeHint"
   [accept]="acceptedExtensions"
   [multiple]="true"
-  [maxSizeMb]="5"
+  [maxSizeMb]="maxFileSizeMb"
   (openChange)="onPickerOpenChange($event)"
 >
   <generic-button footer variant="ghost" type="button" (click)="onPickerOpenChange(false)">

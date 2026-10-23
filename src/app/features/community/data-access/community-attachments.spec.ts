@@ -6,6 +6,7 @@ import {
   communityAttachmentContentType,
   createAttachmentUploadItem,
   revalidateAttachmentQueue,
+  classifyAttachmentUploadError,
   validateCommunityAttachment,
 } from './community-attachments';
 
@@ -65,5 +66,31 @@ describe('community attachment validation', () => {
     expect(
       communityAttachmentContentType(new File(['png'], 'diagram.png', { type: 'image/png' })),
     ).toBe('image/png');
+  });
+  it('classifies 403, 409, 413, 415 as specific non-retryable errors and other errors as retryable', () => {
+    expect(classifyAttachmentUploadError({ status: 403 })).toEqual({
+      errorKey: 'community.attachments.errors.forbidden',
+      retryable: false,
+    });
+    expect(classifyAttachmentUploadError({ status: 409 })).toEqual({
+      errorKey: 'community.attachments.errors.conflict',
+      retryable: false,
+    });
+    expect(classifyAttachmentUploadError({ status: 413 })).toEqual({
+      errorKey: 'community.attachments.errors.tooLarge',
+      retryable: false,
+    });
+    expect(classifyAttachmentUploadError({ status: 415 })).toEqual({
+      errorKey: 'community.attachments.errors.unsupportedType',
+      retryable: false,
+    });
+    expect(classifyAttachmentUploadError({ status: 500 })).toEqual({
+      errorKey: 'community.attachments.errors.uploadFailed',
+      retryable: true,
+    });
+    expect(classifyAttachmentUploadError(new Error('network error'))).toEqual({
+      errorKey: 'community.attachments.errors.uploadFailed',
+      retryable: true,
+    });
   });
 });

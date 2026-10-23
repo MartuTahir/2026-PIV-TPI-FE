@@ -64,6 +64,7 @@
             (valueChange)="challengeId.set($event)"
             [error]="hasAttemptedSubmit() ? (challengeError() ?? '') : ''"
             [required]="true"
+            [disabled]="isFormDisabled()"
           />
           <div class="challenge-mode-toggle">
             <button
@@ -71,6 +72,7 @@
               type="button"
               variant="link"
               size="sm"
+              [disabled]="isFormDisabled()"
               (click)="manualChallengeInput.set(true)"
             >
               {{ 'community.postEditor.challengeManualToggle' | t }}
@@ -85,6 +87,7 @@
             (valueChange)="challengeId.set($event)"
             [error]="hasAttemptedSubmit() ? (challengeError() ?? '') : ''"
             [required]="true"
+            [disabled]="isFormDisabled()"
           />
           @if (hasChallengeOptions()) {
             <div class="challenge-mode-toggle">
@@ -93,6 +96,7 @@
                 type="button"
                 variant="link"
                 size="sm"
+                [disabled]="isFormDisabled()"
                 (click)="manualChallengeInput.set(false)"
               >
                 {{ 'community.postEditor.challengeListToggle' | t }}
@@ -113,6 +117,7 @@
         (valueChange)="forumId.set($event)"
         [error]="hasAttemptedSubmit() ? (forumError() ?? '') : ''"
         [required]="true"
+        [disabled]="isFormDisabled()"
       />
     </div>
 
@@ -126,6 +131,7 @@
         (valueChange)="title.set($event)"
         [error]="hasAttemptedSubmit() ? (titleError() ?? '') : ''"
         [required]="true"
+        [disabled]="isFormDisabled()"
       />
     </div>
 
@@ -156,6 +162,7 @@
             [maxLength]="30000"
             [showCount]="true"
             [required]="true"
+            [disabled]="isFormDisabled()"
           />
         } @else {
           <div class="markdown-preview">
@@ -187,6 +194,7 @@
         (valueChange)="tagsInput.set($event)"
         [error]="hasAttemptedSubmit() ? (tagsError() ?? '') : ''"
         [required]="true"
+        [disabled]="isFormDisabled()"
       />
       @if (parsedTags().length > 0) {
         <div class="tag-badges" aria-live="polite">

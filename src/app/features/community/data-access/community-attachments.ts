@@ -64,12 +64,13 @@ export function createAttachmentUploadItem(
   id: string,
   currentCount = 0,
 ): AttachmentUploadItem {
+  const errorKey = validateCommunityAttachment(file, currentCount);
   return {
     id,
     file,
     progress: 0,
-    status: validateCommunityAttachment(file, currentCount) ? 'invalid' : 'queued',
-    errorKey: validateCommunityAttachment(file, currentCount),
+    status: errorKey ? 'invalid' : 'queued',
+    errorKey,
   };
 }
 
@@ -92,4 +93,46 @@ export function revalidateAttachmentQueue(
     acceptedCount += 1;
     return { ...item, status: 'queued', errorKey: null };
   });
+}
+
+export interface AttachmentFailureClassification {
+  errorKey: string;
+  retryable: boolean;
+}
+
+/** Classifies an upload or confirmation failure so non-retryable errors are distinguished. */
+export function classifyAttachmentUploadError(err: unknown): AttachmentFailureClassification {
+  const status =
+    typeof err === 'object' && err !== null && 'status' in err
+      ? Number((err as { status?: unknown }).status)
+      : 0;
+
+  if (status === 403) {
+    return {
+      errorKey: 'community.attachments.errors.forbidden',
+      retryable: false,
+    };
+  }
+  if (status === 409) {
+    return {
+      errorKey: 'community.attachments.errors.conflict',
+      retryable: false,
+    };
+  }
+  if (status === 413) {
+    return {
+      errorKey: 'community.attachments.errors.tooLarge',
+      retryable: false,
+    };
+  }
+  if (status === 415) {
+    return {
+      errorKey: 'community.attachments.errors.unsupportedType',
+      retryable: false,
+    };
+  }
+  return {
+    errorKey: 'community.attachments.errors.uploadFailed',
+    retryable: true,
+  };
 }

@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { I18nPort } from '../../../../core/i18n';
@@ -6,6 +14,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
 import { describeCommunityFailure } from '../../data-access/community.errors';
 import {
+  classifyAttachmentUploadError,
   communityAttachmentContentType,
   createAttachmentUploadItem,
   revalidateAttachmentQueue,
@@ -41,6 +50,7 @@ export class PostEditorPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly loading = signal(false);
   readonly serverError = signal<string | null>(null);
@@ -166,18 +176,21 @@ export class PostEditorPageComponent {
     this.loading.set(true);
     const { forumId, ...requestBody } = event;
 
-    this.communityService.createPost(forumId, requestBody).subscribe({
-      next: post => {
-        this.createdPostId = post.id;
-        this.postAlreadyCreated.set(true);
-        this.uploadPendingAttachments(post.id, forumId, event.postType);
-      },
-      error: (err: unknown) => {
-        this.loading.set(false);
-        const errorKey = describeCommunityFailure(err, 'publish');
-        this.serverError.set(this.i18n.t(errorKey));
-      },
-    });
+    this.communityService
+      .createPost(forumId, requestBody)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: post => {
+          this.createdPostId = post.id;
+          this.postAlreadyCreated.set(true);
+          this.uploadPendingAttachments(post.id, forumId, event.postType);
+        },
+        error: (err: unknown) => {
+          this.loading.set(false);
+          const errorKey = describeCommunityFailure(err, 'publish');
+          this.serverError.set(this.i18n.t(errorKey));
+        },
+      });
   }
 
   /** Adds and validates user-selected files before any upload endpoint can be called. */
@@ -201,7 +214,7 @@ export class PostEditorPageComponent {
   /** Uploads files in selection order and leaves failures on screen for retry without recreating the post. */
   private uploadPendingAttachments(postId: string, forumId?: string, postType?: PostType): void {
     const pending = this.attachmentUploads().filter(
-      item => item.status === 'queued' || item.status === 'failed',
+      item => item.status === 'queued' || (item.status === 'failed' && item.retryable !== false),
     );
     if (pending.length === 0) {
       this.loading.set(false);
@@ -250,15 +263,18 @@ export class PostEditorPageComponent {
             errorKey: null,
           }),
       )
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           this.attachmentUploads.update(items => items.filter(entry => entry.id !== item.id));
           this.uploadNextAttachment(postId, pending, index + 1, forumId, postType);
         },
-        error: () => {
+        error: (err: unknown) => {
+          const failure = classifyAttachmentUploadError(err);
           this.updateAttachmentItem(item.id, {
             status: 'failed',
-            errorKey: 'community.attachments.errors.uploadFailed',
+            errorKey: failure.errorKey,
+            retryable: failure.retryable,
           });
           this.uploadNextAttachment(postId, pending, index + 1, forumId, postType);
         },
@@ -268,7 +284,7 @@ export class PostEditorPageComponent {
   /** Applies a server-owned upload transition to the corresponding visible queue item. */
   private updateAttachmentItem(
     id: string,
-    patch: Partial<Pick<AttachmentUploadItem, 'status' | 'progress' | 'errorKey'>>,
+    patch: Partial<Pick<AttachmentUploadItem, 'status' | 'progress' | 'errorKey' | 'retryable'>>,
   ): void {
     this.attachmentUploads.update(items =>
       items.map(item => (item.id === id ? { ...item, ...patch } : item)),

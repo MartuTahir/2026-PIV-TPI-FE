@@ -35,6 +35,7 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
+  classifyAttachmentUploadError,
   communityAttachmentContentType,
   createAttachmentUploadItem,
   revalidateAttachmentQueue,
@@ -736,6 +737,7 @@ export class ThreadPageComponent implements OnInit {
       this.isAuthor() &&
       !post.isDeleted &&
       post.status !== 'LOCKED' &&
+      post.status !== 'HIDDEN' &&
       !this.store.isReadOnly()
     );
   });
@@ -750,7 +752,8 @@ export class ThreadPageComponent implements OnInit {
   /** Whether the user can post answers to this thread. */
   readonly canReply = computed(() => {
     const p = this.post();
-    if (!p || p.status === 'LOCKED' || this.store.isReadOnly()) return false;
+    if (!p || p.status === 'LOCKED' || p.status === 'HIDDEN' || this.store.isReadOnly())
+      return false;
     return this.store.me()?.permissions.canReply ?? false;
   });
 
@@ -1118,6 +1121,8 @@ export class ThreadPageComponent implements OnInit {
         return 'primary';
       case 'LOCKED':
         return 'gold';
+      case 'HIDDEN':
+        return 'danger';
       case 'DUPLICATE':
         return 'danger';
       default:
@@ -1246,7 +1251,7 @@ export class ThreadPageComponent implements OnInit {
   onRetryAttachmentUpload(id: string): void {
     if (!this.canUploadAttachments() || this.isUploadingAttachments()) return;
     const item = this.attachmentUploads().find(entry => entry.id === id);
-    if (item?.status !== 'failed') return;
+    if (item?.status !== 'failed' || item.retryable === false) return;
     this.updateAttachmentUpload(id, { status: 'queued', errorKey: null, progress: 0 });
     this.uploadNextAttachment([{ ...item, status: 'queued', errorKey: null, progress: 0 }], 0, 0);
   }
@@ -1301,10 +1306,12 @@ export class ThreadPageComponent implements OnInit {
           this.loadAttachmentPreviewUrls([attachment]);
           this.uploadNextAttachment(pending, index + 1, completedCount + 1);
         },
-        error: () => {
+        error: (err: unknown) => {
+          const failure = classifyAttachmentUploadError(err);
           this.updateAttachmentUpload(item.id, {
             status: 'failed',
-            errorKey: 'community.attachments.errors.uploadFailed',
+            errorKey: failure.errorKey,
+            retryable: failure.retryable,
           });
           this.uploadNextAttachment(pending, index + 1, completedCount);
         },
@@ -1314,7 +1321,7 @@ export class ThreadPageComponent implements OnInit {
   /** Applies a typed state transition to one visible upload item. */
   private updateAttachmentUpload(
     id: string,
-    patch: Partial<Pick<AttachmentUploadItem, 'status' | 'progress' | 'errorKey'>>,
+    patch: Partial<Pick<AttachmentUploadItem, 'status' | 'progress' | 'errorKey' | 'retryable'>>,
   ): void {
     this.attachmentUploads.update(items =>
       items.map(item => (item.id === id ? { ...item, ...patch } : item)),

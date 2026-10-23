@@ -18,7 +18,11 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { COMMUNITY_ATTACHMENT_EXTENSIONS } from '../../data-access/community-attachments';
+import {
+  COMMUNITY_ATTACHMENT_EXTENSIONS,
+  COMMUNITY_ATTACHMENT_MAX_BYTES,
+  COMMUNITY_ATTACHMENT_MAX_COUNT,
+} from '../../data-access/community-attachments';
 import { AttachmentUploadItem } from '../../data-access/community.models';
 
 /** Shared attachment queue UI used by the post editor and the author's thread view. */
@@ -71,10 +75,13 @@ export class PostAttachmentUploadComponent {
   readonly pickerOpen = signal(false);
   readonly pickerFiles = signal<File[]>([]);
   readonly acceptedExtensions = COMMUNITY_ATTACHMENT_EXTENSIONS.join(',');
+  readonly maxFileSizeMb = Math.round(COMMUNITY_ATTACHMENT_MAX_BYTES / (1024 * 1024));
   readonly capacity = computed(() =>
     Math.max(
       0,
-      10 - this.existingCount() - this.items().filter(item => item.status !== 'invalid').length,
+      COMMUNITY_ATTACHMENT_MAX_COUNT -
+        this.existingCount() -
+        this.items().filter(item => item.status !== 'invalid').length,
     ),
   );
   readonly maxSizeHint = (maxSizeMb: number): string =>

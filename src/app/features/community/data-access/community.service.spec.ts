@@ -420,50 +420,50 @@ describe('CommunityService', () => {
     expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
+  class MockUploadXhr {
+    static last: MockUploadXhr;
+    readonly upload: { onprogress: ((event: ProgressEvent) => void) | null } = {
+      onprogress: null,
+    };
+    withCredentials = true;
+    status = 204;
+    onload: ((event: ProgressEvent) => void) | null = null;
+    onerror: ((event: ProgressEvent) => void) | null = null;
+    onabort: ((event: ProgressEvent) => void) | null = null;
+    method = '';
+    url = '';
+    body: unknown = null;
+    headers = new Map<string, string>();
+
+    constructor() {
+      MockUploadXhr.last = this;
+    }
+
+    open(method: string, url: string): void {
+      this.method = method;
+      this.url = url;
+    }
+
+    setRequestHeader(name: string, value: string): void {
+      this.headers.set(name, value);
+    }
+
+    send(body?: unknown): void {
+      this.body = body ?? null;
+      this.upload.onprogress?.({ lengthComputable: true, loaded: 3, total: 6 } as ProgressEvent);
+      this.onload?.(new ProgressEvent('load'));
+    }
+
+    wasAborted = false;
+
+    abort(): void {
+      this.wasAborted = true;
+    }
+  }
+
   it('uploads raw bytes through credential-free XHR and reports real byte progress', () => {
     const sentFile = new File(['source'], 'Main.java', { type: 'text/x-java' });
     const progress = vi.fn();
-    class MockUploadXhr {
-      static last: MockUploadXhr;
-      readonly upload: { onprogress: ((event: ProgressEvent) => void) | null } = {
-        onprogress: null,
-      };
-      withCredentials = true;
-      status = 204;
-      onload: ((event: ProgressEvent) => void) | null = null;
-      onerror: ((event: ProgressEvent) => void) | null = null;
-      onabort: ((event: ProgressEvent) => void) | null = null;
-      method = '';
-      url = '';
-      body: unknown = null;
-      headers = new Map<string, string>();
-
-      constructor() {
-        MockUploadXhr.last = this;
-      }
-
-      open(method: string, url: string): void {
-        this.method = method;
-        this.url = url;
-      }
-
-      setRequestHeader(name: string, value: string): void {
-        this.headers.set(name, value);
-      }
-
-      send(body?: unknown): void {
-        this.body = body ?? null;
-        this.upload.onprogress?.({ lengthComputable: true, loaded: 3, total: 6 } as ProgressEvent);
-        this.onload?.(new ProgressEvent('load'));
-      }
-
-      wasAborted = false;
-
-      abort(): void {
-        this.wasAborted = true;
-      }
-    }
-
     vi.stubGlobal('XMLHttpRequest', MockUploadXhr);
 
     service
@@ -483,6 +483,58 @@ describe('CommunityService', () => {
     expect(request.headers).toEqual(new Map([['Content-Type', 'text/x-java']]));
     expect(progress).toHaveBeenNthCalledWith(1, 50);
     expect(progress).toHaveBeenNthCalledWith(2, 100);
+  });
+
+  it('applies multiple required headers when provided as a record', () => {
+    vi.stubGlobal('XMLHttpRequest', MockUploadXhr);
+    const file = new File(['code'], 'Main.java');
+    service
+      .uploadAttachmentBytes(
+        'https://garage.example.com/signed-put',
+        file,
+        { 'Content-Type': 'text/x-java', 'x-amz-meta-foo': 'bar' },
+        vi.fn(),
+      )
+      .subscribe();
+
+    expect(MockUploadXhr.last.headers.get('x-amz-meta-foo')).toBe('bar');
+  });
+
+  it('combines signed content type and required headers during complete upload', () => {
+    const file = new File(['code'], 'Main.java');
+    const uploadUrlResponse: AttachmentUploadUrl = {
+      uploadId: 'upload-99',
+      uploadUrl: 'https://garage.example.com/signed-put-required',
+      contentType: 'text/x-java',
+      expiresAt: '2026-10-22T23:00:00Z',
+      requiredHeaders: { 'x-amz-acl': 'bucket-owner-full-control' },
+    };
+    httpMock.post.mockImplementation((url: string) => {
+      if (url.includes('/upload-url')) return of(uploadUrlResponse);
+      return of({ id: 'att-1', filename: 'Main.java' });
+    });
+    const uploadBytesSpy = vi
+      .spyOn(service, 'uploadAttachmentBytes')
+      .mockReturnValue(of(undefined));
+
+    service
+      .uploadAttachment(
+        'post-1',
+        file,
+        { filename: 'Main.java', contentType: 'text/x-java', size: 4 },
+        vi.fn(),
+      )
+      .subscribe();
+
+    expect(uploadBytesSpy).toHaveBeenCalledWith(
+      'https://garage.example.com/signed-put-required',
+      file,
+      {
+        'Content-Type': 'text/x-java',
+        'x-amz-acl': 'bucket-owner-full-control',
+      },
+      expect.any(Function),
+    );
   });
 
   it('rejects a same-origin signed URL so the browser cannot attach same-origin cookies', () => {

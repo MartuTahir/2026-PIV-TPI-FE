@@ -435,6 +435,28 @@ describe('PostEditorPageComponent', () => {
     expect(routerMock.navigate).toHaveBeenCalledTimes(1);
   });
 
+  it('marks non-retryable upload failures (403/409) with retryable: false', () => {
+    communityServiceMock.createPost.mockReturnValue(of(mockPostResponse));
+    communityServiceMock.uploadAttachment.mockReturnValue(throwError(() => ({ status: 409 })));
+    component.onAttachmentFilesSelected([new File(['code'], 'Main.java')]);
+    const payload: SubmitPostEvent = {
+      forumId: 'f-1',
+      postType: 'QUESTION',
+      challengeId: null,
+      title: '¿Cómo implementar DFS en Java?',
+      contentMarkdown: 'Tengo una duda con el algoritmo...',
+      tags: ['java', 'dfs'],
+    };
+
+    component.onSubmit(payload);
+
+    expect(component.attachmentUploads()[0]?.status).toBe('failed');
+    expect(component.attachmentUploads()[0]?.retryable).toBe(false);
+    expect(component.attachmentUploads()[0]?.errorKey).toBe(
+      'community.attachments.errors.conflict',
+    );
+  });
+
   it('handles backend 403 resolution-not-allowed-yet error and exposes user-friendly message', () => {
     const error = createApiError(403, 'resolution-not-allowed-yet');
 

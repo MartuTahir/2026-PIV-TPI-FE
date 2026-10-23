@@ -92,7 +92,7 @@ export interface VoteResponse {
 export type PostType = 'QUESTION' | 'CHALLENGE_RESOLUTION';
 
 /** Lifecycle status of a question or resolution post. */
-export type PostStatus = 'OPEN' | 'ANSWERED' | 'SOLVED' | 'LOCKED' | 'DUPLICATE';
+export type PostStatus = 'OPEN' | 'ANSWERED' | 'SOLVED' | 'LOCKED' | 'DUPLICATE' | 'HIDDEN';
 
 export interface PostAuthor {
   userId: string;
@@ -159,6 +159,7 @@ export interface AttachmentUploadUrl {
   uploadUrl: string;
   contentType: string;
   expiresAt: string;
+  requiredHeaders?: Record<string, string>;
 }
 
 /** Request that makes an uploaded Garage object visible as a post attachment. */
@@ -174,6 +175,7 @@ export interface AttachmentUploadItem {
   progress: number;
   status: 'invalid' | 'queued' | 'uploading' | 'confirming' | 'failed';
   errorKey: string | null;
+  retryable?: boolean;
 }
 
 /** Progress update emitted by the raw storage transfer and confirmation workflow. */

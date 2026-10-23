@@ -292,4 +292,67 @@ describe('PostEditorComponent', () => {
 
     expect(component.forumId()).toBe('f-1');
   });
+  it('blocks submission when an attachment item is invalid', () => {
+    const submitSpy = vi.fn();
+    component.submitted.subscribe(submitSpy);
+
+    component.forumId.set('f-1');
+    component.title.set('Título válido con más de diez caracteres');
+    component.content.set('Contenido válido');
+    component.tagsInput.set('java');
+    fixture.componentRef.setInput('attachmentUploads', [
+      {
+        id: 'att-invalid',
+        file: new File(['binary'], 'prog.exe'),
+        progress: 0,
+        status: 'invalid',
+        errorKey: 'community.attachments.errors.unsupportedType',
+      },
+    ]);
+    fixture.detectChanges();
+
+    component.onSubmit();
+    expect(submitSpy).not.toHaveBeenCalled();
+  });
+
+  it('allows submission when an attachment item has failed and retry is clicked', () => {
+    const submitSpy = vi.fn();
+    component.submitted.subscribe(submitSpy);
+
+    component.forumId.set('f-1');
+    component.title.set('Título válido con más de diez caracteres');
+    component.content.set('Contenido válido');
+    component.tagsInput.set('java');
+    fixture.componentRef.setInput('postAlreadyCreated', true);
+    fixture.componentRef.setInput('attachmentUploads', [
+      {
+        id: 'att-failed',
+        file: new File(['code'], 'Main.java'),
+        progress: 0,
+        status: 'failed',
+        errorKey: 'community.attachments.errors.uploadFailed',
+        retryable: true,
+      },
+    ]);
+    fixture.detectChanges();
+
+    component.onSubmit();
+    expect(submitSpy).toHaveBeenCalledWith({
+      forumId: 'f-1',
+      postType: 'QUESTION',
+      challengeId: null,
+      title: 'Título válido con más de diez caracteres',
+      contentMarkdown: 'Contenido válido',
+      tags: ['java'],
+    });
+  });
+
+  it('disables form inputs and blocks type switching when postAlreadyCreated is true', () => {
+    fixture.componentRef.setInput('postAlreadyCreated', true);
+    fixture.detectChanges();
+
+    expect(component.isFormDisabled()).toBe(true);
+    component.onTypeChange('CHALLENGE_RESOLUTION');
+    expect(component.selectedType()).toBe('QUESTION');
+  });
 });

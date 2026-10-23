@@ -108,6 +108,7 @@ export class PostEditorComponent {
 
   /** Whether a post has already been persisted, so the primary action only retries attachments. */
   readonly postAlreadyCreated = input(false);
+  readonly isFormDisabled = computed(() => this.loading() || this.postAlreadyCreated());
 
   /** Server error message returned by backend, if any. */
   readonly serverError = input<string | null>(null);
@@ -268,6 +269,7 @@ export class PostEditorComponent {
   }
 
   onTypeChange(val: string): void {
+    if (this.postAlreadyCreated()) return;
     this.selectedType.set(val === 'CHALLENGE_RESOLUTION' ? 'CHALLENGE_RESOLUTION' : 'QUESTION');
   }
 
@@ -276,7 +278,7 @@ export class PostEditorComponent {
     if (
       this.errorsList().length > 0 ||
       this.loading() ||
-      this.attachmentUploads().some(item => item.errorKey !== null)
+      this.attachmentUploads().some(item => item.status === 'invalid')
     ) {
       afterNextRender(
         () => {

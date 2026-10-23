@@ -298,7 +298,7 @@ export class CommunityService {
   uploadAttachmentBytes(
     uploadUrl: string,
     file: File,
-    contentType: string,
+    headersOrContentType: Record<string, string> | string,
     onProgress: (percent: number) => void,
   ): Observable<void> {
     return new Observable<void>(subscriber => {
@@ -312,7 +312,13 @@ export class CommunityService {
 
       request.open('PUT', uploadUrl, true);
       request.withCredentials = false;
-      request.setRequestHeader('Content-Type', contentType);
+      if (typeof headersOrContentType === 'string') {
+        request.setRequestHeader('Content-Type', headersOrContentType);
+      } else {
+        for (const [headerName, headerValue] of Object.entries(headersOrContentType)) {
+          request.setRequestHeader(headerName, headerValue);
+        }
+      }
       request.upload.onprogress = (event): void => {
         if (event.lengthComputable && event.total > 0) {
           const percent = Math.min(99, Math.round((event.loaded / event.total) * 100));
@@ -367,8 +373,12 @@ export class CommunityService {
     onProgress: (progress: AttachmentUploadProgress) => void,
   ): Observable<PostAttachment> {
     return this.requestAttachmentUploadUrl(postId, request).pipe(
-      switchMap(upload =>
-        this.uploadAttachmentBytes(upload.uploadUrl, file, upload.contentType, percent =>
+      switchMap(upload => {
+        const headers: Record<string, string> = {
+          'Content-Type': upload.contentType,
+          ...(upload.requiredHeaders ?? {}),
+        };
+        return this.uploadAttachmentBytes(upload.uploadUrl, file, headers, percent =>
           onProgress({ phase: 'uploading', percent }),
         ).pipe(
           tap(() => onProgress({ phase: 'confirming', percent: 100 })),
@@ -378,8 +388,8 @@ export class CommunityService {
               filename: file.name,
             }),
           ),
-        ),
-      ),
+        );
+      }),
     );
   }
 
