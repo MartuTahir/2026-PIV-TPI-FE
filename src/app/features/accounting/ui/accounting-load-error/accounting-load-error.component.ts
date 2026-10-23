@@ -28,9 +28,8 @@ const RETRY: Record<AccountingLoadErrorKind, boolean> = {
 };
 
 /**
- * Failed read of the economy page: a translated explanation of the failure, a retry when
- * it can help and the request id, so the team can find the case in the Accounting logs.
- * It never shows the backend message.
+ * Failed read of the economy page: a translated explanation of the failure and a retry when
+ * it can help. It never shows the backend message nor the request id; the page logs the latter.
  */
 @Component({
   selector: 'app-accounting-load-error',
@@ -46,12 +45,6 @@ const RETRY: Record<AccountingLoadErrorKind, boolean> = {
         </generic-button>
       }
     </generic-empty-state>
-    @if (error().requestId; as requestId) {
-      <p class="reference">
-        {{ 'accounting.errors.reference' | t }}
-        <code>{{ requestId }}</code>
-      </p>
-    }
   `,
   styleUrl: './accounting-load-error.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

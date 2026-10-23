@@ -20,7 +20,6 @@ export const PROFILE_HELP_SOURCES: Readonly<Record<keyof typeof PROFILE_HELP_TOP
       'profile.appearance.dyslexiaHint in src/assets/i18n/es.json and src/assets/i18n/en.json',
       OWNER,
     ],
-    notifications: [OWNER],
     signOut: [OWNER],
     trustedDevices: ['defined by Carignano Maximiliano (Users), 2026-10-19'],
   };

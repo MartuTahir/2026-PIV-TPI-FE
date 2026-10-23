@@ -114,7 +114,11 @@ describe('DomainsRankingPageComponent', () => {
 
     const host = harness.routeNativeElement!;
     expect(host.textContent).toContain('Consumo por dominio');
-    expect(host.querySelector('app-help-hint')).not.toBeNull();
+    const help = host.querySelector<HTMLButtonElement>('app-help-hint button[aria-haspopup]');
+    expect(help?.getAttribute('aria-label')).toBe('Ayuda: Consumo por dominio');
+    expect(help?.closest('h1, legend, label, [role="heading"]')).toBeNull();
+    expect(host.querySelector('.page-subtitle')).toBeNull();
+    expect(host.textContent).not.toContain('Atribución del gasto de IA');
     expect(host.querySelector('app-estimated-amounts-note')).toBeNull();
     expect(host.querySelector('generic-search-field')).not.toBeNull();
 

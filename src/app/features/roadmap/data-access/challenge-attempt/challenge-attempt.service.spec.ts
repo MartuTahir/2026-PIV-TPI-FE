@@ -880,6 +880,21 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       });
     });
 
+    it('shows a generic student-facing message for an unmapped theoretical Motor 409', () => {
+      service.open(theoretical);
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      httpTesting
+        .expectOne(intentos)
+        .flush(
+          { type: '/errors/attempt-conflict', title: 'Conflict', status: 409 },
+          { status: 409, statusText: 'Conflict' },
+        );
+
+      expect(toastError).toHaveBeenCalledWith(
+        'No pudimos abrir el intento. Probá de nuevo en unos segundos.',
+      );
+    });
+
     it('re-attaches to the attempt in flight when the student clicks the node again', async () => {
       service.open(command);
       httpTesting.expectOne(gateUrl).flush(eligible);

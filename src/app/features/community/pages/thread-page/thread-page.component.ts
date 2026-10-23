@@ -15,7 +15,6 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import type { Subscription } from 'rxjs';
 
 import {
-  GenericAvatar,
   GenericBadge,
   GenericButtonStyle,
   GenericCallout,
@@ -38,12 +37,14 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { pollEvery } from '../../../../core/utils/poll-every';
 import { appendAgentMention, mentionsAgent } from '../../../../shared/agent/agent.models';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import {
   classifyAttachmentUploadError,
   communityAttachmentContentType,
   createAttachmentUploadItem,
   revalidateAttachmentQueue,
 } from '../../data-access/community-attachments';
+import { communityFailureCause } from '../../data-access/community.errors';
 import {
   AttachmentUploadItem,
   AGENT_NOTE_STATUSES,
@@ -68,6 +69,8 @@ import { CommunityStore } from '../../data-access/community.store';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
 import { CommentButtonComponent } from '../../ui/comment-button/comment-button.component';
 import { CommentThreadComponent } from '../../ui/comment-thread/comment-thread.component';
+import { CommunityAuthorComponent } from '../../ui/community-author/community-author.component';
+import { CommunityMarkdownComponent } from '../../ui/community-markdown/community-markdown.component';
 import { PostAttachmentsComponent } from '../../ui/post-attachments/post-attachments.component';
 import {
   PostModerationPanelComponent,
@@ -97,10 +100,10 @@ const DUPLICATE_ITEM_ID = 'duplicate';
   selector: 'app-thread-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    BackLinkComponent,
     DatePipe,
     RouterLink,
     TPipe,
-    GenericAvatar,
     GenericBadge,
     GenericButtonStyle,
     GenericCallout,
@@ -115,6 +118,8 @@ const DUPLICATE_ITEM_ID = 'duplicate';
     GenericTooltip,
     CommentButtonComponent,
     CommentThreadComponent,
+    CommunityAuthorComponent,
+    CommunityMarkdownComponent,
     HelpHintComponent,
     PostAttachmentsComponent,
     PostModerationPanelComponent,
@@ -169,6 +174,15 @@ export class ThreadPageComponent implements OnInit {
 
   /** Error state flag. */
   readonly hasError = signal(false);
+
+  /** Why the thread could not be loaded, so the callout names the cause instead of the connection. */
+  private readonly loadFailureCause = signal<'notFound' | 'forbidden' | null>(null);
+
+  /** Key prefix of the callout text for the current load failure. */
+  readonly loadErrorKey = computed(() => {
+    const cause = this.loadFailureCause();
+    return cause ? `community.errorState.${cause}` : 'community.errorState';
+  });
 
   /** Double-click guard for accepting an answer. */
   readonly isAcceptingAnswer = signal(false);
@@ -1420,6 +1434,7 @@ export class ThreadPageComponent implements OnInit {
 
     this.isLoading.set(true);
     this.hasError.set(false);
+    this.loadFailureCause.set(null);
 
     this.communityService
       .getPostThread(id)
@@ -1434,7 +1449,9 @@ export class ThreadPageComponent implements OnInit {
           }
           this.loadAttachmentPreviewUrls(data.attachments ?? []);
         },
-        error: () => {
+        error: err => {
+          const cause = communityFailureCause(err);
+          this.loadFailureCause.set(cause === 'notFound' || cause === 'forbidden' ? cause : null);
           this.hasError.set(true);
           this.isLoading.set(false);
         },

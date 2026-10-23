@@ -27,7 +27,7 @@ import { TPipe } from '../../../../core/i18n';
       (closed)="cancelled.emit()"
     >
       @if (error()) {
-        <generic-callout tone="red" [title]="'courses.sectionDelete.errorTitle' | t">
+        <generic-callout tone="danger" [title]="'courses.sectionDelete.errorTitle' | t">
           <p>{{ error() }}</p>
         </generic-callout>
       }

@@ -78,10 +78,10 @@ export function windowClosesBeforeItOpens(
   return until <= from;
 }
 
-/** Attempts or time limit typed in a field: blank means the node sets none. */
-export function countOf(value: string): number | undefined {
+/** Attempts or time limit typed in a field: blank means clear the saved value. */
+export function countOf(value: string): number | null {
   const trimmed = value.trim();
-  return /^\d+$/.test(trimmed) ? Number(trimmed) : undefined;
+  return /^\d+$/.test(trimmed) ? Number(trimmed) : null;
 }
 
 /** Whether a count field holds something the backend rejects (not a whole number of 0 or more). */
@@ -122,14 +122,19 @@ function windowOf(r: EditorResult): Pick<NewActivity, 'availableFrom' | 'availab
 function limitsOf(
   type: NodeType,
   r: EditorResult,
+  clearBlank = false,
 ): Pick<NewActivity, 'allowedRetries' | 'timeLimitMinutes'> {
   const limits: Pick<NewActivity, 'allowedRetries' | 'timeLimitMinutes'> = {};
   if (!isChallengeType(type)) return limits;
   if (typeof r.allowedRetries === 'number' && r.allowedRetries >= 0) {
     limits.allowedRetries = Math.floor(r.allowedRetries);
+  } else if (clearBlank) {
+    limits.allowedRetries = null;
   }
   if (typeof r.timeLimitMinutes === 'number' && r.timeLimitMinutes >= 0) {
     limits.timeLimitMinutes = Math.floor(r.timeLimitMinutes);
+  } else if (clearBlank) {
+    limits.timeLimitMinutes = null;
   }
   return limits;
 }
@@ -194,6 +199,12 @@ export function editedNodeFromEditor(r: EditorResult, current: EditableActivity)
     // Only reading nodes link a Courses material (HU-04); absent keeps the current one.
     contentId: nodeType === 'theory' ? r.contentId : undefined,
     ...windowOf(r),
-    ...limitsOf(nodeType, r),
+    ...limitsOf(nodeType, r, true),
+    ...(isChallengeType(nodeType)
+      ? {
+          allowedRetries: r.allowedRetries,
+          timeLimitMinutes: r.timeLimitMinutes,
+        }
+      : {}),
   };
 }

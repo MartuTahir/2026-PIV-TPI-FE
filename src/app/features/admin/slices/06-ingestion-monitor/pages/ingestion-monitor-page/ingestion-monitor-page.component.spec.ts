@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { BreadcrumbService } from '../../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 
 import { IngestedEvent, SourceIngestionStats } from '../../data-access/ingestion-event.model';
 import { IngestionMonitorService } from '../../data-access/ingestion-monitor.service';
@@ -85,6 +86,8 @@ describe('IngestionMonitorPageComponent', () => {
   let freshness: FakeResource<SourceIngestionStats[]>;
   let events: FakeResource<IngestedEvent[]>;
   let capturedSourceTeam: (() => string) | undefined;
+  let courseNames: ReturnType<typeof signal<ReadonlyMap<string, string>>>;
+  let requestCourses: ReturnType<typeof vi.fn>;
 
   async function createFixture(
     freshnessState: FakeResourceState<SourceIngestionStats[]>,
@@ -100,6 +103,8 @@ describe('IngestionMonitorPageComponent', () => {
         return events as unknown as HttpResourceRef<IngestedEvent[] | undefined>;
       },
     };
+    courseNames = signal<ReadonlyMap<string, string>>(new Map());
+    requestCourses = vi.fn();
     await TestBed.configureTestingModule({
       imports: [IngestionMonitorPageComponent],
       providers: [
@@ -107,7 +112,18 @@ describe('IngestionMonitorPageComponent', () => {
         provideRouter([]),
         provideSpanishI18n(),
       ],
-    }).compileComponents();
+    })
+      .overrideComponent(IngestionMonitorPageComponent, {
+        set: {
+          providers: [
+            {
+              provide: CourseLookupService,
+              useValue: { names: courseNames, request: requestCourses },
+            },
+          ],
+        },
+      })
+      .compileComponents();
     fixture = TestBed.createComponent(IngestionMonitorPageComponent);
     fixture.detectChanges();
   }
@@ -127,70 +143,6 @@ describe('IngestionMonitorPageComponent', () => {
     fixture.componentRef.setInput('team', '');
     fixture.detectChanges();
   }
-
-  describe('help', () => {
-    const triggers = (): HTMLButtonElement[] =>
-      Array.from(
-        element().querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'),
-      );
-
-    it('overview_loaded_explainsTheTeamsAndTheirStatesBesideTheirHeadingAndSummary', async () => {
-      // GIVEN / WHEN
-      await createFixture({ value: [stats] }, { value: [event] });
-
-      // THEN
-      expect(triggers().map(button => button.getAttribute('aria-label'))).toEqual([
-        'Ayuda: Temas',
-        'Ayuda: Estados de los temas',
-      ]);
-      expect(element().querySelector('.view-head generic-title')?.nextElementSibling?.tagName).toBe(
-        'APP-HELP-HINT',
-      );
-    });
-
-    it('overview_loaded_dropsTheDescriptionUnderTheHeading_theHelpCarriesItNow', async () => {
-      // GIVEN / WHEN
-      await createFixture({ value: [stats] }, { value: [event] });
-
-      // THEN
-      expect(element().querySelector('.view-description')).toBeNull();
-      expect(element().textContent).not.toContain('Fuentes y servicios productores');
-    });
-
-    it('detail_opened_explainsTheEventsBesideTheTeamName', async () => {
-      // GIVEN
-      await createFixture({ value: [stats] }, { value: [event] });
-
-      // WHEN
-      openSource();
-
-      // THEN
-      expect(triggers().map(button => button.getAttribute('aria-label'))).toEqual([
-        'Ayuda: Eventos del tema',
-      ]);
-      const heading = element().querySelector('.view-head generic-title');
-      expect(heading?.textContent?.trim()).toBe('Desafíos');
-      expect(heading?.nextElementSibling?.tagName).toBe('APP-HELP-HINT');
-    });
-
-    it('bothViews_loaded_keepEveryHelpOutOfTheHeadings', async () => {
-      // GIVEN
-      await createFixture({ value: [stats] }, { value: [event] });
-      const overview = triggers();
-      openSource();
-
-      // WHEN
-      const buttons = [...overview, ...triggers()];
-
-      // THEN
-      expect(buttons.length).toBe(3);
-      for (const button of buttons) {
-        expect(
-          button.closest('h1, h2, h3, generic-title, [role="heading"], legend, label'),
-        ).toBeNull();
-      }
-    });
-  });
 
   it('init_resourcesWithoutValue_defaultsToEmptyLists', async () => {
     // GIVEN / WHEN
@@ -493,15 +445,82 @@ describe('IngestionMonitorPageComponent', () => {
     expect(FRESHNESS_REFRESH_MS).toBe(5_000);
   });
 
-  it('pageHead_rendersTitleAndDescription', async () => {
+  it('pageHead_rendersTheTitleWithItsHelpAndNoDescription', async () => {
     // GIVEN / WHEN
     await createFixture({ value: [stats] }, { value: [event] });
 
-    // THEN
+    // THEN: the help replaces the line that described the screen
     const title = element().querySelector('.page-head generic-title')?.textContent?.trim();
-    const description = element().querySelector('.page-description')?.textContent?.trim();
     expect(title).toBe('Monitor de datos');
-    expect(description).toContain('Monitoreo en tiempo real');
+    expect(element().querySelector('.page-description, .view-description')).toBeNull();
+    expect(element().textContent).not.toContain('Monitoreo en tiempo real');
+  });
+
+  describe('help', () => {
+    const triggers = (): HTMLButtonElement[] =>
+      Array.from(
+        element().querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'),
+      );
+    const labels = (): (string | null)[] =>
+      triggers().map(button => button.getAttribute('aria-label'));
+
+    it('overview_explainsThePageAndTheStateOfEachTopic_oneHelpPerHeading', async () => {
+      // GIVEN / WHEN
+      await createFixture({ value: [stats] }, { value: [event] });
+
+      // THEN
+      expect(labels()).toEqual(['Ayuda: Monitor de datos', 'Ayuda: Estado de cada tema']);
+      expect(element().querySelector('.page-head .title-row app-help-hint')).not.toBeNull();
+      expect(element().querySelector('.view-head .title-row app-help-hint')).not.toBeNull();
+    });
+
+    it('anyView_keepsEachHelpBesideItsHeading_outOfHeadingsAndLabels', async () => {
+      // GIVEN
+      await createFixture({ value: [stats] }, { value: [event] });
+
+      // WHEN / THEN there are buttons to check, and none sits inside a heading or a label
+      expect(triggers().length).toBe(2);
+      for (const button of triggers()) {
+        expect(button.closest('h1, h2, h3, legend, label, [role="heading"]')).toBeNull();
+      }
+    });
+
+    it('sourceDetail_keepsOnlyTheHelpOfThePage', async () => {
+      // GIVEN
+      await createFixture({ value: [stats] }, { value: [event] });
+
+      // WHEN the events of a source are open: its heading is the name of the source
+      openSource();
+
+      // THEN
+      expect(labels()).toEqual(['Ayuda: Monitor de datos']);
+    });
+
+    it('freshnessFailed_keepsBothHelpsWhileTheErrorIsShown', async () => {
+      // GIVEN / WHEN the first read of the freshness failed
+      await createFixture({ error: new Error('boom') }, {});
+
+      // THEN the help still explains the screen above the error
+      expect(labels()).toEqual(['Ayuda: Monitor de datos', 'Ayuda: Estado de cada tema']);
+    });
+
+    it('opensTheHelpOfThePage_andReadsItsFirstStep', async () => {
+      // GIVEN
+      await createFixture({ value: [stats] }, { value: [event] });
+
+      // WHEN
+      triggers()[0].click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      // THEN
+      const panel = document.querySelector<HTMLElement>('[role="dialog"]');
+      expect(panel?.getAttribute('aria-label')).toBe('Monitor de datos');
+      expect(panel?.querySelector('.step')?.textContent).toContain(
+        'Muestra los eventos que los demás temas de la plataforma le envían al Backoffice',
+      );
+    });
   });
 
   it('render_anyView_namesThePageWithOneLevelOneTitleAndSectionsInLevelTwo', async () => {
@@ -708,5 +727,48 @@ describe('IngestionMonitorPageComponent', () => {
     // THEN
     expect(freshness.reloadCalls).toBe(1);
     expect(events.reloadCalls).toBe(0);
+  });
+
+  it('detail_eventsWithoutScope_asksForNoCourseAndShowsNoScopeColumn', async () => {
+    // GIVEN
+    await createFixture({ value: [stats] }, { value: [event] });
+
+    // WHEN
+    openSource();
+
+    // THEN
+    expect(requestCourses).not.toHaveBeenCalled();
+    expect(element().querySelector('app-ingestion-events-table thead')?.textContent).not.toContain(
+      'Alcance',
+    );
+  });
+
+  it('detail_courseAndPlatformEvents_asksForTheCourseNamesAndShowsThem', async () => {
+    // GIVEN
+    const courseEvent: IngestedEvent = {
+      ...event,
+      eventId: 'evt-c',
+      scope: 'COURSE',
+      courseId: 'C-101',
+    };
+    const platformEvent: IngestedEvent = {
+      ...event,
+      eventId: 'evt-p',
+      scope: 'PLATFORM',
+      courseId: null,
+    };
+    await createFixture({ value: [stats] }, { value: [courseEvent, platformEvent] });
+
+    // WHEN
+    openSource();
+    courseNames.set(new Map([['C-101', 'Programación IV']]));
+    fixture.detectChanges();
+
+    // THEN
+    expect(requestCourses).toHaveBeenCalledWith(new Set(['C-101']));
+    const table = element().querySelector('app-ingestion-events-table');
+    expect(table?.querySelector('thead')?.textContent).toContain('Alcance');
+    expect(table?.querySelector('tbody')?.textContent).toContain('Programación IV');
+    expect(table?.querySelector('tbody')?.textContent).toContain('Plataforma / Global');
   });
 });

@@ -8,7 +8,7 @@ import { authGuard, guestGuard } from '../../core/auth/auth.guard';
  *
  * Three access levels:
  * - Guest only (`guestGuard`): screens that make no sense with a session.
- * - Public, no guard: email links. See the note on `activate` and `reset`.
+ * - Public, no guard: email links and password recovery. See `activate` and `reset`.
  * - Session required, gates skipped (`authGuard`, no `gatesGuard`): the
  *   screens `gatesGuard` sends people to. Gating them would loop.
  */
@@ -55,15 +55,6 @@ export const AUTH_ROUTES: Routes = [
         m => m.ResendActivationPageComponent,
       ),
   },
-  {
-    path: 'forgot-password',
-    canActivate: [guestGuard],
-    loadComponent: () =>
-      import('./pages/forgot-password-page/forgot-password-page.component').then(
-        m => m.ForgotPasswordPageComponent,
-      ),
-  },
-
   // ── Public email links: deliberately NO guard ──────────────────
   // The backend emails `{FRONT_URL}/activate?token=...` and
   // `{FRONT_URL}/reset?token=...` (users-service RegistrationService and
@@ -75,6 +66,14 @@ export const AUTH_ROUTES: Routes = [
   // the token against the backend themselves, so no guard is needed.
   // These paths are an external contract: do not rename them without changing
   // the backend emails first.
+  {
+    // An unusable public reset link must still offer recovery when a session is open.
+    path: 'forgot-password',
+    loadComponent: () =>
+      import('./pages/forgot-password-page/forgot-password-page.component').then(
+        m => m.ForgotPasswordPageComponent,
+      ),
+  },
   {
     path: 'activate',
     loadComponent: () =>

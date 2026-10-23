@@ -1,16 +1,16 @@
 import {
   Component,
   ElementRef,
+  Injector,
   afterNextRender,
   computed,
+  effect,
   inject,
+  runInInjectionContext,
   signal,
   viewChild,
 } from '@angular/core';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
-
-import { catchError, distinctUntilChanged, of, switchMap } from 'rxjs';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -48,10 +48,10 @@ import {
   type GraphVisualVariant,
   isCatalogRelationType,
   RELATION_LINE_STYLE,
-  type RoadmapGraphView,
   validateGraphConnection,
 } from '../../data-access/roadmap/generic-graph.models';
 import { RoadmapGraphViewService } from '../../data-access/roadmap-http/graph-view.service';
+import { toRoadmapApiError } from '../../data-access/roadmap-http/http-roadmap.adapter';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
 import {
   CANVAS_TOP,
@@ -222,6 +222,10 @@ interface Dlg {
   iconKey?: IconKey;
   contentId?: string;
   difficulty?: Difficulty;
+  availableFrom?: string;
+  availableUntil?: string;
+  allowedRetries?: number;
+  timeLimitMinutes?: number;
   itemEffects?: ItemEffect[];
 }
 
@@ -335,6 +339,7 @@ export class CourseMapPageComponent {
   private readonly visits = inject(VisitService);
   private readonly graphViewService = inject(RoadmapGraphViewService);
   private readonly logger = inject(LoggerService);
+  private readonly injector = inject(Injector);
   private readonly router = inject(Router);
   private readonly roadmapRole = inject(RoadmapRoleService);
   readonly sections = this.store.sections;
@@ -390,7 +395,18 @@ export class CourseMapPageComponent {
     const roadmap = this.store.roadmap();
     if (!roadmap) return '';
     const units = roadmap.sections
-      .map(section => `${section.id}:${section.activities.map(node => node.id).join(',')}`)
+      .flatMap(section => [section, ...(section.subsections ?? [])])
+      .map(
+        section =>
+          `${section.id}:${section.name}:${section.order}:${section.visible ?? true}:` +
+          section.activities
+            .map(
+              node =>
+                `${node.id},${node.name},${node.positionX},${node.positionY},${node.type},` +
+                `${node.isMandatory},${node.available ?? true},${node.challengeId ?? ''}`,
+            )
+            .join(';'),
+      )
       .join('|');
     const relations = (roadmap.relations ?? []).map(relation => relation.id).join(',');
     return `${units}#${roadmap.connections.map(connection => connection.id).join(',')}#${relations}#${this.graphTick()}`;
@@ -401,12 +417,22 @@ export class CourseMapPageComponent {
    * reloads the roadmap: the map then re-reads the graph instead of keeping a node the teacher
    * just changed.
    */
-  private readonly graphRequest = computed(() => ({
-    courseCohortId: this.store.roadmap() ? this.store.courseCohortId() : null,
-    roadmapId: this.store.roadmapId(),
-    groupId: this.store.selectedGroupId(),
-    revision: this.graphRevision(),
-  }));
+  // Same values, same request: a roadmap refresh alone must not re-read the graph.
+  private readonly graphRequest = computed(
+    () => ({
+      courseCohortId: this.store.roadmap() ? this.store.courseCohortId() : null,
+      roadmapId: this.store.roadmapId(),
+      groupId: this.store.selectedGroupId(),
+      revision: this.graphRevision(),
+    }),
+    {
+      equal: (previous, current) =>
+        previous.courseCohortId === current.courseCohortId &&
+        previous.roadmapId === current.roadmapId &&
+        previous.groupId === current.groupId &&
+        previous.revision === current.revision,
+    },
+  );
 
   /**
    * `GET /roadmaps/{id}/graph` (or `/courses/{courseId}/graph`), already resolved for the caller's
@@ -415,33 +441,22 @@ export class CourseMapPageComponent {
    * the map then draws itself from the section DTOs, so a graph the backend cannot answer yet
    * never leaves the teacher without a map.
    */
-  private readonly graphView = toSignal<RoadmapGraphView | null>(
-    toObservable(this.graphRequest).pipe(
-      distinctUntilChanged(
-        (previous, current) =>
-          previous.courseCohortId === current.courseCohortId &&
-          previous.roadmapId === current.roadmapId &&
-          previous.groupId === current.groupId &&
-          previous.revision === current.revision,
-      ),
-      switchMap(request => {
-        if (!request.courseCohortId) return of(null);
-        const read = request.roadmapId
-          ? this.graphViewService.readRoadmapGraph(request.roadmapId, request.groupId)
-          : this.graphViewService.readCourseGraph(request.courseCohortId, request.groupId);
-        return read.pipe(
-          catchError((error: unknown) => {
-            this.logger.warn(
-              'The roadmap graph could not be read; drawing it from the roadmap sections',
-              error,
-            );
-            return of(null);
-          }),
-        );
-      }),
-    ),
-    { initialValue: null },
+  private readonly graphRequestResource = this.graphViewService.graphResource(() =>
+    this.graphRequest(),
   );
+
+  private readonly graphView = computed(() =>
+    this.graphRequestResource.error() ? null : (this.graphRequestResource.value() ?? null),
+  );
+
+  private readonly graphViewErrorLogger = effect(() => {
+    const error = this.graphRequestResource.error();
+    if (!error) return;
+    this.logger.warn(
+      'The roadmap graph could not be read; drawing it from the roadmap sections',
+      toRoadmapApiError('readGraphView', error),
+    );
+  });
 
   /** Units to draw, in the order the backend sends them; the roadmap is the fallback. */
   private unitDrafts(): UnitDraft[] {
@@ -1175,6 +1190,10 @@ export class CourseMapPageComponent {
       contentId: a.contentId,
       isMandatory: a.isMandatory,
       difficulty: a.difficulty,
+      availableFrom: a.availableFrom,
+      availableUntil: a.availableUntil,
+      allowedRetries: a.allowedRetries,
+      timeLimitMinutes: a.timeLimitMinutes,
       itemEffects: a.allowedItemEffects,
       available: a.available,
       challengeUnavailable: a.challengeUnavailable,
@@ -1310,11 +1329,13 @@ export class CourseMapPageComponent {
     this.connectRelationType.set(DEFAULT_RELATION_TYPE);
     this.liveAnnouncement.set(this.i18n.t('courseMap.connecting'));
     // The banner opens with the type selector: by keyboard it is the next thing to choose.
-    afterNextRender(() => {
-      this.connectTypeSelect()
-        ?.nativeElement.querySelector<HTMLElement>('select, input, button')
-        ?.focus();
-    });
+    runInInjectionContext(this.injector, () =>
+      afterNextRender(() => {
+        this.connectTypeSelect()
+          ?.nativeElement.querySelector<HTMLElement>('select, input, button')
+          ?.focus();
+      }),
+    );
   }
 
   cancelConnectMode(): void {
@@ -1593,11 +1614,12 @@ function nodeDetail(i18n: I18nPort, a: Activity): string {
   return parts.join(' — ');
 }
 
-/** Whether both lists say the same about the allowed effects; absent and empty are different. */
+/** Whether both lists allow the same item effects; absent and empty both mean no listed effects. */
 function sameEffects(
   next: readonly ItemEffect[] | undefined,
   current: readonly ItemEffect[] | undefined,
 ): boolean {
-  if ((next === undefined) !== (current === undefined)) return false;
-  return [...(next ?? [])].sort().join(',') === [...(current ?? [])].sort().join(',');
+  const nextSet = new Set(next ?? []);
+  const currentSet = new Set(current ?? []);
+  return nextSet.size === currentSet.size && [...nextSet].every(effect => currentSet.has(effect));
 }

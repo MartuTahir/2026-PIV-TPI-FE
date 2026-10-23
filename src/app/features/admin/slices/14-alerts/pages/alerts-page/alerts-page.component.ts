@@ -19,6 +19,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { pollEvery } from '../../../../../../core/utils/poll-every';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
@@ -33,6 +34,7 @@ import {
   ManualAlert,
   ManualAlertRequest,
 } from '../../data-access/alerts.models';
+import { backofficeErrorStatus, backofficeErrorText } from '../../../08-resilience-error-api';
 import { AlertsService } from '../../data-access/alerts.service';
 import { ActiveAlertsListComponent } from '../../ui/active-alerts-list/active-alerts-list.component';
 import { AlertNotifyModalComponent } from '../../ui/alert-notify-modal/alert-notify-modal.component';
@@ -40,6 +42,7 @@ import { AlertThresholdModalComponent } from '../../ui/alert-threshold-modal/ale
 import { AlertThresholdTableComponent } from '../../ui/alert-threshold-table/alert-threshold-table.component';
 import { ManualAlertDrawerComponent } from '../../ui/manual-alert-drawer/manual-alert-drawer.component';
 import { ManualAlertsListComponent } from '../../ui/manual-alerts-list/manual-alerts-list.component';
+import { ALERTS_HELP_TOPICS } from '../../help-topics';
 
 /**
  * Smart Container page component for managing alert thresholds and monitoring
@@ -55,6 +58,7 @@ import { ManualAlertsListComponent } from '../../ui/manual-alerts-list/manual-al
     GenericSkeleton,
     GenericTabs,
     GenericTitle,
+    HelpHintComponent,
     ActiveAlertsListComponent,
     AlertNotifyModalComponent,
     AlertThresholdModalComponent,
@@ -76,6 +80,8 @@ export class AlertsPageComponent {
 
   /** Names the courses of the thresholds and the alerts, which come with ids only. */
   protected readonly courses = inject(CourseLookupService);
+
+  protected readonly help = ALERTS_HELP_TOPICS;
 
   /** Active tab: thresholds, threshold alerts or manual alerts. */
   readonly activeTab = signal<'thresholds' | 'alerts' | 'manual'>('thresholds');
@@ -281,10 +287,13 @@ export class AlertsPageComponent {
       },
       error: (err: unknown) => {
         this.isMutating.set(false);
-        if (err instanceof HttpErrorResponse && err.status === 409) {
+        // The auth interceptor hands an ApiError, so the status is read from either shape.
+        if (backofficeErrorStatus(err) === 409) {
           this.feedbackError.set('Ya existe un umbral configurado para ese indicador y curso.');
         } else {
-          this.feedbackError.set('Ocurrió un error al guardar el umbral de alerta.');
+          this.feedbackError.set(
+            `No se pudo guardar el umbral de alerta. ${backofficeErrorText(err, this.i18n).message}`,
+          );
         }
       },
     });
@@ -317,9 +326,11 @@ export class AlertsPageComponent {
         this.feedbackSuccess.set('Umbral eliminado correctamente.');
         this.thresholdsResource.reload();
       },
-      error: () => {
+      error: (err: unknown) => {
         this.isMutating.set(false);
-        this.feedbackError.set('Ocurrió un error al intentar eliminar el umbral.');
+        this.feedbackError.set(
+          `No se pudo eliminar el umbral. ${backofficeErrorText(err, this.i18n).message}`,
+        );
       },
     });
   }

@@ -60,7 +60,7 @@
       </div>
     } @else if (loadError()) {
       <generic-callout tone="danger" [title]="'admin.kpiDashboard.loadError.title' | t">
-        <p>{{ 'admin.kpiDashboard.loadError.body' | t }}</p>
+        <p>{{ 'admin.kpiDashboard.loadError.body' | t }} {{ loadErrorReason() }}</p>
         <div class="retry-action">
           <generic-button variant="ghost" size="sm" (click)="reload()">
             {{ 'common.actions.retry' | t }}
@@ -125,7 +125,12 @@
         </generic-callout>
       }
 
-      @if (kpi(); as kpi) {
+      @if (noData()) {
+        <generic-empty-state
+          [title]="'admin.kpiDashboard.noData.title' | t"
+          [description]="'admin.kpiDashboard.noData.description' | t"
+        />
+      } @else if (kpi(); as kpi) {
         <div class="kpi-cards">
           <app-kpi-stat-card
             [label]="'admin.kpiDashboard.kpi.satisfaction.label' | t"

@@ -44,10 +44,17 @@ export interface SourceIngestionStats {
 export type IngestedEventStatus = 'PROCESSED' | 'DUPLICATE' | 'DEAD_LETTER';
 
 /**
+ * Reach of an ingested event (HU21): `COURSE` when it belongs to a course (cohort), `PLATFORM`
+ * when it carries none and so concerns the whole platform.
+ */
+export type IngestedEventScope = 'COURSE' | 'PLATFORM';
+
+/**
  * A single event persisted in the append-only `reporting.ingested_event`
  * table, as returned by `GET /backoffice/reports/ingestion/events`.
  *
- * Extended with tracing, status and diagnostic fields (Taiga #11108).
+ * Extended with tracing, status and diagnostic fields (Taiga #11108), and with its course and
+ * scope (S3-19). Every extension is optional: an older backend does not send it.
  */
 export interface IngestedEvent {
   eventId: string;
@@ -69,4 +76,17 @@ export interface IngestedEvent {
   correlationId?: string | null;
   /** Truncated JSON payload snippet for operator inspection. */
   payloadSnippet?: string | null;
+  /** Course (cohort) the event belongs to; `null` when it carries none. */
+  courseId?: string | null;
+  /** `COURSE` when the event has a course, `PLATFORM` when it has none. */
+  scope?: IngestedEventScope;
+}
+
+/**
+ * Scope of an event as the screens read it: the backend value when it is one of the known ones,
+ * otherwise `null` (not sent, or a value this front does not know).
+ */
+export function eventScope(event: IngestedEvent): IngestedEventScope | null {
+  const scope: unknown = event.scope;
+  return scope === 'COURSE' || scope === 'PLATFORM' ? scope : null;
 }

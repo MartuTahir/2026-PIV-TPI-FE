@@ -161,6 +161,66 @@ describe('AlertsPageComponent', () => {
     fixture.detectChanges();
   });
 
+  describe('help', () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const triggers = (): HTMLButtonElement[] =>
+      Array.from(
+        host().querySelectorAll<HTMLButtonElement>(
+          '.page-head app-help-hint button[aria-haspopup]',
+        ),
+      );
+
+    it('render_pageHeading_hasTheHelpBesideItNotInside', () => {
+      // GIVEN / WHEN the page is shown
+
+      // THEN
+      expect(triggers().map(button => button.getAttribute('aria-label'))).toEqual([
+        'Ayuda: Alertas y umbrales de monitoreo',
+      ]);
+      expect(host().querySelector('.page-head .title-row app-help-hint')).not.toBeNull();
+      expect(triggers()[0].closest('h1, h2, legend, label, [role="heading"]')).toBeNull();
+    });
+
+    it('render_pageHeading_hasNoLineUnderIt', () => {
+      // GIVEN / WHEN
+      const text = host().textContent ?? '';
+
+      // THEN
+      expect(host().querySelector('.page-description')).toBeNull();
+      expect(text).not.toContain('Configuración de umbrales cuantitativos');
+    });
+
+    it('tabs_eachOne_keepsTheOneHelpAboveThem', () => {
+      for (const tab of ['thresholds', 'alerts', 'manual'] as const) {
+        // GIVEN / WHEN each tab is open
+        component.activeTab.set(tab);
+        fixture.detectChanges();
+
+        // THEN the help of the page stays above the tabs, alone
+        expect(triggers().length).toBe(1);
+        expect(triggers()[0].closest('[role="tabpanel"]')).toBeNull();
+      }
+    });
+
+    it('helpTrigger_click_opensOnTheFirstStep', async () => {
+      // GIVEN
+      const trigger = triggers()[0];
+
+      // WHEN
+      trigger.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      // THEN
+      const panel = document.querySelector<HTMLElement>('[role="dialog"]');
+      expect(panel?.getAttribute('aria-label')).toBe('Alertas y umbrales de monitoreo');
+      expect(panel?.querySelector('.step')?.textContent).toContain(
+        'Un umbral fija el rango aceptable de un indicador.',
+      );
+    });
+  });
+
   describe('course names', () => {
     const course = 'CURS-9';
     const aThresholdOf = (courseId: string): AlertThreshold => ({
@@ -415,7 +475,10 @@ describe('AlertsPageComponent', () => {
     });
 
     // THEN
-    expect(component.feedbackError()).toBe('Ocurrió un error al guardar el umbral de alerta.');
+    // What failed, why and what to do (ERR-094), never the text of the server.
+    expect(component.feedbackError()).toBe(
+      'No se pudo guardar el umbral de alerta. Ocurrió un problema en el servidor y no se guardó ningún cambio. Intentá de nuevo en unos minutos; si sigue pasando, avisá al equipo de Backoffice.',
+    );
     expect(component.isMutating()).toBe(false);
     expect(component.isModalOpen()).toBe(true);
   });

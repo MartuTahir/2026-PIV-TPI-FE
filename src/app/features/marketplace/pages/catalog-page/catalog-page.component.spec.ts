@@ -374,11 +374,11 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       const toggle = element().querySelector('generic-view-toggle')!;
       expect(toggle.textContent).toContain('Tarjetas');
       expect(toggle.textContent).toContain('Lista');
-      expect(text('.toolbar-card generic-dropdown button')).toContain('Ordenar: Destacados');
+      expect(text('.toolbar-card generic-select')).toContain('Destacados');
 
       component.sort.set('priceDesc');
       fixture.detectChanges();
-      expect(text('.toolbar-card generic-dropdown button')).toContain('Ordenar: Mayor precio');
+      expect(text('.toolbar-card generic-select')).toContain('Mayor precio');
     });
 
     it('keeps the old kicker and the flip card out of the page', () => {
@@ -1784,7 +1784,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     clickCardPurchase('Escudo Rúnico');
 
     expect(confirmButton()?.disabled).toBe(true);
-    expect(dialog()?.querySelector('generic-spinner')).not.toBeNull();
+    expect(confirmButton()?.textContent).toContain('Comprando');
   });
 
   it('leaves the confirmation of another offer open when the running order is accepted', () => {
@@ -2141,7 +2141,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     clickCardPurchase('Vida Extra');
 
     expect(confirmButton()?.disabled).toBe(true);
-    expect(dialog()?.querySelector('generic-spinner')).toBeNull();
+    expect(confirmButton()?.textContent).not.toContain('Comprando');
   });
 
   function cancelButton(): HTMLButtonElement | undefined {
@@ -2171,7 +2171,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
 
     clickCardPurchase('Escudo Rúnico');
     expect(confirmButton()?.disabled).toBe(true);
-    expect(dialog()?.querySelector('generic-spinner')).not.toBeNull();
+    expect(confirmButton()?.textContent).toContain('Comprando');
     expect(orders.createOrder).toHaveBeenCalledTimes(1);
   });
 

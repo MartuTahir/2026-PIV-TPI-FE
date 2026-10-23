@@ -10,7 +10,7 @@ import {
   ManualEnrollmentResult,
   RosterUploadOutcome,
 } from '../../data-access/roster-upload.models';
-import { RosterUploadService } from '../../data-access/roster-upload.service';
+import { RosterUploadError, RosterUploadService } from '../../data-access/roster-upload.service';
 import { RosterUploadModalComponent } from './roster-upload-modal.component';
 
 const es = spanishI18n();
@@ -175,14 +175,25 @@ describe('RosterUploadModalComponent', () => {
     expect(component.email()).toBe('');
   });
 
-  it('surfaces the backend message when the manual request fails', () => {
-    upload.manual = throwError(() => new Error('El email ya está en el padrón.'));
+  it('shows the message the upload service picked when the manual request fails', () => {
+    upload.manual = throwError(() => new RosterUploadError('No tenés permiso para hacer esto.'));
 
     component.setEmail('alumno@academia.utn.edu.ar');
     component.submitManual(submitEvent());
 
     expect(component.manualState()).toBe('error');
-    expect(component.manualError()).toBe('El email ya está en el padrón.');
+    expect(component.manualError()).toBe('No tenés permiso para hacer esto.');
+  });
+
+  it('never shows the text of an unexpected error on the manual request', () => {
+    upload.manual = throwError(() => new Error('Http failure response for /api/course: 500'));
+
+    component.setEmail('alumno@academia.utn.edu.ar');
+    component.submitManual(submitEvent());
+
+    expect(component.manualError()).toBe(
+      'No pudimos agregar a esta persona. Revisá el correo y volvé a intentarlo.',
+    );
   });
 
   it('accepts a CSV file and exposes its size', () => {
@@ -255,14 +266,25 @@ describe('RosterUploadModalComponent', () => {
     expect(emitted[0]?.channel).toBe('CSV');
   });
 
-  it('surfaces the backend message when the CSV import fails', () => {
-    upload.csv = throwError(() => new Error('El servicio de padrón no está disponible.'));
+  it('shows the message the upload service picked when the CSV import fails', () => {
+    upload.csv = throwError(() => new RosterUploadError('El servicio no está respondiendo bien.'));
 
     component.acceptFile(csvFile());
     component.submitCsv();
 
     expect(component.csvState()).toBe('error');
-    expect(component.csvError()).toBe('El servicio de padrón no está disponible.');
+    expect(component.csvError()).toBe('El servicio no está respondiendo bien.');
+  });
+
+  it('never shows the text of an unexpected error on the CSV import', () => {
+    upload.csv = throwError(() => new Error('500 Internal Server Error'));
+
+    component.acceptFile(csvFile());
+    component.submitCsv();
+
+    expect(component.csvError()).toBe(
+      'Ocurrió un error al procesar el archivo de alumnos. Revisá las columnas requeridas y volvé a cargarlo.',
+    );
   });
 
   it('marks itself busy while a request is in flight', () => {

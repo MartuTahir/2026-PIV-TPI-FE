@@ -5,6 +5,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { textOf } from '../../../../testing/dom.testing';
 import { BaseTemplate, CourseCatalogManageOffer } from '../../data-access/catalog-manage.models';
 import { GoalCreateRequest, GoalProfessorView } from '../../data-access/course-goals-manage.models';
+import { toLocalDateTimeInput } from '../../data-access/goal-closes-at';
 import { GoalFormComponent } from './goal-form.component';
 
 describe('GoalFormComponent', () => {
@@ -494,6 +495,15 @@ describe('GoalFormComponent', () => {
     }
 
     function inputLabelled(label: string): HTMLInputElement {
+      if (label === 'Fecha y hora de cierre') {
+        const field = root().querySelector('generic-date-time-field');
+        if (!field) throw new Error('No generic-date-time-field found');
+        const input = field.querySelector('input');
+        if (!input) throw new Error('No input found in generic-date-time-field');
+        input.setAttribute('max', field.getAttribute('max') ?? '');
+        input.setAttribute('data-date-time-field', 'true');
+        return input;
+      }
       const field = Array.from(root().querySelectorAll('generic-input')).find(
         candidate => candidate.querySelector('label')?.textContent?.trim() === label,
       );
@@ -503,6 +513,11 @@ describe('GoalFormComponent', () => {
     }
 
     function typeInto(input: HTMLInputElement, value: string): void {
+      if (input.getAttribute('data-date-time-field') === 'true') {
+        component.closesAt.set(value);
+        fixture.detectChanges();
+        return;
+      }
       input.value = value;
       input.dispatchEvent(new Event('input'));
       fixture.detectChanges();
@@ -513,13 +528,22 @@ describe('GoalFormComponent', () => {
       fixture.detectChanges();
     }
 
-    /** Text of every element an `aria-describedby` points to. */
+    /** Text of every element an `aria-describedby` points to or rendered inline in the component. */
     function descriptionOf(element: Element): string {
-      return (element.getAttribute('aria-describedby') ?? '')
+      const described = (element.getAttribute('aria-describedby') ?? '')
         .split(' ')
         .filter(Boolean)
         .map(id => document.getElementById(id)?.textContent?.trim() ?? '')
         .join(' | ');
+      const dtField =
+        element.getAttribute('data-date-time-field') === 'true'
+          ? root().querySelector('generic-date-time-field')
+          : element.querySelector('generic-date-time-field');
+      const searchRoot = dtField ?? element;
+      const errTexts = Array.from(searchRoot.querySelectorAll('.tpi-err, .field-error'))
+        .map(el => el.textContent?.trim() ?? '')
+        .filter(Boolean);
+      return [described, ...errTexts].filter(Boolean).join(' | ');
     }
 
     function clickButton(label: string): void {
@@ -576,8 +600,9 @@ describe('GoalFormComponent', () => {
       it('limits an edited goal to two months from its publication', () => {
         editContributed({ hasContributions: false, committedAmount: 0 });
 
+        // published_at comes from tpi-market in UTC; the picker shows its local time (#11165).
         expect(inputLabelled('Fecha y hora de cierre').getAttribute('max')).toBe(
-          '2026-12-10T10:00',
+          toLocalDateTimeInput('2026-12-10T10:00:00'),
         );
       });
 
@@ -588,6 +613,18 @@ describe('GoalFormComponent', () => {
         clickButton('Publicar meta');
 
         expect(descriptionOf(closesAt)).toContain(
+          'La fecha de cierre no puede superar los 2 meses desde la publicación. ' +
+            'La fecha máxima es 18/12/2026, 12:00.',
+        );
+      });
+
+      it('names the max date when tpi-market rejects the 2 months (#11165)', () => {
+        fixture.componentRef.setInput('serverFieldErrors', {
+          closes_at: 'marketplace.goals.validation.closesAtDurationExceeded',
+        });
+        fixture.detectChanges();
+
+        expect(descriptionOf(inputLabelled('Fecha y hora de cierre'))).toContain(
           'La fecha de cierre no puede superar los 2 meses desde la publicación. ' +
             'La fecha máxima es 18/12/2026, 12:00.',
         );
@@ -612,7 +649,9 @@ describe('GoalFormComponent', () => {
         vi.setSystemTime(new Date('2026-10-18T12:01:10'));
         typeInto(inputLabelled('Título de la meta'), 'Meta editada');
 
-        expect(closesAt.getAttribute('max')).toBe('2026-12-18T12:01');
+        expect(inputLabelled('Fecha y hora de cierre').getAttribute('max')).toBe(
+          '2026-12-18T12:01',
+        );
         expect(descriptionOf(closesAt)).toContain('La fecha máxima es 18/12/2026, 12:01.');
       });
     });
@@ -1172,6 +1211,136 @@ describe('GoalFormComponent', () => {
       expect(component.offerSelectOptions().find(o => o.value === '14')?.label).toContain(
         '(vencida)',
       );
+    });
+  });
+
+  // tpi-market reads closes_at as UTC without offset; the input holds local time (#11165).
+  describe('closing time in UTC', () => {
+    const UTC_NO_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/;
+
+    const editableGoal: GoalProfessorView = {
+      goalId: 30,
+      title: 'Meta editable',
+      status: 'OPEN',
+      benefitType: 'EXTERNAL',
+      externalBenefit: { title: 'Puntos extra' },
+      contributionMode: 'FREE',
+      onFailure: 'REFUND',
+      targetAmount: 500,
+      confirmedAmount: 0,
+      committedAmount: 0,
+      progressPercent: 0,
+      contributorsCount: 0,
+      closesAt: '2026-11-20T23:00:30.123456',
+      remainingSeconds: 3600,
+      hasContributions: false,
+    };
+
+    function fillExternalGoal(): void {
+      component.title.set('Meta grupal');
+      component.targetAmountStr.set('500');
+      component.benefitType.set('EXTERNAL');
+      component.externalBenefitTitle.set('Puntos extra');
+      component.contributionMode.set('FREE');
+    }
+
+    function localInput(date: Date): string {
+      const pad = (value: number): string => String(value).padStart(2, '0');
+      return (
+        `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
+        `T${pad(date.getHours())}:${pad(date.getMinutes())}`
+      );
+    }
+
+    function editGoal(goal: GoalProfessorView): () => Record<string, unknown> | null {
+      fixture.componentRef.setInput('initialGoal', goal);
+      fixture.detectChanges();
+      let emitted: Record<string, unknown> | null = null;
+      component.saveChanges.subscribe(patch => (emitted = patch as Record<string, unknown>));
+      return () => emitted;
+    }
+
+    it('publishes the local time picked in the input as the same instant in UTC', () => {
+      let emitted: GoalCreateRequest | null = null;
+      component.publishGoal.subscribe(request => (emitted = request));
+      fillExternalGoal();
+      component.closesAt.set('2026-11-20T20:00');
+
+      component.submitCreate(true);
+
+      const sent = (emitted as GoalCreateRequest | null)?.closesAt;
+      expect(sent).toMatch(UTC_NO_OFFSET);
+      expect(Date.parse(`${sent}Z`)).toBe(new Date(2026, 10, 20, 20, 0).getTime());
+    });
+
+    it('saves a draft with the closing time in UTC too', () => {
+      let emitted: GoalCreateRequest | null = null;
+      component.saveDraft.subscribe(request => (emitted = request));
+      fillExternalGoal();
+      component.closesAt.set('2026-11-20T20:00');
+
+      component.submitCreate(false);
+
+      const sent = (emitted as GoalCreateRequest | null)?.closesAt;
+      expect(Date.parse(`${sent}Z`)).toBe(new Date(2026, 10, 20, 20, 0).getTime());
+    });
+
+    it('accepts a closing time a few minutes ahead', () => {
+      fillExternalGoal();
+      component.closesAt.set(localInput(new Date(Date.now() + 5 * 60_000)));
+
+      component.submitCreate(true);
+
+      expect(component.fieldError('closesAt')).toBe('');
+    });
+
+    it('shows the closing time of a goal in local time when editing', () => {
+      editGoal({ ...editableGoal, closesAt: '2026-11-20T23:00:00' });
+
+      expect(component.closesAt()).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+      expect(new Date(component.closesAt()).getTime()).toBe(Date.UTC(2026, 10, 20, 23, 0));
+    });
+
+    it('sends the original closing time untouched when the field did not change', () => {
+      const emitted = editGoal(editableGoal);
+
+      component.title.set('Meta con nuevo título');
+      component.submitUpdate();
+
+      expect(emitted()?.['closesAt']).toBe('2026-11-20T23:00:30.123456');
+    });
+
+    it('sends a changed closing time in UTC', () => {
+      const emitted = editGoal(editableGoal);
+
+      component.closesAt.set('2026-11-21T18:00');
+      component.submitUpdate();
+
+      const sent = emitted()?.['closesAt'] as string | undefined;
+      expect(sent).toMatch(UTC_NO_OFFSET);
+      expect(Date.parse(`${sent}Z`)).toBe(new Date(2026, 10, 21, 18, 0).getTime());
+    });
+
+    it('does not send the closing time of a goal with contributions', () => {
+      const emitted = editGoal({
+        ...editableGoal,
+        confirmedAmount: 100,
+        committedAmount: 100,
+        contributorsCount: 1,
+        hasContributions: true,
+      });
+
+      component.title.set('Meta con nuevo título');
+      component.submitUpdate();
+
+      expect(emitted()).not.toBeNull();
+      expect(emitted()).not.toHaveProperty('closesAt');
+    });
+
+    it('limits the date picker to 2 months after publication, counted in UTC', () => {
+      editGoal({ ...editableGoal, publishedAt: '2026-10-19T02:00:00' });
+
+      expect(new Date(component.maxClosesAtValue()).getTime()).toBe(Date.UTC(2026, 11, 19, 2, 0));
     });
   });
 });

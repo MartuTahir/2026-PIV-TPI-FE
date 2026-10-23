@@ -383,11 +383,17 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
   });
 
   it('edits a node keeping what the dialog does not show', () => {
-    const { fixture, section, node } = firstNodeWhere(() => true);
+    const { fixture, section, node } = firstNodeWhere(a => a.type === 'practical-challenge');
     const component = fixture.componentInstance;
 
     component.editNode(section.id, node);
-    component.onSave({ title: 'Nuevo nombre', description: 'Otra', nodeType: node.type });
+    component.onSave({
+      title: 'Nuevo nombre',
+      description: 'Otra',
+      nodeType: node.type,
+      allowedRetries: node.allowedRetries ?? null,
+      timeLimitMinutes: node.timeLimitMinutes ?? null,
+    });
 
     const saved = store()
       .sectionById(section.id)
@@ -1285,7 +1291,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       fixture.componentInstance.openChallenge.subscribe(node => (clickedNode = node));
 
       const row = rowOf(fixture, challengeNode.name);
-      row.querySelector<HTMLElement>('generic-button.node-title-link')?.click();
+      row.querySelector<HTMLElement>('button.node-title-link')?.click();
 
       expect(clickedNode).toEqual(challengeNode);
     });

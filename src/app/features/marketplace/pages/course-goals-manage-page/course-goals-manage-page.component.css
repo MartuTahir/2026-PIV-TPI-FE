@@ -118,7 +118,7 @@ h1 {
 }
 
 /* The tabs scroll inside their own box instead of stretching the page. */
-.toolbar-row generic-tabs {
+.toolbar-row generic-segmented {
   min-width: 0;
   max-width: 100%;
 }
