@@ -326,13 +326,16 @@ export type DraftQuestionAction =
         border-width: 2px;
       }
 
-      /* The status also has its label and the buttons; the strip only helps to scan the list. */
+      /*
+       * The status also has its label and the buttons; the strip only helps to scan the list. An
+       * inset shadow, not a wider border, so the content does not shift when the status changes.
+       */
       .question[data-status='APPROVED'] {
-        border-inline-start: 4px solid var(--tpi-success);
+        box-shadow: inset 4px 0 0 var(--tpi-success);
       }
 
       .question[data-status='DISCARDED'] {
-        border-inline-start: 4px solid var(--tpi-danger);
+        box-shadow: inset 4px 0 0 var(--tpi-danger);
       }
 
       .header {
