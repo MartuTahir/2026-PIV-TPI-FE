@@ -4,14 +4,79 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { I18nPort } from '../../../core/i18n';
 import { LoggerService } from '../../../core/logger/logger.service';
 import type { Biome } from '../domain/world-gen/world-gen';
+import {
+  atmosphereBlendAt,
+  type AtmosphereBlend,
+  type AtmosphereMode,
+} from '../../../core/time-of-day/atmosphere-cycle';
 import { TabletopBuilder } from './tabletop-props';
+
+export type ArchipelagoAtmosphere = AtmosphereMode;
 
 /** Seconds without getting closer to the pier before the autopilot skips a waypoint. */
 const AUTOPILOT_STALL_SECONDS = 1.2;
 /** Longest trip to an island: past it the boat docks right away so the island always opens. */
 const AUTOPILOT_MAX_SECONDS = 12;
 
-export type ArchipelagoAtmosphere = 'day' | 'sunset' | 'night';
+interface AtmospherePalette {
+  readonly background: THREE.Color;
+  readonly fog: THREE.Color;
+  readonly ambient: THREE.Color;
+  readonly ambientIntensity: number;
+  readonly hemisphere: THREE.Color;
+  readonly ground: THREE.Color;
+  readonly hemisphereIntensity: number;
+  readonly key: THREE.Color;
+  readonly keyIntensity: number;
+  readonly fill: THREE.Color;
+  readonly fillIntensity: number;
+  readonly exposure: number;
+}
+
+const ATMOSPHERE_PALETTES: Record<ArchipelagoAtmosphere, AtmospherePalette> = {
+  day: {
+    background: new THREE.Color(0x1a120b),
+    fog: new THREE.Color(0x1a120b),
+    ambient: new THREE.Color(0xfff1e6),
+    ambientIntensity: 0.82,
+    hemisphere: new THREE.Color(0xffedd5),
+    ground: new THREE.Color(0x0c4a6e),
+    hemisphereIntensity: 0.55,
+    key: new THREE.Color(0xfffaed),
+    keyIntensity: 1.8,
+    fill: new THREE.Color(0xbae6fd),
+    fillIntensity: 0.5,
+    exposure: 1.25,
+  },
+  sunset: {
+    background: new THREE.Color(0x2a1215),
+    fog: new THREE.Color(0x2a1215),
+    ambient: new THREE.Color(0xfde68a),
+    ambientIntensity: 0.65,
+    hemisphere: new THREE.Color(0xfb923c),
+    ground: new THREE.Color(0x31102f),
+    hemisphereIntensity: 0.6,
+    key: new THREE.Color(0xf97316),
+    keyIntensity: 2.4,
+    fill: new THREE.Color(0xdb2777),
+    fillIntensity: 0.7,
+    exposure: 1.35,
+  },
+  night: {
+    background: new THREE.Color(0x090d16),
+    fog: new THREE.Color(0x090d16),
+    ambient: new THREE.Color(0x1e293b),
+    ambientIntensity: 0.35,
+    hemisphere: new THREE.Color(0x38bdf8),
+    ground: new THREE.Color(0x020617),
+    hemisphereIntensity: 0.3,
+    key: new THREE.Color(0x93c5fd),
+    keyIntensity: 0.75,
+    fill: new THREE.Color(0x3b82f6),
+    fillIntensity: 0.35,
+    exposure: 1.45,
+  },
+};
 
 export interface ArchipelagoSection {
   id: string;
@@ -285,6 +350,12 @@ export class Archipelago3dService {
   private sceneGen = 0;
   private buildGen = 0;
   private reducedMotion = false;
+  private readonly atmosphereClock = new Date();
+  private readonly atmosphereBlend: AtmosphereBlend = {
+    from: 'day',
+    to: 'day',
+    progress: 0,
+  };
 
   // Atmosphere and Lighting
   public currentAtmosphere: ArchipelagoAtmosphere = 'day';
@@ -754,51 +825,44 @@ export class Archipelago3dService {
     this.scene.add(this.dirFillLight);
   }
 
-  setAtmosphere(mode: ArchipelagoAtmosphere): void {
-    this.currentAtmosphere = mode;
-    if (!this.scene || !this.dirKeyLight) return;
+  private updateAtmosphereForLocalTime(): void {
+    if (!this.scene || !this.ambientLight || !this.renderer) return;
 
-    if (mode === 'day') {
-      this.scene.background = new THREE.Color(0x1a120b);
-      if (this.scene.fog) (this.scene.fog as THREE.FogExp2).color.setHex(0x1a120b);
-      this.ambientLight.color.setHex(0xfff1e6);
-      this.ambientLight.intensity = 0.82;
-      this.hemiLight.color.setHex(0xffedd5);
-      this.hemiLight.groundColor.setHex(0x0c4a6e);
-      this.hemiLight.intensity = 0.55;
-      this.dirKeyLight.color.setHex(0xfffaed);
-      this.dirKeyLight.intensity = 1.8;
-      this.dirFillLight.color.setHex(0xbae6fd);
-      this.dirFillLight.intensity = 0.5;
-      if (this.renderer) this.renderer.toneMappingExposure = 1.25;
-    } else if (mode === 'sunset') {
-      this.scene.background = new THREE.Color(0x2a1215);
-      if (this.scene.fog) (this.scene.fog as THREE.FogExp2).color.setHex(0x2a1215);
-      this.ambientLight.color.setHex(0xfde68a);
-      this.ambientLight.intensity = 0.65;
-      this.hemiLight.color.setHex(0xfb923c);
-      this.hemiLight.groundColor.setHex(0x31102f);
-      this.hemiLight.intensity = 0.6;
-      this.dirKeyLight.color.setHex(0xf97316);
-      this.dirKeyLight.intensity = 2.4;
-      this.dirFillLight.color.setHex(0xdb2777);
-      this.dirFillLight.intensity = 0.7;
-      if (this.renderer) this.renderer.toneMappingExposure = 1.35;
-    } else {
-      // Night: moonlit tavern with glowing candles, lamps and neon
-      this.scene.background = new THREE.Color(0x090d16);
-      if (this.scene.fog) (this.scene.fog as THREE.FogExp2).color.setHex(0x090d16);
-      this.ambientLight.color.setHex(0x1e293b);
-      this.ambientLight.intensity = 0.35;
-      this.hemiLight.color.setHex(0x38bdf8);
-      this.hemiLight.groundColor.setHex(0x020617);
-      this.hemiLight.intensity = 0.3;
-      this.dirKeyLight.color.setHex(0x93c5fd);
-      this.dirKeyLight.intensity = 0.75;
-      this.dirFillLight.color.setHex(0x3b82f6);
-      this.dirFillLight.intensity = 0.35;
-      if (this.renderer) this.renderer.toneMappingExposure = 1.45;
+    this.atmosphereClock.setTime(Date.now());
+    const blend = atmosphereBlendAt(this.atmosphereClock, this.reducedMotion, this.atmosphereBlend);
+    const from = ATMOSPHERE_PALETTES[blend.from];
+    const to = ATMOSPHERE_PALETTES[blend.to];
+    const progress = blend.progress;
+    this.currentAtmosphere = blend.to;
+
+    if (this.scene.background instanceof THREE.Color) {
+      this.scene.background.lerpColors(from.background, to.background, progress);
     }
+    if (this.scene.fog instanceof THREE.FogExp2) {
+      this.scene.fog.color.lerpColors(from.fog, to.fog, progress);
+    }
+    this.ambientLight.color.lerpColors(from.ambient, to.ambient, progress);
+    this.ambientLight.intensity = THREE.MathUtils.lerp(
+      from.ambientIntensity,
+      to.ambientIntensity,
+      progress,
+    );
+    this.hemiLight.color.lerpColors(from.hemisphere, to.hemisphere, progress);
+    this.hemiLight.groundColor.lerpColors(from.ground, to.ground, progress);
+    this.hemiLight.intensity = THREE.MathUtils.lerp(
+      from.hemisphereIntensity,
+      to.hemisphereIntensity,
+      progress,
+    );
+    this.dirKeyLight.color.lerpColors(from.key, to.key, progress);
+    this.dirKeyLight.intensity = THREE.MathUtils.lerp(from.keyIntensity, to.keyIntensity, progress);
+    this.dirFillLight.color.lerpColors(from.fill, to.fill, progress);
+    this.dirFillLight.intensity = THREE.MathUtils.lerp(
+      from.fillIntensity,
+      to.fillIntensity,
+      progress,
+    );
+    this.renderer.toneMappingExposure = THREE.MathUtils.lerp(from.exposure, to.exposure, progress);
   }
 
   // -------------------------------------------------------------
@@ -3377,6 +3441,8 @@ export class Archipelago3dService {
     // 9. V-shaped water wake
     this.updateWake(t);
 
+    // Keep the scene aligned with the local clock without allocating new Three.js colors per frame.
+    this.updateAtmosphereForLocalTime();
     this.renderer.render(this.scene, this.camera);
     this.animId = requestAnimationFrame(this.loop);
   };
