@@ -65,6 +65,18 @@ export function isGraderUnassigned(error: unknown): boolean {
   return status === 409 || status === 503;
 }
 
+/**
+ * The chat moderation without an assignment answers 404 on its candidates read (409, like the other
+ * functions, is taken the same way): its card shows it empty. Any other failure is a load error.
+ *
+ * @param error what the chat moderation read failed with
+ * @returns whether the chat moderation simply has no assignment
+ */
+export function isModerationUnassigned(error: unknown): boolean {
+  const status = statusOf(error);
+  return status === 404 || status === 409;
+}
+
 function statusOf(error: unknown): number | null {
   if (error instanceof ApiError) {
     return error.problem.status;

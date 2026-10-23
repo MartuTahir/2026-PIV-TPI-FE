@@ -7771,6 +7771,7 @@
           "saved": "Chat moderator saved",
           "savedBody": "It applies from the next review; every instance picks it up within 30 seconds."
         },
+        "loadError": "The chat moderator could not be loaded",
         "loading": "Loading the chat moderator",
         "hint": "Without an assignment, the llm-service configuration rules."
       },

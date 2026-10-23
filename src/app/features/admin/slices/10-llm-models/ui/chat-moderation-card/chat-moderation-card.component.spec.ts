@@ -56,6 +56,23 @@ describe('ChatModerationCardComponent', () => {
     expect(host.querySelectorAll('generic-select').length).toBe(2);
   });
 
+  it('failedToLoad_saysSoAndOffersRetry_withoutSelectorsThatWouldReplaceTheAssignment', () => {
+    const host = render({ choices: CHOICES, failed: true });
+    let retried = 0;
+    card.retry.subscribe(() => retried++);
+
+    expect(text(host)).toContain('No se pudo cargar el moderador del chat');
+    expect(host.querySelectorAll('generic-select').length).toBe(0);
+    expect(text(host)).not.toContain('Activo');
+    expect(text(host)).not.toContain('Sin una asignación');
+
+    const retry = Array.from(host.querySelectorAll('button')).find(
+      button => button.textContent?.trim() === 'Reintentar',
+    );
+    retry?.click();
+    expect(retried).toBe(1);
+  });
+
   it('isActive_andSaysUnsavedWhileTheSelectorsHaveChanges', () => {
     const host = render({ choices: CHOICES });
     const badge = (): string => host.querySelector('generic-badge')?.textContent?.trim() ?? '';

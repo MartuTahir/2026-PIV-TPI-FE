@@ -37,6 +37,7 @@
         @if (fn.key === chatModerationBefore() && !isCourse()) {
           <app-chat-moderation-card
             [loading]="chatModerationChain.isLoading()"
+            [failed]="chatModerationFailed()"
             [choices]="choices()"
             [fullProviders]="fullProviders()"
             [saved]="chatModerationSaved()"
@@ -44,6 +45,7 @@
             [tests]="tests()"
             (saveRequested)="saveChatModeration($event)"
             (testRequested)="test($event)"
+            (retry)="chatModerationChain.reload()"
           />
         }
         <app-llm-function-card

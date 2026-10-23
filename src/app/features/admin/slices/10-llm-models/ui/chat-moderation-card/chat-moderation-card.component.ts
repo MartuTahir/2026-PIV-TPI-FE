@@ -55,6 +55,8 @@ export class ChatModerationCardComponent {
 
   /** The assignment is still loading. */
   readonly loading = input(false);
+  /** The assignment could not be read (not because there is none): the selectors stay hidden. */
+  readonly failed = input(false);
   /** Every model of the platform; the card keeps the moderation classifiers. */
   readonly choices = input<readonly ModelChoice[]>([]);
   /** Providers that already hold 3 registered models: their unregistered models are disabled. */
@@ -66,6 +68,8 @@ export class ChatModerationCardComponent {
   readonly tests = input<Readonly<Record<string, ProviderTestState>>>({});
   readonly saveRequested = output<FunctionDraft>();
   readonly testRequested = output<string>();
+  /** "Reintentar" after the assignment failed to load. */
+  readonly retry = output<void>();
 
   /** `saved` by value: a new object with the same models must not reset the draft. */
   private readonly savedValue = computed(() => this.saved(), { equal: sameDraft });

@@ -374,6 +374,23 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.chatModerationSaved()).toEqual({ principal: null, backups: [] });
   });
 
+  it('theChatModerator_withoutAnAssignmentIsEmpty_andAnyOtherReadFailureIsALoadError', () => {
+    render();
+    expect(panel.chatModerationFailed()).toBe(false);
+
+    resources['chatModerationChain'].error.set(new HttpErrorResponse({ status: 404 }));
+    expect(panel.chatModerationFailed()).toBe(false);
+
+    resources['chatModerationChain'].error.set(problem(409));
+    expect(panel.chatModerationFailed()).toBe(false);
+
+    resources['chatModerationChain'].error.set(new HttpErrorResponse({ status: 500 }));
+    expect(panel.chatModerationFailed()).toBe(true);
+
+    resources['chatModerationChain'].error.set(new HttpErrorResponse({ status: 0 }));
+    expect(panel.chatModerationFailed()).toBe(true);
+  });
+
   it('theEvaluatorIsSavedAsCandidate', () => {
     render();
 

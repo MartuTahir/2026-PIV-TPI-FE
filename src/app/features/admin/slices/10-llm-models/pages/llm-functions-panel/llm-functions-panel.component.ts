@@ -36,6 +36,7 @@ import {
   EMPTY_DRAFT,
   FunctionDraft,
   isGraderUnassigned,
+  isModerationUnassigned,
   isUnassigned,
   FUNCTIONS,
   FunctionSpec,
@@ -154,6 +155,14 @@ export class LlmFunctionsPanelComponent {
   /** The classifiers assigned to the chat moderation; none until an admin picks them. */
   readonly chatModerationChain = this.models.chatModerationChainResource(this.isGlobal);
   readonly chatModerationBusy = signal(false);
+  /**
+   * The read failed for a reason other than "no assignment": the card says so instead of showing
+   * empty selectors that would replace the assignment on save.
+   */
+  readonly chatModerationFailed = computed(() => {
+    const error = this.chatModerationChain.error();
+    return !!error && !isModerationUnassigned(error);
+  });
 
   // Course
   readonly courseAssignments = this.models.courseAssignmentsResource(() => this.courseId());

@@ -3,7 +3,9 @@
     <div class="head">
       <div class="title">
         <h3 id="function-chat-moderation">{{ 'admin.llm.chatModeration.name' | t }}</h3>
-        <generic-badge [tone]="status().tone">{{ status().text }}</generic-badge>
+        @if (!failed()) {
+          <generic-badge [tone]="status().tone">{{ status().text }}</generic-badge>
+        }
       </div>
       <p>{{ 'admin.llm.chatModeration.description' | t }}</p>
     </div>
@@ -17,6 +19,16 @@
         >
           <generic-skeleton variant="text" [lines]="4" aria-hidden="true" />
         </div>
+      } @else if (failed()) {
+        <generic-callout
+          tone="danger"
+          density="compact"
+          [title]="'admin.llm.chatModeration.loadError' | t"
+        >
+          <generic-button action variant="ghost" size="sm" (click)="retry.emit()">
+            {{ 'admin.llm.common.retry' | t }}
+          </generic-button>
+        </generic-callout>
       } @else if (hasClassifiers()) {
         <div class="slot">
           <generic-select
@@ -122,7 +134,7 @@
           </generic-button>
         </span>
       </div>
-    } @else if (!assigned()) {
+    } @else if (!assigned() && !failed()) {
       <div class="foot">
         <span class="hint">{{ 'admin.llm.chatModeration.hint' | t }}</span>
       </div>

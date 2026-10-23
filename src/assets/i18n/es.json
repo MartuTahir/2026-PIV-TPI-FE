@@ -7771,6 +7771,7 @@
           "saved": "Moderador del chat guardado",
           "savedBody": "Rige desde la próxima revisión; cada instancia lo toma en menos de 30 segundos."
         },
+        "loadError": "No se pudo cargar el moderador del chat",
         "loading": "Cargando el moderador del chat",
         "hint": "Sin una asignación, rige la configuración de llm-service."
       },
