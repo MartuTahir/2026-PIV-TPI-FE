@@ -170,6 +170,8 @@ describe('WorldsComponent (island map)', () => {
     expect(left?.querySelector('a.worlds-back')).toBeTruthy();
     expect(left?.querySelector('.worlds-title')).toBeTruthy();
     expect(right?.querySelector('app-level-hud')).toBeTruthy();
+    // The streak shows here only: the world of a unit keeps its bar to the unit itself.
+    expect(right?.querySelector('app-streak')).toBeTruthy();
     expect(right?.querySelector('.worlds-atmosphere')).toBeTruthy();
     expect(hud.querySelector('[role="tablist"]')).toBeNull();
     expect(hud.textContent).not.toContain('Mi personaje');

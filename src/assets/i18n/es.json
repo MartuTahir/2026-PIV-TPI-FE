@@ -15778,7 +15778,6 @@
     "listToggleTitle": "Mostrar u ocultar la lista de nodos de la unidad",
     "progressToggle": "{{ progress }}: mostrar u ocultar la lista de nodos",
     "unitProgressCount": "{{ done }}/{{ total }} completados",
-    "unitProgressLabel": "Progreso de la unidad",
     "hideList": "Ocultar la lista de nodos",
     "avatarTitle": "Tu personaje del editor de avatar",
     "cameraHelpTitle": "Cambiar de cámara",

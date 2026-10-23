@@ -15778,7 +15778,6 @@
     "listToggleTitle": "Show or hide the list of nodes of the unit",
     "progressToggle": "{{ progress }}: show or hide the list of nodes",
     "unitProgressCount": "{{ done }}/{{ total }} completed",
-    "unitProgressLabel": "Unit progress",
     "hideList": "Hide the list of nodes",
     "avatarTitle": "Your character from the avatar editor",
     "cameraHelpTitle": "Switch camera",

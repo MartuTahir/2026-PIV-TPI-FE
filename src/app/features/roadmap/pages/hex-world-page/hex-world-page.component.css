@@ -97,21 +97,12 @@
   font-weight: 700;
 }
 
-.hud-help-trigger {
-  cursor: pointer;
-  font-weight: 700;
-}
-
 .hex-name {
   overflow: hidden;
   font-weight: 700;
   color: var(--accent-gold-fill);
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-
-.spacer {
-  flex: 1;
 }
 
 .hex-hint {
@@ -131,7 +122,7 @@
   right: 0.5rem;
   width: 18rem;
   padding: var(--space-4);
-  border: 1px solid color-mix(in srgb, var(--accent-primary-fill) 40%, transparent);
+  border: 1px solid var(--tpi-border);
   border-radius: var(--radius-card);
   background: var(--tpi-surface);
   box-shadow: var(--shadow-card);
@@ -168,38 +159,19 @@
   color: var(--tpi-text);
 }
 
-/* Progress shares the HUD grid instead of floating in a second card. */
-.hud-unit-progress-tooltip {
-  grid-column: 2;
-  display: block;
-  width: 100%;
-}
-
+/* Progress shares the HUD grid instead of floating in a second card. Layout only: the toggle is
+   the kit's link button as it is, and the bar sits below it, outside the button. */
 .hud-unit-progress {
+  grid-column: 2;
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: var(--space-1);
   width: 100%;
-  padding: var(--space-1) 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  box-shadow: none;
-}
-
-.hud-unit-progress:hover {
-  background: transparent;
 }
 
 .hud-unit-progress generic-progress {
   width: 100%;
-}
-
-.hud-unit-progress:focus-visible {
-  outline: 2px solid var(--tpi-primary);
-  outline-offset: 2px;
 }
 
 /* On narrow screens progress gets its own row below the unit name. */
@@ -212,28 +184,11 @@
     grid-column: 2;
   }
 
-  .hud-unit-progress-tooltip {
+  .hud-unit-progress {
     grid-area: 2 / 1 / 3 / -1;
     justify-self: center;
     max-width: 20rem;
   }
-}
-
-.hud-unit-progress-text {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-1);
-  font-size: var(--fs-small);
-  width: 100%;
-}
-
-.hud-unit-progress-count {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 /* The arrow says the progress unfolds a list; it turns up while the list is open. */
@@ -271,12 +226,6 @@
 .hud-panel-inventory p {
   margin: 0;
   font-size: var(--fs-ui);
-}
-
-/* Text, not only a colour: the bar marks that the reading is out of date. */
-.inventory-stale-mark {
-  font-size: var(--fs-micro);
-  color: var(--accent-gold-fill);
 }
 
 .hud-title {
@@ -422,12 +371,6 @@
   justify-content: center;
 }
 
-.hud-btn ::ng-deep .btn {
-  flex: 1;
-  justify-content: center;
-  text-align: center;
-}
-
 .hud-btn-lg {
   margin-top: var(--space-3);
 }
@@ -446,11 +389,6 @@
 .hud-reading-footer .hud-btn {
   justify-content: center;
   margin-top: 0;
-}
-
-.hud-answer ::ng-deep .btn {
-  font-family: var(--font-ui);
-  font-size: var(--fs-lead);
 }
 
 .hud-castle-actions {

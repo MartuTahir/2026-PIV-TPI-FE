@@ -119,9 +119,7 @@ type TalkStep = number | { read: string } | 'going';
 import { MaterialAccessComponent } from '../../ui/material-access/material-access.component';
 import { NodeDetailComponent } from '../../ui/node-detail/node-detail.component';
 import { Icon3dComponent } from '../../ui/icon-3d/icon-3d.component';
-import { LevelHudComponent } from '../../ui/level-hud/level-hud.component';
 import { isDone, UnitNodeListComponent } from '../../ui/unit-node-list/unit-node-list.component';
-import { StreakComponent } from '../../ui/streak/streak.component';
 import {
   isUnitLocked,
   loadUnitContent,
@@ -188,10 +186,8 @@ const CAMERA_KEYS: Record<string, View> = {
     NodeDetailComponent,
     MaterialAccessComponent,
     UnitNodeListComponent,
-    LevelHudComponent,
     Icon3dComponent,
     InventoryHudComponent,
-    StreakComponent,
   ],
   providers: [World3dService],
   templateUrl: './hex-world-page.component.html',
@@ -201,21 +197,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private readonly i18n = inject(I18nPort);
   private readonly logger = inject(LoggerService);
   private store = inject(RoadmapStore);
-  /** Backend-resolved level of the student in this course (HU-38); empty when not available. */
-  protected readonly level = this.store.level;
-  protected readonly levelFailed = this.store.levelFailed;
-
-  protected retryLevel(): void {
-    this.store.retryLevel();
-  }
-  /**
-   * Current streak of consecutive days with activity (HU-73, T-73.3), read from the same progress
-   * payload the world already loads. 0 while the progress is not available, so the flame stays
-   * inactive instead of breaking the HUD.
-   */
-  protected readonly streak = computed(() => this.store.progress()?.currentStreak ?? 0);
-  /** Longest streak reached in the cohort (HU-73, T-73.3); 0 while the progress is not available. */
-  protected readonly maxStreak = computed(() => this.store.progress()?.maxStreak ?? 0);
   private port = inject(RoadmapDataPort);
   private inventoryPort = inject(InventoryDataPort);
   private visits = inject(VisitService);
