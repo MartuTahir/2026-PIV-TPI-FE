@@ -225,6 +225,8 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
         transform: none;
       }
 
+      /* Shell breakpoint. The mobile --shell-pad-* values in src/styles.css use the same 820px:
+         change both. */
       @media (width <= 820px) {
         .shell {
           display: block;
