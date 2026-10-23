@@ -13846,6 +13846,7 @@
     "trueShort": "V",
     "falseShort": "F",
     "penaltyLabel": "Si responde mal, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)",
+    "penaltyShort": "Restar si responde mal",
     "unansweredZero": "Sin responder siempre vale 0.",
     "statement": "Enunciado",
     "statementPlaceholder": "Escriba aquí la consigna detallada...",
@@ -13866,6 +13867,7 @@
     "addOption": "+ Agregar Opción",
     "addOptionLower": "+ Agregar opción",
     "matchingColumns": "Columnas de emparejamiento",
+    "matchingHelp": "A la izquierda va el concepto y a la derecha la definición; pueden estar mezcladas. Debajo ponés la relación entre cada par.",
     "leftColumn": "Columna Izquierda (Conceptos)",
     "removeConcept": "Eliminar el concepto {{ n }}",
     "addConcept": "+ Agregar Concepto",
@@ -13959,22 +13961,26 @@
       "SINGLE": {
         "label": "Una correcta",
         "help": "El alumno elige una sola opción: si es la correcta suma lo que vale la pregunta; si no, 0 (o resta lo que vale, si marcás la casilla).",
-        "penalty": "Si elige una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)"
+        "penalty": "Si elige una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)",
+        "penaltyShort": "Restar si elige una incorrecta"
       },
       "WEIGHTED": {
         "label": "Pesos por opción",
         "help": "El alumno marca varias y se suman los pesos de lo que marca: las correctas suman 100 % y las incorrectas pueden descontar, sin que la pregunta baje de 0. Si escribís el peso de una correcta queda fijo y las demás se reparten el resto.",
-        "penalty": "Permitir que reste hasta lo que vale la pregunta (ej.: vale 2 puntos → hasta −2)"
+        "penalty": "Permitir que reste hasta lo que vale la pregunta (ej.: vale 2 puntos → hasta −2)",
+        "penaltyShort": "Permitir que reste"
       },
       "ALL_OR_NOTHING": {
         "label": "Todo o nada",
         "help": "Solo suma si marca exactamente todas las correctas. Ej. con 3 correctas: marca 2 bien → 0; marca las 3 → todo; marca una incorrecta → 0 (o resta lo que vale, si marcás la casilla).",
-        "penalty": "Si marca una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)"
+        "penalty": "Si marca una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)",
+        "penaltyShort": "Restar si marca una incorrecta"
       },
       "PARTIAL_WRONG_CANCELS": {
         "label": "Parcial, una incorrecta anula",
         "help": "Cada correcta marcada suma su parte. Ej. con 3 correctas: marca 2 bien → 2/3 del puntaje; marca una incorrecta → 0 (o resta lo que vale, si marcás la casilla).",
-        "penalty": "Si marca una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)"
+        "penalty": "Si marca una incorrecta, resta lo que vale la pregunta (ej.: vale 2 puntos → −2)",
+        "penaltyShort": "Restar si marca una incorrecta"
       }
     },
     "clozeType": {
@@ -16000,43 +16006,80 @@
     "serverValidation": "Error de validación en el servidor"
   },
   "theoryBankUi": {
+    "searchTooShort": "Escribí al menos {{ n }} letras para buscar.",
+    "duplicateNoCourse": "Abrí el banco desde un curso para duplicar la pregunta.",
+    "help": {
+      "types": {
+        "MULTIPLE_CHOICE": {
+          "step1": "El alumno elige entre varias opciones; vos marcás las correctas y elegís cómo se corrige."
+        },
+        "TRUE_FALSE": {
+          "step1": "El alumno decide si la afirmación es verdadera o falsa."
+        },
+        "MATCHING": {
+          "step1": "El alumno une cada elemento con su pareja."
+        },
+        "ORDERING": {
+          "step1": "Cargás los elementos en el orden correcto; el alumno los ve desordenados y los ordena."
+        },
+        "SHORT_ANSWER": {
+          "step1": "El alumno escribe una respuesta breve; vale cualquiera de las que cargues, sin distinguir mayúsculas."
+        },
+        "NUMERIC": {
+          "step1": "El alumno responde con un número; con tolerancia 0 solo vale el valor exacto."
+        },
+        "MISSING_WORD": {
+          "step1": "Escribís un párrafo con huecos «___» y el alumno elige la opción correcta de cada uno."
+        },
+        "OPEN_ANSWER": {
+          "step1": "El alumno responde con sus palabras y la corregís vos, en diferido."
+        },
+        "CLOZE": {
+          "step1": "Un texto con varios huecos, cada uno con su propio tipo de respuesta y sus puntos."
+        },
+        "CALCULATED": {
+          "step1": "El sistema sortea valores para las variables del enunciado y corrige con tu fórmula."
+        },
+        "CALCULATED_MULTIPLE_CHOICE": {
+          "step1": "Como la calculada, pero el alumno elige entre el resultado y opciones falsas calculadas."
+        }
+      },
+      "categories": {
+        "title": "Categorías",
+        "step1": "Las categorías agrupan tus preguntas por tema. Cada pregunta puede tener hasta 20.",
+        "step2": "Antes de escribir te mostramos las 4 que más usás. Escribí para buscar entre todas, sin importar tildes ni mayúsculas.",
+        "step3": "Si cambiás solo las categorías, la pregunta no pasa a una versión nueva."
+      }
+    },
     "title": "Banco de preguntas",
     "countOne": "{{ n }} pregunta",
     "countMany": "{{ n }} preguntas",
+    "pageStatus": "Página {{ page }} de {{ pages }}",
     "generate": "Generar con IA",
     "newQuestion": "Nueva pregunta",
     "createdNumbered": "Pregunta #{{ id }} creada",
-    "created": "Pregunta creada",
     "close": "Cerrar",
     "searchLabel": "Buscar por enunciado",
     "searchPlaceholder": "Ej.: encapsulamiento",
-    "search": "Buscar",
-    "clear": "Limpiar",
     "typeLabel": "Tipo de pregunta",
     "sortLabel": "Ordenar por",
     "searching": "Buscando tus preguntas...",
     "loadFailedTitle": "No pudimos traer el banco",
     "loadFailedBody": "El servicio de desafíos teóricos no respondió. Probá de nuevo en unos segundos.",
     "retry": "Reintentar",
-    "clearSearch": "Limpiar búsqueda",
     "refreshFailedTitle": "No pudimos actualizar las preguntas",
     "refreshFailedBody": "El servicio no respondió al filtrar. Probá de nuevo en unos segundos.",
-    "pagerLabel": "Paginación del banco",
     "allTypes": "Todos los tipos",
     "emptySearch": "Ninguna pregunta coincide con «{{ search }}»",
     "emptyType": "No tenés preguntas de tipo {{ type }}",
     "emptyBank": "Todavía no cargaste ninguna pregunta",
     "emptyTryOther": "Probá con otras palabras o con otro tipo de pregunta.",
     "emptyStart": "Cuando cargues una pregunta, va a aparecer acá con su número de versión.",
-    "createInCourse": "Las preguntas se crean desde el banco de cada curso.",
     "sort": {
       "newest": "Más nuevas primero",
       "oldest": "Más antiguas primero",
       "recentlyEdited": "Editadas más recientemente",
-      "leastRecentlyEdited": "Editadas hace más tiempo",
-      "statementAsc": "Enunciado de la A a la Z",
-      "statementDesc": "Enunciado de la Z a la A",
-      "mostVersions": "Con más versiones primero"
+      "statementAsc": "Enunciado de la A a la Z"
     },
     "table": {
       "unused": "Sin usar",
@@ -16050,22 +16093,17 @@
       "usage": "Uso",
       "lastEdit": "Última edición",
       "categories": "Categorías",
-      "actions": "Acciones"
-    },
-    "pager": {
-      "defaultLabel": "Paginación",
-      "previous": "‹ Anterior",
-      "next": "Siguiente ›",
-      "status": "Página {{ page }} de {{ total }}"
+      "actions": "Acciones",
+      "versionLatest": "v{{ number }}"
     },
     "editor": {
+      "versionSavedCategoriesFailed": "{{ saved }}, pero las categorías no se guardaron ({{ reason }}). Guardá de nuevo para reintentarlo.",
       "editTitle": "Editar pregunta",
       "newTitle": "Nueva pregunta",
       "version": "v{{ number }} de {{ total }}",
       "discard": "Dar de baja",
       "loading": "Cargando datos de la pregunta...",
-      "attention": "Atención",
-      "success": "Éxito",
+      "attention": "Revisá la pregunta",
       "typeLabel": "Tipo de pregunta",
       "cancel": "Cancelar",
       "saving": "Guardando...",
@@ -16079,8 +16117,12 @@
       "discarding": "Dando de baja...",
       "notFound": "La pregunta no existe o no es tuya.",
       "loadFailed": "No se pudo cargar la pregunta",
-      "updated": "Pregunta actualizada exitosamente. Nueva versión creada: v{{ number }}.",
-      "discardFailed": "No se pudo dar de baja la pregunta"
+      "updated": "Pregunta #{{ id }} guardada como v{{ number }}",
+      "discardFailed": "No se pudo dar de baja la pregunta",
+      "createAnother": "Crear y cargar otra",
+      "typeLocked": "El tipo de una pregunta guardada no se puede cambiar.",
+      "copyOf": "Copia de la pregunta #{{ id }}: cambiá lo que necesites antes de crearla.",
+      "copyFailed": "No pudimos cargar la pregunta a duplicar. Podés cargarla desde cero."
     },
     "impact": {
       "title": "Confirmar el recálculo",
@@ -16118,6 +16160,7 @@
       "nameHint": "Hasta {{ max }} caracteres. No se puede repetir.",
       "add": "Agregar",
       "listLabel": "Tus categorías",
+      "noun": "categorías",
       "empty": "Todavía no tenés categorías. Creá la primera para ordenar el banco.",
       "loadFailed": "No se pudieron cargar las categorías",
       "countOne": "1 pregunta",
@@ -16144,10 +16187,46 @@
       "assignFailed": "No se pudieron guardar las categorías",
       "pickerLabel": "Categorías de la pregunta",
       "pickerEmpty": "Todavía no tenés categorías. Crealas desde el botón «Categorías» del banco.",
-      "chosenOne": "1 categoría elegida de {{ max }} posibles",
-      "chosenMany": "{{ n }} categorías elegidas de {{ max }} posibles",
+      "chosenCount": "{{ n }} de {{ max }}",
+      "chosenSuffix": "categorías elegidas",
+      "moreChosen": "+{{ n }} elegidas",
+      "moreToChoose": "+{{ n }} para elegir",
+      "moreMatchesLabel": "Ver las otras {{ n }} categorías que coinciden con «{{ q }}»",
+      "matchesTitle": "Coinciden con «{{ q }}»",
+      "moreChosenLabel": "Ver las otras {{ n }} categorías elegidas",
+      "chosenTitle": "Categorías elegidas",
+      "searchLabel": "Buscar categoría",
+      "searchPlaceholder": "Buscar entre tus {{ n }} categorías…",
+      "searchClear": "Borrar búsqueda",
+      "noMatch": "Sin resultados para «{{ q }}»",
       "editorTitle": "Categorías",
       "savedNoVersion": "Se guardaron las categorías. La pregunta sigue en la versión {{ number }}."
+    },
+    "questionsNoun": "preguntas",
+    "clearSearchLabel": "Borrar la búsqueda",
+    "discarded": "Pregunta #{{ id }} dada de baja",
+    "actions": {
+      "view": "Ver",
+      "edit": "Editar",
+      "duplicate": "Duplicar",
+      "discard": "Dar de baja"
+    },
+    "preview": {
+      "title": "Pregunta #{{ id }}",
+      "studentView": "Así la ve el alumno",
+      "loading": "Cargando la pregunta...",
+      "failed": "No pudimos cargar la pregunta"
+    },
+    "view": {
+      "label": "Vista del banco",
+      "cards": "Tarjetas",
+      "cardsTitle": "Ver las preguntas como tarjetas",
+      "list": "Lista",
+      "listTitle": "Ver las preguntas en una tabla"
+    },
+    "cards": {
+      "label": "Preguntas del banco",
+      "edited": "Editada el {{ date }}"
     }
   },
   "theoryQuestion": {

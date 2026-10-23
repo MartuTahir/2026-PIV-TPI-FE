@@ -13846,6 +13846,7 @@
     "trueShort": "T",
     "falseShort": "F",
     "penaltyLabel": "A wrong answer subtracts what the question is worth (e.g. worth 2 points → −2)",
+    "penaltyShort": "Subtract if answered wrong",
     "unansweredZero": "Unanswered is always worth 0.",
     "statement": "Statement",
     "statementPlaceholder": "Write the detailed prompt here...",
@@ -13866,6 +13867,7 @@
     "addOption": "+ Add option",
     "addOptionLower": "+ Add option",
     "matchingColumns": "Matching columns",
+    "matchingHelp": "The concept goes on the left and the definition on the right; they can be shuffled. Below you set how each pair matches.",
     "leftColumn": "Left column (Concepts)",
     "removeConcept": "Remove concept {{ n }}",
     "addConcept": "+ Add concept",
@@ -13959,22 +13961,26 @@
       "SINGLE": {
         "label": "One correct",
         "help": "The student picks one option: the correct one earns what the question is worth; otherwise, 0 (or minus its worth, with the checkbox).",
-        "penalty": "Picking a wrong option subtracts what the question is worth (e.g. worth 2 points → −2)"
+        "penalty": "Picking a wrong option subtracts what the question is worth (e.g. worth 2 points → −2)",
+        "penaltyShort": "Subtract if a wrong one is picked"
       },
       "WEIGHTED": {
         "label": "Weights per option",
         "help": "The student marks several and the weights of what is marked add up: the correct ones add up to 100 % and the wrong ones can subtract, without the question going below 0. Typing the weight of a correct one fixes it and the others share the rest.",
-        "penalty": "Allow it to subtract up to what the question is worth (e.g. worth 2 points → down to −2)"
+        "penalty": "Allow it to subtract up to what the question is worth (e.g. worth 2 points → down to −2)",
+        "penaltyShort": "Allow it to subtract"
       },
       "ALL_OR_NOTHING": {
         "label": "All or nothing",
         "help": "It only scores when exactly every correct answer is picked. E.g. with 3 correct: 2 right → 0; all 3 → full score; a wrong one → 0 (or minus its worth, with the checkbox).",
-        "penalty": "Marking a wrong option subtracts what the question is worth (e.g. worth 2 points → −2)"
+        "penalty": "Marking a wrong option subtracts what the question is worth (e.g. worth 2 points → −2)",
+        "penaltyShort": "Subtract if a wrong one is ticked"
       },
       "PARTIAL_WRONG_CANCELS": {
         "label": "Partial, a wrong one cancels",
         "help": "Each correct answer picked earns its share. E.g. with 3 correct: 2 right → 2/3 of the score; a wrong one → 0 (or minus its worth, with the checkbox).",
-        "penalty": "Marking a wrong option subtracts what the question is worth (e.g. worth 2 points → −2)"
+        "penalty": "Marking a wrong option subtracts what the question is worth (e.g. worth 2 points → −2)",
+        "penaltyShort": "Subtract if a wrong one is ticked"
       }
     },
     "clozeType": {
@@ -16000,43 +16006,80 @@
     "serverValidation": "Validation error on the server"
   },
   "theoryBankUi": {
+    "searchTooShort": "Type at least {{ n }} letters to search.",
+    "duplicateNoCourse": "Open the bank from a course to duplicate the question.",
+    "help": {
+      "types": {
+        "MULTIPLE_CHOICE": {
+          "step1": "The student picks among several options; you mark the correct ones and choose how it is graded."
+        },
+        "TRUE_FALSE": {
+          "step1": "The student decides whether the statement is true or false."
+        },
+        "MATCHING": {
+          "step1": "The student matches each item with its pair."
+        },
+        "ORDERING": {
+          "step1": "You enter the items in the right order; the student sees them shuffled and puts them in order."
+        },
+        "SHORT_ANSWER": {
+          "step1": "The student writes a short answer; any of the ones you enter counts, ignoring capitals."
+        },
+        "NUMERIC": {
+          "step1": "The student answers with a number; with tolerance 0 only the exact value counts."
+        },
+        "MISSING_WORD": {
+          "step1": "You write a paragraph with “___” gaps and the student picks the right option for each one."
+        },
+        "OPEN_ANSWER": {
+          "step1": "The student answers in their own words and you grade it later."
+        },
+        "CLOZE": {
+          "step1": "A text with several gaps, each with its own answer type and points."
+        },
+        "CALCULATED": {
+          "step1": "The system draws values for the variables of the statement and grades with your formula."
+        },
+        "CALCULATED_MULTIPLE_CHOICE": {
+          "step1": "Like the calculated one, but the student picks between the result and calculated wrong options."
+        }
+      },
+      "categories": {
+        "title": "Categories",
+        "step1": "Categories group your questions by topic. Each question can have up to 20.",
+        "step2": "Before you type, we show the 4 you use most. Type to search all of them, ignoring accents and capitals.",
+        "step3": "If you change only the categories, the question does not get a new version."
+      }
+    },
     "title": "Question bank",
     "countOne": "{{ n }} question",
     "countMany": "{{ n }} questions",
+    "pageStatus": "Page {{ page }} of {{ pages }}",
     "generate": "Generate with AI",
     "newQuestion": "New question",
     "createdNumbered": "Question #{{ id }} created",
-    "created": "Question created",
     "close": "Close",
     "searchLabel": "Search by statement",
     "searchPlaceholder": "E.g.: encapsulation",
-    "search": "Search",
-    "clear": "Clear",
     "typeLabel": "Question type",
     "sortLabel": "Sort by",
     "searching": "Looking for your questions...",
     "loadFailedTitle": "We could not load the bank",
     "loadFailedBody": "The theoretical challenges service did not respond. Try again in a few seconds.",
     "retry": "Retry",
-    "clearSearch": "Clear search",
     "refreshFailedTitle": "We could not update the questions",
     "refreshFailedBody": "The service did not respond while filtering. Try again in a few seconds.",
-    "pagerLabel": "Bank pagination",
     "allTypes": "All types",
     "emptySearch": "No question matches «{{ search }}»",
     "emptyType": "You have no {{ type }} questions",
     "emptyBank": "You have not added any question yet",
     "emptyTryOther": "Try other words or another question type.",
     "emptyStart": "When you add a question, it will appear here with its version number.",
-    "createInCourse": "Questions are created from the bank of each course.",
     "sort": {
       "newest": "Newest first",
       "oldest": "Oldest first",
       "recentlyEdited": "Most recently edited",
-      "leastRecentlyEdited": "Edited longest ago",
-      "statementAsc": "Statement A to Z",
-      "statementDesc": "Statement Z to A",
-      "mostVersions": "Most versions first"
+      "statementAsc": "Statement A to Z"
     },
     "table": {
       "unused": "Unused",
@@ -16050,22 +16093,17 @@
       "usage": "Usage",
       "lastEdit": "Last edit",
       "categories": "Categories",
-      "actions": "Actions"
-    },
-    "pager": {
-      "defaultLabel": "Pagination",
-      "previous": "‹ Previous",
-      "next": "Next ›",
-      "status": "Page {{ page }} of {{ total }}"
+      "actions": "Actions",
+      "versionLatest": "v{{ number }}"
     },
     "editor": {
+      "versionSavedCategoriesFailed": "{{ saved }}, but the categories were not saved ({{ reason }}). Save again to retry.",
       "editTitle": "Edit question",
       "newTitle": "New question",
       "version": "v{{ number }} of {{ total }}",
       "discard": "Retire",
       "loading": "Loading the question data...",
-      "attention": "Attention",
-      "success": "Success",
+      "attention": "Check the question",
       "typeLabel": "Question type",
       "cancel": "Cancel",
       "saving": "Saving...",
@@ -16079,8 +16117,12 @@
       "discarding": "Retiring...",
       "notFound": "The question does not exist or is not yours.",
       "loadFailed": "The question could not be loaded",
-      "updated": "Question updated successfully. New version created: v{{ number }}.",
-      "discardFailed": "The question could not be retired"
+      "updated": "Question #{{ id }} saved as v{{ number }}",
+      "discardFailed": "The question could not be retired",
+      "createAnother": "Create and add another",
+      "typeLocked": "The type of a saved question cannot be changed.",
+      "copyOf": "Copy of question #{{ id }}: change what you need before creating it.",
+      "copyFailed": "We could not load the question to duplicate. You can start from scratch."
     },
     "impact": {
       "title": "Confirm the recalculation",
@@ -16118,6 +16160,7 @@
       "nameHint": "Up to {{ max }} characters. It cannot repeat.",
       "add": "Add",
       "listLabel": "Your categories",
+      "noun": "categories",
       "empty": "You have no categories yet. Create the first one to organize the bank.",
       "loadFailed": "The categories could not be loaded",
       "countOne": "1 question",
@@ -16144,10 +16187,46 @@
       "assignFailed": "The categories could not be saved",
       "pickerLabel": "Categories of the question",
       "pickerEmpty": "You have no categories yet. Create them from the “Categories” button of the bank.",
-      "chosenOne": "1 category chosen out of {{ max }}",
-      "chosenMany": "{{ n }} categories chosen out of {{ max }}",
+      "chosenCount": "{{ n }} of {{ max }}",
+      "chosenSuffix": "categories chosen",
+      "moreChosen": "+{{ n }} chosen",
+      "moreToChoose": "+{{ n }} to choose",
+      "moreMatchesLabel": "See the other {{ n }} categories matching “{{ q }}”",
+      "matchesTitle": "Matching “{{ q }}”",
+      "moreChosenLabel": "See the other {{ n }} chosen categories",
+      "chosenTitle": "Chosen categories",
+      "searchLabel": "Search category",
+      "searchPlaceholder": "Search your {{ n }} categories…",
+      "searchClear": "Clear search",
+      "noMatch": "No results for “{{ q }}”",
       "editorTitle": "Categories",
       "savedNoVersion": "The categories were saved. The question stays in version {{ number }}."
+    },
+    "questionsNoun": "questions",
+    "clearSearchLabel": "Clear the search",
+    "discarded": "Question #{{ id }} retired",
+    "actions": {
+      "view": "View",
+      "edit": "Edit",
+      "duplicate": "Duplicate",
+      "discard": "Retire"
+    },
+    "preview": {
+      "title": "Question #{{ id }}",
+      "studentView": "How the student sees it",
+      "loading": "Loading the question...",
+      "failed": "We could not load the question"
+    },
+    "view": {
+      "label": "Bank view",
+      "cards": "Cards",
+      "cardsTitle": "Show the questions as cards",
+      "list": "List",
+      "listTitle": "Show the questions in a table"
+    },
+    "cards": {
+      "label": "Questions of the bank",
+      "edited": "Edited on {{ date }}"
     }
   },
   "theoryQuestion": {
