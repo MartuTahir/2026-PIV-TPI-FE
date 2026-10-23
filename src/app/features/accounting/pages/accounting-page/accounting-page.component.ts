@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   computed,
+  effect,
   inject,
   linkedSignal,
   signal,
@@ -49,6 +50,7 @@ import {
   equipmentSaveErrorKey,
   toAccountingLoadError,
 } from '../../data-access/accounting-error';
+import type { AccountingLoadError } from '../../data-access/accounting-error';
 import type { CourseRef } from '../../data-access/accounting.models';
 import { CourseAccountingService } from '../../data-access/course-accounting.service';
 import { AccountingLoadErrorComponent } from '../../ui/accounting-load-error/accounting-load-error.component';
@@ -59,6 +61,7 @@ import { WalletInventoryPanelComponent } from '../../ui/wallet-inventory-panel/w
 import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movements.component';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { LoggerService } from '../../../../core/logger/logger.service';
 import {
   CourseSwitcherComponent,
   SwitchableCourse,
@@ -125,6 +128,7 @@ export class AccountingPageComponent {
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly logger = inject(LoggerService);
 
   /** Enrollments of the student in Course: the list of courses the page offers. */
   protected readonly enrollments = this.data.enrollments;
@@ -180,6 +184,10 @@ export class AccountingPageComponent {
       const course = this.selected()?.courseName;
       return [{ label: this.section().label }, ...(course ? [{ label: course }] : [])];
     });
+    // The screen never shows the request id: it goes to the logs, where support finds the case.
+    // The effects run after construction, once the errors below are defined.
+    effect(() => this.logLoadError('courses', this.coursesError()));
+    effect(() => this.logLoadError('course', this.courseError()));
   }
   protected readonly period = signal<MovementPeriod>('3');
   /** Days of the custom period (`yyyy-mm-dd`), only used while the period is `custom`. */
@@ -313,6 +321,13 @@ export class AccountingPageComponent {
   protected readonly movementsError = computed(
     () => !!this.coinsResource.error() || !!this.livesResource.error(),
   );
+
+  /** Logs a failed read with what support needs to find it in the Accounting logs. */
+  private logLoadError(read: 'courses' | 'course', error: AccountingLoadError | undefined): void {
+    if (error) {
+      this.logger.error(`[Accounting] The ${read} could not be loaded`, error);
+    }
+  }
 
   /** Translation that follows the active language. */
   private label(key: string): string {

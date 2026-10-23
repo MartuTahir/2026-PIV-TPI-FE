@@ -29,6 +29,7 @@ import type { BackendCourseEnrollment } from '../../data-access/course-http/cour
 import { AccountingPageComponent } from './accounting-page.component';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { LoggerService } from '../../../../core/logger/logger.service';
 
 interface State {
   loading?: boolean;
@@ -626,6 +627,23 @@ describe('AccountingPageComponent', () => {
       expect(accounting.reload).toHaveBeenCalledTimes(1);
     });
 
+    it('logs the request id of a failed course instead of showing it', async () => {
+      const logged = vi.spyOn(LoggerService.prototype, 'error').mockImplementation(() => undefined);
+      const { host } = await open('/accounting', {
+        accounting: { error: true, failure: apiError(500, 'INTERNAL_ERROR', 'req-42') },
+      });
+
+      expect(host.textContent).toContain('Ocurrió un error inesperado');
+      expect(host.textContent).not.toContain('req-42');
+      expect(logged).toHaveBeenCalledWith('[Accounting] The course could not be loaded', {
+        kind: 'unknown',
+        status: 500,
+        code: 'INTERNAL_ERROR',
+        requestId: 'req-42',
+      });
+      logged.mockRestore();
+    });
+
     it('says the account does not exist yet on a 404 ACCOUNT_NOT_FOUND, without a retry', async () => {
       const { host } = await open('/accounting', {
         accounting: { error: true, failure: apiError(404, 'ACCOUNT_NOT_FOUND') },
@@ -661,17 +679,6 @@ describe('AccountingPageComponent', () => {
 
       expect(host.textContent).toContain('No tenés permisos para realizar esta acción.');
       expect(button(host, 'Reintentar')).toBeUndefined();
-    });
-
-    it('shows the request id of a 503 so the case can be found in the logs', async () => {
-      const { host } = await open('/accounting', {
-        accounting: { error: true, failure: apiError(503, 'DEPENDENCY_UNAVAILABLE', 'req-7') },
-      });
-
-      expect(host.textContent).toContain('El servicio no está disponible');
-      expect(host.querySelector('app-accounting-load-error .reference')?.textContent).toContain(
-        'req-7',
-      );
     });
 
     it('says so when the student has no courses', async () => {

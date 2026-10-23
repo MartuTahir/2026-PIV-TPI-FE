@@ -9308,14 +9308,13 @@
       },
       "client-error": {
         "title": "We could not load your economy",
-        "description": "Something went wrong with the request. If it happens again, report it with the reference code."
+        "description": "Something went wrong with the request. If it happens again, let your teacher know."
       },
       "unknown": {
         "title": "We could not load your economy",
-        "description": "Something unexpected happened. Try again and, if it happens again, report it with the reference code."
+        "description": "Something unexpected happened. Try again and, if it happens again, let your teacher know."
       },
       "retry": "Retry",
-      "reference": "Reference code:",
       "general": {
         "title": "We could not load your economy"
       }
