@@ -275,19 +275,6 @@ describe('RubricAuthoringTabComponent', () => {
       expect(fixture.componentInstance.saving()).toBe(false);
     });
 
-    it('saves from the bottom button', () => {
-      edit();
-      const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
-        '[data-testid="rubric-save"] button',
-      );
-
-      expect(button?.disabled).toBe(false);
-      button!.click();
-
-      expect(api.saveDocument).toHaveBeenCalledTimes(1);
-      expect(toast.success).toHaveBeenCalledTimes(1);
-    });
-
     it('stays quiet on success and tells the caller when asked to', () => {
       edit();
       const onSettled = vi.fn();

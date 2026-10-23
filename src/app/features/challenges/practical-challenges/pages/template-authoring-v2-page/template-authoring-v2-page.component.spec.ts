@@ -1652,8 +1652,6 @@ describe('TemplateAuthoringV2PageComponent', () => {
     };
     const headerButtons = (host: HTMLElement): HTMLButtonElement[] =>
       Array.from(host.querySelectorAll<HTMLButtonElement>('.challenge-actions button'));
-    const bottomSave = (host: HTMLElement): HTMLButtonElement =>
-      host.querySelector<HTMLButtonElement>('[data-testid="rubric-save"] button')!;
     const statusText = (host: HTMLElement): string =>
       host.querySelector('.challenge-actions .status')?.textContent ?? '';
     const editFile = (): void => {
@@ -1674,13 +1672,12 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(actions.hidden).toBe(true);
     });
 
-    it('starts unchanged with the header disabled on every tab, and the bottom button enabled', () => {
+    it('starts unchanged with the header disabled on every tab', () => {
       const host = openRubric();
 
       expect(statusText(host)).toContain('Sin cambios');
       expect(host.querySelector('.status-dirty')).toBeNull();
       expect(headerButtons(host).map(button => button.disabled)).toEqual([true, true]);
-      expect(bottomSave(host).disabled).toBe(false);
 
       for (const tab of ['content', 'execution', 'rubric']) {
         fixture.componentInstance.selectTab(tab);
@@ -1690,18 +1687,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
       }
     });
 
-    it('confirms the unchanged rubric from the bottom button, then the header saves edited IDE content', () => {
+    it('does not save an unchanged rubric from the header, only the edited IDE content', () => {
       const host = openRubric();
-
-      bottomSave(host).click();
-      fixture.detectChanges();
-
-      expect(rubricApi.saveDocument).toHaveBeenCalledTimes(1);
-      expect((rubricApi.saveDocument.mock.calls[0] as unknown as RubricDocument[])[0].base).toEqual(
-        storedRubric.base,
-      );
-      expect(fixture.componentInstance.rubricDirty()).toBe(false);
-      expect(api.syncTemplate).not.toHaveBeenCalled();
+      expect(headerButtons(host)[1].disabled).toBe(true);
 
       fixture.componentInstance.selectTab('content');
       fixture.componentInstance.editContent('class Main { int answer = 42; }');
@@ -1709,6 +1697,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       headerButtons(host)[1].click();
       fixture.detectChanges();
 
+      expect(rubricApi.saveDocument).not.toHaveBeenCalled();
       expect(api.syncTemplate).toHaveBeenCalledTimes(1);
       expect(api.syncTemplate).toHaveBeenCalledWith(
         [{ path: 'Main.java', content: 'class Main { int answer = 42; }' }],
@@ -1726,19 +1715,6 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(host.querySelector('.challenge-actions .status-dirty')).not.toBeNull();
       expect(host.querySelector('.challenge-actions .status')?.textContent).toContain('pendiente');
       expect(headerButtons(host).map(button => button.disabled)).toEqual([false, false]);
-    });
-
-    it('saves the rubric alone from the bottom button without touching the files', () => {
-      toast.success.mockClear();
-      const host = openRubric();
-      makeDirty();
-
-      bottomSave(host).click();
-      fixture.detectChanges();
-
-      expect(rubricApi.saveDocument).toHaveBeenCalledTimes(1);
-      expect(api.syncTemplate).not.toHaveBeenCalled();
-      expect(toast.success).toHaveBeenCalledTimes(1);
     });
 
     it('saves from the header through the rubric save', () => {

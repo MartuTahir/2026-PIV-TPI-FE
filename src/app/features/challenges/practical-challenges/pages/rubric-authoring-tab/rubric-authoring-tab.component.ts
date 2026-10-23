@@ -139,16 +139,6 @@ interface EvaluatorFailure {
           [validation]="validation()"
           [saving]="saving()"
         />
-        <footer class="rubric-actions">
-          <generic-button
-            variant="primary"
-            [disabled]="!canSaveChanges()"
-            data-testid="rubric-save"
-            (click)="saveChanges()"
-          >
-            {{ (saving() ? 'rubricAuthoring.saving' : 'rubricAuthoring.save') | t }}
-          </generic-button>
-        </footer>
       } @else if (hasError()) {
         <generic-callout tone="danger" [title]="'rubricAuthoring.loadError' | t">
           <p>{{ 'rubricAuthoring.loadErrorDescription' | t }}</p>
@@ -191,11 +181,6 @@ interface EvaluatorFailure {
     .rubric-tab {
       display: grid;
       gap: 1.25rem;
-    }
-
-    .rubric-actions {
-      display: flex;
-      justify-content: flex-end;
     }
 
     .evaluator {
@@ -383,7 +368,7 @@ export class RubricAuthoringTabComponent {
       .subscribe(state => untracked(() => this.validation.set(state)));
   }
 
-  /** Saves from outside the editor (the bottom button, the page header) down the same path. */
+  /** Saves from outside the editor (the page header) down the same path. */
   saveChanges(options?: RubricSaveOptions): void {
     if (!this.canSaveChanges()) {
       options?.onSettled?.(false);
