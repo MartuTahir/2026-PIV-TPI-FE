@@ -51,6 +51,7 @@ import {
 } from '../../data-access/accounting-error';
 import type { CourseRef } from '../../data-access/accounting.models';
 import { CourseAccountingService } from '../../data-access/course-accounting.service';
+import { courseSwitcherNames } from '../../data-access/course-switcher-names';
 import {
   MovementItemService,
   matchPurchaseOrders,
@@ -242,10 +243,17 @@ export class AccountingPageComponent {
     computation: ({ resource }) => resource,
   });
 
-  /** Courses of the picker, in the shape the shared course switcher takes. */
-  protected readonly switchableCourses = computed((): SwitchableCourse[] =>
-    this.data.courses().map(c => ({ id: c.courseId, name: c.courseName })),
-  );
+  /** Courses of the picker, with the dates of the cohorts that share a subject name. */
+  protected readonly switchableCourses = computed((): SwitchableCourse[] => {
+    this.i18n.lang();
+    return courseSwitcherNames(this.i18n, this.data.courses());
+  });
+
+  /** Name of the picked course in the picker: the same one its menu entry shows. */
+  protected readonly switcherName = computed(() => {
+    const id = this.selected()?.courseId;
+    return this.switchableCourses().find(course => course.id === id)?.name ?? '';
+  });
 
   /** Window of the custom range, or why it cannot be asked for yet; undefined for a fixed period. */
   private readonly customRange = computed(() => {

@@ -242,6 +242,32 @@ describe('AccountingPageComponent', () => {
       expect(picker.items().map(item => item.label)).toEqual([first.courseName, third.courseName]);
     });
 
+    it('tells apart two cohorts of the same subject by their dates', async () => {
+      const twin = (
+        course: CourseAccounting,
+        startDate: string,
+        endDate: string,
+      ): CourseAccounting => ({
+        ...course,
+        courseName: 'Gestión de Desarrollo de Software',
+        startDate,
+        endDate,
+      });
+      const { harness } = await open(`/accounting?course=${first.courseId}`, {
+        courses: [
+          twin(first, '2026-10-14', '2026-11-14'),
+          twin(second, '2026-10-13', '2026-12-11'),
+        ],
+      });
+
+      const picker = harness.fixture.debugElement.query(By.directive(GenericDropdown))
+        .componentInstance as GenericDropdown;
+      expect(picker.label()).toBe('Gestión de Desarrollo de Software · 14/10 – 14/11');
+      expect(picker.items().map(item => item.label)).toEqual([
+        'Gestión de Desarrollo de Software · 13/10 – 11/12',
+      ]);
+    });
+
     it('shows the only course as text, without a menu to open', async () => {
       const { host } = await open('/accounting', { courses: [first] });
 

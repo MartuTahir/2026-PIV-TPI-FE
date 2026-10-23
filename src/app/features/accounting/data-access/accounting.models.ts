@@ -131,6 +131,10 @@ export interface CourseRef {
   courseId: string;
   courseName: string;
   backpack: CourseBackpack;
+  /** First day of the cohort (`yyyy-MM-dd`), when Course sends it. */
+  startDate?: string;
+  /** Last day of the cohort (`yyyy-MM-dd`), when Course sends it. */
+  endDate?: string;
 }
 
 /** Accounting and progress of the student inside a single course. */

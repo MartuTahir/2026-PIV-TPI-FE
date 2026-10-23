@@ -9417,6 +9417,7 @@
       "wallet": "Billetera",
       "inventory": "Inventario",
       "loadingCourses": "Cargando tus cursos...",
+      "courseWithDates": "{{ name }} · {{ from }} – {{ to }}",
       "loadingEconomy": "Cargando tu economía...",
       "noCoursesTitle": "Sin cursos",
       "noCoursesDescription": "Cuando te matricules en un curso vas a ver acá su economía.",

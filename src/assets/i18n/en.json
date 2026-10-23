@@ -9417,6 +9417,7 @@
       "wallet": "Wallet",
       "inventory": "Inventory",
       "loadingCourses": "Loading your courses...",
+      "courseWithDates": "{{ name }} · {{ from }} – {{ to }}",
       "loadingEconomy": "Loading your economy...",
       "noCoursesTitle": "No courses",
       "noCoursesDescription": "Once you enroll in a course, its economy shows up here.",
