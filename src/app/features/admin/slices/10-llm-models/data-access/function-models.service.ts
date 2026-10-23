@@ -7,6 +7,7 @@ import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.intercep
 import {
   BackupEntry,
   ChatModerationStatus,
+  CourseAgentSetting,
   CourseAssignment,
   CourseDeployment,
   CourseOverride,
@@ -277,6 +278,32 @@ export class FunctionModelsService {
       },
       { defaultValue: [], parse: itemsOf<PersonalKeyActivation> },
     ) as HttpResourceRef<readonly PersonalKeyActivation[]>;
+  }
+
+  /**
+   * Whether the course @agente answers the mentions of the course channel and the forums.
+   * Off when the course never turned it on.
+   *
+   * @param courseId the course, or `undefined` to skip the read
+   */
+  courseAgentResource(courseId: () => string | undefined): HttpResourceRef<CourseAgentSetting> {
+    return this.http.resource<CourseAgentSetting>(
+      () => {
+        const id = courseId();
+        return id ? { url: `${coursePath(id)}/agent`, context: quiet() } : undefined;
+      },
+      { defaultValue: { enabled: false } },
+    ) as HttpResourceRef<CourseAgentSetting>;
+  }
+
+  /**
+   * Turns the course @agente on or off.
+   *
+   * @param courseId the course
+   * @param enabled whether it answers in the course
+   */
+  setCourseAgent(courseId: string, enabled: boolean): Observable<CourseAgentSetting> {
+    return this.http.put<CourseAgentSetting>(`${coursePath(courseId)}/agent`, { enabled });
   }
 
   /**

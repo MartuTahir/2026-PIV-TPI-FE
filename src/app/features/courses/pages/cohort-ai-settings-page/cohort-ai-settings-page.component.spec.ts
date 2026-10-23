@@ -56,6 +56,8 @@ describe('CohortAiSettingsPageComponent', () => {
             courseAssignmentsResource: list,
             courseDeploymentsResource: list,
             personalKeysResource: vi.fn(() => activations),
+            courseAgentResource: vi.fn(() => fakeResource({ enabled: false })),
+            setCourseAgent: vi.fn(),
           },
         },
         { provide: ToastService, useValue: {} },
@@ -78,6 +80,7 @@ describe('CohortAiSettingsPageComponent', () => {
     expect(host.textContent).toContain('Lo que usan tus alumnos');
     expect(host.querySelector('app-personal-keys-panel')).not.toBeNull();
     expect(host.querySelector('app-course-ai-functions-summary')).not.toBeNull();
+    expect(host.querySelector('app-course-agent-panel')).not.toBeNull();
     // The functions are not editable by a teacher (decision of 2026-10-21).
     expect(host.querySelector('app-llm-functions-panel')).toBeNull();
     // Every key resource on the page is one of mine: a teacher never picks a course key here.
@@ -92,6 +95,7 @@ describe('CohortAiSettingsPageComponent', () => {
 
     expect(host.querySelector('app-llm-functions-panel')).not.toBeNull();
     expect(host.querySelector('app-personal-keys-panel')).toBeNull();
+    expect(host.querySelector('app-course-agent-panel')).toBeNull();
   });
 
   it('aPersonalTutorShowsInTheSummaryAndFollowsTheChanges', () => {
