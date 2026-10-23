@@ -15,9 +15,11 @@
       <p class="unit-rule-text">{{ unitRuleText() }}</p>
       @if (un.visible === false) {
         <!-- Hidden in Courses: the unit and its nodes stay here, but no student receives it. -->
-        <generic-badge tone="neutral" size="sm" [attr.title]="'roadmapNodes.hiddenUnitHint' | t">
-          {{ 'roadmapNodes.hiddenUnit' | t }}
-        </generic-badge>
+        <generic-tooltip [text]="'roadmapNodes.hiddenUnitHint' | t">
+          <generic-badge tone="neutral" size="sm">
+            {{ 'roadmapNodes.hiddenUnit' | t }}
+          </generic-badge>
+        </generic-tooltip>
       }
     </div>
   }

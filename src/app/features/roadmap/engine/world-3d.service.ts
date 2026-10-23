@@ -40,6 +40,7 @@ import {
 } from '../domain/world-gen/world-gen';
 import { AvatarModularService } from './avatar-modular.service';
 import { fogAnchorsOf, fogNodeOf } from '../domain/world-gen/fog-spots';
+import { worldBackgroundAsset } from './world-background-assets';
 import type { NpcKind } from '../domain/npc/npc-dialogue';
 import {
   biomeAccessory,
@@ -518,6 +519,10 @@ const PETAL_COUNT = 320;
 const PETAL_HEIGHT = 6;
 /** Hard cap of fog sprites alive at once (a world with every node still blocked). */
 const FOG_POOL_MAX = 200;
+const FOG_TOWER_FLAKES = 40;
+const FOG_CHEST_FLAKES = 6;
+const FOG_TOWER_TINT = 0x9aa6b4;
+const FOG_CHEST_TINT = 0xffffff;
 
 export interface WorldCallbacks {
   onProgress: (pct: number) => void;
@@ -556,6 +561,7 @@ export class World3dService {
   private zombieSkylineKey = '';
   private tabletopBg: THREE.Texture | null = null;
   private arcadeBg: THREE.Texture | null = null;
+  private readonly requestedBackgrounds = new Set<string>();
 
   private hemiLight: THREE.HemisphereLight | null = null;
   private dirLight: THREE.DirectionalLight | null = null;
@@ -2235,40 +2241,6 @@ export class World3dService {
     this.accentLight2.visible = false;
     this.scene.add(this.accentLight2);
 
-    // Preload both background textures (game store and arcade hall)
-    const texLoader = new THREE.TextureLoader();
-    texLoader.load('/assets/roadmap/world/game_store_bg.jpg', tex => {
-      tex.mapping = THREE.EquirectangularReflectionMapping;
-      tex.colorSpace = THREE.SRGBColorSpace;
-      this.tabletopBg = tex;
-      // In space, zombie, cyberpunk, pirate and japan the sky or room model is the background:
-      // the store image arrives later and must not cover it
-      if (
-        this.currentTheme === 'tabletop' &&
-        this.biome !== 'space' &&
-        this.biome !== 'zombie' &&
-        this.biome !== 'cyberpunk' &&
-        this.biome !== 'japan' &&
-        this.biome !== 'pirate'
-      )
-        this.scene.background = tex;
-    });
-
-    texLoader.load('/assets/roadmap/world/arcade_bg.jpg', tex => {
-      tex.mapping = THREE.EquirectangularReflectionMapping;
-      tex.colorSpace = THREE.SRGBColorSpace;
-      this.arcadeBg = tex;
-      if (
-        this.currentTheme === 'arcade' &&
-        this.biome !== 'space' &&
-        this.biome !== 'zombie' &&
-        this.biome !== 'cyberpunk' &&
-        this.biome !== 'japan' &&
-        this.biome !== 'pirate'
-      )
-        this.scene.background = tex;
-    });
-
     // Measure the tile's real dimensions
     const probe = await this.assets.load(TILE_GRASS);
     const box = new THREE.Box3().setFromObject(probe);
@@ -2812,6 +2784,7 @@ export class World3dService {
 
   applyTheme(theme: EnvironmentTheme): void {
     this.currentTheme = theme;
+    this.loadBackground(theme);
     const islandRadius = (this.layout?.boundR ?? 14) * this.sx;
     this.islandRadius = islandRadius;
 
@@ -2906,6 +2879,28 @@ export class World3dService {
       }
     }
     this.applyBiome();
+  }
+
+  /** Loads only the active room image, and none for biomes that draw their own sky. */
+  private loadBackground(theme: EnvironmentTheme): void {
+    const url = worldBackgroundAsset(this.biome, theme);
+    if (!url || this.requestedBackgrounds.has(url)) return;
+    this.requestedBackgrounds.add(url);
+
+    new THREE.TextureLoader().load(
+      url,
+      texture => {
+        texture.mapping = THREE.EquirectangularReflectionMapping;
+        texture.colorSpace = THREE.SRGBColorSpace;
+        if (theme === 'arcade') this.arcadeBg = texture;
+        else this.tabletopBg = texture;
+        if (worldBackgroundAsset(this.biome, this.currentTheme) === url) {
+          this.scene.background = texture;
+        }
+      },
+      undefined,
+      () => this.requestedBackgrounds.delete(url),
+    );
   }
 
   /** Toggles first/third person / free camera (hides the body in first). */
@@ -3473,23 +3468,23 @@ export class World3dService {
         ? {
             x,
             z,
-            flakes: 40,
+            flakes: FOG_TOWER_FLAKES,
             radius: this.sx * 0.5,
             rise: 1.4,
             size: 1.2,
             opacity: 0.95,
-            tint: 0x9aa6b4,
+            tint: FOG_TOWER_TINT,
             squash: 0.75,
           }
         : {
             x,
             z,
-            flakes: 6,
+            flakes: FOG_CHEST_FLAKES,
             radius: this.sx * 0.5,
             rise: 1.4,
             size: 0.7,
             opacity: 0.62,
-            tint: 0xffffff,
+            tint: FOG_CHEST_TINT,
             squash: 1,
           };
     });
@@ -6072,6 +6067,7 @@ export class World3dService {
     this.tabletopBg = null;
     this.arcadeBg?.dispose();
     this.arcadeBg = null;
+    this.requestedBackgrounds?.clear();
     this.environmentGroup = null;
     this.resetJapanState();
     this.stopOcean();

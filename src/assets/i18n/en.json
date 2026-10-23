@@ -15805,7 +15805,14 @@
     "goContent": "Go to the content",
     "goAria": "{{ label }}: {{ title }}",
     "fogBy": "Locked: complete “{{ name }}” first to reach this node.",
-    "fogPlain": "Locked: complete the previous challenge first to reach this node."
+    "fogPlain": "Locked: complete the previous challenge first to reach this node.",
+    "completeFirst": "Complete these first: {{ names }}.",
+    "hiddenOne": "Complete the blocked prerequisite that is not visible.",
+    "hiddenMany": "Complete the {{ count }} blocked prerequisites that are not visible.",
+    "hiddenAlsoOne": "One more blocked prerequisite is not visible.",
+    "hiddenAlsoMany": "{{ count }} more blocked prerequisites are not visible.",
+    "missingXp": "You need {{ xp }} more XP.",
+    "goTo": "Go to {{ name }}"
   },
   "nodeWizard": {
     "title": "Node assistant",

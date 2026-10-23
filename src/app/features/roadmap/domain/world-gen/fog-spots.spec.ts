@@ -67,10 +67,10 @@ describe('fogAnchorsOf', () => {
 
     expect(fogAnchorsOf(layout, () => false)).toEqual([]);
   });
-});
 
-it('keeps an entry chest visible while the tower waiting for it stays fogged', () => {
-  const anchors = fogAnchorsOf(fogLayout(), id => id === 'follow');
-  expect(anchors.some(anchor => anchor.placementId === 'follow')).toBe(false);
-  expect(anchors.some(anchor => anchor.placementId === 't1')).toBe(true);
+  it('keeps an entry chest visible while the tower waiting for it stays fogged', () => {
+    const anchors = fogAnchorsOf(fogLayout(), id => id === 'follow');
+    expect(anchors.some(anchor => anchor.placementId === 'follow')).toBe(false);
+    expect(anchors.some(anchor => anchor.placementId === 't1')).toBe(true);
+  });
 });

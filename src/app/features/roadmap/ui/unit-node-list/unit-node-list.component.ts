@@ -225,7 +225,11 @@ function missingIdsOf(missing: MissingRule): string[] {
 
     <ng-template #card let-row="row">
       <generic-card padding="sm">
-        <div class="node-card" [class.node-card-locked]="row.locked">
+        <div
+          class="node-card"
+          [class.node-card-locked]="row.locked"
+          [class.node-card-next]="row.next"
+        >
           <div class="node-head">
             <generic-icon class="node-type" [name]="row.typeIcon" [size]="18" />
             <h4 class="node-title">

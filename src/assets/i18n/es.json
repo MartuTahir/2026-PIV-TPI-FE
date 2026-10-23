@@ -15805,7 +15805,14 @@
     "goContent": "Ir al contenido",
     "goAria": "{{ label }}: {{ title }}",
     "fogBy": "Bloqueado: completá primero «{{ name }}» para llegar a este nodo.",
-    "fogPlain": "Bloqueado: completá primero el desafío anterior para llegar a este nodo."
+    "fogPlain": "Bloqueado: completá primero el desafío anterior para llegar a este nodo.",
+    "completeFirst": "Completá primero: {{ names }}.",
+    "hiddenOne": "Completá el nodo bloqueante que no está visible.",
+    "hiddenMany": "Completá los {{ count }} nodos bloqueantes que no están visibles.",
+    "hiddenAlsoOne": "También falta 1 nodo bloqueante que no está visible.",
+    "hiddenAlsoMany": "También faltan {{ count }} nodos bloqueantes que no están visibles.",
+    "missingXp": "Te faltan {{ xp }} XP.",
+    "goTo": "Ir a {{ name }}"
   },
   "nodeWizard": {
     "title": "Asistente de nodo",

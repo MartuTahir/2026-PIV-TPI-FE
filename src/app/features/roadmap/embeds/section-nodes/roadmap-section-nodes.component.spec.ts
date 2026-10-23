@@ -1301,9 +1301,9 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       origin: 'course',
       courseCohortId: store().courseCohortId(),
       nodeUnitId: section.id,
-      type: 'THEORETICAL',
       returnUrl: router.url,
     });
+    expect(queryParams).not.toHaveProperty('type');
   });
 
   it('offers authoring a challenge to a professor', async () => {
