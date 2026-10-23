@@ -10,7 +10,7 @@ import {
 } from './question-generator.models';
 import { TheoryTranslate } from './theory-translate';
 import { describeGeneratorError, httpFailureOf } from './question-generator.rules';
-import { countClozeBlanks } from './theory-bank.models';
+import { countTypedBlanks, normalizeTypedBlanks } from './theory-bank.models';
 
 /** Shortest statement llm-service accepts. */
 export const STATEMENT_MIN_LENGTH = 10;
@@ -237,7 +237,7 @@ const gapTextErrors = (
       }),
     );
   }
-  const markers = countClozeBlanks(text);
+  const markers = countTypedBlanks(text);
   if (markers < limits.min || markers > limits.max) {
     errors.push(t('theoretical.draftReview.validation.gapCount', limits));
   } else if (markers !== count) {
@@ -464,7 +464,7 @@ export const changeBlankType = (
  */
 export const resizeGaps = (gaps: readonly DraftGapForm[], text: string): DraftGapForm[] =>
   Array.from(
-    { length: countClozeBlanks(text) },
+    { length: countTypedBlanks(text) },
     (_, index) => gaps[index] ?? { options: Array.from({ length: GAP_MIN_OPTIONS }, () => '') },
   );
 
@@ -477,7 +477,7 @@ export const resizeGaps = (gaps: readonly DraftGapForm[], text: string): DraftGa
  */
 export const resizeBlanks = (blanks: readonly DraftBlankForm[], text: string): DraftBlankForm[] =>
   Array.from(
-    { length: countClozeBlanks(text) },
+    { length: countTypedBlanks(text) },
     (_, index) =>
       blanks[index] ?? {
         type: 'SHORT_ANSWER',
@@ -609,7 +609,7 @@ export const toQuestionEdit = (
     case 'MISSING_WORD':
       return {
         statement,
-        text: (edit.text ?? '').trim(),
+        text: normalizeTypedBlanks((edit.text ?? '').trim()),
         gaps: (edit.gaps ?? []).map(gap => ({
           options: gap.options.map(option => option.trim()),
           correctIndex: gap.correctIndex ?? 0,
@@ -624,7 +624,7 @@ export const toQuestionEdit = (
     case 'CLOZE':
       return {
         statement,
-        text: (edit.text ?? '').trim(),
+        text: normalizeTypedBlanks((edit.text ?? '').trim()),
         blanks: (edit.blanks ?? []).map(toBlank),
       };
     default:

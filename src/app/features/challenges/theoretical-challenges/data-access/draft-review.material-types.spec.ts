@@ -182,6 +182,22 @@ describe('validateQuestionEdit, MISSING_WORD', () => {
     expect(validateQuestionEdit('MISSING_WORD', { statement: STATEMENT, text, gaps })).toEqual([]);
   });
 
+  it('counts long underscores and isolated double underscores as one blank, leaving _id as plain text', () => {
+    const customText = 'El campo ______ se llama _id y vale __.';
+    const customGaps = [
+      { options: ['nombre', 'clave'], correctIndex: 0 },
+      { options: ['1', '2'], correctIndex: 0 },
+    ];
+
+    expect(
+      validateQuestionEdit('MISSING_WORD', {
+        statement: STATEMENT,
+        text: customText,
+        gaps: customGaps,
+      }),
+    ).toEqual([]);
+  });
+
   it('asks for the text length and at least one ___', () => {
     const errors = validateQuestionEdit('MISSING_WORD', {
       statement: STATEMENT,
@@ -259,6 +275,14 @@ describe('validateQuestionEdit, CLOZE', () => {
 
   it('accepts a word, a number and a multiple choice blank', () => {
     expect(validateQuestionEdit('CLOZE', edit(clozeBlanks))).toEqual([]);
+  });
+
+  it('counts long underscores and isolated double underscores as one blank, leaving _id as plain text', () => {
+    const customText = 'El campo ______ se llama _id y vale __.';
+
+    expect(
+      validateQuestionEdit('CLOZE', edit([clozeBlanks[0], clozeBlanks[1]], customText)),
+    ).toEqual([]);
   });
 
   it('asks for 2 to 5 blanks', () => {
@@ -340,6 +364,23 @@ describe('editOf and toQuestionEdit for the new types', () => {
     ).toEqual({ statement: STATEMENT, text: 'Apilar y ___ son básicas.', gaps });
   });
 
+  it('MISSING_WORD normalizes typed blanks to canonical ___ when sending the edit', () => {
+    const gaps = [{ options: ['desapilar', 'encolar'], correctIndex: 1 }];
+
+    expect(
+      toQuestionEdit(
+        'MISSING_WORD',
+        editOf(
+          question({
+            type: 'MISSING_WORD',
+            text: 'Apilar y ______ son básicas en _id.',
+            gaps,
+          }),
+        ),
+      ),
+    ).toEqual({ statement: STATEMENT, text: 'Apilar y ___ son básicas en _id.', gaps });
+  });
+
   it('NUMERIC edits the numbers as text and sends them as numbers', () => {
     const form = editOf(question({ type: 'NUMERIC', expectedValue: 2, tolerance: 0 }));
 
@@ -390,6 +431,16 @@ describe('editOf and toQuestionEdit for the new types', () => {
     ]);
   });
 
+  it('CLOZE normalizes typed blanks to canonical ___ when sending the edit', () => {
+    const edit = toQuestionEdit('CLOZE', {
+      statement: STATEMENT,
+      text: 'Una lista ______ se identifica con _id y tiene __ nodos.',
+      blanks: [clozeBlanks[0], clozeBlanks[1]],
+    });
+
+    expect(edit.text).toBe('Una lista ___ se identifica con _id y tiene ___ nodos.');
+  });
+
   it('CLOZE starts editing from the blanks of the draft, with the numbers as text', () => {
     const form = editOf(
       question({
@@ -423,6 +474,13 @@ describe('gaps and blanks follow the ___ of the text', () => {
 
     expect(resizeGaps([first], 'Uno ___ y dos ___.')).toEqual([first, { options: ['', ''] }]);
     expect(resizeGaps([first, { options: ['c', 'd'] }], 'Solo ___.')).toEqual([first]);
+  });
+
+  it('counts long underscores and isolated double underscores as one blank, leaving _id as plain text', () => {
+    const text = 'El campo ______ se llama _id y vale __.';
+
+    expect(resizeGaps([], text)).toHaveLength(2);
+    expect(resizeBlanks([], text)).toHaveLength(2);
   });
 
   it('a new blank is a single word worth 1 point, as the generator writes them', () => {
