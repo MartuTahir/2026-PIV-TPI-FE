@@ -12,7 +12,7 @@ import {
   Router,
 } from '@angular/router';
 
-import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, of, tap, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { environment } from '../../../../../../environments/environment';
@@ -43,6 +43,13 @@ import {
 } from '../../data-access/sample-challenge.fixture';
 import { unsavedChangesGuard } from '../../../data-access/unsaved-changes.guard';
 import { RubricAuthoringService } from '../../data-access/rubric-authoring.service';
+import {
+  TEST_CATALOG,
+  TEST_DOCUMENT,
+  TEST_PRESET,
+  validationOf,
+} from '../../data-access/rubric-document-testing';
+import { RubricDocument } from '../../data-access/rubric-document.models';
 import { RubricEditorComponent } from '../../ui/rubric-editor/rubric-editor.component';
 import {
   ChallengeCalibrationService,
@@ -222,11 +229,14 @@ describe('TemplateAuthoringV2PageComponent', () => {
   };
   // The rubric tab container reads its own service; the page spec only checks it mounts.
   const rubricApi = {
-    profiles: resource(),
-    rubric: { ...resource(), set: vi.fn() },
+    document: { ...resource(), set: vi.fn() },
+    catalog: resource(),
+    presets: resource(),
     select: vi.fn(),
     reload: vi.fn(),
-    save: vi.fn((): Observable<unknown> => of(undefined)),
+    validate: vi.fn((document: RubricDocument): Observable<unknown> => of(validationOf(document))),
+    saveDocument: vi.fn((_document: RubricDocument): Observable<unknown> => of({})),
+    refreshDocument: vi.fn((): Observable<unknown> => of(undefined)),
   };
   // The calibration tab reads its own services; the page spec only checks where it mounts.
   const calibrationApi = {
@@ -1584,33 +1594,27 @@ describe('TemplateAuthoringV2PageComponent', () => {
   });
 
   describe('rubric header and unsaved rubric changes', () => {
-    const storedRubric = {
-      mode: 'preset',
-      evaluationProfileId: 'profile-introductory',
-      profileName: 'introductory',
-      profileVersion: 1,
-      presetName: 'introductory',
-      presetVersion: 1,
-      language: 'java',
-      correctnessThreshold: 60,
-      weights: { correctness: 70, performance: 10, complexity: 10, style: 10 },
-      styleChecks: ['NAMING', 'LONG_METHOD', 'DUPLICATE_LITERAL'],
-    };
+    const storedRubric = TEST_DOCUMENT;
     const files = [{ path: 'Main.java', content: 'class Main {}' }];
 
     beforeEach(() => {
-      rubricApi.profiles.hasValue = (): boolean => true;
-      rubricApi.profiles.value = (): unknown => [storedRubric];
-      rubricApi.rubric.hasValue = (): boolean => true;
-      rubricApi.rubric.value = (): unknown => storedRubric;
-      rubricApi.save.mockClear();
-      rubricApi.save.mockReturnValue(of(storedRubric));
+      rubricApi.document.hasValue = (): boolean => true;
+      rubricApi.document.value = (): unknown => storedRubric;
+      rubricApi.catalog.hasValue = (): boolean => true;
+      rubricApi.catalog.value = (): unknown => TEST_CATALOG;
+      rubricApi.presets.hasValue = (): boolean => true;
+      rubricApi.presets.value = (): unknown => ({ language: 'JAVA', presets: [TEST_PRESET] });
+      rubricApi.saveDocument.mockClear();
+      rubricApi.saveDocument.mockReturnValue(of({}));
+      rubricApi.refreshDocument.mockReturnValue(of(storedRubric));
     });
     afterEach(() => {
-      rubricApi.profiles.hasValue = (): boolean => false;
-      rubricApi.profiles.value = (): unknown => undefined;
-      rubricApi.rubric.hasValue = (): boolean => false;
-      rubricApi.rubric.value = (): unknown => undefined;
+      rubricApi.document.hasValue = (): boolean => false;
+      rubricApi.document.value = (): unknown => undefined;
+      rubricApi.catalog.hasValue = (): boolean => false;
+      rubricApi.catalog.value = (): unknown => undefined;
+      rubricApi.presets.hasValue = (): boolean => false;
+      rubricApi.presets.value = (): unknown => undefined;
     });
 
     const openRubric = (): HTMLElement => {
@@ -1624,8 +1628,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.debugElement.query(By.directive(RubricEditorComponent))
         .componentInstance as RubricEditorComponent;
     const makeDirty = (): void => {
-      editor().chooseProfile('custom');
-      editor().changeWeight('style', 40);
+      editor().changeArea('performance', 50);
+      editor().changeArea('style', 40);
       fixture.detectChanges();
     };
     const headerButtons = (host: HTMLElement): HTMLButtonElement[] =>
@@ -1660,10 +1664,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
       headerButtons(host)[1].click();
       fixture.detectChanges();
 
-      expect(rubricApi.save).toHaveBeenCalledTimes(1);
-      expect(rubricApi.save.mock.calls[0] as unknown).toEqual([
-        { mode: 'preset', presetName: 'introductory', presetVersion: 1 },
-      ]);
+      expect(rubricApi.saveDocument).toHaveBeenCalledTimes(1);
+      expect((rubricApi.saveDocument.mock.calls[0] as unknown as RubricDocument[])[0].base).toEqual(
+        storedRubric.base,
+      );
       expect(fixture.componentInstance.rubricDirty()).toBe(false);
       expect(api.syncTemplate).not.toHaveBeenCalled();
 
@@ -1699,10 +1703,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
       headerButtons(host)[1].click();
       fixture.detectChanges();
 
-      expect(rubricApi.save).toHaveBeenCalledTimes(1);
-      expect((rubricApi.save.mock.calls[0] as unknown as { mode: string }[])[0].mode).toBe(
-        'custom',
-      );
+      expect(rubricApi.saveDocument).toHaveBeenCalledTimes(1);
+      const saved = (rubricApi.saveDocument.mock.calls[0] as unknown as RubricDocument[])[0];
+      expect(saved.base.weights.style).toBeGreaterThan(20);
     });
 
     it('asks before cancelling from the header and keeps the rubric when the student stays', () => {
@@ -1716,13 +1719,13 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.discardTarget()).toBe('rubric');
       expect(dialog?.textContent).toContain('¿Descartar los cambios sin guardar?');
       expect(dialog?.textContent).toContain('La rúbrica vuelve a la última versión guardada');
-      expect(editor().isDirty()).toBe(true);
+      expect(editor().pendingChanges() > 0).toBe(true);
 
       confirmButtons(host)[0].click();
       fixture.detectChanges();
 
       expect(fixture.componentInstance.discardTarget()).toBeNull();
-      expect(editor().isDirty()).toBe(true);
+      expect(editor().pendingChanges() > 0).toBe(true);
     });
 
     it('cancels from the header and restores the saved rubric once confirmed', () => {
@@ -1735,8 +1738,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.detectChanges();
 
       expect(fixture.componentInstance.discardTarget()).toBeNull();
-      expect(editor().isDirty()).toBe(false);
-      expect(editor().draft().mode).toBe('preset');
+      expect(editor().pendingChanges() > 0).toBe(false);
       expect(host.querySelector('.challenge-actions .status-dirty')).toBeNull();
     });
 
@@ -1752,21 +1754,11 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.rubricDirty()).toBe(false);
     });
 
-    it('treats a changed base preset of a saved custom rubric as an unsaved change', () => {
-      const advancedPreset = {
-        ...storedRubric,
-        evaluationProfileId: 'profile-advanced',
-        profileName: 'advanced',
-        presetName: 'advanced',
-      };
-      const savedCustom = { ...storedRubric, mode: 'custom' };
-      rubricApi.profiles.value = (): unknown => [storedRubric, advancedPreset];
-      rubricApi.rubric.value = (): unknown => savedCustom;
+    it('treats loading a ready-made level as an unsaved change', () => {
       const host = openRubric();
       expect(host.querySelector('.challenge-actions .status-dirty')).toBeNull();
 
-      editor().chooseProfile('advanced@1');
-      editor().chooseProfile('custom');
+      editor().choosePreset('introductory');
       fixture.detectChanges();
 
       expect(host.querySelector('.challenge-actions .status-dirty')).not.toBeNull();
@@ -1808,7 +1800,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.detectChanges();
 
       expect(fixture.componentInstance.pendingLeave()).toBeNull();
-      expect(editor().isDirty()).toBe(true);
+      expect(editor().pendingChanges() > 0).toBe(true);
     });
 
     it('navigates to the held URL once the departure is confirmed', async () => {
@@ -2073,10 +2065,17 @@ describe('TemplateAuthoringV2PageComponent', () => {
       it('leaves nothing unsaved after a successful rubric save', () => {
         openRubric();
         makeDirty();
-        rubricApi.rubric.set.mockImplementation((next: unknown) => {
-          rubricApi.rubric.value = (): unknown => next;
+        // Reading the document again is what makes the editor start over from what was published.
+        rubricApi.saveDocument.mockImplementation((document: RubricDocument) => {
+          rubricApi.refreshDocument.mockReturnValue(
+            of(document).pipe(
+              tap(stored => {
+                rubricApi.document.value = (): unknown => stored;
+              }),
+            ),
+          );
+          return of({});
         });
-        rubricApi.save.mockReturnValue(of({ ...storedRubric, mode: 'custom' }));
 
         headerButtons(fixture.nativeElement as HTMLElement)[1].click();
         fixture.detectChanges();
