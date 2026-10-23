@@ -433,6 +433,7 @@ export class EntityEditorDialogComponent {
 
   /** Name of the chosen challenge, or what is known of it when it is not in the catalog. */
   readonly selectedChallengeLabel = computed(() => {
+    this.i18n.lang();
     const id = this.challengeId();
     const match = this.challengeCatalog().challenges.find(c => c.challengeId === id);
     if (match?.title) return match.title;

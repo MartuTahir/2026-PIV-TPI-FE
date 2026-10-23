@@ -300,7 +300,7 @@ describe('GroupProgressPageComponent', () => {
 
     await pick(fixture, G_2W1.id);
 
-    expect(text(fixture)).toContain('Alumno sin nombre');
+    expect(text(fixture)).toContain('Estudiante sin identificar');
     expect(text(fixture)).not.toContain('abcdef12');
   });
 

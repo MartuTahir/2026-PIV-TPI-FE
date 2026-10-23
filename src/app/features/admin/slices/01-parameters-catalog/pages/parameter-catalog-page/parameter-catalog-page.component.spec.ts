@@ -603,7 +603,7 @@ describe('ParameterCatalogPageComponent', () => {
     expect(pending.observed).toBe(false);
   });
 
-  it('should keep the modal open with the backend message when the save fails', async () => {
+  it('should keep the modal open with a fixed message, not the backend one, when the save fails', async () => {
     await createFixture();
     pickAction('PAR-01', 'Editar');
     fixture.detectChanges();
@@ -616,7 +616,7 @@ describe('ParameterCatalogPageComponent', () => {
     );
     fixture.detectChanges();
 
-    expect(modal()?.requestError()).toBe('El valor debe ser positivo');
+    expect(modal()?.requestError()).toBe('El valor ingresado no es válido para este parámetro.');
     expect(fixture.componentInstance.saving()).toBe(false);
   });
 

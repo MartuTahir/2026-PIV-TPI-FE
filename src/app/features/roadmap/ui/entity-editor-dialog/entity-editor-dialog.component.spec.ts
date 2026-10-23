@@ -288,6 +288,34 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     });
   });
 
+  it('never shows the id of a challenge without title: the list, the selector and the hint use a neutral text', async () => {
+    const id = '33333333-3333-3333-3333-333333333333';
+    await openChallenge(
+      {
+        ...CHALLENGE_POOL,
+        THEORETICAL: {
+          status: 'ready',
+          challenges: [{ ...CHALLENGE_POOL.THEORETICAL.challenges[0], challengeId: id, title: '' }],
+        },
+      },
+      'theoretical-challenge',
+      id,
+    );
+
+    expect(component.challengeOptions().map(option => option.label)).not.toContain(id);
+    expect(component.selectedChallengeLabel()).toBe(es.challengePool.untitled);
+    expect(text()).toContain(es.challengePool.untitled);
+    expect(text()).not.toContain(id);
+  });
+
+  it('never shows the id of the linked challenge when the catalog does not have it', async () => {
+    const id = '44444444-4444-4444-4444-444444444444';
+    await openChallenge(CHALLENGE_POOL, 'theoretical-challenge', id);
+
+    expect(component.selectedChallengeLabel()).toBe(es.challengePool.currentMissing);
+    expect(text()).not.toContain(id);
+  });
+
   it('lists the challenges of both types, ordered by type, with their type', async () => {
     await openChallenge(CHALLENGE_POOL);
 
