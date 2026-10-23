@@ -17743,7 +17743,9 @@
         "noCards": "Agregá al menos una prueba para probar.",
         "cardErrors": "Corregí los errores de las pruebas para probar.",
         "sandboxInvalid": "Corregí los errores que marcó la validación del Sandbox para probar.",
-        "noTarget": "Falta la solución modelo del desafío."
+        "noTarget": "Falta la solución modelo del desafío.",
+        "rateLimited": "Límite de pruebas alcanzado. Podés volver a probar en {{ seconds }} s.",
+        "inProgress": "Hay una prueba en curso. Podés volver a probar en {{ seconds }} s."
       },
       "status": {
         "submitting": "Enviando la prueba…",
