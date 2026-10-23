@@ -35,7 +35,13 @@ describe('CohortSettingsFormComponent', () => {
   };
 
   function render(
-    inputs: { settings?: CohortSettings; readOnly?: boolean; submitting?: boolean } = {},
+    inputs: {
+      settings?: CohortSettings;
+      readOnly?: boolean;
+      submitting?: boolean;
+      aiEnabled?: boolean;
+      authoringEnabled?: boolean;
+    } = {},
   ): void {
     fixture.componentRef.setInput('settings', inputs.settings ?? savedSettings);
     fixture.componentRef.setInput('initialStartDate', '2026-04-01');
@@ -43,6 +49,12 @@ describe('CohortSettingsFormComponent', () => {
     fixture.componentRef.setInput('courseBaseName', 'Programación IV');
     fixture.componentRef.setInput('readOnly', inputs.readOnly ?? false);
     fixture.componentRef.setInput('submitting', inputs.submitting ?? false);
+    if (inputs.aiEnabled !== undefined) {
+      fixture.componentRef.setInput('aiEnabled', inputs.aiEnabled);
+    }
+    if (inputs.authoringEnabled !== undefined) {
+      fixture.componentRef.setInput('authoringEnabled', inputs.authoringEnabled);
+    }
     fixture.detectChanges();
   }
 
@@ -469,7 +481,7 @@ describe('CohortSettingsFormComponent', () => {
     expect(component.summaries().enrollment).toContain('Cupo: 40');
     expect(component.summaries().links).toBe('Sin enlaces configurados');
     expect(component.summaries().integrations).toBe('2 servicios conectados');
-    expect(component.summaries().ai).toBe('IA: habilitada');
+    expect(component.summaries().ai).toBe('IA: habilitada · Autoría: deshabilitada');
 
     component.modality.set('HYBRID');
     component.color.set('#f59e0b');
@@ -532,11 +544,88 @@ describe('CohortSettingsFormComponent', () => {
 
     component.aiSwitch.set(false);
     expect([...component.changedSections()]).toEqual(['ai']);
-    expect(component.summaries().ai).toBe('Modificado · IA: deshabilitada');
+    expect(component.summaries().ai).toBe(
+      'Modificado · IA: deshabilitada · Autoría: deshabilitada',
+    );
 
     submit();
 
     expect(emitted).toEqual([{ aiEnabled: false }]);
+  });
+
+  describe('painless authoring preference', () => {
+    function authoringSwitchInput(): HTMLInputElement | undefined {
+      return (
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
+          '[data-section="ai"] generic-switch input',
+        )[1] ?? undefined
+      );
+    }
+
+    it('starts from the saved preference without turning it into a change', () => {
+      render({ authoringEnabled: true });
+
+      expect(component.authoringSwitch()).toBe(true);
+      expect(component.summaries().ai).toBe('IA: habilitada · Autoría: habilitada');
+      expect(component.hasChanges()).toBe(false);
+    });
+
+    it('emits only the authoring preference when that is the only change', () => {
+      render();
+      component.authoringSwitch.set(true);
+
+      expect(component.changeCount()).toBe(1);
+      expect(component.summaries().ai).toBe('Modificado · IA: habilitada · Autoría: habilitada');
+
+      submit();
+
+      expect(emitted).toEqual([{ authoringEnabled: true }]);
+    });
+
+    it('keeps authoring saved while AI is off and explains the effective availability', () => {
+      render({ aiEnabled: false, authoringEnabled: true });
+
+      expect(component.authoringSwitch()).toBe(true);
+      expect(component.aiSwitch()).toBe(false);
+      expect(component.summaries().ai).toBe('IA: deshabilitada · Autoría: requiere IA');
+      expect(component.authoringHint()).toBe(
+        'La autoría quedó guardada, pero no está disponible mientras la IA esté desactivada.',
+      );
+      expect(component.hasChanges()).toBe(false);
+    });
+
+    it('does not reset the authoring preference when AI is turned off', () => {
+      render({ aiEnabled: true, authoringEnabled: true });
+      component.aiSwitch.set(false);
+
+      expect(component.authoringSwitch()).toBe(true);
+      expect(component.summaries().ai).toBe(
+        'Modificado · IA: deshabilitada · Autoría: requiere IA',
+      );
+
+      submit();
+
+      expect(emitted).toEqual([{ aiEnabled: false }]);
+    });
+
+    it('discards the authoring change back to the saved preference', () => {
+      render({ authoringEnabled: true });
+      component.authoringSwitch.set(false);
+      expect(component.hasChanges()).toBe(true);
+
+      component.discard();
+
+      expect(component.authoringSwitch()).toBe(true);
+      expect(component.hasChanges()).toBe(false);
+    });
+
+    it('disables the authoring switch while the form is read-only or saving', () => {
+      render({ readOnly: true });
+      expect(authoringSwitchInput()?.disabled).toBe(true);
+
+      render({ submitting: true });
+      expect(authoringSwitchInput()?.disabled).toBe(true);
+    });
   });
 
   it('lets AI be turned on without an approved calibration and shows the reminder', () => {
@@ -925,7 +1014,9 @@ describe('CohortSettingsFormComponent', () => {
       render();
       component.aiSwitch.set(false);
 
-      expect(component.summaries().ai).toBe('Modificado · IA: deshabilitada');
+      expect(component.summaries().ai).toBe(
+        'Modificado · IA: deshabilitada · Autoría: deshabilitada',
+      );
       expect(component.summaries().advanced).toBe('Alerta de inscripción: a los 7 días');
     });
   });
@@ -952,6 +1043,7 @@ describe('CohortSettingsFormComponent in English', () => {
 
     expect(component.summaries().general).toBe('Section 1 · Visible to: professors');
     expect(component.summaries().schedule).toContain('Modality: ');
+    expect(component.summaries().ai).toBe('AI: enabled · Authoring: disabled');
     expect(component.changeCountLabel()).toBe('You have 0 unsaved changes');
 
     component.displayName.set('Section 2');
@@ -959,5 +1051,10 @@ describe('CohortSettingsFormComponent in English', () => {
 
     expect(component.summaries().general).toMatch(/^Modified · /);
     expect(component.changeCountLabel()).toBe('You have 1 unsaved change');
+
+    component.authoringSwitch.set(true);
+    fixture.detectChanges();
+
+    expect(component.summaries().ai).toContain('Authoring: enabled');
   });
 });

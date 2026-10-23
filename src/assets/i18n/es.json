@@ -14203,6 +14203,9 @@
       "activateUnsaved": "Guardá o descartá los cambios antes de activar el curso.",
       "aiEnabled": "IA habilitada",
       "aiDisabled": "IA deshabilitada",
+      "authoringSwitch": "Permitir autoría de prácticos con IA",
+      "authoringHint": "La autoría usa la IA del curso para generar propuestas de cambio. Podés dejarla habilitada aunque la IA esté desactivada; sólo se usa cuando ambas están activas.",
+      "authoringNeedsAiHint": "La autoría quedó guardada, pero no está disponible mientras la IA esté desactivada.",
       "activateModalTitle": "Activar curso",
       "activateModalSubtitle": "Esta acción habilitará el curso y generará su código de invitación.",
       "activateQuestionAi": "¿Confirmás que el padrón y la calibración están listos para activar",
@@ -14297,7 +14300,10 @@
           "title": "Inteligencia artificial",
           "on": "IA: habilitada",
           "off": "IA: deshabilitada",
-          "pending": "Pedido de IA pendiente"
+          "pending": "Pedido de IA pendiente",
+          "authoringOn": "Autoría: habilitada",
+          "authoringOff": "Autoría: deshabilitada",
+          "authoringNeedsAi": "Autoría: requiere IA"
         },
         "advanced": {
           "title": "Configuración avanzada",

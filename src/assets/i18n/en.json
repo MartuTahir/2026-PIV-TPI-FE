@@ -14203,6 +14203,9 @@
       "activateUnsaved": "Save or discard your changes before activating the course.",
       "aiEnabled": "AI enabled",
       "aiDisabled": "AI disabled",
+      "authoringSwitch": "Allow AI practical authoring",
+      "authoringHint": "Authoring uses the course AI to generate change proposals. You can leave it enabled while AI is off; it is only used when both are on.",
+      "authoringNeedsAiHint": "Authoring is saved, but it is not available while AI is off.",
       "activateModalTitle": "Activate course",
       "activateModalSubtitle": "This enables the course and generates its invitation code.",
       "activateQuestionAi": "Do you confirm the roster and calibration are ready to activate",
@@ -14297,7 +14300,10 @@
           "title": "Artificial intelligence",
           "on": "AI: enabled",
           "off": "AI: disabled",
-          "pending": "AI request pending"
+          "pending": "AI request pending",
+          "authoringOn": "Authoring: enabled",
+          "authoringOff": "Authoring: disabled",
+          "authoringNeedsAi": "Authoring: requires AI"
         },
         "advanced": {
           "title": "Advanced settings",

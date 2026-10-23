@@ -316,6 +316,39 @@ describe('CohortSettingsPageComponent (integration)', () => {
     expect(saveBarButton('Guardar cambios').disabled).toBe(true);
   });
 
+  it('saves an authoring-only change from the AI section without changing AI', async () => {
+    service.updateCohortConfiguration.mockImplementation((_id, payload) =>
+      of({
+        ...cohort,
+        aiEnabled: false,
+        authoringEnabled: payload.authoringEnabled,
+      }),
+    );
+    await open();
+    facade.setCohort({ ...cohort, aiEnabled: false, authoringEnabled: false });
+    harness.detectChanges();
+
+    const switches = section('ai').querySelectorAll<HTMLInputElement>('generic-switch input');
+    expect(switches.length).toBe(2);
+    expect(switches[0].checked).toBe(false);
+    expect(switches[1].checked).toBe(false);
+
+    switches[1].click();
+    harness.detectChanges();
+    expect(saveStatus()).toBe('Tenés 1 cambio sin guardar');
+    expect(section('ai').textContent).toContain('Autoría: requiere IA');
+
+    saveBarButton('Guardar cambios').click();
+    await settle();
+
+    expect(service.updateCohortConfiguration).toHaveBeenCalledWith('cohort-1', {
+      authoringEnabled: true,
+    });
+    expect(saveStatus()).toBe('Cambios guardados');
+    expect(switches[0].checked).toBe(false);
+    expect(switches[1].checked).toBe(true);
+  });
+
   it('opens the closed section with the invalid field instead of saving', async () => {
     await open();
     expect(isDisclosureOpen(section('enrollment'))).toBe(false);
