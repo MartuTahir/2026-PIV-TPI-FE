@@ -112,7 +112,11 @@ function supportsWebgl(): boolean {
               <h1 class="worlds-title">
                 <generic-icon class="worlds-map-icon" name="map" [size]="28" aria-hidden="true" />
                 <span class="worlds-title-label">
-                  {{ 'worldsPage.title' | t: { name: courseName() } }}
+                  {{
+                    courseName() === null
+                      ? ('worldsPage.titleUnknown' | t)
+                      : ('worldsPage.title' | t: { name: courseName() ?? '' })
+                  }}
                 </span>
               </h1>
             </div>
@@ -283,8 +287,8 @@ export class WorldsPageComponent implements OnDestroy {
   protected readonly courseId: string;
   /** Without WebGL the 3D archipelago cannot be drawn: the page shows a notice instead. */
   protected readonly webgl = supportsWebgl();
-  /** Course name from Courses (the roadmap only knows the cohort id); empty until it arrives. */
-  protected readonly courseName: Signal<string>;
+  /** Course name from Courses (the roadmap only knows the cohort id); empty until it arrives, `null` if Courses fails. */
+  protected readonly courseName: Signal<string | null>;
   protected readonly atmosphere = signal<ArchipelagoAtmosphere>('day');
   protected readonly docking = signal(false);
   protected readonly toast = signal<string | null>(null);
@@ -324,7 +328,7 @@ export class WorldsPageComponent implements OnDestroy {
         .getCohortById(id)
         .pipe(
           map(cohort => cohortDisplayName(cohort)),
-          catchError(() => of('')),
+          catchError(() => of(null)),
         ),
       { initialValue: '' },
     );

@@ -157,7 +157,7 @@ describe('WorldsComponent (island map)', () => {
     const fixture = await create({ cohort: () => throwError(() => new Error('down')) });
     const title = fixture.debugElement.query(By.css('.worlds-title')).nativeElement as HTMLElement;
 
-    expect(title.textContent?.trim()).toBe('Archipiélago');
+    expect(title.textContent?.trim()).toBe('Archipiélago de la materia');
   });
 
   it('floats the navigation and the student status over the map', async () => {
