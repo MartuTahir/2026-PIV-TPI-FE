@@ -10353,6 +10353,7 @@
       "questionBank": "Question bank",
       "groups": "Groups",
       "settings": "Settings",
+      "aiConsumption": "AI",
       "parameters": "Parameters"
     },
     "attempts": {
@@ -10454,6 +10455,10 @@
       "calibrationShadow": {
         "title": "Shadow runs",
         "description": "Compare a candidate rubric with the active one"
+      },
+      "aiConsumption": {
+        "title": "AI usage and budget",
+        "description": "Review course usage and manage your students' budgets."
       },
       "calibrationOverlays": {
         "title": "Challenge own rubric",
@@ -13534,6 +13539,97 @@
     },
     "tabs": {
       "ARCHIVED": "Archived"
+    },
+    "aiConsumption": {
+      "resumeTopUp": "A previous top-up of {{ amount }} per student has {{ completed }} confirmed and {{ pending }} pending recipients. Continuing retries only pending recipients without crediting confirmed students again.",
+      "resumeAdd": "Continue pending top-up",
+      "pendingRunChanged": "A top-up is pending. Keep its amount and recipients to continue without duplicating credits.",
+      "discardTopUp": "Discard pending top-up",
+      "discardTopUpTitle": "Discard the pending top-up?",
+      "discardTopUpMessage": "Students already confirmed keep their credit. Pending students will not receive it unless you start a new top-up.",
+      "formerStudent": "Student outside the current roster",
+      "formerStudentReason": "Historical allocation: absent from the current roster and ineligible for new allocations.",
+      "historicalAllocations": "Includes {{ count }} historical allocations for students outside the current roster. They still count toward the budget and are shown for reference only.",
+      "idempotencyConflict": "The operation is still in progress or its key was used with different data. Check its result before retrying.",
+      "conflict": "The operation conflicts with the current state. Refresh the data and check the result before retrying.",
+      "title": "AI usage and budget",
+      "description": "Review course usage and manage your students' budgets.",
+      "overview": "Course budget",
+      "total": "Total budget (USD)",
+      "spent": "Estimated usage (USD)",
+      "available": "Available to allocate (USD)",
+      "poolHint": "Available means the budget not yet allocated to students; it is not their remaining usable balance. These amounts cover the entire cohort.",
+      "usage": "Usage by feature",
+      "usageHint": "Review how AI was used during the selected period.",
+      "from": "From (UTC)",
+      "to": "To (UTC)",
+      "apply": "Apply dates",
+      "periodSpent": "Estimated usage for the period:",
+      "providers": "Provider details",
+      "students": "Student budgets",
+      "studentsHint": "Find a student or change the budget for all active students.",
+      "setAll": "Set amount for everyone",
+      "addAll": "Add funds for everyone",
+      "search": "Find a student by name",
+      "searchPlaceholder": "E.g. Ana Pérez",
+      "sortHint": "Click Allocated, Consumed or Remaining to sort highest first; click again to reverse the order.",
+      "student": "Student",
+      "allocated": "Allocated (USD)",
+      "consumed": "Consumed (USD)",
+      "remaining": "Remaining (USD)",
+      "actions": "Actions",
+      "editOne": "Change allocation",
+      "unassigned": "Unassigned",
+      "unknown": "Not reported",
+      "emptyStudents": "No students found.",
+      "emptyUsage": "No usage recorded for this period.",
+      "allHint": "Actions for everyone include all {{ count }} active students in the cohort, even when a search is applied or they are on another page.",
+      "singleTitle": "Change allocation for {{name}}",
+      "replaceTitle": "Set the same amount for everyone",
+      "addTitle": "Add funds for everyone",
+      "replaceHint": "This replaces each student's total allocation. If they had USD 10 and you set USD 5, their allocation becomes USD 5. It cannot be lower than their recorded consumption.",
+      "addHint": "A top-up increases each active student's current allocation by the entered amount. If they had USD 10 and you add USD 5, their allocation becomes USD 15. Top-ups are processed per student; confirmed changes are retained if any fail, and pending ones can be retried.",
+      "extraAmount": "Amount to add per student (USD)",
+      "newAmount": "New total allocation per student (USD)",
+      "affected": "Students affected",
+      "poolChange": "Net change in allocated budget",
+      "cancel": "Cancel",
+      "review": "Review changes",
+      "saving": "Saving…",
+      "save": "Confirm changes",
+      "confirmTitle": "Confirm this change?",
+      "confirmSet": "The total allocation will be set to {{ amount }} each for {{ count }} student(s), replacing their previous allocation.",
+      "confirmAdd": "{{ amount }} will be added to the current allocation of each of the {{ count }} active students.",
+      "success": "Budget updated for {{ count }} student(s).",
+      "failed": "The change could not be saved. Review the available budget.",
+      "invalidAmount": "Enter a valid amount with up to four decimal places.",
+      "positiveAmount": "The amount to add must be greater than zero.",
+      "minimum": "The amount cannot be lower than the recorded consumption of any affected student.",
+      "insufficient": "The available budget is insufficient for this operation.",
+      "dateError": "Select valid dates in order, within a range of up to 366 days.",
+      "readOnly": "You have read access; allocations cannot be changed.",
+      "denied": "You do not have permission to view this cohort.",
+      "unavailable": "The service is temporarily unavailable.",
+      "loading": "Loading data",
+      "domain": "Feature",
+      "calls": "Calls",
+      "cost": "Estimated cost (USD)",
+      "provider": "Provider",
+      "studentsNoun": "students",
+      "pagination": "Student pagination",
+      "previous": "Previous page",
+      "next": "Next page",
+      "page": "Page",
+      "showing": "Showing",
+      "of": "of",
+      "loadError": "This section could not be loaded",
+      "retry": "Retry",
+      "inactiveReason": "Inactive student: new allocations are unavailable.",
+      "pageAnnouncement": "Showing students {{ first }} to {{ last }} of {{ total }}.",
+      "requiredLegend": "Fields marked with * are required.",
+      "topUpReason": "Uniform allocation increase requested by the cohort teacher.",
+      "tooMany": "This operation supports up to 500 active students.",
+      "partial": "Top-up confirmed for {{ success }} student(s); {{ failed }} pending. Retry the same amount to continue without repeating confirmed top-ups."
     }
   },
   "attemptLaunch": {
@@ -13893,6 +13989,7 @@
     "trueShort": "T",
     "falseShort": "F",
     "penaltyLabel": "A wrong answer subtracts what the question is worth (e.g. worth 2 points → −2)",
+    "penaltyShort": "Subtract if answered wrong",
     "unansweredZero": "Unanswered is always worth 0.",
     "statement": "Statement",
     "statementPlaceholder": "Write the detailed prompt here...",
@@ -13913,6 +14010,7 @@
     "addOption": "+ Add option",
     "addOptionLower": "+ Add option",
     "matchingColumns": "Matching columns",
+    "matchingHelp": "The concept goes on the left and the definition on the right; they can be shuffled. Below you set how each pair matches.",
     "leftColumn": "Left column (Concepts)",
     "removeConcept": "Remove concept {{ n }}",
     "addConcept": "+ Add concept",
@@ -14006,22 +14104,26 @@
       "SINGLE": {
         "label": "One correct",
         "help": "The student picks one option: the correct one earns what the question is worth; otherwise, 0 (or minus its worth, with the checkbox).",
-        "penalty": "Picking a wrong option subtracts what the question is worth (e.g. worth 2 points → −2)"
+        "penalty": "Picking a wrong option subtracts what the question is worth (e.g. worth 2 points → −2)",
+        "penaltyShort": "Subtract if a wrong one is picked"
       },
       "WEIGHTED": {
         "label": "Weights per option",
         "help": "The student marks several and the weights of what is marked add up: the correct ones add up to 100 % and the wrong ones can subtract, without the question going below 0. Typing the weight of a correct one fixes it and the others share the rest.",
-        "penalty": "Allow it to subtract up to what the question is worth (e.g. worth 2 points → down to −2)"
+        "penalty": "Allow it to subtract up to what the question is worth (e.g. worth 2 points → down to −2)",
+        "penaltyShort": "Allow it to subtract"
       },
       "ALL_OR_NOTHING": {
         "label": "All or nothing",
         "help": "It only scores when exactly every correct answer is picked. E.g. with 3 correct: 2 right → 0; all 3 → full score; a wrong one → 0 (or minus its worth, with the checkbox).",
-        "penalty": "Marking a wrong option subtracts what the question is worth (e.g. worth 2 points → −2)"
+        "penalty": "Marking a wrong option subtracts what the question is worth (e.g. worth 2 points → −2)",
+        "penaltyShort": "Subtract if a wrong one is ticked"
       },
       "PARTIAL_WRONG_CANCELS": {
         "label": "Partial, a wrong one cancels",
         "help": "Each correct answer picked earns its share. E.g. with 3 correct: 2 right → 2/3 of the score; a wrong one → 0 (or minus its worth, with the checkbox).",
-        "penalty": "Marking a wrong option subtracts what the question is worth (e.g. worth 2 points → −2)"
+        "penalty": "Marking a wrong option subtracts what the question is worth (e.g. worth 2 points → −2)",
+        "penaltyShort": "Subtract if a wrong one is ticked"
       }
     },
     "clozeType": {
@@ -16047,43 +16149,80 @@
     "serverValidation": "Validation error on the server"
   },
   "theoryBankUi": {
+    "searchTooShort": "Type at least {{ n }} letters to search.",
+    "duplicateNoCourse": "Open the bank from a course to duplicate the question.",
+    "help": {
+      "types": {
+        "MULTIPLE_CHOICE": {
+          "step1": "The student picks among several options; you mark the correct ones and choose how it is graded."
+        },
+        "TRUE_FALSE": {
+          "step1": "The student decides whether the statement is true or false."
+        },
+        "MATCHING": {
+          "step1": "The student matches each item with its pair."
+        },
+        "ORDERING": {
+          "step1": "You enter the items in the right order; the student sees them shuffled and puts them in order."
+        },
+        "SHORT_ANSWER": {
+          "step1": "The student writes a short answer; any of the ones you enter counts, ignoring capitals."
+        },
+        "NUMERIC": {
+          "step1": "The student answers with a number; with tolerance 0 only the exact value counts."
+        },
+        "MISSING_WORD": {
+          "step1": "You write a paragraph with “___” gaps and the student picks the right option for each one."
+        },
+        "OPEN_ANSWER": {
+          "step1": "The student answers in their own words and you grade it later."
+        },
+        "CLOZE": {
+          "step1": "A text with several gaps, each with its own answer type and points."
+        },
+        "CALCULATED": {
+          "step1": "The system draws values for the variables of the statement and grades with your formula."
+        },
+        "CALCULATED_MULTIPLE_CHOICE": {
+          "step1": "Like the calculated one, but the student picks between the result and calculated wrong options."
+        }
+      },
+      "categories": {
+        "title": "Categories",
+        "step1": "Categories group your questions by topic. Each question can have up to 20.",
+        "step2": "Before you type, we show the 4 you use most. Type to search all of them, ignoring accents and capitals.",
+        "step3": "If you change only the categories, the question does not get a new version."
+      }
+    },
     "title": "Question bank",
     "countOne": "{{ n }} question",
     "countMany": "{{ n }} questions",
+    "pageStatus": "Page {{ page }} of {{ pages }}",
     "generate": "Generate with AI",
     "newQuestion": "New question",
     "createdNumbered": "Question #{{ id }} created",
-    "created": "Question created",
     "close": "Close",
     "searchLabel": "Search by statement",
     "searchPlaceholder": "E.g.: encapsulation",
-    "search": "Search",
-    "clear": "Clear",
     "typeLabel": "Question type",
     "sortLabel": "Sort by",
     "searching": "Looking for your questions...",
     "loadFailedTitle": "We could not load the bank",
     "loadFailedBody": "The theoretical challenges service did not respond. Try again in a few seconds.",
     "retry": "Retry",
-    "clearSearch": "Clear search",
     "refreshFailedTitle": "We could not update the questions",
     "refreshFailedBody": "The service did not respond while filtering. Try again in a few seconds.",
-    "pagerLabel": "Bank pagination",
     "allTypes": "All types",
     "emptySearch": "No question matches «{{ search }}»",
     "emptyType": "You have no {{ type }} questions",
     "emptyBank": "You have not added any question yet",
     "emptyTryOther": "Try other words or another question type.",
     "emptyStart": "When you add a question, it will appear here with its version number.",
-    "createInCourse": "Questions are created from the bank of each course.",
     "sort": {
       "newest": "Newest first",
       "oldest": "Oldest first",
       "recentlyEdited": "Most recently edited",
-      "leastRecentlyEdited": "Edited longest ago",
-      "statementAsc": "Statement A to Z",
-      "statementDesc": "Statement Z to A",
-      "mostVersions": "Most versions first"
+      "statementAsc": "Statement A to Z"
     },
     "table": {
       "unused": "Unused",
@@ -16097,22 +16236,17 @@
       "usage": "Usage",
       "lastEdit": "Last edit",
       "categories": "Categories",
-      "actions": "Actions"
-    },
-    "pager": {
-      "defaultLabel": "Pagination",
-      "previous": "‹ Previous",
-      "next": "Next ›",
-      "status": "Page {{ page }} of {{ total }}"
+      "actions": "Actions",
+      "versionLatest": "v{{ number }}"
     },
     "editor": {
+      "versionSavedCategoriesFailed": "{{ saved }}, but the categories were not saved ({{ reason }}). Save again to retry.",
       "editTitle": "Edit question",
       "newTitle": "New question",
       "version": "v{{ number }} of {{ total }}",
       "discard": "Retire",
       "loading": "Loading the question data...",
-      "attention": "Attention",
-      "success": "Success",
+      "attention": "Check the question",
       "typeLabel": "Question type",
       "cancel": "Cancel",
       "saving": "Saving...",
@@ -16126,8 +16260,12 @@
       "discarding": "Retiring...",
       "notFound": "The question does not exist or is not yours.",
       "loadFailed": "The question could not be loaded",
-      "updated": "Question updated successfully. New version created: v{{ number }}.",
-      "discardFailed": "The question could not be retired"
+      "updated": "Question #{{ id }} saved as v{{ number }}",
+      "discardFailed": "The question could not be retired",
+      "createAnother": "Create and add another",
+      "typeLocked": "The type of a saved question cannot be changed.",
+      "copyOf": "Copy of question #{{ id }}: change what you need before creating it.",
+      "copyFailed": "We could not load the question to duplicate. You can start from scratch."
     },
     "impact": {
       "title": "Confirm the recalculation",
@@ -16165,6 +16303,7 @@
       "nameHint": "Up to {{ max }} characters. It cannot repeat.",
       "add": "Add",
       "listLabel": "Your categories",
+      "noun": "categories",
       "empty": "You have no categories yet. Create the first one to organize the bank.",
       "loadFailed": "The categories could not be loaded",
       "countOne": "1 question",
@@ -16191,10 +16330,46 @@
       "assignFailed": "The categories could not be saved",
       "pickerLabel": "Categories of the question",
       "pickerEmpty": "You have no categories yet. Create them from the “Categories” button of the bank.",
-      "chosenOne": "1 category chosen out of {{ max }}",
-      "chosenMany": "{{ n }} categories chosen out of {{ max }}",
+      "chosenCount": "{{ n }} of {{ max }}",
+      "chosenSuffix": "categories chosen",
+      "moreChosen": "+{{ n }} chosen",
+      "moreToChoose": "+{{ n }} to choose",
+      "moreMatchesLabel": "See the other {{ n }} categories matching “{{ q }}”",
+      "matchesTitle": "Matching “{{ q }}”",
+      "moreChosenLabel": "See the other {{ n }} chosen categories",
+      "chosenTitle": "Chosen categories",
+      "searchLabel": "Search category",
+      "searchPlaceholder": "Search your {{ n }} categories…",
+      "searchClear": "Clear search",
+      "noMatch": "No results for “{{ q }}”",
       "editorTitle": "Categories",
       "savedNoVersion": "The categories were saved. The question stays in version {{ number }}."
+    },
+    "questionsNoun": "questions",
+    "clearSearchLabel": "Clear the search",
+    "discarded": "Question #{{ id }} retired",
+    "actions": {
+      "view": "View",
+      "edit": "Edit",
+      "duplicate": "Duplicate",
+      "discard": "Retire"
+    },
+    "preview": {
+      "title": "Question #{{ id }}",
+      "studentView": "How the student sees it",
+      "loading": "Loading the question...",
+      "failed": "We could not load the question"
+    },
+    "view": {
+      "label": "Bank view",
+      "cards": "Cards",
+      "cardsTitle": "Show the questions as cards",
+      "list": "List",
+      "listTitle": "Show the questions in a table"
+    },
+    "cards": {
+      "label": "Questions of the bank",
+      "edited": "Edited on {{ date }}"
     }
   },
   "theoryQuestion": {
@@ -16733,6 +16908,9 @@
       "resetZoom": "Reset",
       "previous": "Previous",
       "next": "Next"
+    },
+    "keyboard": {
+      "escape": "Esc"
     },
     "states": {
       "loading": "Loading…",
@@ -17708,7 +17886,9 @@
         "noCards": "Add at least one test to try.",
         "cardErrors": "Fix the errors of the tests to try.",
         "sandboxInvalid": "Fix the errors the Sandbox validation found to try.",
-        "noTarget": "The challenge has no model solution yet."
+        "noTarget": "The challenge has no model solution yet.",
+        "rateLimited": "Test limit reached. You can try again in {{ seconds }} s.",
+        "inProgress": "A run is already in progress. You can try again in {{ seconds }} s."
       },
       "status": {
         "submitting": "Sending the run…",
@@ -18011,6 +18191,41 @@
     }
   },
   "community": {
+    "attachments": {
+      "title": "Attachments",
+      "description": "Add code, text, JSON, ZIP, or image files. You have {{ remaining }} spots left.",
+      "chooseFiles": "Choose files",
+      "queueLabel": "Selected files",
+      "pickerTitle": "Attach files",
+      "pickerDescription": "Up to 10 files, 5 MB each: .java, .sql, .txt, .pdf, .json, .zip, .png, or .jpg.",
+      "dropzoneLabel": "Drop files here",
+      "dropzoneHint": "or choose them from your device",
+      "maxSizeHint": "Up to {{ maxSizeMb }} MB per file",
+      "cancel": "Cancel",
+      "addSelected": "Add selected files",
+      "upload": "Upload files",
+      "retry": "Try again",
+      "remove": "Remove file",
+      "removeAria": "Remove {{ filename }}",
+      "status": {
+        "invalid": "Check this file",
+        "queued": "Queued",
+        "uploading": "Uploading",
+        "confirming": "Confirming file",
+        "failed": "Upload failed",
+        "percent": "{{ percent }} percent transferred"
+      },
+      "errors": {
+        "unsupportedType": "{{ filename }}: this file type is not supported.",
+        "tooLarge": "{{ filename }} exceeds the 5 MB limit.",
+        "tooMany": "You cannot attach more than 10 files to a post.",
+        "uploadFailed": "We could not upload {{ filename }}. Check your connection and try again.",
+        "forbidden": "{{ filename }}: you do not have permission to attach files to this post.",
+        "conflict": "{{ filename }}: the post or community does not accept attachments.",
+        "serverRejected": "{{ filename }}: the server rejected this file."
+      },
+      "success": "Attachments uploaded."
+    },
     "moderators": {
       "status": {
         "active": "Active",
@@ -18720,6 +18935,8 @@
       "tagsHint": "Between 1 and 5, separated by commas.",
       "submitQuestion": "Publish question",
       "submitResolution": "Publish resolution",
+      "retryAttachments": "Retry attachments",
+      "attachmentsPendingNotice": "Your post is already published and cannot be edited. Retrying will only upload pending files and will not duplicate the post.",
       "submitting": "Publishing...",
       "cancel": "Cancel",
       "validationSummary": "Please check the errors before submitting:",

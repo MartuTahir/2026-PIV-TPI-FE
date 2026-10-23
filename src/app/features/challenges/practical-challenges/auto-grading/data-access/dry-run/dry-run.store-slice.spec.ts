@@ -17,6 +17,7 @@ import { compileGradingYaml } from '../compile/compile-grading-yaml';
 
 import { DryRunResult, DryRunStatus, DryRunTarget } from './dry-run.models';
 import { DryRunService } from './dry-run.service';
+import { DRY_RUN_CLOCK, DryRunClock } from './dry-run-clock.token';
 import { DRY_RUN_TARGET } from './dry-run-target.token';
 import { withDryRun } from './dry-run.store-slice';
 import { sha256Hex } from './sha256-hex';
@@ -109,8 +110,9 @@ describe('withDryRun (without TestBed)', () => {
 
   /** Starts a run and waits for the (real, async) hash and the POST. */
   async function startAndWaitForThePost(): Promise<void> {
+    const priorCalls = service.start.mock.calls.length;
     store.start();
-    await until(() => service.start.mock.calls.length > 0);
+    await until(() => service.start.mock.calls.length > priorCalls);
   }
 
   beforeEach(() => {
@@ -394,38 +396,256 @@ describe('withDryRun (without TestBed)', () => {
     });
   });
 
-  it('a429KeepsTheRetryAfter', async () => {
-    service.start.mockReturnValue(
-      throwError(
-        () =>
-          new HttpErrorResponse({
-            status: 429,
-            headers: new HttpHeaders({ 'Retry-After': '42' }),
-            error: { detail: 'slow down' },
-          }),
-      ),
-    );
-    await startAndWaitForThePost();
+  describe('rate limit and cooldown (HU-9.4-T3)', () => {
+    it('a429RateLimitedLocksTheActionWithWindowLimitReasonAndCountdown', async () => {
+      service.start.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 429,
+              headers: new HttpHeaders({ 'Retry-After': '42' }),
+              error: { code: 'DRY_RUN_RATE_LIMITED', detail: 'Hourly limit reached' },
+            }),
+        ),
+      );
+      await startAndWaitForThePost();
 
-    expect(store.dryRun().error).toEqual({ kind: 'rateLimited', retryAfterSeconds: 42 });
-  });
+      expect(store.dryRun().phase).toBe('idle');
+      expect(store.dryRun().error).toBeNull();
+      const cooldown = store.dryRun().cooldown;
+      expect(cooldown?.code).toBe('DRY_RUN_RATE_LIMITED');
+      expect(cooldown?.retryAfterSeconds).toBe(42);
+      expect(cooldown?.remainingSeconds).toBe(42);
+      expect(typeof cooldown?.expiresAt).toBe('number');
+      expect(store.dryRunDisabledReason()).toBe('rateLimited');
+      expect(store.canStartDryRun()).toBe(false);
+    });
 
-  it('a429ThroughTheAuthInterceptorKeepsTheRetryAfterOfTheProblem', async () => {
-    // The auth interceptor drops the headers; the Sandbox also sends the wait in
-    // `params.retryAfterSeconds` (DryRunChallengeLimitIntegrationTest in tpi-sandbox).
-    const problem: ProblemDetails & { params: Record<string, unknown> } = {
-      type: 'https://errors.example/sandbox-dry-run-rate-limited',
-      title: 'Too many',
-      status: 429,
-      detail: 'Hourly dry-run limit reached; try again later.',
-      instance: '/x',
-      requestId: 'r',
-      params: { retryAfterSeconds: 90 },
-    };
-    service.start.mockReturnValue(throwError(() => new ApiError(problem, null)));
-    await startAndWaitForThePost();
+    it('a429InProgressLocksTheActionWithInProgressReasonAndCountdown', async () => {
+      service.start.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 429,
+              headers: new HttpHeaders({ 'Retry-After': '15' }),
+              error: { code: 'DRY_RUN_IN_PROGRESS', detail: 'Another dry run in progress' },
+            }),
+        ),
+      );
+      await startAndWaitForThePost();
 
-    expect(store.dryRun().error).toEqual({ kind: 'rateLimited', retryAfterSeconds: 90 });
+      expect(store.dryRun().phase).toBe('idle');
+      expect(store.dryRun().error).toBeNull();
+      const cooldown = store.dryRun().cooldown;
+      expect(cooldown?.code).toBe('DRY_RUN_IN_PROGRESS');
+      expect(cooldown?.retryAfterSeconds).toBe(15);
+      expect(cooldown?.remainingSeconds).toBe(15);
+      expect(typeof cooldown?.expiresAt).toBe('number');
+      expect(store.dryRunDisabledReason()).toBe('inProgress');
+      expect(store.canStartDryRun()).toBe(false);
+    });
+
+    it('a429ThroughTheAuthInterceptorKeepsTheRetryAfterOfTheProblem', async () => {
+      const problem: ProblemDetails & { params: Record<string, unknown> } = {
+        type: 'https://errors.example/sandbox-dry-run-rate-limited',
+        title: 'Too many',
+        status: 429,
+        detail: 'Hourly dry-run limit reached; try again later.',
+        instance: '/x',
+        requestId: 'r',
+        code: 'DRY_RUN_RATE_LIMITED',
+        params: { retryAfterSeconds: 90 },
+      };
+      service.start.mockReturnValue(throwError(() => new ApiError(problem, null)));
+      await startAndWaitForThePost();
+
+      expect(store.dryRun().phase).toBe('idle');
+      expect(store.dryRun().error).toBeNull();
+      const cooldown = store.dryRun().cooldown;
+      expect(cooldown?.code).toBe('DRY_RUN_RATE_LIMITED');
+      expect(cooldown?.retryAfterSeconds).toBe(90);
+      expect(cooldown?.remainingSeconds).toBe(90);
+      expect(typeof cooldown?.expiresAt).toBe('number');
+      expect(store.dryRunDisabledReason()).toBe('rateLimited');
+    });
+
+    it('countdownTicksDownEverySecondAndClearsTheLockAtZero', async () => {
+      service.start.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 429,
+              headers: new HttpHeaders({ 'Retry-After': '3' }),
+              error: { code: 'DRY_RUN_RATE_LIMITED' },
+            }),
+        ),
+      );
+      await startAndWaitForThePost();
+
+      expect(store.dryRun().cooldown?.remainingSeconds).toBe(3);
+      expect(store.dryRunDisabledReason()).toBe('rateLimited');
+
+      // 1 second passes
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(store.dryRun().cooldown?.remainingSeconds).toBe(2);
+      expect(store.dryRunDisabledReason()).toBe('rateLimited');
+
+      // 1 more second passes
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(store.dryRun().cooldown?.remainingSeconds).toBe(1);
+      expect(store.dryRunDisabledReason()).toBe('rateLimited');
+
+      // Reaches zero: lock is cleared!
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(store.dryRun().cooldown).toBeNull();
+      expect(store.dryRunDisabledReason()).toBeNull();
+      expect(store.canStartDryRun()).toBe(true);
+    });
+
+    it('callingStartWhileInCooldownDoesNotSendRequest', async () => {
+      service.start.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 429,
+              headers: new HttpHeaders({ 'Retry-After': '10' }),
+              error: { code: 'DRY_RUN_RATE_LIMITED' },
+            }),
+        ),
+      );
+      await startAndWaitForThePost();
+      expect(service.start).toHaveBeenCalledTimes(1);
+
+      // Attempt to start while cooldown is active
+      store.start();
+      await vi.advanceTimersByTimeAsync(100);
+      expect(service.start).toHaveBeenCalledTimes(1);
+      expect(store.dryRunDisabledReason()).toBe('rateLimited');
+    });
+
+    it('aSubsequent429ReplacesThePreviousCooldownWithTheNewHeader', async () => {
+      service.start.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 429,
+              headers: new HttpHeaders({ 'Retry-After': '5' }),
+              error: { code: 'DRY_RUN_RATE_LIMITED' },
+            }),
+        ),
+      );
+      await startAndWaitForThePost();
+      expect(store.dryRun().cooldown?.remainingSeconds).toBe(5);
+
+      // Advance until cooldown expires
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(store.dryRun().cooldown).toBeNull();
+      expect(store.canStartDryRun()).toBe(true);
+
+      // Next request also receives 429 with new header
+      service.start.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 429,
+              headers: new HttpHeaders({ 'Retry-After': '20' }),
+              error: { code: 'DRY_RUN_IN_PROGRESS' },
+            }),
+        ),
+      );
+      await startAndWaitForThePost();
+
+      const cooldown = store.dryRun().cooldown;
+      expect(cooldown?.code).toBe('DRY_RUN_IN_PROGRESS');
+      expect(cooldown?.retryAfterSeconds).toBe(20);
+      expect(cooldown?.remainingSeconds).toBe(20);
+      expect(typeof cooldown?.expiresAt).toBe('number');
+      expect(store.dryRunDisabledReason()).toBe('inProgress');
+    });
+
+    it('a202ResponseClearsAnExpiredLockAndEntersPolling', async () => {
+      service.start.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 429,
+              headers: new HttpHeaders({ 'Retry-After': '2' }),
+              error: { code: 'DRY_RUN_RATE_LIMITED' },
+            }),
+        ),
+      );
+      await startAndWaitForThePost();
+      expect(store.dryRunDisabledReason()).toBe('rateLimited');
+
+      // Wait for expiration
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(store.dryRunDisabledReason()).toBeNull();
+
+      // Next request succeeds with 202
+      service.start.mockReturnValueOnce(
+        of({ dryRunId: 'run-success', status: 'QUEUED', configSha256: 'hash' }),
+      );
+      await startAndWaitForThePost();
+
+      expect(store.dryRun().phase).toBe('polling');
+      expect(store.dryRun().dryRunId).toBe('run-success');
+      expect(store.dryRun().cooldown).toBeNull();
+    });
+
+    it('resetDryRunClearsTheCooldownTimerImmediately', async () => {
+      service.start.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 429,
+              headers: new HttpHeaders({ 'Retry-After': '30' }),
+              error: { code: 'DRY_RUN_RATE_LIMITED' },
+            }),
+        ),
+      );
+      await startAndWaitForThePost();
+      expect(store.dryRun().cooldown?.remainingSeconds).toBe(30);
+
+      store.resetDryRun();
+
+      expect(store.dryRun().cooldown).toBeNull();
+      expect(store.dryRunDisabledReason()).toBeNull();
+    });
+
+    it('usesCustomInjectableClockWhenProvided', async () => {
+      const customNow = vi.fn().mockReturnValue(100000);
+      const customClock: DryRunClock = {
+        now: customNow,
+        timer: () => of(0),
+      };
+
+      const customInjector = Injector.create({
+        providers: [
+          HostStore,
+          { provide: DryRunService, useValue: service },
+          { provide: DRY_RUN_TARGET, useValue: (): DryRunTarget | null => target },
+          { provide: DRY_RUN_CLOCK, useValue: customClock },
+        ],
+      });
+      const customStore = customInjector.get(HostStore);
+
+      service.start.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 429,
+              headers: new HttpHeaders({ 'Retry-After': '10' }),
+              error: { code: 'DRY_RUN_RATE_LIMITED' },
+            }),
+        ),
+      );
+
+      customStore.start();
+      await until(() => service.start.mock.calls.length > 0);
+
+      expect(customNow).toHaveBeenCalled();
+      customStore.resetDryRun();
+    });
   });
 
   it('aFailedHashMovesToFailedInsteadOfStayingInFlight', async () => {

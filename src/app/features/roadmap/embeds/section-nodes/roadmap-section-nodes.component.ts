@@ -35,6 +35,7 @@ import {
   GenericSelect,
   type GenericSelectOption,
   GenericTitle,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -217,6 +218,7 @@ const NODE_ICON: Record<NodeType, GenericIconName> = {
     GenericModal,
     GenericSelect,
     GenericTitle,
+    GenericTooltip,
     TPipe,
   ],
   // Row events are delegated here: a list item takes no handlers of its own (it is not focusable).
@@ -1177,8 +1179,11 @@ export class RoadmapSectionNodesComponent {
         ...(this.store.courseCohortId() ? { courseCohortId: this.store.courseCohortId() } : {}),
         ...(this.courseSectionId() ? { sectionId: this.courseSectionId() } : {}),
         nodeUnitId: sectionId,
-        // The node already chose the modality, so the authoring form starts locked to it.
-        type: r.nodeType === 'practical-challenge' ? 'PRACTICAL' : 'THEORETICAL',
+        // A new node has no modality yet: the authoring form lets the author pick it. An existing
+        // node already has one, so the form starts locked to it.
+        ...(e?.isNew
+          ? {}
+          : { type: r.nodeType === 'practical-challenge' ? 'PRACTICAL' : 'THEORETICAL' }),
         returnUrl,
       },
     });
