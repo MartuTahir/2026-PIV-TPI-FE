@@ -929,6 +929,36 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
       expect(service.agentWaiting().size).toBe(0);
     });
 
+    it('ignores the agent states of another channel of the viewer', () => {
+      stompMock.emitToDestination(CHAT_FEEDBACK_DESTINATION, {
+        eventType: 'AGENT_PENDING',
+        requestId: 'r-other',
+        channelId: 'channel-202',
+        messageId: 'other-1',
+      });
+      stompMock.emitToDestination(CHAT_FEEDBACK_DESTINATION, {
+        eventType: 'AGENT_UNAVAILABLE',
+        requestId: 'r-other',
+        channelId: 'channel-202',
+        reason: 'QUOTA_EXCEEDED',
+      });
+
+      expect(service.agentWaiting().size).toBe(0);
+      expect(service.agentNotice()).toBeNull();
+    });
+
+    it('takes the agent states of this channel, with or without the channel id', () => {
+      stompMock.emitToDestination(CHAT_FEEDBACK_DESTINATION, {
+        eventType: 'AGENT_PENDING',
+        requestId: 'r-1',
+        channelId: 'channel-101',
+        messageId: MINE,
+      });
+      pending('mine-2');
+
+      expect([...service.agentWaiting()]).toEqual([MINE, 'mine-2']);
+    });
+
     it('treats an unknown reason as a failure', () => {
       stompMock.emitToDestination(CHAT_FEEDBACK_DESTINATION, {
         eventType: 'AGENT_UNAVAILABLE',

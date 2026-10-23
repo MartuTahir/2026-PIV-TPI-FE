@@ -172,6 +172,8 @@ export interface ChatLiveMessage {
 export interface AgentPendingFeedback {
   readonly eventType: 'AGENT_PENDING';
   readonly requestId: string;
+  /** Channel of the mention: the queue is the viewer's, not the channel's. Absent on older backends. */
+  readonly channelId?: string;
   /** Message of the viewer that mentioned the agent. */
   readonly messageId: string;
 }
@@ -180,6 +182,8 @@ export interface AgentPendingFeedback {
 export interface AgentUnavailableFeedback {
   readonly eventType: 'AGENT_UNAVAILABLE';
   readonly requestId: string;
+  /** Channel of the mention: the queue is the viewer's, not the channel's. Absent on older backends. */
+  readonly channelId?: string;
   readonly messageId?: string;
   /** BLOCKED, DISCARDED, QUOTA_EXCEEDED, LOOP_SUSPECTED, FAILED or TIMEOUT. */
   readonly reason: string;

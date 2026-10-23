@@ -276,6 +276,14 @@ export class ChatChannelStateService {
     if (!feedback) {
       return;
     }
+    if (
+      'eventType' in feedback &&
+      feedback.channelId &&
+      feedback.channelId !== this.currentChannelId()
+    ) {
+      // The queue carries the agent states of every channel of the viewer: only this one's count.
+      return;
+    }
     if ('eventType' in feedback && feedback.eventType === 'AGENT_PENDING') {
       if (feedback.messageId) {
         this.startWaiting(feedback.messageId);
