@@ -25,10 +25,12 @@ import {
   Conversation,
   LocalChatMessage,
 } from '../../data-access/chat.models';
+import { ChatBlockService } from '../../data-access/chat-block.service';
 import { ChatPanelDataService } from '../../data-access/chat-panel-data.service';
 import { ChatService } from '../../data-access/chat.service';
 import type { PresenceStatus } from '../../data-access/presence.models';
 import { PresenceService } from '../../data-access/presence.service';
+import { ChatBlockConfirmComponent } from '../../ui/chat-block-confirm/chat-block-confirm.component';
 import { ChatClearConfirmComponent } from '../../ui/chat-clear-confirm/chat-clear-confirm.component';
 import { DirectConversationPageComponent } from './direct-conversation-page.component';
 
@@ -127,6 +129,28 @@ class MockToastService {
   readonly success = vi.fn();
 }
 
+/** Blocks of the viewer, kept in memory like the real service after its first read. */
+class MockChatBlockService {
+  readonly blockedIds = signal<ReadonlySet<string>>(new Set());
+  readonly load = vi.fn();
+  readonly block = vi.fn((userId: string): Observable<void> => {
+    this.blockedIds.set(new Set([userId]));
+    return of(undefined);
+  });
+  readonly unblock = vi.fn((): Observable<void> => {
+    this.blockedIds.set(new Set());
+    return of(undefined);
+  });
+
+  isBlocked(userId: string | null | undefined): boolean {
+    return userId ? this.blockedIds().has(userId) : false;
+  }
+
+  isPending(): boolean {
+    return false;
+  }
+}
+
 class MockChatPanelDataService {
   readonly refreshUnread = vi.fn();
 }
@@ -152,6 +176,7 @@ describe('DirectConversationPageComponent', () => {
   let channelState: MockChatChannelStateService;
   let stomp: MockChatStompService;
   let panelData: MockChatPanelDataService;
+  let blocks: MockChatBlockService;
 
   beforeEach(async () => {
     TestBed.resetTestingModule();
@@ -162,6 +187,7 @@ describe('DirectConversationPageComponent', () => {
     channelState = new MockChatChannelStateService();
     stomp = new MockChatStompService();
     panelData = new MockChatPanelDataService();
+    blocks = new MockChatBlockService();
 
     await TestBed.configureTestingModule({
       imports: [DirectConversationPageComponent],
@@ -188,6 +214,7 @@ describe('DirectConversationPageComponent', () => {
         { provide: ChatStompService, useValue: stomp },
         { provide: ToastService, useValue: toast },
         { provide: ChatPanelDataService, useValue: panelData },
+        { provide: ChatBlockService, useValue: blocks },
       ],
     }).compileComponents();
 
@@ -261,6 +288,96 @@ describe('DirectConversationPageComponent', () => {
       'No se pudo cambiar el silencio del chat. Intentá de nuevo.',
     );
     expect(muteButton()?.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  describe('block (HU-13)', () => {
+    const pairRoom = (): Conversation => ({
+      ...room(false),
+      kind: 'STUDENT_PAIR',
+      memberIds: ['student-1', 'student-2'],
+    });
+    const view = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const blockButton = (): HTMLButtonElement | null =>
+      view().querySelector<HTMLButtonElement>('button.conversation__block');
+    const composerInput = (): HTMLInputElement | null =>
+      view().querySelector<HTMLInputElement>('.conversation__composer input');
+
+    it('reads the blocks of the viewer when the conversation opens', () => {
+      expect(blocks.load).toHaveBeenCalled();
+    });
+
+    it('does not offer to block a teacher', () => {
+      expect(blockButton()).toBeNull();
+    });
+
+    it('asks before blocking a classmate and does not block on the first click', () => {
+      chatService.accessValue.set(pairRoom());
+      fixture.detectChanges();
+
+      blockButton()?.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.confirmingBlock()).toBe(true);
+      expect(blocks.block).not.toHaveBeenCalled();
+    });
+
+    it('blocks the classmate once confirmed and closes the composer', () => {
+      chatService.accessValue.set(pairRoom());
+      fixture.detectChanges();
+
+      const confirm = fixture.debugElement.query(By.directive(ChatBlockConfirmComponent))
+        .componentInstance as ChatBlockConfirmComponent;
+      confirm.confirmed.emit();
+      fixture.detectChanges();
+
+      expect(blocks.block).toHaveBeenCalledWith('student-2');
+      expect(toast.success).toHaveBeenCalledWith('Bloqueaste a esta persona');
+      expect(fixture.componentInstance.blockState()).toBe('BY_ME');
+      expect(composerInput()?.disabled).toBe(true);
+      expect(blockButton()).toBeNull();
+    });
+
+    it('lifts the block from the notice', () => {
+      blocks.blockedIds.set(new Set(['student-2']));
+      chatService.accessValue.set(pairRoom());
+      fixture.detectChanges();
+
+      view()
+        .querySelector<HTMLButtonElement>(
+          '.conversation__unblock button, button.conversation__unblock',
+        )
+        ?.click();
+      fixture.detectChanges();
+
+      expect(blocks.unblock).toHaveBeenCalledWith('student-2');
+      expect(fixture.componentInstance.blockState()).toBe('NONE');
+    });
+
+    it('closes the composer when the other person blocked the viewer', () => {
+      chatService.accessValue.set(pairRoom());
+      fixture.detectChanges();
+
+      stomp.errors.next('403 PEER_BLOCKED');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.blockState()).toBe('BY_PEER');
+      expect(view().textContent).toContain('No podés enviar mensajes en esta conversación.');
+      expect(composerInput()?.disabled).toBe(true);
+    });
+
+    it('reports a failed block and keeps the chat open', () => {
+      blocks.block.mockReturnValueOnce(throwError(() => new Error('nope')));
+      chatService.accessValue.set(pairRoom());
+      fixture.detectChanges();
+
+      fixture.componentInstance.blockPeer();
+      fixture.detectChanges();
+
+      expect(toast.error).toHaveBeenCalledWith(
+        'No se pudo bloquear a esta persona. Intentá de nuevo.',
+      );
+      expect(fixture.componentInstance.blockState()).toBe('NONE');
+    });
   });
 
   describe('clear chat', () => {

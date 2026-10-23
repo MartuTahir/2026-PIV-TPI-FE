@@ -28,6 +28,9 @@ import { CourseChannelMessage } from '../../ui/channel-message-item/channel-mess
 import { ChatReportDockComponent } from '../../ui/chat-report-dock/chat-report-dock.component';
 import { DirectConversationViewComponent } from '../../ui/direct-conversation-view/direct-conversation-view.component';
 import { ChatClearConfirmComponent } from '../../ui/chat-clear-confirm/chat-clear-confirm.component';
+import { ChatBlockConfirmComponent } from '../../ui/chat-block-confirm/chat-block-confirm.component';
+import { ChatBlockService } from '../../data-access/chat-block.service';
+import { BLOCKABLE_KINDS, ChatBlockState } from '../../data-access/chat.models';
 
 /** Private broker queue where the backend reports send failures (`<status> <CODE>`). */
 const CHANNEL_ERROR_DESTINATION = '/user/queue/errors';
@@ -46,7 +49,12 @@ const PRESENCE_OWNER = 'direct-conversation';
 @Component({
   selector: 'app-direct-conversation-page',
   standalone: true,
-  imports: [DirectConversationViewComponent, ChatReportDockComponent, ChatClearConfirmComponent],
+  imports: [
+    DirectConversationViewComponent,
+    ChatReportDockComponent,
+    ChatClearConfirmComponent,
+    ChatBlockConfirmComponent,
+  ],
   template: `
     <app-direct-conversation-view
       [title]="peerTitle()"
@@ -61,6 +69,9 @@ const PRESENCE_OWNER = 'direct-conversation';
       [muted]="muted()"
       [muteBusy]="muteBusy()"
       [clearBusy]="clearing()"
+      [blockable]="blockable()"
+      [blockState]="blockState()"
+      [blockBusy]="blockBusy()"
       [replyingTo]="replyingTo()"
       (send)="send($event)"
       (reply)="startReply($event)"
@@ -69,11 +80,18 @@ const PRESENCE_OWNER = 'direct-conversation';
       (report)="reports.open($event.id)"
       (mutedChange)="setMuted($event)"
       (clearRequested)="confirmingClear.set(true)"
+      (blockRequested)="confirmingBlock.set(true)"
+      (unblockRequested)="unblockPeer()"
     >
       <app-chat-report-dock #reports chatComposerTop />
     </app-direct-conversation-view>
 
     <app-chat-clear-confirm [(open)]="confirmingClear" (confirmed)="clearConversation()" />
+    <app-chat-block-confirm
+      [(open)]="confirmingBlock"
+      [name]="peerTitle()"
+      (confirmed)="blockPeer()"
+    />
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -88,6 +106,7 @@ export class DirectConversationPageComponent {
   private readonly mute = inject(ChatMuteService);
   private readonly toast = inject(ToastService);
   private readonly panelData = inject(ChatPanelDataService);
+  private readonly blocks = inject(ChatBlockService);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
 
@@ -142,6 +161,28 @@ export class DirectConversationPageComponent {
 
   /** Presence of the counterpart; `UNKNOWN` renders no indicator. */
   readonly peerPresence = computed(() => this.presence.statusOf(this.peerId()));
+
+  /** True while the "block" confirmation is open. */
+  readonly confirmingBlock = signal(false);
+  /** Set when a send was refused because the other person blocked the viewer (`PEER_BLOCKED`). */
+  private readonly blockedByPeer = signal(false);
+
+  /** A block applies only to 1:1 chats between peers, never to a chat with a teacher (HU-13). */
+  readonly blockable = computed(() => {
+    const kind = this.accessResource.error() ? undefined : this.accessResource.value()?.kind;
+    return this.peerId() !== null && kind !== undefined && BLOCKABLE_KINDS.includes(kind);
+  });
+
+  /** Who stopped this chat. The viewer's own block wins: it is the one they can lift. */
+  readonly blockState = computed<ChatBlockState>(() => {
+    if (this.blocks.isBlocked(this.peerId())) {
+      return 'BY_ME';
+    }
+    return this.blockedByPeer() ? 'BY_PEER' : 'NONE';
+  });
+
+  /** True while a block or unblock of the other member is in flight. */
+  readonly blockBusy = computed(() => this.blocks.isPending(this.peerId()));
 
   readonly readOnly = computed(
     () => this.accessResource.value()?.canWrite === false || this.forcedReadOnly(),
@@ -214,7 +255,11 @@ export class DirectConversationPageComponent {
       if (id) {
         this.channelState.initializeChannel(id);
       }
+      // A refusal belongs to the room it came from: another room starts unblocked.
+      this.blockedByPeer.set(false);
     });
+
+    this.blocks.load();
 
     // The channel state lives as long as the app: without this, the server keeps counting the
     // person as reading the conversation after the view is gone, and sends them no notice.
@@ -311,6 +356,39 @@ export class DirectConversationPageComponent {
       });
   }
 
+  /** Blocks the other member after the person confirmed it. The chat closes both ways. */
+  blockPeer(): void {
+    const peerId = this.peerId();
+    if (!peerId || this.blockBusy()) {
+      return;
+    }
+    this.blocks
+      .block(peerId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.channelState.cancelReply();
+          this.toast.success(this.i18n.t('chat.block.blocked'));
+        },
+        error: () => this.toast.error(this.i18n.t('chat.block.error')),
+      });
+  }
+
+  /** Lifts the viewer's own block. A block the other person placed stays in force. */
+  unblockPeer(): void {
+    const peerId = this.peerId();
+    if (!peerId || this.blockBusy()) {
+      return;
+    }
+    this.blocks
+      .unblock(peerId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.toast.success(this.i18n.t('chat.block.unblocked')),
+        error: () => this.toast.error(this.i18n.t('chat.block.unblockError')),
+      });
+  }
+
   reload(): void {
     this.accessResource.reload();
     this.historyResource.reload();
@@ -349,6 +427,14 @@ export class DirectConversationPageComponent {
     const code = /([A-Z][A-Z_]+)\s*$/.exec(raw.trim())?.[1] ?? '';
     if (code === 'ROOM_CLOSED' || code === 'NOT_ALLOWED') {
       this.forcedReadOnly.set(true);
+      return;
+    }
+    if (code === 'PEER_BLOCKED') {
+      // The backend refuses in both ways; the viewer's own block is already on screen, so a
+      // refusal without it means the other person blocked them.
+      if (!this.blocks.isBlocked(this.peerId())) {
+        this.blockedByPeer.set(true);
+      }
       return;
     }
     if (code.endsWith('PARENT_NOT_FOUND')) {

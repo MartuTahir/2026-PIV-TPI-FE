@@ -5750,6 +5750,22 @@
       "success": "Vaciaste el chat",
       "error": "No se pudo vaciar el chat. Intentá de nuevo."
     },
+    "block": {
+      "action": "Bloquear a esta persona",
+      "confirmTitle": "¿Bloquear a {{ name }}?",
+      "confirmBody": "Mientras dure el bloqueo, ninguno de los dos va a poder escribirle al otro en este chat. Podés desbloquearla cuando quieras.",
+      "confirm": "Bloquear",
+      "cancel": "Cancelar",
+      "byMeTitle": "Bloqueaste a esta persona",
+      "byMeNotice": "Mientras dure el bloqueo, ninguno de los dos puede escribirle al otro.",
+      "unblock": "Desbloquear",
+      "byPeerTitle": "No podés enviar mensajes",
+      "byPeerNotice": "No podés enviar mensajes en esta conversación.",
+      "blocked": "Bloqueaste a esta persona",
+      "unblocked": "Desbloqueaste a esta persona",
+      "error": "No se pudo bloquear a esta persona. Intentá de nuevo.",
+      "unblockError": "No se pudo desbloquear a esta persona. Intentá de nuevo."
+    },
     "mentions": {
       "listLabel": "Personas para mencionar",
       "count": "{{ count }} personas para mencionar. Usá las flechas para elegir y Enter para confirmar.",

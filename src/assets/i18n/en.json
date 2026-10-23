@@ -5750,6 +5750,22 @@
       "success": "You cleared the chat",
       "error": "The chat could not be cleared. Try again."
     },
+    "block": {
+      "action": "Block this person",
+      "confirmTitle": "Block {{ name }}?",
+      "confirmBody": "While the block lasts, neither of you will be able to write to the other in this chat. You can unblock them at any time.",
+      "confirm": "Block",
+      "cancel": "Cancel",
+      "byMeTitle": "You blocked this person",
+      "byMeNotice": "While the block lasts, neither of you can write to the other.",
+      "unblock": "Unblock",
+      "byPeerTitle": "You can't send messages",
+      "byPeerNotice": "You can't send messages in this conversation.",
+      "blocked": "You blocked this person",
+      "unblocked": "You unblocked this person",
+      "error": "This person could not be blocked. Try again.",
+      "unblockError": "This person could not be unblocked. Try again."
+    },
     "mentions": {
       "listLabel": "People to mention",
       "count": "{{ count }} people to mention. Use the arrow keys to choose and Enter to confirm.",

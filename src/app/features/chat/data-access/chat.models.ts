@@ -20,9 +20,26 @@ export interface ChatRoom {
   readonly name: string;
 }
 
-/** Room kinds stored by the notifications chat API. */
+/** Room kinds stored by the notifications chat API. `DIRECT` is the global 1:1 chat. */
 export type ConversationKind =
-  'STUDENT_PAIR' | 'STUDENT_TEACHER' | 'STAFF' | 'ADMIN_DIRECT' | 'GROUP';
+  'STUDENT_PAIR' | 'STUDENT_TEACHER' | 'STAFF' | 'ADMIN_DIRECT' | 'GROUP' | 'DIRECT';
+
+/** Room kinds where a block applies (HU-13): the backend refuses sends there in both ways. */
+export const BLOCKABLE_KINDS: readonly ConversationKind[] = ['STUDENT_PAIR', 'DIRECT'];
+
+/** A block the signed-in person placed (`GET /api/notifications/chat/blocks`, HU-13). */
+export interface ChatUserBlock {
+  readonly blockedUserId: string;
+  readonly createdAt: string;
+  readonly active: boolean;
+}
+
+/**
+ * Who stopped a 1:1 chat, if anyone (HU-13). A block cuts the chat both ways: `BY_ME` when the
+ * viewer blocked the other person, `BY_PEER` when a send was refused because the other person
+ * blocked the viewer.
+ */
+export type ChatBlockState = 'NONE' | 'BY_ME' | 'BY_PEER';
 
 /** Who may read or write a room. */
 export type RoomAccess = 'OPEN' | 'CLOSED' | 'HIDDEN';
