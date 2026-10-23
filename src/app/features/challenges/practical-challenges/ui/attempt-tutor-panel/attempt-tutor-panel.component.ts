@@ -42,7 +42,7 @@ const MAX_QUESTION_LENGTH = 1000;
       <header class="tutor-panel__header">
         <div class="tutor-panel__brand">
           <!-- Decorative: the status, the limit and the errors have their own text. -->
-          <app-mascot class="tutor-panel__mascot" [mood]="mood()" />
+          <app-mascot inline class="tutor-panel__mascot" [mood]="mood()" />
           <div class="tutor-panel__heading">
             <h2 class="tutor-panel__title">{{ 'practicalUi.tutor.title' | t }}</h2>
             <p class="tutor-panel__subtitle">{{ 'practicalUi.tutor.subtitle' | t }}</p>

@@ -243,6 +243,11 @@
   display: block;
 }
 
+/* On its own (no card hides its lower edge): the hands only show to cover the eyes. */
+.mascot[data-inline]:not([data-mood='shy']) .m-hand {
+  visibility: hidden;
+}
+
 /* Waiting for an LLM: looks up and aside, the bulb blinks fast and three dots bounce. */
 .mascot[data-mood='thinking'] .m-pupil-g {
   translate: 5px -6px;

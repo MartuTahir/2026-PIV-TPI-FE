@@ -163,7 +163,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
           @if (questionTotal() > 0) {
             <!-- Decorative summary of the counts above, which stay as the text of record. -->
             <div class="progress">
-              <app-mascot class="progress-mascot" [mood]="reviewMood()" />
+              <app-mascot inline class="progress-mascot" [mood]="reviewMood()" />
               <generic-progress
                 class="progress-bar"
                 tone="success"

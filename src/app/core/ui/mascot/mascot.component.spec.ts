@@ -119,6 +119,16 @@ describe('MascotComponent', () => {
     expect(offsetX(pupils())).toBeGreaterThan(5);
   });
 
+  it('marks itself inline so its resting hands do not cover the content below', () => {
+    create();
+    expect(host.querySelector('[data-inline]')).toBeNull();
+
+    fixture.componentRef.setInput('inline', true);
+    fixture.detectChanges();
+
+    expect(host.querySelector('svg')?.hasAttribute('data-inline')).toBe(true);
+  });
+
   it('stops following the pointer while it is switched off', () => {
     create();
     fixture.componentRef.setInput('mood', 'offline');

@@ -22,7 +22,7 @@ import { AiTutorService } from '../../data-access/ai-tutor.service';
   template: `
     <section class="placeholder-page">
       <header class="header">
-        <app-mascot class="header-mascot" [mood]="mood()" />
+        <app-mascot inline class="header-mascot" [mood]="mood()" />
         <div>
           <h2>{{ 'aiTutor.chatPage.title' | t }}</h2>
           <p>{{ 'aiTutor.chatPage.sampleData' | t }}</p>

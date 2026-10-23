@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  booleanAttribute,
   inject,
   input,
   viewChild,
@@ -38,6 +39,11 @@ export class MascotComponent {
   readonly mood = input<MascotMood>('idle');
   /** Shows the arms gripping the card edge while the card spins. */
   readonly hanging = input(false);
+  /**
+   * Shown on its own in a layout, not peeking over a card that hides its lower edge: the resting
+   * hands, which sit below the robot, stay hidden so they do not cover the content underneath.
+   */
+  readonly inline = input(false, { transform: booleanAttribute });
 
   private readonly head = viewChild.required<ElementRef<SVGGElement>>('head');
   private readonly look = viewChild.required<ElementRef<SVGGElement>>('look');

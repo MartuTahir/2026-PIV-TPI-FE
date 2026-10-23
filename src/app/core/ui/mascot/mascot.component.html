@@ -6,6 +6,7 @@
   focusable="false"
   [attr.data-mood]="mood()"
   [attr.data-pose]="hanging() ? 'hang' : null"
+  [attr.data-inline]="inline() ? '' : null"
 >
   <!-- Arms gripping the card edge: only visible while the card spins. -->
   <g class="m-grip">

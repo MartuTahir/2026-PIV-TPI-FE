@@ -163,7 +163,7 @@ export const followedStatusMessage = (
           [title]="'theoretical.generator.cohortsError' | t"
           [description]="'theoretical.generator.connectionHint' | t"
         >
-          <app-mascot icon class="state-mascot" mood="oops" />
+          <app-mascot inline icon class="state-mascot" mood="oops" />
           <generic-button action variant="secondary" (click)="cohorts.reload()">
             {{ 'theoretical.generator.retry' | t }}
           </generic-button>
@@ -173,7 +173,7 @@ export const followedStatusMessage = (
           [title]="'theoretical.generator.cohortsEmpty' | t"
           [description]="'theoretical.generator.cohortsHint' | t"
         >
-          <app-mascot icon class="state-mascot" mood="idle" />
+          <app-mascot inline icon class="state-mascot" mood="idle" />
         </generic-empty-state>
       } @else {
         <section class="section" aria-labelledby="cohort-heading">
@@ -212,7 +212,7 @@ export const followedStatusMessage = (
               [title]="'theoretical.generator.materialError' | t"
               [description]="materialErrorMessage()"
             >
-              <app-mascot icon class="state-mascot" mood="oops" />
+              <app-mascot inline icon class="state-mascot" mood="oops" />
               <generic-button action variant="secondary" (click)="material.reload()">
                 {{ 'theoretical.generator.retry' | t }}
               </generic-button>
@@ -222,7 +222,7 @@ export const followedStatusMessage = (
               [title]="'theoretical.generator.materialEmpty' | t"
               [description]="'theoretical.generator.materialHint' | t"
             >
-              <app-mascot icon class="state-mascot" mood="idle" />
+              <app-mascot inline icon class="state-mascot" mood="idle" />
             </generic-empty-state>
           } @else {
             @if (adjustmentNotice(); as notice) {
@@ -267,7 +267,7 @@ export const followedStatusMessage = (
             @if (followedRequest(); as request) {
               <!-- Decorative: #followed-status already announces this message. -->
               <div class="followed">
-                <app-mascot class="followed-mascot" [mood]="followedMood()" />
+                <app-mascot inline class="followed-mascot" [mood]="followedMood()" />
                 <generic-callout
                   [tone]="followedTone()"
                   [title]="statusLabels[request.status] | t"
@@ -354,7 +354,7 @@ export const followedStatusMessage = (
               [title]="'theoretical.generator.historyError' | t"
               [description]="'theoretical.generator.historyRetry' | t"
             >
-              <app-mascot icon class="state-mascot" mood="oops" />
+              <app-mascot inline icon class="state-mascot" mood="oops" />
               <generic-button action variant="secondary" (click)="requests.reload()">
                 {{ 'theoretical.generator.retry' | t }}
               </generic-button>
@@ -364,7 +364,7 @@ export const followedStatusMessage = (
               [title]="'theoretical.generator.historyEmpty' | t"
               [description]="'theoretical.generator.historyHint' | t"
             >
-              <app-mascot icon class="state-mascot" mood="idle" />
+              <app-mascot inline icon class="state-mascot" mood="idle" />
             </generic-empty-state>
           } @else {
             <app-generation-request-list
