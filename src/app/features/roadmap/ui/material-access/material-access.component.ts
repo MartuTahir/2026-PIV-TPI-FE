@@ -18,6 +18,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericDrawer,
+  GenericSkeleton,
   GenericSpinner,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
@@ -69,6 +70,7 @@ type MaterialMode = 'view' | 'download' | 'external';
     GenericButtonStyle,
     GenericCallout,
     GenericDrawer,
+    GenericSkeleton,
     GenericSpinner,
     GenericTooltip,
     HtmlPageFrameComponent,
