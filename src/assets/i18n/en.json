@@ -11697,7 +11697,7 @@
       "sectionActions": "Actions for section {{ title }}",
       "menu": {
         "view": "View",
-        "settings": "⚙ Settings",
+        "settings": "Settings",
         "unitRules": "Unit rules",
         "hide": "Hide",
         "show": "Show",
