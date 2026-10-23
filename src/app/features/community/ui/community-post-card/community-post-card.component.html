@@ -2,7 +2,7 @@
   layout="row"
   [title]="card().title"
   [subtitle]="cardSubtitle()"
-  [color]="accentColor() ?? undefined"
+  [color]="accentColor()"
   [href]="threadUrl()"
   (opened)="onCardOpened($event)"
   class="is-row"
