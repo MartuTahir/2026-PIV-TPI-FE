@@ -29,10 +29,11 @@
     "ui:review:pr": "node docs/skills/ui-review/scripts/ui-review.mjs --pr",
     "test:ui-review": "node docs/skills/ui-review/scripts/run-tests.mjs",
     "test:mock": "node --test mock-server/mock-port.spec.mjs mock-server/practical-launch-api.spec.mjs",
+    "test:harness": "node --test scripts/harness/ui-patterns-rules.spec.mjs",
     "check:fast": "node scripts/harness/check-fast.mjs",
     "check:staged": "node scripts/harness/check-fast.mjs --staged",
     "check:commits": "node scripts/harness/check-commits.mjs",
-    "verify": "npm run lint:all && npm run check:commits && npm run test:ui-review && npm run test:mock && npm run test",
+    "verify": "npm run lint:all && npm run check:commits && npm run test:ui-review && npm run test:mock && npm run test:harness && npm run test",
     "verify:push": "npm run verify && node scripts/harness/report-status.mjs",
     "pre-push": "npm run verify",
     "prepare": "husky"

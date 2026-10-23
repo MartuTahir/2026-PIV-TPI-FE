@@ -76,7 +76,7 @@ export const TAG_RULES = {
     message: 'icon-only button without `ariaLabel`',
     test: tag =>
       (tag.name === 'generic-button' || tag.name === 'button') &&
-      /\siconOnly(\s|=|\/|$)/.test(tag.attrs) &&
+      /\s\[?iconOnly\]?(\s|=|\/|$)/.test(tag.attrs) &&
       !has(tag.attrs, 'ariaLabel'),
   },
   'button-navigates': {
@@ -182,7 +182,7 @@ export function staleKitRefs(source, cache) {
   source.split('\n').forEach((text, index) => {
     for (const match of text.matchAll(/ui-kit#(\d+)/g)) {
       const entry = cache[match[1]];
-      if (entry && (entry.state === 'closed' || entry.pullRequest === true)) {
+      if (entry && (String(entry.state).toLowerCase() === 'closed' || entry.pullRequest === true)) {
         found.push({
           rule: 'stale-kit-ref',
           line: index + 1,
@@ -192,4 +192,19 @@ export function staleKitRefs(source, cache) {
     }
   });
   return found;
+}
+
+/**
+ * The cache can be the raw output of `gh issue list --json number,state` (an array of
+ * `{ number, state: "CLOSED" }`) or the object `staleKitRefs` reads, indexed by issue number.
+ * Either way the result is indexed by number, so the documented command works as it is.
+ */
+export function normalizeIssueCache(raw) {
+  if (!Array.isArray(raw)) return raw;
+  return Object.fromEntries(
+    raw.map(({ number, state, pullRequest, isPullRequest }) => [
+      number,
+      { state, pullRequest: pullRequest === true || isPullRequest === true },
+    ]),
+  );
 }

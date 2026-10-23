@@ -22,7 +22,13 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { RULE_NAMES, readKitInputs, scanSource, staleKitRefs } from './ui-patterns-rules.mjs';
+import {
+  RULE_NAMES,
+  normalizeIssueCache,
+  readKitInputs,
+  scanSource,
+  staleKitRefs,
+} from './ui-patterns-rules.mjs';
 
 const ROOT = process.cwd();
 const BASELINE_FILE = join(ROOT, '.harness', 'ui-patterns-baseline.json');
@@ -62,7 +68,9 @@ function walk(dir, out = []) {
 const files = walk(join(ROOT, 'src', 'app'));
 const kitInputs = existsSync(KIT_TYPES) ? readKitInputs(readFileSync(KIT_TYPES, 'utf8')) : {};
 const cache =
-  staleRefs && existsSync(ISSUES_CACHE) ? JSON.parse(readFileSync(ISSUES_CACHE, 'utf8')) : null;
+  staleRefs && existsSync(ISSUES_CACHE)
+    ? normalizeIssueCache(JSON.parse(readFileSync(ISSUES_CACHE, 'utf8')))
+    : null;
 
 if (staleRefs && cache === null) {
   console.log('[check:ui-patterns] No .harness/ui-kit-issues.json: stale-kit-ref skipped.');
@@ -103,7 +111,9 @@ if (init || update) {
   for (const [file, byRule] of Object.entries(current)) {
     for (const [rule, { count }] of Object.entries(byRule)) {
       const old = baseline[file]?.[rule];
-      (next[file] ??= {})[rule] = init || old === undefined ? count : Math.min(old, count);
+      // `--update` only lowers: a file or rule with no entry is a new deviation, and only `--init` accepts it.
+      if (init) (next[file] ??= {})[rule] = count;
+      else if (old !== undefined) (next[file] ??= {})[rule] = Math.min(old, count);
     }
   }
   mkdirSync(join(ROOT, '.harness'), { recursive: true });

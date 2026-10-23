@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { RULE_NAMES, readKitInputs, scanSource, staleKitRefs } from './ui-patterns-rules.mjs';
+import {
+  RULE_NAMES,
+  normalizeIssueCache,
+  readKitInputs,
+  scanSource,
+  staleKitRefs,
+} from './ui-patterns-rules.mjs';
 
 const FEATURE = 'src/app/features/courses/pages/x/x.component.html';
 
@@ -56,6 +62,11 @@ test('icon-only-name wants an ariaLabel on an icon-only button', () => {
   assert.deepEqual(lines('icon-only-name', '<generic-button iconOnly><x/></generic-button>'), [1]);
   assert.deepEqual(lines('icon-only-name', '<generic-button iconOnly ariaLabel="Close" />'), []);
   assert.deepEqual(lines('icon-only-name', '<generic-button>Save</generic-button>'), []);
+  assert.deepEqual(lines('icon-only-name', '<generic-button [iconOnly]="true" />'), [1]);
+  assert.deepEqual(
+    lines('icon-only-name', '<generic-button [iconOnly]="true" [ariaLabel]="l" />'),
+    [],
+  );
 });
 
 test('button-navigates flags routerLink and inline navigation on generic-button', () => {
@@ -136,4 +147,17 @@ test('stale-kit-ref reads only the cache it is given', () => {
     staleKitRefs(source, cache).map(item => item.line),
     [1],
   );
+});
+
+test('stale-kit-ref accepts the raw output of `gh issue list --json number,state`', () => {
+  const cache = normalizeIssueCache([
+    { number: 102, state: 'CLOSED' },
+    { number: 7, state: 'OPEN' },
+  ]);
+  const source = '// TODO(ui-kit#102): old\n// TODO(ui-kit#7): open';
+  assert.deepEqual(
+    staleKitRefs(source, cache).map(item => item.line),
+    [1],
+  );
+  assert.deepEqual(normalizeIssueCache({ 5: { state: 'closed' } }), { 5: { state: 'closed' } });
 });
