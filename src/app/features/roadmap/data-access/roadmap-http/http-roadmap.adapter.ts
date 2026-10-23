@@ -31,6 +31,7 @@ import {
   Student,
   StudentLevel,
   sortOrderOf,
+  withSubsections,
 } from '../roadmap/roadmap.models';
 import { needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
 import { RoadmapDataPort, type RoadmapReadOptions } from '../roadmap/roadmap-data.port';
@@ -436,7 +437,10 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   ): Observable<Activity> {
     return this.getRoadmap(courseCohortId).pipe(
       switchMap((roadmap: Roadmap) => {
-        const section = roadmap.sections.find((entry: Section) => entry.id === sectionId);
+        // A unit or one of its subsections (HU-58)
+        const section = withSubsections(roadmap.sections).find(
+          (entry: Section) => entry.id === sectionId,
+        );
         if (!section) {
           return throwError(
             () => new RoadmapApiError('addActivity', 404, 'section.not-found', sectionId),

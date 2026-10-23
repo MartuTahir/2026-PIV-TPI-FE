@@ -37,6 +37,7 @@ import {
   EMPTY_SECTION_RESTRICTIONS,
   SectionRestrictionConfiguration,
 } from '../../data-access/course-section.models';
+import { errorStatus, userErrorMessage } from '../../data-access/http-error.utils';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
 import { SectionResponse } from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
@@ -48,32 +49,21 @@ import {
 import { ExternalContentFormValue } from '../../ui/section-resources-editor/section-resources-editor.component';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 
-function settingsErrorMessage(error: HttpErrorResponse, i18n: I18nPort): string {
-  const body: unknown = error.error;
-  if (typeof body === 'object' && body !== null && 'message' in body) {
-    const message = body.message;
-    if (typeof message === 'string' && message.trim()) return message;
-  }
-  if (error.status === 403) return i18n.t('courses.sectionErrors.forbidden');
-  if (error.status === 404) return i18n.t('courses.sectionErrors.notFound');
-  if (error.status === 409) return i18n.t('courses.sectionSettings.errors.conflict');
-  if (error.status === 428) return i18n.t('courses.sectionErrors.missingVersion');
-  return i18n.t('courses.sectionSettings.errors.generic');
+/** Translated message per status; the backend text is never shown, it can carry technical ids. */
+function settingsErrorMessage(error: unknown, i18n: I18nPort): string {
+  const status = errorStatus(error);
+  if (status === 403) return i18n.t('courses.sectionErrors.forbidden');
+  if (status === 404) return i18n.t('courses.sectionErrors.notFound');
+  if (status === 409) return i18n.t('courses.sectionSettings.errors.conflict');
+  if (status === 428) return i18n.t('courses.sectionErrors.missingVersion');
+  return userErrorMessage(error, i18n, i18n.t('courses.sectionSettings.errors.generic'));
 }
 
 function contentErrorMessage(error: unknown, i18n: I18nPort): string {
-  if (error instanceof HttpErrorResponse) {
-    const body: unknown = error.error;
-    if (typeof body === 'object' && body !== null && 'message' in body) {
-      const message = body.message;
-      if (typeof message === 'string' && message.trim()) return message;
-    }
-    if (error.status === 403) return i18n.t('courses.sectionSettings.errors.contentForbidden');
-    if (error.status === 400) return i18n.t('courses.sectionSettings.errors.contentInvalid');
-  }
-  return error instanceof Error
-    ? error.message
-    : i18n.t('courses.sectionSettings.errors.contentGeneric');
+  const status = errorStatus(error);
+  if (status === 403) return i18n.t('courses.sectionSettings.errors.contentForbidden');
+  if (status === 400) return i18n.t('courses.sectionSettings.errors.contentInvalid');
+  return userErrorMessage(error, i18n, i18n.t('courses.sectionSettings.errors.contentGeneric'));
 }
 
 /** Routed container for the complete section settings experience. */
@@ -127,11 +117,11 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
             <generic-spinner [label]="'courses.sectionSettings.loading' | t" />
           </div>
         } @else if (resource.error()) {
-          <generic-callout tone="red" [title]="'courses.sectionSettings.loadErrorTitle' | t">
+          <generic-callout tone="danger" [title]="'courses.sectionSettings.loadErrorTitle' | t">
             <p>{{ 'courses.sectionSettings.loadErrorBody' | t }}</p>
             <div class="callout-actions">
               <generic-button variant="ghost" size="sm" (click)="resource.reload()">
-                {{ 'courses.common.retry' | t }}
+                {{ 'common.actions.retry' | t }}
               </generic-button>
               <generic-button variant="ghost" size="sm" (click)="goBack()">
                 {{ 'courses.sectionSettings.backShort' | t }}
@@ -190,13 +180,18 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
           </div>
         } @else if (restrictionResource.error()) {
           <generic-callout
-            tone="red"
+            tone="danger"
             [title]="'courses.sectionSettings.restrictionsLoadErrorTitle' | t"
           >
             <p>{{ restrictionLoadError() }}</p>
-            <generic-button variant="ghost" size="sm" (click)="closeRestrictions()">
-              {{ 'courses.common.close' | t }}
-            </generic-button>
+            <div class="callout-actions">
+              <generic-button variant="ghost" size="sm" (click)="restrictionResource.reload()">
+                {{ 'common.actions.retry' | t }}
+              </generic-button>
+              <generic-button variant="ghost" size="sm" (click)="closeRestrictions()">
+                {{ 'courses.common.close' | t }}
+              </generic-button>
+            </div>
           </generic-callout>
         } @else if (section(); as current) {
           <app-section-restriction-editor

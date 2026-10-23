@@ -6,7 +6,8 @@ import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import {
   BackupEntry,
-  ChatModerationStatus,
+  ChatModerationChain,
+  CourseAgentSetting,
   CourseAssignment,
   CourseDeployment,
   CourseOverride,
@@ -24,11 +25,8 @@ export const MODEL_ASSIGNMENTS_BASE = '/llm/model-assignments';
 /** Evaluator candidates and calibration target. */
 export const EVALUATOR_MODELS_BASE = '/llm/admin/evaluator-models';
 
-/** Chat moderation providers, read only: their models come from the service configuration. */
-export const CHAT_MODERATION_PROVIDERS = '/llm/admin/moderation/providers';
-
 /** Functions with a single platform model, without backups or calibration. */
-type SingleFunction = 'MODERATOR' | 'GENERATOR' | 'EMBEDDING';
+type SingleFunction = 'MODERATOR' | 'PRACTICAL_GRADER' | 'GENERATOR' | 'AUTHORING' | 'EMBEDDING';
 
 /** The screen explains these read failures in place, so they raise no global toast. */
 const quiet = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
@@ -87,12 +85,40 @@ export class FunctionModelsService {
   }
 
   /**
+   * Without an assignment the chat moderation runs on the llm-service configuration and this read
+   * fails: the card shows it empty, so it raises no toast.
+   *
    * @param when whether to fetch (platform only)
-   * @returns the routing of the chat moderation: providers in order, model and breaker
+   * @returns the principal and backup assigned to the chat moderation
    */
-  chatModerationResource(when: () => boolean): HttpResourceRef<ChatModerationStatus | undefined> {
-    return this.http.resource<ChatModerationStatus>(() =>
-      when() ? { url: CHAT_MODERATION_PROVIDERS, context: quiet() } : undefined,
+  chatModerationChainResource(
+    when: () => boolean,
+  ): HttpResourceRef<ChatModerationChain | undefined> {
+    return this.http.resource<ChatModerationChain>(() =>
+      when()
+        ? { url: `${MODEL_ASSIGNMENTS_BASE}/social_moderation/candidates`, context: quiet() }
+        : undefined,
+    );
+  }
+
+  /**
+   * @param principal deployment of the classifier that decides
+   * @param backup deployment of the one that answers when the principal fails, if any
+   * @param idempotencyKey key of this submission
+   * @returns the saved chain
+   */
+  saveChatModeration(
+    principal: string,
+    backup: string | null,
+    idempotencyKey: string,
+  ): Observable<ChatModerationChain> {
+    return this.http.put<ChatModerationChain>(
+      `${MODEL_ASSIGNMENTS_BASE}/social_moderation/candidates`,
+      {
+        principalModelDeploymentId: principal,
+        backups: backup ? [{ modelDeploymentId: backup, priority: 1 }] : [],
+      },
+      idempotent(idempotencyKey),
     );
   }
 
@@ -277,6 +303,32 @@ export class FunctionModelsService {
       },
       { defaultValue: [], parse: itemsOf<PersonalKeyActivation> },
     ) as HttpResourceRef<readonly PersonalKeyActivation[]>;
+  }
+
+  /**
+   * Whether the course @agente answers the mentions of the course channel and the forums.
+   * Off when the course never turned it on.
+   *
+   * @param courseId the course, or `undefined` to skip the read
+   */
+  courseAgentResource(courseId: () => string | undefined): HttpResourceRef<CourseAgentSetting> {
+    return this.http.resource<CourseAgentSetting>(
+      () => {
+        const id = courseId();
+        return id ? { url: `${coursePath(id)}/agent`, context: quiet() } : undefined;
+      },
+      { defaultValue: { enabled: false } },
+    ) as HttpResourceRef<CourseAgentSetting>;
+  }
+
+  /**
+   * Turns the course @agente on or off.
+   *
+   * @param courseId the course
+   * @param enabled whether it answers in the course
+   */
+  setCourseAgent(courseId: string, enabled: boolean): Observable<CourseAgentSetting> {
+    return this.http.put<CourseAgentSetting>(`${coursePath(courseId)}/agent`, { enabled });
   }
 
   /**

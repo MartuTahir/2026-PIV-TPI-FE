@@ -33,21 +33,35 @@
             (focusout)="touchSelectOnLeave('country', $event)"
           />
 
-          <div class="field">
-            <label class="label" for="profile-city">{{ 'profile.details.city' | t }}</label>
-            <input
-              #cityInput
-              id="profile-city"
-              class="control"
-              type="text"
-              formControlName="city"
-              [class.has-error]="cityError()"
-              [attr.aria-invalid]="cityError() ? true : null"
-              [attr.aria-describedby]="cityError() ? 'profile-city-error' : null"
+          @if (cities(); as cityList) {
+            <generic-select
+              class="kit-select"
+              variant="listbox"
+              [label]="'profile.details.city' | t"
+              [placeholder]="'profile.details.cityPlaceholder' | t"
+              [options]="cityList"
+              [value]="selectValue('city')"
+              [disabled]="saving()"
+              (valueChange)="setSelect('city', $event)"
+              (focusout)="touchSelectOnLeave('city', $event)"
             />
-            <!-- Always rendered: screen readers announce text added to an existing alert region. -->
-            <span id="profile-city-error" class="error" role="alert">{{ cityError() }}</span>
-          </div>
+          } @else {
+            <div class="field">
+              <label class="label" for="profile-city">{{ 'profile.details.city' | t }}</label>
+              <input
+                #cityInput
+                id="profile-city"
+                class="control"
+                type="text"
+                formControlName="city"
+                [class.has-error]="cityError()"
+                [attr.aria-invalid]="cityError() ? true : null"
+                [attr.aria-describedby]="cityError() ? 'profile-city-error' : null"
+              />
+              <!-- Always rendered: screen readers announce text added to an existing alert region. -->
+              <span id="profile-city-error" class="error" role="alert">{{ cityError() }}</span>
+            </div>
+          }
 
           <generic-select
             class="kit-select"

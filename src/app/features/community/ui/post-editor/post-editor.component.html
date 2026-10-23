@@ -164,6 +164,20 @@
             [required]="true"
             [disabled]="isFormDisabled()"
           />
+          @if (!isResolution()) {
+            <div class="agent-mention">
+              <p class="agent-mention-hint">{{ 'community.agentNote.mentionHint' | t }}</p>
+              <button
+                genericButton
+                variant="ghost"
+                size="sm"
+                type="button"
+                (click)="insertAgentMention()"
+              >
+                {{ 'community.agentNote.mention' | t }}
+              </button>
+            </div>
+          }
         } @else {
           <div class="markdown-preview">
             @if (content().trim(); as text) {

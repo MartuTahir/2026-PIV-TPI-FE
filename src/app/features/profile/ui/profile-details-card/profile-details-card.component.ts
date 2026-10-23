@@ -41,6 +41,7 @@ import {
 import { SocialNetwork, describeSocialLink } from '../../../../core/utils/social-link.util';
 import {
   countryLabel,
+  cityOptions,
   countryOptions,
   timeZoneLabel,
   timeZoneOptions,
@@ -53,7 +54,7 @@ function textOrNull(value: string | null): string | null {
 }
 
 /** Form fields drawn with the kit's select. */
-type KitSelectField = 'country' | 'timeZone';
+type KitSelectField = 'country' | 'city' | 'timeZone';
 
 interface SocialRow {
   network: SocialNetwork;
@@ -120,6 +121,12 @@ export class ProfileDetailsCardComponent {
   protected readonly timeZones = computed(() =>
     timeZoneOptions(this.details().timeZone, this.i18n, this.offsetDate()),
   );
+
+  /** The city list while the country has one (Argentina); null means the city is typed by hand. */
+  protected readonly cities = computed(() => {
+    const value = this.formValue();
+    return cityOptions(value.country ?? '', value.city ?? '');
+  });
 
   protected readonly form = this.fb.nonNullable.group({
     country: '',
@@ -234,6 +241,8 @@ export class ProfileDetailsCardComponent {
     if (control.value !== value) {
       control.setValue(value);
       control.markAsDirty();
+      // The city belonged to the old country: it is picked or typed again for the new one.
+      if (name === 'country') this.form.controls.city.setValue('');
     }
     control.markAsTouched();
   }

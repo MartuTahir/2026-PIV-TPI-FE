@@ -19,6 +19,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericEmptyState,
+  GenericProgress,
   GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
@@ -27,6 +28,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { MascotComponent, MascotMood } from '../../../../../core/ui/mascot/mascot.component';
 import { TheoryTranslate } from '../../data-access/theory-translate';
 
 import {
@@ -63,6 +65,31 @@ import {
   GenerationRequestListComponent,
 } from '../../ui/generation-request-list/generation-request-list.component';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
+
+/** The steps of a request that goes well; a `FAILED` one has none. */
+const FOLLOWED_STEPS: readonly GenerationRequestStatus[] = ['PENDING', 'GENERATING', 'READY'];
+
+/**
+ * How the mascot looks while a request is followed: thinking until it is done, happy when the
+ * draft is ready, switched off when the course does not use AI and startled by any other failure.
+ * @param status the current status of the request
+ * @param failureCode why it failed, when it did
+ * @returns the mood of the mascot
+ */
+export const generationMood = (
+  status: GenerationRequestStatus,
+  failureCode?: string,
+): MascotMood => {
+  switch (status) {
+    case 'PENDING':
+    case 'GENERATING':
+      return 'thinking';
+    case 'READY':
+      return 'happy';
+    case 'FAILED':
+      return failureCode === 'AI_DISABLED' ? 'offline' : 'oops';
+  }
+};
 
 /**
  * Says where a followed request stands, for the live region (HU85 CA1).
@@ -104,10 +131,12 @@ export const followedStatusMessage = (
     GenericButton,
     GenericCallout,
     GenericEmptyState,
+    GenericProgress,
     GenericSelect,
     GenericSkeleton,
     GenericSubtitle,
     GenericTitle,
+    MascotComponent,
     TheoryNavComponent,
   ],
   template: `
@@ -134,6 +163,7 @@ export const followedStatusMessage = (
           [title]="'theoretical.generator.cohortsError' | t"
           [description]="'theoretical.generator.connectionHint' | t"
         >
+          <app-mascot inline icon class="state-mascot" mood="oops" />
           <generic-button action variant="secondary" (click)="cohorts.reload()">
             {{ 'theoretical.generator.retry' | t }}
           </generic-button>
@@ -142,7 +172,9 @@ export const followedStatusMessage = (
         <generic-empty-state
           [title]="'theoretical.generator.cohortsEmpty' | t"
           [description]="'theoretical.generator.cohortsHint' | t"
-        />
+        >
+          <app-mascot inline icon class="state-mascot" mood="idle" />
+        </generic-empty-state>
       } @else {
         <section class="section" aria-labelledby="cohort-heading">
           <h2 id="cohort-heading" class="section-title">
@@ -180,6 +212,7 @@ export const followedStatusMessage = (
               [title]="'theoretical.generator.materialError' | t"
               [description]="materialErrorMessage()"
             >
+              <app-mascot inline icon class="state-mascot" mood="oops" />
               <generic-button action variant="secondary" (click)="material.reload()">
                 {{ 'theoretical.generator.retry' | t }}
               </generic-button>
@@ -188,7 +221,9 @@ export const followedStatusMessage = (
             <generic-empty-state
               [title]="'theoretical.generator.materialEmpty' | t"
               [description]="'theoretical.generator.materialHint' | t"
-            />
+            >
+              <app-mascot inline icon class="state-mascot" mood="idle" />
+            </generic-empty-state>
           } @else {
             @if (adjustmentNotice(); as notice) {
               <!-- Announced when the heading gets the focus (described by it), not as a live region. -->
@@ -230,39 +265,51 @@ export const followedStatusMessage = (
               {{ 'theoretical.generator.followedHeading' | t }}
             </h2>
             @if (followedRequest(); as request) {
-              <!-- Not live: #followed-status already announces this message. -->
-              <generic-callout
-                [tone]="followedTone()"
-                [title]="statusLabels[request.status] | t"
-                [live]="false"
-              >
-                <p>{{ followedMessage() }}</p>
-                @if (request.status === 'READY') {
-                  <generic-button action variant="primary" (click)="review(request)">
-                    {{ 'theoretical.generator.review' | t }}
-                  </generic-button>
-                }
-                @if (retryPayload() && !retryError()?.rejected) {
-                  <generic-button
-                    action
-                    variant="secondary"
-                    [disabled]="submitting()"
-                    (click)="retry()"
-                  >
-                    {{ 'theoretical.generator.retryRequest' | t }}
-                  </generic-button>
-                }
-                @if (failureAdjustReason(); as reason) {
-                  <generic-button
-                    action
-                    variant="secondary"
-                    [disabled]="submitting()"
-                    (click)="adjust(reason)"
-                  >
-                    {{ 'theoretical.generator.adjustRequest' | t }}
-                  </generic-button>
-                }
-              </generic-callout>
+              <!-- Decorative: #followed-status already announces this message. -->
+              <div class="followed">
+                <app-mascot inline class="followed-mascot" [mood]="followedMood()" />
+                <generic-callout
+                  [tone]="followedTone()"
+                  [title]="statusLabels[request.status] | t"
+                  [live]="false"
+                >
+                  <p>{{ followedMessage() }}</p>
+                  @if (request.status === 'READY') {
+                    <generic-button action variant="primary" (click)="review(request)">
+                      {{ 'theoretical.generator.review' | t }}
+                    </generic-button>
+                  }
+                  @if (retryPayload() && !retryError()?.rejected) {
+                    <generic-button
+                      action
+                      variant="secondary"
+                      [disabled]="submitting()"
+                      (click)="retry()"
+                    >
+                      {{ 'theoretical.generator.retryRequest' | t }}
+                    </generic-button>
+                  }
+                  @if (failureAdjustReason(); as reason) {
+                    <generic-button
+                      action
+                      variant="secondary"
+                      [disabled]="submitting()"
+                      (click)="adjust(reason)"
+                    >
+                      {{ 'theoretical.generator.adjustRequest' | t }}
+                    </generic-button>
+                  }
+                </generic-callout>
+              </div>
+              @if (followedStepIndex() >= 0) {
+                <!-- Read-only run (queued, generating, ready); #followed-status announces the changes. -->
+                <generic-progress
+                  [value]="followedStepIndex() + 1"
+                  [max]="followedStepCount"
+                  [label]="'theoretical.generator.progressLabel' | t"
+                  [valueText]="statusLabels[request.status] | t"
+                />
+              }
             }
             @if (followedError(); as failure) {
               <generic-callout tone="danger" [title]="'theoretical.generator.followedError' | t">
@@ -307,6 +354,7 @@ export const followedStatusMessage = (
               [title]="'theoretical.generator.historyError' | t"
               [description]="'theoretical.generator.historyRetry' | t"
             >
+              <app-mascot inline icon class="state-mascot" mood="oops" />
               <generic-button action variant="secondary" (click)="requests.reload()">
                 {{ 'theoretical.generator.retry' | t }}
               </generic-button>
@@ -315,7 +363,9 @@ export const followedStatusMessage = (
             <generic-empty-state
               [title]="'theoretical.generator.historyEmpty' | t"
               [description]="'theoretical.generator.historyHint' | t"
-            />
+            >
+              <app-mascot inline icon class="state-mascot" mood="idle" />
+            </generic-empty-state>
           } @else {
             <app-generation-request-list
               [requests]="requestList()"
@@ -345,6 +395,28 @@ export const followedStatusMessage = (
       .section {
         display: grid;
         gap: 0.75rem;
+      }
+
+      .followed {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 1rem;
+      }
+
+      .followed generic-callout {
+        flex: 1 1 18rem;
+        min-width: 0;
+      }
+
+      .state-mascot {
+        width: 4.75rem;
+        margin-inline: auto;
+      }
+
+      .followed-mascot {
+        width: 5.5rem;
+        flex: none;
       }
 
       .section-title {
@@ -492,6 +564,20 @@ export class QuestionGeneratorPageComponent {
           this.failureAdjustReason() !== undefined,
         )
       : '';
+  });
+
+  /** How many steps a request that goes well has, the end of the progress bar. */
+  protected readonly followedStepCount = FOLLOWED_STEPS.length;
+
+  /** Where the followed request stands in the steps; -1 once it failed, when there is no bar. */
+  protected readonly followedStepIndex = computed(() => {
+    const status = this.followedRequest()?.status;
+    return status ? FOLLOWED_STEPS.indexOf(status) : -1;
+  });
+
+  protected readonly followedMood = computed<MascotMood>(() => {
+    const request = this.followedRequest();
+    return request ? generationMood(request.status, request.failureCode) : 'idle';
   });
 
   protected readonly followedTone = computed(() => {

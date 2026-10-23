@@ -34,7 +34,7 @@ const FLAP_HINGE = new THREE.Vector3(0, 1.3, -0.36);
  * @returns the backpack standing at the origin, turned three quarters
  */
 export function buildBackpackModel(backpack: CourseBackpack, theme: StageTheme): THREE.Group {
-  const pack = theme.color(TONE_TOKENS[backpack.tone]);
+  const pack = theme.color(TONE_TOKENS[backpack.tone ?? 'cyan']);
   const light = pack.clone().lerp(new THREE.Color(1, 1, 1), 0.06);
   const shade = pack.clone().multiplyScalar(0.62);
   const deep = pack.clone().multiplyScalar(0.28);
