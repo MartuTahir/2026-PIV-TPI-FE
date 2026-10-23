@@ -557,8 +557,9 @@ const TYPES_QUESTIONS: DevQuestion[] = [
 
 /**
  * A missing word of seven gaps (a bridge of seven holes), a CLOZE of seven blanks with the four
- * subtypes, an open answer a professor grades (the attempt ends under review) and a true or
- * false door. 25 points each; the CLOZE shares its points among the blanks.
+ * subtypes and an open answer a professor grades (the attempt ends under review): few
+ * questions, to walk it again quickly. 30, 30 and 40 points; the CLOZE shares its points
+ * among the blanks.
  */
 const MANY_GAPS_QUESTIONS: DevQuestion[] = [
   {
@@ -578,7 +579,7 @@ const MANY_GAPS_QUESTIONS: DevQuestion[] = [
           { options: ['conexión', 'ventana'] },
         ],
       },
-      points: 25,
+      points: 30,
     },
     key: { kind: 'gaps', indexes: [0, 0, 0, 0, 0, 0, 0] },
   },
@@ -599,7 +600,7 @@ const MANY_GAPS_QUESTIONS: DevQuestion[] = [
           { type: 'NUMERIC', payload: {} },
         ],
       },
-      points: 25,
+      points: 30,
     },
     key: {
       kind: 'cloze',
@@ -620,19 +621,9 @@ const MANY_GAPS_QUESTIONS: DevQuestion[] = [
       statement: 'Explicá con tus palabras para qué sirve una clase abstracta.',
       type: 'OPEN_ANSWER',
       payload: {},
-      points: 25,
+      points: 40,
     },
     key: { kind: 'text', answers: [] },
-  },
-  {
-    question: {
-      itemVersionId: 904,
-      statement: 'En Java, una clase abstracta puede tener métodos concretos.',
-      type: 'TRUE_FALSE',
-      payload: {},
-      points: 25,
-    },
-    key: { kind: 'value', value: true },
   },
 ];
 

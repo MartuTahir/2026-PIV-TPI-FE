@@ -76,7 +76,7 @@ export const DEV_ARCADE_TYPES_ATTEMPT_ID = 'dev-arcade-types';
 
 /**
  * A missing word of seven gaps and a CLOZE of seven blanks (no limit in the arcade), an open
- * answer a professor grades (the attempt ends under review) and a true or false door, in the arcade.
+ * answer a professor grades (the attempt ends under review), in the arcade.
  */
 export const DEV_MANY_GAPS_ATTEMPT_ID = 'dev-arcade-many-gaps';
 
