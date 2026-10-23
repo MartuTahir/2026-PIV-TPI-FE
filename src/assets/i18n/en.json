@@ -10302,6 +10302,7 @@
       "chat": "Chat",
       "participants": "Participants",
       "attendance": "Attendance",
+      "wellbeing": "Wellbeing",
       "grades": "Grades",
       "questionBank": "Question bank",
       "groups": "Groups",
@@ -19144,5 +19145,149 @@
   },
   "practicalAttempt": {
     "routeTitle": "Practical challenge"
+  },
+  "wellbeing": {
+    "title": "Student Health Status",
+    "eyebrow": "Personal analytics",
+    "subtitle": "Your progress, consistency and academic wellbeing in one place.",
+    "course": {
+      "label": "Current course",
+      "fallback": "Course",
+      "aria": "Current course: {{ course }}"
+    },
+    "refresh": "Refresh",
+    "refreshing": "Refreshing…",
+    "updated": "Updated {{ time }}",
+    "state": {
+      "triste": "Sad",
+      "neutro": "Neutral",
+      "feliz": "Happy"
+    },
+    "stateDescriptor": {
+      "triste": "At risk",
+      "neutro": "Stable",
+      "feliz": "On track"
+    },
+    "summary": {
+      "label": "Overall score",
+      "heading": "Your academic health",
+      "outOf": "out of 100",
+      "weeklyDelta": "{{ points }} this week",
+      "caption": "Your academic wellbeing in one place.",
+      "next": {
+        "sad": "You need {{ points }} more points to reach Neutral.",
+        "sadOne": "You need 1 more point to reach Neutral.",
+        "neutral": "You need {{ points }} more points to reach Happy.",
+        "neutralOne": "You need 1 more point to reach Happy.",
+        "happy": "Keep it up."
+      }
+    },
+    "band": {
+      "risk": "At risk",
+      "stable": "Stable",
+      "healthy": "Healthy",
+      "aria": "State scale: At risk, Stable and Healthy"
+    },
+    "weekly": {
+      "title": "Weekly summary",
+      "xp": "XP earned",
+      "activities": "Activities",
+      "attendance": "Attendance",
+      "empty": "The weekly summary will appear when it is available.",
+      "noAttendance": "No attendance data."
+    },
+    "trend": {
+      "title": "Evolution",
+      "heading": "Trend of the last 7 days",
+      "caption": "Wellbeing score of the last 7 days.",
+      "empty": "There is not enough history yet.",
+      "variation": "{{ value }}%"
+    },
+    "balance": {
+      "title": "Quick read",
+      "heading": "Pillar balance",
+      "average": "Average",
+      "above": "{{ count }} of {{ total }} pillars are above the goal.",
+      "aboveOne": "{{ count }} of {{ total }} pillars is above the goal.",
+      "available": "Average of your available pillars.",
+      "aria": "Pillar balance: {{ values }}.",
+      "excluded": "One pillar does not count for now.",
+      "empty": "There are no pillars to chart yet."
+    },
+    "pillars": {
+      "title": "Breakdown",
+      "heading": "The 4 pillars of your health",
+      "caption": "Each pillar contributes independently to the overall score.",
+      "weak": "Focus area",
+      "weight": "Weight {{ percent }}%",
+      "excluded": "Does not count for now",
+      "excludedHint": "Its weight is shared among the other pillars.",
+      "contribution": "Contributes {{ points }} of {{ max }} points"
+    },
+    "components": {
+      "names": {
+        "avance": "Progress",
+        "xp": "Experience / XP",
+        "vidasConstancia": "Lives and consistency",
+        "ia": "AI usage"
+      },
+      "details": {
+        "progress": "{{ passed }} of {{ available }} required challenges",
+        "unlocked": "{{ count }} unlocked challenges",
+        "xpPercentile": "Course percentile {{ percentile }}",
+        "xpTotal": "{{ xp }} XP accumulated",
+        "xpSmallCourse": "Recent XP: {{ recent }}. Course median: {{ median }}.",
+        "lives": "{{ lives }} of {{ max }} hearts",
+        "constancy": "Active streak: {{ weeks }} weeks",
+        "constancyWindow": "{{ active }} of {{ window }} weeks with activity",
+        "aiEvaluations": "{{ count }} tutoring sessions",
+        "aiQuality": "Interaction quality: {{ quality }}"
+      }
+    },
+    "quality": {
+      "baja": "low",
+      "media": "medium",
+      "alta": "high"
+    },
+    "feedback": {
+      "good": "What you are doing well",
+      "improve": "Opportunity to improve",
+      "emptyGood": "No observations for now.",
+      "emptyImprove": "No suggestions for now.",
+      "comparison": "{{ value }}% above average"
+    },
+    "metric": {
+      "avance": "Progress",
+      "xp": "Experience",
+      "vidasConstancia": "Lives and consistency",
+      "ia": "AI usage"
+    },
+    "radar": {
+      "avance": "Progress",
+      "xp": "XP",
+      "lives": "Lives",
+      "ia": "AI"
+    },
+    "screen": {
+      "loading": "Loading your health status…",
+      "error": {
+        "title": "We could not load your health status",
+        "description": "Try again in a few seconds.",
+        "retry": "Retry"
+      },
+      "forbidden": {
+        "title": "You do not have access to this course",
+        "description": "If you think this is a mistake, contact the course administrator.",
+        "back": "Back to my courses"
+      },
+      "noData": {
+        "title": "There is not enough data yet",
+        "description": "When you have activity in the course, you will see your score and recommendations here."
+      },
+      "archived": {
+        "title": "Archived course",
+        "description": "You are viewing the last saved state. The course is read-only."
+      }
+    }
   }
 }

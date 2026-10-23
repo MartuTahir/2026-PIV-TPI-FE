@@ -10302,6 +10302,7 @@
       "chat": "Chat",
       "participants": "Participantes",
       "attendance": "Asistencias",
+      "wellbeing": "Bienestar",
       "grades": "Calificaciones",
       "questionBank": "Banco de preguntas",
       "groups": "Grupos",
@@ -19144,5 +19145,149 @@
   },
   "practicalAttempt": {
     "routeTitle": "Desafío práctico"
+  },
+  "wellbeing": {
+    "title": "Estado de Salud del Alumno",
+    "eyebrow": "Analíticas personales",
+    "subtitle": "Tu progreso, constancia y bienestar académico en un solo lugar.",
+    "course": {
+      "label": "Curso actual",
+      "fallback": "Curso",
+      "aria": "Curso actual: {{ course }}"
+    },
+    "refresh": "Actualizar",
+    "refreshing": "Actualizando…",
+    "updated": "Actualizado {{ time }}",
+    "state": {
+      "triste": "Triste",
+      "neutro": "Neutro",
+      "feliz": "Feliz"
+    },
+    "stateDescriptor": {
+      "triste": "En riesgo",
+      "neutro": "Estable",
+      "feliz": "En forma"
+    },
+    "summary": {
+      "label": "Puntaje general",
+      "heading": "Tu salud académica",
+      "outOf": "de 100",
+      "weeklyDelta": "{{ points }} esta semana",
+      "caption": "Tu bienestar académico en un solo lugar.",
+      "next": {
+        "sad": "Te faltan {{ points }} puntos para llegar a Neutro.",
+        "sadOne": "Te falta 1 punto para llegar a Neutro.",
+        "neutral": "Te faltan {{ points }} puntos para llegar a Feliz.",
+        "neutralOne": "Te falta 1 punto para llegar a Feliz.",
+        "happy": "Mantené el estado."
+      }
+    },
+    "band": {
+      "risk": "En riesgo",
+      "stable": "Estable",
+      "healthy": "Saludable",
+      "aria": "Escala de estados: En riesgo, Estable y Saludable"
+    },
+    "weekly": {
+      "title": "Resumen semanal",
+      "xp": "XP ganados",
+      "activities": "Actividades",
+      "attendance": "Asistencia",
+      "empty": "El resumen semanal va a aparecer cuando esté disponible.",
+      "noAttendance": "Sin datos de asistencia."
+    },
+    "trend": {
+      "title": "Evolución",
+      "heading": "Tendencia de los últimos 7 días",
+      "caption": "Puntaje de bienestar de los últimos 7 días.",
+      "empty": "Todavía no hay historial suficiente.",
+      "variation": "{{ value }}%"
+    },
+    "balance": {
+      "title": "Lectura rápida",
+      "heading": "Balance de pilares",
+      "average": "Promedio",
+      "above": "{{ count }} de {{ total }} pilares están por encima del objetivo.",
+      "aboveOne": "{{ count }} de {{ total }} pilares está por encima del objetivo.",
+      "available": "Promedio de tus pilares disponibles.",
+      "aria": "Balance de pilares: {{ values }}.",
+      "excluded": "Un pilar no cuenta por ahora.",
+      "empty": "Todavía no hay pilares para graficar."
+    },
+    "pillars": {
+      "title": "Desglose",
+      "heading": "Los 4 pilares de tu salud",
+      "caption": "Cada pilar aporta de forma independiente al puntaje general.",
+      "weak": "Foco de mejora",
+      "weight": "Peso {{ percent }}%",
+      "excluded": "No cuenta por ahora",
+      "excludedHint": "Su peso se reparte entre los demás pilares.",
+      "contribution": "Aporta {{ points }} de {{ max }} puntos"
+    },
+    "components": {
+      "names": {
+        "avance": "Avance",
+        "xp": "Experiencia / XP",
+        "vidasConstancia": "Vidas y Constancia",
+        "ia": "Uso de IA"
+      },
+      "details": {
+        "progress": "{{ passed }} de {{ available }} obligatorios",
+        "unlocked": "{{ count }} desafíos desbloqueados",
+        "xpPercentile": "Percentil {{ percentile }} del curso",
+        "xpTotal": "{{ xp }} XP acumulados",
+        "xpSmallCourse": "XP reciente: {{ recent }}. Mediana del curso: {{ median }}.",
+        "lives": "{{ lives }} de {{ max }} corazones",
+        "constancy": "Racha activa: {{ weeks }} semanas",
+        "constancyWindow": "{{ active }} de {{ window }} semanas con actividad",
+        "aiEvaluations": "{{ count }} sesiones de tutoría",
+        "aiQuality": "Calidad de interacción: {{ quality }}"
+      }
+    },
+    "quality": {
+      "baja": "baja",
+      "media": "media",
+      "alta": "alta"
+    },
+    "feedback": {
+      "good": "Lo que estás haciendo bien",
+      "improve": "Oportunidad de mejora",
+      "emptyGood": "Sin observaciones por ahora.",
+      "emptyImprove": "Sin sugerencias por ahora.",
+      "comparison": "{{ value }}% sobre el promedio"
+    },
+    "metric": {
+      "avance": "Avance",
+      "xp": "Experiencia",
+      "vidasConstancia": "Vidas y constancia",
+      "ia": "Uso de IA"
+    },
+    "radar": {
+      "avance": "Avance",
+      "xp": "XP",
+      "lives": "Vidas",
+      "ia": "IA"
+    },
+    "screen": {
+      "loading": "Cargando tu estado de salud…",
+      "error": {
+        "title": "No pudimos cargar tu estado de salud",
+        "description": "Probá de nuevo en unos segundos.",
+        "retry": "Reintentar"
+      },
+      "forbidden": {
+        "title": "No tenés acceso a este curso",
+        "description": "Si creés que es un error, contactá a quien administra el curso.",
+        "back": "Volver a mis cursos"
+      },
+      "noData": {
+        "title": "Todavía no hay datos suficientes",
+        "description": "Cuando tengas actividad en el curso, vas a ver tu puntaje y tus recomendaciones acá."
+      },
+      "archived": {
+        "title": "Curso archivado",
+        "description": "Estás viendo el último estado guardado. El curso está en modo lectura."
+      }
+    }
   }
 }
