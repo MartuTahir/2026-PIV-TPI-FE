@@ -131,7 +131,8 @@ export class AttemptFeedbackService {
 
   /**
    * Attempt that counts for the roadmap node of the reviewed attempt, by the challenge rule, with
-   * the attempts left (Motor). Not read for attempts opened without a node.
+   * the attempts left (Motor). Not read for attempts opened without a node. Only a `COUNTED`
+   * answer is cached: a pending or in-progress one changes as soon as the correction lands.
    */
   countedAttempt(
     ref: () => CountedAttemptRef | undefined,
@@ -139,11 +140,14 @@ export class AttemptFeedbackService {
     return rxResource({
       params: ref,
       stream: ({ params }) =>
-        this.remember(`counted:${params.courseId}:${params.nodeId}:${params.challengeId}`, () =>
-          this.http.get<NodeCountedAttempt>(
-            `/engine-challenge/courses/${encode(params.courseId)}/students/me/nodes/` +
-              `${encode(params.nodeId)}/challenges/${encode(params.challengeId)}/counted-attempt`,
-          ),
+        this.remember(
+          `counted:${params.courseId}:${params.nodeId}:${params.challengeId}`,
+          () =>
+            this.http.get<NodeCountedAttempt>(
+              `/engine-challenge/courses/${encode(params.courseId)}/students/me/nodes/` +
+                `${encode(params.nodeId)}/challenges/${encode(params.challengeId)}/counted-attempt`,
+            ),
+          value => value.state === 'COUNTED',
         ),
     });
   }

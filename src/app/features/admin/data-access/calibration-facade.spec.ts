@@ -125,6 +125,20 @@ describe('describeCalibrationError', () => {
     expect(notice.detail).toBeNull();
   });
 
+  it('never shows an id that llm-service put in its text', () => {
+    const uuid = '3fa85f64-5717-4562-b3fc-2c963f66afa6';
+
+    expect(
+      describeCalibrationError(http(503, { detail: `Run ${uuid} has no budget` }), i18n).detail,
+    ).toBe('Run has no budget');
+    expect(
+      describeCalibrationError(http(409, { detail: `Run ${uuid} already running` }), i18n).message,
+    ).toBe('Run already running');
+    expect(describeCalibrationError(http(500, { detail: uuid }), i18n).message).toBe(
+      'La solicitud falló (500).',
+    );
+  });
+
   it('falls back to the message, and then to the status', () => {
     expect(describeCalibrationError(http(500, { message: 'Algo falló' }), i18n).message).toBe(
       'Algo falló',

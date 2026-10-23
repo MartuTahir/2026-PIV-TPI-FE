@@ -167,15 +167,32 @@ describe('AttemptFeedbackService', () => {
       service.countedAttempt(() => ({ courseId: 'k1', nodeId: node(), challengeId: 'c1' })),
     );
     TestBed.tick();
-    http.expectOne(COUNTED('k1', 'n1')).flush({ state: 'NO_ATTEMPTS', attempts_left: 3 });
+    http.expectOne(COUNTED('k1', 'n1')).flush({ state: 'COUNTED', attempts_left: 3 });
     await TestBed.inject(ApplicationRef).whenStable();
     node.set('n2');
     TestBed.tick();
-    http.expectOne(COUNTED('k1', 'n2')).flush({ state: 'NO_ATTEMPTS', attempts_left: 3 });
+    http.expectOne(COUNTED('k1', 'n2')).flush({ state: 'COUNTED', attempts_left: 3 });
     await TestBed.inject(ApplicationRef).whenStable();
     node.set('n1');
     TestBed.tick();
     http.expectNone(COUNTED('k1', 'n1'));
+  });
+
+  it('reads the counted attempt again when it was not counted yet', async () => {
+    const node = signal('n1');
+    TestBed.runInInjectionContext(() =>
+      service.countedAttempt(() => ({ courseId: 'k1', nodeId: node(), challengeId: 'c1' })),
+    );
+    TestBed.tick();
+    http.expectOne(COUNTED('k1', 'n1')).flush({ state: 'PENDING_CORRECTION', attempts_left: 2 });
+    await TestBed.inject(ApplicationRef).whenStable();
+    node.set('n2');
+    TestBed.tick();
+    http.expectOne(COUNTED('k1', 'n2')).flush({ state: 'COUNTED', attempts_left: 2 });
+    await TestBed.inject(ApplicationRef).whenStable();
+    node.set('n1');
+    TestBed.tick();
+    http.expectOne(COUNTED('k1', 'n1')).flush({ state: 'COUNTED', attempts_left: 2 });
   });
 
   it('reads the submission diff on demand through Practical and maps its fields', async () => {

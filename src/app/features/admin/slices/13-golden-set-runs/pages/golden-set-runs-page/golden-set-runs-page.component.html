@@ -26,12 +26,7 @@
     [title]="'admin.calibration.runs.help.title' | t"
     [summary]="'admin.calibration.runs.help.summary' | t"
   >
-    <ul class="help">
-      <li>{{ 'admin.calibration.runs.help.mae' | t }}</li>
-      <li>{{ 'admin.calibration.runs.help.PASSED' | t }}</li>
-      <li>{{ 'admin.calibration.runs.help.FAILED' | t }}</li>
-      <li>{{ 'admin.calibration.runs.help.ERROR' | t }}</li>
-    </ul>
+    <generic-data-list class="legend" [items]="legendItems()" [columns]="1" />
   </generic-disclosure>
 
   <section aria-labelledby="h-runs" [attr.aria-busy]="runs.isLoading()">
@@ -47,11 +42,9 @@
     } @else if (loadError(); as message) {
       <generic-callout tone="danger" [title]="'admin.calibration.runs.loadErrorTitle' | t">
         <p>{{ message }}</p>
-        <div class="retry-action">
-          <generic-button variant="ghost" size="sm" (click)="reloadRuns()">
-            {{ 'admin.calibration.runs.retry' | t }}
-          </generic-button>
-        </div>
+        <generic-button action variant="ghost" size="sm" (click)="reloadRuns()">
+          {{ 'admin.calibration.runs.retry' | t }}
+        </generic-button>
       </generic-callout>
     } @else if (runRows().length === 0) {
       <generic-empty-state

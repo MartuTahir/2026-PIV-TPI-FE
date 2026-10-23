@@ -75,14 +75,10 @@ export function personIdsOf(entries: AuditEntry[]): string[] {
 export type AuditExportRow = Record<string, unknown> & {
   occurredAt: string;
   actor: string;
-  /** Raw id of the actor, in its own column: the actor column holds the name. */
-  actorId: string;
   role: string;
   action: string;
   resource: string;
   source: string;
-  /** Full correlation id (W3C traceparent); the table only shows its start. */
-  trace: string;
   /** Value before the change, as stored (JSON in the cell); null for a creation. */
   before: unknown;
   /** Value after the change, as stored. */
@@ -99,12 +95,10 @@ export type AuditExportRow = Record<string, unknown> & {
 export const AUDIT_CSV_COLUMNS: CsvColumn<AuditExportRow>[] = [
   { key: 'occurredAt', header: 'Fecha' },
   { key: 'actor', header: 'Actor' },
-  { key: 'actorId', header: 'Id del actor' },
   { key: 'role', header: 'Rol' },
   { key: 'action', header: 'Acción' },
   { key: 'resource', header: 'Recurso' },
   { key: 'source', header: 'Origen' },
-  { key: 'trace', header: 'Traza' },
   { key: 'before', header: 'Antes' },
   { key: 'after', header: 'Después' },
   { key: 'detail', header: 'Detalle' },
@@ -203,20 +197,12 @@ export function toAuditExportRow(
   return {
     occurredAt: formatAuditTimestamp(entry.occurredAt, locale, timeZone),
     actor: csvSafe(personLabel(entry.actorId, naming.names, person)) as string,
-    actorId: entry.actorId ?? MISSING_VALUE,
     role: csvSafe(entry.role ?? MISSING_VALUE) as string,
     action: csvSafe(entry.eventType) as string,
     resource: csvSafe(personLabel(resourceOf(entry), naming.names, person)) as string,
     source: csvSafe(entry.source ?? MISSING_VALUE) as string,
-    trace: fullTrace(entry),
     before: csvSafe(entry.oldValue ?? null),
     after: csvSafe(entry.newValue ?? null),
     detail: entry.payload ?? null,
   };
-}
-
-/** Full correlation id of an entry, or the placeholder when it has none. */
-function fullTrace(entry: AuditEntry): string {
-  const id = entry.correlationId?.trim() ?? '';
-  return id === '' ? MISSING_VALUE : id;
 }

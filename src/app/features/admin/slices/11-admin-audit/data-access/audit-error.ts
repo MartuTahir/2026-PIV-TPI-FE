@@ -1,4 +1,10 @@
+import { redactTechnicalIds } from '../../../utils/redact-technical-ids.util';
 import { toErrorApi } from '../../08-resilience-error-api';
+
+/** The backend message a screen may add under its own text: readable, and without technical ids. */
+function safeDetail(message: string): string | null {
+  return redactTechnicalIds(message) || null;
+}
 
 /** What the audit screen shows for a failed query. */
 export interface AuditErrorView {
@@ -24,7 +30,7 @@ export function describeAuditError(error: unknown): AuditErrorView {
     case 400:
       return {
         message: 'Revisá los filtros de la búsqueda.',
-        detail: errorApi.message,
+        detail: safeDetail(errorApi.message),
         retryable: false,
       };
     case 401:
@@ -49,13 +55,13 @@ export function describeAuditError(error: unknown): AuditErrorView {
     case 502:
       return {
         message: 'El Backoffice no pudo devolver el historial de auditoría.',
-        detail: errorApi.message,
+        detail: safeDetail(errorApi.message),
         retryable: true,
       };
     default:
       return {
         message: 'No se pudo cargar la auditoría administrativa.',
-        detail: errorApi.message,
+        detail: safeDetail(errorApi.message),
         retryable: true,
       };
   }

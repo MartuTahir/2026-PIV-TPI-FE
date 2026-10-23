@@ -60,7 +60,7 @@ function upperAscii(value: string): string {
     >
       <form class="code-form" novalidate (submit)="submit($event)">
         @if (visibleRequestError()) {
-          <generic-callout tone="red" [title]="'courses.header.codeSaveErrorTitle' | t">
+          <generic-callout tone="danger" [title]="'courses.header.codeSaveErrorTitle' | t">
             <p>{{ visibleRequestError() }}</p>
           </generic-callout>
         }

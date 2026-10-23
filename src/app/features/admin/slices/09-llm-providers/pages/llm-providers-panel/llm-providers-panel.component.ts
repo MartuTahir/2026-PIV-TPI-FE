@@ -115,6 +115,11 @@ const PANEL_COPY: Readonly<
   },
 };
 
+/** Key of llm-service's test protocol, which answers canned replies. */
+const FAKE_PROTOCOL = 'fake';
+/** Embeddings inside llm-service: a personal key only answers chat, so it is not offered there. */
+const ONNX_PROTOCOL = 'onnx-local';
+
 @Component({
   selector: 'app-llm-providers-panel',
   imports: [
@@ -181,6 +186,19 @@ export class LlmProvidersPanelComponent {
   );
   readonly keyCount = computed(
     () => this.cards.value().filter(card => this.needsKeyFor(card)).length,
+  );
+  /**
+   * llm-service's test protocol ("Fake (modo de prueba)") is not offered as a real provider, and
+   * personal keys do not offer the local embeddings one.
+   */
+  readonly addableProtocols = computed(() =>
+    this.protocols
+      .value()
+      .filter(
+        protocol =>
+          protocol.key !== FAKE_PROTOCOL &&
+          (this.scope().kind !== 'mine' || protocol.key !== ONNX_PROTOCOL),
+      ),
   );
   /** Built-in protocols already present cannot be added again. */
   readonly present = computed(() =>

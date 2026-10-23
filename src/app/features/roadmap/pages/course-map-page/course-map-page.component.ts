@@ -5,7 +5,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { injectCourseName } from '../../data-access/course-name';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
-import type { MaterialChoices } from '../../data-access/roadmap/roadmap.models';
+import type { MaterialChoices, Section } from '../../data-access/roadmap/roadmap.models';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import type {
   Activity,
@@ -49,6 +49,7 @@ import {
   GenericButtonStyle,
   GenericConfirmModal,
   GenericEmptyState,
+  GenericIcon,
   GenericModal,
   GenericPageLoading,
   GenericTitle,
@@ -205,6 +206,7 @@ function linesFor(s: string, untitled: string): string[] {
     GenericButton,
     GenericConfirmModal,
     GenericEmptyState,
+    GenericIcon,
     GenericModal,
     GenericPageLoading,
     OverlayFocusDirective,
@@ -716,6 +718,12 @@ export class CourseMapPageComponent {
   reset(): void {
     this.zoom.set(1);
     this.pan.set({ x: 0, y: 0 });
+  }
+
+  /** Subsections of a unit (HU-58), or null when it has none: each gets its own button. */
+  subsectionsOf(sectionId: string): Section[] | null {
+    const subsections = this.store.sectionById(sectionId)?.subsections;
+    return subsections?.length ? subsections : null;
   }
 
   openNewNode(sectionId: string): void {

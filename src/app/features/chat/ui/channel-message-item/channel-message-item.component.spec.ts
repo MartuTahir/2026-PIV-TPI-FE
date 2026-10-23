@@ -133,12 +133,11 @@ describe('ChannelMessageItemComponent', () => {
       from: 'me',
       authorRole: 'STUDENT',
       status: 'BLOCKED',
-      displayMessage:
-        'Tu mensaje no fue enviado porque incumple las normas. Si creés que fue un error, solicitá una apelación.',
+      displayMessage: 'Tu mensaje no fue enviado porque incumple las normas.',
     });
 
     expect(element.textContent).toContain('incumple las normas');
-    expect(element.textContent).toContain('apelación');
+    expect(element.textContent).not.toContain('apelación');
     expect(element.textContent).not.toContain('texto original');
     expect(element.textContent).not.toContain('Enviando');
   });
@@ -366,8 +365,8 @@ describe('ChannelMessageItemComponent', () => {
       expect(items().map(item => item.textContent?.trim())).toEqual(['Responder', 'Copiar']);
     });
 
-    it('does not offer to report a message that already has an appeal', () => {
-      open(delivered({ appealPending: true }));
+    it('does not offer to report an answer of the agent', () => {
+      open(delivered({ agent: true, authorName: 'Agente', authorRole: 'AGENT' }));
 
       expect(items().map(item => item.textContent?.trim())).toEqual(['Responder', 'Copiar']);
     });
@@ -498,6 +497,35 @@ describe('ChannelMessageItemComponent', () => {
 
       expect(toast.error).toHaveBeenCalledWith('No se pudo copiar el mensaje');
       expect(toast.success).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('answer of the course @agente', () => {
+    const answer: CourseChannelMessage = {
+      id: 'agent-1',
+      text: 'Una pila es LIFO.',
+      from: 'them',
+      authorId: 'llm-service',
+      authorRole: 'AGENT',
+      authorName: 'Agente',
+      status: 'DELIVERED',
+      agent: true,
+      citations: [{ documentName: 'apunte.pdf', pageNumber: 3, excerpt: 'LIFO' }],
+    };
+
+    it('shows the badge and the sources, without a profile card', () => {
+      const element = render(answer);
+
+      expect(element.textContent).toContain('IA del curso');
+      expect(element.querySelector('app-agent-sources')?.textContent).toContain('apunte.pdf');
+      expect(element.querySelector('app-user-mini-profile')).toBeNull();
+    });
+
+    it('draws no sources for a person', () => {
+      const element = render({ ...answer, agent: false, authorRole: 'STUDENT' });
+
+      expect(element.textContent).not.toContain('IA del curso');
+      expect(element.querySelector('app-agent-sources')).toBeNull();
     });
   });
 });

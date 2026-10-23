@@ -207,7 +207,9 @@ describe('MARKETPLACE_ROUTES · picker heading through the real router input bin
     });
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl(url);
-    return (harness.routeNativeElement?.querySelector('h1')?.textContent ?? '').trim();
+    return (
+      harness.routeNativeElement?.querySelector('generic-title, h1')?.textContent ?? ''
+    ).trim();
   }
 
   it('keeps the "Vitrinas" heading at /marketplace/manage', async () => {
