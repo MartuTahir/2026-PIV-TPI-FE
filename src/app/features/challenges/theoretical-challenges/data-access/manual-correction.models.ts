@@ -24,6 +24,8 @@ export interface PendingCorrection {
    * apart (HU56). What already expired is not in the queue.
    */
   readonly dueSoon: boolean;
+  /** HU115: count of OPEN or CONTACTED integrity alerts for this answer. */
+  readonly integrityFlags?: number;
 }
 
 /** How many answers wait for a grade in one content (HU36 extra). */

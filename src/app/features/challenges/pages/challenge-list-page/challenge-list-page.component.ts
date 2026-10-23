@@ -70,7 +70,10 @@ import {
 import { ChallengeSidePanelComponent } from '../../ui/challenge-side-panel/challenge-side-panel.component';
 import { ChallengeDeleteModalComponent } from '../../components/challenge-delete-modal/challenge-delete-modal.component';
 import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
-import { persistViewMode, readPersistedViewMode } from '../../utils/persisted-view-mode.util';
+import {
+  persistViewMode,
+  readPersistedViewMode,
+} from '../../../../core/utils/persisted-view-mode.util';
 import { debouncedText } from '../../utils/debounced-text.util';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 

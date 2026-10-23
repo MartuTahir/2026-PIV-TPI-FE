@@ -243,14 +243,14 @@ describe('CourseListPageComponent', () => {
       expect(component.isLoadingInstitution()).toBe(false);
     });
 
-    it('shows the backend error when institution lookup fails', () => {
+    it('shows a translated message, not the backend text, when institution lookup fails', () => {
       coursesService.institutionResponse = throwError(
         () => new HttpErrorResponse({ error: { message: 'No autorizada' }, status: 401 }),
       );
 
       component.openCreateModal();
 
-      expect(toastMessages()).toEqual(['No autorizada']);
+      expect(toastMessages()).toEqual(['Revisá que el backend esté activo.']);
       expect(component.isCreateModalOpen()).toBe(false);
     });
 
@@ -643,7 +643,9 @@ describe('CourseListPageComponent', () => {
 
       component.openCreateCohortModal();
 
-      expect(toastMessages()).toEqual(['Error al obtener cursos bases']);
+      expect(toastMessages()).toEqual([
+        'No se pudieron cargar los cursos bases. Revisá que el backend esté activo.',
+      ]);
       expect(component.isCreateCohortModalOpen()).toBe(false);
     });
 
@@ -696,7 +698,9 @@ describe('CourseListPageComponent', () => {
         endDate: '2027-04-01',
       });
 
-      expect(component.cohortRequestError()).toBe('La fecha de fin debe ser posterior');
+      expect(component.cohortRequestError()).toBe(
+        'Revisá que el backend esté activo y que los datos del curso sean válidos.',
+      );
       expect(component.isSubmittingCohort()).toBe(false);
     });
 
@@ -855,7 +859,7 @@ describe('CourseListPageComponent', () => {
       expect(component.isCreateModalOpen()).toBe(false);
     });
 
-    it('surfaces the backend error when creating a course base fails', () => {
+    it('shows a translated message, not the backend text, when creating a course base fails', () => {
       coursesService.createResponse = throwError(
         () => new HttpErrorResponse({ error: { message: 'No se pudo crear' }, status: 500 }),
       );
@@ -864,7 +868,9 @@ describe('CourseListPageComponent', () => {
 
       component.createCourseBase({ institutionId: 'institution-1', name: 'Programación' });
 
-      expect(component.requestError()).toBe('No se pudo crear');
+      expect(component.requestError()).toBe(
+        'Revisá que el backend esté activo y que la institución exista.',
+      );
       expect(component.isSubmitting()).toBe(false);
     });
 

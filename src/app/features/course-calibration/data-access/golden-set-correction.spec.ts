@@ -54,7 +54,7 @@ describe('run helpers', () => {
     expect(runTone('PASSED')).toBe('success');
     expect(runTone('FAILED')).toBe('danger');
     expect(runTone('RUNNING')).toBe('primary');
-    expect(runTone('QUEUED')).toBe('secondary');
+    expect(runTone('QUEUED')).toBe('neutral');
     expect(runTone('EXPIRED')).toBe('neutral');
   });
 

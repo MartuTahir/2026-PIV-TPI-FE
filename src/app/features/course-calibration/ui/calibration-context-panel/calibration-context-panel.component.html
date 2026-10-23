@@ -1,11 +1,16 @@
 <section class="context" aria-labelledby="calibration-skills-title">
+  <span class="tpi-sr-only" role="status">
+    @if (skills.isLoading() && !skills.value()) {
+      {{ 'courses.calibration.loading' | t }}
+    }
+  </span>
   <h4 id="calibration-skills-title">{{ 'courses.calibration.context.skills.title' | t }}</h4>
   <p class="muted">{{ 'courses.calibration.context.skills.intro' | t }}</p>
 
   @if (skills.isLoading() && !skills.value()) {
-    <generic-skeleton variant="text" [lines]="3" aria-busy="true" />
+    <generic-skeleton variant="text" [lines]="3" />
   } @else if (skills.error() && !skills.value()) {
-    <generic-callout tone="warning" [title]="'courses.calibration.errors.loadTitle' | t">
+    <generic-callout tone="danger" [title]="'courses.calibration.errors.loadTitle' | t">
       <p>{{ 'courses.calibration.context.skills.loadError' | t }}</p>
       <generic-button variant="ghost" size="sm" (click)="skills.reload()">
         {{ 'courses.calibration.retry' | t }}
@@ -52,12 +57,10 @@
 
   @switch (estimateState().status) {
     @case ('loading') {
-      <generic-skeleton
-        variant="text"
-        [lines]="2"
-        aria-busy="true"
-        [attr.aria-label]="'courses.calibration.context.estimate.loading' | t"
-      />
+      <span class="tpi-sr-only" role="status">
+        {{ 'courses.calibration.context.estimate.loading' | t }}
+      </span>
+      <generic-skeleton variant="text" [lines]="2" />
     }
     @case ('error') {
       <generic-callout tone="warning" [live]="true">

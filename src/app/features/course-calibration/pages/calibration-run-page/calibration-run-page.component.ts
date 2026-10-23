@@ -18,11 +18,9 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
-  GenericModal,
+  GenericConfirmModal,
   GenericProgress,
   GenericSkeleton,
-  GenericStep,
-  GenericStepper,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
@@ -30,7 +28,6 @@ import {
   Tone,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
@@ -93,13 +90,11 @@ export interface PendingCorrection extends ScoreCorrection {
     GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
-    GenericModal,
+    GenericConfirmModal,
     GenericProgress,
     GenericSkeleton,
-    GenericStepper,
     GenericTable,
     GenericTableCell,
-    OverlayFocusDirective,
     RouterLink,
     ScoreReviewModalComponent,
     TPipe,
@@ -207,25 +202,16 @@ export class CalibrationRunPageComponent implements CorrectionsLeaveConfirmable 
   /** The same place as a route, so the link stays in the app and keeps its query (`?tab=`). */
   readonly backTree = computed(() => this.router.parseUrl(this.backHref()));
 
-  readonly steps = computed<GenericStep[]>(() => {
-    this.i18n.lang();
-    const state = this.current()?.state;
-    const last =
-      state && isFinalRun(state)
-        ? this.i18n.t(`courses.calibration.run.state.${state}`)
-        : this.i18n.t('courses.calibration.runDetail.steps.finished');
-    return [
-      { id: 'queued', label: this.i18n.t('courses.calibration.run.state.QUEUED') },
-      { id: 'running', label: this.i18n.t('courses.calibration.run.state.RUNNING') },
-      { id: 'finished', label: last },
-    ];
-  });
-  readonly stepIndex = computed(() => {
-    const state = this.current()?.state;
-    if (!state || state === 'QUEUED') {
+  /**
+   * How far the run got, from 0 to 100. A final state is not 100 by itself: a run that failed or
+   * expired before it was evaluated keeps what the backend reported (0 when it said nothing).
+   */
+  readonly progressValue = computed(() => {
+    const run = this.current();
+    if (!run) {
       return 0;
     }
-    return state === 'RUNNING' ? 1 : 2;
+    return run.progress ?? (run.state === 'PASSED' || run.mae_final !== undefined ? 100 : 0);
   });
 
   readonly metricColumns = computed<GenericTableColumn[]>(() => {
