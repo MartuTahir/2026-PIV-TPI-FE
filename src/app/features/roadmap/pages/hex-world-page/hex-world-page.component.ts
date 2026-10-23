@@ -25,6 +25,7 @@ import { VisitService } from '../../data-access/roadmap/visit.service';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import {
   defaultIconKeyOf,
+  isEditableActivity,
   prerequisiteModeOf,
   type Activity,
   type Connection,
@@ -48,7 +49,11 @@ import {
   prerequisiteRuleMetOf,
 } from '../../domain/world-unlock';
 import { DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
-import { isContentStretch, worldSectionOf } from '../../domain/world-gen/from-nodes';
+import {
+  drawableConnections,
+  isContentStretch,
+  worldSectionOf,
+} from '../../domain/world-gen/from-nodes';
 import { fogNodeOf } from '../../domain/world-gen/fog-spots';
 import { ruleLeaves } from '../../domain/rule-tree';
 import {
@@ -142,8 +147,9 @@ import {
   GenericIconButton,
   type GenericMenuItem,
   GenericPopover,
-  GenericProgress,
+  GenericSpinner,
   GenericSkeleton,
+  GenericProgress,
   GenericTitle,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
@@ -190,8 +196,9 @@ const CAMERA_KEYS: Record<string, View> = {
     GenericDropdown,
     GenericIconButton,
     GenericPopover,
-    GenericProgress,
+    GenericSpinner,
     GenericSkeleton,
+    GenericProgress,
     GenericTitle,
     GenericTooltip,
     GenericCallout,
@@ -215,6 +222,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private store = inject(RoadmapStore);
   /** Backend-resolved level of the student in this course (HU-38); empty when not available. */
   protected readonly level = this.store.level;
+  protected readonly levelFailed = this.store.levelFailed;
+
+  protected retryLevel(): void {
+    this.store.retryLevel();
+  }
   /**
    * Current streak of consecutive days with activity (HU-73, T-73.3), read from the same progress
    * payload the world already loads. 0 while the progress is not available, so the flame stays
@@ -591,7 +603,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (!section) return [];
     // A teacher/gestor preview sees every node as available: nothing is locked for them.
     if (!this.isStudentSession()) {
-      return section.activities.map(activity => ({
+      return section.activities.filter(isEditableActivity).map(activity => ({
         id: activity.id,
         type: activity.type,
         status: 'enabled' as const,
@@ -603,7 +615,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   });
   /** Node prerequisites supplied to the list for older Gate responses without a `missing` tree. */
   protected readonly prerequisiteIdsByNode = computed(() => {
-    const connections = this.store.connections();
+    const connections = this.worldConnections();
     const result = new Map<string, readonly string[]>();
     for (const section of this.store.roadmap()?.sections ?? []) {
       for (const activity of section.activities) {
@@ -1380,7 +1392,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     }
     const derived = worldUnlockOf({
       towerIds,
-      connections: this.store.connections(),
+      connections: this.worldConnections(),
       completed: this.completedNodeIds(),
       ruleOf: id => this.activityOf(id)?.rule,
       xpTotal: this.store.progress()?.xpTotal ?? 0,
@@ -1395,6 +1407,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (!towerIds.some(id => rowById.has(id))) return derived;
     return worldUnlockWithProgress(towerIds, rowById, derived);
   });
+
+  /**
+   * Prerequisite graph the world reads: the roadmap's edges without the ones that touch a unit
+   * boundary (HU-64), which is system bookkeeping and never a node the student completes.
+   */
+  private readonly worldConnections = computed(() =>
+    drawableConnections(this.store.sections(), this.store.connections()),
+  );
 
   /**
    * Name of the node the fogged target still waits for; undefined when there is none to name (the
@@ -1437,7 +1457,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return prerequisiteRuleMetOf(nodeId, {
       ruleOf: id => this.activityOf(id)?.rule,
       xpTotal: this.store.progress()?.xpTotal ?? 0,
-      connections: this.store.connections(),
+      connections: this.worldConnections(),
       completed: this.completedNodeIds(),
       modeOf: id => {
         const activity = this.activityOf(id);

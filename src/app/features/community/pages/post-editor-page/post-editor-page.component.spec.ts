@@ -1,7 +1,9 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -258,6 +260,8 @@ describe('PostEditorPageComponent', () => {
       imports: [PostEditorPageComponent],
       providers: [
         provideSpanishI18n(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
         CommunityStore,
         { provide: CommunityService, useValue: communityServiceMock },
         { provide: MyAttemptsService, useValue: myAttemptsServiceMock },
@@ -321,7 +325,7 @@ describe('PostEditorPageComponent', () => {
     expect(queryComponent.selectedForumId()).toBe('f-1');
   });
 
-  it('submits a valid QUESTION, invokes service, toasts success, and navigates to community feed', () => {
+  it('submits a valid QUESTION, invokes service, toasts success, and navigates to the created question', () => {
     const payload: SubmitPostEvent = {
       forumId: 'f-1',
       postType: 'QUESTION',
@@ -346,9 +350,13 @@ describe('PostEditorPageComponent', () => {
       expect.stringContaining('pregunta ha sido publicada'),
     );
 
-    expect(routerMock.navigate).toHaveBeenCalledWith(['/courses', 'cohort-100', 'community'], {
-      queryParams: { foro: 'f-1' },
-    });
+    expect(routerMock.navigate).toHaveBeenCalledWith([
+      '/courses',
+      'cohort-100',
+      'community',
+      'posts',
+      'post-1',
+    ]);
   });
 
   it('submits a valid CHALLENGE_RESOLUTION with challengeId, and toasts resolution message', () => {
@@ -522,7 +530,44 @@ describe('PostEditorPageComponent', () => {
 
   it('navigates back to community feed upon cancellation', () => {
     component.onCancel();
-    expect(routerMock.navigate).toHaveBeenCalledWith(['/courses', 'cohort-100', 'community']);
+    expect(routerMock.navigate).toHaveBeenCalledWith(['/courses', 'cohort-100', 'community'], {
+      queryParams: { foro: 'f-1', tab: null },
+    });
+  });
+
+  it('shows a back link to the community above the editor', () => {
+    const backLink = (fixture.nativeElement as HTMLElement).querySelector('app-back-link');
+
+    expect(backLink?.textContent).toContain('Volver a la comunidad');
+  });
+
+  it('goes back to the forum and feed tab the editor was opened from', () => {
+    activatedRouteMock.snapshot.queryParamMap.get = vi.fn().mockImplementation((key: string) => {
+      if (key === 'foro') return 'f-2';
+      if (key === 'tab') return 'unanswered';
+      return null;
+    });
+
+    const queryFixture = TestBed.createComponent(PostEditorPageComponent);
+    const queryComponent = queryFixture.componentInstance;
+    queryFixture.detectChanges();
+
+    expect(queryComponent.returnParams()).toEqual({ foro: 'f-2', tab: 'unanswered' });
+    queryComponent.onCancel();
+    expect(routerMock.navigate).toHaveBeenCalledWith(['/courses', 'cohort-100', 'community'], {
+      queryParams: { foro: 'f-2', tab: 'unanswered' },
+    });
+  });
+
+  it('ignores an unknown tab when going back', () => {
+    activatedRouteMock.snapshot.queryParamMap.get = vi
+      .fn()
+      .mockImplementation((key: string) => (key === 'tab' ? 'nope' : null));
+
+    const queryFixture = TestBed.createComponent(PostEditorPageComponent);
+    queryFixture.detectChanges();
+
+    expect(queryFixture.componentInstance.returnParams()['tab']).toBeNull();
   });
 
   it('loads available challenges using MyAttemptsService, filters by cohort and COMPLETED status, and adds route challenge if present', () => {
@@ -547,5 +592,80 @@ describe('PostEditorPageComponent', () => {
     expect(newComponent.routeChallengeId()).toBe('chal-999');
     expect(newComponent.initialType()).toBe('CHALLENGE_RESOLUTION');
     expect(newComponent.challengesList().some(c => c.id === 'chal-999')).toBe(true);
+  });
+
+  it('does not create a second post while the first publication is pending', () => {
+    const response = new Subject<PostResponse>();
+    communityServiceMock.createPost.mockReturnValue(response);
+    const payload: SubmitPostEvent = {
+      forumId: 'f-1',
+      postType: 'QUESTION',
+      title: 'A valid question title',
+      contentMarkdown: '**Question**',
+      tags: ['java'],
+      challengeId: null,
+    };
+    component.onSubmit(payload);
+    component.onSubmit(payload);
+    expect(communityServiceMock.createPost).toHaveBeenCalledTimes(1);
+    response.complete();
+  });
+  it('retains backend field errors for inline correction after a rejected request', () => {
+    const failure = createApiError(422, 'validation-failed');
+    failure.problem.errors = [{ field: 'content_markdown', code: 'VALIDATION', params: {} }];
+    communityServiceMock.createPost.mockReturnValue(throwError(() => failure));
+    component.onSubmit({
+      forumId: 'f-1',
+      postType: 'QUESTION',
+      title: 'Question title',
+      contentMarkdown: '**draft**',
+      tags: ['java'],
+    });
+    expect(component.fieldErrors()).toEqual({ contentMarkdown: 'serverField' });
+    component.clearField('contentMarkdown');
+    expect(component.fieldErrors()).toEqual({});
+    expect(component.serverError()).toBeNull();
+  });
+
+  it('keeps the draft until the user confirms leaving and reuses the pending decision', async () => {
+    component.formDirty.set(true);
+    const decision = component.canLeave();
+    expect(component.canLeave()).toBe(decision);
+    expect(component.confirmLeave()).toBe(true);
+    component.resolveLeave(false);
+    expect(await decision).toBe(false);
+    expect(component.dirty()).toBe(true);
+    const confirmed = component.canLeave();
+    component.resolveLeave(true);
+    expect(await confirmed).toBe(true);
+  });
+
+  it('debounces tag suggestions and suppresses results for an obsolete prefix', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    component.tagPrefix.set('ja');
+    fixture.detectChanges();
+    http.expectNone(request => request.url.includes('/tags'));
+    await new Promise(resolve => setTimeout(resolve, 330));
+    fixture.detectChanges();
+    const request = http.expectOne('/api/community/cohorts/cohort-100/tags?q=ja');
+    request.flush([{ id: 'tag-java', name: 'java', normalizedName: 'java', usageCount: 2 }]);
+    await fixture.whenStable();
+    expect(component.tagSuggestions().map(tag => tag.name)).toEqual(['java']);
+    component.tagPrefix.set('sp');
+    fixture.detectChanges();
+    expect(component.tagSuggestions()).toEqual([]);
+    fixture.destroy();
+    http.verify({ ignoreCancelled: true });
+  });
+  it('does not warn about a discarded attachment when the remaining editor is pristine', () => {
+    component.onAttachmentFilesSelected([
+      new File(['content'], 'Main.java', { type: 'text/x-java' }),
+    ]);
+    fixture.detectChanges();
+    expect(component.dirty()).toBe(true);
+    component.onAttachmentUploadRemoved(component.attachmentUploads()[0].id);
+    fixture.detectChanges();
+    expect(component.dirty()).toBe(false);
+    expect(component.canLeave()).toBe(true);
   });
 });

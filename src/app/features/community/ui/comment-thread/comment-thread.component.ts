@@ -24,6 +24,7 @@ import {
 
 import { TPipe } from '../../../../core/i18n';
 import { MAX_COMMENT_LENGTH, PostComment } from '../../data-access/community.models';
+import { CommunityAuthorComponent } from '../community-author/community-author.component';
 import { RelativeTimePipe } from '../relative-time.pipe';
 
 /**
@@ -38,6 +39,7 @@ import { RelativeTimePipe } from '../relative-time.pipe';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TPipe,
+    CommunityAuthorComponent,
     GenericButtonStyle,
     GenericCallout,
     GenericIcon,

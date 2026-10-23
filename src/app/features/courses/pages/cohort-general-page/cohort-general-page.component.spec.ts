@@ -420,7 +420,7 @@ describe('CohortGeneralPageComponent', () => {
 
     // Whoever edits the course sees the PDF as a reading node, opened from its title.
     host
-      .querySelector<HTMLButtonElement>('app-roadmap-section-nodes .node-title-link button')
+      .querySelector<HTMLButtonElement>('app-roadmap-section-nodes button.node-title-link')
       ?.click();
 
     const [commands, extras] = navigate.mock.calls[0];

@@ -245,6 +245,62 @@ describe('unitNodeEntriesOf (HU-14)', () => {
     expect(entries.map(e => e.id)).toEqual(['c-1', 'q-1', 'p-1']);
   });
 
+  it('lists an optional node with the rest, never dropping it for not being mandatory', () => {
+    const optional: Section = {
+      ...section,
+      activities: [
+        act('c-1', 'theory'),
+        { ...act('c-2', 'theory'), isMandatory: false },
+        { ...act('q-1', 'theoretical-challenge'), isMandatory: false },
+      ],
+    };
+
+    const entries = unitNodeEntriesOf(optional, progress([]), []);
+
+    expect(entries.map(e => e.id)).toEqual(['c-1', 'c-2', 'q-1']);
+    expect(entries.filter(e => e.isMandatory === false)).toHaveLength(2);
+  });
+
+  it('leaves the unit boundaries out of the list and out of "everything locked" (HU-64)', () => {
+    const boundary = (id: string, kind: 'start' | 'end'): Activity => ({
+      id,
+      name: `Boundary ${id}`,
+      boundary: kind,
+      isMandatory: true,
+      allowedRetries: 0,
+      positionX: 0,
+      positionY: 0,
+    });
+    const withBoundaries: Section = {
+      ...section,
+      activities: [boundary('start-1', 'start'), ...section.activities, boundary('end-1', 'end')],
+    };
+    const rows = progress([
+      // The backend reports the boundaries too, and a boundary is never something to enter.
+      { nodeId: 'start-1', status: 'locked' },
+      { nodeId: 'end-1', status: 'locked' },
+      { nodeId: 'c-1', status: 'enabled' },
+    ]);
+
+    const entries = unitNodeEntriesOf(withBoundaries, rows, []);
+
+    expect(entries.map(e => e.id)).toEqual(['c-1', 'q-1', 'p-1']);
+    // A boundary never makes the unit look enterable, and never counts as a pending node.
+    expect(isUnitLocked(entries)).toBe(false);
+
+    // A unit of boundaries alone has nothing to enter, so it is not reported as locked either.
+    const onlyBoundaries: Section = {
+      ...section,
+      activities: [boundary('start-1', 'start'), boundary('end-1', 'end')],
+    };
+    const boundaryEntries = unitNodeEntriesOf(onlyBoundaries, rows, []);
+    expect(boundaryEntries).toEqual([]);
+    expect(isUnitLocked(boundaryEntries)).toBe(false);
+
+    // Nor is a boundary a node a rule could name.
+    expect(visibleNodeNamesOf([withBoundaries], rows).has('start-1')).toBe(false);
+  });
+
   describe('what is left of the rule of a locked node (T-59.3)', () => {
     const rule: RuleGroup = { op: 'AND', operands: [{ elementId: 'c-1' }, { elementId: 'q-1' }] };
     const withRule: Section = {

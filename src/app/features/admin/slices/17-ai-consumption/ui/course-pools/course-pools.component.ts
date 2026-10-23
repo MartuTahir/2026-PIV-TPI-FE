@@ -235,7 +235,7 @@ export class CoursePoolsComponent {
   /** Accessible label of a pool card or row action, naming the course it edits. */
   protected cardLabel(pool: CoursePool): string {
     return this.i18n.t('admin.aiConsumption.users.pools.setBudgetLabel', {
-      id: this.courseLabel(pool.courseCohortId),
+      course: this.courseLabel(pool.courseCohortId),
     });
   }
 
