@@ -1,3 +1,5 @@
+import type { IntegrityFlagStatus } from './integrity-resolution.models';
+
 /** A flagged evaluation in the professor's integrity review queue. */
 export interface IntegrityReviewSummary {
   readonly evaluationId: string;
@@ -31,7 +33,7 @@ export interface IntegrityFlag {
   readonly flagId: string;
   readonly code: IntegrityFlagCode;
   readonly severity: string;
-  readonly status: string;
+  readonly status: IntegrityFlagStatus;
   readonly createdAt: string;
   readonly evidenceSeqs: readonly number[];
 }

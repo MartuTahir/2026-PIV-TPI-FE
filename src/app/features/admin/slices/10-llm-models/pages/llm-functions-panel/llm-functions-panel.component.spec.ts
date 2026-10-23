@@ -435,6 +435,26 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.busy().MODERATOR).toBe(false);
   });
 
+  it('aProviderDetailReachesTheToastWithoutTheIdsItNames', () => {
+    render();
+    providers['registerModel'].mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 422,
+            error: { detail: 'Model 3fa85f64-5717-4562-b3fc-2c963f66afa6 is not served' },
+          }),
+      ),
+    );
+
+    panel.save('MODERATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
+
+    expect(toast.error).toHaveBeenCalledWith(
+      'No se pudo completar la operación',
+      'Model is not served',
+    );
+  });
+
   it('testingAModelRunsItsProviderTest', () => {
     render();
 

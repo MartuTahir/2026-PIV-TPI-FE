@@ -496,7 +496,7 @@ export class SectionRestrictionEditorComponent {
     if (selectedGroupId && !options.some(option => option.value === selectedGroupId)) {
       options.push({
         value: selectedGroupId,
-        label: this.i18n.t('courses.restrictionEditor.configuredGroup', { id: selectedGroupId }),
+        label: this.i18n.t('courses.restrictionEditor.configuredGroup'),
       });
     }
     return options;
@@ -516,9 +516,7 @@ export class SectionRestrictionEditorComponent {
     if (selectedSectionId && !options.some(option => option.value === selectedSectionId)) {
       options.push({
         value: selectedSectionId,
-        label: this.i18n.t('courses.restrictionEditor.configuredSection', {
-          id: selectedSectionId,
-        }),
+        label: this.i18n.t('courses.restrictionEditor.configuredSection'),
       });
     }
     return options;
