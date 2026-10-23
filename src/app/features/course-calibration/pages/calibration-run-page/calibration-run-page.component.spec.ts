@@ -192,7 +192,7 @@ describe('CalibrationRunPageComponent', () => {
   it('shows a finished run with its PAR-14 numbers and why it failed', () => {
     const element = render(FINISHED);
 
-    expect(page.stepIndex()).toBe(2);
+    expect(page.progressValue()).toBe(100);
     expect(page.maeOk()).toBe(false);
     expect(page.errorOk()).toBe(false);
     expect(element.textContent).toContain('courses.calibration.run.outOfTolerance');
@@ -549,10 +549,21 @@ describe('CalibrationRunPageComponent', () => {
     vi.useFakeTimers();
     render({ ...FINISHED, state: 'RUNNING', progress: 40, mae_final: undefined });
 
-    expect(page.stepIndex()).toBe(1);
+    expect(page.progressValue()).toBe(40);
     expect(page.hasNumbers()).toBe(false);
     vi.advanceTimersByTime(3_000);
     expect(runResource.reload).toHaveBeenCalled();
+  });
+
+  it('does not show a run that ended before it was evaluated as complete', () => {
+    render({
+      ...FINISHED,
+      state: 'EXPIRED',
+      mae_final: undefined,
+      max_individual_error: undefined,
+    });
+
+    expect(page.progressValue()).toBe(0);
   });
 
   it('stops checking after a failure that asking again will not fix', () => {

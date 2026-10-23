@@ -12768,7 +12768,6 @@
         "cancel": "Cancelar",
         "consequence": "El curso tiene una calibración activa que usa esta versión. Al publicar, esa calibración queda suspendida: hay que volver a calibrar y, mientras tanto, el evaluador del curso queda pendiente.",
         "publish": "Publicar",
-        "publishing": "Publicando…",
         "title": "¿Publicar {{ subject }}?",
         "undo": "Una versión publicada no se puede editar; para cambiarla, se crea la versión siguiente."
       },
@@ -13098,9 +13097,6 @@
         "following": "La página se actualiza sola hasta que la corrida termine.",
         "created": "Inicio",
         "finished": "Fin",
-        "steps": {
-          "finished": "Terminada"
-        },
         "review": "Revisar",
         "reviewHint": "Si un puntaje de referencia del Golden Set está mal, revisalo: las correcciones se publican juntas como una versión nueva.",
         "reviewAction": "Revisar puntaje",

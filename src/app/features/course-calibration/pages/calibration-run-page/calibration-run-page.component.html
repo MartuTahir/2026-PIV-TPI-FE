@@ -34,7 +34,7 @@
     <section class="block" aria-labelledby="run-progress-title">
       <h3 id="run-progress-title">{{ 'courses.calibration.runDetail.progress' | t }}</h3>
       <generic-progress
-        [value]="item.state === 'RUNNING' || item.state === 'QUEUED' ? (item.progress ?? 0) : 100"
+        [value]="progressValue()"
         [max]="100"
         [label]="'courses.calibration.runDetail.progress' | t"
         [valueText]="stateText()"
