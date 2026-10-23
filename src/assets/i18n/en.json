@@ -17159,7 +17159,8 @@
       "title": "Discard unsaved changes?",
       "message": {
         "files": "The files go back to the last saved version and the local draft in this browser is deleted. Pending changes: {{ count }}.",
-        "rubric": "The rubric goes back to the last saved version. Pending changes: {{ count }}."
+        "rubric": "The rubric goes back to the last saved version. Pending changes: {{ count }}.",
+        "both": "The files and the rubric go back to the last saved version and the local draft in this browser is deleted. Pending changes: {{ count }}."
       },
       "irreversible": "This cannot be undone.",
       "confirm": "Discard changes",

@@ -275,6 +275,42 @@ describe('RubricAuthoringTabComponent', () => {
       expect(fixture.componentInstance.saving()).toBe(false);
     });
 
+    it('saves from the bottom button', () => {
+      edit();
+      const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '[data-testid="rubric-save"] button',
+      );
+
+      expect(button?.disabled).toBe(false);
+      button!.click();
+
+      expect(api.saveDocument).toHaveBeenCalledTimes(1);
+      expect(toast.success).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays quiet on success and tells the caller when asked to', () => {
+      edit();
+      const onSettled = vi.fn();
+
+      fixture.componentInstance.saveChanges({ quietSuccess: true, onSettled });
+
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(onSettled).toHaveBeenCalledTimes(1);
+      expect(onSettled).toHaveBeenCalledWith(true);
+    });
+
+    it('tells the caller about a failed save and still reports the failure itself', () => {
+      edit();
+      api.saveDocument.mockReturnValueOnce(throwError(() => new Error('unavailable')));
+      const onSettled = vi.fn();
+
+      fixture.componentInstance.saveChanges({ quietSuccess: true, onSettled });
+
+      expect(onSettled).toHaveBeenCalledTimes(1);
+      expect(onSettled).toHaveBeenCalledWith(false);
+      expect(toast.error).toHaveBeenCalledTimes(1);
+    });
+
     it('does nothing while it is already saving', () => {
       edit();
       fixture.componentInstance.saving.set(true);

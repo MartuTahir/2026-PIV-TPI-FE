@@ -17159,7 +17159,8 @@
       "title": "¿Descartar los cambios sin guardar?",
       "message": {
         "files": "Los archivos vuelven a la última versión guardada y se borra el borrador local de este navegador. Cambios pendientes: {{ count }}.",
-        "rubric": "La rúbrica vuelve a la última versión guardada. Cambios pendientes: {{ count }}."
+        "rubric": "La rúbrica vuelve a la última versión guardada. Cambios pendientes: {{ count }}.",
+        "both": "Los archivos y la rúbrica vuelven a la última versión guardada y se borra el borrador local de este navegador. Cambios pendientes: {{ count }}."
       },
       "irreversible": "Esta acción no se puede deshacer.",
       "confirm": "Descartar cambios",

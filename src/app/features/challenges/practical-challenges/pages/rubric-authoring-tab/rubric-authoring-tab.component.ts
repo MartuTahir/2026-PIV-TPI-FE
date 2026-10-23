@@ -28,6 +28,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
 
 import { GradingEvaluator, LlmGradingEvaluator } from '../../data-access/llm-grading-rubric.models';
+import { RubricSaveOptions } from '../../data-access/rubric-save-options';
 import { LlmGradingRubricService } from '../../data-access/llm-grading-rubric.service';
 import { languageFailureKey, WriteHttpError } from '../../data-access/write-http-error';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
@@ -138,6 +139,16 @@ interface EvaluatorFailure {
           [validation]="validation()"
           [saving]="saving()"
         />
+        <footer class="rubric-actions">
+          <generic-button
+            variant="primary"
+            [disabled]="!canSaveChanges()"
+            data-testid="rubric-save"
+            (click)="saveChanges()"
+          >
+            {{ (saving() ? 'rubricAuthoring.saving' : 'rubricAuthoring.save') | t }}
+          </generic-button>
+        </footer>
       } @else if (hasError()) {
         <generic-callout tone="danger" [title]="'rubricAuthoring.loadError' | t">
           <p>{{ 'rubricAuthoring.loadErrorDescription' | t }}</p>
@@ -180,6 +191,11 @@ interface EvaluatorFailure {
     .rubric-tab {
       display: grid;
       gap: 1.25rem;
+    }
+
+    .rubric-actions {
+      display: flex;
+      justify-content: flex-end;
     }
 
     .evaluator {
@@ -364,14 +380,14 @@ export class RubricAuthoringTabComponent {
       .subscribe(state => untracked(() => this.validation.set(state)));
   }
 
-  /** Saves from outside the editor with the same path as its own button. */
-  saveChanges(): void {
+  /** Saves from outside the editor (the bottom button, the page header) down the same path. */
+  saveChanges(options?: RubricSaveOptions): void {
     if (!this.canSaveChanges()) return;
     if (this.showLlm()) {
-      this.llmTab()?.save();
+      this.llmTab()?.save(undefined, options);
       return;
     }
-    this.savePublished();
+    this.savePublished(options);
   }
 
   /** Goes back to the last saved rubric. */
@@ -438,7 +454,7 @@ export class RubricAuthoringTabComponent {
   }
 
   /** Checks the rubric once more and then publishes it. */
-  private savePublished(): void {
+  private savePublished(options?: RubricSaveOptions): void {
     const document = this.editor()?.builtDocument();
     if (!document) return;
     this.saving.set(true);
@@ -460,9 +476,13 @@ export class RubricAuthoringTabComponent {
       .subscribe({
         complete: () => {
           this.saving.set(false);
-          this.toast.success(this.i18n.t('rubricAuthoring.saved'));
+          if (!options?.quietSuccess) this.toast.success(this.i18n.t('rubricAuthoring.saved'));
+          options?.onSettled?.(true);
         },
-        error: (error: unknown) => this.handleSaveError(document, error),
+        error: (error: unknown) => {
+          this.handleSaveError(document, error);
+          options?.onSettled?.(false);
+        },
       });
   }
 
