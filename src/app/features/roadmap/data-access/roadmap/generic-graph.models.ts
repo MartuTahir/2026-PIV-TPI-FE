@@ -1,10 +1,14 @@
-import type { Activity, Connection, Section } from './roadmap.models';
+import type {
+  Activity,
+  CatalogRelationType,
+  Connection,
+  IconKey,
+  LivesPolicy,
+  NodeType,
+  Section,
+} from './roadmap.models';
 
-/**
- * Catalog relation types defined by DEC-018 and the Neo4j graph model (HU-58, HU-59, HU-65).
- */
-export type CatalogRelationType =
-  'REQUIRES' | 'RECOMMENDS' | 'BELONGS_TO' | 'PART_OF' | 'RELATED_TO';
+export type { CatalogRelationType };
 
 /** Line styles supported by GenericNodeGraph. */
 export type GraphEdgeLineStyle = 'solid' | 'dashed' | 'dotted';
@@ -24,6 +28,21 @@ export interface GenericGraphNode {
   variant?: GraphVisualVariant;
   icon?: string;
   disabled?: boolean;
+  /** Domain type of the node, when it comes from the roadmap contract. */
+  type?: NodeType;
+  /** Whether the roadmap marks the node as mandatory (shown as a badge, not a variant). */
+  mandatory?: boolean;
+  /** Whether the node can be started; false keeps it visible but muted. */
+  available?: boolean;
+  /** Position of the node inside its unit, as the backend keeps it. */
+  sortOrder?: number;
+  livesPolicy?: LivesPolicy;
+  iconKey?: IconKey;
+  /**
+   * Start or end node the system creates per unit (HU-64). Absent `type` on purpose: the map
+   * paints it as a boundary, not as an activity of the editable catalog.
+   */
+  boundary?: 'start' | 'end';
 }
 
 /**
@@ -35,6 +54,10 @@ export interface GenericGraphGroup {
   label: string;
   parentId?: string | null;
   collapsed?: boolean;
+  /** Whether the student sees the group; the teacher view carries hidden units too. */
+  visible?: boolean;
+  /** Position of the unit in the roadmap, for ordering the columns. */
+  sortOrder?: number;
 }
 
 /**
@@ -46,10 +69,90 @@ export interface GenericGraphEdge {
   source: string;
   target: string;
   label?: string;
+  /** Own name the backend stored for the relation, without the type or the hidden suffix. */
+  ownLabel?: string;
   lineStyle?: GraphEdgeLineStyle;
   directed?: boolean;
   variant?: GraphVisualVariant;
   relationType?: CatalogRelationType;
+  /** Whether the edge is painted; the teacher view can carry hidden relations. */
+  visible?: boolean;
+  /** Whether the edge blocks the target until the source is done (only `requires`). */
+  affectsUnlock?: boolean;
+}
+
+/**
+ * A roadmap drawn as a graph: exactly what `GET /roadmaps/{id}/graph` answers, already resolved
+ * for the role that asked (T-18.5). The map page never composes this from the section DTOs,
+ * because that path loses the typed relations and the saved positions.
+ */
+export interface RoadmapGraphView {
+  roadmapId: string;
+  courseId: string;
+  nodes: GenericGraphNode[];
+  groups: GenericGraphGroup[];
+  edges: GenericGraphEdge[];
+  /** Relation types the student does not see; always empty in the teacher view. */
+  hiddenTypes: CatalogRelationType[];
+}
+
+/** Wire value of each catalog relation, in snake_case like the rest of the API (DEC-018). */
+export type CatalogRelationWireValue =
+  'requires' | 'recommends' | 'belongs_to' | 'part_of' | 'related_to';
+
+/** Catalog type to the value the backend serializes. */
+export const CATALOG_TO_WIRE_RELATION: Record<CatalogRelationType, CatalogRelationWireValue> = {
+  REQUIRES: 'requires',
+  RECOMMENDS: 'recommends',
+  BELONGS_TO: 'belongs_to',
+  PART_OF: 'part_of',
+  RELATED_TO: 'related_to',
+};
+
+/** Wire value of each catalog relation, as the backend serializes the enum (DEC-018). */
+export const WIRE_TO_CATALOG_RELATION: Record<string, CatalogRelationType> = {
+  requires: 'REQUIRES',
+  recommends: 'RECOMMENDS',
+  belongs_to: 'BELONGS_TO',
+  part_of: 'PART_OF',
+  related_to: 'RELATED_TO',
+};
+
+/**
+ * Closed catalog the teacher chooses from when connecting two nodes or two units, `requires`
+ * first. Anything outside it is refused by the front and by the backend.
+ */
+export const CREATEABLE_RELATION_TYPES: readonly CatalogRelationType[] = [
+  'REQUIRES',
+  'RECOMMENDS',
+  'BELONGS_TO',
+  'PART_OF',
+  'RELATED_TO',
+];
+
+/** Type a new connection gets when the teacher does not pick another one. */
+export const DEFAULT_RELATION_TYPE: CatalogRelationType = 'REQUIRES';
+
+/** How each catalog relation is drawn: only `requires` blocks, so only it is a solid line. */
+export const RELATION_LINE_STYLE: Record<CatalogRelationType, GraphEdgeLineStyle> = {
+  REQUIRES: 'solid',
+  RECOMMENDS: 'dashed',
+  BELONGS_TO: 'dotted',
+  PART_OF: 'dotted',
+  RELATED_TO: 'dotted',
+};
+
+/**
+ * Reads the catalog relation type the API sent. Returns undefined for a value the front does not
+ * know yet, so the caller can decide whether to draw the edge without filtering it out.
+ */
+export function catalogRelationTypeOf(wireValue: string): CatalogRelationType | undefined {
+  return WIRE_TO_CATALOG_RELATION[wireValue.toLowerCase()];
+}
+
+/** Whether a value read from the wire or a form belongs to the closed catalog (DEC-018). */
+export function isCatalogRelationType(value: string): value is CatalogRelationType {
+  return catalogRelationTypeOf(value) !== undefined;
 }
 
 /** Event payload emitted when a node has finished being dragged/moved. */
@@ -210,17 +313,58 @@ export function mapConnectionsToGraphEdges(
 }
 
 /**
- * Validates whether a connection can be established between source and target nodes:
- * - Reject self loops.
- * - Both nodes must exist.
- * - Reject existing direct duplicates.
- * - For REQUIRES: verify that adding source -> target does not create a cycle.
+ * One existing link between two pieces of the roadmap: a prerequisite (`requires`, the default
+ * when no type is given) or a typed relation of the catalog.
+ */
+export interface GraphConnectionLink {
+  nodeOriginId: string;
+  nodeDestinationId: string;
+  relationType?: CatalogRelationType;
+}
+
+/** Type of a link, where a plain roadmap prerequisite is a `requires` (HU-65). */
+function relationTypeOf(link: GraphConnectionLink): CatalogRelationType {
+  return link.relationType ?? DEFAULT_RELATION_TYPE;
+}
+
+/**
+ * Whether adding `sourceId -> targetId` as a `requires` would close a cycle: it does exactly when
+ * the destination already reaches the source through other `requires` links.
+ */
+export function closesRequiresCycle(
+  sourceId: string,
+  targetId: string,
+  connections: readonly GraphConnectionLink[],
+): boolean {
+  const visited = new Set<string>();
+  const queue = [targetId];
+
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    if (current === sourceId) return true;
+    if (visited.has(current)) continue;
+    visited.add(current);
+    for (const connection of connections) {
+      if (relationTypeOf(connection) !== 'REQUIRES') continue;
+      if (connection.nodeOriginId === current) queue.push(connection.nodeDestinationId);
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Validates whether a connection of the given catalog type can be established between source and
+ * target: both must exist, be of the same level, not be the same node, not repeat the same typed
+ * relation, and — only for `requires`, the one that blocks — not close a cycle. A different type
+ * between an already related pair is allowed, as the backend stores one row per type.
  */
 export function validateGraphConnection(
   sourceId: string,
   targetId: string,
   nodes: readonly { id: string; groupId?: string | null; kind?: string }[],
-  connections: readonly Connection[],
+  connections: readonly GraphConnectionLink[],
+  relationType: CatalogRelationType = DEFAULT_RELATION_TYPE,
 ): boolean {
   if (!sourceId || !targetId || sourceId === targetId) return false;
 
@@ -231,27 +375,19 @@ export function validateGraphConnection(
   // Same level check: if kind is provided, both must match
   if (src.kind && dst.kind && src.kind !== dst.kind) return false;
 
-  // Duplicate check
-  if (connections.some(c => c.nodeOriginId === sourceId && c.nodeDestinationId === targetId)) {
+  // Duplicate check: the same typed relation twice is refused; another type is a new edge.
+  if (
+    connections.some(
+      c =>
+        c.nodeOriginId === sourceId &&
+        c.nodeDestinationId === targetId &&
+        relationTypeOf(c) === relationType,
+    )
+  ) {
     return false;
   }
 
-  // Cycle check for REQUIRES: target cannot already reach source
-  const visited = new Set<string>();
-  const queue = [targetId];
-
-  while (queue.length > 0) {
-    const current = queue.shift()!;
-    if (current === sourceId) return false; // Cycle detected!
-    if (!visited.has(current)) {
-      visited.add(current);
-      for (const conn of connections) {
-        if (conn.nodeOriginId === current && !visited.has(conn.nodeDestinationId)) {
-          queue.push(conn.nodeDestinationId);
-        }
-      }
-    }
-  }
-
-  return true;
+  // Only `requires` blocks the target, so only it can close a cycle (HU-65 CA4).
+  if (relationType !== 'REQUIRES') return true;
+  return !closesRequiresCycle(sourceId, targetId, connections);
 }

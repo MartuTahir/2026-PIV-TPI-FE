@@ -1,8 +1,10 @@
 import { inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRouteSnapshot, CanActivateFn, Router, UrlTree } from '@angular/router';
+
 import { Observable, catchError, map, of } from 'rxjs';
 
+import { ApiError } from '../../../core/models/problem-details.model';
 import { LoggerService } from '../../../core/logger/logger.service';
 import { CommunityService } from './community.service';
 import { CommunityStore } from './community.store';
@@ -50,7 +52,10 @@ export const communityAccessGuard: CanActivateFn = (
     }),
     catchError((error: unknown): Observable<boolean | UrlTree> => {
       communityStore.setLoading(false);
-      if (error instanceof HttpErrorResponse && error.status === 403) {
+      if (
+        (error instanceof HttpErrorResponse && error.status === 403) ||
+        (error instanceof ApiError && error.problem.status === 403)
+      ) {
         logger.info('Access denied to community for cohort', cohortId);
         return of(router.parseUrl(`/courses/${cohortId}/community/access-denied`));
       }

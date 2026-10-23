@@ -1,9 +1,11 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseBaseResponse } from '../../data-access/course-base.models';
+import { addMonthsIso } from '../../data-access/cohort-dates';
 import {
   CloneCourseCohortRequest,
   CourseCohortItem,
@@ -74,6 +76,45 @@ describe('CourseCohortFormModalComponent', () => {
     component = fixture.componentInstance;
   });
 
+  it('starts a new cohort today, four months long, with classes from 08:00 to 14:00', () => {
+    expect(component.startDate()).toBe(component.todayIso);
+    expect(component.endDate()).toBe(addMonthsIso(component.todayIso, 4));
+    expect(component.startTime()).toBe('08:00');
+    expect(component.endTime()).toBe('14:00');
+  });
+
+  it('hides the new subject action unless the parent allows it', () => {
+    const findAction = (): HTMLButtonElement | undefined =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
+      ).find(button => button.textContent?.includes('Nueva materia'));
+
+    expect(findAction()).toBeUndefined();
+
+    fixture.componentRef.setInput('canCreateCourseBase', true);
+    fixture.detectChanges();
+    const requested = vi.fn();
+    component.createCourseBaseRequested.subscribe(requested);
+    findAction()?.click();
+
+    expect(requested).toHaveBeenCalledTimes(1);
+  });
+
+  it('picks the subject the parent created from the form', () => {
+    const created: CourseBaseResponse = {
+      id: 'course-base-new',
+      institutionId: 'institution-1',
+      name: 'Redes',
+      createdAt: '2026-10-23T00:00:00Z',
+    };
+    fixture.componentRef.setInput('courseBases', [...MOCK_COURSE_BASES, created]);
+    fixture.componentRef.setInput('initialCourseBaseId', created.id);
+    fixture.detectChanges();
+
+    expect(component.courseBaseId()).toBe(created.id);
+    expect(component.courseBaseSearch()).toBe('Redes');
+  });
+
   it('filters course bases when courseBaseSearch is typed in searchable dropdown', () => {
     component.courseBaseSearch.set('datos');
     expect(component.filteredCourseBases()).toEqual([MOCK_COURSE_BASES[1]]);
@@ -92,14 +133,14 @@ describe('CourseCohortFormModalComponent', () => {
     ]);
   });
 
-  it('shows the year of the start date in the name placeholder example', () => {
+  it('shows the year of the start date only in the git organization example', () => {
     component.startDate.set('2028-03-01');
     fixture.detectChanges();
 
     const placeholders = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll('[placeholder]'),
     ).map(input => input.getAttribute('placeholder'));
-    expect(placeholders).toContain('Ej. PROGRAMACION-IV-2028');
+    expect(placeholders).toContain('Ej. PROGRAMACION');
     expect(placeholders).toContain('Ej. organizacion-2028');
   });
 
@@ -109,7 +150,7 @@ describe('CourseCohortFormModalComponent', () => {
     fixture.detectChanges();
 
     const nameInput = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
-      'input[placeholder="Ej. PROGRAMACION-IV-2028"]',
+      'input[placeholder="Ej. PROGRAMACION"]',
     );
     const count = nameInput?.closest('generic-input')?.nextElementSibling?.querySelector('.count');
     expect(nameInput?.maxLength).toBe(100);
@@ -224,17 +265,17 @@ describe('CourseCohortFormModalComponent', () => {
       expect(component.startDateText()).toBe('15/03/2027');
     });
 
-    it('fills the end date six months after the start', () => {
+    it('fills the end date four months after the start', () => {
       component.onStartDateText('15/03/2027');
       expect(component.startDate()).toBe('2027-03-15');
-      expect(component.endDate()).toBe('2027-09-15');
-      expect(component.endDateText()).toBe('15/09/2027');
+      expect(component.endDate()).toBe('2027-07-15');
+      expect(component.endDateText()).toBe('15/07/2027');
     });
 
     it('moves the suggested end date when the start changes again', () => {
       component.onStartDateText('15/03/2027');
       component.onStartDateText('01/04/2027');
-      expect(component.endDate()).toBe('2027-10-01');
+      expect(component.endDate()).toBe('2027-08-01');
     });
 
     it('keeps an end date the teacher typed', () => {

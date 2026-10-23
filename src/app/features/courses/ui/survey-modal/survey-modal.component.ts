@@ -32,6 +32,7 @@ import {
   FormSection,
   PendingSurvey,
 } from '../../data-access/survey.models';
+import { surveyErrorMessage } from '../../data-access/survey-error-message';
 import { SurveysService } from '../../data-access/surveys.service';
 import { SurveyFrequencyMatrixComponent } from '../survey-frequency-matrix/survey-frequency-matrix.component';
 import { SurveyImportanceOptionsComponent } from '../survey-importance-options/survey-importance-options.component';
@@ -355,8 +356,8 @@ export class SurveyModalComponent {
         this.form.set(data);
         this.loading.set(false);
       },
-      error: () => {
-        this.loadError.set('No se pudo cargar la evaluación de la cohorte.');
+      error: (err: unknown) => {
+        this.loadError.set(surveyErrorMessage(err, this.i18n, 'surveys.respond.loadError'));
         this.loading.set(false);
       },
     });
@@ -455,11 +456,11 @@ export class SurveyModalComponent {
         );
         this.submitted.emit();
       },
-      error: () => {
+      error: (err: unknown) => {
         this.submitting.set(false);
         this.toast.error(
-          'Error al enviar la evaluación',
-          'Por favor verifica que todas las preguntas obligatorias estén respondidas e intenta nuevamente.',
+          this.i18n.t('surveys.respond.errorToastTitle'),
+          surveyErrorMessage(err, this.i18n, 'surveys.respond.errorToastBody'),
         );
       },
     });

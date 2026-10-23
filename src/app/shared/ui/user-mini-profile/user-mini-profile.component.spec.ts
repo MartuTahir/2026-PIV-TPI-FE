@@ -261,7 +261,9 @@ describe('UserMiniProfileComponent', () => {
     service.response.error(new HttpErrorResponse({ status: 404 }));
     fixture.detectChanges();
 
-    expect(panelText()).toContain('Esta persona ya no está disponible.');
+    expect(panelText()).toContain(
+      'No encontramos este perfil. Puede que la cuenta ya no esté disponible.',
+    );
   });
 
   it('says the person is unavailable when the interceptor turns the 404 into an ApiError', async () => {
@@ -281,7 +283,9 @@ describe('UserMiniProfileComponent', () => {
     );
     fixture.detectChanges();
 
-    expect(panelText()).toContain('Esta persona ya no está disponible.');
+    expect(panelText()).toContain(
+      'No encontramos este perfil. Puede que la cuenta ya no esté disponible.',
+    );
   });
 
   it('offers a retry when the card cannot be loaded', async () => {

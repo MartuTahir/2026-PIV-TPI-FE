@@ -37,8 +37,7 @@
   color: var(--tpi-danger);
 }
 
-.execution-limits-form-hint {
-  margin: 0;
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
+/* The refusal takes its own row under the fields, so it never reflows them. */
+.execution-limits-form-notice {
+  flex: 1 0 100%;
 }

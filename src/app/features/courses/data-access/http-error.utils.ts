@@ -1,7 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { I18nParams, I18nPort } from '../../../core/i18n';
-import { ApiError, hasAgreedMessage } from '../../../core/models/problem-details.model';
+import {
+  ApiError,
+  errorCodeMessageKey,
+  hasAgreedMessage,
+} from '../../../core/models/problem-details.model';
 
 /** Reasons the backend answers in `code` (and as the `type` slug) when a name is taken (409). */
 export type NameConflict =
@@ -63,12 +67,12 @@ function paramsOf(body: Record<string, unknown> | null): I18nParams {
 }
 
 /**
- * Translation of the course service `code` (`courses.errorCodes.<CODE>`, with its params), or
- * `null` when the code has none. Lets a screen prefer the specific reason over its status texts.
+ * Text of the backend `code` in the shared dictionary (`errors.byCode.<CODE>`, with its params),
+ * or `null` when it has none. Lets a screen prefer the specific reason over its status texts.
  */
 export function courseCodeMessage(error: unknown, i18n: I18nPort): string | null {
   const code = errorCode(error);
-  const key = code ? `courses.errorCodes.${code}` : '';
+  const key = code ? errorCodeMessageKey(code) : '';
   return key && i18n.has(key) ? i18n.t(key, paramsOf(bodyOf(error))) : null;
 }
 

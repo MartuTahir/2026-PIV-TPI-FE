@@ -70,6 +70,7 @@
                 <app-help-hint [topic]="help.limits" />
               </div>
               <p class="auto-grading-summary-value">
+                <!-- ui-review: @let declaration, not visible text -->
                 @let seconds = store.timeoutSec();
                 {{
                   seconds !== null
@@ -85,6 +86,7 @@
                 <app-help-hint [topic]="help.limits" />
               </div>
               <p class="auto-grading-summary-value">
+                <!-- ui-review: @let declaration, not visible text -->
                 @let megabytes = store.memoryMb();
                 {{
                   megabytes !== null
@@ -181,7 +183,7 @@
           <app-dry-run-section
             [testFiles]="testFiles()"
             [publishState]="publishState()"
-            (publish)="publish.emit()"
+            (publish)="requestPublish()"
           />
         } @else {
           <p>{{ 'autoGrading.languageFileTests' | t }}</p>

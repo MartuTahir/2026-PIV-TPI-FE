@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { expect, vi } from 'vitest';
 
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { AlertThreshold } from '../../data-access/alerts.models';
 import { AlertThresholdModalComponent } from './alert-threshold-modal.component';
@@ -670,5 +670,49 @@ describe('AlertThresholdModalComponent', () => {
     expect(values).toContain('DROPOUT_RATE');
     expect(values).toContain('CSAT_SATISFACTION');
     expect(values).toContain('CSAT_DETRACTORS');
+  });
+});
+
+describe('AlertThresholdModalComponent in English', () => {
+  it('says the indicators, the units and the form errors in English', async () => {
+    await TestBed.configureTestingModule({
+      imports: [AlertThresholdModalComponent],
+      providers: [
+        provideEnglishI18n(),
+        {
+          provide: AdminCourseCatalogService,
+          useValue: { entries: signal([]), ensureLoaded: vi.fn() },
+        },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(AlertThresholdModalComponent);
+    const component = fixture.componentInstance;
+    fixture.componentRef.setInput('existingThresholds', [
+      {
+        id: 'th-1',
+        indicator: 'FAILURE_RATE',
+        courseId: null,
+        minValue: 0,
+        maxValue: 30,
+        enabled: true,
+        createdAt: '2026-10-07T12:00:00Z',
+        updatedAt: null,
+      },
+    ]);
+
+    expect(component.indicatorOptions().map(option => option.label)).toContain('Failure rate');
+    component.indicator.set('INACTIVITY_DAYS');
+    expect(component.validationError()).toBe('Set at least one limit (minimum or maximum).');
+
+    component.indicator.set('FAILURE_RATE');
+    component.minValue.set(5);
+    expect(component.duplicateError()).toBe(
+      'A global threshold for the indicator "Failure rate" already exists.',
+    );
+
+    component.indicator.set('INACTIVITY_DAYS');
+    expect(component.currentUnitText()).toBe('days');
+    component.minValue.set(-1);
+    expect(component.minError()).toBe('The minimum value cannot be negative.');
   });
 });
