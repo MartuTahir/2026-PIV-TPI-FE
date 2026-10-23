@@ -1,0 +1,551 @@
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, Router } from '@angular/router';
+import { of, throwError } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../core/models/problem-details.model';
+import { ToastService } from '../../../../core/services/toast.service';
+import {
+  MyAttemptsPage,
+  MyAttemptsQuery,
+} from '../../../challenges/data-access/my-attempts.models';
+import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
+import { CohortMe, Forum, PostResponse } from '../../data-access/community.models';
+import { CommunityService } from '../../data-access/community.service';
+import { CommunityStore } from '../../data-access/community.store';
+import { SubmitPostEvent } from '../../ui/post-editor/post-editor.component';
+import { PostEditorPageComponent } from './post-editor-page.component';
+
+describe('PostEditorPageComponent', () => {
+  let fixture: ComponentFixture<PostEditorPageComponent>;
+  let component: PostEditorPageComponent;
+  let communityServiceMock: {
+    createPost: ReturnType<typeof vi.fn>;
+    uploadAttachment: ReturnType<typeof vi.fn>;
+  };
+  let myAttemptsServiceMock: { resource: ReturnType<typeof vi.fn> };
+  let lastAttemptsQuery: MyAttemptsQuery | null = null;
+  let store: InstanceType<typeof CommunityStore>;
+  let routerMock: { navigate: ReturnType<typeof vi.fn> };
+  let toastMock: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+  let activatedRouteMock: {
+    snapshot: {
+      paramMap: { get: ReturnType<typeof vi.fn> };
+      queryParamMap: { get: ReturnType<typeof vi.fn> };
+    };
+    parent?: { snapshot: { paramMap: { get: ReturnType<typeof vi.fn> } } };
+  };
+
+  const mockMe: CohortMe = {
+    userId: 'u-1',
+    cohortId: 'cohort-100',
+    cohortRole: 'STUDENT',
+    isCohortModerator: false,
+    isReadOnly: false,
+    permissions: {
+      canCreatePosts: true,
+      canReply: true,
+      canVote: true,
+      canEditTagsAndTitles: false,
+      canCloseQuestions: false,
+      canMarkDuplicates: false,
+      canHideContent: false,
+      canManageReports: false,
+      canValidateOfficially: false,
+      canLockPosts: false,
+      canFeaturePosts: false,
+      canAssignModerators: false,
+      canViewAudit: false,
+      canCreateForums: false,
+    },
+  };
+
+  const mockForums: Forum[] = [
+    {
+      id: 'f-1',
+      cohortId: 'cohort-100',
+      title: 'Dudas generales',
+      description: 'Consultas',
+      displayOrder: 1,
+      isOfficial: true,
+      isArchived: false,
+      createdByUserId: 'u-1',
+      createdAt: '2026-10-19T00:00:00Z',
+    },
+    {
+      id: 'f-2',
+      cohortId: 'cohort-100',
+      title: 'Desafíos prácticos',
+      description: 'Soluciones',
+      displayOrder: 2,
+      isOfficial: true,
+      isArchived: false,
+      createdByUserId: 'u-1',
+      createdAt: '2026-10-19T00:00:00Z',
+    },
+  ];
+
+  const mockPostResponse: PostResponse = {
+    id: 'post-1',
+    forumId: 'f-1',
+    cohortId: 'cohort-100',
+    postType: 'QUESTION',
+    status: 'OPEN',
+    title: 'Pregunta sobre grafos',
+    contentMarkdown: 'Explicación detallada...',
+    authorUserId: 'u-99',
+    challengeId: null,
+    score: 0,
+    answersCount: 0,
+    tags: [{ id: 1, name: 'grafos', slug: 'grafos' }],
+    createdAt: '2026-10-21T12:00:00Z',
+  };
+
+  const createApiError = (status: number, slug: string): ApiError =>
+    new ApiError(
+      {
+        type: `https://api.tpi.com/errors/${slug}`,
+        title: 'Error',
+        status,
+        detail: 'detail',
+        instance: '/community',
+        requestId: 'req-1',
+      },
+      slug as never,
+    );
+
+  const mockAttemptsData: MyAttemptsPage = {
+    data: [
+      {
+        challengeId: 'chal-1',
+        courseId: 'cohort-100',
+        title: 'Desafío 1',
+        type: 'PRACTICAL',
+        detail: {
+          attemptId: 'att-1',
+          attemptNumber: 1,
+          status: 'COMPLETED',
+          startedAt: '2026-10-20T10:00:00Z',
+          submittedAt: '2026-10-20T11:00:00Z',
+          completedAt: '2026-10-20T11:00:00Z',
+          score: 100,
+          effectiveScore: 100,
+          verdict: 'PASSED',
+          closureReason: null,
+          late: false,
+          durationMinutes: 60,
+        },
+      },
+      {
+        challengeId: 'chal-2',
+        courseId: 'cohort-100',
+        title: 'Desafío 2',
+        type: 'PRACTICAL',
+        detail: {
+          attemptId: 'att-2',
+          attemptNumber: 1,
+          status: 'COMPLETED',
+          startedAt: '2026-10-20T10:00:00Z',
+          submittedAt: '2026-10-20T11:00:00Z',
+          completedAt: '2026-10-20T11:00:00Z',
+          score: 90,
+          effectiveScore: 90,
+          verdict: 'PASSED',
+          closureReason: null,
+          late: false,
+          durationMinutes: 60,
+        },
+      },
+      {
+        challengeId: 'chal-other-cohort',
+        courseId: 'cohort-other-999',
+        title: 'Desafío Otra Cohorte',
+        type: 'PRACTICAL',
+        detail: {
+          attemptId: 'att-3',
+          attemptNumber: 1,
+          status: 'COMPLETED',
+          startedAt: null,
+          submittedAt: null,
+          completedAt: null,
+          score: null,
+          effectiveScore: null,
+          verdict: null,
+          closureReason: null,
+          late: false,
+          durationMinutes: null,
+        },
+      },
+      {
+        challengeId: 'chal-open',
+        courseId: 'cohort-100',
+        title: 'Desafío En Curso',
+        type: 'PRACTICAL',
+        detail: {
+          attemptId: 'att-4',
+          attemptNumber: 1,
+          status: 'STARTED',
+          startedAt: null,
+          submittedAt: null,
+          completedAt: null,
+          score: null,
+          effectiveScore: null,
+          verdict: null,
+          closureReason: null,
+          late: false,
+          durationMinutes: null,
+        },
+      },
+    ],
+    pagination: { page: 0, pageSize: 50, totalItems: 4, totalPages: 1 },
+  };
+
+  beforeEach(async () => {
+    communityServiceMock = {
+      createPost: vi.fn().mockReturnValue(of(mockPostResponse)),
+      uploadAttachment: vi.fn().mockReturnValue(
+        of({
+          id: 'attachment-1',
+          filename: 'Main.java',
+          fileSize: 4,
+          contentType: 'text/x-java',
+          uploadedByUserId: 'u-1',
+        }),
+      ),
+    };
+
+    myAttemptsServiceMock = {
+      resource: vi.fn().mockImplementation((queryFn: () => MyAttemptsQuery) => {
+        lastAttemptsQuery = queryFn();
+        return {
+          value: signal(mockAttemptsData),
+          hasValue: (): boolean => true,
+          isLoading: signal(false),
+          error: signal(undefined),
+          reload: vi.fn(),
+        };
+      }),
+    };
+
+    routerMock = {
+      navigate: vi.fn().mockResolvedValue(true),
+    };
+
+    toastMock = {
+      success: vi.fn(),
+      error: vi.fn(),
+    };
+
+    activatedRouteMock = {
+      snapshot: {
+        paramMap: { get: vi.fn().mockReturnValue(null) },
+        queryParamMap: { get: vi.fn().mockReturnValue(null) },
+      },
+      parent: {
+        snapshot: {
+          paramMap: {
+            get: vi
+              .fn()
+              .mockImplementation((k: string) => (k === 'cohortId' ? 'cohort-100' : null)),
+          },
+        },
+      },
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [PostEditorPageComponent],
+      providers: [
+        provideSpanishI18n(),
+        CommunityStore,
+        { provide: CommunityService, useValue: communityServiceMock },
+        { provide: MyAttemptsService, useValue: myAttemptsServiceMock },
+        { provide: Router, useValue: routerMock },
+        { provide: ActivatedRoute, useValue: activatedRouteMock },
+        { provide: ToastService, useValue: toastMock },
+      ],
+    }).compileComponents();
+
+    store = TestBed.inject(CommunityStore);
+    store.applyCohortData({
+      me: mockMe,
+      community: {
+        id: 'comm-1',
+        cohortId: 'cohort-100',
+        courseBaseId: 'course-1',
+        name: 'Comunidad Cohorte 100',
+        status: 'ACTIVE',
+        createdAt: '2026-10-19T00:00:00Z',
+        archivedAt: null,
+      },
+      forums: mockForums,
+    });
+
+    fixture = TestBed.createComponent(PostEditorPageComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('initializes forums from store and resolves cohortId from parent route', () => {
+    expect(component.cohortId()).toBe('cohort-100');
+    expect(component.forums().length).toBe(2);
+    expect(component.initialType()).toBe('QUESTION');
+  });
+
+  it('preselects forum and resolution post type when query parameters are present in URL', () => {
+    activatedRouteMock.snapshot.queryParamMap.get = vi.fn().mockImplementation((key: string) => {
+      if (key === 'foro') return 'f-2';
+      if (key === 'tipo') return 'resolution';
+      return null;
+    });
+
+    const queryFixture = TestBed.createComponent(PostEditorPageComponent);
+    const queryComponent = queryFixture.componentInstance;
+    queryFixture.detectChanges();
+
+    expect(queryComponent.selectedForumId()).toBe('f-2');
+    expect(queryComponent.initialType()).toBe('CHALLENGE_RESOLUTION');
+  });
+
+  it('falls back to first active forum when requested forum in query param does not exist in forums()', () => {
+    activatedRouteMock.snapshot.queryParamMap.get = vi.fn().mockImplementation((key: string) => {
+      if (key === 'foro') return 'non-existent-forum-id';
+      return null;
+    });
+
+    const queryFixture = TestBed.createComponent(PostEditorPageComponent);
+    const queryComponent = queryFixture.componentInstance;
+    queryFixture.detectChanges();
+
+    expect(queryComponent.selectedForumId()).toBe('f-1');
+  });
+
+  it('submits a valid QUESTION, invokes service, toasts success, and navigates to community feed', () => {
+    const payload: SubmitPostEvent = {
+      forumId: 'f-1',
+      postType: 'QUESTION',
+      challengeId: null,
+      title: '¿Cómo implementar DFS en Java?',
+      contentMarkdown: 'Tengo una duda con el algoritmo...',
+      tags: ['java', 'dfs'],
+    };
+
+    component.onSubmit(payload);
+
+    expect(communityServiceMock.createPost).toHaveBeenCalledWith('f-1', {
+      postType: 'QUESTION',
+      challengeId: null,
+      title: '¿Cómo implementar DFS en Java?',
+      contentMarkdown: 'Tengo una duda con el algoritmo...',
+      tags: ['java', 'dfs'],
+    });
+
+    expect(toastMock.success).toHaveBeenCalledWith(
+      expect.stringContaining('Publicación creada'),
+      expect.stringContaining('pregunta ha sido publicada'),
+    );
+
+    expect(routerMock.navigate).toHaveBeenCalledWith(['/courses', 'cohort-100', 'community'], {
+      queryParams: { foro: 'f-1' },
+    });
+  });
+
+  it('submits a valid CHALLENGE_RESOLUTION with challengeId, and toasts resolution message', () => {
+    const payload: SubmitPostEvent = {
+      forumId: 'f-2',
+      postType: 'CHALLENGE_RESOLUTION',
+      challengeId: '123e4567-e89b-12d3-a456-426614174000',
+      title: 'Mi solución en Java con Dijkstra',
+      contentMarkdown: 'Comparto mi código...',
+      tags: ['java', 'dijkstra'],
+    };
+
+    component.onSubmit(payload);
+
+    expect(communityServiceMock.createPost).toHaveBeenCalledWith('f-2', {
+      postType: 'CHALLENGE_RESOLUTION',
+      challengeId: '123e4567-e89b-12d3-a456-426614174000',
+      title: 'Mi solución en Java con Dijkstra',
+      contentMarkdown: 'Comparto mi código...',
+      tags: ['java', 'dijkstra'],
+    });
+
+    expect(toastMock.success).toHaveBeenCalledWith(
+      expect.stringContaining('Publicación creada'),
+      expect.stringContaining('resolución ha sido publicada'),
+    );
+  });
+
+  it('rejects a six megabyte attachment before creating a post', () => {
+    component.onAttachmentFilesSelected([new File([new Uint8Array(6 * 1024 * 1024)], 'Main.java')]);
+    component.onSubmit({
+      forumId: 'f-1',
+      postType: 'QUESTION',
+      challengeId: null,
+      title: '¿Cómo implementar DFS en Java?',
+      contentMarkdown: 'Tengo una duda con el algoritmo...',
+      tags: ['java', 'dfs'],
+    });
+
+    expect(component.attachmentUploads()[0]?.status).toBe('invalid');
+    expect(communityServiceMock.createPost).not.toHaveBeenCalled();
+    expect(communityServiceMock.uploadAttachment).not.toHaveBeenCalled();
+  });
+
+  it('creates the post before uploading a Java file and retries without duplicating the post', () => {
+    communityServiceMock.uploadAttachment
+      .mockReturnValueOnce(throwError(() => new Error('Garage unavailable')))
+      .mockReturnValueOnce(
+        of({
+          id: 'attachment-1',
+          filename: 'Main.java',
+          fileSize: 4,
+          contentType: 'text/x-java',
+          uploadedByUserId: 'u-1',
+        }),
+      );
+    component.onAttachmentFilesSelected([new File(['code'], 'Main.java')]);
+    const payload: SubmitPostEvent = {
+      forumId: 'f-1',
+      postType: 'QUESTION',
+      challengeId: null,
+      title: '¿Cómo implementar DFS en Java?',
+      contentMarkdown: 'Tengo una duda con el algoritmo...',
+      tags: ['java', 'dfs'],
+    };
+
+    component.onSubmit(payload);
+
+    expect(communityServiceMock.createPost).toHaveBeenCalledTimes(1);
+    expect(communityServiceMock.uploadAttachment).toHaveBeenCalledWith(
+      'post-1',
+      expect.any(File),
+      { filename: 'Main.java', contentType: 'text/x-java', size: 4 },
+      expect.any(Function),
+    );
+    expect(component.attachmentUploads()[0]?.status).toBe('failed');
+    expect(component.postAlreadyCreated()).toBe(true);
+
+    component.onSubmit(payload);
+
+    expect(communityServiceMock.createPost).toHaveBeenCalledTimes(1);
+    expect(communityServiceMock.uploadAttachment).toHaveBeenCalledTimes(2);
+    expect(component.attachmentUploads()).toEqual([]);
+    expect(routerMock.navigate).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks non-retryable upload failures (403/409) with retryable: false', () => {
+    communityServiceMock.createPost.mockReturnValue(of(mockPostResponse));
+    communityServiceMock.uploadAttachment.mockReturnValue(throwError(() => ({ status: 409 })));
+    component.onAttachmentFilesSelected([new File(['code'], 'Main.java')]);
+    const payload: SubmitPostEvent = {
+      forumId: 'f-1',
+      postType: 'QUESTION',
+      challengeId: null,
+      title: '¿Cómo implementar DFS en Java?',
+      contentMarkdown: 'Tengo una duda con el algoritmo...',
+      tags: ['java', 'dfs'],
+    };
+
+    component.onSubmit(payload);
+
+    expect(component.attachmentUploads()[0]?.status).toBe('failed');
+    expect(component.attachmentUploads()[0]?.retryable).toBe(false);
+    expect(component.attachmentUploads()[0]?.errorKey).toBe(
+      'community.attachments.errors.conflict',
+    );
+  });
+
+  it('handles backend 403 resolution-not-allowed-yet error and exposes user-friendly message', () => {
+    const error = createApiError(403, 'resolution-not-allowed-yet');
+
+    communityServiceMock.createPost.mockReturnValue(throwError(() => error));
+
+    const payload: SubmitPostEvent = {
+      forumId: 'f-2',
+      postType: 'CHALLENGE_RESOLUTION',
+      challengeId: '123e4567-e89b-12d3-a456-426614174000',
+      title: 'Resolución de desafío',
+      contentMarkdown: 'Código...',
+      tags: ['java'],
+    };
+
+    component.onSubmit(payload);
+
+    expect(component.loading()).toBe(false);
+    expect(component.serverError()).toContain(
+      'No podés publicar una resolución hasta que hayas cerrado tu intento',
+    );
+    expect(routerMock.navigate).not.toHaveBeenCalled();
+  });
+
+  it('handles backend 422 challenge-not-found error', () => {
+    const error = createApiError(422, 'challenge-not-found');
+
+    communityServiceMock.createPost.mockReturnValue(throwError(() => error));
+
+    const payload: SubmitPostEvent = {
+      forumId: 'f-2',
+      postType: 'CHALLENGE_RESOLUTION',
+      challengeId: '123e4567-e89b-12d3-a456-426614174000',
+      title: 'Resolución de desafío',
+      contentMarkdown: 'Código...',
+      tags: ['java'],
+    };
+
+    component.onSubmit(payload);
+
+    expect(component.loading()).toBe(false);
+    expect(component.serverError()).toContain('El desafío especificado no existe en el catálogo');
+  });
+
+  it('handles backend 409 community-read-only error', () => {
+    const error = createApiError(409, 'community-read-only');
+
+    communityServiceMock.createPost.mockReturnValue(throwError(() => error));
+
+    const payload: SubmitPostEvent = {
+      forumId: 'f-1',
+      postType: 'QUESTION',
+      challengeId: null,
+      title: 'Pregunta en comunidad archivada',
+      contentMarkdown: 'Texto...',
+      tags: ['duda'],
+    };
+
+    component.onSubmit(payload);
+
+    expect(component.loading()).toBe(false);
+    expect(component.serverError()).toContain('La comunidad está archivada');
+  });
+
+  it('navigates back to community feed upon cancellation', () => {
+    component.onCancel();
+    expect(routerMock.navigate).toHaveBeenCalledWith(['/courses', 'cohort-100', 'community']);
+  });
+
+  it('loads available challenges using MyAttemptsService, filters by cohort and COMPLETED status, and adds route challenge if present', () => {
+    expect(myAttemptsServiceMock.resource).toHaveBeenCalled();
+    expect(lastAttemptsQuery?.status).toBe('COMPLETED');
+
+    // Only chal-1 and chal-2 (cohort-100 + COMPLETED) are included.
+    // chal-other-cohort (cohort-other-999) and chal-open (STARTED) are filtered out.
+    // Note: community has courseBaseId: 'course-1' != cohortId: 'cohort-100', verifying that attempt.courseId is matched against cohortId.
+    expect(component.challengesList().length).toBe(2);
+    expect(component.challengesList().map(c => c.id)).toEqual(['chal-1', 'chal-2']);
+
+    activatedRouteMock.snapshot.queryParamMap.get = vi.fn().mockImplementation((key: string) => {
+      if (key === 'desafio' || key === 'challengeId') return 'chal-999';
+      if (key === 'desafioTitulo' || key === 'challengeTitle') return 'Mi Desafío Favorito';
+      return null;
+    });
+
+    const newFixture = TestBed.createComponent(PostEditorPageComponent);
+    const newComponent = newFixture.componentInstance;
+
+    expect(newComponent.routeChallengeId()).toBe('chal-999');
+    expect(newComponent.initialType()).toBe('CHALLENGE_RESOLUTION');
+    expect(newComponent.challengesList().some(c => c.id === 'chal-999')).toBe(true);
+  });
+});

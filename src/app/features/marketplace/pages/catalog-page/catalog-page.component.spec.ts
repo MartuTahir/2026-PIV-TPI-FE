@@ -32,7 +32,11 @@ import { OrderTrackingService } from '../../data-access/order-tracking.service';
 import { OrderStatus, OrderStatusEvent } from '../../data-access/order-status.models';
 import { OrdersService } from '../../data-access/orders.service';
 import { StudentOrderDetail } from '../../data-access/student-orders.models';
-import { CatalogPageComponent, catalogErrorMessage } from './catalog-page.component';
+import {
+  CatalogPageComponent,
+  PURCHASE_SUCCESS_AUTO_CLOSE_MS,
+  catalogErrorMessage,
+} from './catalog-page.component';
 
 const trackingStub = {
   event: signal<OrderStatusEvent | null>(null),
@@ -785,7 +789,11 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     afterEach(() => vi.unstubAllGlobals());
 
     /** Renders the offers area; the shared media query matches fixed desktop viewports. */
-    function renderIn(area: { width: number; height: number }, narrow = false): void {
+    function renderIn(
+      area: { width: number; height: number },
+      narrow = false,
+      showcase = false,
+    ): void {
       vi.stubGlobal(
         'ResizeObserver',
         class {
@@ -804,6 +812,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       mockValue.set(manyOffers(30));
       fixture = TestBed.createComponent(CatalogPageComponent);
       fixture.componentRef.setInput('courseId', 'COURSE_PROG4_2026');
+      fixture.componentRef.setInput('showcase', showcase);
       fixture.detectChanges();
       fixture.detectChanges();
     }
@@ -831,6 +840,120 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       renderIn({ width: 640, height: 600 }, true);
 
       expect(cards().length).toBe(8);
+    });
+
+    it('shows only the showcase offers that fit at full size, never zooming the cards out', () => {
+      // A 1366x768 laptop: (760 + 12) / (352 + 12) = 2 columns and (400 + 12) / (224 + 12) = 1 row.
+      renderIn({ width: 760, height: 400 }, false, true);
+
+      expect(cards().length).toBe(2);
+      const style = element().querySelector('.offers')?.getAttribute('style') ?? '';
+      expect(style).toContain('--cols: 2');
+      expect(style).toContain('--rows: 1');
+      expect(style).not.toContain('--card-scale');
+      expect(element().querySelector('generic-pagination')).toBeNull();
+      expect(element().querySelector('.showcase-heading a')).not.toBeNull();
+    });
+
+    it('keeps at least one showcase offer when the area is shorter than a card', () => {
+      renderIn({ width: 300, height: 150 }, false, true);
+
+      expect(cards().length).toBe(1);
+    });
+
+    it('caps the showcase at six offers (3 x 2) on a large screen', () => {
+      renderIn({ width: 1600, height: 900 }, false, true);
+
+      expect(cards().length).toBe(6);
+    });
+
+    it('keeps the six showcase offers on phones, where the page scrolls', () => {
+      renderIn({ width: 360, height: 300 }, true, true);
+
+      expect(cards().length).toBe(6);
+    });
+
+    describe('showcase while an order runs', () => {
+      afterEach(() => {
+        trackingStub.event.set(null);
+        trackingStub.interrupted.set(false);
+      });
+
+      function startProcessingOrder(): void {
+        trackingStub.event.set({
+          orderId: 'order-1',
+          courseId: 'COURSE_PROG4_2026',
+          offerId: 1,
+          status: 'PROCESSING',
+          createdAt: '2026-10-21T10:00:00Z',
+        });
+        fixture.detectChanges();
+      }
+
+      it('follows the order in its heading and keeps the same offers as when idle', () => {
+        renderIn({ width: 1600, height: 900 }, false, true);
+        const idleCards = cards().length;
+        const idleGrid = element().querySelector('.offers')?.getAttribute('style');
+
+        startProcessingOrder();
+
+        expect(idleCards).toBe(6);
+        expect(cards().length).toBe(idleCards);
+        expect(element().querySelector('.offers')?.getAttribute('style')).toBe(idleGrid);
+        // No band of its own above the offers: the order sits on the heading's line.
+        expect(element().querySelector('.order-tracking-bar')).toBeNull();
+        const tracking = element().querySelector<HTMLElement>(
+          '.showcase-heading .showcase-tracking',
+        );
+        expect(tracking?.classList).not.toContain('tpi-sr-only');
+        expect(tracking?.querySelector('[aria-live="polite"]')?.textContent).toContain(
+          'Compra en proceso',
+        );
+        expect(tracking?.querySelector('generic-callout')).toBeNull();
+      });
+
+      it('keeps the cancel action reachable in the heading', () => {
+        renderIn({ width: 1600, height: 900 }, false, true);
+        startProcessingOrder();
+
+        const cancel = element().querySelector<HTMLButtonElement>(
+          '.showcase-heading app-cancel-order button',
+        );
+        expect(cancel?.textContent).toContain('Cancelar compra');
+        expect(cancel?.disabled).toBe(false);
+
+        cancel?.click();
+        fixture.detectChanges();
+        expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain(
+          'Cancelar compra',
+        );
+      });
+
+      it('keeps the status region mounted but hidden in the heading with no order to show', () => {
+        renderIn({ width: 1600, height: 900 }, false, true);
+
+        const tracking = element().querySelector<HTMLElement>(
+          '.showcase-heading .showcase-tracking',
+        );
+        expect(tracking?.classList).toContain('tpi-sr-only');
+        expect(tracking?.querySelector('[aria-live="polite"]')).not.toBeNull();
+        expect(tracking?.querySelector('app-cancel-order')).toBeNull();
+      });
+
+      it('offers to check the status in the heading when tracking is interrupted', () => {
+        renderIn({ width: 1600, height: 900 }, false, true);
+        startProcessingOrder();
+        trackingStub.interrupted.set(true);
+        fixture.detectChanges();
+
+        const notice = element().querySelector<HTMLElement>(
+          '.showcase-heading .showcase-interrupted',
+        );
+        expect(notice?.getAttribute('role')).toBe('status');
+        notice?.querySelector<HTMLButtonElement>('generic-button button')?.click();
+        expect(trackingStub.retry).toHaveBeenCalled();
+        expect(cards().length).toBe(6);
+      });
     });
   });
 
@@ -1340,16 +1463,21 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
       expect(component.purchaseViewFor(fixture.componentInstance.offers()[0]).processing).toBe(
         false,
       );
-      // The confirmation closed when the order was accepted; the result never reopens it.
-      expect(dialog()).toBeNull();
+      // The confirmation closed when the order was accepted; only a success reopens it, on its
+      // success step. Every other ending stays in the tracking bar.
+      if (status === 'CONFIRMED') {
+        expect(dialog()?.textContent).toContain('¡Compra exitosa!');
+      } else {
+        expect(dialog()).toBeNull();
+      }
       // Every final status refreshes the shared balances the shop and the header both read:
       // a rejected or expired order releases the coins it had reserved.
       expect(reloadAccount).toHaveBeenCalledTimes(1);
       fixture.detectChanges();
       expect(reloadAccount).toHaveBeenCalledTimes(1);
     }
-    // Only a success is toasted; every other ending stays in the tracking bar.
-    expect(toasts.success).toHaveBeenCalledTimes(1);
+    // No ending is toasted: a success has its own step in the confirmation.
+    expect(toasts.success).not.toHaveBeenCalled();
     expect(toasts.warning).not.toHaveBeenCalled();
     expect(toasts.error).not.toHaveBeenCalled();
   });
@@ -1375,23 +1503,92 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     );
   }
 
-  it('closes the confirmation once the order is accepted and toasts "¡Compra exitosa!" when it is confirmed', () => {
-    clickCardPurchase('Escudo Rúnico');
-    confirm();
+  it('closes the confirmation once the order is accepted and shows "¡Compra exitosa!" in it when it is confirmed', () => {
+    vi.useFakeTimers();
+    try {
+      clickCardPurchase('Escudo Rúnico');
+      confirm();
 
-    expect(dialog()).toBeNull();
-    expect(fixture.componentInstance.isConfirmOpen()).toBe(false);
+      expect(dialog()).toBeNull();
+      expect(fixture.componentInstance.isConfirmOpen()).toBe(false);
 
-    finishOrder('CONFIRMED');
+      finishOrder('CONFIRMED');
 
-    expect(dialog()).toBeNull();
-    expect(toasts.success).toHaveBeenCalledTimes(1);
-    expect(toasts.success).toHaveBeenCalledWith(
-      '¡Compra exitosa!',
-      'Escudo Rúnico ya está en tu inventario.',
-    );
-    expect(toasts.warning).not.toHaveBeenCalled();
-    expect(toasts.error).not.toHaveBeenCalled();
+      expect(dialog()?.querySelector('h2')?.textContent).toContain('¡Compra exitosa!');
+      expect(dialog()?.querySelector('[role="status"]')?.textContent).toContain(
+        'Escudo Rúnico ya está en tu inventario.',
+      );
+      // No footer: the step has no "Listo" action, it closes by itself.
+      expect(dialog()?.querySelector('footer button')).toBeNull();
+      expect(
+        Array.from(document.querySelectorAll('button, a')).some(action =>
+          action.textContent?.includes('Listo'),
+        ),
+      ).toBe(false);
+      expect(toasts.success).not.toHaveBeenCalled();
+      expect(toasts.warning).not.toHaveBeenCalled();
+      expect(toasts.error).not.toHaveBeenCalled();
+
+      // Without animations (reduced motion, test env) the fallback timer closes it.
+      vi.advanceTimersByTime(PURCHASE_SUCCESS_AUTO_CLOSE_MS - 1);
+      fixture.detectChanges();
+      expect(dialog()).not.toBeNull();
+
+      vi.advanceTimersByTime(1);
+      fixture.detectChanges();
+      expect(dialog()).toBeNull();
+      expect(fixture.componentInstance.isConfirmOpen()).toBe(false);
+      expect(fixture.componentInstance.purchaseSuccess()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('closes the success step as soon as its check animation ends, and the fallback then does nothing', () => {
+    vi.useFakeTimers();
+    try {
+      clickCardPurchase('Escudo Rúnico');
+      confirm();
+      finishOrder('CONFIRMED');
+
+      dialog()
+        ?.querySelector('.result svg.check')
+        ?.dispatchEvent(new Event('animationend', { bubbles: true }));
+      fixture.detectChanges();
+      expect(dialog()).toBeNull();
+      expect(fixture.componentInstance.isConfirmOpen()).toBe(false);
+      expect(fixture.componentInstance.purchaseSuccess()).toBeNull();
+
+      // Opening another offer before the fallback would have fired is not closed by it.
+      clickCardPurchase('Escudo Rúnico');
+      vi.advanceTimersByTime(PURCHASE_SUCCESS_AUTO_CLOSE_MS);
+      fixture.detectChanges();
+      expect(dialog()?.querySelector('h2')?.textContent).toContain('Confirmar compra');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('lets the student close the success step early, and then does not reopen it', () => {
+    vi.useFakeTimers();
+    try {
+      clickCardPurchase('Escudo Rúnico');
+      confirm();
+      finishOrder('CONFIRMED');
+
+      dialog()?.querySelector<HTMLButtonElement>('header button')?.click();
+      fixture.detectChanges();
+      expect(dialog()).toBeNull();
+      expect(fixture.componentInstance.purchaseSuccess()).toBeNull();
+
+      // Opening another offer before the timer would have fired is not closed by it.
+      clickCardPurchase('Escudo Rúnico');
+      vi.advanceTimersByTime(PURCHASE_SUCCESS_AUTO_CLOSE_MS);
+      fixture.detectChanges();
+      expect(dialog()?.querySelector('h2')?.textContent).toContain('Confirmar compra');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('shows the order in the tracking bar while it runs, and empties the bar once confirmed', () => {

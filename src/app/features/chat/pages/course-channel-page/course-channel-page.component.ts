@@ -5,7 +5,6 @@ import {
   computed,
   effect,
   inject,
-  viewChild,
   input,
   linkedSignal,
   signal,
@@ -20,6 +19,11 @@ import { GenericEmptyState } from '@2026-p4-fe/ui';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
+import {
+  AGENT_CANDIDATE_ID,
+  AGENT_MENTION_NAME,
+  AGENT_ROLE,
+} from '../../../../shared/agent/agent.models';
 import { ChatChannelStateService } from '../../data-access/chat-channel-state.service';
 import { ReplyQuoteContext, quoteOf, referenceTo } from '../../data-access/chat-reply.logic';
 import { ChatReplyBarTarget } from '../../ui/chat-reply-bar/chat-reply-bar.component';
@@ -31,7 +35,6 @@ import { ChatPeopleDirectory, courseAccent } from '../../data-access/chat-people
 import { MentionCandidate } from '../../data-access/chat-mentions.logic';
 import { PresenceService } from '../../data-access/presence.service';
 import { CourseChannelMessage } from '../../ui/channel-message-item/channel-message-item.component';
-import { ChatAppealDockComponent } from '../../ui/chat-appeal-dock/chat-appeal-dock.component';
 import { ChatReportDockComponent } from '../../ui/chat-report-dock/chat-report-dock.component';
 import {
   CourseChannelDraft,
@@ -63,13 +66,7 @@ const PRESENCE_OWNER = 'course-channel';
 @Component({
   selector: 'app-course-channel-page',
   standalone: true,
-  imports: [
-    GenericEmptyState,
-    CourseChannelViewComponent,
-    ChatAppealDockComponent,
-    ChatReportDockComponent,
-    TPipe,
-  ],
+  imports: [GenericEmptyState, CourseChannelViewComponent, ChatReportDockComponent, TPipe],
   template: `
     @if (isDraftForStudent()) {
       <generic-empty-state
@@ -92,16 +89,17 @@ const PRESENCE_OWNER = 'course-channel';
         [mentionCandidates]="mentionCandidates()"
         [showingOlder]="showingOlder()"
         [replyingTo]="replyingTo()"
+        [agentThinking]="agentThinking()"
+        [agentNotice]="agentNotice()"
+        (agentNoticeDismiss)="dismissAgentNotice()"
         (send)="send($event)"
         (reply)="startReply($event)"
         (replyCancel)="cancelReply()"
         (retry)="reload()"
-        (appeal)="appeals.open($event.id)"
         (report)="reports.open($event.id)"
         (mutedChange)="setMuted($event)"
         (jumpToLatest)="aroundMessageId.set(null)"
       >
-        <app-chat-appeal-dock #appeals chatComposerTop />
         <app-chat-report-dock #reports chatComposerTop />
       </app-course-channel-view>
     }
@@ -114,11 +112,12 @@ export class CourseChannelPageComponent {
   private readonly channelState = inject(ChatChannelStateService);
   private readonly stomp = inject(ChatStompService);
   private readonly i18n = inject(I18nPort);
+  /** Name of the agent on its lines; follows the language. */
+  private readonly agentName = this.i18n.translate('agent.name');
   private readonly mute = inject(ChatMuteService);
   private readonly toast = inject(ToastService);
   private readonly people = inject(ChatPeopleDirectory);
   private readonly presence = inject(PresenceService);
-  private readonly appealDock = viewChild(ChatAppealDockComponent);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
 
@@ -224,12 +223,20 @@ export class CourseChannelPageComponent {
       return [];
     }
     const viewerId = this.authorId();
-    return channel.members.flatMap(member => {
+    const people = channel.members.flatMap(member => {
       const name = member.userId === viewerId ? null : this.people.nameOf(member.userId);
       const role = this.roleFor(member.userId);
       return name && role ? [{ userId: member.userId, name, role }] : [];
     });
+    // The course @agente answers in the channel when someone writes "@agente".
+    return [{ userId: AGENT_CANDIDATE_ID, name: AGENT_MENTION_NAME, role: AGENT_ROLE }, ...people];
   });
+
+  /** True while the agent prepares an answer to a mention of the viewer. */
+  readonly agentThinking = computed(() => this.channelState.agentWaiting().size > 0);
+
+  /** Why the agent did not answer the last mention of the viewer. */
+  readonly agentNotice = this.channelState.agentNotice;
 
   /** How to name the author of an answered message: the viewer reads "Vos" for their own. */
   private readonly quoteContext = computed<ReplyQuoteContext>(() => ({
@@ -253,15 +260,15 @@ export class CourseChannelPageComponent {
       id: message.id || message.clientMessageId,
       text: message.text,
       from: message.from,
-      authorRole: this.roleFor(message.authorId),
-      authorName: this.people.nameOf(message.authorId),
+      authorRole: message.agent ? AGENT_ROLE : this.roleFor(message.authorId),
+      authorName: message.agent ? this.agentName() : this.people.nameOf(message.authorId),
+      agent: message.agent ?? false,
+      citations: message.citations ?? [],
       authorId: message.authorId,
       courseAccent:
         this.roleFor(message.authorId) === 'PROFESSOR' ? courseAccent(this.courseId() ?? '') : null,
       status: message.status,
       displayMessage: message.displayMessage,
-      appealPending: this.appealDock()?.isPending(message.id || message.clientMessageId) ?? false,
-      appealRemoved: this.appealDock()?.isRemoved(message.id || message.clientMessageId) ?? false,
       mentions: (message.mentions ?? []).flatMap(userId => this.people.nameOf(userId) ?? []),
       highlighted: message.id === this.aroundMessageId(),
       replyTo: message.replyTo ? quoteOf(message.replyTo, this.quoteContext()) : undefined,
@@ -323,7 +330,13 @@ export class CourseChannelPageComponent {
       return;
     }
     this.sendError.set(null);
-    this.channelState.sendMessage(authorId, draft.text, draft.mentions);
+    // The agent is called by "@agente" in the text; only people go as mentions.
+    const people = draft.mentions.filter(userId => userId !== AGENT_CANDIDATE_ID);
+    this.channelState.sendMessage(authorId, draft.text, people);
+  }
+
+  dismissAgentNotice(): void {
+    this.channelState.dismissAgentNotice();
   }
 
   /**

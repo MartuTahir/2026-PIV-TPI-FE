@@ -136,7 +136,7 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
         } @else if (!goal()) {
           <generic-empty-state
             [title]="'marketplace.goals.manage.notFoundTitle' | t"
-            [description]="'marketplace.goals.manage.notFoundDescription' | t: { id: goalId() }"
+            [description]="'marketplace.goals.manage.notFoundDescription' | t"
           />
         } @else {
           <app-goal-form

@@ -61,12 +61,6 @@ dd {
   font-weight: 700;
 }
 
-.mono {
-  font-family: var(--font-mono);
-  font-weight: 400;
-  overflow-wrap: anywhere;
-}
-
 .chips {
   display: flex;
   flex-wrap: wrap;

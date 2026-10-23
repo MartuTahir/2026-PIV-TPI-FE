@@ -26,6 +26,7 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { redactTechnicalIds } from '../../../admin/utils/redact-technical-ids.util';
 import { ToastService } from '../../../../core/services/toast.service';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
@@ -394,11 +395,13 @@ export class ChallengeRubricOverlayEditorPageComponent implements LeaveConfirmab
       this.stale.set(true);
       return;
     }
-    const detail = answer?.body?.['detail'];
+    const sent = answer?.body?.['detail'];
+    // The reason llm-service sent may name an id: it is shown without it.
+    const detail = typeof sent === 'string' ? redactTechnicalIds(sent) : '';
     this.actionError.set(
       answer?.status === 409 && conflictKey
         ? this.i18n.t(conflictKey)
-        : answer?.status === 422 && typeof detail === 'string'
+        : answer?.status === 422 && detail !== ''
           ? this.i18n.t('courses.calibration.overlays.errors.invalid', { detail })
           : this.i18n.t('courses.calibration.errors.generic'),
     );

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericButton } from '@2026-p4-fe/ui';
+import { GenericButtonStyle } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -15,7 +15,7 @@ import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state
 @Component({
   selector: 'app-manage-forbidden-state',
   standalone: true,
-  imports: [RouterLink, GenericButton, ErrorStateComponent, TPipe],
+  imports: [RouterLink, GenericButtonStyle, ErrorStateComponent, TPipe],
   template: `
     <section class="manage-forbidden-state">
       <app-error-state

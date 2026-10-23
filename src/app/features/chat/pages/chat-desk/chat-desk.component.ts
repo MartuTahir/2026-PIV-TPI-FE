@@ -9,28 +9,19 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import {
-  ActivatedRoute,
-  NavigationEnd,
-  Router,
-  RouterLink,
-  RouterLinkActive,
-  RouterOutlet,
-} from '@angular/router';
+import { ActivatedRoute, NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { Observable, forkJoin, of } from 'rxjs';
 import { catchError, filter, map, startWith, switchMap } from 'rxjs/operators';
 
-import { GenericBadge, GenericButton, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericButton, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { HttpGenericService } from '../../../../core/http';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
-import { CountBubbleDirective } from '../../../../shared/ui/count-bubble/count-bubble.directive';
 import { AdminUsersService } from '../../../admin/data-access/admin-users.service';
 import type { CohortParticipantPageResponse } from '../../../courses/data-access/cohort-groups.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
-import { AppealsService } from '../../data-access/appeals.service';
 import { ChatPeopleDirectory, courseAccent } from '../../data-access/chat-people-directory';
 import type { DirectoryPerson } from '../../data-access/chat.models';
 import { ChatService } from '../../data-access/chat.service';
@@ -55,40 +46,17 @@ interface DeskCourse {
 
 /**
  * Chat shell: people on the left, the open room on the right.
- * Professors also get the appeals inbox and the pending count.
  */
 @Component({
   selector: 'app-chat-desk',
   standalone: true,
-  imports: [
-    RouterOutlet,
-    RouterLink,
-    RouterLinkActive,
-    GenericBadge,
-    GenericButton,
-    GenericSpinner,
-    CountBubbleDirective,
-    CourseChannelPageComponent,
-  ],
+  imports: [RouterOutlet, GenericButton, GenericSpinner, CourseChannelPageComponent],
   template: `
     <div class="desk">
       <aside class="rail" aria-label="Cursos y personas">
         <header class="rail__header">
           <h2 class="rail__title">Chat</h2>
         </header>
-
-        @if (showAppeals()) {
-          <a
-            class="rail__appeals"
-            [routerLink]="appealsLink()"
-            routerLinkActive="rail__appeals--active"
-          >
-            <span>Bandeja de apelaciones</span>
-            <generic-badge tone="danger" size="sm" appCountBubble>
-              {{ pendingAppeals() }}
-            </generic-badge>
-          </a>
-        }
 
         @if (loading()) {
           <generic-spinner label="Cargando personas" />
@@ -245,27 +213,6 @@ interface DeskCourse {
       font-size: 1.4rem;
     }
 
-    .rail__appeals {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
-      padding: 0.8rem 0.9rem;
-      border: 1px solid color-mix(in srgb, var(--accent-primary, #be123c) 35%, transparent);
-      border-radius: var(--tpi-radius-md, 6px);
-      background: color-mix(
-        in srgb,
-        var(--accent-primary, #be123c) 14%,
-        var(--bg-surface, transparent)
-      );
-      color: var(--text-primary, var(--tpi-text));
-      text-decoration: none;
-    }
-
-    .rail__appeals--active {
-      outline: 2px solid var(--accent-primary, var(--focus-glow));
-    }
-
     .rail__course {
       display: grid;
       gap: 0.4rem;
@@ -307,7 +254,6 @@ export class ChatDeskComponent {
   private readonly coursesApi = inject(CoursesService);
   private readonly http = inject(HttpGenericService);
   private readonly users = inject(AdminUsersService);
-  private readonly appeals = inject(AppealsService);
   private readonly chat = inject(ChatService);
   private readonly auth = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
@@ -337,7 +283,6 @@ export class ChatDeskComponent {
 
   readonly courses = signal<readonly DeskCourse[]>([]);
   readonly admins = signal<readonly CourseChatPerson[]>([]);
-  readonly pendingAppeals = signal(0);
   readonly loading = signal(true);
   readonly loadError = signal<string | null>(null);
   private readonly reloadNonce = signal(0);
@@ -345,7 +290,6 @@ export class ChatDeskComponent {
   readonly roles = computed(() => this.tokenStore.roles());
   readonly isProfessor = computed(() => this.roles().includes('PROFESSOR'));
   readonly isAdmin = computed(() => this.roles().includes('ADMIN'));
-  readonly showAppeals = computed(() => this.isProfessor() || this.isAdmin());
   readonly urlCourseId = computed(() => {
     const match = /\/courses\/([0-9a-f-]{36})/i.exec(this.path());
     return match?.[1] ?? null;
@@ -374,7 +318,6 @@ export class ChatDeskComponent {
         .getMyCohorts('ACTIVE')
         .pipe(
           switchMap(cohorts => {
-            this.loadAppeals(cohorts.map(cohort => cohort.id));
             if (cohorts.length === 0) return of([] as DeskCourse[]);
             return forkJoin(
               cohorts.map(cohort => this.loadCourse(actor, cohort.id, cohort.courseBaseName)),
@@ -392,28 +335,29 @@ export class ChatDeskComponent {
             this.loading.set(false);
           },
         });
-      const adminSub = this.showAppeals()
-        ? this.users
-            .listUsers()
-            .pipe(
-              catchError(() => of([])),
-              takeUntilDestroyed(this.destroyRef),
-            )
-            .subscribe(rows => {
-              const admins = rows
-                .filter(user => user.role === 'ADMIN' && user.id !== actor.id)
-                .map(user => ({
-                  userId: user.id,
-                  name: `${user.firstNames} ${user.lastNames}`.trim() || 'Administración',
-                  legajo: user.legajo ?? null,
-                  role: 'ADMIN' as const,
-                  kind: 'ADMIN_DIRECT' as const,
-                  access: 'OPEN' as const,
-                }));
-              this.directory.remember(admins);
-              this.admins.set(admins);
-            })
-        : null;
+      const adminSub =
+        this.isProfessor() || this.isAdmin()
+          ? this.users
+              .listUsers()
+              .pipe(
+                catchError(() => of([])),
+                takeUntilDestroyed(this.destroyRef),
+              )
+              .subscribe(rows => {
+                const admins = rows
+                  .filter(user => user.role === 'ADMIN' && user.id !== actor.id)
+                  .map(user => ({
+                    userId: user.id,
+                    name: `${user.firstNames} ${user.lastNames}`.trim() || 'Administración',
+                    legajo: user.legajo ?? null,
+                    role: 'ADMIN' as const,
+                    kind: 'ADMIN_DIRECT' as const,
+                    access: 'OPEN' as const,
+                  }));
+                this.directory.remember(admins);
+                this.admins.set(admins);
+              })
+          : null;
       onCleanup(() => {
         coursesSub.unsubscribe();
         adminSub?.unsubscribe();
@@ -427,11 +371,6 @@ export class ChatDeskComponent {
 
   teachersOf(course: DeskCourse): readonly CourseChatPerson[] {
     return course.people.filter(person => person.role === 'PROFESSOR');
-  }
-
-  appealsLink(): string {
-    const course = this.selectedCourse();
-    return course ? `/chat/courses/${course.id}/appeals` : '/chat/appeals';
   }
 
   selectCourse(course: DeskCourse): void {
@@ -511,18 +450,6 @@ export class ChatDeskComponent {
         `/course/course-cohorts/${encodeURIComponent(courseId)}/participants?role=${role}&page=0&size=100`,
       )
       .pipe(catchError(() => of({ content: [] })));
-  }
-
-  private loadAppeals(courseIds: readonly string[]): void {
-    if (!this.showAppeals() || courseIds.length === 0) {
-      this.pendingAppeals.set(0);
-      return;
-    }
-    forkJoin(courseIds.map(id => this.appeals.getAppeals(id).pipe(catchError(() => of([])))))
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(lists => {
-        this.pendingAppeals.set(lists.reduce((total, list) => total + list.length, 0));
-      });
   }
 
   private open(request: ReturnType<typeof openPeopleRequest>): void {

@@ -222,11 +222,6 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
               msg = this.i18n.t('admin.backoffice.parameters.create.forbidden');
             } else if (err.status === 409) {
               msg = this.i18n.t('admin.backoffice.parameters.create.conflict');
-            } else {
-              const body = err.error as { message?: unknown } | null;
-              if (typeof body?.message === 'string' && body.message) {
-                msg = body.message;
-              }
             }
           }
           this.createParameterError.set(msg);

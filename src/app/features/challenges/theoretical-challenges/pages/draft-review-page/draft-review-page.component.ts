@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -17,14 +16,16 @@ import {
   GenericCallout,
   GenericConfirmModal,
   GenericEmptyState,
-  GenericSegmented,
-  GenericSegmentedOption,
+  GenericProgress,
+  GenericSelect,
+  GenericSelectOption,
   GenericSkeleton,
   GenericSubtitle,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { MascotComponent } from '../../../../../core/ui/mascot/mascot.component';
 import { TheoryTranslate } from '../../data-access/theory-translate';
 
 import {
@@ -40,6 +41,7 @@ import {
   DraftView,
 } from '../../data-access/question-generator.models';
 import { QuestionGeneratorService } from '../../data-access/question-generator.service';
+import { httpFailureOf } from '../../data-access/question-generator.rules';
 import {
   ImportResult,
   QuestionImportService,
@@ -102,15 +104,17 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
     GenericCallout,
     GenericConfirmModal,
     GenericEmptyState,
-    GenericSegmented,
+    GenericProgress,
+    GenericSelect,
     GenericSkeleton,
     GenericSubtitle,
     GenericTitle,
+    MascotComponent,
     TheoryNavComponent,
   ],
   template: `
     <app-theory-nav />
-    <main class="review-page">
+    <section class="review-page">
       <header class="header">
         <generic-title [level]="1">{{ 'theoretical.draftReview.title' | t }}</generic-title>
         <generic-subtitle>{{ 'theoretical.draftReview.subtitle' | t }}</generic-subtitle>
@@ -156,6 +160,20 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                     }
             }}
           </p>
+          @if (questionTotal() > 0) {
+            <!-- Decorative summary of the counts above, which stay as the text of record. -->
+            <div class="progress">
+              <app-mascot inline class="progress-mascot" [mood]="reviewMood()" />
+              <generic-progress
+                class="progress-bar"
+                tone="success"
+                [value]="reviewedCount()"
+                [max]="questionTotal()"
+                [label]="'theoretical.draftReview.progressLabel' | t"
+                [valueText]="progressText()"
+              />
+            </div>
+          }
           <div class="toolbar-actions">
             @if (current.status === 'IN_REVIEW') {
               <generic-button
@@ -300,7 +318,9 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
           <h2 id="questions-heading" class="section-title">
             {{ 'theoretical.draftReview.questions' | t }}
           </h2>
-          <generic-segmented
+          <!-- A select, not a segmented control: the four filters with counts do not fit at 320px. -->
+          <generic-select
+            class="filter"
             [label]="'theoretical.draftReview.filter' | t"
             [options]="filterOptions()"
             [value]="filter()"
@@ -342,12 +362,14 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
           (cancelled)="confirming.set(null)"
         />
       }
-    </main>
+    </section>
   `,
   styles: [
     `
       .review-page {
         display: grid;
+        /* One shrinkable column, so a long title wraps instead of widening the page at 320px. */
+        grid-template-columns: minmax(0, 1fr);
         gap: var(--page-gap);
       }
 
@@ -356,7 +378,12 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
       .import,
       .questions {
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         gap: 0.75rem;
+      }
+
+      .filter {
+        max-width: 20rem;
       }
 
       .section-title {
@@ -380,6 +407,22 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
       .hint {
         margin: 0;
         color: var(--tpi-text-secondary);
+      }
+
+      .progress {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+      }
+
+      .progress-mascot {
+        width: 3.5rem;
+        flex: none;
+      }
+
+      .progress-bar {
+        flex: 1;
+        min-width: 0;
       }
 
       .toolbar-actions {
@@ -440,31 +483,43 @@ export class DraftReviewPageComponent {
     this.draftResource.error() ? describeDraftError(this.draftResource.error(), this.t) : null,
   );
 
+  /** Questions of the draft, whatever their review status. */
+  protected readonly questionTotal = computed(() => {
+    const counts = this.draft()?.counts;
+    return counts ? counts.pending + counts.approved + counts.discarded : 0;
+  });
+
+  /** Questions already decided, approved or discarded. */
+  protected readonly reviewedCount = computed(() => {
+    const counts = this.draft()?.counts;
+    return counts ? counts.approved + counts.discarded : 0;
+  });
+
+  protected readonly progressText = computed(() =>
+    this.t('theoretical.draftReview.progressText', {
+      reviewed: this.reviewedCount(),
+      total: this.questionTotal(),
+    }),
+  );
+
+  /** Happy once nothing is left to review. */
+  protected readonly reviewMood = computed(() =>
+    this.questionTotal() > 0 && this.reviewedCount() === this.questionTotal() ? 'happy' : 'idle',
+  );
+
   protected readonly filter = signal<DraftFilter>('ALL');
 
-  protected readonly filterOptions = computed<GenericSegmentedOption[]>(() => {
+  protected readonly filterOptions = computed<GenericSelectOption[]>(() => {
     const counts = this.draft()?.counts;
+    const option = (value: DraftFilter, key: string, count: number): GenericSelectOption => ({
+      value,
+      label: `${this.t(`theoretical.draftReview.filters.${key}`)} (${count})`,
+    });
     return [
-      {
-        value: 'ALL',
-        label: this.t('theoretical.draftReview.filters.all'),
-        count: this.draft()?.questions.length ?? 0,
-      },
-      {
-        value: 'PENDING',
-        label: this.t('theoretical.draftReview.filters.pending'),
-        count: counts?.pending ?? 0,
-      },
-      {
-        value: 'APPROVED',
-        label: this.t('theoretical.draftReview.filters.approved'),
-        count: counts?.approved ?? 0,
-      },
-      {
-        value: 'DISCARDED',
-        label: this.t('theoretical.draftReview.filters.discarded'),
-        count: counts?.discarded ?? 0,
-      },
+      option('ALL', 'all', this.draft()?.questions.length ?? 0),
+      option('PENDING', 'pending', counts?.pending ?? 0),
+      option('APPROVED', 'approved', counts?.approved ?? 0),
+      option('DISCARDED', 'discarded', counts?.discarded ?? 0),
     ];
   });
 
@@ -618,7 +673,7 @@ export class DraftReviewPageComponent {
       error: (error: unknown) => {
         this.setBusy(question.id, false);
         // A regeneration cut by the gateway (504) may still have finished: read the draft again.
-        if (error instanceof HttpErrorResponse && error.status === 504) {
+        if (httpFailureOf(error)?.status === 504) {
           this.draftResource.reload();
         }
         this.actionError.set(describeDraftError(error, this.t));

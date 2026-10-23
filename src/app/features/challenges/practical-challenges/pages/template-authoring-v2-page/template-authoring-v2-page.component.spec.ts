@@ -12,25 +12,45 @@ import {
   Router,
 } from '@angular/router';
 
-import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
+import { BehaviorSubject, NEVER, Observable, of, tap, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { environment } from '../../../../../../environments/environment';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 
 import { ChallengeProvisioningHint } from '../../data-access/challenge-authoring.models';
+import {
+  BUG_FIX_BASELINE_POLL_MS,
+  BUG_FIX_BASELINE_TIMEOUT_MS,
+} from '../../data-access/bug-fix-baseline-notice';
 import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
-import { ChallengeAuthoringService } from '../../data-access/challenge-authoring.service';
+import {
+  ChallengeAuthoringService,
+  ChallengeAuthoringWriteError,
+} from '../../data-access/challenge-authoring.service';
 import {
   AUTHORING_DRAFT_VERSION,
   readAuthoringDraft,
   writeAuthoringDraft,
 } from '../../data-access/authoring-draft.store';
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
+import {
+  SAMPLE_CHALLENGE_MAIN_PATH,
+  buildSampleChallenge,
+} from '../../data-access/sample-challenge.fixture';
 import { unsavedChangesGuard } from '../../../data-access/unsaved-changes.guard';
 import { RubricAuthoringService } from '../../data-access/rubric-authoring.service';
+import {
+  TEST_CATALOG,
+  TEST_DOCUMENT,
+  TEST_PRESET,
+  validationOf,
+} from '../../data-access/rubric-document-testing';
+import { RubricDocument } from '../../data-access/rubric-document.models';
+import { LlmGradingRubricService } from '../../data-access/llm-grading-rubric.service';
 import { RubricEditorComponent } from '../../ui/rubric-editor/rubric-editor.component';
 import {
   ChallengeCalibrationService,
@@ -74,7 +94,13 @@ describe('TemplateAuthoringV2PageComponent', () => {
   const SECTION_ID = '6ba7b810-9dad-41d1-80b4-00c04fd430c8';
   const RETURN_URL = '/courses/12/sections/34';
   const params = new BehaviorSubject<ParamMap>(convertToParamMap({}));
-  const toast = { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() };
+  const toast = {
+    info: vi.fn(),
+    success: vi.fn(),
+    warning: vi.fn(),
+    error: vi.fn(),
+    show: vi.fn(),
+  };
   const canConfigureAutoGrading = signal(true);
   const permissionsStub = {
     can: vi.fn((cap: string) =>
@@ -183,6 +209,13 @@ describe('TemplateAuthoringV2PageComponent', () => {
     challenge: resource(),
     templateFiles: resource(),
     contentStatus: resource(),
+    bugFixBaseline: resource(),
+    bugFixPreview: resource(),
+    retryStoredBugFixBaseline: vi.fn(() => of({ status: 'PENDING' })),
+    rerunBugFixBaseline: vi.fn(
+      (_files: readonly { path: string; content: string }[]): Observable<unknown> =>
+        of({ status: 'PENDING' }),
+    ),
     select: vi.fn(),
     reload: vi.fn(),
     templateSource: (): 'SNAPSHOT' | 'REPOSITORY' => 'REPOSITORY',
@@ -197,17 +230,29 @@ describe('TemplateAuthoringV2PageComponent', () => {
   };
   // The rubric tab container reads its own service; the page spec only checks it mounts.
   const rubricApi = {
-    profiles: resource(),
-    rubric: { ...resource(), set: vi.fn() },
+    document: { ...resource(), set: vi.fn() },
+    catalog: resource(),
+    presets: resource(),
     select: vi.fn(),
     reload: vi.fn(),
-    save: vi.fn((): Observable<unknown> => of(undefined)),
+    validate: vi.fn((document: RubricDocument): Observable<unknown> => of(validationOf(document))),
+    saveDocument: vi.fn((_document: RubricDocument): Observable<unknown> => of({})),
+    refreshDocument: vi.fn((): Observable<unknown> => of(undefined)),
   };
   // The calibration tab reads its own services; the page spec only checks where it mounts.
   const calibrationApi = {
     governingResource: vi.fn(() => resource()),
     runResource: vi.fn(() => resource()),
     draftResource: vi.fn(() => resource()),
+  };
+  /** The LLM rubric tab reads the evaluator; the spec only checks the internal rubric flow. */
+  const llmRubricApi = {
+    templateResource: vi.fn(() => resource()),
+    rubric: vi.fn(() => resource()),
+    evaluator: vi.fn(() => resource()),
+    attemptCriteria: vi.fn(() => resource()),
+    save: vi.fn((): Observable<unknown> => of(undefined)),
+    selectEvaluator: vi.fn((): Observable<unknown> => of(undefined)),
   };
   /** The teacher's membership and the course, read by the calibration tab for its permission. */
   const memberships = {
@@ -261,6 +306,12 @@ describe('TemplateAuthoringV2PageComponent', () => {
     api.challenge = resource();
     api.templateFiles = resource();
     api.contentStatus = resource();
+    api.bugFixBaseline = resource();
+    api.bugFixPreview = resource();
+    api.rerunBugFixBaseline.mockClear();
+    api.retryStoredBugFixBaseline.mockClear();
+    toast.error.mockClear();
+    toast.show.mockClear();
     api.syncTemplate.mockClear();
     api.templateSource = (): 'SNAPSHOT' | 'REPOSITORY' => 'REPOSITORY';
     api.provisioningHint = (): ChallengeProvisioningHint | undefined => undefined;
@@ -302,6 +353,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         { provide: ToastService, useValue: toast },
         { provide: ChallengeAuthoringService, useValue: api },
         { provide: RubricAuthoringService, useValue: rubricApi },
+        { provide: LlmGradingRubricService, useValue: llmRubricApi },
         { provide: ChallengeCalibrationService, useValue: calibrationApi },
         { provide: CohortMembershipService, useValue: memberships },
         { provide: CoursesService, useValue: coursesApi },
@@ -671,6 +723,471 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(host.querySelector('.sr-status')?.textContent).toContain(
       'No se pudieron guardar los cambios',
     );
+  });
+
+  describe('run of the tests against the original code (bug fixing)', () => {
+    const renderBugFixing = (files = [{ path: 'Main.java', content: 'class Main {}' }]): void => {
+      api.challenge.hasValue = (): boolean => true;
+      api.challenge.value = (): unknown => ({ ...challenge, type: 'BUG_FIXING' });
+      api.templateFiles.hasValue = (): boolean => true;
+      api.templateFiles.value = (): unknown => files;
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.detectChanges();
+    };
+    const runOf = (run: Record<string, unknown>): Record<string, unknown> => ({
+      baselineId: 'run-1',
+      failingTests: [],
+      passingTests: [],
+      reason: null,
+      ...run,
+    });
+    const givenRun = (run: Record<string, unknown>): void => {
+      api.bugFixBaseline.hasValue = (): boolean => true;
+      api.bugFixBaseline.value = (): unknown => runOf(run);
+    };
+    /** A run the test can change, so the page sees it move from one state to the next. */
+    const givenChangingRun = (
+      run: Record<string, unknown>,
+    ): ((next: Record<string, unknown>) => void) => {
+      const current = signal<Record<string, unknown>>(runOf(run));
+      api.bugFixBaseline.hasValue = (): boolean => true;
+      api.bugFixBaseline.value = (): unknown => current();
+      return next => {
+        current.set(runOf(next));
+        fixture.detectChanges();
+      };
+    };
+    const givenPreview = (preview: Record<string, unknown>): void => {
+      api.bugFixPreview.hasValue = (): boolean => true;
+      api.bugFixPreview.value = (): unknown => ({
+        previewId: 'preview-1',
+        failingTests: [],
+        passingTests: [],
+        reason: null,
+        ...preview,
+      });
+    };
+    const page = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const rerunButton = (): HTMLButtonElement | undefined =>
+      page().querySelector<HTMLButtonElement>('button.rerun-baseline') ?? undefined;
+    const text = (selector: string): string =>
+      page().querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+
+    it('tells nothing and offers no new run for an algorithms challenge', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+
+      expect(fixture.componentInstance.isBugFixing()).toBe(false);
+      expect(rerunButton()).toBeUndefined();
+      expect(toast.show).not.toHaveBeenCalled();
+    });
+
+    it('does not repeat the outcome of the saved run each time the page opens', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenRun({ status: 'READY', failingTests: ['CalcTest#divides'] });
+      renderBugFixing();
+      fixture.detectChanges();
+
+      expect(toast.show).not.toHaveBeenCalled();
+      expect(text('[data-testid="bug-fix-run-status"]')).toBe('Validación guardada: Válido');
+      expect(
+        page().querySelector('[data-testid="action-group-tests"] .rerun-baseline'),
+      ).not.toBeNull();
+      expect(page().querySelector('[data-testid="action-group-save"] .save-button')).not.toBeNull();
+      expect(page().querySelector('[data-testid="action-group-status"] .status')).not.toBeNull();
+    });
+
+    it('tells in a toast, once, how a run seen pending ended', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      const finish = givenChangingRun({ status: 'PENDING' });
+      renderBugFixing();
+      expect(toast.show).not.toHaveBeenCalled();
+
+      finish({
+        status: 'READY',
+        failingTests: ['CalcTest#divides', 'CalcTest#averages', 'CalcTest#mins'],
+        passingTests: ['CalcTest#adds'],
+      });
+      finish({
+        status: 'READY',
+        failingTests: ['CalcTest#divides', 'CalcTest#averages', 'CalcTest#mins'],
+        passingTests: ['CalcTest#adds'],
+      });
+
+      expect(toast.show).toHaveBeenCalledTimes(1);
+      expect(toast.show).toHaveBeenCalledWith(
+        'success',
+        'Los tests detectan el bug',
+        '1 test/s pasan exitosamente (en verde) y 3 deben ser corregidos por el alumno (en rojo).',
+        6000,
+      );
+    });
+
+    it('warns when the run requested by a save finds no test that detects the bug', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      const next = givenChangingRun({ status: 'READY', failingTests: ['CalcTest#divides'] });
+      renderBugFixing();
+
+      fixture.componentInstance.editContent('class Main { int fixed; }');
+      fixture.componentInstance.save();
+      next({
+        baselineId: 'run-2',
+        templateCommitSha: 'sha-1',
+        status: 'INVALID',
+        passingTests: ['CalcTest#adds'],
+      });
+
+      const [kind, title, detail, timeout] = (toast.show.mock.lastCall ?? []) as unknown[];
+      expect([kind, title, timeout]).toEqual(['warning', 'Ningún test detecta el bug', 6000]);
+      expect(String(detail)).toContain('Los cambios se guardaron.');
+      expect(String(detail)).toContain('Todos los tests pasan con el código original');
+      expect(String(detail)).toContain('El desafío todavía no habilita intentos.');
+    });
+
+    it('tells nothing while the run is pending and reads it again until it ends', () => {
+      vi.useFakeTimers();
+      try {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        givenRun({ status: 'PENDING' });
+        renderBugFixing();
+
+        expect(toast.show).not.toHaveBeenCalled();
+        expect(rerunButton()?.disabled).toBe(true);
+        expect(text('[data-testid="bug-fix-run-status"]')).toBe(
+          'Validación guardada: En ejecución',
+        );
+        vi.advanceTimersByTime(4000);
+        expect(api.bugFixBaseline.reload).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('reads a 404 as a run never requested: no toast and no new run', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.bugFixBaseline.error = (): unknown => ({ status: 404 });
+      renderBugFixing();
+
+      expect(fixture.componentInstance.bugFixBaselineNotRun()).toBe(true);
+      expect(fixture.componentInstance.bugFixBaselineLoadFailed()).toBe(false);
+      expect(toast.show).not.toHaveBeenCalled();
+      expect(rerunButton()?.disabled).toBe(true);
+    });
+
+    it('reports any other read failure in an error toast', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.bugFixBaseline.error = (): unknown => ({ status: 503 });
+      renderBugFixing();
+
+      expect(fixture.componentInstance.bugFixBaselineLoadFailed()).toBe(true);
+      const [kind, title, , timeout] = (toast.show.mock.lastCall ?? []) as unknown[];
+      expect([kind, title, timeout]).toEqual([
+        'error',
+        'No se pudo leer el estado del código original',
+        8000,
+      ]);
+    });
+
+    it('keeps the saved validation badge apart from a draft preview that passed', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenRun({ status: 'INVALID', passingTests: ['CalcTest#adds'] });
+      givenPreview({ status: 'READY', failingTests: ['CalcTest#adds'] });
+      renderBugFixing();
+
+      expect(text('[data-testid="bug-fix-run-status"]')).toBe('Validación guardada: Inválido');
+      expect(text('[data-testid="bug-fix-preview-status"]')).toBe('Borrador: Válido');
+    });
+
+    it('labels the preview as a draft test that does not open the attempts', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenRun({ status: 'READY' });
+      renderBugFixing();
+
+      expect(rerunButton()?.textContent?.trim()).toBe('Probar el borrador');
+      expect(rerunButton()?.getAttribute('aria-describedby')).toBe('bug-fix-preview-hint');
+      expect(text('#bug-fix-preview-hint')).toContain('no habilita los intentos');
+      expect(page().querySelector('[data-testid="bug-fix-preview-status"]')).toBeNull();
+    });
+
+    it('tells, and shows in the badge, that the draft preview could not be read', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenRun({ status: 'READY' });
+      api.bugFixPreview.error = (): unknown => ({ status: 503 });
+      renderBugFixing();
+
+      expect(text('[data-testid="bug-fix-preview-status"]')).toBe('Borrador: Estado no disponible');
+      expect(toast.error).toHaveBeenCalledWith(
+        'No se pudo leer el resultado de la prueba del borrador. Volvé a probarlo.',
+      );
+      expect(rerunButton()?.disabled).toBe(false);
+    });
+
+    it('lists the tests of the saved validation outside the editor', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenRun({
+        status: 'READY',
+        failingTests: ['CalcTest#divides'],
+        passingTests: ['CalcTest#adds'],
+      });
+      renderBugFixing();
+
+      expect(text('[data-testid="bug-fix-tests-failing"]')).toBe('CalcTest#divides');
+      expect(text('[data-testid="bug-fix-tests-passing"]')).toBe('CalcTest#adds');
+      const host = fixture.nativeElement as HTMLElement;
+      const editor = host.querySelector('.editor-layout')!;
+      const tests = host.querySelector('[data-testid="bug-fix-tests"]')!;
+      expect(editor.compareDocumentPosition(tests) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(host.querySelector('[data-testid="preview-help"] generic-status-icon')).not.toBeNull();
+      expect(host.querySelector('#bug-fix-preview-hint')?.classList.contains('preview-hint')).toBe(
+        true,
+      );
+    });
+
+    it('marks in the editor the tests of the open file, with a visible tag', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenRun({
+        status: 'READY',
+        failingTests: ['ar.edu.utn.hidden.MainTest#maxOfNegativeValues'],
+        passingTests: ['ar.edu.utn.hidden.MainTest#sumAddsEveryValue'],
+      });
+      const testPath = 'tests/src/test/java/ar/edu/utn/hidden/MainTest.java';
+      renderBugFixing([
+        { path: 'Main.java', content: 'class Main {}' },
+        {
+          path: testPath,
+          content: [
+            'class MainTest {',
+            '  @Test',
+            '  void sumAddsEveryValue() {',
+            '  }',
+            '  @Test',
+            '  void maxOfNegativeValues() {',
+            '  }',
+            '}',
+          ].join('\n'),
+        },
+      ]);
+      expect(fixture.componentInstance.bugFixTestMarks()).toEqual([]);
+
+      fixture.componentInstance.selectedPath.set(testPath);
+
+      expect(fixture.componentInstance.bugFixTestMarks()).toEqual([
+        { from: 2, to: 4, label: '✓ Ya pasa con el código original', tone: 'success' },
+        { from: 5, to: 7, label: '✗ Detecta el bug', tone: 'danger' },
+      ]);
+    });
+
+    it('can retry the saved validation after a failed or expired run without saving edits', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenRun({ status: 'FAILED' });
+      renderBugFixing();
+      fixture.componentInstance.editContent('class Main { int unsaved; }');
+      fixture.componentInstance.retryStoredBugFixBaseline();
+      expect(api.retryStoredBugFixBaseline).toHaveBeenCalledTimes(1);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.isDirty()).toBe(true);
+    });
+
+    it('reads the run again after each save', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      renderBugFixing();
+
+      fixture.componentInstance.editContent('class Main { int fixed; }');
+      fixture.componentInstance.save();
+
+      expect(api.bugFixBaseline.reload).toHaveBeenCalled();
+    });
+
+    it('waits for the saved commit even when the first refresh still returns an older run', () => {
+      vi.useFakeTimers();
+      try {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        const next = givenChangingRun({ status: 'READY', templateCommitSha: 'sha-0' });
+        renderBugFixing();
+        fixture.componentInstance.editContent('class Main { int changed; }');
+        fixture.componentInstance.save();
+        fixture.detectChanges();
+
+        expect(text('[data-testid="bug-fix-run-status"]')).toContain('En ejecución');
+        expect(fixture.componentInstance.bugFixTestMarks()).toEqual([]);
+        const reloads = api.bugFixBaseline.reload.mock.calls.length;
+        next({ status: 'READY', templateCommitSha: 'sha-0' });
+        vi.advanceTimersByTime(BUG_FIX_BASELINE_POLL_MS);
+        fixture.detectChanges();
+        expect(api.bugFixBaseline.reload.mock.calls.length).toBeGreaterThan(reloads);
+        expect(toast.show).not.toHaveBeenCalled();
+
+        next({ baselineId: 'other-run', templateCommitSha: 'sha-0', status: 'READY' });
+        expect(toast.show).not.toHaveBeenCalled();
+        next({ baselineId: 'run-2', templateCommitSha: 'sha-1', status: 'INVALID' });
+        expect(text('[data-testid="bug-fix-run-status"]')).toContain('Inválido');
+        expect(toast.show).toHaveBeenCalledTimes(1);
+        const finishedReloads = api.bugFixBaseline.reload.mock.calls.length;
+        vi.advanceTimersByTime(BUG_FIX_BASELINE_POLL_MS * 2);
+        expect(api.bugFixBaseline.reload.mock.calls.length).toBe(finishedReloads);
+      } finally {
+        fixture.destroy();
+        vi.useRealTimers();
+      }
+    });
+
+    it('keeps production packages named tests but excludes private and visible test trees', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      const source = { path: 'src/main/java/com/acme/tests/Main.java', content: 'class Main {}' };
+      const helper = {
+        path: 'src/main/java/com/acme/tests/Helper.java',
+        content: 'class Helper {}',
+      };
+      renderBugFixing([
+        source,
+        helper,
+        { path: 'tests/src/test/java/HiddenTest.java', content: 'class HiddenTest {}' },
+        { path: 'tests\\grading.yml', content: 'hidden' },
+        { path: 'src/test/java/ar/edu/utn/visible/VisibleTest.java', content: 'visible' },
+        { path: 'src\\test\\java\\VisibleTest.java', content: 'visible' },
+        { path: 'template/src/test/java/VisibleTest.java', content: 'visible' },
+      ]);
+
+      fixture.componentInstance.rerunBugFixBaseline();
+
+      expect(api.rerunBugFixBaseline).toHaveBeenCalledWith([source, helper]);
+    });
+
+    it('expires an old saved run, stops polling, and allows retrying the saved validation', () => {
+      vi.useFakeTimers();
+      try {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        const next = givenChangingRun({ status: 'READY', templateCommitSha: 'sha-0' });
+        renderBugFixing();
+        fixture.componentInstance.editContent('class Main { int changed; }');
+        fixture.componentInstance.save();
+        fixture.detectChanges();
+
+        vi.advanceTimersByTime(BUG_FIX_BASELINE_POLL_MS);
+        fixture.detectChanges();
+        api.syncTemplate.mockReturnValueOnce(
+          of({ commitSha: 'sha-2', branch: 'main', timestamp: '' }),
+        );
+        fixture.componentInstance.editContent('class Main { int changedAgain; }');
+        fixture.componentInstance.save();
+        fixture.detectChanges();
+        vi.advanceTimersByTime(BUG_FIX_BASELINE_TIMEOUT_MS - BUG_FIX_BASELINE_POLL_MS);
+        fixture.detectChanges();
+        expect(fixture.componentInstance.bugFixBaselinePending()).toBe(true);
+        vi.advanceTimersByTime(BUG_FIX_BASELINE_POLL_MS);
+        fixture.detectChanges();
+        expect(fixture.componentInstance.bugFixBaselinePending()).toBe(false);
+        expect(text('[data-testid="bug-fix-run-status"]')).toContain('Estado no disponible');
+        const retry = page().querySelector<HTMLButtonElement>(
+          '.action-group-tests generic-button button',
+        )!;
+        expect(retry.textContent).toContain('Reintentar validación guardada');
+        const reloads = api.bugFixBaseline.reload.mock.calls.length;
+        vi.advanceTimersByTime(BUG_FIX_BASELINE_POLL_MS * 2);
+        expect(api.bugFixBaseline.reload.mock.calls.length).toBe(reloads);
+
+        retry.click();
+        fixture.detectChanges();
+        expect(api.retryStoredBugFixBaseline).toHaveBeenCalledTimes(1);
+        expect(fixture.componentInstance.bugFixBaselinePending()).toBe(true);
+        expect(text('[data-testid="bug-fix-run-status"]')).toContain('En ejecución');
+        next({ baselineId: 'retried-run', templateCommitSha: 'sha-2', status: 'READY' });
+        expect(fixture.componentInstance.bugFixBaselinePending()).toBe(false);
+        expect(text('[data-testid="bug-fix-run-status"]')).toContain('Válido');
+      } finally {
+        fixture.destroy();
+        vi.useRealTimers();
+      }
+    });
+
+    it('polls a missing run without reading its throwing value and stops at the deadline', () => {
+      vi.useFakeTimers();
+      try {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        const failure = signal<unknown>({ status: 404 });
+        api.bugFixBaseline.error = (): unknown => failure();
+        api.bugFixBaseline.value = (): never => {
+          throw new Error('Resource has no value');
+        };
+        api.bugFixBaseline.reload.mockImplementation(() => failure.set({ status: 404 }));
+        renderBugFixing();
+        fixture.componentInstance.editContent('class Main { int changed; }');
+        expect(() => fixture.componentInstance.save()).not.toThrow();
+        fixture.detectChanges();
+
+        for (let i = 0; i < 2; i++) {
+          vi.advanceTimersByTime(BUG_FIX_BASELINE_POLL_MS);
+          expect(() => fixture.detectChanges()).not.toThrow();
+        }
+        expect(api.bugFixBaseline.reload.mock.calls.length).toBeGreaterThan(2);
+        vi.advanceTimersByTime(BUG_FIX_BASELINE_TIMEOUT_MS);
+        fixture.detectChanges();
+        expect(fixture.componentInstance.bugFixBaselinePending()).toBe(false);
+        expect(fixture.componentInstance.bugFixBaselineNotRun()).toBe(false);
+        expect(text('[data-testid="bug-fix-run-status"]')).toContain('Estado no disponible');
+        expect(page().querySelector('.action-group-tests generic-button')).not.toBeNull();
+      } finally {
+        api.bugFixBaseline.reload.mockReset();
+        fixture.destroy();
+        vi.useRealTimers();
+      }
+    });
+
+    it('tests the draft from the header without the hidden tests', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenRun({ status: 'READY', failingTests: ['CalcTest#divides'] });
+      renderBugFixing();
+      fixture.componentInstance.editContent('class Main { int changed; }');
+
+      rerunButton()?.click();
+
+      expect(api.rerunBugFixBaseline).toHaveBeenCalledTimes(1);
+      expect(api.rerunBugFixBaseline).toHaveBeenCalledWith([
+        { path: 'Main.java', content: 'class Main { int changed; }' },
+      ]);
+      expect(fixture.componentInstance.rerunningBaseline()).toBe(false);
+    });
+
+    it('tells what to change instead of sending a draft the backend refuses', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenRun({ status: 'READY' });
+      renderBugFixing([{ path: 'README.md', content: '# Calc' }]);
+
+      fixture.componentInstance.rerunBugFixBaseline();
+
+      expect(api.rerunBugFixBaseline).not.toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledWith(
+        'El borrador necesita al menos un archivo .java para probarlo.',
+      );
+    });
+
+    it('tells the professor when a draft test could not be requested', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.rerunBugFixBaseline.mockReturnValueOnce(throwError(() => new Error('down')));
+      renderBugFixing();
+
+      fixture.componentInstance.rerunBugFixBaseline();
+
+      expect(toast.error).toHaveBeenCalledWith(
+        'No se pudo pedir la prueba del borrador. Volvé a intentar.',
+      );
+      expect(fixture.componentInstance.rerunningBaseline()).toBe(false);
+    });
+
+    it('explains a rejected preview instead of suggesting an unchanged retry', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.rerunBugFixBaseline.mockReturnValueOnce(
+        throwError(() => new ChallengeAuthoringWriteError(400, 'Invalid source paths')),
+      );
+      renderBugFixing();
+
+      fixture.componentInstance.rerunBugFixBaseline();
+
+      expect(toast.error).toHaveBeenCalledWith(
+        'El borrador fue rechazado. Revisá las rutas y los límites de los archivos; esta prueba usa los tests privados guardados.',
+      );
+      expect(fixture.componentInstance.rerunningBaseline()).toBe(false);
+    });
   });
 
   it('stays in the editor after successive saves when a return URL is present', () => {
@@ -1088,33 +1605,27 @@ describe('TemplateAuthoringV2PageComponent', () => {
   });
 
   describe('rubric header and unsaved rubric changes', () => {
-    const storedRubric = {
-      mode: 'preset',
-      evaluationProfileId: 'profile-introductory',
-      profileName: 'introductory',
-      profileVersion: 1,
-      presetName: 'introductory',
-      presetVersion: 1,
-      language: 'java',
-      correctnessThreshold: 60,
-      weights: { correctness: 70, performance: 10, complexity: 10, style: 10 },
-      styleChecks: ['NAMING', 'LONG_METHOD', 'DUPLICATE_LITERAL'],
-    };
+    const storedRubric = TEST_DOCUMENT;
     const files = [{ path: 'Main.java', content: 'class Main {}' }];
 
     beforeEach(() => {
-      rubricApi.profiles.hasValue = (): boolean => true;
-      rubricApi.profiles.value = (): unknown => [storedRubric];
-      rubricApi.rubric.hasValue = (): boolean => true;
-      rubricApi.rubric.value = (): unknown => storedRubric;
-      rubricApi.save.mockClear();
-      rubricApi.save.mockReturnValue(of(storedRubric));
+      rubricApi.document.hasValue = (): boolean => true;
+      rubricApi.document.value = (): unknown => storedRubric;
+      rubricApi.catalog.hasValue = (): boolean => true;
+      rubricApi.catalog.value = (): unknown => TEST_CATALOG;
+      rubricApi.presets.hasValue = (): boolean => true;
+      rubricApi.presets.value = (): unknown => ({ language: 'JAVA', presets: [TEST_PRESET] });
+      rubricApi.saveDocument.mockClear();
+      rubricApi.saveDocument.mockReturnValue(of({}));
+      rubricApi.refreshDocument.mockReturnValue(of(storedRubric));
     });
     afterEach(() => {
-      rubricApi.profiles.hasValue = (): boolean => false;
-      rubricApi.profiles.value = (): unknown => undefined;
-      rubricApi.rubric.hasValue = (): boolean => false;
-      rubricApi.rubric.value = (): unknown => undefined;
+      rubricApi.document.hasValue = (): boolean => false;
+      rubricApi.document.value = (): unknown => undefined;
+      rubricApi.catalog.hasValue = (): boolean => false;
+      rubricApi.catalog.value = (): unknown => undefined;
+      rubricApi.presets.hasValue = (): boolean => false;
+      rubricApi.presets.value = (): unknown => undefined;
     });
 
     const openRubric = (): HTMLElement => {
@@ -1128,8 +1639,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.debugElement.query(By.directive(RubricEditorComponent))
         .componentInstance as RubricEditorComponent;
     const makeDirty = (): void => {
-      editor().chooseProfile('custom');
-      editor().changeWeight('style', 40);
+      editor().changeArea('performance', 50);
+      editor().changeArea('style', 40);
       fixture.detectChanges();
     };
     const headerButtons = (host: HTMLElement): HTMLButtonElement[] =>
@@ -1164,10 +1675,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
       headerButtons(host)[1].click();
       fixture.detectChanges();
 
-      expect(rubricApi.save).toHaveBeenCalledTimes(1);
-      expect(rubricApi.save.mock.calls[0] as unknown).toEqual([
-        { mode: 'preset', presetName: 'introductory', presetVersion: 1 },
-      ]);
+      expect(rubricApi.saveDocument).toHaveBeenCalledTimes(1);
+      expect((rubricApi.saveDocument.mock.calls[0] as unknown as RubricDocument[])[0].base).toEqual(
+        storedRubric.base,
+      );
       expect(fixture.componentInstance.rubricDirty()).toBe(false);
       expect(api.syncTemplate).not.toHaveBeenCalled();
 
@@ -1203,10 +1714,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
       headerButtons(host)[1].click();
       fixture.detectChanges();
 
-      expect(rubricApi.save).toHaveBeenCalledTimes(1);
-      expect((rubricApi.save.mock.calls[0] as unknown as { mode: string }[])[0].mode).toBe(
-        'custom',
-      );
+      expect(rubricApi.saveDocument).toHaveBeenCalledTimes(1);
+      const saved = (rubricApi.saveDocument.mock.calls[0] as unknown as RubricDocument[])[0];
+      expect(saved.base.weights.style).toBeGreaterThan(20);
     });
 
     it('asks before cancelling from the header and keeps the rubric when the student stays', () => {
@@ -1220,13 +1730,13 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.discardTarget()).toBe('rubric');
       expect(dialog?.textContent).toContain('¿Descartar los cambios sin guardar?');
       expect(dialog?.textContent).toContain('La rúbrica vuelve a la última versión guardada');
-      expect(editor().isDirty()).toBe(true);
+      expect(editor().pendingChanges() > 0).toBe(true);
 
       confirmButtons(host)[0].click();
       fixture.detectChanges();
 
       expect(fixture.componentInstance.discardTarget()).toBeNull();
-      expect(editor().isDirty()).toBe(true);
+      expect(editor().pendingChanges() > 0).toBe(true);
     });
 
     it('cancels from the header and restores the saved rubric once confirmed', () => {
@@ -1239,8 +1749,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.detectChanges();
 
       expect(fixture.componentInstance.discardTarget()).toBeNull();
-      expect(editor().isDirty()).toBe(false);
-      expect(editor().draft().mode).toBe('preset');
+      expect(editor().pendingChanges() > 0).toBe(false);
       expect(host.querySelector('.challenge-actions .status-dirty')).toBeNull();
     });
 
@@ -1256,21 +1765,11 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.rubricDirty()).toBe(false);
     });
 
-    it('treats a changed base preset of a saved custom rubric as an unsaved change', () => {
-      const advancedPreset = {
-        ...storedRubric,
-        evaluationProfileId: 'profile-advanced',
-        profileName: 'advanced',
-        presetName: 'advanced',
-      };
-      const savedCustom = { ...storedRubric, mode: 'custom' };
-      rubricApi.profiles.value = (): unknown => [storedRubric, advancedPreset];
-      rubricApi.rubric.value = (): unknown => savedCustom;
+    it('treats loading a ready-made level as an unsaved change', () => {
       const host = openRubric();
       expect(host.querySelector('.challenge-actions .status-dirty')).toBeNull();
 
-      editor().chooseProfile('advanced@1');
-      editor().chooseProfile('custom');
+      editor().choosePreset('introductory');
       fixture.detectChanges();
 
       expect(host.querySelector('.challenge-actions .status-dirty')).not.toBeNull();
@@ -1312,7 +1811,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.detectChanges();
 
       expect(fixture.componentInstance.pendingLeave()).toBeNull();
-      expect(editor().isDirty()).toBe(true);
+      expect(editor().pendingChanges() > 0).toBe(true);
     });
 
     it('navigates to the held URL once the departure is confirmed', async () => {
@@ -1577,10 +2076,17 @@ describe('TemplateAuthoringV2PageComponent', () => {
       it('leaves nothing unsaved after a successful rubric save', () => {
         openRubric();
         makeDirty();
-        rubricApi.rubric.set.mockImplementation((next: unknown) => {
-          rubricApi.rubric.value = (): unknown => next;
+        // Reading the document again is what makes the editor start over from what was published.
+        rubricApi.saveDocument.mockImplementation((document: RubricDocument) => {
+          rubricApi.refreshDocument.mockReturnValue(
+            of(document).pipe(
+              tap(stored => {
+                rubricApi.document.value = (): unknown => stored;
+              }),
+            ),
+          );
+          return of({});
         });
-        rubricApi.save.mockReturnValue(of({ ...storedRubric, mode: 'custom' }));
 
         headerButtons(fixture.nativeElement as HTMLElement)[1].click();
         fixture.detectChanges();
@@ -1619,6 +2125,55 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(instance.courseId()).toBe(COHORT_ID);
     expect(instance.challengeId()).toBe('challenge-1');
     expect(host.querySelector<HTMLElement>('.challenge-actions')!.hidden).toBe(true);
+  });
+
+  describe('LLM evaluator permission of the rubric tab', () => {
+    const openRubric = (): void => {
+      params.next(convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID }));
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      fixture.componentInstance.selectTab('rubric');
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+    };
+
+    it('offers it only when the course says AI is enabled', () => {
+      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, aiEnabled: true }));
+      openRubric();
+
+      expect(fixture.componentInstance.rubricAiEnabled()).toBe(true);
+    });
+
+    it('does not know yet while the course is being read, so no editor can be edited and lost', () => {
+      coursesApi.getCohortById.mockReturnValue(NEVER);
+      openRubric();
+
+      expect(fixture.componentInstance.rubricAiEnabled()).toBeUndefined();
+    });
+
+    it('reads the course once and keeps the answer for the next visits', () => {
+      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, aiEnabled: true }));
+      openRubric();
+      const reads = coursesApi.getCohortById.mock.calls.length;
+
+      fixture.componentInstance.selectTab('content');
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.componentInstance.selectTab('rubric');
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(coursesApi.getCohortById.mock.calls.length).toBe(reads);
+      expect(fixture.componentInstance.rubricAiEnabled()).toBe(true);
+    });
+
+    it('keeps the institutional editor when the course does not say AI is enabled', () => {
+      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, status: 'ACTIVE' }));
+      openRubric();
+
+      expect(fixture.componentInstance.rubricAiEnabled()).toBe(false);
+    });
   });
 
   describe('calibration write permission', () => {
@@ -1850,6 +2405,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
       expect(save.disabled).toBe(false);
       expect(save.getAttribute('aria-disabled')).toBe('true');
+      expect(save.getAttribute('aria-describedby')).toBe('save-hint');
+      expect(host.querySelector('.action-group-save generic-tooltip')).toBeNull();
+      expect(host.querySelector('#save-hint')?.classList.contains('sr-status')).toBe(false);
       expect(host.querySelector('[data-testid="save-disabled-reason"]')?.textContent).toContain(
         'Sumá 10 puntos',
       );
@@ -2049,5 +2607,88 @@ describe('TemplateAuthoringV2PageComponent', () => {
     } finally {
       challenge.language = 'JAVA';
     }
+  });
+
+  describe('dev sample challenge button', () => {
+    const SAMPLE_LABEL = 'Cargar desafío de ejemplo (dev)';
+    const originalProduction = environment.production;
+    afterEach(() => {
+      environment.production = originalProduction;
+    });
+    const sampleButton = (): HTMLButtonElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        `button[aria-label="${SAMPLE_LABEL}"]`,
+      );
+    const clickSampleButton = (): void => {
+      sampleButton()!.click();
+      fixture.detectChanges();
+    };
+
+    it('is visible in dev and replaces an empty draft without asking', async () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([]);
+
+      expect(sampleButton()).not.toBeNull();
+      clickSampleButton();
+
+      const component = fixture.componentInstance;
+      await vi.waitFor(() => expect(component.selectedPath()).toBe(SAMPLE_CHALLENGE_MAIN_PATH));
+      expect(component.sampleConfirmOpen()).toBe(false);
+      expect(component.draftFiles().map(file => file.path)).toEqual(
+        buildSampleChallenge().map(file => file.path),
+      );
+      expect(component.selectedPath()).toBe(SAMPLE_CHALLENGE_MAIN_PATH);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+    });
+
+    it('is hidden in production builds', async () => {
+      environment.production = true;
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([]);
+
+      expect(fixture.componentInstance.devToolsEnabled).toBe(false);
+      expect(sampleButton()).toBeNull();
+      await fixture.componentInstance.loadSample();
+      expect(fixture.componentInstance.draftFiles()).toEqual([]);
+    });
+
+    it('asks for confirmation before replacing existing files and keeps them on cancel', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+
+      clickSampleButton();
+
+      const component = fixture.componentInstance;
+      expect(component.sampleConfirmOpen()).toBe(true);
+      expect(component.draftFiles().map(file => file.path)).toEqual(['Main.java']);
+
+      component.cancelSampleLoad();
+      expect(component.sampleConfirmOpen()).toBe(false);
+      expect(component.draftFiles().map(file => file.path)).toEqual(['Main.java']);
+    });
+
+    it('replaces the draft when the confirmation is accepted and leaves saving to the normal flow', async () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'edited' }]);
+      fixture.componentInstance.editContent('edited again', 'Main.java');
+
+      clickSampleButton();
+      const host = fixture.nativeElement as HTMLElement;
+      const confirm = Array.from(
+        host.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'),
+      ).find(button => button.textContent?.includes('Reemplazar archivos'));
+      expect(confirm).toBeDefined();
+      confirm!.click();
+
+      const component = fixture.componentInstance;
+      await vi.waitFor(() => expect(component.selectedPath()).toBe(SAMPLE_CHALLENGE_MAIN_PATH));
+      fixture.detectChanges();
+      expect(component.sampleConfirmOpen()).toBe(false);
+      expect(host.querySelector('generic-confirm-modal')).toBeNull();
+      expect(component.draftFiles().some(file => file.path === 'Main.java')).toBe(false);
+      expect(component.draftFiles().some(file => file.path === 'tests/grading.yml')).toBe(true);
+      expect(component.isDirty()).toBe(true);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+    });
   });
 });

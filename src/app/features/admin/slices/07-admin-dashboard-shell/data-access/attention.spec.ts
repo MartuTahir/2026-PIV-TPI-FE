@@ -146,6 +146,19 @@ describe('buildAttentionItems', () => {
     expect(details['risk']).toContain('"course":"Programación IV"');
   });
 
+  it('calls the course unnamed instead of showing its id when no lookup is given', () => {
+    const courseId = '0776184b-80eb-4727-b626-ad50de2c057b';
+    const queue = buildAttentionItems(
+      input({ alerts: [alert('c', 5, courseId)], highRiskStudents: 2, riskCourseId: courseId }),
+      t,
+      NOW,
+    );
+    const details = queue.items.map(item => item.detail).join(' ');
+
+    expect(details).toContain('admin.courseCatalog.unnamed');
+    expect(details).not.toContain(courseId.slice(0, 8));
+  });
+
   it('names the silent source by its team name, not by its code', () => {
     const queue = buildAttentionItems(input({ sources: [source('T02', true, 45)] }), t, NOW);
 

@@ -2,33 +2,19 @@
   display: block;
 }
 
+/*
+ * The backpack takes the accent the user picked: `AccentService` rewrites this token, and
+ * without a choice it is the theme's own accent.
+ */
 .backpack {
+  --pack: var(--accent-primary-fill);
+
   position: relative;
   container-type: inline-size;
   width: 100%;
   max-width: 9rem;
   aspect-ratio: 1;
   margin: 0 auto;
-}
-
-.tone-red {
-  --pack: var(--accent-danger-fill);
-}
-
-.tone-green {
-  --pack: var(--accent-success-fill);
-}
-
-.tone-cyan {
-  --pack: var(--accent-secondary-fill);
-}
-
-.tone-gold {
-  --pack: var(--accent-gold-fill);
-}
-
-.tone-magenta {
-  --pack: var(--accent-primary-fill);
 }
 
 .art,

@@ -251,6 +251,28 @@ describe('ParameterCatalogPageComponent', () => {
     return (debugElement?.componentInstance as ParameterEditModalComponent | undefined) ?? null;
   }
 
+  it('should name the page with a visible level 1 heading and explain it beside it', async () => {
+    // GIVEN / WHEN
+    await createFixture();
+
+    // THEN: the page owns the only h1 under the Backoffice tabs (AD-07), and it is on screen
+    const title = element().querySelector('generic-title [role="heading"]');
+    expect(title?.textContent?.trim()).toBe('Parámetros globales');
+    expect(title?.getAttribute('aria-level')).toBe('1');
+    expect(element().querySelectorAll('[aria-level="1"]').length).toBe(1);
+    expect(element().querySelector('.visually-hidden')).toBeNull();
+
+    const triggers = Array.from(
+      element().querySelectorAll<HTMLButtonElement>(
+        '.title-row app-help-hint button[aria-haspopup]',
+      ),
+    );
+    expect(triggers.map(button => button.getAttribute('aria-label'))).toEqual([
+      'Ayuda: Parámetros globales',
+    ]);
+    expect(triggers[0].closest('h1, h2, h3, [role="heading"]')).toBeNull();
+  });
+
   it('should merge the registry with the 5 external parameters sorted by key', async () => {
     await createFixture();
 
@@ -581,7 +603,7 @@ describe('ParameterCatalogPageComponent', () => {
     expect(pending.observed).toBe(false);
   });
 
-  it('should keep the modal open with the backend message when the save fails', async () => {
+  it('should keep the modal open with a fixed message, not the backend one, when the save fails', async () => {
     await createFixture();
     pickAction('PAR-01', 'Editar');
     fixture.detectChanges();
@@ -594,7 +616,7 @@ describe('ParameterCatalogPageComponent', () => {
     );
     fixture.detectChanges();
 
-    expect(modal()?.requestError()).toBe('El valor debe ser positivo');
+    expect(modal()?.requestError()).toBe('El valor ingresado no es válido para este parámetro.');
     expect(fixture.componentInstance.saving()).toBe(false);
   });
 
@@ -819,9 +841,8 @@ describe('ParameterCatalogPageComponent', () => {
 
       /** Authors of the versions listed in the panel, newest first. */
       const authorNames = (): (string | undefined)[] =>
-        Array.from(
-          historyPanel()?.querySelectorAll('.version-actor strong[tabindex]') ?? [],
-          node => node.textContent?.trim(),
+        Array.from(historyPanel()?.querySelectorAll('.version-actor strong') ?? [], node =>
+          node.textContent?.trim(),
         );
 
       const openLookups = (): number =>
@@ -874,7 +895,8 @@ describe('ParameterCatalogPageComponent', () => {
           .flush({ message: 'x' }, { status: 404, statusText: 'x' });
         fixture.detectChanges();
 
-        expect(authorNames()).toEqual(['usr-admin-1', 'Sistema']);
+        expect(authorNames()).toEqual(['Usuario sin nombre', 'Sistema']);
+        expect(historyPanel()?.textContent).not.toContain('usr-admin-1');
         expect(historyPanel()?.querySelector('generic-callout')).toBeNull();
       });
 
@@ -901,7 +923,8 @@ describe('ParameterCatalogPageComponent', () => {
           .expectOne(`${PROFILE_URL}usr-admin-1`)
           .flush({ message: 'x' }, { status: 503, statusText: 'x' });
         fixture.detectChanges();
-        expect(authorNames()).toEqual(['usr-admin-1', 'Sistema']);
+        expect(authorNames()).toEqual(['Usuario sin nombre', 'Sistema']);
+        expect(historyPanel()?.textContent).not.toContain('usr-admin-1');
 
         fixture.componentInstance.reloadHistory();
         fixture.detectChanges();
