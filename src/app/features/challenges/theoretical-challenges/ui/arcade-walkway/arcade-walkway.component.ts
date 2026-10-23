@@ -412,6 +412,18 @@ export class ArcadeWalkwayComponent {
   /** The grade already formatted for the sign, such as `60,00 / 100`; null while it is not known. */
   readonly gradeLabel = input<string | null>(null);
 
+  /**
+   * Whether the attempt waits for the professor to grade some answers: the tour still shows
+   * what was corrected, the open answers keep their `…`, and the sign says what is left.
+   */
+  readonly awaitingReview = input(false);
+
+  /** Whether the sign offers the way back to the roadmap, when the attempt came from there. */
+  readonly canGoBack = input(false);
+
+  /** The student asked to go back to the roadmap, from the sign at the end of the tour. */
+  readonly backToRoadmap = output<void>();
+
   /** The student asked to see the detail of the attempt, from the sign at the end of the tour. */
   readonly detail = output<void>();
 
@@ -560,6 +572,21 @@ export class ArcadeWalkwayComponent {
     return this.questions().filter(question => outcomes[question.itemVersionId] === 'correct')
       .length;
   });
+
+  /** How many questions still wait for the professor's grade, once the attempt has outcomes. */
+  readonly reviewPendingCount = computed(() => {
+    const outcomes = this.outcomes();
+    return outcomes
+      ? this.questions().filter(question => outcomes[question.itemVersionId] === 'pending').length
+      : 0;
+  });
+
+  /** The questions the sign counts its score over: all of them, but the ones not graded yet. */
+  readonly signTotal = computed(() =>
+    this.awaitingReview()
+      ? this.questions().length - this.reviewPendingCount()
+      : this.questions().length,
+  );
 
   /**
    * A picture of the scene's sign art, as a CSS url.

@@ -1200,6 +1200,8 @@ describe('AttemptPageComponent', () => {
     expect(pageText()).not.toContain('Incorrecta');
     expect(pageText()).not.toContain('theoretical.attempt.stepper.submit');
     expect(page.canAnswer()).toBe(false);
+    // The walkway still gets what was corrected and the open answer waiting, to end with its sign.
+    expect(page.outcomes()).toEqual({ 7: 'correct', 8: 'pending' });
   });
 
   it('autosaves multipleAnswers question answers with selectedIndexes in the draft (HU70 #3473)', () => {

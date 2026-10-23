@@ -552,8 +552,11 @@
       aria-labelledby="finish-sign-title"
       [class.art]="art().sign.art !== undefined"
       [score]="correctCount()"
-      [total]="questions().length"
+      [total]="signTotal()"
       [grade]="gradeLabel()"
+      [awaitingReview]="awaitingReview()"
+      [pendingCount]="reviewPendingCount()"
+      [canGoBack]="canGoBack()"
       [style.--sign-board]="art().sign.board"
       [style.--sign-edge]="art().sign.edge"
       [style.--sign-ink]="art().sign.ink"
@@ -563,6 +566,7 @@
       [style.--sign-art-board]="signArt('board')"
       [style.--sign-art-ribbon]="signArt('ribbon')"
       (detail)="detail.emit()"
+      (back)="backToRoadmap.emit()"
     ></section>
   }
 </div>

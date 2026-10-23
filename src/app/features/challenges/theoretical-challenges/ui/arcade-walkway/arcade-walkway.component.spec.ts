@@ -1913,6 +1913,57 @@ describe('ArcadeWalkwayComponent', () => {
       expect(emitted).toHaveBeenCalledTimes(1);
     });
 
+    describe('an attempt under review, with open answers a professor grades', () => {
+      const underReview: Record<number, QuestionOutcome> = {
+        7: 'correct',
+        8: 'pending',
+        9: 'incorrect',
+      };
+
+      /** Shows the walkway submitted and waiting for the professor, under reduced motion. */
+      const renderUnderReview = (canGoBack = false): HTMLElement => {
+        setReducedMotion(true);
+        const host = render();
+        fixture.componentRef.setInput('awaitingReview', true);
+        fixture.componentRef.setInput('canGoBack', canGoBack);
+        fixture.componentRef.setInput('submitted', true);
+        fixture.componentRef.setInput('outcomes', underReview);
+        fixture.detectChanges();
+        fixture.detectChanges();
+        return host;
+      };
+
+      it('ends with the sign too: what was corrected, and what is left for the professor', () => {
+        const host = renderUnderReview();
+        const sign = host.querySelector('.finish-sign');
+
+        expect(sign?.querySelector('.finish-title')?.textContent).toContain(
+          '¡Cuestionario entregado!',
+        );
+        // The open answer is not counted: one right answer out of the two already graded.
+        expect(sign?.querySelector('.finish-score')?.textContent).toContain('1 de 2 correctas');
+        expect(sign?.querySelector('.finish-review')?.textContent).toContain(
+          'Falta corregir 1 respuesta abierta',
+        );
+        expect(sign?.querySelector('.finish-grade:not(.finish-review)')).toBeNull();
+        expect(bubbles(host)).toContain('…');
+      });
+
+      it('offers the way back to the roadmap only when the attempt came from there', () => {
+        const without = renderUnderReview(false);
+        expect(without.querySelector('.finish-back')).toBeNull();
+
+        fixture.destroy();
+        const host = renderUnderReview(true);
+        const emitted = vi.fn();
+        walkway.backToRoadmap.subscribe(emitted);
+
+        host.querySelector<HTMLElement>('.finish-back button')?.click();
+
+        expect(emitted).toHaveBeenCalledTimes(1);
+      });
+    });
+
     it('stops the tour when the walkway is destroyed', () => {
       const frames = queueFrames();
       render();

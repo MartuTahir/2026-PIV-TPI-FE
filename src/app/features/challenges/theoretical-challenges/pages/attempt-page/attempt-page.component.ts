@@ -427,6 +427,8 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               [disabled]="!canAnswer()"
               [submitted]="submitted()"
               [outcomes]="walkwayOutcomes()"
+              [awaitingReview]="result()?.status === 'UNDER_REVIEW'"
+              [canGoBack]="roadmapLink !== null"
               [gradeLabel]="gradeLabel()"
               [navigation]="view()?.navigation ?? 'FREE'"
               [lockedQuestions]="lockedQuestions()"
@@ -436,6 +438,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               (committed)="fixAt($event)"
               (exit)="submit()"
               (detail)="openDetail()"
+              (backToRoadmap)="backToRoadmap()"
             >
               <!-- HU97: the controls of the page are over the scene itself, not in a bar above it. -->
               <div sceneCorner class="scene-controls">
@@ -1228,10 +1231,13 @@ export class AttemptPageComponent {
     if (link) void this.router.navigate(link);
   }
 
-  /** How each question went, once graded: the marks of the walkway's characters. */
+  /**
+   * How each question went, once graded: the marks of the walkway's characters. An attempt under
+   * review has them too: what was corrected shows its mark and the open answers wait with `…`.
+   */
   readonly outcomes = computed<Record<number, QuestionOutcome> | null>(() => {
     const result = this.result();
-    if (result?.status !== 'GRADED') {
+    if (result?.status !== 'GRADED' && result?.status !== 'UNDER_REVIEW') {
       return null;
     }
     const outcomes: Record<number, QuestionOutcome> = {};
