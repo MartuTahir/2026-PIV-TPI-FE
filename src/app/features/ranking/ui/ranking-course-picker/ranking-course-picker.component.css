@@ -159,7 +159,7 @@
   overflow: hidden;
   color: var(--tpi-text);
   font-family: var(--font-ui);
-  font-size: var(--fs-body);
+  font-size: var(--fs-h2);
   font-weight: 700;
   line-height: 1.3;
   overflow-wrap: break-word;
