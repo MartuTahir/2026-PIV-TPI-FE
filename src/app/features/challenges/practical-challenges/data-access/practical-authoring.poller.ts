@@ -3,7 +3,10 @@ import { HttpContext } from '@angular/common/http';
 import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
 
 import { HttpGenericService } from '../../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import {
+  SKIP_ERROR_TOAST,
+  SKIP_SERVICE_UNAVAILABLE_RETRY,
+} from '../../../../core/interceptors/auth.interceptor';
 
 import {
   PracticalAuthoringOperation,
@@ -68,7 +71,9 @@ export class PracticalAuthoringPoller {
       if (!target || this.requestVersion() === 0) return undefined;
       return {
         url: practicalAuthoringOperationEndpoint(target.challengeId, target.operationId),
-        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        context: new HttpContext()
+          .set(SKIP_ERROR_TOAST, true)
+          .set(SKIP_SERVICE_UNAVAILABLE_RETRY, true),
       };
     },
   );

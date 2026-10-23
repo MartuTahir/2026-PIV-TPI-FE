@@ -1,10 +1,19 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 
 import { vi } from 'vitest';
 
+import { AuthService } from '../../../../core/auth/auth.service';
+import {
+  SKIP_SERVICE_UNAVAILABLE_RETRY,
+  authInterceptor,
+} from '../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../core/services/toast.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 
 import {
   PracticalAuthoringPoller,
@@ -77,8 +86,13 @@ describe('PracticalAuthoringPoller', () => {
     TestBed.configureTestingModule({
       providers: [
         PracticalAuthoringPoller,
-        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClient(withInterceptors([caseConverterInterceptor, authInterceptor])),
         provideHttpClientTesting(),
+        { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
+        { provide: Router, useValue: { navigate: vi.fn(), navigateByUrl: vi.fn(), url: '/x' } },
+        { provide: ToastService, useValue: { error: vi.fn() } },
+        { provide: TokenStoreService, useValue: { patchClaims: vi.fn() } },
+        provideFakeI18n(),
       ],
     });
     poller = TestBed.inject(PracticalAuthoringPoller);
@@ -173,6 +187,73 @@ describe('PracticalAuthoringPoller', () => {
 
     expect(poller.lastError()).toBeUndefined();
     expect(poller.polling()).toBe(false);
+  });
+
+  it('owns the 503 retry: no automatic resend while hidden and one read on visible', async () => {
+    const expiresAt = new Date(Date.now() + 600_000).toISOString();
+    poller.observe(operation('GENERATING', { expiresAt }));
+    TestBed.tick();
+    vi.advanceTimersByTime(PRACTICAL_AUTHORING_POLL_INITIAL_MS);
+    TestBed.tick();
+    const request = http.expectOne(OPERATION_URL);
+    expect(request.request.context.get(SKIP_SERVICE_UNAVAILABLE_RETRY)).toBe(true);
+
+    visibility = 'hidden';
+    document.dispatchEvent(new Event('visibilitychange'));
+    request.flush(
+      {
+        type: 'https://tpi.utn.frc/errors/service-unavailable',
+        status: 503,
+        title: 'Service Unavailable',
+      },
+      { status: 503, statusText: 'Service Unavailable', headers: { 'Retry-After': '30' } },
+    );
+    await settled();
+
+    expect(poller.lastError()?.status).toBe(503);
+    expect(poller.lastError()?.retryAfter).toBe('30');
+    vi.advanceTimersByTime(60_000);
+    TestBed.tick();
+    http.expectNone(OPERATION_URL);
+
+    visibility = 'visible';
+    document.dispatchEvent(new Event('visibilitychange'));
+    TestBed.tick();
+    await settled();
+    http.expectOne(OPERATION_URL).flush(operationWire('READY', { proposal_id: 'proposal-1' }));
+    await settled();
+
+    expect(poller.operation()?.status).toBe('READY');
+  });
+
+  it('does not shorten the Retry-After header with a smaller body extension', async () => {
+    const expiresAt = new Date(Date.now() + 600_000).toISOString();
+    poller.observe(operation('GENERATING', { expiresAt }));
+    TestBed.tick();
+    vi.advanceTimersByTime(PRACTICAL_AUTHORING_POLL_INITIAL_MS);
+    TestBed.tick();
+
+    http.expectOne(OPERATION_URL).flush(
+      {
+        type: 'https://tpi.utn.frc/errors/too-many-attempts',
+        status: 429,
+        title: 'Too Many Requests',
+        retryAfterSeconds: 1,
+      },
+      { status: 429, statusText: 'Too Many Requests', headers: { 'Retry-After': '30' } },
+    );
+    await settled();
+
+    expect(poller.lastError()?.retryAfter).toBe('30');
+    vi.advanceTimersByTime(29_000);
+    TestBed.tick();
+    http.expectNone(OPERATION_URL);
+    vi.advanceTimersByTime(1_000);
+    TestBed.tick();
+    http.expectOne(OPERATION_URL).flush(operationWire('READY', { proposal_id: 'proposal-1' }));
+    await settled();
+
+    expect(poller.operation()?.status).toBe('READY');
   });
 
   it('honours Retry-After from a throttled read', async () => {
