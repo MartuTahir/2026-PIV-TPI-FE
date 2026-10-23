@@ -7495,7 +7495,9 @@
         "export": {
           "label": "Exportar",
           "exporting": "Exportando…",
-          "groupLabel": "Exportar la auditoría filtrada, hasta {{ max }} registros"
+          "groupLabel": "Exportar la auditoría filtrada; JSON y CSV hasta {{ max }} registros",
+          "pdfFailed": "No se pudo generar el PDF de la auditoría. Reintentá en unos minutos.",
+          "pdfTimeout": "El PDF está tardando más de lo esperado. Probá de nuevo en unos minutos."
         },
         "table": {
           "caption": "Historial de auditoría administrativa",

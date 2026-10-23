@@ -30,6 +30,7 @@ import {
   AUDIT_URL,
   buildAuditParams,
   buildAuditRequest,
+  toExportFilters,
   toIsoInstant,
 } from './admin-audit.service';
 
@@ -110,6 +111,43 @@ describe('AdminAuditService', () => {
     const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
     expect(request.url).toBe(AUDIT_URL);
     expect(request.params).toEqual({ limit: 10, offset: 40, eventType: 'PARAMETER_CHANGED' });
+  });
+});
+
+describe('toExportFilters', () => {
+  it('toExportFilters_noFilter_sendsNothing', () => {
+    // GIVEN / WHEN / THEN
+    expect(toExportFilters(EMPTY_AUDIT_FILTERS)).toEqual({});
+  });
+
+  it('toExportFilters_everyFilter_usesTheBoundsOfTheQuery', () => {
+    // GIVEN the filters of the screen, with local dates
+    const filters = {
+      ...EMPTY_AUDIT_FILTERS,
+      resource: ' PAR-13 ',
+      eventType: 'PARAMETER_CHANGED, PARAMETER_DEFINITION_CREATED,',
+      from: '2026-10-15T00:00',
+      to: '2026-10-22T23:59',
+    };
+
+    // WHEN
+    const exportFilters = toExportFilters(filters);
+
+    // THEN the same instants the table query sends, the end of the minute included
+    expect(exportFilters).toEqual({
+      resource: 'PAR-13',
+      eventType: ['PARAMETER_CHANGED', 'PARAMETER_DEFINITION_CREATED'],
+      from: toIsoInstant('2026-10-15T00:00'),
+      to: toIsoInstant('2026-10-22T23:59', true),
+    });
+  });
+
+  it('toExportFilters_actor_sendsTheActorAndNoResource', () => {
+    // GIVEN / WHEN
+    const exportFilters = toExportFilters({ ...EMPTY_AUDIT_FILTERS, actorId: 'usr-admin-1' });
+
+    // THEN
+    expect(exportFilters).toEqual({ actorId: 'usr-admin-1' });
   });
 });
 

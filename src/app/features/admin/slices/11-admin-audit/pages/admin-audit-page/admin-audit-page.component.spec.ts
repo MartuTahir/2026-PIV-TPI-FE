@@ -19,7 +19,12 @@ import {
   AuditQuery,
   EMPTY_AUDIT_FILTERS,
 } from '../../data-access/admin-audit.models';
-import { AdminAuditService } from '../../data-access/admin-audit.service';
+import { AdminAuditService, toExportFilters } from '../../data-access/admin-audit.service';
+import { ReportExportJob } from '../../../07-admin-dashboard-shell/services/report-export.models';
+import {
+  ExportFollowTimeoutError,
+  ReportExportService,
+} from '../../../07-admin-dashboard-shell/services/report-export.service';
 import { calculatePeriodBounds } from '../../ui/admin-audit-filters/admin-audit-filters.component';
 import { AUDIT_CSV_COLUMNS, toAuditExportRow } from '../../data-access/audit-entry.view';
 import {
@@ -87,6 +92,13 @@ describe('AdminAuditPageComponent', () => {
   let exportService: {
     exportToJson: ReturnType<typeof vi.fn>;
     exportToCsv: ReturnType<typeof vi.fn>;
+    saveBlob: ReturnType<typeof vi.fn>;
+  };
+  /** The Backoffice export job of the PDF: what it answers, decided by each test. */
+  let reportExports: {
+    request: ReturnType<typeof vi.fn>;
+    track: ReturnType<typeof vi.fn>;
+    download: ReturnType<typeof vi.fn>;
   };
 
   let lookupStub: {
@@ -108,7 +120,12 @@ describe('AdminAuditPageComponent', () => {
     resource = stubResource(state);
     exportFilters = [];
     exportResult = of({ entries: [entry], truncated: false });
-    exportService = { exportToJson: vi.fn(), exportToCsv: vi.fn() };
+    exportService = { exportToJson: vi.fn(), exportToCsv: vi.fn(), saveBlob: vi.fn() };
+    reportExports = {
+      request: vi.fn(() => of(pdfJob('PENDING'))),
+      track: vi.fn(() => of(pdfJob('PROCESSING'), pdfJob('COMPLETED'))),
+      download: vi.fn(() => of(new Blob(['%PDF-1.4'], { type: 'application/pdf' }))),
+    };
     const serviceStub = {
       auditResource: (
         query: () => AuditQuery | undefined,
@@ -126,6 +143,7 @@ describe('AdminAuditPageComponent', () => {
       providers: [
         { provide: AdminAuditService, useValue: serviceStub },
         { provide: ExportService, useValue: exportService },
+        { provide: ReportExportService, useValue: reportExports },
         provideSpanishI18n(),
         provideSystemSettingsTesting(),
       ],
@@ -570,6 +588,118 @@ describe('AdminAuditPageComponent', () => {
     // THEN
     expect(capturedQuery?.()).toEqual({ filters, offset: 0 });
   });
+  it('exportHistory_pdf_asksTheBackofficeForTheFilteredAuditAndSavesTheFile', async () => {
+    // GIVEN the history filtered by a parameter on screen
+    await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+    const filters = { ...EMPTY_AUDIT_FILTERS, resource: 'PAR-13', from: '2026-10-15T00:00' };
+    fixture.componentInstance.applyFilters(filters);
+
+    // WHEN
+    fixture.componentInstance.exportHistory('pdf');
+
+    // THEN the export job gets the filters of the table, is followed and its file is saved
+    expect(reportExports.request).toHaveBeenCalledWith({
+      exportType: 'PARAMETERS_AUDIT',
+      format: 'PDF',
+      filters: toExportFilters(filters),
+    });
+    expect(reportExports.track).toHaveBeenCalledWith('job-pdf');
+    expect(reportExports.download).toHaveBeenCalledWith('job-pdf');
+    const [blob, fileName] = exportService.saveBlob.mock.calls[0] as [Blob, string];
+    expect(blob instanceof Blob).toBe(true);
+    expect(fileName).toBe(`${auditExportFileName()}.pdf`);
+    // THEN the records of the page are not read in the browser: the backend builds the file
+    expect(exportFilters).toEqual([]);
+    expect(fixture.componentInstance.exporting()).toBe(false);
+    expect(fixture.componentInstance.exportFailure()).toBeNull();
+  });
+
+  it('exportHistory_pdf_whileTheJobRuns_showsTheExportInProgress', async () => {
+    // GIVEN a job that has not ended yet
+    await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+    const states = new Subject<ReportExportJob>();
+    reportExports.track.mockReturnValue(states.asObservable());
+
+    // WHEN
+    fixture.componentInstance.exportHistory('pdf');
+    states.next(pdfJob('PROCESSING'));
+
+    // THEN
+    expect(fixture.componentInstance.exporting()).toBe(true);
+    expect(reportExports.download).not.toHaveBeenCalled();
+
+    // WHEN the job ends
+    states.next(pdfJob('COMPLETED'));
+    states.complete();
+
+    // THEN
+    expect(exportService.saveBlob).toHaveBeenCalled();
+    expect(fixture.componentInstance.exporting()).toBe(false);
+  });
+
+  it('exportHistory_pdf_jobFailed_saysSoWithTheReasonOfTheBackend', async () => {
+    // GIVEN
+    await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+    reportExports.track.mockReturnValue(of(pdfJob('FAILED', 'Export failed')));
+
+    // WHEN
+    fixture.componentInstance.exportHistory('pdf');
+
+    // THEN
+    expect(fixture.componentInstance.exportFailure()).toEqual({
+      message: 'No se pudo generar el PDF de la auditoría. Reintentá en unos minutos.',
+      detail: 'Export failed',
+      retryable: false,
+    });
+    expect(reportExports.download).not.toHaveBeenCalled();
+    expect(exportService.saveBlob).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.exporting()).toBe(false);
+  });
+
+  it('exportHistory_pdf_followUpTimedOut_asksToTryAgainLater', async () => {
+    // GIVEN
+    await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+    reportExports.track.mockReturnValue(throwError(() => new ExportFollowTimeoutError()));
+
+    // WHEN
+    fixture.componentInstance.exportHistory('pdf');
+
+    // THEN
+    expect(fixture.componentInstance.exportFailure()?.message).toBe(
+      'El PDF está tardando más de lo esperado. Probá de nuevo en unos minutos.',
+    );
+    expect(fixture.componentInstance.exporting()).toBe(false);
+  });
+
+  it('exportHistory_pdf_requestRefused_explainsItLikeTheOtherExports', async () => {
+    // GIVEN the backend refuses the request
+    await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+    reportExports.request.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: {
+              status: 400,
+              error: 'Bad Request',
+              message: 'filters.from must not be after filters.to',
+            },
+          }),
+      ),
+    );
+
+    // WHEN
+    fixture.componentInstance.exportHistory('pdf');
+
+    // THEN
+    expect(fixture.componentInstance.exportFailure()).toEqual({
+      message: 'Revisá los filtros de la búsqueda.',
+      detail: 'filters.from must not be after filters.to',
+      retryable: false,
+    });
+    expect(reportExports.track).not.toHaveBeenCalled();
+  });
+
   it('exportHistory_json_downloadsEveryFilteredRecordWithTheFrontKeys', async () => {
     // GIVEN
     await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
@@ -759,4 +889,23 @@ describe('AdminAuditPageComponent', () => {
     // THEN
     expect(name).toBe('auditoria-administrativa-2026-10-08');
   });
+
+  /** A PDF export job of the parameters audit in the given state. */
+  function pdfJob(
+    status: ReportExportJob['status'],
+    errorMessage: string | null = null,
+  ): ReportExportJob {
+    return {
+      jobId: 'job-pdf',
+      status,
+      exportType: 'PARAMETERS_AUDIT',
+      format: 'PDF',
+      courseId: null,
+      downloadUrl: '/api/backoffice/reports/exports/job-pdf/download',
+      expiresAt: null,
+      createdAt: null,
+      completedAt: null,
+      errorMessage,
+    };
+  }
 });
