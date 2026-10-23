@@ -18294,6 +18294,70 @@
     "readOnlyTitle": "Archived community",
     "readOnlyBody": "This community is in read-only mode. No new posts or replies are allowed.",
     "feedPlaceholder": "Posts for this forum will be available soon.",
+    "feed": {
+      "tabs": {
+        "popular": "Popular",
+        "recent": "Recent",
+        "unanswered": "Unanswered",
+        "featured": "Featured",
+        "resolutions": "Resolutions"
+      },
+      "status": {
+        "resolved": "Solved",
+        "answered": "Answered",
+        "unanswered": "Unanswered"
+      },
+      "card": {
+        "featured": "Featured",
+        "hidden": "Hidden",
+        "tags": "Tags",
+        "filterByTag": "Filter by the tag {{ tag }}",
+        "moreTags": "{{ count }} more tags",
+        "votes": "votes",
+        "answers": "answers"
+      },
+      "search": {
+        "label": "Search the forum",
+        "placeholder": "Search questions",
+        "clear": "Clear the search"
+      },
+      "activeTag": "Tag:",
+      "clearTag": "Remove",
+      "clearTagLabel": "Remove the filter by the tag {{ tag }}",
+      "view": {
+        "group": "Forum view",
+        "cards": "Cards",
+        "list": "List"
+      },
+      "summary": "Showing {{ from }}–{{ to }} of {{ total }} questions",
+      "loading": "Loading the questions…",
+      "noun": "questions",
+      "error": {
+        "title": "We could not load the questions.",
+        "description": "Check your connection and try again.",
+        "retry": "Retry"
+      },
+      "filteredOut": {
+        "title": "No questions match those filters.",
+        "description": "Try other words or another tag.",
+        "clear": "Clear filters"
+      },
+      "empty": {
+        "title": "There are no questions here yet.",
+        "description": "When someone asks in this forum, the question will show up in this list."
+      },
+      "lockedResolutions": {
+        "title": "Locked resolutions",
+        "single": "There is 1 hidden resolution to protect the challenge solving experience.",
+        "multiple": "There are {{ count }} hidden resolutions to protect the challenge solving experience.",
+        "unlocksAt": "Estimated release date: {{ date }}."
+      },
+      "emptyResolutions": {
+        "title": "There are no resolutions here yet.",
+        "description": "Solutions shared by students and teachers will show up here once released."
+      },
+      "publishResolution": "Publish resolution"
+    },
     "emptyForums": {
       "title": "No forums available",
       "description": "No official forums have been created in this community yet."
