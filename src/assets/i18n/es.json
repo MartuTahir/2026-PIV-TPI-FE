@@ -6195,7 +6195,9 @@
         "noMetricsBody": "El backend no informó ninguna métrica para armar reportes.",
         "templateSaved": "Plantilla guardada",
         "saveErrorPrefix": "No se pudo guardar la plantilla:",
+        "saveFailed": "No pudimos guardar la plantilla de reporte. Intentá de nuevo.",
         "runErrorPrefix": "No se pudo generar el reporte:",
+        "runFailed": "No pudimos generar el reporte. Intentá de nuevo.",
         "running": "Generando el reporte…"
       },
       "results": {

@@ -6195,7 +6195,9 @@
         "noMetricsBody": "The backend did not report any metric to build reports with.",
         "templateSaved": "Template saved",
         "saveErrorPrefix": "The template could not be saved:",
+        "saveFailed": "We couldn't save the report template. Try again.",
         "runErrorPrefix": "The report could not be generated:",
+        "runFailed": "We couldn't generate the report. Try again.",
         "running": "Generating the report…"
       },
       "results": {

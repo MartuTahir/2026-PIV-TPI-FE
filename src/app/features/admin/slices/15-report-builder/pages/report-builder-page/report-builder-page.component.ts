@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -23,7 +22,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
@@ -42,12 +41,6 @@ import { ReportExportSectionComponent } from '../../../07-admin-dashboard-shell/
 import { ReportBuilderService } from '../../data-access/report-builder.service';
 import { ReportConfigFormComponent } from '../../ui/report-config-form/report-config-form.component';
 import { ReportResultsComponent } from '../../ui/report-results/report-results.component';
-
-/** Shown when the run fails and the backend sent no ErrorApi message. */
-export const RUN_FAILED_MESSAGE = 'No se pudo generar el reporte.';
-
-/** Shown when saving a template fails and the backend sent no ErrorApi message. */
-export const SAVE_FAILED_MESSAGE = 'No se pudo guardar la plantilla.';
 
 /**
  * Smart page of the dynamic report builder (US-15 phase 2, 15-T8). It loads
@@ -78,6 +71,7 @@ export const SAVE_FAILED_MESSAGE = 'No se pudo guardar la plantilla.';
 })
 export class ReportBuilderPageComponent {
   private readonly reportBuilder = inject(ReportBuilderService);
+  private readonly i18n = inject(I18nPort);
   private readonly permissions = inject(PermissionsService);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly courses = inject(CourseLookupService);
@@ -130,10 +124,9 @@ export class ReportBuilderPageComponent {
     return '';
   });
 
-  /** Message of the last failed run: the backend ErrorApi message when there is one. */
+  /** Safe localized message of the last failed run. */
   readonly runError = computed(() => {
-    const error = this.runResource.error();
-    return error ? errorMessage(error, RUN_FAILED_MESSAGE) : null;
+    return this.runResource.error() ? this.i18n.t('admin.reportBuilder.page.runFailed') : null;
   });
 
   readonly templatesResource = this.reportBuilder.templatesResource();
@@ -197,27 +190,10 @@ export class ReportBuilderPageComponent {
           this.saveMessage.set(`Plantilla «${saved.name}» guardada.`);
           this.templatesResource.reload();
         },
-        error: (error: unknown) => {
+        error: () => {
           this.saving.set(false);
-          this.saveError.set(errorMessage(error, SAVE_FAILED_MESSAGE));
+          this.saveError.set(this.i18n.t('admin.reportBuilder.page.saveFailed'));
         },
       });
   }
-}
-
-/**
- * Reads the ErrorApi message of a failed request (e.g. a period longer than
- * the backend allows), falling back to the given generic message.
- */
-function errorMessage(error: unknown, fallback: string): string {
-  if (error instanceof HttpErrorResponse) {
-    const body: unknown = error.error;
-    if (typeof body === 'object' && body !== null && 'message' in body) {
-      const message = body.message;
-      if (typeof message === 'string' && message.trim() !== '') {
-        return message;
-      }
-    }
-  }
-  return fallback;
 }
