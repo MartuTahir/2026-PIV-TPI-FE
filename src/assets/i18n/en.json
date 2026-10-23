@@ -200,7 +200,8 @@
       "previous": "Previous page",
       "next": "Next page",
       "page": "Page"
-    }
+    },
+    "unknownCourse": "Course not available"
   },
   "practicalReview": {
     "tabs": {
@@ -16660,7 +16661,9 @@
     "split": {
       "title": "Split the system applies (adds up to 100%)",
       "allZero": "Raise at least one weight above 0 to be able to save."
-    }
+    },
+    "invalid": "The rubric has values the grader does not accept.",
+    "invalidDetail": "Check that the selected style criteria exist for this language and that, if Style weighs in the grade, it has at least one active criterion."
   },
   "challengeProvisioning": {
     "creatingTitle": "Creating the GitHub repository…",
@@ -16799,7 +16802,9 @@
     "deleteFolderConfirmation": "Are you sure you want to delete the folder “{{ path }}” and all its contents?",
     "deleteWarning": "This action cannot be undone.",
     "cancelDelete": "Cancel deletion",
-    "deleted": "Item deleted: {{ path }}. Pending save."
+    "deleted": "Item deleted: {{ path }}. Pending save.",
+    "loadingTitle": "Loading challenge…",
+    "untitledChallenge": "Untitled challenge"
   },
   "sokoban": {
     "routeTitle": "Warehouse — Code Blocks",
@@ -17924,7 +17929,8 @@
           "TIMEOUT": "Timed out",
           "OOM": "Out of memory",
           "ERROR": "Failed"
-        }
+        },
+        "unnamed": "Unnamed suite"
       },
       "test": {
         "PASSED": "Passed",

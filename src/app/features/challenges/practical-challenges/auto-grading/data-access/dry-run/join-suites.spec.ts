@@ -80,7 +80,8 @@ describe('joinSuites', () => {
 
     expect(suites[1]).toEqual({
       id: 'borrada',
-      name: 'borrada',
+      // The suite id is never used as its name (UUID-009): the screen labels it.
+      name: null,
       status: 'ERROR',
       earned: null,
       max: null,
@@ -92,5 +93,33 @@ describe('joinSuites', () => {
 
   it('returnsNoSuitesWhenTheResultHasNone', () => {
     expect(joinSuites({ ...COMPLETED, suites: undefined, tests: undefined }, [])).toEqual([]);
+  });
+
+  it('neverUsesTheSuiteIdAsItsName', () => {
+    const suites = joinSuites(COMPLETED, []);
+
+    expect(suites.map(suite => suite.name)).toEqual([null, null]);
+    expect(suites.map(suite => suite.id)).toEqual(['basicas', 'borrada']);
+  });
+
+  it('treatsABlankCardNameAsMissing', () => {
+    const [first] = joinSuites(COMPLETED, [card('basicas', '   ')]);
+
+    expect(first.name).toBeNull();
+  });
+
+  it('trimsTheCardName', () => {
+    const [first] = joinSuites(COMPLETED, [card('basicas', '  Casos básicos  ')]);
+
+    expect(first.name).toBe('Casos básicos');
+  });
+
+  it('namesEachSuiteByItsOwnCard', () => {
+    const suites = joinSuites(COMPLETED, [
+      card('borrada', 'Casos borde'),
+      card('basicas', 'Casos básicos'),
+    ]);
+
+    expect(suites.map(suite => suite.name)).toEqual(['Casos básicos', 'Casos borde']);
   });
 });

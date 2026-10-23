@@ -113,4 +113,87 @@ describe('RecalculationConfirmComponent (HU51)', () => {
     expect(fixture.componentInstance.reason()).toBe('la correcta era la B');
     expect(textarea.maxLength).toBe(500);
   });
+
+  describe('course of each affected content (UUID-008)', () => {
+    const COHORT = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
+    const withContents = (contents: ImpactSummary['contents']): ImpactSummary => ({
+      ...IMPACT,
+      contents,
+    });
+    const labels = (host: HTMLElement): string[] =>
+      Array.from(host.querySelectorAll('.impact-content-name')).map(
+        node => node.textContent?.trim() ?? '',
+      );
+
+    it('never shows the cohort id, not even shortened', () => {
+      const host = render(
+        withContents([{ contentId: 'c-1', courseCohortId: COHORT, submissions: 5 }]),
+      );
+      expect(host.textContent).not.toContain(COHORT.slice(0, 8));
+      expect(host.textContent).not.toContain(COHORT);
+    });
+
+    it('says the course is not identified when its name is not known', () => {
+      const host = render(
+        withContents([{ contentId: 'c-1', courseCohortId: COHORT, submissions: 5 }]),
+      );
+      expect(labels(host)).toEqual(['Contenido 1 · curso sin identificar']);
+    });
+
+    it('names the course when the page knows it', () => {
+      fixture = TestBed.createComponent(RecalculationConfirmComponent);
+      fixture.componentRef.setInput(
+        'impact',
+        withContents([{ contentId: 'c-1', courseCohortId: COHORT, submissions: 5 }]),
+      );
+      fixture.componentRef.setInput('courseNames', new Map([[COHORT, 'Programación IV']]));
+      fixture.componentInstance.open.set(true);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      expect(labels(host)).toEqual(['Contenido 1 · curso Programación IV']);
+      expect(host.textContent).not.toContain(COHORT.slice(0, 8));
+    });
+
+    it('keeps the label of a content without a course', () => {
+      const host = render(
+        withContents([{ contentId: 'c-1', courseCohortId: null, submissions: 5 }]),
+      );
+      expect(labels(host)).toEqual(['Contenido 1 · curso sin identificar']);
+    });
+
+    it('treats a blank course name as not identified', () => {
+      fixture = TestBed.createComponent(RecalculationConfirmComponent);
+      fixture.componentRef.setInput(
+        'impact',
+        withContents([{ contentId: 'c-1', courseCohortId: COHORT, submissions: 5 }]),
+      );
+      fixture.componentRef.setInput('courseNames', new Map([[COHORT, '  ']]));
+      fixture.componentInstance.open.set(true);
+      fixture.detectChanges();
+      expect(labels(fixture.nativeElement as HTMLElement)).toEqual([
+        'Contenido 1 · curso sin identificar',
+      ]);
+    });
+
+    it('names each content by its own course and position', () => {
+      const other = '9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a';
+      fixture = TestBed.createComponent(RecalculationConfirmComponent);
+      fixture.componentRef.setInput(
+        'impact',
+        withContents([
+          { contentId: 'c-1', courseCohortId: COHORT, submissions: 5 },
+          { contentId: 'c-2', courseCohortId: other, submissions: 3 },
+        ]),
+      );
+      fixture.componentRef.setInput('courseNames', new Map([[COHORT, 'Programación IV']]));
+      fixture.componentInstance.open.set(true);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      expect(labels(host)).toEqual([
+        'Contenido 1 · curso Programación IV',
+        'Contenido 2 · curso sin identificar',
+      ]);
+      expect(host.textContent).not.toContain(other.slice(0, 8));
+    });
+  });
 });
