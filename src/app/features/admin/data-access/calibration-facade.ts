@@ -52,6 +52,15 @@ export interface CalibrationTranslator {
   t(key: string, params?: Record<string, string | number>): string;
 }
 
+/** Operation that failed, so a load is not described as starting or evaluating calibration. */
+export type CalibrationErrorContext = 'load' | 'prepare' | 'evaluate';
+
+const CALIBRATION_ERROR_KEYS: Record<CalibrationErrorContext, string> = {
+  load: 'loadFailed',
+  prepare: 'prepareFailed',
+  evaluate: 'evaluationFailed',
+};
+
 /**
  * Whether the profile query failed only because there is no profile yet: llm-service
  * answers 409 for it, and the page shows it as an empty state, not as a failure.
@@ -80,45 +89,28 @@ export interface CalibrationNotice {
 }
 
 /**
- * Turns a failure of the calibration calls into safe localized text shared by the profile and
- * runs screens. Backend problem details and exception messages are never shown directly.
+ * Turns a failure of a calibration operation into safe localized text. Backend problem details
+ * and exception messages are never shown directly.
  *
  * @param error the thrown value of the request.
  * @param i18n translation port.
+ * @param context operation that failed.
  * @returns the text to show.
  */
 export function describeCalibrationError(
   error: unknown,
   i18n: CalibrationTranslator,
+  context: CalibrationErrorContext,
 ): CalibrationNotice {
-  if (error instanceof HttpErrorResponse) {
-    return describeHttpError(error, i18n);
-  }
-  if (error instanceof Error) {
-    return {
-      message: i18n.t('admin.calibration.errors.prepareFailed'),
-      detail: null,
-      expected: false,
-    };
-  }
-  return { message: i18n.t('admin.calibration.errors.generic'), detail: null, expected: false };
-}
-
-/**
- * Describes a failure that came with an HTTP status.
- *
- * @param error the failed response.
- * @param i18n translation port.
- * @returns the text to show.
- */
-function describeHttpError(
-  error: HttpErrorResponse,
-  i18n: CalibrationTranslator,
-): CalibrationNotice {
+  const isUnavailable = error instanceof HttpErrorResponse && error.status === STATUS_UNAVAILABLE;
   return {
-    message: i18n.t('admin.calibration.errors.evaluationFailed'),
+    message: i18n.t(
+      isUnavailable
+        ? 'admin.calibration.errors.unavailable'
+        : `admin.calibration.errors.${CALIBRATION_ERROR_KEYS[context]}`,
+    ),
     detail: null,
-    expected: error.status === STATUS_UNAVAILABLE,
+    expected: isUnavailable,
   };
 }
 

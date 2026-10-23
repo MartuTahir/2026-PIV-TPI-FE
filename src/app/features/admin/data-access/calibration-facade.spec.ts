@@ -86,100 +86,91 @@ describe('describeCalibrationError', () => {
     return new HttpErrorResponse({ status, error: body });
   }
 
-  it('uses the safe evaluation fallback for a provider failure', () => {
-    const notice = describeCalibrationError(
-      http(503, { detail: 'SQL secret: evaluator policy lookup failed' }),
+  it('uses a localized load fallback for profile, list and detail read failures', () => {
+    const expectedSpanish = i18n.t('admin.calibration.errors.loadFailed');
+    const expectedEnglish = englishI18n().t('admin.calibration.errors.loadFailed');
+
+    expect(
+      describeCalibrationError(http(500, { detail: 'SQL secret' }), i18n, 'load').message,
+    ).toBe(expectedSpanish);
+    expect(describeCalibrationError(new Error('database secret'), i18n, 'load').message).toBe(
+      expectedSpanish,
+    );
+    expect(
+      describeCalibrationError(http(0, { message: 'network internals' }), englishI18n(), 'load')
+        .message,
+    ).toBe(expectedEnglish);
+    expect(describeCalibrationError('unexpected internal value', i18n, 'load').message).toBe(
+      expectedSpanish,
+    );
+    const runId = '3fa85f64-5717-4562-b3fc-2c963f66afa6';
+    const conflict = describeCalibrationError(
+      http(409, { detail: `Run ${runId} failed` }),
       i18n,
+      'load',
     );
 
-    expect(notice.expected).toBe(true);
-    expect(notice.message).toBe(
-      'No se pudo completar la calibración. El evaluador no respondió como se esperaba. Reintentá más tarde.',
-    );
-    expect(notice.detail).toBeNull();
+    expect(conflict.message).toBe(expectedSpanish);
+    expect(conflict.message).not.toContain(runId);
   });
 
-  it('has no detail for a 503 that carries no text', () => {
-    expect(describeCalibrationError(http(503), i18n).detail).toBeNull();
-    expect(describeCalibrationError(http(503, { message: '   ' }), i18n).detail).toBeNull();
+  it('uses the preparation fallback only for preparation errors', () => {
+    const expectedSpanish = i18n.t('admin.calibration.errors.prepareFailed');
+    const expectedEnglish = englishI18n().t('admin.calibration.errors.prepareFailed');
+
+    expect(
+      describeCalibrationError(new Error('Cannot read properties of undefined'), i18n, 'prepare')
+        .message,
+    ).toBe(expectedSpanish);
+    expect(
+      describeCalibrationError('unknown preparation error', englishI18n(), 'prepare').message,
+    ).toBe(expectedEnglish);
   });
 
-  it('uses the safe evaluation fallback when the request gets no answer', () => {
-    const notice = describeCalibrationError(http(0, { message: 'worker secret' }), i18n);
-
-    expect(notice.expected).toBe(false);
-    expect(notice.message).toBe(
-      'No se pudo completar la calibración. El evaluador no respondió como se esperaba. Reintentá más tarde.',
-    );
-    expect(notice.detail).toBeNull();
-  });
-
-  it('does not expose the problem detail for an unexpected failure', () => {
-    const notice = describeCalibrationError(
-      http(409, { detail: 'Choose candidate; internal token=secret', message: 'x' }),
-      i18n,
-    );
-
-    expect(notice.expected).toBe(false);
-    expect(notice.message).toBe(
-      'No se pudo completar la calibración. El evaluador no respondió como se esperaba. Reintentá más tarde.',
-    );
-    expect(notice.detail).toBeNull();
-  });
-
-  it('uses the same safe evaluation fallback for server errors', () => {
+  it('uses the evaluation fallback only for evaluation errors', () => {
     const expectedSpanish = i18n.t('admin.calibration.errors.evaluationFailed');
     const expectedEnglish = englishI18n().t('admin.calibration.errors.evaluationFailed');
 
     expect(
-      describeCalibrationError(http(500, { message: 'database password leaked' }), i18n).message,
+      describeCalibrationError(http(500, { detail: 'worker password' }), i18n, 'evaluate').message,
     ).toBe(expectedSpanish);
     expect(
-      describeCalibrationError(http(500, { detail: 'worker internals' }), englishI18n()).message,
+      describeCalibrationError(http(0, { message: 'network details' }), englishI18n(), 'evaluate')
+        .message,
     ).toBe(expectedEnglish);
+    expect(describeCalibrationError(new Error('secret internals'), i18n, 'evaluate').message).toBe(
+      expectedSpanish,
+    );
   });
 
-  it('never shows an id that llm-service put in its text', () => {
-    const uuid = '3fa85f64-5717-4562-b3fc-2c963f66afa6';
-    const expected = i18n.t('admin.calibration.errors.evaluationFailed');
-
-    for (const status of [409, 500, 503]) {
+  it('preserves the expected unavailable domain state and hides its service detail', () => {
+    for (const context of ['load', 'prepare', 'evaluate'] as const) {
       const notice = describeCalibrationError(
-        http(status, { detail: 'Run ' + uuid + ' failed' }),
+        http(503, { detail: 'provider policy secret' }),
         i18n,
+        context,
       );
 
-      expect(notice.message).toBe(expected);
-      expect(notice.message).not.toContain(uuid);
+      expect(notice.message).toBe(i18n.t('admin.calibration.errors.unavailable'));
+      expect(notice.expected).toBe(true);
       expect(notice.detail).toBeNull();
     }
   });
 
-  it('uses the evaluation fallback instead of backend messages or status text', () => {
-    const expected = i18n.t('admin.calibration.errors.evaluationFailed');
+  it('does not expose backend details, status text, or JavaScript exception text', () => {
+    const messages = [
+      describeCalibrationError(http(500, { detail: 'database password' }), i18n, 'load').message,
+      describeCalibrationError(http(500), i18n, 'evaluate').message,
+      describeCalibrationError(new TypeError('internal token'), i18n, 'prepare').message,
+    ];
 
-    expect(describeCalibrationError(http(500, { message: 'Backend message' }), i18n).message).toBe(
-      expected,
-    );
-    expect(describeCalibrationError(http(500), i18n).message).toBe(expected);
-  });
-
-  it('hides JavaScript exception messages behind the localized preparation fallback', () => {
-    const expectedSpanish =
-      'Ocurrió un error al preparar la solicitud de calibración. Recargá la página e intentá de nuevo.';
-    const expectedEnglish =
-      'An error occurred while preparing the calibration request. Reload the page and try again.';
-
-    expect(
-      describeCalibrationError(new Error('Cannot read properties of undefined'), i18n).message,
-    ).toBe(expectedSpanish);
-    expect(describeCalibrationError(new TypeError('secret internals'), i18n).message).toBe(
-      expectedSpanish,
-    );
-    expect(
-      describeCalibrationError(new Error('Cannot read properties of undefined'), englishI18n())
-        .message,
-    ).toBe(expectedEnglish);
-    expect(describeCalibrationError('raro', i18n).message).toBe('La solicitud falló.');
+    expect(messages).toEqual([
+      i18n.t('admin.calibration.errors.loadFailed'),
+      i18n.t('admin.calibration.errors.evaluationFailed'),
+      i18n.t('admin.calibration.errors.prepareFailed'),
+    ]);
+    expect(messages.join(' ')).not.toContain('database password');
+    expect(messages.join(' ')).not.toContain('internal token');
+    expect(messages.join(' ')).not.toContain('(500)');
   });
 });

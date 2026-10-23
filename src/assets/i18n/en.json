@@ -8026,6 +8026,7 @@
         "failed": "The request failed ({{ status }}).",
         "prepareFailed": "An error occurred while preparing the calibration request. Reload the page and try again.",
         "evaluationFailed": "Calibration could not be completed. The evaluator did not respond as expected. Try again later.",
+        "loadFailed": "Calibration information could not be loaded. Try again.",
         "generic": "The request failed.",
         "noRunId": "The run has no id, so its detail cannot be shown."
       },

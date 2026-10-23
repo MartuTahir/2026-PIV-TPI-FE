@@ -165,10 +165,16 @@ describe('GoldenSetRunsPageComponent', () => {
 
   it('shows a retry that reloads the runs when the query fails', () => {
     const { fixture, runsResource } = setup({
-      runs: { error: new HttpErrorResponse({ status: 500 }) },
+      runs: {
+        error: new HttpErrorResponse({ status: 500, error: { detail: 'worker secret' } }),
+      },
     });
 
     expect(host(fixture).textContent).toContain('No se pudieron cargar las corridas');
+    expect(host(fixture).textContent).toContain(
+      'No se pudo cargar la información de calibración. Intentá de nuevo.',
+    );
+    expect(host(fixture).textContent).not.toContain('worker secret');
     const retry = Array.from(host(fixture).querySelectorAll('generic-callout button')).find(
       button => button.textContent?.includes('Reintentar'),
     ) as HTMLButtonElement | undefined;
@@ -230,7 +236,7 @@ describe('GoldenSetRunsPageComponent', () => {
     );
   });
 
-  it('keeps load/detail failures on the shared calibration fallback, not the start message', () => {
+  it('uses the safe load fallback for detail failures, not evaluation or start copy', () => {
     const { component, getRunMock } = setup();
     const detailSubject = new Subject<unknown>();
     getRunMock.mockReturnValueOnce(detailSubject.asObservable());
@@ -239,7 +245,7 @@ describe('GoldenSetRunsPageComponent', () => {
     detailSubject.error(new HttpErrorResponse({ status: 500, error: { detail: 'worker secret' } }));
 
     expect(component.errorMessage()).toBe(
-      'No se pudo completar la calibración. El evaluador no respondió como se esperaba. Reintentá más tarde.',
+      'No se pudo cargar la información de calibración. Intentá de nuevo.',
     );
   });
 

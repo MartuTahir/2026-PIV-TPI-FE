@@ -269,7 +269,7 @@ describe('GoldenSetProfilePageComponent', () => {
       expect(calloutOf(fixture).tone()).toBe('warning');
       expect(host(fixture).textContent).toContain('Calibración no disponible');
       expect(host(fixture).textContent).toContain(
-        'No se pudo completar la calibración. El evaluador no respondió como se esperaba. Reintentá más tarde.',
+        'La calibración no está disponible ahora: falta la política de presupuesto del evaluador o el proveedor no responde.',
       );
       expect(host(fixture).textContent).not.toContain(
         'No hay política de presupuesto para EVALUATOR',
@@ -300,7 +300,7 @@ describe('GoldenSetProfilePageComponent', () => {
     expect(calloutOf(fixture).tone()).toBe('danger');
     expect(host(fixture).textContent).toContain('No se pudo cargar el perfil de calibración');
     expect(host(fixture).textContent).toContain(
-      'No se pudo completar la calibración. El evaluador no respondió como se esperaba. Reintentá más tarde.',
+      'No se pudo cargar la información de calibración. Intentá de nuevo.',
     );
     expect(host(fixture).textContent).not.toContain(
       'Solo ADMIN puede ver la calibración institucional',
@@ -311,7 +311,7 @@ describe('GoldenSetProfilePageComponent', () => {
     const { fixture } = setup({ error: new HttpErrorResponse({ status: 0 }) });
 
     expect(host(fixture).textContent).toContain(
-      'No se pudo completar la calibración. El evaluador no respondió como se esperaba. Reintentá más tarde.',
+      'No se pudo cargar la información de calibración. Intentá de nuevo.',
     );
     expect(host(fixture).textContent).not.toContain('(0)');
   });
@@ -326,7 +326,7 @@ describe('GoldenSetProfilePageComponent', () => {
 
     expect(calloutOf(fixture).tone()).toBe('danger');
     expect(host(fixture).textContent).toContain(
-      'No se pudo completar la calibración. El evaluador no respondió como se esperaba. Reintentá más tarde.',
+      'No se pudo cargar la información de calibración. Intentá de nuevo.',
     );
     expect(host(fixture).textContent).not.toContain('Algo falló en el servidor');
     retryButton(fixture)!.click();
@@ -337,7 +337,7 @@ describe('GoldenSetProfilePageComponent', () => {
     const { fixture } = setup({ error: new HttpErrorResponse({ status: 500 }) });
 
     expect(host(fixture).textContent).toContain(
-      'No se pudo completar la calibración. El evaluador no respondió como se esperaba. Reintentá más tarde.',
+      'No se pudo cargar la información de calibración. Intentá de nuevo.',
     );
   });
 

@@ -384,14 +384,13 @@ export class GoldenSetRunsPageComponent {
   }
 
   /**
-   * Readable message of an unknown error, with the detail llm-service sent when it
-   * adds something.
+   * Safe message of a failed runs or detail read.
    *
    * @param error the thrown value.
    * @returns the message.
    */
   private messageOf(error: unknown): string {
-    const notice = describeCalibrationError(error, this.i18n);
+    const notice = describeCalibrationError(error, this.i18n, 'load');
     return notice.detail ? `${notice.message} ${notice.detail}` : notice.message;
   }
 }
