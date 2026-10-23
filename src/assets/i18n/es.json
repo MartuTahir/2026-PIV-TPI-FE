@@ -7821,6 +7821,8 @@
           "rejectedShort": "Rechazada por el proveedor",
           "rateLimitedShort": "Demasiadas pruebas, esperá un momento",
           "unreachableShort": "No responde",
+          "serviceUnavailable": "El servicio de proveedores de IA no se encuentra disponible. Por favor, intentá de nuevo en unos minutos.",
+          "providerNotFound": "El proveedor ya no está disponible. Actualizá la lista e intentá de nuevo.",
           "rotateRejectedTitle": "El proveedor rechazó la clave nueva",
           "rotateRejectedBody": "La clave actual sigue activa. Revisá la clave e intentá de nuevo.",
           "vaultDownTitle": "El vault no responde (503)",

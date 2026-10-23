@@ -276,8 +276,47 @@ describe('LlmProvidersPanelComponent', () => {
 
     panel.remove();
 
-    expect(toast.error).toHaveBeenCalledWith('No se pudo completar la operación', 'No existe.');
+    expect(toast.error).toHaveBeenCalledWith(
+      'No se pudo completar la operación',
+      'El proveedor ya no está disponible. Actualizá la lista e intentá de nuevo.',
+    );
     expect(cards.reload).toHaveBeenCalled();
+  });
+
+  it('uses localized safe fallbacks for network, server and unrecognized client failures', () => {
+    render();
+    const failures = [
+      {
+        status: 0,
+        detail: 'network secret',
+        expected:
+          'El servicio de proveedores de IA no se encuentra disponible. Por favor, intentá de nuevo en unos minutos.',
+      },
+      {
+        status: 503,
+        detail: 'SQL password=secret',
+        expected:
+          'El servicio de proveedores de IA no se encuentra disponible. Por favor, intentá de nuevo en unos minutos.',
+      },
+      {
+        status: 400,
+        detail: 'worker internals',
+        expected: 'Ocurrió un error inesperado. Probá de nuevo.',
+      },
+    ];
+
+    failures.forEach((failure, index) => {
+      service['remove'].mockReturnValueOnce(
+        throwError(() => problem(failure.status, { detail: failure.detail })),
+      );
+      panel.onAction(ANTHROPIC_CARD, 'remove');
+      panel.remove();
+
+      expect(toast.error.mock.calls[index]).toEqual([
+        'No se pudo completar la operación',
+        failure.expected,
+      ]);
+    });
   });
 
   it('aNewUrlIsTestedWithTheStoredKeyRightAfterSaving_andTheNameAloneIsNot', () => {

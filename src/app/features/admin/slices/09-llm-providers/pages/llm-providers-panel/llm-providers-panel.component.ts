@@ -565,14 +565,17 @@ export class LlmProvidersPanelComponent {
       : this.i18n.t('admin.llm.providers.errors.unreachableShort');
   }
 
-  /** What the user reads for any other failure: the back's own text, or a plain one by status. */
+  /** Safe, localized fallback for failures that do not have a recognized client-side explanation. */
   private generic(problem: ProviderProblem): string {
     if (problem.status === 429) {
       return this.i18n.t('admin.llm.common.rateLimited');
     }
     if (problem.status === 0 || problem.status >= 500) {
-      return problem.detail ?? this.i18n.t('admin.llm.common.unavailable');
+      return this.i18n.t('admin.llm.providers.errors.serviceUnavailable');
     }
-    return problem.detail ?? this.i18n.t('admin.llm.common.unexpected');
+    if (problem.status === 404) {
+      return this.i18n.t('admin.llm.providers.errors.providerNotFound');
+    }
+    return this.i18n.t('admin.llm.common.unexpected');
   }
 }

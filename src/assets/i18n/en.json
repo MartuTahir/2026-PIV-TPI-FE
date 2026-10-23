@@ -7821,6 +7821,8 @@
           "rejectedShort": "Rejected by the provider",
           "rateLimitedShort": "Too many tests, wait a moment",
           "unreachableShort": "Not responding",
+          "serviceUnavailable": "The AI providers service is unavailable. Please try again in a few minutes.",
+          "providerNotFound": "The provider is no longer available. Refresh the list and try again.",
           "rotateRejectedTitle": "The provider rejected the new key",
           "rotateRejectedBody": "The current key stays active. Check the key and try again.",
           "vaultDownTitle": "The vault is not responding (503)",
