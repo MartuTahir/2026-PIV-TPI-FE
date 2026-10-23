@@ -237,3 +237,33 @@
 .linked-mark:empty {
   display: none;
 }
+
+/* How a new reading gets its content: three equal buttons in one row, stacked when narrow. */
+.material-source {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.material-source-label {
+  margin: 0;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.material-source-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.material-source-tip {
+  display: block;
+  min-width: 0;
+}
+
+@media (width <= 36rem) {
+  .material-source-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -11348,7 +11348,10 @@
       "loading": "Loading section resources...",
       "emptyTitle": "No resources yet",
       "emptyDescription": "When you publish a file, link or video, it will appear here.",
-      "open": "Open"
+      "open": "Open",
+      "htmlType": "HTML code",
+      "htmlHint": "Write or paste a web page and check the preview before publishing it. Students see the page, never the code.",
+      "writeHtml": "Write HTML code"
     },
     "restrictionEditor": {
       "saveErrorTitle": "Couldn't save the changes",
@@ -13931,6 +13934,78 @@
       "emptyTable": "The file has no rows.",
       "column": "Column {{ number }}",
       "openVideoSite": "Open on {{ site }}"
+    },
+    "htmlPage": {
+      "title": "HTML",
+      "loading": "Loading the section…",
+      "loadErrorTitle": "We could not load the section",
+      "loadErrorBody": "Check your connection and try again.",
+      "readOnlyTitle": "Read only",
+      "readOnlyBody": "You are not allowed to add content to this course.",
+      "pageTitle": "Page title",
+      "untitled": "Untitled page",
+      "titleRequired": "Write a title for the page.",
+      "titleTooLong": "The title can have up to {{ max }} characters.",
+      "loadFile": "Load .html file",
+      "fileType": "Pick an .html or .htm file.",
+      "editor": "Editor",
+      "editorHint": "To paste HTML use the «Source code» button.",
+      "size": "{{ size }} KB of {{ max }} KB",
+      "preview": "Preview",
+      "previewHint": "This is how your students will see it.",
+      "previewLabel": "Page preview",
+      "previewEmptyTitle": "Nothing to show yet",
+      "previewEmptyBody": "Type in the editor or load an .html file.",
+      "removedTitle": "We removed parts that cannot be used",
+      "removedBody": "For security, the page cannot run code. This will not be saved:",
+      "removed": {
+        "scripts": "Scripts: {{ count }}",
+        "embeds": "Frames, objects or redirect tags: {{ count }}",
+        "handlers": "Event attributes (onclick and the like): {{ count }}",
+        "unsafeUrls": "Links or styles with javascript: {{ count }}"
+      },
+      "tooLargeTitle": "The page is too large",
+      "tooLarge": "The page can weigh up to {{ max }} KB. Shrink the embedded images or link to images instead.",
+      "save": "Save and upload",
+      "saving": "Saving…",
+      "saved": "Page saved",
+      "errors": {
+        "title": "We could not save the page",
+        "forbidden": "You are not allowed to add content to this section.",
+        "rejected": "The server did not accept the page. Check its content and try again.",
+        "generic": "Something went wrong while saving. Try again in a moment.",
+        "typeNotAllowed": "The courses server does not accept HTML pages yet. It has been requested to the courses team; until then the page cannot be saved."
+      },
+      "leave": {
+        "title": "Leave without saving?",
+        "body": "The page you wrote will be lost.",
+        "confirm": "Leave without saving",
+        "cancel": "Keep editing"
+      },
+      "viewTitle": "Course page",
+      "viewLoading": "Loading the page…",
+      "viewErrorTitle": "We could not show the page",
+      "viewErrorBody": "It may no longer be available, or you may not have access.",
+      "back": "Back to the course",
+      "editTitle": "Edit HTML page",
+      "kind": "HTML page",
+      "loadingPage": "Loading the page…",
+      "loadPageErrorTitle": "We could not open the page to edit it",
+      "loadPageErrorBody": "It may no longer exist. Go back to the unit and try again.",
+      "updated": "Page updated",
+      "previousNotRemoved": "The previous version could not be deleted: delete it from the unit.",
+      "modeLabel": "How to write the page",
+      "modeCode": "HTML code",
+      "modeVisual": "Visual editor",
+      "codeHint": "Paste or write the HTML. JavaScript is not allowed.",
+      "codeLabel": "HTML code of the page",
+      "loadingEditor": "Loading the editor…",
+      "backShort": "Back",
+      "lead": "Write or paste the code of the page. Your students only see the finished page, never the code.",
+      "pageTitlePlaceholder": "For example: Introduction to the unit",
+      "previewLive": "Live",
+      "readyNote": "Ready to save in the unit.",
+      "pendingNote": "To save, write a title and the content of the page."
     }
   },
   "attemptLaunch": {
@@ -15401,7 +15476,9 @@
     "pdfLoading": "Loading the PDF",
     "pdfFailed": "We could not show the PDF here. Open it in a new tab.",
     "download": "Download material",
-    "downloadNamed": "Download material: {{ title }}"
+    "downloadNamed": "Download material: {{ title }}",
+    "htmlLoading": "Loading the page…",
+    "htmlFailed": "We could not show the page. Try again in a moment."
   },
   "missingRule": {
     "requires": "Requires:",
@@ -15706,10 +15783,10 @@
     "materialPlaceholder": "Choose the material…",
     "materialRequired": "Choose the material: a reading cannot be left without content.",
     "materialSourceLabel": "Where does the content come from?",
-    "materialSourceUnit": "Choose a material of the unit",
-    "materialSourceUnitHint": "A file already in the section.",
-    "materialSourceNew": "Upload a new resource",
-    "materialSourceNewHint": "Upload it now and, when you come back, it is linked to the node.",
+    "materialSourceUnit": "Unit material",
+    "materialSourceUnitHint": "Pick a file already uploaded to this unit.",
+    "materialSourceNew": "Upload file",
+    "materialSourceNewHint": "Upload a new file; when you come back it is linked to this reading.",
     "linkedResourceMark": "Resource linked",
     "linkedResourceToast": "Resource linked successfully",
     "missingResourceTitle": "We could not find the new resource",
@@ -15729,7 +15806,9 @@
       "BASIC": "Basic",
       "MEDIUM": "Medium",
       "ADVANCED": "Advanced"
-    }
+    },
+    "materialSourceHtml": "HTML code",
+    "materialSourceHtmlHint": "Write or paste a web page with a preview; once saved it is linked to this reading."
   },
   "courseEditor": {
     "backToCourse": "← Back to the subject",
@@ -15967,7 +16046,9 @@
     "removeConfirmTitle": "Delete this node?",
     "removeConfirmLead": "The node is removed from the map. Its material, if any, stays in the course and can be added again.",
     "removeConfirmAria": "Confirm deleting the node {{ name }}",
-    "removeConfirm": "Delete node"
+    "removeConfirm": "Delete node",
+    "editHtml": "Edit code",
+    "editHtmlAria": "Edit the HTML code of «{{ name }}»"
   },
   "islandCard": {
     "complete": "✅ Completed",

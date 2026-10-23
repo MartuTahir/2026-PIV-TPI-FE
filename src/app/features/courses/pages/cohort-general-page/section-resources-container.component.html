@@ -12,10 +12,11 @@
     [resources]="resources()"
     [canLeaveToCreate]="true"
     [courseSectionId]="courseSectionId()"
-    (addResource)="openSectionResources()"
+    (addResource)="openSectionResources($event)"
     (openResource)="openFileById($event)"
     (openChallenge)="viewChallenge($event)"
     (removeResource)="askRemoveResource($event)"
+    (editHtmlPage)="editHtmlPage($event)"
   />
 } @else {
   @if (challengeNodes().length) {

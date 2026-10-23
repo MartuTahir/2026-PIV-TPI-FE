@@ -9,4 +9,9 @@ describe('Monaco setup', () => {
       true,
     );
   });
+  it('registers HTML and CSS, so a pasted page is colored as code and not as plain text', () => {
+    const ids = monaco.languages.getLanguages().map(language => language.id);
+    expect(ids).toContain('html');
+    expect(ids).toContain('css');
+  });
 });

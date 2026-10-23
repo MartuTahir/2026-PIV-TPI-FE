@@ -266,6 +266,52 @@ describe('SectionResourcesContainerComponent', () => {
 
     expect(open).not.toHaveBeenCalled();
   });
+
+  describe('HTML pages of the section', () => {
+    const PAGE = {
+      ...FILE_CONTENT,
+      id: 'page-1',
+      title: 'Bienvenida',
+      fileName: 'bienvenida.html',
+      contentType: 'text/html',
+    };
+
+    it('lists them among the reading resources, marked so their code can be edited', () => {
+      service.contentsValue.set([FILE_CONTENT, PAGE]);
+
+      const resources = fixture.componentInstance.resources();
+      expect(resources.map(resource => [resource.id, !!resource.htmlPage])).toEqual([
+        [FILE_CONTENT.id, false],
+        ['page-1', true],
+      ]);
+      expect(resources[1].detail).toBe('Página HTML');
+    });
+
+    it('opens a page in its sandboxed viewer, never as a raw file', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const open = vi.spyOn(browserWindow, 'open');
+
+      fixture.componentInstance.openFile(PAGE);
+
+      expect(open).not.toHaveBeenCalled();
+      expect(service.getDownloadUrl).not.toHaveBeenCalled();
+      expect(navigate).toHaveBeenCalledWith(['/courses', 'cohort-1', 'general', 'pages', 'page-1']);
+    });
+
+    it('opens the editor for the page of a new reading, or on a saved page, with the way back', () => {
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const editor = ['/courses', 'cohort-1', 'general', 'sections', 'section-1', 'html-page'];
+
+      fixture.componentInstance.openSectionResources('html');
+      fixture.componentInstance.editHtmlPage('page-1');
+
+      expect(navigate.mock.calls).toEqual([
+        [editor, { queryParams: { returnUrl: router.url } }],
+        [editor, { queryParams: { contentId: 'page-1', returnUrl: router.url } }],
+      ]);
+    });
+  });
 });
 
 describe('SectionResourcesContainerComponent · challenge button with a pending attempt', () => {

@@ -11348,7 +11348,10 @@
       "loading": "Cargando recursos de la sección...",
       "emptyTitle": "Todavía no hay recursos",
       "emptyDescription": "Cuando publiques un archivo, enlace o video, aparecerá aquí.",
-      "open": "Abrir"
+      "open": "Abrir",
+      "htmlType": "Código HTML",
+      "htmlHint": "Escribí o pegá una página web y mirá la vista previa antes de publicarla. Los alumnos ven la página, nunca el código.",
+      "writeHtml": "Escribir código HTML"
     },
     "restrictionEditor": {
       "saveErrorTitle": "No se pudieron guardar los cambios",
@@ -13931,6 +13934,78 @@
       "emptyTable": "El archivo no tiene filas.",
       "column": "Columna {{ number }}",
       "openVideoSite": "Abrir en {{ site }}"
+    },
+    "htmlPage": {
+      "title": "HTML",
+      "loading": "Cargando la sección…",
+      "loadErrorTitle": "No pudimos cargar la sección",
+      "loadErrorBody": "Revisá tu conexión y probá de nuevo.",
+      "readOnlyTitle": "Solo lectura",
+      "readOnlyBody": "No tenés permiso para agregar contenido en este curso.",
+      "pageTitle": "Título de la página",
+      "untitled": "Página sin título",
+      "titleRequired": "Escribí un título para la página.",
+      "titleTooLong": "El título puede tener hasta {{ max }} caracteres.",
+      "loadFile": "Cargar archivo .html",
+      "fileType": "Elegí un archivo .html o .htm.",
+      "editor": "Editor",
+      "editorHint": "Para pegar HTML usá el botón «Código fuente».",
+      "size": "{{ size }} KB de {{ max }} KB",
+      "preview": "Vista previa",
+      "previewHint": "Así la van a ver tus alumnos.",
+      "previewLabel": "Vista previa de la página",
+      "previewEmptyTitle": "Todavía no hay nada para mostrar",
+      "previewEmptyBody": "Escribí en el editor o cargá un archivo .html.",
+      "removedTitle": "Quitamos partes que no se pueden usar",
+      "removedBody": "Por seguridad, la página no puede ejecutar código. Esto no se va a guardar:",
+      "removed": {
+        "scripts": "Scripts: {{ count }}",
+        "embeds": "Marcos, objetos o etiquetas de redirección: {{ count }}",
+        "handlers": "Atributos de eventos (onclick y similares): {{ count }}",
+        "unsafeUrls": "Enlaces o estilos con javascript: {{ count }}"
+      },
+      "tooLargeTitle": "La página es demasiado grande",
+      "tooLarge": "La página puede pesar hasta {{ max }} KB. Achicá las imágenes incrustadas o usá enlaces a imágenes.",
+      "save": "Guardar y subir",
+      "saving": "Guardando…",
+      "saved": "Página guardada",
+      "errors": {
+        "title": "No pudimos guardar la página",
+        "forbidden": "No tenés permiso para agregar contenido en esta sección.",
+        "rejected": "El servidor no aceptó la página. Revisá el contenido y probá de nuevo.",
+        "generic": "Ocurrió un error al guardar. Probá de nuevo en un momento.",
+        "typeNotAllowed": "El servidor de cursos todavía no acepta páginas HTML. Ya está pedido al equipo de cursos; mientras tanto la página no se puede guardar."
+      },
+      "leave": {
+        "title": "¿Salir sin guardar?",
+        "body": "La página que escribiste se va a perder.",
+        "confirm": "Salir sin guardar",
+        "cancel": "Seguir editando"
+      },
+      "viewTitle": "Página del curso",
+      "viewLoading": "Cargando la página…",
+      "viewErrorTitle": "No pudimos mostrar la página",
+      "viewErrorBody": "Puede que ya no esté disponible o que no tengas acceso.",
+      "back": "Volver al curso",
+      "editTitle": "Editar página HTML",
+      "kind": "Página HTML",
+      "loadingPage": "Cargando la página…",
+      "loadPageErrorTitle": "No pudimos abrir la página para editarla",
+      "loadPageErrorBody": "Puede que ya no exista. Volvé a la unidad y probá de nuevo.",
+      "updated": "Página actualizada",
+      "previousNotRemoved": "La versión anterior no se pudo borrar: eliminala desde la unidad.",
+      "modeLabel": "Cómo escribir la página",
+      "modeCode": "Código HTML",
+      "modeVisual": "Editor visual",
+      "codeHint": "Pegá o escribí el HTML. No se admite JavaScript.",
+      "codeLabel": "Código HTML de la página",
+      "loadingEditor": "Cargando el editor…",
+      "backShort": "Volver",
+      "lead": "Escribí o pegá el código de la página. Tus alumnos ven solo la página terminada, nunca el código.",
+      "pageTitlePlaceholder": "Por ejemplo: Introducción a la unidad",
+      "previewLive": "En vivo",
+      "readyNote": "Lista para guardar en la unidad.",
+      "pendingNote": "Para guardar, escribí un título y el contenido de la página."
     }
   },
   "attemptLaunch": {
@@ -15401,7 +15476,9 @@
     "pdfLoading": "Cargando el PDF",
     "pdfFailed": "No pudimos mostrar el PDF acá. Abrilo en una pestaña nueva.",
     "download": "Descargar material",
-    "downloadNamed": "Descargar material: {{ title }}"
+    "downloadNamed": "Descargar material: {{ title }}",
+    "htmlLoading": "Cargando la página…",
+    "htmlFailed": "No pudimos mostrar la página. Probá de nuevo en un momento."
   },
   "missingRule": {
     "requires": "Requiere:",
@@ -15706,10 +15783,10 @@
     "materialPlaceholder": "Elegí el material…",
     "materialRequired": "Elegí el material: una lectura no puede quedar sin contenido.",
     "materialSourceLabel": "¿De dónde sale el contenido?",
-    "materialSourceUnit": "Elegir un material de la unidad",
-    "materialSourceUnitHint": "Un archivo que ya está en la sección.",
-    "materialSourceNew": "Subir un recurso nuevo",
-    "materialSourceNewHint": "Lo subís ahora y, al volver, queda enlazado al nodo.",
+    "materialSourceUnit": "Material de la unidad",
+    "materialSourceUnitHint": "Elegí un archivo que ya está cargado en esta unidad.",
+    "materialSourceNew": "Subir archivo",
+    "materialSourceNewHint": "Subís un archivo nuevo y, al volver, queda enlazado a esta lectura.",
     "linkedResourceMark": "Recurso enlazado",
     "linkedResourceToast": "Recurso enlazado con éxito",
     "missingResourceTitle": "No encontramos el recurso nuevo",
@@ -15729,7 +15806,9 @@
       "BASIC": "Básica",
       "MEDIUM": "Media",
       "ADVANCED": "Avanzada"
-    }
+    },
+    "materialSourceHtml": "Código HTML",
+    "materialSourceHtmlHint": "Escribís o pegás una página web con vista previa y, al guardarla, queda enlazada a esta lectura."
   },
   "courseEditor": {
     "backToCourse": "← Volver a la materia",
@@ -15967,7 +16046,9 @@
     "removeConfirmTitle": "¿Eliminar este nodo?",
     "removeConfirmLead": "El nodo se quita del mapa. El material, si lo tiene, queda en el curso y podés volver a agregarlo.",
     "removeConfirmAria": "Confirmar la eliminación del nodo {{ name }}",
-    "removeConfirm": "Eliminar nodo"
+    "removeConfirm": "Eliminar nodo",
+    "editHtml": "Editar código",
+    "editHtmlAria": "Editar el código HTML de «{{ name }}»"
   },
   "islandCard": {
     "complete": "✅ Completada",

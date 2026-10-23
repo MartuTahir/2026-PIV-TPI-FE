@@ -184,6 +184,43 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
 
     expect(text()).not.toContain('Material de la unidad');
   });
+
+  it('offers writing HTML code for a new reading, and leaves carrying what was typed', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('initialTitle', 'Lectura nueva');
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    fixture.componentRef.setInput('materials', READY);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.materialSourceOptions().map(option => option.title)).toEqual([
+      'Material de la unidad',
+      'Subir archivo',
+      'Código HTML',
+    ]);
+    const group = (fixture.nativeElement as HTMLElement).querySelector('.material-source');
+    const buttons = Array.from(group?.querySelectorAll('generic-button') ?? []);
+    expect(buttons.map(button => button.textContent?.trim())).toEqual([
+      'Material de la unidad',
+      'Subir archivo',
+      'Código HTML',
+    ]);
+    // Each button explains itself in a tooltip.
+    expect(group?.querySelectorAll('generic-tooltip').length).toBe(3);
+    let left: EditorResult | undefined;
+    let uploaded = false;
+    component.addHtmlPage.subscribe(result => (left = result));
+    component.addResource.subscribe(() => (uploaded = true));
+
+    buttons[2].querySelector<HTMLButtonElement>('button')?.click();
+
+    expect(left?.title).toBe('Lectura nueva');
+    expect(uploaded).toBe(false);
+  });
 });
 
 describe('EntityEditorDialogComponent — zombie biome of a section', () => {

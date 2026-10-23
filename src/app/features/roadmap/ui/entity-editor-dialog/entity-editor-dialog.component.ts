@@ -19,8 +19,7 @@ import {
   GenericIcon,
   GenericTooltip,
   GenericInput,
-  type GenericOptionCard,
-  GenericOptionCards,
+  type GenericIconName,
   GenericSearchField,
   GenericSelect,
   type GenericSelectOption,
@@ -124,8 +123,19 @@ export interface PendingLink {
   readonly knownIds: readonly string[];
 }
 
-/** Where the content of a new reading comes from: the unit's files, or one uploaded now. */
-type MaterialSource = 'unit' | 'new';
+/**
+ * Where the content of a new reading comes from: the unit's files, a file uploaded now, or an HTML
+ * page written now.
+ */
+type MaterialSource = 'unit' | 'new' | 'html';
+
+/** One way to give a new reading its content: a small button with a tooltip that explains it. */
+interface MaterialSourceOption {
+  readonly value: MaterialSource;
+  readonly icon: GenericIconName;
+  readonly title: string;
+  readonly description: string;
+}
 
 @Component({
   selector: 'app-entity-editor-dialog',
@@ -141,7 +151,6 @@ type MaterialSource = 'unit' | 'new';
     GenericIcon,
     GenericTooltip,
     GenericInput,
-    GenericOptionCards,
     GenericSearchField,
     GenericSelect,
     GenericSpinner,
@@ -212,6 +221,8 @@ export class EntityEditorDialogComponent {
   readonly saveResult = output<EditorResult>();
   /** The teacher leaves to upload the resource: carries what was typed, to come back to it. */
   readonly addResource = output<EditorResult>();
+  /** The teacher leaves to write an HTML page for the reading, carrying what was typed. */
+  readonly addHtmlPage = output<EditorResult>();
   /** The resource uploaded meanwhile got linked on its own: the host confirms it (a toast). */
   readonly materialLinked = output<string>();
   readonly cancelled = output<void>();
@@ -286,7 +297,7 @@ export class EntityEditorDialogComponent {
       this.materials().status !== 'unmatched',
   );
 
-  readonly materialSourceOptions = computed<GenericOptionCard[]>(() => {
+  readonly materialSourceOptions = computed<MaterialSourceOption[]>(() => {
     this.i18n.lang();
     return [
       {
@@ -300,6 +311,12 @@ export class EntityEditorDialogComponent {
         icon: 'upload',
         title: this.i18n.t('entityEditor.materialSourceNew'),
         description: this.i18n.t('entityEditor.materialSourceNewHint'),
+      },
+      {
+        value: 'html',
+        icon: 'edit',
+        title: this.i18n.t('entityEditor.materialSourceHtml'),
+        description: this.i18n.t('entityEditor.materialSourceHtmlHint'),
       },
     ];
   });
@@ -553,6 +570,10 @@ export class EntityEditorDialogComponent {
     // Uploading takes the teacher straight to the section resources; what was typed waits.
     if (value === 'new') {
       this.goAddResource();
+      return;
+    }
+    if (value === 'html') {
+      this.addHtmlPage.emit(this.snapshot());
       return;
     }
     this.materialSource.set('unit');
