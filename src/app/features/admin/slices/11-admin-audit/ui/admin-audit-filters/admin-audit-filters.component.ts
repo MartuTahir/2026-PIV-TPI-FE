@@ -112,6 +112,12 @@ export class AdminAuditFiltersComponent {
 
   readonly isEventMenuOpen = signal(false);
 
+  /**
+   * Counts the presses of {@link refresh}: the relative periods ("Últimas 24 horas", "Últimos 7
+   * días") are counted up to the moment of the last change, so asking again needs a change.
+   */
+  private readonly refreshes = signal(0);
+
   readonly isCustomPeriod = computed(() => this.period() === 'custom');
 
   readonly visibleCategories = computed(() => {
@@ -238,6 +244,8 @@ export class AdminAuditFiltersComponent {
     }
     const rawSearch = this.search().trim();
     const isActor = rawSearch.includes('@') || rawSearch.toLowerCase().startsWith('usr');
+    // Read so that refresh() recomputes the bounds; any other change recomputes them too.
+    this.refreshes();
     const { from, to } = calculatePeriodBounds(this.period(), this.customFrom(), this.customTo());
     const entity = this.entity() === 'all' ? '' : this.entity();
     return {
@@ -273,6 +281,19 @@ export class AdminAuditFiltersComponent {
     const timer = setTimeout(() => this.emit(filters), SEARCH_DEBOUNCE_MS);
     onCleanup(() => clearTimeout(timer));
   });
+
+  /**
+   * Asks again for the filters on screen, with a relative period counted up to now: without
+   * "Aplicar" it is the only way to see the events that arrived since the last query. It applies
+   * at once, even a pending search, and sends nothing while the custom range is invalid.
+   */
+  refresh(): void {
+    this.refreshes.update(count => count + 1);
+    const filters = this.currentFilters();
+    if (filters !== null) {
+      this.emit(filters);
+    }
+  }
 
   /** Goes back to the start: no text, no theme, no events and the last 7 days. */
   clear(): void {

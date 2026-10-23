@@ -104,7 +104,10 @@
           {{ 'admin.backoffice.audit.filters.clear' | t }}
         </generic-button>
       }
-      <!-- The filters apply as they change, so the only action left beside them is the export. -->
+      <!-- The filters apply as they change; "Actualizar" asks again for what is on screen. -->
+      <generic-button variant="ghost" size="md" (click)="refresh()">
+        {{ 'admin.backoffice.audit.filters.refresh' | t }}
+      </generic-button>
       <ng-content select="[filtersAction]" />
     </div>
   </div>

@@ -666,7 +666,7 @@ describe('AdminAuditPageComponent', () => {
 
     // THEN
     expect(fixture.componentInstance.exportFailure()?.message).toBe(
-      'El PDF está tardando más de lo esperado. Probá de nuevo en unos minutos.',
+      'El PDF está tardando más de lo esperado. Reintentá en unos minutos.',
     );
     expect(fixture.componentInstance.exporting()).toBe(false);
   });
