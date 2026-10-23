@@ -4065,7 +4065,6 @@
       "listLabel": "Historial de compras",
       "reward": "Recompensa del curso",
       "coins": "monedas",
-      "purchase": "Compra",
       "pages": "Páginas de compras",
       "previous": "Anterior",
       "next": "Siguiente",
@@ -4830,7 +4829,7 @@
         "FAILED": "Rechazadas, canceladas o vencidas"
       },
       "searchLabel": "Buscar en mis compras",
-      "searchPlaceholder": "Buscá por objeto o número de compra",
+      "searchPlaceholder": "Buscá por objeto",
       "results": "{{ n }} compras",
       "noResults": "No hay compras con esos filtros",
       "noResultsHint": "Probá con otra búsqueda o con otro estado.",
@@ -9051,7 +9050,7 @@
         "next": "Página siguiente",
         "page": "Página"
       },
-      "unnamed": "Oferta sin nombre (#{{ id }})"
+      "unnamed": "Oferta sin nombre"
     },
     "failures": {
       "title": "Pedidos fallidos por motivo",
@@ -15778,6 +15777,7 @@
       "searchPlaceholder": "Nombre del desafío…",
       "type": "Tipo de desafío",
       "selected": "Desafío elegido: {{ title }}",
+      "untitled": "Desafío sin título",
       "emptyBody": "Todavía no tenés desafíos. Creá uno con «Crear un desafío nuevo».",
       "types": {
         "ALL": "Todos",

@@ -4065,7 +4065,6 @@
       "listLabel": "Purchase history",
       "reward": "Course reward",
       "coins": "coins",
-      "purchase": "Purchase",
       "pages": "Purchase pages",
       "previous": "Previous",
       "next": "Next",
@@ -4830,7 +4829,7 @@
         "FAILED": "Rejected, cancelled or expired"
       },
       "searchLabel": "Search my purchases",
-      "searchPlaceholder": "Search by item or purchase number",
+      "searchPlaceholder": "Search by item",
       "results": "{{ n }} purchases",
       "noResults": "No purchases match those filters",
       "noResultsHint": "Try another search or another status.",
@@ -9051,7 +9050,7 @@
         "next": "Next page",
         "page": "Page"
       },
-      "unnamed": "Unnamed offer (#{{ id }})"
+      "unnamed": "Unnamed offer"
     },
     "failures": {
       "title": "Failed orders by reason",
@@ -15778,6 +15777,7 @@
       "searchPlaceholder": "Challenge name…",
       "type": "Challenge type",
       "selected": "Chosen challenge: {{ title }}",
+      "untitled": "Untitled challenge",
       "emptyBody": "You have no challenges yet. Create one with «Create a new challenge».",
       "types": {
         "ALL": "All",
@@ -17629,7 +17629,7 @@
     "emptyDescription": "When students are assigned to the group, their progress will show up here.",
     "summary": "{{ count }} students in {{ group }}",
     "tableLabel": "Progress of the students of {{ group }}",
-    "unknownStudent": "Unidentified student",
+    "unknownStudent": "Unnamed student",
     "nodes": "{{ completed }} of {{ total }} nodes",
     "noNodes": "No nodes available",
     "columns": {
