@@ -328,6 +328,77 @@ describe('LlmGradingRubricTabComponent', () => {
     expect(fixture.componentInstance.draft()?.criteria[0].label).toBe('Functional correctness');
   });
 
+  it('tells its container the stored version after a save', () => {
+    rubricResource = mutableResource(stored);
+    render();
+    const emitted: LlmGradingRubric[] = [];
+    fixture.componentInstance.saved.subscribe(value => emitted.push(value));
+    fixture.componentInstance.changeWeight(0, '69');
+    fixture.componentInstance.changeWeight(1, '31');
+
+    fixture.componentInstance.save();
+
+    expect(emitted).toEqual([stored]);
+  });
+
+  it('does not tell its container anything when the save is rejected', () => {
+    rubricResource = mutableResource(stored);
+    service.save.mockReturnValue(throwError(() => new LlmRubricWriteError(500, 'down')));
+    render();
+    const emitted: LlmGradingRubric[] = [];
+    fixture.componentInstance.saved.subscribe(value => emitted.push(value));
+    fixture.componentInstance.changeWeight(0, '69');
+    fixture.componentInstance.changeWeight(1, '31');
+
+    fixture.componentInstance.save();
+
+    expect(emitted).toEqual([]);
+  });
+
+  it('stores an added criterion and section with ids taken from their texts', () => {
+    rubricResource = mutableResource(stored);
+    render();
+    fixture.componentInstance.addCriterion();
+    fixture.componentInstance.changeLabel(2, 'Tests útiles');
+    fixture.componentInstance.changeDescription(2, 'Cover the edge cases.');
+    fixture.componentInstance.changeWeight(0, '60');
+    fixture.componentInstance.changeWeight(2, '10');
+    fixture.componentInstance.addSection();
+    fixture.componentInstance.changeSectionTitle(1, 'Crédito parcial');
+    fixture.componentInstance.changeSectionContent(1, 'Reward what works.');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.criterionIdAt(2)).toBe('tests_utiles');
+    expect(fixture.componentInstance.sectionIdAt(1)).toBe('credito_parcial');
+    expect(host().textContent).toContain('tests_utiles');
+    // The form keeps tracking the row by its placeholder while the label is typed.
+    expect(fixture.componentInstance.draft()?.criteria[2].criterionId).toBe('criterion_new');
+
+    fixture.componentInstance.save();
+
+    const body = service.save.mock.calls[0][1] as LlmGradingRubricRequest;
+    expect(body.criteria.map(item => item.criterionId)).toEqual([
+      'functional_correctness',
+      'code_quality',
+      'tests_utiles',
+    ]);
+    expect(body.instructionSections.map(item => item.sectionId)).toEqual([
+      'course_guidance',
+      'credito_parcial',
+    ]);
+  });
+
+  it('does not count a weight written in another format as a change', () => {
+    rubricResource = mutableResource(stored);
+    render();
+
+    fixture.componentInstance.changeWeight(0, '70.0');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.pendingChanges()).toBe(0);
+    expect(fixture.componentInstance.canSave()).toBe(false);
+  });
+
   it('treats a stored rubric with no private sections as empty but valid', () => {
     rubricResource = mutableResource({ ...stored, instructionSections: [] });
 

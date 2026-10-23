@@ -11,6 +11,7 @@ import { provideFakeI18n, spanishSubset } from '../../../../../core/i18n/i18n-te
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 
 import { EvidencePanelPageComponent } from '../../../practical-challenges/evidence/pages/evidence-panel-page/evidence-panel-page.component';
+import { GradingFeedbackComponent } from '../../ui/grading-feedback/grading-feedback.component';
 import { CODE_TOKENIZER } from '../../ui/submission-code-viewer/submission-code-viewer.component';
 import { PracticalReviewPageComponent } from './practical-review-page.component';
 
@@ -1377,6 +1378,17 @@ describe('PracticalReviewPageComponent', () => {
 
       expect(text()).not.toContain('Devolución automática');
       expect(text()).not.toContain('Borrador sin publicar');
+    });
+
+    it('offers the teacher no draft on an attempt without automatic feedback', async () => {
+      await openTeacher();
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+      await openReviewTab({ published: [], draft: null, grading_feedback: null });
+
+      expect(text()).not.toContain('Devolución automática');
+      expect(fixture.debugElement.query(By.directive(GradingFeedbackComponent))).toBeNull();
     });
 
     it('shows the teacher the publication and the private draft, with its actions', async () => {

@@ -6,6 +6,7 @@ import {
   inject,
   input,
   linkedSignal,
+  output,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -31,10 +32,11 @@ import {
   criterionIdFrom,
   draftOf,
   requestOf,
-  uniqueCriterionId,
-  uniqueSectionId,
+  uniqueIdentifier,
   validateLlmRubric,
+  weightValue,
   weightsTotal,
+  withDerivedIdentifiers,
 } from '../../data-access/llm-grading-rubric.models';
 import {
   LlmGradingRubricService,
@@ -44,12 +46,14 @@ import { WriteHttpError } from '../../data-access/write-http-error';
 
 /**
  * Editor of the challenge-owned LLM grading rubric: public criteria with weights and private
- * instruction sections. It only mounts when the course has AI enabled and the challenge evaluator
- * is `LLM`, so the internal rubric editor keeps its own flow untouched.
+ * instruction sections. It mounts when the course has AI enabled and the challenge evaluator is
+ * `LLM`, or while the teacher prepares the rubric of an activation, so the internal rubric editor
+ * keeps its own flow untouched.
  *
  * A `204` from the backend means "no rubric selected yet": the tab starts from the editable
  * template instead of reporting an error. Weights must add up to exactly 100 before the save is
- * enabled, and the private sections never leave the teacher's read.
+ * enabled, and the private sections never leave the teacher's read. Saving never selects the
+ * evaluator: the tab only tells its container through `saved`.
  */
 @Component({
   selector: 'app-llm-grading-rubric-tab',
@@ -143,7 +147,7 @@ import { WriteHttpError } from '../../data-access/write-http-error';
                 />
                 <div class="criterion-footer">
                   <span class="criterion-id">
-                    {{ 'llmGradingRubric.criteria.id' | t: { id: criterion.criterionId } }}
+                    {{ 'llmGradingRubric.criteria.id' | t: { id: criterionIdAt(index) } }}
                   </span>
                   <generic-button
                     variant="quiet"
@@ -207,7 +211,7 @@ import { WriteHttpError } from '../../data-access/write-http-error';
                 />
                 <div class="section-footer">
                   <span class="criterion-id">
-                    {{ 'llmGradingRubric.sections.id' | t: { id: section.sectionId } }}
+                    {{ 'llmGradingRubric.sections.id' | t: { id: sectionIdAt(index) } }}
                   </span>
                   <generic-button
                     variant="quiet"
@@ -256,117 +260,13 @@ import { WriteHttpError } from '../../data-access/write-http-error';
       }
     </section>
   `,
-  styles: `
-    :host {
-      display: block;
-      min-width: 0;
-    }
-
-    .llm-heading h2 {
-      margin: 0 0 0.25rem;
-    }
-
-    .llm-heading p {
-      margin: 0 0 0.75rem;
-      color: var(--tpi-text-secondary);
-    }
-
-    .version {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      flex-wrap: wrap;
-    }
-
-    .llm-form {
-      display: grid;
-      gap: 1.25rem;
-      margin-top: 1rem;
-    }
-
-    fieldset {
-      display: grid;
-      gap: 0.85rem;
-      margin: 0;
-      padding: 1rem;
-      border: 1px solid var(--tpi-border);
-      border-radius: var(--tpi-radius-md);
-    }
-
-    legend {
-      padding: 0 0.35rem;
-      font-weight: 600;
-    }
-
-    .hint,
-    .muted,
-    .criterion-id {
-      margin: 0;
-      color: var(--tpi-text-secondary);
-    }
-
-    .criterion,
-    .section {
-      display: grid;
-      gap: 0.65rem;
-      padding: 0.85rem;
-      border: 1px solid var(--tpi-border);
-      border-radius: var(--tpi-radius-sm);
-      background: var(--tpi-surface-subtle);
-    }
-
-    .criterion-grid {
-      display: grid;
-      grid-template-columns: minmax(0, 2fr) minmax(8rem, 1fr);
-      gap: 0.75rem;
-    }
-
-    .criterion-footer,
-    .section-footer {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-      flex-wrap: wrap;
-    }
-
-    .total {
-      margin: 0;
-      font-weight: 600;
-    }
-
-    .total-wrong {
-      color: var(--tpi-danger-text);
-    }
-
-    .llm-actions {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      flex-wrap: wrap;
-    }
-
-    .pending {
-      margin: 0;
-      color: var(--tpi-text-secondary);
-    }
-
-    .buttons {
-      display: flex;
-      gap: 0.5rem;
-    }
-
-    @media (max-width: 48rem) {
-      .criterion-grid {
-        grid-template-columns: minmax(0, 1fr);
-      }
-    }
-  `,
+  styleUrl: './llm-grading-rubric-tab.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LlmGradingRubricTabComponent {
   readonly challengeId = input.required<string>();
+  /** The backend stored a version; the container may go on with a pending activation. */
+  readonly saved = output<LlmGradingRubric>();
 
   private readonly service = inject(LlmGradingRubricService);
   private readonly toast = inject(ToastService);
@@ -412,9 +312,20 @@ export class LlmGradingRubricTabComponent {
 
   readonly total = computed(() => weightsTotal(this.draft()?.criteria ?? []));
 
-  private readonly issues = computed<readonly LlmRubricIssue[]>(() => {
+  /**
+   * The draft with the identifiers the backend will store: an added row takes its name from its
+   * label or title, while the rows of the stored rubric (or the template) keep theirs. The form
+   * keeps tracking rows by their placeholder, so typing a label never re-creates its fields.
+   */
+  private readonly resolved = computed<LlmRubricDraft | null>(() => {
     const draft = this.draft();
-    return draft ? validateLlmRubric(draft) : [];
+    const base = this.base();
+    return draft ? withDerivedIdentifiers(draft, base ? draftOf(base) : null) : null;
+  });
+
+  private readonly issues = computed<readonly LlmRubricIssue[]>(() => {
+    const resolved = this.resolved();
+    return resolved ? validateLlmRubric(resolved) : [];
   });
 
   /** The issue that explains the running total, if any. */
@@ -440,7 +351,8 @@ export class LlmGradingRubricTabComponent {
       byId.delete(criterion.criterionId);
       if (original.label !== criterion.label) changed++;
       if (original.description !== criterion.description) changed++;
-      if (original.weight !== criterion.weight) changed++;
+      // Compared as numbers: `50` and `50.0` are the same weight and store the same version.
+      if (weightValue(original.weight) !== weightValue(criterion.weight)) changed++;
     }
     changed += byId.size;
 
@@ -478,6 +390,16 @@ export class LlmGradingRubricTabComponent {
     return this.i18n.t(`llmGradingRubric.validation.${issue.key}`, issue.params);
   }
 
+  /** @returns the identifier the criterion at `index` will be stored with */
+  criterionIdAt(index: number): string {
+    return this.resolved()?.criteria[index]?.criterionId ?? '';
+  }
+
+  /** @returns the identifier the section at `index` will be stored with */
+  sectionIdAt(index: number): string {
+    return this.resolved()?.sections[index]?.sectionId ?? '';
+  }
+
   addCriterion(): void {
     const draft = this.draft();
     if (!draft || this.saving()) return;
@@ -486,7 +408,8 @@ export class LlmGradingRubricTabComponent {
       criteria: [
         ...draft.criteria,
         {
-          criterionId: uniqueCriterionId(criterionIdFrom(''), used),
+          // A placeholder that tracks the row; the stored id comes from its label (`resolved`).
+          criterionId: uniqueIdentifier(criterionIdFrom(''), used),
           label: '',
           description: '',
           weight: '0',
@@ -504,8 +427,8 @@ export class LlmGradingRubricTabComponent {
   changeLabel(index: number, label: string): void {
     const draft = this.draft();
     if (!draft) return;
-    // The identifier is what the backend stores and the feedback refers to: renaming the visible
-    // label keeps it, so editing a label never breaks a criterion already published.
+    // A stored criterion keeps its identifier when it is renamed, so the feedback already published
+    // for it never breaks; only an added one is named after its label (`resolved`).
     this.replaceCriterion(index, { ...draft.criteria[index], label });
   }
 
@@ -529,7 +452,7 @@ export class LlmGradingRubricTabComponent {
       sections: [
         ...draft.sections,
         {
-          sectionId: uniqueSectionId('section_new', used),
+          sectionId: uniqueIdentifier('section_new', used),
           title: '',
           content: '',
         },
@@ -569,18 +492,19 @@ export class LlmGradingRubricTabComponent {
 
   save(event?: Event): void {
     event?.preventDefault();
-    const draft = this.draft();
-    if (!draft || !this.canSave()) return;
+    const resolved = this.resolved();
+    if (!resolved || !this.canSave()) return;
 
     this.saving.set(true);
     this.service
-      .save(this.challengeId(), requestOf(draft))
+      .save(this.challengeId(), requestOf(resolved))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: saved => {
           this.saving.set(false);
           this.rubric.set(saved);
           this.toast.success(this.i18n.t('llmGradingRubric.saved'));
+          this.saved.emit(saved);
         },
         error: (failure: unknown) => {
           this.saving.set(false);

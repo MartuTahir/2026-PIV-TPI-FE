@@ -15,11 +15,16 @@ Entry point: `/challenges/practical/edit/:challengeId`, tab `Rúbrica`
 | enabled   | `LLM`      | The LLM rubric editor (`LlmGradingRubricTabComponent`).             |
 
 - The evaluator is read with `GET /practical-challenge/challenges/{id}/llm-grading-evaluator` only
-  while the rubric tab is open and the course has AI enabled.
-- Selecting `LLM` opens a confirmation with the cost notice. The selection is saved with
-  `PUT .../llm-grading-evaluator` only after confirming; `LLM` requires saved rubric content, and a
-  `400` is explained next to the control (the safe `INTERNAL` selection stays).
-- Saving rubric content never selects the evaluator.
+  while the rubric tab is open and the course has AI enabled. Neither editor is shown until it
+  answers, so no edit is lost when the tab swaps editors.
+- Selecting `LLM` opens a confirmation with the cost notice. After confirming:
+  - With a stored LLM rubric, the selection is saved with `PUT .../llm-grading-evaluator`.
+  - Without one, nothing is written: the LLM editor opens on the template so the teacher reviews
+    it, and only the teacher's own save of the rubric writes the evaluator. Choosing `INTERNAL`
+    before that save leaves everything as it was.
+- A rejected selection (`400`, `403`, ...) is explained next to the control and the control goes
+  back to the evaluator in force; a rubric the teacher already saved stays stored.
+- The template is never stored on the teacher's behalf.
 
 ### LLM rubric editor
 
@@ -34,6 +39,9 @@ Entry point: `/challenges/practical/edit/:challengeId`, tab `Rúbrica`
   the total on screen.
 - Instruction sections are private (title + content). They are only in the creator's read and are
   never rendered to a student.
+- A criterion or section the teacher adds is identified after its label or title (lowercase
+  snake_case, made unique with `_2`, `_3`, ...). One that comes from the stored rubric or the
+  template keeps its identifier when it is renamed, so published feedback keeps pointing at it.
 
 ## Automatic feedback
 
@@ -57,7 +65,9 @@ Same endpoint as the code review; the answer adds `grading_feedback`.
 
 - The panel lives in the review tab of the attempt (`app-grading-feedback`), next to the technical
   feedback, so the teacher reviews the automatic devolución without opening the code. The review
-  read starts when the review tab or the delivery opens.
+  read starts when the review tab or the delivery opens. It only appears when the attempt has an
+  automatic feedback publication (or the teacher's draft of one): an attempt graded by the internal
+  engine shows nothing, and never offers a draft there is nothing to copy from.
 - The student sees grade, summary, criteria and comments with file and line, read only. No draft,
   no revision, no internal ids and no private instruction sections.
 - `teacher_modified` is shown as "Revisada por la cátedra". A draft that differs from the

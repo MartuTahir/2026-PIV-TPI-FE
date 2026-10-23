@@ -1,7 +1,7 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 
-import { Observable, catchError, map, throwError } from 'rxjs';
+import { Observable, OperatorFunction, catchError, map, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
@@ -96,8 +96,8 @@ export class LlmGradingRubricService {
   }
 
   /**
-   * Reads the stored rubric now, instead of tracking it: an activation asks whether there is
-   * content to save before it touches the evaluator.
+   * Reads the stored rubric now, instead of tracking it: an activation asks whether the teacher
+   * already saved one, or has to review and save it before the evaluator is written.
    * @param challengeId owning challenge
    * @returns the stored version, or `null` when the challenge has none yet
    */
@@ -111,25 +111,6 @@ export class LlmGradingRubricService {
   }
 
   /**
-   * Reads the editable starting content. It creates no version and enables nothing.
-   * @returns complete criteria and private sections the teacher can save as they are
-   */
-  readTemplate(): Observable<LlmGradingRubricRequest> {
-    const operation = `GET ${LLM_RUBRIC_TEMPLATE_ENDPOINT}`;
-    return this.http
-      .get<LlmGradingRubricRequest | null>(LLM_RUBRIC_TEMPLATE_ENDPOINT, { context: silent() })
-      .pipe(
-        catchError(error => throwError(() => this.toWriteError(error, operation))),
-        map(value => {
-          if (value === null) {
-            throw new WriteHttpResponseError('empty-body', operation);
-          }
-          return value;
-        }),
-      );
-  }
-
-  /**
    * Replaces the rubric of the challenge. The version is immutable: earlier attempts keep the
    * criteria they pinned.
    * @param challengeId owning challenge
@@ -139,15 +120,9 @@ export class LlmGradingRubricService {
   save(challengeId: string, request: LlmGradingRubricRequest): Observable<LlmGradingRubric> {
     const path = llmRubricEndpoint(challengeId);
     const operation = `PUT ${path}`;
-    return this.http.put<LlmGradingRubric>(path, request, { context: silent() }).pipe(
-      catchError(error => throwError(() => this.toWriteError(error, operation))),
-      map(value => {
-        if (value === null || value === undefined) {
-          throw new WriteHttpResponseError('empty-body', operation);
-        }
-        return value;
-      }),
-    );
+    return this.http
+      .put<LlmGradingRubric>(path, request, { context: silent() })
+      .pipe(this.required(operation));
   }
 
   /**
@@ -163,15 +138,23 @@ export class LlmGradingRubricService {
   ): Observable<LlmGradingEvaluator> {
     const path = llmEvaluatorEndpoint(challengeId);
     const operation = `PUT ${path}`;
-    return this.http.put<LlmGradingEvaluator>(path, { evaluator }, { context: silent() }).pipe(
-      catchError(error => throwError(() => this.toWriteError(error, operation))),
-      map(value => {
-        if (value === null || value === undefined) {
-          throw new WriteHttpResponseError('empty-body', operation);
-        }
-        return value;
-      }),
-    );
+    return this.http
+      .put<LlmGradingEvaluator>(path, { evaluator }, { context: silent() })
+      .pipe(this.required(operation));
+  }
+
+  /** Maps a failure to its write error and refuses an answer without the body the screen needs. */
+  private required<T>(operation: string): OperatorFunction<T | null | undefined, T> {
+    return source =>
+      source.pipe(
+        catchError(error => throwError(() => this.toWriteError(error, operation))),
+        map(value => {
+          if (value === null || value === undefined) {
+            throw new WriteHttpResponseError('empty-body', operation);
+          }
+          return value;
+        }),
+      );
   }
 
   private toWriteError(

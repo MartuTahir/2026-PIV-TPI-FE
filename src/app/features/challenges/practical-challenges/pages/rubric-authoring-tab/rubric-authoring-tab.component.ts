@@ -12,8 +12,6 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { Observable, catchError, map, of, switchMap, throwError } from 'rxjs';
-
 import {
   GenericButton,
   GenericCallout,
@@ -26,16 +24,7 @@ import {
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
 
-import {
-  GradingEvaluator,
-  LlmGradingEvaluator,
-  LlmGradingRubricRequest,
-  LlmRubricIssue,
-  LlmRubricValidationError,
-  draftOf,
-  requestOf,
-  validateLlmRubric,
-} from '../../data-access/llm-grading-rubric.models';
+import { GradingEvaluator, LlmGradingEvaluator } from '../../data-access/llm-grading-rubric.models';
 import { LlmGradingRubricService } from '../../data-access/llm-grading-rubric.service';
 import { languageFailureKey, WriteHttpError } from '../../data-access/write-http-error';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
@@ -63,21 +52,14 @@ interface EvaluatorFailure {
   readonly retry: boolean;
 }
 
-/** One failed step of the activation: which write refused, and what the API answered. */
-class ActivationStepFailure {
-  constructor(
-    readonly step: 'rubric' | 'evaluator',
-    readonly cause: unknown,
-  ) {}
-}
-
 /**
  * Container of the rubric tab of the authoring screen.
  *
  * When the course has AI enabled, it adds the evaluator selection on top of the tab. `INTERNAL`
  * keeps the institutional editor exactly as it was; `LLM` swaps it for the challenge-owned LLM
- * rubric, whose first save starts from the backend template. A course without AI never sees the
- * selector and never sends an LLM-related request.
+ * rubric. A challenge without a stored LLM rubric is never activated with the template: the
+ * teacher first reviews and saves it in the LLM editor, and only that save completes the
+ * activation. A course without AI never sees the selector and never sends an LLM-related request.
  */
 @Component({
   selector: 'app-rubric-authoring-tab',
@@ -120,12 +102,21 @@ class ActivationStepFailure {
                 </generic-button>
               }
             </generic-callout>
+          } @else if (preparingLlm()) {
+            <generic-callout tone="info" [title]="'llmGradingRubric.evaluator.preparingTitle' | t">
+              <p>{{ 'llmGradingRubric.evaluator.preparingBody' | t }}</p>
+            </generic-callout>
           }
         </section>
       }
 
-      @if (showLlm()) {
-        <app-llm-grading-rubric-tab [challengeId]="challengeId()" />
+      @if (evaluatorLoading()) {
+        <!-- Neither editor until the evaluator is known: edits in the wrong one would be lost. -->
+        <div class="rubric-loading" aria-live="polite">
+          <generic-spinner [label]="'llmGradingRubric.evaluator.loading' | t" />
+        </div>
+      } @else if (showLlm()) {
+        <app-llm-grading-rubric-tab [challengeId]="challengeId()" (saved)="llmRubricSaved()" />
       } @else if (isReady()) {
         <app-rubric-editor
           [profiles]="service.profiles.value() ?? []"
@@ -251,10 +242,19 @@ export class RubricAuthoringTabComponent {
     return value?.challengeId === this.challengeId() ? value.evaluator : 'INTERNAL';
   });
   /**
+   * A confirmed activation that waits for the teacher to save the first LLM rubric. Nothing has
+   * been written yet: the evaluator is still the one in force until that save.
+   */
+  readonly preparingLlm = signal(false);
+  /** The option the control stands on: `LLM` while its rubric is being prepared. */
+  private readonly shown = computed<GradingEvaluator>(() =>
+    this.preparingLlm() ? 'LLM' : this.evaluator(),
+  );
+  /**
    * What the control shows. The kit writes the clicked option here; the switch only keeps it once
    * the backend confirms, so a rejected activation snaps back to the evaluator that is in force.
    */
-  readonly selection = linkedSignal<GradingEvaluator>(() => this.evaluator());
+  readonly selection = linkedSignal<GradingEvaluator>(() => this.shown());
   readonly evaluatorLoading = computed(
     () => this.aiEnabled() && !this.evaluatorResource.hasValue() && !this.evaluatorResource.error(),
   );
@@ -272,8 +272,8 @@ export class RubricAuthoringTabComponent {
       retry: true,
     };
   });
-  /** Only when the challenge really grades with the LLM does the tab show its own rubric. */
-  readonly showLlm = computed(() => this.aiEnabled() && this.evaluator() === 'LLM');
+  /** The LLM rubric is shown when the challenge grades with it or while it is being prepared. */
+  readonly showLlm = computed(() => this.aiEnabled() && this.shown() === 'LLM');
 
   readonly isReady = computed(
     () => this.service.profiles.hasValue() && this.service.rubric.hasValue(),
@@ -333,7 +333,7 @@ export class RubricAuthoringTabComponent {
 
   /** Selecting `LLM` asks for confirmation first: it turns on the paid evaluator. */
   chooseEvaluator(value: string): void {
-    const current = this.evaluator();
+    const current = this.shown();
     // The control follows the backend: a click that cannot change anything leaves the saved value.
     if (this.evaluatorSaving() || value === current) {
       this.selection.set(current);
@@ -354,18 +354,29 @@ export class RubricAuthoringTabComponent {
       this.costOpen.set(true);
       return;
     }
+    // Leaving a preparation wrote nothing: the internal engine is still the evaluator in force.
+    if (this.preparingLlm()) {
+      this.preparingLlm.set(false);
+      this.evaluatorError.set(null);
+      return;
+    }
     this.applyEvaluator('INTERNAL');
   }
 
   /** Leaves the confirmation without touching anything: the control goes back to the real value. */
   cancelLlm(): void {
     this.costOpen.set(false);
-    this.selection.set(this.evaluator());
+    this.selection.set(this.shown());
   }
 
   confirmLlm(): void {
     this.costOpen.set(false);
     this.activateLlm();
+  }
+
+  /** The teacher stored the LLM rubric: a confirmed activation that waited for it goes on now. */
+  llmRubricSaved(): void {
+    if (this.preparingLlm()) this.applyEvaluator('LLM');
   }
 
   save(request: EvaluationRubricRequest): void {
@@ -414,66 +425,32 @@ export class RubricAuthoringTabComponent {
   }
 
   /**
-   * Turns `LLM` on. The backend refuses to grade with the LLM before the challenge has rubric
-   * content, so the editor content (or the template that seeds it) is validated and stored first;
-   * the evaluator is written only once the rubric was accepted. Nothing is activated optimistically:
-   * any rejection leaves the switch and the rubric exactly where they were.
+   * Turns `LLM` on once confirmed. The backend refuses it before the challenge has rubric content,
+   * and the template is never stored on the teacher's behalf: without a stored rubric the LLM
+   * editor opens to review and save it, and that save (`llmRubricSaved`) writes the evaluator.
    */
   private activateLlm(): void {
-    const challengeId = this.challengeId();
     this.evaluatorError.set(null);
     this.evaluatorSaving.set(true);
     this.llm
-      .readRubric(challengeId)
-      .pipe(
-        // A stored rubric was already accepted by the backend: it only tells us there is nothing to write.
-        switchMap(stored =>
-          stored ? of<LlmGradingRubricRequest | null>(null) : this.rubricToSave(),
-        ),
-        switchMap(request =>
-          request
-            ? this.llm.save(challengeId, request).pipe(
-                map(() => undefined),
-                catchError(failure =>
-                  throwError(() => new ActivationStepFailure('rubric', failure)),
-                ),
-              )
-            : of(undefined),
-        ),
-        switchMap(() =>
-          this.llm
-            .selectEvaluator(challengeId, 'LLM')
-            .pipe(
-              catchError(failure =>
-                throwError(() => new ActivationStepFailure('evaluator', failure)),
-              ),
-            ),
-        ),
-        takeUntilDestroyed(this.destroyRef),
-      )
+      .readRubric(this.challengeId())
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: selected => this.evaluatorSaved(selected, 'LLM'),
+        next: stored => {
+          if (stored) {
+            this.applyEvaluator('LLM');
+            return;
+          }
+          this.evaluatorSaving.set(false);
+          this.preparingLlm.set(true);
+        },
         error: (failure: unknown) => this.evaluatorRejected(failure),
       });
   }
 
-  /**
-   * @returns the template content, validated with the same rules as the editor; it fails with
-   * {@link LlmRubricValidationError} when the teacher has to fix it before anything is written
-   */
-  private rubricToSave(): Observable<LlmGradingRubricRequest> {
-    return this.llm.readTemplate().pipe(
-      map(template => draftOf(template)),
-      map(draft => {
-        const issues = validateLlmRubric(draft);
-        if (issues.length > 0) throw new LlmRubricValidationError(issues);
-        return requestOf(draft);
-      }),
-    );
-  }
-
   private evaluatorSaved(selected: LlmGradingEvaluator, evaluator: GradingEvaluator): void {
     this.evaluatorSaving.set(false);
+    this.preparingLlm.set(false);
     this.evaluatorResource.set(selected);
     this.selection.set(selected.evaluator);
     this.toast.success(
@@ -485,30 +462,25 @@ export class RubricAuthoringTabComponent {
     );
   }
 
-  /** Explains a rejected switch and puts the control back on the evaluator that is still in force. */
+  /**
+   * Explains a rejected switch and puts the control back on the evaluator that is still in force.
+   * A rubric the teacher saved while preparing stays stored, as they asked; choosing `LLM` again
+   * finds it and only writes the evaluator.
+   */
   private evaluatorRejected(failure: unknown): void {
     this.evaluatorSaving.set(false);
-    this.evaluatorError.set(
-      failure instanceof LlmRubricValidationError
-        ? {
-            title: this.i18n.t('llmGradingRubric.evaluator.invalidRubric'),
-            message: this.i18n.t('llmGradingRubric.evaluator.invalidRubricBody', {
-              reasons: this.describeIssues(failure.issues),
-            }),
-            retry: false,
-          }
-        : this.backendFailure(failure),
-    );
+    this.preparingLlm.set(false);
+    this.evaluatorError.set(this.backendFailure(failure));
     this.selection.set(this.evaluator());
   }
 
-  /** @returns the backend answer of a failed step, or a generic retry when it carried none. */
+  /** @returns the backend answer of a failed request, or a generic retry when it carried none. */
   private backendFailure(failure: unknown): EvaluatorFailure {
-    const step = failure instanceof ActivationStepFailure ? failure.step : null;
-    const cause = failure instanceof ActivationStepFailure ? failure.cause : failure;
-    const status = cause instanceof WriteHttpError ? cause.status : undefined;
+    const status = failure instanceof WriteHttpError ? failure.status : undefined;
     const reason =
-      cause instanceof WriteHttpError ? (cause.detail ?? cause.title ?? cause.code) : undefined;
+      failure instanceof WriteHttpError
+        ? (failure.detail ?? failure.title ?? failure.code)
+        : undefined;
     const title = this.i18n.t('llmGradingRubric.evaluator.changeError');
 
     if (status === 403) {
@@ -522,11 +494,7 @@ export class RubricAuthoringTabComponent {
     if (status === 400) {
       return {
         title,
-        message: this.i18n.t(
-          step === 'rubric'
-            ? 'llmGradingRubric.errors.save'
-            : 'llmGradingRubric.evaluator.needsRubric',
-        ),
+        message: this.i18n.t('llmGradingRubric.evaluator.needsRubric'),
         reason,
         retry: false,
       };
@@ -537,12 +505,5 @@ export class RubricAuthoringTabComponent {
       reason,
       retry: false,
     };
-  }
-
-  /** @returns the issue messages the LLM editor would show, joined for the evaluator notice. */
-  private describeIssues(issues: readonly LlmRubricIssue[]): string {
-    return issues
-      .map(issue => this.i18n.t(`llmGradingRubric.validation.${issue.key}`, issue.params))
-      .join(' ');
   }
 }

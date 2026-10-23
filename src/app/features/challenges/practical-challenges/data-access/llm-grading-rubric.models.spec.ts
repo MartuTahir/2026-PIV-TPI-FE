@@ -4,13 +4,14 @@ import {
   LlmRubricDraft,
   criterionIdFrom,
   draftOf,
+  identifierFrom,
   requestOf,
   roundWeight,
-  uniqueCriterionId,
-  uniqueSectionId,
+  uniqueIdentifier,
   validateLlmRubric,
   weightValue,
   weightsTotal,
+  withDerivedIdentifiers,
 } from './llm-grading-rubric.models';
 
 const draft = (overrides: Partial<LlmRubricDraft> = {}): LlmRubricDraft => ({
@@ -58,13 +59,93 @@ describe('llm grading rubric models', () => {
     expect(criterionIdFrom('')).toBe('criterion_new');
   });
 
+  it('derives a section id with its own prefix', () => {
+    expect(identifierFrom('Course guidance', 'section')).toBe('course_guidance');
+    expect(identifierFrom('1. Intro', 'section')).toBe('section_1_intro');
+  });
+
   it('keeps the identifiers unique', () => {
-    expect(uniqueCriterionId('code_quality', [])).toBe('code_quality');
-    expect(uniqueCriterionId('code_quality', ['code_quality'])).toBe('code_quality_2');
-    expect(uniqueCriterionId('code_quality', ['code_quality', 'code_quality_2'])).toBe(
+    expect(uniqueIdentifier('code_quality', [])).toBe('code_quality');
+    expect(uniqueIdentifier('code_quality', ['code_quality'])).toBe('code_quality_2');
+    expect(uniqueIdentifier('code_quality', ['code_quality', 'code_quality_2'])).toBe(
       'code_quality_3',
     );
-    expect(uniqueSectionId('course_guidance', ['course_guidance'])).toBe('course_guidance_2');
+    expect(uniqueIdentifier('course_guidance', ['course_guidance'])).toBe('course_guidance_2');
+  });
+
+  describe('withDerivedIdentifiers', () => {
+    const kept = draft();
+
+    it('names an added criterion and section after their texts', () => {
+      const edited = draft({
+        criteria: [
+          ...kept.criteria,
+          { criterionId: 'criterion_new', label: 'Tests útiles', description: 'd', weight: '0' },
+        ],
+        sections: [
+          ...kept.sections,
+          { sectionId: 'section_new', title: 'Estilo de la cátedra', content: 'c' },
+        ],
+      });
+
+      const resolved = withDerivedIdentifiers(edited, kept);
+
+      expect(resolved.criteria.map(item => item.criterionId)).toEqual([
+        'functional_correctness',
+        'code_quality',
+        'tests_utiles',
+      ]);
+      expect(resolved.sections.map(item => item.sectionId)).toEqual([
+        'course_guidance',
+        'estilo_de_la_catedra',
+      ]);
+    });
+
+    it('keeps the id of a stored criterion when it is renamed', () => {
+      const renamed = draft({
+        criteria: [{ ...kept.criteria[0], label: 'Correctness' }, kept.criteria[1]],
+      });
+
+      expect(withDerivedIdentifiers(renamed, kept).criteria[0].criterionId).toBe(
+        'functional_correctness',
+      );
+    });
+
+    it('makes a derived id unique against the ones that stay', () => {
+      const clashing = draft({
+        criteria: [
+          ...kept.criteria,
+          { criterionId: 'criterion_new', label: 'Code quality', description: 'd', weight: '0' },
+          { criterionId: 'criterion_new_2', label: 'Code quality', description: 'd', weight: '0' },
+        ],
+      });
+
+      expect(withDerivedIdentifiers(clashing, kept).criteria.map(item => item.criterionId)).toEqual(
+        ['functional_correctness', 'code_quality', 'code_quality_2', 'code_quality_3'],
+      );
+    });
+
+    it('leaves the placeholder of an added row without text', () => {
+      const blank = draft({
+        criteria: [
+          ...kept.criteria,
+          { criterionId: 'criterion_new', label: '  ', description: '', weight: '0' },
+        ],
+      });
+
+      expect(withDerivedIdentifiers(blank, kept).criteria[2].criterionId).toBe('criterion_new');
+    });
+
+    it('derives every id when nothing is stored yet', () => {
+      const fresh = draft({
+        criteria: [
+          { criterionId: 'criterion_new', label: 'Diseño', description: 'd', weight: '100' },
+        ],
+        sections: [],
+      });
+
+      expect(withDerivedIdentifiers(fresh, null).criteria[0].criterionId).toBe('diseno');
+    });
   });
 
   it('accepts a complete draft that adds up to 100', () => {

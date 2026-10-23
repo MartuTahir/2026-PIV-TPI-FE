@@ -89,7 +89,7 @@
               <ng-container [ngTemplateOutlet]="reviewMarkContent" />
             }
             @if (view() === 'ready') {
-              @if (isTeacher || gradingFeedback().published) {
+              @if (gradingFeedback().published || gradingFeedback().draft) {
                 <app-grading-feedback
                   [view]="gradingFeedback()"
                   [criteria]="gradingCriteria()"

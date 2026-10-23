@@ -110,14 +110,6 @@ export function isValidIdentifier(value: string): boolean {
   return IDENTIFIER.test(value);
 }
 
-/** The content cannot be stored yet: the screen explains the issues instead of calling the API. */
-export class LlmRubricValidationError extends Error {
-  constructor(readonly issues: readonly LlmRubricIssue[]) {
-    super('LLM rubric content is not valid');
-    this.name = 'LlmRubricValidationError';
-  }
-}
-
 /** Reads a weight from the text of its field; anything that is not a number counts as 0. */
 export function weightValue(weight: number | string | null | undefined): number {
   const value = typeof weight === 'number' ? weight : Number(weight ?? 0);
@@ -131,28 +123,81 @@ export function weightsTotal(criteria: readonly { weight: number | string }[]): 
   );
 }
 
-/** Lowercase snake_case identifier, derived from the visible label. */
-export function criterionIdFrom(label: string): string {
-  const slug = label
+/**
+ * Lowercase snake_case identifier, derived from a visible text.
+ * @param text the label or title the teacher wrote
+ * @param prefix what the identifier starts with when the text does not start with a letter
+ */
+export function identifierFrom(text: string, prefix: 'criterion' | 'section'): string {
+  const slug = text
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '');
-  return /^[a-z]/.test(slug) ? slug : `criterion_${slug || 'new'}`;
+  return /^[a-z]/.test(slug) ? slug : `${prefix}_${slug || 'new'}`;
 }
 
-/** @returns `criterionId` made unique against `used`, appending `_2`, `_3`, ... */
-export function uniqueCriterionId(criterionId: string, used: readonly string[]): string {
-  if (!used.includes(criterionId)) return criterionId;
+/** Lowercase snake_case identifier, derived from the visible label. */
+export function criterionIdFrom(label: string): string {
+  return identifierFrom(label, 'criterion');
+}
+
+/** @returns `identifier` made unique against `used`, appending `_2`, `_3`, ... */
+export function uniqueIdentifier(identifier: string, used: readonly string[]): string {
+  if (!used.includes(identifier)) return identifier;
   let suffix = 2;
-  while (used.includes(`${criterionId}_${suffix}`)) suffix++;
-  return `${criterionId}_${suffix}`;
+  while (used.includes(`${identifier}_${suffix}`)) suffix++;
+  return `${identifier}_${suffix}`;
 }
 
-/** @returns a section id that does not collide with the ones already written. */
-export function uniqueSectionId(sectionId: string, used: readonly string[]): string {
-  return uniqueCriterionId(sectionId, used);
+/**
+ * Names the rows the teacher added after their label (criteria) or title (sections). A row that
+ * comes from the stored rubric or the template keeps its identifier, so renaming it never breaks
+ * the feedback already published for it; an added row without text keeps its placeholder.
+ * @param draft the draft as the form holds it
+ * @param kept the stored (or template) content whose identifiers must not change
+ * @returns the same draft with the identifiers the backend will store
+ */
+export function withDerivedIdentifiers(
+  draft: LlmRubricDraft,
+  kept: LlmRubricDraft | null,
+): LlmRubricDraft {
+  const keptCriteria = new Set(kept?.criteria.map(criterion => criterion.criterionId) ?? []);
+  const keptSections = new Set(kept?.sections.map(section => section.sectionId) ?? []);
+  const criteria = derive(
+    draft.criteria,
+    criterion => criterion.criterionId,
+    criterion => (keptCriteria.has(criterion.criterionId) ? null : criterion.label),
+    (criterion, criterionId) => ({ ...criterion, criterionId }),
+    'criterion',
+  );
+  const sections = derive(
+    draft.sections,
+    section => section.sectionId,
+    section => (keptSections.has(section.sectionId) ? null : section.title),
+    (section, sectionId) => ({ ...section, sectionId }),
+    'section',
+  );
+  return { criteria, sections };
+}
+
+/** Renames each row whose `textOf` is not blank, unique against every identifier that stays. */
+function derive<T>(
+  rows: readonly T[],
+  idOf: (row: T) => string,
+  textOf: (row: T) => string | null,
+  withId: (row: T, id: string) => T,
+  prefix: 'criterion' | 'section',
+): T[] {
+  const renamed = (row: T): boolean => !!textOf(row)?.trim();
+  const used = rows.filter(row => !renamed(row)).map(idOf);
+  return rows.map(row => {
+    if (!renamed(row)) return row;
+    const id = uniqueIdentifier(identifierFrom(textOf(row) ?? '', prefix), used);
+    used.push(id);
+    return withId(row, id);
+  });
 }
 
 /** The draft that mirrors a stored rubric; an unconfigured one starts from the template. */

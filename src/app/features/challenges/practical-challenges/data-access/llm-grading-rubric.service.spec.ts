@@ -151,19 +151,6 @@ describe('LlmGradingRubricService', () => {
     expect(failure.detail).toBe('Only the creator can read it');
   });
 
-  it('reads the editable template without the global toast', async () => {
-    const result = await firstValueFrom(service().readTemplate());
-    expect(lastGet?.path).toBe('/practical-challenge/llm-grading-rubric-template');
-    expect(lastGet?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
-    expect(result).toEqual(stored);
-  });
-
-  it('rejects an empty template answer as a protocol failure', async () => {
-    getResult$ = of(null);
-    const failure = await failureOf(service().readTemplate());
-    expect(failure).toBeInstanceOf(WriteHttpResponseError);
-  });
-
   it('saves the complete rubric and returns the stored version', async () => {
     const saved = await firstValueFrom(service().save('c-1', request));
     expect(lastPut?.path).toBe('/practical-challenge/challenges/c-1/llm-grading-rubric');
@@ -203,5 +190,11 @@ describe('LlmGradingRubricService', () => {
     expect(failure).toBeInstanceOf(LlmRubricWriteError);
     expect(failure.status).toBe(400);
     expect(failure.detail).toBe('LLM requires a configured rubric');
+  });
+
+  it('rejects an empty evaluator answer as a protocol failure', async () => {
+    putResult$ = of(null);
+    const failure = await failureOf(service().selectEvaluator('c-1', 'INTERNAL'));
+    expect(failure).toBeInstanceOf(WriteHttpResponseError);
   });
 });
