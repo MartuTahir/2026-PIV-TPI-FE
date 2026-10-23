@@ -869,7 +869,8 @@ describe('QuestionEditorPageComponent', () => {
         item.textContent?.replace(/\s+/g, ' ').trim(),
       );
       expect(items).toEqual([
-        'Contenido 1 · curso 786b5411 12 entregas',
+        // The cohort id is never shown, not even shortened (UUID-008).
+        'Contenido 1 · curso sin identificar 12 entregas',
         'Contenido 2 · curso sin identificar 8 entregas',
       ]);
     });
