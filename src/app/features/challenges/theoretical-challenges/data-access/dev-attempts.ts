@@ -74,6 +74,12 @@ export const DEV_TYPES_ATTEMPT_ID = 'dev-types';
 /** The CLOZE and calculated questions of `DEV_TYPES_ATTEMPT_ID`, in the arcade mode (HU74). */
 export const DEV_ARCADE_TYPES_ATTEMPT_ID = 'dev-arcade-types';
 
+/**
+ * A missing word of seven gaps and a CLOZE of seven blanks (no limit in the arcade), an open
+ * answer a professor grades (the attempt ends under review) and a true or false door, in the arcade.
+ */
+export const DEV_MANY_GAPS_ATTEMPT_ID = 'dev-arcade-many-gaps';
+
 /** The ids the route may carry for a test attempt, with the label of the link that opens it. */
 export const DEV_ATTEMPT_LINKS: readonly { id: string; label: string }[] = [
   { id: DEV_ATTEMPT_ID, label: 'Probar intento alumno (dev)' },
@@ -97,6 +103,7 @@ export const DEV_ATTEMPT_LINKS: readonly { id: string; label: string }[] = [
   { id: DEV_MACHINES_ATTEMPT_ID, label: 'Probar arcade: máquinas (dev)' },
   { id: DEV_MACHINES_SPACE_ATTEMPT_ID, label: 'Probar arcade: máquinas en el espacio (dev)' },
   { id: DEV_ARCADE_TYPES_ATTEMPT_ID, label: 'Probar arcade: preguntas calculadas y huecos (dev)' },
+  { id: DEV_MANY_GAPS_ATTEMPT_ID, label: 'Probar arcade: muchos huecos y respuesta abierta (dev)' },
 ];
 
 /**
