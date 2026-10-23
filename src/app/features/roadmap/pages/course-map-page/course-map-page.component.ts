@@ -1750,7 +1750,9 @@ export class CourseMapPageComponent {
     const close = (): void => this.dlg.set(null);
     const availabilityChanged =
       r.available !== undefined && r.available !== (current.available ?? true);
-    const effectsChanged = sameEffects(r.allowedItemEffects, current.allowedItemEffects) === false;
+    const effectsChanged =
+      r.allowedItemEffects !== undefined &&
+      !sameEffects(r.allowedItemEffects, current.allowedItemEffects ?? []);
     const usesAiChanged = (r.usesAi ?? false) !== (current.usesAi ?? false);
     this.store.editActivity(d.sectionId, nodeId, editedNodeFromEditor(r, current), () => {
       // The AI flag travels on its own endpoint, last: a backend without it yet says so without
