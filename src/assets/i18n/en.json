@@ -9903,6 +9903,50 @@
         "approvalRate": "Pass rate",
         "worsened": "Got worse",
         "improved": "Improved"
+      },
+      "riskNotComputed": "Not computed",
+      "noActivity": "No activity",
+      "noData": "No data",
+      "unknownStudent": "Student without account data",
+      "filterAll": "All ({{ count }})",
+      "detailAction": "Details",
+      "courseNameUnavailable": "The course name could not be read.",
+      "trend": {
+        "WORSENED": "Got worse",
+        "IMPROVED": "Got better",
+        "SAME": "No change",
+        "UNKNOWN": "First measurement"
+      },
+      "trendGroup": {
+        "WORSENED": "Got worse",
+        "IMPROVED": "Got better",
+        "SAME": "No change",
+        "UNKNOWN": "First measurement"
+      },
+      "cohortStatus": {
+        "ACTIVE": "In progress",
+        "DRAFT": "Not started",
+        "ARCHIVED": "Finished"
+      },
+      "riskFactors": {
+        "INACTIVITY_GT_10_DAYS": "More than 10 days without activity",
+        "INACTIVITY_5_TO_10_DAYS": "Between 5 and 10 days without activity",
+        "FAILURE_RATE_GT_60": "More than 60% of challenges failed",
+        "FAILURE_RATE_40_TO_60": "Between 40% and 60% of challenges failed",
+        "APPROVAL_RATE_GE_70": "Approval of 70% or more",
+        "INSUFFICIENT_SAMPLE": "Fewer than 3 challenges graded",
+        "LIVES_EXHAUSTED": "Ran out of lives",
+        "MODERATE_PERFORMANCE_GAP": "Performance somewhat below what is expected"
+      },
+      "failure": {
+        "forbiddenTitle": "No access to this course",
+        "forbiddenMessage": "You are not allowed to see the panel of this course.",
+        "notFoundTitle": "Course not found",
+        "notFoundMessage": "No course has that identifier. Check it and try again.",
+        "badRequestTitle": "Invalid course identifier",
+        "badRequestMessage": "The course identifier is not valid. Check it and try again.",
+        "genericTitle": "The panel could not be loaded",
+        "genericMessage": "There was a problem reading the course panel. You can try again."
       }
     },
     "rubricTemplates": {
@@ -10380,6 +10424,11 @@
           "step3": "When a new version is published, the institutional calibrations that used the previous one expire and must be run again."
         }
       }
+    },
+    "riskLevels": {
+      "GREEN": "Low risk",
+      "YELLOW": "Medium risk",
+      "RED": "High risk"
     }
   },
   "onboarding": {

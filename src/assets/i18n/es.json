@@ -7427,7 +7427,7 @@
         "noun": "alertas",
         "global": "Global",
         "unnamedCourse": "Curso sin nombre",
-        "metric": "?ltimo valor medido:",
+        "metric": "Último valor medido:",
         "duration": "Duración configurada:",
         "minutes": "{{ count }} min",
         "triggeredAt": "Disparada: {{ date }}",
@@ -9903,6 +9903,50 @@
         "approvalRate": "Tasa de aprobación",
         "worsened": "Empeoraron",
         "improved": "Mejoraron"
+      },
+      "riskNotComputed": "Sin calcular",
+      "noActivity": "Sin actividad",
+      "noData": "Sin datos",
+      "unknownStudent": "Alumno sin datos de cuenta",
+      "filterAll": "Todos ({{ count }})",
+      "detailAction": "Detalle",
+      "courseNameUnavailable": "No se pudo leer el nombre del curso.",
+      "trend": {
+        "WORSENED": "Empeoró",
+        "IMPROVED": "Mejoró",
+        "SAME": "Sin cambios",
+        "UNKNOWN": "Primera medición"
+      },
+      "trendGroup": {
+        "WORSENED": "Empeoraron",
+        "IMPROVED": "Mejoraron",
+        "SAME": "Sin cambios",
+        "UNKNOWN": "Primera medición"
+      },
+      "cohortStatus": {
+        "ACTIVE": "En curso",
+        "DRAFT": "Sin empezar",
+        "ARCHIVED": "Finalizado"
+      },
+      "riskFactors": {
+        "INACTIVITY_GT_10_DAYS": "Más de 10 días sin actividad",
+        "INACTIVITY_5_TO_10_DAYS": "Entre 5 y 10 días sin actividad",
+        "FAILURE_RATE_GT_60": "Más del 60 % de desafíos reprobados",
+        "FAILURE_RATE_40_TO_60": "Entre 40 % y 60 % de desafíos reprobados",
+        "APPROVAL_RATE_GE_70": "Aprobación del 70 % o más",
+        "INSUFFICIENT_SAMPLE": "Menos de 3 desafíos evaluados",
+        "LIVES_EXHAUSTED": "Se quedó sin vidas",
+        "MODERATE_PERFORMANCE_GAP": "Rendimiento algo por debajo del esperado"
+      },
+      "failure": {
+        "forbiddenTitle": "Sin acceso a este curso",
+        "forbiddenMessage": "No tenés permiso para ver el panel de este curso.",
+        "notFoundTitle": "Curso no encontrado",
+        "notFoundMessage": "No existe un curso con ese identificador. Revisalo e intentá de nuevo.",
+        "badRequestTitle": "Identificador de curso inválido",
+        "badRequestMessage": "El identificador del curso no es válido. Revisalo e intentá de nuevo.",
+        "genericTitle": "No se pudo cargar el panel",
+        "genericMessage": "Hubo un problema al leer el panel del curso. Podés intentar de nuevo."
       }
     },
     "rubricTemplates": {
@@ -10380,6 +10424,11 @@
           "step3": "Al publicar una versión nueva, las calibraciones institucionales que usaban la anterior vencen y hay que volver a calibrar."
         }
       }
+    },
+    "riskLevels": {
+      "GREEN": "Riesgo bajo",
+      "YELLOW": "Riesgo medio",
+      "RED": "Riesgo alto"
     }
   },
   "onboarding": {

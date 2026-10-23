@@ -1,3 +1,5 @@
+import type { I18nPort } from '../../../../../core/i18n';
+import { translatedOr } from '../../../data-access/risk-labels';
 import { UserLookup } from '../../../data-access/user-lookup.service';
 import {
   DataFreshness,
@@ -85,8 +87,9 @@ export const NO_DATA_LABEL = 'Sin datos';
  * not know yet is shown as it arrives, so a new backend factor never disappears from the screen.
  *
  * @param raw factors as the backend stores them, e.g. "INACTIVITY_GT_10_DAYS,LIVES_EXHAUSTED"
+ * @param i18n translation port, when the caller has one
  */
-export function describeRiskFactors(raw: string | null): string[] {
+export function describeRiskFactors(raw: string | null, i18n?: I18nPort): string[] {
   if (!raw) {
     return [];
   }
@@ -94,7 +97,13 @@ export function describeRiskFactors(raw: string | null): string[] {
     .split(',')
     .map(code => code.trim())
     .filter(code => code !== '')
-    .map(code => RISK_FACTOR_LABELS[code] ?? code);
+    .map(code =>
+      translatedOr(
+        i18n,
+        `admin.teacherPanel.riskFactors.${code}`,
+        RISK_FACTOR_LABELS[code] ?? code,
+      ),
+    );
 }
 
 /**
@@ -247,9 +256,9 @@ export function countTrends(
 }
 
 /** Approval rate of the course as a percentage with at most two decimals, or "Sin datos". */
-export function approvalRateLabel(rate: number | null): string {
+export function approvalRateLabel(rate: number | null, i18n?: I18nPort): string {
   if (rate === null) {
-    return NO_DATA_LABEL;
+    return translatedOr(i18n, 'admin.teacherPanel.noData', NO_DATA_LABEL);
   }
   return `${new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 }).format(rate)} %`;
 }
