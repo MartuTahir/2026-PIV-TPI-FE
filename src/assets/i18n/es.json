@@ -16997,7 +16997,7 @@
     "zoneAddFailed": "No se pudo crear la zona",
     "sessionRequired": "Iniciá sesión para registrar tu progreso.",
     "syncArchived": "La materia está archivada: sus unidades ya no se sincronizan con Materias.",
-    "syncNothing": "No hay nada para sincronizar: la sincronización con Materias no está habilitada, o la materia todavía no tiene unidades en Materias.",
+    "syncNothing": "No hay unidades para agregar al roadmap. Revisá que la materia tenga unidades cargadas y que esté habilitada la actualización del roadmap.",
     "syncForbidden": "Solo el profesor a cargo de la materia puede sincronizar sus unidades.",
     "syncDown": "Materias no responde, así que las unidades quedaron como estaban.",
     "syncInconsistent": "La información de esta materia en Materias está inconsistente, así que no se pudieron actualizar las unidades. Reintentar no lo resuelve: pedile a quien administra las materias que revise las secciones.",

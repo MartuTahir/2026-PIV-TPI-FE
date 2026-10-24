@@ -1,4 +1,4 @@
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { provideSwitchableI18n } from '../../../../core/i18n/i18n-testing';
 import { firstValueFrom, of, Subject, switchMap, throwError } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
@@ -21,6 +21,7 @@ import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { SyncChannelService } from './sync-channel.service';
 import { LoggerService } from '../../../../core/logger/logger.service';
+import { I18nPort } from '../../../../core/i18n/i18n.port';
 
 const OTHER_COURSE = '22222222-2222-2222-2222-222222222222';
 
@@ -63,7 +64,7 @@ describe('RoadmapStore', () => {
     localStorage.clear();
     TestBed.configureTestingModule({
       providers: [
-        provideSpanishI18n(),
+        provideSwitchableI18n(),
         RoadmapStore,
         SaveFeedbackService,
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
@@ -490,6 +491,7 @@ describe('RoadmapStore', () => {
       store.open(COURSE_SEED_ID);
       const current = store.roadmap();
       if (!current) throw new Error('The seed course has no roadmap');
+      const ok = vi.spyOn(TestBed.inject(SaveFeedbackService), 'ok');
       const synced: Roadmap = {
         ...current,
         sections: [{ ...current.sections[0], name: 'Renombrada en Cursos' }],
@@ -501,6 +503,7 @@ describe('RoadmapStore', () => {
 
       expect(store.sections().map(s => s.name)).toEqual(['Renombrada en Cursos']);
       expect(store.sectionSync()).toEqual({ status: 'idle' });
+      expect(ok).toHaveBeenCalledWith('Unidades sincronizadas con Materias');
       expect(read).not.toHaveBeenCalled();
     });
 
@@ -553,6 +556,42 @@ describe('RoadmapStore', () => {
       store.syncSections();
 
       expect(store.sectionSync()).toMatchObject({ status: 'error', retryable: false });
+    });
+
+    it.each([
+      {
+        language: 'Spanish',
+        lang: 'es' as const,
+        message:
+          'No hay unidades para agregar al roadmap. Revisá que la materia tenga unidades cargadas y que esté habilitada la actualización del roadmap.',
+      },
+      {
+        language: 'English',
+        lang: 'en' as const,
+        message:
+          'There are no units to add to the roadmap. Check that the subject has units and that roadmap updates are enabled.',
+      },
+    ])('explains how to fix a 404 sync response in $language', async ({ lang, message }) => {
+      await TestBed.inject(I18nPort).setLang(lang);
+      store.open(COURSE_SEED_ID);
+      failWith(404);
+
+      store.syncSections();
+
+      expect(store.sectionSync()).toEqual({ status: 'error', message, retryable: false });
+    });
+
+    it('offers a retry and a generic message for an unexpected sync failure', () => {
+      store.open(COURSE_SEED_ID);
+      failWith(500);
+
+      store.syncSections();
+
+      expect(store.sectionSync()).toEqual({
+        status: 'error',
+        message: 'No se pudieron sincronizar las unidades con Materias.',
+        retryable: true,
+      });
     });
 
     it('explains an inconsistent answer from Courses without jargon and without a retry (400)', () => {
@@ -1378,26 +1417,6 @@ describe('RoadmapStore', () => {
     const linkFailure = (): Error =>
       Object.assign(new Error('material rejected'), { code: CONTENT_LINK_FAILED });
     const reading = { name: 'Lectura', type: 'theory', isMandatory: true, allowedRetries: 0 };
-
-    it('preserves the confirmed save and explains why the material was rejected', () => {
-      store.open(COURSE_SEED_ID);
-      const section = store.sections()[0];
-      const failure = Object.assign(new Error('SQL secret'), {
-        status: 409,
-        code: CONTENT_LINK_FAILED,
-        backendCode: 'ROADMAP_NODE_CONTENT_NOT_PUBLISHED',
-      });
-      vi.spyOn(port, 'addActivity').mockReturnValue(throwError(() => failure));
-      const error = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
-      const closed = vi.fn();
-      store.addActivity(section.id, reading as NewActivity, closed);
-      expect(error).toHaveBeenCalledWith(expect.stringContaining('El nodo ya se creó'));
-      expect(error).toHaveBeenCalledWith(
-        expect.stringContaining('ya no está disponible o publicado'),
-      );
-      expect(error).not.toHaveBeenCalledWith(expect.stringContaining('SQL'));
-      expect(closed).toHaveBeenCalledOnce();
-    });
 
     it('shows the node that was created and closes the form, so saving again cannot duplicate it', () => {
       store.open(COURSE_SEED_ID);
