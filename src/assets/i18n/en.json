@@ -7009,7 +7009,15 @@
         "actions": "Actions",
         "scopeGlobal": "Global (platform)",
         "statusActive": "Active",
-        "statusDisabled": "Disabled"
+        "statusDisabled": "Disabled",
+        "columns": {
+          "indicator": "Indicator",
+          "scope": "Scope (course)",
+          "range": "Acceptable range",
+          "status": "Status"
+        },
+        "noMin": "No min.",
+        "noMax": "No max."
       },
       "thresholdModal": {
         "createTitle": "New alert threshold",
@@ -7020,7 +7028,7 @@
         "editCloseLabel": "Close threshold editing",
         "indicatorLabel": "Indicator to monitor",
         "courseLabel": "Course",
-        "courseHint": "Choose \"All platform\" for the threshold to apply to all courses.",
+        "courseHint": "Choose \"Whole platform\" for the threshold to apply to all courses.",
         "minLimit": "Minimum limit ({{ unit }})",
         "maxLimit": "Maximum limit ({{ unit }})",
         "noMin": "No minimum",
@@ -7068,7 +7076,8 @@
           "active": "Active",
           "high": "High risk",
           "medium": "Medium risk",
-          "failures": "{{ count }} failures"
+          "failuresOne": "{{ count }} failure",
+          "failuresMany": "{{ count }} failures"
         }
       },
       "createThreshold": "New threshold",
@@ -7178,9 +7187,39 @@
           "notification": "Notice"
         }
       },
-      "scopeGlobal": "Global",
       "units": {
         "days": "days"
+      },
+      "tabs": {
+        "thresholds": "Configured thresholds",
+        "alerts": "Alerts"
+      },
+      "feedback": {
+        "thresholdCreated": "Threshold created.",
+        "thresholdUpdated": "Threshold updated.",
+        "thresholdDeleted": "Threshold deleted.",
+        "duplicate": "A threshold for that indicator and course already exists.",
+        "saveFailed": "The alert threshold could not be saved. {{ reason }}",
+        "deleteFailed": "The threshold could not be deleted. {{ reason }}",
+        "notifySent": "Notice sent to the affected students.",
+        "notifyFailed": "We couldn't send messages to the affected students. Check the status of the notifications service and try again."
+      },
+      "deleteDialog": {
+        "title": "Confirm deletion",
+        "message": "Are you sure you want to delete this alert threshold? This cannot be undone.",
+        "confirm": "Delete threshold"
+      },
+      "alertDescription": {
+        "none": "No additional details recorded.",
+        "manualOnly": "Alert resolved manually by the administrator.",
+        "manualSuffix": "(Resolved manually by the administrator)",
+        "restored": "The recorded value ({{ value }}) went back within the acceptable range ({{ min }} — {{ max }}).",
+        "aboveMax": "The recorded value ({{ value }}) went over the maximum allowed of {{ max }}.",
+        "belowMin": "The recorded value ({{ value }}) fell below the minimum allowed of {{ min }}.",
+        "outOfRange": "The recorded value ({{ value }}) left the acceptable range ({{ min }} — {{ max }}).",
+        "breached": "The recorded value ({{ value }}) broke the configured threshold.",
+        "noMin": "no min.",
+        "noMax": "no max."
       }
     },
     "reportBuilder": {

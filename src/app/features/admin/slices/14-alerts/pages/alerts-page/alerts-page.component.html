@@ -1,4 +1,4 @@
-<section class="alerts-page page" aria-labelledby="alerts-page-title">
+<section class="alerts-page" aria-labelledby="alerts-page-title">
   <header class="page-head">
     <div class="title-row">
       <generic-title id="alerts-page-title" [level]="1">
@@ -98,10 +98,10 @@
 
   <generic-confirm-modal
     destructive
-    [title]="'Confirmar eliminación'"
-    message="¿Estás seguro de que querés eliminar este umbral de alerta? Esta acción no se puede deshacer."
-    confirmLabel="Eliminar umbral"
-    cancelLabel="Cancelar"
+    [title]="'admin.alerts.deleteDialog.title' | t"
+    [message]="'admin.alerts.deleteDialog.message' | t"
+    [confirmLabel]="'admin.alerts.deleteDialog.confirm' | t"
+    [cancelLabel]="'common.actions.cancel' | t"
     [(open)]="isDeleteModalOpen"
     (confirmed)="confirmDeleteThreshold()"
     (cancelled)="cancelDeleteThreshold()"
