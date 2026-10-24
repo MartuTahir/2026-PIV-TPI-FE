@@ -9417,6 +9417,7 @@
         "configure": "Configurar",
         "inheritsTutor": "Usa el modelo del Tutor",
         "inheritTutor": "Volver a usar el del Tutor",
+        "inheritedUnknown": "El modelo del Tutor no figura en la lista",
         "noModelAssigned": "Sin modelo asignado",
         "noBackupAssigned": "Sin respaldo",
         "principal": "Principal",

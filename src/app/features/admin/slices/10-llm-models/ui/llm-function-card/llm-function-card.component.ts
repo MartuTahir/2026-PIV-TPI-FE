@@ -352,8 +352,11 @@ export class LlmFunctionCardComponent {
     const ref = this.saved().principal;
     if (!ref) {
       // The Agent without a model of its own is served by the Tutor's.
-      const inherited = this.inheritsFrom() ? this.inheritedLabel() : '';
-      return inherited || this.i18n.t('admin.llm.functions.noModelAssigned');
+      if (this.inheritsFrom()) {
+        // It does inherit: when the Tutor's model is not in the list, say so instead of "none".
+        return this.inheritedLabel() || this.i18n.t('admin.llm.functions.inheritedUnknown');
+      }
+      return this.i18n.t('admin.llm.functions.noModelAssigned');
     }
     const choice = this.choices().find(c => c.ref === ref);
     return choice ? this.label(choice) : ref;

@@ -273,6 +273,16 @@ describe('LlmFunctionCardComponent', () => {
     expect(text(host)).not.toContain('Sin modelo asignado');
   });
 
+  it('platformAgentInheritingAModelNotInTheList_saysItIsUnknownNotThatThereIsNone', () => {
+    const host = render('AGENT', { inheritsFrom: 'TUTOR', inheritedLabel: '' });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+
+    expect(text(host)).toContain('Usa el modelo del Tutor');
+    expect(text(host)).toContain('El modelo del Tutor no figura en la lista');
+    expect(text(host)).not.toContain('Sin modelo asignado');
+  });
+
   it('platformAgentWithAModelOfItsOwn_canGoBackToTheTutorsOne', () => {
     const host = render('AGENT', {
       saved: { principal: 'p2|claude-haiku-5-5', backups: [] },
