@@ -45,6 +45,7 @@ describe('WorldsComponent (island map)', () => {
     isDockedIn: vi.fn().mockReturnValue(true),
     getIsNavigating: vi.fn().mockReturnValue(false),
     updateSections: vi.fn(),
+    setSelectedSection: vi.fn(),
     resize: vi.fn(),
     destroy: vi.fn(),
     setAtmosphere: vi.fn(),
