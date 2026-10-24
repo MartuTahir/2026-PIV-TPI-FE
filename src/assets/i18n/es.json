@@ -15920,6 +15920,15 @@
     }
   },
   "hexWorld": {
+    "zoneLinks": "Zonas de esta isla",
+    "zoneLinkBack": "Volver a {{ name }}",
+    "zoneLinkDone": "{{ name }} (completada)",
+    "zoneLinkLocked": "{{ name }} (cerrada)",
+    "portalBack": "Volver a la unidad",
+    "portalBackHint": "Te lleva de vuelta a la isla de la unidad [Enter]",
+    "portalEnter": "Entrar a la zona",
+    "portalLocked": "Portal cerrado",
+    "portalHint": "Te lleva a la isla de esta zona [Enter]",
     "sessionRequired": "Iniciá sesión para registrar tu lectura.",
     "notFound": "Mundo no encontrado",
     "loadFailed": "No se pudo cargar el mundo",
@@ -16306,6 +16315,14 @@
     "positionEnd": "Último de la unidad (después de «{{ name }}»)"
   },
   "courseMap": {
+    "zoneRules": "Reglas",
+    "zoneRulesOf": "Reglas de la zona {{ name }}",
+    "newZone": "+ Zona",
+    "newZoneOf": "Nueva zona de {{ name }}",
+    "zoneName": "Nombre de la zona",
+    "zoneNameHint": "Entre {{ min }} y {{ max }} caracteres",
+    "createZone": "Crear zona",
+    "cancelZone": "Cancelar",
     "courseOverviewSub": "Estructura del curso y grafo curricular",
     "contextRoadmap": "Roadmap",
     "contextCommission": "Comisión",
@@ -16804,6 +16821,9 @@
     "editHtmlAria": "Editar el código HTML de «{{ name }}»"
   },
   "islandCard": {
+    "zoneOf": "🌀 Zona de {{ name }}",
+    "zoneOne": "🌀 {{ n }} zona",
+    "zoneMany": "🌀 {{ n }} zonas",
     "complete": "✅ Completada",
     "completeShort": "✅ Completa",
     "noDescription": "Sin descripción",
@@ -16863,6 +16883,8 @@
     }
   },
   "roadmapStore": {
+    "zoneAdded": "Zona «{{ name }}» creada",
+    "zoneAddFailed": "No se pudo crear la zona",
     "sessionRequired": "Iniciá sesión para registrar tu progreso.",
     "syncArchived": "La materia está archivada: sus unidades ya no se sincronizan con Materias.",
     "syncNothing": "No hay nada para sincronizar: la sincronización con Materias no está habilitada, o la materia todavía no tiene unidades en Materias.",

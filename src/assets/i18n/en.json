@@ -15920,6 +15920,15 @@
     }
   },
   "hexWorld": {
+    "zoneLinks": "Zones of this island",
+    "zoneLinkBack": "Back to {{ name }}",
+    "zoneLinkDone": "{{ name }} (complete)",
+    "zoneLinkLocked": "{{ name }} (locked)",
+    "portalBack": "Back to the unit",
+    "portalBackHint": "Takes you back to the unit's island [Enter]",
+    "portalEnter": "Enter the zone",
+    "portalLocked": "Portal closed",
+    "portalHint": "Takes you to this zone's island [Enter]",
     "sessionRequired": "Sign in to record your reading.",
     "notFound": "World not found",
     "loadFailed": "Could not load the world",
@@ -16306,6 +16315,14 @@
     "positionEnd": "Last in the unit (after “{{ name }}”)"
   },
   "courseMap": {
+    "zoneRules": "Rules",
+    "zoneRulesOf": "Rules of the zone {{ name }}",
+    "newZone": "+ Zone",
+    "newZoneOf": "New zone of {{ name }}",
+    "zoneName": "Zone name",
+    "zoneNameHint": "Between {{ min }} and {{ max }} characters",
+    "createZone": "Create zone",
+    "cancelZone": "Cancel",
     "courseOverviewSub": "Course structure and curriculum graph",
     "contextRoadmap": "Roadmap",
     "contextCommission": "Commission",
@@ -16804,6 +16821,9 @@
     "editHtmlAria": "Edit the HTML code of «{{ name }}»"
   },
   "islandCard": {
+    "zoneOf": "🌀 Zone of {{ name }}",
+    "zoneOne": "🌀 {{ n }} zone",
+    "zoneMany": "🌀 {{ n }} zones",
     "complete": "✅ Completed",
     "completeShort": "✅ Complete",
     "noDescription": "No description",
@@ -16863,6 +16883,8 @@
     }
   },
   "roadmapStore": {
+    "zoneAdded": "Zone “{{ name }}” created",
+    "zoneAddFailed": "The zone could not be created",
     "sessionRequired": "Sign in to record your progress.",
     "syncArchived": "The subject is archived: its units are no longer synced with Subjects.",
     "syncNothing": "There is nothing to sync: syncing with Subjects is not enabled, or the subject has no units in Subjects yet.",

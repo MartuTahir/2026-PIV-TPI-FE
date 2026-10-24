@@ -161,6 +161,16 @@
   content: '';
 }
 
+/* HU-58: links to the zones of the island and back to the section that holds it */
+.hud-zones-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
 .hud-contents-close {
   display: block;
   justify-self: end;

@@ -38,6 +38,7 @@ import {
   SectionSyncState,
   sortOrderOf,
   withSubsections,
+  zonesOf,
 } from './roadmap.models';
 import {
   asFlatRule,
@@ -682,6 +683,28 @@ export class RoadmapStore {
       },
       error: err =>
         this.feedback.error(this.message(err, this.i18n.t('roadmapStore.sectionAddFailed'))),
+    });
+  }
+
+  /**
+   * Creates a zone (subsection) inside a unit, after its last zone (HU-58). Zones are made here,
+   * by hand: the Courses sync only brings units. The created zone goes to `onOk`.
+   */
+  addZone(unitId: string, name: string, onOk: (zone: Section) => void = noop): void {
+    const courseCohortId = this.courseCohortId();
+    const unit = this.sectionById(unitId);
+    if (!courseCohortId || !unit) return;
+    const zones = zonesOf(unit);
+    const sortOrder = zones.length ? zones[zones.length - 1].order + 1 : 1;
+    const dto = { name, xpThreshold: 0, parentSectionId: unitId };
+    this.port.addSection(courseCohortId, dto, sortOrder).subscribe({
+      next: created => {
+        this.reload();
+        this.feedback.ok(this.i18n.t('roadmapStore.zoneAdded', { name: created.name }));
+        onOk(created);
+      },
+      error: err =>
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.zoneAddFailed'))),
     });
   }
 
