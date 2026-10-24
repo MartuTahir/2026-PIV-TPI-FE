@@ -62,7 +62,7 @@ export class ChatActivityService {
       .subscribe(activity => {
         this.refreshSoon();
         if (activity) {
-          const isGroup = this.data.isGroupChannel(activity.channelId);
+          const isGroup = this.data.isGroupChannel?.(activity.channelId) ?? false;
           this.sound?.onIncomingMessage(
             activity.channelId,
             activity.authorId,
