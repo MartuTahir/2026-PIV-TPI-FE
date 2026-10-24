@@ -285,6 +285,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                     rerunningRefactoringBaseline() ||
                     refactoringPreviewPending() ||
                     refactoringBaselinePending() ||
+                    refactoringBaselineLoading() ||
                     refactoringBaselineNotRun()
                   "
                   (click)="rerunRefactoringBaseline()"
@@ -691,7 +692,12 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
               data-testid="refactoring-validation"
               [title]="'practicalAuthoringV2.refactoringBaseline.panelTitle' | t"
             >
-              <div class="refactoring-validation-body">
+              <div
+                class="refactoring-validation-body"
+                tabindex="0"
+                role="region"
+                [attr.aria-label]="'practicalAuthoringV2.refactoringBaseline.panelTitle' | t"
+              >
                 <app-refactoring-baseline-panel
                   [baseline]="refactoringBaseline()"
                   [preview]="refactoringPreview()"
@@ -1212,6 +1218,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly canPreviewRefactoring = computed(
     () => this.isRefactoring() && this.language().code === 'JAVA',
   );
+  /** The saved run is still being read: its status is unknown, so the preview must wait. */
+  readonly refactoringBaselineLoading = computed(() =>
+    this.service.refactoringBaseline.isLoading(),
+  );
   /** Last run against the starter, read only when the resource holds one. */
   readonly refactoringBaseline = computed(() =>
     !this.refactoringBaselineTimedOut() &&
@@ -1254,14 +1264,13 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       ? this.service.refactoringPreview.value()
       : null,
   );
-  private readonly refactoringPreviewSignature = signal<string | null>(null);
   readonly refactoringPreviewPending = computed(
     () => this.refactoringPreview()?.status === 'PENDING',
   );
   /** Whether the shown preview was computed from a draft the editor no longer holds. */
   readonly refactoringPreviewStale = computed(() => {
     const preview = this.refactoringPreview();
-    const signature = this.refactoringPreviewSignature();
+    const signature = this.service.refactoringPreviewSignature();
     return !!preview && signature !== null && signature !== this.refactoringDraftSignature();
   });
   /** Reading the refactoring draft preview failed, so its polling stopped. */
@@ -1496,6 +1505,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         this.openPaths.set([]);
         this.selectedFolder.set('');
         this.creationMode.set(null);
+        this.templateKind.set('java');
         this.renameTarget.set(null);
         this.contextTarget.set(undefined);
         this.contextPoint.set(null);
@@ -1517,7 +1527,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         this.previousRefactoringBaselineId = null;
         this.expectedRefactoringTemplateCommit.set(undefined);
         this.rerunningRefactoringBaseline.set(false);
-        this.refactoringPreviewSignature.set(null);
       }
       if (!this.filesResource.hasValue() || this.filesResource.isLoading() || this.seededFor === id)
         return;
@@ -2024,7 +2033,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (this.isRefactoring()) {
       files.push({ path: REFACTORING_POLICY_PATH, content: REFACTORING_POLICY_TEMPLATE });
       this.service.clearRefactoringPreview();
-      this.refactoringPreviewSignature.set(null);
     }
     this.draftFiles.set(files);
     this.openPaths.set([]);
@@ -2117,17 +2125,23 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       (this.refactoringBaseline()?.status !== 'FAILED' && !this.refactoringBaselineLoadFailed())
     )
       return;
+    const id = this.challengeId();
     this.rerunningRefactoringBaseline.set(true);
-    this.service.retryStoredRefactoringBaseline().subscribe({
-      next: () => {
-        this.awaitNewRefactoringBaseline();
-        this.rerunningRefactoringBaseline.set(false);
-      },
-      error: () => {
-        this.rerunningRefactoringBaseline.set(false);
-        this.toast.error(this.i18n.t('practicalAuthoringV2.refactoringBaseline.rerunFailed'));
-      },
-    });
+    this.service
+      .retryStoredRefactoringBaseline()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          if (id !== this.challengeId()) return;
+          this.awaitNewRefactoringBaseline();
+          this.rerunningRefactoringBaseline.set(false);
+        },
+        error: () => {
+          if (id !== this.challengeId()) return;
+          this.rerunningRefactoringBaseline.set(false);
+          this.toast.error(this.i18n.t('practicalAuthoringV2.refactoringBaseline.rerunFailed'));
+        },
+      });
   }
 
   /**
@@ -2143,23 +2157,28 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.toast.error(this.i18n.t(problem));
       return;
     }
+    const id = this.challengeId();
     this.rerunningRefactoringBaseline.set(true);
-    this.service.rerunRefactoringBaseline(files).subscribe({
-      next: () => {
-        this.refactoringPreviewSignature.set(signature);
-        this.rerunningRefactoringBaseline.set(false);
-      },
-      error: (failure: unknown) => {
-        this.rerunningRefactoringBaseline.set(false);
-        this.toast.error(
-          this.i18n.t(
-            httpStatus(failure) === 400
-              ? 'practicalAuthoringV2.refactoringBaseline.previewRejected'
-              : 'practicalAuthoringV2.refactoringBaseline.previewRequestFailed',
-          ),
-        );
-      },
-    });
+    this.service
+      .rerunRefactoringBaseline(files, signature)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          if (id !== this.challengeId()) return;
+          this.rerunningRefactoringBaseline.set(false);
+        },
+        error: (failure: unknown) => {
+          if (id !== this.challengeId()) return;
+          this.rerunningRefactoringBaseline.set(false);
+          this.toast.error(
+            this.i18n.t(
+              httpStatus(failure) === 400
+                ? 'practicalAuthoringV2.refactoringBaseline.previewRejected'
+                : 'practicalAuthoringV2.refactoringBaseline.previewRequestFailed',
+            ),
+          );
+        },
+      });
   }
 
   /** Files the draft preview evaluates: the editor code, without the hidden or visible tests. */
@@ -2209,7 +2228,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           if (this.isRefactoring()) {
             this.awaitNewRefactoringBaseline(result.commitSha);
             this.service.clearRefactoringPreview();
-            this.refactoringPreviewSignature.set(null);
           }
           this.service.refactoringBaseline.reload();
           this.saveMessage.set(this.i18n.t('practicalAuthoringV2.saved'));

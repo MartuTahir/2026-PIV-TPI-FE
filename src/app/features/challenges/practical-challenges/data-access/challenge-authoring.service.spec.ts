@@ -6,7 +6,7 @@ import {
   HttpResponse,
 } from '@angular/common/http';
 
-import { Observable, firstValueFrom, of, throwError } from 'rxjs';
+import { Observable, Subject, firstValueFrom, of, throwError } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
@@ -385,12 +385,17 @@ describe('ChallengeAuthoringService', () => {
       postResult$ = of({ previewId: 'preview-refactoring', status: 'PENDING' });
 
       const preview = await firstValueFrom(
-        service.rerunRefactoringBaseline([{ path: 'Main.java', content: 'class Main {}' }]),
+        service.rerunRefactoringBaseline(
+          [{ path: 'Main.java', content: 'class Main {}' }],
+          'draft-signature',
+        ),
       );
 
       expect(lastPost?.path).toBe(
         '/practical-challenge/challenges/challenge-1/refactoring-baseline/previews',
       );
+      expect(lastPost?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+      expect(service.refactoringPreviewSignature()).toBe('draft-signature');
       expect(lastPost?.body).toEqual({
         files: [{ path: 'Main.java', content: 'class Main {}' }],
       });
@@ -431,6 +436,34 @@ describe('ChallengeAuthoringService', () => {
 
       service.select('challenge-2');
       expect(previewUrl()).toBeUndefined();
+    });
+
+    it('ignores a preview response from a challenge that is no longer selected', () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      const result = new Subject<unknown>();
+      postResult$ = result;
+      service.rerunRefactoringBaseline([], 'draft-signature').subscribe();
+
+      service.select('challenge-2');
+      result.next({ previewId: 'preview-old', status: 'PENDING' });
+      result.complete();
+
+      expect(service.hasRefactoringPreview()).toBe(false);
+      expect(service.refactoringPreviewSignature()).toBeNull();
+    });
+
+    it('forgets the preview signature together with the preview of another challenge', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      postResult$ = of({ previewId: 'preview-refactoring', status: 'PENDING' });
+      await firstValueFrom(service.rerunRefactoringBaseline([], 'draft-signature'));
+
+      service.select('challenge-1');
+      expect(service.refactoringPreviewSignature()).toBe('draft-signature');
+
+      service.select('challenge-2');
+      expect(service.refactoringPreviewSignature()).toBeNull();
     });
 
     it('fails the refactoring preview resource when its result request fails', () => {

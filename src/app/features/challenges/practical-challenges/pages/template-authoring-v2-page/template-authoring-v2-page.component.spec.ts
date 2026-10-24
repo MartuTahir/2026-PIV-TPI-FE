@@ -210,6 +210,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     reload: vi.fn(),
   });
   const refactoringPreviewAvailable = signal(true);
+  const refactoringPreviewSignature = signal<string | null>(null);
   const api = {
     challenge: resource(),
     templateFiles: resource(),
@@ -219,7 +220,11 @@ describe('TemplateAuthoringV2PageComponent', () => {
     refactoringBaseline: resource(),
     refactoringPreview: resource(),
     hasRefactoringPreview: (): boolean => refactoringPreviewAvailable(),
-    clearRefactoringPreview: vi.fn(() => refactoringPreviewAvailable.set(false)),
+    refactoringPreviewSignature: refactoringPreviewSignature.asReadonly(),
+    clearRefactoringPreview: vi.fn(() => {
+      refactoringPreviewAvailable.set(false);
+      refactoringPreviewSignature.set(null);
+    }),
     retryStoredBugFixBaseline: vi.fn(() => of({ status: 'PENDING' })),
     rerunBugFixBaseline: vi.fn(
       (_files: readonly { path: string; content: string }[]): Observable<unknown> =>
@@ -227,8 +232,13 @@ describe('TemplateAuthoringV2PageComponent', () => {
     ),
     retryStoredRefactoringBaseline: vi.fn(() => of({ status: 'PENDING' })),
     rerunRefactoringBaseline: vi.fn(
-      (_files: readonly { path: string; content: string }[]): Observable<unknown> =>
-        of({ status: 'PENDING' }),
+      (
+        _files: readonly { path: string; content: string }[],
+        signature: string | null,
+      ): Observable<unknown> => {
+        refactoringPreviewSignature.set(signature);
+        return of({ status: 'PENDING' });
+      },
     ),
     select: vi.fn(),
     reload: vi.fn(),
@@ -327,6 +337,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     api.refactoringBaseline = resource();
     api.refactoringPreview = resource();
     refactoringPreviewAvailable.set(true);
+    refactoringPreviewSignature.set(null);
     api.clearRefactoringPreview.mockClear();
     api.rerunBugFixBaseline.mockClear();
     api.retryStoredBugFixBaseline.mockClear();
@@ -1409,6 +1420,38 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.refactoringPreview()).toBeNull();
     });
 
+    it('keeps a preview stale when the draft changed before re-entering the page', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY' });
+      givenPreview({ status: 'READY' });
+      refactoringPreviewSignature.set('previous-visit-draft');
+      renderRefactoring();
+
+      expect(fixture.componentInstance.refactoringPreviewStale()).toBe(true);
+      expect(page().querySelector('[data-testid="refactoring-preview-stale"]')).not.toBeNull();
+    });
+
+    it('waits for the saved run before offering the draft preview', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY' });
+      api.refactoringBaseline.isLoading = (): boolean => true;
+      renderRefactoring();
+
+      expect(previewButton()?.disabled).toBe(true);
+    });
+
+    it('resets the template kind when the challenge changes', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY' });
+      renderRefactoring();
+      fixture.componentInstance.templateKind.set('refactoringPolicy');
+
+      fixture.componentRef.setInput('challengeId', 'challenge-2');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.templateKind()).toBe('java');
+    });
+
     it('adds the refactoring policy when the sample is loaded', async () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       renderRefactoring();
@@ -1589,9 +1632,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
       fixture.componentInstance.rerunRefactoringBaseline();
 
-      expect(api.rerunRefactoringBaseline).toHaveBeenCalledWith([
-        { path: 'Main.java', content: 'class Main {}' },
-      ]);
+      const [previewFiles, previewSignature] = api.rerunRefactoringBaseline.mock.calls[0] ?? [];
+      expect(previewFiles).toEqual([{ path: 'Main.java', content: 'class Main {}' }]);
+      expect(typeof previewSignature).toBe('string');
     });
 
     it('retries a failed starter validation', () => {

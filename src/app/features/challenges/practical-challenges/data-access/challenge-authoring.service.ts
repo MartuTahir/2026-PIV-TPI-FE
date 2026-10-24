@@ -3,7 +3,7 @@ import { HttpContext, HttpHeaders } from '@angular/common/http';
 
 import { Observable, catchError, map, tap, throwError } from 'rxjs';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, RequestOptions } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 
 import {
@@ -145,8 +145,14 @@ export class ChallengeAuthoringService {
    */
   private baselineRefs: readonly TemplateRefExpectation[] | undefined;
   private readonly refactoringPreviewId = signal<string | undefined>(undefined);
+  private readonly refactoringPreviewSignatureState = signal<string | null>(null);
   /** Whether an editor preview is the one currently shown for the selected challenge. */
   readonly hasRefactoringPreview = computed(() => this.refactoringPreviewId() !== undefined);
+  /**
+   * Draft the shown preview was computed from. It lives next to the preview because both must be
+   * forgotten together, and it survives a page re-entry so an unsaved edit stays detectable.
+   */
+  readonly refactoringPreviewSignature = this.refactoringPreviewSignatureState.asReadonly();
 
   /**
    * Provisioning state announced by the create response (`POST /challenges`),
@@ -280,6 +286,7 @@ export class ChallengeAuthoringService {
       this.bugFixPreviewId.set(undefined);
       this.baselineRefs = undefined;
       this.refactoringPreviewId.set(undefined);
+      this.refactoringPreviewSignatureState.set(null);
     }
     this.challengeId.set(challengeId);
   }
@@ -340,6 +347,7 @@ export class ChallengeAuthoringService {
       'POST',
       `${refactoringBaselineEndpoint(id)}/runs`,
       {},
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
     ).pipe(tap(() => this.refactoringBaseline.reload()));
   }
 
@@ -347,21 +355,30 @@ export class ChallengeAuthoringService {
    * Runs the hidden regression suite against the unsaved refactoring draft and computes its
    * metrics, without changing the stored baseline or the attempt gate.
    * @param files non-test editor files
+   * @param signature draft signature the preview is computed from
    * @returns the new preview, still pending
    */
-  rerunRefactoringBaseline(files: readonly WorkspaceFileDto[]): Observable<RefactoringPreview> {
+  rerunRefactoringBaseline(
+    files: readonly WorkspaceFileDto[],
+    signature: string | null = null,
+  ): Observable<RefactoringPreview> {
     const id = this.challengeId();
     if (!id) {
       return throwError(() => new Error('No challenge selected: call select() first'));
     }
     this.refactoringPreviewId.set(undefined);
+    this.refactoringPreviewSignatureState.set(null);
     return this.writeJson<RefactoringPreview>(
       'POST',
       `${refactoringBaselineEndpoint(id)}/previews`,
       { files },
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
     ).pipe(
       tap(preview => {
+        // A response from a challenge that is no longer selected must not open its preview here.
+        if (this.challengeId() !== id) return;
         this.refactoringPreviewId.set(preview.previewId);
+        this.refactoringPreviewSignatureState.set(signature);
         this.refactoringPreview.reload();
       }),
     );
@@ -373,6 +390,7 @@ export class ChallengeAuthoringService {
    */
   clearRefactoringPreview(): void {
     this.refactoringPreviewId.set(undefined);
+    this.refactoringPreviewSignatureState.set(null);
   }
 
   /**
@@ -530,12 +548,17 @@ export class ChallengeAuthoringService {
   // `HttpGenericService`, so the auth interceptor applies too. Failures are
   // normalized back to a ChallengeAuthoringWriteError so callers keep branching
   // on 400/409.
-  private writeJson<T>(method: 'POST' | 'PATCH', path: string, body: unknown): Observable<T> {
+  private writeJson<T>(
+    method: 'POST' | 'PATCH',
+    path: string,
+    body: unknown,
+    options?: RequestOptions,
+  ): Observable<T> {
     const operation = `${method} ${path}`;
     const request$ =
       method === 'POST'
-        ? this.httpService.post<T>(path, body)
-        : this.httpService.patch<T>(path, body);
+        ? this.httpService.post<T>(path, body, options)
+        : this.httpService.patch<T>(path, body, options);
     return request$.pipe(
       catchError(error => throwError(() => this.toWriteError(error, operation))),
       map(value => {
