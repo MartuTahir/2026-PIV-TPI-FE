@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import { HttpGenericService } from '../../../../core/http';
 
 import {
+  AcceptSuggestionRequest,
   CorrectionHistoryEntry,
   PendingByContent,
   PendingCorrection,
@@ -27,6 +28,24 @@ export const PENDING_BY_CONTENT_PATH = `${PENDING_CORRECTIONS_PATH}/count`;
  */
 export const settleCorrectionEndpoint = (correctionId: string): string =>
   `${CORRECTIONS_PATH}/${correctionId}`;
+
+/**
+ * Builds the endpoint that settles an answer with its Tema 07 suggestion (HU91, HU123).
+ * @param correctionId the answer to grade, as the queue returned it
+ * @returns the `POST /corrections/{id}/accept-suggestion` endpoint
+ */
+export const acceptSuggestionEndpoint = (correctionId: string): string =>
+  `${CORRECTIONS_PATH}/${correctionId}/accept-suggestion`;
+
+/**
+ * The feedback as it travels: trimmed, and left out when blank.
+ * @param feedback what the professor wrote, if anything
+ * @returns the body fragment with the feedback, or an empty one
+ */
+const feedbackOf = (feedback: string | null | undefined): { teacherFeedback?: string } => {
+  const text = feedback?.trim();
+  return text ? { teacherFeedback: text } : {};
+};
 
 /**
  * Builds the endpoint that retrieves the audit history of an open answer (HU34).
@@ -68,18 +87,41 @@ export class ManualCorrectionService {
    * @param correctionId the answer to grade
    * @param points the grade out of 100
    * @param reason the mandatory reason when re-grading an already settled score (HU34)
+   * @param teacherFeedback HU123: what the student reads; blank, a re-grade keeps the previous one
    * @returns the settled grade
    */
   settle(
     correctionId: string,
     points: number,
     reason?: string | null,
+    teacherFeedback?: string | null,
   ): Observable<SettledCorrection> {
-    const payload: SettleCorrectionRequest =
-      reason != null && reason.trim().length > 0 ? { points, reason: reason.trim() } : { points };
+    const payload: SettleCorrectionRequest = {
+      ...(reason != null && reason.trim().length > 0
+        ? { points, reason: reason.trim() }
+        : { points }),
+      ...feedbackOf(teacherFeedback),
+    };
     return this.httpService.post<SettledCorrection, SettleCorrectionRequest>(
       settleCorrectionEndpoint(correctionId),
       payload,
+    );
+  }
+
+  /**
+   * Settles the grade Tema 07 suggests (HU123). The service answers 409 when
+   * the answer has no suggestion, already has a grade or its deadline passed.
+   * @param correctionId the answer to grade
+   * @param teacherFeedback what the student reads; blank, the student sees no text
+   * @returns the settled grade
+   */
+  acceptSuggestion(
+    correctionId: string,
+    teacherFeedback?: string | null,
+  ): Observable<SettledCorrection> {
+    return this.httpService.post<SettledCorrection, AcceptSuggestionRequest>(
+      acceptSuggestionEndpoint(correctionId),
+      feedbackOf(teacherFeedback),
     );
   }
 

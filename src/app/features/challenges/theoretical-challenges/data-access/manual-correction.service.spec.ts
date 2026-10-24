@@ -1,15 +1,33 @@
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { Mock, describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService } from '../../../../core/http';
 import {
   ManualCorrectionService,
   PENDING_BY_CONTENT_PATH,
   PENDING_CORRECTIONS_PATH,
+  acceptSuggestionEndpoint,
   correctionHistoryEndpoint,
   settleCorrectionEndpoint,
 } from './manual-correction.service';
+
+/**
+ * Builds the service over a fake HTTP whose `post` answers a settled grade.
+ * @returns the service and the `post` spy
+ */
+const serviceWithPost = (): { service: ManualCorrectionService; postSpy: Mock } => {
+  const postSpy = vi
+    .fn()
+    .mockReturnValue(of({ correctionId: 'c-1', pointsObtained: 25, challengeGraded: false }));
+  TestBed.configureTestingModule({
+    providers: [
+      ManualCorrectionService,
+      { provide: HttpGenericService, useValue: { post: postSpy, resource: vi.fn() } },
+    ],
+  });
+  return { service: TestBed.inject(ManualCorrectionService), postSpy };
+};
 
 describe('manual correction endpoints (HU36)', () => {
   it('reads the queue and the counts from the professor-only paths', () => {
@@ -20,6 +38,12 @@ describe('manual correction endpoints (HU36)', () => {
   it('settles an answer by its correctionId alone, with nothing about the student (HU56 CA2)', () => {
     expect(settleCorrectionEndpoint('5b1f0c2e')).toBe(
       '/theoretical-challenge/corrections/5b1f0c2e',
+    );
+  });
+
+  it('accepts the suggestion of an answer by its correctionId alone (HU123)', () => {
+    expect(acceptSuggestionEndpoint('5b1f0c2e')).toBe(
+      '/theoretical-challenge/corrections/5b1f0c2e/accept-suggestion',
     );
   });
 
@@ -64,6 +88,74 @@ describe('ManualCorrectionService.settle (HU34)', () => {
       points: 75,
       reason: 'se contempló el punto 3',
     });
+  });
+});
+
+describe('ManualCorrectionService teacher feedback (HU123)', () => {
+  it('sends the trimmed feedback along with the grade', () => {
+    const { service, postSpy } = serviceWithPost();
+
+    service.settle('c-1', 25, null, '  Muy bien explicado.  ').subscribe();
+
+    expect(postSpy).toHaveBeenCalledWith('/theoretical-challenge/corrections/c-1', {
+      points: 25,
+      teacherFeedback: 'Muy bien explicado.',
+    });
+  });
+
+  it('sends the feedback together with the reason of a re-grade', () => {
+    const { service, postSpy } = serviceWithPost();
+
+    service.settle('c-1', 25, 'otro criterio', 'Revisá el punto 2.').subscribe();
+
+    expect(postSpy).toHaveBeenCalledWith('/theoretical-challenge/corrections/c-1', {
+      points: 25,
+      reason: 'otro criterio',
+      teacherFeedback: 'Revisá el punto 2.',
+    });
+  });
+
+  it('leaves out a blank feedback, so a re-grade keeps the previous one', () => {
+    const { service, postSpy } = serviceWithPost();
+
+    service.settle('c-1', 25, null, '   ').subscribe();
+
+    expect(postSpy).toHaveBeenCalledWith('/theoretical-challenge/corrections/c-1', { points: 25 });
+  });
+});
+
+describe('ManualCorrectionService.acceptSuggestion (HU123)', () => {
+  it('accepts the suggestion with the trimmed feedback', () => {
+    const { service, postSpy } = serviceWithPost();
+    let settled: unknown;
+
+    service
+      .acceptSuggestion('c-1', '  Bien, faltó un ejemplo.  ')
+      .subscribe(res => (settled = res));
+
+    expect(postSpy).toHaveBeenCalledWith(
+      '/theoretical-challenge/corrections/c-1/accept-suggestion',
+      { teacherFeedback: 'Bien, faltó un ejemplo.' },
+    );
+    expect(settled).toEqual({ correctionId: 'c-1', pointsObtained: 25, challengeGraded: false });
+  });
+
+  it('accepts it with an empty body when there is no feedback: the student sees no text', () => {
+    const { service, postSpy } = serviceWithPost();
+
+    service.acceptSuggestion('c-1').subscribe();
+    service.acceptSuggestion('c-1', '  ').subscribe();
+
+    expect(postSpy).toHaveBeenNthCalledWith(
+      1,
+      '/theoretical-challenge/corrections/c-1/accept-suggestion',
+      {},
+    );
+    expect(postSpy).toHaveBeenNthCalledWith(
+      2,
+      '/theoretical-challenge/corrections/c-1/accept-suggestion',
+      {},
+    );
   });
 });
 
