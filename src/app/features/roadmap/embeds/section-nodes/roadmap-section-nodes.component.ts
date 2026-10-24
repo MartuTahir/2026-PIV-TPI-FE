@@ -818,7 +818,7 @@ export class RoadmapSectionNodesComponent {
       const names = new Map(prerequisites.map(p => [p.id, p.name]));
       rule = describeRuleTree(
         combined,
-        id => names.get(id) ?? id,
+        id => names.get(id) ?? this.i18n.t('common.unnamedElement'),
         (key, params) => this.i18n.t(key, params),
       );
     } else {
@@ -982,7 +982,7 @@ export class RoadmapSectionNodesComponent {
       parts.push(
         describeRuleTree(
           combined,
-          id => names.get(id) ?? id,
+          id => names.get(id) ?? this.i18n.t('common.unnamedElement'),
           (key, params) => this.i18n.t(key, params),
         ),
       );
@@ -1471,9 +1471,12 @@ export class RoadmapSectionNodesComponent {
     this.store.saveRules(nodeId, choice, () => this.closeRules());
   }
 
-  /** Name of a node of the roadmap, for the title of its rules. */
+  /** Name of a node of the roadmap, for the title of its rules; never its id (K-05). */
   nodeNameOf(nodeId: string): string {
-    return activitiesOf(this.store.sections()).find(node => node.id === nodeId)?.name ?? '';
+    return (
+      activitiesOf(this.store.sections()).find(node => node.id === nodeId)?.name ??
+      this.i18n.t('common.unnamedElement')
+    );
   }
 
   /** What the rule of a node can require: the nodes above it in its unit. */

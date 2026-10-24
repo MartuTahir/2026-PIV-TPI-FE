@@ -77,6 +77,23 @@
   opacity: 0.7;
 }
 
+/* The policy control keeps its width; the help button sits beside it, never inside its label. */
+.lives-policy {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.lives-policy generic-segmented {
+  flex: 1;
+  min-width: 0;
+}
+
+.lives-policy app-help-hint {
+  flex-shrink: 0;
+}
+
 .create-challenge {
   display: flex;
   flex-direction: column;

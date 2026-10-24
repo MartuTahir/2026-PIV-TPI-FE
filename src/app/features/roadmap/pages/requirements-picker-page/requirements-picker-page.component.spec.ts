@@ -110,6 +110,15 @@ describe('RequirementsPickerPageComponent route reuse', () => {
     expect(page.saving()).toBe(false);
   });
 
+  it('announces an unknown picked element as unnamed, never with its id (K-05)', () => {
+    const { page } = mount();
+    const uuid = '3fa85f64-5717-4562-b3fc-2c963f66afa6';
+
+    page.removeLeaf(uuid);
+
+    expect(page.announcement()).not.toContain(uuid);
+  });
+
   it('keeps the owner out of the rule when a pick still arrives', () => {
     const { page } = mount();
 

@@ -420,12 +420,15 @@
         <fieldset class="editor-section">
           <legend>{{ 'entityEditor.sections.livesAndAi' | t }}</legend>
           @if (isChallengeType()) {
-            <generic-segmented
-              [label]="'entityEditor.livesPolicy' | t"
-              [options]="livesOptions()"
-              [value]="livesPolicy()"
-              (valueChange)="setLivesPolicy($event)"
-            />
+            <div class="lives-policy">
+              <generic-segmented
+                [label]="'entityEditor.livesPolicy' | t"
+                [options]="livesOptions()"
+                [value]="livesPolicy()"
+                (valueChange)="setLivesPolicy($event)"
+              />
+              <app-help-hint [topic]="livesHelp" />
+            </div>
             <p class="field-hint">{{ 'entityEditor.livesHint' | t }}</p>
           }
           <generic-switch

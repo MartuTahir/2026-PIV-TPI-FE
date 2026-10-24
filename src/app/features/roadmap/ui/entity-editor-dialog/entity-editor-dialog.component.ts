@@ -34,6 +34,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
 import type { Biome, AttachmentType } from '../../domain/world-gen/world-types';
 import {
@@ -58,6 +59,7 @@ import {
 import type { RuleCandidate } from '../../domain/unlock-rules';
 import { Icon3dComponent } from '../icon-3d/icon-3d.component';
 import { ATTACHMENT_TYPE_LABEL, ICON_KEY_LABEL, NODE_TYPE_LABEL } from '../labels';
+import { LIVES_POLICY_HELP } from '../lives-policy-help';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import {
   countIsInvalid,
@@ -200,6 +202,7 @@ interface MaterialSourceOption {
     GenericSwitch,
     GenericTabs,
     GenericTextarea,
+    HelpHintComponent,
     Icon3dComponent,
     TPipe,
   ],
@@ -207,6 +210,9 @@ interface MaterialSourceOption {
   styleUrl: './entity-editor-dialog.component.css',
 })
 export class EntityEditorDialogComponent {
+  /** Help of the lives policy, shared with the creation wizard (K-06). */
+  protected readonly livesHelp = LIVES_POLICY_HELP;
+
   readonly kind = input<EditorKind>('section');
   readonly heading = input('');
   readonly initialTitle = input('');

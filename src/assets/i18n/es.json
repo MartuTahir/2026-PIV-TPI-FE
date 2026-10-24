@@ -10395,6 +10395,12 @@
         "description": "Probá cambiando el término de búsqueda o el filtro de estado.",
         "clear": "Limpiar filtros"
       },
+      "summary": {
+        "label": "Resumen del curso por zona",
+        "promo": "promocionados",
+        "regular": "regulares",
+        "free": "libres"
+      },
       "topThree": {
         "title": "Podio de honor",
         "place": "{{ position }}.º puesto · {{ medal }}",
@@ -11057,9 +11063,9 @@
       },
       "lives": {
         "title": "Vidas",
-        "step1": "Las vidas son las oportunidades que te quedan para jugar desafíos en este curso. El máximo depende de la configuración de la plataforma.",
-        "step2": "Al empezar un desafío con una vida en juego, esa vida queda reservada hasta que termine.",
-        "step3": "Si aprobás, la vida vuelve. Si desaprobás, la perdés, salvo que un escudo la proteja."
+        "step1": "Las vidas son las oportunidades que te quedan para jugar desafíos en este curso. El máximo depende de la configuración del curso.",
+        "step2": "Al empezar un desafío con una vida en juego, esa vida queda reservada hasta que termine: si aprobás vuelve, y si desaprobás la perdés, salvo que un escudo la proteja.",
+        "step3": "Sin vidas no podés empezar desafíos que pongan una vida en juego: recuperalas con un desafío de recuperación o con un ítem de vida del Mercado."
       },
       "movements": {
         "title": "Movimientos",
@@ -11450,6 +11456,7 @@
       "save": "Guardar",
       "saving": "Guardando...",
       "backendDown": "Revisá que el backend esté activo.",
+      "unnamedElement": "Elemento sin nombre",
       "home": "Inicio",
       "breadcrumb": "Miga de pan",
       "yes": "Sí",
@@ -17214,7 +17221,13 @@
       "consume": "Consume vida",
       "recovery": "Recuperación de vida"
     },
-    "livesHint": "Consume vida: cada intento gasta una vida del alumno. Recuperación de vida: el desafío devuelve vidas en vez de gastarlas.",
+    "livesHint": "Común: la vida en juego se pierde al fallar. Recuperación: se gana una vida al aprobar.",
+    "livesHelp": {
+      "title": "Política de vidas",
+      "step1": "Común (exige vidas): al empezar el intento una vida queda en juego; si el alumno aprueba vuelve, y si no, la pierde.",
+      "step2": "Recuperación de vida: al aprobar, el desafío devuelve una vida hasta el máximo del curso; al fallar no descuenta.",
+      "step3": "Sin vidas, el alumno no puede empezar desafíos que pongan una vida en juego: las recupera con desafíos de recuperación o con un ítem de vida del Mercado."
+    },
     "usesAi": "Usa IA",
     "usesAiHint": "La IA del curso acompaña al alumno en este nodo. Se guarda por nodo, no por desafío.",
     "usesAiDisabledHint": "El curso tiene la IA deshabilitada: activala en la configuración de la cohorte para poder usarla en el nodo.",

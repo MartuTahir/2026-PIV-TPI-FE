@@ -29,6 +29,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
   countIsInvalid,
   countOf,
@@ -55,6 +56,7 @@ import { XP_BY_DIFFICULTY } from '../../data-access/roadmap/roadmap.models';
 import type { Biome } from '../../data-access/roadmap/biomes';
 import { type RuleCandidate } from '../../domain/unlock-rules';
 import { BIOME_LABEL } from '../labels';
+import { LIVES_POLICY_HELP } from '../lives-policy-help';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import {
   CREATABLE_NODE_TYPES,
@@ -167,6 +169,7 @@ const NODE_NAME_MIN = 2;
     GenericStepper,
     GenericSwitch,
     GenericTextarea,
+    HelpHintComponent,
     TPipe,
   ],
   template: `
@@ -455,12 +458,15 @@ const NODE_NAME_MIN = 2;
             <generic-callout tone="info" [title]="'nodeWizard.rewardTitle' | t">
               {{ 'nodeWizard.rewardBody' | t: { xp: xpPreview() } }}
             </generic-callout>
-            <generic-segmented
-              [label]="'entityEditor.livesPolicy' | t"
-              [options]="livesOptions()"
-              [value]="livesPolicyValue"
-              (valueChange)="livesPolicyValue = $event"
-            />
+            <div class="lives-policy">
+              <generic-segmented
+                [label]="'entityEditor.livesPolicy' | t"
+                [options]="livesOptions()"
+                [value]="livesPolicyValue"
+                (valueChange)="livesPolicyValue = $event"
+              />
+              <app-help-hint [topic]="livesHelp" />
+            </div>
             <p class="field-hint">{{ 'entityEditor.livesHint' | t }}</p>
             <generic-checkbox
               [label]="'nodeWizard.challengeMandatoryLabel' | t"
@@ -613,6 +619,8 @@ const NODE_NAME_MIN = 2;
 })
 export class NodeCreationWizardComponent implements OnInit {
   private readonly i18n = inject(I18nPort);
+  /** Help of the lives policy, shared with the node editor (K-06). */
+  protected readonly livesHelp = LIVES_POLICY_HELP;
   protected readonly TYPE_LABEL = TYPE_LABEL;
   protected readonly DIFFICULTY_LABEL = DIFFICULTY_LABEL;
   protected readonly TYPE_DESCRIPTION = TYPE_DESCRIPTION;

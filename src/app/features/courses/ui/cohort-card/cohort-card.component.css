@@ -179,11 +179,11 @@
   margin-top: auto;
 }
 
-/* Same grid as the student card: Adventure Mode + ranking on top, the course button below. */
+/* The card has a single action: it takes the whole footer, as "Ver curso" always did. */
 .tile-foot .actions {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
 }
 
 .actions-end {
@@ -194,7 +194,6 @@
 }
 
 .tile-foot .actions-end {
-  grid-column: 1 / -1;
   margin-left: 0;
 }
 

@@ -451,7 +451,10 @@ export class CourseMapPageComponent {
   readonly commissionLabel = computed(() => {
     const id = this.store.selectedGroupId();
     if (!id) return this.i18n.t('courseMap.allCommissions');
-    return this.store.availableGroups().find(group => group.id === id)?.name ?? id;
+    return (
+      this.store.availableGroups().find(group => group.id === id)?.name ??
+      this.i18n.t('common.unnamedElement')
+    );
   });
 
   /** Roadmap of the address (`?roadmap=`), which the parent page opens. */
@@ -1584,8 +1587,12 @@ export class CourseMapPageComponent {
     this.store.saveRules(nodeId, choice, () => this.rulesNodeId.set(null));
   }
 
+  /** Name of a node; an unknown or unnamed one never shows its id (K-05). */
   nodeNameOf(nodeId: string): string {
-    return this.allActivities().find(node => node.id === nodeId)?.name ?? '';
+    return (
+      this.allActivities().find(node => node.id === nodeId)?.name ??
+      this.i18n.t('common.unnamedElement')
+    );
   }
 
   /** Unit a drawn node belongs to; an empty id tells the edge it has nothing to separate. */
@@ -1596,7 +1603,10 @@ export class CourseMapPageComponent {
   /** Name of a unit as the drag hint shows it. */
   groupNameOf(unitId: string | null): string {
     if (!unitId) return '';
-    return this.groupBounds().find(unit => unit.id === unitId)?.name ?? '';
+    return (
+      this.groupBounds().find(unit => unit.id === unitId)?.name ??
+      this.i18n.t('common.unnamedElement')
+    );
   }
 
   nodeCandidates(nodeId: string): RuleCandidate[] {
@@ -1673,11 +1683,12 @@ export class CourseMapPageComponent {
     };
   }
 
+  /** Name of a node or unit named by a rule; the id is internal and never shown (K-05). */
   private elementNameOf(elementId: string): string {
     return (
       this.allActivities().find(node => node.id === elementId)?.name ??
       this.sections().find(section => section.id === elementId)?.name ??
-      elementId
+      this.i18n.t('common.unnamedElement')
     );
   }
 
