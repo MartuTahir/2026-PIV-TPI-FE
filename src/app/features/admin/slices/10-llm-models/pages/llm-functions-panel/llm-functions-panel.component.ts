@@ -30,9 +30,11 @@ import {
   DiscoveredModel,
   LlmScope,
   ProviderProblem,
+  ProviderCard,
   toProviderProblem,
 } from '../../../09-llm-providers/data-access/llm-provider.models';
 import { LlmProvidersService } from '../../../09-llm-providers/data-access/llm-providers.service';
+import { ProviderModelDiscoveryService } from '../../../09-llm-providers/data-access/provider-model-discovery.service';
 import { ProviderTestState } from '../../../09-llm-providers/ui/llm-provider-card/llm-provider-card.component';
 import {
   choicesOf,
@@ -103,6 +105,7 @@ export class LlmFunctionsPanelComponent {
   readonly introHelpOpen = signal(false);
 
   private readonly providers = inject(LlmProvidersService);
+  private readonly discovery = inject(ProviderModelDiscoveryService);
   private readonly models = inject(FunctionModelsService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
@@ -176,7 +179,8 @@ export class LlmFunctionsPanelComponent {
   readonly discovered = signal<Readonly<Record<string, readonly DiscoveredModel[]>>>({});
   readonly tests = signal<Readonly<Record<string, ProviderTestState>>>({});
   readonly busy = signal<Partial<Record<LlmFunction, boolean>>>({});
-  private readonly asked = new Set<string>();
+  private discoveryContext = '';
+  private readonly discoveryRequests = new Map<string, symbol>();
 
   readonly choices = computed<ModelChoice[]>(() =>
     this.isCourse()
@@ -229,9 +233,23 @@ export class LlmFunctionsPanelComponent {
   constructor() {
     effect(() => {
       const scope = this.keys();
+      const context = JSON.stringify([
+        this.auth.currentUser()?.id,
+        LlmProvidersService.basePath(scope),
+      ]);
+      if (context !== this.discoveryContext) {
+        this.discoveryContext = context;
+        untracked(() => {
+          this.discovered.set({});
+          this.tests.set({});
+        });
+      }
+      if (this.cards.isLoading()) {
+        return;
+      }
       // A disabled key cannot be tested (404): it only offers what it already registered.
       for (const card of this.cards.value().filter(item => item.state === 'ACTIVE')) {
-        untracked(() => this.discover(scope, card.id));
+        untracked(() => this.discover(scope, card, context));
       }
     });
   }
@@ -476,7 +494,6 @@ export class LlmFunctionsPanelComponent {
 
   /** Retry after the screen failed to load. */
   retry(): void {
-    this.rediscover();
     this.cards.reload();
     if (this.isCourse()) {
       this.courseAssignments.reload();
@@ -490,25 +507,17 @@ export class LlmFunctionsPanelComponent {
     }
   }
 
-  /** The next load of the keys asks each provider for its models again. */
-  private rediscover(): void {
-    this.asked.clear();
-  }
-
-  private discover(scope: LlmScope, credentialId: string): void {
-    const key = `${scope.kind === 'course' ? scope.courseId : scope.kind}:${credentialId}`;
-    if (this.asked.has(key)) {
-      return;
-    }
-    this.asked.add(key);
-    this.providers
-      .testExisting(scope, credentialId, { quiet: true })
+  private discover(scope: LlmScope, card: ProviderCard, context: string): void {
+    const request = Symbol();
+    this.discoveryRequests.set(card.id, request);
+    this.discovery
+      .discover(scope, card)
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: result =>
-          this.discovered.update(current => ({ ...current, [credentialId]: result.models })),
-        // A provider that does not answer only offers its registered models.
-        error: () => undefined,
+      .subscribe(models => {
+        // An earlier course's response must not populate the current course's selectors.
+        if (context === this.discoveryContext && this.discoveryRequests.get(card.id) === request) {
+          this.discovered.update(current => ({ ...current, [card.id]: models }));
+        }
       });
   }
 

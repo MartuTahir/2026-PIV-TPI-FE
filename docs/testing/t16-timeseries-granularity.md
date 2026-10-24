@@ -24,4 +24,4 @@ These tests use simulated HTTP and do not query or modify production. Confirm th
 
 ## Local verification result
 
-On 2026-10-24, the three focused spec files passed: 127 tests, no failures. The scoped check:fast for the merged service spec passed. No production requests were made. The integration is prepared without a merge commit or push.
+On 2026-10-24, the three focused spec files passed: 127 tests, no failures. The scoped check:fast for the merged service spec passed. No production requests were made. The integration was committed as `8f7b4768e` and published on `fix/t17-budget-validation-feedback`; its normal pre-push verification passed.
