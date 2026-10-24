@@ -12,7 +12,7 @@ Any AI agent (Claude, Gemini, Cursor, Copilot, Antigravity) or human developer m
    - Do NOT ask for user confirmation for standard development steps, directory creation, or running lint/format commands.
 2. **Safety Guardrails**:
    - NEVER run destructive commands (`rm -rf` indiscriminately, `git push --force` to `main` or `develop`, `git reset --hard` without verifying uncommitted work).
-   - NEVER run `ng build` locally after changes — rely on static verification (`npm run verify` which runs `npm run lint:all` and `npm run test`).
+   - NEVER run `ng build` locally after changes — rely on static verification (`npm run verify` which runs `npm run lint:all`, without tests).
 3. **Commit Integrity**:
    - Conventional Commits ONLY (`feat(...)`, `fix(...)`, `refactor(...)`, `docs(...)`, `test(...)`, `chore(...)`).
    - NEVER add `Co-Authored-By` or AI attribution lines to Git commits. `Co-Authored-By` is rejected for any co-author, human or AI; credit people in the PR description instead.
@@ -38,7 +38,7 @@ Rules that are only prose get ignored, so every rule below is checked by a comma
 | Claude Code, before finishing | `.claude/hooks/stop.mjs` → `check:fast` on all changed files                                   | Any changed file fails                                        |
 | Claude Code, before a command | `.claude/hooks/guard.mjs`                                                                      | A bypass or protected-file edit (asks the human to confirm)   |
 | `git commit`                  | `.husky/pre-commit` → `npm run check:staged`; `.husky/commit-msg`                              | Staged files fail, or the message is not Conventional Commits |
-| `git push`                    | `.husky/pre-push` → branch name + `npm run verify`                                             | Branch name invalid, lint, tokens, UI kit, or tests fail      |
+| `git push`                    | `.husky/pre-push` → branch name + `npm run verify`                                             | Branch name invalid, lint, tokens, UI kit, or commits fail    |
 | After the push                | `.husky/pre-push` posts the `local-verify` commit status (`scripts/harness/report-status.mjs`) | No status → the PR cannot be merged (required status)         |
 
 Run on demand: `npm run check:fast` (changed files only), `npm run verify` (everything, including commit messages), `npm run verify:push` (verify and publish `local-verify` for the current commit, e.g. after a rebase).
