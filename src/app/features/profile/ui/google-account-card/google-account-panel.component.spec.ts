@@ -240,7 +240,7 @@ describe('GoogleAccountPanelComponent', () => {
   it('tells the person that Google is not available when the stand-in button is pressed', () => {
     create({ secondaryEmail: null, googleLinked: false });
     card().unavailable.emit();
-    expect(toast.error).toHaveBeenCalledWith('Entrar con Google no está disponible');
+    expect(String(toast.error.mock.calls[0][0])).toContain('vinculación con Google');
   });
 
   it('a Google link never touches the backup address by itself', () => {

@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { provideFakeI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { BannerCropDialogComponent } from './banner-crop-dialog.component';
 
 interface TestSignal<T> {
@@ -135,5 +135,61 @@ describe('BannerCropDialogComponent interactions', () => {
 
     expect(crop).toHaveBeenCalledOnce();
     expect(applied).toBe(0);
+  });
+});
+
+describe('BannerCropDialogComponent error texts', () => {
+  let fixture: ComponentFixture<BannerCropDialogComponent>;
+
+  beforeEach(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe(): void {
+          // The frame width does not matter for the error copy.
+        }
+        disconnect(): void {
+          // No native observer was registered by this stub.
+        }
+      },
+    );
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:banner');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    TestBed.configureTestingModule({
+      imports: [BannerCropDialogComponent],
+      providers: [provideSpanishI18n()],
+    });
+    fixture = TestBed.createComponent(BannerCropDialogComponent);
+    fixture.componentRef.setInput(
+      'source',
+      new File(['banner'], 'banner.png', { type: 'image/png' }),
+    );
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  function calloutText(): string {
+    return (
+      (fixture.nativeElement as HTMLElement).querySelector('generic-callout')?.textContent ?? ''
+    );
+  }
+
+  it('lists the accepted formats when the image cannot be loaded', () => {
+    (fixture.nativeElement as HTMLElement).querySelector('img')?.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+
+    expect(calloutText()).toContain('JPG, PNG o WebP');
+  });
+
+  it('talks about the crop, not the upload, when the crop fails in the browser', () => {
+    (fixture.componentInstance as unknown as CropDialogInternals).exportFailed.set(true);
+    fixture.detectChanges();
+
+    expect(calloutText()).toContain('recorte');
+    expect(calloutText()).not.toContain('No pudimos subir el banner');
   });
 });
