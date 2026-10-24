@@ -24,6 +24,20 @@
         (valueChange)="selectTab($event)"
       />
     }
+
+    @if (canSendDifusion() && !isSearching()) {
+      <generic-button
+        variant="secondary"
+        size="sm"
+        type="button"
+        class="panel-difusion"
+        [block]="true"
+        (click)="openDifusion()"
+      >
+        <generic-icon name="users" [size]="16" />
+        {{ 'chat.panel.difusion' | t }}
+      </generic-button>
+    }
   </div>
 
   @if (state.view() === 'list') {

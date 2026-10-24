@@ -975,6 +975,33 @@ describe('ChatPanelPageComponent', () => {
     });
   });
 
+  describe('broadcast from the small panel', () => {
+    it('is not offered to a student', () => {
+      state.open();
+      fixture.detectChanges();
+
+      expect(element.querySelector('.panel-difusion')).toBeNull();
+    });
+
+    it('lets a professor open the full screen straight on the broadcast', () => {
+      data.actorRole.mockReturnValue('PROFESSOR' as never);
+      const professor = TestBed.createComponent(ChatPanelPageComponent);
+      state.open();
+      professor.detectChanges();
+
+      const button = (professor.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '.panel-difusion button',
+      );
+      expect(button).not.toBeNull();
+      button?.click();
+
+      expect(professor.componentInstance.expandedTab()).toBe('difusion');
+      expect(professor.componentInstance.expanded()).toBe(true);
+      professor.componentInstance.expanded.set(false);
+      professor.detectChanges();
+    });
+  });
+
   describe('friend groups (HU-06)', () => {
     const INVITATION: GroupInvitation = {
       invitationId: 'inv-1',

@@ -6408,6 +6408,7 @@
       "mutedIndicator": "Silenciado",
       "eyebrow": "Comunidad",
       "close": "Cerrar mensajes",
+      "difusion": "Difusión",
       "activeContacts": "Contactos activos",
       "online": "{{ count }} online",
       "unreadConversations": "{{ count }} conversaciones sin leer"

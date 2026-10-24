@@ -495,6 +495,15 @@ export class ChatPanelPageComponent {
       });
   }
 
+  /**
+   * Opens the broadcast from the small panel. The compose form needs the room of the full-screen
+   * view, so the panel expands straight onto it.
+   */
+  openDifusion(): void {
+    this.expandedTab.set('difusion');
+    this.expanded.set(true);
+  }
+
   /** Opens the "Nuevo grupo" form from the group tab. */
   openNewGroup(): void {
     this.newGroupError.set(null);

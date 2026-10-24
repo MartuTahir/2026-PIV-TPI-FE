@@ -42,6 +42,11 @@
   min-width: 0;
 }
 
+/* Teachers reach the broadcast from the small panel too, full width under the tabs. */
+.panel-difusion {
+  display: block;
+}
+
 /* "Nuevo grupo" sits above the group rows. */
 .panel-new-group {
   display: flex;
