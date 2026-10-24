@@ -19154,7 +19154,10 @@
       "review": "Revisar",
       "notApplicable": "No aplica a este lenguaje",
       "collapse": "Contraer el plan",
-      "expand": "Expandir el plan"
+      "expand": "Expandir el plan",
+      "looksAt": "Qué mira",
+      "untitled": "Criterio sin nombre",
+      "addCriterion": "Agregar criterio"
     },
     "notApplicable": "Este lenguaje no evalúa esta dimensión. No aporta peso a la nota.",
     "style": {

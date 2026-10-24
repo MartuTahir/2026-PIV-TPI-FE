@@ -19154,7 +19154,10 @@
       "review": "Review",
       "notApplicable": "Does not apply to this language",
       "collapse": "Collapse the plan",
-      "expand": "Expand the plan"
+      "expand": "Expand the plan",
+      "looksAt": "What it looks at",
+      "untitled": "Untitled criterion",
+      "addCriterion": "Add criterion"
     },
     "notApplicable": "This language does not evaluate this dimension. It contributes no weight to the grade.",
     "style": {

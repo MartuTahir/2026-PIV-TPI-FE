@@ -51,7 +51,7 @@ import { PlanItem } from '../../data-access/plan-items';
       }
       <div class="body" [hidden]="collapsed()">
         <ng-content select="[planNavTop]" />
-        <h3 class="group">{{ groupLabel() }} · {{ items().length }} · {{ sum() }} %</h3>
+        <h3 class="group">{{ groupLabel() }} · {{ weighted() }} · {{ sum() }} %</h3>
         <ul class="list">
           @for (item of items(); track item.key) {
             <li>
@@ -65,7 +65,15 @@ import { PlanItem } from '../../data-access/plan-items';
                 (click)="selectItem.emit(item.key)"
               >
                 <span class="line">
-                  <span class="name">{{ isKey(item) ? (item.label | t) : item.label }}</span>
+                  <span class="name">
+                    @if (isKey(item)) {
+                      {{ item.label | t }}
+                    } @else if (item.label) {
+                      {{ item.label }}
+                    } @else {
+                      {{ 'rubricAuthoring.plan.untitled' | t }}
+                    }
+                  </span>
                   @if (item.share !== null) {
                     <span class="share">{{ item.share }} %</span>
                   }
@@ -110,6 +118,8 @@ export class PlanNavComponent {
   readonly selectItem = output<string>();
 
   readonly collapsed = signal(false);
+  /** Rows that carry a weight; the instructions row does not count as an evaluation. */
+  readonly weighted = computed(() => this.items().filter(item => item.share !== null).length);
   /** Sum of the shares of the group, rounded to the two decimals the weights carry. */
   readonly sum = computed(
     () =>

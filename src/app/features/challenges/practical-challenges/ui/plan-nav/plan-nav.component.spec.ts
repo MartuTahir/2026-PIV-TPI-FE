@@ -52,8 +52,14 @@ describe('PlanNavComponent', () => {
     expect(rows()[1].textContent).toContain('40 %');
     expect(rows()[2].textContent).not.toContain('%');
     expect(root.querySelector('.group')?.textContent).toContain(
-      'Las corrige el sistema · 3 · 100 %',
+      'Las corrige el sistema · 2 · 100 %',
     );
+  });
+
+  it('names an untitled AI criterion so the row is never empty', () => {
+    const { rows } = create([item('a', 100, { label: '' })]);
+
+    expect(rows()[0].textContent).toContain('Criterio sin nombre');
   });
 
   it('marks the selected row with aria-current', () => {

@@ -1,6 +1,8 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  TemplateRef,
   computed,
   inject,
   input,
@@ -8,7 +10,7 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericSelect, GenericSelectOption } from '@2026-p4-fe/ui';
+import { GenericCallout, GenericSelect, GenericSelectOption } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
@@ -34,18 +36,18 @@ import {
   locateIssue,
   sameRubric,
 } from '../../data-access/rubric-draft';
+import { systemPlanItems } from '../../data-access/plan-items';
 import { normalizeAreaWeights } from '../../data-access/rubric-weights';
-import {
-  CriterionChange,
-  RubricCriteriaPanelComponent,
-} from '../rubric-criteria-panel/rubric-criteria-panel.component';
+import { CriterionChange } from '../rubric-criteria-panel/rubric-criteria-panel.component';
+import { PlanAreaPanelComponent } from '../plan-area-panel/plan-area-panel.component';
+import { PlanNavComponent } from '../plan-nav/plan-nav.component';
+import { PlanTotalComponent } from '../plan-total/plan-total.component';
 import { CriterionIssueText } from '../rubric-criterion-row/rubric-criterion-row.component';
 import {
   RubricSplitSummaryComponent,
   SplitPart,
 } from '../rubric-split-summary/rubric-split-summary.component';
 import { RubricStyleDialogComponent } from '../rubric-style-dialog/rubric-style-dialog.component';
-import { RubricWeightSliderComponent } from '../rubric-weight-slider/rubric-weight-slider.component';
 
 /** Value of the starting-point select that means "none of the ready-made levels". */
 const CUSTOM_PRESET_KEY = 'custom';
@@ -74,156 +76,124 @@ interface SummaryIssue {
 @Component({
   selector: 'app-rubric-editor',
   imports: [
-    GenericButton,
     GenericCallout,
     GenericSelect,
-    RubricCriteriaPanelComponent,
+    NgTemplateOutlet,
+    PlanAreaPanelComponent,
+    PlanNavComponent,
+    PlanTotalComponent,
     RubricSplitSummaryComponent,
     RubricStyleDialogComponent,
-    RubricWeightSliderComponent,
     TPipe,
   ],
   template: `
     <form class="rubric-editor" novalidate (submit)="submit($event)">
-      <header class="rubric-heading">
-        <h2>{{ 'rubricAuthoring.title' | t }}</h2>
-        <p>{{ 'rubricAuthoring.intro' | t }}</p>
-      </header>
-
-      @if (summaryIssues().length > 0) {
-        <generic-callout tone="danger" [title]="'rubricAuthoring.validation.summaryTitle' | t">
-          <ul class="issue-list">
-            @for (issue of summaryIssues(); track $index) {
-              <li>
-                @if (issue.where) {
-                  <strong>{{ issue.where }}:</strong>
-                }
-                {{ issue.text }}
-              </li>
-            }
-          </ul>
-        </generic-callout>
-      }
-
-      <div class="rubric-top">
-        <generic-select
-          [label]="'rubricAuthoring.preset.label' | t"
-          [hint]="'rubricAuthoring.preset.hint' | t"
-          [placeholder]="'rubricAuthoring.preset.placeholder' | t"
-          [options]="presetOptions()"
-          [value]="presetKey()"
-          [disabled]="saving()"
-          (valueChange)="choosePreset($event)"
-        />
-        <p class="threshold">
-          {{ 'rubricAuthoring.threshold.label' | t }}:
-          <strong>{{ threshold() }}</strong>
-        </p>
-      </div>
-
-      <p class="rubric-status" aria-live="polite">{{ statusText() }}</p>
-
-      <app-rubric-split-summary [parts]="splitParts()" />
-
-      <fieldset class="rubric-weights" [disabled]="saving()">
-        <legend>{{ 'rubricAuthoring.weights.legend' | t }}</legend>
-        <div class="weights-grid">
-          @for (area of areas; track area) {
-            <app-rubric-weight-slider
-              [label]="'rubricAuthoring.dimensions.' + area | t"
-              [description]="
-                (applicable().includes(area)
-                  ? 'rubricAuthoring.dimensionHints.' + area
-                  : 'rubricAuthoring.notApplicable'
-                ) | t
-              "
-              [value]="displayedAreas()[area]"
-              [share]="split()?.[area] ?? 0"
-              [valueText]="
-                'rubricAuthoring.areas.shareLabel'
-                  | t: { position: displayedAreas()[area], value: split()?.[area] ?? 0 }
-              "
-              [disabled]="!applicable().includes(area)"
-              (valueChange)="changeArea(area, $event)"
-            >
-              @if (area === 'style') {
-                <span class="area-summary" [class.area-summary-off]="styleWeightless()">
-                  @if (styleWeightless()) {
-                    {{ 'rubricAuthoring.style.weightless' | t }}
-                  } @else {
-                    {{
-                      'rubricAuthoring.style.summary'
-                        | t: { active: activeStyleChecks().length, total: allStyleChecks().length }
-                    }}
-                  }
-                </span>
-                <generic-button
-                  type="button"
-                  variant="link"
-                  size="sm"
-                  [disabled]="styleWeightless()"
-                  (click)="styleDialogOpen.set(true)"
-                >
-                  {{ 'rubricAuthoring.style.open' | t }}
-                </generic-button>
-              }
-              @if (area === 'customCriteria' && applicable().includes(area)) {
-                <span class="area-summary">
-                  {{
-                    'rubricAuthoring.areas.criteriaCount'
-                      | t: { active: activeCriteriaCount(), total: applicableCriteriaCount() }
-                  }}
-                </span>
-              }
-            </app-rubric-weight-slider>
-          }
+      <app-plan-nav
+        [items]="planItems()"
+        [selected]="selectedKey()"
+        [groupLabel]="'rubricAuthoring.plan.groupSystem' | t"
+        (selectItem)="selectedKey.set($event)"
+      >
+        <div planNavTop class="side-top">
+          <ng-container [ngTemplateOutlet]="sidebarTop()" />
+          <generic-select
+            [label]="'rubricAuthoring.preset.label' | t"
+            [hint]="'rubricAuthoring.preset.hint' | t"
+            [placeholder]="'rubricAuthoring.preset.placeholder' | t"
+            [options]="presetOptions()"
+            [value]="presetKey()"
+            [disabled]="saving()"
+            (valueChange)="choosePreset($event)"
+          />
+          <app-rubric-split-summary [parts]="splitParts()" />
         </div>
-      </fieldset>
+        <div planNavBottom>
+          <app-plan-total [total]="assignedTotal()" />
+        </div>
+      </app-plan-nav>
 
-      @if (areaIssues().length > 0) {
-        <generic-callout tone="danger" density="compact" [live]="false">
-          @for (issue of areaIssues(); track $index) {
-            <p class="issue-line">{{ issue }}</p>
-          }
-        </generic-callout>
-      }
+      <div class="plan-main">
+        <header class="rubric-heading">
+          <h2>{{ 'rubricAuthoring.title' | t }}</h2>
+          <p>{{ 'rubricAuthoring.intro' | t }}</p>
+        </header>
 
-      @if (styleBlocked()) {
-        <generic-callout tone="warning" [title]="'rubricAuthoring.style.blockedTitle' | t">
-          <p class="issue-line">
-            {{ 'rubricAuthoring.style.blocked' | t: { weight: styleWeightPercent() } }}
-          </p>
-        </generic-callout>
-      }
+        @if (summaryIssues().length > 0) {
+          <generic-callout tone="danger" [title]="'rubricAuthoring.validation.summaryTitle' | t">
+            <ul class="issue-list">
+              @for (issue of summaryIssues(); track $index) {
+                <li>
+                  @if (issue.where) {
+                    <strong>{{ issue.where }}:</strong>
+                  }
+                  {{ issue.text }}
+                </li>
+              }
+            </ul>
+          </generic-callout>
+        }
 
-      @if (warningTexts().length > 0) {
-        <generic-callout
-          tone="info"
-          density="compact"
-          [live]="false"
-          [title]="'rubricAuthoring.validation.warningsTitle' | t"
-        >
-          @for (warning of warningTexts(); track $index) {
-            <p class="issue-line">{{ warning }}</p>
-          }
-        </generic-callout>
-      }
+        <p class="rubric-status" aria-live="polite">{{ statusText() }}</p>
 
-      @if (draft().hadCriteriaBlock || catalogHasCriteria()) {
-        <app-rubric-criteria-panel
-          [catalog]="catalog()"
-          [language]="document().language"
-          [criteria]="draft().criteria"
-          [pendingPolicy]="draft().pendingPolicy"
-          [issuesByCriterion]="criterionIssues()"
-          [policyError]="policyError()"
-          [weightsOfTotal]="weightsOfTotal()"
-          [blockPercent]="split()?.customCriteria ?? 0"
-          [disabled]="saving() || !applicable().includes('customCriteria')"
-          (criterionChange)="changeCriterion($event)"
-          (policyChange)="changePolicy($event)"
-        />
-      }
+        <!-- Every area stays mounted and the others are hidden, so switching never loses state. -->
+        @for (area of areas; track area) {
+          <app-plan-area-panel
+            [hidden]="selectedKey() !== 'area:' + area"
+            [area]="area"
+            [applicable]="applicable().includes(area)"
+            [position]="displayedAreas()[area]"
+            [share]="split()?.[area] ?? 0"
+            [saving]="saving()"
+            [threshold]="threshold()"
+            [styleWeightless]="styleWeightless()"
+            [activeStyleCount]="activeStyleChecks().length"
+            [totalStyleCount]="allStyleChecks().length"
+            [activeCriteriaCount]="activeCriteriaCount()"
+            [applicableCriteriaCount]="applicableCriteriaCount()"
+            [showCriteria]="draft().hadCriteriaBlock || catalogHasCriteria()"
+            [catalog]="catalog()"
+            [language]="document().language"
+            [criteria]="draft().criteria"
+            [pendingPolicy]="draft().pendingPolicy"
+            [issuesByCriterion]="criterionIssues()"
+            [policyError]="policyError()"
+            [weightsOfTotal]="weightsOfTotal()"
+            (weightChange)="changeArea(area, $event)"
+            (styleOpen)="styleDialogOpen.set(true)"
+            (criterionChange)="changeCriterion($event)"
+            (policyChange)="changePolicy($event)"
+          />
+        }
+
+        @if (areaIssues().length > 0) {
+          <generic-callout tone="danger" density="compact" [live]="false">
+            @for (issue of areaIssues(); track $index) {
+              <p class="issue-line">{{ issue }}</p>
+            }
+          </generic-callout>
+        }
+
+        @if (styleBlocked()) {
+          <generic-callout tone="warning" [title]="'rubricAuthoring.style.blockedTitle' | t">
+            <p class="issue-line">
+              {{ 'rubricAuthoring.style.blocked' | t: { weight: styleWeightPercent() } }}
+            </p>
+          </generic-callout>
+        }
+
+        @if (warningTexts().length > 0) {
+          <generic-callout
+            tone="info"
+            density="compact"
+            [live]="false"
+            [title]="'rubricAuthoring.validation.warningsTitle' | t"
+          >
+            @for (warning of warningTexts(); track $index) {
+              <p class="issue-line">{{ warning }}</p>
+            }
+          </generic-callout>
+        }
+      </div>
     </form>
 
     <app-rubric-style-dialog
@@ -256,7 +226,12 @@ export class RubricEditorComponent {
   /** Whether a save is in flight; locks the form. */
   readonly saving = input(false);
 
+  /** Block of the host (who grades) shown on top of the sidebar. */
+  readonly sidebarTop = input<TemplateRef<unknown> | null>(null);
+
   readonly areas = RUBRIC_AREAS;
+  /** Key of the plan item whose panel is open. */
+  readonly selectedKey = signal('area:correctness');
   /** Whether the popup with the style criteria is open. */
   readonly styleDialogOpen = signal(false);
 
@@ -321,6 +296,20 @@ export class RubricEditorComponent {
       value: split?.[area] ?? 0,
     }));
   });
+
+  /** Rows of the sidebar, with the share each area ends up as. */
+  readonly planItems = computed(() =>
+    systemPlanItems(
+      this.draft(),
+      this.applicable(),
+      this.locatedIssues().map(({ location }) => location),
+    ),
+  );
+
+  /** Weight assigned in the plan: always 100 unless every slider is at 0. */
+  readonly assignedTotal = computed(() =>
+    this.planItems().reduce((total, item) => total + (item.share ?? 0), 0),
+  );
 
   /** The document the backend validates and publishes, or null while every slider is at 0. */
   readonly builtDocument = computed(() =>
