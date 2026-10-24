@@ -1536,7 +1536,7 @@ export class CourseMapPageComponent {
 
   /** Icon of a node row: its type, so the list is scannable without reading every title. */
   nodeIconOf(node: N): GenericIconName {
-    return node.boundary ? 'map' : (node.nodeType ? NODE_TYPE_ICON[node.nodeType] : 'scroll');
+    return node.boundary ? 'map' : node.nodeType ? NODE_TYPE_ICON[node.nodeType] : 'scroll';
   }
 
   /** State of a node as the panel writes it, in words and never only with a colour. */

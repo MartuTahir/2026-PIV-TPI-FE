@@ -44,13 +44,13 @@ If the current implementation also includes cohorts assigned to the course base 
 cohort) or soft-deleted rows, the fix belongs in `tpi-course`, not in the ranking screen: the
 frontend has no field that distinguishes those rows. The pending contract is:
 
-| Field / behavior | Expected |
-| --- | --- |
-| `content[].id` | Cohort id the ranking endpoint accepts. |
+| Field / behavior          | Expected                                                                      |
+| ------------------------- | ----------------------------------------------------------------------------- |
+| `content[].id`            | Cohort id the ranking endpoint accepts.                                       |
 | `content[].professorRole` | Present for staff memberships; `PROFESSOR_READ_ONLY` still reads the ranking. |
-| `content[].status` | `ACTIVE`, `DRAFT` or `ARCHIVED`; archived rows are opt-in. |
-| Deleted cohorts | Excluded from the default listing. |
-| Membership scope | The authenticated user's own memberships only. |
+| `content[].status`        | `ACTIVE`, `DRAFT` or `ARCHIVED`; archived rows are opt-in.                    |
+| Deleted cohorts           | Excluded from the default listing.                                            |
+| Membership scope          | The authenticated user's own memberships only.                                |
 
 ## Frontend behavior until that is confirmed
 

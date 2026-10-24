@@ -68,13 +68,7 @@ import {
 } from './node-creation-wizard.selection';
 
 export type NodeWizardStepId =
-  | 'kind'
-  | 'section'
-  | 'type'
-  | 'detail'
-  | 'rules'
-  | 'review'
-  | 'sectionForm';
+  'kind' | 'section' | 'type' | 'detail' | 'rules' | 'review' | 'sectionForm';
 
 /** What the assistant creates: a node inside a unit, or a whole unit (section). */
 export type WizardKind = 'node' | 'section';
@@ -819,8 +813,7 @@ export class NodeCreationWizardComponent implements OnInit {
     return STEP_ORDER[this.kind()].map(id => ({
       id,
       label: this.i18n.t(STEP_LABEL[id]),
-      locked:
-        (id === 'detail' || id === 'rules' || id === 'review') && !this.canLeaveSection(),
+      locked: (id === 'detail' || id === 'rules' || id === 'review') && !this.canLeaveSection(),
     }));
   });
 
@@ -1315,9 +1308,7 @@ export class NodeCreationWizardComponent implements OnInit {
    * chosen, which leaves the unit's linear rule (the node before it) in place.
    */
   private chosenRule(): RuleGroup | undefined {
-    const chosen = this.nodeRuleCandidates().filter(candidate =>
-      this.ruleSelected(candidate.id),
-    );
+    const chosen = this.nodeRuleCandidates().filter(candidate => this.ruleSelected(candidate.id));
     if (chosen.length === 0) return undefined;
     return ruleGroup(
       chosen.length >= 2 ? this.ruleMode() : 'AND',
@@ -1328,7 +1319,8 @@ export class NodeCreationWizardComponent implements OnInit {
   /** Emits the node with the same editor mapping (D10: one retry). */
   create(): void {
     if (!this.canCreate() || this.saving()) return;
-    const type = this.nodeType();    const theory = type === 'theory';
+    const type = this.nodeType();
+    const theory = type === 'theory';
     const name = this.name().trim();
     const description = this.description().trim() || undefined;
     const node: NewActivity = {

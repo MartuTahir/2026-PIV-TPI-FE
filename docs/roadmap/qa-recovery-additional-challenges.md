@@ -78,16 +78,16 @@ the flow they can reach; they do not replace this run.
 
 ## F. What to record
 
-| Check | Result | Evidence |
-| --- | --- | --- |
-| Recovery node saved with `RECOVERY` and survives a reload | Not executed | — |
-| Optional node saved as not mandatory and survives a reload | Not executed | — |
-| Recovery, passed: +1 life capped at the maximum | Not executed | — |
-| Recovery, passed: XP and ranking update | Not executed | — |
-| Recovery, failed: no life lost, no XP earned | Not executed | — |
-| Optional challenge: XP, life at stake, retry | Not executed | — |
-| 0 lives: standard challenge blocked with its explanation | Not executed | — |
-| Wallet movements match the attempts | Not executed | — |
+| Check                                                      | Result       | Evidence |
+| ---------------------------------------------------------- | ------------ | -------- |
+| Recovery node saved with `RECOVERY` and survives a reload  | Not executed | —        |
+| Optional node saved as not mandatory and survives a reload | Not executed | —        |
+| Recovery, passed: +1 life capped at the maximum            | Not executed | —        |
+| Recovery, passed: XP and ranking update                    | Not executed | —        |
+| Recovery, failed: no life lost, no XP earned               | Not executed | —        |
+| Optional challenge: XP, life at stake, retry               | Not executed | —        |
+| 0 lives: standard challenge blocked with its explanation   | Not executed | —        |
+| Wallet movements match the attempts                        | Not executed | —        |
 
 Keep the screenshots of the node configuration, the wallet before/after, and the ranking detail
 before/after with the table.

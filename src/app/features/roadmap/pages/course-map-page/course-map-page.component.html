@@ -615,7 +615,10 @@
 
         @if (s.kind === 'section') {
           <!-- The unit's nodes, in the order the map draws them: a row selects that node (M-06). -->
-          <section class="side-nodes" [attr.aria-label]="'courseMap.unitNodesAria' | t: { name: s.label }">
+          <section
+            class="side-nodes"
+            [attr.aria-label]="'courseMap.unitNodesAria' | t: { name: s.label }"
+          >
             <h3 class="side-nodes-title">
               {{ 'courseMap.unitNodesTitle' | t: { n: unitNodes(s.id).length } }}
             </h3>
