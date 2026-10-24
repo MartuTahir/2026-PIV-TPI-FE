@@ -97,4 +97,12 @@ describe('quizEditSeed', () => {
       quizMode: 'WIZARD',
     });
   });
+
+  it('refuses a saved question without its item, which no edit could target', () => {
+    const [first] = saved.questions;
+
+    expect(() =>
+      quizEditSeed({ ...saved, questions: [{ ...first, itemId: undefined }] }),
+    ).toThrowError(/without its item/);
+  });
 });

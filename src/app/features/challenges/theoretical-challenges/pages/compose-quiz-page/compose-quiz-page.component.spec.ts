@@ -1887,5 +1887,29 @@ describe('ComposeQuizPageComponent', () => {
 
       expect(page.canLeave('/challenges')).toBe(false);
     });
+
+    it('asks before leaving when only the navigation or the random order changed', async () => {
+      loadForEdit.mockReturnValue(loaded(true));
+      await startEditing();
+
+      page.randomOrder.set(false);
+
+      expect(page.canLeave('/challenges')).toBe(false);
+    });
+
+    it('does not open a quiz whose saved question came without its item', async () => {
+      loadForEdit.mockReturnValue(
+        of({
+          challengeId,
+          editable: true,
+          content: { ...savedQuiz, questions: [{ ...savedQuiz.questions[0], itemId: undefined }] },
+        }),
+      );
+
+      await startEditing();
+
+      expect(page.editLoad()).toBe('failed');
+      expect(page.selected()).toEqual([]);
+    });
   });
 });

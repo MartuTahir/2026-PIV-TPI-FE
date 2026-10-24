@@ -788,7 +788,14 @@ export class ComposeQuizPageComponent {
           this.editLoad.set('blocked');
           return;
         }
-        const seed = quizEditSeed(quiz.content);
+        let seed: QuizEditSeed;
+        try {
+          seed = quizEditSeed(quiz.content);
+        } catch {
+          // A saved question the read did not name could not be edited: better not to open the quiz at all.
+          this.editLoad.set('failed');
+          return;
+        }
         this.editSeed = seed;
         this.selected.set(seed.selections);
         this.navigation.set(seed.navigation);
@@ -1151,8 +1158,16 @@ export class ComposeQuizPageComponent {
    */
   canLeave(targetUrl: string): boolean {
     if (this.leaveConfirmed || this.selected().length === 0) return true;
-    // The quiz just as it was loaded to edit has nothing to lose: every change makes a new list.
-    if (this.selected() === this.editSeed?.selections) return true;
+    // The quiz just as it was loaded to edit has nothing to lose: every change of a question makes a new
+    // list, and the navigation and the random order are compared with what was loaded.
+    const seed = this.editSeed;
+    if (
+      this.selected() === seed?.selections &&
+      this.navigation() === seed.navigation &&
+      this.randomOrder() === seed.randomOrder
+    ) {
+      return true;
+    }
     this.closeEditor();
     this.abandonImpactConfirmation();
     this.pendingNavigation.set({ kind: 'route', url: targetUrl });

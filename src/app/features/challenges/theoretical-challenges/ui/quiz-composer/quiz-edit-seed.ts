@@ -62,11 +62,16 @@ export function quizEditSeed(content: TeacherContent): QuizEditSeed {
   };
 }
 
-/** A saved question as the bank item the composer works with; the version is the copy's own. */
+/**
+ * A saved question as the bank item the composer works with; the version is the copy's own.
+ * @throws Error when the read did not name the copy: without it, an edit of the question has no target
+ */
 function savedQuestion(question: TeacherContent['questions'][number]): TheoryItemBase {
+  if (question.itemId === undefined) {
+    throw new Error(`The saved question ${question.itemVersionId} came without its item`);
+  }
   return {
-    // The read made to edit always names the copy; 0 only stands for a backend that did not.
-    itemId: question.itemId ?? 0,
+    itemId: question.itemId,
     itemVersionId: question.itemVersionId,
     versionNumber: 1,
     statement: question.statement,
