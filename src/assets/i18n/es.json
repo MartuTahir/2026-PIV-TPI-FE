@@ -16746,17 +16746,11 @@
     "unitLockedTitle": "Esta unidad todavía está bloqueada",
     "backToArchipelago": "Volver al archipiélago",
     "pageHeading": "Unidad del roadmap",
-    "cameraModesShort": {
-      "third": "3ª",
-      "first": "1ª",
-      "free": "Libre"
-    },
     "cameraModes": {
       "third": "3ª Persona",
       "first": "1ª Persona",
       "free": "Libre"
     },
-    "cameraLabel": "Cámara",
     "castleBackWorlds": "Volver al Archipiélago",
     "castleBackCourses": "Volver a Mis Cursos"
   },

@@ -16746,17 +16746,11 @@
     "unitLockedTitle": "This unit is still locked",
     "backToArchipelago": "Back to the archipelago",
     "pageHeading": "Roadmap unit",
-    "cameraModesShort": {
-      "third": "3rd",
-      "first": "1st",
-      "free": "Free"
-    },
     "cameraModes": {
       "third": "3rd Person",
       "first": "1st Person",
       "free": "Free"
     },
-    "cameraLabel": "Camera",
     "castleBackWorlds": "Back to Archipelago",
     "castleBackCourses": "Back to My Courses"
   },
