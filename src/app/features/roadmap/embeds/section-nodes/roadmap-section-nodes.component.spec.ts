@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { DECORATIVE_ICON_NAMES } from '@2026-p4-fe/ui';
-import { Observable, Subject, map, of, throwError } from 'rxjs';
+import { NEVER, Observable, Subject, map, of, throwError } from 'rxjs';
 import { type MockInstance, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -559,6 +559,67 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     fixture.detectChanges();
     await fixture.whenStable();
     expect(document.activeElement).toBe(secondRow);
+  });
+
+  it('queues three consecutive shortcuts and keeps focus through each saved move', async () => {
+    const { fixture, section } = unitWhere(s => s.activities.length >= 4);
+    const root = fixture.nativeElement as HTMLElement;
+    const movedNode = section.activities[3];
+    const movedRow = root.querySelectorAll<HTMLElement>('li')[3];
+    const requests = [new Subject<void>(), new Subject<void>(), new Subject<void>()];
+    let requestIndex = 0;
+    const port = TestBed.inject(RoadmapDataPort);
+    vi.spyOn(port, 'reorderActivity').mockImplementation(() => requests[requestIndex++]);
+    vi.spyOn(port, 'getRoadmap').mockReturnValue(NEVER);
+
+    movedRow.focus();
+    movedRow.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true }),
+    );
+    movedRow.blur();
+    for (let index = 0; index < 2; index++) {
+      document.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true }),
+      );
+    }
+
+    expect(requestIndex).toBe(1);
+    expect(document.activeElement).toBe(movedRow);
+    expect(nodeIds(section.id)).toEqual([
+      section.activities[0].id,
+      section.activities[1].id,
+      movedNode.id,
+      section.activities[2].id,
+    ]);
+
+    requests[0].next();
+    requests[0].complete();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(requestIndex).toBe(2);
+    expect(document.activeElement).toBe(movedRow);
+    expect(nodeIds(section.id)).toEqual([
+      section.activities[0].id,
+      movedNode.id,
+      section.activities[1].id,
+      section.activities[2].id,
+    ]);
+
+    requests[1].next();
+    requests[1].complete();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(requestIndex).toBe(3);
+    expect(document.activeElement).toBe(movedRow);
+    expect(nodeIds(section.id)).toEqual([
+      movedNode.id,
+      section.activities[0].id,
+      section.activities[1].id,
+      section.activities[2].id,
+    ]);
+
+    requests[2].next();
+    requests[2].complete();
   });
 
   it('ignores arrows without Alt, and never moves past the ends of the unit', () => {

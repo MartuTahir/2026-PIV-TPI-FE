@@ -252,6 +252,7 @@ export interface CourseSectionAncestor {
   // `mouseover` is added by hand in the constructor (see `onPointerOver`).
   host: {
     '(keydown)': 'onKeydown($event)',
+    '(document:keydown)': 'onShortcutKeydown($event)',
     '(mouseleave)': 'onPointerLeave()',
     '(focusin)': 'onFocusIn($event)',
     '(focusout)': 'scheduleFocusClear()',
@@ -585,17 +586,30 @@ export class RoadmapSectionNodesComponent {
   }
 
   /**
-   * Keyboard alternative to dragging (WCAG 2.1.1): Alt+ArrowUp / Alt+ArrowDown, from any control
-   * of a node row, moves the node one place among the nodes of the unit. The new position is
-   * announced and the focus stays on the control that had it.
+   * A document listener keeps rapid shortcuts working if a reorder briefly drops DOM focus.
    */
-  onRowKeydown(event: KeyboardEvent, row: NodeRow): void {
+  onShortcutKeydown(event: KeyboardEvent): void {
     if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
-    if (!this.canWrite() || !this.unit() || row.kind !== 'node') return;
-    // The actions menu trigger handles its own arrows, and the menu already holds the moves.
-    if (event.target instanceof Element && event.target.closest('.move-menu')) return;
+    if (!this.canWrite() || !this.unit()) return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest('.move-menu, [role="menu"]')) return;
+    const activeRow = this.rowOf(this.document.activeElement);
+    const queuedRow = this.isDropping()
+      ? this.nodeRows().find(
+          (row): row is Extract<NodeRow, { kind: 'node' }> =>
+            row.kind === 'node' && row.node.id === this.shortcutNodeId,
+        )
+      : undefined;
+    const row = this.rowFromEvent(event) ?? activeRow ?? queuedRow;
+    if (row?.kind !== 'node') return;
     event.preventDefault();
-    const focused = event.target instanceof HTMLElement ? event.target : null;
+    this.shortcutNodeId = row.node.id;
+    const focused =
+      target && this.host.nativeElement.contains(target)
+        ? target
+        : this.host.nativeElement.querySelector<HTMLElement>(
+            `li[data-row-key="${CSS.escape(this.rowKey(row))}"]`,
+          );
     this.moveRow(row, event.key === 'ArrowUp' ? 'up' : 'down', () => focused);
   }
 
@@ -646,12 +660,16 @@ export class RoadmapSectionNodesComponent {
     focusTarget: () => HTMLElement | null,
   ): void {
     const unit = this.unit();
-    if (!this.canWrite() || !unit || row.kind !== 'node' || this.isDropping()) return;
+    if (!this.canWrite() || !unit || row.kind !== 'node') return;
+    const focused = focusTarget();
+    if (this.isDropping()) {
+      if (focused) this.queuedMoves.push({ nodeId: row.node.id, direction, focused });
+      return;
+    }
     const position = this.nodePosition(row);
     const total = this.nodeRows().length;
     const target = direction === 'up' ? position - 1 : position + 1;
     if (position < 0 || target < 0 || target >= total) return;
-    const focused = focusTarget();
     if (focused) {
       this.pendingFocus = { element: focused, nodeId: row.node.id, position: target };
     }
@@ -667,15 +685,43 @@ export class RoadmapSectionNodesComponent {
             total,
           }),
         );
+        this.processNextQueuedMove();
       },
       () => {
         this.pendingFocus = null;
         focused?.focus();
+        this.processNextQueuedMove();
       },
     );
     // The store updates the order optimistically before the HTTP response, so restore focus
     // after that render instead of leaving it on the page until the save completes.
     this.restoreFocus();
+  }
+
+  private readonly queuedMoves: {
+    nodeId: string;
+    direction: 'up' | 'down';
+    focused: HTMLElement;
+  }[] = [];
+  private shortcutNodeId: string | null = null;
+
+  /** Runs queued shortcuts one at a time against the latest optimistic order. */
+  private processNextQueuedMove(): void {
+    if (this.isDropping()) return;
+    while (this.queuedMoves.length > 0) {
+      const queued = this.queuedMoves.shift();
+      if (!queued) return;
+      const row = this.nodeRows().find(
+        (candidate): candidate is Extract<NodeRow, { kind: 'node' }> =>
+          candidate.kind === 'node' && candidate.node.id === queued.nodeId,
+      );
+      if (!row) continue;
+      const position = this.nodePosition(row);
+      const target = queued.direction === 'up' ? position - 1 : position + 1;
+      if (position < 0 || target < 0 || target >= this.nodeRows().length) continue;
+      this.moveRow(row, queued.direction, () => queued.focused);
+      return;
+    }
   }
 
   /** Node whose prerequisites are shown (pointer over or focus inside its row); null at rest. */
@@ -709,8 +755,12 @@ export class RoadmapSectionNodesComponent {
 
   onFocusIn(event: FocusEvent): void {
     const row = this.rowFromEvent(event);
-    if (row?.kind === 'node') this.focusNode(row.node.id);
-    else this.scheduleFocusClear();
+    if (row?.kind === 'node') {
+      this.shortcutNodeId = row.node.id;
+      this.focusNode(row.node.id);
+    } else {
+      this.scheduleFocusClear();
+    }
   }
 
   private focusNode(nodeId: string): void {
