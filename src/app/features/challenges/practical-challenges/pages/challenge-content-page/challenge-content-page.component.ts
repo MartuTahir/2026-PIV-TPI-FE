@@ -162,6 +162,9 @@ const friendlyMissingPiece = (i18n: I18nPort, piece: string): string => {
   if (piece === 'README.md') {
     return i18n.t('contentPage.missing.readme');
   }
+  if (piece.startsWith('frontend/')) {
+    return i18n.t('contentPage.missing.frontendFile', { path: piece });
+  }
   if (piece.includes('/visible') || piece.includes('tests/public')) {
     return i18n.t('contentPage.missing.publicTestsOptional');
   }
@@ -307,6 +310,16 @@ const writeEditorHeight = (key: string, height: number): void => {
                   (valueChange)="courseForm.controls.language.setValue($event)"
                 />
               </div>
+              @if (offersFrontendChoices()) {
+                <div class="add__field">
+                  <generic-select
+                    [label]="'practicalFrontend.label' | t"
+                    [options]="frontendOptions()"
+                    [value]="courseForm.controls.frontendKind.value"
+                    (valueChange)="courseForm.controls.frontendKind.setValue($event)"
+                  />
+                </div>
+              }
               <div class="add__field">
                 <label for="type">{{ 'contentPage.challengeType' | t }}</label>
                 <select id="type" formControlName="type">
@@ -1189,12 +1202,36 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     course: ['', [Validators.required]],
     cohort: [''],
     language: [ProgrammingLanguage.Java as string, [Validators.required]],
+    frontendKind: ['none'],
     type: [ChallengeType.AlgorithmsWithAutomaticTests, [Validators.required]],
   });
 
   /** Language picked in the hand-off form; it decides which types are offered. */
   private readonly selectedLanguage = toSignal(this.courseForm.controls.language.valueChanges, {
     initialValue: this.courseForm.controls.language.value,
+  });
+
+  /** Frontend choices the selected language exposes through the backend catalog. */
+  readonly frontendKinds = computed(
+    () =>
+      this.languageCatalog.descriptor(this.selectedLanguage())?.availableFrontendKinds ?? ['none'],
+  );
+
+  /** Whether the selected language can be paired with a frontend. */
+  readonly offersFrontendChoices = computed(() =>
+    this.frontendKinds().some(frontendKind => frontendKind !== 'none'),
+  );
+
+  /** Frontend choices with their translated labels, preserving unknown catalog values as text. */
+  readonly frontendOptions = computed(() => {
+    this.i18n.lang();
+    return this.frontendKinds().map(frontendKind => {
+      const key = `practicalFrontend.options.${frontendKind}`;
+      return {
+        value: frontendKind,
+        label: this.i18n.has(key) ? this.i18n.t(key) : frontendKind,
+      };
+    });
   });
 
   /**
@@ -1464,6 +1501,9 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   /** Challenge whose creation language was already applied to the form. */
   private languageAppliedFor: string | undefined;
 
+  /** Language that last determined the selected frontend. */
+  private frontendLanguage: string | undefined;
+
   /**
    * Resizable panes that host the embedded Monaco editors.
    */
@@ -1555,6 +1595,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
         course: '',
         cohort: '',
         language: ProgrammingLanguage.Java,
+        frontendKind: 'none',
         type: ChallengeType.AlgorithmsWithAutomaticTests,
       });
       this.addForm.reset({ kind: 'readme' as TemplateFileKind, name: '', content: '' });
@@ -1578,6 +1619,20 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       }
       this.languageAppliedFor = id;
       this.courseForm.controls.language.setValue(language);
+    });
+
+    // A frontend belongs to the language that exposed it. Changing language clears the choice;
+    // a catalog refresh that removes the choice also falls back to the safe `none` value.
+    effect(() => {
+      const language = this.selectedLanguage();
+      const frontend = this.courseForm.controls.frontendKind;
+      if (this.frontendLanguage !== undefined && this.frontendLanguage !== language) {
+        frontend.setValue('none');
+      }
+      this.frontendLanguage = language;
+      if (!this.frontendKinds().includes(frontend.value)) {
+        frontend.setValue('none');
+      }
     });
 
     // A language that no longer offers the chosen type (bug fixing outside Java) falls back to
@@ -2062,7 +2117,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     this.ensuring.set(true);
     this.ensureError.set(undefined);
     this.service
-      .ensureFromMotor(id, course, type, cohort, ...this.languageArgument(type))
+      .ensureFromMotor(id, course, type, cohort, ...this.creationArguments(type))
       .subscribe({
         next: created => {
           if (generation !== this.ensureGeneration) {
@@ -2097,14 +2152,16 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   }
 
   /**
-   * Language that travels with the hand-off: the one the type is written in when it admits a
-   * single one (SQL), otherwise the one chosen in the form. Java is the default and is omitted.
+   * Language and frontend that travel with the hand-off. Java without a frontend preserves the
+   * legacy request shape; a Java frontend keeps the optional language position empty.
    * @param type challenge type of the hand-off
-   * @returns the language argument of the request, empty for Java
+   * @returns optional language and frontend arguments of the request
    */
-  private languageArgument(type: ChallengeType): [] | [string] {
+  private creationArguments(type: ChallengeType): [] | [string] | [undefined, string] {
     const language = fixedLanguageOf(type) ?? this.courseForm.controls.language.value;
-    return language === String(ProgrammingLanguage.Java) ? [] : [language];
+    if (language !== String(ProgrammingLanguage.Java)) return [language];
+    const frontendKind = this.courseForm.controls.frontendKind.value;
+    return frontendKind === 'none' ? [] : [undefined, frontendKind];
   }
 
   /**
@@ -2214,6 +2271,9 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   private describeEnsureError(error: unknown): string {
     const action = this.i18n.t('contentPage.action.ensure');
     if (error instanceof ChallengeAuthoringWriteError) {
+      if (this.isFrontendCombinationRejected(error)) {
+        return this.i18n.t('practicalFrontend.rejected');
+      }
       const details = describeWriteHttpError(
         this.i18n,
         error,
@@ -2233,6 +2293,21 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     return (
       describeWriteHttpResponseError(this.i18n, error, action) ??
       this.i18n.t('contentPage.error.connection', { action })
+    );
+  }
+
+  /**
+   * Whether the backend rejected the selected frontend combination. Backend details only inform
+   * this decision; they are never rendered because they are not user-facing copy. The backend
+   * codes these rejections as `FRONTEND_KIND_*` (type `frontend-kind-*`), so any other 400 keeps
+   * its own message.
+   * @param error failed hand-off response
+   * @returns whether to show the frontend-specific recovery message
+   */
+  private isFrontendCombinationRejected(error: ChallengeAuthoringWriteError): boolean {
+    if (error.status !== 400 && error.status !== 409) return false;
+    return [error.code, error.type, error.title, error.detail, error.message].some(value =>
+      value?.toLowerCase().includes('frontend'),
     );
   }
 
