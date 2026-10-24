@@ -61,7 +61,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
  * Presentational header component for the professor and student cohort layout.
  * Shows cohort metadata, lifecycle status, role badge, the teaching team and the
  * student gamification HUD. Occasional administrative actions (assign professors,
- * manage the storefront, invitations) live behind the "Manage course" menu so the
+ * manage the storefront, and course configuration) live behind the "Manage course" menu so the
  * header stays a compact identity block.
  */
 @Component({
@@ -98,6 +98,12 @@ export class CohortProfessorHeaderComponent {
   readonly manageVitrina = output<void>();
   /** Asks the host to jump to the invitations tab under Participants. */
   readonly manageInvitations = output<void>();
+  /** Asks the host to navigate to the course settings screen. */
+  readonly openSettings = output<void>();
+  /** Asks the host to navigate to the course groups screen. */
+  readonly openGroups = output<void>();
+  /** Asks the host to navigate to the course parameters screen. */
+  readonly openParameters = output<void>();
   /** Asks the host to open the course in Adventure Mode (the 3D roadmap). */
   readonly openRoadmap = output<void>();
 
@@ -168,7 +174,7 @@ export class CohortProfessorHeaderComponent {
     return this.i18n.t('courses.header.teamSummary', { lead: leadLabel, count: extra });
   });
 
-  /** Administrative actions grouped behind the "Manage course" menu. */
+  /** Administrative actions and course configuration grouped behind the "Manage course" menu. */
   readonly adminItems = computed<GenericMenuItem[]>(() => {
     this.i18n.lang();
     const items: GenericMenuItem[] = [];
@@ -177,7 +183,11 @@ export class CohortProfessorHeaderComponent {
     }
     if (this.canWrite() && !this.isArchived()) {
       items.push({ id: 'manage-vitrina', label: this.i18n.t('courses.header.vitrina') });
-      items.push({ id: 'invitations', label: this.i18n.t('courses.header.invitations') });
+    }
+    if (!this.isStudent()) {
+      items.push({ id: 'settings', label: this.i18n.t('courses.nav.settings') });
+      items.push({ id: 'groups', label: this.i18n.t('courses.nav.groups') });
+      items.push({ id: 'parameters', label: this.i18n.t('courses.nav.parameters') });
     }
     return items;
   });
@@ -197,8 +207,16 @@ export class CohortProfessorHeaderComponent {
       this.manageVitrina.emit();
       return;
     }
-    if (item.id === 'invitations') {
-      this.manageInvitations.emit();
+    if (item.id === 'settings') {
+      this.openSettings.emit();
+      return;
+    }
+    if (item.id === 'groups') {
+      this.openGroups.emit();
+      return;
+    }
+    if (item.id === 'parameters') {
+      this.openParameters.emit();
     }
   }
 

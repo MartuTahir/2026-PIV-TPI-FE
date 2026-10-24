@@ -241,35 +241,15 @@ export class CohortProfessorNavComponent {
       path: 'participants',
       icon: 'user',
     },
-    {
-      id: 'groups',
-      label: 'courses.nav.groups',
-      path: 'groups',
-      icon: 'user',
-      isGroupIcon: true,
-    },
     { id: 'attendance', label: 'courses.nav.attendance', path: 'attendance', icon: 'check' },
     { id: 'grades', label: 'courses.nav.grades', path: 'grades', icon: 'star' },
     // HU111: the professor's question bank of this course.
     { id: 'question-bank', label: 'courses.nav.questionBank', path: 'question-bank', icon: 'quiz' },
     {
-      id: 'settings',
-      label: 'courses.nav.settings',
-      path: 'settings',
-      icon: 'sliders',
-      isGearIcon: true,
-    },
-    {
       id: 'ai-consumption',
       label: 'courses.nav.aiConsumption',
       path: 'ai-consumption',
       icon: 'star',
-    },
-    {
-      id: 'parameters',
-      label: 'courses.nav.parameters',
-      path: 'parameters',
-      icon: 'sliders',
     },
   ];
 
