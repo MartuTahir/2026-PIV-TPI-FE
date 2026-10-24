@@ -97,10 +97,10 @@ describe('LaunchFlowComponent', () => {
     fixture.componentRef.setInput('code', CODE);
     fixture.componentRef.setInput('runCommand', RUN);
     fixture.detectChanges();
-    const manualPair = host(fixture).querySelector<HTMLDetailsElement>(
-      '[data-testid="pair-code"] details',
+    const manualPair = host(fixture).querySelector<HTMLButtonElement>(
+      '[data-testid="pair-code"] button[aria-expanded][aria-labelledby]',
     );
-    expect(manualPair?.open).toBe(false);
+    expect(manualPair?.getAttribute('aria-expanded')).toBe('false');
     expect(text(fixture)).toContain(i18n.t('attemptLaunch.runHint'));
   });
 
