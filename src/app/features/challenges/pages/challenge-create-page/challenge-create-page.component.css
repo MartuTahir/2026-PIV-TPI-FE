@@ -1251,7 +1251,7 @@
   z-index: 40;
   background: var(--tpi-surface);
   border-left: 1px solid var(--tpi-border-strong);
-  box-shadow: -16px 0 32px color-mix(in srgb, var(--tpi-text) 35%, transparent);
+  box-shadow: none;
   transform: translateX(105%);
   transition: transform 0.2s ease;
   display: flex;
@@ -1459,7 +1459,7 @@
 .create-page .ai-ctl {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   height: 40px;
   padding: 0 6px 0 0;
   border: 1px solid var(--tpi-border);
@@ -1492,7 +1492,7 @@
   align-items: center;
   gap: 5px;
   height: 28px;
-  padding: 0 12px;
+  padding: 0 9px;
   border: 1px solid var(--tpi-border);
   border-radius: 999px;
   font: inherit;
@@ -1584,7 +1584,9 @@
 
 .create-page .rt-doc {
   position: relative;
-  height: 300px;
+
+  /* Takes the height the form leaves free so the whole form fits on screen, up to the mockup's 300px. */
+  height: clamp(120px, calc(100dvh - 683px), 300px);
   display: flex;
   flex-direction: column;
   background: var(--tpi-surface-2);
@@ -1874,7 +1876,7 @@
   background: var(--tpi-surface);
   border: 1px solid var(--tpi-border-strong);
   border-radius: 8px;
-  box-shadow: 0 12px 32px color-mix(in srgb, var(--tpi-text) 45%, transparent);
+  box-shadow: none;
 }
 
 .create-page .rt-link[hidden] {
@@ -2056,7 +2058,7 @@
   color: var(--tpi-text);
   font-size: var(--cc-fs-12-5px);
   line-height: 1.4;
-  box-shadow: 0 6px 18px color-mix(in srgb, var(--tpi-text) 35%, transparent);
+  box-shadow: none;
   opacity: 0;
   visibility: hidden;
   transform: translateY(-4px);
@@ -2238,7 +2240,7 @@
   font-size: var(--cc-fs-16px);
   line-height: 1;
   cursor: pointer;
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--tpi-text) 35%, transparent);
+  box-shadow: none;
 }
 
 .create-page .car-nav:hover {
@@ -2291,7 +2293,7 @@
 
 .create-page .trow[draggable]:hover {
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--tpi-text) 25%, transparent);
+  box-shadow: none;
   border-color: var(--tpi-border-strong);
 }
 
@@ -2606,7 +2608,7 @@
   background: var(--tpi-surface);
   border: 1px solid var(--tpi-border-strong);
   border-radius: 8px;
-  box-shadow: 0 10px 24px color-mix(in srgb, var(--tpi-text) 45%, transparent);
+  box-shadow: none;
 }
 
 .create-page .tcombo li {
@@ -2661,7 +2663,7 @@
   background: var(--tpi-surface);
   border: 1px solid var(--tpi-border-strong);
   border-radius: 10px;
-  box-shadow: 0 12px 32px color-mix(in srgb, var(--tpi-text) 45%, transparent);
+  box-shadow: none;
 }
 
 .create-page .cal-h {
@@ -3028,7 +3030,7 @@
   background: var(--tpi-surface);
   border: 1px solid var(--tpi-border-strong);
   border-radius: 10px;
-  box-shadow: 0 12px 32px color-mix(in srgb, var(--tpi-text) 45%, transparent);
+  box-shadow: none;
 }
 
 .create-page .tpl-menu .m-h {
@@ -3210,7 +3212,7 @@
   font-weight: 400;
   line-height: 1.4;
   white-space: normal;
-  box-shadow: 0 6px 18px color-mix(in srgb, var(--tpi-text) 35%, transparent);
+  box-shadow: none;
   opacity: 0;
   visibility: hidden;
   transform: translateY(4px);
@@ -3521,7 +3523,10 @@
   margin: 8px calc(-1 * var(--shell-pad-inline, 32px)) 0
     calc(-1 * var(--shell-pad-inline, 32px) - 2px);
   padding: 12px 24px 76px;
-  height: calc(100dvh - var(--shell-header-height, 56px) - var(--shell-pad-top, 22px) - 4px);
+
+  /* Fits the shell content box: its top padding, this block's 8px top margin and the
+     shell's 32px bottom padding all sit inside the viewport, so the page never scrolls. */
+  height: calc(100dvh - var(--shell-header-height, 56px) - var(--shell-pad-top, 22px) - 40px);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -3667,7 +3672,7 @@
   background: var(--tpi-surface);
   border: 1px solid var(--tpi-border);
   border-radius: 8px;
-  box-shadow: 0 12px 32px color-mix(in srgb, var(--tpi-text) 25%, transparent);
+  box-shadow: none;
 }
 
 .create-page .rt-preview-head {
