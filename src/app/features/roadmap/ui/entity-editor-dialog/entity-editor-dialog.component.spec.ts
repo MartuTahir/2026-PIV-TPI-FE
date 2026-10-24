@@ -433,6 +433,7 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
 
     // A challenge node is only saved with its challenge (canSave).
     component.selectChallenge(CHALLENGE_POOL.PRACTICAL.challenges[0]);
+    component.activeTab.set('availability');
     fixture.detectChanges();
 
     expect(text()).toContain('250 XP');

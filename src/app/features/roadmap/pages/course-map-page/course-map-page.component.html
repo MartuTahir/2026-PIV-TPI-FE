@@ -912,7 +912,7 @@
       [initialAvailableFrom]="d.availableFrom"
       [initialAvailableUntil]="d.availableUntil"
       [initialAllowedRetries]="d.allowedRetries"
-      [initialTimeLimitMinutes]="d.timeLimitMinutes"
+      [initialTimeLimitMinutes]="d.timeLimitMinutes ?? undefined"
       [initialLivesPolicy]="d.livesPolicy ?? 'STANDARD'"
       [initialUsesAi]="d.usesAi ?? false"
       [aiEnabled]="aiEnabled()"

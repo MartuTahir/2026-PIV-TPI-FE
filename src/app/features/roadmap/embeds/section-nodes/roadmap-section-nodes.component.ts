@@ -131,6 +131,10 @@ interface Editing extends Pick<
   iconKey?: IconKey;
   contentId?: string;
   difficulty?: Difficulty;
+  availableFrom?: string;
+  availableUntil?: string;
+  allowedRetries?: number;
+  timeLimitMinutes?: number;
   /** Whether the node uses the platform AI (backend `uses_ai`); absent means off. */
   usesAi?: boolean;
   /** Coming back from creating the challenge or resource: the dialog links it once listed. */
@@ -1310,7 +1314,7 @@ export class RoadmapSectionNodesComponent {
       availableFrom: node.availableFrom,
       availableUntil: node.availableUntil,
       allowedRetries: node.allowedRetries,
-      timeLimitMinutes: node.timeLimitMinutes,
+      timeLimitMinutes: node.timeLimitMinutes ?? undefined,
       allowedItemEffects: node.allowedItemEffects,
       usesAi: node.usesAi ?? false,
     });

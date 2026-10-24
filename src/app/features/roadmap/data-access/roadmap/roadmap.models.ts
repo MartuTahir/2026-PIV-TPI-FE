@@ -183,7 +183,7 @@ export interface Activity {
   availableFrom?: string;
   availableUntil?: string;
   // Time limit of the node's challenge in minutes (backend `time_limit_minutes`); absent means none.
-  timeLimitMinutes?: number;
+  timeLimitMinutes?: number | null;
   // Whether the node uses the platform AI (backend `uses_ai`). Absent means false: a node does not
   // use the AI until the teacher turns it on, and the course can forbid it.
   usesAi?: boolean;
@@ -334,7 +334,7 @@ export interface NewActivity {
   isMandatory: boolean;
   // Attempts the challenge allows (backend `allowed_retries`). Absent sends no override, so the
   // Motor keeps deciding (P-23); it is not the same as zero attempts.
-  allowedRetries?: number;
+  allowedRetries?: number | null;
   description?: string;
   difficulty?: Difficulty;
   resourceUrl?: string;
@@ -357,7 +357,7 @@ export interface NewActivity {
   availableFrom?: string;
   availableUntil?: string;
   // Time limit of the node's challenge in minutes (backend `time_limit_minutes`). Absent means none.
-  timeLimitMinutes?: number;
+  timeLimitMinutes?: number | null;
   // Whether the node uses the platform AI (backend `uses_ai`). Absent keeps it off.
   usesAi?: boolean;
   // Courses material to link to a 'theory' node (HU-04, T-04.3): null unlinks, absent keeps it.
