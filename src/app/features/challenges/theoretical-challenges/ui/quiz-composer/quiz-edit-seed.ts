@@ -5,7 +5,7 @@ import {
   QuizMode,
   TeacherContent,
 } from '../../data-access/content-catalog.models';
-import { GradeScale, formatCents } from '../../data-access/grade-scale';
+import { GradeScale, formatCents, gradeScaleOf, toScaleCents } from '../../data-access/grade-scale';
 import { TheoryItemBase } from '../../data-access/theory-bank.models';
 import { BankSelection } from './quiz-composer.models';
 
@@ -38,17 +38,20 @@ export interface QuizEditSeed {
  * The questions of a saved quiz are the quiz's own copies, which are read and edited by `itemId`
  * like a bank question, so each one comes back as a bank selection. Their points stay fixed: the
  * composer would otherwise spread them evenly the first time the professor added or removed one.
+ * The backend sends the points on 100 (HU71); they come back in the quiz's own scale, the one the
+ * composer reads and saves them in.
  * @param content the quiz as the owning professor reads it to edit it
  * @returns the questions, the options and the settings to send back untouched
  */
 export function quizEditSeed(content: TeacherContent): QuizEditSeed {
+  const scale = gradeScaleOf(content.gradeScale);
   return {
     contentId: content.contentId,
     selections: content.questions.map((question): BankSelection => ({
       kind: 'bank',
       key: `bank-${question.itemVersionId}`,
       item: savedQuestion(question),
-      pointsInput: formatCents(Math.round(question.points * 100)),
+      pointsInput: formatCents(toScaleCents(question.points, scale)),
       locked: true,
     })),
     navigation: content.navigation ?? 'FREE',

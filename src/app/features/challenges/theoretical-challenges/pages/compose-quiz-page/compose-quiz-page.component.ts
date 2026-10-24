@@ -71,6 +71,7 @@ import {
   GradeScale,
   formatCents,
   fullScoreCents,
+  gradeScaleOf,
   toScaleCents,
   toStoredCents,
 } from '../../data-access/grade-scale';
@@ -365,10 +366,11 @@ export class ComposeQuizPageComponent {
   /** The save waiting for the confirmation; resumed as is once confirmed. */
   private pendingSave: PendingSave | null = null;
   /**
-   * The scale the professor reads the points in. The composer works on 100: it neither lets the
-   * professor pick a scale nor sends one, so the backend keeps 100 (HU71).
+   * The scale the professor reads the points in. A new quiz is composed on 100: the composer neither
+   * lets the professor pick a scale nor sends one, so the backend keeps 100 (HU71). A saved quiz is
+   * edited in its own scale, so its points read and save as the professor loaded them.
    */
-  readonly gradeScale = computed<GradeScale>(() => DEFAULT_GRADE_SCALE);
+  readonly gradeScale = signal<GradeScale>(DEFAULT_GRADE_SCALE);
   readonly previewItems = signal<ReadonlyMap<number, TheoryItem>>(new Map());
   readonly previewLoading = signal<ReadonlySet<number>>(new Set());
   readonly previewErrors = signal<PreviewErrorMap>({});
@@ -804,6 +806,7 @@ export class ComposeQuizPageComponent {
     this.editSubscription?.unsubscribe();
     this.editSeed = null;
     this.editAttempts.set(null);
+    this.gradeScale.set(DEFAULT_GRADE_SCALE);
     if (!challengeId || !UUID_PATTERN.test(challengeId)) {
       this.editLoad.set('idle');
       return;
@@ -820,6 +823,7 @@ export class ComposeQuizPageComponent {
           return;
         }
         this.editSeed = seed;
+        this.gradeScale.set(gradeScaleOf(seed.preserved.gradeScale));
         const { openAttempts: open, submittedAttempts: submitted } = quiz;
         this.editAttempts.set(open + submitted > 0 ? { open, submitted } : null);
         this.selected.set(seed.selections);
@@ -1363,10 +1367,10 @@ export class ComposeQuizPageComponent {
       confirmedKeys.has(write.key)
         ? { ...write.request, recalculationConfirmed: true, ...(reason ? { reason } : {}) }
         : write.request;
-    // Editing a saved quiz: the current version is asked again before writing anything, so a save that
-    // replaced it in the meantime is not overwritten from an older one.
+    // Editing a saved quiz replaces the version that was loaded, never whichever is current now: if
+    // another save replaced it in the meantime, the backend answers 409 and nothing is overwritten.
     const edit = this.editSeed;
-    this.saveSubscription = this.editTarget(id, edit)
+    this.saveSubscription = of(edit?.contentId ?? null)
       .pipe(
         switchMap(targetContentId => {
           // The saved questions of a quiz being replaced are its own copies, and a copy follows its latest
@@ -1465,6 +1469,7 @@ export class ComposeQuizPageComponent {
     this.submitError.set(
       this.totalMismatchMessage(error) ??
         this.wizardArcadeMessage(error) ??
+        this.replacedMeanwhileMessage(error) ??
         parsed.generalError ??
         this.i18n.t('myQuiz.save.genericError'),
     );
@@ -1594,24 +1599,6 @@ export class ComposeQuizPageComponent {
   }
 
   /**
-   * The content a save of an edited quiz replaces: asked again right now, not taken from when the quiz
-   * was loaded, because another save may have replaced it since.
-   * @param challengeId the challenge being edited
-   * @param edit the quiz as it was loaded, or null when composing a new one
-   * @returns the id of the current content, or null to compose a new one
-   */
-  private editTarget(challengeId: string, edit: QuizEditSeed | null): Observable<string | null> {
-    if (!edit) return of(null);
-    return this.contentCatalog.loadForEdit(challengeId).pipe(
-      map(quiz => quiz.content.contentId),
-      // A challenge whose quiz disappeared in the meantime is composed again from what is on screen.
-      catchError((error: unknown) =>
-        challengeErrorStatus(error) === 404 ? of(null) : throwError(() => error),
-      ),
-    );
-  }
-
-  /**
    * The body that replaces the quiz: the questions on screen plus what the composer cannot change,
    * sent back as it was read so the quiz keeps its mode, its scale and its view.
    */
@@ -1666,6 +1653,7 @@ export class ComposeQuizPageComponent {
     this.selected.set([]);
     this.editSeed = null;
     this.editAttempts.set(null);
+    this.gradeScale.set(DEFAULT_GRADE_SCALE);
     this.submitting.set(false);
     this.submitError.set(null);
     this.navigation.set('FREE');
@@ -1687,6 +1675,13 @@ export class ComposeQuizPageComponent {
    * @param error the error of the composition
    * @returns the message, or null when the error is another one
    */
+  /** Another save replaced the quiz being edited after it was loaded: the backend kept the newer one. */
+  private replacedMeanwhileMessage(error: unknown): string | null {
+    return this.editSeed && challengeErrorStatus(error) === 409
+      ? this.i18n.t('myQuiz.save.replacedMeanwhile')
+      : null;
+  }
+
   private wizardArcadeMessage(error: unknown): string | null {
     return hasBackendProblem(error, 'presentation_mode', WIZARD_ARCADE_KEY)
       ? this.i18n.t('myQuiz.save.wizardArcade')

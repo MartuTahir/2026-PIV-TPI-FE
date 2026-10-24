@@ -81,6 +81,12 @@ describe('quizEditSeed', () => {
     expect(seed.preserved).toEqual({ presentationMode: 'CLASSIC', levelKind: 'WALKWAY' });
   });
 
+  it('reads the points in the quiz scale, as the professor loaded them', () => {
+    const seed = quizEditSeed({ ...saved, gradeScale: 10 });
+
+    expect(seed.selections.map(selection => selection.pointsInput)).toEqual(['6,00', '4,00']);
+  });
+
   it('preserves what the composer cannot change, so saving does not turn the quiz into another', () => {
     const seed = quizEditSeed({
       ...saved,

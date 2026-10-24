@@ -1806,7 +1806,7 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.editLoad()).toBe('idle');
     });
 
-    it('opens the saved questions with their points, navigation and random order', async () => {
+    it('opens the saved questions with their points in the quiz scale, navigation and random order', async () => {
       loadForEdit.mockReturnValue(loaded());
 
       await startEditing();
@@ -1814,7 +1814,9 @@ describe('ComposeQuizPageComponent', () => {
       expect(loadForEdit).toHaveBeenCalledWith(challengeId);
       expect(page.editLoad()).toBe('ready');
       expect(page.selected().map(selection => selection.key)).toEqual(['bank-71', 'bank-82']);
-      expect(points()).toEqual(['60,00', '40,00']);
+      // The quiz is graded on 10: 60 and 40 on 100 read as 6 and 4, out of 10.
+      expect(page.gradeScale()).toBe(10);
+      expect(points()).toEqual(['6,00', '4,00']);
       expect(page.navigation()).toBe('FORWARD_ONLY');
       expect(page.randomOrder()).toBe(true);
       expect(element.textContent).toContain('Editar cuestionario');
@@ -1864,8 +1866,8 @@ describe('ComposeQuizPageComponent', () => {
 
       page.save();
 
-      // It asks about attempts again right before writing, not only when it opened.
-      expect(loadForEdit).toHaveBeenCalledTimes(2);
+      // It replaces the version it loaded, without asking for the current one again.
+      expect(loadForEdit).toHaveBeenCalledTimes(1);
       expect(compose).not.toHaveBeenCalled();
       expect(update).toHaveBeenCalledWith('content-1', {
         content: {
@@ -1930,6 +1932,38 @@ describe('ComposeQuizPageComponent', () => {
         expect.objectContaining({ questionEdits: [] }),
       );
       expect(page.submitError()).toBeNull();
+    });
+
+    it('does not overwrite a quiz another save replaced after it was loaded', async () => {
+      loadForEdit.mockReturnValue(loaded());
+      update.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: { status: 409, message: 'el contenido no es el vigente del desafio' },
+            }),
+        ),
+      );
+      const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      await startEditing();
+
+      page.save();
+
+      expect(update).toHaveBeenCalledTimes(1);
+      expect(page.submitError()).toContain('Otro guardado cambió este cuestionario');
+      expect(navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('goes back to 100 when it composes a new quiz after editing one on 10', async () => {
+      loadForEdit.mockReturnValue(loaded());
+      await startEditing();
+
+      fixture.componentRef.setInput('edit', undefined);
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(page.gradeScale()).toBe(100);
     });
 
     it('lets the professor leave a quiz that was only opened, but asks after a change', async () => {

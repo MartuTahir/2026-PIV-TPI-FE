@@ -4505,7 +4505,8 @@
       "totalMismatch": "Scores must add up to exactly {{total}}.",
       "backendMissing": "Scores add up to {{sum}} of {{total}}: {{amount}} are missing.",
       "wizardArcade": "A wizard quiz cannot be composed in arcade mode: the wizard is played on its own screens. Choose the classic mode.",
-      "backendOver": "Scores add up to {{sum}} of {{total}}: {{amount}} are over."
+      "backendOver": "Scores add up to {{sum}} of {{total}}: {{amount}} are over.",
+      "replacedMeanwhile": "Another save changed this quiz while you were editing it, so we did not overwrite it. Open it again to see the current version."
     },
     "mode": {
       "navigation": "Navigation",
