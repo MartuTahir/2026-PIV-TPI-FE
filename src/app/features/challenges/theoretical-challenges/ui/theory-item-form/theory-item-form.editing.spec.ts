@@ -19,16 +19,15 @@ describe('TheoryItemFormComponent authoring operations', () => {
     return fixture.componentInstance;
   };
 
+  // HU122: one row per pair; the answers after the pairs are the distractors.
   const matching = (): TheoryItemFormComponent => {
     const form = render('MATCHING');
     form.matchingLeft.set(['TCP', 'UDP']);
     form.matchingRight.set(['Reliable', 'Datagrams']);
-    form.setMatchingPair('TCP', 'Reliable');
-    form.setMatchingPair('UDP', 'Datagrams');
     return form;
   };
 
-  it('shows the saved pairs chosen when a matching question opens', () => {
+  const savedMatching = (): TheoryItemFormComponent => {
     const fixture = TestBed.createComponent(TheoryItemFormComponent);
     fixture.componentRef.setInput('type', 'MATCHING');
     fixture.componentRef.setInput('item', {
@@ -40,7 +39,7 @@ describe('TheoryItemFormComponent authoring operations', () => {
       type: 'MATCHING',
       authorId: 'prof-1',
       createdAt: '2026-09-01T10:00:00Z',
-      payload: { left: ['TCP', 'UDP'], right: ['Reliable', 'Datagrams'] },
+      payload: { left: ['TCP', 'UDP'], right: ['Connectionless', 'Datagrams', 'Reliable'] },
       criterion: {
         pairs: [
           { left: 'TCP', right: 'Reliable' },
@@ -49,90 +48,93 @@ describe('TheoryItemFormComponent authoring operations', () => {
       },
     });
     fixture.detectChanges();
+    return fixture.componentInstance;
+  };
 
-    const selects = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLSelectElement>(
-      '.pair-select',
-    );
-    expect(Array.from(selects, select => select.value)).toEqual(['Reliable', 'Datagrams']);
+  it('HU122: opens a saved matching question with each answer beside its concept', () => {
+    const form = savedMatching();
+    expect(form.matchingRight()).toEqual(['Reliable', 'Datagrams', 'Connectionless']);
+    expect(form.matchingPairs()).toEqual([
+      { left: 'TCP', right: 'Reliable' },
+      { left: 'UDP', right: 'Datagrams' },
+    ]);
   });
 
-  it('adds a matching concept without losing existing pairs', () => {
-    const form = matching();
-    form.addMatchingLeft();
-    expect(form.matchingLeft()).toEqual(['TCP', 'UDP', '']);
-    expect(form.getMatchedRightFor('TCP')).toBe('Reliable');
-    expect(form.getMatchedRightFor('UDP')).toBe('Datagrams');
-  });
-
-  it('removes a concept and only the pairs belonging to that concept', () => {
-    const form = matching();
-    form.removeMatchingLeft(0);
+  it('HU122: keeps the saved order of the answers while they do not change', () => {
+    const form = savedMatching();
+    form.statement.set('Match each protocol with what it does');
     expect(form.buildRequest().payload).toEqual({
-      left: ['UDP'],
-      right: ['Reliable', 'Datagrams'],
+      left: ['TCP', 'UDP'],
+      right: ['Connectionless', 'Datagrams', 'Reliable'],
     });
-    expect(form.buildRequest().criterion).toEqual({ pairs: [{ left: 'UDP', right: 'Datagrams' }] });
-    expect(form.getMatchedRightFor('TCP')).toBe('');
   });
 
-  it('renames a concept while keeping its correct definition', () => {
+  it('HU122: shuffles the answers of new pairs, so their order does not give the pairs away', () => {
+    const form = matching();
+    form.matchingLeft.set(['A', 'B', 'C']);
+    form.matchingRight.set(['1', '2', '3']);
+    const payload = form.buildRequest().payload as { right: string[] };
+    expect([...payload.right].sort()).toEqual(['1', '2', '3']);
+    expect(payload.right).not.toEqual(['1', '2', '3']);
+    expect(form.buildRequest().criterion).toEqual({
+      pairs: [
+        { left: 'A', right: '1' },
+        { left: 'B', right: '2' },
+        { left: 'C', right: '3' },
+      ],
+    });
+  });
+
+  it('HU122: adds a pair before the distractors, without moving the existing pairs', () => {
+    const form = matching();
+    form.addMatchingDistractor();
+    form.updateMatchingDistractor(0, 'Encrypted');
+    form.addMatchingPair();
+    expect(form.matchingLeft()).toEqual(['TCP', 'UDP', '']);
+    expect(form.matchingRight()).toEqual(['Reliable', 'Datagrams', '', 'Encrypted']);
+    expect(form.matchingPairs()[0]).toEqual({ left: 'TCP', right: 'Reliable' });
+  });
+
+  it('HU122: removes a pair with its answer and leaves the distractors alone', () => {
+    const form = matching();
+    form.addMatchingDistractor();
+    form.updateMatchingDistractor(0, 'Encrypted');
+    form.removeMatchingPair(0);
+    expect(form.matchingLeft()).toEqual(['UDP']);
+    expect(form.matchingRight()).toEqual(['Datagrams', 'Encrypted']);
+    expect(form.matchingPairs()).toEqual([{ left: 'UDP', right: 'Datagrams' }]);
+  });
+
+  it('HU122: renames a concept or an answer and the pair follows it', () => {
     const form = matching();
     form.updateMatchingLeft(0, 'Transmission Control Protocol');
-    expect(form.getMatchedRightFor('Transmission Control Protocol')).toBe('Reliable');
-    expect(form.getMatchedRightFor('TCP')).toBe('');
-    expect(form.getMatchedRightFor('UDP')).toBe('Datagrams');
-    expect(form.buildRequest().criterion).toMatchObject({
+    form.updateMatchingRight(0, 'Ordered and reliable');
+    expect(form.buildRequest().criterion).toEqual({
       pairs: [
-        { left: 'Transmission Control Protocol', right: 'Reliable' },
+        { left: 'Transmission Control Protocol', right: 'Ordered and reliable' },
         { left: 'UDP', right: 'Datagrams' },
       ],
     });
   });
 
-  it('adds a definition without changing current matching choices', () => {
+  it('HU122: removes a distractor without touching the pairs', () => {
     const form = matching();
-    form.addMatchingRight();
-    expect(form.matchingRight()).toEqual(['Reliable', 'Datagrams', '']);
-    expect(form.matchingPairs()).toHaveLength(2);
-    expect(form.getMatchedRightFor('TCP')).toBe('Reliable');
+    form.addMatchingDistractor();
+    form.updateMatchingDistractor(0, 'Encrypted');
+    form.removeMatchingDistractor(0);
+    expect(form.matchingRight()).toEqual(['Reliable', 'Datagrams']);
   });
 
-  it('removes a definition and clears pairs that refer to it', () => {
+  it('HU122: marks a pair without its answer as incomplete', () => {
     const form = matching();
-    form.removeMatchingRight(1);
-    expect(form.matchingRight()).toEqual(['Reliable']);
-    expect(form.getMatchedRightFor('UDP')).toBe('');
-    expect(form.getMatchedRightFor('TCP')).toBe('Reliable');
+    form.updateMatchingRight(1, '');
     expect(form.isComplete()).toBe(false);
-  });
-
-  it('renames a definition without leaving stale values in the correction key', () => {
-    const form = matching();
-    form.updateMatchingRight(0, 'Ordered and reliable');
-    expect(form.getMatchedRightFor('TCP')).toBe('Ordered and reliable');
-    expect(form.getMatchedRightFor('UDP')).toBe('Datagrams');
-    expect(form.buildRequest().payload).toMatchObject({
-      right: ['Ordered and reliable', 'Datagrams'],
-    });
-  });
-
-  it('replaces a concept pair instead of appending a second correction', () => {
-    const form = matching();
-    form.setMatchingPair('TCP', 'Datagrams');
-    expect(form.matchingPairs().filter(pair => pair.left === 'TCP')).toEqual([
-      { left: 'TCP', right: 'Datagrams' },
-    ]);
-    expect(form.matchingPairs()).toHaveLength(2);
-    form.setMatchingPair('TCP', '');
-    expect(form.getMatchedRightFor('TCP')).toBe('');
-    expect(form.matchingPairs()).toEqual([{ left: 'UDP', right: 'Datagrams' }]);
   });
 
   it('trims the matching payload and correction together when saving', () => {
     const form = render('MATCHING');
     form.matchingLeft.set([' TCP ']);
     form.matchingRight.set([' Reliable ']);
-    form.setMatchingPair(' TCP ', ' Reliable ');
     expect(form.buildRequest()).toMatchObject({
       payload: { left: ['TCP'], right: ['Reliable'] },
       criterion: { pairs: [{ left: 'TCP', right: 'Reliable' }] },
@@ -290,18 +292,27 @@ describe('TheoryItemFormComponent authoring operations', () => {
     expect(form.mwGaps()[1]).toEqual({ options: ['D', 'E'], correctIndex: 0 });
   });
 
-  it('removes only the chosen gap and saves the surviving correction', () => {
+  it('HU122: keeps one gap per marker of the text, like the cloze', () => {
     const form = render('MISSING_WORD');
-    form.mwText.set('  Java uses ___  ');
-    form.mwGaps.set([
-      { options: ['Old', 'Unused'], correctIndex: 1 },
-      { options: [' JVM ', ' CLR '], correctIndex: 0 },
-    ]);
-    form.removeMwGap(0);
+    form.setMwText('Java uses ___ and ___ ');
+    expect(form.mwGaps()).toHaveLength(2);
+    form.updateMwGapOption(0, 0, ' JVM ');
+    form.updateMwGapOption(0, 1, ' CLR ');
+
+    form.setMwText('  Java uses ___  ');
+
+    expect(form.mwGaps()).toHaveLength(1);
     expect(form.buildRequest()).toMatchObject({
       payload: { text: 'Java uses ___', gaps: [{ options: ['JVM', 'CLR'] }] },
       criterion: { gaps: [{ correct_index: 0 }] },
     });
+  });
+
+  it('HU122: starts a missing word with no gap until the text has a marker', () => {
+    const form = render('MISSING_WORD');
+    expect(form.mwGaps()).toEqual([]);
+    form.setMwText('Java uses no marker yet');
+    expect(form.mwGaps()).toEqual([]);
   });
 
   it('splits CLOZE points across three blanks without losing a point', () => {

@@ -18,7 +18,6 @@ import {
   input,
   linkedSignal,
   signal,
-  viewChild,
   viewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -47,8 +46,6 @@ import {
   GenericEmptyState,
   GenericIcon,
   GenericConfirmModal,
-  GenericOptionCard,
-  GenericOptionCards,
   GenericSelectOption,
   GenericSpinner,
   GenericStep,
@@ -117,6 +114,8 @@ import { QuizQuestionRowComponent } from '../../ui/quiz-composer/quiz-question-r
 import { QuizReviewStepComponent } from '../../ui/quiz-composer/quiz-review-step.component';
 import { QuizScoreFooterComponent } from '../../ui/quiz-composer/quiz-score-footer.component';
 import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
+import { QuestionWorkspaceComponent } from '../../ui/question-workspace/question-workspace.component';
+import { QuestionTypeChoice } from '../../ui/question-type-picker/question-type-picker.component';
 import { RecalculationConfirmComponent } from '../../ui/recalculation-confirm/recalculation-confirm.component';
 import {
   ChallengeAuthoringContext,
@@ -177,6 +176,8 @@ interface EditorState {
   key: string | null;
   /** Null while a new question still has no type. */
   type: TheoryItemType | null;
+  /** HU122: the types a new question went through, each with its own form and what it holds. */
+  visited: TheoryItemType[];
   fieldErrors: FieldErrors;
 }
 
@@ -245,7 +246,6 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     GenericEmptyState,
     GenericIcon,
     GenericConfirmModal,
-    GenericOptionCards,
     GenericSpinner,
     GenericStepper,
     GenericTitle,
@@ -256,6 +256,7 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     QuizReviewStepComponent,
     QuizScoreFooterComponent,
     TheoryItemFormComponent,
+    QuestionWorkspaceComponent,
     RecalculationConfirmComponent,
   ],
   templateUrl: './compose-quiz-page.component.html',
@@ -418,7 +419,6 @@ export class ComposeQuizPageComponent {
   }
 
   /** Whether the type cards of a new question show, instead of the one line with its type. */
-  readonly typePickerOpen = signal(true);
 
   /** Whether the student can go back to answered questions, in every mode (HU74). */
   readonly navigation = signal<NavigationMode>('FREE');
@@ -431,7 +431,12 @@ export class ComposeQuizPageComponent {
   readonly levelKind = signal<LevelKind>('WALKWAY').asReadonly();
 
   private readonly dragHandles = viewChildren('dragHandle', { read: ElementRef });
-  private readonly editorForm = viewChild(TheoryItemFormComponent);
+  private readonly editorForms = viewChildren(TheoryItemFormComponent);
+
+  /** The form of the type being written, among the ones kept for the other types. */
+  private readonly editorForm = computed(() =>
+    this.editorForms().find(form => form.type() === this.editor()?.type),
+  );
 
   /** Options of the navigation selector, "free" first (HU74). */
   readonly navigationOptions = computed<GenericSelectOption[]>(() => {
@@ -468,12 +473,12 @@ export class ComposeQuizPageComponent {
     );
   });
 
-  /** The kinds of question a new one can be, as cards in the editor. */
-  readonly questionTypeCards = computed<GenericOptionCard[]>(() => {
+  /** The kinds of question a new one can be, as rows of the editor's panel (HU122). */
+  readonly questionTypeChoices = computed<QuestionTypeChoice[]>(() => {
     this.i18n.lang();
     // The types not written by hand yet are left out, not disabled: they return with the sprint.
     return QUIZ_QUESTION_TYPES.filter(type => !NOT_AUTHORED_TYPES.has(type)).map(type => ({
-      value: type,
+      type,
       title: this.typeLabel(type),
       description: this.i18n.t(`myQuiz.composer.typeHints.${type}`),
     }));
@@ -692,10 +697,14 @@ export class ComposeQuizPageComponent {
     return !!state?.type && (state.key === null || this.editorItem() !== null);
   });
 
-  /** One entry per opening of the editor, so the form is rebuilt from its seed every time. */
-  readonly editorSessions = computed(() => {
+  /**
+   * The types with a form in the editor (HU122): every type a new question went through, so
+   * coming back to one finds what was written in it; an existing question has only its own.
+   */
+  readonly editorTypes = computed((): TheoryItemType[] => {
     const state = this.editor();
-    return state && this.editorReady() ? [state] : [];
+    if (!state?.type || !this.editorReady()) return [];
+    return state.key === null ? state.visited : [state.type];
   });
 
   constructor() {
@@ -927,38 +936,23 @@ export class ComposeQuizPageComponent {
 
   /** Opens the editor for a new question; the professor picks its type first. */
   openNewQuestion(): void {
-    this.typePickerOpen.set(true);
-    this.openEditor({ key: null, type: null, fieldErrors: {} });
+    this.openEditor({ key: null, type: null, visited: [], fieldErrors: {} });
   }
 
   /**
-   * Picks the type of a new question and folds the cards into one line, so the form gets the
-   * room. Picking the same type again keeps what the professor already wrote.
+   * Picks the type of a new question (HU122). The form of each type stays while the editor is
+   * open, so going to another type and back keeps what the professor wrote in it.
    */
   chooseNewType(value: string | undefined): void {
     const state = this.editor();
     const type = QUIZ_QUESTION_TYPES.find(candidate => candidate === value);
     if (state?.key !== null || !type || NOT_AUTHORED_TYPES.has(type)) return;
-    this.typePickerOpen.set(false);
-    if (type !== state.type) {
-      this.editor.set({ ...state, type, session: ++this.editorSession });
-    }
-    afterNextRender(
-      () => this.host.nativeElement.querySelector<HTMLElement>('.type-summary button')?.focus(),
-      { injector: this.injector },
-    );
-  }
-
-  /** Shows the type cards again; choosing another type starts the question over. */
-  changeNewType(): void {
-    this.typePickerOpen.set(true);
-    afterNextRender(
-      () =>
-        this.host.nativeElement
-          .querySelector<HTMLElement>('.type-picker input:checked, .type-picker input')
-          ?.focus(),
-      { injector: this.injector },
-    );
+    this.editorProblems.set([]);
+    this.editor.set({
+      ...state,
+      type,
+      visited: state.visited.includes(type) ? state.visited : [...state.visited, type],
+    });
   }
 
   /** Opens the editor on a question of the quiz, without leaving the page. */
@@ -969,6 +963,7 @@ export class ComposeQuizPageComponent {
     this.openEditor({
       key,
       type: this.typeOf(selection),
+      visited: [],
       fieldErrors: this.draftErrors()[key] ?? {},
     });
   }
@@ -1026,7 +1021,7 @@ export class ComposeQuizPageComponent {
    * asks before dropping them, otherwise it closes at once.
    */
   requestCloseEditor(): void {
-    if (this.editor() !== null && this.editorForm()?.dirty()) {
+    if (this.editor() !== null && this.editorForms().some(form => form.dirty())) {
       this.editorDiscardPending.set(true);
       return;
     }

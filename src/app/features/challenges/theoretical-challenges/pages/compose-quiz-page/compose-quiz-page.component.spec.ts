@@ -182,10 +182,13 @@ describe('ComposeQuizPageComponent', () => {
     fixture.detectChanges();
   }
 
+  /** The form of the type being written; the forms of the other types stay, hidden. */
   function editorForm(): TheoryItemFormComponent {
     fixture.detectChanges();
-    return fixture.debugElement.query(By.directive(TheoryItemFormComponent))
-      .componentInstance as TheoryItemFormComponent;
+    return fixture.debugElement
+      .queryAll(By.directive(TheoryItemFormComponent))
+      .map(debug => debug.componentInstance as TheoryItemFormComponent)
+      .find(form => form.type() === page.editor()?.type)!;
   }
 
   /** Writes a new open answer question through the editor drawer. */
@@ -309,15 +312,14 @@ describe('ComposeQuizPageComponent', () => {
     it('offers the types written by hand and leaves out the ones coming soon, not disabled', async () => {
       await start();
 
-      const cards = page.questionTypeCards();
-      expect(cards.map(card => card.value)).toEqual(
+      const choices = page.questionTypeChoices();
+      expect(choices.map(choice => choice.type)).toEqual(
         QUIZ_QUESTION_TYPES.filter(type => !NOT_AUTHORED_TYPES.has(type)),
       );
-      expect(cards.every(card => !card.disabled && !card.tag)).toBe(true);
 
       page.openNewQuestion();
       fixture.detectChanges();
-      const picker = element.querySelector('generic-option-cards')?.textContent ?? '';
+      const picker = element.querySelector('app-question-type-picker')?.textContent ?? '';
       for (const type of NOT_AUTHORED_TYPES) {
         expect(picker).not.toContain(page.typeLabel(type));
       }
@@ -582,7 +584,7 @@ describe('ComposeQuizPageComponent', () => {
       page.openNewQuestion();
       fixture.detectChanges();
 
-      expect(element.querySelector('generic-drawer.editor-drawer [role="dialog"]')).not.toBeNull();
+      expect(element.querySelector('app-question-workspace [role="dialog"]')).not.toBeNull();
       expect(element.querySelector('generic-modal')).toBeNull();
     });
 
@@ -636,62 +638,54 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.selected()).toEqual([]);
     });
 
-    it('asks for the type of a new question before showing its fields', async () => {
+    it('HU122: asks for the type of a new question before showing its fields', async () => {
       await start();
 
       page.openNewQuestion();
       fixture.detectChanges();
 
-      expect(element.querySelector('generic-option-cards')).not.toBeNull();
+      expect(element.querySelector('app-question-type-picker')).not.toBeNull();
+      expect(page.editor()?.type).toBeNull();
       expect(fixture.debugElement.query(By.directive(TheoryItemFormComponent))).toBeNull();
     });
 
-    it('folds the type cards into one line once the type is chosen', async () => {
+    it('HU122: marks the chosen type in the list and shows its form beside it', async () => {
       await start();
       page.openNewQuestion();
 
       page.chooseNewType('SHORT_ANSWER');
       fixture.detectChanges();
 
-      expect(element.querySelector('generic-option-cards')).toBeNull();
-      const summary = element.querySelector('.type-summary');
-      expect(summary?.textContent).toContain('Tipo:');
-      expect(summary?.textContent).toContain('Respuesta corta');
-      expect(summary?.textContent).toContain('Cambiar tipo');
-      expect(fixture.debugElement.query(By.directive(TheoryItemFormComponent))).not.toBeNull();
+      const chosen = element.querySelector('app-question-type-picker [aria-checked="true"]');
+      expect(chosen?.textContent).toContain('Respuesta corta');
+      expect(editorForm().type()).toBe('SHORT_ANSWER');
     });
 
-    it('shows the cards again to change the type, keeping the text when the type stays', async () => {
+    it('HU122: keeps what was written in each type when the professor switches between them', async () => {
       await start();
       page.openNewQuestion();
-      page.chooseNewType('SHORT_ANSWER');
-      editorForm().statement.set('¿Qué palabra clave declara una constante?');
-
-      page.changeNewType();
-      fixture.detectChanges();
-      expect(element.querySelector('generic-option-cards')).not.toBeNull();
-      expect(element.querySelector('.type-summary')).toBeNull();
+      page.chooseNewType('TRUE_FALSE');
+      editorForm().statement.set('Java compila a bytecode.');
 
       page.chooseNewType('SHORT_ANSWER');
-      expect(editorForm().statement()).toBe('¿Qué palabra clave declara una constante?');
-
-      page.changeNewType();
-      page.chooseNewType('OPEN_ANSWER');
-      expect(page.editor()?.type).toBe('OPEN_ANSWER');
       expect(editorForm().statement()).toBe('');
+
+      page.chooseNewType('TRUE_FALSE');
+      expect(editorForm().statement()).toBe('Java compila a bytecode.');
     });
 
-    it('opens the cards again for every new question', async () => {
+    it('HU122: starts every new question without a type and without the drafts of the last one', async () => {
       await start();
       page.openNewQuestion();
       page.chooseNewType('SHORT_ANSWER');
+      editorForm().statement.set('Borrador');
       page.closeEditor();
 
       page.openNewQuestion();
       fixture.detectChanges();
 
-      expect(page.typePickerOpen()).toBe(true);
-      expect(element.querySelector('generic-option-cards')).not.toBeNull();
+      expect(page.editor()?.type).toBeNull();
+      expect(page.editor()?.visited).toEqual([]);
     });
 
     it('lists what is missing instead of adding an incomplete question', async () => {
@@ -718,7 +712,9 @@ describe('ComposeQuizPageComponent', () => {
       page.chooseNewType('MULTIPLE_CHOICE');
       fixture.detectChanges();
 
-      expect(element.querySelector('.editor-body')?.textContent).toContain('Cómo se corrige');
+      expect(
+        element.querySelector('app-question-workspace app-theory-choice-editor generic-segmented'),
+      ).not.toBeNull();
     });
 
     it('grades a question as one, several or weighted, at 0 unless the penalty is on', async () => {

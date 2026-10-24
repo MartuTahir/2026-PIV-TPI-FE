@@ -7,6 +7,8 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
+import { shuffledCopy } from '../../data-access/question-import';
+import { QuestionTypeIconComponent } from '../question-type-icon/question-type-icon.component';
 import { TheoryOrderingEditorComponent } from './theory-ordering-editor.component';
 import { TheoryMatchingEditorComponent } from './theory-matching-editor.component';
 import { TheoryChoiceEditorComponent } from './theory-choice-editor.component';
@@ -22,10 +24,12 @@ import {
 } from '../../data-access/statement-code';
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericCheckbox,
+  GenericIcon,
+  GenericIconButton,
   GenericInput,
-  GenericSegmented,
   GenericSelect,
   GenericSelectOption,
   GenericTextarea,
@@ -229,6 +233,10 @@ export const newClozeBlank = (): ClozeBlankDraft => ({
  * @param text the value as typed
  * @returns the number, or null when it is blank or not a number
  */
+/** A copy of the list with one item replaced. */
+const replaceAt = (items: readonly string[], index: number, value: string): string[] =>
+  items.map((item, i) => (i === index ? value : item));
+
 const parseNumber = (text: string): number | null =>
   text.trim() === '' || !Number.isFinite(Number(text)) ? null : Number(text);
 
@@ -495,7 +503,10 @@ const BLANK_SEED: FormSeed = {
   tfCorrectValue: true,
   matchingLeft: ['', ''],
   matchingRight: ['', ''],
-  matchingPairs: [],
+  matchingPairs: [
+    { left: '', right: '' },
+    { left: '', right: '' },
+  ],
   orderingItems: ['', ''],
   saAnswers: [''],
   numExpectedValue: '',
@@ -509,7 +520,7 @@ const BLANK_SEED: FormSeed = {
   calcTolerance: '0',
   calcDistractors: String(CALCULATED_DISTRACTOR_DEFAULT),
   mwText: '',
-  mwGaps: [{ options: ['', ''], correctIndex: 0 }],
+  mwGaps: [],
 };
 
 /**
@@ -563,14 +574,23 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
     case 'MATCHING': {
       const payload = item.payload as { left?: string[]; right?: string[] };
       const criterion = item.criterion as { pairs?: MatchingPair[] };
+      // HU122: one row per pair. The answer of each concept goes beside it, in the same
+      // position, and the answers that match nothing (the distractors) go after them.
       if (payload?.left?.length) {
+        const pairs = criterion?.pairs ?? [];
+        const answers = payload.left.map(
+          left => pairs.find(pair => pair.left === left)?.right ?? '',
+        );
+        const extras = [...(payload.right ?? [])];
+        for (const answer of answers) {
+          const at = extras.indexOf(answer);
+          if (at >= 0) {
+            extras.splice(at, 1);
+          }
+        }
         seed.matchingLeft = [...payload.left];
-      }
-      if (payload?.right?.length) {
-        seed.matchingRight = [...payload.right];
-      }
-      if (criterion?.pairs?.length) {
-        seed.matchingPairs = [...criterion.pairs];
+        seed.matchingRight = [...answers, ...extras];
+        seed.matchingPairs = payload.left.map((left, i) => ({ left, right: answers[i] }));
       }
       break;
     }
@@ -666,10 +686,13 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
     TheoryMatchingEditorComponent,
     TheoryOrderingEditorComponent,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericCheckbox,
+    GenericIcon,
+    QuestionTypeIconComponent,
+    GenericIconButton,
     GenericInput,
-    GenericSegmented,
     GenericSelect,
     GenericFitPage,
     GenericTextarea,
@@ -677,7 +700,7 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
     TPipe,
   ],
   templateUrl: './theory-item-form.component.html',
-  styleUrl: './theory-item-form.component.css',
+  styleUrls: ['./editor-shared.css', './theory-item-form.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.columns]': 'columns()' },
 })
@@ -769,16 +792,6 @@ export class TheoryItemFormComponent {
   /** Rows of the statement: three, or as many as fit when the form is in two columns. */
   readonly statementRows = computed(() => (this.columns() ? Math.max(3, this.statementFit()) : 3));
 
-  /** Title of the formula section: with distractors or with tolerance, by type. */
-  readonly formulaTitle = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t(
-      this.isCalculatedMultipleChoice()
-        ? 'theoryForm.formulaDistractors'
-        : 'theoryForm.formulaTolerance',
-    );
-  });
-
   /** Short label of the penalty checkbox for the chosen mode. */
   readonly mcPenaltyLabel = computed(() => {
     this.i18n.lang();
@@ -824,7 +837,10 @@ export class TheoryItemFormComponent {
   // 3. MATCHING
   readonly matchingLeft = linkedSignal(() => this.seed().matchingLeft);
   readonly matchingRight = linkedSignal(() => this.seed().matchingRight);
-  readonly matchingPairs = linkedSignal(() => this.seed().matchingPairs);
+  /** HU122: each concept is paired with the answer in its own row; the rest are distractors. */
+  readonly matchingPairs = computed((): MatchingPair[] =>
+    this.matchingLeft().map((left, i) => ({ left, right: this.matchingRight()[i] ?? '' })),
+  );
 
   // 4. ORDERING
   readonly orderingItems = linkedSignal(() => this.seed().orderingItems);
@@ -1200,17 +1216,6 @@ export class TheoryItemFormComponent {
     this.mcWeights.set(rebalanceWeights(copy, locks));
   }
 
-  /**
-   * Fixes the weight of a correct option, or gives it back to the automatic split.
-   * @param index the option
-   */
-  toggleMcWeightLock(index: number): void {
-    const locks = this.mcWeightLocks();
-    const next = locks.includes(index) ? locks.filter(i => i !== index) : [...locks, index];
-    this.mcWeightLocks.set(next);
-    this.mcWeights.set(rebalanceWeights(this.mcWeights(), next));
-  }
-
   getMcWeight(index: number): string {
     return (this.mcWeights()[index] ?? 0).toString();
   }
@@ -1324,64 +1329,52 @@ export class TheoryItemFormComponent {
     );
   }
 
-  // --- Handlers for MATCHING ---
-  addMatchingLeft(): void {
+  // --- Handlers for MATCHING (HU122: answers[i] is the answer of left[i], then the distractors) ---
+  addMatchingPair(): void {
+    const rows = this.matchingLeft().length;
     this.matchingLeft.update(items => [...items, '']);
+    this.matchingRight.update(items => [...items.slice(0, rows), '', ...items.slice(rows)]);
   }
 
-  removeMatchingLeft(index: number): void {
-    const itemToRemove = this.matchingLeft()[index];
+  removeMatchingPair(index: number): void {
     this.matchingLeft.update(items => items.filter((_, i) => i !== index));
-    this.matchingPairs.update(pairs => pairs.filter(p => p.left !== itemToRemove));
+    this.matchingRight.update(items => items.filter((_, i) => i !== index));
   }
 
   updateMatchingLeft(index: number, value: string): void {
-    const oldVal = this.matchingLeft()[index];
-    this.matchingLeft.update(items => {
-      const copy = [...items];
-      copy[index] = value;
-      return copy;
-    });
-    this.matchingPairs.update(pairs =>
-      pairs.map(p => (p.left === oldVal ? { ...p, left: value } : p)),
-    );
-  }
-
-  addMatchingRight(): void {
-    this.matchingRight.update(items => [...items, '']);
-  }
-
-  removeMatchingRight(index: number): void {
-    const itemToRemove = this.matchingRight()[index];
-    this.matchingRight.update(items => items.filter((_, i) => i !== index));
-    this.matchingPairs.update(pairs => pairs.filter(p => p.right !== itemToRemove));
+    this.matchingLeft.update(items => replaceAt(items, index, value));
   }
 
   updateMatchingRight(index: number, value: string): void {
-    const oldVal = this.matchingRight()[index];
-    this.matchingRight.update(items => {
-      const copy = [...items];
-      copy[index] = value;
-      return copy;
-    });
-    this.matchingPairs.update(pairs =>
-      pairs.map(p => (p.right === oldVal ? { ...p, right: value } : p)),
+    this.matchingRight.update(items => replaceAt(items, index, value));
+  }
+
+  addMatchingDistractor(): void {
+    this.matchingRight.update(items => [...items, '']);
+  }
+
+  removeMatchingDistractor(index: number): void {
+    const at = this.matchingLeft().length + index;
+    this.matchingRight.update(items => items.filter((_, i) => i !== at));
+  }
+
+  updateMatchingDistractor(index: number, value: string): void {
+    this.updateMatchingRight(this.matchingLeft().length + index, value);
+  }
+
+  /**
+   * The answers in the order the student sees them. They are kept as they were saved while
+   * the professor does not change them, so saving only the statement creates no new order;
+   * otherwise they are shuffled, because the order of the rows would give the pairs away.
+   */
+  private matchingShownRight(answers: readonly string[]): string[] {
+    const saved = ((this.item()?.payload as { right?: string[] } | undefined)?.right ?? []).map(
+      answer => answer.trim(),
     );
-  }
-
-  setMatchingPair(leftItem: string, rightItem: string): void {
-    this.matchingPairs.update(pairs => {
-      const filtered = pairs.filter(p => p.left !== leftItem);
-      if (rightItem) {
-        filtered.push({ left: leftItem, right: rightItem });
-      }
-      return filtered;
-    });
-  }
-
-  getMatchedRightFor(leftItem: string): string {
-    const found = this.matchingPairs().find(p => p.left === leftItem);
-    return found ? found.right : '';
+    const sameAnswers =
+      saved.length === answers.length &&
+      [...saved].sort().every((answer, i) => answer === [...answers].sort()[i]);
+    return sameAnswers ? saved : shuffledCopy(answers);
   }
 
   // --- Handlers for ORDERING ---
@@ -1602,22 +1595,23 @@ export class TheoryItemFormComponent {
   }
 
   // --- Handlers for MISSING_WORD ---
+  /**
+   * HU122: sets the paragraph and makes one gap per marker in it, like the cloze: the first
+   * gaps keep their options, a new marker brings an empty gap and a removed one takes its gap.
+   * @param text the paragraph as typed
+   */
+  setMwText(text: string): void {
+    this.mwText.set(text);
+    const count = countTypedBlanks(text);
+    this.mwGaps.update(gaps =>
+      Array.from({ length: count }, (_, i) => gaps[i] ?? { options: ['', ''], correctIndex: 0 }),
+    );
+  }
+
   insertMwMarker(): void {
     const current = this.mwText();
     const endsWithSpace = current.endsWith(' ') || current === '';
-    this.mwText.set(current + (endsWithSpace ? '___ ' : ' ___ '));
-    const markerCount = countTypedBlanks(this.mwText());
-    if (markerCount > this.mwGaps().length) {
-      this.addMwGap();
-    }
-  }
-
-  addMwGap(): void {
-    this.mwGaps.update(gaps => [...gaps, { options: ['', ''], correctIndex: 0 }]);
-  }
-
-  removeMwGap(gapIdx: number): void {
-    this.mwGaps.update(gaps => gaps.filter((_, i) => i !== gapIdx));
+    this.setMwText(current + (endsWithSpace ? '___ ' : ' ___ '));
   }
 
   addMwGapOption(gapIdx: number): void {
@@ -1716,7 +1710,7 @@ export class TheoryItemFormComponent {
       case 'MATCHING':
         payload = {
           left: this.matchingLeft().map(i => i.trim()),
-          right: this.matchingRight().map(i => i.trim()),
+          right: this.matchingShownRight(this.matchingRight().map(i => i.trim())),
         };
         criterion = {
           pairs: this.matchingPairs().map(p => ({

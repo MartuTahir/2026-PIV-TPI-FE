@@ -156,6 +156,16 @@ describe('QuestionEditorPageComponent', () => {
     fixture.detectChanges();
   };
 
+  /** Marks option n (1-based) as correct. Its mark is an icon, so it is found by its label. */
+  const markCorrect = (n: number): void => {
+    query<HTMLButtonElement>(`button[aria-label="Opción ${n} correcta"]`).click();
+    fixture.detectChanges();
+  };
+
+  /** Row n (1-based) of a short answer: the rows past the first share one placeholder. */
+  const shortAnswerRow = (n: number): HTMLInputElement =>
+    query<HTMLInputElement>(`ol.row-list > li.row:nth-child(${n}) input`);
+
   const submitForm = (): void => {
     query<HTMLFormElement>('form.editor-form').dispatchEvent(
       new Event('submit', { cancelable: true }),
@@ -208,11 +218,11 @@ describe('QuestionEditorPageComponent', () => {
     it('creates a multiple-choice question with its options and the marked correct option', () => {
       render();
       typeInto(query('generic-textarea textarea'), '  Which one is a JVM language?  ');
-      clickButton('+ Agregar Opción');
+      clickButton('+ Agregar opción');
       typeByPlaceholder('Texto de la opción 1', 'Python');
       typeByPlaceholder('Texto de la opción 2', 'Go');
       typeByPlaceholder('Texto de la opción 3', 'Kotlin');
-      clickButton('Marcar correcta', query('.options-list .option-row:nth-child(3)'));
+      markCorrect(3);
 
       submitForm();
 
@@ -227,14 +237,15 @@ describe('QuestionEditorPageComponent', () => {
 
     it('keeps the correct index inside the options when the last option is removed', () => {
       render();
-      clickButton('+ Agregar Opción');
-      clickButton('Marcar correcta', query('.options-list .option-row:nth-child(3)'));
+      clickButton('+ Agregar opción');
+      markCorrect(3);
       expect(form().mcCorrectIndex()).toBe(2);
 
       const deleteButton = query<HTMLButtonElement>(
         '.options-list .option-row:nth-child(3) button[aria-label="Eliminar la opción 3"]',
       );
-      expect(deleteButton.textContent?.trim()).toBe('Eliminar');
+      // An icon button now: the trash icon stands for "Eliminar", whose label is the aria-label.
+      expect(deleteButton.querySelector('generic-icon')).not.toBeNull();
       deleteButton.click();
       fixture.detectChanges();
 
@@ -246,7 +257,7 @@ describe('QuestionEditorPageComponent', () => {
       render();
       typeInto(query('generic-textarea textarea'), 'TCP is connection-oriented');
       chooseType('TRUE_FALSE');
-      clickButton('Falso', query('generic-segmented'));
+      clickButton('Falso', query('.tf-choices'));
 
       submitForm();
 
@@ -263,21 +274,18 @@ describe('QuestionEditorPageComponent', () => {
       typeInto(query('generic-textarea textarea'), 'Match each protocol with its port');
       chooseType('MATCHING');
       typeByPlaceholder('Concepto 1', 'HTTP');
+      typeByPlaceholder('Respuesta 1', '80');
       typeByPlaceholder('Concepto 2', 'SSH');
-      typeByPlaceholder('Definición 1', '22');
-      typeByPlaceholder('Definición 2', '80');
-
-      const pairSelects = host().querySelectorAll<HTMLSelectElement>('select.pair-select');
-      expect(pairSelects.length).toBe(2);
-      selectValue(pairSelects[0], '80');
-      selectValue(pairSelects[1], '22');
+      typeByPlaceholder('Respuesta 2', '22');
 
       submitForm();
 
-      expect(sentRequest(createItem)).toEqual({
+      const request = sentRequest(createItem);
+      expect(request).toEqual({
         statement: 'Match each protocol with its port',
         type: 'MATCHING',
-        payload: { left: ['HTTP', 'SSH'], right: ['22', '80'] },
+        // The answers are shuffled on save; the line below checks they are the right ones.
+        payload: { left: ['HTTP', 'SSH'], right: expect.any(Array) as unknown },
         criterion: {
           pairs: [
             { left: 'HTTP', right: '80' },
@@ -285,30 +293,35 @@ describe('QuestionEditorPageComponent', () => {
           ],
         },
       });
+      // The answers go out shuffled, so the check is on which answers are sent, not their order.
+      expect([...(request.payload as { right: string[] }).right].sort()).toEqual(['22', '80']);
     });
 
     it('keeps a pair in sync when its left element is renamed', () => {
       render();
       chooseType('MATCHING');
       typeByPlaceholder('Concepto 1', 'HTTP');
-      typeByPlaceholder('Definición 1', '80');
-      selectValue(query<HTMLSelectElement>('select.pair-select'), '80');
+      typeByPlaceholder('Respuesta 1', '80');
 
       typeByPlaceholder('Concepto 1', 'HTTPS');
 
-      expect(form().matchingPairs()).toEqual([{ left: 'HTTPS', right: '80' }]);
+      // A new matching question starts with two empty pairs, so the second one is listed too.
+      expect(form().matchingPairs()).toEqual([
+        { left: 'HTTPS', right: '80' },
+        { left: '', right: '' },
+      ]);
     });
 
     it('creates an ordering question with four elements in their correct order', () => {
       render();
       typeInto(query('generic-textarea textarea'), 'Order the TCP handshake steps');
       chooseType('ORDERING');
-      clickButton('+ Agregar Elemento');
-      clickButton('+ Agregar Elemento');
-      typeByPlaceholder('Elemento en la posición 1', 'SYN');
-      typeByPlaceholder('Elemento en la posición 2', 'SYN-ACK');
-      typeByPlaceholder('Elemento en la posición 3', 'ACK');
-      typeByPlaceholder('Elemento en la posición 4', 'Data');
+      clickButton('+ Agregar elemento');
+      clickButton('+ Agregar elemento');
+      typeByPlaceholder('Elemento 1', 'SYN');
+      typeByPlaceholder('Elemento 2', 'SYN-ACK');
+      typeByPlaceholder('Elemento 3', 'ACK');
+      typeByPlaceholder('Elemento 4', 'Data');
 
       submitForm();
 
@@ -324,10 +337,10 @@ describe('QuestionEditorPageComponent', () => {
     it('reorders the ordering list with the move up and move down buttons', () => {
       render();
       chooseType('ORDERING');
-      clickButton('+ Agregar Elemento');
-      typeByPlaceholder('Elemento en la posición 1', 'A');
-      typeByPlaceholder('Elemento en la posición 2', 'B');
-      typeByPlaceholder('Elemento en la posición 3', 'C');
+      clickButton('+ Agregar elemento');
+      typeByPlaceholder('Elemento 1', 'A');
+      typeByPlaceholder('Elemento 2', 'B');
+      typeByPlaceholder('Elemento 3', 'C');
 
       const upButtons = (): HTMLButtonElement[] =>
         Array.from(
@@ -623,11 +636,11 @@ describe('QuestionEditorPageComponent', () => {
       chooseType('MATCHING');
       typeByPlaceholder('Concepto 1', 'HTTP');
       typeByPlaceholder('Concepto 2', 'SSH');
-      typeByPlaceholder('Definición 1', '80');
+      typeByPlaceholder('Respuesta 1', '80');
 
       submitForm();
 
-      const pairsSection = query('.pairs-definition-section');
+      const pairsSection = query('app-theory-matching-editor');
       expect(query('.field-error-banner p', pairsSection).textContent?.trim()).toBe(
         'Todos los elementos izquierdos deben estar emparejados',
       );
@@ -644,11 +657,12 @@ describe('QuestionEditorPageComponent', () => {
 
       submitForm();
 
-      const [leftColumn, rightColumn] = Array.from(host().querySelectorAll('.matching-col'));
-      expect(query('.field-error-banner p', leftColumn).textContent?.trim()).toBe(
+      // One banner for both columns now: the error of the right column must not show here.
+      const section = query('app-theory-matching-editor');
+      expect(query('.field-error-banner p', section).textContent?.trim()).toBe(
         'Existen elementos duplicados en la columna izquierda',
       );
-      expect(rightColumn.querySelector('.field-error-banner p')).toBeNull();
+      expect(section.textContent).not.toContain('columna derecha');
     });
 
     it('shows a repeated right element error in the right column', () => {
@@ -662,11 +676,11 @@ describe('QuestionEditorPageComponent', () => {
 
       submitForm();
 
-      const [leftColumn, rightColumn] = Array.from(host().querySelectorAll('.matching-col'));
-      expect(query('.field-error-banner p', rightColumn).textContent?.trim()).toBe(
+      const section = query('app-theory-matching-editor');
+      expect(query('.field-error-banner p', section).textContent?.trim()).toBe(
         'Existen elementos duplicados en la columna derecha',
       );
-      expect(leftColumn.querySelector('.field-error-banner p')).toBeNull();
+      expect(section.textContent).not.toContain('columna izquierda');
     });
 
     it('shows a non-text matching element error in the matching section', () => {
@@ -1292,7 +1306,7 @@ describe('QuestionEditorPageComponent', () => {
     const fillOptions = (...texts: string[]): void => {
       typeInto(query('generic-textarea textarea'), 'Which ones are JVM languages?');
       for (let i = 2; i < texts.length; i++) {
-        clickButton('+ Agregar Opción');
+        clickButton('+ Agregar opción');
       }
       texts.forEach((text, i) => typeByPlaceholder(`Texto de la opción ${i + 1}`, text));
     };
@@ -1306,7 +1320,8 @@ describe('QuestionEditorPageComponent', () => {
       fixture.detectChanges();
 
       expect(form().mcWeightsValid()).toBe(true);
-      expect(pageText()).toContain('Marcar todas las incorrectas resta 200 %');
+      // The bar of the weights says what the right ones add up to and what the wrong ones take away.
+      expect(pageText()).toContain('Correctas: 100 % · incorrectas: −200 %');
 
       submitForm();
 
@@ -1377,7 +1392,7 @@ describe('QuestionEditorPageComponent', () => {
       [10, 30, 0, -20].forEach((weight, i) => form().updateMcWeight(i, weight));
       fixture.detectChanges();
 
-      clickButton('Repartir equitativamente');
+      clickButton('Repartir', query('.grading-rules'));
 
       expect(form().mcWeights()).toEqual([50, 50, 0, -20]);
       expect(form().mcWeightsValid()).toBe(true);
@@ -1389,8 +1404,8 @@ describe('QuestionEditorPageComponent', () => {
       form().setMcMode('WEIGHTED');
       fixture.detectChanges();
 
-      clickButton('Marcar correcta', query('.options-list .option-row:nth-child(2)'));
-      clickButton('Marcar correcta', query('.options-list .option-row:nth-child(3)'));
+      markCorrect(2);
+      markCorrect(3);
 
       expect(form().mcWeights()).toEqual([34, 33, 33]);
     });
@@ -1401,7 +1416,7 @@ describe('QuestionEditorPageComponent', () => {
       form().setMcMode('ALL_OR_NOTHING');
       form().penalty.set(true);
       fixture.detectChanges();
-      clickButton('Marcar correcta', query('.options-list .option-row:nth-child(3)'));
+      markCorrect(3);
 
       submitForm();
 
@@ -1465,7 +1480,7 @@ describe('QuestionEditorPageComponent', () => {
     it('keeps the right options when the mode changes', () => {
       render();
       fillOptions('A', 'B', 'C');
-      clickButton('Marcar correcta', query('.options-list .option-row:nth-child(2)'));
+      markCorrect(2);
 
       form().setMcMode('ALL_OR_NOTHING');
       expect(form().mcCorrectSet()).toEqual([1]);
@@ -1522,7 +1537,7 @@ describe('QuestionEditorPageComponent', () => {
     it('creates a true/false question that takes away its worth when answered wrong', () => {
       render();
       chooseType('TRUE_FALSE');
-      typeInto(query('.tf-statement input'), 'TCP is connection-oriented');
+      typeInto(query('generic-textarea textarea'), 'TCP is connection-oriented');
       form().penalty.set(true);
       fixture.detectChanges();
 
@@ -1537,7 +1552,7 @@ describe('QuestionEditorPageComponent', () => {
     it('keeps the key it always had when there is no penalty', () => {
       render();
       chooseType('TRUE_FALSE');
-      typeInto(query('.tf-statement input'), 'TCP is connection-oriented');
+      typeInto(query('generic-textarea textarea'), 'TCP is connection-oriented');
 
       submitForm();
 
@@ -1545,8 +1560,7 @@ describe('QuestionEditorPageComponent', () => {
     });
   });
   describe('open answer (HU13)', () => {
-    const INSTRUCTIONS =
-      'Qué tiene que hacer el alumno, por ejemplo: «Explicalo con un ejemplo propio»';
+    const INSTRUCTIONS = 'Ej.: «Explicalo con un ejemplo propio»';
     const RUBRIC = 'Qué vas a mirar al corregir. El alumno no la ve.';
 
     const OPEN_ITEM: TheoryItem = {
@@ -1711,9 +1725,9 @@ describe('QuestionEditorPageComponent', () => {
       render();
       chooseType('SHORT_ANSWER');
       typeInto(query('generic-textarea textarea'), 'Capital of Argentina?');
-      typeByPlaceholder('Variante de respuesta 1', 'Buenos Aires');
-      clickButton('+ Agregar Variante');
-      typeByPlaceholder('Variante de respuesta 2', 'CABA');
+      typeInto(shortAnswerRow(1), 'Buenos Aires');
+      clickButton('+ Agregar respuesta');
+      typeInto(shortAnswerRow(2), 'CABA');
 
       submitForm();
 
@@ -1729,7 +1743,7 @@ describe('QuestionEditorPageComponent', () => {
       render();
       chooseType('SHORT_ANSWER');
       typeInto(query('generic-textarea textarea'), 'Capital of Argentina?');
-      typeByPlaceholder('Variante de respuesta 1', '   ');
+      typeInto(shortAnswerRow(1), '   ');
 
       expect(form().problems()).toEqual(['Ingrese al menos una respuesta válida.']);
     });
@@ -1767,14 +1781,10 @@ describe('QuestionEditorPageComponent', () => {
       updateItem.mockReturnValue(of({ ...SHORT_ITEM, versionNumber: 2, totalVersions: 2 }));
       render('8');
 
-      expect(query<HTMLInputElement>('input[placeholder="Variante de respuesta 1"]').value).toBe(
-        'Buenos Aires',
-      );
-      expect(query<HTMLInputElement>('input[placeholder="Variante de respuesta 2"]').value).toBe(
-        'CABA',
-      );
+      expect(shortAnswerRow(1).value).toBe('Buenos Aires');
+      expect(shortAnswerRow(2).value).toBe('CABA');
 
-      typeByPlaceholder('Variante de respuesta 1', 'BsAs');
+      typeInto(shortAnswerRow(1), 'BsAs');
       submitForm();
 
       expect(updateItem).toHaveBeenCalledWith(8, {
@@ -1839,7 +1849,7 @@ describe('QuestionEditorPageComponent', () => {
       render();
       chooseType('MISSING_WORD');
       typeInto(
-        query('textarea[placeholder="Escriba aquí la consigna detallada..."]'),
+        query('textarea[placeholder="Escribí el enunciado de la pregunta…"]'),
         'Complete the sentence',
       );
       typeInto(query(`textarea[placeholder="${MW_PLACEHOLDER}"]`), 'The sky is ___');
@@ -1864,26 +1874,26 @@ describe('QuestionEditorPageComponent', () => {
     it('inserts a marker and adds a gap when clicking the button', () => {
       render();
       chooseType('MISSING_WORD');
-      clickButton('+ Insertar marcador «___»');
+      clickButton('+ Insertar hueco «___»');
 
       const textarea = query<HTMLTextAreaElement>(`textarea[placeholder="${MW_PLACEHOLDER}"]`);
       expect(textarea.value).toContain('___');
       expect(form().mwGaps().length).toBeGreaterThanOrEqual(1);
     });
 
-    it('warns when missing word text is missing or markers mismatch gaps', () => {
+    it('warns when the missing word text has no marker, so there is no gap to set up', () => {
       render();
       chooseType('MISSING_WORD');
       typeInto(
-        query('textarea[placeholder="Escriba aquí la consigna detallada..."]'),
+        query('textarea[placeholder="Escribí el enunciado de la pregunta…"]'),
         'Complete the sentence',
       );
       typeInto(query(`textarea[placeholder="${MW_PLACEHOLDER}"]`), 'No markers here');
 
+      // The gaps follow the markers of the text: without one there are no gaps to configure.
+      expect(form().mwGaps().length).toBe(0);
       expect(form().problems()).toContain('El texto debe contener al menos un marcador «_».');
-      expect(form().problems()).toContain(
-        'La cantidad de marcadores «_» (0) no coincide con los huecos configurados (1).',
-      );
+      expect(form().problems()).toContain('Debe configurar al menos un hueco.');
     });
 
     it('opens and edits a saved missing word item', () => {
