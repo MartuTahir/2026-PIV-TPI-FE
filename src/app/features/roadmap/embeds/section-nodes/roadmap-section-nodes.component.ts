@@ -1,4 +1,4 @@
-import { DOCUMENT, Location } from '@angular/common';
+﻿import { DOCUMENT, Location } from '@angular/common';
 import { HttpContext } from '@angular/common/http';
 import {
   afterNextRender,
@@ -46,6 +46,8 @@ import {
   CREATED_CHALLENGE_STATE_KEY,
   type CreatedChallengeForNode,
 } from '../../../challenges/utils/challenge-authoring-context.util';
+import { challengeDefaultsOf } from '../../data-access/challenge-pool/challenge-defaults';
+import type { MotorChallengeDefaults } from '../../data-access/challenge-pool/challenge-pool.models';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import { SaveFeedbackService } from '../../data-access/feedback/save-feedback.service';
 import { type NodeDraft, NodeDraftStorage } from '../../data-access/node-draft/node-draft.storage';
@@ -327,8 +329,8 @@ export class RoadmapSectionNodesComponent {
   /** A node is being created from the assistant: a second click must not create it again. */
   readonly wizardSaving = signal(false);
   readonly rulesNodeId = signal<string | null>(null);
-  /** Retries reported by the Motor for the node being edited (P-23): read-only, never saved. */
-  readonly retriesFromMotor = signal<number | null>(null);
+  /** Configuration the chosen challenge already has in the Motor (E-03), shown in the editor. */
+  readonly challengeDefaults = signal<MotorChallengeDefaults | null>(null);
 
   /** Row (a node or a material without node) whose removal is waiting for the confirmation. */
   readonly pendingRemoval = signal<NodeRow | null>(null);
@@ -1086,7 +1088,7 @@ export class RoadmapSectionNodesComponent {
       this.editNode(unit.id, row.node);
       return;
     }
-    this.retriesFromMotor.set(null);
+    this.challengeDefaults.set(null);
     const resource = row.resource;
     this.editing.set({
       isNew: true,
@@ -1218,7 +1220,7 @@ export class RoadmapSectionNodesComponent {
 
   /** The dialog picked another challenge: its Motor retries are what an empty field inherits. */
   onChallengeSelected(challengeId: string): void {
-    this.loadRetriesFromMotor(challengeId || undefined);
+    this.loadChallengeDefaults(challengeId || undefined);
   }
 
   /**
@@ -1273,7 +1275,7 @@ export class RoadmapSectionNodesComponent {
     const draft: NodeDraft | null = this.drafts.take(unitId);
     if (!draft) return;
     if (draft.intent === 'resource') this.store.loadMaterials();
-    this.retriesFromMotor.set(null);
+    this.challengeDefaults.set(null);
     this.editing.set({
       isNew: true,
       sectionId: unitId,
@@ -1299,7 +1301,7 @@ export class RoadmapSectionNodesComponent {
     nodeType: NodeType = 'theory',
     heading = 'courseBuilder.newNodeHeading',
   ): void {
-    this.retriesFromMotor.set(null);
+    this.challengeDefaults.set(null);
     this.editing.set({
       isNew: true,
       sectionId,
@@ -1340,34 +1342,38 @@ export class RoadmapSectionNodesComponent {
       allowedItemEffects: node.allowedItemEffects,
       usesAi: node.usesAi ?? false,
     });
-    this.loadRetriesFromMotor(node.challengeId);
+    this.loadChallengeDefaults(node.challengeId);
   }
 
-  /** Reads the retries from the Motor (P-23, owner of the data): shown read-only in the panel. */
-  private loadRetriesFromMotor(challengeId: string | undefined): void {
-    this.retriesFromMotor.set(null);
+  /**
+   * Reads the configuration the challenge already has in the Motor (E-03, the Motor owns the data):
+   * its current version carries the retries and the settings the node editor shows as the values
+   * the teacher can override for this node.
+   */
+  private loadChallengeDefaults(challengeId: string | undefined): void {
+    this.challengeDefaults.set(null);
     if (!challengeId) return;
-    // Retries live in the academic version, and only its author (or an admin) can read
-    // the history. A professor editing someone else's node falls back to the catalogue,
-    // so that refusal is not worth a toast.
+    // The version lives in the academic history, and only its author (or an admin) can read it.
+    // A professor editing someone else's node falls back to the catalogue, so that refusal is not
+    // worth a toast.
     this.challenges
       .getChallengeVersions(challengeId, {
         context: new HttpContext().set(SKIP_ERROR_TOAST, true),
       })
       .subscribe({
-        next: versions => this.retriesFromMotor.set(versions[0]?.retries ?? null),
-        error: () => this.loadRetriesFromCatalog(challengeId),
+        next: versions => this.challengeDefaults.set(challengeDefaultsOf(versions[0])),
+        error: () => this.loadDefaultsFromCatalog(challengeId),
       });
   }
 
-  /** Retries of a foreign challenge, read from the published catalogue instead of its history. */
-  private loadRetriesFromCatalog(challengeId: string): void {
+  /** Defaults of a foreign challenge, read from the published catalogue instead of its history. */
+  private loadDefaultsFromCatalog(challengeId: string): void {
     this.challenges.getOwnChallenges({ status: 'PUBLISHED', size: CATALOG_PAGE_SIZE }).subscribe({
       next: page =>
-        this.retriesFromMotor.set(
-          page.content.find(item => item.id === challengeId)?.retries ?? null,
+        this.challengeDefaults.set(
+          challengeDefaultsOf(page.content.find(item => item.id === challengeId)),
         ),
-      error: () => this.retriesFromMotor.set(null),
+      error: () => this.challengeDefaults.set(null),
     });
   }
 
@@ -1407,7 +1413,7 @@ export class RoadmapSectionNodesComponent {
           available: challenge.status === 'PUBLISHED' ? (current.available ?? true) : false,
         });
         // The new challenge decides the retries an empty field inherits.
-        this.loadRetriesFromMotor(challenge.id);
+        this.loadChallengeDefaults(challenge.id);
       },
       error: missing,
     });
@@ -1416,7 +1422,7 @@ export class RoadmapSectionNodesComponent {
   /** Closes the editor discarding the Motor retries preview. */
   cancelEditing(): void {
     this.editing.set(null);
-    this.retriesFromMotor.set(null);
+    this.challengeDefaults.set(null);
   }
 
   /** Opens the node assistant with the unit preselected. */
@@ -1440,6 +1446,8 @@ export class RoadmapSectionNodesComponent {
       result.position,
       () => this.closeWizard(),
       () => this.wizardSaving.set(false),
+      // The prerequisites chosen in the wizard replace the unit's linear rule (E-01).
+      result.rule,
     );
   }
 

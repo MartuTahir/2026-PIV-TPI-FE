@@ -20,7 +20,9 @@
       [attr.id]="showTabs() ? tabPanelId('identity') : null"
       [attr.aria-labelledby]="showTabs() ? tabTabId('identity') : null"
     >
-      @if (kind() === 'node' && !isNew()) {
+      @if (kind() === 'node') {
+        <!-- Scope of what this panel changes (R-05): the challenge configuration edited here is the
+             node's, in this course; the catalog copy in the Motor is never touched. -->
         <generic-callout tone="info" [live]="false" [title]="'entityEditor.scopeTitle' | t">
           {{ 'entityEditor.scopeBody' | t }}
         </generic-callout>
@@ -49,7 +51,6 @@
             <generic-button variant="secondary" size="sm" (click)="requestNewChallenge()">
               {{ 'entityEditor.createChallenge' | t }}
             </generic-button>
-            <p class="field-hint">{{ 'entityEditor.createChallengeHint' | t }}</p>
           </div>
         }
 
@@ -66,9 +67,12 @@
           <div class="field field-full icon-field">
             {{ 'entityEditor.icon' | t }}
             <div class="icon-options">
-              @for (code of iconKeys; track code) {
+              @for (code of iconKeys; track code; let i = $index) {
                 <!-- ui-kit#164: the kit has no picker with a large preview per option. -->
-                <generic-tooltip [text]="iconKeyLabel[code] | t">
+                <generic-tooltip
+                  [text]="iconKeyLabel[code] | t"
+                  [position]="i < iconKeys.length / 2 ? 'right' : 'left'"
+                >
                   <button
                     type="button"
                     genericButton
@@ -152,8 +156,13 @@
                   {{ 'entityEditor.materialSourceLabel' | t }}
                 </p>
                 <div class="material-source-actions">
-                  @for (option of materialSourceOptions(); track option.value) {
-                    <generic-tooltip class="material-source-tip" [text]="option.description">
+                  @for (option of materialSourceOptions(); track option.value; let i = $index) {
+                    <!-- The last button sits at the panel edge: its bubble opens inwards. -->
+                    <generic-tooltip
+                      class="material-source-tip"
+                      [text]="option.description"
+                      [position]="i === materialSourceOptions().length - 1 ? 'left' : 'bottom'"
+                    >
                       <generic-button
                         size="sm"
                         [variant]="option.value === materialSource() ? 'primary' : 'secondary'"
@@ -220,6 +229,32 @@
               {{ 'entityEditor.challengeArchivedBody' | t }}
             </generic-callout>
           }
+          <!-- Two sources (E-02): a challenge of the Motor catalog, or one authored there. -->
+          <generic-segmented
+            class="lives-wide"
+            [label]="'entityEditor.challengeSource' | t"
+            [options]="challengeTabOptions()"
+            [value]="challengeTab()"
+            (valueChange)="setChallengeTab($event)"
+          />
+          @if (challengeTab() === 'new') {
+            <!-- The authoring form belongs to the Motor: this is the integration point (E-02). -->
+            <generic-callout tone="info" [live]="false" [title]="'entityEditor.newChallengeTitle' | t">
+              {{ 'entityEditor.newChallengeBody' | t }}
+              @if (canAuthorChallenge()) {
+                <generic-button action variant="secondary" size="sm" (click)="requestNewChallenge()">
+                  {{ 'entityEditor.createChallenge' | t }}
+                </generic-button>
+              }
+            </generic-callout>
+            <div class="field-help-row">
+              <app-help-hint
+                placement="left"
+                [title]="'entityEditor.newChallengeTitle' | t"
+                [steps]="[('entityEditor.createChallengeHint' | t), ('entityEditor.newChallengeSteps' | t)]"
+              />
+            </div>
+          } @else {
           @switch (challengeCatalog().status) {
             @case ('loading') {
               <div aria-live="polite" role="status">
@@ -343,6 +378,7 @@
               }
             }
           }
+          }
         </fieldset>
       }
     </section>
@@ -361,7 +397,6 @@
         <div class="window-grid">
           <generic-date-time-field
             [label]="'entityEditor.availableFrom' | t"
-            [hint]="'entityEditor.windowHint' | t"
             [dateLabel]="'entityEditor.date' | t"
             [max]="availableUntilField()"
             [(value)]="availableFromField"
@@ -374,6 +409,8 @@
             [(value)]="availableUntilField"
           />
         </div>
+        <!-- The hint spans the panel and wraps at zoom, instead of squeezing one column (E-07). -->
+        <p class="field-hint window-hint">{{ 'entityEditor.windowHint' | t }}</p>
       </fieldset>
 
       @if (isChallengeType()) {
@@ -397,10 +434,6 @@
               [(value)]="timeLimitField"
             />
           </div>
-          <!-- What an empty field inherits, with the challenge chosen right now. -->
-          @if (retriesHint()) {
-            <p class="field-hint" role="status">{{ retriesHint() }}</p>
-          }
         </fieldset>
       }
 
@@ -421,12 +454,19 @@
           <legend>{{ 'entityEditor.sections.livesAndAi' | t }}</legend>
           @if (isChallengeType()) {
             <generic-segmented
+              class="lives-wide"
               [label]="'entityEditor.livesPolicy' | t"
               [options]="livesOptions()"
               [value]="livesPolicy()"
               (valueChange)="setLivesPolicy($event)"
             />
-            <p class="field-hint">{{ 'entityEditor.livesHint' | t }}</p>
+            <div class="field-help-row">
+              <app-help-hint
+                placement="left"
+                [title]="'entityEditor.livesPolicy' | t"
+                [steps]="[('entityEditor.livesHint' | t)]"
+              />
+            </div>
           }
           <generic-switch
             [label]="'entityEditor.usesAi' | t"
@@ -470,22 +510,33 @@
       @if (isChallengeType()) {
         <fieldset class="editor-section">
           <legend>{{ 'entityEditor.allowedItems' | t }}</legend>
-          <p class="field-hint">{{ 'entityEditor.allowedItemsHint' | t }}</p>
+          <div class="field-help-row">
+            <app-help-hint
+              placement="left"
+              [title]="'entityEditor.allowedItems' | t"
+              [steps]="[('entityEditor.allowedItemsHint' | t)]"
+            />
+          </div>
           @if (itemOffers().length) {
             <div class="item-offers">
               @for (offer of itemOffers(); track offer.id) {
-                <generic-checkbox
-                  [label]="offer.customName"
-                  [description]="
-                    itemEffectOf(offer)
-                      ? (offer.effectSummary ??
-                        ('entityEditor.itemEffects.' + itemEffectOf(offer) | t))
-                      : ('entityEditor.itemLifeNotAllowed' | t)
-                  "
-                  [checked]="hasItemOfferEffect(offer)"
-                  [disabled]="!itemEffectOf(offer)"
-                  (checkedChange)="toggleItemOffer(offer)"
-                />
+                <div class="item-offer">
+                  <!-- The catalog offers carry no image (see itemOfferIcon), so the icon of what the
+                       item does stands in for it. -->
+                  <generic-icon class="item-offer-icon" [name]="itemOfferIcon(offer)" [size]="20" />
+                  <generic-checkbox
+                    [label]="offer.customName"
+                    [description]="
+                      itemEffectOf(offer)
+                        ? (offer.effectSummary ??
+                          ('entityEditor.itemEffects.' + itemEffectOf(offer) | t))
+                        : ('entityEditor.itemLifeNotAllowed' | t)
+                    "
+                    [checked]="hasItemOfferEffect(offer)"
+                    [disabled]="!itemEffectOf(offer)"
+                    (checkedChange)="toggleItemOffer(offer)"
+                  />
+                </div>
               }
             </div>
           } @else {

@@ -928,9 +928,9 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     const component = fixture.componentInstance;
 
     component.editNode(section.id, node);
-    expect(component.retriesFromMotor()).toBe(2);
+    expect(component.challengeDefaults()?.retries).toBe(2);
     component.cancelEditing();
-    expect(component.retriesFromMotor()).toBeNull();
+    expect(component.challengeDefaults()).toBeNull();
 
     const challenges = TestBed.inject(ChallengesService);
     vi.spyOn(challenges, 'getChallengeVersions').mockReturnValue(
@@ -944,7 +944,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
 
     component.editNode(section.id, node);
 
-    expect(component.retriesFromMotor()).toBe(4);
+    expect(component.challengeDefaults()?.retries).toBe(4);
   });
 
   describe('dependency focus (what a node needs, shown on hover or focus)', () => {

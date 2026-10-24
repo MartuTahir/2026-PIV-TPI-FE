@@ -1038,7 +1038,17 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     fixture.componentRef.setInput('canCreateChallenge', true);
     fixture.componentRef.setInput('aiEnabled', options.aiEnabled ?? true);
     fixture.componentRef.setInput('initialUsesAi', options.initialUsesAi ?? false);
-    fixture.componentRef.setInput('retriesFromMotor', options.retriesFromMotor ?? null);
+    fixture.componentRef.setInput(
+      'challengeDefaults',
+      options.retriesFromMotor == null
+        ? null
+        : {
+            retries: options.retriesFromMotor,
+            timeLimitMinutes: null,
+            allowedItemEffects: null,
+            usesAi: null,
+          },
+    );
     await fixture.whenStable();
     fixture.detectChanges();
   }
@@ -1100,16 +1110,6 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     component.usesAi.set(true);
 
     expect(saved().usesAi).toBe(true);
-  });
-
-  it('explains the retries the chosen challenge brings, and hides it without a challenge', async () => {
-    await openChallenge({ retriesFromMotor: 2 });
-
-    expect(component.retriesHint()).toBe('Vacío = usa el del desafío (2)');
-
-    component.challengeId.set('');
-
-    expect(component.retriesHint()).toBe('');
   });
 
   it('lets the teacher author the challenge before naming the node', async () => {

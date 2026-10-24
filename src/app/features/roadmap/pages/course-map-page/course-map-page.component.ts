@@ -1782,6 +1782,8 @@ export class CourseMapPageComponent {
       result.position,
       () => this.closeAssistant(),
       () => this.assistantSaving.set(false),
+      // The prerequisites chosen in the wizard replace the unit's linear rule (E-01).
+      result.rule,
     );
   }
 

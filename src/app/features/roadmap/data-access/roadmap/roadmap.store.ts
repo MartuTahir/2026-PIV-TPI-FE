@@ -43,6 +43,7 @@ import {
 import {
   asFlatRule,
   combinedRuleOf,
+  needsRuleTree,
   replaceElement,
   ruleLeaves,
   withoutElement,
@@ -838,6 +839,7 @@ export class RoadmapStore {
     position: string,
     onOk: () => void = noop,
     onError: () => void = noop,
+    presetRule?: RuleGroup,
   ): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) {
@@ -882,7 +884,20 @@ export class RoadmapStore {
       .pipe(
         switchMap(created => {
           const rules: Observable<unknown>[] = [];
-          if (previousId) {
+          if (presetRule) {
+            // The teacher chose the prerequisites in the wizard: they replace the unit's linear
+            // rule instead of being added to it (the endpoint leaves exactly what it is sent).
+            rules.push(
+              needsRuleTree(presetRule)
+                ? this.port.updateRuleTree(courseCohortId, created.id, presetRule)
+                : this.port.updateRules(
+                    courseCohortId,
+                    created.id,
+                    presetRule.op,
+                    ruleLeaves(presetRule),
+                  ),
+            );
+          } else if (previousId) {
             rules.push(this.port.updateRules(courseCohortId, created.id, 'AND', [previousId]));
           }
           const nextCombined = nextActivity && combinedRuleOf(nextActivity);

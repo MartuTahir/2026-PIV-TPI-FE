@@ -236,21 +236,6 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
       }
     </section>
 
-    @if (canWrite()) {
-      <aside class="assistant-fab-container">
-        <generic-button
-          variant="primary"
-          size="md"
-          class="assistant-fab"
-          [attr.aria-label]="'courseBuilder.wizard' | t"
-          (click)="openAssistant()"
-        >
-          <generic-icon name="bot" [size]="18" />
-          <span>{{ 'courseBuilder.wizard' | t }}</span>
-        </generic-button>
-      </aside>
-    }
-
     @if (isCreateSectionOpen()) {
       <app-section-form-modal
         mode="create"
@@ -339,16 +324,6 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
       place-items: center;
       padding: 3rem;
     }
-    .assistant-fab-container {
-      position: fixed;
-      bottom: 2rem;
-      right: 2rem;
-      z-index: 100;
-    }
-    .assistant-fab {
-      box-shadow: 0 4px 16px color-mix(in srgb, var(--tpi-text) 25%, transparent);
-      border-radius: 9999px;
-    }
     .sr-only {
       position: absolute;
       width: 1px;
@@ -359,12 +334,6 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
       clip: rect(0, 0, 0, 0);
       white-space: nowrap;
       border: 0;
-    }
-    @media (max-width: 640px) {
-      .assistant-fab-container {
-        bottom: 1rem;
-        right: 1rem;
-      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -608,6 +577,11 @@ export class CohortGeneralPageComponent {
       this.openSectionView(section);
       return;
     }
+    // The guided assistant, now opened from "+ Add content" instead of a floating button (E-12).
+    if (item.id === 'add-node-wizard') {
+      this.openAssistant();
+      return;
+    }
     if (item.id === 'add-resource') {
       this.openSectionResources(section);
       return;
@@ -756,6 +730,8 @@ export class CohortGeneralPageComponent {
       result.position,
       () => this.closeAssistant(),
       () => this.assistantSaving.set(false),
+      // The prerequisites chosen in the wizard replace the unit's linear rule (E-01).
+      result.rule,
     );
   }
 

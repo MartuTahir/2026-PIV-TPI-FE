@@ -12329,7 +12329,8 @@
       "add": "+ Añadir contenido",
       "resource": "Actividad o recurso",
       "challenge": "Desafío",
-      "subsection": "Subsección"
+      "subsection": "Subsección",
+      "wizard": "Nodo guiado (asistente)"
     },
     "sectionErrors": {
       "forbidden": "No tenés permisos para modificar esta sección.",
@@ -16899,13 +16900,14 @@
   },
   "nodeWizard": {
     "title": "Asistente de nodo",
-    "subtitle": "Unidad, tipo, detalle y revisión antes de guardar",
+    "subtitle": "Unidad, tipo, detalle, prerrequisitos y revisión antes de guardar",
     "step": {
       "kind": "1. Qué crear",
       "section": "2. Unidad",
       "type": "3. Tipo",
       "detail": "4. Detalle",
-      "review": "5. Revisión",
+      "rules": "5. Prerrequisitos",
+      "review": "6. Revisión",
       "sectionForm": "2. Unidad"
     },
     "kindQuestion": "¿Qué querés crear?",
@@ -16984,6 +16986,18 @@
     "rewardBody": "Este desafío otorga {{ xp }} XP al superarlo.",
     "backType": "← Tipo",
     "nextReview": "Siguiente: revisión →",
+    "nextRules": "Siguiente: prerrequisitos →",
+    "backRules": "← Prerrequisitos",
+    "rulesTitle": "Prerrequisitos del nodo",
+    "rulesQuestion": "¿Qué tiene que completar el alumno antes de entrar a este nodo?",
+    "rulesNone": "Sin prerrequisitos: se abre al entrar a la unidad",
+    "rulesNoneTitle": "No hay nada que exigir",
+    "rulesNoneBody": "El roadmap todavía no tiene otros nodos, unidades ni subsecciones para usar como prerrequisito.",
+    "rulesBlocked": "No puede ser prerrequisito: es opcional o cerraría un ciclo.",
+    "rulesHelpWhat": "Podés exigir cualquier otro nodo, unidad o subsección del curso, esté antes o después en el recorrido.",
+    "rulesHelpBlocked": "Un nodo opcional no puede ser prerrequisito, y tampoco se puede armar un ciclo entre nodos.",
+    "rulesHelpContainer": "La unidad que contiene al nodo, sus contenedores y las subsecciones que están dentro no se ofrecen: el nodo quedaría encerrado.",
+    "reviewRules": "Prerrequisitos",
     "reviewTitle": "Revisá antes de guardar",
     "reviewSection": "Unidad",
     "reviewType": "Tipo",
@@ -17164,6 +17178,14 @@
     },
     "createChallenge": "Crear un desafío nuevo",
     "createChallengeHint": "¿No está en la lista? Crealo con lo que ya elegiste acá; al guardarlo se asigna solo a este nodo.",
+    "challengeSource": "Origen del desafío",
+    "challengeTabs": {
+      "existing": "Desafío existente",
+      "new": "Desafío nuevo"
+    },
+    "newChallengeTitle": "El desafío nuevo se crea en el Motor",
+    "newChallengeBody": "El formulario de autoría pertenece al Motor: desde acá te llevamos a él con lo que ya elegiste y, al guardarlo, vuelve asignado a este nodo. Este panel no edita el desafío.",
+    "newChallengeSteps": "Al volver, el desafío queda elegido en este nodo y la configuración de abajo muestra sus valores para que los ajustes solo para este nodo.",
     "difficultyFromChallenge": "La dificultad la define el desafío elegido: {{ label }}. Al superarlo da {{ xp }} XP.",
     "difficultyPending": "La dificultad la define el desafío que elijas.",
     "difficulty": "Dificultad",
@@ -17222,7 +17244,6 @@
     "challengeArchivedTitle": "El Motor dio de baja este desafío",
     "challengeArchivedBody": "Los alumnos ya no lo pueden hacer. Elegí otro desafío y marcá «Disponible» para que el nodo vuelva a estar habilitado.",
     "reenableHint": "Marcá «Disponible» para que los alumnos vuelvan a ver el nodo con el desafío nuevo.",
-    "retries": "Vacío = usa el del desafío ({{ n }})",
     "cancel": "Cancelar",
     "save": "Guardar",
     "noMaterial": "Sin material",

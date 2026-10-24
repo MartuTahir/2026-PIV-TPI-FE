@@ -12329,7 +12329,8 @@
       "add": "+ Add content",
       "resource": "Activity or resource",
       "challenge": "Challenge",
-      "subsection": "Subsection"
+      "subsection": "Subsection",
+      "wizard": "Guided node (assistant)"
     },
     "sectionErrors": {
       "forbidden": "You don't have permission to change this section.",
@@ -16899,13 +16900,14 @@
   },
   "nodeWizard": {
     "title": "Node assistant",
-    "subtitle": "Unit, type, detail and review before saving",
+    "subtitle": "Unit, type, detail, prerequisites and review before saving",
     "step": {
       "kind": "1. What to create",
       "section": "2. Unit",
       "type": "3. Type",
       "detail": "4. Detail",
-      "review": "5. Review",
+      "rules": "5. Prerequisites",
+      "review": "6. Review",
       "sectionForm": "2. Unit"
     },
     "kindQuestion": "What do you want to create?",
@@ -16984,6 +16986,18 @@
     "rewardBody": "This challenge awards {{ xp }} XP when passed.",
     "backType": "← Type",
     "nextReview": "Next: review →",
+    "nextRules": "Next: prerequisites →",
+    "backRules": "← Prerequisites",
+    "rulesTitle": "Node prerequisites",
+    "rulesQuestion": "What does the student have to complete before entering this node?",
+    "rulesNone": "No prerequisites: it opens on entering the unit",
+    "rulesNoneTitle": "Nothing to require yet",
+    "rulesNoneBody": "The roadmap has no other nodes, units or subsections to use as a prerequisite yet.",
+    "rulesBlocked": "It cannot be a prerequisite: it is optional or it would close a cycle.",
+    "rulesHelpWhat": "You can require any other node, unit or subsection of the course, before or after it in the path.",
+    "rulesHelpBlocked": "An optional node cannot be a prerequisite, and two nodes cannot require each other.",
+    "rulesHelpContainer": "The unit holding the node, its own containers and the subsections inside are not offered: the node would be locked in.",
+    "reviewRules": "Prerequisites",
     "reviewTitle": "Review before saving",
     "reviewSection": "Unit",
     "reviewType": "Type",
@@ -17164,6 +17178,14 @@
     },
     "createChallenge": "Create a new challenge",
     "createChallengeHint": "Not in the list? Create it from what you chose here; once saved it is assigned to this node.",
+    "challengeSource": "Challenge source",
+    "challengeTabs": {
+      "existing": "Existing challenge",
+      "new": "New challenge"
+    },
+    "newChallengeTitle": "A new challenge is authored in the Motor",
+    "newChallengeBody": "The authoring form belongs to the Motor: this button takes you there with what you already chose, and it comes back assigned to this node. This panel does not edit the challenge.",
+    "newChallengeSteps": "On return, the challenge is selected on this node and the configuration below shows its values, so what you change applies to this node only.",
     "difficultyFromChallenge": "The chosen challenge sets the difficulty: {{ label }}. Passing it gives {{ xp }} XP.",
     "difficultyPending": "The challenge you choose sets the difficulty.",
     "difficulty": "Difficulty",
@@ -17222,7 +17244,6 @@
     "challengeArchivedTitle": "The Engine archived this challenge",
     "challengeArchivedBody": "Students can no longer take it. Pick another challenge and tick “Available” so the node is enabled again.",
     "reenableHint": "Tick “Available” so students see the node again with the new challenge.",
-    "retries": "Empty = uses the challenge's ({{ n }})",
     "cancel": "Cancel",
     "save": "Save",
     "noMaterial": "No material",

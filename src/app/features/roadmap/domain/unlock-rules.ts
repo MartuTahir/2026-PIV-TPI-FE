@@ -5,6 +5,7 @@ import type {
   PrerequisiteMode,
   Progress,
   Roadmap,
+  RuleElementType,
   Section,
 } from '../data-access/roadmap/roadmap.models';
 import {
@@ -47,6 +48,36 @@ export interface RuleCandidate {
   readonly blocked: boolean;
   /** Kept for compatibility with saved rules: nothing is misplaced now that order is not a rule. */
   readonly misplaced?: boolean;
+  /**
+   * What the id points to when it is not the owner's own type: a node rule can also require a unit
+   * or a subsection (`element_type: SECTION` on the wire). Absent means a node.
+   */
+  readonly elementType?: RuleElementType;
+}
+
+/**
+ * Id the rule candidates of a node that does not exist yet are computed with. It never matches a
+ * saved node, so nothing is excluded as "the node itself" and no edge can close a cycle through it.
+ */
+export const NEW_NODE_RULE_ID = '__new-node';
+
+/**
+ * What the rule of a node being created can require: every other editable node of the roadmap
+ * (before or after it, optional ones blocked) plus every unit or subsection the new node may wait
+ * for. The unit that will hold it, its ancestors and the zones inside are left out: a node cannot
+ * require its own container, in either direction.
+ */
+export function newNodeRuleCandidates(
+  sections: Section[],
+  connections: readonly Connection[],
+  ownSectionId: string,
+): RuleCandidate[] {
+  const nodes = nodeRuleCandidates(sections, [...connections], NEW_NODE_RULE_ID);
+  const containers = unitRuleCandidates(sections, ownSectionId).map(candidate => ({
+    ...candidate,
+    elementType: 'SECTION' as const,
+  }));
+  return [...nodes, ...containers];
 }
 
 /**

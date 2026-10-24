@@ -480,7 +480,8 @@ export class GeneralSubsectionCardComponent {
    */
   contentActionItems(canAddSubsection: boolean, hasUnit = true): GenericMenuItem[] {
     this.i18n.lang();
-    return buildContentActionItems(canAddSubsection, key => this.i18n.t(key), hasUnit);
+    // The guided assistant is offered here too, whatever the subsection holds (E-12).
+    return buildContentActionItems(canAddSubsection, key => this.i18n.t(key), hasUnit, true);
   }
 
   onContentAction(
