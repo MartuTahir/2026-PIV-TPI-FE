@@ -436,4 +436,89 @@ describe('LlmGradingRubricTabComponent', () => {
     expect(fixture.componentInstance.draft()?.sections).toEqual([]);
     expect(fixture.componentInstance.canSave()).toBe(false);
   });
+  describe('plan layout', () => {
+    const rows = (): HTMLElement[] =>
+      Array.from(host().querySelectorAll<HTMLElement>('app-plan-nav .row'));
+    const article = (id: string): HTMLElement | null =>
+      host().querySelector<HTMLElement>(`[data-criterion="${id}"]`);
+
+    it('lists the criteria and the instructions row in the sidebar', () => {
+      rubricResource = mutableResource(stored);
+      render();
+
+      const names = rows().map(row => row.textContent ?? '');
+      expect(names.length).toBe(3);
+      expect(names[0]).toContain('Functional correctness');
+      expect(names[1]).toContain('Code quality');
+      expect(names[2]).toContain('Instrucciones para la IA');
+      expect(rows()[0].textContent).toContain('70 %');
+      expect(rows()[0].getAttribute('aria-current')).toBe('true');
+      expect(article('functional_correctness')?.hasAttribute('hidden')).toBe(false);
+      expect(article('code_quality')?.hasAttribute('hidden')).toBe(true);
+    });
+
+    it('opens the instructions row to edit the private sections', () => {
+      rubricResource = mutableResource(stored);
+      render();
+
+      rows()[2].click();
+      fixture.detectChanges();
+      fixture.componentInstance.changeSectionTitle(0, 'Guidance');
+      fixture.detectChanges();
+
+      const sections = host().querySelector<HTMLElement>('fieldset.sections');
+      expect(sections?.hasAttribute('hidden')).toBe(false);
+      expect(host().querySelector('fieldset.criteria')?.hasAttribute('hidden')).toBe(true);
+      expect(fixture.componentInstance.draft()?.sections[0].title).toBe('Guidance');
+    });
+
+    it('switching the open row keeps the draft and the pending changes', () => {
+      rubricResource = mutableResource(stored);
+      render();
+      fixture.componentInstance.changeLabel(0, 'Edited');
+      fixture.detectChanges();
+
+      rows()[1].click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.pendingChanges()).toBe(1);
+      expect(fixture.componentInstance.draft()?.criteria[0].label).toBe('Edited');
+      expect(rows()[1].getAttribute('aria-current')).toBe('true');
+    });
+
+    it('weights of 60 and 30 show Faltan 10 % and block the save, and Ajustar fixes them', () => {
+      rubricResource = mutableResource(stored);
+      render();
+      fixture.componentInstance.changeWeight(0, '60');
+      fixture.componentInstance.changeWeight(1, '30');
+      fixture.detectChanges();
+
+      const total = host().querySelector('app-plan-total');
+      expect(total?.textContent).toContain('90 % de 100 %');
+      expect(total?.textContent).toContain('Faltan 10 %');
+      expect(fixture.componentInstance.canSave()).toBe(false);
+
+      total?.querySelector<HTMLButtonElement>('button')?.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.draft()?.criteria.map(item => item.weight)).toEqual([
+        '66.67',
+        '33.33',
+      ]);
+      expect(fixture.componentInstance.total()).toBe(100);
+      expect(host().querySelector('app-plan-total')?.textContent).not.toContain('Faltan');
+    });
+
+    it('selects a criterion right after it is added', () => {
+      rubricResource = mutableResource(stored);
+      render();
+
+      fixture.componentInstance.addCriterion();
+      fixture.detectChanges();
+
+      expect(rows().length).toBe(4);
+      expect(rows()[2].getAttribute('aria-current')).toBe('true');
+      expect(rows()[2].textContent).toContain('Criterio sin nombre');
+    });
+  });
 });

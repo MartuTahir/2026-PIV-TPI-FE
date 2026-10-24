@@ -770,4 +770,51 @@ describe('RubricAuthoringTabComponent', () => {
       expect(fixture.componentInstance.isSaving()).toBe(true);
     });
   });
+  describe('evaluation plan layout', () => {
+    it('puts the evaluator switch on top of the sidebar of the internal editor', () => {
+      evaluatorResource = resource({ challengeId: 'challenge-1', evaluator: 'INTERNAL' });
+
+      render(true);
+
+      expect(
+        host().querySelector('app-rubric-editor app-plan-nav .evaluator generic-segmented'),
+      ).not.toBeNull();
+      expect(host().querySelectorAll('.evaluator').length).toBe(1);
+    });
+
+    it('puts the evaluator switch on top of the sidebar of the LLM rubric', () => {
+      evaluatorResource = resource({ challengeId: 'challenge-1', evaluator: 'LLM' });
+      llm.rubric = vi.fn(() => resource(storedLlmRubric));
+
+      render(true);
+
+      expect(host().querySelectorAll('.evaluator').length).toBe(1);
+      expect(host().querySelector('.evaluator generic-segmented')).not.toBeNull();
+    });
+
+    it('switching the selected item keeps pendingChanges', () => {
+      render();
+      editor().changeArea('performance', 100);
+      fixture.detectChanges();
+      const pending = fixture.componentInstance.pendingChanges();
+
+      host().querySelectorAll<HTMLElement>('app-plan-nav .row')[3].click();
+      fixture.detectChanges();
+
+      expect(pending).toBe(1);
+      expect(fixture.componentInstance.pendingChanges()).toBe(pending);
+      expect(fixture.componentInstance.isDirty()).toBe(true);
+    });
+
+    it('LLM mode lists criteria and the instructions row', () => {
+      evaluatorResource = resource({ challengeId: 'challenge-1', evaluator: 'LLM' });
+      llm.rubric = vi.fn(() => resource(storedLlmRubric));
+
+      render(true);
+
+      const rows = host().querySelectorAll('app-llm-grading-rubric-tab app-plan-nav .row');
+      expect(rows.length).toBe(storedLlmRubric.criteria.length + 1);
+      expect(rows[rows.length - 1].textContent).toContain('Instrucciones para la IA');
+    });
+  });
 });

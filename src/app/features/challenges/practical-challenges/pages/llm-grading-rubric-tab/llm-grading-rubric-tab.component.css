@@ -3,6 +3,32 @@
   min-width: 0;
 }
 
+/* Sidebar "Tu plan" next to the open item; one column on a narrow screen. */
+.plan-layout {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+}
+
+.plan-side,
+.plan-main {
+  min-width: 0;
+}
+
+.side-top,
+.side-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+/* The card styles below set display, which would otherwise win over the hidden attribute. */
+fieldset[hidden],
+.criterion[hidden] {
+  display: none;
+}
+
 .llm-heading h2 {
   margin: 0 0 0.25rem;
 }
@@ -71,15 +97,6 @@ legend {
   flex-wrap: wrap;
 }
 
-.total {
-  margin: 0;
-  font-weight: 600;
-}
-
-.total-wrong {
-  color: var(--tpi-danger);
-}
-
 .llm-actions {
   display: flex;
   align-items: center;
@@ -96,6 +113,12 @@ legend {
 .buttons {
   display: flex;
   gap: 0.5rem;
+}
+
+@media (width <= 62.5rem) {
+  .plan-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (width <= 48rem) {
