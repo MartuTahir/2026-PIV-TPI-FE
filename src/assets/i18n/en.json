@@ -14286,6 +14286,14 @@
       "title": "Course AI",
       "intro": "Your personal key in this course and which AI your students use.",
       "loading": "Loading the course…",
+      "consumption": {
+        "title": "My spending with my keys",
+        "lede": "What each of your keys spent this month, in any course and function where you used it, and its approximate balance. Only you can see it.",
+        "spent": "Spent this month",
+        "remaining": "Approximate balance",
+        "depleted": "No balance left",
+        "loadError": "We could not load the spending of your keys."
+      },
       "personal": {
         "title": "Your key in this course",
         "add": "Add a key",

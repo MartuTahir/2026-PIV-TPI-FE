@@ -35,6 +35,9 @@ import { mergeUsersPages } from './users-sort';
 /** Base of the admin consumption endpoints of the llm-service (Tema 07), under `/api`. */
 export const AI_CONSUMPTION_API_BASE = '/llm/admin/consumption';
 
+/** Base of the teacher's own consumption endpoints, under `/api`. */
+export const ME_CONSUMPTION_API_BASE = '/llm/me/ai-consumption';
+
 /** Base of the course budget endpoints the admin may call. */
 export const AI_COURSES_API_BASE = '/llm/admin/courses';
 
@@ -268,6 +271,25 @@ export class AiConsumptionService {
       const current = filters?.();
       return {
         url: `${AI_CONSUMPTION_API_BASE}/credentials`,
+        params: current ? toFilterParams(current) : {},
+      };
+    });
+  }
+
+  /**
+   * My own personal keys with their approximate balance and what each one spent in the period
+   * [4.23.0]: the teacher's version of `credentialsResource`, only for the owner.
+   *
+   * @param filters period (optional); undefined lets the backend use the current month.
+   * @returns the reactive query.
+   */
+  myCredentialsResource(
+    filters?: () => ConsumptionFilters | undefined,
+  ): HttpResourceRef<CredentialsConsumption | undefined> {
+    return this.query<CredentialsConsumption>(() => {
+      const current = filters?.();
+      return {
+        url: ME_CONSUMPTION_API_BASE + '/credentials',
         params: current ? toFilterParams(current) : {},
       };
     });

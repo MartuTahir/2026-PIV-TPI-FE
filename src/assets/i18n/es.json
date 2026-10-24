@@ -14286,6 +14286,14 @@
       "title": "IA del curso",
       "intro": "Tu key personal en este curso y qué IA usan tus alumnos.",
       "loading": "Cargando el curso…",
+      "consumption": {
+        "title": "Mi consumo con mis keys",
+        "lede": "Lo que gastó este mes cada una de tus keys, en cualquier curso y función donde la usaste, y su saldo aproximado. Solo lo ves vos.",
+        "spent": "Gastado este mes",
+        "remaining": "Saldo aproximado",
+        "depleted": "Sin saldo",
+        "loadError": "No pudimos cargar el consumo de tus keys."
+      },
       "personal": {
         "title": "Tu key en este curso",
         "add": "Cargar una key",

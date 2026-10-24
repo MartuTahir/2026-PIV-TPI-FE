@@ -332,6 +332,24 @@ describe('AiConsumptionService', () => {
     });
   });
 
+  it('myCredentialsResource_readsMyOwnKeysFromTheMeEndpoint', async () => {
+    const keys = start(() => service.myCredentialsResource());
+
+    const request = controller.expectOne(
+      candidate => candidate.url === '/api/llm/me/ai-consumption/credentials',
+    );
+    expect(request.request.method).toBe('GET');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({ items: [{ credential_id: 'k-1', scope: 'USER', period_spent_usd: '1.2500' }] });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(keys.value()?.items[0] as unknown).toEqual({
+      credentialId: 'k-1',
+      scope: 'USER',
+      periodSpentUsd: '1.2500',
+    });
+  });
+
   it('credentialsResource_withAPeriod_asksForTheSpendingOfEachKeyInIt', async () => {
     const keys = start(() =>
       service.credentialsResource(() => ({
