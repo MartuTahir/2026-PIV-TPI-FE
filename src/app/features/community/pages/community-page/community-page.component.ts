@@ -8,7 +8,6 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
@@ -34,6 +33,7 @@ import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.compo
 import { CommunityFeedStore } from '../../data-access/community-feed.store';
 import { ForumFieldErrors, ForumFormValue } from '../../data-access/community-forum-form.models';
 import { Forum, UpdateForumRequest } from '../../data-access/community.models';
+import { handleCommunityMutationError, isForbiddenError } from '../../data-access/community.errors';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { toFeedReturnParams } from '../../data-access/feed-view';
@@ -49,7 +49,7 @@ const FORUM_QUERY_PARAM = 'foro';
 
 /**
  * Main container page for a cohort community, displaying navigation, community heading,
- * forum selector and management actions, and the base content layout.
+ * forum selector, read-only status banner, forum management actions, and the base content layout.
  */
 @Component({
   selector: 'app-community-page',
@@ -207,6 +207,7 @@ export class CommunityPageComponent {
       },
       error: (err: unknown) => {
         this.isSubmitting.set(false);
+        handleCommunityMutationError(err, this.store);
         const failure = toForumMutationError(err);
         this.fieldErrors.set(failure.fieldErrors);
         this.formError.set(failure.messageKey);
@@ -284,7 +285,7 @@ export class CommunityPageComponent {
       },
       error: (err: unknown) => {
         this.store.setLoading(false);
-        if (err instanceof HttpErrorResponse && err.status === 403) {
+        if (isForbiddenError(err)) {
           void this.router.navigate(['/courses', cohortId, 'community', 'access-denied']);
         } else {
           this.store.setError('community.errorState');
@@ -304,6 +305,7 @@ export class CommunityPageComponent {
         );
       },
       error: (err: unknown) => {
+        handleCommunityMutationError(err, this.store);
         const failure = toForumMutationError(err);
         this.notify(failure.messageKey ?? 'community.forums.errors.unknown', {}, 'danger');
       },

@@ -6,9 +6,9 @@ import { TPipe } from '../../../../core/i18n';
 import { ChatPanelView } from '../../data-access/chat-panel.models';
 
 /**
- * Presentational shell of the floating chat panel: a header, an optional tools area
- * (only in list view) and a body that receives the content. It holds no state and
- * does no HTTP; the container owns both and passes the view down.
+ * Presentational shell of the floating chat panel: a header ("Comunidad · Mensajes" and a close
+ * button), an optional tools area and footer (only in list view) and a body that receives the
+ * content. It holds no state and does no HTTP; the container owns both and passes the view down.
  */
 @Component({
   selector: 'app-chat-panel',
@@ -21,4 +21,8 @@ import { ChatPanelView } from '../../data-access/chat-panel.models';
 export class ChatPanelComponent {
   readonly view = input.required<ChatPanelView>();
   readonly back = output<void>();
+  /** The person asked to expand the panel to a full-screen overlay. */
+  readonly expand = output<void>();
+  /** The person asked to close the panel. */
+  readonly closed = output<void>();
 }

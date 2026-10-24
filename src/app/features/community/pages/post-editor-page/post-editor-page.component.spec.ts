@@ -526,6 +526,24 @@ describe('PostEditorPageComponent', () => {
 
     expect(component.loading()).toBe(false);
     expect(component.serverError()).toContain('La comunidad está archivada');
+    expect(store.isReadOnly()).toBe(true);
+  });
+
+  it('does not flip the community to read-only on another 409', () => {
+    communityServiceMock.createPost.mockReturnValue(
+      throwError(() => createApiError(409, 'conflict')),
+    );
+
+    component.onSubmit({
+      forumId: 'f-1',
+      postType: 'QUESTION',
+      challengeId: null,
+      title: 'Pregunta con conflicto',
+      contentMarkdown: 'Texto...',
+      tags: ['duda'],
+    });
+
+    expect(store.isReadOnly()).toBe(false);
   });
 
   it('navigates back to community feed upon cancellation', () => {

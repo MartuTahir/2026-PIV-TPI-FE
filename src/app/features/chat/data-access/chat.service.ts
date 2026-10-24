@@ -13,7 +13,12 @@ import {
   Conversation,
   ConversationOffer,
   CourseChannel,
+  CreateFriendGroupRequest,
   DirectoryRequest,
+  GroupInvitation,
+  MessageRequestFolder,
+  MessageRequestOutcome,
+  MessageRequestPage,
   OpenConversationRequest,
   SendChatMessageRequest,
   normalizeCourseChannel,
@@ -27,6 +32,9 @@ const CHAT_API = '/notifications/chat';
  * about a channel they never opened only gets in the way.
  */
 const QUIET_FAILURE = { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
+
+/** Most message requests the panel reads in one go; the folder total says if there are more. */
+const MESSAGE_REQUESTS_PAGE_SIZE = 50;
 
 /** Lines asked for around one message: 15 before, the message and 15 after (HU3/16). */
 export const AROUND_PAGE_SIZE = 31;
@@ -179,5 +187,85 @@ export class ChatService {
     return this.http
       .get<unknown>(`${CHAT_API}/courses/${courseId}/channel`, QUIET_FAILURE)
       .pipe(map(normalizeCourseChannel));
+  }
+
+  /**
+   * Hides all messages of a room for the signed-in person only.
+   * Messages after clearing remain visible.
+   */
+  clearRoom(roomId: string): Observable<void> {
+    return this.http.post<void, Record<string, never>>(`${CHAT_API}/rooms/${roomId}/clear`, {});
+  }
+
+  /**
+   * Message requests the signed-in person received in one folder, newest first
+   * (`GET /api/notifications/chat/requests?folder=`). Read for the panel's own sake.
+   */
+  messageRequests(folder: MessageRequestFolder): Observable<MessageRequestPage> {
+    return this.http.get<MessageRequestPage>(
+      `${CHAT_API}/requests?folder=${folder.toLowerCase()}&size=${MESSAGE_REQUESTS_PAGE_SIZE}`,
+      QUIET_FAILURE,
+    );
+  }
+
+  /** Accepts a message request: both people may write in its room from now on. */
+  acceptMessageRequest(requestId: string): Observable<MessageRequestOutcome> {
+    return this.http.post<MessageRequestOutcome, Record<string, never>>(
+      `${CHAT_API}/requests/${requestId}/accept`,
+      {},
+    );
+  }
+
+  /** Declines a message request. The requester is never told. */
+  declineMessageRequest(requestId: string): Observable<void> {
+    return this.http.post<void, Record<string, never>>(
+      `${CHAT_API}/requests/${requestId}/decline`,
+      {},
+    );
+  }
+
+  /**
+   * Invitations to friend groups waiting for the signed-in person, newest first
+   * (`GET /api/notifications/chat/groups/invitations`, HU-06 T03). Read for the panel's own sake.
+   */
+  groupInvitations(): Observable<GroupInvitation[]> {
+    return this.http.get<GroupInvitation[]>(`${CHAT_API}/groups/invitations`, QUIET_FAILURE);
+  }
+
+  /** Accepts an invitation: the signed-in person joins the group and gets the room back. */
+  acceptGroupInvitation(invitationId: string): Observable<Conversation> {
+    return this.http.post<Conversation, Record<string, never>>(
+      `${CHAT_API}/groups/invitations/${invitationId}/accept`,
+      {},
+    );
+  }
+
+  /** Declines an invitation. Nobody is told, and the person can be invited again. */
+  declineGroupInvitation(invitationId: string): Observable<void> {
+    return this.http.post<void, Record<string, never>>(
+      `${CHAT_API}/groups/invitations/${invitationId}/decline`,
+      {},
+    );
+  }
+
+  /**
+   * Creates a friend group (`POST /api/notifications/chat/groups`, HU-06): the caller joins it
+   * and every person named gets an invitation. A blank title is stored as "Grupo".
+   */
+  createFriendGroup(request: CreateFriendGroupRequest): Observable<Conversation> {
+    return this.http.post<Conversation, CreateFriendGroupRequest>(`${CHAT_API}/groups`, request);
+  }
+
+  /** Invites more people to a friend group the caller belongs to. Members are skipped. */
+  inviteToFriendGroup(groupId: string, memberIds: readonly string[]): Observable<Conversation> {
+    return this.http.post<Conversation, { memberIds: readonly string[] }>(
+      `${CHAT_API}/groups/${groupId}/members`,
+      { memberIds },
+    );
+  }
+
+  /** The caller leaves a friend group. */
+  leaveFriendGroup(groupId: string): Observable<void> {
+    return this.http.delete<void>(`${CHAT_API}/groups/${groupId}/members/me`);
   }
 }

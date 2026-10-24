@@ -29,6 +29,7 @@ import { ReplyQuoteContext, quoteOf, referenceTo } from '../../data-access/chat-
 import { ChatReplyBarTarget } from '../../ui/chat-reply-bar/chat-reply-bar.component';
 import { ChatMuteService } from '../../data-access/chat-mute.service';
 import { ChatService } from '../../data-access/chat.service';
+import { ChatPanelDataService } from '../../data-access/chat-panel-data.service';
 import { ChatStompService } from '../../data-access/chat-stomp.service';
 import { CourseChannelStatus, normalizeCourseChannel } from '../../data-access/chat.models';
 import { ChatPeopleDirectory, courseAccent } from '../../data-access/chat-people-directory';
@@ -40,6 +41,7 @@ import {
   CourseChannelDraft,
   CourseChannelViewComponent,
 } from '../../ui/course-channel-view/course-channel-view.component';
+import { ChatClearConfirmComponent } from '../../ui/chat-clear-confirm/chat-clear-confirm.component';
 
 /** Private broker queue where the backend reports send failures (`<status> <CODE>`). */
 const CHANNEL_ERROR_DESTINATION = '/user/queue/errors';
@@ -66,7 +68,13 @@ const PRESENCE_OWNER = 'course-channel';
 @Component({
   selector: 'app-course-channel-page',
   standalone: true,
-  imports: [GenericEmptyState, CourseChannelViewComponent, ChatReportDockComponent, TPipe],
+  imports: [
+    GenericEmptyState,
+    CourseChannelViewComponent,
+    ChatReportDockComponent,
+    ChatClearConfirmComponent,
+    TPipe,
+  ],
   template: `
     @if (isDraftForStudent()) {
       <generic-empty-state
@@ -86,6 +94,7 @@ const PRESENCE_OWNER = 'course-channel';
         [sendError]="sendError()"
         [muted]="muted()"
         [muteBusy]="muteBusy()"
+        [clearBusy]="clearing()"
         [mentionCandidates]="mentionCandidates()"
         [showingOlder]="showingOlder()"
         [replyingTo]="replyingTo()"
@@ -98,11 +107,14 @@ const PRESENCE_OWNER = 'course-channel';
         (retry)="reload()"
         (report)="reports.open($event.id)"
         (mutedChange)="setMuted($event)"
+        (clearRequested)="confirmingClear.set(true)"
         (jumpToLatest)="aroundMessageId.set(null)"
       >
         <app-chat-report-dock #reports chatComposerTop />
       </app-course-channel-view>
     }
+
+    <app-chat-clear-confirm [(open)]="confirmingClear" (confirmed)="clearConversation()" />
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -118,6 +130,7 @@ export class CourseChannelPageComponent {
   private readonly toast = inject(ToastService);
   private readonly people = inject(ChatPeopleDirectory);
   private readonly presence = inject(PresenceService);
+  private readonly panelData = inject(ChatPanelDataService);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
 
@@ -171,6 +184,10 @@ export class CourseChannelPageComponent {
   /** Set when the broker rejects a send because the course is archived. */
   readonly forcedReadOnly = signal(false);
   readonly sendError = signal<string | null>(null);
+  /** True while the "clear chat" confirmation is open. */
+  readonly confirmingClear = signal(false);
+  /** True while the clear request is in flight. */
+  readonly clearing = signal(false);
 
   readonly status = computed<CourseChannelStatus>(() => this.channel()?.status ?? 'ACTIVE');
   readonly readOnly = computed(
@@ -255,8 +272,9 @@ export class CourseChannelPageComponent {
     return { authorName: quote.authorName, text: quote.text ?? '' };
   });
 
-  readonly messages = computed<CourseChannelMessage[]>(() =>
-    this.channelState.messages().map(message => ({
+  readonly messages = computed<CourseChannelMessage[]>(() => {
+    const reportedIds = this.channelState.reportedMessageIds();
+    return this.channelState.messages().map(message => ({
       id: message.id || message.clientMessageId,
       text: message.text,
       from: message.from,
@@ -272,8 +290,9 @@ export class CourseChannelPageComponent {
       mentions: (message.mentions ?? []).flatMap(userId => this.people.nameOf(userId) ?? []),
       highlighted: message.id === this.aroundMessageId(),
       replyTo: message.replyTo ? quoteOf(message.replyTo, this.quoteContext()) : undefined,
-    })),
-  );
+      reported: reportedIds.has(message.id),
+    }));
+  });
 
   /** True while the feed shows the lines around a mentioned message, not the newest ones. */
   readonly showingOlder = computed(() => this.aroundMessageId() !== null);
@@ -352,6 +371,34 @@ export class CourseChannelPageComponent {
       .setMuted(channelId, muted)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({ error: () => this.toast.error(this.i18n.t('chat.mute.error')) });
+  }
+
+  /**
+   * Clears the conversation for the signed-in person only. The local thread is emptied before the
+   * history is fetched again, since seeding merges what is still on screen.
+   */
+  clearConversation(): void {
+    const channelId = this.channelId();
+    if (!channelId || this.clearing()) {
+      return;
+    }
+    this.clearing.set(true);
+    this.chat
+      .clearRoom(channelId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.channelState.clearLocalMessages();
+          this.historyResource.reload();
+          this.panelData.refreshUnread();
+          this.toast.success(this.i18n.t('chat.clear.success'));
+          this.clearing.set(false);
+        },
+        error: () => {
+          this.toast.error(this.i18n.t('chat.clear.error'));
+          this.clearing.set(false);
+        },
+      });
   }
 
   reload(): void {

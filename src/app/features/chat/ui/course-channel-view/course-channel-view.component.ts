@@ -19,6 +19,8 @@ import {
   GenericButton,
   GenericCallout,
   GenericEmptyState,
+  GenericIcon,
+  GenericIconButton,
   GenericInput,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
@@ -86,6 +88,8 @@ let nextMentionListId = 0;
     GenericButton,
     GenericCallout,
     GenericEmptyState,
+    GenericIcon,
+    GenericIconButton,
     GenericInput,
     ChatEmojiComposerDirective,
     ChatEmojiPickerComponent,
@@ -107,6 +111,20 @@ let nextMentionListId = 0;
         <generic-badge [tone]="statusTone()" appearance="soft" size="sm">
           {{ statusKey() | t }}
         </generic-badge>
+        @if (!readOnly()) {
+          <button
+            genericIconButton
+            size="sm"
+            type="button"
+            class="channel__clear"
+            [attr.aria-label]="'chat.clear.action' | t"
+            [attr.title]="'chat.clear.action' | t"
+            [disabled]="clearBusy()"
+            (click)="clearRequested.emit()"
+          >
+            <generic-icon name="trash" [size]="18" />
+          </button>
+        }
         <app-chat-mute-toggle
           class="channel__mute"
           [muted]="muted()"
@@ -274,9 +292,15 @@ let nextMentionListId = 0;
       min-width: 0;
     }
 
-    /* The mute control sits at the end of the header, after the title and the state. */
+    /* The clear and mute controls sit at the end of the header, after the title and the state. The
+       clear control is hidden in a read-only room, so the mute control keeps the push on its own. */
+    .channel__clear,
     .channel__mute {
       margin-inline-start: auto;
+    }
+
+    .channel__clear + .channel__mute {
+      margin-inline-start: 0;
     }
 
     .channel__title {
@@ -392,6 +416,8 @@ export class CourseChannelViewComponent {
   readonly muted = input(false);
   /** True while a mute change is in flight. */
   readonly muteBusy = input(false);
+  /** True while clearing the channel. */
+  readonly clearBusy = input(false);
   /** Members the composer may mention; empty where mentions do not apply (HU3/16). */
   readonly mentionCandidates = input<readonly MentionCandidate[]>([]);
   /** Who the next message answers (HU3/22); null when it answers nothing. */
@@ -439,6 +465,8 @@ export class CourseChannelViewComponent {
   readonly report = output<CourseChannelMessage>();
   /** Mute state the person asked for. */
   readonly mutedChange = output<boolean>();
+  /** The person asked to clear the channel. */
+  readonly clearRequested = output<void>();
   /** Asks the container for the newest messages again, leaving the older window. */
   readonly jumpToLatest = output<void>();
 

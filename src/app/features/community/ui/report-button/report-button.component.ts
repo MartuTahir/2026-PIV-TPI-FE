@@ -13,8 +13,13 @@ import { GenericIcon, GenericIconButton, GenericTooltip } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import type { ReportTargetType } from '../../data-access/community.models';
-import { REPORT_DUPLICATE_KEY, describeCommunityFailure } from '../../data-access/community.errors';
+import {
+  REPORT_DUPLICATE_KEY,
+  describeCommunityFailure,
+  handleCommunityMutationError,
+} from '../../data-access/community.errors';
 import { CommunityService } from '../../data-access/community.service';
+import { CommunityStore } from '../../data-access/community.store';
 import { type ReportDraft, ReportModalComponent } from '../report-modal/report-modal.component';
 
 /**
@@ -55,6 +60,7 @@ import { type ReportDraft, ReportModalComponent } from '../report-modal/report-m
 })
 export class ReportButtonComponent {
   private readonly community = inject(CommunityService);
+  private readonly store = inject(CommunityStore);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
 
@@ -117,6 +123,7 @@ export class ReportButtonComponent {
         },
         error: (error: unknown) => {
           this.submitting.set(false);
+          handleCommunityMutationError(error, this.store);
           const key = describeCommunityFailure(error, 'report');
           const alreadyReported = key === REPORT_DUPLICATE_KEY;
           this.duplicate.set(alreadyReported);

@@ -63,6 +63,8 @@ export interface CourseChannelMessage {
   readonly agent?: boolean;
   /** Sources of an answer of the agent. */
   readonly citations?: readonly AgentCitation[];
+  /** True when the viewer has reported this message; shows the "En revisión" indicator. */
+  readonly reported?: boolean;
 }
 
 /**
@@ -132,7 +134,15 @@ export interface CourseChannelMessage {
         }
       </div>
       @if (isBlocked()) {
-        <p class="message__text">{{ 'chat.channel.blockedNotice' | t }}</p>
+        <p class="message__text">
+          {{
+            message().displayMessage ||
+              ((message().from === 'me'
+                ? 'chat.channel.blockedNotice'
+                : 'chat.channel.blockedNoticeThem'
+              ) | t)
+          }}
+        </p>
       } @else {
         @if (message().replyTo; as quote) {
           <div class="message__quote" [class.message__quote--unavailable]="!quote.available">
@@ -175,6 +185,11 @@ export interface CourseChannelMessage {
           >
             <span aria-hidden="true">🕒</span>
             {{ 'chat.channel.statusPendingReview' | t }}
+          </span>
+        } @else if (isUnderReview()) {
+          <span class="message__status message__status--reported" role="status">
+            <span aria-hidden="true">🕒</span>
+            {{ 'chat.channel.statusReportedReview' | t }}
           </span>
         }
       }
@@ -415,6 +430,11 @@ export interface CourseChannelMessage {
       opacity: 0.8;
     }
 
+    .message__status--reported {
+      color: var(--tpi-warning);
+      opacity: 1;
+    }
+
     /* A mention reads as one: bold and underlined, in the bubble's own text colour. */
     .message__mention {
       border-radius: var(--radius-control);
@@ -506,26 +526,32 @@ export class ChannelMessageItemComponent {
     this.message().from === 'me' || this.message().agent ? null : (this.message().authorId ?? null),
   );
 
-  readonly isBlocked = computed(
-    () => this.message().status === 'BLOCKED' && this.message().from === 'me',
-  );
+  readonly isBlocked = computed(() => this.message().status === 'BLOCKED');
 
   readonly isPending = computed(() => this.message().status === 'PENDING_REVIEW');
+
+  /** True when the viewer reported this message and it is still under review. */
+  readonly isUnderReview = computed(
+    () => this.message().reported === true && this.message().status === 'DELIVERED',
+  );
 
   /** Only a message the server has stored can be answered: the backend refuses a parent it does not know. */
   private readonly canReply = computed(() => SERVER_MESSAGE_ID.test(this.message().id));
 
-  /** A delivered message from someone else that the server stored can be reported. */
+  /** A delivered message from someone else that the server stored can be reported, unless already reported. */
   readonly canReport = computed(
     () =>
       !this.message().agent &&
+      !this.message().reported &&
       this.message().from === 'them' &&
       this.message().status === 'DELIVERED' &&
       SERVER_MESSAGE_ID.test(this.message().id),
   );
 
-  /** Only a delivered message has actions: the others are still being sent, reviewed or blocked. */
-  protected readonly hasMenu = computed(() => this.message().status === 'DELIVERED');
+  /** Only a delivered, non-reported message has actions. */
+  protected readonly hasMenu = computed(
+    () => this.message().status === 'DELIVERED' && !this.isUnderReview(),
+  );
 
   protected readonly menuLabel = computed(() => {
     this.i18n.lang();

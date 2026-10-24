@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 
 import { GenericButton } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ToastService } from '../../../../core/services/toast.service';
 
 /** A cohort's invitation code with a button that copies it to the clipboard. */
 @Component({
@@ -15,6 +16,8 @@ import { TPipe } from '../../../../core/i18n';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class InvitationCodeChipComponent {
+  private readonly i18n = inject(I18nPort);
+  private readonly toast = inject(ToastService);
   readonly code = input.required<string>();
   /** `inline` sits in a text row; `box` is the framed block at the foot of a square card. */
   readonly layout = input<'inline' | 'box'>('inline');
@@ -27,14 +30,16 @@ export class InvitationCodeChipComponent {
     if (!code) return;
 
     try {
-      if (typeof navigator !== 'undefined' && navigator.clipboard) {
-        await navigator.clipboard.writeText(code);
-        this.copied.set(true);
-        setTimeout(() => this.copied.set(false), 2000);
+      if (typeof navigator === 'undefined' || !navigator.clipboard) {
+        this.toast.error(this.i18n.t('courses.card.copyFailed'));
+        return;
       }
+      await navigator.clipboard.writeText(code);
+      this.copied.set(true);
+      setTimeout(() => this.copied.set(false), 2000);
     } catch {
-      // The clipboard can be blocked (permissions, insecure context): keep the code visible.
       this.copied.set(false);
+      this.toast.error(this.i18n.t('courses.card.copyFailed'));
     }
   }
 }
