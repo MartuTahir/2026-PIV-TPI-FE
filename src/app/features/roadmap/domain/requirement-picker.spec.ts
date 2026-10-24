@@ -14,9 +14,12 @@ import {
   groupMarkedOperands,
   invalidMinXpGroupIds,
   isInternalUrl,
+  isRequirementSelectable,
   lastGroupId,
   removeDraftLeaf,
+  requirementBlockReason,
   requirementCanvasOf,
+  requirementClosesCycle,
   requirementGroupViews,
   requirementItemsOf,
   requirementSummary,
@@ -26,6 +29,7 @@ import {
   type RequirementDraft,
   type RequirementGroupDraft,
   type RequirementRef,
+  type RequirementUnit,
   type RequirementWords,
 } from './requirement-picker';
 
@@ -78,39 +82,185 @@ describe('requirementCanvasOf', () => {
     unit('u3', []),
   ];
 
-  it('offers a node only the nodes above it in its own unit, never itself', () => {
+  it('offers a node every unit and every node of the roadmap, before or after, never itself', () => {
     const canvas = requirementCanvasOf(sections, 'node', 'b');
 
     expect(canvas).not.toBeNull();
     expect(canvas?.ownerName).toBe('Nodo b');
-    expect(canvas?.units.map(item => item.id)).toEqual(['u1']);
+    expect(canvas?.units.map(item => item.id)).toEqual(['u1', 'u2', 'u3']);
     expect(canvas?.units[0].items.map(item => item.id)).toEqual(['a', 'b']);
-    expect(canvas?.units[0].items.map(item => item.eligible)).toEqual([true, false]);
+    expect(canvas?.units[0].items.map(item => item.eligible)).toEqual([true, true]);
     expect(canvas?.units[0].items[1].self).toBe(true);
+    expect(canvas?.units[1].items.map(item => item.eligible)).toEqual([true, true]);
   });
 
   it('skips the boundary nodes the system wires to the unit', () => {
     const canvas = requirementCanvasOf(sections, 'node', 'a');
 
-    expect(requirementItemsOf(canvas!).map(item => item.id)).toEqual(['a', 'b']);
+    expect(requirementItemsOf(canvas!).map(item => item.id)).toEqual(['a', 'b', 'c', 'd']);
     expect(requirementItemsOf(canvas!)[0].self).toBe(true);
   });
 
-  it('offers a unit only the units before it, in course order', () => {
+  it('offers a unit every other unit and every node of the roadmap', () => {
     const canvas = requirementCanvasOf(sections, 'section', 'u2');
 
     expect(canvas?.ownerName).toBe('Unidad u2');
-    expect(canvas?.units.map(item => [item.id, item.eligible])).toEqual([
-      ['u1', true],
-      ['u2', false],
-      ['u3', false],
+    expect(canvas?.units.map(item => [item.id, item.eligible, item.self])).toEqual([
+      ['u1', true, false],
+      ['u2', false, true],
+      ['u3', true, false],
     ]);
     expect(canvas?.units[0].nodeNames).toEqual(['Nodo a', 'Nodo b']);
+    expect(canvas?.units[1].items.map(item => [item.id, item.eligible, item.ownUnit])).toEqual([
+      ['c', false, true],
+      ['d', false, true],
+    ]);
+  });
+
+  it('marks the owner unit of a node so the canvas never offers it', () => {
+    const canvas = requirementCanvasOf(sections, 'node', 'a');
+
+    expect(canvas?.units.map(item => [item.id, item.eligible, item.self])).toEqual([
+      ['u1', false, true],
+      ['u2', true, false],
+      ['u3', true, false],
+    ]);
   });
 
   it('is null when the owner is not in the roadmap', () => {
     expect(requirementCanvasOf(sections, 'node', 'missing')).toBeNull();
     expect(requirementCanvasOf(sections, 'section', 'missing')).toBeNull();
+  });
+
+  it('records the path of every unit, so the screen can filter by section and subsection', () => {
+    const tree: Section[] = [
+      {
+        ...unit('p', [node('p1')]),
+        subsections: [
+          {
+            ...unit('z1', [node('a')]),
+            parentSectionId: 'p',
+            subsections: [{ ...unit('z2', [node('b')]), parentSectionId: 'z1' }],
+          },
+        ],
+      },
+      unit('other', [node('c')]),
+    ];
+
+    const canvas = requirementCanvasOf(tree, 'node', 'a');
+
+    expect(canvas?.units.map(item => [item.id, item.pathIds])).toEqual([
+      ['p', ['p']],
+      ['z1', ['p', 'z1']],
+      ['z2', ['p', 'z1', 'z2']],
+      ['other', ['other']],
+    ]);
+  });
+
+  it('refuses the units that hold the owner and the elements inside it', () => {
+    const tree: Section[] = [
+      {
+        ...unit('p', [node('p1')]),
+        subsections: [
+          {
+            ...unit('z1', [node('a')]),
+            parentSectionId: 'p',
+            subsections: [{ ...unit('z2', [node('b')]), parentSectionId: 'z1' }],
+          },
+        ],
+      },
+      unit('other', [node('c')]),
+    ];
+
+    const nodeCanvas = requirementCanvasOf(tree, 'node', 'b');
+    const nodeUnit = (id: string): RequirementUnit | undefined =>
+      nodeCanvas?.units.find(item => item.id === id);
+
+    // Its own zone and the units that hold it are out; a node of the parent unit is still a way.
+    expect([nodeUnit('z2')?.self, nodeUnit('z1')?.ancestor, nodeUnit('p')?.ancestor]).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect(nodeUnit('other')?.eligible).toBe(true);
+    expect(nodeUnit('p')?.items[0].eligible).toBe(true);
+
+    const zoneCanvas = requirementCanvasOf(tree, 'section', 'z1');
+    const zoneUnit = (id: string): RequirementUnit | undefined =>
+      zoneCanvas?.units.find(item => item.id === id);
+
+    // A zone cannot require what it holds (its own zones and their nodes) nor what holds it.
+    expect([zoneUnit('z2')?.descendant, zoneUnit('z2')?.items[0].eligible]).toEqual([true, false]);
+    expect([zoneUnit('p')?.ancestor, zoneUnit('p')?.eligible]).toEqual([true, false]);
+    expect(zoneUnit('z1')?.items[0].eligible).toBe(false);
+    expect(zoneUnit('other')?.eligible).toBe(true);
+  });
+
+  it('keeps a sibling of the same unit selectable', () => {
+    const canvas = requirementCanvasOf(sections, 'node', 'b');
+    const sibling = canvas?.units[0].items.find(item => item.id === 'a');
+
+    expect(sibling).toBeDefined();
+    expect(isRequirementSelectable(sibling!)).toBe(true);
+  });
+});
+
+describe('whether the rule may name a target', () => {
+  it('accepts any element the canvas marks as a candidate', () => {
+    expect(requirementBlockReason({ eligible: true, self: false })).toBeUndefined();
+    expect(isRequirementSelectable({ eligible: true, self: false })).toBe(true);
+  });
+
+  it('refuses the owner itself, even when it was marked eligible by mistake', () => {
+    expect(requirementBlockReason({ eligible: true, self: true })).toBe('self');
+    expect(isRequirementSelectable({ eligible: true, self: true })).toBe(false);
+  });
+
+  it('refuses an optional node and says why', () => {
+    expect(requirementBlockReason({ eligible: false, self: false, optional: true })).toBe(
+      'optional',
+    );
+    expect(isRequirementSelectable({ eligible: false, self: false, optional: true })).toBe(false);
+  });
+
+  it('refuses a node inside the unit being configured', () => {
+    expect(requirementBlockReason({ eligible: false, self: false, ownUnit: true })).toBe('ownUnit');
+    expect(isRequirementSelectable({ eligible: false, self: false, ownUnit: true })).toBe(false);
+  });
+
+  it('refuses the container of the owner and what lives inside it, and says why', () => {
+    expect(requirementBlockReason({ eligible: false, self: false, ancestor: true })).toBe(
+      'ancestor',
+    );
+    expect(requirementBlockReason({ eligible: false, self: false, descendant: true })).toBe(
+      'descendant',
+    );
+    expect(isRequirementSelectable({ eligible: false, self: false, ancestor: true })).toBe(false);
+  });
+
+  it('agrees with the canvas it was read from', () => {
+    const canvas = requirementCanvasOf(
+      [unit('u1', [node('a'), node('b')]), unit('u2', [node('c')])],
+      'node',
+      'b',
+    );
+    const items = requirementItemsOf(canvas!);
+
+    expect(items.map(item => [item.id, requirementBlockReason(item)])).toEqual([
+      ['a', undefined],
+      ['b', 'self'],
+      ['c', undefined],
+    ]);
+    expect(
+      requirementCanvasOf(
+        [unit('u1', [node('a')]), unit('u2', [node('c')])],
+        'section',
+        'u2',
+      )?.units.map(item => [item.id, requirementBlockReason(item)]),
+    ).toEqual([
+      ['u1', undefined],
+      ['u2', 'self'],
+    ]);
   });
 });
 
@@ -395,7 +545,7 @@ describe('isInternalUrl', () => {
 });
 
 describe('subsection requirement candidates', () => {
-  it('finds a node in a subsection and only offers earlier siblings', () => {
+  it('finds a node in a subsection and offers every other node of the roadmap', () => {
     const parent = unit('parent');
     parent.subsections = [unit('sub', [node('a'), node('b'), node('c')])];
     const canvas = requirementCanvasOf([parent], 'node', 'b');
@@ -403,8 +553,47 @@ describe('subsection requirement candidates', () => {
     expect(
       canvas &&
         requirementItemsOf(canvas)
-          .filter(item => item.eligible)
+          .filter(item => item.eligible && !item.self)
           .map(item => item.id),
-    ).toEqual(['a']);
+    ).toEqual(['a', 'c']);
+  });
+});
+
+describe('requirementClosesCycle', () => {
+  it('refuses a node that already depends on the owner', () => {
+    const sections = [
+      unit('u1', [
+        node('a', {
+          rule: { op: 'AND', operands: [{ elementId: 'c', elementType: 'NODE' }] },
+        }),
+      ]),
+      unit('u2', [node('c')]),
+    ];
+
+    expect(requirementClosesCycle(sections, [], 'node', 'c', 'a')).toBe(true);
+    expect(requirementClosesCycle(sections, [], 'node', 'c', 'b')).toBe(false);
+  });
+
+  it('refuses a whole unit that already requires the owner node', () => {
+    const second = unit('u2', [node('c')]);
+    second.rule = { op: 'AND', operands: [{ elementId: 'c', elementType: 'NODE' }] };
+    const sections = [unit('u1', [node('a')]), second];
+
+    expect(requirementClosesCycle(sections, [], 'node', 'c', 'u2')).toBe(true);
+  });
+
+  it('follows flat connections when no rule tree is stored', () => {
+    const sections = [unit('u1', [node('a'), node('b')])];
+
+    expect(
+      requirementClosesCycle(
+        sections,
+        [{ id: 'ab', nodeOriginId: 'a', nodeDestinationId: 'b' }],
+        'node',
+        'a',
+        'b',
+      ),
+    ).toBe(true);
+    expect(requirementClosesCycle(sections, [], 'node', 'a', 'b')).toBe(false);
   });
 });

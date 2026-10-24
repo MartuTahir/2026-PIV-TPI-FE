@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import type {
   CohortCommunity,
@@ -16,6 +17,7 @@ import type {
   ReportPage,
   ReportPageQuery,
 } from '../../data-access/community.models';
+import { CommunityContextLoader } from '../../data-access/community-context.loader';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { ModerationPageComponent } from './moderation-page.component';
@@ -131,6 +133,7 @@ describe('ModerationPageComponent', () => {
   let router: Router;
   let resolveReport: ReturnType<typeof vi.fn>;
   let moderate: ReturnType<typeof vi.fn>;
+  let retryContext: ReturnType<typeof vi.fn>;
 
   // Only the search debounce runs on a timer; the rest of the page stays on real time.
   beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
@@ -141,6 +144,7 @@ describe('ModerationPageComponent', () => {
     pageQuery = (): ReportPageQuery | undefined => undefined;
     resolveReport = vi.fn();
     moderate = vi.fn();
+    retryContext = vi.fn();
 
     await TestBed.configureTestingModule({
       imports: [ModerationPageComponent],
@@ -148,6 +152,7 @@ describe('ModerationPageComponent', () => {
         provideSpanishI18n(),
         provideSystemSettingsTesting(),
         provideRouter([]),
+        { provide: CommunityContextLoader, useValue: { retry: retryContext } },
         {
           provide: CommunityService,
           useValue: {
@@ -226,6 +231,19 @@ describe('ModerationPageComponent', () => {
       ),
     ).toBe(true);
     expect(pageQuery()).toBeUndefined();
+  });
+
+  it('retries the permissions in place instead of reloading the document', () => {
+    communityStore.setLoading(false);
+    communityStore.setError('community.errorState');
+    fixture.detectChanges();
+
+    const retry = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('generic-callout button'),
+    ).find(button => button.textContent?.trim() === 'Reintentar');
+    retry?.click();
+
+    expect(retryContext).toHaveBeenCalledTimes(1);
   });
 
   it('links to the moderators panel only for who can assign moderators', () => {
@@ -408,6 +426,69 @@ describe('ModerationPageComponent', () => {
         .toasts()
         .some(toast => toast.message.includes('Contenido oculto')),
     ).toBe(true);
+  });
+
+  /** Opens the hide dialog of the only report, writes a reason and confirms it. */
+  function confirmHide(): void {
+    grant();
+    pageResource.set({ items: [report()], page: 0, size: 10, total: 1 });
+    fixture.detectChanges();
+
+    host
+      .querySelector<HTMLButtonElement>('app-community-moderation-table generic-dropdown button')
+      ?.click();
+    fixture.detectChanges();
+    Array.from(document.querySelectorAll<HTMLButtonElement>('.tpi-action-dropdown-item'))
+      .find(item => item.textContent?.trim() === 'Ocultar')
+      ?.click();
+    fixture.detectChanges();
+
+    const textarea = host.querySelector<HTMLTextAreaElement>(
+      'app-community-moderation-decision-modal generic-textarea textarea',
+    );
+    if (!textarea) throw new Error('Reason textarea not rendered');
+    textarea.value = 'insultos';
+    textarea.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    Array.from(
+      host.querySelectorAll<HTMLButtonElement>('app-community-moderation-decision-modal button'),
+    )
+      .find(button => button.textContent?.trim() === 'Ocultar contenido')
+      ?.click();
+  }
+
+  const failWith = (status: number, slug: string): void => {
+    const error = new ApiError(
+      {
+        type: `https://tpi.utn.frc/errors/${slug}`,
+        title: 'Failure',
+        status,
+        detail: 'detail',
+        instance: '/api/community',
+        requestId: 'req-1',
+      },
+      slug as never,
+    );
+    moderate.mockReturnValue({
+      subscribe: (observer: { error: (error: unknown) => void }) => observer.error(error),
+    });
+  };
+
+  it('switches the community to read-only when a decision hits community-read-only', () => {
+    failWith(409, 'community-read-only');
+
+    confirmHide();
+
+    expect(communityStore.isReadOnly()).toBe(true);
+  });
+
+  it('keeps the community writable when a decision hits a plain 409 conflict', () => {
+    failWith(409, 'conflict');
+
+    confirmHide();
+
+    expect(communityStore.isReadOnly()).toBe(false);
   });
 
   it('closes a report as dismissed through the resolution endpoint, not the moderation one', () => {

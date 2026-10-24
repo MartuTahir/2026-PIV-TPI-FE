@@ -9,7 +9,9 @@ const DOMAIN_KEYS: Readonly<Record<AiDomain, string>> = {
   rag: 'rag',
   moderation: 'moderation',
   generator: 'generator',
+  authoring: 'authoring',
   open_answer_grader: 'openAnswerGrader',
+  practical_grader: 'practicalGrader',
   platform: 'platform',
   unattributed: 'unattributed',
 };

@@ -71,6 +71,13 @@ describe('CommunityFeedComponent', () => {
         provideRouter([]),
         provideFakeI18n({
           'community.feed.summary': '{{ from }}–{{ to }} of {{ total }}',
+          'community.feed.chips.forum': 'Foro: {{ forum }}',
+          'community.feed.chips.search': 'Búsqueda: {{ query }}',
+          'community.feed.chips.tag': 'Etiqueta: {{ tag }}',
+          'community.feed.chips.clearForum': 'Buscar en todos los foros',
+          'community.feed.chips.clearSearch': 'Quitar búsqueda',
+          'community.feed.chips.clearTag': 'Quitar etiqueta {{ tag }}',
+          'community.feed.chips.clearAll': 'Limpiar todos los filtros',
         }),
       ],
     });
@@ -133,18 +140,51 @@ describe('CommunityFeedComponent', () => {
       expect(field.value()).toBe('jpa');
     });
 
-    it('shows the tag filter with a way to clear it', () => {
-      const host = render({ query: { ...QUERY, tag: 'spring' } });
-      const cleared = emitted<void>(next => feed.tagCleared.subscribe(next));
-
-      expect(host.querySelector('.active-tag')?.textContent).toContain('spring');
-      host.querySelector<HTMLButtonElement>('.active-tag button')?.click();
-
-      expect(cleared).toHaveLength(1);
+    it('displays search hint text below the search field (F-12)', () => {
+      const host = render();
+      expect(host.querySelector('.search-hint')?.textContent).toContain(
+        'community.feed.search.hint',
+      );
     });
 
-    it('has no tag filter when none is active', () => {
-      expect(render().querySelector('.active-tag')).toBeNull();
+    it('shows active filter chips (search, tag, forum) with ways to clear each (F-12)', () => {
+      const host = render({
+        query: { ...QUERY, q: 'compila', tag: 'spring' },
+        forumTitle: 'Dudas generales',
+      });
+      const searchCleared = emitted<void>(next => feed.clearSearch.subscribe(next));
+      const tagCleared = emitted<void>(next => feed.tagCleared.subscribe(next));
+      const allForums = emitted<void>(next => feed.searchAllForums.subscribe(next));
+      const allFilters = emitted<void>(next => feed.clearFilters.subscribe(next));
+
+      expect(host.querySelector('.active-filters')).not.toBeNull();
+      const chips = host.querySelectorAll('.filter-chip');
+      expect(chips).toHaveLength(3);
+
+      // Forum chip
+      expect(chips[0]?.textContent).toContain('Dudas generales');
+      chips[0]?.querySelector<HTMLButtonElement>('button')?.click();
+      expect(allForums).toHaveLength(1);
+
+      // Search chip
+      expect(chips[1]?.textContent).toContain('compila');
+      chips[1]?.querySelector<HTMLButtonElement>('button')?.click();
+      expect(searchCleared).toHaveLength(1);
+
+      // Tag chip
+      expect(chips[2]?.textContent).toContain('spring');
+      chips[2]?.querySelector<HTMLButtonElement>('button')?.click();
+      expect(tagCleared).toHaveLength(1);
+
+      // Clear all button
+      const clearAllBtn = host.querySelector<HTMLButtonElement>('.active-filters > button');
+      expect(clearAllBtn?.textContent).toContain('Limpiar todos los filtros');
+      clearAllBtn?.click();
+      expect(allFilters).toHaveLength(1);
+    });
+
+    it('has no filter chips when no filter is active', () => {
+      expect(render().querySelector('.active-filters')).toBeNull();
     });
 
     it('switches between cards and list with the same posts', () => {
@@ -222,16 +262,65 @@ describe('CommunityFeedComponent', () => {
       },
     );
 
-    it('empty: invites to ask the first question', () => {
-      const host = render({ cards: [], total: 0 });
+    it('empty recent tab: invites to ask the first question', () => {
+      const host = render({ cards: [], total: 0, query: { ...QUERY, tab: 'recent' } });
       const asks = emitted<void>(next => feed.askQuestion.subscribe(next));
 
       expect(host.querySelector('generic-empty-state')?.textContent).toContain(
-        'community.feed.empty.title',
+        'community.feed.emptyRecent.title',
       );
       host.querySelector<HTMLButtonElement>('.state-action button')?.click();
 
       expect(asks).toHaveLength(1);
+    });
+
+    it('empty popular tab: invites to ask the first question', () => {
+      const host = render({ cards: [], total: 0, query: { ...QUERY, tab: 'popular' } });
+      const asks = emitted<void>(next => feed.askQuestion.subscribe(next));
+
+      expect(host.querySelector('generic-empty-state')?.textContent).toContain(
+        'community.feed.emptyPopular.title',
+      );
+      host.querySelector<HTMLButtonElement>('.state-action button')?.click();
+
+      expect(asks).toHaveLength(1);
+    });
+
+    it('empty unanswered tab: shows specific copy and does NOT invite to ask (F-14)', () => {
+      const host = render({ cards: [], total: 0, query: { ...QUERY, tab: 'unanswered' } });
+
+      expect(host.querySelector('generic-empty-state')?.textContent).toContain(
+        'community.feed.emptyUnanswered.title',
+      );
+      expect(host.querySelector('.state-action button')).toBeNull();
+    });
+
+    it('empty featured tab: shows specific copy and does NOT invite to ask (F-14)', () => {
+      const studentHost = render({
+        cards: [],
+        total: 0,
+        query: { ...QUERY, tab: 'featured' },
+        canManage: false,
+      });
+
+      expect(studentHost.querySelector('generic-empty-state')?.textContent).toContain(
+        'community.feed.emptyFeatured.title',
+      );
+      expect(studentHost.querySelector('generic-empty-state')?.textContent).toContain(
+        'community.feed.emptyFeatured.description',
+      );
+      expect(studentHost.querySelector('.state-action button')).toBeNull();
+
+      const teacherHost = render({
+        cards: [],
+        total: 0,
+        query: { ...QUERY, tab: 'featured' },
+        canManage: true,
+      });
+      expect(teacherHost.querySelector('generic-empty-state')?.textContent).toContain(
+        'community.feed.emptyFeatured.descriptionTeacher',
+      );
+      expect(teacherHost.querySelector('.state-action button')).toBeNull();
     });
 
     it('empty without permission to ask: no button', () => {
@@ -240,19 +329,48 @@ describe('CommunityFeedComponent', () => {
       expect(host.querySelector('.state-action button')).toBeNull();
     });
 
-    it.each([
-      ['a search', { q: 'nada' }],
-      ['a tag', { tag: 'cobol' }],
-    ])('filtered out by %s: different words and a way to clear the filters', (_name, filters) => {
-      const host = render({ cards: [], total: 0, query: { ...QUERY, ...filters } });
-      const clears = emitted<void>(next => feed.clearFilters.subscribe(next));
+    it('filtered out by search: contextual words and actions to remove search and search all forums (F-12, F-13)', () => {
+      const host = render({
+        cards: [],
+        total: 0,
+        query: { ...QUERY, q: 'nada' },
+        forumTitle: 'Dudas generales',
+      });
+      const clearsSearch = emitted<void>(next => feed.clearSearch.subscribe(next));
+      const searchesAll = emitted<void>(next => feed.searchAllForums.subscribe(next));
 
       expect(host.querySelector('generic-empty-state')?.textContent).toContain(
-        'community.feed.filteredOut.title',
+        'community.feed.filteredOut.searchInForumTitle',
       );
-      host.querySelector<HTMLButtonElement>('.state-action button')?.click();
 
-      expect(clears).toHaveLength(1);
+      const buttons = host.querySelectorAll<HTMLButtonElement>('.state-action button');
+      expect(buttons.length).toBeGreaterThanOrEqual(2);
+
+      // First button is Quitar la búsqueda
+      buttons[0]?.click();
+      expect(clearsSearch).toHaveLength(1);
+
+      // Second button is Buscar en todos los foros
+      buttons[1]?.click();
+      expect(searchesAll).toHaveLength(1);
+    });
+
+    it('filtered out by tag: contextual words and action to remove tag (F-13)', () => {
+      const host = render({
+        cards: [],
+        total: 0,
+        query: { ...QUERY, tag: 'cobol' },
+        forumTitle: 'Dudas generales',
+      });
+      const clearsTag = emitted<void>(next => feed.tagCleared.subscribe(next));
+
+      expect(host.querySelector('generic-empty-state')?.textContent).toContain(
+        'community.feed.filteredOut.tagTitle',
+      );
+
+      const clearTagBtn = host.querySelector<HTMLButtonElement>('.state-action button');
+      clearTagBtn?.click();
+      expect(clearsTag).toHaveLength(1);
     });
   });
 

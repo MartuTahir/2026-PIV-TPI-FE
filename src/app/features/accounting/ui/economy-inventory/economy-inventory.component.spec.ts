@@ -395,12 +395,47 @@ describe('EconomyInventoryComponent', () => {
     expect(popup()).toBeNull();
   });
 
-  it('closes the popup once the picked item is equipped', () => {
+  it('follows the last unit into its slot once equipped, still picked, offering "Quitar"', () => {
     click(poolTile('Libro de Signals'));
     press('Equipar');
+    fixture.detectChanges();
+
+    expect(selection).toHaveBeenCalledTimes(1);
+    expect(popupText()).toContain('En la mochila');
+    expect(popupText()).toContain('Quitar');
+
+    press('Quitar');
+    fixture.detectChanges();
 
     expect(popup()).toBeNull();
-    expect(selection).toHaveBeenCalledTimes(1);
+    expect(selection).toHaveBeenCalledTimes(2);
+  });
+
+  it('closes the popup when its tile leaves the page: another page, filter or order', () => {
+    const many = Array.from({ length: 25 }, (_, i) =>
+      item(`General ${String(i).padStart(2, '0')}`),
+    );
+    show({ ...course, unlockedItems: many, equippedItems: [] });
+    click(poolTile('General 00'));
+    expect(popup()).not.toBeNull();
+
+    emit(GenericPagination, 'pageChange', 1);
+    expect(popup()).toBeNull();
+
+    click(poolTile('General 20'));
+    emit(GenericSearchField, 'valueChange', 'General 2');
+    expect(popup()).toBeNull();
+  });
+
+  it('moves focus into the popup and back to the tile when its close button is pressed', async () => {
+    click(poolTile('Libro de Signals'));
+    await fixture.whenStable();
+
+    expect(popup()?.contains(document.activeElement)).toBe(true);
+
+    click(popup()?.querySelector<HTMLButtonElement>('.popup-close button'));
+
+    expect(document.activeElement).toBe(poolTile('Libro de Signals'));
   });
 
   it('pages the available items with the kit pager and focuses the list', () => {

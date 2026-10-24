@@ -45,6 +45,32 @@ describe('PostAttachmentUploadComponent', () => {
     expect(component.pickerOpen()).toBe(false);
   });
 
+  it('removes unsupported file types from the picker queue and announces the rejection', () => {
+    const supported = new File(['code'], 'Main.java');
+    const unsupported = new File(['binary'], 'run.exe');
+
+    component.onPickerFilesChange([supported, unsupported]);
+
+    expect(component.pickerFiles()).toEqual([supported]);
+    expect(component.rejectedPickerFileCount()).toBe(1);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Se omitieron archivos con formatos no admitidos.',
+    );
+  });
+
+  it('does not emit unsupported files even if they enter the picker signal directly', () => {
+    const supported = new File(['code'], 'Main.java');
+    const unsupported = new File(['binary'], 'run.exe');
+    const filesSelected = vi.fn();
+    component.filesSelected.subscribe(filesSelected);
+    component.pickerFiles.set([supported, unsupported]);
+
+    component.confirmSelection();
+
+    expect(filesSelected).toHaveBeenCalledWith([supported]);
+  });
+
   it('renders per-file progress and text errors instead of relying on color alone', () => {
     const item: AttachmentUploadItem = {
       id: 'upload-1',

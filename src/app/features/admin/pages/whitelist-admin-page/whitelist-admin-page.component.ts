@@ -308,7 +308,12 @@ export class WhitelistAdminPageComponent {
     this.poolRequest = this.adminService
       .listWhitelist(0, SEARCH_POOL_SIZE)
       .pipe(
-        catchError(() => of(null)),
+        catchError(() => {
+          this.toast.error(
+            'No se pudo realizar la búsqueda en la lista de solicitudes. Reintentá en unos instantes.',
+          );
+          return of(null);
+        }),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe(response => {
@@ -440,7 +445,9 @@ export class WhitelistAdminPageComponent {
             this.load();
             return;
           }
-          this.toast.error('No pudimos actualizar la solicitud');
+          this.toast.error(
+            'No fue posible actualizar el estado de la solicitud. Por favor, reintentá la acción.',
+          );
         },
       });
   }

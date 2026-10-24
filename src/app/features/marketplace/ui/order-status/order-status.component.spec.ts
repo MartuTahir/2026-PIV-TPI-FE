@@ -213,7 +213,7 @@ describe('OrderStatusComponent', () => {
     });
 
     function label(): HTMLElement | null {
-      return host.querySelector<HTMLElement>('generic-status-label .status');
+      return host.querySelector<HTMLElement>('.compact-label');
     }
 
     it('shows the status word in its tone with a status icon and no callout or badge', () => {
@@ -227,21 +227,17 @@ describe('OrderStatusComponent', () => {
 
     it('explains nothing for a confirmed purchase', () => {
       show(CONFIRMED);
-      expect(host.querySelector('generic-status-label .detail')).toBeNull();
+      expect(host.querySelector('.compact-status p')).toBeNull();
     });
 
     it('explains a purchase still in progress or that did not go through, in its tone', () => {
       show(PROCESSING);
       expect(label()?.classList.contains('tone-info')).toBe(true);
-      expect(host.querySelector('generic-status-label .detail')?.textContent).toContain(
-        'en proceso',
-      );
+      expect(host.querySelector('.compact-status p')?.textContent).toContain('en proceso');
 
       show(failed('INSUFFICIENT_FUNDS'));
       expect(label()?.classList.contains('tone-danger')).toBe(true);
-      expect(host.querySelector('generic-status-label .detail')?.textContent).toContain(
-        'No te alcanzan',
-      );
+      expect(host.querySelector('.compact-status p')?.textContent).toContain('No te alcanzan');
     });
 
     it('still announces the title and detail through the live region', () => {

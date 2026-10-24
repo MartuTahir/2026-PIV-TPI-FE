@@ -192,7 +192,7 @@ describe('DomainsRankingPageComponent', () => {
     expect(component.selectedDomain()).toBeNull();
   });
 
-  it('lists the ten domains: the ones with usage first, the rest in zero', async () => {
+  it('lists every domain: the ones with usage first, the rest in zero', async () => {
     harness = await RouterTestingHarness.create();
     const component = await harness.navigateByUrl(
       '/admin/ai-consumption/domains',
@@ -283,7 +283,7 @@ describe('DomainsRankingPageComponent', () => {
       DomainsRankingPageComponent,
     );
 
-    expect(component.filteredItems().length).toBe(10);
+    expect(component.filteredItems().length).toBe(AI_DOMAINS.length);
 
     component.onSearchChange('tutor');
     expect(component.filteredItems().length).toBe(1);
@@ -293,7 +293,7 @@ describe('DomainsRankingPageComponent', () => {
     expect(component.filteredItems().length).toBe(0);
 
     component.onSearchChange('');
-    expect(component.filteredItems().length).toBe(10);
+    expect(component.filteredItems().length).toBe(AI_DOMAINS.length);
   });
   it('reapplies the same search to translated labels when the language changes', async () => {
     harness = await RouterTestingHarness.create();
