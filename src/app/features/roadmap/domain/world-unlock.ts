@@ -74,17 +74,11 @@ export function worldUnlockWithProgress(
   towerIds: readonly string[],
   rows: ReadonlyMap<string, NodeProgress>,
   derived: WorldUnlock,
-  ruleMetOf?: (nodeId: string) => boolean,
 ): WorldUnlock {
   const open = new Set(
     towerIds.filter(id => {
       const row = rows.get(id);
-      const status = row?.status ?? 'locked';
-      // A tower the student already passed or tried stays open whatever its rule says now.
-      if (status === 'completed' || status === 'failed') return true;
-      // The server keeps open a node created before its prerequisites were saved (an unlock
-      // reached earlier is never reverted), so an open node still waits for its saved rule.
-      if (status !== 'locked') return ruleMetOf?.(id) ?? true;
+      if ((row?.status ?? 'locked') !== 'locked') return true;
       return blocksOnlyTheAttempt(row?.blockReason) && derived.open.has(id);
     }),
   );

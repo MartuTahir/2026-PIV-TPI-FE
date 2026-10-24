@@ -517,13 +517,10 @@ const EMBER_HEIGHT = 12;
 /** Cherry-blossom petals drifting around the Japan plum trees. */
 const PETAL_COUNT = 320;
 const PETAL_HEIGHT = 6;
-const FOG_PUFFS_DENSE = 72;
-const FOG_PUFFS_LIGHT = 48;
+const FOG_PUFFS_DENSE = 8;
+const FOG_PUFFS_LIGHT = 3;
 /** Hard cap of fog sprites alive at once (a world with every node still blocked). */
-const FOG_POOL_MAX = 1200;
-/** Grey of the fog over a blocked tower or chest, dense enough to read against any biome. */
-const FOG_NODE_TINT = 0x59616b;
-const FOG_NODE_OPACITY = 0.95;
+const FOG_POOL_MAX = 200;
 
 export interface WorldCallbacks {
   onProgress: (pct: number) => void;
@@ -3608,7 +3605,7 @@ export class World3dService {
     const clouds = anchors.flatMap(anchor => {
       const [anchorX, anchorZ] = this.ax(anchor.q, anchor.r, anchor.ox, anchor.oz);
       const bounds = anchor.dense ? undefined : this.attachmentFogBounds.get(anchor.placementId);
-      const spread = anchor.dense ? 2 : Math.max(0.9, bounds?.radius ?? 0);
+      const spread = anchor.dense ? 1.5 : Math.max(0.7, bounds?.radius ?? 0);
       const roof = bounds?.height ?? 0;
       return fogPuffsOf({
         x: bounds?.x ?? anchorX,
@@ -3618,9 +3615,9 @@ export class World3dService {
         seed: anchor.q + anchor.r,
         phaseSeed: anchor.q,
         spread,
-        baseY: anchor.dense ? 0.6 : 0.45,
-        heightStep: anchor.dense ? 0.9 : Math.max(0.25, Math.min(1.6, (roof - 0.45) / 2)),
-        scale: anchor.dense ? 2.6 : Math.max(1.7, spread * 2),
+        baseY: anchor.dense ? 0.75 : 0.45,
+        heightStep: anchor.dense ? 0.35 : Math.max(0.25, Math.min(1.6, (roof - 0.45) / 2)),
+        scale: anchor.dense ? 2.3 : Math.max(1.3, spread * 1.4),
         scaleStep: anchor.dense ? 0.3 : 0.2,
       });
     });
@@ -3637,8 +3634,7 @@ export class World3dService {
       sprite.userData['ph'] = cloud.phase;
       sprite.userData['rotSpeed'] = cloud.rotSpeed;
       sprite.scale.set(cloud.scale, cloud.scale * 0.7, 1);
-      sprite.material.opacity = FOG_NODE_OPACITY;
-      sprite.material.color.setHex(FOG_NODE_TINT);
+      sprite.material.opacity = cloud.opacity;
       sprite.position.set(cloud.bx, cloud.by, cloud.bz);
       sprite.visible = true;
     });

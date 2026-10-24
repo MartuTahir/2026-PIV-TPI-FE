@@ -322,7 +322,7 @@ describe('RoadmapStore', () => {
     expect(store.roadmapMissing()).toBe(false);
   });
 
-  describe('addActivityAfterPrevious() (a new node starts without prerequisites)', () => {
+  describe('addActivityAfterPrevious() (nodes unlock in the order of their unit)', () => {
     const reading: NewActivity = {
       name: 'Lectura nueva',
       type: 'theory',
@@ -330,20 +330,22 @@ describe('RoadmapStore', () => {
       allowedRetries: 1,
     };
 
-    it('adds the node at the end of its unit and does not require the previous one', () => {
+    it('makes the new node require the one that was last in its unit', () => {
       store.open(COURSE_SEED_ID);
       const section = store.sections()[0];
-      const before = store.connections().length;
-      const rules = vi.spyOn(port, 'updateRules');
+      const previous = section.activities.at(-1);
+      if (!previous) throw new Error('The seed unit has no nodes');
 
       store.addActivityAfterPrevious(section.id, reading);
 
       const created = store.sectionById(section.id)?.activities.at(-1);
       expect(created?.name).toBe('Lectura nueva');
-      expect(store.connections().some(c => c.nodeDestinationId === created?.id)).toBe(false);
-      expect(store.connections().length).toBe(before);
-      // No rule travels in a second request: the server would freeze the unlocks it opened.
-      expect(rules).not.toHaveBeenCalled();
+      expect(
+        store
+          .connections()
+          .filter(c => c.nodeDestinationId === created?.id)
+          .map(c => c.nodeOriginId),
+      ).toEqual([previous.id]);
     });
 
     it('leaves the first node of a unit open from the start', () => {
@@ -356,6 +358,21 @@ describe('RoadmapStore', () => {
       const created = store.sectionById(unit.id)?.activities[0];
       expect(store.connections().some(c => c.nodeDestinationId === created?.id)).toBe(false);
     });
+
+    it('keeps the node and says so when its rule cannot be saved', () => {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      const before = section.activities.length;
+      vi.spyOn(port, 'updateRules').mockReturnValue(throwError(() => new Error('rules down')));
+      const error = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+      let closed = false;
+
+      store.addActivityAfterPrevious(section.id, reading, () => (closed = true));
+
+      expect(store.sectionById(section.id)?.activities.length).toBe(before + 1);
+      expect(error).toHaveBeenCalled();
+      expect(closed).toBe(true);
+    });
   });
 
   describe('addActivityAt() (choose the position of a new node)', () => {
@@ -366,71 +383,95 @@ describe('RoadmapStore', () => {
       allowedRetries: 1,
     };
 
-    it('inserts at the start without touching the rules of the old first node', () => {
+    it('inserts at the start and makes the old first node require it', () => {
       store.open(COURSE_SEED_ID);
       const section = store.sections()[0];
       const oldFirst = section.activities[0];
-      const before = store.connections().filter(c => c.nodeDestinationId === oldFirst.id);
 
       store.addActivityAt(section.id, reading, '__start');
 
-      const created = store.sectionById(section.id)?.activities[0];
-      expect(created?.name).toBe('Lectura nueva');
-      expect(store.connections().filter(c => c.nodeDestinationId === oldFirst.id)).toEqual(before);
-      expect(store.connections().some(c => c.nodeDestinationId === created?.id)).toBe(false);
+      const after = store.sectionById(section.id)?.activities ?? [];
+      const created = after[0];
+      expect(created.name).toBe('Lectura nueva');
+      expect(
+        store
+          .connections()
+          .filter(c => c.nodeDestinationId === oldFirst.id)
+          .map(c => c.nodeOriginId),
+      ).toEqual([created.id]);
+      // A node with nothing before it opens from the start.
+      expect(store.connections().some(c => c.nodeDestinationId === created.id)).toBe(false);
     });
 
-    it('inserts after a chosen node in the middle and leaves both neighbors as they were', () => {
+    it('inserts after a chosen node in the middle and chains both sides', () => {
       store.open(COURSE_SEED_ID);
       const section = store.sections()[0];
       const target = section.activities[0];
       const following = section.activities[1];
-      const before = store.connections().length;
-      const followingBefore = store.connections().filter(c => c.nodeDestinationId === following.id);
 
       store.addActivityAt(section.id, reading, target.id);
 
-      const created = store.sectionById(section.id)?.activities[1];
-      expect(created?.name).toBe('Lectura nueva');
-      expect(store.connections().some(c => c.nodeDestinationId === created?.id)).toBe(false);
-      expect(store.connections().length).toBe(before);
-      expect(store.connections().filter(c => c.nodeDestinationId === following.id)).toEqual(
-        followingBefore,
-      );
+      const after = store.sectionById(section.id)?.activities ?? [];
+      const created = after[1];
+      expect(created.name).toBe('Lectura nueva');
+      expect(
+        store
+          .connections()
+          .filter(c => c.nodeDestinationId === created.id)
+          .map(c => c.nodeOriginId),
+      ).toEqual([target.id]);
+      expect(
+        store
+          .connections()
+          .filter(c => c.nodeDestinationId === following.id)
+          .map(c => c.nodeOriginId),
+      ).toEqual([created.id]);
     });
 
-    it('keeps the prerequisites and OR mode of the following node when inserting in the middle', () => {
+    it('preserves other prerequisites and OR mode of the following node when inserting in the middle', () => {
       store.open(COURSE_SEED_ID);
       const section = store.sections()[0];
       const target = section.activities[0];
       const following = section.activities[1];
-      const extraPrereq = store.sections()[1].activities[0];
+      const otherSection = store.sections()[1];
+      const extraPrereq = otherSection.activities[0];
+
+      // Give the following node multiple prerequisites with OR mode
       store.updateRules(following.id, 'OR', [target.id, extraPrereq.id]);
 
       store.addActivityAt(section.id, reading, target.id);
 
       const after = store.sectionById(section.id)?.activities ?? [];
+      const created = after[1];
       const updatedFollowing = after[2];
+
+      expect(created.name).toBe('Lectura nueva');
       expect(updatedFollowing.id).toBe(following.id);
       expect(updatedFollowing.prerequisiteMode).toBe('OR');
       expect(
         store
           .connections()
           .filter(c => c.nodeDestinationId === updatedFollowing.id)
-          .map(c => c.nodeOriginId)
-          .sort(),
-      ).toEqual([target.id, extraPrereq.id].sort());
+          .map(c => c.nodeOriginId),
+      ).toEqual([created.id, extraPrereq.id]);
     });
 
-    it('appends at the end without prerequisites', () => {
+    it('appends at the end with the previous node as prerequisite', () => {
       store.open(COURSE_SEED_ID);
       const section = store.sections()[0];
+      const last = section.activities.at(-1);
+      if (!last) throw new Error('The seed unit has no nodes');
 
       store.addActivityAt(section.id, reading, '__end');
 
       const created = store.sectionById(section.id)?.activities.at(-1);
       expect(created?.name).toBe('Lectura nueva');
-      expect(store.connections().some(c => c.nodeDestinationId === created?.id)).toBe(false);
+      expect(
+        store
+          .connections()
+          .filter(c => c.nodeDestinationId === created?.id)
+          .map(c => c.nodeOriginId),
+      ).toEqual([last.id]);
     });
   });
 
@@ -908,8 +949,15 @@ describe('RoadmapStore', () => {
       .sections()
       .flatMap(s => s.activities)
       .find(x => x.id === third.id);
-    expect(store.sectionById(section.id)?.activities[2]?.name).toBe('Nuevo');
-    expect(after?.rule).toEqual(rule);
+    const created = store.sectionById(section.id)?.activities[2];
+    expect(created?.name).toBe('Nuevo');
+    expect(after?.rule).toEqual({
+      op: 'AND',
+      operands: [
+        { elementId: created?.id },
+        { op: 'OR', operands: [{ elementId: first.id }, { elementId: created?.id }] },
+      ],
+    });
   });
 
   it('updateRules saves the rule, reloads and calls onOk', () => {

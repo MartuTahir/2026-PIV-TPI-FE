@@ -18,7 +18,7 @@ import {
 import { DOCUMENT } from '@angular/common';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { type Observable, Subscription, firstValueFrom, of } from 'rxjs';
+import { type Observable, Subscription, catchError, firstValueFrom, of, throwError } from 'rxjs';
 import type { Section as WorldSection } from '../../domain/world-gen/world-types';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import { VisitService } from '../../data-access/roadmap/visit.service';
@@ -168,7 +168,6 @@ import {
   GenericSkeleton,
   GenericProgress,
   GenericTitle,
-  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 function firstMissingNodeId(missing?: MissingRule): string | undefined {
@@ -231,7 +230,6 @@ function isLookupFailure(err: unknown): boolean {
     GenericSkeleton,
     GenericProgress,
     GenericTitle,
-    GenericTooltip,
     GenericCallout,
     GenericEmptyState,
     ErrorStateComponent,
@@ -843,7 +841,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   /** Mandatory reading of this unit (HU: reading progress), for the HUD pill. */
   protected readonly readingProgress = rxResource({
+    // The endpoint answers 403 to anyone who is not a student, so a teacher preview must not
+    // ask for it (the rest of the page already treats non-students as a preview).
     params: () => {
+      if (!this.isStudentSession()) return undefined;
       const studentId = this.auth.currentUser()?.id;
       return this.aid() && this.activeUnitId()
         ? { courseCohortId: this.aid(), sectionId: this.activeUnitId(), studentId }
@@ -854,11 +855,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         this.toastService.error(this.i18n.t('hexWorld.sessionRequired'));
         return of(undefined);
       }
-      return this.port.getSectionReadingProgress(
-        params.studentId,
-        params.courseCohortId,
-        params.sectionId,
-      );
+      return this.port
+        .getSectionReadingProgress(params.studentId, params.courseCohortId, params.sectionId)
+        .pipe(
+          // 403/404 means this student has no reading progress to show (not enrolled, or the
+          // section is not theirs), not a failed read worth a retry.
+          catchError((error: unknown) =>
+            isLookupFailure(error) ? throwError(() => error) : of(undefined),
+          ),
+        );
     },
   });
 
@@ -1664,18 +1669,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     // the student (see `worldUnlockWithProgress`); the derivation alone is the fallback.
     const rowById = new Map((this.store.progress()?.nodes ?? []).map(node => [node.nodeId, node]));
     if (!towerIds.some(id => rowById.has(id))) return derived;
-    return worldUnlockWithProgress(towerIds, rowById, derived, id =>
-      prerequisiteRuleMetOf(id, {
-        ruleOf: node => this.activityOf(node)?.rule,
-        xpTotal: this.store.progress()?.xpTotal ?? 0,
-        connections: this.worldConnections(),
-        completed: this.completedNodeIds(),
-        modeOf: node => {
-          const activity = this.activityOf(node);
-          return activity ? prerequisiteModeOf(activity) : 'AND';
-        },
-      }),
-    );
+    return worldUnlockWithProgress(towerIds, rowById, derived);
   });
 
   /**
