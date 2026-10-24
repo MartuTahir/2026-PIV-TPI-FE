@@ -192,12 +192,6 @@
   "src/app/features/profile/ui/accent-picker/accent-picker.component.css": {
     "color": 10
   },
-  "src/app/features/roadmap/pages/hex-world-page/hex-world-page.component.css": {
-    "font-size": 15
-  },
-  "src/app/features/roadmap/pages/my-inventory-page/my-inventory-page.component.css": {
-    "font-size": 1
-  },
   "src/app/features/roadmap/pages/roadmap-shell/roadmap-shell.component.css": {
     "font-size": 1
   },

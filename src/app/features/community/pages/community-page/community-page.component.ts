@@ -8,7 +8,6 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
@@ -33,11 +32,8 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CommunityFeedStore } from '../../data-access/community-feed.store';
 import { ForumFieldErrors, ForumFormValue } from '../../data-access/community-forum-form.models';
-import {
-  Forum,
-  UpdateForumRequest,
-  isCommunityReadOnlyError,
-} from '../../data-access/community.models';
+import { Forum, UpdateForumRequest } from '../../data-access/community.models';
+import { isForbiddenError } from '../../data-access/community.errors';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { toFeedReturnParams } from '../../data-access/feed-view';
@@ -212,6 +208,9 @@ export class CommunityPageComponent {
       error: (err: unknown) => {
         this.isSubmitting.set(false);
         const failure = toForumMutationError(err);
+        if (failure.kind === 'read-only') {
+          this.store.markReadOnly();
+        }
         this.fieldErrors.set(failure.fieldErrors);
         this.formError.set(failure.messageKey);
       },
@@ -280,9 +279,7 @@ export class CommunityPageComponent {
       },
       error: (err: unknown) => {
         this.store.setLoading(false);
-        if (isCommunityReadOnlyError(err)) {
-          this.store.markReadOnly();
-        } else if (err instanceof HttpErrorResponse && err.status === 403) {
+        if (isForbiddenError(err)) {
           void this.router.navigate(['/courses', cohortId, 'community', 'access-denied']);
         } else {
           this.store.setError('community.errorState');
@@ -303,6 +300,9 @@ export class CommunityPageComponent {
       },
       error: (err: unknown) => {
         const failure = toForumMutationError(err);
+        if (failure.kind === 'read-only') {
+          this.store.markReadOnly();
+        }
         this.notify(failure.messageKey ?? 'community.forums.errors.unknown', {}, 'danger');
       },
     });

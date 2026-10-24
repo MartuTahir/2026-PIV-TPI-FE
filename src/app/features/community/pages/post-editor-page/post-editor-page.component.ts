@@ -265,7 +265,7 @@ export class PostEditorPageComponent {
         error: (err: unknown) => {
           this.loading.set(false);
           this.fieldErrors.set(questionServerErrors(err));
-          const errorKey = describeCommunityFailure(err, 'publish');
+          const errorKey = describeCommunityFailure(err, 'publish', this.store);
           this.serverError.set(this.i18n.t(errorKey));
         },
       });

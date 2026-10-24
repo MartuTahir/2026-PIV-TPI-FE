@@ -21,7 +21,7 @@
       </generic-title>
       <app-help-hint [topic]="helpTopic" />
     </div>
-    @if (!isReadOnly() && canCreatePosts()) {
+    @if (canCreatePosts()) {
       <div class="primary-action">
         <a
           genericButton
@@ -40,7 +40,7 @@
   <!-- Archived / Read-Only Callout -->
   @if (isReadOnly()) {
     <div class="callout-section">
-      <generic-callout tone="warning" [live]="true" [title]="'community.readOnlyTitle' | t">
+      <generic-callout tone="warning" [title]="'community.readOnlyTitle' | t">
         {{ 'community.readOnlyBody' | t }}
       </generic-callout>
     </div>

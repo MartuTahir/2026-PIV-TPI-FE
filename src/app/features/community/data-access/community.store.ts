@@ -121,6 +121,7 @@ export class CommunityStore {
     this.selectedForumId.set(
       this.resolveSelectedId(data.forums, preferredForumId ?? this.selectedForumId()),
     );
+    this.readOnlyOverride.set(false);
   }
 
   setLoading(isLoading: boolean): void {

@@ -1,6 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
-
-import { ApiError } from '../../../core/models/problem-details.model';
 import { AgentCitation } from '../../../shared/agent/agent.models';
 
 /**
@@ -75,41 +72,6 @@ export interface Forum {
   isArchived: boolean;
   createdByUserId: string;
   createdAt: string;
-}
-
-/**
- * Detects whether an error indicates that the community is in read-only mode,
- * specifically inspecting HTTP 409 status and the 'community-read-only' problem details type/slug.
- */
-export function isCommunityReadOnlyError(error: unknown): boolean {
-  if (error instanceof ApiError && error.slug === 'community-read-only') {
-    return true;
-  }
-  if (error instanceof HttpErrorResponse) {
-    if (error.status === 409) {
-      const type = (error.error as { type?: string; slug?: string } | null)?.type ?? '';
-      const slug = (error.error as { type?: string; slug?: string } | null)?.slug ?? '';
-      if (type.endsWith('community-read-only') || slug === 'community-read-only') {
-        return true;
-      }
-    }
-  }
-  if (typeof error === 'object' && error !== null) {
-    const err = error as {
-      status?: number;
-      error?: { type?: string; slug?: string };
-      slug?: string;
-    };
-    if (
-      err.status === 409 &&
-      (err.error?.type?.endsWith('community-read-only') ||
-        err.error?.slug === 'community-read-only' ||
-        err.slug === 'community-read-only')
-    ) {
-      return true;
-    }
-  }
-  return false;
 }
 
 /** Numeric direction of a vote: 1 for upvote, -1 for downvote. */

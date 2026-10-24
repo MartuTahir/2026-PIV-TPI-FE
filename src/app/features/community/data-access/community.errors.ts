@@ -109,7 +109,29 @@ interface FieldError {
 
 /** Problem slug of the failure, or `null` when it carries no problem+json body. */
 function wireSlug(error: unknown): string | null {
-  return error instanceof ApiError ? error.slug : null;
+  if (error instanceof ApiError) return error.slug;
+  if (error instanceof HttpErrorResponse) {
+    const body: unknown = error.error;
+    if (typeof body === 'object' && body !== null) {
+      const slug = (body as { slug?: unknown }).slug;
+      if (typeof slug === 'string') return slug;
+      const type = (body as { type?: unknown }).type;
+      if (typeof type === 'string') {
+        const last = type.split('/').pop()?.trim();
+        if (last) return last;
+      }
+    }
+  }
+  if (typeof error === 'object' && error !== null && !(error instanceof Error)) {
+    const candidate = error as { slug?: unknown; error?: { slug?: unknown; type?: unknown } };
+    if (typeof candidate.slug === 'string') return candidate.slug;
+    if (typeof candidate.error?.slug === 'string') return candidate.error.slug;
+    if (typeof candidate.error?.type === 'string') {
+      const last = candidate.error.type.split('/').pop()?.trim();
+      if (last) return last;
+    }
+  }
+  return null;
 }
 
 /** HTTP status of the failure, `0` when the request never reached the backend, or `null`. */
@@ -170,7 +192,39 @@ function invalidField(error: unknown, action: CommunityAction): string | null {
  * @param action Action that failed.
  * @returns Key under `community.errors.*` holding the user-facing message.
  */
-export function describeCommunityFailure(error: unknown, action: CommunityAction): string {
+/**
+ * Detects whether an error indicates that the community is in read-only mode,
+ * delegating to `communityFailureCause(error) === 'readOnly'`.
+ */
+export function isCommunityReadOnlyError(error: unknown): boolean {
+  return communityFailureCause(error) === 'readOnly';
+}
+
+/**
+ * Detects whether an error represents an HTTP 403 Forbidden / Access Denied.
+ */
+export function isForbiddenError(error: unknown): boolean {
+  return communityFailureCause(error) === 'forbidden';
+}
+
+/**
+ * Notifies the store to mark read-only mode if the error is a community read-only conflict.
+ */
+export function handleCommunityMutationError(
+  error: unknown,
+  store?: { markReadOnly: () => void },
+): void {
+  if (isCommunityReadOnlyError(error) && store) {
+    store.markReadOnly();
+  }
+}
+
+export function describeCommunityFailure(
+  error: unknown,
+  action: CommunityAction,
+  store?: { markReadOnly: () => void },
+): string {
+  handleCommunityMutationError(error, store);
   if (action === 'publish') {
     const slug = wireSlug(error);
     if (slug && slug in PUBLISH_SLUG_MAP) {

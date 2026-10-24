@@ -137,6 +137,15 @@ describe('CommunityStore', () => {
     expect(store.isReadOnly()).toBe(true);
     expect(store.canCreatePosts()).toBe(false);
     expect(store.canCreateForums()).toBe(false);
+
+    // Fresh cohort data from server clears the override
+    store.applyCohortData({
+      me: mockMe,
+      community: mockCommunity,
+      forums: [],
+    });
+    expect(store.isReadOnly()).toBe(false);
+    expect(store.canCreatePosts()).toBe(true);
   });
 
   it('manages forums and computes active forums sorted by displayOrder', () => {

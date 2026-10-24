@@ -207,27 +207,6 @@ describe('CommunityPageComponent', () => {
     expect(primaryAction).toBeNull();
   });
 
-  it('handles 409 community-read-only in retry by marking store as read-only', () => {
-    const error409 = new HttpErrorResponse({
-      status: 409,
-      error: {
-        type: 'https://api.tpi.com/errors/community-read-only',
-        title: 'Community read only',
-      },
-    });
-    communityService.loadCohortData.mockReturnValue(throwError(() => error409));
-
-    component.retry();
-    fixture.detectChanges();
-
-    expect(store.isReadOnly()).toBe(true);
-    expect(store.error()).toBeNull();
-
-    const root = fixture.nativeElement as HTMLElement;
-    const callout = root.querySelector('generic-callout');
-    expect(callout).toBeTruthy();
-  });
-
   describe('selection and URL', () => {
     it('selects the forum and replaces the URL entry instead of pushing history', () => {
       const navigateSpy = vi.spyOn(router, 'navigate');
