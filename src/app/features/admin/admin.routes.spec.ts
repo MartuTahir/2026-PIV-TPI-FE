@@ -11,6 +11,7 @@ import {
 } from '@angular/router';
 
 import {
+  GROUPS,
   SECTIONS,
   SUB_SCREENS,
   matchScreen,
@@ -37,6 +38,7 @@ import { ReportBuilderPageComponent } from './slices/15-report-builder/pages/rep
 import { AiConsumptionUsersPageComponent } from './slices/17-ai-consumption/pages/ai-consumption-users-page/ai-consumption-users-page.component';
 import { TeacherPanelPageComponent } from './slices/16-teacher-panel/pages/teacher-panel-page/teacher-panel-page.component';
 import { AiConsumptionSummaryComponent } from './slices/17-ai-consumption/pages/ai-consumption-summary/ai-consumption-summary.component';
+import { AiConsumptionSystemsPageComponent } from './slices/17-ai-consumption/pages/ai-consumption-systems-page/ai-consumption-systems-page.component';
 import { AiConsumptionTimeseriesPageComponent } from './slices/17-ai-consumption/pages/ai-consumption-timeseries-page/ai-consumption-timeseries-page.component';
 import { DomainDetailPageComponent } from './slices/17-ai-consumption/pages/domain-detail-page/domain-detail-page.component';
 import { DomainsRankingPageComponent } from './slices/17-ai-consumption/pages/domains-ranking-page/domains-ranking-page.component';
@@ -60,6 +62,9 @@ const REAL_ROUTE_PATHS = [
   'llm/models',
   'llm/golden-set/profile',
   'llm/golden-set/runs',
+  'llm/golden-set/cases',
+  'llm/golden-set/cases/:versionId',
+  'llm/golden-set/cases/:versionId/cases/:caseId',
   'llm/golden-set/governance',
   'llm/golden-set/rubric-templates',
   'llm/golden-set/rubric-templates/:id',
@@ -76,11 +81,10 @@ const REAL_ROUTE_PATHS = [
   'ai-consumption/domains',
   'ai-consumption/providers',
   'ai-consumption/users',
+  'ai-consumption/systems',
 ];
 
-const PLACEHOLDER_ROUTES: readonly (readonly [string, string])[] = [
-  ['llm/golden-set/cases', 'Casos del golden set'],
-];
+const PLACEHOLDER_ROUTES: readonly (readonly [string, string])[] = [];
 
 const REDIRECT_ROUTES: readonly (readonly [string, string])[] = [
   ['llm-providers', 'llm/providers'],
@@ -171,6 +175,7 @@ describe('ADMIN_ROUTES', () => {
     ['ai-consumption/users', AiConsumptionUsersPageComponent],
     ['ai-consumption', AiConsumptionSummaryComponent],
     ['ai-consumption/providers', ConsumptionProvidersPageComponent],
+    ['ai-consumption/systems', AiConsumptionSystemsPageComponent],
   ];
 
   for (const [path, screen] of SLICE_SCREENS) {
@@ -252,6 +257,8 @@ describe('ADMIN_ROUTES', () => {
       'llm/providers',
       'llm/models',
       'llm/golden-set/cases',
+      'llm/golden-set/cases/:versionId',
+      'llm/golden-set/cases/:versionId/cases/:caseId',
       'llm/golden-set/profile',
       'llm/golden-set/runs',
       'llm/golden-set/governance',
@@ -266,6 +273,7 @@ describe('ADMIN_ROUTES', () => {
       'ai-consumption/domains',
       'ai-consumption/timeseries',
       'ai-consumption/users',
+      'ai-consumption/systems',
     ];
 
     /** Only the slice of TokenStoreService that permissionGuard and PermissionsService read. */
@@ -382,6 +390,26 @@ describe('AI usage routes (17-ai-consumption: domains and domain detail)', () =>
     const route = findRoute('ai-consumption/domains/:domain');
     expect(await route.loadComponent?.()).toBe(DomainDetailPageComponent);
     expect(route.data?.['sectionTitle']).toBe('Detalle de la funcionalidad');
+  });
+
+  it('systemsRoute_adminOnly_resolvesTheSystemsTabListedLastInTheAiUsageGroup', async () => {
+    // GIVEN
+    const route = findRoute('ai-consumption/systems');
+    const aiUsage = GROUPS.find(group => group.id === 'ai-usage');
+
+    // WHEN
+    const screen = await route.loadComponent?.();
+    const section = aiUsage?.sections.at(-1);
+
+    // THEN
+    expect(screen).toBe(AiConsumptionSystemsPageComponent);
+    expect(route.data?.['sectionTitle']).toBe('Sistemas');
+    expect(section).toEqual({
+      id: 'ai-systems',
+      labelKey: 'admin.backoffice.sections.aiSystems',
+      route: '/admin/ai-consumption/systems',
+      capability: 'editGlobalConfig',
+    });
   });
 });
 

@@ -204,7 +204,6 @@ describe('CohortProfessorHeaderComponent', () => {
   describe('admin menu', () => {
     it('groups the write actions for a professor who can write', () => {
       expect(component.adminItems().map(item => item.id)).toEqual([
-        'manage-vitrina',
         'settings',
         'groups',
         'parameters',
@@ -218,7 +217,6 @@ describe('CohortProfessorHeaderComponent', () => {
 
       expect(component.adminItems().map(item => item.id)).toEqual([
         'assign-professors',
-        'manage-vitrina',
         'settings',
         'groups',
         'parameters',
@@ -239,24 +237,20 @@ describe('CohortProfessorHeaderComponent', () => {
 
     it('emits the matching output when an entry is picked', () => {
       let assigned = false;
-      let vitrina = false;
       let settings = false;
       let groups = false;
       let parameters = false;
       component.assignProfessors.subscribe(() => (assigned = true));
-      component.manageVitrina.subscribe(() => (vitrina = true));
       component.openSettings.subscribe(() => (settings = true));
       component.openGroups.subscribe(() => (groups = true));
       component.openParameters.subscribe(() => (parameters = true));
 
       component.onAdminAction({ id: 'assign-professors', label: '' });
-      component.onAdminAction({ id: 'manage-vitrina', label: '' });
       component.onAdminAction({ id: 'settings', label: '' });
       component.onAdminAction({ id: 'groups', label: '' });
       component.onAdminAction({ id: 'parameters', label: '' });
 
       expect(assigned).toBe(true);
-      expect(vitrina).toBe(true);
       expect(settings).toBe(true);
       expect(groups).toBe(true);
       expect(parameters).toBe(true);

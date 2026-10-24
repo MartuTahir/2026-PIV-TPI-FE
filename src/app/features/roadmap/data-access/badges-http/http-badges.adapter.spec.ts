@@ -1,6 +1,10 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { it, vi } from 'vitest';
+import { throwError } from 'rxjs';
+import { HttpGenericService } from '../../../../core/http/http-generic.service';
+import { ApiError } from '../../../../core/models/problem-details.model';
 
 import { ApiResponse } from '../../../../core/models/api-response.model';
 import { NewBadge, StudentBadges } from '../badges/badges.models';
@@ -12,6 +16,36 @@ describe('HttpBadgesAdapter', () => {
   let httpTesting: HttpTestingController;
 
   const COURSE_ID = 'course-uuid-123';
+
+  it.each([401, 403, 404, 409, 422, 500])(
+    'preserves status %s from an intercepted ApiError without copying server text',
+    status => {
+      const problem = new ApiError(
+        {
+          status,
+          type: 'about:blank',
+          title: 'PRIVATE TITLE',
+          detail: 'PRIVATE DETAIL',
+          instance: '/test',
+          requestId: 'test-request',
+          code: 'BADGE_CODE',
+        },
+        null,
+      );
+      vi.spyOn(TestBed.inject(HttpGenericService), 'get').mockReturnValueOnce(
+        throwError(() => problem),
+      );
+      let failure: BadgesApiError | undefined;
+      adapter.getCatalog(COURSE_ID).subscribe({
+        error: (error: BadgesApiError) => {
+          failure = error;
+        },
+      });
+      expect(failure?.status).toBe(status);
+      expect(failure?.code).toBe('BADGE_CODE');
+      expect(failure?.message).not.toContain('PRIVATE');
+    },
+  );
 
   beforeEach(() => {
     TestBed.configureTestingModule({

@@ -1,3 +1,5 @@
+import type { GenericIconName } from '@2026-p4-fe/ui';
+
 import type { I18nPort } from '../../../core/i18n';
 import type { BadgeOrigin } from '../data-access/badges/badges.models';
 import type {
@@ -59,6 +61,15 @@ export const NODE_TYPE_LABEL: Record<NodeType, string> = {
   'practical-challenge': 'roadmapLabels.nodeType.practical-challenge',
   boss: 'roadmapLabels.nodeType.boss',
   milestone: 'roadmapLabels.nodeType.milestone',
+};
+
+/** Icon that tells the kind of node at a glance; the type is always written next to it. */
+export const NODE_TYPE_ICON: Record<NodeType, GenericIconName> = {
+  theory: 'book',
+  'theoretical-challenge': 'quiz',
+  'practical-challenge': 'swords',
+  boss: 'trophy',
+  milestone: 'star',
 };
 
 /** Lives policy of a challenge node (T-41.3), as the teacher sees it in the node editor. */

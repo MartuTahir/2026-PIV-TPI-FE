@@ -36,10 +36,8 @@ import { TPipe } from '../../../../core/i18n';
               }}
             </p>
             <p class="unlock-name">{{ name() }}</p>
-            @if (unitName()) {
-              <p class="unlock-unit">
-                {{ 'unlockCelebration.inUnit' | t: { unit: unitName() ?? '' } }}
-              </p>
+            @if (unitName(); as unit) {
+              <p class="unlock-unit">{{ 'unlockCelebration.inUnit' | t: { unit } }}</p>
             }
           </div>
           <button

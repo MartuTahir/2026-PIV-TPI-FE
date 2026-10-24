@@ -83,6 +83,7 @@
               <app-general-subsection-card
                 [subsection]="subsection"
                 [depth]="2"
+                [ancestors]="subsectionAncestors()"
                 [subsectionsByParent]="subsectionsByParent()"
                 [canWrite]="canWrite()"
                 [studentView]="studentView()"
@@ -231,6 +232,12 @@
                   class="section-content"
                   [html]="section().settings.content.html"
                 />
+              } @else if (section().settings.content.format.toUpperCase() === 'MARKDOWN') {
+                <app-section-markdown
+                  class="section-content"
+                  [markdown]="section().settings.content.html"
+                  [topHeadingLevel]="4"
+                />
               } @else {
                 <p class="section-content plain-text">
                   {{ section().settings.content.html }}
@@ -274,6 +281,7 @@
                     <app-general-subsection-card
                       [subsection]="subsection"
                       [depth]="2"
+                      [ancestors]="subsectionAncestors()"
                       [subsectionsByParent]="subsectionsByParent()"
                       [canWrite]="canWrite()"
                       [studentView]="studentView()"

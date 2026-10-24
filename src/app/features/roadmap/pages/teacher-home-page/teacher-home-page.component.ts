@@ -32,6 +32,11 @@ interface TeacherCourse extends CourseOverview {
   status: CohortStatus;
 }
 
+/** Whether a roadmap read failed because the course has no roadmap yet (the only "really 0"). */
+function isMissingRoadmap(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && 'status' in err && err.status === 404;
+}
+
 /**
  * Teacher home: the teacher's courses with the size of their roadmap, taken from Courses
  * (Topic 02) — active, draft and archived. An active or draft course links to its roadmap map
@@ -118,7 +123,14 @@ export class TeacherHomePageComponent {
         nodes: roadmap.sections.reduce((n, s) => n + s.activities.length, 0),
         firstBiome: roadmap.sections[0]?.biome,
       })),
-      catchError(() => of({ ...base, sections: 0, nodes: 0 })),
+      // A course without a roadmap yet is really empty; any other failure must not read as "0".
+      catchError((err: unknown) =>
+        of(
+          isMissingRoadmap(err)
+            ? { ...base, sections: 0, nodes: 0 }
+            : { ...base, sections: 0, nodes: 0, loadFailed: true },
+        ),
+      ),
     );
   }
 
