@@ -5674,9 +5674,10 @@
         "auctions": "Subastas",
         "analysis": "Análisis",
         "filters": "Filtros",
+        "filtersActive": "Filtros ({{ count }} activos)",
+        "filtersDone": "Listo",
         "results": "Resultados"
       },
-      "filterOption": "{{ label }} ({{ count }})",
       "store": {
         "typeLabel": "Tipo",
         "statusLabel": "Estado",
@@ -11753,7 +11754,6 @@
       "assignAria": "Asignar profesores a este curso",
       "assign": "Asignar profesores",
       "vitrinaAria": "Gestionar vitrina de recompensas del curso",
-      "vitrina": "Gestionar vitrina",
       "roadmapAria": "Abrir el curso en Modo Aventura Roadmap 3D",
       "roadmap": "Modo Aventura (Roadmap 3D)",
       "statusAria": "Estado del curso: {{ status }}",
@@ -11808,6 +11808,7 @@
       "groups": "Grupos",
       "settings": "Configuración",
       "aiConsumption": "IA",
+      "market": "Mercado",
       "parameters": "Parámetros"
     },
     "attempts": {

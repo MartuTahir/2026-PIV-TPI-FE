@@ -33,6 +33,8 @@ import { CourseMarketContextService } from '../../data-access/course-market-cont
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 
+import { injectManageMarketLink } from '../../data-access/manage-market-link';
+
 /** Callout that tells how an auction ended (or that it has not yet). */
 interface AuctionResult {
   readonly tone: 'info' | 'success' | 'warning' | 'danger';
@@ -259,6 +261,8 @@ export class AuctionDetailManagePageComponent {
   private readonly context = inject(CourseMarketContextService);
   private readonly toast = inject(ToastService);
 
+  protected readonly link = injectManageMarketLink();
+
   readonly courseId = input.required<string>();
   readonly auctionId = input.required<string>();
 
@@ -302,11 +306,7 @@ export class AuctionDetailManagePageComponent {
     );
   });
 
-  protected readonly sectionLink = computed(() => [
-    '/marketplace/manage',
-    this.courseId(),
-    'auctions',
-  ]);
+  protected readonly sectionLink = computed(() => this.link(this.courseId(), 'auctions'));
   protected readonly editLink = computed(() => [...this.sectionLink(), this.auctionId(), 'edit']);
 
   protected readonly description = computed(() => this.auction()?.lot?.description ?? '');

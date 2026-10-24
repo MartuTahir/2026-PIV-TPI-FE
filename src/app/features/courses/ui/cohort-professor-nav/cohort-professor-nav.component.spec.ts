@@ -38,7 +38,7 @@ describe('CohortProfessorNavComponent', () => {
     const links = compiled.querySelectorAll('a.nav-link');
     const hrefs = Array.from(links).map(link => link.getAttribute('href'));
 
-    expect(links.length).toBe(6);
+    expect(links.length).toBe(7);
     expect(hrefs).toContain('/courses/test-cohort-123/general');
     expect(hrefs).toContain('/courses/test-cohort-123/participants');
     expect(hrefs).toContain('/courses/test-cohort-123/ai-consumption');
@@ -53,6 +53,23 @@ describe('CohortProfessorNavComponent', () => {
     expect(compiled.textContent).not.toContain('Chat');
     expect(compiled.textContent).not.toContain('Invitaciones');
     expect(compiled.textContent).not.toContain('Padrón de Alumnos');
+  });
+
+  it('links the Market tab to the course market and hides it when read-only or archived', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    const hrefs = (): (string | null)[] =>
+      Array.from(el.querySelectorAll('a.nav-link')).map(link => link.getAttribute('href'));
+
+    expect(hrefs()).toContain('/courses/test-cohort-123/market');
+
+    fixture.componentRef.setInput('canWrite', false);
+    fixture.detectChanges();
+    expect(hrefs()).not.toContain('/courses/test-cohort-123/market');
+
+    fixture.componentRef.setInput('canWrite', true);
+    fixture.componentRef.setInput('isArchived', true);
+    fixture.detectChanges();
+    expect(hrefs()).not.toContain('/courses/test-cohort-123/market');
   });
 
   it('shows the course name and separator only in sticky mode', () => {

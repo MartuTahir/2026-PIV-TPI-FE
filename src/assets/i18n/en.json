@@ -5674,9 +5674,10 @@
         "auctions": "Auctions",
         "analysis": "Analysis",
         "filters": "Filters",
+        "filtersActive": "Filters ({{ count }} active)",
+        "filtersDone": "Done",
         "results": "Results"
       },
-      "filterOption": "{{ label }} ({{ count }})",
       "store": {
         "typeLabel": "Type",
         "statusLabel": "Status",
@@ -11753,7 +11754,6 @@
       "assignAria": "Assign professors to this course",
       "assign": "Assign professors",
       "vitrinaAria": "Manage the course rewards showcase",
-      "vitrina": "Manage showcase",
       "roadmapAria": "Open the course in Adventure Mode 3D Roadmap",
       "roadmap": "Adventure Mode (3D Roadmap)",
       "statusAria": "Course status: {{ status }}",
@@ -11808,6 +11808,7 @@
       "groups": "Groups",
       "settings": "Settings",
       "aiConsumption": "AI",
+      "market": "Market",
       "parameters": "Parameters"
     },
     "attempts": {
