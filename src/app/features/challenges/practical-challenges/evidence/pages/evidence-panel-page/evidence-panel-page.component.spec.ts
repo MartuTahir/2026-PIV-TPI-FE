@@ -316,6 +316,28 @@ describe('EvidencePanelPageComponent', () => {
     expect(nativeText()).toContain('Sin evidencia');
   });
 
+  it('keeps counting the duration of a session in progress while the page is open', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    try {
+      vi.setSystemTime(new Date('2026-01-01T00:01:00Z'));
+      serviceStub.summaryValue = {
+        ...summary,
+        sessions: [{ ...summary.sessions[0], state: 'ACTIVE' }],
+      };
+      fixture.detectChanges();
+      const component = fixture.componentInstance;
+      expect(component.durationValue()).toBe('1 min 0 s');
+
+      vi.advanceTimersByTime(5000);
+
+      expect(component.durationValue()).toBe('1 min 5 s');
+      expect(component.durationHint()).toBe('Una sesión sigue en curso');
+    } finally {
+      fixture.destroy();
+      vi.useRealTimers();
+    }
+  });
+
   it('offers recovery for an unexpected summary error and reloads without stale timeline items', () => {
     serviceStub.summaryError = { status: 500 };
     fixture.detectChanges();

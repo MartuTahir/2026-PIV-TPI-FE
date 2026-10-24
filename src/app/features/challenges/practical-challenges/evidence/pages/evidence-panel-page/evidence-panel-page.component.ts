@@ -534,6 +534,9 @@ export class EvidencePanelPageComponent {
     return counts ? Object.values(counts).reduce((total, count) => total + count, 0) : 0;
   });
 
+  /** The instant an open session counts up to; it only ticks while a session is in progress. */
+  private readonly now = signal(Date.now());
+
   /** Time inside the sessions, summed; an open session counts until now. */
   readonly durationValue = computed(() => {
     this.i18n.lang();
@@ -542,7 +545,7 @@ export class EvidencePanelPageComponent {
       const end = session.endedAt
         ? Date.parse(session.endedAt)
         : session.state === 'ACTIVE'
-          ? Date.now()
+          ? this.now()
           : Number.NaN;
       return Number.isFinite(start) && Number.isFinite(end) && end > start
         ? sum + (end - start)
@@ -944,6 +947,15 @@ export class EvidencePanelPageComponent {
       title.focus();
       title.scrollIntoView?.({ block: 'start', behavior: 'instant' });
       this.pendingRecordsFocus.set(false);
+    });
+    // A session in progress keeps counting while the page is open, instead of freezing its
+    // duration at the moment the summary arrived.
+    effect(onCleanup => {
+      const sessions = this.summary()?.sessions ?? [];
+      if (!sessions.some(session => session.state === 'ACTIVE')) return;
+      this.now.set(Date.now());
+      const timer = setInterval(() => this.now.set(Date.now()), 1000);
+      onCleanup(() => clearInterval(timer));
     });
     effect(() => {
       const attemptId = this.intentoId();
