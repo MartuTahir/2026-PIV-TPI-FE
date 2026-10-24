@@ -7,6 +7,14 @@
   <!-- Always present, so a notice that appears later is announced; the callouts are not live. -->
   <p class="tpi-sr-only" aria-live="polite">{{ liveNotice() }}</p>
 
+  <!-- A node editor changes only this node of this course, never the challenge in the catalog:
+       the note stays on every tab so it also covers the challenge choice and its parameters. -->
+  @if (kind() === 'node') {
+    <generic-callout tone="info" [live]="false" [title]="'entityEditor.scopeTitle' | t">
+      {{ 'entityEditor.scopeBody' | t }}
+    </generic-callout>
+  }
+
   <!-- Only the node is long enough to need tabs; a unit or an attachment fits in one panel -->
   @if (showTabs()) {
     <generic-tabs [idPrefix]="tabPrefix" [tabs]="tabs()" [(activeId)]="activeTab" />
@@ -20,11 +28,6 @@
       [attr.id]="showTabs() ? tabPanelId('identity') : null"
       [attr.aria-labelledby]="showTabs() ? tabTabId('identity') : null"
     >
-      @if (kind() === 'node' && !isNew()) {
-        <generic-callout tone="info" [live]="false" [title]="'entityEditor.scopeTitle' | t">
-          {{ 'entityEditor.scopeBody' | t }}
-        </generic-callout>
-      }
       <fieldset class="editor-section">
         <legend>{{ 'entityEditor.sections.general' | t }}</legend>
         <!-- ui-kit#161: GenericInput has no minlength; the minimum is checked in titleError(). -->
@@ -515,9 +518,16 @@
           {{ 'entityEditor.sections.rules' | t }} ·
           {{ 'rulesWizard.node.titleFor' | t: { name: title() } }}
         </legend>
+        <!-- The full rule, with groups and units, lives in the requirements picker: this tab only
+             keeps the quick list of nodes, and the action is always there to open it. -->
+        @if (ruleLink(); as link) {
+          <a genericButton variant="secondary" size="sm" [routerLink]="link">
+            {{ 'requirementsPicker.addRule' | t }}
+          </a>
+        }
         @if (rulesCombined()) {
           <p class="field-hint">{{ 'rulesWizard.combinedHint' | t }}</p>
-        } @else {
+        } @else if (ruleCandidates().length > 0) {
           <p class="field-hint">{{ 'rulesWizard.node.question' | t }}</p>
           <div class="rule-options">
             @for (candidate of ruleCandidates(); track candidate.id) {
