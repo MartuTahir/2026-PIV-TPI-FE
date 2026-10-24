@@ -47,11 +47,13 @@ h1 {
 
 .vit-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
+
+  /* The same columns and gap as the course cards on /courses. */
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
 
   /* Every row as tall as the tallest card, so cards with less content keep the same size. */
   grid-auto-rows: 1fr;
-  gap: var(--space-4);
+  gap: 1.5rem;
 }
 
 .vit-list[data-view='list'] {

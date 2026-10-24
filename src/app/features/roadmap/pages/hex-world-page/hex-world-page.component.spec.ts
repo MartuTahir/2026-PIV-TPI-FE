@@ -161,6 +161,48 @@ describe('PlayComponent', () => {
     sessionStorage.clear();
   });
 
+  it('allows a challenge while its content chests remain unread', async () => {
+    const fixture = await mountWorldForFeedback();
+    const comp = fixture.componentInstance;
+    const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+    const layout = comp.currentLayout()!;
+    const unrelatedAttachment = layout.attachments[0];
+    if (!unrelatedAttachment)
+      throw new Error('the unit seed should include an unread content chest');
+    comp.currentLayout.set({
+      ...layout,
+      attachments: layout.attachments.map(attachment =>
+        attachment.attachmentId === unrelatedAttachment.attachmentId
+          ? { ...attachment, moduleId: tower.moduleId }
+          : attachment,
+      ),
+    });
+    const unreadAttachments = comp
+      .currentLayout()!
+      .attachments.filter(attachment => attachment.moduleId === tower.moduleId);
+    expect(unreadAttachments.length).toBeGreaterThan(0);
+    vi.spyOn(comp, 'activityOf').mockReturnValue({
+      id: tower.moduleId,
+      type: 'theoretical-challenge',
+      challengeId: 'challenge-1',
+    } as never);
+    const open = vi
+      .spyOn(TestBed.inject(ChallengeAttemptService), 'open')
+      .mockImplementation(() => undefined);
+
+    comp.openChallenge(tower);
+
+    expect(open).toHaveBeenCalledOnce();
+  });
+
+  it('marks an unread content objective as reachable', async () => {
+    const fixture = await mountWorldForFeedback();
+    const objective = fixture.componentInstance.nextObjective();
+
+    expect(objective).not.toBeNull();
+    expect(objective?.status).toBe('ready');
+  });
+
   async function mountStudentWorld(init: () => Promise<void>): Promise<{
     fixture: ComponentFixture<HexWorldPageComponent>;
     init: MockInstance;
@@ -600,6 +642,68 @@ describe('PlayComponent', () => {
     expect(mockWorld3d.destroy).toHaveBeenCalledTimes(1);
     expect(mockWorld3d.init).toHaveBeenCalledTimes(2);
     expect(fixture.componentInstance.currentBiome()).toBe('lava');
+  });
+
+  it('retries a failed world build in place without reloading the document', async () => {
+    const mockWorld3d = {
+      init: vi
+        .fn()
+        .mockRejectedValueOnce(new Error('WebGL context lost'))
+        .mockResolvedValue(undefined),
+      setView: vi.fn(),
+      applyTheme: vi.fn(),
+      setEffectsEnabled: vi.fn(),
+      refreshVisibility: vi.fn(),
+      destroy: vi.fn(),
+      dispose: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [HexWorldPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
+        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
+          },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: { get: (): string | null => null },
+              paramMap: {
+                get: (key: string): string | null =>
+                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+              },
+            },
+          },
+        },
+      ],
+    })
+      .overrideComponent(HexWorldPageComponent, {
+        set: { providers: [{ provide: World3dService, useValue: mockWorld3d }] },
+      })
+      .compileComponents();
+
+    const fixture = TestBed.createComponent(HexWorldPageComponent);
+    fixture.detectChanges();
+    await settle();
+    expect(fixture.componentInstance.error()).not.toBe('');
+
+    fixture.componentInstance.retryWorld();
+    await settle();
+
+    expect(mockWorld3d.destroy).toHaveBeenCalledTimes(1);
+    expect(mockWorld3d.init).toHaveBeenCalledTimes(2);
+    expect(fixture.componentInstance.error()).toBe('');
   });
 
   it('uses the name and look the course gave its guide, in every biome (T-69.2)', async () => {
@@ -1655,7 +1759,7 @@ describe('PlayComponent', () => {
       expect(locked.length).toBeGreaterThan(0);
       for (const item of locked) {
         expect(item.textContent).toContain('Bloqueado');
-        expect(item.textContent).toContain('Motivo: ');
+        expect(item.textContent).toMatch(/Completá primero: |Completá el nodo bloqueante/);
       }
     });
 
@@ -1762,7 +1866,7 @@ describe('PlayComponent', () => {
       expect(goToNode).toHaveBeenCalledWith('u1-a3');
     });
 
-    it('says the node is under the fog when the character cannot walk there yet', async () => {
+    it('keeps an unseen prerequisite unnamed when a node is still under the fog', async () => {
       const fixture = await openSection('u1');
       const info = vi.spyOn(TestBed.inject(ToastService), 'info');
       goToNode.mockReturnValueOnce('fogged');
@@ -1771,7 +1875,8 @@ describe('PlayComponent', () => {
       fixture.detectChanges();
       await settle();
 
-      expect(info).toHaveBeenCalledWith(expect.stringContaining('bajo la niebla'));
+      expect(info).toHaveBeenCalledWith(expect.stringContaining('desafío anterior'));
+      expect(info).not.toHaveBeenCalledWith(expect.stringContaining('Práctica guiada'));
     });
 
     it('says the node has no place in the map instead of doing nothing', async () => {
@@ -2530,7 +2635,7 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
 
       const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a2')!;
 
-      comp.openChallenge(tower, true);
+      comp.openChallenge(tower);
 
       const raw = sessionStorage.getItem(`educa_return_pos:${COURSE_SEED_ID}:u1`);
       expect(raw).not.toBeNull();
@@ -2885,7 +2990,6 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
           attemptsLeft: 2,
         }),
       );
-      vi.spyOn(comp, 'canChallenge').mockReturnValue(true);
       const open = vi
         .spyOn(TestBed.inject(ChallengeAttemptService), 'open')
         .mockImplementation(() => undefined);

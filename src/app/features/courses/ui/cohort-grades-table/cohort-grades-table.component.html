@@ -36,13 +36,20 @@
 
     @for (column of columns(); track column.challengeId; let index = $index) {
       <ng-template [genericTableCell]="cellKey(index)" let-row>
+        <!-- Grades read as plain numbers; only a state that asks for something gets a badge. -->
         <span class="cell" aria-hidden="true">
-          <generic-badge [tone]="cellTone(row, index)" size="sm">
-            @if (cellIcon(row, index); as icon) {
-              <generic-icon [name]="icon" [size]="14" />
-            }
-            {{ cellText(row, index) }}
-          </generic-badge>
+          @if (cellNeedsAttention(row, index)) {
+            <generic-badge [tone]="cellTone(row, index)" size="sm">
+              @if (cellIcon(row, index); as icon) {
+                <generic-icon [name]="icon" [size]="14" />
+              }
+              {{ cellText(row, index) }}
+            </generic-badge>
+          } @else {
+            <span class="cell-value" [class.cell-failed]="cellState(row, index) === 'failed'">
+              {{ cellText(row, index) }}
+            </span>
+          }
         </span>
         <span class="visually-hidden">{{ cellLabel(row, index) }}</span>
       </ng-template>

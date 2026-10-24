@@ -118,7 +118,7 @@ describe('TotpPanelComponent', () => {
     ['invalid-password', 'La contraseña no es correcta'],
     ['too-many-attempts', 'demasiados intentos'],
     ['totp-setup-conflict', 'al mismo tiempo'],
-    ['something-new', 'No pudimos completar la acción'],
+    ['something-new', 'No pudimos actualizar la verificación en dos pasos'],
   ])('shows %s inside the open panel, not as a toast', (slug, expected) => {
     api.confirm.mockReturnValue(throwError(() => problem(slug)));
 
