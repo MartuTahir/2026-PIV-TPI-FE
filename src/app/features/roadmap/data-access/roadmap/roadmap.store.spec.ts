@@ -1,4 +1,5 @@
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { provideSwitchableI18n } from '../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../core/i18n/i18n.port';
 import { firstValueFrom, of, Subject, switchMap, throwError } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
@@ -63,7 +64,7 @@ describe('RoadmapStore', () => {
     localStorage.clear();
     TestBed.configureTestingModule({
       providers: [
-        provideSpanishI18n(),
+        provideSwitchableI18n(),
         RoadmapStore,
         SaveFeedbackService,
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
@@ -553,6 +554,29 @@ describe('RoadmapStore', () => {
       store.syncSections();
 
       expect(store.sectionSync()).toMatchObject({ status: 'error', retryable: false });
+    });
+
+    it.each([
+      {
+        lang: 'es' as const,
+        message:
+          'No podés sincronizar estas unidades. Pedile al profesor a cargo de la materia que lo haga.',
+      },
+      {
+        lang: 'en' as const,
+        message: "You can't sync these units. Ask the teacher in charge of the subject to do it.",
+      },
+    ])('explains how to proceed after a permission error in $lang', async ({ lang, message }) => {
+      await TestBed.inject(I18nPort).setLang(lang);
+      store.open(COURSE_SEED_ID);
+      failWith(403);
+
+      store.syncSections();
+
+      const state = store.sectionSync();
+      if (state.status !== 'error') throw new Error('expected an error state');
+      expect(state.message).toBe(message);
+      expect(state.retryable).toBe(false);
     });
 
     it('explains an inconsistent answer from Courses without jargon and without a retry (400)', () => {
