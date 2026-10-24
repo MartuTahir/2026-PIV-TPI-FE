@@ -472,6 +472,21 @@ describe('TheoryBankPageComponent', () => {
     expect(page.rowActions().find(action => action.id === 'duplicate')?.hidden).toBeFalsy();
   });
 
+  it('HU108 - inside a course it offers importing questions from a file into that bank', () => {
+    const page = render();
+
+    expect(pageText()).toContain('Importar desde archivo');
+    expect(page.importQuestionsLink()).toEqual(['/courses', 'course-1', 'question-bank', 'import']);
+  });
+
+  it('HU108 - outside a course it offers no import, like it offers no creation', () => {
+    TestBed.overrideProvider(ActivatedRoute, { useValue: courseRoute(null) });
+    const page = render();
+
+    expect(pageText()).not.toContain('Importar desde archivo');
+    expect(page.importQuestionsLink()).toEqual(['/courses']);
+  });
+
   it('keeps the header to the title, the count and the actions', () => {
     fixture = TestBed.createComponent(TheoryBankPageComponent);
     fixture.detectChanges();
