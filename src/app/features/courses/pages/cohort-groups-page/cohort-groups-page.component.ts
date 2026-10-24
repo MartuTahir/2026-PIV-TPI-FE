@@ -6,18 +6,19 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   signal,
 } from '@angular/core';
 
 import { catchError, finalize, forkJoin, map, Observable, of } from 'rxjs';
 
 import {
-  GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericCard,
+  GenericDropdown,
   GenericEmptyState,
   GenericIcon,
+  GenericMenuItem,
   GenericModal,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
@@ -26,7 +27,11 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
-import { CohortGroup, CohortParticipant } from '../../data-access/cohort-groups.models';
+import {
+  CohortGroup,
+  CohortParticipant,
+  participantBelongsToGroup,
+} from '../../data-access/cohort-groups.models';
 import {
   CohortGroupsService,
   PARTICIPANTS_PAGE_SIZE,
@@ -38,6 +43,7 @@ import {
 } from '../../data-access/http-error.utils';
 import { CohortGroupCreateModalComponent } from '../../ui/cohort-group-create-modal/cohort-group-create-modal.component';
 import { CohortGroupMembersManagerComponent } from '../../ui/cohort-group-members-manager/cohort-group-members-manager.component';
+import { CohortGroupsNavigatorComponent } from '../../ui/cohort-groups-navigator/cohort-groups-navigator.component';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 
@@ -65,15 +71,20 @@ interface MembershipChangeResult {
   error?: HttpErrorResponse;
 }
 
-/** Container page for cohort groups and their student memberships. */
+/** Id of the delete entry of the group actions menu. */
+const DELETE_GROUP_ACTION = 'delete';
+
+/**
+ * Container page for cohort groups and their student memberships: a groups navigator on the
+ * side and the members workspace of the selected group next to it.
+ */
 @Component({
   selector: 'app-cohort-groups-page',
   standalone: true,
   imports: [
-    GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericCard,
+    GenericDropdown,
     GenericEmptyState,
     GenericIcon,
     GenericModal,
@@ -81,6 +92,7 @@ interface MembershipChangeResult {
     OverlayFocusDirective,
     CohortGroupCreateModalComponent,
     CohortGroupMembersManagerComponent,
+    CohortGroupsNavigatorComponent,
     CourseTabHeaderComponent,
     HelpHintComponent,
     TPipe,
@@ -145,123 +157,79 @@ interface MembershipChangeResult {
           }
         </generic-empty-state>
       } @else {
-        <section class="group-list" [attr.aria-label]="'courses.groups.listAria' | t">
-          @for (group of groups(); track group.id) {
-            <generic-card [tone]="selectedGroupId() === group.id ? 'cyan' : 'default'" padding="sm">
-              <div class="group-card-content">
-                <span class="group-avatar" aria-hidden="true">
-                  <generic-icon name="user" [size]="22" label="" />
-                  <generic-icon name="user" [size]="16" label="" />
-                </span>
-                <div class="group-copy">
-                  <h2>{{ group.name }}</h2>
-                  <generic-badge tone="neutral" size="sm">
-                    {{ 'courses.groups.active' | t }}
-                  </generic-badge>
-                </div>
-                <div class="group-actions">
-                  @if (canWrite()) {
-                    <generic-button variant="quiet" size="sm" (click)="openEditModal(group)">
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        viewBox="0 0 24 24"
-                        width="15"
-                        height="15"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-                        <path d="m15 5 4 4" />
-                      </svg>
-                      {{ 'courses.groups.edit' | t }}
-                    </generic-button>
-                    <generic-button
-                      variant="quiet"
-                      size="sm"
-                      destructive
-                      (click)="openDeleteModal(group)"
-                    >
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        viewBox="0 0 24 24"
-                        width="15"
-                        height="15"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d="M3 6h18" />
-                        <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
-                        <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
-                        <line x1="10" x2="10" y1="11" y2="17" />
-                        <line x1="14" x2="14" y1="11" y2="17" />
-                      </svg>
-                      {{ 'courses.groups.delete' | t }}
-                    </generic-button>
-                  }
-                  @if (groups().length === 1) {
-                    <generic-badge tone="cyan" appearance="outline" size="sm">
-                      {{ 'courses.groups.singleGroupBadge' | t }}
-                    </generic-badge>
-                  } @else if (selectedGroupId() === group.id) {
-                    <generic-badge tone="primary" size="sm">
-                      {{ 'courses.groups.selected' | t }}
-                    </generic-badge>
-                  } @else {
-                    <generic-button variant="ghost" size="sm" (click)="selectGroup(group.id)">
-                      {{ 'courses.groups.manage' | t }}
-                    </generic-button>
-                  }
-                </div>
-              </div>
-            </generic-card>
-          }
-        </section>
+        <div class="groups-layout">
+          <app-cohort-groups-navigator
+            class="groups-navigator"
+            [groups]="groups()"
+            [selectedGroupId]="selectedGroupId()"
+            [memberCounts]="groupMemberCounts()"
+            (groupSelect)="selectGroup($event)"
+          />
 
-        @if (selectedGroup(); as group) {
-          <p class="tpi-sr-only" role="status">
-            {{ studentsResource.isLoading() ? ('courses.groups.loadingStudents' | t) : '' }}
-          </p>
-          @if (studentsResource.isLoading()) {
-            <div class="loading-skeleton">
-              <generic-skeleton variant="text" [lines]="4" aria-hidden="true" />
-            </div>
-          } @else if (studentsResource.error()) {
-            <generic-empty-state
-              role="status"
-              [title]="'courses.groups.studentsErrorTitle' | t"
-              [description]="'courses.groups.studentsErrorBody' | t"
-            >
-              <generic-button action variant="ghost" size="sm" (click)="studentsResource.reload()">
-                {{ 'common.actions.retry' | t }}
-              </generic-button>
-            </generic-empty-state>
-          } @else {
-            <app-cohort-group-members-manager
-              [group]="group"
-              [participants]="participants()"
-              [search]="search()"
-              [page]="page()"
-              [pageSize]="pageSize"
-              [totalPages]="totalPages()"
-              [totalElements]="totalElements()"
-              [canWrite]="canWrite()"
-              [busy]="isMutatingMembership()"
-              [availableGroups]="groups()"
-              (searchChange)="setSearch($event)"
-              (addParticipants)="addParticipants($event)"
-              (removeParticipants)="removeParticipants($event)"
-              (pageChange)="goToPage($event)"
-            />
-          }
-        }
+          <div class="groups-workspace">
+            @if (selectedGroup(); as group) {
+              <p class="tpi-sr-only" role="status">
+                {{ studentsResource.isLoading() ? ('courses.groups.loadingStudents' | t) : '' }}
+              </p>
+              @if (studentsResource.isLoading()) {
+                <div class="loading-skeleton workspace-state">
+                  <generic-skeleton variant="title" aria-hidden="true" />
+                  <generic-skeleton variant="text" [lines]="4" aria-hidden="true" />
+                </div>
+              } @else if (studentsResource.error()) {
+                <generic-empty-state
+                  class="workspace-state"
+                  role="status"
+                  [title]="'courses.groups.studentsErrorTitle' | t"
+                  [description]="'courses.groups.studentsErrorBody' | t"
+                >
+                  <generic-button
+                    action
+                    variant="ghost"
+                    size="sm"
+                    (click)="studentsResource.reload()"
+                  >
+                    {{ 'common.actions.retry' | t }}
+                  </generic-button>
+                </generic-empty-state>
+              } @else {
+                <app-cohort-group-members-manager
+                  [group]="group"
+                  [participants]="participants()"
+                  [search]="search()"
+                  [page]="page()"
+                  [pageSize]="pageSize"
+                  [totalPages]="totalPages()"
+                  [totalElements]="totalElements()"
+                  [canWrite]="canWrite()"
+                  [busy]="isMutatingMembership()"
+                  [availableGroups]="groups()"
+                  [memberCount]="selectedGroupMemberCount()"
+                  (searchChange)="setSearch($event)"
+                  (addParticipants)="addParticipants($event)"
+                  (removeParticipants)="removeParticipants($event)"
+                  (pageChange)="goToPage($event)"
+                >
+                  @if (canWrite()) {
+                    <div groupActions class="group-actions">
+                      <generic-button variant="secondary" size="sm" (click)="openEditModal(group)">
+                        <generic-icon name="edit" [size]="16" label="" />
+                        {{ 'courses.groups.edit' | t }}
+                      </generic-button>
+                      <generic-dropdown
+                        iconOnly
+                        align="right"
+                        [label]="'courses.groups.moreActions' | t: { name: group.name }"
+                        [items]="groupMenuItems()"
+                        (itemSelect)="onGroupMenuSelect(group, $event)"
+                      />
+                    </div>
+                  }
+                </app-cohort-group-members-manager>
+              }
+            }
+          </div>
+        </div>
       }
     </section>
 
@@ -331,82 +299,73 @@ interface MembershipChangeResult {
       gap: var(--page-gap);
     }
 
-    .group-card-content {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-    }
-
-    .group-copy h2 {
-      margin: 0;
-      color: var(--tpi-text);
-    }
-
-    .group-list {
+    .groups-layout {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
-      gap: 0.75rem;
+      grid-template-columns: minmax(13rem, 23fr) minmax(0, 77fr);
+      gap: var(--space-5);
+      align-items: start;
     }
 
-    .group-avatar,
+    .groups-navigator {
+      position: sticky;
+      top: var(--space-4);
+    }
+
+    .groups-workspace {
+      min-width: 0;
+    }
+
+    .workspace-state {
+      display: block;
+      padding: var(--space-5);
+      border: 1px solid var(--tpi-border);
+      border-radius: var(--radius-card);
+      background: var(--tpi-surface);
+    }
+
     .empty-group-icon {
       display: inline-flex;
       align-items: flex-end;
       color: var(--tpi-primary);
     }
 
-    .group-avatar generic-icon + generic-icon,
     .empty-group-icon generic-icon + generic-icon {
-      margin-left: -0.3rem;
-    }
-
-    .group-copy {
-      display: grid;
-      justify-items: start;
-      gap: 0.4rem;
-      min-width: 0;
-      margin-right: auto;
-    }
-
-    .group-copy h2 {
-      overflow-wrap: anywhere;
-      font-size: 1rem;
+      margin-left: calc(var(--space-1) * -1);
     }
 
     .loading-skeleton {
       display: grid;
-      gap: 0.75rem;
-      padding: 1rem 0;
+      gap: var(--space-3);
+      padding: var(--space-4) 0;
     }
 
     .group-actions {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 0.5rem;
+      gap: var(--space-2);
     }
 
     .modal-actions {
       display: flex;
       justify-content: flex-end;
-      gap: 0.75rem;
+      gap: var(--space-3);
       width: 100%;
     }
 
     .delete-confirm-text {
-      margin: 0 0 1rem;
+      margin: 0 0 var(--space-4);
       color: var(--tpi-text);
-      font-size: 0.95rem;
+      font-size: var(--fs-body);
     }
 
-    @media (max-width: 40rem) {
-      .group-card-content {
-        align-items: stretch;
-        flex-direction: column;
+    @media (max-width: 64rem) {
+      .groups-layout {
+        grid-template-columns: minmax(0, 1fr);
       }
 
-      .group-list {
-        grid-template-columns: 1fr;
+      .groups-navigator {
+        position: static;
       }
     }
   `,
@@ -454,6 +413,46 @@ export class CohortGroupsPageComponent {
       this.participants().length,
   );
 
+  /**
+   * Members per group. The count is only exact when the loaded page holds the whole cohort
+   * (no search and a single page), so it keeps the last exact counts while the user searches or
+   * pages, and is `null` (no counts shown) for cohorts larger than one page.
+   */
+  readonly groupMemberCounts = linkedSignal<
+    { complete: boolean; groups: readonly CohortGroup[]; participants: CohortParticipant[] },
+    ReadonlyMap<string, number> | null
+  >({
+    source: () => ({
+      complete:
+        !this.studentsResource.isLoading() &&
+        this.studentsResource.value() !== undefined &&
+        this.search().trim() === '' &&
+        this.totalPages() <= 1,
+      groups: this.groups(),
+      participants: this.participants(),
+    }),
+    computation: (source, previous) =>
+      source.complete
+        ? new Map(
+            source.groups.map(group => [
+              group.id,
+              source.participants.filter(
+                participant =>
+                  participant.id !== undefined && participantBelongsToGroup(participant, group.id),
+              ).length,
+            ]),
+          )
+        : (previous?.value ?? null),
+  });
+  readonly selectedGroupMemberCount = computed(
+    () => this.groupMemberCounts()?.get(this.selectedGroupId()) ?? null,
+  );
+  /** Secondary actions of the selected group, behind the ⋮ menu next to Edit. */
+  readonly groupMenuItems = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    return [{ id: DELETE_GROUP_ACTION, label: this.i18n.t('courses.groups.delete'), danger: true }];
+  });
+
   readonly isCreateModalOpen = signal(false);
   readonly isCreatingGroup = signal(false);
   readonly createError = signal('');
@@ -486,6 +485,7 @@ export class CohortGroupsPageComponent {
   }
 
   selectGroup(groupId: string): void {
+    if (groupId === this.selectedGroupId()) return;
     this.selectedGroupId.set(groupId);
     this.search.set('');
     this.page.set(0);
@@ -561,6 +561,10 @@ export class CohortGroupsPageComponent {
     if (!this.canWrite()) return;
     this.deleteError.set('');
     this.deletingGroup.set(group);
+  }
+
+  onGroupMenuSelect(group: CohortGroup, item: GenericMenuItem): void {
+    if (item.id === DELETE_GROUP_ACTION) this.openDeleteModal(group);
   }
 
   closeDeleteModal(): void {

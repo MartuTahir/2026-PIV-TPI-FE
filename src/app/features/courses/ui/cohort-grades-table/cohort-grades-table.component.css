@@ -2,9 +2,41 @@
   display: block;
 }
 
-/* A cohort can have many challenges: the grid scrolls sideways instead of squeezing cells. */
-.table-scroll {
-  overflow-x: auto;
+/*
+ * A cohort can have many students and challenges. The kit table scrolls inside its own wrapper:
+ * it gets a height so the header row can stay on top, and the student column stays on the left
+ * while the challenges scroll sideways.
+ */
+:host ::ng-deep .tpi-table-wrap {
+  max-height: 70vh;
+  overflow: auto;
+}
+
+:host ::ng-deep thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--tpi-surface);
+}
+
+/* Long challenge names are cut with an ellipsis; screen readers still read them whole. */
+:host ::ng-deep thead th:not(:first-child) {
+  max-width: 9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:host ::ng-deep tbody td:first-child,
+:host ::ng-deep thead th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--tpi-surface);
+}
+
+:host ::ng-deep thead th:first-child {
+  z-index: 3;
 }
 
 .student {
@@ -27,6 +59,16 @@
 .cell {
   display: inline-flex;
   white-space: nowrap;
+}
+
+.cell-value {
+  color: var(--tpi-text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A failed grade is still a number; the color only adds to it (the hidden label says it). */
+.cell-value.cell-failed {
+  color: var(--tpi-danger);
 }
 
 .final {

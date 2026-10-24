@@ -568,15 +568,14 @@ describe('CohortSettingsFormComponent', () => {
     expect(component.hasChanges()).toBe(false);
   });
 
-  it('disables turning AI on while it is blocked but still lets it be turned off', () => {
+  it('keeps the AI switch enabled in both directions: a missing calibration records a request', () => {
     const switchDisabled = (): boolean =>
       (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
         '[data-section="ai"] generic-switch input',
       )?.disabled ?? false;
-    fixture.componentRef.setInput('aiTurnOnBlocked', true);
     fixture.componentRef.setInput('aiEnabled', false);
     render();
-    expect(switchDisabled()).toBe(true);
+    expect(switchDisabled()).toBe(false);
 
     fixture.componentRef.setInput('aiEnabled', true);
     fixture.detectChanges();
