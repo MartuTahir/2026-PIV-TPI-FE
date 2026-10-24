@@ -838,6 +838,13 @@ describe('RoadmapStore', () => {
       maxLevel: false,
     };
     const spy = vi.spyOn(port, 'getMyLevel').mockReturnValue(of(level));
+    TestBed.inject(AuthService).currentUser.set({
+      id: 'student-1',
+      email: '',
+      firstName: '',
+      lastName: '',
+      role: 'student',
+    });
 
     expect(store.level()).toBeUndefined(); // nothing is fetched before a screen opens a course
     store.open(OTHER_COURSE);
@@ -845,6 +852,26 @@ describe('RoadmapStore', () => {
 
     expect(spy).toHaveBeenCalledWith(OTHER_COURSE);
     expect(store.level()).toEqual(level);
+  });
+
+  it('does not ask a teacher for the student-only level and progress', () => {
+    const getMyLevel = vi.spyOn(port, 'getMyLevel');
+    const getProgress = vi.spyOn(port, 'getProgress');
+    TestBed.inject(AuthService).currentUser.set({
+      id: 'prof-1',
+      email: '',
+      firstName: '',
+      lastName: '',
+      role: 'teacher',
+    });
+
+    store.open(OTHER_COURSE);
+    TestBed.tick();
+
+    expect(getMyLevel).not.toHaveBeenCalled();
+    expect(getProgress).not.toHaveBeenCalled();
+    expect(store.level()).toBeUndefined();
+    expect(store.progress()).toBeUndefined();
   });
 
   it('level() stays empty when the backend refuses it (teacher, or student not enrolled)', () => {

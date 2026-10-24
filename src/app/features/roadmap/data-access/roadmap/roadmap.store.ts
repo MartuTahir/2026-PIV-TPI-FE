@@ -288,7 +288,8 @@ export class RoadmapStore {
   private readonly progressQuery = computed(() => ({
     courseCohortId: this._courseCohortId(),
     // Tracked so switching accounts refetches instead of keeping the previous student's XP/level.
-    studentId: this.studentId,
+    // Only a student has a progress: Roadmap answers it to the STUDENT role, a teacher gets 403.
+    studentId: this.studentReading ? this.studentId : undefined,
     tick: this._progressTick(),
     opened: this._hasOpened(),
     // The same group the roadmap is read with (the chosen one or the backend's), and only once the
@@ -327,7 +328,8 @@ export class RoadmapStore {
    */
   // The level is the cohort's, not the group's: switching groups must not refetch it (T-33.1).
   private readonly levelQuery = computed(() => ({
-    courseCohortId: this._courseCohortId(),
+    // `LevelController.myLevel` is `hasRole('STUDENT')`: a teacher opening the map does not ask.
+    courseCohortId: this.studentReading ? this._courseCohortId() : null,
     tick: this._progressTick(),
     opened: this._hasOpened(),
   }));
