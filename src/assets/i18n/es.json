@@ -13236,6 +13236,10 @@
         "submissions": "Ver entregas",
         "section": "Sección",
         "allSections": "Todas las secciones",
+        "type": "Tipo de desafío",
+        "allTypes": "Todos los tipos",
+        "typePractical": "Prácticos",
+        "typeTheoretical": "Teóricos",
         "viewGroup": "Vista de calificaciones",
         "cards": "Tarjetas",
         "cardsTitle": "Ver como tarjetas",
@@ -13247,14 +13251,19 @@
         "student": "Alumno",
         "studentNumber": "Legajo {{ number }}",
         "noStudentNumber": "Sin legajo",
-        "final": "Nota final",
+        "practical": "Prácticos",
+        "theoretical": "Teóricos",
+        "modalityCount": "{{ passed }}/{{ total }} aprobados",
+        "modalityPending": "{{ count }} pendiente",
+        "noChallengesOfType": "Sin desafíos",
+        "final": "Nota actual",
         "status": "Estado",
         "optional": "optativo",
         "detail": "Desglose",
+        "viewBreakdown": "Ver desglose de {{ name }}",
         "cellLabel": "{{ challenge }}: {{ state }}",
         "cellScoreLabel": "{{ challenge }}: {{ score }}, {{ state }}",
-        "noScore": "Sin nota",
-        "untitledChallenge": "Desafío sin título"
+        "noScore": "Sin nota"
       },
       "cell": {
         "notStarted": "Sin empezar",
@@ -13297,12 +13306,16 @@
         "noun": "alumnos",
         "nav": "Paginación de calificaciones"
       },
+      "drawer": {
+        "counter": "Estudiante {{ index }} de {{ total }}",
+        "previousStudent": "Estudiante anterior",
+        "nextStudent": "Estudiante siguiente"
+      },
       "breakdown": {
         "open": "Ver desglose de {{ name }}",
         "openShort": "Ver desglose",
         "close": "Cerrar desglose",
-        "hide": "Ocultar desglose de {{ name }}",
-        "hideShort": "Ocultar desglose",
+        "focused": "Desafío consultado",
         "loading": "Cargando el desglose…",
         "errorTitle": "No pudimos cargar el desglose",
         "errorDescription": "Probá de nuevo en unos segundos.",
@@ -13312,17 +13325,41 @@
         "threshold": "Aprueba con más de {{ threshold }}",
         "mandatory": "Obligatorio",
         "optional": "Optativo",
-        "summaryScore": "{{ score }} · {{ state }}",
+        "attemptsProgress": "{{ used }} de {{ total }} intentos",
+        "durationFormat": {
+          "underMinute": "< 1 min",
+          "minutes": "{{ count }} min",
+          "hoursAndMinutes": "{{ hours }} h {{ minutes }} min"
+        },
+        "rewards": {
+          "xp": "+{{ amount }} XP",
+          "coins": "+{{ amount }} monedas"
+        },
+        "scoreOutOf": "{{ score }} / {{ max }}",
         "noAttempts": "Todavía no hay intentos.",
+        "previousAttempts": "Intentos anteriores ({{ count }})",
         "telemetry": "Ver telemetría",
         "telemetryNamed": "Ver telemetría de {{ attempt }} en {{ challenge }}",
+        "correct": "Corregir entrega",
+        "correctNamed": "Corregir {{ attempt }} en {{ challenge }}",
+        "type": {
+          "PRACTICAL": "Práctico",
+          "THEORETICAL": "Teórico"
+        },
         "backToStudent": "Volver al desglose del alumno",
         "empty": "Este alumno todavía no tiene desafíos con nota.",
         "counted": "Cuenta para la nota",
+        "countedHint": "El Motor de Desafíos elige el intento que cuenta para la nota según las reglas de calificación del curso. Los demás intentos quedan como historial.",
         "attempt": "Intento {{ number }}",
         "attemptOther": "Intento extra",
-        "score": "Nota: {{ score }}",
-        "submittedAt": "Entregado el {{ date }}",
+        "fields": {
+          "category": "Categoría",
+          "submitted": "Entrega",
+          "duration": "Duración",
+          "status": "Estado",
+          "verdict": "Resultado",
+          "score": "Nota"
+        },
         "late": "Entregado tarde",
         "category": {
           "NORMAL": "Normal",
@@ -13347,16 +13384,18 @@
           "EXPIRED": "Vencido",
           "CANCELLED": "Anulado",
           "ABANDONED": "Abandonado"
-        }
+        },
+        "current": "Nota actual"
       },
       "export": {
         "button": "Exportar CSV",
         "done": "Se descargó el CSV con {{ count }} alumnos.",
-        "fileName": "calificaciones"
+        "fileName": "calificaciones-curso-{{ id }}.csv"
       },
       "csv": {
         "studentNumber": "Legajo"
-      }
+      },
+      "helpAria": "Cómo se calculan las calificaciones"
     },
     "calibration": {
       "reason": {
