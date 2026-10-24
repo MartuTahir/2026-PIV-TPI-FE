@@ -4757,7 +4757,6 @@
       "clear": "Clear filters",
       "noun": "rewards",
       "shopTitle": "Hot deals",
-      "fullCatalog": "View the full catalog",
       "store": {
         "filters": "Filters",
         "typeLabel": "Type",
@@ -5028,20 +5027,6 @@
       "templatePicker": {
         "aria": "Item type"
       }
-    },
-    "devGodMode": {
-      "region": "God mode (development only)",
-      "title": "God mode",
-      "close": "Close",
-      "balance": "Balance:",
-      "refresh": "Refresh",
-      "amount": "Amount",
-      "amountPlaceholder": "E.g. 250",
-      "credit": "Add",
-      "setBalance": "Set balance",
-      "loading": "Loading…",
-      "unlimited": "Unlimited",
-      "updateFailed": "We couldn't update the balance."
     },
     "resources": {
       "summary": "Resource summary",

@@ -140,7 +140,8 @@ const SHOWCASE_CARD_WIDTH = 352;
 
 /**
  * Showcase on a fixed screen: as many offers as fit its measured area at full size (at least one
- * row, at most 3 x 2), so the text never shrinks; the link to the full catalog covers the rest.
+ * row, at most 3 x 2), so the text never shrinks. The offers that do not fit are left out: the
+ * Tienda tab lists them all.
  */
 function showcaseLayout(width: number, height: number): { cols: number; rows: number } {
   const fit = (size: number, min: number): number => Math.floor((size + GAP) / (min + GAP));
