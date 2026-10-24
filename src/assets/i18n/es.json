@@ -12003,6 +12003,13 @@
           "maxSummary": "Cupo: {{ max }}",
           "linkTtlHint": "Entre {{ min }} y {{ max }} horas. Si no lo cambiás, vale {{ default }} horas."
         },
+        "links": {
+          "title": "Enlaces y canales",
+          "hint": "Configurá los canales y enlaces externos que usa el curso (Discord, Meet, Drive, repositorio...). Se muestran en la pestaña General.",
+          "none": "Sin enlaces configurados",
+          "one": "1 enlace configurado",
+          "many": "{{ count }} enlaces y canales configurados"
+        },
         "integrations": {
           "title": "Integraciones",
           "none": "Sin servicios conectados",
@@ -12049,8 +12056,6 @@
       "tags": "Etiquetas / Tags (separados por coma)",
       "tagsPlaceholder": "Ej. programacion, turno-noche, react",
       "tagsHint": "Etiquetas para clasificar y filtrar el curso.",
-      "generalLinks": "Enlaces generales",
-      "generalLinksHint": "Enlaces útiles para los participantes del curso (ej. drive, discord, bibliografía).",
       "git": "Integración Git",
       "gitOrg": "Organización de GitHub",
       "gitOrgPlaceholder": "Ej. utn-frc-piv-2026",

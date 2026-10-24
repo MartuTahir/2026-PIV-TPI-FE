@@ -12003,6 +12003,13 @@
           "maxSummary": "Capacity: {{ max }}",
           "linkTtlHint": "Between {{ min }} and {{ max }} hours. If you leave it, it lasts {{ default }} hours."
         },
+        "links": {
+          "title": "Links and channels",
+          "hint": "Set up the channels and external links the course uses (Discord, Meet, Drive, repository...). They show on the General tab.",
+          "none": "No links set up",
+          "one": "1 link set up",
+          "many": "{{ count }} links and channels set up"
+        },
         "integrations": {
           "title": "Integrations",
           "none": "No connected services",
@@ -12049,8 +12056,6 @@
       "tags": "Tags (comma separated)",
       "tagsPlaceholder": "E.g. programming, night-shift, react",
       "tagsHint": "Tags to classify and filter the course.",
-      "generalLinks": "General links",
-      "generalLinksHint": "Useful links for course participants (e.g. drive, discord, bibliography).",
       "git": "Git integration",
       "gitOrg": "GitHub organization",
       "gitOrgPlaceholder": "E.g. utn-frc-piv-2026",
