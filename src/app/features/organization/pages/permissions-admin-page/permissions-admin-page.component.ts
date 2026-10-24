@@ -30,6 +30,7 @@ import {
 } from '@2026-p4-fe/ui';
 import type { GenericTableColumn, GenericTableRow, GenericTabItem, ViewMode } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -90,6 +91,7 @@ function readPackViewMode(key: string): ViewMode {
     GenericTable,
     GenericTableCell,
     GenericTableRowDetail,
+    OverlayFocusDirective,
     GenericTabs,
     GenericTextarea,
     GenericTooltip,

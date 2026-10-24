@@ -6,7 +6,6 @@ import { Observable } from 'rxjs';
 
 import {
   GenericBadge,
-  GenericBackLink,
   GenericButton,
   GenericCallout,
   GenericCheckbox,
@@ -35,6 +34,7 @@ import {
 } from '../../../../core/organization/organization-route.util';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import type {
   AccessScope,
   PermissionAccessSource,
@@ -88,8 +88,8 @@ interface PermissionServiceGroup {
   selector: 'app-account-access-page',
   standalone: true,
   imports: [
+    BackLinkComponent,
     GenericBadge,
-    GenericBackLink,
     GenericButton,
     GenericCallout,
     GenericCard,

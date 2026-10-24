@@ -336,7 +336,7 @@ describe('AccountAccessPageComponent', () => {
     TestBed.resetTestingModule();
     createFixture('organization', '/o/tup/admin/users/account-1/access');
 
-    const backLink = root().querySelector<HTMLAnchorElement>('generic-back-link a');
+    const backLink = root().querySelector<HTMLAnchorElement>('app-back-link a');
     expect(backLink?.getAttribute('href')).toBe('/o/tup/admin/users');
     expect(backLink?.textContent).toContain('Volver a usuarios');
   });

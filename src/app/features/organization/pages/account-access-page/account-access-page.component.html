@@ -1,9 +1,9 @@
 <main class="page" aria-labelledby="access-title">
   <header class="page-header">
     <div class="account-heading">
-      <generic-back-link
+      <app-back-link
         class="account-list-link"
-        [link]="accountListLink()"
+        [to]="accountListLink()"
         [label]="accountListLabel()"
       />
       <h1 id="access-title">{{ accountName() }}</h1>
