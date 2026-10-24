@@ -65,7 +65,7 @@ export function refactoringPreviewStatus(
   if (loadFailed) {
     return { labelKey: `${KEY}.status.UNAVAILABLE`, tone: 'neutral', appearance: 'outline' };
   }
-  return preview ? statusView(preview.status) : null;
+  return preview ? previewStatusView(preview.status) : null;
 }
 
 function statusView(status: RefactoringBaseline['status']): RefactoringRunStatusView {
@@ -79,6 +79,12 @@ function statusView(status: RefactoringBaseline['status']): RefactoringRunStatus
     case 'FAILED':
       return { labelKey: `${KEY}.status.FAILED`, tone: 'danger', appearance: 'soft' };
   }
+}
+
+/** The draft preview names the same states with labels that agree with "borrador". */
+function previewStatusView(status: RefactoringPreview['status']): RefactoringRunStatusView {
+  const view = statusView(status);
+  return { ...view, labelKey: `${KEY}.draftStatus.${status}` };
 }
 
 /**
@@ -242,7 +248,7 @@ export function refactoringPreviewNotice(
       return {
         key,
         kind: 'error',
-        titleKey: `${KEY}.previewFinished`,
+        titleKey: `${KEY}.previewFailedTitle`,
         detailKey: `${KEY}.previewFailed`,
         params: {},
       };

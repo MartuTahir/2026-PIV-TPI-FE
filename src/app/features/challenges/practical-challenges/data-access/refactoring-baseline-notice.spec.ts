@@ -138,6 +138,7 @@ describe('refactoringPreviewNotice', () => {
       refactoringPreviewNotice(preview('FAILED', { reason: 'Compilation failed' })),
     ).toMatchObject({
       kind: 'error',
+      titleKey: 'practicalAuthoringV2.refactoringBaseline.previewFailedTitle',
       detailKey: 'practicalAuthoringV2.refactoringBaseline.previewFailed',
       params: {},
     });
@@ -192,7 +193,7 @@ describe('refactoringPreviewStatus', () => {
   it('shows the draft preview apart, without a badge when none was run', () => {
     expect(refactoringPreviewStatus(null, false)).toBeNull();
     expect(refactoringPreviewStatus(preview('READY'), false)).toMatchObject({
-      labelKey: 'practicalAuthoringV2.refactoringBaseline.status.READY',
+      labelKey: 'practicalAuthoringV2.refactoringBaseline.draftStatus.READY',
       tone: 'success',
     });
   });

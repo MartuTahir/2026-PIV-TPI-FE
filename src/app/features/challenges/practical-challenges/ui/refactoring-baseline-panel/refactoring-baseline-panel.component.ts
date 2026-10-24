@@ -1,14 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import {
-  GenericBadge,
-  GenericButton,
-  GenericButtonStyle,
-  GenericCallout,
-  GenericDataList,
-  GenericDisclosure,
-  GenericSpinner,
-} from '@2026-p4-fe/ui';
+import { GenericCallout, GenericDataList, GenericText, GenericTitle } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
@@ -19,16 +11,18 @@ import {
 } from '../../data-access/challenge-authoring.models';
 import {
   RefactoringMetricsComparison,
-  RefactoringRunStatusView,
   refactoringMetricsComparison,
-  refactoringPreviewStatus,
-  refactoringRunStatus,
 } from '../../data-access/refactoring-baseline-notice';
 
 interface MetricItem {
   readonly key: string;
   readonly label: string;
   readonly value: string;
+}
+
+interface TestOutcome {
+  readonly failing: readonly string[];
+  readonly passing: readonly string[];
 }
 
 const LABEL_KEYS: Readonly<Record<keyof RefactoringMetrics, string>> = {
@@ -43,119 +37,51 @@ const LABEL_KEYS: Readonly<Record<keyof RefactoringMetrics, string>> = {
 const KEY = 'practicalAuthoringV2.refactoringBaseline';
 
 /**
- * Authoring panel of a refactoring challenge: the saved baseline and its reason, the draft preview,
- * the frozen/draft/delta metrics and the policy thresholds. It is presentational; the page owns the
- * polling and requests the runs.
+ * Details of a refactoring challenge's validation: the draft against the frozen baseline, the
+ * missing required files and the test outcomes. The page owns the actions, status and polling; this
+ * component only presents the data.
  */
 @Component({
   selector: 'app-refactoring-baseline-panel',
-  imports: [
-    GenericBadge,
-    GenericButton,
-    GenericButtonStyle,
-    GenericCallout,
-    GenericDataList,
-    GenericDisclosure,
-    GenericSpinner,
-    TPipe,
-  ],
+  imports: [GenericCallout, GenericDataList, GenericText, GenericTitle, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section
-      class="refactoring-panel"
-      aria-labelledby="refactoring-baseline-title"
-      data-testid="refactoring-baseline"
-    >
-      <header class="panel-heading">
-        <div class="panel-title">
-          <h2 id="refactoring-baseline-title">
-            {{ 'practicalAuthoringV2.refactoringBaseline.panelTitle' | t }}
-          </h2>
-          <p class="hint">{{ 'practicalAuthoringV2.refactoringBaseline.hint' | t }}</p>
-        </div>
-        <div class="panel-actions">
-          <generic-badge
-            [tone]="runStatus().tone"
-            [appearance]="runStatus().appearance"
-            data-testid="refactoring-run-status"
-          >
-            {{
-              'practicalAuthoringV2.refactoringBaseline.savedStatus'
-                | t: { status: (runStatus().labelKey | t) }
-            }}
-          </generic-badge>
-          @if (previewStatus(); as status) {
-            <generic-badge
-              [tone]="status.tone"
-              [appearance]="status.appearance"
-              data-testid="refactoring-preview-status"
-            >
-              {{
-                'practicalAuthoringV2.refactoringBaseline.previewStatus'
-                  | t: { status: (status.labelKey | t) }
-              }}
-            </generic-badge>
-          }
-          <button
-            genericButton
-            type="button"
-            class="preview-draft"
-            variant="secondary"
-            size="sm"
-            aria-describedby="refactoring-preview-hint"
-            [disabled]="!canPreview() || busy() || notRun() || baselinePending()"
-            (click)="previewRequested.emit()"
-          >
-            {{
-              (busy()
-                ? 'practicalAuthoringV2.refactoringBaseline.previewRunning'
-                : 'practicalAuthoringV2.refactoringBaseline.preview'
-              ) | t
-            }}
-          </button>
-          @if (canRetry()) {
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [disabled]="busy()"
-              (click)="retryRequested.emit()"
-            >
-              {{ 'practicalAuthoringV2.refactoringBaseline.retryStored' | t }}
-            </generic-button>
-          }
-        </div>
-      </header>
-      <p id="refactoring-preview-hint" class="hint">
-        {{ 'practicalAuthoringV2.refactoringBaseline.previewHint' | t }}
-      </p>
-      @if (previewPending()) {
-        <p class="pending" aria-live="polite">
-          <generic-spinner
-            [label]="'practicalAuthoringV2.refactoringBaseline.previewRunning' | t"
-          />
-          {{ 'practicalAuthoringV2.refactoringBaseline.previewRunning' | t }}
-        </p>
-      }
-      @if (reason(); as reason) {
+    <section class="refactoring-details" data-testid="refactoring-baseline">
+      @if (missingFiles().length) {
         <generic-callout
           tone="warning"
-          [title]="'practicalAuthoringV2.refactoringBaseline.reasonTitle' | t"
+          [title]="'practicalAuthoringV2.refactoringBaseline.missingTitle' | t"
+          data-testid="refactoring-missing"
         >
-          <p>{{ reason }}</p>
+          <p>{{ 'practicalAuthoringV2.refactoringBaseline.missingBody' | t }}</p>
+          <ul class="file-list">
+            @for (path of missingFiles(); track path) {
+              <li>
+                <code>{{ path }}</code>
+              </li>
+            }
+          </ul>
+        </generic-callout>
+      }
+      @if (stale()) {
+        <generic-callout
+          tone="info"
+          [title]="'practicalAuthoringV2.refactoringBaseline.staleTitle' | t"
+          data-testid="refactoring-preview-stale"
+        >
+          <p>{{ 'practicalAuthoringV2.refactoringBaseline.staleBody' | t }}</p>
         </generic-callout>
       }
       @if (comparison().hasMetrics) {
-        <generic-disclosure
-          class="metrics"
-          data-testid="refactoring-metrics"
-          [title]="'practicalAuthoringV2.refactoringBaseline.metricsTitle' | t"
-          [open]="true"
-        >
+        <section class="metrics-section" aria-labelledby="refactoring-metrics-title">
+          <generic-title [level]="3" id="refactoring-metrics-title">
+            {{ 'practicalAuthoringV2.refactoringBaseline.metricsTitle' | t }}
+          </generic-title>
           <div class="metrics-grid">
             <section class="metrics-column" aria-labelledby="refactoring-baseline-metrics">
-              <h3 id="refactoring-baseline-metrics">
+              <h4 id="refactoring-baseline-metrics" class="metrics-column-title">
                 {{ 'practicalAuthoringV2.refactoringBaseline.baselineMetrics' | t }}
-              </h3>
+              </h4>
               <generic-data-list
                 [items]="baselineItems()"
                 [columns]="1"
@@ -163,9 +89,9 @@ const KEY = 'practicalAuthoringV2.refactoringBaseline';
               />
             </section>
             <section class="metrics-column" aria-labelledby="refactoring-draft-metrics">
-              <h3 id="refactoring-draft-metrics">
+              <h4 id="refactoring-draft-metrics" class="metrics-column-title">
                 {{ 'practicalAuthoringV2.refactoringBaseline.draftMetrics' | t }}
-              </h3>
+              </h4>
               <generic-data-list
                 [items]="draftItems()"
                 [columns]="1"
@@ -173,9 +99,9 @@ const KEY = 'practicalAuthoringV2.refactoringBaseline';
               />
             </section>
             <section class="metrics-column" aria-labelledby="refactoring-delta-metrics">
-              <h3 id="refactoring-delta-metrics">
+              <h4 id="refactoring-delta-metrics" class="metrics-column-title">
                 {{ 'practicalAuthoringV2.refactoringBaseline.deltaMetrics' | t }}
-              </h3>
+              </h4>
               <generic-data-list
                 [items]="deltaItems()"
                 [columns]="1"
@@ -183,14 +109,91 @@ const KEY = 'practicalAuthoringV2.refactoringBaseline';
               />
             </section>
           </div>
-          @if (testsSummary(); as summary) {
-            <p class="tests" data-testid="refactoring-tests-summary">{{ summary }}</p>
-          }
-        </generic-disclosure>
+        </section>
       } @else {
-        <p class="hint" data-testid="refactoring-metrics-empty">
+        <generic-text size="sm" [muted]="true" data-testid="refactoring-metrics-empty">
           {{ 'practicalAuthoringV2.refactoringBaseline.metricsEmpty' | t }}
-        </p>
+        </generic-text>
+      }
+
+      @if (baselineTests(); as tests) {
+        <section class="tests-section" aria-labelledby="refactoring-baseline-tests">
+          <generic-title [level]="3" id="refactoring-baseline-tests">
+            {{ 'practicalAuthoringV2.refactoringBaseline.testsBaselineTitle' | t }}
+          </generic-title>
+          <h4 class="tests-subtitle">
+            {{ 'practicalAuthoringV2.refactoringBaseline.testsFailing' | t }}
+          </h4>
+          @if (tests.failing.length) {
+            <ul class="tests-list" data-testid="refactoring-baseline-failing">
+              @for (test of tests.failing; track test) {
+                <li>
+                  <code>{{ test }}</code>
+                </li>
+              }
+            </ul>
+          } @else {
+            <generic-text size="sm" [muted]="true">
+              {{ 'practicalAuthoringV2.refactoringBaseline.testsNone' | t }}
+            </generic-text>
+          }
+          <h4 class="tests-subtitle">
+            {{ 'practicalAuthoringV2.refactoringBaseline.testsPassing' | t }}
+          </h4>
+          @if (tests.passing.length) {
+            <ul class="tests-list" data-testid="refactoring-baseline-passing">
+              @for (test of tests.passing; track test) {
+                <li>
+                  <code>{{ test }}</code>
+                </li>
+              }
+            </ul>
+          } @else {
+            <generic-text size="sm" [muted]="true">
+              {{ 'practicalAuthoringV2.refactoringBaseline.testsNone' | t }}
+            </generic-text>
+          }
+        </section>
+      }
+
+      @if (previewTests(); as tests) {
+        <section class="tests-section" aria-labelledby="refactoring-preview-tests">
+          <generic-title [level]="3" id="refactoring-preview-tests">
+            {{ 'practicalAuthoringV2.refactoringBaseline.testsPreviewTitle' | t }}
+          </generic-title>
+          <h4 class="tests-subtitle">
+            {{ 'practicalAuthoringV2.refactoringBaseline.testsFailing' | t }}
+          </h4>
+          @if (tests.failing.length) {
+            <ul class="tests-list" data-testid="refactoring-preview-failing">
+              @for (test of tests.failing; track test) {
+                <li>
+                  <code>{{ test }}</code>
+                </li>
+              }
+            </ul>
+          } @else {
+            <generic-text size="sm" [muted]="true">
+              {{ 'practicalAuthoringV2.refactoringBaseline.testsNone' | t }}
+            </generic-text>
+          }
+          <h4 class="tests-subtitle">
+            {{ 'practicalAuthoringV2.refactoringBaseline.testsPassing' | t }}
+          </h4>
+          @if (tests.passing.length) {
+            <ul class="tests-list" data-testid="refactoring-preview-passing">
+              @for (test of tests.passing; track test) {
+                <li>
+                  <code>{{ test }}</code>
+                </li>
+              }
+            </ul>
+          } @else {
+            <generic-text size="sm" [muted]="true">
+              {{ 'practicalAuthoringV2.refactoringBaseline.testsNone' | t }}
+            </generic-text>
+          }
+        </section>
       }
     </section>
   `,
@@ -201,39 +204,25 @@ export class RefactoringBaselinePanelComponent {
 
   readonly baseline = input<RefactoringBaseline | null>(null);
   readonly preview = input<RefactoringPreview | null>(null);
-  readonly notRun = input(false);
-  readonly loadFailed = input(false);
-  readonly awaitingRun = input(false);
-  readonly previewLoadFailed = input(false);
-  readonly canPreview = input(false);
-  readonly busy = input(false);
-
-  readonly previewRequested = output<void>();
-  readonly retryRequested = output<void>();
+  readonly missingFiles = input<readonly string[]>([]);
+  readonly stale = input(false);
 
   readonly comparison = computed<RefactoringMetricsComparison>(() =>
     refactoringMetricsComparison(this.baseline(), this.preview()),
   );
+  readonly baselineTests = computed<TestOutcome | null>(() => {
+    const baseline = this.baseline();
+    return baseline && (baseline.status === 'READY' || baseline.status === 'INVALID')
+      ? { failing: baseline.failingTests, passing: baseline.passingTests }
+      : null;
+  });
 
-  readonly runStatus = computed<RefactoringRunStatusView>(() =>
-    refactoringRunStatus(this.baseline(), this.notRun(), this.loadFailed(), this.awaitingRun()),
-  );
-
-  readonly previewStatus = computed(() =>
-    refactoringPreviewStatus(this.preview(), this.previewLoadFailed()),
-  );
-
-  readonly previewPending = computed(() => this.preview()?.status === 'PENDING');
-
-  /** A starter validation is still running, so the draft preview waits like in bug fixing. */
-  readonly baselinePending = computed(
-    () => this.awaitingRun() || this.baseline()?.status === 'PENDING',
-  );
-
-  readonly canRetry = computed(() => this.baseline()?.status === 'FAILED' || this.loadFailed());
-
-  readonly reason = computed(() => this.baseline()?.reason ?? this.preview()?.reason ?? null);
-
+  readonly previewTests = computed<TestOutcome | null>(() => {
+    const preview = this.preview();
+    return preview && (preview.status === 'READY' || preview.status === 'INVALID')
+      ? { failing: preview.failingTests, passing: preview.passingTests }
+      : null;
+  });
   readonly baselineItems = computed<MetricItem[]>(() => {
     this.i18n.lang();
     const comparison = this.comparison();
@@ -279,16 +268,6 @@ export class RefactoringBaselinePanelComponent {
         ),
       },
     ];
-  });
-
-  readonly testsSummary = computed(() => {
-    this.i18n.lang();
-    const preview = this.preview();
-    if (!preview || (preview.status !== 'READY' && preview.status !== 'INVALID')) return null;
-    return this.i18n.t(`${KEY}.metrics.tests`, {
-      passing: preview.passingTests.length,
-      failing: preview.failingTests.length,
-    });
   });
 
   private formatMetric(value: number | null): string {

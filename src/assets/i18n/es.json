@@ -19334,20 +19334,26 @@
     },
     "refactoringBaseline": {
       "panelTitle": "Validación del código inicial",
-      "hint": "La plataforma corre los tests ocultos contra el código inicial y congela sus métricas como línea base. El alumno mejora la mantenibilidad sin cambiar el comportamiento.",
-      "savedStatus": "Línea base guardada: {{ status }}",
+      "savedStatus": "Validación guardada: {{ status }}",
       "previewStatus": "Borrador: {{ status }}",
       "preview": "Probar el borrador",
       "previewRunning": "Probando el borrador…",
       "previewHint": "Probar el borrador corre los tests y calcula las métricas con el código del editor sin guardar: no cambia la línea base ni habilita los intentos.",
-      "retryStored": "Reintentar línea base guardada",
-      "reasonTitle": "Por qué no está lista la línea base",
+      "retryStored": "Reintentar validación guardada",
       "status": {
         "NOT_RUN": "Sin ejecutar",
         "UNAVAILABLE": "Estado no disponible",
         "PENDING": "En ejecución",
         "READY": "Válida",
         "INVALID": "Inválida",
+        "FAILED": "Falló la ejecución"
+      },
+      "draftStatus": {
+        "NOT_RUN": "Sin ejecutar",
+        "UNAVAILABLE": "Estado no disponible",
+        "PENDING": "En ejecución",
+        "READY": "Válido",
+        "INVALID": "Inválido",
         "FAILED": "Falló la ejecución"
       },
       "title": {
@@ -19360,10 +19366,11 @@
         "READY": "{{ passing }} test/s de regresión pasan y las métricas quedaron congeladas como línea base. Los intentos ya están habilitados.",
         "INVALID": "El código inicial no pasa todos los tests de regresión o no se pudieron calcular sus métricas. Revisá que compile y que cada test pase sin omitirse. El desafío todavía no habilita intentos.",
         "FAILED": "No se pudo ejecutar la validación del código inicial. Revisá que compile y volvé a correrla.",
-        "LOAD_FAILED": "No se pudo obtener el resultado. Usá «Reintentar línea base guardada» para solicitar una nueva corrida."
+        "LOAD_FAILED": "No se pudo obtener el resultado. Usá «Reintentar validación guardada» para solicitar una nueva corrida."
       },
       "rerunFailed": "No se pudo pedir una nueva validación del código inicial. Volvé a intentar.",
       "previewFinished": "Vista previa del borrador finalizada",
+      "previewFailedTitle": "No se pudo probar el borrador",
       "previewSummary": "{{ passing }} test/s pasan y {{ failing }} fallan con el código actual del editor.",
       "previewFailed": "No se pudo ejecutar la vista previa del borrador.",
       "previewInvalidTitle": "El borrador no pasó la validación",
@@ -19376,11 +19383,21 @@
         "size": "El código del borrador supera los 512 KB que admite la prueba.",
         "java": "El borrador necesita al menos un archivo .java para probarlo."
       },
+      "missingTitle": "Faltan archivos requeridos",
+      "missingBody": "El desafío todavía no está completo. Agregá o corregí estos archivos antes de guardar:",
+      "staleTitle": "La prueba del borrador quedó desactualizada",
+      "staleBody": "El borrador cambió después de la última prueba. Volvé a probarlo para ver sus métricas y tests actuales.",
+      "staleBadge": "Prueba desactualizada",
       "metricsTitle": "Métricas de mantenibilidad",
       "baselineMetrics": "Línea base",
       "draftMetrics": "Borrador",
       "deltaMetrics": "Diferencia y umbrales",
       "metricsEmpty": "Todavía no hay métricas: guardá la plantilla para calcular la línea base o probá el borrador.",
+      "testsBaselineTitle": "Tests de la validación guardada",
+      "testsPreviewTitle": "Tests del borrador",
+      "testsFailing": "Fallan",
+      "testsPassing": "Pasan",
+      "testsNone": "Ninguno.",
       "metrics": {
         "complexityScore": "Complejidad (0-100)",
         "styleScore": "Estilo (0-100)",
@@ -19394,8 +19411,7 @@
         "maximum": "máximo {{ value }} %",
         "met": "cumple",
         "notMet": "no cumple",
-        "unavailable": "—",
-        "tests": "{{ passing }} test/s pasan y {{ failing }} fallan con el borrador."
+        "unavailable": "—"
       }
     },
     "fromTemplateShort": "Desde template",
@@ -19489,7 +19505,8 @@
       "java": "Clase Java",
       "public-test": "Test público",
       "private-test": "Test privado",
-      "readme": "README Markdown"
+      "readme": "README Markdown",
+      "refactoringPolicy": "Política de refactoring"
     },
     "fileName": "Nombre del archivo",
     "folderName": "Ruta de la carpeta",

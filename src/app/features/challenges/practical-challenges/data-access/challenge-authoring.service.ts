@@ -145,6 +145,8 @@ export class ChallengeAuthoringService {
    */
   private baselineRefs: readonly TemplateRefExpectation[] | undefined;
   private readonly refactoringPreviewId = signal<string | undefined>(undefined);
+  /** Whether an editor preview is the one currently shown for the selected challenge. */
+  readonly hasRefactoringPreview = computed(() => this.refactoringPreviewId() !== undefined);
 
   /**
    * Provisioning state announced by the create response (`POST /challenges`),
@@ -363,6 +365,14 @@ export class ChallengeAuthoringService {
         this.refactoringPreview.reload();
       }),
     );
+  }
+
+  /**
+   * Forgets the editor preview currently shown. The page calls it when the draft is replaced or
+   * saved, so metrics from an older snapshot are not presented as the current draft's.
+   */
+  clearRefactoringPreview(): void {
+    this.refactoringPreviewId.set(undefined);
   }
 
   /**

@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { elementOf, textOf } from '../../../../../testing/dom.testing';
@@ -70,18 +70,9 @@ describe('RefactoringBaselinePanelComponent', () => {
       providers: [provideSpanishI18n()],
     });
     fixture = TestBed.createComponent(RefactoringBaselinePanelComponent);
-    fixture.componentRef.setInput('canPreview', true);
   });
 
   const render = (): void => fixture.detectChanges();
-
-  it('shows the saved baseline state and reason', () => {
-    fixture.componentRef.setInput('baseline', baseline({ reason: 'Compilation failed' }));
-    render();
-
-    expect(textOf(fixture)).toContain('Línea base guardada: Válida');
-    expect(textOf(fixture)).toContain('Compilation failed');
-  });
 
   it('shows baseline, draft and delta metrics with the thresholds', () => {
     fixture.componentRef.setInput('baseline', baseline());
@@ -106,84 +97,85 @@ describe('RefactoringBaselinePanelComponent', () => {
     expect(deltaColumn?.textContent).toContain('máximo 0 %');
   });
 
-  it('requests the draft preview and the retry of a failed baseline', () => {
-    const previewRequested = vi.fn();
-    const retryRequested = vi.fn();
-    fixture.componentInstance.previewRequested.subscribe(previewRequested);
-    fixture.componentInstance.retryRequested.subscribe(retryRequested);
-    fixture.componentRef.setInput('baseline', baseline({ status: 'FAILED' }));
-    render();
-
-    const buttons = Array.from(elementOf(fixture).querySelectorAll<HTMLButtonElement>('button'));
-    const previewButton = buttons.find(button =>
-      button.textContent?.includes('Probar el borrador'),
+  it('lists the tests that fail and pass in the saved validation and the draft', () => {
+    fixture.componentRef.setInput(
+      'baseline',
+      baseline({ failingTests: ['LibraryTest#fails'], passingTests: ['LibraryTest#works'] }),
     );
-    const retryButton = buttons.find(button =>
-      button.textContent?.includes('Reintentar línea base guardada'),
+    fixture.componentRef.setInput(
+      'preview',
+      preview({
+        failingTests: ['LibraryTest#stillFails'],
+        passingTests: ['LibraryTest#alsoWorks'],
+      }),
     );
-
-    previewButton?.click();
-    retryButton?.click();
-
-    expect(previewRequested).toHaveBeenCalledTimes(1);
-    expect(retryRequested).toHaveBeenCalledTimes(1);
-  });
-
-  it('disables the preview while another run is in flight', () => {
-    fixture.componentRef.setInput('baseline', baseline());
-    fixture.componentRef.setInput('busy', true);
     render();
 
-    const previewButton =
-      elementOf(fixture).querySelector<HTMLButtonElement>('button.preview-draft');
-    expect(previewButton?.disabled).toBe(true);
+    expect(
+      elementOf(fixture).querySelector('[data-testid="refactoring-baseline-failing"]')?.textContent,
+    ).toContain('LibraryTest#fails');
+    expect(
+      elementOf(fixture).querySelector('[data-testid="refactoring-baseline-passing"]')?.textContent,
+    ).toContain('LibraryTest#works');
+    expect(
+      elementOf(fixture).querySelector('[data-testid="refactoring-preview-failing"]')?.textContent,
+    ).toContain('LibraryTest#stillFails');
+    expect(
+      elementOf(fixture).querySelector('[data-testid="refactoring-preview-passing"]')?.textContent,
+    ).toContain('LibraryTest#alsoWorks');
   });
 
-  it('disables the preview until the starter validation exists', () => {
-    fixture.componentRef.setInput('notRun', true);
+  it('never renders the backend reason text', () => {
+    fixture.componentRef.setInput(
+      'baseline',
+      baseline({
+        status: 'INVALID',
+        reason: 'The starter does not pass every hidden regression test',
+      }),
+    );
     render();
 
-    const previewButton =
-      elementOf(fixture).querySelector<HTMLButtonElement>('button.preview-draft');
-    expect(previewButton?.disabled).toBe(true);
+    expect(textOf(fixture)).not.toContain('The starter does not pass every hidden regression test');
   });
 
-  it('disables the preview while the starter validation is pending', () => {
-    fixture.componentRef.setInput('baseline', baseline({ status: 'PENDING' }));
+  it('shows the required files that are still missing', () => {
+    fixture.componentRef.setInput('missingFiles', ['tests/refactoring.yml', 'pom.xml']);
     render();
 
-    const previewButton =
-      elementOf(fixture).querySelector<HTMLButtonElement>('button.preview-draft');
-    expect(previewButton?.disabled).toBe(true);
+    const callout = elementOf(fixture).querySelector('[data-testid="refactoring-missing"]');
+    expect(callout?.textContent).toContain('tests/refactoring.yml');
+    expect(callout?.textContent).toContain('pom.xml');
   });
 
-  it('disables the preview while a save waits for its starter validation', () => {
-    fixture.componentRef.setInput('awaitingRun', true);
+  it('marks a preview computed from an older draft as stale', () => {
+    fixture.componentRef.setInput('preview', preview());
+    fixture.componentRef.setInput('stale', true);
     render();
 
-    const previewButton =
-      elementOf(fixture).querySelector<HTMLButtonElement>('button.preview-draft');
-    expect(previewButton?.disabled).toBe(true);
+    expect(
+      elementOf(fixture).querySelector('[data-testid="refactoring-preview-stale"]'),
+    ).not.toBeNull();
   });
 
   it('explains that there are no metrics yet', () => {
     fixture.componentRef.setInput('baseline', null);
-    fixture.componentRef.setInput('notRun', true);
     render();
 
     expect(textOf(fixture)).toContain('Todavía no hay métricas');
-    expect(elementOf(fixture).querySelector('[data-testid="refactoring-metrics"]')).toBeNull();
+    expect(
+      elementOf(fixture).querySelector('[data-testid="refactoring-baseline-metrics"]'),
+    ).toBeNull();
   });
 
-  it('exposes an accessible heading and live pending state', () => {
+  it('exposes the metric sections as named headings', () => {
     fixture.componentRef.setInput('baseline', baseline());
-    fixture.componentRef.setInput('preview', preview({ status: 'PENDING' }));
     render();
 
-    const section = elementOf(fixture).querySelector('[data-testid="refactoring-baseline"]');
-    const heading = elementOf(fixture).querySelector('#refactoring-baseline-title');
-    expect(section?.getAttribute('aria-labelledby')).toBe('refactoring-baseline-title');
-    expect(heading?.textContent).toContain('Validación del código inicial');
-    expect(elementOf(fixture).querySelector('[aria-live="polite"]')).not.toBeNull();
+    expect(elementOf(fixture).querySelector('#refactoring-metrics-title')?.textContent).toContain(
+      'Métricas de mantenibilidad',
+    );
+    expect(elementOf(fixture).querySelector('#refactoring-baseline-tests')?.textContent).toContain(
+      'Tests de la validación guardada',
+    );
   });
 });

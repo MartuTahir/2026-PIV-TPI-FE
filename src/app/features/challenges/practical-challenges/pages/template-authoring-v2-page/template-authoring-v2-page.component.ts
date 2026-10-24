@@ -55,10 +55,13 @@ import {
   AuthoringTemplate,
   buildAuthoringTemplate,
   isValidAuthoringPath,
+  REFACTORING_POLICY_PATH,
+  REFACTORING_POLICY_TEMPLATE,
 } from '../../data-access/authoring-file-templates';
 import {
   AUTHORING_DRAFT_VERSION,
   clearAuthoringDraft,
+  draftFilesSignature,
   readAuthoringDraft,
   writeAuthoringDraft,
 } from '../../data-access/authoring-draft.store';
@@ -102,6 +105,8 @@ import {
   refactoringBaselineNotice,
   refactoringPreviewNotice,
   refactoringPreviewProblem,
+  refactoringPreviewStatus,
+  refactoringRunStatus,
 } from '../../data-access/refactoring-baseline-notice';
 import {
   nodeHandBackState,
@@ -256,6 +261,93 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                 </span>
               </div>
             }
+            @if (isRefactoring()) {
+              <div class="action-group action-group-tests" data-testid="refactoring-action-group">
+                <generic-badge
+                  [tone]="refactoringRunStatus().tone"
+                  [appearance]="refactoringRunStatus().appearance"
+                  data-testid="refactoring-run-status"
+                >
+                  {{
+                    'practicalAuthoringV2.refactoringBaseline.savedStatus'
+                      | t: { status: (refactoringRunStatus().labelKey | t) }
+                  }}
+                </generic-badge>
+                <button
+                  genericButton
+                  type="button"
+                  class="preview-draft"
+                  variant="ghost"
+                  size="md"
+                  aria-describedby="refactoring-preview-hint"
+                  [disabled]="
+                    !canPreviewRefactoring() ||
+                    rerunningRefactoringBaseline() ||
+                    refactoringPreviewPending() ||
+                    refactoringBaselinePending() ||
+                    refactoringBaselineNotRun()
+                  "
+                  (click)="rerunRefactoringBaseline()"
+                >
+                  {{
+                    (rerunningRefactoringBaseline() || refactoringPreviewPending()
+                      ? 'practicalAuthoringV2.refactoringBaseline.previewRunning'
+                      : 'practicalAuthoringV2.refactoringBaseline.preview'
+                    ) | t
+                  }}
+                </button>
+                @if (refactoringPreviewStatus(); as previewStatus) {
+                  <generic-badge
+                    [tone]="previewStatus.tone"
+                    [appearance]="previewStatus.appearance"
+                    data-testid="refactoring-preview-status"
+                  >
+                    {{
+                      'practicalAuthoringV2.refactoringBaseline.previewStatus'
+                        | t: { status: (previewStatus.labelKey | t) }
+                    }}
+                  </generic-badge>
+                }
+                @if (refactoringPreviewStale()) {
+                  <generic-badge
+                    tone="gold"
+                    appearance="soft"
+                    data-testid="refactoring-preview-stale-badge"
+                  >
+                    {{ 'practicalAuthoringV2.refactoringBaseline.staleBadge' | t }}
+                  </generic-badge>
+                }
+                @if (refactoringCanRetry()) {
+                  <generic-button
+                    variant="ghost"
+                    size="md"
+                    [disabled]="rerunningRefactoringBaseline() || refactoringPreviewPending()"
+                    (click)="retryStoredRefactoringBaseline()"
+                  >
+                    {{ 'practicalAuthoringV2.refactoringBaseline.retryStored' | t }}
+                  </generic-button>
+                }
+                <generic-tooltip
+                  [text]="'practicalAuthoringV2.refactoringBaseline.previewHint' | t"
+                  position="bottom"
+                  data-testid="refactoring-preview-help"
+                >
+                  <button
+                    genericButton
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    [iconOnly]="true"
+                    [attr.aria-label]="'practicalAuthoringV2.refactoringBaseline.previewHint' | t"
+                  >
+                    <generic-status-icon tone="info" [size]="16" />
+                  </button>
+                </generic-tooltip>
+                <span id="refactoring-preview-hint" class="preview-hint">
+                  {{ 'practicalAuthoringV2.refactoringBaseline.previewHint' | t }}
+                </span>
+              </div>
+            }
             <div class="action-group action-group-status" data-testid="action-group-status">
               <span class="status" [class.status-dirty]="headerDirty()">
                 <span class="status-dot" aria-hidden="true"></span>
@@ -357,20 +449,6 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
             <generic-callout tone="danger" [title]="'practicalAuthoringV2.saveErrorTitle' | t">
               <p>{{ error }}</p>
             </generic-callout>
-          }
-          @if (isRefactoring()) {
-            <app-refactoring-baseline-panel
-              [baseline]="refactoringBaseline()"
-              [preview]="refactoringPreview()"
-              [notRun]="refactoringBaselineNotRun()"
-              [loadFailed]="refactoringBaselineLoadFailed()"
-              [awaitingRun]="awaitingRefactoringBaseline()"
-              [previewLoadFailed]="refactoringPreviewLoadFailed()"
-              [canPreview]="canPreviewRefactoring()"
-              [busy]="rerunningRefactoringBaseline() || refactoringPreviewPending()"
-              (previewRequested)="rerunRefactoringBaseline()"
-              (retryRequested)="retryStoredRefactoringBaseline()"
-            />
           }
           <generic-page-loading
             [title]="'practicalAuthoringV2.loading' | t"
@@ -605,6 +683,22 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
               } @else {
                 <p>{{ 'practicalAuthoringV2.bugFixBaseline.testsNone' | t }}</p>
               }
+            </generic-disclosure>
+          }
+          @if (isRefactoring()) {
+            <generic-disclosure
+              class="refactoring-validation"
+              data-testid="refactoring-validation"
+              [title]="'practicalAuthoringV2.refactoringBaseline.panelTitle' | t"
+            >
+              <div class="refactoring-validation-body">
+                <app-refactoring-baseline-panel
+                  [baseline]="refactoringBaseline()"
+                  [preview]="refactoringPreview()"
+                  [missingFiles]="refactoringMissingFiles()"
+                  [stale]="refactoringPreviewStale()"
+                />
+              </div>
             </generic-disclosure>
           }
         </div>
@@ -967,13 +1061,15 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   });
   readonly templateOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return Object.keys(this.templatePaths()).map(value => ({
-      value,
-      label:
-        value === 'java' && this.language().code !== 'JAVA'
-          ? this.language().label
-          : this.i18n.t(`practicalAuthoringV2.templates.${value}`),
-    }));
+    return Object.keys(this.templatePaths())
+      .filter(value => value !== 'refactoringPolicy' || this.isRefactoring())
+      .map(value => ({
+        value,
+        label:
+          value === 'java' && this.language().code !== 'JAVA'
+            ? this.language().label
+            : this.i18n.t(`practicalAuthoringV2.templates.${value}`),
+      }));
   });
   readonly openFiles = computed(() =>
     this.openPaths()
@@ -1138,14 +1234,43 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         httpStatus(this.service.refactoringBaseline.error()) !== 404),
   );
   readonly rerunningRefactoringBaseline = signal(false);
-  readonly refactoringPreview = computed(() =>
-    this.service.refactoringPreview.hasValue() ? this.service.refactoringPreview.value() : null,
+  readonly refactoringRunStatus = computed(() =>
+    refactoringRunStatus(
+      this.refactoringBaseline(),
+      this.refactoringBaselineNotRun(),
+      this.refactoringBaselineLoadFailed(),
+      this.awaitingRefactoringBaseline(),
+    ),
   );
+  readonly refactoringCanRetry = computed(
+    () => this.refactoringBaseline()?.status === 'FAILED' || this.refactoringBaselineLoadFailed(),
+  );
+  readonly refactoringMissingFiles = computed(() => {
+    const status = this.service.contentStatus;
+    return this.isRefactoring() && status.hasValue() ? status.value().missing : [];
+  });
+  readonly refactoringPreview = computed(() =>
+    this.service.hasRefactoringPreview() && this.service.refactoringPreview.hasValue()
+      ? this.service.refactoringPreview.value()
+      : null,
+  );
+  private readonly refactoringPreviewSignature = signal<string | null>(null);
   readonly refactoringPreviewPending = computed(
     () => this.refactoringPreview()?.status === 'PENDING',
   );
+  /** Whether the shown preview was computed from a draft the editor no longer holds. */
+  readonly refactoringPreviewStale = computed(() => {
+    const preview = this.refactoringPreview();
+    const signature = this.refactoringPreviewSignature();
+    return !!preview && signature !== null && signature !== this.refactoringDraftSignature();
+  });
   /** Reading the refactoring draft preview failed, so its polling stopped. */
   readonly refactoringPreviewLoadFailed = computed(() => !!this.service.refactoringPreview.error());
+  readonly refactoringPreviewStatus = computed(() =>
+    this.service.hasRefactoringPreview()
+      ? refactoringPreviewStatus(this.refactoringPreview(), this.refactoringPreviewLoadFailed())
+      : null,
+  );
   private announcedRefactoringPreview: string | null = null;
   private reportedRefactoringPreviewError: unknown;
   /** Whether the last run against the starter is still running. */
@@ -1392,6 +1517,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         this.previousRefactoringBaselineId = null;
         this.expectedRefactoringTemplateCommit.set(undefined);
         this.rerunningRefactoringBaseline.set(false);
+        this.refactoringPreviewSignature.set(null);
       }
       if (!this.filesResource.hasValue() || this.filesResource.isLoading() || this.seededFor === id)
         return;
@@ -1894,7 +2020,13 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.contextPoint.set(null);
     this.contextTarget.set(undefined);
     this.selectedFolder.set('');
-    this.draftFiles.set(sample.buildSampleChallenge().map(file => ({ ...file })));
+    const files = sample.buildSampleChallenge().map(file => ({ ...file }));
+    if (this.isRefactoring()) {
+      files.push({ path: REFACTORING_POLICY_PATH, content: REFACTORING_POLICY_TEMPLATE });
+      this.service.clearRefactoringPreview();
+      this.refactoringPreviewSignature.set(null);
+    }
+    this.draftFiles.set(files);
     this.openPaths.set([]);
     this.selectedPath.set(null);
     this.saveMessage.set('');
@@ -2004,10 +2136,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    */
   rerunRefactoringBaseline(): void {
     if (this.rerunningRefactoringBaseline()) return;
-    const files = this.draftFiles().filter(file => {
-      const path = file.path.replaceAll('\\', '/').toLowerCase();
-      return !path.startsWith('tests/') && !/(^|\/)src\/test\//.test(path);
-    });
+    const files = this.refactoringPreviewFiles();
+    const signature = draftFilesSignature(files);
     const problem = refactoringPreviewProblem(files);
     if (problem) {
       this.toast.error(this.i18n.t(problem));
@@ -2016,6 +2146,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.rerunningRefactoringBaseline.set(true);
     this.service.rerunRefactoringBaseline(files).subscribe({
       next: () => {
+        this.refactoringPreviewSignature.set(signature);
         this.rerunningRefactoringBaseline.set(false);
       },
       error: (failure: unknown) => {
@@ -2029,6 +2160,19 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         );
       },
     });
+  }
+
+  /** Files the draft preview evaluates: the editor code, without the hidden or visible tests. */
+  private refactoringPreviewFiles(): readonly WorkspaceFileDto[] {
+    return this.draftFiles().filter(file => {
+      const path = file.path.replaceAll('\\', '/').toLowerCase();
+      return !path.startsWith('tests/') && !/(^|\/)src\/test\//.test(path);
+    });
+  }
+
+  /** Signature of the files the preview would evaluate now, used to detect a stale result. */
+  private refactoringDraftSignature(): string {
+    return draftFilesSignature(this.refactoringPreviewFiles());
   }
 
   /**
@@ -2062,7 +2206,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           if (this.isBugFixing()) this.awaitNewBaseline(result.commitSha);
           this.service.bugFixBaseline.reload();
           // Each save of a refactoring template validates the starter again and freezes its metrics.
-          if (this.isRefactoring()) this.awaitNewRefactoringBaseline(result.commitSha);
+          if (this.isRefactoring()) {
+            this.awaitNewRefactoringBaseline(result.commitSha);
+            this.service.clearRefactoringPreview();
+            this.refactoringPreviewSignature.set(null);
+          }
           this.service.refactoringBaseline.reload();
           this.saveMessage.set(this.i18n.t('practicalAuthoringV2.saved'));
           this.saving.set(false);
@@ -2486,7 +2634,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           ? this.language().publicTests
           : this.templateKind() === 'private-test'
             ? this.language().privateTests
-            : this.creationDirectory()
+            : this.templateKind() === 'refactoringPolicy'
+              ? 'tests'
+              : this.creationDirectory()
         : this.creationDirectory();
     const path = directory ? `${directory}/${name}` : name;
     if (

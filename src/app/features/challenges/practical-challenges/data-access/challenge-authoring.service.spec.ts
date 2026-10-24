@@ -401,6 +401,20 @@ describe('ChallengeAuthoringService', () => {
       ).toContain('/previews/preview-refactoring');
     });
 
+    it('exposes and clears the preview that is currently shown', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      expect(service.hasRefactoringPreview()).toBe(false);
+      postResult$ = of({ previewId: 'preview-refactoring', status: 'PENDING' });
+
+      await firstValueFrom(service.rerunRefactoringBaseline([]));
+      expect(service.hasRefactoringPreview()).toBe(true);
+
+      service.clearRefactoringPreview();
+      expect(service.hasRefactoringPreview()).toBe(false);
+      expect(resourceCallbacks[6]?.()).toBeUndefined();
+    });
+
     it('forgets the refactoring preview when another challenge is selected', () => {
       const service = TestBed.inject(ChallengeAuthoringService);
       service.select('challenge-1');

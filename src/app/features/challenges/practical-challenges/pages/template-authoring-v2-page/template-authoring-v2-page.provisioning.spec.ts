@@ -83,6 +83,8 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     bugFixPreview: resource(),
     refactoringBaseline: resource(),
     refactoringPreview: resource(),
+    hasRefactoringPreview: (): boolean => false,
+    clearRefactoringPreview: vi.fn(),
     retryStoredRefactoringBaseline: vi.fn(),
     rerunRefactoringBaseline: vi.fn(),
     select: vi.fn(),

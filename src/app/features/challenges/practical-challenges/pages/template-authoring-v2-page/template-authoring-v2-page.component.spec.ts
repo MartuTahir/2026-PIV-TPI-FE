@@ -209,6 +209,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     value: (): unknown => undefined,
     reload: vi.fn(),
   });
+  const refactoringPreviewAvailable = signal(true);
   const api = {
     challenge: resource(),
     templateFiles: resource(),
@@ -217,6 +218,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
     bugFixPreview: resource(),
     refactoringBaseline: resource(),
     refactoringPreview: resource(),
+    hasRefactoringPreview: (): boolean => refactoringPreviewAvailable(),
+    clearRefactoringPreview: vi.fn(() => refactoringPreviewAvailable.set(false)),
     retryStoredBugFixBaseline: vi.fn(() => of({ status: 'PENDING' })),
     rerunBugFixBaseline: vi.fn(
       (_files: readonly { path: string; content: string }[]): Observable<unknown> =>
@@ -323,6 +326,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
     api.bugFixPreview = resource();
     api.refactoringBaseline = resource();
     api.refactoringPreview = resource();
+    refactoringPreviewAvailable.set(true);
+    api.clearRefactoringPreview.mockClear();
     api.rerunBugFixBaseline.mockClear();
     api.retryStoredBugFixBaseline.mockClear();
     api.rerunRefactoringBaseline.mockClear();
@@ -1315,6 +1320,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       };
     };
     const givenPreview = (preview: Record<string, unknown>): void => {
+      refactoringPreviewAvailable.set(true);
       api.refactoringPreview.hasValue = (): boolean => true;
       api.refactoringPreview.value = (): unknown => ({
         previewId: 'preview-1',
@@ -1339,7 +1345,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       page().querySelector<HTMLButtonElement>('button.preview-draft') ?? undefined;
     const retryButton = (): HTMLButtonElement | undefined =>
       Array.from(page().querySelectorAll<HTMLButtonElement>('button')).find(button =>
-        button.textContent?.includes('Reintentar línea base guardada'),
+        button.textContent?.includes('Reintentar validación guardada'),
       );
 
     it('shows the starter panel for a refactoring challenge and not the bug-fixing one', () => {
@@ -1352,6 +1358,101 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(page().querySelector('[data-testid="action-group-tests"]')).toBeNull();
     });
 
+    it('keeps the saved validation and its actions in the header outside the content tab', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY' });
+      renderRefactoring();
+      const actions = page().querySelector('.challenge-actions');
+
+      expect(actions?.hasAttribute('hidden')).toBe(false);
+      expect(text('[data-testid="refactoring-run-status"]')).toBe('Validación guardada: Válida');
+
+      fixture.componentInstance.selectTab('rubric');
+      fixture.detectChanges();
+      expect(actions?.hasAttribute('hidden')).toBe(false);
+
+      fixture.componentInstance.selectTab('calibration');
+      fixture.detectChanges();
+      expect(actions?.hasAttribute('hidden')).toBe(true);
+    });
+
+    it('shows the required files that are still missing', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.contentStatus.hasValue = (): boolean => true;
+      api.contentStatus.value = (): unknown => ({
+        complete: false,
+        missing: ['tests/refactoring.yml'],
+      });
+      renderRefactoring();
+
+      expect(text('[data-testid="refactoring-missing"]')).toContain('tests/refactoring.yml');
+    });
+
+    it('marks the preview stale after an edit and clears it on save', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY' });
+      givenPreview({ status: 'READY' });
+      renderRefactoring();
+
+      fixture.componentInstance.rerunRefactoringBaseline();
+      fixture.componentInstance.editContent('class Main { int changed; }');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.refactoringPreviewStale()).toBe(true);
+      expect(
+        page().querySelector('[data-testid="refactoring-preview-stale-badge"]'),
+      ).not.toBeNull();
+      expect(page().querySelector('[data-testid="refactoring-preview-stale"]')).not.toBeNull();
+
+      fixture.componentInstance.save();
+      fixture.detectChanges();
+      expect(api.clearRefactoringPreview).toHaveBeenCalled();
+      expect(fixture.componentInstance.refactoringPreview()).toBeNull();
+    });
+
+    it('adds the refactoring policy when the sample is loaded', async () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      renderRefactoring();
+
+      await fixture.componentInstance.loadSample();
+
+      expect(
+        fixture.componentInstance.draftFiles().some(file => file.path === 'tests/refactoring.yml'),
+      ).toBe(true);
+    });
+
+    it('offers the refactoring policy template only for a refactoring challenge', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY' });
+      renderRefactoring();
+      expect(fixture.componentInstance.templateOptions().map(option => option.value)).toContain(
+        'refactoringPolicy',
+      );
+
+      fixture.destroy();
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([]);
+      expect(fixture.componentInstance.templateOptions().map(option => option.value)).not.toContain(
+        'refactoringPolicy',
+      );
+    });
+
+    it('creates the refactoring policy under the tests directory', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY' });
+      renderRefactoring([]);
+
+      fixture.componentInstance.beginCreation('template');
+      fixture.componentInstance.chooseTemplate('refactoringPolicy');
+      expect(fixture.componentInstance.newName()).toBe('refactoring.yml');
+      fixture.componentInstance.submitEntry(new Event('submit'));
+      fixture.detectChanges();
+
+      const policy = fixture.componentInstance
+        .draftFiles()
+        .find(file => file.path === 'tests/refactoring.yml');
+      expect(policy?.content).toContain('type: REFACTORING');
+    });
+
     it('does not repeat the outcome of the saved baseline each time the page opens', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       givenBaseline({ status: 'READY' });
@@ -1359,7 +1460,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.detectChanges();
 
       expect(toast.show).not.toHaveBeenCalled();
-      expect(text('[data-testid="refactoring-run-status"]')).toBe('Línea base guardada: Válida');
+      expect(text('[data-testid="refactoring-run-status"]')).toBe('Validación guardada: Válida');
       expect(previewButton()).not.toBeUndefined();
     });
 
@@ -1381,7 +1482,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
       expect(previewButton()?.disabled).toBe(true);
       expect(text('[data-testid="refactoring-run-status"]')).toBe(
-        'Línea base guardada: En ejecución',
+        'Validación guardada: En ejecución',
       );
     });
 
@@ -1432,7 +1533,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
         expect(toast.show).not.toHaveBeenCalled();
         expect(text('[data-testid="refactoring-run-status"]')).toBe(
-          'Línea base guardada: En ejecución',
+          'Validación guardada: En ejecución',
         );
         vi.advanceTimersByTime(REFACTORING_BASELINE_POLL_MS);
         expect(api.refactoringBaseline.reload).toHaveBeenCalledTimes(1);
@@ -1454,7 +1555,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         8000,
       ]);
       expect(text('[data-testid="refactoring-run-status"]')).toBe(
-        'Línea base guardada: Estado no disponible',
+        'Validación guardada: Estado no disponible',
       );
     });
 
@@ -1464,8 +1565,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
       givenPreview({ status: 'READY' });
       renderRefactoring();
 
-      expect(text('[data-testid="refactoring-run-status"]')).toBe('Línea base guardada: Inválida');
-      expect(text('[data-testid="refactoring-preview-status"]')).toBe('Borrador: Válida');
+      expect(text('[data-testid="refactoring-run-status"]')).toBe('Validación guardada: Inválida');
+      expect(text('[data-testid="refactoring-preview-status"]')).toBe('Borrador: Válido');
     });
 
     it('tells, and shows in the panel, that the draft preview could not be read', () => {
@@ -1574,7 +1675,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(fixture.componentInstance.refactoringBaselinePending()).toBe(false);
         expect(text('[data-testid="refactoring-run-status"]')).toContain('Estado no disponible');
         const retry = retryButton();
-        expect(retry?.textContent).toContain('Reintentar línea base guardada');
+        expect(retry?.textContent).toContain('Reintentar validación guardada');
         const reloads = api.refactoringBaseline.reload.mock.calls.length;
         vi.advanceTimersByTime(REFACTORING_BASELINE_POLL_MS * 2);
         expect(api.refactoringBaseline.reload.mock.calls.length).toBe(reloads);

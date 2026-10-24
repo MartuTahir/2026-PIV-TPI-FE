@@ -19334,15 +19334,21 @@
     },
     "refactoringBaseline": {
       "panelTitle": "Starter validation",
-      "hint": "The platform runs the hidden tests against the starter and freezes its metrics as the baseline. The student improves maintainability without changing behavior.",
-      "savedStatus": "Saved baseline: {{ status }}",
+      "savedStatus": "Saved validation: {{ status }}",
       "previewStatus": "Draft: {{ status }}",
       "preview": "Test the draft",
       "previewRunning": "Testing the draft…",
       "previewHint": "Testing the draft runs the tests and computes the metrics against the unsaved editor code: it changes neither the baseline nor the attempt gate.",
-      "retryStored": "Retry saved baseline",
-      "reasonTitle": "Why the baseline is not ready",
+      "retryStored": "Retry saved validation",
       "status": {
+        "NOT_RUN": "Not run",
+        "UNAVAILABLE": "Status unavailable",
+        "PENDING": "Running",
+        "READY": "Valid",
+        "INVALID": "Invalid",
+        "FAILED": "Execution failed"
+      },
+      "draftStatus": {
         "NOT_RUN": "Not run",
         "UNAVAILABLE": "Status unavailable",
         "PENDING": "Running",
@@ -19360,10 +19366,11 @@
         "READY": "{{ passing }} regression test(s) pass and the metrics were frozen as the baseline. Attempts are now enabled.",
         "INVALID": "The starter does not pass every regression test or its metrics could not be computed. Check that it compiles and that every test passes without being skipped. The challenge does not allow attempts yet.",
         "FAILED": "The starter validation could not be run. Check that it compiles and run it again.",
-        "LOAD_FAILED": "The result could not be retrieved. Use “Retry saved baseline” to request a new run."
+        "LOAD_FAILED": "The result could not be retrieved. Use “Retry saved validation” to request a new run."
       },
       "rerunFailed": "A new starter validation could not be requested. Try again.",
       "previewFinished": "Draft preview finished",
+      "previewFailedTitle": "The draft could not be tested",
       "previewSummary": "{{ passing }} test/s pass and {{ failing }} fail with the current editor code.",
       "previewFailed": "The draft preview could not be run.",
       "previewInvalidTitle": "The draft did not pass the validation",
@@ -19376,11 +19383,21 @@
         "size": "The draft code exceeds the 512 KB the test accepts.",
         "java": "The draft needs at least one .java file to be tested."
       },
+      "missingTitle": "Required files are missing",
+      "missingBody": "The challenge is not complete yet. Add or fix these files before saving:",
+      "staleTitle": "The draft test is out of date",
+      "staleBody": "The draft changed after the last test. Test it again to see its current metrics and tests.",
+      "staleBadge": "Test out of date",
       "metricsTitle": "Maintainability metrics",
       "baselineMetrics": "Baseline",
       "draftMetrics": "Draft",
       "deltaMetrics": "Delta and thresholds",
       "metricsEmpty": "No metrics yet: save the template to compute the baseline or test the draft.",
+      "testsBaselineTitle": "Saved validation tests",
+      "testsPreviewTitle": "Draft tests",
+      "testsFailing": "Failing",
+      "testsPassing": "Passing",
+      "testsNone": "None.",
       "metrics": {
         "complexityScore": "Complexity (0-100)",
         "styleScore": "Style (0-100)",
@@ -19394,8 +19411,7 @@
         "maximum": "maximum {{ value }} %",
         "met": "meets",
         "notMet": "does not meet",
-        "unavailable": "—",
-        "tests": "{{ passing }} test/s pass and {{ failing }} fail with the draft."
+        "unavailable": "—"
       }
     },
     "fromTemplateShort": "From template",
@@ -19489,7 +19505,8 @@
       "java": "Java class",
       "public-test": "Public test",
       "private-test": "Private test",
-      "readme": "Markdown README"
+      "readme": "Markdown README",
+      "refactoringPolicy": "Refactoring policy"
     },
     "fileName": "File name",
     "folderName": "Folder path",
