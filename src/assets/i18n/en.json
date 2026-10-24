@@ -12084,7 +12084,8 @@
         "ai": {
           "title": "Artificial intelligence",
           "on": "AI: enabled",
-          "off": "AI: disabled"
+          "off": "AI: disabled",
+          "pending": "AI request pending"
         },
         "advanced": {
           "title": "Advanced settings",
@@ -12105,7 +12106,9 @@
         "message": "You have unsaved changes in the settings. If you leave now, they will be lost.",
         "confirm": "Leave without saving",
         "cancel": "Keep editing"
-      }
+      },
+      "aiRequested": "AI request recorded. AI turns on by itself once the calibration is active.",
+      "aiRequestOnSave": "Without an approved calibration, saving records the AI request and AI turns on once the calibration is active."
     },
     "settingsForm": {
       "identification": "Identification",
