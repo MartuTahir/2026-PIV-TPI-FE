@@ -3,14 +3,8 @@
   @if (part() === 'biome') {
     <span class="unit-biome">
       <!-- The biome is the roadmap's own: only it changes, never the name or order of Courses.
-           An open unit has nothing to warn about, so its rule is just the picker's tooltip.
-           The picker sits at the right edge of the unit head: its bubble opens inwards so it never
-           leaves the screen (E-10). TODO(ui-kit#223): drop the placement once GenericTooltip flips
-           and clamps itself against the viewport. -->
-      <generic-tooltip
-        position="left"
-        [text]="isOpenUnit() ? unitRuleText() : ('roadmapNodes.biome' | t)"
-      >
+           An open unit has nothing to warn about, so its rule is just the picker's tooltip. -->
+      <generic-tooltip [text]="isOpenUnit() ? unitRuleText() : ('roadmapNodes.biome' | t)">
         <generic-select
           class="biome-select"
           [ariaLabel]="'roadmapNodes.biome' | t"
