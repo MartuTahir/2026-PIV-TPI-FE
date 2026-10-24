@@ -147,6 +147,18 @@ generic-title[tabindex='-1'] {
   }
 }
 
+/* The kit rounds the modal (dialog or confirm panel) but not its head and foot, so the foot's tinted background showed square
+   corners inside the rounded frame (most visible in the sober appearance). */
+.tpi-modal-head:first-child {
+  border-top-left-radius: calc(var(--radius-card) - var(--border-width));
+  border-top-right-radius: calc(var(--radius-card) - var(--border-width));
+}
+
+.tpi-modal-foot:last-child {
+  border-bottom-left-radius: calc(var(--radius-card) - var(--border-width));
+  border-bottom-right-radius: calc(var(--radius-card) - var(--border-width));
+}
+
 /* Read-only restriction summaries shown in the cohort's General section list. */
 .general-page-container .section-restrictions {
   display: grid;
