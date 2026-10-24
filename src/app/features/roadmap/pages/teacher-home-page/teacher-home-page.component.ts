@@ -12,7 +12,7 @@ import {
   GenericCard,
   GenericEmptyState,
   GenericIcon,
-  GenericSkeleton,
+  GenericSpinner,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -20,6 +20,7 @@ import { StatusView, statusView } from '../../../../core/ui/status/status-tone';
 import { CohortStatus, MyCohortSummary } from '../../../courses/data-access/course-cohort.models';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
+import { isSessionFailure } from '../../data-access/load-failure';
 import type { CourseOverview } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 
@@ -49,7 +50,7 @@ interface TeacherCourse extends CourseOverview {
     GenericCard,
     GenericEmptyState,
     GenericIcon,
-    GenericSkeleton,
+    GenericSpinner,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -67,6 +68,9 @@ export class TeacherHomePageComponent {
 
   /** Whether the course list is loading, loaded, or failed to load. */
   readonly loadState = signal<'loading' | 'ready' | 'error'>('loading');
+
+  /** Whether the list failed because the session is gone, so the message says to sign in again. */
+  readonly sessionFailed = signal(false);
 
   constructor() {
     this.load();
@@ -93,8 +97,9 @@ export class TeacherHomePageComponent {
           this.courses.set(courses);
           this.loadState.set('ready');
         },
-        error: () => {
+        error: (error: unknown) => {
           this.courses.set([]);
+          this.sessionFailed.set(isSessionFailure(error));
           this.loadState.set('error');
         },
       });

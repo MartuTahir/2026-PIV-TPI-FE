@@ -19,6 +19,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { ToastService } from '../../../../core/services/toast.service';
 import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { describeCommunityFailure } from '../../data-access/community.errors';
 import {
   classifyAttachmentUploadError,
@@ -29,6 +30,7 @@ import {
 import { AttachmentUploadItem, PostType } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
+import { parseFeedQuery, toFeedReturnParams } from '../../data-access/feed-view';
 import { QuestionErrors, QuestionField } from '../../data-access/question-editor.models';
 import { QuestionEditorService } from '../../data-access/question-editor.service';
 import { questionServerErrors } from '../../data-access/question-editor.validation';
@@ -48,6 +50,7 @@ import {
   selector: 'app-post-editor-page',
   standalone: true,
   imports: [
+    BackLinkComponent,
     PostEditorComponent,
     GenericConfirmModal,
     GenericPageLoading,
@@ -101,6 +104,14 @@ export class PostEditorPageComponent {
   );
 
   readonly forums = this.store.activeForums;
+
+  /** Forum and feed tab to return to, as they were when the editor was opened. */
+  readonly returnParams = computed(() =>
+    toFeedReturnParams(
+      this.selectedForumId(),
+      parseFeedQuery(this.route.snapshot.queryParamMap).tab,
+    ),
+  );
 
   readonly selectedForumId = computed(() => {
     const qpForum =
@@ -424,7 +435,9 @@ export class PostEditorPageComponent {
   onCancel(): void {
     const cohort = this.cohortId();
     if (cohort) {
-      void this.router.navigate(['/courses', cohort, 'community']);
+      void this.router.navigate(['/courses', cohort, 'community'], {
+        queryParams: this.returnParams(),
+      });
     } else {
       void this.router.navigate(['..'], { relativeTo: this.route });
     }

@@ -426,18 +426,23 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     expect(component.challengeId()).toBe('11111111-1111-1111-1111-111111111111');
   });
 
-  it('takes the difficulty from the chosen challenge, without a selector, and shows its XP', async () => {
+  it('starts with the challenge difficulty, then allows editing it in configuration', async () => {
     await openChallenge(CHALLENGE_POOL, 'practical-challenge');
-    expect(text()).toContain(es.entityEditor.difficultyPending);
+    component.activeTab.set('availability');
+    fixture.detectChanges();
 
     // A challenge node is only saved with its challenge (canSave).
     component.selectChallenge(CHALLENGE_POOL.PRACTICAL.challenges[0]);
+    component.activeTab.set('availability');
     fixture.detectChanges();
 
-    expect(text()).toContain('Media. Al superarlo da 250 XP.');
+    expect(text()).toContain('250 XP');
     expect(component.difficultyXp()).toBe(250);
     const res = saved();
     expect(res.difficulty).toBe('MEDIUM');
+    component.difficultyValue = 'ADVANCED';
+    fixture.detectChanges();
+    expect(saved().difficulty).toBe('ADVANCED');
     // Only what the backend stores leaves the dialog: no XP, coins, items, dates nor retries.
     for (const key of ['baseXp', 'rewardCoins', 'allowedItems', 'startDate', 'endDate', 'isExam']) {
       expect(key in res).toBe(false);
@@ -446,6 +451,8 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
 
   it('offers making a challenge optional, mandatory by default', async () => {
     await openChallenge(CHALLENGE_POOL, 'practical-challenge');
+    component.activeTab.set('availability');
+    fixture.detectChanges();
     component.challengeId.set('11111111-1111-1111-1111-111111111111');
 
     expect(text()).toContain('Desafío obligatorio');
@@ -612,6 +619,7 @@ describe('EntityEditorDialogComponent — challenge archived by the Motor (HU-01
 
   it('drops the notice once another challenge is picked and reminds to turn the node on', async () => {
     await openArchived();
+    component.activeTab.set('availability');
 
     component.challengeId.set('11111111-1111-1111-1111-111111111111');
     fixture.detectChanges();
@@ -779,17 +787,21 @@ describe('EntityEditorDialogComponent — node whose rule has groups (HU-59)', (
 
   it('lists the prerequisites to tick when the rule is flat', async () => {
     await openNode(false);
+    component.activeTab.set('rules');
+    fixture.detectChanges();
 
     const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelectorAll('.rules-field generic-checkbox').length).toBe(2);
+    expect(root.querySelectorAll('.rule-options generic-checkbox').length).toBe(2);
     expect(saved().ruleIds).toEqual(['a', 'b']);
   });
 
   it('leaves the rule alone and points to the rules editor when it has groups', async () => {
     await openNode(true);
+    component.activeTab.set('rules');
+    fixture.detectChanges();
 
     const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelectorAll('.rules-field generic-checkbox').length).toBe(0);
+    expect(root.querySelectorAll('.rule-options generic-checkbox').length).toBe(0);
     expect(root.textContent).toContain('Este nodo tiene reglas combinadas');
     const result = saved();
     expect(result.ruleIds).toBeUndefined();
@@ -998,5 +1010,118 @@ describe('EntityEditorDialogComponent — node type hidden when the challenge se
     fixture.detectChanges();
 
     expect(labels()).not.toContain('Tipo de nodo');
+  });
+});
+
+describe('EntityEditorDialogComponent — lives, AI and retries of a challenge node', () => {
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  async function openChallenge(
+    options: {
+      aiEnabled?: boolean;
+      initialUsesAi?: boolean;
+      retriesFromMotor?: number | null;
+    } = {},
+  ): Promise<void> {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('initialTitle', 'Parcial');
+    fixture.componentRef.setInput('initialNodeType', 'practical-challenge');
+    fixture.componentRef.setInput('initialChallengeId', '11111111-1111-1111-1111-111111111111');
+    fixture.componentRef.setInput('challengePool', CHALLENGE_POOL);
+    fixture.componentRef.setInput('canCreateChallenge', true);
+    fixture.componentRef.setInput('aiEnabled', options.aiEnabled ?? true);
+    fixture.componentRef.setInput('initialUsesAi', options.initialUsesAi ?? false);
+    fixture.componentRef.setInput('retriesFromMotor', options.retriesFromMotor ?? null);
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function saved(): EditorResult {
+    let result: EditorResult | undefined;
+    component.saveResult.subscribe(r => (result = r));
+    component.save();
+    if (!result) throw new Error('The dialog did not emit a result');
+    return result;
+  }
+
+  function text(): string {
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n()],
+    });
+  });
+
+  it('labels the difficulty with the dictionary, never with the key', async () => {
+    await openChallenge();
+
+    expect(text()).toContain(es.entityEditor.difficulty);
+    expect(text()).not.toContain('entityEditor.difficulty');
+  });
+
+  it('offers only consuming or recovering a life, never the LLM', async () => {
+    await openChallenge();
+
+    expect(component.livesOptions().map(option => option.label)).toEqual([
+      'Consume vida',
+      'Recuperación de vida',
+    ]);
+    expect(text()).not.toContain('LLM');
+
+    component.setLivesPolicy('RECOVERY');
+
+    expect(saved().livesPolicy).toBe('RECOVERY');
+  });
+
+  it('turns the AI off and locks the switch when the course has it disabled', async () => {
+    await openChallenge({ aiEnabled: false, initialUsesAi: true });
+    component.activeTab.set('availability');
+    fixture.detectChanges();
+
+    expect(component.aiAllowed()).toBe(false);
+    expect(component.usesAi()).toBe(false);
+    expect(saved().usesAi).toBe(false);
+    expect(text()).toContain(es.entityEditor.usesAiDisabledHint);
+  });
+
+  it('saves the AI of the node when the course allows it', async () => {
+    await openChallenge({ aiEnabled: true });
+
+    component.usesAi.set(true);
+
+    expect(saved().usesAi).toBe(true);
+  });
+
+  it('explains the retries the chosen challenge brings, and hides it without a challenge', async () => {
+    await openChallenge({ retriesFromMotor: 2 });
+
+    expect(component.retriesHint()).toBe('Vacío = usa el del desafío (2)');
+
+    component.challengeId.set('');
+
+    expect(component.retriesHint()).toBe('');
+  });
+
+  it('lets the teacher author the challenge before naming the node', async () => {
+    await openChallenge();
+    component.title.set('');
+    let handed: EditorResult | undefined;
+    component.createChallenge.subscribe(r => (handed = r));
+
+    const button = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('generic-button'),
+    ).find(b => b.textContent?.includes('Crear un desafío nuevo'));
+
+    button?.click();
+
+    // The node name is only required when the node is saved, not to open the challenge form.
+    expect(handed?.title).toBe('');
   });
 });

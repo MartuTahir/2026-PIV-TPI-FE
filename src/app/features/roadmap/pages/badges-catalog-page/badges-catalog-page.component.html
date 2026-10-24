@@ -184,15 +184,19 @@
   }
 
   @if (loading()) {
-    <div aria-busy="true">
-      <p class="dim" role="status">{{ 'badges.catalog.loading' | t }}</p>
-      <generic-skeleton variant="card" />
+    <div class="catalog-loading" aria-busy="true">
+      <generic-spinner size="lg" [label]="'badges.catalog.loading' | t" />
     </div>
   } @else if (loadError()) {
     <generic-empty-state
       role="status"
       [title]="'badges.catalog.loadErrorTitle' | t"
-      [description]="'badges.catalog.loadErrorDescription' | t"
+      [description]="
+        (loadSessionFailed()
+          ? 'badges.catalog.loadErrorSession'
+          : 'badges.catalog.loadErrorDescription'
+        ) | t
+      "
     >
       <generic-button action variant="ghost" size="sm" (click)="retry()">
         {{ 'badges.catalog.retry' | t }}

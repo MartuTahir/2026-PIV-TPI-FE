@@ -60,7 +60,7 @@ export const ITEM_SCOPE_SECTIONS: readonly ItemScopeSection[] = [
   {
     scope: 'NO_EXAMS',
     labelKey: 'accounting.scopes.NO_EXAMS.label',
-    tone: 'success',
+    tone: 'gold',
     appearance: 'solid',
     descriptionKey: 'accounting.scopes.NO_EXAMS.description',
     unsupported: true,

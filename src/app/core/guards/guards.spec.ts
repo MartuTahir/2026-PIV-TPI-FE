@@ -1,9 +1,13 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { PartialMatchRouteSnapshot, Router, UrlTree, provideRouter } from '@angular/router';
+import { vi } from 'vitest';
+import { provideFakeI18n } from '../i18n/i18n-testing';
 import { Role } from '../models/auth.model';
+import { ToastService } from '../services/toast.service';
 import { TokenStoreService } from '../services/token-store.service';
 import { authGuard, guestGuard } from '../auth/auth.guard';
+import { SessionNoticeService } from '../auth/session-notice.service';
 import { gatesGuard } from './gates.guard';
 import { permissionGuard } from './permission.guard';
 import { safeReturnUrl } from '../utils/safe-return-url';
@@ -90,6 +94,16 @@ describe('authGuard', () => {
     );
     expect(tree.toString()).toContain('/login');
     expect(tree.queryParams['returnUrl']).toBe('/perfil');
+    expect(tree.queryParams['reason']).toBe('not-authenticated');
+  });
+
+  it('gives the login the reason a session was lost at boot', () => {
+    setup(false);
+    TestBed.inject(SessionNoticeService).lossReason.set('session-expired');
+    const tree = asUrlTree(
+      TestBed.runInInjectionContext(() => authGuard({} as never, { url: '/perfil' } as never)),
+    );
+    expect(tree.queryParams['reason']).toBe('session-expired');
   });
 });
 
@@ -107,6 +121,34 @@ describe('guestGuard', () => {
       TestBed.runInInjectionContext(() => guestGuard({} as never, {} as never)),
     );
     expect(tree.toString()).toBe('/dashboard');
+  });
+
+  it('tells an authenticated visitor why they were sent away when they navigated in the app', () => {
+    TestBed.configureTestingModule({
+      providers: [provideFakeI18n({ 'auth.session.alreadySignedIn': 'already signed in' })],
+    });
+    const router = setup(true);
+    vi.spyOn(router, 'currentNavigation').mockReturnValue({ previousNavigation: {} } as never);
+    const info = vi.spyOn(TestBed.inject(ToastService), 'info');
+    TestBed.runInInjectionContext(() => guestGuard({} as never, {} as never));
+    expect(info).toHaveBeenCalledWith('already signed in');
+  });
+
+  it('shows no toast instead of a raw key while the dictionary is still loading', () => {
+    TestBed.configureTestingModule({ providers: [provideFakeI18n()] });
+    const router = setup(true);
+    vi.spyOn(router, 'currentNavigation').mockReturnValue({ previousNavigation: {} } as never);
+    const info = vi.spyOn(TestBed.inject(ToastService), 'info');
+    TestBed.runInInjectionContext(() => guestGuard({} as never, {} as never));
+    expect(info).not.toHaveBeenCalled();
+  });
+
+  it('stays quiet on a first load, such as the root redirect', () => {
+    TestBed.configureTestingModule({ providers: [provideFakeI18n()] });
+    setup(true);
+    const info = vi.spyOn(TestBed.inject(ToastService), 'info');
+    TestBed.runInInjectionContext(() => guestGuard({} as never, {} as never));
+    expect(info).not.toHaveBeenCalled();
   });
 });
 
@@ -167,6 +209,44 @@ describe('gatesGuard', () => {
   it('lets an ACTIVE, gate-clear visitor through', () => {
     setup(true, ['STUDENT']);
     expect(TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never))).toBe(true);
+  });
+
+  const gateNotices: [GatesState, string][] = [
+    [{ accountStatus: 'PENDING' }, 'auth.gates.accountPending'],
+    [{ mustChangePassword: true }, 'auth.gates.passwordChange'],
+    [{ termsReacceptanceRequired: true }, 'auth.gates.termsPending'],
+    [{ onboardingPending: true }, 'auth.gates.onboardingPending'],
+  ];
+
+  for (const [gates, key] of gateNotices) {
+    it(`explains the redirect with ${key}`, () => {
+      TestBed.configureTestingModule({ providers: [provideFakeI18n({ [key]: `notice ${key}` })] });
+      setup(true, ['STUDENT'], gates);
+      const info = vi.spyOn(TestBed.inject(ToastService), 'info');
+      TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never));
+      expect(info.mock.calls).toEqual([[`notice ${key}`]]);
+    });
+  }
+
+  it('still redirects, without a toast, while the dictionary is not loaded', () => {
+    TestBed.configureTestingModule({ providers: [provideFakeI18n()] });
+    setup(true, ['STUDENT'], { mustChangePassword: true });
+    const info = vi.spyOn(TestBed.inject(ToastService), 'info');
+    const tree = asUrlTree(
+      TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never)),
+    );
+    expect(tree.toString()).toBe('/change-password');
+    expect(info).not.toHaveBeenCalled();
+  });
+
+  it('does not toast a gate-clear visitor', () => {
+    TestBed.configureTestingModule({
+      providers: [provideFakeI18n({ 'auth.gates.termsPending': 'notice' })],
+    });
+    setup(true, ['STUDENT']);
+    const info = vi.spyOn(TestBed.inject(ToastService), 'info');
+    TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never));
+    expect(info).not.toHaveBeenCalled();
   });
 });
 
@@ -264,12 +344,12 @@ describe('returnUrl through a real navigation', () => {
   it('keeps the destination of a plain guarded route', async () => {
     const router = routerWithShell();
     await router.navigateByUrl('/perfil');
-    expect(router.url).toBe('/login?returnUrl=%2Fperfil');
+    expect(router.url).toBe('/login?returnUrl=%2Fperfil&reason=not-authenticated');
   });
 
   it('keeps the destination of a ROLE-guarded route for an anonymous visitor', async () => {
     const router = routerWithShell();
     await router.navigateByUrl('/admin/users');
-    expect(router.url).toBe('/login?returnUrl=%2Fadmin%2Fusers');
+    expect(router.url).toBe('/login?returnUrl=%2Fadmin%2Fusers&reason=not-authenticated');
   });
 });

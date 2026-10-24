@@ -29,13 +29,24 @@ describe('SalesSummaryStatsComponent', () => {
     const stats = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll('generic-stat'),
     ).map(stat => textOf(stat));
-    expect(stats.length).toBe(3);
+    expect(stats.length).toBe(4);
     expect(stats[0]).toContain('Monedas gastadas');
     expect(stats[0]).toContain('900');
     expect(stats[1]).toContain('Pedidos confirmados');
     expect(stats[1]).toContain('6');
     expect(stats[2]).toContain('Pedidos fallidos');
     expect(stats[2]).toContain('2');
+    // No average is passed: a dash, never a made-up zero.
+    expect(stats[3]).toContain('Promedio por pedido');
+    expect(stats[3]).toContain('—');
+  });
+
+  it('shows the average per order when it is known', () => {
+    render(900, 6, 2);
+    fixture.componentRef.setInput('averagePerOrder', 150);
+    fixture.detectChanges();
+
+    expect(textOf(fixture)).toContain('Promedio por pedido 150');
   });
 
   it('renders zeros as valid figures', () => {
