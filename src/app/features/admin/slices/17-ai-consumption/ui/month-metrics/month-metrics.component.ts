@@ -6,7 +6,7 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
 import { MonthConsumption } from '../../data-access/ai-consumption.models';
-import { DecimalUsd, formatUsd } from '../../data-access/decimal-usd';
+import { DecimalUsd, formatUsdRounded } from '../../data-access/decimal-usd';
 import { formatMonth } from '../../data-access/summary-month';
 import { AI_CONSUMPTION_HELP_TOPICS } from '../../help-topics';
 
@@ -49,12 +49,13 @@ const MONTH = 'admin.aiConsumption.summary.month';
           <span class="v">{{ count(month().tokensOut) }}</span>
         </li>
         @if (month().isPartial) {
-          <li class="item" [attr.title]="monthKeys + '.projectedHint' | t">
+          <li class="item">
             <span class="k">{{ monthKeys + '.projected' | t }}</span>
             <span class="line">
               <span class="v est">{{ usd(month().projectedCloseUsd) }}</span>
               <span class="tag">{{ monthKeys + '.estimatedTag' | t }}</span>
             </span>
+            <span class="hint">{{ monthKeys + '.projectedHint' | t }}</span>
           </li>
         }
       </ul>
@@ -83,7 +84,7 @@ export class MonthMetricsComponent {
    * @returns the amount for the admin.
    */
   protected usd(amount: DecimalUsd): string {
-    return formatUsd(amount, this.i18n.locale(), 2);
+    return formatUsdRounded(amount, this.i18n.locale());
   }
 
   /**

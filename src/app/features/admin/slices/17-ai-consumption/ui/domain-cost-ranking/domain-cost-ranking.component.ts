@@ -7,7 +7,7 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
 import { DomainConsumption } from '../../data-access/ai-consumption.models';
 import { domainLabel } from '../../data-access/ai-domain-labels';
-import { formatPercent } from '../../data-access/decimal-usd';
+import { formatPercent, formatUsd } from '../../data-access/decimal-usd';
 
 /** Functions that get a slice of their own; the rest are added into one more, "Others". */
 const TOP_SHARES = 3;
@@ -27,7 +27,7 @@ const SLICE_COLORS = [
  * scrolling. Domains that resolve to the same name (unknown ones read as unattributed) are added
  * together. Under the chart it says where the figures come from and links to the full table.
  *
- * The donut is drawn here and not with the kit's `GenericChart`: its legend is SVG text of a fixed
+ * Every function, with its cost, is also listed for screen readers. The donut is drawn here and not with the kit's `GenericChart`: its legend is SVG text of a fixed
  * width, so a long name cuts the value and cannot wrap.
  */
 @Component({
@@ -53,6 +53,11 @@ const SLICE_COLORS = [
             }
           </ul>
         </div>
+        <ul class="tpi-sr-only" role="list">
+          @for (text of allRows(); track text) {
+            <li>{{ text }}</li>
+          }
+        </ul>
         <p class="source">
           {{ 'admin.aiConsumption.domainsRanking.shareSource' | t }}
           <a genericButton variant="link" size="sm" routerLink="/admin/ai-consumption/domains">
@@ -113,6 +118,16 @@ export class DomainCostRankingComponent {
       share: formatPercent((cost / total) * 100, locale),
       color: SLICE_COLORS[index],
     }));
+  });
+
+  /** Every function, not only the slices, with its exact cost and share, for a screen reader. */
+  protected readonly allRows = computed(() => {
+    const locale = this.i18n.locale();
+    const total = this.total();
+    return this.ranked().map(
+      ([name, cost]) =>
+        `${name}: ${formatUsd(cost.toFixed(4), locale)} (${formatPercent((cost / total) * 100, locale)})`,
+    );
   });
 
   /** The donut as a `conic-gradient`, one stop per slice. */

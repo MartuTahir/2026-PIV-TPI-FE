@@ -34,6 +34,17 @@ describe('CeilingUsageComponent', () => {
       .componentInstance as GenericStatusIcon;
   const levelText = (): string => element().querySelector('.level')?.textContent ?? '';
 
+  it('asks to edit the ceiling when the button is pressed', () => {
+    render('25.00');
+    let asked = 0;
+    fixture.componentInstance.editRequested.subscribe(() => asked++);
+
+    element().querySelector<HTMLElement>('generic-button button')?.click();
+
+    expect(element().querySelector('generic-button')?.textContent).toContain('Editar límite');
+    expect(asked).toBe(1);
+  });
+
   it('fills the bar with the usage the service reports', () => {
     // GIVEN a month that used a quarter of its ceiling
     // WHEN the component renders

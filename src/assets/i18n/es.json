@@ -7992,7 +7992,6 @@
       },
       "summary": {
         "title": "Resumen del mes",
-        "description": "Cuánto gastó la IA en el mes elegido, cuánto queda del límite mensual y el saldo de los proveedores.",
         "filters": {
           "label": "Filtros del resumen",
           "month": "Mes"
@@ -8023,6 +8022,7 @@
             "save": "Guardar límite",
             "saved": "Límite mensual actualizado.",
             "saveFailed": "No se pudo guardar el límite. Probá de nuevo.",
+            "rejected": "No se pudo guardar: el servicio rechazó el monto o el motivo. Revisalos y probá de nuevo.",
             "reasonLabel": "Motivo",
             "reasonPlaceholder": "Contanos por qué cambiás el límite",
             "cancel": "Cancelar",

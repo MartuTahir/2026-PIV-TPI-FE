@@ -39,7 +39,7 @@ describe('MonthMetricsComponent', () => {
     const item = stats().find(li => li.querySelector('.k')?.textContent?.trim() === label);
     const text = (selector: string): string =>
       item?.querySelector(selector)?.textContent?.trim() ?? '';
-    return item && { value: () => text('.v'), hint: () => item.getAttribute('title') ?? '' };
+    return item && { value: () => text('.v'), hint: () => text('.hint') };
   };
 
   it('says which month the data belongs to', () => {
@@ -85,6 +85,8 @@ describe('MonthMetricsComponent', () => {
     expect(statNamed('Proyección de cierre')?.hint()).toBe(
       'Estimación lineal hasta el fin de mes.',
     );
+    // The hint is visible text, not a tooltip a keyboard or a screen reader cannot reach
+    expect(stats().some(li => li.hasAttribute('title'))).toBe(false);
     expect(stats().length).toBe(4);
   });
 

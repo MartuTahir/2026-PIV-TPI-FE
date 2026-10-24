@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { GenericSelect, GenericSelectOption, GenericTitle } from '@2026-p4-fe/ui';
 
@@ -180,6 +188,7 @@ export class AiConsumptionSummaryComponent {
   protected readonly isEmpty = computed(() => this.data()?.month.calls === 0);
 
   private readonly toasts = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly ceilingOpen = signal(false);
   protected readonly ceilingSending = signal(false);
@@ -194,17 +203,26 @@ export class AiConsumptionSummaryComponent {
   protected saveCeiling(body: CeilingRequest): void {
     this.ceilingSending.set(true);
     this.ceilingError.set('');
-    this.service.setMonthlyCeiling(body).subscribe({
-      next: () => {
-        this.ceilingSending.set(false);
-        this.ceilingOpen.set(false);
-        this.summary.reload();
-        this.toasts.success(this.i18n.t('admin.aiConsumption.summary.ceiling.edit.saved'));
-      },
-      error: () => {
-        this.ceilingSending.set(false);
-        this.ceilingError.set(this.i18n.t('admin.aiConsumption.summary.ceiling.edit.saveFailed'));
-      },
-    });
+    this.service
+      .setMonthlyCeiling(body)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.ceilingSending.set(false);
+          this.ceilingOpen.set(false);
+          this.summary.reload();
+          this.toasts.success(this.i18n.t('admin.aiConsumption.summary.ceiling.edit.saved'));
+        },
+        error: (failure: unknown) => {
+          this.ceilingSending.set(false);
+          // The service refused the amount or the reason: say so, instead of a generic failure.
+          const refused = toConsumptionProblem(failure).status === 422;
+          this.ceilingError.set(
+            this.i18n.t(
+              `admin.aiConsumption.summary.ceiling.edit.${refused ? 'rejected' : 'saveFailed'}`,
+            ),
+          );
+        },
+      });
   }
 }

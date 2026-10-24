@@ -6,7 +6,7 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
 import { FundsBalance } from '../../data-access/ai-consumption.models';
-import { DecimalUsd, formatUsd, sameUsdAmount } from '../../data-access/decimal-usd';
+import { DecimalUsd, formatUsdRounded, sameUsdAmount } from '../../data-access/decimal-usd';
 import { AI_CONSUMPTION_HELP_TOPICS } from '../../help-topics';
 
 const BALANCE = 'admin.aiConsumption.summary.balance';
@@ -75,6 +75,6 @@ export class FundsBalanceComponent {
    * @returns the amount for the admin.
    */
   protected usd(amount: DecimalUsd): string {
-    return formatUsd(amount, this.i18n.locale(), 2);
+    return formatUsdRounded(amount, this.i18n.locale());
   }
 }

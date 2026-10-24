@@ -57,12 +57,12 @@ header {
 
 /* A select as wide as its longest month ("Septiembre de 2026") reads as a control, not a sliver. */
 .filters generic-select {
-  inline-size: 16rem;
+  inline-size: min(16rem, 100%);
 }
 
 .filters {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-5);
   min-inline-size: 0;

@@ -15,7 +15,13 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
 import { CeilingRequest } from '../../data-access/ai-consumption.models';
-import { compareUsd, DecimalUsd, formatUsd, isValidUsdAmount } from '../../data-access/decimal-usd';
+import {
+  compareUsd,
+  DecimalUsd,
+  formatUsd,
+  formatUsdRounded,
+  isValidUsdAmount,
+} from '../../data-access/decimal-usd';
 
 const KEYS = 'admin.aiConsumption.summary.ceiling.edit';
 
@@ -63,6 +69,7 @@ const REASON_MAX_LENGTH = 500;
           [placeholder]="keys + '.placeholder' | t"
           inputmode="decimal"
           (valueChange)="amount.set($event)"
+          (keydown.enter)="submit()"
         />
         <p class="help">{{ keys + '.help' | t: { current: currentText() } }}</p>
         <generic-textarea
@@ -125,7 +132,7 @@ export class SetCeilingDrawerComponent {
   private readonly attempted = signal(false);
 
   protected readonly currentText = computed(() =>
-    this.current() ? formatUsd(this.current(), this.i18n.locale(), 2) : '',
+    this.current() ? formatUsdRounded(this.current(), this.i18n.locale()) : '',
   );
 
   protected readonly amountError = computed(() => {

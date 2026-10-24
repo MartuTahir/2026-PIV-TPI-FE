@@ -95,6 +95,20 @@ describe('DomainCostRankingComponent', () => {
     expect(rows()).toEqual(['Sin funcionalidad informada 60 %', 'brand_new 40 %']);
   });
 
+  it('keeps every function, with its cost and share, in a list for screen readers', () => {
+    render([
+      costItem('tutor', '50.0000'),
+      costItem('evaluator', '20.0000'),
+      costItem('moderation', '10.0000'),
+      costItem('generator', '8.0000'),
+      costItem('agent', '6.0000'),
+    ]);
+
+    const texts = Array.from(host().querySelectorAll('.tpi-sr-only li')).map(li => li.textContent);
+    expect(texts.length).toBe(5);
+    expect(texts[3]).toBe('Generador de teóricos: US$ 8,00 (8,51 %)');
+  });
+
   it('names the block with a second-level heading', () => {
     render(SAMPLE_ITEMS);
 

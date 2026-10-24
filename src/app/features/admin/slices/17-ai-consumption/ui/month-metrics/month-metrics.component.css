@@ -7,7 +7,6 @@
 }
 
 .metrics {
-  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -19,6 +18,7 @@
 
 header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
@@ -92,6 +92,11 @@ header {
   gap: var(--space-2);
 }
 
+.hint {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
 .tag {
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
@@ -103,11 +108,4 @@ header {
   align-items: center;
   gap: var(--space-1);
   min-width: 0;
-}
-
-/* The state of the month sits in the top-right corner, clear of the heading and its help. */
-header generic-badge {
-  position: absolute;
-  inset-block-start: var(--space-3);
-  inset-inline-end: var(--space-3);
 }

@@ -18,7 +18,7 @@ import {
   barValueOf,
   ceilingLevelOf,
 } from '../../data-access/ceiling-level';
-import { DecimalUsd, formatPercent, formatUsd } from '../../data-access/decimal-usd';
+import { DecimalUsd, formatPercent, formatUsdRounded } from '../../data-access/decimal-usd';
 import { AI_CONSUMPTION_HELP_TOPICS } from '../../help-topics';
 
 /** Tones a `GenericProgress` bar accepts for each level of the ceiling. */
@@ -135,8 +135,10 @@ export class CeilingUsageComponent {
   protected readonly percentText = computed(() =>
     formatPercent(this.level() === 'unknown' ? null : this.usedPct(), this.i18n.locale()),
   );
-  protected readonly costText = computed(() => formatUsd(this.costUsd(), this.i18n.locale(), 2));
+  protected readonly costText = computed(() =>
+    formatUsdRounded(this.costUsd(), this.i18n.locale()),
+  );
   protected readonly ceilingText = computed(() =>
-    formatUsd(this.ceilingUsd(), this.i18n.locale(), 2),
+    formatUsdRounded(this.ceilingUsd(), this.i18n.locale()),
   );
 }
