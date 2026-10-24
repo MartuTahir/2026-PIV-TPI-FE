@@ -53,4 +53,13 @@ export class AuthStageController {
     this.timers.push(setTimeout(swap, SWAP_AT_MS));
     this.timers.push(setTimeout(() => this.spinning.set(false), AUTH_STAGE_SPIN_MS + 40));
   }
+
+  /** For a link: a plain click spins to its target; modified clicks (new tab) stay native. */
+  turnLink(event: MouseEvent, swap: () => void): void {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    this.turn(swap);
+  }
 }

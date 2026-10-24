@@ -933,7 +933,9 @@ export class CatalogPageComponent {
         },
         error: (error: unknown) => {
           if (this.courseId() !== intentCourseId || this.activeRequest !== requestToken) return;
-          this.logger.error('Marketplace purchase request failed', {
+          // A warning, not an error: the screen already explains the refusal, and production
+          // only emits errors, so the backend text and ids below stay out of the user's console.
+          this.logger.warn('Marketplace purchase request failed', {
             offerId: offer.id,
             courseId: offer.courseId,
             idempotencyKey,

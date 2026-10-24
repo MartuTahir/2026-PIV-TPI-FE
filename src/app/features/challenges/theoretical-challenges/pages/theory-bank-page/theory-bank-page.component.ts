@@ -1386,10 +1386,12 @@ export class TheoryBankPageComponent implements OnInit {
       error: err => {
         this.categoryBusy.set(false);
         const parsed = parseBackendError(this.i18n, err);
+        // ERR-060: the server wording never reaches the professor; the drawer explains what to
+        // check with the copy of its own dictionary.
         this.assignError.set(
           parsed.fieldErrors['category_ids'] ??
             parsed.generalError ??
-            this.i18n.t('theoryBankUi.categories.assignFailed'),
+            this.i18n.t('theoryBankUi.categories.assignFailedDetail'),
         );
       },
     });

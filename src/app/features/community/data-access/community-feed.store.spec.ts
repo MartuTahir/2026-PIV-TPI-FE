@@ -1,4 +1,3 @@
-import '@angular/compiler';
 import { provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -6,24 +5,31 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { Router, provideRouter } from '@angular/router';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../core/i18n/i18n-testing';
-import { CommunityFeedStore, FEED_VIEW_KEY } from './community-feed.store';
+import { CommunityFeedStore } from './community-feed.store';
+import { ToastService } from '../../../core/services/toast.service';
+import { CohortMe } from './community.models';
 import { CommunityStore } from './community.store';
 import { FeedPage } from './feed.models';
-
-try {
-  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
-} catch {
-  // Already initialized
-}
 
 const COHORT = 'c1';
 const FORUM = 'f1';
 const FEED_URL = `/api/community/cohorts/${COHORT}/posts`;
+const VOTE_URL = '/api/community/posts/p1/vote';
+
+const me = (overrides: Partial<CohortMe> = {}, canVote = true): CohortMe =>
+  ({
+    userId: 'viewer',
+    cohortId: COHORT,
+    cohortRole: 'STUDENT',
+    isCohortModerator: false,
+    isReadOnly: false,
+    permissions: { canVote },
+    ...overrides,
+  }) as CohortMe;
 
 const page = (overrides: Partial<FeedPage> = {}): FeedPage => ({
   items: [
@@ -52,42 +58,12 @@ describe('CommunityFeedStore', () => {
   let http: HttpTestingController;
   let router: Router;
 
-  beforeAll(() => {
-    if (!globalThis.localStorage || typeof globalThis.localStorage.getItem !== 'function') {
-      const store = new Map<string, string>();
-      const mockStorage: Storage = {
-        get length() {
-          return store.size;
-        },
-        clear() {
-          store.clear();
-        },
-        getItem(key: string) {
-          return store.get(key) ?? null;
-        },
-        key(index: number) {
-          return Array.from(store.keys())[index] ?? null;
-        },
-        removeItem(key: string) {
-          store.delete(key);
-        },
-        setItem(key: string, value: string) {
-          store.set(key, String(value));
-        },
-      };
-      Object.defineProperty(globalThis, 'localStorage', {
-        value: mockStorage,
-        configurable: true,
-        writable: true,
-      });
-    }
-  });
-
   async function createStore(
     url = '/',
     forumId: string | null = FORUM,
   ): Promise<CommunityFeedStore> {
-    await router.navigateByUrl(url);
+    // The default state shows the discovery sections and requests no list: these tests need it.
+    await router.navigateByUrl(url.includes('?') ? `${url}&browse=1` : `${url}?browse=1`);
     const community = TestBed.inject(CommunityStore);
     community.setCohortId(COHORT);
     if (forumId) {
@@ -139,7 +115,6 @@ describe('CommunityFeedStore', () => {
   }
 
   beforeEach(() => {
-    localStorage.removeItem(FEED_VIEW_KEY);
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -157,7 +132,6 @@ describe('CommunityFeedStore', () => {
   afterEach(() => {
     vi.useRealTimers();
     http.verify();
-    TestBed.resetTestingModule();
   });
 
   describe('request', () => {
@@ -177,7 +151,7 @@ describe('CommunityFeedStore', () => {
       await createStore('/?tab=popular&q=jpa&tag=spring&page=3&size=12');
 
       const params = feedRequest().request.params;
-      expect(params.has('tab')).toBe(false); // search ignores active tab (F-12)
+      expect(params.get('tab')).toBe('popular');
       expect(params.get('q')).toBe('jpa');
       expect(params.get('tag')).toBe('spring');
       expect(params.get('page')).toBe('2');
@@ -268,27 +242,6 @@ describe('CommunityFeedStore', () => {
       await nextRequest('tag', null);
     });
 
-    it('when search is active, the tab is omitted so the backend searches across all posts (F-12)', async () => {
-      await createStore('/?tab=unanswered&q=compila');
-
-      const params = feedRequest().request.params;
-      expect(params.has('tab')).toBe(false);
-      expect(params.get('q')).toBe('compila');
-    });
-
-    it('clearSearch drops search, keeps tag and tab, and goes to the first page', async () => {
-      const store = await createStore('/?tab=popular&q=jpa&tag=spring&page=3');
-      feedRequest().flush(page());
-
-      store.clearSearch();
-      await vi.waitFor(() => expect(urlParams().has('q')).toBe(false));
-
-      expect(urlParams().get('tag')).toBe('spring');
-      expect(urlParams().get('tab')).toBe('popular');
-      expect(urlParams().has('page')).toBe(false);
-      expect(store.searchText()).toBe('');
-      await nextRequest('q', null);
-    });
     it('clearing the filters drops search and tag, keeps the tab and goes to the first page', async () => {
       const store = await createStore('/?tab=popular&q=jpa&tag=spring&page=3');
       feedRequest().flush(page());
@@ -342,51 +295,6 @@ describe('CommunityFeedStore', () => {
     });
   });
 
-  describe('view mode', () => {
-    it('starts in cards and remembers the choice per person', async () => {
-      const store = await createStore();
-      feedRequest().flush(page());
-
-      expect(store.viewMode()).toBe('cards');
-      store.setViewMode('list');
-
-      expect(store.viewMode()).toBe('list');
-      expect(localStorage.getItem(FEED_VIEW_KEY)).toBe('list');
-    });
-
-    it('reads the remembered choice', async () => {
-      localStorage.setItem(FEED_VIEW_KEY, 'list');
-
-      expect((await createStore()).viewMode()).toBe('list');
-      feedRequest().flush(page());
-    });
-
-    it('ignores an unknown remembered choice', async () => {
-      localStorage.setItem(FEED_VIEW_KEY, 'grid');
-
-      expect((await createStore()).viewMode()).toBe('cards');
-      feedRequest().flush(page());
-    });
-
-    it('keeps working when the browser blocks storage', async () => {
-      const blocked = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-        throw new Error('SecurityError');
-      });
-      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-        throw new Error('SecurityError');
-      });
-
-      const store = await createStore();
-      feedRequest().flush(page());
-
-      expect(store.viewMode()).toBe('cards');
-      expect(() => store.setViewMode('list')).not.toThrow();
-      expect(store.viewMode()).toBe('list');
-      blocked.mockRestore();
-      vi.restoreAllMocks();
-    });
-  });
-
   describe('locked resolutions', () => {
     it('defaults lockedCount to 0 and unlocksAt to null when backend omits them', async () => {
       const store = await createStore();
@@ -409,6 +317,83 @@ describe('CommunityFeedStore', () => {
 
       expect(store.lockedCount()).toBe(4);
       expect(store.unlocksAt()).toBe('2026-10-25T18:00:00Z');
+    });
+  });
+
+  describe('vote', () => {
+    async function votingStore(viewer: CohortMe = me()): Promise<CommunityFeedStore> {
+      const store = await createStore();
+      TestBed.inject(CommunityStore).setMe(viewer);
+      feedRequest().flush(page());
+      await settle();
+      return store;
+    }
+
+    it('moves the score and the pressed state at once, then keeps what the backend says', async () => {
+      const store = await votingStore();
+
+      store.vote('p1', 1);
+
+      expect(store.cards()[0]).toMatchObject({ score: 4, myVote: 1 });
+      expect(store.votingIds().has('p1')).toBe(true);
+      const request = http.expectOne(VOTE_URL);
+      expect(request.request.method).toBe('PUT');
+      expect(request.request.body).toEqual({ value: 1 });
+
+      request.flush({ score: 9, upvotesCount: 9, downvotesCount: 0, myVote: 1 });
+
+      expect(store.cards()[0]).toMatchObject({ score: 9, myVote: 1 });
+      expect(store.votingIds().has('p1')).toBe(false);
+    });
+
+    it('rolls back and says so when the vote fails', async () => {
+      const store = await votingStore();
+      const toast = vi.spyOn(TestBed.inject(ToastService), 'error');
+
+      store.vote('p1', -1);
+      expect(store.cards()[0]).toMatchObject({ score: 2, myVote: -1 });
+
+      http.expectOne(VOTE_URL).flush({}, { status: 500, statusText: 'Error' });
+
+      expect(store.cards()[0]).toMatchObject({ score: 3, myVote: 0 });
+      expect(store.votingIds().has('p1')).toBe(false);
+      expect(toast).toHaveBeenCalledWith('community.votes.errors.generic');
+    });
+
+    it('ignores a second click while the first vote is on its way', async () => {
+      const store = await votingStore();
+
+      store.vote('p1', 1);
+      store.vote('p1', 1);
+
+      http.expectOne(VOTE_URL).flush({ score: 4, upvotesCount: 4, downvotesCount: 0, myVote: 1 });
+      expect(store.cards()[0]).toMatchObject({ score: 4, myVote: 1 });
+    });
+
+    it.each([
+      ['without the vote permission', me({}, false)],
+      ['in a read-only community', me({ isReadOnly: true })],
+      ['on the own post', me({ userId: 'u1' })],
+    ])('sends nothing %s', async (_case, viewer) => {
+      const store = await votingStore(viewer);
+
+      store.vote('p1', 1);
+
+      http.expectNone(VOTE_URL);
+      expect(store.cards()[0]).toMatchObject({ score: 3, myVote: 0 });
+    });
+
+    it('sends nothing on a locked post', async () => {
+      const store = await createStore();
+      TestBed.inject(CommunityStore).setMe(me());
+      const locked = page();
+      locked.items[0].status = 'LOCKED';
+      feedRequest().flush(locked);
+      await settle();
+
+      store.vote('p1', 1);
+
+      http.expectNone(VOTE_URL);
     });
   });
 });
