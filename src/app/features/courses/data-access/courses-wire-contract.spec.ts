@@ -6,6 +6,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { CoursesService } from './courses.service';
+import { DEFAULT_SECTION_SETTINGS } from './section.models';
 import { SectionRestrictionsService } from './section-restrictions.service';
 import { SectionsService } from './sections.service';
 
@@ -121,6 +122,20 @@ describe('courses wire contract (snake_case)', () => {
     const req = controller.expectOne('/api/course/course-cohorts/cohort-1/sections/order');
     expect(req.request.body).toEqual({ ordered_section_ids: ['a', 'b'] });
     req.flush({ content: [] });
+  });
+
+  it('sends section settings with MARKDOWN content format as snake_case', () => {
+    TestBed.inject(SectionsService)
+      .replaceSectionSettings('sec-1', 2, {
+        ...DEFAULT_SECTION_SETTINGS,
+        content: { format: 'MARKDOWN', html: '# Guía de estudio' },
+      })
+      .subscribe();
+
+    const req = controller.expectOne('/api/course/course-sections/sec-1/settings');
+    const body = req.request.body as { content?: { format?: string; html?: string } };
+    expect(body.content).toEqual({ format: 'MARKDOWN', html: '# Guía de estudio' });
+    req.flush({});
   });
 
   it('sends the section restrictions body as snake_case', () => {

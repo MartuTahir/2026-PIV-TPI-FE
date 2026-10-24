@@ -400,8 +400,8 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(saved?.name).toBe('Nuevo nombre');
     expect(saved?.description).toBe('Otra');
     expect(saved?.isMandatory).toBe(node.isMandatory);
-    // The dialog keeps the challenge's attempts override when it is not changed.
-    expect(saved?.allowedRetries).toBe(node.allowedRetries);
+    // A challenge node keeps the attempts the teacher did not change.
+    expect(saved?.allowedRetries).toBe(node.allowedRetries ?? undefined);
   });
 
   it('changes mandatory reading of a content node from the dialog (HU-11, T-11.4)', () => {
@@ -701,7 +701,9 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     const component = fixture.componentInstance;
 
     expect(headerText(fixture)).toContain('Unidad abierta desde el inicio');
-    expect(component.unitCandidates(second.id).map(c => c.id)).toEqual([first.id]);
+    expect(component.unitCandidates(second.id).map(c => c.id)).toEqual(
+      sections.filter(section => section.id !== second.id).map(section => section.id),
+    );
 
     component.openUnitRules();
     fixture.detectChanges();
@@ -926,9 +928,9 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     const component = fixture.componentInstance;
 
     component.editNode(section.id, node);
-    expect(component.retriesFromMotor()).toBe(2);
+    expect(component.challengeDefaults()?.retries).toBe(2);
     component.cancelEditing();
-    expect(component.retriesFromMotor()).toBeNull();
+    expect(component.challengeDefaults()).toBeNull();
 
     const challenges = TestBed.inject(ChallengesService);
     vi.spyOn(challenges, 'getChallengeVersions').mockReturnValue(
@@ -942,7 +944,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
 
     component.editNode(section.id, node);
 
-    expect(component.retriesFromMotor()).toBe(4);
+    expect(component.challengeDefaults()?.retries).toBe(4);
   });
 
   describe('dependency focus (what a node needs, shown on hover or focus)', () => {
@@ -1538,13 +1540,35 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     fixture.componentInstance.addChallenge();
     (store() as unknown as { _sectionSync: { set: (s: unknown) => void } })._sectionSync.set({
       status: 'error',
-      message: 'Courses no responde',
+      message: spanishI18n().t('roadmapStore.syncDown'),
       retryable: true,
     });
     fixture.detectChanges();
 
-    expect(errorToast).toHaveBeenCalledWith('Courses no responde');
+    const shown = errorToast.mock.calls[0][0];
+    expect(shown).toBe(spanishI18n().t('roadmapStore.syncDown'));
+    expect(shown).not.toMatch(/Materias|Motor|backend/i);
+    expect(shown).toContain('Intentá de nuevo más tarde');
     expect(fixture.componentInstance.editing()).toBeNull();
+  });
+
+  it('creates the zone of a nested subsection before opening its challenge dialog', () => {
+    const root = store().sections()[0];
+    const fixture = TestBed.createComponent(RoadmapSectionNodesComponent);
+    fixture.componentRef.setInput('sectionTitle', 'Subsección anidada');
+    fixture.componentRef.setInput('courseSectionId', 'sub-course-1');
+    fixture.componentRef.setInput('ancestors', [{ courseSectionId: root.id, title: root.name }]);
+    fixture.detectChanges();
+
+    fixture.componentInstance.addChallenge();
+
+    const zone = store().unitOfCourseSection('Subsección anidada', 'sub-course-1');
+    expect(zone?.parentSectionId).toBe(root.id);
+    expect(fixture.componentInstance.editing()).toMatchObject({
+      isNew: true,
+      sectionId: zone?.id,
+      heading: 'roadmapNodes.newChallengeHeading',
+    });
   });
 
   /** Saves the draft the challenge dialog leaves before going to the authoring form. */
@@ -1635,6 +1659,40 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       available: true,
     });
     expect(location.getState()).not.toHaveProperty('createdChallengeForNode');
+  });
+
+  describe('the authored challenge cannot be found (audit ERR-281)', () => {
+    const CREATED_MISSING = (): string => spanishI18n().t('roadmapNodes.createdChallengeMissing');
+
+    function expectMissingToast(errorToast: { mock: { calls: unknown[][] } }): void {
+      expect(errorToast.mock.calls[0][0]).toBe(CREATED_MISSING());
+      expect(CREATED_MISSING()).not.toMatch(/Motor|backend/i);
+      expect(CREATED_MISSING()).toContain('Asignalo desde la lista');
+    }
+
+    it('tells so when the catalogue does not list it', () => {
+      const section = handBack('PUBLISHED');
+      vi.spyOn(TestBed.inject(ChallengesService), 'getOwnChallenges').mockReturnValue(
+        of({ content: [] }) as unknown as ReturnType<ChallengesService['getOwnChallenges']>,
+      );
+      const errorToast = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+
+      mount(section.name);
+
+      expectMissingToast(errorToast);
+    });
+
+    it('tells so when the catalogue read fails', () => {
+      const section = handBack('PUBLISHED');
+      vi.spyOn(TestBed.inject(ChallengesService), 'getOwnChallenges').mockReturnValue(
+        throwError(() => ({ status: 503 })),
+      );
+      const errorToast = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+
+      mount(section.name);
+
+      expectMissingToast(errorToast);
+    });
   });
 
   it('turns a new node into a practical challenge node when a practical challenge was authored', async () => {

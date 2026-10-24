@@ -3,8 +3,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { GenericBadge } from '@2026-p4-fe/ui';
 import { provideRouter, RouterLink } from '@angular/router';
-import { NEVER, of } from 'rxjs';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { NEVER, of, throwError } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TeacherHomePageComponent } from './teacher-home-page.component';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
@@ -68,6 +68,7 @@ describe('TeacherHomePageComponent (courses in nodes)', () => {
 
   afterEach(() => {
     localStorage.clear();
+    vi.restoreAllMocks();
   });
 
   async function create(
@@ -165,6 +166,61 @@ describe('TeacherHomePageComponent (courses in nodes)', () => {
 
     expect(courseLinks).not.toContain(`/roadmap/teacher/course/${ARCHIVED_COHORT_ID}`);
     expect(text(fixture)).toContain('Física (archivada)');
+  });
+
+  it('does not fake "0 units" when the roadmap of a course cannot be read: says so and offers a retry', async () => {
+    const real = InMemoryRoadmapAdapter.prototype.getRoadmap;
+    vi.spyOn(InMemoryRoadmapAdapter.prototype, 'getRoadmap').mockImplementation(function (
+      this: InMemoryRoadmapAdapter,
+      id: string,
+    ) {
+      return id === DRAFT_COHORT_ID
+        ? throwError(() => Object.assign(new Error('boom'), { status: 500 }))
+        : real.call(this, id);
+    });
+    const fixture = await create();
+    const draft = fixture.componentInstance
+      .courses()
+      .find(course => course.courseCohortId === DRAFT_COHORT_ID);
+
+    expect(draft?.loadFailed).toBe(true);
+    expect(text(fixture)).toContain('No pudimos cargar las unidades de este curso.');
+    expect(text(fixture)).toContain('Reintentar');
+    // Only the course that failed is flagged: the ones really without a roadmap keep their zeros
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.subject-desc-error'),
+    ).toHaveLength(1);
+    vi.restoreAllMocks();
+    const retry = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(
+      button => button.textContent?.includes('Reintentar'),
+    );
+    expect(retry).toBeDefined();
+    retry!.click();
+    fixture.detectChanges();
+    expect(
+      fixture.componentInstance.courses().find(course => course.courseCohortId === DRAFT_COHORT_ID)
+        ?.loadFailed,
+    ).toBeUndefined();
+    expect(text(fixture)).not.toContain('No pudimos cargar las unidades de este curso.');
+  });
+
+  it('keeps showing 0 units for a course that has no roadmap yet (404)', async () => {
+    const fixture = await create();
+    const draft = fixture.componentInstance
+      .courses()
+      .find(course => course.courseCohortId === DRAFT_COHORT_ID);
+
+    expect(draft?.loadFailed).toBeUndefined();
+    expect(text(fixture)).not.toContain('No pudimos cargar las unidades de este curso.');
+  });
+
+  it('does not name the backend in the load error of the list', async () => {
+    const fixture = await create();
+    fixture.componentInstance.loadState.set('error');
+    fixture.detectChanges();
+
+    expect(text(fixture)).toContain('Intentá nuevamente más tarde');
+    expect(text(fixture)).not.toMatch(/backend/i);
   });
 
   it('shows the empty state when the teacher has no courses', async () => {

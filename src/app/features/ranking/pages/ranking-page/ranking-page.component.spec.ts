@@ -476,15 +476,17 @@ describe('RankingPageComponent', () => {
           tag => tag.textContent?.trim() ?? '',
         );
 
-      it('lets a student open any detail from the name, the others anonymous', () => {
+      it('opens any detail from the whole card, the others anonymous (K-01)', () => {
         const me = row(2);
         const el = student({ me, list: [anon(1), me, anon(3)] });
-        const rows = [...el.querySelectorAll('.leaderboard-row')];
+        const cards = [...el.querySelectorAll<HTMLButtonElement>('.rank-card')];
 
-        // No "see detail" button on any row: the podium has it, and the name opens it.
+        // One button per card: the whole card is the target, and it names who it opens.
         expect(el.querySelector('.row-detail-btn')).toBeNull();
-        expect(rows[0].querySelector('.row-name-btn')).not.toBeNull();
-        expect(rows[1].querySelector('.row-name-btn')).not.toBeNull();
+        expect(cards).toHaveLength(3);
+        expect(cards.every(card => card.tagName === 'BUTTON')).toBe(true);
+        expect(cards[0].getAttribute('aria-label')).toContain('Ver detalle');
+        expect(cards[1].getAttribute('aria-label')).toContain('Ana N2');
       });
 
       it('numbers a full tie in sequence, so each step holds one row', () => {
@@ -504,13 +506,36 @@ describe('RankingPageComponent', () => {
         ]);
         expect(cards[2].querySelector('.podium-name')?.textContent).toContain('Ana N3');
         expect(el.querySelector('.podium-shared')).toBeNull();
-        const places = [...el.querySelectorAll('.leaderboard-row .row-rank')].map(r =>
-          r.textContent?.trim(),
+        const places = [...el.querySelectorAll('.rank-card')].map(card =>
+          card.querySelector('.rank-card-top generic-badge')?.textContent?.trim(),
         );
         expect(places).toEqual(['#1', '#2', '#3', '#4', '#5']);
-        // Every step opens its detail, anonymous for the others (RF-RNK-07).
-        expect(cards[0].querySelector('.podium-action-btn')).not.toBeNull();
-        expect(cards[2].querySelector('.podium-action-btn')).not.toBeNull();
+        // Every step is a button that opens its detail, anonymous for the others (RF-RNK-07).
+        expect(cards[0].tagName).toBe('BUTTON');
+        expect(cards[2].tagName).toBe('BUTTON');
+        expect(cards[0].getAttribute('aria-label')).toContain('Ver detalle');
+      });
+
+      it('sums the students of each zone above the cards, for staff only (K-01)', () => {
+        // Only the first has every mandatory item: the rest are not promotion candidates, and the
+        // last three make the P10 zone a regularity risk.
+        const rows = Array.from({ length: 30 }, (_, i) =>
+          row(i + 1, { mandatoryPassedPct: i === 0 ? 100 : 0 }),
+        );
+        const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 30 });
+        const text = (el.querySelector('.standing-summary')?.textContent ?? '')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        // 30 enrolled: the first three are P90 and the last three P10.
+        expect(text).toContain('1 promocionados');
+        expect(text).toContain('26 regulares');
+        expect(text).toContain('3 libres');
+
+        TestBed.resetTestingModule();
+        const studentEl = student({ me: row(1), list: [row(1)] });
+        // A student's list is trimmed and anonymous: no count that would not match it.
+        expect(studentEl.querySelector('.standing-summary')).toBeNull();
       });
 
       it('leaves off the podium whoever has not earned XP yet', () => {
@@ -584,7 +609,7 @@ describe('RankingPageComponent', () => {
     );
 
     expect(names).toEqual(['Ana N1', 'Ana N2', 'Ana N3']);
-    expect(el.querySelectorAll('.podium-card .podium-action-btn')).toHaveLength(3);
+    expect(el.querySelectorAll('.podium-card .podium-action-btn')).toHaveLength(0);
   });
 
   describe('staff tools: export and clear filters', () => {
@@ -860,7 +885,7 @@ describe('RankingPageComponent', () => {
       // Only the character above each step; the name, the XP and the detail are on the step.
       expect(el.querySelectorAll('.podium-character generic-avatar')).toHaveLength(3);
       expect(el.querySelectorAll('.podium-block .podium-name')).toHaveLength(3);
-      expect(el.querySelectorAll('.podium-block .podium-action-btn')).toHaveLength(3);
+      expect(el.querySelectorAll('.podium-block .podium-action-btn')).toHaveLength(0);
       expect(el.querySelector('app-avatar-sprite')).toBeNull();
       // No mascot beside the podium: the character is enough.
       expect(el.querySelector('app-mascot')).toBeNull();
@@ -884,8 +909,9 @@ describe('RankingPageComponent', () => {
         'Corte P10 · zona de riesgo',
       ]);
       // The kit tooltip names each metric, never the native title.
-      expect(el.querySelector('.leaderboard-row [title]')).toBeNull();
-      expect(el.querySelectorAll('.leaderboard-row generic-tooltip').length).toBeGreaterThan(0);
+      expect(el.querySelector('.rank-card [title]')).toBeNull();
+      // The cards keep the metric labels; the explanations stay in the table headers (K-01).
+      expect(el.querySelectorAll('.rank-card generic-tooltip')).toHaveLength(0);
     } finally {
       localStorage.setItem('tpi.view.ranking.list', 'list');
     }
@@ -2169,5 +2195,66 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
         expect(first?.classList.contains('me')).toBe(true);
       });
     });
+  });
+
+  it('collapses duplicate courses and drops the one the backend refused (K-03)', async () => {
+    const course = {
+      courseBaseName: 'Programación IV',
+      status: 'ACTIVE',
+      startDate: '2026-03-01',
+      endDate: '2026-07-01',
+      professorRole: 'PROFESSOR',
+    };
+    const myCourses = {
+      value: signal({
+        content: [
+          { ...course, id: 'c-1' },
+          { ...course, id: 'c-1' },
+          { ...course, id: 'c-2' },
+        ],
+        page: 0,
+        size: 100,
+        totalElements: 2,
+        totalPages: 1,
+      }),
+      isLoading: signal(false),
+      error: signal(undefined),
+      reload: (): boolean => false,
+    };
+    TestBed.configureTestingModule({
+      imports: [RankingPageComponent],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        IN_COURSE,
+        {
+          provide: RoadmapDataPort,
+          useValue: {
+            getProgress: (): Observable<{ currentStreak: number; maxStreak: number }> =>
+              of({ currentStreak: 0, maxStreak: 0 }),
+          },
+        },
+        { provide: HttpGenericService, useValue: { resource: (): object => myCourses } },
+        {
+          provide: RankingDataPort,
+          useValue: {
+            getRanking: (): Observable<never> =>
+              throwError(() => new RankingLoadError('forbidden')),
+          },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(RankingPageComponent);
+    const page = fixture.componentInstance as unknown as { choices(): { id: string }[] };
+
+    // The listing repeated a course: it is offered once.
+    expect(page.choices().map(c => c.id)).toEqual(['c-1', 'c-2']);
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+    TestBed.inject(ApplicationRef).tick();
+
+    // The ranking answered 403 for c-1: the picker stops offering it for this session.
+    expect(page.choices().map(c => c.id)).toEqual(['c-2']);
   });
 });

@@ -145,7 +145,7 @@ describe('describeCalibrationError', () => {
   });
 
   it('says the calibration is unavailable on a 503, as an expected state, for any operation', () => {
-    for (const context of ['load', 'start'] as const) {
+    for (const context of ['load', 'start', 'save'] as const) {
       const notice = describeCalibrationError(
         http(503, { detail: 'provider policy secret' }),
         i18n,
@@ -161,7 +161,7 @@ describe('describeCalibrationError', () => {
   });
 
   it('says there is no connection when the request got no answer, for any operation', () => {
-    for (const context of ['load', 'start'] as const) {
+    for (const context of ['load', 'start', 'save'] as const) {
       const notice = describeCalibrationError(
         http(0, { message: 'network internals' }),
         i18n,

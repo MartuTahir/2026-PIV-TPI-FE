@@ -41,6 +41,8 @@ describe('contentPreviewKindOf', () => {
     ['foto.jpg', 'image/jpeg', 'image'],
     ['foto.webp', 'image/webp', 'image'],
     ['notas.txt', 'text/plain; charset=utf-8', 'text'],
+    ['apunte.md', 'text/markdown', 'markdown'],
+    ['apunte.markdown', 'text/x-markdown', 'markdown'],
     ['notas.csv', 'text/csv', 'table'],
     [
       'informe.docx',
@@ -60,6 +62,10 @@ describe('contentPreviewKindOf', () => {
   it('falls back to the extension when the type is missing or generic', () => {
     expect(contentPreviewKindOf(fileOf('NOTAS.CSV', null))).toBe('table');
     expect(contentPreviewKindOf(fileOf('guia.pdf', 'application/octet-stream'))).toBe('pdf');
+    expect(contentPreviewKindOf(fileOf('NOTAS.MD', null))).toBe('markdown');
+    expect(contentPreviewKindOf(fileOf('guia.markdown', 'application/octet-stream'))).toBe(
+      'markdown',
+    );
   });
 
   it('never previews links or external videos', () => {
@@ -150,6 +156,22 @@ describe('loadContentPreview', () => {
       kind: 'text',
       text: 'a'.repeat(PREVIEW_TEXT_MAX_CHARS),
       truncated: true,
+    });
+  });
+
+  it('reads a markdown file as text and warns when truncated', async () => {
+    const md = '# Titulo\nTexto explicativo';
+    const preview = await loadContentPreview(
+      'markdown',
+      'https://s/guia.md',
+      signal,
+      answering(md),
+    );
+
+    expect(preview).toEqual({
+      kind: 'markdown',
+      text: md,
+      truncated: false,
     });
   });
 

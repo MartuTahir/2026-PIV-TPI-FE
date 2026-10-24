@@ -170,6 +170,19 @@ describe('BadgesCatalogPageComponent', () => {
     expect(compiled.textContent).toContain('1 en total');
   });
 
+  it('leaves the way back to the course on the right of the header', async () => {
+    await setup();
+    await harness.navigateByUrl(`/badges/${COURSE_ID}`);
+    harness.detectChanges();
+    const header = harness.routeNativeElement!.querySelector('.catalog-header');
+    const back = header?.querySelector('a');
+
+    expect(back).not.toBeNull();
+    expect(Array.from(header?.children ?? []).at(-1)).toBe(back);
+    expect(back?.getAttribute('href')).toBe(`/courses/${COURSE_ID}/general`);
+    expect(back?.textContent).toContain('Volver al curso');
+  });
+
   it('shows error state and does NOT call store fallback when route has no id', async () => {
     await setup();
     component = await harness.navigateByUrl('/badges', BadgesCatalogPageComponent);
@@ -813,6 +826,22 @@ describe('BadgesCatalogPageComponent', () => {
       expect(harness.routeNativeElement!.textContent).toContain(
         'No tenés permisos de edición en este curso.',
       );
+    });
+
+    it.each([
+      [401, 'session'],
+      [429, 'limited'],
+    ])('explains status %s when removing a badge', async (status, key) => {
+      const comp = await open([TEACHER_BADGE]);
+      badgesDataMock.remove.mockReturnValue(
+        throwError(() => new BadgesApiError('remove', Number(status), 'unknown', 'PRIVATE')),
+      );
+      comp.askRemove(TEACHER_BADGE);
+      comp.confirmRemove();
+      harness.detectChanges();
+      expect(comp.removeErrorKey()).toBe('badges.catalog.errors.' + key);
+      expect(harness.routeNativeElement!.textContent).not.toContain('PRIVATE');
+      expect(comp.deleting()).toBe(false);
     });
 
     it('shows the generic remove message on an unexpected failure', async () => {

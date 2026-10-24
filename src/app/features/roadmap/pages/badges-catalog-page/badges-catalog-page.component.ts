@@ -5,6 +5,7 @@ import {
   afterNextRender,
   computed,
   inject,
+  input,
   linkedSignal,
   signal,
   viewChild,
@@ -69,6 +70,8 @@ function isNotFound(err: unknown): boolean {
 /** i18n key of a remove failure; a 403 (not owner / system badge) is the forbidden message. */
 function removeErrorMessageKey(err: unknown): string {
   if (err instanceof BadgesApiError) {
+    if (err.status === 401) return 'badges.catalog.errors.session';
+    if (err.status === 429) return 'badges.catalog.errors.limited';
     if (
       err.status === 403 ||
       err.code === 'course.not-owner' ||
@@ -130,6 +133,8 @@ function createErrorKey(err: unknown, editing = false): string {
   styleUrl: './badges-catalog-page.component.css',
 })
 export class BadgesCatalogPageComponent {
+  /** Shown as a tab of the course editor (M-09): the page drops its own way back, which is the editor's. */
+  readonly embedded = input(false);
   private readonly i18n = inject(I18nPort);
   private readonly injector = inject(Injector);
   protected readonly roles = inject(RoadmapRoleService);

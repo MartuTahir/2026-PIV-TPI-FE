@@ -2,51 +2,14 @@
   display: block;
 }
 
-/*
- * A cohort can have many students and challenges. The kit table scrolls inside its own wrapper:
- * it gets a height so the header row can stay on top, and the student column stays on the left
- * while the challenges scroll sideways.
- */
-:host ::ng-deep .tpi-table-wrap {
-  max-height: 70vh;
-  overflow: auto;
-}
-
-:host ::ng-deep thead th {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background: var(--tpi-surface);
-}
-
-/* Long challenge names are cut with an ellipsis; screen readers still read them whole. */
-:host ::ng-deep thead th:not(:first-child) {
-  max-width: 9rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-:host ::ng-deep tbody td:first-child,
-:host ::ng-deep thead th:first-child {
-  position: sticky;
-  left: 0;
-  z-index: 1;
-  background: var(--tpi-surface);
-}
-
-:host ::ng-deep thead th:first-child {
-  z-index: 3;
-}
-
 .student {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  min-width: 10rem;
 }
 
 .student-name {
+  font-size: var(--fs-ui);
   font-weight: 600;
   color: var(--tpi-text);
 }
@@ -57,30 +20,83 @@
 }
 
 .cell {
-  display: inline-flex;
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+}
+
+.modality-text {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
   white-space: nowrap;
 }
 
-.cell-value {
+.modality-text.passed {
   color: var(--tpi-text);
-  font-variant-numeric: tabular-nums;
+  font-weight: 500;
 }
 
-/* A failed grade is still a number; the color only adds to it (the hidden label says it). */
-.cell-value.cell-failed {
-  color: var(--tpi-danger);
+.cell-extra {
+  width: 0;
+  overflow: visible;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.modality-pending {
+  font-size: var(--fs-small);
+  color: var(--tpi-warning);
+  font-weight: 500;
+}
+
+.cell-extra generic-badge,
+.cell-extra .modality-pending {
+  margin-inline-start: var(--space-2);
+}
+
+.trailing-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+
+/* Discrete detail action at the end of the row: rows stay compact, nothing expands in place. */
+.row-detail {
+  position: absolute;
+  right: 0;
+  color: var(--tpi-text-secondary);
+  flex-shrink: 0;
 }
 
 .final {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: var(--space-2);
   white-space: nowrap;
 }
 
 .final-score {
-  font-weight: 600;
+  font-size: var(--fs-ui);
+  font-weight: 700;
   color: var(--tpi-text);
+}
+
+.final-score.passed {
+  color: var(--tpi-success);
+}
+
+.final-score.failed {
+  color: var(--tpi-danger);
+}
+
+.final-status {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
 }
 
 .visually-hidden {

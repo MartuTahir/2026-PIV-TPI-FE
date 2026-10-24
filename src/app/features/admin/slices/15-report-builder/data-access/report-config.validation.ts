@@ -28,6 +28,17 @@ export const REPORT_CONFIG_ERROR_MESSAGES: Record<ReportConfigError, string> = {
   PERIOD_TOO_LONG: `El período no puede superar los ${MAX_PERIOD_DAYS} días, contando el de inicio y el de fin.`,
 };
 
+/** i18n keys for each validation error. */
+export const REPORT_CONFIG_ERROR_KEYS: Record<ReportConfigError, string> = {
+  NO_METRICS: 'admin.reportBuilder.validation.noMetrics',
+  RISK_LEVEL_REQUIRED: 'admin.reportBuilder.validation.riskLevelRequired',
+  PERIOD_MISSING: 'admin.reportBuilder.validation.periodMissing',
+  PERIOD_REVERSED: 'admin.reportBuilder.validation.periodReversed',
+  PERIOD_FUTURE: 'admin.reportBuilder.validation.periodFuture',
+  PERIOD_TOO_SHORT: 'admin.reportBuilder.validation.periodTooShort',
+  PERIOD_TOO_LONG: 'admin.reportBuilder.validation.periodTooLong',
+};
+
 /**
  * Validates a report definition with the rules the backend enforces: at least
  * one metric, a period that does not end before it starts (400 otherwise) and
