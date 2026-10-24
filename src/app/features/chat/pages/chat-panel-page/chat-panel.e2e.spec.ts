@@ -116,6 +116,7 @@ class ChatServiceStub {
   ]);
   readonly conversations = {
     value: this.rows.asReadonly(),
+    hasValue: (): boolean => true,
     error: signal<Error | undefined>(undefined).asReadonly(),
     isLoading: signal(false).asReadonly(),
     reload: (): void => undefined,
