@@ -41,7 +41,12 @@ export class PersonalKeyUseComponent {
   readonly pick = output<string>();
   readonly activate = output<void>();
   readonly deactivate = output<void>();
+  readonly probe = output<void>();
   readonly retryKeys = output<void>();
 
+  /** My key is cut by the platform: "Probar" tries it for real and reopens it. */
+  readonly suspended = computed(
+    () => this.row().state === 'mine' && this.row().activation?.status === 'SUSPENDED',
+  );
   readonly hasModels = computed(() => this.options().length > 0);
 }

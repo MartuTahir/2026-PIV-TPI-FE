@@ -123,4 +123,33 @@ describe('PersonalKeyUseComponent', () => {
 
     expect(host.textContent).toContain('solo sirven los modelos recomendados');
   });
+
+  it('offersToTryASuspendedKey_andOnlyThen', () => {
+    const suspended = row({
+      state: 'mine',
+      activation: {
+        function: 'tutor',
+        ownerUserId: 'me',
+        mine: true,
+        status: 'SUSPENDED',
+        updatedAt: '2026-10-24T10:00:00Z',
+      },
+    });
+    const host = render({ row: suspended });
+    let probed = 0;
+    fixture.componentInstance.probe.subscribe(() => probed++);
+
+    expect(buttons(host)).toContain('Probar');
+    const probe = Array.from(host.querySelectorAll('generic-button')).find(
+      button => button.textContent?.trim() === 'Probar',
+    ) as HTMLElement;
+    probe.click();
+    expect(probed).toBe(1);
+  });
+
+  it('doesNotOfferToTryAKeyThatIsNotSuspended', () => {
+    const host = render({ row: row({ state: 'mine' }) });
+
+    expect(buttons(host)).not.toContain('Probar');
+  });
 });

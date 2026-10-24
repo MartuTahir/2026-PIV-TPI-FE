@@ -291,6 +291,29 @@ export class CourseAiPanelComponent {
       });
   }
 
+  /**
+   * "Probar": a real call with my key that reopens it if the platform had suspended it.
+   *
+   * @param use the use of the key
+   */
+  probe(use: PersonalKeyUse): void {
+    this.setBusy(use, true);
+    this.models
+      .probePersonalKey(this.courseId(), use)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.setBusy(use, false);
+          this.toast.success(
+            this.i18n.t('courses.aiSettings.personal.reopened'),
+            this.i18n.t(`courses.aiSettings.personal.uses.${use}.title`),
+          );
+          this.activations.reload();
+        },
+        error: (failure: unknown) => this.fail(use, failure),
+      });
+  }
+
   /** "Mis keys" changed on the same page: a new key offers its models, a removed one stops. */
   refreshKeys(): void {
     this.asked.clear();
@@ -337,17 +360,15 @@ export class CourseAiPanelComponent {
         use,
         state: 'other',
         activation,
-        summary: this.i18n.t('courses.aiSettings.personal.otherActive'),
+        summary: this.i18n.t(
+          activation.status === 'SUSPENDED'
+            ? 'courses.aiSettings.personal.otherSuspended'
+            : 'courses.aiSettings.personal.otherActive',
+        ),
         failure: '',
       };
     }
-    const summary =
-      activation.status === 'UNAVAILABLE' || !activation.model
-        ? this.i18n.t('courses.aiSettings.personal.unavailable')
-        : this.i18n.t('courses.aiSettings.personal.mineActive', {
-            key: activation.model.credentialName,
-            model: activation.model.modelId,
-          });
+    const summary = this.summaryOfMine(activation);
     const failure = activation.lastFailureAt
       ? this.i18n.t(
           use === 'tutor'
@@ -359,6 +380,34 @@ export class CourseAiPanelComponent {
         )
       : '';
     return { use, state: 'mine', activation, summary, failure };
+  }
+
+  private summaryOfMine(activation: PersonalKeyActivation): string {
+    if (activation.status === 'SUSPENDED') {
+      return this.suspendedSummary(activation);
+    }
+    if (activation.status === 'UNAVAILABLE' || !activation.model) {
+      return this.i18n.t('courses.aiSettings.personal.unavailable');
+    }
+    return this.i18n.t('courses.aiSettings.personal.mineActive', {
+      key: activation.model.credentialName,
+      model: activation.model.modelId,
+    });
+  }
+
+  /** Why the platform cut the key and when it can come back, in words. */
+  private suspendedSummary(activation: PersonalKeyActivation): string {
+    const at = (iso: string): string => formatDate(iso, 'dd/MM/yyyy HH:mm', this.i18n.locale());
+    const since = activation.suspendedAt ? at(activation.suspendedAt) : '';
+    if (activation.suspendedReason === 'REPEATED_FAILURES') {
+      return this.i18n.t(
+        activation.suspendedUntil
+          ? 'courses.aiSettings.personal.suspendedFailuresUntil'
+          : 'courses.aiSettings.personal.suspendedFailures',
+        { since, until: activation.suspendedUntil ? at(activation.suspendedUntil) : '' },
+      );
+    }
+    return this.i18n.t('courses.aiSettings.personal.suspendedQuota', { since });
   }
 
   /** Deployment id of the picked model, registering it when it is only discovered. */

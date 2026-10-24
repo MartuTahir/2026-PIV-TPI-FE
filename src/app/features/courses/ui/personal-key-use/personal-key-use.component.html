@@ -53,6 +53,13 @@
   }
 
   <div class="actions">
+    @if (suspended()) {
+      <generic-button variant="secondary" size="sm" [disabled]="busy()" (click)="probe.emit()">
+        {{
+          (busy() ? 'courses.aiSettings.personal.probing' : 'courses.aiSettings.personal.probe') | t
+        }}
+      </generic-button>
+    }
     @if (hasKeys() && hasModels()) {
       <generic-button
         variant="primary"

@@ -68,6 +68,7 @@ describe('CourseAiPanelComponent', () => {
       personalKeysResource: vi.fn(() => activations),
       activatePersonalKey: vi.fn(() => of({})),
       deactivatePersonalKey: vi.fn(() => of(undefined)),
+      probePersonalKey: vi.fn(() => of({})),
     };
     toast = { success: vi.fn(), error: vi.fn() };
     TestBed.configureTestingModule({
@@ -266,6 +267,83 @@ describe('CourseAiPanelComponent', () => {
     expect(host.textContent).toContain('Tu key falló el');
     expect(host.textContent).toContain('Usa la key personal de otro docente del curso.');
     expect(host.textContent).toContain('Volver a la IA de la plataforma');
+  });
+
+  const suspended = (patch: Partial<PersonalKeyActivation> = {}): PersonalKeyActivation => ({
+    function: 'tutor',
+    ownerUserId: 'me',
+    mine: true,
+    status: 'SUSPENDED',
+    suspendedReason: 'PROVIDER_ECONOMIC_QUOTA',
+    suspendedAt: '2026-10-24T12:00:00Z',
+    updatedAt: '2026-10-24T10:00:00Z',
+    ...patch,
+  });
+
+  it('aSuspendedKeySaysWhyItWasCut_andOffersToTryIt', () => {
+    const host = render([MY_KEY], [suspended()]);
+
+    openKeyDrawers();
+    expect(host.textContent).toContain('Tu key está suspendida desde el');
+    expect(host.textContent).toContain('se agotó el saldo en el proveedor');
+    const probe = Array.from(host.querySelectorAll('generic-button')).find(
+      button => button.textContent?.trim() === 'Probar',
+    );
+    expect(probe).toBeDefined();
+    // The card follows the key it really runs with: the platform, while it is cut.
+    expect(host.textContent).not.toContain('Con tu key personal');
+  });
+
+  it('aKeySuspendedForFailuresSaysUntilWhen', () => {
+    const host = render(
+      [MY_KEY],
+      [
+        suspended({
+          suspendedReason: 'REPEATED_FAILURES',
+          suspendedUntil: '2026-10-24T12:10:00Z',
+        }),
+      ],
+    );
+
+    openKeyDrawers();
+    expect(host.textContent).toContain('por fallas repetidas, hasta el');
+  });
+
+  it('anotherTeachersSuspendedKeyOnlySaysItIsSuspended', () => {
+    const host = render(
+      [MY_KEY],
+      [suspended({ mine: false, suspendedReason: null, suspendedAt: null })],
+    );
+
+    openKeyDrawers();
+    expect(host.textContent).toContain('está suspendida: se usa la IA de la plataforma');
+    expect(
+      Array.from(host.querySelectorAll('generic-button')).some(
+        button => button.textContent?.trim() === 'Probar',
+      ),
+    ).toBe(false);
+  });
+
+  it('probingASuspendedKeyReopensItAndRefreshesTheActivations', () => {
+    render([MY_KEY], [suspended()]);
+
+    panel.probe('tutor');
+
+    expect(models['probePersonalKey']).toHaveBeenCalledWith('c1', 'tutor');
+    expect(toast.success).toHaveBeenCalledWith('Tu key volvió a funcionar', 'Tutor');
+    expect(activations.reload).toHaveBeenCalled();
+    expect(panel.busy().tutor).toBe(false);
+  });
+
+  it('whenTheProbeFailsTheKeyStaysAsItWasAndTheTeacherIsTold', () => {
+    render([MY_KEY], [suspended()]);
+    models['probePersonalKey'].mockReturnValue(throwError(() => ({ status: 502 })));
+
+    panel.probe('tutor');
+
+    expect(toast.error).toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(panel.busy().tutor).toBe(false);
   });
 
   it('aKeyThatIsNoLongerUsableSaysThePlatformAnswers', () => {
