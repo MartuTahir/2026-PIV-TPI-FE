@@ -31,3 +31,15 @@
 .panel-search {
   display: block;
 }
+
+/* Individuales, Grupales and Solicitudes share the width, as in the design. */
+.panel-tabs {
+  display: block;
+}
+
+.panel-unread {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+  text-align: center;
+}

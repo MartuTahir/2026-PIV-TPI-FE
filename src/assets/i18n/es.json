@@ -5653,19 +5653,14 @@
       "openError": "No se pudo abrir la conversación de soporte."
     },
     "panel": {
-      "title": "Chat",
+      "title": "Mensajes",
       "triggerUnread": "Chat, {{ count }} sin leer",
       "back": "Volver a la lista",
-      "course": {
-        "label": "Curso",
-        "aria": "Elegir curso",
-        "otherUnread": "+{{ count }} en otros",
-        "unread": "{{ count }} sin leer"
-      },
       "tabs": {
         "aria": "Tipo de chat",
         "individual": "Individuales",
-        "group": "Grupales"
+        "group": "Grupales",
+        "requests": "Solicitudes"
       },
       "groupRoom": "Sala grupal",
       "members": "{{ count }} miembros",
@@ -5674,14 +5669,6 @@
         "professor": "Docente",
         "student": "Alumno",
         "admin": "Administrador"
-      },
-      "filters": {
-        "label": "Filtrar por rol",
-        "ALL": "Todos",
-        "STUDENT": "Alumnos",
-        "PROFESSOR": "Profesores",
-        "ADMIN": "Admins",
-        "GESTOR": "Gestores"
       },
       "unknownPerson": "Persona",
       "loading": "Cargando conversaciones…",
@@ -5710,7 +5697,7 @@
       },
       "search": {
         "label": "Buscar personas",
-        "placeholder": "Buscar por nombre o legajo",
+        "placeholder": "Buscar personas…",
         "clear": "Limpiar búsqueda",
         "existing": "Ya tenés un chat",
         "new": "Iniciar chat",
@@ -5718,10 +5705,15 @@
         "readOnly": "Solo lectura",
         "empty": {
           "title": "Sin coincidencias",
-          "description": "Probá con otro nombre o legajo, o elegí otro curso."
+          "description": "Probá con otro nombre o legajo."
         }
       },
-      "mutedIndicator": "Silenciado"
+      "mutedIndicator": "Silenciado",
+      "eyebrow": "Comunidad",
+      "close": "Cerrar mensajes",
+      "activeContacts": "Contactos activos",
+      "online": "{{ count }} online",
+      "unreadConversations": "{{ count }} conversaciones sin leer"
     },
     "reply": {
       "inReplyTo": "En respuesta a",

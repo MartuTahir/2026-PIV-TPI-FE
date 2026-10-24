@@ -252,6 +252,26 @@ describe('ChatPanelDataService', () => {
     expect(chatStub.unreadCalls).toBe(unreadBefore + 1);
   });
 
+  it('lists the people of every course, each tagged with its course', () => {
+    loadOneCourse();
+
+    const people = service.allPeople();
+
+    expect(people.length).toBeGreaterThan(0);
+    expect(people.every(person => person.courseId === 'c-1')).toBe(true);
+    expect(people.every(person => person.courseTag === 'MAT')).toBe(true);
+  });
+
+  it('names and tags the group room of each course after its course', () => {
+    loadOneCourse();
+
+    const [row] = service.allGroupRows();
+
+    expect(row.key).toBe('course:c-1');
+    expect(row.title).toBe('Matemática');
+    expect(row.courseTag).toBe('MAT');
+  });
+
   it('marks a friend group read by its id', () => {
     loadOneCourse();
 

@@ -1,45 +1,24 @@
-<app-chat-panel [view]="state.view()" (back)="goBack()">
-  @if (hasCourses() || isAdmin()) {
-    <div chatPanelTools class="panel-tools-row">
-      @if (!isAdmin() && hasCourses()) {
-        <app-chat-panel-course-picker
-          [courses]="data.courses()"
-          [selectedId]="state.courseId()"
-          [otherUnread]="otherUnread()"
-          (courseSelect)="selectCourse($event)"
-        />
-      }
-
-      <generic-search-field
-        class="panel-search"
-        [value]="state.query()"
-        [label]="'chat.panel.search.label' | t"
-        [placeholder]="'chat.panel.search.placeholder' | t"
-        [clearLabel]="'chat.panel.search.clear' | t"
-        (valueChange)="state.setQuery($event)"
-      />
-
-      @if (state.view() === 'list' && state.tab() === 'individual') {
-        <generic-segmented
-          class="role-filters"
-          size="sm"
-          [label]="'chat.panel.filters.label' | t"
-          [options]="roleFilterOptions()"
-          [value]="roleFilter()"
-          (valueChange)="selectRoleFilter($event)"
-        />
-      }
-    </div>
-  }
-
-  @if (state.view() === 'list' && !isSearching() && invitations.invitations().length > 0) {
-    <app-chat-group-invitations
-      [invitations]="invitations.invitations()"
-      [pendingIds]="invitations.pending()"
-      (accept)="acceptInvitation($event)"
-      (decline)="declineInvitation($event)"
+<app-chat-panel [view]="state.view()" (back)="goBack()" (closed)="state.close()">
+  <div chatPanelTools class="panel-tools-row">
+    <generic-search-field
+      class="panel-search"
+      [value]="state.query()"
+      [label]="'chat.panel.search.label' | t"
+      [placeholder]="'chat.panel.search.placeholder' | t"
+      [clearLabel]="'chat.panel.search.clear' | t"
+      (valueChange)="state.setQuery($event)"
     />
-  }
+
+    @if (!isSearching() && tabOptions().length > 1) {
+      <generic-segmented
+        class="panel-tabs"
+        [label]="'chat.panel.tabs.aria' | t"
+        [options]="tabOptions()"
+        [value]="state.tab()"
+        (valueChange)="selectTab($event)"
+      />
+    }
+  </div>
 
   <app-chat-notes
     #notes
@@ -65,18 +44,21 @@
         [busy]="opening()"
         (personSelect)="openResult($event)"
       />
+    } @else if (state.tab() === 'requests') {
+      <app-chat-group-invitations
+        [invitations]="invitations.invitations()"
+        [pendingIds]="invitations.pending()"
+        (accept)="acceptInvitation($event)"
+        (decline)="declineInvitation($event)"
+      />
     } @else {
       <app-chat-panel-list
         [tab]="state.tab()"
-        [individualRows]="individualRows()"
+        [individualRows]="[]"
         [groupRows]="groupRows()"
-        [individualUnread]="individualUnread()"
-        [groupUnread]="groupUnread()"
         [status]="listStatus()"
         [presence]="presenceByUser()"
         [directory]="state.tab() === 'individual' ? directoryPeople() : null"
-        [showGroup]="!isAdmin()"
-        (tabChange)="state.selectTab($event)"
         (rowSelect)="state.openTarget($event.target)"
         (personSelect)="openResult($event)"
         (retry)="reload()"
@@ -96,4 +78,8 @@
       }
     </div>
   }
+
+  <p chatPanelFooter class="panel-unread">
+    {{ 'chat.panel.unreadConversations' | t: { count: unreadConversations() } }}
+  </p>
 </app-chat-panel>

@@ -156,6 +156,13 @@ class ChatPanelDataServiceStub {
     tab === 'individual' ? [DIRECT_ROW] : [],
   );
   readonly actorRole = vi.fn(() => 'STUDENT' as const);
+  readonly groupRowsState = signal<readonly PanelRow[]>([]);
+  readonly allGroupRows = vi.fn((): readonly PanelRow[] => this.groupRowsState());
+  readonly searchAll = vi.fn((_query: string): readonly PanelSearchResult[] =>
+    this.searchResults(),
+  );
+  readonly searchingAny = vi.fn((): boolean => this.searchLoadingState());
+  readonly allPeople = vi.fn((): readonly PanelPersonRow[] => this.peopleFor());
   readonly peopleFor = vi.fn((): readonly PanelPersonRow[] => [
     {
       userId: 'u-ana',
@@ -170,6 +177,19 @@ class ChatPanelDataServiceStub {
     },
   ]);
 }
+
+const GROUP_ROW_FIXTURE: PanelRow = {
+  key: 'course:c1',
+  target: { kind: 'course', courseId: 'c1' },
+  title: 'Matemática',
+  peerId: null,
+  isGroup: true,
+  isProfessor: false,
+  memberCount: 3,
+  unread: 0,
+  muted: false,
+  courseTag: 'MAT',
+};
 
 describe('ChatPanelPageComponent', () => {
   let fixture: ComponentFixture<ChatPanelPageComponent>;
@@ -467,39 +487,16 @@ describe('ChatPanelPageComponent', () => {
     expect(state.target()).toEqual({ kind: 'direct', conversationId: '1' });
   });
 
-  it('selects the course when the picker emits a course', async () => {
-    data.courses.set(COURSES);
-    data.status.set('ready');
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    const trigger = element.querySelector<HTMLButtonElement>(
-      'app-chat-panel-course-picker [role="combobox"]',
-    );
-    expect(trigger).not.toBeNull();
-    trigger?.click();
-    fixture.detectChanges();
-
-    const options = element.querySelectorAll<HTMLElement>(
-      'app-chat-panel-course-picker [role="option"]',
-    );
-    expect(options.length).toBe(2);
-
-    options[1].click();
-    fixture.detectChanges();
-
-    expect(state.courseId()).toBe('c2');
-  });
-
   it('changes the tab through the state service', async () => {
     data.courses.set(COURSES);
     data.status.set('ready');
     fixture.detectChanges();
     await fixture.whenStable();
 
-    const list = fixture.debugElement.query(By.directive(ChatPanelListComponent));
-    expect(list).not.toBeNull();
-    (list.componentInstance as ChatPanelListComponent).tabChange.emit('group');
+    const tabs = Array.from(
+      element.querySelectorAll<HTMLButtonElement>('generic-segmented.panel-tabs button'),
+    );
+    tabs[1].click();
     fixture.detectChanges();
 
     expect(state.tab()).toBe('group');
@@ -573,32 +570,30 @@ describe('ChatPanelPageComponent', () => {
     expect(element.querySelector('generic-empty-state')).not.toBeNull();
   });
 
-  it('hides the picker and the search when there is no course to choose from', async () => {
-    data.courses.set([]);
-    data.status.set('ready');
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    expect(element.querySelector('app-chat-panel-course-picker')).toBeNull();
-    expect(element.querySelector('generic-search-field')).toBeNull();
-  });
-
-  it('sends the selected course and its unread total to the picker', async () => {
+  it('has no course picker: every course is listed at once', async () => {
     data.courses.set(COURSES);
     data.status.set('ready');
     fixture.detectChanges();
     await fixture.whenStable();
 
-    state.selectCourse('c1');
+    expect(element.querySelector('app-chat-panel-course-picker')).toBeNull();
+    expect(element.querySelector('generic-search-field')).not.toBeNull();
+    expect(data.allPeople).toHaveBeenCalled();
+  });
+
+  it('counts the conversations with something unread in the footer', async () => {
+    data.courses.set(COURSES);
+    data.status.set('ready');
+    data.groupRowsState.set([{ ...GROUP_ROW_FIXTURE, unread: 2 }]);
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(element.querySelector('app-chat-panel-course-picker generic-select')).not.toBeNull();
-    expect(element.textContent).toContain('Matemática');
-    expect(element.textContent).toContain('+4 en otros');
+    expect(element.querySelector('.panel-footer .panel-unread')?.textContent?.trim()).toBe(
+      '1 conversaciones sin leer',
+    );
   });
 
-  it('projects the picker into the panel tools slot and the list into the panel body', async () => {
+  it('projects the search and the tabs into the panel tools slot and the list into the body', async () => {
     data.courses.set(COURSES);
     data.status.set('ready');
     fixture.detectChanges();
@@ -607,41 +602,38 @@ describe('ChatPanelPageComponent', () => {
     const tools = element.querySelector('.panel-tools');
     const body = element.querySelector('.panel-body');
 
-    expect(tools?.querySelector('app-chat-panel-course-picker')).not.toBeNull();
+    expect(tools?.querySelector('generic-search-field')).not.toBeNull();
+    expect(tools?.querySelector('generic-segmented.panel-tabs')).not.toBeNull();
     expect(tools?.querySelector('app-chat-panel-list')).toBeNull();
     expect(body?.querySelector('app-chat-panel-list')).not.toBeNull();
-    expect(body?.querySelector('app-chat-panel-course-picker')).toBeNull();
   });
 
-  it('renders the search field next to the course picker in the panel tools', async () => {
+  it('offers Individuales, Grupales and Solicitudes as a labelled segmented control', async () => {
     data.courses.set(COURSES);
     data.status.set('ready');
+    invitations.invitations.set([
+      {
+        invitationId: 'inv-1',
+        channelId: 'fg-1',
+        groupTitle: 'Estudio',
+        inviterId: 'ana',
+        inviterName: 'Ana Gómez',
+        invitedAt: '2026-10-23T12:00:00Z',
+      },
+    ]);
     fixture.detectChanges();
     await fixture.whenStable();
 
-    const tools = element.querySelector('.panel-tools');
-
-    expect(tools?.querySelector('generic-search-field')).not.toBeNull();
-    expect(tools?.querySelector('app-chat-panel-course-picker')).not.toBeNull();
-  });
-
-  it('filters the people by role with a labelled segmented control that exposes its state', async () => {
-    data.courses.set(COURSES);
-    data.status.set('ready');
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    const segmented = element.querySelector('generic-segmented.role-filters');
-    expect(segmented).not.toBeNull();
-    expect(element.querySelector('.role-filter')).toBeNull();
-
-    const options = Array.from(segmented!.querySelectorAll<HTMLButtonElement>('button'));
-    expect(options.length).toBe(3);
-    options[1].click();
-    fixture.detectChanges();
-
-    expect(fixture.componentInstance.roleFilter()).toBe('STUDENT');
-    expect(options[1].getAttribute('aria-pressed')).toBe('true');
+    const options = Array.from(
+      element.querySelectorAll<HTMLButtonElement>('generic-segmented.panel-tabs button'),
+    );
+    expect(options.map(option => option.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+      'Individuales',
+      'Grupales',
+      'Solicitudes 1',
+    ]);
+    expect(options[0].getAttribute('aria-pressed')).toBe('true');
+    expect(element.querySelector('.role-filters')).toBeNull();
   });
 
   it('sends the typed text to the state, resolves the offers and swaps the list for the results', async () => {
@@ -658,7 +650,6 @@ describe('ChatPanelPageComponent', () => {
     await fixture.whenStable();
 
     expect(state.query()).toBe('  matias ');
-    expect(data.ensureOffers).toHaveBeenCalledWith('c1');
     expect(element.querySelector('app-chat-panel-search-results')).not.toBeNull();
     expect(element.querySelector('app-chat-panel-list')).toBeNull();
   });
@@ -677,7 +668,7 @@ describe('ChatPanelPageComponent', () => {
     expect(element.querySelector('app-chat-panel-list')).not.toBeNull();
   });
 
-  it('searches the selected course with the trimmed query and renders the matches', async () => {
+  it('searches every course with the trimmed query and renders the matches', async () => {
     data.courses.set(COURSES);
     data.status.set('ready');
     data.searchResults.set([ANA]);
@@ -688,7 +679,7 @@ describe('ChatPanelPageComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(data.searchPeople).toHaveBeenCalledWith('c1', 'ana');
+    expect(data.searchAll).toHaveBeenCalledWith('ana');
     expect(element.textContent).toContain('Ana Pérez');
   });
 
@@ -888,12 +879,15 @@ describe('ChatPanelPageComponent', () => {
 
     async function openWithInvitation(): Promise<void> {
       invitations.invitations.set([INVITATION]);
+      data.courses.set(COURSES);
+      data.status.set('ready');
       state.open();
+      state.selectTab('requests');
       fixture.detectChanges();
       await fixture.whenStable();
     }
 
-    it('reads the invitations when the panel opens and shows them above the list', async () => {
+    it('reads the invitations when the panel opens and shows them in the requests tab', async () => {
       await openWithInvitation();
 
       expect(invitations.load).toHaveBeenCalled();

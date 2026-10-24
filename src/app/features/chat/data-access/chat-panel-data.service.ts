@@ -15,6 +15,7 @@ import { ChatMuteService } from './chat-mute.service';
 import { ChatPeopleDirectory } from './chat-people-directory';
 import type { GroupRowsArgs, IndividualRowsArgs, PanelCourse, PanelRow } from './chat-panel.logic';
 import {
+  courseTag,
   courseUnread,
   friendGroupRows,
   groupRows,
@@ -352,6 +353,58 @@ export class ChatPanelDataService {
     });
   }
 
+  /**
+   * Everyone the caller may write to across all their courses, each tagged with the course it was
+   * listed under, since the panel has no course picker. A person who shares two courses appears once
+   * per course: each course has its own room. An admin, who belongs to no course, appears once.
+   * Admins themselves keep their staff list.
+   */
+  allPeople(): readonly PanelPersonRow[] {
+    if (this.actorRole() === 'ADMIN') {
+      return this.peopleFor(null);
+    }
+    return withCourses(this.courses(), course => this.peopleFor(course.id));
+  }
+
+  /** People of every course that match the query, tagged like {@link allPeople}. */
+  searchAll(query: string): readonly PanelSearchResult[] {
+    if (this.actorRole() === 'ADMIN') {
+      return this.searchPeople(null, query);
+    }
+    return withCourses(this.courses(), course => this.searchPeople(course.id, query));
+  }
+
+  /** Whether the offers of any course are still being resolved. */
+  searchingAny(): boolean {
+    return this.offersPendingState().size > 0;
+  }
+
+  /**
+   * Group rows of every course, named and tagged by their course, followed by the friend groups
+   * (HU-06), which belong to no course.
+   */
+  allGroupRows(): readonly PanelRow[] {
+    const unread = this.unreadState();
+    const muted = this.mute.muted();
+    const courseRows = this.courses().flatMap(course =>
+      groupRows({
+        courseId: course.id,
+        channel: this.groupChannelsState().get(course.id) ?? null,
+        unread,
+        muted,
+      }).map(row => ({ ...row, title: course.name, courseTag: courseTag(course.name) })),
+    );
+    return [
+      ...courseRows,
+      ...friendGroupRows({
+        conversations: this.conversations(),
+        names: this.roomNames(),
+        unread,
+        muted,
+      }),
+    ];
+  }
+
   /** Role of the signed-in person, as the chat directory understands it. */
   actorRole(): ParticipantRole {
     return chatRole(this.tokenStore.roles()[0] ?? null);
@@ -558,4 +611,29 @@ function directoryRows(value: unknown): readonly DirectoryUser[] {
     if (Array.isArray(raw[key])) return raw[key] as DirectoryUser[];
   }
   return [];
+}
+
+/**
+ * Rows of every course, each tagged with its course. A person who belongs to no course (an admin
+ * offered to every course) is kept once, with no tag.
+ */
+function withCourses<T extends PanelDirectoryPerson>(
+  courses: readonly PanelCourse[],
+  rowsOf: (course: PanelCourse) => readonly T[],
+): readonly T[] {
+  const rows: T[] = [];
+  const outsideCourses = new Set<string>();
+  for (const course of courses) {
+    for (const row of rowsOf(course)) {
+      if (row.role === 'ADMIN') {
+        if (!outsideCourses.has(row.userId)) {
+          outsideCourses.add(row.userId);
+          rows.push({ ...row, courseId: null, courseTag: null });
+        }
+        continue;
+      }
+      rows.push({ ...row, courseId: course.id, courseTag: courseTag(course.name) });
+    }
+  }
+  return rows;
 }

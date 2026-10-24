@@ -5653,19 +5653,14 @@
       "openError": "Could not open the support conversation."
     },
     "panel": {
-      "title": "Chat",
+      "title": "Messages",
       "triggerUnread": "Chat, {{ count }} unread",
       "back": "Back to the list",
-      "course": {
-        "label": "Course",
-        "aria": "Choose a course",
-        "otherUnread": "+{{ count }} in others",
-        "unread": "{{ count }} unread"
-      },
       "tabs": {
         "aria": "Chat type",
         "individual": "Direct",
-        "group": "Groups"
+        "group": "Groups",
+        "requests": "Requests"
       },
       "groupRoom": "Group room",
       "members": "{{ count }} members",
@@ -5674,14 +5669,6 @@
         "professor": "Teacher",
         "student": "Student",
         "admin": "Administrator"
-      },
-      "filters": {
-        "label": "Filter by role",
-        "ALL": "All",
-        "STUDENT": "Students",
-        "PROFESSOR": "Teachers",
-        "ADMIN": "Admins",
-        "GESTOR": "Managers"
       },
       "unknownPerson": "Person",
       "loading": "Loading conversations…",
@@ -5710,7 +5697,7 @@
       },
       "search": {
         "label": "Search people",
-        "placeholder": "Search by name or legajo",
+        "placeholder": "Search people…",
         "clear": "Clear search",
         "existing": "You already have a chat",
         "new": "Start a chat",
@@ -5718,10 +5705,15 @@
         "readOnly": "Read only",
         "empty": {
           "title": "No matches",
-          "description": "Try another name or legajo, or pick a different course."
+          "description": "Try another name or student ID."
         }
       },
-      "mutedIndicator": "Muted"
+      "mutedIndicator": "Muted",
+      "eyebrow": "Community",
+      "close": "Close messages",
+      "activeContacts": "Active contacts",
+      "online": "{{ count }} online",
+      "unreadConversations": "{{ count }} unread conversations"
     },
     "reply": {
       "inReplyTo": "In reply to",

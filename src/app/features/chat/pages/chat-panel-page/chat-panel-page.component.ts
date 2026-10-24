@@ -26,8 +26,9 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
 import { resolvePendingTarget } from '../../data-access/chat-notification-target';
 import { ChatPanelDataService } from '../../data-access/chat-panel-data.service';
-import { PanelRow, otherCoursesUnread, tabUnread } from '../../data-access/chat-panel.logic';
+import { PanelRow, tabUnread } from '../../data-access/chat-panel.logic';
 import {
+  ChatPanelTab,
   ChatRoleFilter,
   PanelDirectoryPerson,
   PanelPersonRow,
@@ -38,7 +39,6 @@ import { ChatGroupInvitationsService } from '../../data-access/chat-group-invita
 import { GroupInvitation } from '../../data-access/chat.models';
 import { NotePerson } from '../../data-access/notes.models';
 import { PresenceService } from '../../data-access/presence.service';
-import { ChatPanelCoursePickerComponent } from '../../ui/chat-panel-course-picker/chat-panel-course-picker.component';
 import { ChatPanelListComponent } from '../../ui/chat-panel-list/chat-panel-list.component';
 import { ChatPanelSearchResultsComponent } from '../../ui/chat-panel-search-results/chat-panel-search-results.component';
 import { ChatPanelComponent } from '../../ui/chat-panel/chat-panel.component';
@@ -54,10 +54,12 @@ const PRESENCE_OWNER = 'chat-panel';
 type ChatPanelListStatus = 'loading' | 'ready' | 'error';
 
 /**
- * Container of the floating chat panel: pulls the course, the rows and the unread totals from
+ * Container of the floating chat panel: pulls the rows and the unread totals from
  * `ChatPanelDataService`, holds the view state in `ChatPanelStateService` and wires both children.
- * The people search is scoped to the selected course roster: the container never reads a global
- * directory, so a student session stays inside its courses.
+ * There is no course picker: the individual and group tabs list every course at once, each row
+ * tagged with its course, and the requests tab holds what waits for an answer. The people search
+ * covers the caller's course rosters: the container never reads a global directory, so a student
+ * session stays inside its courses.
  */
 @Component({
   selector: 'app-chat-panel-page',
@@ -66,7 +68,6 @@ type ChatPanelListStatus = 'loading' | 'ready' | 'error';
     ChatPanelComponent,
     ChatGroupInvitationsComponent,
     ChatNotesComponent,
-    ChatPanelCoursePickerComponent,
     ChatPanelListComponent,
     ChatPanelSearchResultsComponent,
     CourseChannelPageComponent,
@@ -94,39 +95,14 @@ export class ChatPanelPageComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly isAdmin = computed(() => this.data.actorRole() === 'ADMIN');
+  /** Role filter the Notes strip follows. The panel itself no longer filters by role. */
   readonly roleFilter = signal<ChatRoleFilter>('ALL');
 
-  readonly roleFilters = computed<readonly ChatRoleFilter[]>(() => {
-    const role = this.data.actorRole();
-    if (role === 'ADMIN') return ['ALL', 'ADMIN', 'PROFESSOR'];
-    if (role === 'PROFESSOR') return ['ALL', 'STUDENT', 'PROFESSOR', 'ADMIN'];
-    return ['ALL', 'STUDENT', 'PROFESSOR'];
-  });
+  /** People of every course the caller may write to, each tagged with its course. */
+  readonly directoryPeople = computed<readonly PanelPersonRow[]>(() => this.data.allPeople());
 
-  /** The role filters as segmented options, in the active language. */
-  readonly roleFilterOptions = computed<GenericSegmentedOption[]>(() => {
-    this.i18n.lang();
-    return this.roleFilters().map(filter => ({
-      value: filter,
-      label: this.i18n.t(`chat.panel.filters.${filter}`),
-    }));
-  });
-
-  readonly directoryPeople = computed<readonly PanelPersonRow[]>(() => {
-    const people = this.data.peopleFor(this.isAdmin() ? null : this.state.courseId());
-    const filter = this.roleFilter();
-    return filter === 'ALL' ? people : people.filter(person => person.role === filter);
-  });
-
-  readonly individualRows = computed<readonly PanelRow[]>(() => {
-    const courseId = this.state.courseId();
-    return courseId === null ? [] : this.data.rowsFor(courseId, 'individual');
-  });
-
-  readonly groupRows = computed<readonly PanelRow[]>(() => {
-    const courseId = this.state.courseId();
-    return courseId === null ? [] : this.data.rowsFor(courseId, 'group');
-  });
+  /** Group rooms of every course, followed by the friend groups. */
+  readonly groupRows = computed<readonly PanelRow[]>(() => this.data.allGroupRows());
 
   /**
    * Counterparts of the listed rows, whose presence the panel shows. Read as one
@@ -144,8 +120,32 @@ export class ChatPanelPageComponent {
   );
   readonly groupUnread = computed(() => tabUnread(this.groupRows()));
 
-  readonly otherUnread = computed(() =>
-    otherCoursesUnread(this.state.courseId(), this.data.courses()),
+  /** What waits for the caller's answer: the invitations to friend groups. */
+  readonly pendingRequests = computed(() => this.invitations.invitations().length);
+
+  /** Individuales, Grupales and Solicitudes, with what is new in each. Admins only chat 1:1. */
+  readonly tabOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    const tab = (value: ChatPanelTab, count: number): GenericSegmentedOption => ({
+      value,
+      label: this.i18n.t(`chat.panel.tabs.${value}`),
+      count: count > 0 ? count : undefined,
+    });
+    if (this.isAdmin()) {
+      return [tab('individual', this.individualUnread())];
+    }
+    return [
+      tab('individual', this.individualUnread()),
+      tab('group', this.groupUnread()),
+      tab('requests', this.pendingRequests()),
+    ];
+  });
+
+  /** Conversations with something unread, for the footer of the panel. */
+  readonly unreadConversations = computed(
+    () =>
+      this.directoryPeople().filter(person => person.unread > 0).length +
+      this.groupRows().filter(row => row.unread > 0).length,
   );
 
   readonly listStatus = computed<ChatPanelListStatus>(() => {
@@ -159,9 +159,6 @@ export class ChatPanelPageComponent {
     return 'ready';
   });
 
-  /** The picker and the search only make sense once there is at least one course to choose. */
-  readonly hasCourses = computed(() => this.data.courses().length > 0);
-
   readonly showsNoCourses = computed(
     () => this.listStatus() === 'ready' && this.data.courses().length === 0,
   );
@@ -169,16 +166,16 @@ export class ChatPanelPageComponent {
   /** Raw search text with the surrounding spaces trimmed. */
   readonly trimmedQuery = computed(() => this.state.query().trim());
 
-  /** Whether the user is searching someone inside the selected course. */
+  /** Whether the user is searching someone in their courses. */
   readonly isSearching = computed(() => this.trimmedQuery().length > 0);
 
-  /** People of the selected course roster that match the query. Empty without a course. */
+  /** People of every course roster that match the query, each tagged with its course. */
   readonly searchResults = computed<readonly PanelSearchResult[]>(() =>
-    this.data.searchPeople(this.state.courseId(), this.trimmedQuery()),
+    this.data.searchAll(this.trimmedQuery()),
   );
 
-  /** Whether the directory offers of the selected course are still being resolved. */
-  readonly searchLoading = computed(() => this.data.searchLoading(this.state.courseId()));
+  /** Whether the directory offers of any course are still being resolved. */
+  readonly searchLoading = computed(() => this.data.searchingAny());
 
   /** A new room is being opened: the results stay on screen but cannot be selected again. */
   readonly opening = signal(false);
@@ -277,12 +274,21 @@ export class ChatPanelPageComponent {
       untracked(() => this.state.selectCourse(courses[0].id));
     });
 
+    // Every course is listed at once, so each one resolves who the caller may write to once its
+    // roster arrives.
     effect(() => {
-      const courseId = this.state.courseId();
-      if (courseId === null || this.isAdmin()) {
+      if (this.isAdmin()) {
         return;
       }
-      untracked(() => this.data.ensureOffers(courseId));
+      const courses = this.data.courses();
+      const rosters = this.data.rosters();
+      untracked(() => {
+        for (const course of courses) {
+          if (rosters.has(course.id)) {
+            this.data.ensureOffers(course.id);
+          }
+        }
+      });
     });
 
     // Opening a conversation reads it: tell the backend and refresh the badges.
@@ -318,23 +324,15 @@ export class ChatPanelPageComponent {
     return filter === 'ALL' ? results : results.filter(person => person.role === filter);
   });
 
-  setRoleFilter(filter: ChatRoleFilter): void {
-    this.roleFilter.set(filter);
-  }
-
-  /** Value picked in the segmented control; only the role's own filters are accepted. */
-  selectRoleFilter(value: string): void {
-    const filter = this.roleFilters().find(option => option === value);
-    if (filter) this.setRoleFilter(filter);
+  /** Value picked in the tabs; only the tabs the role has are accepted. */
+  selectTab(value: string): void {
+    const tab = this.tabOptions().find(option => option.value === value);
+    if (tab) this.state.selectTab(tab.value as ChatPanelTab);
   }
 
   goBack(): void {
     this.state.back();
     this.data.refreshUnread();
-  }
-
-  selectCourse(courseId: string): void {
-    this.state.selectCourse(courseId);
   }
 
   reload(): void {
@@ -343,7 +341,7 @@ export class ChatPanelPageComponent {
 
   /**
    * Opens the direct conversation of a searched person and switches the panel to it.
-   * A person who already has a room of this course opens it directly, without a
+   * A person who already has a room of their course opens it directly, without a
    * round-trip; otherwise the backend is asked to open (or reuse) the room, and a
    * failure is reported to the user without leaving the list.
    */
@@ -358,7 +356,7 @@ export class ChatPanelPageComponent {
     }
     this.opening.set(true);
     return this.data
-      .openWith(result, this.state.courseId())
+      .openWith(result, result.courseId ?? this.state.courseId())
       .pipe(
         finalize(() => this.opening.set(false)),
         takeUntilDestroyed(this.destroyRef),

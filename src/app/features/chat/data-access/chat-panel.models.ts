@@ -1,7 +1,10 @@
 import type { ConversationKind, ParticipantRole, RoomAccess } from './chat.models';
 
-/** Tab of the floating chat panel. */
-export type ChatPanelTab = 'individual' | 'group';
+/**
+ * Tab of the floating chat panel. `requests` holds what waits for an answer: message requests and
+ * invitations to friend groups.
+ */
+export type ChatPanelTab = 'individual' | 'group' | 'requests';
 
 /** What the floating chat panel shows: a list or an open conversation. */
 export type ChatPanelView = 'list' | 'conversation';
@@ -26,6 +29,13 @@ export interface PanelDirectoryPerson {
   readonly name: string;
   readonly legajo: string | null;
   readonly role: ParticipantRole;
+  /**
+   * Course the person was listed under. The panel lists every course at once, so a room is opened
+   * in this course; absent where no course applies (an admin's staff list).
+   */
+  readonly courseId?: string | null;
+  /** Short tag of that course for the row chip (`ASO`); absent with the course. */
+  readonly courseTag?: string | null;
 }
 
 /**

@@ -71,44 +71,69 @@
   font-weight: 700;
 }
 
-.conv-item > generic-badge {
-  flex: none;
+/* "Contactos activos" on the left, how many are online on the right. */
+.list-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 0 var(--space-1);
+  font-family: var(--font-ui);
+  font-size: var(--fs-small);
 }
 
-.conv-group-icon {
+.list-heading-label {
+  color: var(--text-muted);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.list-heading-online {
+  color: var(--tpi-success);
+  font-weight: 600;
+}
+
+/* The presence dot sits on the corner of the avatar. */
+.conv-avatar {
+  position: relative;
   display: inline-flex;
   flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  width: var(--space-5);
-  height: var(--space-5);
-  border-radius: var(--radius-control);
-  background: var(--bg-surface-alt);
-  color: var(--text-secondary);
+}
+
+.conv-presence {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-end: 0;
 }
 
 .conv-body {
   display: flex;
   flex: 1 1 auto;
-  align-items: center;
-  gap: var(--space-2);
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
 }
 
-.conv-body generic-badge {
+.conv-sub {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Course chip, silenced chip and unread count stay on the right and never shrink. */
+.conv-meta {
+  display: flex;
   flex: none;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 /* The silenced chip never shrinks: its text is the only cue a colour-blind reader gets. */
 .conv-muted {
   flex: none;
-  white-space: nowrap;
-}
-
-.conv-members {
-  flex: none;
-  color: var(--text-muted);
-  font-size: var(--fs-small);
   white-space: nowrap;
 }
 

@@ -9,6 +9,7 @@ import type {
   DirectoryPerson,
 } from './chat.models';
 import {
+  courseTag,
   courseUnread,
   friendGroupRows,
   groupRows,
@@ -616,5 +617,30 @@ describe('friendGroupRows', () => {
 
     expect(row.title).toBeNull();
     expect(row.target).toEqual({ kind: 'friend', conversationId: 'fg-9', title: '' });
+  });
+});
+
+describe('courseTag', () => {
+  it('takes the initials of the words, skipping joiners', () => {
+    expect(courseTag('Arquitectura de Software')).toBe('AS');
+    expect(courseTag('Gestión de Datos')).toBe('GD');
+  });
+
+  it('keeps a numeral whole', () => {
+    expect(courseTag('Programación IV')).toBe('PIV');
+    expect(courseTag('Análisis Matemático 2')).toBe('AM2');
+  });
+
+  it('reads a capitalised word as a word, not as a numeral', () => {
+    expect(courseTag('Ingeniería Civil')).toBe('IC');
+  });
+
+  it('gives the first three letters of a one-word name, and nothing for an empty one', () => {
+    expect(courseTag('Matemática')).toBe('MAT');
+    expect(courseTag('   ')).toBe('');
+  });
+
+  it('never grows past four letters', () => {
+    expect(courseTag('Taller de Diseño Web Avanzado Final')).toBe('TDWA');
   });
 });
