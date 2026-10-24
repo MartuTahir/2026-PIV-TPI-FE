@@ -16,6 +16,7 @@ import {
 } from '../../data-access/admin-terms.model';
 import { AdminTermsService } from '../../data-access/admin-terms.service';
 import { LegalTermsPageComponent } from './legal-terms-page.component';
+import { disclosureStates } from '../../../../../../testing/disclosure.testing';
 
 interface FakeResource<T> {
   value: () => T | undefined;
@@ -255,9 +256,7 @@ describe('LegalTermsPageComponent', () => {
   });
 
   const openStates = (fixture: ComponentFixture<unknown>): boolean[] =>
-    Array.from(elementOf(fixture).querySelectorAll('generic-disclosure')).map(
-      node => node.querySelector('.shell')?.classList.contains('is-open') ?? false,
-    );
+    disclosureStates(elementOf(fixture));
 
   it('opens the drafts collapsible only when there is exactly one draft, and never the others', async () => {
     const one = await createFixture([DRAFT, ACTIVE]);
@@ -845,7 +844,7 @@ describe('LegalTermsPageComponent', () => {
 
       const lit = elementOf(fixture).querySelectorAll('.draft-list .version-row.highlighted');
       expect(lit).toHaveLength(1);
-      expect(openStates(fixture)[0]).toBe(true);
+      expect(disclosureStates(elementOf(fixture))[0]).toBe(true);
     });
 
     it('lights nothing up when what was left was a new draft', async () => {

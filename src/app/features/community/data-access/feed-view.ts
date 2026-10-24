@@ -1,3 +1,4 @@
+import { UserVote } from './community.models';
 import {
   DEFAULT_FEED_PAGE_SIZE,
   DEFAULT_FEED_TAB,
@@ -5,6 +6,7 @@ import {
   FEED_TABS,
   FeedPost,
   FeedTab,
+  PostType,
 } from './feed.models';
 
 /** Filters of the feed, as the screen holds them. `page` is zero based. */
@@ -30,12 +32,24 @@ export interface FeedCard {
   tags: string[];
   extraTagCount: number;
   authorName: string;
+  /** Presigned photo URL from users-service, or null: the avatar falls back to initials. */
+  avatarUrl: string | null;
   /** ISO instant, for the `<time datetime>` attribute. */
   createdAt: string;
   /** "hace 2 horas", in the active language. */
   createdAgo: string;
   score: number;
   answersCount: number;
+  /** The viewer's vote; 0 while the backend does not send it. */
+  myVote: UserVote;
+  /** Plain-text start of the body, or null to show none. */
+  excerpt: string | null;
+  /** To tell the viewer's own post apart: nobody votes their own content. */
+  authorUserId: string;
+  /** Only questions can be featured. */
+  postType: PostType;
+  /** A locked post takes no votes. */
+  isLocked: boolean;
 }
 
 interface ParamReader {
@@ -44,6 +58,9 @@ interface ParamReader {
 
 /** Tags a card shows before "+N", so every card keeps the same height. */
 export const MAX_CARD_TAGS = 2;
+
+/** Characters of the excerpt a card carries; the CSS clamp still decides how many lines show. */
+export const MAX_CARD_EXCERPT = 160;
 
 /** Longest `q` the backend accepts. */
 const MAX_QUERY_LENGTH = 200;
@@ -84,6 +101,22 @@ export function toFeedQueryParams(query: FeedQuery): Record<string, string | num
 }
 
 /**
+ * Cuts a text at a word boundary with an ellipsis, so the DOM never carries a long body.
+ * @param text the plain-text start of the body
+ * @param max the most characters to keep, ellipsis included
+ * @returns the text, or itself when it already fits
+ */
+export function capExcerpt(text: string, max = MAX_CARD_EXCERPT): string {
+  const clean = text.trim().replace(/\s+/g, ' ');
+  if (clean.length <= max) return clean;
+  const room = clean.slice(0, max - 1);
+  const lastSpace = room.lastIndexOf(' ');
+  // Mid-word only when the first word alone is longer than the cap.
+  const cut = lastSpace > 0 ? room.slice(0, lastSpace) : room;
+  return `${cut.replace(/[\s.,;:!?-]+$/, '')}…`;
+}
+
+/**
  * Builds the card of a post.
  * @param post the post as the backend sends it
  * @param now the instant the relative time is measured from
@@ -100,10 +133,16 @@ export function toFeedCard(post: FeedPost, now: Date, locale: string): FeedCard 
     tags: post.tags.slice(0, MAX_CARD_TAGS).map(tag => tag.name),
     extraTagCount: Math.max(post.tags.length - MAX_CARD_TAGS, 0),
     authorName: post.author.displayName,
+    avatarUrl: post.author.avatarUrl,
     createdAt: post.createdAt,
     createdAgo: relativeTime(post.createdAt, now, locale),
     score: post.score,
     answersCount: post.answersCount,
+    myVote: post.myVote ?? 0,
+    excerpt: post.excerpt?.trim() ? capExcerpt(post.excerpt) : null,
+    authorUserId: post.author.userId,
+    postType: post.postType,
+    isLocked: post.status === 'LOCKED',
   };
 }
 
@@ -158,4 +197,28 @@ export function toFeedReturnParams(
   tab: FeedTab,
 ): Record<string, string | null> {
   return { foro: forumId ?? null, tab: tab === DEFAULT_FEED_TAB ? null : tab };
+}
+
+/** Views of the «Explorar» list, in the order the screen shows them. */
+export const FEED_VIEWS = ['all', 'featured', 'answered', 'unanswered', 'resolutions'] as const;
+
+export type FeedView = (typeof FEED_VIEWS)[number];
+
+/**
+ * The view a tab belongs to: «Todas» holds the two sorts (recent and popular), every other tab is a
+ * view of its own.
+ * @param tab the tab of the feed
+ * @returns the view to mark as current
+ */
+export function viewOfTab(tab: FeedTab): FeedView {
+  return tab === 'recent' || tab === 'popular' ? 'all' : tab;
+}
+
+/**
+ * The tab a view opens on: «Todas» starts on the default sort.
+ * @param view the view the person picked
+ * @returns the tab to request
+ */
+export function tabOfView(view: FeedView): FeedTab {
+  return view === 'all' ? DEFAULT_FEED_TAB : view;
 }

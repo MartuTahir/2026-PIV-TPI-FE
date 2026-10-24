@@ -17,6 +17,7 @@ import { UpdateCohortConfigurationRequest } from '../../data-access/cohort-setti
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortParametersPageComponent } from '../cohort-parameters-page/cohort-parameters-page.component';
 import { CohortSettingsPageComponent } from './cohort-settings-page.component';
+import { disclosureToggle, isDisclosureOpen } from '../../../../testing/disclosure.testing';
 
 /**
  * Page-level tests for the settings screen: the real page, form, sections and kit
@@ -243,7 +244,7 @@ describe('CohortSettingsPageComponent (integration)', () => {
     await open();
     facade.setCohort({ ...cohort, aiEnabled: false, calibrationStatus: 'PENDING' });
     await settle();
-    section('ai').querySelector<HTMLElement>('generic-disclosure .toggle')!.click();
+    disclosureToggle(section('ai'))!.click();
     const aiSwitch = section('ai').querySelector<HTMLInputElement>('generic-switch input');
     aiSwitch!.click();
     await settle();
@@ -257,9 +258,7 @@ describe('CohortSettingsPageComponent (integration)', () => {
     expect(saveBarButton('Guardar cambios').disabled).toBe(true);
     expect(aiSwitch?.checked).toBe(true);
     expect(section('ai').textContent).toContain('Pedido de IA registrado');
-    expect(section('ai').querySelector('generic-disclosure .head')?.textContent).toContain(
-      'Pedido de IA pendiente',
-    );
+    expect(disclosureToggle(section('ai'))?.textContent).toContain('Pedido de IA pendiente');
 
     aiSwitch!.click();
     await settle();
@@ -319,11 +318,7 @@ describe('CohortSettingsPageComponent (integration)', () => {
 
   it('opens the closed section with the invalid field instead of saving', async () => {
     await open();
-    expect(
-      section('enrollment')
-        .querySelector('generic-disclosure .shell')
-        ?.classList.contains('is-open'),
-    ).toBe(false);
+    expect(isDisclosureOpen(section('enrollment'))).toBe(false);
 
     type(maxStudentsInput(), '999');
     expect(section('enrollment').classList).toContain('is-invalid');
@@ -332,11 +327,7 @@ describe('CohortSettingsPageComponent (integration)', () => {
     await settle();
 
     expect(service.updateCohortConfiguration).not.toHaveBeenCalled();
-    expect(
-      section('enrollment')
-        .querySelector('generic-disclosure .shell')
-        ?.classList.contains('is-open'),
-    ).toBe(true);
+    expect(isDisclosureOpen(section('enrollment'))).toBe(true);
     expect(saveStatus()).not.toContain('cambio sin guardar');
   });
 

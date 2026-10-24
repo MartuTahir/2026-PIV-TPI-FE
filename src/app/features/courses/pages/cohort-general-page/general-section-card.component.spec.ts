@@ -366,6 +366,65 @@ describe('GeneralSectionCardComponent', () => {
     expect(host().querySelector('.section-content')?.textContent).not.toContain('<p>');
   });
 
+  it('renders sanitized MARKDOWN format in the expanded section body', () => {
+    fixture.componentRef.setInput('section', {
+      ...SECTION,
+      settings: {
+        ...SECTION.settings,
+        content: {
+          ...SECTION.settings.content,
+          format: 'MARKDOWN',
+          html: '### Subtítulo\nTexto con **negrita**\n<script>alert("malicioso")</script>',
+        },
+      },
+    });
+    fixture.componentInstance.sectionExpanded.set(true);
+    fixture.detectChanges();
+
+    expect(host().querySelector('.section-markdown')).not.toBeNull();
+    expect(host().querySelector('.section-markdown script')).toBeNull();
+    expect(host().textContent).toContain('Subtítulo');
+    expect(host().textContent).toContain('Texto con negrita');
+    expect(host().querySelector('strong')?.textContent).toBe('negrita');
+  });
+
+  it('places a # of the Markdown body one level under the section title', () => {
+    fixture.componentRef.setInput('section', {
+      ...SECTION,
+      settings: {
+        ...SECTION.settings,
+        content: { ...SECTION.settings.content, format: 'MARKDOWN', html: '# Tema' },
+      },
+    });
+    fixture.componentInstance.sectionExpanded.set(true);
+    fixture.detectChanges();
+
+    expect(host().querySelector('.section-markdown h4')?.textContent).toBe('Tema');
+    expect(host().querySelector('.section-markdown h3')).toBeNull();
+  });
+
+  it('renders PLAIN_TEXT format as plain text', () => {
+    fixture.componentRef.setInput('section', {
+      ...SECTION,
+      settings: {
+        ...SECTION.settings,
+        content: {
+          ...SECTION.settings.content,
+          format: 'PLAIN_TEXT',
+          html: 'Texto plano sin procesar: **no negrita**',
+        },
+      },
+    });
+    fixture.componentInstance.sectionExpanded.set(true);
+    fixture.detectChanges();
+
+    expect(host().querySelector('.section-content.plain-text')?.textContent).toContain(
+      'Texto plano sin procesar: **no negrita**',
+    );
+    expect(host().querySelector('.section-markdown')).toBeNull();
+    expect(host().querySelector('strong')).toBeNull();
+  });
+
   it('emits the picked entry together with the section it belongs to', () => {
     fixture.componentRef.setInput('canWrite', true);
     fixture.componentRef.setInput('subsections', [SUBSECTION]);

@@ -1387,6 +1387,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
 
   class LoggerServiceStub {
     error = vi.fn<(message: string, error?: unknown) => void>();
+    warn = vi.fn<(message: string, error?: unknown) => void>();
   }
 
   let fixture: ComponentFixture<CatalogPageComponent>;
@@ -1913,7 +1914,8 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     expect(confirmButton()?.disabled).toBe(false);
     const callout = dialog()?.querySelector('generic-callout');
     expect(callout?.textContent).toContain('Esta oferta ya no está disponible.');
-    expect(logger.error).toHaveBeenCalledTimes(1);
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+    expect(logger.error).not.toHaveBeenCalled();
   });
 
   it('logs a failed purchase with the ids needed to trace it', () => {
@@ -1922,7 +1924,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     clickCardPurchase('Escudo Rúnico');
     confirm();
 
-    expect(logger.error).toHaveBeenCalledWith('Marketplace purchase request failed', {
+    expect(logger.warn).toHaveBeenCalledWith('Marketplace purchase request failed', {
       offerId: 7,
       courseId: 'course-1',
       idempotencyKey: KEY_1,
@@ -2055,7 +2057,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
     expect(dialog()?.querySelector('generic-callout')?.textContent).toContain(
       i18n.t(PURCHASE_ERROR_KEYS.GENERIC),
     );
-    expect(logger.error).toHaveBeenCalledTimes(1);
+    expect(logger.warn).toHaveBeenCalledTimes(1);
 
     confirm();
 

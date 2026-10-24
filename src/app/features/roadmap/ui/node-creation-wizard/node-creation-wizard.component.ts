@@ -401,7 +401,7 @@ const NODE_NAME_MIN = 2;
                 }
                 @case ('error') {
                   <generic-callout tone="danger" [title]="'entityEditor.materialsErrorTitle' | t">
-                    {{ 'entityEditor.materialsErrorBody' | t }}
+                    {{ 'entityEditor.wizardMaterialsErrorBody' | t }}
                     <generic-button
                       action
                       variant="ghost"

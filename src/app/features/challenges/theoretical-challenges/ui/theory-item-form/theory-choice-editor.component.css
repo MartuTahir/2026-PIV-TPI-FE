@@ -1,37 +1,27 @@
-.form-section {
-  border: 1px solid var(--tpi-border);
-  border-radius: 0.5rem;
-  padding: 1.5rem;
-  background: var(--tpi-surface);
+/* The editor takes the whole height of its column, so the grading rules can sit at its foot. */
+:host {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  flex: 1 0 auto;
 }
 
-.section-legend {
-  font-weight: 600;
-  font-size: 1.125rem;
-  color: var(--accent-secondary);
-  padding: 0 0.5rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.section-desc {
-  margin: 0;
-  font-size: 0.875rem;
-  color: var(--tpi-text-secondary);
-}
-
+/* The three ways of grading, in the middle, each with its own color. */
 .scoring-row {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-1);
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-2);
 }
 
-.scoring-mode {
-  flex: 0 1 18rem;
+/* The chosen way takes its color: blue for one, purple for several, gold for weights. */
+.mode-group ::ng-deep .tpi-seg button:nth-child(2)[aria-pressed='true'] {
+  background: var(--accent-secondary-fill);
+  color: var(--on-accent-secondary);
+}
+
+.mode-group ::ng-deep .tpi-seg button:nth-child(3)[aria-pressed='true'] {
+  background: var(--accent-gold-fill);
+  color: var(--on-accent-gold);
 }
 
 .penalty-row {
@@ -40,90 +30,59 @@
   gap: var(--space-1);
 }
 
-.weights-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
 .options-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: var(--space-2);
 }
 
 .option-row {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.5rem;
-  border: 1px solid var(--tpi-border);
-  border-radius: 0.375rem;
-  background: var(--bg-app);
-  transition: border-color 0.2s;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-control);
+  transition:
+    border-color var(--duration-fast),
+    background var(--duration-fast);
 }
 
 .option-row.is-correct {
   border-color: var(--accent-success);
-  background: rgb(74 222 128 / 5%);
+  background: var(--badge-success-bg);
 }
 
 .option-row.is-penalty {
   border-color: var(--accent-danger);
-  background: rgb(239 68 68 / 5%);
 }
 
 .option-input-wrapper {
   flex: 1;
+  min-width: 0;
 }
 
-.correct-selector-btn {
-  background: transparent;
-  border: 1px dashed var(--tpi-border);
-  color: var(--tpi-text-secondary);
-  font-size: 0.75rem;
-  font-weight: 600;
-  padding: 0.375rem 0.75rem;
-  border-radius: 0.25rem;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all 0.2s;
-}
-
-.correct-selector-btn:hover {
-  border-color: var(--accent-success);
-  color: var(--accent-success);
-}
-
-.correct-selector-btn.selected {
-  background: var(--accent-success);
-  border-color: var(--accent-success);
-  color: #000;
-}
-
-/* Label, weight and the automatic/fixed toggle; wrong options leave the toggle column empty. */
+/* The weight of an option, and its unit after it. */
 .weight-input-wrapper {
-  display: grid;
-  grid-template-columns: auto 5rem 4.75rem;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.weight-label {
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: var(--tpi-text-secondary);
-  white-space: nowrap;
-}
-
-.section-actions {
+  flex: 0 0 6.5rem;
   display: flex;
-  gap: 0.75rem;
-  padding-top: 0.5rem;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-secondary);
 }
 
-/* Centered on the select box (38 px tall), not on its label above. */
-.control-help {
-  margin-bottom: var(--space-2);
+/* With weights the rules row reads: spread, the bar, and the checks on the right. */
+.weights-bar {
+  flex: 1;
+  min-width: 0;
+}
+
+.grading-checks {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
 }

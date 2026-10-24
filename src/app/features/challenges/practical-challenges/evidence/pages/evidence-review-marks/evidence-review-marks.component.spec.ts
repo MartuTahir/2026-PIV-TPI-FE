@@ -5,6 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { TimelineItem } from '../../evidence-panel.models';
 import { EvidenceReviewMarksComponent } from './evidence-review-marks.component';
+import { disclosureToggle } from '../../../../../../testing/disclosure.testing';
 
 describe('EvidenceReviewMarksComponent', () => {
   let fixture: ComponentFixture<EvidenceReviewMarksComponent>;
@@ -72,7 +73,7 @@ describe('EvidenceReviewMarksComponent', () => {
       'A teacher explanation\nwith a second line.',
     );
     expect(item.querySelector('.marks__footer .marks__actions')).not.toBeNull();
-    item.querySelector<HTMLElement>('.marks__citations .toggle')!.click();
+    disclosureToggle(item.querySelector('.marks__citations'))!.click();
     fixture.detectChanges();
     const ids: string[] = [];
     fixture.componentInstance.eventSelected.subscribe(id => ids.push(id));

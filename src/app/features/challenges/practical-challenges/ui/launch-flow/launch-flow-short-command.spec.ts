@@ -6,6 +6,7 @@ import { PairingCode } from '../../data-access/assessment-pairing.models';
 import { LaunchState } from '../../data-access/launch-state';
 
 import { LaunchFlowComponent } from './launch-flow.component';
+import { disclosureToggle, isDisclosureOpen } from '../../../../../testing/disclosure.testing';
 
 const BASE_CODE: PairingCode = {
   code: 'ABCD-EFGH',
@@ -154,7 +155,7 @@ describe('LaunchFlowComponent short command', () => {
       const full = disclosure(host);
 
       expect(full?.textContent).toContain(i18n.t('attemptLaunch.fullCommand.title'));
-      expect(full?.querySelector('.shell')?.classList.contains('is-open')).toBe(false);
+      expect(isDisclosureOpen(full)).toBe(false);
       expect(full?.contains(terminalGroup(host))).toBe(true);
       expect(host.querySelector('.flow-head')?.contains(terminalGroup(host))).toBe(false);
       expect(full?.querySelector('ol.steps')).not.toBeNull();
@@ -241,21 +242,14 @@ describe('LaunchFlowComponent short command', () => {
           .click();
         fixture.detectChanges();
       };
-      const toggleDetails = (fixture: ComponentFixture<LaunchFlowComponent>): void => {
-        el(fixture)
-          .querySelector<HTMLButtonElement>('[data-testid="full-command"] .toggle')!
-          .click();
-        fixture.detectChanges();
-      };
-      const isDetailsOpen = (fixture: ComponentFixture<LaunchFlowComponent>): boolean =>
-        el(fixture)
-          .querySelector('[data-testid="full-command"] .shell')
-          ?.classList.contains('is-open') ?? false;
+      const fullCommand = (fixture: ComponentFixture<LaunchFlowComponent>): HTMLElement =>
+        el(fixture).querySelector<HTMLElement>('[data-testid="full-command"]')!;
 
       it('keeps the picked system and the open disclosure through live, expired and live', () => {
         const fixture = mount(withBoth);
         choose(fixture, i18n.t('attemptLaunch.shortCommand.os.linux'));
-        toggleDetails(fixture);
+        disclosureToggle(fullCommand(fixture))!.click();
+        fixture.detectChanges();
 
         fixture.componentRef.setInput('state', 'expired');
         fixture.detectChanges();
@@ -268,7 +262,7 @@ describe('LaunchFlowComponent short command', () => {
         expect(
           el(fixture).querySelector('[data-testid="short-command-code"]')?.textContent,
         ).toContain(UNIX);
-        expect(isDetailsOpen(fixture)).toBe(true);
+        expect(isDisclosureOpen(fullCommand(fixture))).toBe(true);
       });
 
       it('shows the new command when the code is replaced while live', () => {

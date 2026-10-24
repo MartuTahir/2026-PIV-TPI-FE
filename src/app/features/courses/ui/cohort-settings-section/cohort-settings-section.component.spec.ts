@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { CohortSettingsSectionComponent } from './cohort-settings-section.component';
+import { disclosureToggle, isDisclosureOpen } from '../../../../testing/disclosure.testing';
 
 describe('CohortSettingsSectionComponent', () => {
   let fixture: ComponentFixture<CohortSettingsSectionComponent>;
@@ -10,12 +11,9 @@ describe('CohortSettingsSectionComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  function header(): HTMLElement {
-    return host().querySelector<HTMLElement>('.head')!;
-  }
-
-  function isOpen(): boolean {
-    return host().querySelector('.shell')?.classList.contains('is-open') ?? false;
+  /** Header of the kit disclosure: the title button, its summary and the chevron. */
+  function head(): HTMLElement {
+    return host().querySelector<HTMLElement>('generic-disclosure .head')!;
   }
 
   beforeEach(async () => {
@@ -31,35 +29,34 @@ describe('CohortSettingsSectionComponent', () => {
   });
 
   it('shows the title, the summary and the icon tile in its header', () => {
-    expect(header().querySelector('h2')?.textContent).toContain('Apariencia');
-    expect(header().querySelector('.tpi-disc-sum')?.textContent).toContain(
-      'Color: sin personalizar',
-    );
-    expect(header().querySelector('.tile generic-icon')).toBeTruthy();
+    expect(head().querySelector('h2')?.textContent).toContain('Apariencia');
+    expect(head().querySelector('.tpi-disc-sum')?.textContent).toContain('Color: sin personalizar');
+    expect(head().querySelector('.tile generic-icon')).toBeTruthy();
   });
 
   it('keeps the chevron at the end of the header', () => {
-    expect(header().lastElementChild?.classList).toContain('chevron');
+    expect(head().lastElementChild?.classList).toContain('chevron');
   });
 
-  it('starts closed and opens from a click anywhere on the header', async () => {
-    expect(isOpen()).toBe(false);
+  it('starts closed and opens from a click on the title button', async () => {
+    expect(isDisclosureOpen(host())).toBe(false);
 
-    header().querySelector<HTMLElement>('.toggle')!.click();
+    disclosureToggle(host())!.click();
     await fixture.whenStable();
+    fixture.detectChanges();
 
-    expect(isOpen()).toBe(true);
+    expect(isDisclosureOpen(host())).toBe(true);
     expect(component.open()).toBe(true);
   });
 
   it('opens and closes from the bound value', () => {
     fixture.componentRef.setInput('open', true);
     fixture.detectChanges();
-    expect(isOpen()).toBe(true);
+    expect(isDisclosureOpen(host())).toBe(true);
 
     fixture.componentRef.setInput('open', false);
     fixture.detectChanges();
-    expect(isOpen()).toBe(false);
+    expect(isDisclosureOpen(host())).toBe(false);
   });
 
   it('carries no mark while it is untouched', () => {
@@ -104,13 +101,13 @@ describe('CohortSettingsSectionComponent', () => {
     fixture.componentRef.setInput('icon', null);
     fixture.detectChanges();
 
-    expect(header().querySelector('.tile')).toBeNull();
+    expect(head().querySelector('.tile')).toBeNull();
   });
 
   it('shows no summary line when the summary is empty', () => {
     fixture.componentRef.setInput('summary', '');
     fixture.detectChanges();
 
-    expect(header().querySelector('.tpi-disc-sum')).toBeNull();
+    expect(head().querySelector('.tpi-disc-sum')).toBeNull();
   });
 });

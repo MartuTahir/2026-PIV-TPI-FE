@@ -1,3 +1,4 @@
+import { httpStatusOf } from '../../../../../../core/models/problem-details.model';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -169,9 +170,16 @@ export class CalibrationLimitsPanelComponent {
           this.tried.set(false);
           this.model.set({ ...EMPTY });
         },
-        error: () => {
+        error: (failure: unknown) => {
           this.busy.set(false);
-          this.error.set(this.i18n.t('admin.calibrationGovernance.limits.errors.save'));
+          const status = httpStatusOf(failure) ?? 0;
+          if (status === 400 || status === 422) {
+            this.error.set(this.i18n.t('admin.calibrationGovernance.limits.errors.validation'));
+          } else if (status === 0) {
+            this.error.set(this.i18n.t('admin.calibrationGovernance.limits.errors.network'));
+          } else {
+            this.error.set(this.i18n.t('admin.calibrationGovernance.limits.errors.save'));
+          }
         },
       });
   }

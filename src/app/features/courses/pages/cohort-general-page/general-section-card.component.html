@@ -24,6 +24,7 @@
                 </span>
               </generic-badge>
             }
+            <app-help-hint [topic]="help.lockedSections" />
           </span>
           <app-rich-content
             class="section-description"
@@ -229,6 +230,12 @@
                 <app-rich-content
                   class="section-content"
                   [html]="section().settings.content.html"
+                />
+              } @else if (section().settings.content.format.toUpperCase() === 'MARKDOWN') {
+                <app-section-markdown
+                  class="section-content"
+                  [markdown]="section().settings.content.html"
+                  [topHeadingLevel]="4"
                 />
               } @else {
                 <p class="section-content plain-text">

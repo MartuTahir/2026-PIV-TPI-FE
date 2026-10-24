@@ -10,6 +10,7 @@ import { elementOf, textOf } from '../../../../../testing/dom.testing';
 import { SqlTable } from '../../data-access/sql-attempt.models';
 
 import { SqlReferenceComponent } from './sql-reference.component';
+import { disclosureToggle } from '../../../../../testing/disclosure.testing';
 
 const department: SqlTable = {
   name: 'department',
@@ -145,11 +146,9 @@ describe('SqlReferenceComponent', () => {
   it('folds the whole card with a button that says whether it is open', () => {
     show([department]);
 
-    const toggle = elementOf(fixture).querySelector('generic-disclosure .toggle');
+    const toggle = disclosureToggle(elementOf(fixture));
     expect(toggle).not.toBeNull();
-    expect(
-      elementOf(fixture).querySelector('generic-disclosure .shell')?.classList.contains('is-open'),
-    ).toBe(true);
+    expect(toggle?.getAttribute('aria-expanded')).toBe('true');
   });
 
   it('right-aligns the numeric columns and leaves the text ones to the left', () => {
