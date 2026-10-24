@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -24,11 +23,11 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
-import { ApiError } from '../../../../../../core/models/problem-details.model';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
+import { backofficeErrorStatus, backofficeErrorText } from '../../../08-resilience-error-api';
 import {
   ReportConfig,
   ReportRunRequest,
@@ -47,8 +46,9 @@ import { ReportConfigFormComponent } from '../../ui/report-config-form/report-co
 import { ReportResultsComponent } from '../../ui/report-results/report-results.component';
 
 /**
- * Message of each status the page words itself; any other failure uses the operation's fallback.
- * A 400 or 422 is the backend rejecting the period (e.g. longer than it allows).
+ * Message of each status the page words itself when the answer carries no Backoffice `code` with a
+ * text of its own; any other failure uses the operation's fallback. A 400 or 422 without a code is
+ * read as the backend rejecting the period (e.g. longer than it allows).
  */
 const SAFE_STATUS_MESSAGE_KEYS: Readonly<Record<number, string>> = {
   0: 'admin.reportBuilder.page.connectionFailed',
@@ -143,13 +143,13 @@ export class ReportBuilderPageComponent {
     return '';
   });
 
-  /** Safe localized message of the last failed run. */
+  /** Safe localized message of the last failed run; never the server's own text. */
   readonly runError = computed(() => {
     const error = this.runResource.error();
     if (!error) {
       return null;
     }
-    return this.failureMessage(statusOf(error), 'admin.reportBuilder.page.runFailed');
+    return this.failureMessage(error, 'admin.reportBuilder.page.runFailed');
   });
 
   readonly templatesResource = this.reportBuilder.templatesResource();
@@ -166,12 +166,13 @@ export class ReportBuilderPageComponent {
 
   readonly saving = signal(false);
   readonly saveMessage = signal<string | null>(null);
-  private readonly saveFailure = signal<{ status: number | null; fallbackKey: string } | null>(
-    null,
-  );
+  /** What the last save failed with, kept so its message follows the language. */
+  private readonly saveFailure = signal<{ error: unknown } | null>(null);
   readonly saveError = computed(() => {
     const failure = this.saveFailure();
-    return failure ? this.failureMessage(failure.status, failure.fallbackKey) : null;
+    return failure
+      ? this.failureMessage(failure.error, 'admin.reportBuilder.page.saveFailed')
+      : null;
   });
 
   constructor() {
@@ -221,28 +222,39 @@ export class ReportBuilderPageComponent {
         },
         error: (error: unknown) => {
           this.saving.set(false);
-          this.saveFailure.set({
-            status: statusOf(error),
-            fallbackKey: 'admin.reportBuilder.page.saveFailed',
-          });
+          this.saveFailure.set({ error });
         },
       });
   }
 
-  private failureMessage(status: number | null, fallbackKey: string): string {
+  /**
+   * Why a run or a save failed, read after the callout's prefix ("No se pudo generar el reporte:").
+   * The text of the Backoffice `code` wins (`errors.byCode`, e.g. a period longer than allowed or
+   * a missing metric); without one, the page's own text for the status, then the operation's.
+   */
+  private failureMessage(error: unknown, fallbackKey: string): string {
     // Keep the computed message reactive because `t()` itself returns a one-time translation.
     this.i18n.lang();
+    const codeText = backofficeCodeText(error, this.i18n);
+    if (codeText !== null) {
+      return codeText;
+    }
+    const status = backofficeErrorStatus(error);
     const messageKey = status === null ? undefined : SAFE_STATUS_MESSAGE_KEYS[status];
     return this.i18n.t(messageKey ?? fallbackKey);
   }
 }
 
-function statusOf(error: unknown): number | null {
-  if (error instanceof HttpErrorResponse) {
-    return error.status;
+/**
+ * The text of the Backoffice `code` of a failure (or of its first invalid field); null when the
+ * answer carries no code with a text of its own. `backofficeErrorText` falls back to the text of
+ * the status, so a message that differs from the one of the bare status came from the code.
+ */
+function backofficeCodeText(error: unknown, i18n: I18nPort): string | null {
+  const status = backofficeErrorStatus(error);
+  if (status === null) {
+    return null;
   }
-  if (error instanceof ApiError) {
-    return error.problem.status;
-  }
-  return null;
+  const message = backofficeErrorText(error, i18n).message;
+  return message === backofficeErrorText({ status }, i18n).message ? null : message;
 }
