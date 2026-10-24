@@ -66,11 +66,12 @@ describe('ParameterValueComponent', () => {
   it('should fold the JSON of a shape that is not a flat object', async () => {
     await render({ limits: { daily: 3 } }, 'PAR-99');
 
-    const details = element().querySelector<HTMLDetailsElement>('generic-disclosure details');
-    expect(details).not.toBeNull();
-    expect(details?.open).toBe(false);
-    expect(details?.querySelector('summary')?.textContent).toContain('Ver JSON');
-    expect(details?.querySelector('pre')?.textContent).toContain('"daily": 3');
+    const disclosure = element().querySelector<HTMLElement>('generic-disclosure');
+    expect(disclosure).not.toBeNull();
+    const toggle = disclosure?.querySelector('button[aria-expanded]');
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle?.textContent).toContain('Ver JSON');
+    expect(disclosure?.querySelector('pre')?.textContent).toContain('"daily": 3');
   });
 
   it('should use a description list so screen readers pair each label with its value', async () => {

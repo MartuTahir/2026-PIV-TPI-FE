@@ -145,9 +145,9 @@ describe('SqlReferenceComponent', () => {
   it('folds the whole card with a button that says whether it is open', () => {
     show([department]);
 
-    const summary = elementOf(fixture).querySelector('details summary');
+    const summary = elementOf(fixture).querySelector('generic-disclosure button[aria-expanded]');
     expect(summary).not.toBeNull();
-    expect(elementOf(fixture).querySelector('details')?.hasAttribute('open')).toBe(true);
+    expect(summary?.getAttribute('aria-expanded')).toBe('true');
   });
 
   it('right-aligns the numeric columns and leaves the text ones to the left', () => {

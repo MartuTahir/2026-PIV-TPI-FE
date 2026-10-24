@@ -72,7 +72,7 @@ describe('EvidenceReviewMarksComponent', () => {
       'A teacher explanation\nwith a second line.',
     );
     expect(item.querySelector('.marks__footer .marks__actions')).not.toBeNull();
-    item.querySelector<HTMLElement>('.marks__citations summary')!.click();
+    item.querySelector<HTMLElement>('.marks__citations button[aria-expanded]')!.click();
     fixture.detectChanges();
     const ids: string[] = [];
     fixture.componentInstance.eventSelected.subscribe(id => ids.push(id));

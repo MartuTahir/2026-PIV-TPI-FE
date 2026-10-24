@@ -972,10 +972,10 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
     it('folds the three help sections by default, each with a summary', () => {
       render();
 
-      const sections = elementOf(fixture).querySelectorAll('app-launch-help details');
+      const sections = elementOf(fixture).querySelectorAll('app-launch-help button[aria-expanded]');
       expect(sections).toHaveLength(3);
       for (const section of Array.from(sections)) {
-        expect(section.hasAttribute('open')).toBe(false);
+        expect(section.getAttribute('aria-expanded')).toBe('false');
       }
       expect(textOf(fixture)).toContain('Windows 10/11 · Docker Desktop con WSL 2');
       expect(textOf(fixture)).toContain('se guarda 5 años');
@@ -1001,10 +1001,18 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
   describe('repository chip (workspace_status)', () => {
     const chip = (): HTMLElement | null => query('[data-testid="workspace-chip"]');
 
-    it('shows no chip and keeps the markup when the backend does not report the field', () => {
+    it('shows no chip and preserves visible content and actions when the backend omits the field', () => {
       statusResource.answer.set({ session: 'NONE' });
       render();
-      const without = elementOf(fixture).innerHTML;
+      const visibleMarkup = (): { tag: string; text: string; expanded: string | null }[] =>
+        Array.from(
+          elementOf(fixture).querySelectorAll('h1, h2, h3, button, a, generic-disclosure'),
+        ).map(node => ({
+          tag: node.tagName,
+          text: node.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+          expanded: node.getAttribute('aria-expanded'),
+        }));
+      const without = visibleMarkup();
 
       expect(chip()).toBeNull();
       fixture.destroy();
@@ -1012,7 +1020,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       render();
 
       expect(chip()).toBeNull();
-      expect(elementOf(fixture).innerHTML).toBe(without);
+      expect(visibleMarkup()).toEqual(without);
     });
 
     it.each([

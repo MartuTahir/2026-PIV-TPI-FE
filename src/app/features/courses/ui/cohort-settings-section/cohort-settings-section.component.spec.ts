@@ -11,7 +11,7 @@ describe('CohortSettingsSectionComponent', () => {
   }
 
   function summary(): HTMLElement {
-    return host().querySelector<HTMLElement>('details > summary')!;
+    return host().querySelector<HTMLElement>('generic-disclosure .head')!;
   }
 
   beforeEach(async () => {
@@ -38,27 +38,29 @@ describe('CohortSettingsSectionComponent', () => {
     expect(summary().lastElementChild?.classList).toContain('chevron');
   });
 
-  it('starts closed and opens from a click anywhere on the header', async () => {
-    const details = host().querySelector('details')!;
-    expect(details.open).toBe(false);
+  it('starts closed and opens from the header button', async () => {
+    const toggle = summary().querySelector<HTMLButtonElement>('button[aria-expanded]')!;
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
 
-    summary().click();
-    // The browser reports the toggle in a later task.
-    await new Promise(resolve => setTimeout(resolve));
+    toggle.click();
     await fixture.whenStable();
 
-    expect(details.open).toBe(true);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
     expect(component.open()).toBe(true);
   });
 
   it('opens and closes from the bound value', () => {
     fixture.componentRef.setInput('open', true);
     fixture.detectChanges();
-    expect(host().querySelector('details')!.open).toBe(true);
+    expect(summary().querySelector('button[aria-expanded]')?.getAttribute('aria-expanded')).toBe(
+      'true',
+    );
 
     fixture.componentRef.setInput('open', false);
     fixture.detectChanges();
-    expect(host().querySelector('details')!.open).toBe(false);
+    expect(summary().querySelector('button[aria-expanded]')?.getAttribute('aria-expanded')).toBe(
+      'false',
+    );
   });
 
   it('carries no mark while it is untouched', () => {

@@ -185,8 +185,8 @@ describe('CohortGradeBreakdownComponent', () => {
     expect(text(primary?.querySelector('.attempt-score-value') ?? null)).toBe('75,5 / 100');
     expect(primary?.querySelector('.attempt-score')?.classList.contains('passed')).toBe(true);
 
-    const disclosure = loops?.querySelector<HTMLDetailsElement>('generic-disclosure details');
-    expect(disclosure?.open).toBe(false);
+    const toggle = loops?.querySelector('generic-disclosure button[aria-expanded]');
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
     expect(text(loops?.querySelector('generic-disclosure') ?? null)).toContain(
       'Intentos anteriores (2)',
     );

@@ -43,7 +43,7 @@ describe('Evidence distribution group presentation', () => {
         expect(group.style.getPropertyValue('border-inline-start-color')).toBe(
           component.groups()[index].color,
         );
-        expect(group.querySelector('summary')?.textContent).toContain(
+        expect(group.querySelector('button[aria-expanded]')?.textContent).toContain(
           component.groups()[index].name,
         );
       });
