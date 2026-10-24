@@ -27,8 +27,19 @@ import { AlternateCodeRequest } from '../../../../core/models/auth.model';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { LoginFlowState } from '../../../../core/services/login-flow-state.service';
-import { RECOVERY_CODE, tidyRecoveryCode } from '../../../../core/utils/recovery-code';
+import {
+  RECOVERY_CODE,
+  RECOVERY_CODE_CHAR,
+  RECOVERY_CODE_MAX_LENGTH,
+  tidyRecoveryCode,
+} from '../../../../core/utils/recovery-code';
+import {
+  VERIFICATION_CODE,
+  VERIFICATION_CODE_CHAR,
+  VERIFICATION_CODE_LENGTH,
+} from '../../../../core/utils/verification-code';
 import { ToastService } from '../../../../core/services/toast.service';
+import { CodeFieldDirective } from '../../../../core/ui/code-field/code-field.directive';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { AUTH_HELP_TOPICS } from '../../help-topics';
 import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
@@ -51,6 +62,7 @@ const OOPS_MS = 700;
   selector: 'app-verify-2fa-page',
   standalone: true,
   imports: [
+    CodeFieldDirective,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
@@ -73,6 +85,12 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
   private readonly i18n = inject(I18nPort);
   private readonly stage = inject(AuthStageController, { optional: true });
   private readonly toast = inject(ToastService);
+
+  /** What each field takes: nothing else, and nothing past the length, can be typed or pasted. */
+  protected readonly codeLength = VERIFICATION_CODE_LENGTH;
+  protected readonly codeChar = VERIFICATION_CODE_CHAR;
+  protected readonly recoveryMaxLength = RECOVERY_CODE_MAX_LENGTH;
+  protected readonly recoveryChar = RECOVERY_CODE_CHAR;
 
   protected readonly maskedEmail = signal(this.loginFlowState.pending()?.maskedEmail ?? '');
   protected readonly alternateAvailable = signal(
@@ -218,9 +236,8 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
   });
 
   updateCode(value: string): void {
-    const sanitizedCode = value.replace(/\D/g, '').slice(0, 6);
-    this.code.set(sanitizedCode);
-    if (sanitizedCode.length === 6) {
+    this.code.set(value);
+    if (VERIFICATION_CODE.test(value)) {
       this.submit();
     }
   }
@@ -239,7 +256,9 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
 
   protected readonly canSubmit = computed(() => {
     if (this.loading() || this.secondsLeft() === 0) return false;
-    return this.recoveryMode() ? RECOVERY_CODE.test(this.recoveryCode()) : this.code().length === 6;
+    return this.recoveryMode()
+      ? RECOVERY_CODE.test(this.recoveryCode())
+      : VERIFICATION_CODE.test(this.code());
   });
 
   /** The person changed the way of answering, so there is something to announce. */
@@ -288,7 +307,9 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
           this.loading.set(false);
           this.stage?.react('oops', OOPS_MS);
           if (error instanceof ApiError) {
-            if (error.slug === 'invalid-code') {
+            // The backend answers a malformed code with `validation`: for the person it is just a
+            // wrong code, not a network failure.
+            if (error.slug === 'invalid-code' || error.slug === 'validation') {
               this.errorMessage.set(
                 this.i18n.t(
                   this.usesApp() ? 'auth.verify.totp.errors.invalid' : 'auth.verify.errors.invalid',

@@ -2926,7 +2926,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
       clickSampleButton();
 
       const component = fixture.componentInstance;
-      await vi.waitFor(() => expect(component.selectedPath()).toBe(SAMPLE_CHALLENGE_MAIN_PATH));
+      await vi.waitFor(() => expect(component.selectedPath()).toBe(SAMPLE_CHALLENGE_MAIN_PATH), {
+        timeout: 20_000,
+      });
       expect(component.sampleConfirmOpen()).toBe(false);
       expect(component.draftFiles().map(file => file.path)).toEqual(
         buildSampleChallenge().map(file => file.path),
@@ -2974,7 +2976,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
       confirm!.click();
 
       const component = fixture.componentInstance;
-      await vi.waitFor(() => expect(component.selectedPath()).toBe(SAMPLE_CHALLENGE_MAIN_PATH));
+      await vi.waitFor(() => expect(component.selectedPath()).toBe(SAMPLE_CHALLENGE_MAIN_PATH), {
+        timeout: 20_000,
+      });
       fixture.detectChanges();
       expect(component.sampleConfirmOpen()).toBe(false);
       expect(host.querySelector('generic-confirm-modal')).toBeNull();

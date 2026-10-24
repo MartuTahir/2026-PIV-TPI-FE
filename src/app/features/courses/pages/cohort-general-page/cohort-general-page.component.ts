@@ -68,6 +68,7 @@ import {
   type SectionWizardResult,
 } from '../../../roadmap/ui/node-creation-wizard/node-creation-wizard.component';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
+import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import { GeneralSectionCardComponent } from './general-section-card.component';
 
 /** Translated message per status; the backend text is never shown, it can carry technical ids. */
@@ -98,6 +99,7 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
     GenericEmptyState,
     GenericIcon,
     GenericSpinner,
+    CourseTabHeaderComponent,
     SectionDeleteConfirmModalComponent,
     SectionFormModalComponent,
     GeneralSectionCardComponent,
@@ -115,22 +117,19 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
       }
 
       @if (sections().length > 0 || canWrite()) {
-        <header class="content-header">
-          <div class="content-heading">
-            <div class="title-row">
-              <h2 class="content-title">{{ 'courses.general.contentTitle' | t }}</h2>
-              @if (isStudent()) {
-                <app-help-hint [topic]="help.lockedSections" />
-              } @else {
-                <app-help-hint [topic]="help.sectionVisibility" />
-              }
-            </div>
-            @if (contentSummary()) {
-              <p class="content-summary">{{ contentSummary() }}</p>
+        <app-course-tab-header
+          [heading]="'courses.general.contentTitle' | t"
+          [description]="contentSummary()"
+        >
+          <span titleExtra>
+            @if (isStudent()) {
+              <app-help-hint [topic]="help.lockedSections" />
+            } @else {
+              <app-help-hint [topic]="help.sectionVisibility" />
             }
-          </div>
+          </span>
           @if (canWrite()) {
-            <div class="content-header-actions">
+            <ng-container ngProjectAs="[actions]">
               <generic-button variant="primary" size="sm" (click)="openCreateSection()">
                 {{ 'courses.general.newSection' | t }}
               </generic-button>
@@ -140,9 +139,9 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
                 [items]="workspaceItems()"
                 (itemSelect)="onWorkspaceAction($event)"
               />
-            </div>
+            </ng-container>
           }
-        </header>
+        </app-course-tab-header>
       }
 
       <!-- Roadmap of the cohort: each section edits its nodes; this syncs the units once. -->
@@ -285,46 +284,6 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
       gap: var(--page-gap);
       width: 100%;
     }
-    .content-header {
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: 1rem;
-      flex-wrap: wrap;
-      padding-bottom: 0.5rem;
-      border-bottom: 1px solid var(--tpi-border);
-    }
-    .content-heading {
-      display: flex;
-      flex-direction: column;
-      gap: 0.15rem;
-      min-width: 0;
-    }
-    .title-row {
-      display: flex;
-      flex-shrink: 0;
-      align-items: center;
-      gap: var(--space-1);
-      min-width: 0;
-    }
-    .content-title {
-      margin: 0;
-      font-size: var(--fs-h2);
-      font-weight: 700;
-      color: var(--tpi-text);
-      letter-spacing: -0.01em;
-    }
-    .content-summary {
-      margin: 0;
-      font-size: var(--fs-small);
-      color: var(--tpi-text-secondary);
-    }
-    .content-header-actions {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-      flex-wrap: wrap;
-    }
     .workspace-message {
       padding: 0.5rem 0;
     }
@@ -395,9 +354,6 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
       border: 0;
     }
     @media (max-width: 640px) {
-      .content-header {
-        align-items: flex-start;
-      }
       .assistant-fab-container {
         bottom: 1rem;
         right: 1rem;

@@ -13,7 +13,7 @@ import {
   CreateCourseBaseRequest,
   InstitutionResponse,
 } from './course-base.models';
-import { CohortGitConfigResponse } from './cohort-git.models';
+import { CohortGitConfigResponse, CohortGitInstallationStartResponse } from './cohort-git.models';
 import {
   CohortParticipant,
   CohortParticipantPageResponse,
@@ -185,6 +185,39 @@ export class CoursesService {
   /** Retrieves the safe Git configuration of a Course Cohort. */
   getCohortGitConfig(cohortId: string): Observable<CohortGitConfigResponse> {
     return this.httpService.get<CohortGitConfigResponse>(`/course/course-cohorts/${cohortId}/git`);
+  }
+
+  /**
+   * Declarative query resource with the safe Git configuration of a cohort.
+   * A 409 means "not linked yet" and is a valid initial state, so the request
+   * skips the generic error toast and lets the screen explain it inline.
+   */
+  getCohortGitConfigResource(
+    cohortId: () => string | undefined,
+  ): HttpResourceRef<CohortGitConfigResponse | undefined> {
+    return this.httpService.resource<CohortGitConfigResponse>(() => {
+      const id = cohortId();
+      if (!id) {
+        return undefined;
+      }
+      return {
+        url: `/course/course-cohorts/${encodeURIComponent(id)}/git`,
+        ...inlineErrorOptions(),
+      };
+    });
+  }
+
+  /**
+   * Starts the GitHub App installation flow for a cohort. The caller navigates
+   * to the returned `redirectUrl` in the same tab; GitHub returns to the
+   * backend callback, which redirects back to the cohort settings screen.
+   */
+  startCohortGithubInstallation(cohortId: string): Observable<CohortGitInstallationStartResponse> {
+    return this.httpService.post<CohortGitInstallationStartResponse, Record<string, never>>(
+      `/course/course-cohorts/${encodeURIComponent(cohortId)}/git/installations/github/start`,
+      {},
+      inlineErrorOptions(),
+    );
   }
 
   /**

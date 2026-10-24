@@ -1,13 +1,13 @@
 <section class="panel" [attr.aria-labelledby]="'providers-title-' + scope().kind">
   <div class="head">
     <div class="intro">
-      <h2 class="title" [id]="'providers-title-' + scope().kind">
-        {{ copy().title | t }}
-      </h2>
-      <p class="lede">
-        {{ copy().lede | t }}
-        <span class="note">{{ copy().note | t }}</span>
-      </p>
+      <div class="title-row">
+        <h2 class="title" [id]="'providers-title-' + scope().kind">
+          {{ copy().title | t }}
+        </h2>
+        <app-help-hint [topic]="introHelp()" />
+      </div>
+      <p class="note">{{ copy().note | t }}</p>
     </div>
     @if (canEdit()) {
       <generic-button
@@ -53,7 +53,7 @@
           <span class="dot ok" aria-hidden="true"></span>
           <b>{{ 'admin.llm.providers.vault.up' | t }}</b>
         </span>
-        <span class="muted">{{ 'admin.llm.providers.vault.upBody' | t }}</span>
+        <app-help-hint [topic]="vaultHelp" />
       }
       <span class="muted count">
         {{ 'admin.llm.providers.vault.counts' | t: { providers: total(), keys: keyCount() } }}

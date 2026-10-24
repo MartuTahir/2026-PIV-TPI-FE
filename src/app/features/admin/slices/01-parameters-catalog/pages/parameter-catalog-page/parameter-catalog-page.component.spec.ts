@@ -319,6 +319,32 @@ describe('ParameterCatalogPageComponent', () => {
     expect(row?.querySelector('.param-desc')).toBeNull();
   });
 
+  it('rows_customParameterKey_rendersDynamicBadge', async () => {
+    // GIVEN
+    await createFixture({
+      value: [
+        ...apiParameters,
+        {
+          key: 't10.unit.characters_limit',
+          name: 'Límite de personajes',
+          value: 6,
+          version: 1,
+          status: 'CONFIRMED',
+        },
+        { key: 'SYS-01', value: true, version: 1, status: 'CONFIRMED' },
+      ],
+    });
+
+    // WHEN
+    const chipOf = (key: string): string | undefined =>
+      rowOf(key)?.querySelector('.param-title generic-badge')?.textContent?.trim();
+
+    // THEN
+    expect(chipOf('t10.unit.characters_limit')).toBe('Dinámico');
+    expect(chipOf('PAR-01')).toBeUndefined();
+    expect(chipOf('SYS-01')).toBeUndefined();
+  });
+
   it('should filter by search query without crashing on rows without metadata', async () => {
     await createFixture();
 

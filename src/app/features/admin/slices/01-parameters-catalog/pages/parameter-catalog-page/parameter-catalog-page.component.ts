@@ -16,6 +16,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericDropdown,
@@ -46,6 +47,7 @@ import {
   EXTERNAL_PARAMETERS,
   GlobalParameter,
   PARAMETERS_EDITED_IN_SETTINGS,
+  isDynamicParameterKey,
 } from '../../data-access/global-parameter.model';
 import {
   PARAMETER_CSV_COLUMNS,
@@ -87,6 +89,7 @@ const COLUMNS: GenericTableColumn[] = [
   selector: 'app-parameter-catalog-page',
   standalone: true,
   imports: [
+    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericDropdown,
@@ -273,6 +276,7 @@ export class ParameterCatalogPageComponent {
       key: param.key,
       name: param.name ?? param.key,
       description: param.description ?? '',
+      dynamic: isDynamicParameterKey(param.key),
     })),
   );
 

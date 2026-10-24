@@ -203,6 +203,11 @@ export class CohortGradesTableComponent {
       : this.i18n.t('courses.grades.table.cellLabel', { challenge, state });
   }
 
+  /** Only a submission waiting for a correction stands out as a badge; grades stay plain. */
+  protected cellNeedsAttention(row: GenericTableRow, index: number): boolean {
+    return this.cellState(row, index) === 'pendingCorrection';
+  }
+
   protected cellTone(row: GenericTableRow, index: number): Tone {
     return CELL_TONE[this.cellState(row, index)];
   }

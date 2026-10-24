@@ -6,7 +6,12 @@ import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
-import { GenericEmptyState, GenericSearchField, GenericSelect, ToastService } from '@2026-p4-fe/ui';
+import {
+  GenericConfirmModal,
+  GenericEmptyState,
+  GenericSearchField,
+  ToastService,
+} from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { BLOB_SAVER } from '../../data-access/blob-saver';
@@ -424,14 +429,18 @@ describe('CohortParticipantsPageComponent', () => {
 
   it('renders page header and subtitle', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.page-title')?.textContent).toContain('Participantes del curso');
+    expect(compiled.querySelector('app-course-tab-header generic-title')?.textContent).toContain(
+      'Participantes',
+    );
   });
 
   it('explains the participants and the invitation code next to their headings', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    const labels = [...compiled.querySelectorAll('.title-row app-help-hint button')].map(button =>
-      button.getAttribute('aria-label'),
-    );
+    const labels = [
+      ...compiled.querySelectorAll(
+        '.tab-header-title-row app-help-hint button, .title-row app-help-hint button',
+      ),
+    ].map(button => button.getAttribute('aria-label'));
 
     expect(labels).toEqual(['Ayuda: Participantes', 'Ayuda: Código de invitación']);
     expect(compiled.querySelector('h2 app-help-hint')).toBeNull();
@@ -446,7 +455,46 @@ describe('CohortParticipantsPageComponent', () => {
       const section = (fixture.nativeElement as HTMLElement).querySelector('.invitation-section');
       expect(section).not.toBeNull();
       expect(section?.textContent).toContain('JOIN-2026');
-      expect(section?.textContent).toContain('Personalizar');
+      expect(section?.querySelector('generic-dropdown')).not.toBeNull();
+      expect(section?.textContent).toContain('Administrar');
+      expect(component.codeMenuItems().map(item => item.label)).toEqual([
+        'Personalizar código',
+        'Regenerar código',
+      ]);
+    });
+
+    it('hides the code actions for a read-only member', () => {
+      (facadeStub.canWrite as WritableSignal<boolean>).set(false);
+      fixture.detectChanges();
+
+      const section = (fixture.nativeElement as HTMLElement).querySelector('.invitation-section');
+      expect(section?.textContent).toContain('JOIN-2026');
+      expect(section?.querySelector('generic-dropdown')).toBeNull();
+    });
+
+    it('opens the custom code modal from the "Administrar" menu', () => {
+      component.onCodeAction({ id: 'customize', label: 'Personalizar código' });
+      fixture.detectChanges();
+
+      expect(component.isCodeModalOpen()).toBe(true);
+      expect(fixture.debugElement.query(By.directive(InvitationCodeModalComponent))).not.toBeNull();
+    });
+
+    it('asks for a destructive confirmation before regenerating the code', () => {
+      component.onCodeAction({ id: 'regenerate', label: 'Regenerar código' });
+      fixture.detectChanges();
+
+      expect(component.regenerateConfirmOpen()).toBe(true);
+      expect(facadeStub.regenerateInvitationCode).not.toHaveBeenCalled();
+      const confirm = fixture.debugElement.query(By.directive(GenericConfirmModal));
+      expect(confirm).not.toBeNull();
+      expect((confirm.componentInstance as GenericConfirmModal).destructive()).toBe(true);
+
+      component.confirmRegenerateCode();
+      fixture.detectChanges();
+
+      expect(component.regenerateConfirmOpen()).toBe(false);
+      expect(facadeStub.regenerateInvitationCode).toHaveBeenCalledTimes(1);
     });
 
     it('hides the invitation panel for students', () => {
@@ -577,9 +625,20 @@ describe('CohortParticipantsPageComponent', () => {
     expect(component.filteredParticipants()[0].fullName).toBe('Román Riquelme');
   });
 
+  it('labels the import and export actions of the toolbar', () => {
+    const toolbar = (fixture.nativeElement as HTMLElement).querySelector('.toolbar-actions');
+    expect(toolbar?.textContent).toContain('Importar');
+    expect(toolbar?.textContent).toContain('Exportar');
+  });
+
   it('offers sort, role, group and status selects with translated options', () => {
-    const selects = fixture.debugElement.queryAll(By.directive(GenericSelect));
-    expect(selects.length).toBe(4);
+    // The selects live in the filters panel, rendered in an overlay only while it is open.
+    expect(document.body.querySelectorAll('.filters-panel generic-select').length).toBe(0);
+
+    component.filtersOpen.set(true);
+    fixture.detectChanges();
+
+    expect(document.body.querySelectorAll('.filters-panel generic-select').length).toBe(4);
     expect(component.roleFilterOptions()[0].label).toBe('Todos los roles');
     expect(component.groupFilterOptions().map(option => option.value)).toContain('UNASSIGNED');
     expect(component.sortSelectOptions()[1].label).toBe('Más recientes');

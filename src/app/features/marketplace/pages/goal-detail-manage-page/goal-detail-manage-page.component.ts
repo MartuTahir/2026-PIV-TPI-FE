@@ -48,6 +48,8 @@ import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { GoalContributorsTableComponent } from '../../ui/goal-contributors-table/goal-contributors-table.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 
+import { injectManageMarketLink } from '../../data-access/manage-market-link';
+
 /** How often the time left is refreshed, the same as the goals list. */
 const CLOCK_TICK_MS = 30_000;
 
@@ -86,7 +88,7 @@ const CLOCK_TICK_MS = 30_000;
           <header class="page-head">
             <div class="head-text">
               <app-back-link
-                [to]="['/marketplace/manage', courseId(), 'goals']"
+                [to]="link(courseId(), 'goals')"
                 [label]="'marketplace.professor.goals.backToSection' | t"
               />
               <generic-title #pageHeading [level]="1">
@@ -408,6 +410,8 @@ export class GoalDetailManagePageComponent {
   private readonly toast = inject(ToastService);
   private readonly context = inject(CourseMarketContextService);
 
+  protected readonly link = injectManageMarketLink();
+
   readonly courseId = input.required<string>();
   readonly goalId = input.required<string>();
 
@@ -583,13 +587,7 @@ export class GoalDetailManagePageComponent {
   }
 
   /** The goal form; Editar navigates, so it is a link styled as a button. */
-  readonly editLink = computed(() => [
-    '/marketplace/manage',
-    this.courseId(),
-    'goals',
-    this.goalId(),
-    'edit',
-  ]);
+  readonly editLink = computed(() => this.link(this.courseId(), 'goals', this.goalId(), 'edit'));
 
   reloadAll(): void {
     this.goalResource.reload();
@@ -714,7 +712,7 @@ export class GoalDetailManagePageComponent {
         this.actionInFlight.set(false);
         this.discardModalOpen.set(false);
         this.toast.success(this.i18n.t('marketplace.goals.manage.toasts.discarded'));
-        void this.router.navigate(['/marketplace/manage', this.courseId(), 'goals']);
+        void this.router.navigate(this.link(this.courseId(), 'goals'));
       },
       error: (err: unknown) => {
         this.actionInFlight.set(false);

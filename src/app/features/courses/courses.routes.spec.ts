@@ -1,6 +1,6 @@
 import { Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { CanMatchFn, provideRouter, Route, UrlTree } from '@angular/router';
+import { ActivatedRouteSnapshot, CanMatchFn, provideRouter, Route, UrlTree } from '@angular/router';
 
 import { spanishI18n } from '../../core/i18n/i18n-testing';
 import { TokenStoreService } from '../../core/services/token-store.service';
@@ -317,6 +317,19 @@ describe('COURSES_ROUTES', () => {
     expect(editor('questions/:itemId/edit')?.canDeactivate).toEqual([unsavedChangesGuard]);
     expect(editor('questions/new')?.canDeactivate).toEqual([unsavedChangesGuard]);
     expect(editor('')?.canDeactivate).toBeUndefined();
+  });
+
+  it('embeds the course market under a professor guard, handing it the cohort id as courseId', () => {
+    const market = (routeAt(':cohortId').children ?? []).find(child => child.path === 'market');
+    const resolveCourseId = market?.resolve?.['courseId'] as (
+      route: ActivatedRouteSnapshot,
+    ) => string;
+    const route = {
+      pathFromRoot: [{ params: {} }, { params: { cohortId: 'c-7' } }, { params: {} }],
+    } as unknown as ActivatedRouteSnapshot;
+
+    expect(market?.canActivate).toEqual([cohortProfessorGuard]);
+    expect(resolveCourseId(route)).toBe('c-7');
   });
 
   it('hangs every calibration screen from Configuración › Calibración, under one professor guard', () => {

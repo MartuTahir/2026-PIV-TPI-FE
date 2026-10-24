@@ -28,6 +28,7 @@ import {
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import {
   LlmScope,
   needsKey,
@@ -41,6 +42,7 @@ import {
 } from '../../data-access/llm-provider.models';
 import { FIXED_DESTINATIONS, hostOf } from '../../data-access/llm-provider-presets';
 import { LlmProvidersService } from '../../data-access/llm-providers.service';
+import { LLM_PROVIDERS_HELP_TOPICS } from '../../help-topics';
 import {
   LlmProviderCardComponent,
   ProviderCardAction,
@@ -134,6 +136,7 @@ const ONNX_PROTOCOL = 'onnx-local';
     GenericPagination,
     GenericSkeleton,
     GenericViewToggle,
+    HelpHintComponent,
     KeyFundsDrawerComponent,
     LlmProviderCardComponent,
     LlmProviderDetailDrawerComponent,
@@ -198,6 +201,9 @@ export class LlmProvidersPanelComponent {
   );
   /** Copy of the panel for each scope: platform, course keys or the teacher's own keys. */
   readonly copy = computed(() => PANEL_COPY[this.scope().kind]);
+  /** What this list is, behind the "i" beside the title (the scope picks the topic). */
+  readonly introHelp = computed(() => LLM_PROVIDERS_HELP_TOPICS[this.scope().kind]);
+  readonly vaultHelp = LLM_PROVIDERS_HELP_TOPICS.vault;
   readonly vaultDown = computed(() => this.status.value()?.reachable === false);
   readonly total = computed(() => this.cards.value().length);
   readonly visible = computed(() =>

@@ -114,7 +114,7 @@ export const GROUPS: readonly BackofficeGroup[] = [
     ],
   },
   {
-    // AI usage and cost (T07 llm-service). Its own group so its five screens are the tabs, not a
+    // AI usage and cost (T07 llm-service). Its own group so its six screens are the tabs, not a
     // second row of tabs nested inside "IA".
     id: 'ai-usage',
     labelKey: 'admin.backoffice.groups.aiUsage',
@@ -149,6 +149,12 @@ export const GROUPS: readonly BackofficeGroup[] = [
         labelKey: `${NAV}.aiUsers`,
         route: '/admin/ai-consumption/users',
         capability: 'viewAiConsumption',
+      },
+      {
+        id: 'ai-systems',
+        labelKey: `${NAV}.aiSystems`,
+        route: '/admin/ai-consumption/systems',
+        capability: 'editGlobalConfig',
       },
     ],
   },

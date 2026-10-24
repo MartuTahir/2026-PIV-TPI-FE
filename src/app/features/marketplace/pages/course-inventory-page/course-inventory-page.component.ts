@@ -6,7 +6,6 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericEmptyState,
-  GenericListItem,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
@@ -29,7 +28,6 @@ import { MarketHeaderComponent } from '../market-header/market-header.component'
     GenericButton,
     GenericButtonStyle,
     GenericEmptyState,
-    GenericListItem,
     GenericSkeleton,
     MarketHeaderComponent,
     TPipe,
@@ -90,11 +88,20 @@ import { MarketHeaderComponent } from '../market-header/market-header.component'
         } @else {
           <ul class="item-list" [attr.aria-label]="'marketplace.misc.inventory.listAria' | t">
             @for (item of items(); track item.id) {
-              <generic-list-item class="item-row" [title]="item.name" [meta]="itemMeta(item)">
-                <generic-badge trailing [tone]="item.status.tone" appearance="soft" size="sm">
+              <li class="item-row">
+                <div class="item-main">
+                  <p class="item-name">{{ item.name }}</p>
+                  <p class="item-meta">
+                    {{ item.typeLabel }}
+                    @if (item.acquiredOn) {
+                      {{ 'marketplace.misc.inventory.boughtOn' | t: { date: item.acquiredOn } }}
+                    }
+                  </p>
+                </div>
+                <generic-badge [tone]="item.status.tone" appearance="soft" size="sm">
                   {{ item.status.label }}
                 </generic-badge>
-              </generic-list-item>
+              </li>
             }
           </ul>
         }
@@ -105,11 +112,6 @@ import { MarketHeaderComponent } from '../market-header/market-header.component'
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseInventoryPageComponent {
-  itemMeta(item: { typeLabel: string; acquiredOn?: string }): string {
-    return item.acquiredOn
-      ? `${item.typeLabel} ${this.i18n.t('marketplace.misc.inventory.boughtOn', { date: item.acquiredOn })}`
-      : item.typeLabel;
-  }
   private readonly i18n = inject(I18nPort);
   private readonly accounting = inject(AccountingApiService);
   private readonly context = inject(CourseMarketContextService);

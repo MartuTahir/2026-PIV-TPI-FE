@@ -26,6 +26,7 @@ const OFFER: MarketplaceOffer = {
       [offer]="offer()"
       [balance]="balance()"
       [failed]="failed()"
+      [processing]="processing()"
       [success]="success()"
       [(open)]="isOpen"
       (successAnimationDone)="animationDone = animationDone + 1"
@@ -42,6 +43,7 @@ class ModalHostComponent {
   readonly balance = signal<number | null | undefined>(1240);
   readonly isOpen = signal(false);
   readonly failed = signal(false);
+  readonly processing = signal(false);
   readonly success = signal<{ name: string } | null>(null);
   animationDone = 0;
 }
@@ -228,6 +230,39 @@ describe('PurchaseConfirmModalComponent', () => {
     open();
 
     expect(mood()).toBe('oops');
+  });
+
+  describe('processing step', () => {
+    it('shows the processing text in place of the item and the details', () => {
+      fixture.componentInstance.processing.set(true);
+      setOffer({ publicationExpiresAt: '2026-11-30T23:59:59Z' });
+
+      const dialog = host.querySelector('[role="dialog"]');
+      const result = dialog?.querySelector('.rig generic-card .result');
+      expect(result?.getAttribute('role')).toBe('status');
+      expect(result?.textContent).toContain('Escudo Rúnico');
+      expect(result?.textContent).toContain('Procesando la compra');
+      expect(dialog?.querySelector('.item')).toBeNull();
+      expect(dialog?.querySelector('.facts')).toBeNull();
+      expect(dialog?.querySelector('.balance')).toBeNull();
+    });
+
+    it('makes the mascot think', () => {
+      fixture.componentInstance.processing.set(true);
+      open();
+
+      expect(mood()).toBe('thinking');
+    });
+
+    it('shows the item, the details and an idle mascot when it is not processing', () => {
+      setOffer({ publicationExpiresAt: '2026-11-30T23:59:59Z' });
+
+      const dialog = host.querySelector('[role="dialog"]');
+      expect(dialog?.querySelector('.item')).not.toBeNull();
+      expect(dialog?.querySelector('.facts')).not.toBeNull();
+      expect(dialog?.textContent).not.toContain('Procesando la compra');
+      expect(mood()).toBe('idle');
+    });
   });
 
   describe('success step', () => {

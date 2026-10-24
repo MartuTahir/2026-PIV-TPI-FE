@@ -7,6 +7,10 @@ import {
   HttpGenericService,
   type RequestOptions,
 } from '../../../../core/http/http-generic.service';
+import {
+  NotificationSoundEngineService,
+  resolveSoundKindFromCategory,
+} from '../../../../core/services/notification-sound-engine.service';
 import { snakeToCamel, transformKeys } from '../../../../core/utils/case-converter.util';
 import {
   isNotificationStreamEvent,
@@ -68,6 +72,7 @@ export class NotificationsService {
   private readonly http = inject(HttpGenericService);
   private readonly router = inject(Router);
   private readonly createEventSource = inject(NOTIFICATION_EVENT_SOURCE_FACTORY);
+  private readonly soundEngine = inject(NotificationSoundEngineService, { optional: true });
   private readonly channel =
     typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(NOTIFICATIONS_CHANNEL) : null;
 
@@ -386,6 +391,13 @@ export class NotificationsService {
   private handleReceivedNotification(notification: UserNotification): void {
     if (notification.notificationType?.startsWith(TERMS_NOTICE_PREFIX)) {
       this.termsNoticesState.update(count => count + 1);
+    }
+    const soundKind = resolveSoundKindFromCategory(
+      notification.category,
+      notification.notificationType,
+    );
+    if (soundKind) {
+      this.soundEngine?.playSound(soundKind, notification.id);
     }
     if (!this.isChatNotification(notification)) {
       return;

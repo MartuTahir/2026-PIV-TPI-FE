@@ -74,6 +74,30 @@ describe('sanitizeHtmlPage', () => {
     expect(result.html).toContain('<p>a</p>');
   });
 
+  it('keeps links to the web, mail and phone, which open in a new tab', () => {
+    const page = sanitizeHtmlPage(
+      '<a href="https://utn.edu.ar">a</a><a href="mailto:x@utn.edu.ar">b</a><a href="tel:123">c</a>',
+    );
+    expect(page.html).toBe(
+      '<a href="https://utn.edu.ar">a</a><a href="mailto:x@utn.edu.ar">b</a><a href="tel:123">c</a>',
+    );
+  });
+
+  it('keeps a jump to a part of the page inside the frame', () => {
+    expect(sanitizeHtmlPage('<a href="#tema-2">Tema 2</a>').html).toBe(
+      '<a href="#tema-2" target="_self">Tema 2</a>',
+    );
+  });
+
+  it('stops placeholder and relative links, which would open the platform, without counting them', () => {
+    const page = sanitizeHtmlPage(
+      '<a class="btn" href="#">Ver material</a><a href="">b</a><a href="/dashboard">c</a>' +
+        '<a href="clase-2.html">d</a>',
+    );
+    expect(page.html).toBe('<a class="btn">Ver material</a><a>b</a><a>c</a><a>d</a>');
+    expect(removalCount(page.removed)).toBe(0);
+  });
+
   it('keeps a style that uses scroll-behavior and drops only the old IE behavior', () => {
     const page = sanitizeHtmlPage(
       '<style>html { scroll-behavior: smooth } .a { overscroll-behavior:none }</style><p>a</p>',
