@@ -256,6 +256,50 @@ describe('MascotMotion', () => {
       expect(landed.map(request => request.role)).toEqual(['land', 'cheer']);
     });
 
+    it('the fox at rest moves smoothly, with no quick nods of its whole body', () => {
+      const fox = settled('fox', 'ground');
+      fox.setClipRoles(new Set<ClipRole>(['idle', 'sig', 'fidget']));
+      // From when the landing of its entrance is over.
+      let previous = fox.update(1.2);
+      let biggestStep = 0;
+      for (let time = 1.2 + 1 / 60; time < 15; time += 1 / 60) {
+        const pose = fox.update(time);
+        if (fox.takeClipRequests().length > 0) break;
+        biggestStep = Math.max(
+          biggestStep,
+          Math.abs(pose.pitch - previous.pitch),
+          Math.abs(pose.yaw - previous.yaw),
+          Math.abs(pose.y - previous.y),
+        );
+        previous = pose;
+      }
+
+      // About a degree per frame at most: the old nods and quick turns moved it two to four times as much.
+      expect(biggestStep).toBeLessThan(0.015);
+    });
+
+    it('the fox rests calmly: its clips play whole and come several seconds apart', () => {
+      const fox = settled('fox', 'ground', 0.9);
+      fox.setClipRoles(new Set<ClipRole>(['idle', 'sig', 'fidget']));
+      const times: number[] = [];
+      const requests: { role: string; cap: number }[] = [];
+      for (let time = 0.7; time < 40; time += 1 / 30) {
+        fox.update(time);
+        const asked = fox.takeClipRequests();
+        if (asked.length > 0) times.push(time);
+        requests.push(...asked);
+      }
+
+      expect(requests.length).toBeGreaterThan(0);
+      for (const request of requests) {
+        // Eating lasts 2.5 s and the head-low rest 4 s: neither is cut before its end.
+        expect(request.cap).toBeGreaterThanOrEqual(request.role === 'fidget' ? 4 : 2.5);
+      }
+      for (let i = 1; i < times.length; i++) {
+        expect(times[i] - times[i - 1]).toBeGreaterThanOrEqual(7);
+      }
+    });
+
     it('asks for the cheer clip', () => {
       const motion = settled('fox', 'ground');
 
@@ -309,7 +353,7 @@ describe('MascotMotion', () => {
       withClip.update(5.8);
       noClip.update(5.8);
 
-      expect(withClip.takeClipRequests()).toEqual([{ role: 'sig', cap: 2.2 }]);
+      expect(withClip.takeClipRequests()).toEqual([{ role: 'sig', cap: 2.6 }]);
       expect(noClip.takeClipRequests()).toEqual([]);
       // Without a clip the ground pet pecks: its head goes down.
       expect(noClip.update(6.0).pitch).toBeGreaterThan(0.1);

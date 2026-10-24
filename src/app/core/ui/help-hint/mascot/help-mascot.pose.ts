@@ -88,8 +88,8 @@ export interface Persona {
   readonly hop?: 'jump' | 'clip';
   /** Seconds between two glances around: [min, max] (default 2.2 to 4.2). */
   readonly glanceEvery?: readonly [number, number];
-  /** Sniffs the air now and then: short bursts of quick nods. */
-  readonly sniff?: boolean;
+  /** Seconds a glance takes to turn (default 0.35). A standing animal turns slowly on its legs. */
+  readonly glanceTurn?: number;
 }
 
 const FLY: Persona = {
@@ -153,18 +153,19 @@ const PERSONAS: Readonly<Record<string, Persona>> = {
     sig: { name: 'scan', dur: 1.1, every: [5, 8] },
     talk: [0.03, 5],
   },
-  // A lively animal facing the student: it glances around often, sniffs the air, fidgets or
-  // eats, and jumps on its legs (its own clip) when the step changes.
+  // A calm animal facing the student: it rests on its own idle clip (legs and all), glances
+  // around now and then, lowers its head or eats with its own clips, and jumps on its legs when
+  // the step changes. The body adds no fast motion of its own: on still legs it looks like hopping.
   fox: {
     bob: [0.02, 2.4],
     yaw: [0.3, 0.8],
     roll: [0.05, 1.3],
-    sig: { name: 'clip', fallback: 'peck', dur: 1.2, every: [3, 5] },
+    sig: { name: 'clip', fallback: 'peck', dur: 1.2, every: [7, 12] },
     talk: [0.08, 8],
     face: 0,
     hop: 'clip',
-    glanceEvery: [1.4, 2.6],
-    sniff: true,
+    glanceEvery: [3, 6],
+    glanceTurn: 1.1,
   },
 };
 
@@ -231,6 +232,11 @@ const CHEER_HEIGHT = 0.15;
  */
 const FOOT = 0.5;
 /** Seconds between two glances around, and how long the head takes to turn. */
+/** Longest a second rest clip may play (a fox's head-low rest lasts 4 s). */
+const FIDGET_CAP = 4;
+/** Longest a signature clip may play (a fox eats for 2.5 s). */
+const SIG_CAP = 2.6;
+
 const GLANCE = { every: [2.2, 4.2], turn: 0.35, reach: 1.6 } as const;
 
 const clamp = (value: number, min: number, max: number): number =>
@@ -460,11 +466,6 @@ export class MascotMotion {
       stretch *= 1 + 0.025 * breath;
       // Weight shifting from one foot to the other.
       roll += Math.sin(time * P.roll[1] * 0.5) * P.roll[0] * 0.7;
-      if (P.sniff) {
-        // A burst of quick little nods every few seconds, as if it caught a scent.
-        const burst = clamp((Math.sin(time * 0.9) - 0.7) / 0.3, 0, 1);
-        pitch += 0.07 * burst * Math.sin(time * 18);
-      }
     }
 
     if (kind === 'drone') {
@@ -696,10 +697,11 @@ export class MascotMotion {
     if (name === 'clip') {
       if (this.roles.has('fidget') && this.random() < 0.5) {
         // Half the time it shifts into its second rest pose instead (a fox lowers its head).
-        this.requests.push({ role: 'fidget', cap: 3.5 });
-        dur = Math.max(dur, 2.5);
+        // Played whole: a rest clip cut before its end snaps back to the idle pose.
+        this.requests.push({ role: 'fidget', cap: FIDGET_CAP });
+        dur = Math.max(dur, FIDGET_CAP);
       } else if (this.roles.has('sig')) {
-        this.requests.push({ role: 'sig', cap: 2.2 });
+        this.requests.push({ role: 'sig', cap: SIG_CAP });
         // The model's clip does the gesture: the body only accompanies it for about as long.
         dur = Math.max(dur, 1.2);
       } else {
@@ -834,7 +836,8 @@ export class MascotMotion {
   private glanceAt(time: number): number {
     const g = this.glance;
     const turned = (at: number): number =>
-      g.from + (g.to - g.from) * smooth(clamp((at - g.t0) / GLANCE.turn, 0, 1));
+      g.from +
+      (g.to - g.from) * smooth(clamp((at - g.t0) / (this.persona.glanceTurn ?? GLANCE.turn), 0, 1));
     if (!this.hidden && !this.appear && time >= g.next) {
       this.glance = {
         from: turned(time),
