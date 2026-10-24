@@ -292,6 +292,12 @@ diff. `npm run verify` by a teammate before merge (this machine lacks RAM).
   position, both links, one link per flag; the student case was green from the start); GREEN: page
   (+ integration) specs 2 files, 88 tests.
 
+- Commits run D: T9 696cc1248, T10 9295ab5bb, T11 033262175, T12 0dfe8b9e9. Community suite +
+  `dictionaries.spec.ts`: 59 files, 1138 tests passed. Branch diff vs `origin/develop`: ESLint, Stylelint,
+  Prettier, `check:tokens`, `check:ui-kit` and the overlay focus check pass (tokens and UI kit report counts
+  below their baselines; lowering them is left to the PR).
+
 ## Next step
 
-Run D (T9–T12).
+Browser review of run D (Explorar, sort, hero, side blocks, Gestión) by the user; then push and the single PR
+to `develop` (user's call). Open: at 48–64rem the left blocks stack above the feed.
