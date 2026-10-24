@@ -27,6 +27,7 @@ import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { EntityEditorDialogComponent } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
 import { NODE_TYPE_LABEL } from '../../ui/labels';
 import { provideRoadmapEditorTesting } from '../roadmap-editor.testing';
+import { RoadmapUnitSettingsComponent } from '../unit-settings/roadmap-unit-settings.component';
 import { RoadmapSectionNodesComponent } from './roadmap-section-nodes.component';
 import type { SectionResource } from './section-resource';
 
@@ -111,6 +112,19 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
 
   function text(fixture: Fixture): string {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  /**
+   * What the section header says about the same unit: its biome slot (with the hidden badge) and
+   * its unit rule, which the header shows as text when locked and as a tooltip when open.
+   */
+  function headerText(fixture: Fixture): string {
+    const header = TestBed.createComponent(RoadmapUnitSettingsComponent);
+    header.componentRef.setInput('sectionTitle', fixture.componentInstance.sectionTitle());
+    header.componentRef.setInput('canWrite', true);
+    header.detectChanges();
+    const shown = (header.nativeElement as HTMLElement).textContent ?? '';
+    return `${shown} ${header.componentInstance.unitRuleText()}`;
   }
 
   function nodeIds(sectionId: string): string[] {
@@ -349,25 +363,10 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(addSection).not.toHaveBeenCalled();
   });
 
-  it('changes only the biome of the unit, keeping the name and XP threshold of Courses', () => {
-    const { fixture, section } = unitWhere(() => true);
-    const component = fixture.componentInstance;
-    const save = vi.spyOn(store(), 'editSection');
-    const other = section.biome === 'Snow' ? 'Desert' : 'Snow';
+  it('leaves the biome to the section header (app-roadmap-unit-settings)', () => {
+    const { fixture } = unitWhere(() => true);
 
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Bioma de la unidad');
-    expect(component.biomeOptions().map(o => o.value)).toContain('pirate');
-
-    component.changeBiome(section.biome ?? 'Forest');
-    expect(save).not.toHaveBeenCalled();
-
-    component.changeBiome(other);
-    expect(save).toHaveBeenCalledWith(section.id, {
-      name: section.name,
-      xpThreshold: section.xpThreshold,
-      biome: other,
-    });
-    expect(store().sectionById(section.id)?.biome).toBe(other);
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Bioma de la unidad');
   });
 
   it('keeps the dialog open when a new node has no name', () => {
@@ -551,8 +550,8 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     const [hidden, shown] = store().sections();
     hidden.visible = false;
 
-    expect(text(mount(hidden.name))).toContain('Oculta para estudiantes');
-    expect(text(mount(shown.name))).not.toContain('Oculta para estudiantes');
+    expect(headerText(mount(hidden.name))).toContain('Oculta para estudiantes');
+    expect(headerText(mount(shown.name))).not.toContain('Oculta para estudiantes');
   });
 
   it('keeps the node when the removal is cancelled', () => {
@@ -703,7 +702,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     const fixture = mount(second.name);
     const component = fixture.componentInstance;
 
-    expect(text(fixture)).toContain('Unidad abierta desde el inicio');
+    expect(headerText(fixture)).toContain('Unidad abierta desde el inicio');
     expect(component.unitCandidates(second.id).map(c => c.id)).toEqual([first.id]);
 
     component.openUnitRules();
@@ -715,7 +714,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
 
     expect(store().sectionById(second.id)?.prerequisiteSectionIds).toEqual([first.id]);
     expect(component.unitRulesOpen()).toBe(false);
-    expect(text(fixture)).toContain(`Se abre al completar: ${first.name}`);
+    expect(headerText(fixture)).toContain(`Se abre al completar: ${first.name}`);
   });
 
   it('saves a unit rule with a minimum XP, shows it and opens the editor with it', () => {
@@ -728,7 +727,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     fixture.detectChanges();
 
     expect(store().sectionById(second.id)?.rule).toEqual(rule);
-    expect(text(fixture)).toContain(`Se abre al completar: ${first.name} · XP mínimo: 500`);
+    expect(headerText(fixture)).toContain(`Se abre al completar: ${first.name} · XP mínimo: 500`);
 
     component.openUnitRules();
     fixture.detectChanges();
@@ -753,7 +752,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     });
     fixture.detectChanges();
 
-    expect(text(fixture)).toContain(
+    expect(headerText(fixture)).toContain(
       `Se abre al completar: ${first.name} y (${second.name}, al menos 100 XP), al menos 500 XP`,
     );
     expect(text(fixture)).not.toContain('(todas)');
@@ -1327,16 +1326,6 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       row.querySelector<HTMLElement>('button.node-title-link')?.click();
 
       expect(clickedNode).toEqual(challengeNode);
-    });
-
-    it('presents biomeOptions without emojis', () => {
-      const { fixture } = unitWhere(() => true);
-      const options = fixture.componentInstance.biomeOptions();
-
-      expect(options.length).toBeGreaterThan(0);
-      for (const opt of options) {
-        expect(opt.label).not.toMatch(/[\uD800-\uDBFF][\uDC00-\uDFFF]/);
-      }
     });
   });
 

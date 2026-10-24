@@ -33,10 +33,7 @@ import {
   type GenericIconName,
   type GenericMenuItem,
   GenericModal,
-  GenericSelect,
-  type GenericSelectOption,
   GenericTitle,
-  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -73,12 +70,7 @@ import {
   withSubsections,
   XP_BY_DIFFICULTY,
 } from '../../data-access/roadmap/roadmap.models';
-import {
-  combinedRuleOf,
-  describeRuleTree,
-  isNestedRule,
-  isRuleGroup,
-} from '../../domain/rule-tree';
+import { combinedRuleOf, describeRuleTree, isRuleGroup } from '../../domain/rule-tree';
 import {
   connectionsWithoutBoundary,
   nodeRuleCandidates,
@@ -97,14 +89,13 @@ import {
   type EditorResult,
   type PendingLink,
 } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
-import type { Biome } from '../../data-access/roadmap/biomes';
 import {
   type DependencyLink,
   dependencyPath,
   NodeDependencyLinksComponent,
   type RowBox,
 } from '../../ui/node-dependency-links/node-dependency-links.component';
-import { BIOME_LABEL, DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
+import { DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
 import {
   NodeCreationWizardComponent,
   type NodeWizardResult,
@@ -112,7 +103,6 @@ import {
 } from '../../ui/node-creation-wizard/node-creation-wizard.component';
 import {
   describeRule,
-  describeUnitRule,
   type RulesChoice,
   RulesWizardComponent,
 } from '../../ui/rules-wizard/rules-wizard.component';
@@ -235,9 +225,7 @@ export type ResourceTarget = 'file' | 'html';
     GenericDropdown,
     GenericIcon,
     GenericModal,
-    GenericSelect,
     GenericTitle,
-    GenericTooltip,
     TPipe,
   ],
   // Row events are delegated here: a list item takes no handlers of its own (it is not focusable).
@@ -303,34 +291,8 @@ export class RoadmapSectionNodesComponent {
   /** Roadmap unit of the section; undefined until the sync brings it, or if the name is ambiguous. */
   readonly unit = computed(() => this.store.unitOfCourseSection(this.sectionTitle()));
 
-  /** Biome of a unit that never chose one, as the worlds draw it. */
-  protected readonly defaultBiome: Biome = 'Forest';
-
   /** Name of each node type, written under the node's name in its row. */
   protected readonly nodeTypeLabel = NODE_TYPE_LABEL;
-
-  /** Every biome the roadmap draws, with its name. */
-  readonly biomeOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return (Object.keys(BIOME_LABEL) as Biome[]).map(biome => ({
-      value: biome,
-      label: this.i18n.t(BIOME_LABEL[biome].label),
-    }));
-  });
-
-  /**
-   * Changes only the biome of the unit (RF-CUR-04): the biome belongs to the roadmap, while the
-   * name and order come from Courses, so they travel as they are.
-   */
-  changeBiome(value: string): void {
-    const unit = this.unit();
-    if (!unit || !(value in BIOME_LABEL) || value === (unit.biome ?? this.defaultBiome)) return;
-    this.store.editSection(unit.id, {
-      name: unit.name,
-      xpThreshold: unit.xpThreshold,
-      biome: value as Biome,
-    });
-  }
 
   /**
    * Nodes of the unit in their order, each with the resource it reads, followed by the resources
@@ -1510,45 +1472,6 @@ export class RoadmapSectionNodesComponent {
 
   /** Whether the rules of the unit are open. */
   readonly unitRulesOpen = signal(false);
-
-  /** The rule of the unit in words: open, or which units it waits for. */
-  readonly unitRuleText = computed(() => {
-    this.i18n.lang();
-    const unit = this.unit();
-    if (!unit) return '';
-    if (unit.rule && isNestedRule(unit.rule)) {
-      const sections = this.store.sections();
-      const unitNames = new Map(
-        withSubsections(sections).map(section => [
-          section.id,
-          sectionPath(sections, section.id)
-            .map(pathSection => pathSection.name)
-            .join(' › '),
-        ]),
-      );
-      return describeRuleTree(
-        unit.rule,
-        id => unitNames.get(id) ?? id,
-        (key, params) => this.i18n.t(key, params),
-        'unit',
-      );
-    }
-    const required = new Set(unit.prerequisiteSectionIds ?? []);
-    const sections = this.store.sections();
-    const names = withSubsections(sections)
-      .filter(section => required.has(section.id))
-      .map(section =>
-        sectionPath(sections, section.id)
-          .map(pathSection => pathSection.name)
-          .join(' › '),
-      );
-    return describeUnitRule(
-      names,
-      unit.prerequisiteMode ?? 'AND',
-      unit.rule?.minXp,
-      (key, params) => this.i18n.t(key, params),
-    );
-  });
 
   /** Opens the rules of the unit; a no-op when the section is not a roadmap unit yet. */
   openUnitRules(): void {
