@@ -19172,6 +19172,7 @@
     }
   },
   "common": {
+    "unnamedElement": "Unnamed element",
     "actions": {
       "cancel": "Cancel",
       "save": "Save",

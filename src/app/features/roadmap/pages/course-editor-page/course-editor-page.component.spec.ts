@@ -237,8 +237,8 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     expect(TestBed.inject(Router).url).toBe(`/teacher/course/${COURSE_SEED_ID}/badges`);
     expect(tab(3).getAttribute('aria-selected')).toBe('true');
     expect(page.querySelector('#course-editor-panel-badges')?.textContent).toContain('badges view');
-    // The map is hidden, not destroyed: back on it, it keeps its zoom and position.
-    expect(page.querySelector<HTMLElement>('#course-editor-panel-map')?.hidden).toBe(true);
+    // Each routed tab owns the single editor panel: the map is not drawn twice under the badges.
+    expect(page.querySelector('#course-editor-panel-map')).toBeNull();
 
     tab(0).click();
     await harness.fixture.whenStable();
