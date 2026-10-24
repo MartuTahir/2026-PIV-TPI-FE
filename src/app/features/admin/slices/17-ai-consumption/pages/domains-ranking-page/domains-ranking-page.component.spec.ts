@@ -125,7 +125,7 @@ describe('DomainsRankingPageComponent', () => {
     const table = host.querySelector('app-domains-ranking-table');
     expect(table).not.toBeNull();
     // The share chart lives in the month summary, not here.
-    expect(host.querySelector('app-domain-cost-share-chart')).toBeNull();
+    expect(host.querySelector('app-domain-cost-ranking')).toBeNull();
     expect(host.querySelector('app-domains-ranking-cards')).toBeNull();
   });
 

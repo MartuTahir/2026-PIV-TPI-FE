@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import { GenericStat, GenericTitle } from '@2026-p4-fe/ui';
+import { GenericTitle } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
@@ -22,7 +22,7 @@ const BALANCE = 'admin.aiConsumption.summary.balance';
 @Component({
   selector: 'app-funds-balance',
   standalone: true,
-  imports: [GenericStat, GenericTitle, HelpHintComponent, TPipe],
+  imports: [GenericTitle, HelpHintComponent, TPipe],
   template: `
     <section class="balance" aria-labelledby="funds-balance-title">
       <div class="title-row">
@@ -34,19 +34,18 @@ const BALANCE = 'admin.aiConsumption.summary.balance';
       <p class="hint">{{ balanceKey + '.hint' | t }}</p>
       <ul class="stats" role="list">
         <li class="item">
-          <generic-stat [label]="balanceKey + '.funded' | t" [value]="usd(balance().fundedUsd)" />
+          <span class="k">{{ balanceKey + '.remaining' | t }}</span>
+          <span class="v" [class.ok]="!noFunds()">
+            {{ noFunds() ? (balanceKey + '.noFunds' | t) : usd(balance().remainingUsd) }}
+          </span>
         </li>
         <li class="item">
-          <generic-stat
-            [label]="balanceKey + '.consumed' | t"
-            [value]="usd(balance().consumedUsd)"
-          />
+          <span class="k">{{ balanceKey + '.funded' | t }}</span>
+          <span class="v">{{ usd(balance().fundedUsd) }}</span>
         </li>
         <li class="item">
-          <generic-stat
-            [label]="balanceKey + '.remaining' | t"
-            [value]="noFunds() ? (balanceKey + '.noFunds' | t) : usd(balance().remainingUsd)"
-          />
+          <span class="k">{{ balanceKey + '.consumed' | t }}</span>
+          <span class="v">{{ usd(balance().consumedUsd) }}</span>
         </li>
       </ul>
     </section>
@@ -70,12 +69,12 @@ export class FundsBalanceComponent {
   protected readonly noFunds = computed(() => sameUsdAmount(this.balance().fundedUsd, '0'));
 
   /**
-   * An amount in US dollars, without losing a decimal.
+   * An amount in US dollars, rounded to two decimals.
    *
    * @param amount amount as the service sends it.
    * @returns the amount for the admin.
    */
   protected usd(amount: DecimalUsd): string {
-    return formatUsd(amount, this.i18n.locale());
+    return formatUsd(amount, this.i18n.locale(), 2);
   }
 }

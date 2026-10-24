@@ -7752,9 +7752,9 @@
       "help": {
         "monthSummary": {
           "title": "Month summary",
-          "step1": "You can pick the current month or any of the eleven before it. Months are measured in UTC.",
+          "step1": "How much the AI spent in the chosen month, how much of the monthly limit is left and the providers' balance. You can pick the current month or any of the eleven before it. Months are measured in UTC.",
           "step2": "The current month is partial: it counts from day 1 up to today. A closed month counts all its days.",
-          "step3": "Courses with AI turned off are not counted."
+          "step3": "Courses with AI turned off are not counted. Amounts are estimated from tokens and a price table, so they may differ from the provider's invoice."
         },
         "monthMetrics": {
           "title": "Month data",
@@ -7818,7 +7818,7 @@
         "evaluator": "Evaluator",
         "rag": "RAG",
         "moderation": "Moderator",
-        "generator": "Theoretical challenge generator",
+        "generator": "Theory generator",
         "openAnswerGrader": "Theoretical challenge grader",
         "platform": "Platform",
         "unattributed": "No feature reported"
@@ -7838,14 +7838,25 @@
           "closed": "Closed month",
           "tokensIn": "Input tokens",
           "tokensOut": "Output tokens",
-          "ceiling": "Monthly ceiling",
           "projected": "Projected month-end cost",
-          "projectedHint": "Linear estimate up to the end of the month."
+          "projectedHint": "Linear estimate up to the end of the month.",
+          "estimatedTag": "est."
         },
         "ceiling": {
           "title": "Monthly ceiling usage",
-          "percent": "{{ percent }} of the ceiling",
+          "percent": "{{ percent }} of the {{ ceiling }} ceiling used",
           "barLabel": "Monthly ceiling usage: {{ cost }} of {{ ceiling }}",
+          "edit": {
+            "button": "Edit ceiling",
+            "title": "Edit monthly ceiling",
+            "subtitle": "Applies from the current month.",
+            "label": "Monthly ceiling (US$)",
+            "placeholder": "Enter the monthly ceiling",
+            "help": "Current ceiling: {{ current }}. It is the total for the month, not an increment.",
+            "save": "Save ceiling",
+            "saved": "Monthly ceiling updated.",
+            "saveFailed": "The ceiling could not be saved. Try again."
+          },
           "levels": {
             "ok": "Normal usage",
             "warning": "Warning: getting close to the ceiling",
@@ -7996,8 +8007,8 @@
         "errors": "Errors",
         "errorRate": "Error rate",
         "shareChart": "Cost share",
-        "shareList": "Cost and share by feature",
-        "shareChartCaption": "Percentage cost distribution by feature",
+        "shareSource": "Cost recorded for each AI feature in the chosen month.",
+        "shareSourceLink": "See detail by feature",
         "otherDomains": "Other",
         "viewCards": "Cards",
         "viewList": "List",
