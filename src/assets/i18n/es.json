@@ -21650,6 +21650,11 @@
       "chartView": "Gráfico",
       "tableView": "Tabla accesible",
       "toggleViewLabel": "Seleccionar visualización de datos",
+      "chartViewTitle": "Ver los datos como gráfico",
+      "tableViewTitle": "Ver los mismos datos como tabla accesible",
+      "chartSummary": "{{ count }} valores, máximo {{ max }}",
+      "labelColumn": "Categoría",
+      "valueColumn": "Valor",
       "actions": {
         "exportCsv": "Descargar CSV",
         "refresh": "Actualizar datos",
@@ -21679,7 +21684,7 @@
         },
         "grade": {
           "title": "Nota promedio",
-          "passingThreshold": "Aprobación: 6.0"
+          "passingThreshold": "Aprobación: {{ grade }}"
         },
         "ranking": {
           "title": "Posición en ranking",
@@ -21699,7 +21704,7 @@
         },
         "gradeBreakdown": {
           "title": "Desglose de notas por tipo de desafío",
-          "caption": "Distribución porcentual de calificaciones entre cuestionarios teóricos y prácticos",
+          "caption": "Gráfico con la nota promedio del estudiante según el tipo de desafío",
           "typeCol": "Tipo de desafío",
           "gradeCol": "Nota promedio"
         }
@@ -21741,7 +21746,7 @@
         },
         "weeklyActivity": {
           "title": "Actividad semanal de la cohorte",
-          "caption": "Gráfico de actividad y conexiones de alumnos por semana lectiva",
+          "caption": "Gráfico con la cantidad de alumnos activos del curso por semana lectiva",
           "weekCol": "Semana",
           "activeStudentsCol": "Alumnos activos"
         },
@@ -21801,9 +21806,8 @@
       }
     },
     "a11y": {
-      "chartDescriptionNotice": "Gráfico interactivo. Para usuarios de lectores de pantalla o visualización en tabla, utilice el control de visualización alternativo.",
+      "chartDescriptionNotice": "Estos datos también están disponibles en una tabla accesible: usá el selector de vista.",
       "tableSummary": "Tabla que contiene los mismos valores numéricos presentados en el gráfico",
-      "srOnlyChartTitle": "Título del gráfico para lectores de pantalla",
       "valueAxisLabel": "Eje de valores",
       "categoryAxisLabel": "Categorías"
     }

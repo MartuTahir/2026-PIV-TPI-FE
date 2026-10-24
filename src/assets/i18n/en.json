@@ -21650,6 +21650,11 @@
       "chartView": "Chart",
       "tableView": "Accessible table",
       "toggleViewLabel": "Select data visualization",
+      "chartViewTitle": "View the data as a chart",
+      "tableViewTitle": "View the same data as an accessible table",
+      "chartSummary": "{{ count }} values, maximum {{ max }}",
+      "labelColumn": "Category",
+      "valueColumn": "Value",
       "actions": {
         "exportCsv": "Download CSV",
         "refresh": "Refresh data",
@@ -21679,7 +21684,7 @@
         },
         "grade": {
           "title": "Average Grade",
-          "passingThreshold": "Passing grade: 6.0"
+          "passingThreshold": "Passing grade: {{ grade }}"
         },
         "ranking": {
           "title": "Ranking Position",
@@ -21699,7 +21704,7 @@
         },
         "gradeBreakdown": {
           "title": "Grade Breakdown by Challenge Type",
-          "caption": "Percentage distribution of grades between theoretical and practical quizzes",
+          "caption": "Chart showing the student's average grade by challenge type",
           "typeCol": "Challenge Type",
           "gradeCol": "Average Grade"
         }
@@ -21741,13 +21746,13 @@
         },
         "weeklyActivity": {
           "title": "Weekly Cohort Activity",
-          "caption": "Student connections and activity chart across teaching weeks",
+          "caption": "Chart showing the number of active students in the course by teaching week",
           "weekCol": "Week",
           "activeStudentsCol": "Active Students"
         },
         "riskBreakdown": {
           "title": "Proportion of Students at Risk",
-          "caption": "Donut chart showing academic risk distribution across the cohort",
+          "caption": "Donut chart showing the academic risk distribution across the course",
           "levelCol": "Risk Level",
           "studentsCol": "Students",
           "pctCol": "Percentage"
@@ -21801,9 +21806,8 @@
       }
     },
     "a11y": {
-      "chartDescriptionNotice": "Interactive chart. For screen reader users or tabular view, use the alternative visualization control.",
+      "chartDescriptionNotice": "The same data is also available as an accessible table: use the view selector.",
       "tableSummary": "Table containing the identical numeric figures displayed in the chart",
-      "srOnlyChartTitle": "Chart title for screen readers",
       "valueAxisLabel": "Value axis",
       "categoryAxisLabel": "Categories"
     }
