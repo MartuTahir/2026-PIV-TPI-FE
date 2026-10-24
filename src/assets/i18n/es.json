@@ -21153,7 +21153,8 @@
       "search": {
         "label": "Buscar en el foro",
         "placeholder": "Buscar preguntas",
-        "clear": "Borrar la búsqueda"
+        "clear": "Borrar la búsqueda",
+        "hint": "Busca palabras completas en títulos y contenido."
       },
       "activeTag": "Etiqueta:",
       "clearTag": "Quitar",
@@ -21174,7 +21175,16 @@
       "filteredOut": {
         "title": "No encontramos preguntas con esos filtros.",
         "description": "Probá con otras palabras u otra etiqueta.",
-        "clear": "Limpiar filtros"
+        "clear": "Limpiar filtros",
+        "searchInForumTitle": "No encontramos preguntas en {{ forum }} que coincidan con «{{ query }}».",
+        "searchInForumWithTagTitle": "No encontramos preguntas en {{ forum }} con la etiqueta «{{ tag }}» que coincidan con «{{ query }}».",
+        "searchAllTitle": "No encontramos preguntas que coincidan con «{{ query }}».",
+        "tagTitle": "No encontramos preguntas en {{ forum }} con la etiqueta «{{ tag }}».",
+        "descriptionSearch": "Probá buscando con otras palabras, quitando los filtros o buscando en todos los foros.",
+        "clearSearch": "Quitar la búsqueda",
+        "clearTag": "Quitar la etiqueta",
+        "searchAllForums": "Buscar en todos los foros",
+        "clearAll": "Limpiar todos los filtros"
       },
       "empty": {
         "title": "Todavía no hay preguntas acá.",
@@ -21194,6 +21204,33 @@
       "pageUnavailable": {
         "title": "Esta página no tiene preguntas disponibles.",
         "description": "Volvé a cargar esta página o usá el paginador para buscar las preguntas disponibles."
+      },
+      "activeFilters": "Filtros activos",
+      "chips": {
+        "forum": "Foro: {{ forum }}",
+        "search": "Búsqueda: {{ query }}",
+        "tag": "Etiqueta: {{ tag }}",
+        "clearForum": "Buscar en todos los foros",
+        "clearSearch": "Quitar búsqueda",
+        "clearTag": "Quitar etiqueta {{ tag }}",
+        "clearAll": "Limpiar todos los filtros"
+      },
+      "emptyRecent": {
+        "title": "Todavía no hay preguntas acá.",
+        "description": "Cuando alguien pregunte en este foro, la pregunta va a aparecer en esta lista."
+      },
+      "emptyPopular": {
+        "title": "Todavía no hay preguntas populares.",
+        "description": "Las preguntas con votos y respuestas de la comunidad van a aparecer acá."
+      },
+      "emptyUnanswered": {
+        "title": "No hay preguntas sin respuesta.",
+        "description": "Todas las preguntas de este foro ya recibieron al menos una respuesta."
+      },
+      "emptyFeatured": {
+        "title": "Todavía no hay preguntas destacadas.",
+        "description": "Las preguntas destacadas por el equipo docente van a aparecer acá.",
+        "descriptionTeacher": "Podés destacar una pregunta desde su menú de moderación."
       }
     },
     "emptyForums": {

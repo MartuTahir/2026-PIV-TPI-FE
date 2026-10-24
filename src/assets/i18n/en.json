@@ -21153,7 +21153,8 @@
       "search": {
         "label": "Search the forum",
         "placeholder": "Search questions",
-        "clear": "Clear the search"
+        "clear": "Clear the search",
+        "hint": "Searches whole words in titles and content."
       },
       "activeTag": "Tag:",
       "clearTag": "Remove",
@@ -21174,7 +21175,16 @@
       "filteredOut": {
         "title": "No questions match those filters.",
         "description": "Try other words or another tag.",
-        "clear": "Clear filters"
+        "clear": "Clear filters",
+        "searchInForumTitle": "No questions in {{ forum }} match “{{ query }}”.",
+        "searchInForumWithTagTitle": "No questions in {{ forum }} with tag “{{ tag }}” match “{{ query }}”.",
+        "searchAllTitle": "No questions match “{{ query }}”.",
+        "tagTitle": "No questions in {{ forum }} with tag “{{ tag }}”.",
+        "descriptionSearch": "Try searching with other words, removing filters or searching all forums.",
+        "clearSearch": "Remove search",
+        "clearTag": "Remove tag",
+        "searchAllForums": "Search all forums",
+        "clearAll": "Clear all filters"
       },
       "empty": {
         "title": "There are no questions here yet.",
@@ -21194,6 +21204,33 @@
       "pageUnavailable": {
         "title": "No questions are available on this page.",
         "description": "Reload this page or use the pager to find available questions."
+      },
+      "activeFilters": "Active filters",
+      "chips": {
+        "forum": "Forum: {{ forum }}",
+        "search": "Search: {{ query }}",
+        "tag": "Tag: {{ tag }}",
+        "clearForum": "Search all forums",
+        "clearSearch": "Remove search",
+        "clearTag": "Remove tag {{ tag }}",
+        "clearAll": "Clear all filters"
+      },
+      "emptyRecent": {
+        "title": "There are no questions here yet.",
+        "description": "When someone asks in this forum, the question will show up in this list."
+      },
+      "emptyPopular": {
+        "title": "No popular questions yet.",
+        "description": "Questions with community votes and answers will appear here."
+      },
+      "emptyUnanswered": {
+        "title": "No unanswered questions.",
+        "description": "All questions in this forum have already received at least one answer."
+      },
+      "emptyFeatured": {
+        "title": "No featured questions yet.",
+        "description": "Questions featured by the teaching team will appear here.",
+        "descriptionTeacher": "You can feature a question from its moderation menu."
       }
     },
     "emptyForums": {
