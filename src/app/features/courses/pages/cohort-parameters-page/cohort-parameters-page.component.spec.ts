@@ -146,7 +146,7 @@ describe('CohortParametersPageComponent', () => {
     expect(editor()).not.toBeNull();
     expect(editor()!.readOnly()).toBe(false);
     expect(editor()!.configuration()?.revision).toBe(3);
-    expect(text()).toContain('Parámetros del curso');
+    expect(text()).toContain('Consultá y modificá los parámetros del curso.');
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-callout')).toBeNull();
   });
 

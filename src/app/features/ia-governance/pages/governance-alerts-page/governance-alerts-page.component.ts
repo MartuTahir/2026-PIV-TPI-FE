@@ -7,6 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { Router } from '@angular/router';
 
 import {
@@ -19,6 +20,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { CourseLookupService } from '../../../admin/data-access/course-lookup.service';
 import { GovernanceEventType, IaGovernanceAlert } from '../../data-access/ia-governance.models';
@@ -99,7 +101,7 @@ const EVENT_LABELS: Record<GovernanceEventType, string> = {
       } @else if (alertsResource.error()) {
         <div class="state-container" role="alert" aria-live="assertive">
           <generic-callout tone="danger" [live]="false" title="Error al cargar las alertas">
-            <p>No fue posible obtener las alertas de gobernanza desde el servidor.</p>
+            <p>{{ loadErrorMessage() }}</p>
             <div class="callout-actions">
               <generic-button
                 variant="ghost"
@@ -349,6 +351,7 @@ export class GovernanceAlertsPageComponent {
   private readonly governanceService = inject(IaGovernanceService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
 
   /** Only an admin may widen the scope; the backend ignores the filter otherwise. */
   readonly isAdmin = this.tokenStore.isAdmin;
@@ -386,6 +389,25 @@ export class GovernanceAlertsPageComponent {
 
   /** Whether another page follows the current one. */
   readonly hasNext = computed(() => this.alertsResource.value()?.hasNext ?? false);
+
+  private readonly errorStatus = computed(() => {
+    const error: unknown = this.alertsResource.error();
+    return httpStatusOf(error);
+  });
+
+  readonly loadErrorMessage = computed(() => {
+    const status = this.errorStatus();
+    if (status === 403) {
+      return 'No tenés permisos para consultar las alertas de gobernanza de la plataforma.';
+    }
+    if (status === 0) {
+      return 'No pudimos conectar con el servidor. Comprobá tu conexión a internet e intentá de nuevo.';
+    }
+    if (status !== null && status >= 500) {
+      return 'El servidor no pudo procesar la solicitud de alertas. Por favor, reintentá en unos momentos.';
+    }
+    return 'No fue posible obtener las alertas de gobernanza desde el servidor. Reintentá en unos instantes.';
+  });
 
   /** Whether the console loaded successfully and has nothing to show. */
   readonly isEmpty = computed(
@@ -495,7 +517,9 @@ export class GovernanceAlertsPageComponent {
         this.alertsResource.reload();
       },
       error: () => {
-        this.operationError.set('No fue posible marcar la alerta como leída.');
+        const message = 'No fue posible marcar la alerta como leída.';
+        this.operationError.set(message);
+        this.toast.error(message);
       },
     });
   }

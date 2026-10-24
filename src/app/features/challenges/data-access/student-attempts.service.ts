@@ -1,4 +1,4 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import {
   Observable,
@@ -202,6 +202,7 @@ export class StudentAttemptsService {
     courseId: () => string | undefined,
     challengeId: () => string | undefined,
     statusFilter?: () => AttemptStatus | 'ALL' | undefined,
+    context?: HttpContext,
   ): HttpResourceRef<CourseAttempt[] | undefined> {
     return this.httpService.resource<CourseAttempt[]>(
       () => {
@@ -219,7 +220,7 @@ export class StudentAttemptsService {
 
         const query = params.toString();
         const endpoint = `/engine-challenge/courses/${encodeURIComponent(cId)}/challenges/${encodeURIComponent(chId)}/attempts`;
-        return query ? `${endpoint}?${query}` : endpoint;
+        return { url: query ? `${endpoint}?${query}` : endpoint, context };
       },
       {
         parse: (raw: unknown): CourseAttempt[] => {

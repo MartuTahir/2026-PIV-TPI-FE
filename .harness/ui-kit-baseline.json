@@ -23,7 +23,7 @@
     "input": 1
   },
   "src/app/features/challenges/practical-challenges/evidence/ui/evidence-timeline/evidence-timeline.component.ts": {
-    "button": 4
+    "button": 3
   },
   "src/app/features/challenges/practical-challenges/pages/challenge-content-page/challenge-content-page.component.ts": {
     "input": 3,
@@ -116,10 +116,7 @@
     "input": 3
   },
   "src/app/features/ranking/pages/ranking-page/ranking-page.component.html": {
-    "table": 2
-  },
-  "src/app/features/roadmap/ui/entity-editor-dialog/entity-editor-dialog.component.html": {
-    "button": 1
+    "table": 1
   },
   "src/app/features/roadmap/ui/npc-dialogue/npc-dialogue.component.ts": {
     "button": 1

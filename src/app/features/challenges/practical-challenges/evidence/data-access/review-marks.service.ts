@@ -1,8 +1,9 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, Signal, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { PRACTICAL_CHALLENGE_API_PATH } from '../../data-access/practical-challenges.service';
 import { CreateReviewMark, MyReviewMark, ReviewMark, ReviewState } from './review-marks.models';
 
@@ -54,10 +55,17 @@ export class ReviewMarksService {
    * Writes a mark, optionally affirming it at once.
    * @param attemptId the attempt
    * @param mark the written mark
+   * @param ownError whether the caller shows the failure itself, next to the form, instead of
+   *   the interceptor's toast
    * @returns the stored mark
    */
-  create(attemptId: string, mark: CreateReviewMark): Observable<ReviewMark> {
-    return this.http.post<ReviewMark, CreateReviewMark>(reviewMarksEndpoint(attemptId), mark);
+  create(attemptId: string, mark: CreateReviewMark, ownError = false): Observable<ReviewMark> {
+    const endpoint = reviewMarksEndpoint(attemptId);
+    return ownError
+      ? this.http.post<ReviewMark, CreateReviewMark>(endpoint, mark, {
+          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        })
+      : this.http.post<ReviewMark, CreateReviewMark>(endpoint, mark);
   }
 
   /**

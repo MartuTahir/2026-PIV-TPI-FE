@@ -155,13 +155,14 @@ export class PersonalKeysPanelComponent {
     };
     return { generator: optionsFor('generator'), tutor: optionsFor('tutor') };
   });
-  readonly hasKeys = computed(() => this.cards.value().length > 0);
+  readonly hasKeys = computed(() => !this.cards.error() && this.cards.value().length > 0);
   readonly loading = computed(
     () =>
       (this.activations.isLoading() && this.activations.value().length === 0) ||
       (this.cards.isLoading() && this.cards.value().length === 0),
   );
   readonly failed = computed(() => !!this.activations.error());
+  readonly keysFailed = computed(() => !!this.cards.error());
 
   readonly rows = computed<PersonalKeyRow[]>(() =>
     USES.map(use => this.rowOf(use, this.activations.value())),
@@ -267,6 +268,11 @@ export class PersonalKeysPanelComponent {
     this.activations.reload();
   }
 
+  /** Retry after the personal keys failed to load. */
+  retryKeys(): void {
+    this.cards.reload();
+  }
+
   private rowOf(
     use: PersonalKeyUse,
     activations: readonly PersonalKeyActivation[],
@@ -339,12 +345,11 @@ export class PersonalKeysPanelComponent {
     const problem = toProviderProblem(failure);
     this.toast.error(
       this.i18n.t('admin.llm.common.failedTitle'),
-      problem.detail ??
-        this.i18n.t(
-          problem.status === 0 || problem.status >= 500
-            ? 'admin.llm.common.unavailable'
-            : 'admin.llm.common.unexpected',
-        ),
+      this.i18n.t(
+        problem.status === 0 || problem.status >= 500
+          ? 'admin.llm.common.unavailable'
+          : 'admin.llm.common.unexpected',
+      ),
     );
     this.cards.reload();
   }
