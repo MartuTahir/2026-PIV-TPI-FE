@@ -12986,7 +12986,16 @@
       "deleteError": "No se pudo eliminar el grupo.",
       "deleteConfirmTitle": "¿Eliminar grupo?",
       "deleteConfirmBody": "El grupo “{{ name }}” será eliminado y sus integrantes dejarán de pertenecer a él; sus otros grupos no cambian.",
-      "deleteConfirmAction": "Eliminar grupo"
+      "deleteConfirmAction": "Eliminar grupo",
+      "navigatorTitle": "Grupos",
+      "filterLabel": "Buscar grupo",
+      "filterPlaceholder": "Buscar grupo...",
+      "filterClear": "Limpiar búsqueda de grupos",
+      "filterEmpty": "Ningún grupo coincide con la búsqueda.",
+      "memberCount": "{{ count }} integrantes",
+      "memberCountOne": "1 integrante",
+      "moreActions": "Más acciones de {{ name }}",
+      "layoutAria": "Grupos e integrantes"
     },
     "groupCreate": {
       "subtitle": "Definí un nombre para organizar estudiantes dentro de este curso.",
@@ -13001,7 +13010,7 @@
       "eyebrow": "Administrar integrantes",
       "membersOnPage": "{{ count }} integrantes en esta página",
       "search": "Buscar estudiantes",
-      "searchPlaceholder": "Nombre, apellido o email",
+      "searchPlaceholder": "Buscar por nombre, apellido o email...",
       "searchAction": "Buscar",
       "clear": "Limpiar",
       "members": "Miembros del grupo",
@@ -13024,7 +13033,11 @@
       "moveModalSubtitle": "Seleccioná el grupo de destino para los {{ count }} estudiantes seleccionados.",
       "targetGroupLabel": "Grupo de destino",
       "confirmMove": "Mover a este grupo",
-      "noGroup": "Sin grupo"
+      "noGroup": "Sin grupo",
+      "memberCount": "{{ count }} integrantes",
+      "memberCountOne": "1 integrante",
+      "addNoCount": "← Añadir",
+      "removeNoCount": "Quitar →"
     },
     "professorAssignment": {
       "title": "Asignar profesor",

@@ -12986,7 +12986,16 @@
       "deleteError": "Couldn't delete the group.",
       "deleteConfirmTitle": "Delete group?",
       "deleteConfirmBody": "The group “{{ name }}” will be deleted and its members will leave it; their other groups do not change.",
-      "deleteConfirmAction": "Delete group"
+      "deleteConfirmAction": "Delete group",
+      "navigatorTitle": "Groups",
+      "filterLabel": "Search group",
+      "filterPlaceholder": "Search group...",
+      "filterClear": "Clear group search",
+      "filterEmpty": "No group matches the search.",
+      "memberCount": "{{ count }} members",
+      "memberCountOne": "1 member",
+      "moreActions": "More actions for {{ name }}",
+      "layoutAria": "Groups and members"
     },
     "groupCreate": {
       "subtitle": "Choose a name to organize students within this course.",
@@ -13001,7 +13010,7 @@
       "eyebrow": "Manage members",
       "membersOnPage": "{{ count }} members on this page",
       "search": "Search students",
-      "searchPlaceholder": "First name, last name or email",
+      "searchPlaceholder": "Search by first name, last name or email...",
       "searchAction": "Search",
       "clear": "Clear",
       "members": "Group members",
@@ -13024,7 +13033,11 @@
       "moveModalSubtitle": "Select the target group for the {{ count }} selected students.",
       "targetGroupLabel": "Target group",
       "confirmMove": "Move to this group",
-      "noGroup": "No group"
+      "noGroup": "No group",
+      "memberCount": "{{ count }} members",
+      "memberCountOne": "1 member",
+      "addNoCount": "← Add",
+      "removeNoCount": "Remove →"
     },
     "professorAssignment": {
       "title": "Assign professor",
