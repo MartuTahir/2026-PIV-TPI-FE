@@ -4,7 +4,7 @@ import type {
   NodeProgress,
   RuleGroup,
 } from '../data-access/roadmap/roadmap.models';
-import { blocksOnlyTheAttempt, prerequisitesOf } from './unlock-rules';
+import { prerequisitesOf } from './unlock-rules';
 import { missingRuleOf } from './missing-rule';
 import { flatRule } from './rule-tree';
 
@@ -66,25 +66,19 @@ export function prerequisiteRuleMetOf(
 }
 
 /**
- * The fog once the backend reported the unit's nodes. A tower locked only for lives or reading is
- * still reachable when the graph derivation allows it; an attempt-only reason must not override an
- * unmet prerequisite. A tower already enabled by the backend stays visible: saved unlocks survive
- * later rule changes. A tower with no progress row reads as locked.
+ * The fog once the backend reported the unit's nodes. Each locked tower carries its own fog,
+ * regardless of why it is locked. An enabled tower stays visible even if the saved rule changed.
+ * A tower with no progress row reads as locked.
  */
 export function worldUnlockWithProgress(
   towerIds: readonly string[],
   rows: ReadonlyMap<string, NodeProgress>,
-  derived: WorldUnlock,
 ): WorldUnlock {
   const open = new Set(
     towerIds.filter(id => {
       const row = rows.get(id);
       if ((row?.status ?? 'locked') !== 'locked') return true;
-      // Being blocked only from attempting does not erase an unmet prerequisite. The student can
-      // still reach a node to read its mandatory material or recover lives, but the fog must keep
-      // following the prerequisite graph when one is still pending.
-      if (blocksOnlyTheAttempt(row?.blockReason)) return derived.open.has(id);
-      // A local graph evaluation cannot overrule a prerequisite lock reported by the server.
+      // A local graph evaluation cannot overrule a lock reported by the server.
       return false;
     }),
   );

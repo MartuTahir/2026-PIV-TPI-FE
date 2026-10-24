@@ -153,7 +153,7 @@ describe('PlayComponent', () => {
     sessionStorage.clear();
   });
 
-  it('keeps a challenge closed while its content chests remain unread', async () => {
+  it('allows a challenge while its content chests remain unread', async () => {
     const fixture = await mountWorldForFeedback();
     const comp = fixture.componentInstance;
     const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
@@ -184,15 +184,15 @@ describe('PlayComponent', () => {
 
     comp.openChallenge(tower);
 
-    expect(open).not.toHaveBeenCalled();
+    expect(open).toHaveBeenCalledOnce();
   });
 
-  it('marks an unread content objective as blocked until its chest is read', async () => {
+  it('marks an unread content objective as reachable', async () => {
     const fixture = await mountWorldForFeedback();
     const objective = fixture.componentInstance.nextObjective();
 
     expect(objective).not.toBeNull();
-    expect(objective?.status).toBe('blocked');
+    expect(objective?.status).toBe('ready');
   });
 
   async function mountStudentWorld(init: () => Promise<void>): Promise<{
@@ -2462,7 +2462,7 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
 
       const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a2')!;
 
-      comp.openChallenge(tower, true);
+      comp.openChallenge(tower);
 
       const raw = sessionStorage.getItem(`educa_return_pos:${COURSE_SEED_ID}:u1`);
       expect(raw).not.toBeNull();

@@ -853,7 +853,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       const section = roadmap.sections.find(s => s.activities.some(a => a.id === node.nodeId));
       const activity = section?.activities.find(a => a.id === node.nodeId);
       if (!section || !activity) return node;
-      const blockReason = blockReasonOf(roadmap, section, activity, progress);
+      const blockReason = blockReasonOf(roadmap, activity, progress);
       const missing =
         blockReason === 'prerequisite_pending' && activity.rule
           ? missingRuleOf(activity.rule, id => completed.has(id), progress.xpTotal)

@@ -521,8 +521,8 @@ const PETAL_HEIGHT = 6;
 const FOG_POOL_MAX = 200;
 const FOG_TOWER_FLAKES = 40;
 const FOG_CHEST_FLAKES = 6;
-const FOG_TOWER_TINT = 0x9aa6b4;
-const FOG_CHEST_TINT = 0xffffff;
+const FOG_TOWER_TINT = 0x59616b;
+const FOG_CHEST_TINT = 0x777f89;
 
 export interface WorldCallbacks {
   onProgress: (pct: number) => void;

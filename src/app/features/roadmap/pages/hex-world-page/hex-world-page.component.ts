@@ -1312,45 +1312,23 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return activity?.iconKey ?? defaultIconKeyOf(activity?.type ?? 'theoretical-challenge');
   }
 
-  attachmentsRead(moduleId: string): { done: number; total: number } {
-    const done = new Set([...this.visitedIds(), ...this.store.completedNodeIds()]);
-    const mine = (this.currentLayout()?.attachments ?? this.layout?.attachments ?? []).filter(
-      x => x.moduleId === moduleId,
-    );
-    return { done: mine.filter(x => done.has(x.attachmentId)).length, total: mine.length };
-  }
-
-  canChallenge(moduleId: string): boolean {
-    const { done, total } = this.attachmentsRead(moduleId);
-    return done >= total;
-  }
-
   allComplete(): boolean {
     const section = this.store.sectionById(this.activeUnitId());
     if (!section) return false;
     const read = new Set([...this.visitedIds(), ...this.store.completedNodeIds()]);
     const passed = new Set(this.passedIds());
-    const chestsRead = (this.currentLayout()?.attachments ?? this.layout?.attachments ?? []).every(
-      x => read.has(x.attachmentId),
-    );
-    return (
-      chestsRead &&
-      section.activities
-        .filter(activity => activity.isMandatory)
-        .every(activity =>
-          activity.type === 'theory' ? read.has(activity.id) : passed.has(activity.id),
-        )
-    );
+    return section.activities
+      .filter(activity => activity.isMandatory)
+      .every(activity =>
+        activity.type === 'theory' ? read.has(activity.id) : passed.has(activity.id),
+      );
   }
 
   /**
    * Next target for the character's navigation ring (arrow).
    * Respects the prerequisite graph and fog frontier (`worldUnlock().open`) so it never points
    * to a stretch still hidden under the fog.
-   * Status `'blocked'` (red / segmented ring + stop bar) indicates that the challenge tower of
-   * the current open stretch is blocked by this unread required annex; once all annexes of the
-   * stretch are read, status `'ready'` (green / continuous ring + double chevron) points to the
-   * unlocked challenge tower itself.
+   * An unread required annex is a reachable objective, as is an unlocked challenge tower.
    */
   readonly nextObjective = computed((): { nodeId: string; status: 'blocked' | 'ready' } | null => {
     // Read the layout signal first: `towerIds()`/`allComplete()` use the plain `layout` field, and
@@ -1376,7 +1354,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
                 prerequisitesOf(this.store.connections(), id).includes(a.attachmentId),
             )),
       );
-      if (unreadMandatory) return { nodeId: unreadMandatory.attachmentId, status: 'blocked' };
+      if (unreadMandatory) return { nodeId: unreadMandatory.attachmentId, status: 'ready' };
       if (!passed.has(towerId) && this.activityOf(towerId)?.isMandatory !== false) {
         return { nodeId: towerId, status: 'ready' };
       }
@@ -1393,7 +1371,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
               prerequisitesOf(this.store.connections(), id).includes(a.attachmentId),
           )),
     );
-    return unreadMandatory ? { nodeId: unreadMandatory.attachmentId, status: 'blocked' } : null;
+    return unreadMandatory ? { nodeId: unreadMandatory.attachmentId, status: 'ready' } : null;
   });
 
   /**
@@ -1422,7 +1400,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     // the student (see `worldUnlockWithProgress`); the derivation alone is the fallback.
     const rowById = new Map((this.store.progress()?.nodes ?? []).map(node => [node.nodeId, node]));
     if (!towerIds.some(id => rowById.has(id))) return derived;
-    return worldUnlockWithProgress(towerIds, rowById, derived);
+    return worldUnlockWithProgress(towerIds, rowById);
   });
 
   /**
@@ -1574,9 +1552,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
           this.i18n.t('hexWorld.toast.librarianSaved', { name: this.librarianName() }),
         );
       }
-      if (!this.towerPassed(m.moduleId) && this.canChallenge(m.moduleId)) {
-        this.showToast(this.i18n.t('hexWorld.toast.towerUnlocked'));
-      }
     }
     this.reading.set(null);
     this.world3d.finishReading();
@@ -1586,16 +1561,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (m && this.handedAnnex()?.annex.attachmentId === m.attachmentId) this.backToTalk(m.title);
   }
 
-  openChallenge(t: ModulePlaced, practice = false): void {
+  openChallenge(t: ModulePlaced): void {
     this.audio.playClick();
     // A teacher preview shows the challenge detail read-only, but never starts an attempt.
     if (!this.isStudentSession()) {
       this.challenge.set(t);
-      return;
-    }
-    if (!practice && !this.canChallenge(t.moduleId)) {
-      const { done, total } = this.attachmentsRead(t.moduleId);
-      this.showToast(this.i18n.t('hexWorld.toast.readChests', { done, total }));
       return;
     }
     const activity = this.activityOf(t.moduleId);
@@ -1865,7 +1835,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private departTo(npc: NpcSpot): void {
     const tower = this.layout?.modules.find(m => m.moduleId === npc.moduleId);
     this.closeTalk();
-    if (tower) this.openChallenge(tower, this.towerDisplayState(tower.moduleId) === 'passed');
+    if (tower) this.openChallenge(tower);
   }
 
   private closeTalk(): void {
