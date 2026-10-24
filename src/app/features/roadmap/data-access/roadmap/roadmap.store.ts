@@ -722,7 +722,13 @@ export class RoadmapStore {
   ): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
-    const sortOrder = this.sectionSortOrder(this.sections(), position);
+    const siblings = dto.parentSectionId
+      ? (this.sectionById(dto.parentSectionId)?.subsections ?? [])
+      : this.sections();
+    const sortOrder = this.sectionSortOrder(
+      [...siblings].sort((left, right) => left.order - right.order),
+      position,
+    );
     this.port.addSection(courseCohortId, dto, sortOrder).subscribe({
       next: created => {
         this.reload();
@@ -786,6 +792,28 @@ export class RoadmapStore {
       error: err => {
         this.feedback.error(this.message(err, this.i18n.t('roadmapStore.sectionSaveFailed')));
         onError();
+      },
+    });
+  }
+
+  /** Changes visibility on an OWN roadmap section; Courses-backed sections cannot use this API. */
+  updateSectionVisibility(
+    sectionId: string,
+    isVisible: boolean,
+    onOk: () => void = noop,
+    onError: (error: unknown) => void = noop,
+  ): void {
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) return;
+    this.port.updateSectionVisibility(courseCohortId, sectionId, isVisible).subscribe({
+      next: () => {
+        this.reload();
+        this.feedback.ok(this.i18n.t('roadmapStore.sectionSaved'));
+        onOk();
+      },
+      error: error => {
+        this.feedback.error(this.message(error, this.i18n.t('roadmapStore.sectionSaveFailed')));
+        onError(error);
       },
     });
   }

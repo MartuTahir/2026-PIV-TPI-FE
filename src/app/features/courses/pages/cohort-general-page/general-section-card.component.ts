@@ -345,11 +345,8 @@ export class GeneralSectionCardComponent {
 
   contentActionItems(canAddSubsection: boolean): GenericMenuItem[] {
     this.i18n.lang();
-    return buildContentActionItems(
-      canAddSubsection && !this.roadmapOnly(),
-      key => this.i18n.t(key),
-      true,
-    );
+    // The guided assistant is offered here: its floating button was removed (E-12).
+    return buildContentActionItems(canAddSubsection, key => this.i18n.t(key), true, true);
   }
 
   /**
@@ -391,6 +388,13 @@ export class GeneralSectionCardComponent {
       return [
         { id: 'edit', label: this.i18n.t('courses.sectionCard.menu.edit'), disabled },
         { id: 'unit-rules', label: this.i18n.t('courses.sectionCard.menu.unitRules'), disabled },
+        {
+          id: 'visibility',
+          label: this.i18n.t(
+            section.isVisible ? 'courses.sectionCard.menu.hide' : 'courses.sectionCard.menu.show',
+          ),
+          disabled,
+        },
         {
           id: 'delete',
           label: this.i18n.t('courses.sectionCard.menu.delete'),

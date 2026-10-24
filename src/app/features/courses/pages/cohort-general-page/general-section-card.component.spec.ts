@@ -60,8 +60,7 @@ describe('GeneralSectionCardComponent', () => {
         {
           provide: CourseContentService,
           useValue: {
-            listSectionContents: (): HttpResourceRef<CourseContent[] | undefined> =>
-              contentsResource,
+            listContents: (): HttpResourceRef<CourseContent[] | undefined> => contentsResource,
           },
         },
       ],
@@ -586,15 +585,25 @@ describe('GeneralSectionCardComponent', () => {
       expect(badge?.textContent?.trim()).toBe('Oculta');
     });
 
-    it('limits section actions to edit, unit-rules, and delete', () => {
+    it('offers roadmap-owned actions without Courses-only view or settings controls', () => {
       const items = fixture.componentInstance.sectionActionItems(SECTION);
-      expect(items.map(item => item.id)).toEqual(['edit', 'unit-rules', 'delete']);
+      expect(items.map(item => item.id)).toEqual(['edit', 'unit-rules', 'visibility', 'delete']);
     });
 
-    it('offers resource and challenge with translated labels and no subsection in roadmapOnly mode', () => {
+    it('offers resource, challenge, subsection, and the guided wizard in roadmapOnly mode', () => {
       const items = fixture.componentInstance.contentActionItems(true);
-      expect(items.map(item => item.id)).toEqual(['add-resource', 'add-challenge']);
-      expect(items.map(item => item.label)).toEqual(['Actividad o recurso', 'Desafío']);
+      expect(items.map(item => item.id)).toEqual([
+        'add-resource',
+        'add-challenge',
+        'add-subsection',
+        'add-node-wizard',
+      ]);
+      expect(items.map(item => item.label)).toEqual([
+        'Actividad o recurso',
+        'Desafío',
+        'Subsección',
+        'Nodo guiado (asistente)',
+      ]);
       for (const item of items) {
         expect(item.label.startsWith('courses.')).toBe(false);
       }

@@ -12758,6 +12758,7 @@
       "visibleStatus": "Section {{ title }} visible to students.",
       "hiddenStatus": "Section {{ title }} hidden from students.",
       "visibilityError": "Couldn't change the section visibility. Check your connection or try again.",
+      "visibilityFromCoursesError": "This unit belongs to a course section. Change its visibility from Courses.",
       "deleted": "The section “{{ title }}” was removed.",
       "deletedStatus": "The section {{ title }} was removed.",
       "deleteError": "Couldn't remove the section.",

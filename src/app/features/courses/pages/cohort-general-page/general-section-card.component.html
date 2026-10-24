@@ -72,7 +72,7 @@
       <p class="locked-message">
         {{ lockedMessage(section()) }}
       </p>
-      @if (!roadmapOnly() && subsections().length > 0) {
+      @if (subsections().length > 0) {
         <section
           class="locked-subsections"
           [attr.aria-label]="'courses.sectionCard.subsections' | t"
@@ -83,6 +83,8 @@
               <app-general-subsection-card
                 [subsection]="subsection"
                 [depth]="2"
+                [roadmapOnly]="roadmapOnly()"
+                [ancestors]="subsectionAncestors()"
                 [subsectionsByParent]="subsectionsByParent()"
                 [canWrite]="canWrite()"
                 [studentView]="studentView()"
@@ -275,7 +277,7 @@
                 </div>
               }
             }
-            @if (!roadmapOnly() && subsections().length > 0) {
+            @if (subsections().length > 0) {
               <section
                 class="subsections"
                 [attr.aria-label]="

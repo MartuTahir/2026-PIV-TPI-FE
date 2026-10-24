@@ -30,7 +30,7 @@
       {{ 'courseRoadmaps.actions.clone' | t }}
     </generic-button>
     @if (!readOnly()) {
-      @if (!roadmap.isPrimary) {
+      @if (!roadmap.isPrimary && roadmap.sectionSource !== 'OWN') {
         <generic-button
           variant="ghost"
           size="sm"

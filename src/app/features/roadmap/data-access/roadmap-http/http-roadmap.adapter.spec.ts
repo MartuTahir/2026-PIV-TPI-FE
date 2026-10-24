@@ -727,14 +727,12 @@ describe('HttpRoadmapAdapter', () => {
     expect(usesAi).toBe(true);
   });
 
-  it('lists the Courses files of each unit paired by name (T-04.3)', () => {
-    httpService.getHandler = (endpoint: string): Observable<unknown> =>
-      endpoint.includes('/sections')
-        ? of({ content: [{ id: 'cs-1', title: 'Unit' }] })
-        : of([
-            { id: 'm-1', type: 'FILE', title: 'Guía' },
-            { id: 'm-2', type: 'LINK', title: 'Sitio' },
-          ]);
+  it('lists all linkable Courses materials for every unit, including roadmap-owned units', () => {
+    httpService.getHandler = (): Observable<unknown> =>
+      of([
+        { id: 'm-1', type: 'FILE', title: 'Guía' },
+        { id: 'm-2', type: 'LINK', title: 'Sitio' },
+      ]);
 
     let materials: unknown;
     adapter
@@ -745,13 +743,44 @@ describe('HttpRoadmapAdapter', () => {
       .subscribe(result => (materials = result));
 
     expect(httpService.getEndpoints).toEqual([
-      '/course/course-cohorts/c-1/sections?page=0&size=50',
-      '/course/course-cohorts/c-1/contents?course_section_id=cs-1',
+      '/course/course-cohorts/c-1/contents?include_sections=true',
     ]);
     expect(materials).toEqual({
-      's-1': { matched: true, materials: [{ contentId: 'm-1', title: 'Guía' }] },
-      's-2': { matched: false, materials: [] },
+      's-1': {
+        matched: true,
+        materials: [
+          { contentId: 'm-1', title: 'Guía' },
+          { contentId: 'm-2', title: 'Sitio' },
+        ],
+      },
+      's-2': {
+        matched: true,
+        materials: [
+          { contentId: 'm-1', title: 'Guía' },
+          { contentId: 'm-2', title: 'Sitio' },
+        ],
+      },
     });
+  });
+
+  it('PATCHes visibility for an OWN section using isVisible and maps the updated state', () => {
+    httpService.patchHandler = (endpoint: string, body: unknown): Observable<never> => {
+      expect(endpoint).toBe('/roadmap/sections/s-1');
+      expect(body).toEqual({ isVisible: false });
+      return of(
+        wrap({
+          id: 's-1',
+          name: 'Own unit',
+          sortOrder: 1,
+          isVisible: false,
+          nodes: [],
+        }),
+      ) as Observable<never>;
+    };
+    let saved: Section | undefined;
+    adapter.updateSectionVisibility('c-1', 's-1', false).subscribe(section => (saved = section));
+
+    expect(saved?.visible).toBe(false);
   });
 
   it('reports a Courses failure while listing materials as a RoadmapApiError', () => {

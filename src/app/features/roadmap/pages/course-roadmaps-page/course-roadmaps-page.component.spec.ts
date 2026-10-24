@@ -49,6 +49,7 @@ const PRACTICE: CourseRoadmap = {
   progressScope: 'ROADMAP',
   createdAt: '2026-10-02T00:00:00Z',
 };
+const OWN_PRACTICE: CourseRoadmap = { ...PRACTICE, sectionSource: 'OWN' };
 
 function envelope<T>(data: T): { data: T; success: boolean; timestamp: string } {
   return { data, success: true, timestamp: '2026-10-16T00:00:00Z' };
@@ -704,6 +705,24 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     expect(page().querySelectorAll('.cards > li').length).toBe(2);
     expect(control('Archivar Práctico')).toBeDefined();
     expect(localStorage.getItem('tpi.view.roadmap.course-roadmaps')).toBe('cards');
+  });
+
+  it('does not offer to make an OWN roadmap primary in list or card view', async () => {
+    await open([PRIMARY, { ...PRACTICE, sectionSource: 'OWN' }]);
+    expect(control('Hacer principal Práctico')).toBeUndefined();
+
+    component().viewMode.set('cards');
+    await settle();
+    expect(control('Hacer principal Práctico')).toBeUndefined();
+  });
+
+  it('does not offer to make an OWN roadmap primary in list or card view', async () => {
+    await open([PRIMARY, OWN_PRACTICE]);
+    expect(control('Hacer principal Práctico')).toBeUndefined();
+
+    component().viewMode.set('cards');
+    await settle();
+    expect(control('Hacer principal Práctico')).toBeUndefined();
   });
 
   describe('clone dialog (T-71.3)', () => {

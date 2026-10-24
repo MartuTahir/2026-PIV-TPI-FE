@@ -12758,6 +12758,7 @@
       "visibleStatus": "Sección {{ title }} visible para estudiantes.",
       "hiddenStatus": "Sección {{ title }} oculta para estudiantes.",
       "visibilityError": "No se pudo modificar la visibilidad de la sección. Comprobá tu conexión o reintentá.",
+      "visibilityFromCoursesError": "Esta unidad depende de una sección del curso. Cambiá su visibilidad desde Cursos.",
       "deleted": "La sección “{{ title }}” fue dada de baja.",
       "deletedStatus": "Se dio de baja la sección {{ title }}.",
       "deleteError": "No se pudo dar de baja la sección.",

@@ -72,7 +72,10 @@ import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadm
 import { RoadmapCourseStatusComponent } from '../../../roadmap/embeds';
 import { ChallengePoolStore } from '../../../roadmap/data-access/challenge-pool/challenge-pool.store';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
-import type { MaterialChoices } from '../../../roadmap/data-access/roadmap/roadmap.models';
+import type {
+  MaterialChoices,
+  Section as RoadmapSection,
+} from '../../../roadmap/data-access/roadmap/roadmap.models';
 import {
   NodeCreationWizardComponent,
   type NodeWizardResult,
@@ -92,6 +95,15 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
   if (status === 409) return i18n.t('courses.sectionErrors.conflict');
   if (status === 428) return i18n.t('courses.sectionErrors.missingVersion');
   return userErrorMessage(error, i18n, i18n.t(fallback));
+}
+
+function errorCode(error: unknown): string | undefined {
+  return typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    typeof error.code === 'string'
+    ? error.code
+    : undefined;
 }
 
 /** Professor & Student overview with rich course details, gamification HUD, tutors, and section contents. */
@@ -559,6 +571,7 @@ export class CohortGeneralPageComponent {
 
   /** Restriction summaries are visible only to the teaching staff. */
   readonly canViewRestrictions = computed(() => {
+    if (this.isNonPrimaryRoadmap()) return false;
     const role = this.facade.membership()?.role ?? this.cohort()?.professorRole;
     return role === 'GESTOR' || role === 'PROFESSOR' || role === 'PROFESSOR_READ_ONLY';
   });
@@ -601,26 +614,40 @@ export class CohortGeneralPageComponent {
     return [...optimisticRoots, ...roots.filter(section => !includedIds.has(section.id))];
   });
 
+  /** OWN roadmap units and subsections in the same card shape used for Courses sections. */
+  readonly roadmapSectionResponses = computed<SectionResponse[]>(() => {
+    const cohortId = this.cohortId() ?? '';
+    const responses: SectionResponse[] = [];
+    const visit = (section: RoadmapSection, orderIndex: number): void => {
+      responses.push({
+        id: section.id,
+        courseCohortId: cohortId,
+        title: section.name,
+        description: '',
+        orderIndex,
+        ...(section.parentSectionId ? { parentSectionId: section.parentSectionId } : {}),
+        isVisible: section.visible !== false,
+        isActive: true,
+        activeActivityCount: section.activities.length,
+        settings: DEFAULT_SECTION_SETTINGS_RESPONSE,
+        createdAt: '',
+        updatedAt: '',
+      });
+      for (const [index, subsection] of (section.subsections ?? []).entries()) {
+        visit(subsection, index);
+      }
+    };
+    this.roadmapStore.sections().forEach(visit);
+    return responses;
+  });
+
   /**
    * Root sections rendered on the card list: when a non-primary roadmap is open, its units are
    * mapped to the SectionResponse shape so the cards, statistics and node editor render identically.
    */
   readonly cardSections = computed<SectionResponse[]>(() => {
     if (this.isNonPrimaryRoadmap()) {
-      const cohortId = this.cohortId() ?? '';
-      return this.roadmapStore.sections().map((unit, index) => ({
-        id: unit.id,
-        courseCohortId: cohortId,
-        title: unit.name,
-        description: '',
-        orderIndex: index,
-        isVisible: unit.visible !== false,
-        isActive: true,
-        activeActivityCount: unit.activities.length,
-        settings: DEFAULT_SECTION_SETTINGS_RESPONSE,
-        createdAt: '',
-        updatedAt: '',
-      }));
+      return this.roadmapSectionResponses().filter(section => !section.parentSectionId);
     }
     return this.sections();
   });
@@ -668,7 +695,10 @@ export class CohortGeneralPageComponent {
   });
   private readonly subsectionsByParent = computed(() => {
     const grouped = new Map<string, SectionResponse[]>();
-    for (const section of this.allSections()) {
+    const sections = this.isNonPrimaryRoadmap()
+      ? this.roadmapSectionResponses()
+      : this.allSections();
+    for (const section of sections) {
       if (!section.parentSectionId) continue;
       const siblings = grouped.get(section.parentSectionId) ?? [];
       siblings.push(section);
@@ -970,7 +1000,10 @@ export class CohortGeneralPageComponent {
   getSectionDepth(section: SectionResponse): number {
     let depth = 1;
     let current = section;
-    const byId = new Map(this.allSections().map(s => [s.id, s]));
+    const sections = this.isNonPrimaryRoadmap()
+      ? this.roadmapSectionResponses()
+      : this.allSections();
+    const byId = new Map(sections.map(s => [s.id, s]));
     while (current.parentSectionId) {
       depth++;
       const parent = byId.get(current.parentSectionId);
@@ -1066,13 +1099,22 @@ export class CohortGeneralPageComponent {
     if (this.isNonPrimaryRoadmap()) {
       this.isCreatingSection.set(true);
       this.sectionCreateError.set('');
+      const parentSection = this.subsectionParent();
       this.roadmapStore.addSection(
-        { name: value.title, description: value.description, xpThreshold: 0 },
+        {
+          name: value.title,
+          description: value.description,
+          xpThreshold: 0,
+          ...(parentSection ? { parentSectionId: parentSection.id } : {}),
+        },
         '__end',
         () => {
           this.isCreatingSection.set(false);
           this.isCreateSectionOpen.set(false);
-          const entity = this.i18n.t('courses.general.entity.section');
+          const entity = this.i18n.t(
+            parentSection ? 'courses.general.entity.subsection' : 'courses.general.entity.section',
+          );
+          this.subsectionParent.set(null);
           this.sectionSuccess.set(
             this.i18n.t('courses.general.created', { entity, title: value.title }),
           );
@@ -1203,6 +1245,32 @@ export class CohortGeneralPageComponent {
   toggleSectionVisibility(section: SectionResponse): void {
     if (!this.canWrite() || this.mutatingSectionId()) return;
     const isVisible = !section.isVisible;
+    if (this.isNonPrimaryRoadmap()) {
+      this.mutatingSectionId.set(section.id);
+      this.sectionActionError.set('');
+      this.roadmapStore.updateSectionVisibility(
+        section.id,
+        isVisible,
+        () => {
+          this.mutatingSectionId.set(null);
+          this.sectionStatus.set(
+            this.i18n.t(
+              isVisible ? 'courses.general.visibleStatus' : 'courses.general.hiddenStatus',
+              { title: section.title },
+            ),
+          );
+        },
+        error => {
+          this.mutatingSectionId.set(null);
+          this.sectionActionError.set(
+            errorCode(error) === 'section.visibility-from-courses'
+              ? this.i18n.t('courses.general.visibilityFromCoursesError')
+              : this.i18n.t('courses.general.visibilityError'),
+          );
+        },
+      );
+      return;
+    }
     const payload: UpdateSectionRequest = {
       title: section.title,
       description: section.description,

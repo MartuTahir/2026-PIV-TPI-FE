@@ -192,6 +192,20 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     return of(structuredClone(section));
   }
 
+  updateSectionVisibility(
+    courseCohortId: string,
+    sectionId: string,
+    isVisible: boolean,
+  ): Observable<Section> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    const section = roadmap && this.section(roadmap, sectionId);
+    if (!roadmap || !section)
+      return throwError(() => new RoadmapApiError(`No existe la unidad ${sectionId}`, 404));
+    section.visible = isVisible;
+    this.save(roadmap);
+    return of(structuredClone(section));
+  }
+
   removeSection(courseCohortId: string, sectionId: string): Observable<void> {
     const roadmap = this.roadmapOf(courseCohortId);
     if (!roadmap) return of(void 0);

@@ -144,9 +144,12 @@ class CourseContentServiceStub {
     reload: vi.fn<() => void>(),
   } as unknown as HttpResourceRef<CourseContent[] | undefined>;
 
-  listSectionContents = vi.fn(
-    (_courseCohortId: () => string | undefined, _courseSectionId: () => string | undefined) =>
-      this.contentsResource,
+  listContents = vi.fn(
+    (
+      _courseCohortId: () => string | undefined,
+      _courseSectionId: () => string | undefined,
+      _includeSections?: () => boolean,
+    ) => this.contentsResource,
   );
   getDownloadUrl = vi.fn<
     (_contentId: string, _inline: boolean) => Observable<CourseContentDownload>
@@ -320,7 +323,8 @@ describe('CohortGeneralPageComponent', () => {
       const component = fixture.componentInstance;
 
       component.openCreateSection();
-      component.openCreateSubsection(sectionsService.section);
+      const parent = { ...sectionsService.section, id: 'own-root-unit' };
+      component.openCreateSubsection(parent);
       component.createSection({ title: 'Nueva', description: '', isVisible: true });
 
       expect(component.isCreateSectionOpen()).toBe(false);
@@ -503,7 +507,7 @@ describe('CohortGeneralPageComponent', () => {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     expect(host.textContent).toContain('Apunte de Unidad 1.pdf');
-    const [cohortIdSignal, sectionIdSignal] = contentService.listSectionContents.mock.calls[0];
+    const [cohortIdSignal, sectionIdSignal] = contentService.listContents.mock.calls[0];
     expect(cohortIdSignal()).toBe('cohort-200');
     expect(sectionIdSignal()).toBe(sectionsService.section.id);
 
@@ -1251,6 +1255,68 @@ describe('CohortGeneralPageComponent', () => {
         '__end',
         expect.any(Function),
         expect.any(Function),
+      );
+    });
+
+    it('creates a nested OWN roadmap unit with the selected roadmap parent id', () => {
+      roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
+      queryParamsSubject.next(convertToParamMap({ roadmap: 'r-2' }));
+      mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({ roadmap: 'r-2' });
+      const store = TestBed.inject(RoadmapStore);
+      store.open('cohort-200', 'r-2');
+      const addSectionSpy = vi.spyOn(store, 'addSection');
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance;
+      const parent = { ...sectionsService.section, id: 'own-root-unit' };
+      component.openCreateSubsection(parent);
+      component.createSection({ title: 'Tema propio', description: '', isVisible: true });
+
+      expect(sectionsService.createSection).not.toHaveBeenCalled();
+      expect(addSectionSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ parentSectionId: parent.id }),
+        '__end',
+        expect.any(Function),
+        expect.any(Function),
+      );
+    });
+
+    it('toggles OWN unit visibility through the roadmap API, not Courses', () => {
+      roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
+      queryParamsSubject.next(convertToParamMap({ roadmap: 'r-2' }));
+      mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({ roadmap: 'r-2' });
+      const store = TestBed.inject(RoadmapStore);
+      store.open('cohort-200', 'r-2');
+      const updateVisibility = vi.spyOn(store, 'updateSectionVisibility');
+      fixture.detectChanges();
+
+      fixture.componentInstance.toggleSectionVisibility(sectionsService.section);
+
+      expect(updateVisibility).toHaveBeenCalledWith(
+        sectionsService.section.id,
+        false,
+        expect.any(Function),
+        expect.any(Function),
+      );
+      expect(sectionsService.updateSection).not.toHaveBeenCalled();
+    });
+
+    it('explains that Courses controls visibility when the roadmap API rejects a mirrored unit', () => {
+      roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
+      queryParamsSubject.next(convertToParamMap({ roadmap: 'r-2' }));
+      mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({ roadmap: 'r-2' });
+      const store = TestBed.inject(RoadmapStore);
+      store.open('cohort-200', 'r-2');
+      vi.spyOn(store, 'updateSectionVisibility').mockImplementation(
+        (_sectionId, _isVisible, _onOk, onError) =>
+          onError?.({ code: 'section.visibility-from-courses' }),
+      );
+      fixture.detectChanges();
+
+      fixture.componentInstance.toggleSectionVisibility(sectionsService.section);
+
+      expect(fixture.componentInstance.sectionActionError()).toContain(
+        'Cambiá su visibilidad desde Cursos',
       );
     });
 

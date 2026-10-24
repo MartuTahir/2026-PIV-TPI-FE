@@ -164,12 +164,12 @@ export class SectionResourcesContainerComponent {
     this.i18n.lang();
     return node.type ? this.i18n.t(NODE_TYPE_LABEL[node.type]) : '';
   }
-  readonly contentsResource = this.contentService.listSectionContents(
-    () => (this.roadmapOnly() ? undefined : this.courseCohortId()),
+  readonly contentsResource = this.contentService.listContents(
+    () => this.courseCohortId(),
     () => (this.roadmapOnly() ? undefined : this.courseSectionId()),
+    () => this.roadmapOnly(),
   );
   readonly contents = computed<readonly CourseContent[]>(() => {
-    if (this.roadmapOnly()) return [];
     const contents = this.contentsResource.error() ? [] : (this.contentsResource.value() ?? []);
     return contents.filter(content => content.status === 'READY');
   });
@@ -181,7 +181,6 @@ export class SectionResourcesContainerComponent {
 
   /** The ready resources as the roadmap nodes list shows them. */
   readonly resources = computed<SectionResource[]>(() => {
-    if (this.roadmapOnly()) return [];
     this.i18n.lang();
     return this.contents().map(content => ({
       id: content.id,

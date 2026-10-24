@@ -5,7 +5,6 @@ import {
   Observable,
   catchError,
   concatMap,
-  forkJoin,
   from,
   map,
   of,
@@ -72,15 +71,10 @@ import {
   BackendStudentLevel,
   BackendStudentProgress,
 } from './backend-roadmap.dto';
-import {
-  COURSES_SECTIONS_PAGE_SIZE,
-  CoursesContent,
-  CoursesSectionPage,
-  matchCourseSection,
-  toLinkableMaterials,
-} from './courses-material';
+import { CoursesContent, toLinkableMaterials } from './courses-material';
 import {
   availabilityOf,
+  backendSectionToSection,
   backendCourseMaterialsToCourseMaterials,
   backendNodeDetailToNodeDetail,
   backendLevelToStudentLevel,
@@ -469,6 +463,23 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       }),
       this.fail('updateSection'),
     );
+  }
+
+  override updateSectionVisibility(
+    _courseCohortId: string,
+    sectionId: string,
+    isVisible: boolean,
+  ): Observable<Section> {
+    return this.http
+      .patch<ApiResponse<BackendSectionResponse>>(`${ROADMAP_API_PREFIX}/sections/${sectionId}`, {
+        isVisible,
+      })
+      .pipe(
+        map((response: ApiResponse<BackendSectionResponse>) =>
+          backendSectionToSection(response.data),
+        ),
+        this.fail('updateSectionVisibility'),
+      );
   }
 
   override removeSection(courseCohortId: string, sectionId: string): Observable<void> {
@@ -896,31 +907,17 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     sections: Pick<Section, 'id' | 'name'>[],
   ): Observable<Record<string, SectionMaterials>> {
     const cohortUrl = `${COURSES_API_PREFIX}/course-cohorts/${courseCohortId}`;
-    return this.http
-      .get<CoursesSectionPage>(`${cohortUrl}/sections?page=0&size=${COURSES_SECTIONS_PAGE_SIZE}`)
-      .pipe(
-        switchMap((page: CoursesSectionPage) => {
-          const reads = sections.map(
-            (section: Pick<Section, 'id' | 'name'>): Observable<[string, SectionMaterials]> => {
-              const courseSectionId = matchCourseSection(section.name, page.content ?? []);
-              if (!courseSectionId) {
-                return of([section.id, { matched: false, materials: [] }]);
-              }
-              return this.http
-                .get<CoursesContent[]>(`${cohortUrl}/contents?course_section_id=${courseSectionId}`)
-                .pipe(
-                  map((contents: CoursesContent[]): [string, SectionMaterials] => [
-                    section.id,
-                    { matched: true, materials: toLinkableMaterials(contents ?? []) },
-                  ]),
-                );
-            },
-          );
-          return reads.length > 0 ? forkJoin(reads) : of([]);
-        }),
-        map((entries: [string, SectionMaterials][]) => Object.fromEntries(entries)),
-        this.fail('listSectionMaterials'),
-      );
+    return this.http.get<CoursesContent[]>(`${cohortUrl}/contents?include_sections=true`).pipe(
+      map((contents: CoursesContent[]) =>
+        Object.fromEntries(
+          sections.map(section => [
+            section.id,
+            { matched: true, materials: toLinkableMaterials(contents ?? []) },
+          ]),
+        ),
+      ),
+      this.fail('listSectionMaterials'),
+    );
   }
 
   override moveNode(
