@@ -252,7 +252,6 @@ function defaultStart(now: Date): string {
                           (valueChange)="patch({ hours: $event })"
                         />
                       </div>
-                      <!-- TODO(ui-kit#pending): no kit duration field (days + hours) with one error. -->
                       @if (errors().duration) {
                         <p class="error" role="alert">{{ error('duration') }}</p>
                       } @else {
