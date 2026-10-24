@@ -66,8 +66,11 @@ import type {
   Section,
 } from '../../data-access/roadmap/roadmap.models';
 import {
+  activitiesOf,
   isEditableActivity,
   prerequisiteModeOf,
+  sectionPath,
+  withSubsections,
   XP_BY_DIFFICULTY,
 } from '../../data-access/roadmap/roadmap.models';
 import {
@@ -727,12 +730,15 @@ export class RoadmapSectionNodesComponent {
   private readonly dependencyIndex = computed<DependencyIndex>(() => {
     const activities = new Map<string, ActivityEntry>();
     let order = 0;
-    for (const section of this.store.sections()) {
+    const sections = this.store.sections();
+    for (const section of withSubsections(sections)) {
       for (const activity of section.activities) {
         activities.set(activity.id, {
           activity,
           sectionId: section.id,
-          sectionName: section.name,
+          sectionName: sectionPath(sections, section.id)
+            .map(pathSection => pathSection.name)
+            .join(' › '),
           order: order++,
         });
       }
@@ -982,10 +988,7 @@ export class RoadmapSectionNodesComponent {
     const combined = combinedRuleOf(node);
     if (combined) {
       const names = new Map(
-        this.store
-          .sections()
-          .flatMap(s => s.activities)
-          .map(a => [a.id, a.name]),
+        activitiesOf(this.store.sections()).map(activity => [activity.id, activity.name]),
       );
       parts.push(
         describeRuleTree(
@@ -1037,9 +1040,7 @@ export class RoadmapSectionNodesComponent {
         nodeId,
       ),
     );
-    return this.store
-      .sections()
-      .flatMap(section => section.activities)
+    return activitiesOf(this.store.sections())
       .filter(activity => required.has(activity.id))
       .map(activity => activity.name);
   }
@@ -1484,12 +1485,7 @@ export class RoadmapSectionNodesComponent {
 
   /** Name of a node of the roadmap, for the title of its rules. */
   nodeNameOf(nodeId: string): string {
-    return (
-      this.store
-        .sections()
-        .flatMap(section => section.activities)
-        .find(node => node.id === nodeId)?.name ?? ''
-    );
+    return activitiesOf(this.store.sections()).find(node => node.id === nodeId)?.name ?? '';
   }
 
   /** What the rule of a node can require: the nodes above it in its unit. */
@@ -1503,18 +1499,12 @@ export class RoadmapSectionNodesComponent {
 
   /** The saved rule of a node when it has groups; a flat rule is read from the edges instead. */
   savedRuleOf(nodeId: string): RuleGroup | undefined {
-    const node = this.store
-      .sections()
-      .flatMap(section => section.activities)
-      .find(candidate => candidate.id === nodeId);
+    const node = activitiesOf(this.store.sections()).find(candidate => candidate.id === nodeId);
     return node ? combinedRuleOf(node) : undefined;
   }
 
   savedModeOf(nodeId: string): PrerequisiteMode {
-    const node = this.store
-      .sections()
-      .flatMap(section => section.activities)
-      .find(candidate => candidate.id === nodeId);
+    const node = activitiesOf(this.store.sections()).find(candidate => candidate.id === nodeId);
     return node ? prerequisiteModeOf(node) : 'AND';
   }
 
@@ -1527,7 +1517,15 @@ export class RoadmapSectionNodesComponent {
     const unit = this.unit();
     if (!unit) return '';
     if (unit.rule && isNestedRule(unit.rule)) {
-      const unitNames = new Map(this.store.sections().map(section => [section.id, section.name]));
+      const sections = this.store.sections();
+      const unitNames = new Map(
+        withSubsections(sections).map(section => [
+          section.id,
+          sectionPath(sections, section.id)
+            .map(pathSection => pathSection.name)
+            .join(' › '),
+        ]),
+      );
       return describeRuleTree(
         unit.rule,
         id => unitNames.get(id) ?? id,
@@ -1536,10 +1534,14 @@ export class RoadmapSectionNodesComponent {
       );
     }
     const required = new Set(unit.prerequisiteSectionIds ?? []);
-    const names = this.store
-      .sections()
+    const sections = this.store.sections();
+    const names = withSubsections(sections)
       .filter(section => required.has(section.id))
-      .map(section => section.name);
+      .map(section =>
+        sectionPath(sections, section.id)
+          .map(pathSection => pathSection.name)
+          .join(' › '),
+      );
     return describeUnitRule(
       names,
       unit.prerequisiteMode ?? 'AND',

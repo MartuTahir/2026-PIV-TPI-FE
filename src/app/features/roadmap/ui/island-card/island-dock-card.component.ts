@@ -65,6 +65,16 @@ import type { Section } from '../../domain/world-gen/world-types';
             <generic-badge tone="primary" size="sm">
               {{ 'islandCard.stars' | t: { visited: visited(), total: total() } }}
             </generic-badge>
+            <!-- A zone says whose it is; a unit, how many zones float around it (HU-58) -->
+            @if (section().parentTitle; as unit) {
+              <generic-badge tone="primary" size="sm">
+                {{ 'islandCard.zoneOf' | t: { name: unit } }}
+              </generic-badge>
+            } @else if (section().zoneCount; as zones) {
+              <generic-badge tone="primary" size="sm">
+                {{ (zones === 1 ? 'islandCard.zoneOne' : 'islandCard.zoneMany') | t: { n: zones } }}
+              </generic-badge>
+            }
           </div>
           @if (lockedMessage(); as message) {
             <!-- The unit waits for others: the student is told which before trying to enter. -->
