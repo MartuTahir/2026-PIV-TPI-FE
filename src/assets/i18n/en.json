@@ -8022,7 +8022,14 @@
             "help": "Current ceiling: {{ current }}. It is the total for the month, not an increment.",
             "save": "Save ceiling",
             "saved": "Monthly ceiling updated.",
-            "saveFailed": "The ceiling could not be saved. Try again."
+            "saveFailed": "The ceiling could not be saved. Try again.",
+            "reasonLabel": "Reason",
+            "reasonPlaceholder": "Tell us why you are changing the ceiling",
+            "cancel": "Cancel",
+            "sending": "Saving…",
+            "invalidAmount": "The amount must be a positive number with up to 4 decimals.",
+            "maximumUsd": "The ceiling cannot exceed {{ maximum }}.",
+            "reasonRequired": "Tell us the reason for the change."
           },
           "levels": {
             "ok": "Normal usage",

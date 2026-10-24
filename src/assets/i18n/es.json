@@ -8022,7 +8022,14 @@
             "help": "Límite actual: {{ current }}. Es el total del mes, no un incremento.",
             "save": "Guardar límite",
             "saved": "Límite mensual actualizado.",
-            "saveFailed": "No se pudo guardar el límite. Probá de nuevo."
+            "saveFailed": "No se pudo guardar el límite. Probá de nuevo.",
+            "reasonLabel": "Motivo",
+            "reasonPlaceholder": "Contanos por qué cambiás el límite",
+            "cancel": "Cancelar",
+            "sending": "Guardando…",
+            "invalidAmount": "El monto debe ser un número positivo con hasta 4 decimales.",
+            "maximumUsd": "El límite no puede superar {{ maximum }}.",
+            "reasonRequired": "Contanos el motivo del cambio."
           },
           "levels": {
             "ok": "Uso normal",

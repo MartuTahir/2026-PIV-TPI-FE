@@ -15,16 +15,15 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
 import { CeilingRequest } from '../../data-access/ai-consumption.models';
-import { compareUsd, formatUsd, isValidUsdAmount } from '../../data-access/decimal-usd';
-import {
-  INVALID_AMOUNT_KEY,
-  MAXIMUM_USD_KEY,
-  MAX_TOTAL_USD,
-  REASON_MAX_LENGTH,
-  REASON_REQUIRED_KEY,
-} from '../set-course-budget-drawer/set-course-budget-drawer.component';
+import { compareUsd, DecimalUsd, formatUsd, isValidUsdAmount } from '../../data-access/decimal-usd';
 
 const KEYS = 'admin.aiConsumption.summary.ceiling.edit';
+
+/** Highest ceiling an admin can set: eight integer digits and four decimals. */
+const MAX_CEILING_USD: DecimalUsd = '99999999.9999';
+
+/** Highest number of characters the reason accepts. */
+const REASON_MAX_LENGTH = 500;
 
 /**
  * Drawer where the ADMIN sets the monthly ceiling. The amount is the whole ceiling, in US dollars
@@ -67,13 +66,13 @@ const KEYS = 'admin.aiConsumption.summary.ceiling.edit';
         />
         <p class="help">{{ keys + '.help' | t: { current: currentText() } }}</p>
         <generic-textarea
-          [label]="'admin.aiConsumption.users.budget.reasonLabel' | t"
+          [label]="keys + '.reasonLabel' | t"
           [value]="reason()"
           [required]="true"
           [showCount]="true"
           [maxLength]="reasonMaxLength"
           [error]="reasonError()"
-          [placeholder]="'admin.aiConsumption.users.budget.reasonPlaceholder' | t"
+          [placeholder]="keys + '.reasonPlaceholder' | t"
           (valueChange)="reason.set($event)"
         />
         @if (submissionError()) {
@@ -88,10 +87,10 @@ const KEYS = 'admin.aiConsumption.summary.ceiling.edit';
           [disabled]="sending()"
           (click)="closed.emit()"
         >
-          {{ 'admin.aiConsumption.users.budget.cancel' | t }}
+          {{ keys + '.cancel' | t }}
         </generic-button>
         <generic-button type="button" variant="primary" [disabled]="sending()" (click)="submit()">
-          {{ sending() ? ('admin.aiConsumption.users.budget.sending' | t) : (keys + '.save' | t) }}
+          {{ sending() ? (keys + '.sending' | t) : (keys + '.save' | t) }}
         </generic-button>
       </div>
     </generic-drawer>
@@ -135,18 +134,18 @@ export class SetCeilingDrawerComponent {
       return '';
     }
     if (!isValidUsdAmount(value) || compareUsd(value, '0') <= 0) {
-      return this.i18n.t(INVALID_AMOUNT_KEY);
+      return this.i18n.t(`${KEYS}.invalidAmount`);
     }
-    if (compareUsd(value, MAX_TOTAL_USD) > 0) {
-      return this.i18n.t(MAXIMUM_USD_KEY, {
-        maximum: formatUsd(MAX_TOTAL_USD, this.i18n.locale()),
+    if (compareUsd(value, MAX_CEILING_USD) > 0) {
+      return this.i18n.t(`${KEYS}.maximumUsd`, {
+        maximum: formatUsd(MAX_CEILING_USD, this.i18n.locale()),
       });
     }
     return '';
   });
 
   protected readonly reasonError = computed(() =>
-    this.attempted() && this.reason().trim() === '' ? this.i18n.t(REASON_REQUIRED_KEY) : '',
+    this.attempted() && this.reason().trim() === '' ? this.i18n.t(`${KEYS}.reasonRequired`) : '',
   );
 
   constructor() {
