@@ -1,0 +1,223 @@
+<div class="rt-top" [hidden]="mode() === 'manual'">
+  <span class="lbl" id="tdLbl">
+    {{ 'challengeCreate.richText.label' | t }}
+    <span class="req">*</span>
+  </span>
+  <span class="sp"></span>
+  <span class="rt-count" aria-live="polite"></span>
+  <div
+    class="rt-bar"
+    role="toolbar"
+    tabindex="-1"
+    [attr.aria-label]="'challengeCreate.richText.toolbar' | t"
+    (keydown)="onToolbarKeydown($event)"
+  >
+    <button
+      type="button"
+      data-cmd="bold"
+      tabindex="-1"
+      aria-pressed="false"
+      [title]="'challengeCreate.richText.boldTitle' | t"
+      [attr.aria-label]="'challengeCreate.richText.boldTitle' | t"
+      [disabled]="disabled() || readOnly()"
+      (mousedown)="$event.preventDefault()"
+      (click)="runCommand('bold')"
+    >
+      <b>B</b>
+    </button>
+    <button
+      type="button"
+      data-cmd="italic"
+      tabindex="-1"
+      aria-pressed="false"
+      [title]="'challengeCreate.richText.italicTitle' | t"
+      [attr.aria-label]="'challengeCreate.richText.italicTitle' | t"
+      [disabled]="disabled() || readOnly()"
+      (mousedown)="$event.preventDefault()"
+      (click)="runCommand('italic')"
+    >
+      <i>I</i>
+    </button>
+    <button
+      type="button"
+      data-cmd="code"
+      tabindex="-1"
+      aria-pressed="false"
+      [title]="'challengeCreate.richText.codeTitle' | t"
+      [attr.aria-label]="'challengeCreate.richText.codeTitle' | t"
+      [disabled]="disabled() || readOnly()"
+      (mousedown)="$event.preventDefault()"
+      (click)="runCommand('code')"
+    >
+      <code>&lt;/&gt;</code>
+    </button>
+    <button
+      type="button"
+      data-cmd="link"
+      tabindex="-1"
+      aria-pressed="false"
+      [title]="'challengeCreate.richText.linkTitle' | t"
+      [attr.aria-label]="'challengeCreate.richText.linkTitle' | t"
+      [disabled]="disabled() || readOnly()"
+      (mousedown)="$event.preventDefault()"
+      (click)="runCommand('link')"
+    >
+      🔗
+    </button>
+    <button
+      type="button"
+      data-cmd="list"
+      tabindex="-1"
+      aria-pressed="false"
+      [title]="'challengeCreate.richText.listTitle' | t"
+      [attr.aria-label]="'challengeCreate.richText.listTitle' | t"
+      [disabled]="disabled() || readOnly()"
+      (mousedown)="$event.preventDefault()"
+      (click)="runCommand('list')"
+    >
+      •≡
+    </button>
+    <button
+      type="button"
+      class="rt-preview-toggle"
+      [title]="
+        (previewOpen()
+          ? 'challengeCreate.richText.hidePreview'
+          : 'challengeCreate.richText.showPreview'
+        ) | t
+      "
+      [attr.aria-label]="
+        (previewOpen()
+          ? 'challengeCreate.richText.hidePreview'
+          : 'challengeCreate.richText.showPreview'
+        ) | t
+      "
+      [attr.aria-expanded]="previewOpen()"
+      aria-controls="challenge-preview-panel"
+      (click)="togglePreview()"
+    >
+      ◧
+    </button>
+  </div>
+</div>
+<div class="rt-link" hidden>
+  <input
+    type="text"
+    inputmode="url"
+    [placeholder]="'challengeCreate.richText.urlPlaceholder' | t"
+    [attr.aria-label]="'challengeCreate.richText.urlLabel' | t"
+    [disabled]="disabled() || readOnly()"
+    (keydown)="onLinkKeydown($event)"
+  />
+  <button
+    genericButton
+    variant="secondary"
+    type="button"
+    class="btn"
+    [disabled]="disabled() || readOnly()"
+    (click)="addLink()"
+  >
+    {{ 'challengeCreate.richText.addLink' | t }}
+  </button>
+  <span class="rt-link-err" hidden>{{ 'challengeCreate.richText.invalidUrl' | t }}</span>
+</div>
+<div class="rt-doc" role="group" aria-labelledby="tdLbl" [hidden]="mode() === 'manual'">
+  <div
+    id="rtEditor"
+    class="rt rt-document"
+    name="description"
+    contenteditable="true"
+    role="textbox"
+    aria-multiline="true"
+    [attr.aria-label]="'challengeCreate.richText.label' | t"
+    spellcheck="true"
+    [attr.data-title-ph]="'challengeCreate.richText.titlePlaceholder' | t"
+    [attr.data-body-ph]="'challengeCreate.richText.descriptionPlaceholder' | t"
+    [attr.contenteditable]="disabled() || readOnly() ? 'false' : 'true'"
+    [attr.aria-readonly]="readOnly() ? 'true' : null"
+    [attr.aria-invalid]="titleError() || descriptionError() ? 'true' : null"
+    [attr.aria-describedby]="titleError() || descriptionError() ? 'challenge-editor-errors' : null"
+    (input)="onEditorInput()"
+    (beforeinput)="onBeforeInput($event)"
+    (keydown)="onKeydown($event)"
+    (paste)="onPaste($event)"
+    (dragover)="onDrop($event)"
+    (drop)="onDrop($event)"
+  ></div>
+</div>
+@if (titleError() || descriptionError()) {
+  <div id="challenge-editor-errors" class="err" role="alert">
+    {{ titleError() }} {{ descriptionError() }}
+  </div>
+}
+<div class="hint" role="tooltip" [hidden]="mode() === 'manual'">
+  {{ 'challengeCreate.richText.hint' | t }}
+</div>
+<div class="field nochg full rt-manual" [hidden]="mode() !== 'manual'">
+  <label for="tm" class="lbl">
+    {{ 'challengeCreate.richText.titleLabel' | t }}
+    <span class="req">*</span>
+  </label>
+  <input
+    id="tm"
+    type="text"
+    name="title"
+    maxlength="100"
+    [placeholder]="'challengeCreate.richText.titlePlaceholder' | t"
+    [disabled]="disabled() || readOnly()"
+    [readOnly]="readOnly()"
+    [attr.aria-invalid]="titleError() ? 'true' : null"
+    [attr.aria-describedby]="titleError() ? 'challenge-title-manual-error' : null"
+    (input)="onManualInput()"
+    (focus)="onManualInput()"
+  />
+  @if (titleError()) {
+    <div class="err" id="challenge-title-manual-error" role="alert">{{ titleError() }}</div>
+  }
+  <div class="hint" role="tooltip">{{ 'challengeCreate.richText.manualTitleHint' | t }}</div>
+</div>
+<div class="field nochg full rt-manual" [hidden]="mode() !== 'manual'">
+  <label for="dm" class="lbl">
+    {{ 'challengeCreate.richText.descriptionLabel' | t }}
+    <span class="opt">{{ 'challengeCreate.richText.optional' | t }}</span>
+  </label>
+  <textarea
+    id="dm"
+    name="description"
+    [attr.maxlength]="descriptionMax"
+    [placeholder]="'challengeCreate.richText.manualDescriptionPlaceholder' | t"
+    [disabled]="disabled() || readOnly()"
+    [readOnly]="readOnly()"
+    [attr.aria-invalid]="descriptionError() ? 'true' : null"
+    [attr.aria-describedby]="descriptionError() ? 'challenge-description-manual-error' : null"
+    (input)="onManualInput()"
+    (focus)="onManualInput()"
+  ></textarea>
+  @if (descriptionError()) {
+    <div class="err" id="challenge-description-manual-error" role="alert">
+      {{ descriptionError() }}
+    </div>
+  }
+  <div class="hint" role="tooltip">{{ 'challengeCreate.richText.manualDescriptionHint' | t }}</div>
+</div>
+@if (previewOpen()) {
+  <aside
+    id="challenge-preview-panel"
+    class="rt-preview-panel"
+    role="region"
+    [attr.aria-label]="'challengeCreate.richText.preview' | t"
+    (keydown.escape)="closePreview()"
+  >
+    <div class="rt-preview-head">
+      <strong>{{ 'challengeCreate.richText.preview' | t }}</strong>
+      <button
+        type="button"
+        [attr.aria-label]="'challengeCreate.richText.hidePreview' | t"
+        (click)="closePreview()"
+      >
+        ×
+      </button>
+    </div>
+    <div class="rt-preview-content" [innerHTML]="previewHtml()"></div>
+  </aside>
+}
