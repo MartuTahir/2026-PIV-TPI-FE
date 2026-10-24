@@ -16419,6 +16419,8 @@
     "contentSaved": "Contenido guardado.",
     "saveContent": "Guardar contenido",
     "saveAndReturn": "Guardar contenido y volver al catálogo",
+    "saveAndReturnToCourse": "Guardar y volver al curso",
+    "saveAndReturnToCatalog": "Guardar y volver al catálogo",
     "addFileTitle": "Agregar archivo",
     "addProjectFileTitle": "Agregar archivo al proyecto",
     "fileKind": "Tipo de archivo",
@@ -16482,7 +16484,9 @@
     },
     "preparingRepository": "Estamos preparando tu repositorio",
     "preparingHint": "Esto puede tardar unos segundos. Enseguida vas a poder editar el contenido del desafío.",
-    "statementHint": "Se guarda junto con el resto del contenido al apretar \"Guardar contenido\".",
+    "repositoryCreatingBody": "El desafío ya está preparado. Te mostramos el editor apenas el repositorio esté listo; tarda unos segundos.",
+    "repositoryFailedBody": "Reintentá la creación para poder armar el contenido del desafío.",
+    "repositoryFailedFinal": "Esta creación no se puede reintentar desde acá: consultá con soporte.",
     "statementRequired": "Escribí la consigna antes de guardar: es lo primero que lee el alumno.",
     "comingSoon": "(próximamente)"
   },
@@ -19842,10 +19846,21 @@
     "codeHintBlanks": "Escribí el código completo y correcto. Después seleccioná lo que tiene que completar el alumno y elegí «Marcar como hueco» (o apretá Alt+M).",
     "markBlank": "Marcar como hueco",
     "removeBlank": "Quitar hueco",
+    "removeBlankNamed": "Quitar el hueco {{ n }}",
+    "removeBlankConfirm": {
+      "title": "¿Quitar el hueco {{ n }}?",
+      "messageOptions": "Se pierden las opciones que cargaste en este hueco y su marcador vuelve a ser código.",
+      "messageWritten": "Se pierden las respuestas que cargaste en este hueco y su marcador vuelve a ser código.",
+      "confirm": "Quitar hueco",
+      "cancel": "Cancelar"
+    },
+    "correctOption": "Correcta",
+    "wrongOption": "Incorrecta {{ n }}",
     "bugsTitle": "Bugs",
     "noBugs": "Todavía no marcaste ningún bug.",
-    "bugDescription": "Bug {{ n }} (líneas {{ lines }}): descripción",
+    "bugLines": "Bug {{ n }} (líneas {{ lines }})",
     "remove": "Quitar",
+    "removeNamed": "Quitar {{ name }}",
     "answerMode": "Cómo responde el alumno",
     "modeOptions": "Elige entre opciones",
     "modeWritten": "Escribe la respuesta",
@@ -19854,9 +19869,7 @@
     "proportional": "Proporcional a los huecos correctos",
     "noBlanks": "Todavía no hay huecos: seleccioná una parte del código y elegí «Marcar como hueco».",
     "blankLegend": "Hueco {{ n }}",
-    "option": "Opción {{ n }}",
     "addOption": "Agregar opción",
-    "correct": "Opción correcta",
     "writtenHint": "La respuesta escrita se compara con la correcta y con las alternativas aceptadas, sin importar los espacios de más (i<n vale como i < n). Mayúsculas y minúsculas cuentan.",
     "expectedAnswer": "Respuesta correcta",
     "acceptedAnswer": "Otra respuesta aceptada {{ n }}",
@@ -19869,7 +19882,7 @@
       "noBlanks": "Agregá al menos un hueco al código.",
       "blankOptions": "Cada hueco necesita al menos 2 opciones distintas y una opción correcta.",
       "blankAnswer": "Cada hueco necesita su respuesta correcta.",
-      "bugOverlap": "Hay bugs que comparten l?neas. Ajust? sus rangos antes de guardar.",
+      "bugOverlap": "Hay bugs que comparten líneas. Ajustá sus rangos antes de guardar.",
       "duplicateBlank": "Hay huecos con el mismo identificador. Cada marcador debe tener uno distinto."
     }
   },
@@ -19886,19 +19899,23 @@
     "statement": "Consigna",
     "bugs": {
       "title": "¿Dónde está el bug?",
-      "hint": "Tocá el número de la primera línea del bug y después el de la última. Si es una sola línea, tocala dos veces. Marcá cada bug por separado.",
+      "hint": "Tocá la primera línea del bug y después la última. Si es una sola línea, tocala dos veces. Marcá cada bug por separado.",
       "codeLabel": "Código del desafío",
       "pending": "Empezaste un rango en la línea {{ line }}: tocá la última línea del bug.",
       "cancelPending": "Cancelar",
       "marked": "Bugs marcados",
       "none": "Todavía no marcaste ningún bug.",
       "range": "Bug {{ n }}: líneas {{ lines }}",
-      "remove": "Quitar"
+      "remove": "Quitar",
+      "removeNamed": "Quitar el bug {{ n }}"
     },
     "blanks": {
       "title": "Completá el código",
-      "hint": "Elegí la opción de cada hueco directamente en el código.",
+      "hint": "Arrastrá cada opción a su hueco o hacé clic en ella para ponerla. Para sacarla, hacé clic en la opción que está en el hueco.",
       "label": "Hueco {{ n }}",
+      "placeOption": "Poner «{{ option }}» en el hueco {{ n }}",
+      "removeChosen": "Sacar «{{ option }}» del hueco {{ n }}",
+      "poolEmpty": "Ya pusiste una opción en este hueco.",
       "choose": "Elegí una opción",
       "hintWritten": "Escribí directamente en cada hueco del código."
     },
@@ -22084,7 +22101,11 @@
       "successResolutionBody": "Tu resolución ha sido publicada con éxito.",
       "challengesLoading": "Cargando desafíos completados…",
       "challengesFailure": "No pudimos cargar los desafíos. Podés reintentar o ingresar el identificador del desafío.",
-      "titleCount": "{{ count }}/{{ max }} caracteres"
+      "titleCount": "{{ count }}/{{ max }} caracteres",
+      "removeTag": "Quitar etiqueta {{ tag }}",
+      "maxTagsReached": "Límite de 5 etiquetas alcanzado",
+      "tagUsage": "{{ count }} preguntas",
+      "tagsCount": "{{ current }}/{{ max }} etiquetas"
     },
     "questionEditor": {
       "heading": "Hacer una pregunta",
