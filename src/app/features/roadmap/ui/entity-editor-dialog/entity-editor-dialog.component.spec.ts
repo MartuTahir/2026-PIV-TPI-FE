@@ -430,6 +430,7 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     await openChallenge(CHALLENGE_POOL, 'practical-challenge');
     component.activeTab.set('availability');
     fixture.detectChanges();
+    expect(text()).not.toContain('Al superarlo da');
 
     // A challenge node is only saved with its challenge (canSave).
     component.selectChallenge(CHALLENGE_POOL.PRACTICAL.challenges[0]);
@@ -437,6 +438,7 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     fixture.detectChanges();
 
     expect(text()).toContain('250 XP');
+    expect(text()).toContain('Otorga 250 XP.');
     expect(component.difficultyXp()).toBe(250);
     const res = saved();
     expect(res.difficulty).toBe('MEDIUM');
@@ -620,6 +622,7 @@ describe('EntityEditorDialogComponent — challenge archived by the Motor (HU-01
   it('drops the notice once another challenge is picked and reminds to turn the node on', async () => {
     await openArchived();
     component.activeTab.set('availability');
+    fixture.detectChanges();
 
     component.challengeId.set('11111111-1111-1111-1111-111111111111');
     fixture.detectChanges();
@@ -1035,7 +1038,17 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     fixture.componentRef.setInput('canCreateChallenge', true);
     fixture.componentRef.setInput('aiEnabled', options.aiEnabled ?? true);
     fixture.componentRef.setInput('initialUsesAi', options.initialUsesAi ?? false);
-    fixture.componentRef.setInput('retriesFromMotor', options.retriesFromMotor ?? null);
+    fixture.componentRef.setInput(
+      'challengeDefaults',
+      options.retriesFromMotor == null
+        ? null
+        : {
+            retries: options.retriesFromMotor,
+            timeLimitMinutes: null,
+            allowedItemEffects: null,
+            usesAi: null,
+          },
+    );
     await fixture.whenStable();
     fixture.detectChanges();
   }
@@ -1097,16 +1110,6 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     component.usesAi.set(true);
 
     expect(saved().usesAi).toBe(true);
-  });
-
-  it('explains the retries the chosen challenge brings, and hides it without a challenge', async () => {
-    await openChallenge({ retriesFromMotor: 2 });
-
-    expect(component.retriesHint()).toBe('Vacío = usa el del desafío (2)');
-
-    component.challengeId.set('');
-
-    expect(component.retriesHint()).toBe('');
   });
 
   it('lets the teacher author the challenge before naming the node', async () => {

@@ -9,11 +9,6 @@
   gap: var(--page-gap);
 }
 
-.search {
-  flex: 1 1 16rem;
-  min-width: 0;
-}
-
 .count {
   margin: 0;
   color: var(--tpi-text-secondary);

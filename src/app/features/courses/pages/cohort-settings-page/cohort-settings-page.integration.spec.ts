@@ -54,6 +54,17 @@ class CoursesServiceStub {
         reload: vi.fn(),
       }) as unknown as HttpResourceRef<undefined>,
   );
+  getCohortGitConfigResource = vi.fn(
+    () =>
+      ({
+        value: signal(undefined),
+        hasValue: () => false,
+        isLoading: signal(false),
+        error: signal<unknown>(null),
+        reload: vi.fn(),
+      }) as unknown as HttpResourceRef<undefined>,
+  );
+  startCohortGithubInstallation = vi.fn();
 }
 
 describe('CohortSettingsPageComponent (integration)', () => {

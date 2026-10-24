@@ -18,7 +18,7 @@ import {
 import { DOCUMENT } from '@angular/common';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { type Observable, Subscription, catchError, firstValueFrom, of } from 'rxjs';
+import { type Observable, Subscription, firstValueFrom, of } from 'rxjs';
 import type { Section as WorldSection } from '../../domain/world-gen/world-types';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import { VisitService } from '../../data-access/roadmap/visit.service';
@@ -143,9 +143,7 @@ type TalkStep = number | { read: string } | 'going';
 import { MaterialAccessComponent } from '../../ui/material-access/material-access.component';
 import { NodeDetailComponent } from '../../ui/node-detail/node-detail.component';
 import { Icon3dComponent } from '../../ui/icon-3d/icon-3d.component';
-import { LevelHudComponent } from '../../ui/level-hud/level-hud.component';
 import { isDone, UnitNodeListComponent } from '../../ui/unit-node-list/unit-node-list.component';
-import { StreakComponent } from '../../ui/streak/streak.component';
 import { UnlockBannerComponent } from '../../ui/unlock-banner/unlock-banner.component';
 import {
   isUnitLocked,
@@ -225,10 +223,8 @@ const CAMERA_KEYS: Record<string, View> = {
     NodeDetailComponent,
     MaterialAccessComponent,
     UnitNodeListComponent,
-    LevelHudComponent,
     Icon3dComponent,
     InventoryHudComponent,
-    StreakComponent,
     UnlockBannerComponent,
   ],
   providers: [World3dService],
@@ -239,25 +235,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private readonly i18n = inject(I18nPort);
   private readonly logger = inject(LoggerService);
   private store = inject(RoadmapStore);
-  /** Backend-resolved level of the student in this course (HU-38); empty when not available. */
-  protected readonly level = this.store.level;
-  protected readonly levelFailed = this.store.levelFailed;
-
-  protected retryLevel(): void {
-    this.store.retryLevel();
-  }
   protected readonly progressFailed = this.store.progressFailed;
   protected retryProgress(): void {
     this.store.refreshProgress();
   }
-  /**
-   * Current streak of consecutive days with activity (HU-73, T-73.3), read from the same progress
-   * payload the world already loads. 0 while the progress is not available, so the flame stays
-   * inactive instead of breaking the HUD.
-   */
-  protected readonly streak = computed(() => this.store.progress()?.currentStreak ?? 0);
-  /** Longest streak reached in the cohort (HU-73, T-73.3); 0 while the progress is not available. */
-  protected readonly maxStreak = computed(() => this.store.progress()?.maxStreak ?? 0);
   private port = inject(RoadmapDataPort);
   private inventoryPort = inject(InventoryDataPort);
   private visits = inject(VisitService);
@@ -855,16 +836,23 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         this.toastService.error(this.i18n.t('hexWorld.sessionRequired'));
         return of(undefined);
       }
-      return this.port
-        .getSectionReadingProgress(params.studentId, params.courseCohortId, params.sectionId)
-        .pipe(catchError(() => of(undefined)));
+      return this.port.getSectionReadingProgress(
+        params.studentId,
+        params.courseCohortId,
+        params.sectionId,
+      );
     },
   });
+
+  /** Retries only the reading query; does not recreate the world or repeat an attempt. */
+  retryReadingProgress(): void {
+    if (!this.readingProgress.isLoading()) this.readingProgress.reload();
+  }
 
   /** Reading pill text: how many mandatory readings are done, or that there are none. */
   protected readonly readingProgressLabel = computed(() => {
     this.i18n.lang();
-    const p = this.readingProgress.value();
+    const p = this.readingProgress.hasValue() ? this.readingProgress.value() : undefined;
     if (!p) return null;
     return p.mandatoryTotal === 0
       ? this.i18n.t('hexWorld.noMandatory')
@@ -929,6 +917,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly avatarName = signal('');
   /** Camera view: free (orbital), third (behind) or first (eyes). */
   readonly view = signal<View>(this.theme.cameraView());
+  /**
+   * Node the list just walked to on its own: the `?node=` change that follows must not walk again
+   * (it would repeat the walk and the fog message). Cleared as soon as the URL catches up.
+   */
+  private lastWalkedNode: string | null = null;
 
   /** Settings that are set once and need no room in the bar: camera, effects, the character. */
   protected readonly settingsItems = computed<GenericMenuItem[]>(() => {
@@ -1077,10 +1070,24 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     });
     // T-05.4: a link of the node list (`?node=<id>`) walks the character to that node once the
     // world is loaded (chest, tower or, on the moon, the character); on arrival the proximity check
-    // opens its panel. When it cannot go there, a message says why.
+    // opens its panel. When it cannot go there, a message says why. A node the list already walked
+    // to on its own click is not walked twice.
     effect(() => {
       const node = this.node();
-      if (node && !this.loading()) untracked(() => this.goToNode(node));
+      if (!node || this.loading()) return;
+      if (this.lastWalkedNode === node) {
+        this.lastWalkedNode = null;
+        return;
+      }
+      untracked(() => this.goToNode(node));
+    });
+    // The picked node keeps its blue ring on the ground while it is the selection, and the ring is
+    // drawn again on the new world after a rebuild (the layout is replaced).
+    effect(() => {
+      const node = this.node() ?? null;
+      const ready = this.worldReady();
+      if (!ready) return;
+      untracked(() => this.world3d.setSelectedNode?.(node));
     });
     // The backend progress arrives after the world is drawn (and changes after each read): open
     // the fog segments and towers it unlocks without reloading the island.
@@ -1714,12 +1721,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   /**
-   * A tap on a node of the list. A different node changes `?node=` and the effect walks there; the
-   * same node again leaves the URL as it is, so here it walks again (e.g. after the student cut the
-   * walk short with the keyboard) and repeats the fog message.
+   * A tap on a node of the list walks the character there, also when it is another node: the
+   * address keeps `?node=` so a reload or a shared link lands on it, but the walk never waits for
+   * the router. The node the character is already at is not walked to again: its panel is open.
    */
   protected pickNode(nodeId: string): void {
-    if (nodeId === this.node() && !this.loading()) this.goToNode(nodeId);
+    if (this.loading()) return;
+    if (nodeId === this.near()?.attachmentId) return;
+    this.lastWalkedNode = nodeId;
+    this.goToNode(nodeId);
   }
 
   /** Walks to a node of the list, or says why it cannot (fog or no place in the map). */

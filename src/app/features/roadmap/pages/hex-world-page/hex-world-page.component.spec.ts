@@ -270,6 +270,30 @@ describe('PlayComponent', () => {
     expect(init).toHaveBeenCalled();
   });
 
+  it('announces a failed reading-progress query and retries the read without restarting the world', async () => {
+    const { fixture, init } = await mountStudentWorld(() => Promise.resolve());
+    const port = TestBed.inject(RoadmapDataPort);
+    const read = vi
+      .spyOn(port, 'getSectionReadingProgress')
+      .mockReturnValueOnce(throwError(() => new Error('PRIVATE')));
+    fixture.componentInstance.retryReadingProgress();
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+    expect(html(fixture).textContent).toContain('No pudimos consultar tu progreso de lectura');
+    expect(html(fixture).textContent).not.toContain('PRIVATE');
+    const callout = Array.from(html(fixture).querySelectorAll('generic-callout')).find(el =>
+      el.textContent?.includes('No pudimos consultar tu progreso de lectura'),
+    );
+    callout?.querySelector<HTMLButtonElement>('button')?.click();
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(html(fixture).textContent).not.toContain('No pudimos consultar tu progreso de lectura');
+    expect(init).toHaveBeenCalledTimes(1);
+  });
+
   it('shows a spinner, announced as a status, while the world loads', async () => {
     const { fixture } = await mountStudentWorld(() => new Promise<void>(() => undefined));
     const el = fixture.nativeElement as HTMLElement;
@@ -1635,7 +1659,7 @@ describe('PlayComponent', () => {
       open.mockRestore();
     });
 
-    it('shows the unit completion count and percentage in the progress control', async () => {
+    it('shows how many nodes of the whole unit are done, and the percentage', async () => {
       const fixture = await openSection('u1');
       fixture.detectChanges();
       const progress = (fixture.nativeElement as HTMLElement).querySelector('.hud-unit-progress');
@@ -1644,6 +1668,9 @@ describe('PlayComponent', () => {
         new RegExp(`0/${roadmapSeed().sections[0].activities.length}`),
       );
       expect(progress?.textContent).toContain('0%');
+      // The bar carries no visible label: the count above it already says what it measures.
+      expect(progress?.textContent).not.toContain('Progreso de la unidad');
+      expect(progress?.querySelector('generic-progress')?.getAttribute('aria-hidden')).toBe('true');
     });
   });
 
@@ -1651,6 +1678,7 @@ describe('PlayComponent', () => {
     const seedUnitSize = roadmapSeed().sections[0].activities.length;
 
     const goToNode = vi.fn().mockReturnValue('walking');
+    const setSelectedNode = vi.fn();
 
     async function openSection(
       sectionId: string,
@@ -1694,6 +1722,7 @@ describe('PlayComponent', () => {
                   setEffectsEnabled: vi.fn(),
                   refreshVisibility: vi.fn(),
                   goToNode,
+                  setSelectedNode,
                   destroy: vi.fn(),
                   dispose: vi.fn(),
                 },
@@ -1910,7 +1939,7 @@ describe('PlayComponent', () => {
       expect(goToNode).toHaveBeenLastCalledWith('u1-a1');
     });
 
-    it('leaves a tap on a different node to the URL change, so it does not walk twice', async () => {
+    it('walks as soon as a different node is tapped, without waiting for the URL (M-03)', async () => {
       const fixture = await openSection('u1');
       vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
       fixture.componentRef.setInput('node', 'u1-a3');
@@ -1922,7 +1951,19 @@ describe('PlayComponent', () => {
       fixture.detectChanges();
       await settle();
 
-      expect(goToNode).not.toHaveBeenCalled();
+      // The link still keeps ?node= for a reload, but the character starts walking on the click.
+      expect(goToNode).toHaveBeenCalledTimes(1);
+      expect(goToNode).toHaveBeenLastCalledWith('u1-a1');
+    });
+
+    it('keeps the blue selection ring of the picked node on the world (M-01)', async () => {
+      const fixture = await openSection('u1');
+
+      fixture.componentRef.setInput('node', 'u1-a1');
+      fixture.detectChanges();
+      await settle();
+
+      expect(setSelectedNode).toHaveBeenLastCalledWith('u1-a1');
     });
 
     it('says nothing while the world or the character are still loading', async () => {
@@ -1946,9 +1987,13 @@ describe('PlayComponent', () => {
 
       expect(panelOf(fixture)).toBeNull();
 
-      const toggle = html(fixture).querySelector<HTMLButtonElement>('.hud-unit-progress')!;
+      const progress = html(fixture).querySelector('.hud-unit-progress')!;
+      const toggle = progress.querySelector<HTMLButtonElement>('generic-button button')!;
+      // The count is the kit's link button, with no fill of its own; the bar sits below it.
+      expect(toggle.classList.contains('tpi-linkbtn')).toBe(true);
       expect(toggle.textContent).toMatch(/\d+\/\d+ completados/);
-      expect(toggle.textContent).toContain('%');
+      expect(toggle.contains(progress.querySelector('generic-progress'))).toBe(false);
+      expect(progress.textContent).toContain('%');
       expect(toggle.getAttribute('aria-expanded')).toBe('false');
       toggle.click();
       fixture.detectChanges();
@@ -2281,7 +2326,7 @@ describe('PlayComponent', () => {
     });
   });
 
-  describe('streak HUD in the world (HU-73, T-73.3)', () => {
+  describe('unit bar of the world', () => {
     /**
      * In-memory roadmap whose `getProgress` always fails, like the real backend when Accounting
      * is down (student.not-enrolled 403 / 503). The world still loads (roadmap and level come from
@@ -2295,9 +2340,8 @@ describe('PlayComponent', () => {
     }
 
     /**
-     * Mounts the world for a session whose id matches the fixture with a seeded streak, so the
-     * store's own progress carries `currentStreak`/`maxStreak` and the HUD has something to show.
-     * `seedProgress('stu-01')` is the only student with a non-zero streak (3 current, 5 best).
+     * Mounts the world for a session of the given role and id. `seedProgress('stu-01')` is the
+     * student with a seeded streak, so a test can check the bar leaves it out even when it exists.
      */
     async function openWorldAs(
       role: string,
@@ -2345,54 +2389,49 @@ describe('PlayComponent', () => {
       return fixture;
     }
 
-    function flameOf(fixture: ComponentFixture<HexWorldPageComponent>): Element | null {
-      return (fixture.nativeElement as HTMLElement).querySelector(
-        'app-streak generic-streak-flame',
-      );
+    function hudOf(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement {
+      return (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.hex-hud')!;
     }
 
-    it('shows the real streak of the logged-in student on the world HUD', async () => {
+    it('keeps level and streak out of the unit bar: they live on the worlds screen', async () => {
       const fixture = await openWorldAs('student', 'stu-01');
+      const hud = hudOf(fixture);
 
-      const flame = flameOf(fixture);
-      expect(flame).toBeTruthy();
-      expect(flame?.classList.contains('inactive')).toBe(false);
-      expect(flame?.textContent).toContain('3');
-      expect(
-        (fixture.nativeElement as HTMLElement).querySelector('app-streak .streak-max')?.textContent,
-      ).toBe('5');
+      expect(hud).toBeTruthy();
+      expect(hud.querySelector('app-level-hud')).toBeNull();
+      expect(hud.querySelector('app-streak')).toBeNull();
     });
 
-    it('keeps the flame inactive when the student has no streak yet', async () => {
-      // Any student other than `stu-01` seeds a zero streak, so the HUD renders but stays dim.
-      const fixture = await openWorldAs('student', 'stu-02');
+    it('opens the backpack from an icon button of the kit, named for screen readers', async () => {
+      const fixture = await openWorldAs('student', 'stu-01');
+      const toggle = hudOf(fixture).querySelector<HTMLButtonElement>(
+        'button[aria-controls="inventory-panel"]',
+      )!;
 
-      const flame = flameOf(fixture);
-      expect(flame).toBeTruthy();
-      expect(flame?.classList.contains('inactive')).toBe(true);
-      expect(
-        (fixture.nativeElement as HTMLElement).querySelector('app-streak .streak-max'),
-      ).toBeNull();
+      expect(toggle).toBeTruthy();
+      expect(toggle.querySelector('generic-icon')).toBeTruthy();
+      expect(toggle.getAttribute('aria-label')).toBeTruthy();
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+
+      toggle.click();
+      fixture.detectChanges();
+
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(html(fixture).querySelector('#inventory-panel')).toBeTruthy();
     });
 
-    it('does not show the streak to a teacher, whose progress is not the student’s', async () => {
+    it('shows no backpack to a teacher, who has no inventory of their own', async () => {
       const fixture = await openWorldAs('teacher', 'stu-01');
 
-      expect(flameOf(fixture)).toBeNull();
+      expect(hudOf(fixture).querySelector('button[aria-controls="inventory-panel"]')).toBeNull();
     });
 
-    it('keeps the HUD alive at zero when the progress request fails, instead of breaking the world', async () => {
+    it('keeps the bar alive when the progress request fails, instead of breaking the world', async () => {
       const fixture = await openWorldAs('student', 'stu-01', ProgressFailingRoadmap);
 
-      // The world still rendered (no empty/error state took over) and the streak HUD is there,
-      // dimmed and without a best, exactly like when the student simply has no streak yet.
-      expect(html(fixture).querySelector('.hud-progress')).toBeTruthy();
-      const flame = flameOf(fixture);
-      expect(flame).toBeTruthy();
-      expect(flame?.classList.contains('inactive')).toBe(true);
-      expect(
-        (fixture.nativeElement as HTMLElement).querySelector('app-streak .streak-max'),
-      ).toBeNull();
+      // The world still rendered (no empty/error state took over) with its settings menu.
+      expect(hudOf(fixture)).toBeTruthy();
+      expect(hudOf(fixture).querySelector('generic-dropdown')).toBeTruthy();
     });
   });
 });

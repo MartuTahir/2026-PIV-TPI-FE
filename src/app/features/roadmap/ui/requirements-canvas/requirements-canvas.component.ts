@@ -13,10 +13,13 @@ import {
 import { GenericButtonStyle } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import type {
-  RequirementItem,
-  RequirementOwner,
-  RequirementUnit,
+import {
+  isRequirementSelectable,
+  requirementBlockReason,
+  type RequirementBlockReason,
+  type RequirementItem,
+  type RequirementTarget,
+  type RequirementUnit,
 } from '../../domain/requirement-picker';
 
 /** What a click on a target asks the page to do. */
@@ -25,6 +28,8 @@ export interface RequirementPick {
   readonly name: string;
   /** State the target should have after the pick. */
   readonly selected: boolean;
+  /** Ctrl/Cmd+click: it only adds, never removes what was already marked. */
+  readonly additive?: boolean;
 }
 
 /**
@@ -34,9 +39,10 @@ export interface RequirementPick {
  *
  * Keyboard: with the focus on a target, the arrow keys move to the previous or next one, `Home` and
  * `End` jump to the first and the last. `Enter` and `Space` pick, because every target is a real
- * button. An element that comes after the owner stays focusable — it says why it cannot be picked —
- * and choosing it emits {@link blocked} instead of changing the rule. Everything is announced in a
- * live region, and no state relies on colour alone: the button says whether it is picked and a
+ * button. A target that cannot be picked (the owner itself, its own unit, or an optional node)
+ * stays focusable and says why in words, but it is not a pick: `aria-disabled`, a refused click and
+ * the note are the same rule, and a blocked target never shows as picked. Everything is announced
+ * in a live region, and no state relies on colour alone: the button says whether it is picked and a
  * check mark marks it.
  */
 @Component({
@@ -59,55 +65,50 @@ export interface RequirementPick {
         >
           <h3 class="unit-name" [id]="'req-unit-' + unit.id">{{ unit.name }}</h3>
 
-          @if (mode() === 'node') {
-            <div class="nodes">
-              @for (item of unit.items; track item.id) {
-                <button
-                  #target
-                  type="button"
-                  genericButton
-                  size="sm"
-                  class="pick"
-                  [variant]="isSelected(item.id) ? 'primary' : 'secondary'"
-                  [attr.aria-pressed]="isSelected(item.id)"
-                  [attr.aria-disabled]="!item.eligible"
-                  (click)="pickItem(item)"
-                >
-                  @if (isSelected(item.id)) {
-                    <span class="pick-check" aria-hidden="true">✓</span>
-                  }
-                  <span class="pick-name">{{ item.name }}</span>
-                  @if (item.self) {
-                    <span class="pick-note">{{ 'requirementsPicker.canvas.self' | t }}</span>
-                  } @else if (!item.eligible) {
-                    <span class="pick-note">{{ 'requirementsPicker.canvas.later' | t }}</span>
-                  }
-                </button>
-              }
-            </div>
-          } @else {
-            <p class="unit-nodes">{{ nodeNamesOf(unit) }}</p>
-            <button
-              #target
-              type="button"
-              genericButton
-              size="sm"
-              block
-              class="pick unit-pick"
-              [variant]="isSelected(unit.id) ? 'primary' : 'secondary'"
-              [attr.aria-pressed]="isSelected(unit.id)"
-              [attr.aria-disabled]="!unit.eligible"
-              (click)="pickUnit(unit)"
-            >
-              @if (isSelected(unit.id)) {
-                <span class="pick-check" aria-hidden="true">✓</span>
-              }
-              <span class="pick-name">{{ unit.name }}</span>
-              @if (!unit.eligible) {
-                <span class="pick-note">{{ 'requirementsPicker.canvas.later' | t }}</span>
-              }
-            </button>
-          }
+          <button
+            #target
+            type="button"
+            genericButton
+            size="sm"
+            block
+            class="pick unit-pick"
+            [variant]="isPicked(unit) ? 'primary' : 'secondary'"
+            [attr.aria-pressed]="isBlocked(unit) ? null : isPicked(unit)"
+            [attr.aria-disabled]="isBlocked(unit) ? 'true' : null"
+            (click)="pickUnit(unit, $event)"
+          >
+            @if (isPicked(unit)) {
+              <span class="pick-check" aria-hidden="true">✓</span>
+            }
+            <span class="pick-name">{{ unit.name }}</span>
+            @if (unitNote(unit); as note) {
+              <span class="pick-note">{{ note }}</span>
+            }
+          </button>
+
+          <div class="nodes">
+            @for (item of unit.items; track item.id) {
+              <button
+                #target
+                type="button"
+                genericButton
+                size="sm"
+                class="pick"
+                [variant]="isPicked(item) ? 'primary' : 'secondary'"
+                [attr.aria-pressed]="isBlocked(item) ? null : isPicked(item)"
+                [attr.aria-disabled]="isBlocked(item) ? 'true' : null"
+                (click)="pickItem(item, $event)"
+              >
+                @if (isPicked(item)) {
+                  <span class="pick-check" aria-hidden="true">✓</span>
+                }
+                <span class="pick-name">{{ item.name }}</span>
+                @if (itemNote(item); as note) {
+                  <span class="pick-note">{{ note }}</span>
+                }
+              </button>
+            }
+          </div>
         </section>
       }
     </div>
@@ -117,6 +118,10 @@ export interface RequirementPick {
   styles: `
     :host {
       display: block;
+
+      /* How far the name of a target that cannot be marked fades, next to the ones that can. The
+         kit has no disabled-opacity token yet, so the canvas declares the one it uses. */
+      --pick-blocked-opacity: 0.5;
     }
     .canvas {
       display: grid;
@@ -186,9 +191,18 @@ export interface RequirementPick {
       outline: 3px solid var(--tpi-text);
       outline-offset: 2px;
     }
-    .pick[aria-disabled='true'] {
+    :host .pick[aria-disabled='true'] {
+      /* The kit fades a disabled button as a whole; here the note has to stay readable, because it
+         is the explanation of why the target cannot be marked. The name fades, the note does not. */
+      opacity: 1;
       border-style: dashed;
-      opacity: 0.75;
+      border-color: var(--tpi-border);
+      background: color-mix(in srgb, var(--tpi-surface) 55%, var(--tpi-bg));
+      color: var(--tpi-text-secondary);
+      cursor: not-allowed;
+    }
+    :host .pick[aria-disabled='true'] .pick-name {
+      opacity: var(--pick-blocked-opacity);
     }
     .pick-name {
       overflow-wrap: anywhere;
@@ -212,48 +226,98 @@ export interface RequirementPick {
 export class RequirementsCanvasComponent {
   private readonly i18n = inject(I18nPort);
 
-  /** Whether the targets are nodes (a node rule) or units (a unit rule). */
-  readonly mode = input.required<RequirementOwner>();
-  /** Units to draw, in course order. */
+  /** Units to draw, in course order, each with the nodes the rule may name. */
   readonly units = input.required<readonly RequirementUnit[]>();
   /** Ids picked as prerequisites. */
   readonly selected = input<readonly string[]>([]);
 
   /** A target was picked: pick it or take it out of the rule. */
   readonly toggled = output<RequirementPick>();
-  /** A target that comes after the owner was chosen; the page explains why it cannot be picked. */
-  readonly blocked = output<string>();
 
   private readonly targets = viewChildren('target', { read: ElementRef });
 
-  /** Last thing to read out: a moved focus or a refused target. */
+  /** Last thing to read out: a moved focus. */
   protected readonly announcement = signal('');
 
   protected readonly pickedIds = computed(() => new Set(this.selected()));
 
-  protected isSelected(id: string): boolean {
-    return this.pickedIds().has(id);
+  /** Whether the target cannot be marked: the owner itself, or anything that comes after it. */
+  protected isBlocked(target: RequirementTarget): boolean {
+    return !isRequirementSelectable(target);
   }
 
-  protected nodeNamesOf(unit: RequirementUnit): string {
-    return unit.nodeNames.join(' · ');
+  /** Whether the target shows as picked. A blocked target never does, even if the rule names it. */
+  protected isPicked(target: RequirementTarget & { readonly id: string }): boolean {
+    return isRequirementSelectable(target) && this.pickedIds().has(target.id);
   }
 
-  protected pickItem(item: RequirementItem): void {
-    this.pick(item.id, item.name, item.eligible);
+  /** Why the node cannot be marked, in words; empty when it can. */
+  protected itemNote(item: RequirementItem): string {
+    return this.note(
+      requirementBlockReason(item),
+      'requirementsPicker.canvas.self',
+      'requirementsPicker.canvas.optional',
+      'requirementsPicker.canvas.ownUnit',
+      'requirementsPicker.canvas.cycle',
+    );
   }
 
-  protected pickUnit(unit: RequirementUnit): void {
-    this.pick(unit.id, unit.name, unit.eligible);
+  /** Why the unit cannot be marked, in words; empty when it can. */
+  protected unitNote(unit: RequirementUnit): string {
+    return this.note(
+      requirementBlockReason(unit),
+      'requirementsPicker.canvas.selfUnit',
+      'requirementsPicker.canvas.optionalUnit',
+      'requirementsPicker.canvas.ownUnit',
+      'requirementsPicker.canvas.cycleUnit',
+    );
   }
 
-  private pick(id: string, name: string, eligible: boolean): void {
-    if (!eligible) {
-      this.announcement.set(this.i18n.t('requirementsPicker.canvas.blocked', { name }));
-      this.blocked.emit(name);
-      return;
-    }
-    this.toggled.emit({ id, name, selected: !this.isSelected(id) });
+  protected pickItem(item: RequirementItem, event: Event): void {
+    this.pick(item, event);
+  }
+
+  protected pickUnit(unit: RequirementUnit, event: Event): void {
+    this.pick(unit, event);
+  }
+
+  private note(
+    reason: RequirementBlockReason | undefined,
+    selfKey: string,
+    optionalKey: string,
+    ownUnitKey: string,
+    cycleKey: string,
+  ): string {
+    if (reason === 'self') return this.i18n.t(selfKey);
+    if (reason === 'ownUnit') return this.i18n.t(ownUnitKey);
+    if (reason === 'ancestor') return this.i18n.t('requirementsPicker.canvas.ancestor');
+    if (reason === 'descendant') return this.i18n.t('requirementsPicker.canvas.descendant');
+    if (reason === 'optional') return this.i18n.t(optionalKey);
+    if (reason === 'cycle') return this.i18n.t(cycleKey);
+    return '';
+  }
+
+  /**
+   * A blocked target does nothing at all: clicking it or pressing `Enter` / `Space` on it changes
+   * no rule and is not announced, because the note next to its name already says why.
+   *
+   * A plain click marks or unmarks the target. Ctrl/Cmd+click is the multi-select gesture: it only
+   * adds, so a teacher can mark several elements without unmarking the ones already chosen.
+   */
+  private pick(
+    target: RequirementTarget & { readonly id: string; readonly name: string },
+    event: Event,
+  ): void {
+    if (!isRequirementSelectable(target)) return;
+    const picked = this.pickedIds().has(target.id);
+    const additive = event instanceof MouseEvent && (event.ctrlKey || event.metaKey);
+    if (additive && picked) return;
+    this.toggled.emit({
+      id: target.id,
+      name: target.name,
+      selected: !picked,
+      ...(additive ? { additive: true } : {}),
+    });
   }
 
   /**

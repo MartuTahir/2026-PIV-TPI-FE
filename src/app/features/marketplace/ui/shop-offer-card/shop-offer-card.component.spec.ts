@@ -44,7 +44,9 @@ describe('ShopOfferCardComponent', () => {
   }
 
   function notes(root: HTMLElement): string {
-    return root.querySelector('.notes')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+    return Array.from(root.querySelectorAll('.card-notes .info'))
+      .map(note => note.textContent?.replace(/\s+/g, ' ').trim())
+      .join(' ');
   }
 
   beforeEach(() =>
@@ -158,22 +160,25 @@ describe('ShopOfferCardComponent', () => {
     it('hides the stock line when its text is empty (unlimited)', () => {
       const root = render({ compact: true }, UNLIMITED);
 
-      expect(root.querySelector('.notes .info')).toBeNull();
-      expect(root.querySelector('.notes')).not.toBeNull();
+      expect(root.querySelector('.card-notes .info')).toBeNull();
+      expect(root.querySelector('.card-notes')).toBeNull();
     });
 
-    it('falls back to the publication expiry when the stock says nothing', () => {
+    it('keeps the publication expiry in the footer when the stock says nothing', () => {
       const root = render(
         { compact: true },
         { ...UNLIMITED, publicationExpiry: 'Disponible hasta 30/11/2026' },
       );
 
-      expect(notes(root)).toBe('Disponible hasta 30/11/2026');
+      expect(notes(root)).toBe('');
+      expect(root.querySelector('.bottom .expiry')?.textContent?.trim()).toBe(
+        'Disponible hasta 30/11/2026',
+      );
     });
 
-    it('shows the deal deadline only within 24 hours, in place of the stock', () => {
+    it('shows the deal deadline alongside stock only within 24 hours', () => {
       const soon = render({ compact: true, discount: { was: 500, endsInHours: 24 } });
-      expect(notes(soon)).toBe('Termina en 24 h');
+      expect(notes(soon)).toBe('4 disponibles Termina en 24 h');
 
       const later = render({ compact: true, discount: { was: 500, endsInHours: 25 } });
       expect(notes(later)).toBe('4 disponibles');
@@ -182,7 +187,7 @@ describe('ShopOfferCardComponent', () => {
     it('shows the deadline and the coins missing together', () => {
       const root = render({ compact: true, lack: 50, discount: { was: 500, endsInHours: 3 } });
 
-      expect(notes(root)).toBe('Termina en 3 h Te faltan 50 monedas');
+      expect(notes(root)).toBe('4 disponibles Termina en 3 h Te faltan 50 monedas');
     });
   });
 
@@ -194,11 +199,47 @@ describe('ShopOfferCardComponent', () => {
       expect(root.querySelector('del')).toBeNull();
     });
 
-    it('labels the art corner and strikes the old price', () => {
+    it('labels the optional information and strikes the old price', () => {
       const root = render({ compact: true, discount: { was: 700, endsInHours: 48 } });
 
-      expect(root.querySelector('.art-deal')?.textContent?.trim()).toBe('-50%');
+      expect(root.querySelector('.card-deal')?.textContent?.trim()).toBe('-50%');
       expect(root.querySelector('del')?.textContent?.trim()).toBe('700');
+    });
+  });
+
+  describe('list states', () => {
+    it.each([
+      [{}, 'Disponible', false],
+      [{ soldOut: true, lack: 50 }, 'Agotada', true],
+      [{ discount: { was: 700, endsInHours: 48 } }, '50% OFF', false],
+      [{ lack: 913240 }, 'Te faltan 913.240 monedas', true],
+      [{ lack: 26, discount: { was: 700, endsInHours: 3 } }, 'Te faltan 26 monedas', true],
+    ])(
+      'groups optional states and preserves purchase restrictions: %j',
+      (inputs, text, disabled) => {
+        const root = render({ view: 'list', ...inputs });
+        const state = root.querySelector('.row-status')?.textContent?.replace(/\s+/g, ' ').trim();
+        expect(root.textContent?.replace(/\s+/g, ' ')).toContain(text);
+        if (!('soldOut' in inputs)) expect(state).toContain(text);
+        expect(state).toContain('4 disponibles');
+        expect(buyButton(root).disabled).toBe(disabled);
+        expect(root.querySelector('.bottom .lack')).toBeNull();
+        if ('discount' in inputs) {
+          expect(state).toContain('50% OFF');
+          expect(root.querySelector('del')?.textContent?.trim()).toBe('700');
+        }
+      },
+    );
+
+    it('keeps the full long name accessible and the expiry beside the price', () => {
+      const name = 'Escudo protector con un nombre extraordinariamente largo '.repeat(2);
+      const root = render(
+        { view: 'list' },
+        { ...VIEW, name, publicationExpiry: 'Disponible hasta 30/11/2026' },
+      );
+      expect(root.querySelector('.tpi-offer-name')?.getAttribute('title')).toBe(name);
+      expect(root.querySelector('.bottom .expiry')?.textContent).toContain('30/11/2026');
+      expect(root.querySelector('.expiry generic-icon')).not.toBeNull();
     });
   });
 

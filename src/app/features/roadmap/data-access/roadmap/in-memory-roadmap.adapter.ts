@@ -1,7 +1,13 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable, map, of, throwError } from 'rxjs';
 import { RoadmapDataPort, type NewTypedRelation, type RelationPatch } from './roadmap-data.port';
-import { needsRuleTree, ruleLeaves, validateRule, withoutElement } from '../../domain/rule-tree';
+import {
+  needsRuleTree,
+  ruleLeafRefs,
+  ruleLeaves,
+  validateRule,
+  withoutElement,
+} from '../../domain/rule-tree';
 import { missingRuleOf } from '../../domain/missing-rule';
 import { blockReasonOf } from '../../domain/unlock-rules';
 import {
@@ -18,6 +24,7 @@ import {
   NodeRules,
   PrerequisiteMode,
   RuleGroup,
+  RuleLeaf,
   Progress,
   Roadmap,
   RoadmapRelation,
@@ -700,7 +707,45 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     if (!roadmap || !node) {
       return throwError(() => new RoadmapApiError(`No existe el nodo ${nodeId}`, 404));
     }
-    const wanted = [...new Set(prerequisiteNodeIds)];
+    // A leaf of another type does not live in the node edges: it only lives in the rule tree.
+    const leaves: readonly RuleLeaf[] = rule
+      ? ruleLeafRefs(rule)
+      : prerequisiteNodeIds.map(elementId => ({ elementId }));
+    const nodeIds = leaves
+      .filter(leaf => leaf.elementType !== 'SECTION')
+      .map(leaf => leaf.elementId);
+    const sectionIds = leaves
+      .filter(leaf => leaf.elementType === 'SECTION')
+      .map(leaf => leaf.elementId);
+    const optionalNode = nodeIds.find(id => this.node(roadmap, id)?.isMandatory === false);
+    if (optionalNode) {
+      return throwError(
+        () =>
+          new RoadmapApiError(
+            `El nodo ${optionalNode} es opcional y no puede ser prerrequisito de otro elemento.`,
+            400,
+          ),
+      );
+    }
+    const missingSection = sectionIds.find(id => !this.section(roadmap, id));
+    if (missingSection) {
+      return throwError(
+        () => new RoadmapApiError(`La unidad ${missingSection} no existe en el curso.`, 400),
+      );
+    }
+    const ownerSection = roadmap.sections.find(section =>
+      section.activities.some(activity => activity.id === nodeId),
+    );
+    if (ownerSection && sectionIds.includes(ownerSection.id)) {
+      return throwError(
+        () =>
+          new RoadmapApiError(
+            `El nodo ${nodeId} no puede exigir su propia unidad: nunca podría abrirse.`,
+            400,
+          ),
+      );
+    }
+    const wanted = [...new Set(nodeIds)];
     const invalid = wanted.find(id => !this.node(roadmap, id));
     if (invalid) {
       return throwError(
@@ -808,7 +853,40 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     if (!roadmap || !section) {
       return throwError(() => new RoadmapApiError(`No existe la unidad ${sectionId}`, 404));
     }
-    const wanted = [...new Set(prerequisiteSectionIds)];
+    const leaves: readonly RuleLeaf[] = rule
+      ? ruleLeafRefs(rule)
+      : prerequisiteSectionIds.map(elementId => ({ elementId }));
+    const sectionIds = leaves
+      .filter(leaf => leaf.elementType !== 'NODE')
+      .map(leaf => leaf.elementId);
+    const nodeIds = leaves.filter(leaf => leaf.elementType === 'NODE').map(leaf => leaf.elementId);
+    const missingNode = nodeIds.find(id => !this.node(roadmap, id));
+    if (missingNode) {
+      return throwError(
+        () => new RoadmapApiError(`El nodo ${missingNode} no existe en el curso.`, 400),
+      );
+    }
+    const optionalNode = nodeIds.find(id => this.node(roadmap, id)?.isMandatory === false);
+    if (optionalNode) {
+      return throwError(
+        () =>
+          new RoadmapApiError(
+            `El nodo ${optionalNode} es opcional y no puede ser prerrequisito de otro elemento.`,
+            400,
+          ),
+      );
+    }
+    const ownNode = nodeIds.find(id => section.activities.some(activity => activity.id === id));
+    if (ownNode) {
+      return throwError(
+        () =>
+          new RoadmapApiError(
+            `La unidad ${sectionId} no puede exigir un nodo propio: nunca podría abrirse.`,
+            400,
+          ),
+      );
+    }
+    const wanted = [...new Set(sectionIds)];
     const invalid = wanted.find(id => id === sectionId || !this.section(roadmap, id));
     if (invalid) {
       return throwError(
