@@ -4,7 +4,7 @@ import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Route, Router, provideRouter } from '@angular/router';
-import { vi } from 'vitest';
+import { it, vi } from 'vitest';
 
 import { GenericDropdown, GenericTooltip } from '@2026-p4-fe/ui';
 
@@ -269,18 +269,17 @@ describe('CourseMarketHeaderComponent', () => {
       expect(tabs().every(a => a.querySelector('svg') === null)).toBe(true);
     });
 
-    it('hides purchase history for staff', async () => {
-      await render('Programación IV');
-      fixture.componentRef.setInput('showInventory', false);
-      fixture.detectChanges();
+    it.each([true, false])(
+      'never renders the orders or inventory tabs (showInventory=%s)',
+      async showInventory => {
+        await render('Programación IV');
+        fixture.componentRef.setInput('showInventory', showInventory);
+        fixture.detectChanges();
 
-      expect(tabs().map(a => a.textContent?.trim())).toEqual([
-        'Vitrina',
-        'Tienda',
-        'Subastas',
-        'Metas colaborativas',
-        'Cofres',
-      ]);
-    });
+        const hrefs = tabs().map(a => a.getAttribute('href') ?? '');
+        expect(hrefs.length).toBe(5);
+        expect(hrefs.filter(href => /\/(orders|inventory)$/.test(href))).toEqual([]);
+      },
+    );
   });
 });

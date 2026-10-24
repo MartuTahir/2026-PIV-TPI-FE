@@ -782,6 +782,9 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
   describe('page size measured from the offers area', () => {
     afterEach(() => vi.unstubAllGlobals());
 
+    /** Reports a new size of the offers area, as the browser does after layout. */
+    let resizeArea: (area: { width: number; height: number }) => void;
+
     /** Renders the offers area; the shared media query matches fixed desktop viewports. */
     function renderIn(
       area: { width: number; height: number },
@@ -791,7 +794,9 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       vi.stubGlobal(
         'ResizeObserver',
         class {
-          constructor(private readonly callback: (entries: unknown[]) => void) {}
+          constructor(private readonly callback: (entries: unknown[]) => void) {
+            resizeArea = (next): void => callback([{ contentRect: next }]);
+          }
           observe(): void {
             this.callback([{ contentRect: area }]);
           }
@@ -817,6 +822,17 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
 
       expect(cards().length).toBe(2);
       expect(element().querySelector('.offers')?.getAttribute('style')).toContain('--cols: 1');
+    });
+
+    it('refits the page when the measured area changes', () => {
+      renderIn({ width: 640, height: 600 });
+      expect(cards().length).toBe(2);
+
+      // (900 - 56 + 12) / (224 + 12) = 3 rows.
+      resizeArea({ width: 640, height: 900 });
+      fixture.detectChanges();
+
+      expect(cards().length).toBe(3);
     });
 
     it('fits rows in the list view', () => {
