@@ -29,7 +29,7 @@
         </generic-button>
       </generic-callout>
     } @else {
-      <generic-skeleton class="settings-skeleton" variant="text" [lines]="1" aria-hidden="true" />
+      <generic-spinner size="sm" [label]="'common.states.loading' | t" />
     }
   </div>
 
@@ -129,9 +129,8 @@
         </generic-button>
       </generic-empty-state>
     } @else {
-      <p class="visually-hidden" role="status">{{ 'courseRoadmaps.loading' | t }}</p>
-      <div class="list-skeleton" aria-hidden="true">
-        <generic-skeleton variant="text" [lines]="3" />
+      <div class="list-loading" aria-busy="true">
+        <generic-spinner size="lg" [label]="'courseRoadmaps.loading' | t" />
       </div>
     }
   </div>
@@ -200,8 +199,9 @@
               </generic-button>
             </generic-callout>
           } @else {
-            <p class="visually-hidden" role="status">{{ 'courseRoadmaps.audience.loading' | t }}</p>
-            <div aria-hidden="true"><generic-skeleton variant="text" [lines]="2" /></div>
+            <div aria-busy="true">
+              <generic-spinner size="sm" [label]="'courseRoadmaps.audience.loading' | t" />
+            </div>
           }
           @if (editGroupsError()) {
             <p id="groups-error" class="groups-error" role="alert">{{ editGroupsError() }}</p>
@@ -223,29 +223,46 @@
 <generic-modal
   size="sm"
   [(open)]="archiveOpen"
+  [dismissable]="!saving()"
   [title]="'courseRoadmaps.archive.title' | t: { name: archiving()?.name ?? '' }"
   [closeLabel]="'courseRoadmaps.close' | t"
 >
   <p class="archive-body">{{ 'courseRoadmaps.archive.body' | t }}</p>
   <p class="archive-body archive-warning">{{ 'courseRoadmaps.archive.noUndo' | t }}</p>
+  @if (archiveError()) {
+    <generic-callout tone="danger" role="alert">
+      {{ archiveError() }}
+      <p>{{ 'courseRoadmaps.recovery.archiveCheck' | t }}</p>
+      <generic-button
+        variant="ghost"
+        size="sm"
+        [disabled]="list.isLoading()"
+        (click)="list.reload()"
+      >
+        {{ 'courseRoadmaps.recovery.refresh' | t }}
+      </generic-button>
+    </generic-callout>
+  }
   <div footer class="form-actions">
     <button
       genericButton
       type="button"
       variant="secondary"
       cdkFocusInitial
+      [disabled]="saving()"
       (click)="cancelArchive()"
     >
       {{ 'courseRoadmaps.cancel' | t }}
     </button>
-    <generic-button variant="danger" [disabled]="saving()" (click)="confirmArchive()">
+    <generic-button variant="danger" [disabled]="!canArchive()" (click)="confirmArchive()">
       {{ (saving() ? 'courseRoadmaps.archive.saving' : 'courseRoadmaps.archive.confirm') | t }}
     </generic-button>
   </div>
 </generic-modal>
 
-<generic-modal
+<generic-drawer
   size="md"
+  side="right"
   [(open)]="cloneOpen"
   [title]="'courseRoadmaps.clone.title' | t: { name: cloning()?.name ?? '' }"
   [closeLabel]="'courseRoadmaps.close' | t"
@@ -265,13 +282,20 @@
       <p class="clone-body">{{ 'courseRoadmaps.clone.lead' | t }}</p>
       @switch (cloneCoursesState()) {
         @case ('loading') {
-          <p class="visually-hidden" role="status">
-            {{ 'courseRoadmaps.clone.loadingCourses' | t }}
-          </p>
-          <div aria-hidden="true"><generic-skeleton variant="text" [lines]="2" /></div>
+          <div aria-busy="true">
+            <generic-spinner size="sm" [label]="'courseRoadmaps.clone.loadingCourses' | t" />
+          </div>
         }
         @case ('error') {
-          <generic-callout tone="danger" [title]="'courseRoadmaps.clone.coursesError' | t">
+          <generic-callout
+            tone="danger"
+            [title]="
+              (cloneSessionFailed()
+                ? 'courseRoadmaps.clone.coursesErrorSession'
+                : 'courseRoadmaps.clone.coursesError'
+              ) | t
+            "
+          >
             <generic-button variant="ghost" size="sm" (click)="loadCloneCourses()">
               {{ 'courseRoadmaps.retry' | t }}
             </generic-button>
@@ -330,4 +354,4 @@
       </button>
     }
   </div>
-</generic-modal>
+</generic-drawer>

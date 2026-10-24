@@ -22,15 +22,15 @@ import {
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { HttpGenericService } from '../../../../../../core/http';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import {
-  ALERT_INDICATOR_LABELS,
-  ALERT_INDICATOR_UNITS,
   AffectedStudentItem,
   Alert,
   AlertNotificationRequest,
 } from '../../data-access/alerts.models';
+import { indicatorName, valueWithUnit } from '../../data-access/alert-labels';
 import {
   RiskLevel,
   StudentActivitySummary,
@@ -63,6 +63,7 @@ interface InternalStudentActivity {
     GenericModal,
     GenericSpinner,
     GenericTextarea,
+    TPipe,
   ],
   providers: [UserLookupService],
   templateUrl: './alert-notify-modal.component.html',
@@ -72,6 +73,7 @@ interface InternalStudentActivity {
 export class AlertNotifyModalComponent {
   private readonly http = inject(HttpGenericService);
   private readonly userLookup = inject(UserLookupService);
+  private readonly i18n = inject(I18nPort);
 
   /** Whether the modal is currently displayed. */
   readonly open = input<boolean>(false);
@@ -94,7 +96,7 @@ export class AlertNotifyModalComponent {
    * @param courseId id of the course of the alert.
    */
   courseLabel(courseId: string): string {
-    return this.courseNames().get(courseId) ?? 'Curso sin nombre';
+    return this.courseNames().get(courseId) ?? this.i18n.t('admin.alerts.list.unnamedCourse');
   }
 
   /** Emitted with the notification payload when the user confirms. */
@@ -117,32 +119,37 @@ export class AlertNotifyModalComponent {
 
   /** Human-readable label for the indicator. */
   readonly indicatorLabel = computed<string>(() => {
+    this.i18n.lang();
     const currentAlert = this.alert();
     if (!currentAlert) {
       return '';
     }
-    return ALERT_INDICATOR_LABELS[currentAlert.indicator] ?? currentAlert.indicator;
+    return indicatorName(this.i18n, currentAlert.indicator);
   });
 
   /** Subtitle for the modal describing the target course. */
   readonly modalSubtitle = computed<string>(() => {
+    this.i18n.lang();
     const currentAlert = this.alert();
     if (!currentAlert) {
       return '';
     }
     return currentAlert.courseId
-      ? `Curso: ${this.courseLabel(currentAlert.courseId)}`
-      : 'Alcance: Global';
+      ? this.i18n.t('admin.alerts.notifyModal.courseSubtitle', {
+          course: this.courseLabel(currentAlert.courseId),
+        })
+      : this.i18n.t('admin.alerts.notifyModal.globalSubtitle');
   });
 
   /** Formatted indicator metric value with unit. */
   readonly metricValue = computed<string>(() => {
+    // t() does not read the language: reading it here re-words the unit on a switch.
+    this.i18n.lang();
     const currentAlert = this.alert();
     if (!currentAlert) {
       return '';
     }
-    const unit = ALERT_INDICATOR_UNITS[currentAlert.indicator] ?? '';
-    return unit ? `${currentAlert.currentValue} ${unit}` : `${currentAlert.currentValue}`;
+    return valueWithUnit(this.i18n, currentAlert.indicator, currentAlert.currentValue);
   });
 
   /**
@@ -155,25 +162,31 @@ export class AlertNotifyModalComponent {
       return explicit;
     }
 
+    this.i18n.lang();
     const loaded = this.loadedStudents();
     const resolvedUsers = this.userLookup.users();
 
     return loaded.map(student => {
       const user = resolvedUsers.get(student.studentId);
-      const name = user ? `${user.firstNames} ${user.lastNames}`.trim() : 'Estudiante';
+      const name = user
+        ? `${user.firstNames} ${user.lastNames}`.trim()
+        : this.i18n.t('admin.alerts.notifyModal.studentFallback');
 
       let riskTone: ArcadeTone = 'neutral';
-      let riskLabel = 'Activo';
+      let riskLabel = this.i18n.t('admin.alerts.notifyModal.risk.active');
 
       if (student.riskLevel === 'RED') {
         riskTone = 'danger';
-        riskLabel = 'Alto riesgo';
+        riskLabel = this.i18n.t('admin.alerts.notifyModal.risk.high');
       } else if (student.riskLevel === 'YELLOW') {
         riskTone = 'gold';
-        riskLabel = 'Riesgo medio';
+        riskLabel = this.i18n.t('admin.alerts.notifyModal.risk.medium');
       } else if (student.failed > 0) {
         riskTone = 'gold';
-        riskLabel = `${student.failed} fallos`;
+        riskLabel = this.i18n.t(
+          `admin.alerts.notifyModal.risk.${student.failed === 1 ? 'failuresOne' : 'failuresMany'}`,
+          { count: student.failed },
+        );
       }
 
       return {

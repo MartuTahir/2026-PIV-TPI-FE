@@ -102,19 +102,24 @@ describe('MyInventoryPageComponent', () => {
     expect(port.lastCourseId).toBe(OTHER_COURSE_ID);
   });
 
-  it('shows the generic error without calling the port when the route carries no course', () => {
+  it('asks to choose a course, with no load error, when the route carries none', () => {
     routeCourseId = null;
     const fixture = render();
     expect(port.reads).toBe(0);
-    expect(text(fixture)).toContain('No se pudo cargar el inventario');
+    expect(text(fixture)).toContain('Elegí un curso para ver tu inventario');
+    expect(text(fixture)).toContain('Ir a mis cursos');
+    expect(text(fixture)).not.toContain('No se pudo cargar el inventario');
+    expect(text(fixture)).not.toContain('Reintentar');
     expect(sel(fixture, 'app-inventory-hud')).toBeNull();
   });
 
-  it('shows the generic error without calling the port outside a student session', () => {
+  it('explains the inventory is for students, with no load error, outside a student session', () => {
     sessionRole = 'teacher';
     const fixture = render();
     expect(port.reads).toBe(0);
-    expect(text(fixture)).toContain('No se pudo cargar el inventario');
+    expect(text(fixture)).toContain('El inventario es para estudiantes');
+    expect(text(fixture)).not.toContain('No se pudo cargar el inventario');
+    expect(text(fixture)).not.toContain('Reintentar');
     expect(text(fixture)).not.toContain('No estás inscripto');
     expect(sel(fixture, 'app-inventory-hud')).toBeNull();
   });
@@ -126,13 +131,14 @@ describe('MyInventoryPageComponent', () => {
     expect(text(fixture)).toContain('MI INVENTARIO');
   });
 
-  it('shows skeletons, announced as busy, while the port has not answered yet', () => {
+  it('shows a spinner, announced as busy, while the port has not answered yet', () => {
     // A port that never emits leaves the view undefined.
     port.inventory = new Observable<InventoryView>(() => undefined);
     const fixture = render();
-    expect(sel(fixture, '[aria-busy="true"] generic-skeleton')).not.toBeNull();
-    expect(sel(fixture, '[role="status"] .visually-hidden')?.textContent?.trim()).toBeTruthy();
-    expect(sel(fixture, 'generic-spinner')).toBeNull();
+    expect(sel(fixture, '[aria-busy="true"] generic-spinner')).not.toBeNull();
+    expect(
+      sel(fixture, 'generic-spinner [role="status"]')?.getAttribute('aria-label'),
+    ).toBeTruthy();
     expect(sel(fixture, 'app-inventory-hud')).toBeNull();
   });
 

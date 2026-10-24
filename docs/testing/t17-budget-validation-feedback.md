@@ -1,5 +1,7 @@
 # T17 - Course budget validation feedback
 
+> Historical implementation: this describes commit `80c0d57bf`. Develop subsequently removed the administrator course-pools editor and `set-course-budget-drawer` in `9ce140c3f` (`show AI usage by course instead of by student and drop the course pools`). The integration preserves that intentional removal; the implementation remains recoverable in Git history. The current monthly-ceiling drawer is a different operation and must not inherit course-allocation minimum rules. The old drawer/page test instructions below apply only to the historical implementation. The service contract regression tests remain in `ai-consumption.service.spec.ts`.
+
 Scope: the administrator's **AI consumption / Users and course total / Set course total** drawer. No backend or course-teacher allocation rules are changed.
 
 The QA plan in `correcciones-llm.pdf` (pages 36 and 44) identifies an expected 422 from `PUT /api/llm/admin/courses/{id}/ai-budget` when the total cannot cover existing allocations and the course floor. The frontend must explain the rejection rather than treating it as an unavailable service.

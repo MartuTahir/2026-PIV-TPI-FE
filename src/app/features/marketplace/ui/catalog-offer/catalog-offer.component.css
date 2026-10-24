@@ -1,6 +1,9 @@
 :host {
   display: block;
   min-width: 0;
+
+  /* The card art follows the card's own width, as in the student shop card. */
+  container-type: inline-size;
 }
 
 /* The kit card fills its host (height: 100%), so the host must carry the grid row's height.
@@ -22,6 +25,26 @@ generic-offer-card {
   stroke-linejoin: round;
 }
 
+/* The kit card draws its art at `--offer-art-size` (44px) in a fixed 72px column: the same 76px
+   object and wide art column as the student shop card, and the smaller pair on a narrow card. */
+.art-icon {
+  --offer-art-size: 76px;
+}
+
+generic-offer-card ::ng-deep .tpi-offer-card {
+  grid-template-columns: minmax(5.5rem, 30%) minmax(0, 1fr);
+}
+
+@container (width < 20rem) {
+  .art-icon {
+    --offer-art-size: 56px;
+  }
+
+  generic-offer-card ::ng-deep .tpi-offer-card {
+    grid-template-columns: minmax(4.5rem, 26%) minmax(0, 1fr);
+  }
+}
+
 /* Paused or expired: the art loses its colour, like the mock's paused card. */
 .is-paused .art generic-item-icon {
   filter: grayscale(1);
@@ -34,16 +57,17 @@ generic-offer-card {
   display: grid;
 
   /* Fixed tracks: an auto one sizes to each row's own content and misaligns the columns. */
-  grid-template-columns: 3.5rem minmax(0, 1fr) 24rem 11.5rem;
+  grid-template-columns: 6rem minmax(0, 1fr) 24rem 11.5rem;
   align-items: center;
   column-gap: var(--space-4);
+  min-height: 5.75rem;
   padding: 0;
   overflow: hidden;
 }
 
 /* The shop row has no sold column, and its actions also carry the "Te faltan" line. */
 .row.is-shop {
-  grid-template-columns: 3.5rem minmax(0, 1fr) 15rem 17rem;
+  grid-template-columns: 6rem minmax(0, 1fr) 15rem 17rem;
 }
 
 .row.tone-secondary {
@@ -168,7 +192,7 @@ generic-offer-card {
 
 @media (width <= 70rem) {
   .row {
-    grid-template-columns: 3.5rem minmax(0, 1fr);
+    grid-template-columns: 6rem minmax(0, 1fr);
     row-gap: var(--space-2);
   }
 
@@ -185,5 +209,10 @@ generic-offer-card {
     grid-column: 2;
     padding: 0 var(--space-4) var(--space-3) 0;
     justify-content: flex-start;
+  }
+
+  /* The manage row holds two buttons; at 320px they wrap instead of being clipped by the row. */
+  .row:not(.is-shop) .actions {
+    flex-wrap: wrap;
   }
 }

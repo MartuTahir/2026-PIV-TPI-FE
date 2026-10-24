@@ -8,6 +8,7 @@ import { Observable, of, throwError } from 'rxjs';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { MeResponse, TermsOfServiceDocument } from '../../../../core/models/auth.model';
+import { ToastService } from '../../../../core/services/toast.service';
 import { TermsNoticeSyncService } from '../../../auth/data-access/terms-notice-sync.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -83,7 +84,7 @@ describe('ProfilePageComponent logout confirmation', () => {
   let host: HTMLElement;
   let logoutCalls: number;
   let shellAvatars: (string | null)[];
-  let profileMe: Mock<() => Observable<MeResponse>>;
+  let profileMe: Mock<(options?: { quiet?: boolean }) => Observable<MeResponse>>;
   let uploadBanner: Mock<(file: File) => Observable<MeResponse>>;
   let deleteBanner: Mock<() => Observable<void>>;
   let notificationPreferences: {
@@ -112,7 +113,7 @@ describe('ProfilePageComponent logout confirmation', () => {
         {
           provide: ProfileService,
           useValue: {
-            me: (): Observable<MeResponse> => profileMe(),
+            me: (options?: { quiet?: boolean }): Observable<MeResponse> => profileMe(options),
             uploadAvatar: (): Observable<MeResponse> =>
               of({ ...me, avatarUrl: 'https://files.example/ana.png' }),
             deleteAvatar: (): Observable<void> => of(undefined),
@@ -173,6 +174,29 @@ describe('ProfilePageComponent logout confirmation', () => {
       button => button.textContent?.trim() === text,
     );
   }
+
+  it('reads the profile without the global toast, since the page explains a failure itself', () => {
+    expect(profileMe).toHaveBeenCalledWith({ quiet: true });
+  });
+
+  it('says the profile could not be loaded and reads it again from the retry button', () => {
+    const page = fixture.componentInstance as unknown as { retryMe(): void };
+    profileMe.mockReturnValueOnce(throwError(() => new Error('server error')));
+    page.retryMe();
+    fixture.detectChanges();
+
+    const empty = host.querySelector('generic-empty-state');
+    expect(empty?.textContent).toContain('No pudimos cargar tu información de perfil');
+    // Any failure of /me lands here (500, 403, offline), so the text does not blame the connection.
+    expect(empty?.textContent).not.toContain('conexión');
+
+    profileMe.mockClear();
+    findButton('Reintentar', empty ?? host)?.click();
+    fixture.detectChanges();
+
+    expect(profileMe).toHaveBeenCalledExactlyOnceWith({ quiet: true });
+    expect(host.querySelector('generic-empty-state')).toBeNull();
+  });
 
   /** The logout lives in the security tab, so the tests open it first. */
   function openSecurityTab(): void {
@@ -548,6 +572,21 @@ describe('ProfilePageComponent upcoming terms notice', () => {
       button => button.textContent?.trim() === text,
     );
   }
+
+  it('does not claim the acceptance is still in effect when the withdrawal request fails', () => {
+    createFixture(me);
+    const toastError = vi.spyOn(TestBed.inject(ToastService), 'error');
+    vi.spyOn(TestBed.inject(TermsService), 'revokeTerms').mockReturnValue(
+      throwError(() => new Error('timeout')),
+    );
+
+    (fixture.componentInstance as unknown as { confirmRevoke(): void }).confirmRevoke();
+
+    expect(toastError).toHaveBeenCalledTimes(1);
+    const text = String(toastError.mock.calls[0][0]);
+    expect(text).toContain('No pudimos confirmar si se registró el retiro');
+    expect(text).not.toContain('sigue vigente');
+  });
 
   it('reads the terms and the caller again when the shell sees the server changed, no reload needed', () => {
     createFixture(me);

@@ -165,9 +165,10 @@ const deepKeys = (value, rename) =>
       : value;
 // The calibration routes mirror llm-service, which speaks its own wire casing (snake_case, dimension
 // keys such as AUTONOMY and the case's `challengeContext`): the app sends and reads them untouched,
-// so this middleware must not rename them in either direction.
+// so this middleware must not rename them in either direction. The evaluator models answer in
+// snake_case too: the runs page reads them raw and the models page lets the front convert them.
 const CALIBRATION_WIRE =
-  /^\/api\/llm\/(admin\/(audit-events|calibration-verification-policy|calibration-limits)|rubric-templates|evaluator-skills|evaluator-skill-context|evaluation-presets|courses\/[^/]+\/(evaluator-skills|rubric-packs|shadow-runs|rubrics|golden-sets|calibrations|calibration-history|active-calibration|challenge-calibrations|challenge-calibration-assignments|pending-evaluations|golden-set-imports|calibration-drafts|calibration-verifications|calibration-limits))(\/|$)/;
+  /^\/api\/llm\/(admin\/(audit-events|calibration-verification-policy|calibration-limits|golden-sets|evaluator-models)|rubric-templates|evaluator-skills|evaluator-skill-context|evaluation-presets|courses\/[^/]+\/(evaluator-skills|rubric-packs|shadow-runs|rubrics|golden-sets|calibrations|calibration-history|active-calibration|challenge-calibrations|challenge-calibration-assignments|pending-evaluations|golden-set-imports|calibration-drafts|calibration-verifications|calibration-limits))(\/|$)/;
 app.use((req, res, next) => {
   if (CALIBRATION_WIRE.test(req.path)) return next();
   if (req.body && typeof req.body === 'object') req.body = deepKeys(req.body, toSnake);

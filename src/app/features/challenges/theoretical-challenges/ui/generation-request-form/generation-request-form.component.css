@@ -1,0 +1,62 @@
+.generation-form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* The disclosure draws the card; the fieldset only groups the fields for assistive tech. */
+.group {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.hint,
+.sum {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+.split {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr));
+
+  /* A long type name takes two lines: its field stays in line with the others. */
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.field-error {
+  margin: 0;
+  color: var(--tpi-danger);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* The three levels side by side; they stack on a narrow screen. */
+.levels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
+  gap: var(--space-3);
+}
+
+.actions-row {
+  margin-block-start: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

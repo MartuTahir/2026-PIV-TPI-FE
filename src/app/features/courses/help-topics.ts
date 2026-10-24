@@ -7,7 +7,9 @@ export type CoursesHelpTopicId =
   | 'importMetrics'
   | 'skippedRows'
   | 'cohortStatus'
+  | 'studentCohortStatus'
   | 'sectionVisibility'
+  | 'studentCourseContent'
   | 'lockedSections'
   | 'participants'
   | 'invitationCode'
@@ -18,9 +20,11 @@ export type CoursesHelpTopicId =
   | 'attendancePercent'
   | 'attendanceStatuses'
   | 'absenceAlert'
+  | 'studentAttendanceHistory'
   | 'attendanceRanking'
   | 'qrAttendance'
-  | 'suspicionAlerts';
+  | 'suspicionAlerts'
+  | 'studentCourses';
 
 /**
  * Help of each concept of the Courses screens: the course header, its tabs (General, Participants,
@@ -70,6 +74,11 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.cohortStatus.step3',
     ],
   },
+  studentCohortStatus: {
+    id: 'studentCohortStatus',
+    titleKey: 'courses.help.studentCohortStatus.title',
+    stepKeys: ['courses.help.studentCohortStatus.step1', 'courses.help.studentCohortStatus.step2'],
+  },
   sectionVisibility: {
     id: 'sectionVisibility',
     titleKey: 'courses.help.sectionVisibility.title',
@@ -77,6 +86,15 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.sectionVisibility.step1',
       'courses.help.sectionVisibility.step2',
       'courses.help.sectionVisibility.step3',
+    ],
+  },
+  studentCourseContent: {
+    id: 'studentCourseContent',
+    titleKey: 'courses.help.studentCourseContent.title',
+    stepKeys: [
+      'courses.help.studentCourseContent.step1',
+      'courses.help.studentCourseContent.step2',
+      'courses.help.studentCourseContent.step3',
     ],
   },
   lockedSections: {
@@ -141,7 +159,11 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
   attendancePercent: {
     id: 'attendancePercent',
     titleKey: 'courses.help.attendancePercent.title',
-    stepKeys: ['courses.help.attendancePercent.step1', 'courses.help.attendancePercent.step2'],
+    stepKeys: [
+      'courses.help.attendancePercent.step1',
+      'courses.help.attendancePercent.step2',
+      'courses.help.attendancePercent.step3',
+    ],
   },
   attendanceStatuses: {
     id: 'attendanceStatuses',
@@ -159,6 +181,15 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.absenceAlert.step1',
       'courses.help.absenceAlert.step2',
       'courses.help.absenceAlert.step3',
+    ],
+  },
+  studentAttendanceHistory: {
+    id: 'studentAttendanceHistory',
+    titleKey: 'courses.help.studentAttendanceHistory.title',
+    stepKeys: [
+      'courses.help.studentAttendanceHistory.step1',
+      'courses.help.studentAttendanceHistory.step2',
+      'courses.help.studentAttendanceHistory.step3',
     ],
   },
   attendanceRanking: {
@@ -186,6 +217,15 @@ export const COURSES_HELP_TOPICS: Readonly<Record<CoursesHelpTopicId, HelpTopic>
       'courses.help.suspicionAlerts.step1',
       'courses.help.suspicionAlerts.step2',
       'courses.help.suspicionAlerts.step3',
+    ],
+  },
+  studentCourses: {
+    id: 'studentCourses',
+    titleKey: 'courses.help.studentCourses.title',
+    stepKeys: [
+      'courses.help.studentCourses.step1',
+      'courses.help.studentCourses.step2',
+      'courses.help.studentCourses.step3',
     ],
   },
 };

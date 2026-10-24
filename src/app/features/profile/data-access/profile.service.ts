@@ -1,9 +1,10 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, from, map, switchMap } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { API } from '../../../core/config/api.config';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { MeResponse, PublicProfile } from '../../../core/models/auth.model';
 import {
   CreateWhitelistRequest,
@@ -76,9 +77,12 @@ export class ProfileService {
    * because that service is still wired to the local mock server and exposes
    * no `me()`. Move it to AuthService once it speaks the real
    * `/api/users/me` contract.
+   * @param options `quiet` skips the interceptor's error toast, for a caller that explains the failure itself.
    */
-  me(): Observable<MeResponse> {
-    return this.httpService.get<MeResponse>(API.me);
+  me(options: { quiet?: boolean } = {}): Observable<MeResponse> {
+    return this.httpService.get<MeResponse>(API.me, {
+      context: new HttpContext().set(SKIP_ERROR_TOAST, options.quiet ?? false),
+    });
   }
 
   /**
@@ -100,9 +104,15 @@ export class ProfileService {
     );
   }
 
-  /** Another user's public profile: first name, last name, GitHub handle, avatar. */
-  getPublicProfile(id: string): Observable<PublicProfile> {
-    return this.httpService.get<PublicProfile>(API.profile(id));
+  /**
+   * Another user's public profile: first name, last name, GitHub handle, avatar.
+   *
+   * @param options `quiet` skips the interceptor's error toast, for a caller that explains the failure itself.
+   */
+  getPublicProfile(id: string, options: { quiet?: boolean } = {}): Observable<PublicProfile> {
+    return this.httpService.get<PublicProfile>(API.profile(id), {
+      context: new HttpContext().set(SKIP_ERROR_TOAST, options.quiet ?? false),
+    });
   }
 
   /**

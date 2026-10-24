@@ -589,7 +589,7 @@ describe('ChallengeDetailPageComponent', () => {
 
     expect(serviceStub.updateCalls).toBe(1);
     expect(component.isSubmitting()).toBe(false);
-    expect(component.errorMessage()).toContain('Recargá la página y volvé a intentar');
+    expect(component.errorMessage()).toContain('Actualiza la página y revisa los cambios');
     // The callout shows the failure, so the global toast must not repeat it.
     expect(serviceStub.lastUpdateOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
@@ -611,12 +611,8 @@ describe('ChallengeDetailPageComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(component.errorMessage()).toBe(
-      'El servidor no aceptó los campos marcados. Corregilos y volvé a intentar.',
-    );
-    expect(component.titleError()).toBe(
-      'El servidor no aceptó este título. Tiene que tener entre 1 y 100 caracteres.',
-    );
+    expect(component.errorMessage()).toBe('Revisa los campos marcados y vuelve a intentarlo.');
+    expect(component.titleError()).toBe('El título debe tener entre 1 y 100 caracteres.');
     expect(component.canSave()).toBe(false);
     const titleInput = (fixture.nativeElement as HTMLElement).querySelector('input');
     expect(document.activeElement).toBe(titleInput);
@@ -891,9 +887,9 @@ describe('ChallengeDetailPageComponent', () => {
 
       const root = fixture.nativeElement as HTMLElement;
       // UUID-011: the raw PATCH detail is not rendered; the localized publish copy is.
-      expect(root.querySelector('[role="alert"]')?.textContent).toContain(
-        'No pudimos publicar el desafío. Revisá los datos o volvé a intentar.',
-      );
+      expect(
+        root.querySelector('section[data-form-view="publish"] [role="alert"]')?.textContent,
+      ).toContain('No pudimos publicar el desafío. Vuelve a intentarlo en unos momentos.');
       expect(component.resolvedChallenge()?.status).toBe('DRAFT');
       expect(component.canPublish()).toBe(true);
       expect(component.publishing()).toBe(false);

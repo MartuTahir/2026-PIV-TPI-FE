@@ -6,12 +6,14 @@ import { TheoryTranslate } from './theory-translate';
 
 import {
   DifficultyPercent,
+  FullTypePercent,
   GenerationDocumentReference,
   GenerationMaterialDocument,
   GenerationRequest,
   GenerationRequestParameters,
   GenerationRequestPayload,
   GeneratorProblem,
+  OPTIONAL_TYPE_PERCENT_FIELDS,
   TypePercent,
 } from './question-generator.models';
 
@@ -35,6 +37,20 @@ export const POLL_SLOW_MS = 10_000;
 /** How long the fast checks last. */
 export const POLL_FAST_WINDOW_MS = 60_000;
 
+/**
+ * Reads a number typed in a text field.
+ * @param text what the professor typed
+ * @returns the number, or null when the field is empty or not a number
+ */
+export const parseNumberField = (text: string): number | null => {
+  const trimmed = text.trim();
+  if (trimmed === '') {
+    return null;
+  }
+  const value = Number(trimmed);
+  return Number.isFinite(value) ? value : null;
+};
+
 /** One document chosen in the form, with the page range typed by the professor. */
 export interface GenerationFormDocument {
   documentId: string;
@@ -42,11 +58,20 @@ export interface GenerationFormDocument {
   pageTo: number | null;
 }
 
-/** Everything the professor fills in before asking for a generation. */
+/** How many questions of each type the professor asks for, under the keys of the split by type. */
+export type TypeCount = FullTypePercent;
+
+/** How many of the questions go to each difficulty, under the keys of the split by difficulty. */
+export type DifficultyCount = DifficultyPercent;
+
+/**
+ * Everything the professor fills in before asking for a generation. The professor asks for
+ * questions by type and spreads the same total among the difficulties; E1 receives both as
+ * splits in percent.
+ */
 export interface GenerationFormValue {
-  totalQuestions: number;
-  typePercent: TypePercent;
-  difficultyPercent: DifficultyPercent;
+  typeCount: TypeCount;
+  difficultyCount: DifficultyCount;
   documents: GenerationFormDocument[];
   focusTopic: string;
   instructions: string;
@@ -54,45 +79,176 @@ export interface GenerationFormValue {
 
 /** Field of the form an error message belongs to. */
 export type GenerationFormField =
-  | 'totalQuestions'
-  | 'typePercent'
-  | 'difficultyPercent'
-  | 'documents'
-  | 'focusTopic'
-  | 'instructions';
+  'totalQuestions' | 'typeCount' | 'difficultyCount' | 'documents' | 'focusTopic' | 'instructions';
 
 /** Messages of the invalid fields; an empty object means the form can be sent. */
 export type GenerationFormErrors = Partial<Record<GenerationFormField, string>>;
 
-/** The split the form starts with: a mix most professors keep. */
+/** A split by type with every type at 0, under the one a request returns. */
+export const EMPTY_TYPE_PERCENT: FullTypePercent = {
+  multipleChoice: 0,
+  trueFalse: 0,
+  shortAnswer: 0,
+  openAnswer: 0,
+  matching: 0,
+  ordering: 0,
+  missingWord: 0,
+  numeric: 0,
+  cloze: 0,
+};
+
+/**
+ * The split by type that E1 carries: the types added later go only when they are asked for, so a
+ * llm-service that does not know them yet still takes a request that does not use them.
+ * @param split the split of the form
+ * @returns the split to send
+ */
+const toTypePercentPayload = (split: FullTypePercent): TypePercent => {
+  const payload: TypePercent = { ...split };
+  for (const field of OPTIONAL_TYPE_PERCENT_FIELDS) {
+    if (payload[field] === 0) {
+      delete payload[field];
+    }
+  }
+  return payload;
+};
+
+/**
+ * Splits a whole among parts by their weights with the largest remainder method, the one
+ * llm-service uses (`Apportionment.largestRemainder`): each part takes the whole share of
+ * its weight, and what is left goes one by one to the largest remainders, the first part
+ * winning a tie.
+ * @param total the whole to split
+ * @param weights the weight of each part
+ * @returns how much of the whole each part takes; all 0 when every weight is 0
+ */
+const largestRemainder = <K extends string>(
+  total: number,
+  weights: Record<K, number>,
+): Record<K, number> => {
+  const keys = Object.keys(weights) as K[];
+  const sum = keys.reduce((acc, key) => acc + weights[key], 0);
+  const shares = Object.fromEntries(keys.map(key => [key, 0])) as Record<K, number>;
+  if (sum === 0) {
+    return shares;
+  }
+  const remainders = keys.map(key => {
+    const numerator = total * weights[key];
+    shares[key] = Math.floor(numerator / sum);
+    return { key, remainder: numerator % sum };
+  });
+  const left = total - keys.reduce((acc, key) => acc + shares[key], 0);
+  remainders
+    .sort((a, b) => b.remainder - a.remainder)
+    .slice(0, left)
+    .forEach(({ key }) => shares[key]++);
+  return shares;
+};
+
+/** A count typed as text that is not a number yet counts as 0 in the total. */
+const countOf = (value: number): number => (Number.isNaN(value) ? 0 : value);
+
+/** The same counts with every cleared field as 0. */
+const wholeCounts = <K extends string>(counts: Record<K, number>): Record<K, number> =>
+  Object.fromEntries(
+    (Object.entries(counts) as [K, number][]).map(([key, count]) => [key, countOf(count)]),
+  ) as Record<K, number>;
+
+/**
+ * How many questions the form asks for: the sum of the questions of each type.
+ * @param value the form
+ */
+export const totalQuestionsOf = (value: Pick<GenerationFormValue, 'typeCount'>): number =>
+  Object.values(value.typeCount).reduce((sum, count) => sum + countOf(count), 0);
+
+/**
+ * The split in percent that E1 takes for some questions by type. llm-service turns it back
+ * into the same counts: rounding a percent moves a type by less than 30/100 of a question,
+ * so the types left short keep a remainder of at least 0.7 and win every question left.
+ * @param counts the questions of each type
+ * @returns whole percents that add up to 100
+ */
+export const toTypePercent = (counts: TypeCount): FullTypePercent =>
+  largestRemainder(FULL_PERCENT, wholeCounts(counts));
+
+/**
+ * The questions by type that a split in percent gives for a total, as llm-service counts them.
+ * @param total how many questions were asked for
+ * @param percent the split by type
+ */
+export const toTypeCount = (total: number, percent: FullTypePercent): TypeCount =>
+  largestRemainder(total, percent);
+
+/**
+ * The split in percent that E1 takes for the questions of each difficulty; llm-service turns
+ * it back into the same counts, for the reason given in {@link toTypePercent}.
+ * @param counts the questions of each difficulty
+ */
+export const toDifficultyPercent = (counts: DifficultyCount): DifficultyPercent =>
+  largestRemainder(FULL_PERCENT, wholeCounts(counts));
+
+/**
+ * The questions of each difficulty that a split in percent gives for a total.
+ * @param total how many questions were asked for
+ * @param percent the split by difficulty
+ */
+export const toDifficultyCount = (total: number, percent: DifficultyPercent): DifficultyCount =>
+  largestRemainder(total, percent);
+
+/**
+ * Spreads a new total among the difficulties keeping the proportions of some earlier counts,
+ * so changing the questions by type does not undo how the professor spread them. With no
+ * earlier proportions, every question is of medium difficulty.
+ * @param base the counts whose proportions are kept
+ * @param total the new total
+ */
+export const rescaleDifficulty = (base: DifficultyCount, total: number): DifficultyCount => {
+  const weights = wholeCounts(base);
+  return Object.values(weights).some(weight => weight > 0)
+    ? largestRemainder(total, weights)
+    : { easy: 0, medium: total, hard: 0 };
+};
+
+/**
+ * Splits a total in equal parts among some keys; what does not divide evenly goes one by one
+ * to the first keys, as llm-service breaks a tie.
+ * @param keys the parts, in order
+ * @param total what to split
+ * @returns the share of each key
+ */
+export const spreadEvenly = <K extends string>(
+  keys: readonly K[],
+  total: number,
+): Record<K, number> =>
+  largestRemainder(total, Object.fromEntries(keys.map(key => [key, 1])) as Record<K, number>);
+
+/**
+ * How many questions the form spreads among the difficulties.
+ * @param counts the questions of each difficulty
+ */
+export const assignedDifficultyOf = (counts: DifficultyCount): number =>
+  countOf(counts.easy) + countOf(counts.medium) + countOf(counts.hard);
+
+/** The questions the form starts with: a mix most professors keep. */
 export const DEFAULT_GENERATION_FORM: GenerationFormValue = {
-  totalQuestions: 10,
-  typePercent: { multipleChoice: 50, trueFalse: 20, shortAnswer: 10, openAnswer: 20 },
-  difficultyPercent: { easy: 30, medium: 50, hard: 20 },
+  typeCount: {
+    ...EMPTY_TYPE_PERCENT,
+    multipleChoice: 5,
+    trueFalse: 2,
+    shortAnswer: 1,
+    openAnswer: 2,
+  },
+  difficultyCount: { easy: 3, medium: 5, hard: 2 },
   documents: [],
   focusTopic: '',
   instructions: '',
 };
 
-const isWholePercent = (value: number): boolean =>
-  Number.isInteger(value) && value >= 0 && value <= FULL_PERCENT;
-
-/**
- * Checks a split by type or by difficulty.
- * @param split the percentage of each part
- * @param what what the split is about, for the message ("tipo", "dificultad")
- * @returns the message to show, or undefined when it is valid
- */
-const splitError = (split: object, what: string, t: TheoryTranslate): string | undefined => {
-  const values = Object.values(split) as number[];
-  if (!values.every(isWholePercent)) {
-    return t('theoretical.generator.validation.wholePercent', { field: what });
-  }
-  const total = values.reduce((sum, value) => sum + value, 0);
-  return total === FULL_PERCENT
-    ? undefined
-    : t('theoretical.generator.validation.split', { field: what, total });
-};
+/** Whether every count is a whole number, 0 or more; a cleared field counts as 0. */
+const areWholeCounts = (counts: object): boolean =>
+  (Object.values(counts) as number[])
+    .filter(count => !Number.isNaN(count))
+    .every(count => Number.isInteger(count) && count >= 0);
 
 /**
  * Checks the chosen documents against the course material.
@@ -149,24 +305,25 @@ export const validateGenerationForm = (
   t: TheoryTranslate = key => key,
 ): GenerationFormErrors => {
   const errors: GenerationFormErrors = {};
-  const total = value.totalQuestions;
-  if (!Number.isInteger(total) || total < MIN_QUESTIONS || total > MAX_QUESTIONS) {
+  const total = totalQuestionsOf(value);
+  if (!areWholeCounts(value.typeCount)) {
+    errors.typeCount = t('theoretical.generator.validation.typeCount');
+  } else if (total < MIN_QUESTIONS || total > MAX_QUESTIONS) {
     errors.totalQuestions = t('theoretical.generator.validation.questionCount', {
       min: MIN_QUESTIONS,
       max: MAX_QUESTIONS,
     });
   }
-  const typeError = splitError(value.typePercent, t('theoretical.generator.fields.type'), t);
-  if (typeError) {
-    errors.typePercent = typeError;
-  }
-  const difficultyError = splitError(
-    value.difficultyPercent,
-    t('theoretical.generator.fields.difficulty'),
-    t,
-  );
-  if (difficultyError) {
-    errors.difficultyPercent = difficultyError;
+  if (!areWholeCounts(value.difficultyCount)) {
+    errors.difficultyCount = t('theoretical.generator.validation.difficultyWhole');
+  } else {
+    const assigned = assignedDifficultyOf(value.difficultyCount);
+    if (assigned !== total) {
+      errors.difficultyCount = t('theoretical.generator.validation.difficultyCount', {
+        total,
+        assigned,
+      });
+    }
   }
   const documentError = documentsError(value.documents, material, t);
   if (documentError) {
@@ -204,9 +361,9 @@ export const toGenerationPayload = (value: GenerationFormValue): GenerationReque
   });
   const payload: GenerationRequestPayload = {
     kind: 'THEORY',
-    totalQuestions: value.totalQuestions,
-    typePercent: { ...value.typePercent },
-    difficultyPercent: { ...value.difficultyPercent },
+    totalQuestions: totalQuestionsOf(value),
+    typePercent: toTypePercentPayload(toTypePercent(value.typeCount)),
+    difficultyPercent: toDifficultyPercent(value.difficultyCount),
     documents,
   };
   const focusTopic = value.focusTopic.trim();
@@ -412,9 +569,12 @@ export const toAdjustedForm = (
   }
   return {
     value: {
-      totalQuestions: request.totalQuestions,
-      typePercent: { ...parameters.typePercent },
-      difficultyPercent: { ...parameters.difficultyPercent },
+      // A request from before the new types returns only four of them: the rest start at 0.
+      typeCount: toTypeCount(request.totalQuestions, {
+        ...EMPTY_TYPE_PERCENT,
+        ...parameters.typePercent,
+      }),
+      difficultyCount: toDifficultyCount(request.totalQuestions, parameters.difficultyPercent),
       documents,
       focusTopic: parameters.focusTopic ?? '',
       instructions: parameters.instructions ?? '',

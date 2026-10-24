@@ -28,11 +28,6 @@
   gap: var(--space-3);
 }
 
-.search {
-  flex: 1 1 18rem;
-  min-width: 0;
-}
-
 .active-tag-name {
   color: var(--text-primary);
 }
@@ -114,4 +109,71 @@
 
 .locked-date {
   margin-top: var(--space-1);
+}
+
+.search-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.search {
+  width: 100%;
+}
+
+.search-hint {
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+.active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.active-filters-label {
+  font-size: var(--fs-small);
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-small);
+  color: var(--text-secondary);
+}
+
+.filter-chip-text {
+  color: var(--text-primary);
+}
+
+.chip-dismiss-btn {
+  padding: 0;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  color: var(--text-muted);
+  border-radius: var(--radius-pill);
+}
+
+.chip-dismiss-btn:hover {
+  color: var(--text-primary);
+}
+
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
 }
