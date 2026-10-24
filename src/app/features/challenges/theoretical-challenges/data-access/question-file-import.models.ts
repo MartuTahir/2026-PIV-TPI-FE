@@ -232,3 +232,15 @@ export function importFailureOf(error: unknown): ImportFailure {
     allowed: details['allowed'] ?? '',
   });
 }
+
+/**
+ * The i18n key that explains a rejected row. The rules of the manual creation share the texts
+ * of the question editor (`theoryBank.errors`), so a row says the same as the form would.
+ * @param rule the dotted rule of the row
+ * @param has whether the dictionary has a key
+ * @returns the key of the reason, or the generic one for a rule without text
+ */
+export function rowReasonKey(rule: string, has: (key: string) => boolean): string {
+  const key = `theoryBank.errors.${rule}`;
+  return rule && has(key) ? key : 'theoryBankUi.import.result.unknownReason';
+}
