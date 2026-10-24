@@ -24,7 +24,6 @@ const PAR_15_OPTIONS: GenericSelectOption[] = [
 
 const DELETE_REASON_KEYS: Readonly<Record<DeleteBlockReason, string>> = {
   'base-difficulty': 'admin.parameterEditor.deleteBlocked.baseDifficulty',
-  'first-level': 'admin.parameterEditor.deleteBlocked.firstLevel',
   'min-levels': 'admin.parameterEditor.deleteBlocked.minLevels',
 };
 

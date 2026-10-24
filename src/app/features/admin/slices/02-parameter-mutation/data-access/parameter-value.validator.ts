@@ -37,8 +37,8 @@ export const BASE_DIFFICULTIES: ReadonlyMap<string, readonly string[]> = new Map
   ['PAR-02', ['low', 'medium', 'high']],
 ]);
 
-/** A curve of one level gives no progression (Roadmap itself reads from 1 level). */
-export const MIN_LEVEL_CURVE_COUNT = 2;
+/** Roadmap reads a curve from 1 level; an empty one is rejected before this check. */
+export const MIN_LEVEL_CURVE_COUNT = 1;
 /** PRD: at most 10 levels per course (RF-NIV-04); the seeded curve has the 10 predefined ones (Tabla 4). */
 export const MAX_LEVEL_CURVE_COUNT = 10;
 export const MAX_LEVEL_XP = 1_000_000;
@@ -244,11 +244,6 @@ function validateLevelCurve(key: string, value: unknown): string {
   }
   if (xpList.length > MAX_LEVEL_CURVE_COUNT) {
     return `La curva de niveles (${key}) permite como máximo ${MAX_LEVEL_CURVE_COUNT} niveles.`;
-  }
-
-  // Roadmap treats a curve that does not start at 0 as unavailable.
-  if (xpList[0] !== 0) {
-    return `El nivel 1 de la curva (${key}) debe empezar en 0 XP.`;
   }
 
   for (let i = 1; i < xpList.length; i++) {

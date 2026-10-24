@@ -23,10 +23,9 @@ const LEVEL_CURVE_KEY = 'PAR-09';
 /**
  * Why an entry cannot be deleted. The editor turns each reason into a sentence for the admin:
  * - `base-difficulty`: Desafíos looks the XP up by easy/medium/hard (low/medium/high for PAR-02).
- * - `first-level`: Roadmap needs level 1 to start at 0 XP, or it reads the curve as unavailable.
- * - `min-levels`: the curve already has the fewest levels that still give a progression.
+ * - `min-levels`: the curve already has its only level left, and it cannot be empty.
  */
-export type DeleteBlockReason = 'base-difficulty' | 'first-level' | 'min-levels';
+export type DeleteBlockReason = 'base-difficulty' | 'min-levels';
 
 /** The parameter whose value is being edited: its key and the value in force. */
 export interface ParameterValueSource {
@@ -258,11 +257,6 @@ export function createParameterValueDraft(
       return null;
     }
     if (isLevelCurve()) {
-      const draft = draftValue();
-      const lowest = isRecord(draft) ? Math.min(...Object.keys(draft).map(levelNumber)) : 0;
-      if (levelNumber(key) === lowest) {
-        return 'first-level';
-      }
       return isDeleteLevelsDisabled() ? 'min-levels' : null;
     }
     const base = BASE_DIFFICULTIES.get(source().key);

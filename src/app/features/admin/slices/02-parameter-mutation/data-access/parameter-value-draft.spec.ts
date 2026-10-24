@@ -132,11 +132,12 @@ describe('createParameterValueDraft', () => {
       expect(draft.extras().length).toBe(1);
     });
 
-    it('is valid only from two up to ten levels', () => {
+    it('is valid only from one up to ten levels', () => {
       const validFor = (count: number): boolean =>
         draftOf({ key: 'PAR-09', value: levelCurve(count) }).draft.hasValidLevelCount();
 
-      expect(validFor(1)).toBe(false);
+      expect(validFor(0)).toBe(false);
+      expect(validFor(1)).toBe(true);
       expect(validFor(2)).toBe(true);
       expect(validFor(9)).toBe(true);
       expect(validFor(10)).toBe(true);
@@ -144,14 +145,14 @@ describe('createParameterValueDraft', () => {
     });
 
     it('lets an added level be dropped even while the curve is at the minimum', () => {
-      const { draft } = draftOf({ key: 'PAR-09', value: levelCurve(2) });
+      const { draft } = draftOf({ key: 'PAR-09', value: levelCurve(1) });
       draft.addOption();
-      expect(draft.totalLevelsCount()).toBe(3);
+      expect(draft.totalLevelsCount()).toBe(2);
 
       draft.removeOption(draft.extras()[0].id);
 
       expect(draft.extras()).toEqual([]);
-      expect(draft.totalLevelsCount()).toBe(2);
+      expect(draft.totalLevelsCount()).toBe(1);
     });
 
     it('deletes a level when the curve is above the minimum and renumbers the rest', () => {
@@ -174,22 +175,21 @@ describe('createParameterValueDraft', () => {
     });
 
     it('does not remove a level below the minimum and says it reached the minimum', () => {
-      const { draft } = draftOf({ key: 'PAR-09', value: levelCurve(2) });
+      const { draft } = draftOf({ key: 'PAR-09', value: levelCurve(1) });
 
-      expect(draft.deleteBlockReason('level_2')).toBe('min-levels');
-      draft.removeExistingField('level_2');
-
-      expect(Object.keys(draft.draftValue() as object).length).toBe(2);
-    });
-
-    it('never deletes level 1: it starts at 0 XP and Roadmap needs it', () => {
-      const { draft } = draftOf({ key: 'PAR-09', value: levelCurve(10) });
-
-      expect(draft.deleteBlockReason('level_1')).toBe('first-level');
-      expect(draft.canDeleteField('level_1')).toBe(false);
+      expect(draft.deleteBlockReason('level_1')).toBe('min-levels');
       draft.removeExistingField('level_1');
 
-      expect(Object.keys(draft.draftValue() as object).length).toBe(10);
+      expect(Object.keys(draft.draftValue() as object).length).toBe(1);
+    });
+
+    it('deletes level 1 like any other: the next one becomes level 1 with its own XP', () => {
+      const { draft } = draftOf({ key: 'PAR-09', value: levelCurve(4) });
+
+      expect(draft.deleteBlockReason('level_1')).toBeNull();
+      draft.removeExistingField('level_1');
+
+      expect(draft.draftValue()).toEqual({ level_1: 200, level_2: 300, level_3: 400 });
     });
 
     it('renumbers the levels after removing one, so the curve has no gaps', () => {

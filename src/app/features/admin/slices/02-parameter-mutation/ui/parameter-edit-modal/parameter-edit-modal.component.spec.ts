@@ -880,7 +880,7 @@ describe('ParameterEditModalComponent', () => {
       });
     });
 
-    it('lets every level be deleted but level 1 when the curve has 10 levels, and explains the range', () => {
+    it('lets every level be deleted when the curve has 10 levels, and explains the range', () => {
       const tenLevels: Record<string, number> = {};
       for (let i = 1; i <= 10; i++) {
         tenLevels[`level_${i}`] = (i - 1) * 1000;
@@ -891,36 +891,35 @@ describe('ParameterEditModalComponent', () => {
         host.querySelectorAll<HTMLButtonElement>('button[aria-label^="Eliminar"]'),
       );
       expect(deleteButtons.length).toBe(10);
-      expect(deleteButtons.filter(btn => btn.disabled).length).toBe(1);
-      expect(deleteButtons[0].disabled).toBe(true);
-      expect(host.querySelector('.delete-reason')?.textContent).toContain('arranca en 0 XP');
-      expect(host.textContent).toContain('La curva debe tener entre 2 y 10 niveles.');
+      expect(deleteButtons.every(btn => !btn.disabled)).toBe(true);
+      expect(host.querySelector('.delete-reason')).toBeNull();
+      expect(host.textContent).toContain('La curva debe tener entre 1 y 10 niveles.');
     });
 
-    it('blocks the delete of every level once the curve is down to two, and says why', () => {
-      openParameter({ key: 'PAR-09', value: { level_1: 0, level_2: 1000 }, version: 1 });
+    it('blocks the delete of the last level and says the curve needs one', () => {
+      openParameter({ key: 'PAR-09', value: { level_1: 0 }, version: 1 });
 
       const deleteButtons = host.querySelectorAll<HTMLButtonElement>(
         'button[aria-label^="Eliminar"]',
       );
-      expect(deleteButtons.length).toBe(2);
-      deleteButtons.forEach(btn => expect(btn.disabled).toBe(true));
-      expect(host.textContent).toContain('mínimo de 2 niveles');
+      expect(deleteButtons.length).toBe(1);
+      expect(deleteButtons[0].disabled).toBe(true);
+      expect(host.textContent).toContain('al menos un nivel');
     });
 
-    it('saves a curve with fewer levels after deleting down to the minimum', () => {
+    it('saves a curve with a single level after deleting down to the minimum', () => {
       openParameter({
         key: 'PAR-09',
-        value: { level_1: 0, level_2: 1000, level_3: 2000 },
+        value: { level_1: 0, level_2: 1000 },
         version: 1,
       });
 
-      host.querySelector<HTMLButtonElement>('button[aria-label="Eliminar Nivel 3"]')?.click();
+      host.querySelector<HTMLButtonElement>('button[aria-label="Eliminar Nivel 2"]')?.click();
       fixture.detectChanges();
       typeInto(reasonField(), validReason);
       submitForm();
 
-      expect(confirmed).toEqual([{ value: { level_1: 0, level_2: 1000 }, reason: validReason }]);
+      expect(confirmed).toEqual([{ value: { level_1: 0 }, reason: validReason }]);
     });
 
     it('disables adding a level once the level curve has 10 levels', () => {
@@ -956,7 +955,7 @@ describe('ParameterEditModalComponent', () => {
       expect(buttonWithText('Guardar cambio').disabled).toBe(true);
     });
 
-    it('enables deletion of every level but the first when the level curve has 11 levels', () => {
+    it('enables deletion of every level when the level curve has 11 levels', () => {
       const elevenLevels: Record<string, number> = {};
       for (let i = 1; i <= 11; i++) {
         elevenLevels[`level_${i}`] = (i - 1) * 1000;
@@ -967,7 +966,7 @@ describe('ParameterEditModalComponent', () => {
         host.querySelectorAll<HTMLButtonElement>('button[aria-label^="Eliminar"]'),
       );
       expect(deleteButtons.length).toBe(11);
-      expect(deleteButtons.filter(btn => !btn.disabled).length).toBe(10);
+      expect(deleteButtons.every(btn => !btn.disabled)).toBe(true);
     });
 
     it('renumbers keys consecutively without gaps and keeps XP growing when removing a level in PAR-09', () => {
@@ -1005,13 +1004,6 @@ describe('ParameterEditModalComponent', () => {
           reason: validReason,
         },
       ]);
-    });
-
-    it('does not enable save when PAR-09 has a single level', () => {
-      openParameter({ key: 'PAR-09', value: { level_1: 0 }, version: 1 });
-
-      typeInto(reasonField(), validReason);
-      expect(buttonWithText('Guardar cambio').disabled).toBe(true);
     });
 
     it('displays 422 business rule error message from backend in danger callout', () => {

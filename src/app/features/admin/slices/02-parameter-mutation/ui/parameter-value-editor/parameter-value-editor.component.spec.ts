@@ -118,10 +118,10 @@ describe('ParameterValueEditorComponent', () => {
     );
   }
 
-  it('reminds that the level curve has between two and ten levels', async () => {
+  it('reminds that the level curve has between one and ten levels', async () => {
     await render({ key: 'PAR-09', value: levelCurve(10) });
 
-    expect(host.querySelector('.level-curve-hint')?.textContent).toContain('entre 2 y 10 niveles');
+    expect(host.querySelector('.level-curve-hint')?.textContent).toContain('entre 1 y 10 niveles');
   });
 
   it('lets a level be deleted and renumbers the rest', async () => {
@@ -136,21 +136,18 @@ describe('ParameterValueEditorComponent', () => {
     expect(host.querySelector('#field-level_10')).toBeNull();
   });
 
-  it('keeps level 1 and tells why: it starts at 0 XP and Roadmap needs it', async () => {
+  it('lets level 1 be deleted like any other level', async () => {
     await render({ key: 'PAR-09', value: levelCurve(10) });
 
-    expect(deleteButton('level_1').disabled).toBe(true);
-    expect(reasonOf('level_1')).toContain('arranca en 0 XP');
-    const reasonId = deleteButton('level_1').getAttribute('aria-describedby');
-    expect(reasonId).toBe('delete-reason-level_1');
-    expect(host.querySelector(`#${reasonId}`)?.textContent).toContain('arranca en 0 XP');
+    expect(deleteButton('level_1').disabled).toBe(false);
+    expect(reasonOf('level_1')).toBe('');
   });
 
-  it('blocks every delete at the minimum of levels and says the minimum was reached', async () => {
-    await render({ key: 'PAR-09', value: levelCurve(2) });
+  it('blocks the delete of the last level and says the curve needs one', async () => {
+    await render({ key: 'PAR-09', value: levelCurve(1) });
 
-    expect(deleteButton('level_2').disabled).toBe(true);
-    expect(reasonOf('level_2')).toContain('mínimo de 2 niveles');
+    expect(deleteButton('level_1').disabled).toBe(true);
+    expect(reasonOf('level_1')).toContain('al menos un nivel');
   });
 
   it('shows the delete of a base difficulty disabled and says why, and leaves a custom one free', async () => {
@@ -158,6 +155,9 @@ describe('ParameterValueEditorComponent', () => {
 
     expect(deleteButton('easy').disabled).toBe(true);
     expect(reasonOf('easy')).toContain('Dificultad base');
+    const reasonId = deleteButton('easy').getAttribute('aria-describedby');
+    expect(reasonId).toBe('delete-reason-easy');
+    expect(host.querySelector(`#${reasonId}`)?.textContent).toContain('Dificultad base');
     expect(deleteButton('ultra').disabled).toBe(false);
     expect(reasonOf('ultra')).toBe('');
   });
