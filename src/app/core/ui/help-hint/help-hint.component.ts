@@ -38,6 +38,8 @@ const MASCOT_GAP = MASCOT_COLUMN + 8;
 const DEFAULT_GAP = 8;
 /** Below this screen width there is no room beside the pop: the help shows without mascot. */
 const MIN_WIDTH_FOR_MASCOT = 560;
+/** Width in px of the pop. */
+const POP_WIDTH = 288;
 
 /**
  * Info button next to a concept that opens a short help, step by step.
@@ -98,6 +100,7 @@ export class HelpHintComponent {
     source: () => this.stepTexts(),
     computation: () => 0,
   });
+  protected readonly popWidth = POP_WIDTH;
   private readonly wide = signal(this.hasRoomForMascot());
   /** True while this hint put its mascot on stage and has not taken it down yet. */
   private mascotShown = false;
@@ -381,9 +384,22 @@ export class HelpHintComponent {
     return Math.min(2.4, Math.max(0.8, text.length * 0.028));
   }
 
+  /**
+   * True when the mascot has a column between the button and the pop: a screen wide enough, the pop
+   * asked on a side, and room on at least one side for the column and the pop (the library flips
+   * the pop to the other side when the preferred one is full). When it would open above or below,
+   * there is no column and the distance of the mascot must not push the pop away from the button.
+   */
   private hasRoomForMascot(): boolean {
     const view = this.document.defaultView;
-    return !view || view.innerWidth >= MIN_WIDTH_FOR_MASCOT;
+    if (!view) return true;
+    if (view.innerWidth < MIN_WIDTH_FOR_MASCOT) return false;
+    const side = this.placement();
+    if (side !== 'left' && side !== 'right') return false;
+    const button = this.buttonRect();
+    if (!button) return true;
+    const needed = MASCOT_GAP + POP_WIDTH;
+    return view.innerWidth - button.right >= needed || button.left >= needed;
   }
 
   private panelElement(): HTMLElement | null {

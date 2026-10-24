@@ -590,6 +590,99 @@ describe('HelpHintComponent', () => {
       expect(gapOfPopover()).toBe(120);
     });
 
+    describe('distance between the button and the pop', () => {
+      const original = window.innerWidth;
+      afterEach(() =>
+        Object.defineProperty(window, 'innerWidth', { value: original, configurable: true }),
+      );
+
+      function screenOf(width: number): void {
+        Object.defineProperty(window, 'innerWidth', { value: width, configurable: true });
+      }
+
+      function buttonAt(left: number, right: number): void {
+        vi.spyOn(trigger()!, 'getBoundingClientRect').mockReturnValue({
+          left,
+          right,
+          x: left,
+          y: 0,
+          top: 0,
+          bottom: 24,
+          width: right - left,
+          height: 24,
+          toJSON: () => ({}),
+        });
+      }
+
+      it('keeps the room of the mascot when the pop opens beside the button', async () => {
+        screenOf(1024);
+        create({ mascot: { kind: 'fox' } });
+        buttonAt(100, 124);
+
+        await open();
+
+        expect(gapOfPopover()).toBe(120);
+      });
+
+      it('keeps it when only the other side has room, because the pop flips to it', async () => {
+        screenOf(1024);
+        create({ mascot: { kind: 'fox' } });
+        buttonAt(900, 924);
+
+        await open();
+
+        expect(gapOfPopover()).toBe(120);
+      });
+
+      it('does not push the pop away when there is no room on either side: it goes above or below', async () => {
+        screenOf(600);
+        create({ mascot: { kind: 'fox' } });
+        buttonAt(200, 224);
+
+        await open();
+
+        expect(gapOfPopover()).toBe(8);
+        expect(stage.show).not.toHaveBeenCalled();
+      });
+
+      it('does not push the pop away when the screen is too narrow for the mascot', async () => {
+        screenOf(500);
+        create({ mascot: { kind: 'fox' } });
+
+        await open();
+
+        expect(gapOfPopover()).toBe(8);
+      });
+
+      it('does not push the pop away when it is asked above or below the button', async () => {
+        for (const placement of ['top', 'bottom'] as const) {
+          TestBed.resetTestingModule();
+          create({ mascot: { kind: 'fox' } });
+          fixture.componentRef.setInput('placement', placement);
+          fixture.detectChanges();
+
+          await open();
+
+          expect(gapOfPopover()).toBe(8);
+          await press('Escape');
+        }
+      });
+
+      it('asks again when the window changes size while the help is open', async () => {
+        screenOf(1024);
+        create({ mascot: { kind: 'fox' } });
+        buttonAt(100, 124);
+        await open();
+        expect(gapOfPopover()).toBe(120);
+
+        screenOf(500);
+        window.dispatchEvent(new Event('resize'));
+        await settle();
+
+        expect(gapOfPopover()).toBe(8);
+      });
+    });
+
     describe('appearance', () => {
       afterEach(() => TestBed.inject(AppearanceService).set('arcade'));
 
