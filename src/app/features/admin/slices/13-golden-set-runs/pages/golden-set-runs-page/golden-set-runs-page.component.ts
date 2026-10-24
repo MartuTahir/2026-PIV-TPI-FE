@@ -404,7 +404,6 @@ export class GoldenSetRunsPageComponent {
    * @returns the message.
    */
   private messageOf(error: unknown): string {
-    const notice = describeCalibrationError(error, this.i18n, 'load');
-    return notice.detail ? `${notice.message} ${notice.detail}` : notice.message;
+    return describeCalibrationError(error, this.i18n, 'load').message;
   }
 }

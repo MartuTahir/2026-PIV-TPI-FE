@@ -5,7 +5,6 @@ import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.
 import { ApiError, ProblemDetails } from '../../../core/models/problem-details.model';
 
 import {
-  type CalibrationErrorContext,
   GOLDEN_SET_API_BASE,
   describeCalibrationError,
   flattenFreeObject,
@@ -98,15 +97,6 @@ describe('flattenFreeObject', () => {
 describe('describeCalibrationError', () => {
   const i18n = spanishI18n();
 
-  it('limits error contexts to the reachable load and start operations', () => {
-    const contexts: Record<CalibrationErrorContext, true> = {
-      load: true,
-      start: true,
-    };
-
-    expect(Object.keys(contexts)).toEqual(['load', 'start']);
-  });
-
   function http(status: number, body?: unknown): HttpErrorResponse {
     return new HttpErrorResponse({ status, error: body });
   }
@@ -122,7 +112,7 @@ describe('describeCalibrationError', () => {
       expectedSpanish,
     );
     expect(
-      describeCalibrationError(http(0, { message: 'network internals' }), englishI18n(), 'load')
+      describeCalibrationError(http(500, { message: 'worker internals' }), englishI18n(), 'load')
         .message,
     ).toBe(expectedEnglish);
     expect(describeCalibrationError('unexpected internal value', i18n, 'load').message).toBe(
@@ -139,24 +129,38 @@ describe('describeCalibrationError', () => {
     expect(conflict.message).not.toContain(runId);
   });
 
-  it('preserves the expected unavailable domain state and uses operation-specific copy', () => {
-    const cases = [
-      { context: 'load', key: 'admin.calibration.errors.loadFailed' },
-      { context: 'start', key: 'admin.calibration.runs.startFailed' },
-    ] as const;
-
-    for (const { context, key } of cases) {
+  it('says the calibration is unavailable on a 503, as an expected state, for any operation', () => {
+    for (const context of ['load', 'start'] as const) {
       const notice = describeCalibrationError(
         http(503, { detail: 'provider policy secret' }),
         i18n,
         context,
       );
 
-      expect(notice.message).toBe(i18n.t(key));
-      expect(notice.expected).toBe(true);
-      expect(notice.detail).toBeNull();
+      expect(notice).toEqual({
+        message: i18n.t('admin.calibration.errors.unavailable'),
+        expected: true,
+      });
       expect(notice.message).not.toContain('provider policy secret');
     }
+  });
+
+  it('says there is no connection when the request got no answer, for any operation', () => {
+    for (const context of ['load', 'start'] as const) {
+      const notice = describeCalibrationError(
+        http(0, { message: 'network internals' }),
+        i18n,
+        context,
+      );
+
+      expect(notice).toEqual({
+        message: i18n.t('admin.calibration.errors.noConnection'),
+        expected: false,
+      });
+    }
+    expect(describeCalibrationError(http(0), englishI18n(), 'start').message).toBe(
+      englishI18n().t('admin.calibration.errors.noConnection'),
+    );
   });
 
   it('preserves the expected unavailable state when the interceptor wraps a ProblemDetails 503', () => {
@@ -171,9 +175,10 @@ describe('describeCalibrationError', () => {
 
     const notice = describeCalibrationError(new ApiError(problem, null), i18n, 'start');
 
-    expect(notice.message).toBe(i18n.t('admin.calibration.runs.startFailed'));
-    expect(notice.expected).toBe(true);
-    expect(notice.detail).toBeNull();
+    expect(notice).toEqual({
+      message: i18n.t('admin.calibration.errors.unavailable'),
+      expected: true,
+    });
     expect(notice.message).not.toContain('SECRET');
   });
 

@@ -259,7 +259,7 @@ describe('GoldenSetRunsPageComponent', () => {
     expect(component.isStarting()).toBe(false);
   });
 
-  it('uses the dedicated start failure message without exposing the backend detail', () => {
+  it('says the calibration is unavailable, as a warning, when the start answers 503', () => {
     const { fixture, component, startSubject } = setup();
     const problem: ProblemDetails = {
       type: 'https://api.example/errors/provider-unavailable',
@@ -275,7 +275,7 @@ describe('GoldenSetRunsPageComponent', () => {
     fixture.detectChanges();
 
     expect(component.errorMessage()).toBe(
-      'No fue posible iniciar la corrida de calibración. Verificá que el modelo evaluador esté activo y probá de nuevo.',
+      'La calibración no está disponible ahora: falta la política de presupuesto del evaluador o el proveedor no responde.',
     );
     const callout = fixture.debugElement.query(By.directive(GenericCallout))
       .componentInstance as GenericCallout;
@@ -283,7 +283,22 @@ describe('GoldenSetRunsPageComponent', () => {
     expect(host(fixture).textContent).not.toContain('worker secret');
   });
 
-  it('uses the same dedicated start message for an unexpected client error', () => {
+  it('says there is no connection, as a failure, when the start got no answer', () => {
+    const { fixture, component, startSubject } = setup();
+
+    component.startCalibration();
+    startSubject.error(new HttpErrorResponse({ status: 0 }));
+    fixture.detectChanges();
+
+    expect(component.errorMessage()).toBe(
+      'No hay conexión con el servidor. Revisá tu red e intentá de nuevo.',
+    );
+    const callout = fixture.debugElement.query(By.directive(GenericCallout))
+      .componentInstance as GenericCallout;
+    expect(callout.tone()).toBe('danger');
+  });
+
+  it('uses the dedicated start message for any other failure of the start', () => {
     const { fixture, component, startSubject } = setup();
 
     component.startCalibration();

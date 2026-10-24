@@ -15,6 +15,9 @@ const STATUS_UNAVAILABLE = 503;
 /** Status llm-service answers to the profile query while no profile is configured. */
 const STATUS_NO_PROFILE = 409;
 
+/** Status of a request that got no answer at all (no network, CORS, aborted). */
+const STATUS_NO_ANSWER = 0;
+
 /** What a field with no value shows. */
 const EMPTY_VALUE = '—';
 
@@ -53,7 +56,7 @@ export interface CalibrationTranslator {
   t(key: string, params?: Record<string, string | number>): string;
 }
 
-/** Operation that failed, so its fallback can describe the operation rather than the transport. */
+/** Operation that failed, which the fallback names when the status says nothing more specific. */
 export type CalibrationErrorContext = 'load' | 'start';
 
 const CALIBRATION_ERROR_KEYS: Record<CalibrationErrorContext, string> = {
@@ -80,9 +83,6 @@ export interface CalibrationNotice {
   /** Short text that says what happened. */
   message: string;
 
-  /** Safe additional context, when available; null when there is no safe detail to show. */
-  detail: string | null;
-
   /**
    * True when the failure is a state the ADMIN can expect (llm-service answers 503 while the
    * evaluator budget policy is missing or the provider does not respond): it is shown as a
@@ -93,7 +93,9 @@ export interface CalibrationNotice {
 
 /**
  * Turns a failure of a calibration operation into safe localized text. Backend problem details
- * and exception messages are never shown directly.
+ * and exception messages are never shown directly: a 503 says the calibration cannot run now
+ * (budget policy or provider), a request with no answer says there is no connection, and any
+ * other failure names the operation that failed.
  *
  * @param error the thrown value of the request.
  * @param i18n translation port.
@@ -111,11 +113,13 @@ export function describeCalibrationError(
       : error instanceof HttpErrorResponse
         ? error.status
         : null;
-  return {
-    message: i18n.t(CALIBRATION_ERROR_KEYS[context]),
-    detail: null,
-    expected: status === STATUS_UNAVAILABLE,
-  };
+  const key =
+    status === STATUS_UNAVAILABLE
+      ? 'admin.calibration.errors.unavailable'
+      : status === STATUS_NO_ANSWER
+        ? 'admin.calibration.errors.noConnection'
+        : CALIBRATION_ERROR_KEYS[context];
+  return { message: i18n.t(key), expected: status === STATUS_UNAVAILABLE };
 }
 
 /**

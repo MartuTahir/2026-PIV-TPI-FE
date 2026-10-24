@@ -263,13 +263,16 @@ describe('GoldenSetProfilePageComponent', () => {
       error: { detail: 'No hay política de presupuesto para EVALUATOR' },
     });
 
-    it('is an expected state: an amber notice without raw service detail, not a red failure', () => {
+    it('is an expected state: an amber notice that says why, without raw service detail', () => {
       const { fixture } = setup({ error: notConfigured });
 
       expect(calloutOf(fixture).tone()).toBe('warning');
       expect(host(fixture).textContent).toContain('Calibración no disponible');
       expect(host(fixture).textContent).toContain(
-        'No se pudo cargar la información de calibración. Intentá de nuevo.',
+        'La calibración no está disponible ahora: falta la política de presupuesto del evaluador o el proveedor no responde.',
+      );
+      expect(host(fixture).textContent).not.toContain(
+        'No se pudo cargar la información de calibración',
       );
       expect(host(fixture).textContent).not.toContain(
         'No hay política de presupuesto para EVALUATOR',
@@ -307,11 +310,12 @@ describe('GoldenSetProfilePageComponent', () => {
     );
   });
 
-  it('uses the safe localized fallback when the request got no answer', () => {
+  it('says there is no connection, in red, when the request got no answer', () => {
     const { fixture } = setup({ error: new HttpErrorResponse({ status: 0 }) });
 
+    expect(calloutOf(fixture).tone()).toBe('danger');
     expect(host(fixture).textContent).toContain(
-      'No se pudo cargar la información de calibración. Intentá de nuevo.',
+      'No hay conexión con el servidor. Revisá tu red e intentá de nuevo.',
     );
     expect(host(fixture).textContent).not.toContain('(0)');
   });
