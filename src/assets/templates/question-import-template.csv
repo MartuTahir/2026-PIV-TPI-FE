@@ -1,0 +1,6 @@
+﻿type,statement,option_1,option_2,option_3,option_4,option_5,option_6,correct_option,correct_value,accepted_answers,numeric_answer,tolerance,instructions
+MULTIPLE_CHOICE,¿Qué estructura de datos sigue la política LIFO?,Cola,Pila,Árbol,Grafo,,,2,,,,,
+TRUE_FALSE,HTTP funciona sobre TCP,,,,,,,,true,,,,
+SHORT_ANSWER,¿Qué sigla tiene el lenguaje de consultas a bases relacionales?,,,,,,,,,SQL|sql,,,
+NUMERIC,¿Cuántos bits tiene un byte?,,,,,,,,,,8,0,
+OPEN_ANSWER,Explicá la diferencia entre herencia y composición,,,,,,,,,,,,Con un ejemplo de cada una
