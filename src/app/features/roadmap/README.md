@@ -55,10 +55,10 @@ El ranking (puerto de datos, adaptador en memoria, reglas, tablas y el gabinete)
 La racha se muestra en dos lugares, siempre con el mismo HUD `app-streak`
 (`ui/streak/streak.component.ts`), que recibe dos números por `input()`:
 
-- **HUD del mundo** (`hex-world-page`): junto al `app-level-hud` en `.hud-progress`, con la racha del
-  alumno logueado leída del propio `RoadmapStore.progress()` (`currentStreak`/`maxStreak`, la misma
-  carga del progreso, sin llamada extra). Es el hogar de la HU-73: reemplaza el `7` fijo de DT-13.
-  Solo aparece en sesión de alumno (`isStudentSession()`): el staff no tiene racha propia.
+- **Pantalla de mundos** (`worlds-page`): junto al `app-level-hud`, con la racha del alumno logueado
+  leída del propio `RoadmapStore.progress()` (`currentStreak`/`maxStreak`, la misma carga del
+  progreso, sin llamada extra). Es el hogar de la HU-73: reemplaza el `7` fijo de DT-13. El mundo de
+  una unidad (`hex-world-page`) no la repite: su barra solo muestra la unidad y su progreso.
 - **Detalle del ranking** (`RankingDetailComponent`, feature `ranking`): muestra la racha **solo en la fila
   propia** (`@if (isMe())`). Es la racha del alumno que mira la pantalla; el staff y las filas ajenas o
   anónimas no la ven, y en esos casos la página ni siquiera pide el progreso (ver «Privacidad (HU-73)» más
@@ -213,12 +213,16 @@ mínimo explícito.
 
 `/roadmap/teacher/course/:id/requirements?owner=node|section&id=…&returnUrl=…` (`RequirementsPickerPageComponent`)
 es una pantalla simple para elegir los prerrequisitos de un nodo o de una unidad. Se abre desde el panel lateral del
-mapa, que muestra el resumen de la regla guardada y el enlace «Elegir prerrequisitos».
+mapa y desde el editor de nodo, de unidad y de subsección, con la acción «Agregar regla»; el panel del mapa muestra
+además el resumen de la regla guardada.
 
 - **Lienzo**: `RequirementsCanvasComponent` dibuja cada unidad como una forma grande de color con sus nodos adentro,
-  sin las aristas ni el zoom del mapa grande. Solo son elegibles los elementos con índice menor: los nodos anteriores
-  de la misma unidad, o las unidades anteriores. El propio elemento y los posteriores se ven, pero no se pueden marcar
-  (lo dicen en palabras, no solo con color). Teclado: flechas, `Home`/`End`, `Enter`/`Space`; cada cambio se anuncia
+  sin las aristas ni el zoom del mapa grande. Cualquier elemento puede exigir a cualquier otro, antes o después,
+  incluidos los hermanos de la misma unidad o sección. Se ven pero no se pueden marcar (lo dicen en palabras, no solo
+  con color): el propio elemento, su contenedor en ambos sentidos (la unidad de un nodo y las unidades que la
+  contienen; los nodos y zonas que una unidad contiene), los nodos opcionales, los ciclos y las fronteras `START`/`END`.
+  Dos filtros acotan la lista: sección y, cuando la sección tiene subsecciones, subsección. Teclado: flechas,
+  `Home`/`End`, `Enter`/`Space`; `Ctrl`/`⌘`+clic suma elementos sin desmarcar los anteriores; cada cambio se anuncia
   en una región `aria-live`.
 - **Constructor**: los marcados se agrupan con «Agrupar en Y» / «Agrupar en O»; marcar un grupo permite anidarlo
   dentro de otro. Cada grupo (y la raíz) tiene su **XP mínimo** opcional. «Quitar grupo» lo disuelve y deja sus
@@ -255,5 +259,5 @@ editor de lista redirigen ahí.
   Los datos de demostración (`data-access/mocks/`) se van con los adaptadores en memoria.
 - **Lint**: `ng lint` no tiene errores. Quedan 75 avisos (`explicit-function-return-type`, configurada como `warn`
   en TPI), sobre todo en funciones auxiliares de `engine/`.
-- **Componentes conectados**: algunos componentes de `ui/` inyectan servicios (`ranking-panel`, `ranking-detail`,
-  `avatar-panel`) y deberían pasar a recibir datos por `input()` desde su página.
+- **Componentes conectados**: algunos componentes de `ui/` inyectan servicios (`ranking-panel`, `ranking-detail`)
+  y deberían pasar a recibir datos por `input()` desde su página.

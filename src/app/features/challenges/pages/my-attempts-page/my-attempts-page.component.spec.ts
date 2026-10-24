@@ -6,6 +6,7 @@ import { BehaviorSubject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../core/models/problem-details.model';
 
 import { MyAttemptsPage } from '../../data-access/my-attempts.models';
 import { MyAttemptsService } from '../../data-access/my-attempts.service';
@@ -254,6 +255,50 @@ describe('MyAttemptsPageComponent', () => {
       expect(course(0)).toBe('Programación IV');
       expect(course(1)).toBe('myAttempts.unknownCourse');
       expect(text()).not.toContain('course2');
+    });
+  });
+
+  describe('error handling states', () => {
+    it('shows auth error state with relogin button on 403 or access-denied ApiError', () => {
+      const apiErr = new ApiError(
+        {
+          status: 403,
+          type: 'https://example.com/access-denied',
+          title: '',
+          detail: '',
+          instance: '',
+          requestId: '',
+        },
+        'access-denied',
+      );
+      error.set(new Error('Http failure', { cause: apiErr }));
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.isAuthError()).toBe(true);
+      expect(root().textContent).toContain('myAttempts.authErrorTitle');
+      expect(root().textContent).toContain('myAttempts.relogin');
+      expect(root().textContent).not.toContain('myAttempts.retry');
+    });
+
+    it('shows generic retry state on non-auth error (500)', () => {
+      const apiErr = new ApiError(
+        {
+          status: 500,
+          type: 'https://example.com/server-error',
+          title: '',
+          detail: '',
+          instance: '',
+          requestId: '',
+        },
+        null,
+      );
+      error.set(new Error('Http failure', { cause: apiErr }));
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.isAuthError()).toBe(false);
+      expect(root().textContent).toContain('myAttempts.errorTitle');
+      expect(root().textContent).toContain('myAttempts.retry');
+      expect(root().textContent).not.toContain('myAttempts.authErrorTitle');
     });
   });
 });

@@ -480,10 +480,11 @@ export class ApiError extends Error {
     this.errors = problem.errors ?? [];
   }
 }
-
-/** HTTP status behind a failed request, whether it is a raw response or the ApiError we throw. */
+/** HTTP status behind a failed request, unwrapping ApiError, HttpErrorResponse and resource causes. */
 export function httpStatusOf(error: unknown): number | null {
   if (error instanceof ApiError) return error.problem.status;
   if (error instanceof HttpErrorResponse) return error.status;
+  const cause = (error as { cause?: unknown } | null | undefined)?.cause;
+  if (cause && cause !== error) return httpStatusOf(cause);
   return null;
 }

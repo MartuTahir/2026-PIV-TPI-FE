@@ -54,17 +54,17 @@ function progress(completed: string[]): Progress {
 }
 
 describe('unitRuleCandidates with zones (T-58.3)', () => {
-  it('offers a zone the units and zones before it, but never its own unit', () => {
+  it('offers a zone every other unit and zone but never the unit that holds it', () => {
     const offered = unitRuleCandidates(roadmap(), 'z3').map(c => c.id);
 
-    expect(offered).toEqual(['u1', 'z1', 'z2']);
+    expect(offered).toEqual(['u1', 'z1', 'z2', 'u3']);
   });
 
-  it('offers a unit the zones of earlier units, but never its own zones', () => {
+  it('offers a unit every other unit and zone, but never the zones inside it', () => {
     const offered = unitRuleCandidates(roadmap(), 'u3').map(c => c.id);
 
     expect(offered).toEqual(['u1', 'z1', 'u2', 'z2', 'z3']);
-    expect(unitRuleCandidates(roadmap(), 'u2').map(c => c.id)).toEqual(['u1', 'z1']);
+    expect(unitRuleCandidates(roadmap(), 'u2').map(c => c.id)).toEqual(['u1', 'z1', 'u3']);
   });
 
   it('names a zone with its unit, so two zones with the same name are told apart', () => {
@@ -73,7 +73,7 @@ describe('unitRuleCandidates with zones (T-58.3)', () => {
     expect(z1?.name).toBe('U1 › Z1');
   });
 
-  it('never offers a deep zone its own zones above it nor the zones inside it', () => {
+  it('never offers a deep zone its own units and zones above it nor the zones inside it', () => {
     const sections = roadmap();
     const z2 = sections[1].subsections![0];
     z2.subsections = [
@@ -84,8 +84,8 @@ describe('unitRuleCandidates with zones (T-58.3)', () => {
     ];
 
     const offered = unitRuleCandidates(sections, 'z2a');
-    expect(offered.map(c => c.id)).toEqual(['u1', 'z1']);
-    expect(unitRuleCandidates(sections, 'z2').map(c => c.id)).toEqual(['u1', 'z1']);
+    expect(offered.map(c => c.id)).toEqual(['u1', 'z1', 'z3', 'u3']);
+    expect(unitRuleCandidates(sections, 'z2').map(c => c.id)).toEqual(['u1', 'z1', 'z3', 'u3']);
     expect(unitRuleCandidates(sections, 'z3').find(c => c.id === 'z2b')?.name).toBe(
       'U2 › Z2 › Z2A › Z2B',
     );

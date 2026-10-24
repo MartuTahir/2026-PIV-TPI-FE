@@ -66,7 +66,7 @@ export type AuctionCardAction = 'openNow' | 'schedule' | 'edit' | 'discard' | 'c
             }
           </div>
           <div class="lot">
-            <generic-item-icon [kind]="auction().itemKind" [tier]="2" [size]="44" />
+            <generic-item-icon [kind]="auction().itemKind" [tier]="2" [size]="76" />
             <div class="lot-text">
               @if (preview()) {
                 <!-- The preview sits under its own "Vista previa" heading. -->
