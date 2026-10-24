@@ -33,7 +33,7 @@ import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.compo
 import { CommunityFeedStore } from '../../data-access/community-feed.store';
 import { ForumFieldErrors, ForumFormValue } from '../../data-access/community-forum-form.models';
 import { Forum, UpdateForumRequest } from '../../data-access/community.models';
-import { isForbiddenError } from '../../data-access/community.errors';
+import { handleCommunityMutationError, isForbiddenError } from '../../data-access/community.errors';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { toFeedReturnParams } from '../../data-access/feed-view';
@@ -207,10 +207,8 @@ export class CommunityPageComponent {
       },
       error: (err: unknown) => {
         this.isSubmitting.set(false);
+        handleCommunityMutationError(err, this.store);
         const failure = toForumMutationError(err);
-        if (failure.kind === 'read-only') {
-          this.store.markReadOnly();
-        }
         this.fieldErrors.set(failure.fieldErrors);
         this.formError.set(failure.messageKey);
       },
@@ -299,10 +297,8 @@ export class CommunityPageComponent {
         );
       },
       error: (err: unknown) => {
+        handleCommunityMutationError(err, this.store);
         const failure = toForumMutationError(err);
-        if (failure.kind === 'read-only') {
-          this.store.markReadOnly();
-        }
         this.notify(failure.messageKey ?? 'community.forums.errors.unknown', {}, 'danger');
       },
     });

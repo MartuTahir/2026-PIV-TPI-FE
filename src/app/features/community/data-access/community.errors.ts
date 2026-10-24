@@ -1,6 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
-import { ApiError } from '../../../core/models/problem-details.model';
+import {
+  ApiError,
+  ProblemDetails,
+  problemTypeSlug,
+} from '../../../core/models/problem-details.model';
 
 /** Action whose failure is being described. */
 export type CommunityAction =
@@ -112,24 +116,10 @@ function wireSlug(error: unknown): string | null {
   if (error instanceof ApiError) return error.slug;
   if (error instanceof HttpErrorResponse) {
     const body: unknown = error.error;
-    if (typeof body === 'object' && body !== null) {
-      const slug = (body as { slug?: unknown }).slug;
-      if (typeof slug === 'string') return slug;
-      const type = (body as { type?: unknown }).type;
-      if (typeof type === 'string') {
-        const last = type.split('/').pop()?.trim();
-        if (last) return last;
-      }
-    }
-  }
-  if (typeof error === 'object' && error !== null && !(error instanceof Error)) {
-    const candidate = error as { slug?: unknown; error?: { slug?: unknown; type?: unknown } };
-    if (typeof candidate.slug === 'string') return candidate.slug;
-    if (typeof candidate.error?.slug === 'string') return candidate.error.slug;
-    if (typeof candidate.error?.type === 'string') {
-      const last = candidate.error.type.split('/').pop()?.trim();
-      if (last) return last;
-    }
+    if (typeof body !== 'object' || body === null) return null;
+    const { slug, type } = body as { slug?: unknown; type?: unknown };
+    if (typeof slug === 'string') return slug;
+    if (typeof type === 'string') return problemTypeSlug(body as ProblemDetails);
   }
   return null;
 }
@@ -184,6 +174,28 @@ function invalidField(error: unknown, action: CommunityAction): string | null {
   return null;
 }
 
+/** Whether the failure says the community is read-only (`community-read-only` problem). */
+export function isCommunityReadOnlyError(error: unknown): boolean {
+  return communityFailureCause(error) === 'readOnly';
+}
+
+/** Whether the failure is an HTTP 403 / access denied. */
+export function isForbiddenError(error: unknown): boolean {
+  return communityFailureCause(error) === 'forbidden';
+}
+
+/**
+ * Switches the store to read-only mode when a mutation failed with `community-read-only`.
+ * Call it from the error handler of every write (POST, PUT, PATCH, DELETE), before computing
+ * the message; reads never answer that problem.
+ */
+export function handleCommunityMutationError(
+  error: unknown,
+  store: { markReadOnly: () => void },
+): void {
+  if (isCommunityReadOnlyError(error)) store.markReadOnly();
+}
+
 /**
  * i18n key of the message a screen renders next to the control that failed: one message per
  * action and cause, or the exact field to fix when the backend names it.
@@ -192,39 +204,7 @@ function invalidField(error: unknown, action: CommunityAction): string | null {
  * @param action Action that failed.
  * @returns Key under `community.errors.*` holding the user-facing message.
  */
-/**
- * Detects whether an error indicates that the community is in read-only mode,
- * delegating to `communityFailureCause(error) === 'readOnly'`.
- */
-export function isCommunityReadOnlyError(error: unknown): boolean {
-  return communityFailureCause(error) === 'readOnly';
-}
-
-/**
- * Detects whether an error represents an HTTP 403 Forbidden / Access Denied.
- */
-export function isForbiddenError(error: unknown): boolean {
-  return communityFailureCause(error) === 'forbidden';
-}
-
-/**
- * Notifies the store to mark read-only mode if the error is a community read-only conflict.
- */
-export function handleCommunityMutationError(
-  error: unknown,
-  store?: { markReadOnly: () => void },
-): void {
-  if (isCommunityReadOnlyError(error) && store) {
-    store.markReadOnly();
-  }
-}
-
-export function describeCommunityFailure(
-  error: unknown,
-  action: CommunityAction,
-  store?: { markReadOnly: () => void },
-): string {
-  handleCommunityMutationError(error, store);
+export function describeCommunityFailure(error: unknown, action: CommunityAction): string {
   if (action === 'publish') {
     const slug = wireSlug(error);
     if (slug && slug in PUBLISH_SLUG_MAP) {

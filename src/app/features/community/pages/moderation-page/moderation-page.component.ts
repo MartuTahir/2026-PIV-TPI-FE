@@ -27,8 +27,12 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import type { ReportItem, ReportStatus } from '../../data-access/community.models';
-import { describeCommunityFailure } from '../../data-access/community.errors';
+import {
+  describeCommunityFailure,
+  handleCommunityMutationError,
+} from '../../data-access/community.errors';
 import { CommunityService } from '../../data-access/community.service';
+import { CommunityStore } from '../../data-access/community.store';
 import type { ModerationDecision } from '../../data-access/community.view';
 import { ModerationQueueStore } from '../../data-access/moderation-queue.store';
 import { ModerationDecisionModalComponent } from '../../ui/moderation-decision-modal/moderation-decision-modal.component';
@@ -228,6 +232,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 })
 export class ModerationPageComponent {
   private readonly community = inject(CommunityService);
+  private readonly communityStore = inject(CommunityStore);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
@@ -475,6 +480,7 @@ export class ModerationPageComponent {
       },
       error: (error: unknown) => {
         this.submitting.set(false);
+        handleCommunityMutationError(error, this.communityStore);
         this.decisionError.set(describeCommunityFailure(error, decision));
       },
     });

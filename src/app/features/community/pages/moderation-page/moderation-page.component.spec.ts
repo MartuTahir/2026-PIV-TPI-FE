@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import type {
   CohortCommunity,
@@ -408,6 +409,69 @@ describe('ModerationPageComponent', () => {
         .toasts()
         .some(toast => toast.message.includes('Contenido oculto')),
     ).toBe(true);
+  });
+
+  /** Opens the hide dialog of the only report, writes a reason and confirms it. */
+  function confirmHide(): void {
+    grant();
+    pageResource.set({ items: [report()], page: 0, size: 10, total: 1 });
+    fixture.detectChanges();
+
+    host
+      .querySelector<HTMLButtonElement>('app-community-moderation-table generic-dropdown button')
+      ?.click();
+    fixture.detectChanges();
+    Array.from(document.querySelectorAll<HTMLButtonElement>('.tpi-action-dropdown-item'))
+      .find(item => item.textContent?.trim() === 'Ocultar')
+      ?.click();
+    fixture.detectChanges();
+
+    const textarea = host.querySelector<HTMLTextAreaElement>(
+      'app-community-moderation-decision-modal generic-textarea textarea',
+    );
+    if (!textarea) throw new Error('Reason textarea not rendered');
+    textarea.value = 'insultos';
+    textarea.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    Array.from(
+      host.querySelectorAll<HTMLButtonElement>('app-community-moderation-decision-modal button'),
+    )
+      .find(button => button.textContent?.trim() === 'Ocultar contenido')
+      ?.click();
+  }
+
+  const failWith = (status: number, slug: string): void => {
+    const error = new ApiError(
+      {
+        type: `https://tpi.utn.frc/errors/${slug}`,
+        title: 'Failure',
+        status,
+        detail: 'detail',
+        instance: '/api/community',
+        requestId: 'req-1',
+      },
+      slug as never,
+    );
+    moderate.mockReturnValue({
+      subscribe: (observer: { error: (error: unknown) => void }) => observer.error(error),
+    });
+  };
+
+  it('switches the community to read-only when a decision hits community-read-only', () => {
+    failWith(409, 'community-read-only');
+
+    confirmHide();
+
+    expect(communityStore.isReadOnly()).toBe(true);
+  });
+
+  it('keeps the community writable when a decision hits a plain 409 conflict', () => {
+    failWith(409, 'conflict');
+
+    confirmHide();
+
+    expect(communityStore.isReadOnly()).toBe(false);
   });
 
   it('closes a report as dismissed through the resolution endpoint, not the moderation one', () => {

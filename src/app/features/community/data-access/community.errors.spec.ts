@@ -289,11 +289,8 @@ describe('isCommunityReadOnlyError and wireSlug safety', () => {
     });
     expect(isCommunityReadOnlyError(errorObjType)).toBe(false);
 
-    const rawObjNum = {
-      status: 409,
-      error: { type: 999 },
-    };
-    expect(isCommunityReadOnlyError(rawObjNum)).toBe(false);
+    const errorNumSlug = new HttpErrorResponse({ status: 409, error: { slug: 42 } });
+    expect(isCommunityReadOnlyError(errorNumSlug)).toBe(false);
   });
 
   it('returns false for unrelated errors or other status codes', () => {

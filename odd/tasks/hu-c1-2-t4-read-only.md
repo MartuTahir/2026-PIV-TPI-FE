@@ -42,8 +42,9 @@ When a cohort ends or is archived by professors, the community switches to an ar
 - Helper functions in `src/app/features/community/data-access/community.errors.ts`:
   - `isCommunityReadOnlyError(error: unknown): boolean`: evaluates `communityFailureCause(error) === 'readOnly'`.
   - `isForbiddenError(error: unknown): boolean`: evaluates `communityFailureCause(error) === 'forbidden'` (403 status).
-  - `handleCommunityMutationError(error: unknown, store?: { markReadOnly: () => void })`: marks read-only on 409 conflict.
-- Handles non-string `type` or `slug` properties safely without throwing `TypeError`.
+  - `handleCommunityMutationError(error: unknown, store: { markReadOnly: () => void }): void`: calls `store.markReadOnly()` only when the failure is a `community-read-only` problem; any other 409 (for example `conflict`) leaves the store untouched. The `store` argument is required.
+  - `describeCommunityFailure(error, action)` is pure: it only maps a failure to an i18n key and never touches a store.
+- The problem slug is read by `wireSlug`: `ApiError.slug`, or, for an `HttpErrorResponse`, the string `slug` member of the body, else the last segment of its string `type` member (`problemTypeSlug`). Non-string `type` or `slug` values are ignored without throwing `TypeError`.
 
 ### S4 — Route Guard Validation (`communityAccessGuard`)
 
@@ -112,24 +113,37 @@ When a cohort ends or is archived by professors, the community switches to an ar
 - **Decision**: Remove from DOM using `@if (canCreatePosts())`.
 - **Trade-offs**: HTML `<a>` tags do not support the native `disabled` attribute. Keeping an inactive link with `aria-disabled="true"` in the tab flow introduces unnecessary cognitive load for screen reader and keyboard-only users (WCAG 2.2 AA).
 
-### ADR-3: Separation of Concern between Gateway and Mock
+### ADR-3: One read-only trigger for every write failure
 
-- **Problem**: How to configure proxy without breaking other team members' environments?
-- **Decision**: Keep default `proxy.conf.json` untouched pointing to gateway `:8080`.
-- **Trade-offs**: Prevents overriding shared default routing.
+- **Problem**: A `community-read-only` 409 can answer any mutation, but only the post editor switched the store to read-only, and it did so as a hidden side effect of `describeCommunityFailure`.
+- **Decision**: `handleCommunityMutationError(error, store)` is the single trigger. Each mutation error handler calls it before computing the user-facing message, and `describeCommunityFailure` stays pure. Call sites:
+  - `post-editor-page`: publish and attachment upload.
+  - `community-page`: forum create or edit, and archive or restore.
+  - `cohort-moderators.store`: assign and revoke.
+  - `moderation-page`: hide, restore and dismiss decisions.
+  - `report-button`: report.
+  - `thread-page`: edit, delete, moderate, comment, answer, accept, vote and attachment upload or delete.
+- **Excluded on purpose**: GET and `'load'` failures. The backend `CommunityReadOnlyInterceptor` only answers 409 on POST, PUT, PATCH and DELETE, so a read never carries that problem.
+- **Trade-offs**: Every new mutation must remember the call; the required `store` argument and one spec per site keep that visible, instead of a hidden side effect inside the message helper.
 
 ---
 
 ## 4. Traceability Matrix
 
-| Specification                          | Source File                                                                    | Test Suite / Spec                              | Status   |
-| :------------------------------------- | :----------------------------------------------------------------------------- | :--------------------------------------------- | :------- |
-| **S1** (Store read-only computation)   | [community.store.ts](src/app/features/community/data-access/community.store.ts)   | `community.store.spec.ts`                      | Complete |
-| **S2** (Permission suppression)        | [community.store.ts](src/app/features/community/data-access/community.store.ts)   | `community.store.spec.ts`                      | Complete |
-| **S3** (Error helpers & 409 detection) | [community.errors.ts](src/app/features/community/data-access/community.errors.ts) | `community.errors.spec.ts`                     | Complete |
-| **S4** (Guard access verification)     | [community-access.guard.ts](src/app/features/community/data-access/community-access.guard.ts) | `community-access.guard.spec.ts`          | Complete |
-| **S5** (Accessible notice banner)      | [community-page.component.html](src/app/features/community/pages/community-page/community-page.component.html) | `community-page.component.spec.ts` | Complete |
-| **S6** (Primary CTA conditioning)      | [community-page.component.html](src/app/features/community/pages/community-page/community-page.component.html) | `community-page.component.spec.ts` | Complete |
-| **S7** (Contextual help coexistence)   | [community-page.component.html](src/app/features/community/pages/community-page/community-page.component.html) | `community-page.component.spec.ts` | Complete |
-| **S8** (UI Kit & Tokens compliance)    | [community-page.component.css](src/app/features/community/pages/community-page/community-page.component.css) | `npm run check:ui-kit`, `npm run check:tokens` | Complete |
-| **S9** (i18n translation keys)         | `src/assets/i18n/{es,en}.json`                                                 | `dictionaries.spec.ts`                         | Complete |
+| Specification                           | Source File                                                                                                      | Test Suite / Spec                              | Status   |
+| :-------------------------------------- | :--------------------------------------------------------------------------------------------------------------- | :--------------------------------------------- | :------- |
+| **S1** (Store read-only computation)    | [community.store.ts](src/app/features/community/data-access/community.store.ts)                                  | `community.store.spec.ts`                      | Complete |
+| **S2** (Permission suppression)         | [community.store.ts](src/app/features/community/data-access/community.store.ts)                                  | `community.store.spec.ts`                      | Complete |
+| **S3** (Error helpers & 409 detection)  | [community.errors.ts](src/app/features/community/data-access/community.errors.ts)                                | `community.errors.spec.ts`                     | Complete |
+| **ADR-3** (Post editor publish)         | [post-editor-page.component.ts](src/app/features/community/pages/post-editor-page/post-editor-page.component.ts) | `post-editor-page.component.spec.ts`           | Complete |
+| **ADR-3** (Forum create, edit, archive) | [community-page.component.ts](src/app/features/community/pages/community-page/community-page.component.ts)       | `community-page.component.spec.ts`             | Complete |
+| **ADR-3** (Moderator assign, revoke)    | [cohort-moderators.store.ts](src/app/features/community/data-access/cohort-moderators.store.ts)                  | `cohort-moderators.store.spec.ts`              | Complete |
+| **ADR-3** (Moderation decisions)        | [moderation-page.component.ts](src/app/features/community/pages/moderation-page/moderation-page.component.ts)    | `moderation-page.component.spec.ts`            | Complete |
+| **ADR-3** (Report)                      | [report-button.component.ts](src/app/features/community/ui/report-button/report-button.component.ts)             | `report-button.component.spec.ts`              | Complete |
+| **ADR-3** (Thread mutations)            | [thread-page.component.ts](src/app/features/community/pages/thread-page/thread-page.component.ts)                | `thread-page.component.spec.ts`                | Complete |
+| **S4** (Guard access verification)      | [community-access.guard.ts](src/app/features/community/data-access/community-access.guard.ts)                    | `community-access.guard.spec.ts`               | Complete |
+| **S5** (Accessible notice banner)       | [community-page.component.html](src/app/features/community/pages/community-page/community-page.component.html)   | `community-page.component.spec.ts`             | Complete |
+| **S6** (Primary CTA conditioning)       | [community-page.component.html](src/app/features/community/pages/community-page/community-page.component.html)   | `community-page.component.spec.ts`             | Complete |
+| **S7** (Contextual help coexistence)    | [community-page.component.html](src/app/features/community/pages/community-page/community-page.component.html)   | `community-page.component.spec.ts`             | Complete |
+| **S8** (UI Kit & Tokens compliance)     | [community-page.component.css](src/app/features/community/pages/community-page/community-page.component.css)     | `npm run check:ui-kit`, `npm run check:tokens` | Complete |
+| **S9** (i18n translation keys)          | `src/assets/i18n/{es,en}.json`                                                                                   | `dictionaries.spec.ts`                         | Complete |

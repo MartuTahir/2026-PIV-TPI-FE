@@ -15,6 +15,7 @@ try {
 import { ToastService } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError, type ProblemDetails } from '../../../../core/models/problem-details.model';
 import { CohortCommunity, CohortMe, Forum } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
@@ -107,6 +108,20 @@ describe('CommunityPageComponent', () => {
       createdAt: '2026-10-19T00:00:00Z',
     },
   ];
+
+  /** A problem+json failure as the auth interceptor throws it. */
+  const apiError = (status: number, slug: string): ApiError =>
+    new ApiError(
+      {
+        type: `https://tpi.utn.frc/errors/${slug}`,
+        title: 'Failure',
+        status,
+        detail: 'detail',
+        instance: '/api/community',
+        requestId: 'req-1',
+      } satisfies ProblemDetails,
+      slug as never,
+    );
 
   beforeEach(async () => {
     communityService = {
@@ -429,6 +444,16 @@ describe('CommunityPageComponent', () => {
 
       expect(component.isFormOpen()).toBe(true);
       expect(component.formError()).toBe('community.forums.errors.readOnly');
+      expect(store.isReadOnly()).toBe(true);
+    });
+
+    it('leaves the community writable on a 409 that is not read-only', () => {
+      communityService.createForum.mockReturnValue(throwError(() => apiError(409, 'conflict')));
+      component.openCreateForm();
+
+      component.submitForm(value);
+
+      expect(store.isReadOnly()).toBe(false);
     });
 
     it('ignores a second submit while one is in flight', () => {
@@ -509,6 +534,28 @@ describe('CommunityPageComponent', () => {
       expect(store.forums().find(f => f.id === 'f-archived')?.isArchived).toBe(false);
     });
 
+    it('switches to read-only when archiving hits a community-read-only 409', () => {
+      communityService.updateForum.mockReturnValue(
+        throwError(() => apiError(409, 'community-read-only')),
+      );
+      component.requestArchive();
+
+      component.confirmArchive();
+
+      expect(store.isReadOnly()).toBe(true);
+    });
+
+    it('switches to read-only when restoring hits a community-read-only 409', () => {
+      communityService.updateForum.mockReturnValue(
+        throwError(() => apiError(409, 'community-read-only')),
+      );
+      store.setSelectedForumId('f-archived');
+
+      component.restoreForum();
+
+      expect(store.isReadOnly()).toBe(true);
+    });
+
     it('reports a failed archive with a danger toast and leaves the list untouched', () => {
       communityService.updateForum.mockReturnValue(
         throwError(() => new HttpErrorResponse({ status: 503 })),
@@ -568,6 +615,18 @@ describe('CommunityPageComponent', () => {
       component.retry();
 
       expect(communityService.loadCohortData).toHaveBeenCalledWith(mockCohortId);
+      expect(store.error()).toBeNull();
+    });
+
+    it('sends a 403 ApiError on retry to the access-denied screen', () => {
+      const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      communityService.loadCohortData.mockReturnValue(
+        throwError(() => apiError(403, 'access-denied')),
+      );
+
+      component.retry();
+
+      expect(navSpy).toHaveBeenCalledWith(['/courses', mockCohortId, 'community', 'access-denied']);
       expect(store.error()).toBeNull();
     });
 
