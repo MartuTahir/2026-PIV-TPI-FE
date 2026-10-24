@@ -171,7 +171,7 @@ export class UsersListPageComponent {
 
   protected readonly users = httpResource<AdminUser[]>(() => API.users);
   protected readonly errorMessage = computed(() => {
-    const error = this.users.error();
+    const error: unknown = this.users.error();
     if (!error) return '';
     const status =
       error instanceof HttpErrorResponse

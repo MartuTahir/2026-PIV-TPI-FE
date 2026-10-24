@@ -326,7 +326,7 @@ export class CourseCalibrationPageComponent {
 
   /** HTTP status of the failure, when the resource failed with one. */
   private readonly errorStatus = computed(() => {
-    const error = this.calibrationResource.error();
+    const error: unknown = this.calibrationResource.error();
     return error instanceof HttpErrorResponse
       ? error.status
       : typeof (error as { status?: unknown })?.status === 'number'

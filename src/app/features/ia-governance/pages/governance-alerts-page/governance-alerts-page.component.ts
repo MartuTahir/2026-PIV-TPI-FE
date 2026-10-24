@@ -391,7 +391,7 @@ export class GovernanceAlertsPageComponent {
   readonly hasNext = computed(() => this.alertsResource.value()?.hasNext ?? false);
 
   private readonly errorStatus = computed(() => {
-    const error = this.alertsResource.error();
+    const error: unknown = this.alertsResource.error();
     return error instanceof HttpErrorResponse
       ? error.status
       : typeof (error as { status?: unknown })?.status === 'number'
