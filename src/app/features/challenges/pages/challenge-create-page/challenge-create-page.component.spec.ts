@@ -262,13 +262,11 @@ describe('ChallengeCreatePageComponent', () => {
       expect(component.fieldsDisabled()).toBe(true);
       expect(root.querySelector('.page-actions generic-button[variant="primary"]')).toBeNull();
       const emptyDates = [
-        ...root.querySelectorAll<HTMLInputElement>('.dcombo input[role="combobox"]'),
+        ...root.querySelectorAll<HTMLInputElement>('generic-date-field input.tpi-control'),
       ];
-      const emptyTimes = [
-        ...root.querySelectorAll<HTMLInputElement>('.tcombo input[role="combobox"]'),
-      ];
+      const emptyTimes = [...root.querySelectorAll<HTMLSelectElement>('generic-time-field select')];
       expect(emptyDates.length).toBe(2);
-      expect(emptyTimes.length).toBe(2);
+      expect(emptyTimes.length).toBe(4);
       expect(emptyDates.every(input => input.disabled)).toBe(true);
       expect(emptyTimes.every(input => input.disabled)).toBe(true);
 
@@ -729,7 +727,7 @@ describe('ChallengeCreatePageComponent', () => {
 
     const dates = [
       ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
-        '.dcombo input[role="combobox"]',
+        'generic-date-field input.tpi-control',
       ),
     ];
     expect(dates).toHaveLength(2);
@@ -1121,7 +1119,7 @@ describe('ChallengeCreatePageComponent', () => {
         'La fecha límite ya pasó. Selecciona una fecha y hora posteriores.',
       );
       const dateInput = (fixture.nativeElement as HTMLElement).querySelector(
-        '.dcombo input[role="combobox"][aria-invalid="true"]',
+        'generic-date-field input[aria-invalid="true"]',
       );
       expect(document.activeElement).toBe(dateInput);
       expect(component.titleError()).toBe('');
@@ -1280,7 +1278,7 @@ describe('ChallengeCreatePageComponent', () => {
       const typeButtons = (
         fixture.nativeElement as HTMLElement
       ).querySelectorAll<HTMLButtonElement>(
-        'app-challenge-definition-card .type-seg button[role="radio"]',
+        'app-challenge-definition-card .type-seg button[aria-pressed]',
       );
       expect(typeButtons.length).toBeGreaterThan(0);
       expect([...typeButtons].every(button => button.disabled)).toBe(true);
@@ -1367,7 +1365,7 @@ describe('ChallengeCreatePageComponent', () => {
       expect(
         [
           ...host.querySelectorAll<HTMLButtonElement>(
-            'app-challenge-definition-card .type-seg button[role="radio"]',
+            'app-challenge-definition-card .type-seg button[aria-pressed]',
           ),
         ].every(button => !button.disabled),
       ).toBe(true);
@@ -1392,7 +1390,7 @@ describe('ChallengeCreatePageComponent', () => {
       const typeButtons = (
         fixture.nativeElement as HTMLElement
       ).querySelectorAll<HTMLButtonElement>(
-        'app-challenge-definition-card .type-seg button[role="radio"]',
+        'app-challenge-definition-card .type-seg button[aria-pressed]',
       );
       expect(typeButtons.length).toBeGreaterThan(0);
       expect([...typeButtons].every(button => button.disabled)).toBe(true);

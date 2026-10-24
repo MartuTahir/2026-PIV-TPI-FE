@@ -42,12 +42,15 @@
       <h1 id="pageTitle">{{ pageHeadingKey() | t }}</h1>
       <span class="sp"></span>
       <button
+        genericButton
+        variant="secondary"
+        size="sm"
         type="button"
         class="btn io-open"
         [disabled]="fieldsDisabled()"
         (click)="importExportOpen.set(true)"
       >
-        <span aria-hidden="true">⇅</span>
+        <generic-icon name="sort" [size]="12" />
         {{ 'challengeCreate.io.openLabel' | t }}
       </button>
     </header>
@@ -139,6 +142,8 @@
       }
     }
     <button
+      genericButton
+      variant="ghost"
       class="btn btn-cancel"
       type="button"
       [disabled]="submitting()"

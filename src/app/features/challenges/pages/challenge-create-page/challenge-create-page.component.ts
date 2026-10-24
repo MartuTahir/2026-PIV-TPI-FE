@@ -24,6 +24,7 @@ import { EMPTY } from 'rxjs';
 
 import {
   GenericButtonStyle,
+  GenericIcon,
   GenericButton,
   GenericCallout,
   GenericEmptyState,
@@ -115,6 +116,7 @@ const CREATE_SETTINGS: ChallengeSettings = { ...CHALLENGE_SETTINGS_DEFAULTS, coi
     GenericCallout,
     GenericConfirmModal,
     GenericEmptyState,
+    GenericIcon,
     GenericSkeleton,
   ],
   templateUrl: './challenge-create-page.component.html',
