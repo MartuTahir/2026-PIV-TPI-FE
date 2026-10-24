@@ -1,0 +1,293 @@
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  ParamMap,
+  provideRouter,
+  Router,
+} from '@angular/router';
+import { Observable, Subject, of, throwError } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { ApiError, ProblemDetails } from '../../../../../core/models/problem-details.model';
+import { QuestionImportResult } from '../../data-access/question-file-import.models';
+import { QuestionFileImportService } from '../../data-access/question-file-import.service';
+import { TheoryBankService } from '../../data-access/theory-bank.service';
+
+import {
+  OPEN_EXISTING_ACTION,
+  QuestionImportPageComponent,
+} from './question-import-page.component';
+
+describe('QuestionImportPageComponent (HU108)', () => {
+  let fixture: ComponentFixture<QuestionImportPageComponent>;
+  const importFile = vi.fn<(cohortId: string, file: File) => Observable<QuestionImportResult>>();
+  const reload = vi.fn();
+
+  /** The import page is opened from the bank of a course (HU111). */
+  const courseRoute = (
+    cohortId: string,
+  ): { pathFromRoot: { paramMap: Observable<ParamMap> }[] } => ({
+    pathFromRoot: [{ paramMap: of(convertToParamMap({ cohortId })) }],
+  });
+
+  const csv = (name = 'preguntas.csv'): File => new File(['type,statement\n'], name);
+
+  const result = (overrides: Partial<QuestionImportResult> = {}): QuestionImportResult => ({
+    processedCount: 4,
+    addedCount: 2,
+    duplicateCount: 1,
+    rejectedCount: 1,
+    added: [
+      { rowNumber: 2, itemId: 51 },
+      { rowNumber: 3, itemId: 52 },
+    ],
+    duplicates: [{ rowNumber: 4, itemId: 40 }],
+    errors: [
+      {
+        rowNumber: 5,
+        field: 'correct_option',
+        code: 'VALIDATION_REQUIRED',
+        rule: 'item.criterion.multiple_choice.correct_index_required',
+      },
+    ],
+    ...overrides,
+  });
+
+  const render = (): QuestionImportPageComponent => {
+    fixture = TestBed.createComponent(QuestionImportPageComponent);
+    fixture.detectChanges();
+    return fixture.componentInstance;
+  };
+
+  const refresh = (): void => {
+    fixture.detectChanges();
+  };
+
+  const pageText = (): string =>
+    ((fixture.nativeElement as HTMLElement).textContent ?? '').replace(/\s+/g, ' ');
+
+  beforeEach(() => {
+    importFile.mockReset();
+    reload.mockReset();
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        { provide: QuestionFileImportService, useValue: { importFile } },
+        { provide: TheoryBankService, useValue: { reload } },
+        { provide: ActivatedRoute, useValue: courseRoute('course-1') },
+      ],
+    });
+  });
+
+  it('offers the template with one example per type, as a download named for the professor', () => {
+    render();
+
+    const link = (fixture.nativeElement as HTMLElement).querySelector('a.template-link');
+    expect(link?.getAttribute('href')).toBe('assets/templates/question-import-template.csv');
+    expect(link?.getAttribute('download')).toBe('plantilla-importacion-preguntas.csv');
+    expect(pageText()).toContain('CSV UTF-8 (delimitado por comas)');
+  });
+
+  it('rejects a file that is not a CSV before sending it, and says why', () => {
+    const page = render();
+
+    page.onFilesSelected([csv('preguntas.xlsx')]);
+    refresh();
+
+    expect(page.selectedFile()).toBeUndefined();
+    expect(pageText()).toContain('Tiene que ser un archivo .csv.');
+    expect(importFile).not.toHaveBeenCalled();
+  });
+
+  it('rejects a file larger than 1 MB before sending it', () => {
+    const page = render();
+    const big = new File(['x'.repeat(1024 * 1024 + 1)], 'grande.csv');
+
+    page.onFilesSelected([big]);
+    refresh();
+
+    expect(page.selectedFile()).toBeUndefined();
+    expect(pageText()).toContain('El archivo pasa el máximo de 1 MB.');
+  });
+
+  it('sends the picked file to the bank of the course and shows what happened with every row', () => {
+    importFile.mockReturnValue(of(result()));
+    const page = render();
+    const file = csv();
+
+    page.onFilesSelected([file]);
+    refresh();
+    expect(pageText()).toContain('preguntas.csv');
+
+    page.submit();
+    refresh();
+
+    expect(importFile).toHaveBeenCalledWith('course-1', file);
+    expect(page.selectedFile()).toBeUndefined();
+    const text = pageText();
+    expect(text).toContain('Importación terminada, con filas para revisar');
+    expect(text).toContain(
+      'Se importaron 2 de 4 preguntas. 1 ya estaban en tu banco y 1 no se importaron.',
+    );
+    expect(text).toContain('Ya estaban en tu banco');
+    expect(text).toContain('Pregunta #40');
+    expect(text).toContain('No se importaron');
+    expect(text).toContain('correct_option');
+  });
+
+  it('explains a rejected row with the same text as the question editor', () => {
+    importFile.mockReturnValue(
+      of(
+        result({
+          errors: [
+            {
+              rowNumber: 7,
+              field: 'row',
+              code: 'VALIDATION_INVALID_VALUE',
+              rule: 'item.statement.required',
+            },
+            {
+              rowNumber: 8,
+              field: 'type',
+              code: 'VALIDATION_INVALID_VALUE',
+              rule: 'item.option_id.reused',
+            },
+          ],
+        }),
+      ),
+    );
+    const page = render();
+    page.onFilesSelected([csv()]);
+    page.submit();
+
+    expect(page.errorRows()).toEqual([
+      { key: '7-0', row: 7, column: 'Toda la fila', reason: 'El enunciado no puede estar vacío' },
+      { key: '8-1', row: 8, column: 'type', reason: 'La fila no se pudo importar.' },
+    ]);
+  });
+
+  it('refreshes the bank only when the file created questions', () => {
+    importFile.mockReturnValue(of(result({ addedCount: 0, added: [] })));
+    const page = render();
+    page.onFilesSelected([csv()]);
+    page.submit();
+    expect(reload).not.toHaveBeenCalled();
+
+    importFile.mockReturnValue(of(result()));
+    page.onFilesSelected([csv()]);
+    page.submit();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('says why the backend rejected the whole file and imports nothing', () => {
+    importFile.mockReturnValue(
+      throwError(
+        () =>
+          new ApiError(
+            {
+              type: 'about:blank',
+              title: 'Bad Request',
+              status: 400,
+              detail: 'file: item_import.file.encoding',
+            } as ProblemDetails,
+            null,
+          ),
+      ),
+    );
+    const page = render();
+    page.onFilesSelected([csv()]);
+    page.submit();
+    refresh();
+
+    expect(page.result()).toBeUndefined();
+    expect(pageText()).toContain('No se importó ninguna pregunta');
+    expect(pageText()).toContain('El archivo no está en UTF-8.');
+    expect(page.submitting()).toBe(false);
+  });
+
+  it('does not send the file twice while the first upload is running', () => {
+    const pending = new Subject<QuestionImportResult>();
+    importFile.mockReturnValue(pending.asObservable());
+    const page = render();
+    page.onFilesSelected([csv()]);
+
+    page.submit();
+    page.submit();
+
+    expect(importFile).toHaveBeenCalledTimes(1);
+    expect(page.submitting()).toBe(true);
+    pending.next(result());
+    pending.complete();
+    expect(page.submitting()).toBe(false);
+  });
+
+  it('opens an existing question in the editor of the course and goes back to the bank', () => {
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi
+      .spyOn(router, 'navigate')
+      .mockImplementation(() => Promise.resolve(true));
+    const page = render();
+
+    page.openExisting({
+      row: { key: '4-40', row: 4, item: 'Pregunta #40', itemId: 40 },
+      action: { id: OPEN_EXISTING_ACTION, label: 'Ver pregunta' },
+    });
+    expect(navigateSpy).toHaveBeenCalledWith([
+      '/courses',
+      'course-1',
+      'question-bank',
+      'questions',
+      '40',
+      'edit',
+    ]);
+
+    page.backToBank();
+    expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'course-1', 'question-bank']);
+  });
+
+  it('clears the result to import another file', () => {
+    importFile.mockReturnValue(of(result()));
+    const page = render();
+    page.onFilesSelected([csv()]);
+    page.submit();
+
+    page.importAnother();
+
+    expect(page.result()).toBeUndefined();
+    expect(page.failure()).toBeUndefined();
+    expect(page.selectedFile()).toBeUndefined();
+  });
+
+  it('names each table with what it holds, not with the heading the screen reader just read', () => {
+    importFile.mockReturnValue(of(result()));
+    const page = render();
+    page.onFilesSelected([csv()]);
+    page.submit();
+    refresh();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const headings = Array.from(host.querySelectorAll('h3.table-title')).map(heading =>
+      heading.textContent?.trim(),
+    );
+    const captions = Array.from(host.querySelectorAll('generic-table caption')).map(caption =>
+      caption.textContent?.trim(),
+    );
+    expect(captions).toEqual([
+      'Filas cuya pregunta ya estaba en el banco, con la pregunta y un botón para verla',
+      'Filas que no se importaron, con la columna y el motivo de cada error',
+    ]);
+    expect(captions.some(caption => headings.includes(caption))).toBe(false);
+  });
+
+  it('keeps the live region in the page before any message, so screen readers announce what comes', () => {
+    render();
+
+    const region = (fixture.nativeElement as HTMLElement).querySelector('.status');
+    expect(region).not.toBeNull();
+    expect(region?.getAttribute('aria-live')).toBe('polite');
+    expect(getComputedStyle(region!).display).not.toBe('none');
+  });
+});
