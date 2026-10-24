@@ -8,10 +8,38 @@
   side="right"
 >
   <div class="guide-container">
+    <p class="guide-audience">
+      {{
+        (forProfessor()
+          ? 'notifications.guide.audienceProfessor'
+          : 'notifications.guide.audienceStudent'
+        ) | t
+      }}
+    </p>
     <generic-tabs [tabs]="tabs()" [activeId]="activeTab()" (activeIdChange)="onTabChange($event)" />
 
     <div class="guide-content" role="region" [attr.aria-label]="activeTabLabel()">
       @switch (activeTab()) {
+        @case ('join') {
+          <section class="guide-section">
+            <article class="guide-step">
+              <h4 class="step-title">{{ 'notifications.guide.join.step1Title' | t }}</h4>
+              <p class="step-desc">{{ 'notifications.guide.join.step1Desc' | t }}</p>
+            </article>
+            <article class="guide-step">
+              <h4 class="step-title">{{ 'notifications.guide.join.step2Title' | t }}</h4>
+              <p class="step-desc">{{ 'notifications.guide.join.step2Desc' | t }}</p>
+            </article>
+            <article class="guide-step">
+              <h4 class="step-title">{{ 'notifications.guide.join.step3Title' | t }}</h4>
+              <p class="step-desc">{{ 'notifications.guide.join.step3Desc' | t }}</p>
+            </article>
+            <article class="guide-step">
+              <h4 class="step-title">{{ 'notifications.guide.join.step4Title' | t }}</h4>
+              <p class="step-desc">{{ 'notifications.guide.join.step4Desc' | t }}</p>
+            </article>
+          </section>
+        }
         @case ('telegram') {
           <section class="guide-section">
             <article class="guide-step">
@@ -45,6 +73,10 @@
             <article class="guide-step">
               <h4 class="step-title">{{ 'notifications.guide.discord.step3Title' | t }}</h4>
               <p class="step-desc">{{ 'notifications.guide.discord.step3Desc' | t }}</p>
+            </article>
+            <article class="guide-step">
+              <h4 class="step-title">{{ 'notifications.guide.discord.step4Title' | t }}</h4>
+              <p class="step-desc">{{ 'notifications.guide.discord.step4Desc' | t }}</p>
             </article>
           </section>
         }

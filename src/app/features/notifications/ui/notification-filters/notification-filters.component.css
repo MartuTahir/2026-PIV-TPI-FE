@@ -1,56 +1,95 @@
 :host {
   display: block;
+  min-width: 0;
 }
 
 .filters {
   display: grid;
-  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-3);
+  row-gap: var(--space-3);
 }
 
 .filters-compact {
-  gap: var(--space-2);
-}
-
-/* Search and chips share the first line, as in the design; they stack on narrow screens. */
-.filters-main {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3) var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 0;
 }
 
 .filters-search {
-  flex: 1 1 18rem;
-  max-width: 28rem;
+  grid-column: 1 / -1;
   min-width: 0;
 }
 
-.filters-chips {
-  flex: 1 1 auto;
+/* Six equal tabs. The panel padding is the same space on both sides. */
+.filters-tabs {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.25rem;
   min-width: 0;
+  width: 100%;
 }
 
-.filters-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-3);
+.filters-tab {
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0.4rem 0.15rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--tpi-text-secondary);
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.filters-tab:hover {
+  color: var(--tpi-text);
+  border-color: var(--tpi-border);
+}
+
+.filters-tab:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.filters-tab.is-on {
+  border-color: var(--tpi-primary);
+  background: color-mix(in srgb, var(--tpi-primary) 14%, transparent);
+  color: var(--tpi-text);
 }
 
 .filters-unread {
-  align-self: center;
+  justify-self: end;
+}
+
+/* The two dates share one row and the same width as the tabs above them. */
+.filters-dates {
+  display: grid;
+  grid-column: 1;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-3);
+  min-width: 0;
 }
 
 .filters-date {
-  flex: 0 1 11rem;
   min-width: 0;
 }
 
 .filters-error {
+  grid-column: 1 / -1;
   margin: 0;
   color: var(--tpi-danger);
 }
 
 .filters-clear {
-  align-self: center;
+  grid-column: 2;
+  justify-self: end;
 }

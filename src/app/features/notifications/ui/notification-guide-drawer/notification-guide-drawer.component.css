@@ -5,6 +5,12 @@
   padding: 1rem 0;
 }
 
+.guide-audience {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  line-height: 1.5;
+}
+
 .guide-content {
   display: flex;
   flex-direction: column;

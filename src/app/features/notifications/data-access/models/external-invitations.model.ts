@@ -24,6 +24,28 @@ export interface ManagedCourse {
   readonly groups: ExternalGroupView;
 }
 
+const COURSE_NAME_KEYS = [
+  'course_name',
+  'courseName',
+  'course_base_name',
+  'courseBaseName',
+  'display_name',
+  'displayName',
+  'name',
+] as const;
+
+/** Name carried by the invitations payload, whatever key the course service used. */
+export function managedCourseName(course: ManagedCourse): string | null {
+  const record = course as ManagedCourse & Record<string, unknown>;
+  for (const key of COURSE_NAME_KEYS) {
+    const value = record[key];
+    if (typeof value !== 'string') continue;
+    const name = value.trim();
+    if (name.length > 0) return name;
+  }
+  return null;
+}
+
 /** Stable key of one invitation in a list. */
 export function invitationKey(invitation: ExternalInvitation): string {
   return `${invitation.course_id}:${invitation.channel}`;

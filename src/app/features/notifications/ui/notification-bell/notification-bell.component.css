@@ -62,11 +62,18 @@
   font-weight: 600;
 }
 
+.bell-header-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+
 .bell-actions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
+  justify-content: flex-start;
+  gap: var(--space-3);
 }
 
 .bell-list {

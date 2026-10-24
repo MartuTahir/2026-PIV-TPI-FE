@@ -3,15 +3,40 @@
   gap: 1rem;
 }
 
-.groups-title,
 .channel-section-title,
-.groups-code {
+.groups-code,
+.setup-title,
+.setup-lead {
   margin: 0;
 }
 
-.groups-title {
+.setup {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.875rem;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--tpi-primary) 6%, var(--tpi-surface));
+}
+
+.setup-title {
   color: var(--tpi-text);
-  font-size: var(--fs-h3);
+  font-size: var(--fs-ui);
+  font-weight: 700;
+}
+
+.setup-lead,
+.setup-steps {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+  line-height: 1.5;
+}
+
+.setup-steps {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0;
+  padding-left: 1.25rem;
 }
 
 .channel-section {
@@ -68,6 +93,7 @@
 .groups-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.75rem;
 }
 

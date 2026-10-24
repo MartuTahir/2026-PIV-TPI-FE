@@ -4,13 +4,7 @@ import { By } from '@angular/platform-browser';
 
 import { vi } from 'vitest';
 
-import {
-  GenericButton,
-  GenericCheckbox,
-  GenericFilterChips,
-  GenericInput,
-  GenericSearchField,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericCheckbox, GenericInput, GenericSearchField } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import type { NotificationCategorySummary } from '../../data-access/models/notification.model';
@@ -19,14 +13,18 @@ import {
   type NotificationFilters,
 } from '../../data-access/notification-filters';
 import {
-  ALL_CATEGORIES,
   NotificationFiltersComponent,
   SEARCH_DEBOUNCE_MS,
 } from './notification-filters.component';
 
 const DICTIONARY = {
-  'notifications.categories.CHAT': 'Mensajes',
-  'notifications.filters.allCategories': 'Todas',
+  'notifications.filters.tabs.GRADES': 'Calificaciones',
+  'notifications.filters.tabs.CHALLENGES': 'Desafíos',
+  'notifications.filters.tabs.ALERTS': 'Alertas',
+  'notifications.filters.tabs.CHAT': 'Mensajes',
+  'notifications.filters.tabs.MARKET': 'Mercado',
+  'notifications.filters.tabs.SYSTEM': 'Sistema',
+  'notifications.filters.unreadShort': 'No leídas',
   'notifications.filters.invalidRange': 'Rango inválido',
 };
 
@@ -71,6 +69,10 @@ describe('NotificationFiltersComponent', () => {
     child(type, index).triggerEventHandler(event, value);
   }
 
+  function tabs(): HTMLButtonElement[] {
+    return [...fixture.nativeElement.querySelectorAll<HTMLButtonElement>('.filters-tab')];
+  }
+
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -95,17 +97,18 @@ describe('NotificationFiltersComponent', () => {
     expect(emitted).toEqual([EMPTY_NOTIFICATION_FILTERS]);
   });
 
-  it('offers "all" plus each category as a chip, with translated names', () => {
+  it('shows the six category tabs across the row', () => {
     create('compact');
 
-    const chips = child(GenericFilterChips).componentInstance as GenericFilterChips;
-
-    expect(chips.options()).toEqual([
-      { value: ALL_CATEGORIES, label: 'Todas' },
-      { value: 'CHAT', label: 'Mensajes' },
-      { value: 'CUSTOM', label: 'Personalizada' },
+    expect(tabs().map(tab => tab.textContent?.trim())).toEqual([
+      'Calificaciones',
+      'Desafíos',
+      'Alertas',
+      'Mensajes',
+      'Mercado',
+      'Sistema',
     ]);
-    expect(chips.value()).toEqual([ALL_CATEGORIES]);
+    expect(fixture.nativeElement.querySelector('generic-checkbox')).toBeNull();
   });
 
   it('has no search box or dates in the compact version', () => {
@@ -115,18 +118,19 @@ describe('NotificationFiltersComponent', () => {
     expect(fixture.debugElement.query(By.directive(GenericInput))).toBeNull();
   });
 
-  it('picks one category with a chip and goes back to all', () => {
+  it('picks one category with a tab and goes back to all when pressed again', () => {
     create('compact');
-    fire(GenericFilterChips, 'valueChange', ['CHAT']);
-    fire(GenericFilterChips, 'valueChange', [ALL_CATEGORIES]);
+    tabs()[3]?.click();
+    fixture.detectChanges();
+    tabs()[3]?.click();
 
     expect(emitted.map(filters => filters.categories)).toEqual([['CHAT'], []]);
   });
 
-  it('shows the selected category, and "all" for several picked through a link', () => {
+  it('marks the tab whose codes are applied', () => {
     create('full', { ...EMPTY_NOTIFICATION_FILTERS, categories: ['CHAT'] });
-    const chips = child(GenericFilterChips).componentInstance as GenericFilterChips;
-    expect(chips.value()).toEqual(['CHAT']);
+    expect(tabs()[3]?.classList.contains('is-on')).toBe(true);
+    expect(tabs()[3]?.getAttribute('aria-selected')).toBe('true');
 
     fixture.componentRef.setInput('filters', {
       ...EMPTY_NOTIFICATION_FILTERS,
@@ -134,11 +138,16 @@ describe('NotificationFiltersComponent', () => {
     });
     fixture.detectChanges();
 
-    expect(chips.value()).toEqual([ALL_CATEGORIES]);
+    expect(tabs().some(tab => tab.classList.contains('is-on'))).toBe(false);
+  });
+
+  it('puts No leídas beside the tabs on the history page', () => {
+    create('full');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('No leídas');
   });
 
   it('toggles unread-only', () => {
-    create('compact');
+    create('full');
 
     fire(GenericCheckbox, 'checkedChange', true);
 

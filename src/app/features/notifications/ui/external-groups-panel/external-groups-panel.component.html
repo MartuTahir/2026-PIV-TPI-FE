@@ -1,8 +1,8 @@
 @if (courseId()) {
-  <section class="panel" [attr.aria-label]="'notifications.externalGroups.title' | t">
+  <section class="panel" [attr.aria-label]="heading()">
     <div class="panel-header">
       <div class="panel-header-title">
-        <h3 class="panel-title">{{ 'notifications.externalGroups.title' | t }}</h3>
+        <h3 class="panel-title">{{ heading() }}</h3>
         @if (isCampaignClosed()) {
           <generic-badge tone="neutral" size="sm">
             {{ 'notifications.externalGroups.statusClosed' | t }}
@@ -82,6 +82,7 @@
           (saved)="save($event)"
           (requestBindCode)="requestBindCode()"
           (requestDiscordInvite)="requestDiscordInvite()"
+          (requestRefresh)="refreshStatus()"
         />
       }
     }
@@ -122,6 +123,10 @@
       (closed)="onDiscordReturnClosed()"
     />
 
-    <app-notification-guide-drawer [(open)]="guideOpen" (closed)="onGuideClosed()" />
+    <app-notification-guide-drawer
+      [(open)]="guideOpen"
+      [forProfessor]="canConfigure()"
+      (closed)="onGuideClosed()"
+    />
   </section>
 }

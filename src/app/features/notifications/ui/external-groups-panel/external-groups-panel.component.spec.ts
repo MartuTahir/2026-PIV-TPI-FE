@@ -38,7 +38,7 @@ describe('ExternalGroupsPanelComponent', () => {
   let component: ExternalGroupsPanelComponent;
   const view = signal<ExternalGroupView | undefined>(readyView);
   const bind: TelegramBindCodeResponse = {
-    deep_link: 'https://t.me/bot?start=abc',
+    deep_link: 'https://t.me/tpi_bot?start=abc',
     expires_at: '2026-10-08T12:00:00Z',
   };
   let reloadSpy = vi.fn();
@@ -147,10 +147,15 @@ describe('ExternalGroupsPanelComponent', () => {
   it('lets a docente edit the invite urls, save, and open the Telegram bind link', async () => {
     await create(true);
 
-    expect(host().textContent).toContain('Invitación de Telegram');
-    expect(host().textContent).toContain('Invitación de Discord');
+    expect(host().textContent).toContain('Bot de Telegram');
+    expect(host().textContent).toContain('Bot de Discord');
+    expect(host().textContent).toContain('Enlace para que entren los alumnos');
+    expect(host().textContent).toContain('Tema de avisos');
+    expect(host().textContent).toContain('Hilo de avisos');
+    expect(host().textContent).toContain('Configurar los bots del curso');
     expect(host().textContent).toContain('Invitar bot a Discord');
     expect(host().textContent).toContain('Guardar grupos');
+    expect(host().textContent).toContain('Actualizar estado');
 
     const bindButton = [...host().querySelectorAll('button, generic-button')].find(element =>
       element.textContent?.includes('Generar bind-code'),
@@ -163,9 +168,8 @@ describe('ExternalGroupsPanelComponent', () => {
     const deepLink = [...host().querySelectorAll('a')].find(link =>
       link.textContent?.includes('Vincular bot de Telegram'),
     );
-    expect(deepLink?.getAttribute('href')).toBe(bind.deep_link);
-    expect(deepLink?.getAttribute('target')).toBe('_blank');
-    expect(deepLink?.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(deepLink?.getAttribute('href')).toBe('tg://resolve?domain=tpi_bot&start=abc');
+    expect(deepLink?.getAttribute('target')).toBeNull();
   });
 
   it('sends the six docente fields when the form is saved', async () => {

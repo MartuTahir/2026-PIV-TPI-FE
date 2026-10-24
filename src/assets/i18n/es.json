@@ -20171,7 +20171,7 @@
       "CHAT": "Mensajes",
       "MARKET": "Mercado",
       "ACCOUNT": "Cuenta",
-      "SYSTEM": "Sistema y gestión",
+      "SYSTEM": "Sistema",
       "OTHER": "Otros"
     },
     "filters": {
@@ -20179,6 +20179,15 @@
       "category": "Categoría",
       "allCategories": "Todas",
       "unreadOnly": "Solo no leídas",
+      "unreadShort": "No leídas",
+      "tabs": {
+        "GRADES": "Calificaciones",
+        "CHALLENGES": "Desafíos",
+        "ALERTS": "Alertas",
+        "CHAT": "Mensajes",
+        "MARKET": "Mercado",
+        "SYSTEM": "Sistema"
+      },
       "search": "Buscar notificaciones",
       "searchPlaceholder": "Buscar en tus notificaciones…",
       "clearSearch": "Borrar búsqueda",
@@ -20300,8 +20309,8 @@
       }
     },
     "personalPreferences": {
-      "title": "Canales de Notificación Personales (1:1)",
-      "subtitle": "Configurá tus canales privados de mensajería y seleccioná qué categorías de notificaciones querés recibir en cada uno.",
+      "title": "Avisos solo para mí",
+      "subtitle": "Vinculá Telegram o Discord para recibir avisos en un chat privado. El grupo del curso es aparte: ahí entran todos los alumnos.",
       "channelsTitle": "Canales externos",
       "channelsAriaLabel": "Canales externos de notificación",
       "confirmUnlink": "Desvincular",
@@ -20319,14 +20328,19 @@
         "generating": "Generando enlace…",
         "openBot": "Abrir en Telegram",
         "codeHelp": "Hacé clic en el botón para abrir el bot institucional en Telegram y completar la vinculación nominal. Este enlace expira en unos minutos.",
+        "how": "Tocá Vincular Telegram y después Abrir en Telegram. Se abre la app del bot: presioná Iniciar antes de que venza el enlace.",
+        "howLabel": "Cómo vincular Telegram",
+        "botMissing": "El bot institucional no está configurado, así que el enlace no abre un chat.",
         "expires": "Expira: {{ time }}"
       },
       "discord": {
         "title": "Discord Personal",
-        "description": "Recibí avisos 1:1 en Discord después de autorizar tu cuenta con identify.",
+        "description": "Recibí avisos en un chat privado de Discord después de autorizar tu cuenta.",
         "linked": "Vinculado",
         "unlinked": "No vinculado",
         "bind": "Vincular Discord",
+        "how": "Tocá Vincular Discord, autorizá tu cuenta y pegá la URL a la que Discord te redirige. Tiene que incluir state y code.",
+        "howLabel": "Cómo vincular Discord",
         "generating": "Abriendo Discord…",
         "unlink": "Desvincular",
         "unlinkConfirmTitle": "¿Desvincular Discord?",
@@ -20339,12 +20353,12 @@
         "discordHeader": "Discord Personal",
         "webAlwaysActive": "Siempre activa",
         "categoryLabels": {
-          "GRADES": "Calificaciones y Notas",
-          "CHALLENGES": "Desafíos y Misiones",
-          "ALERTS": "Alertas y Avisos Críticos",
-          "CHAT": "Mensajes y Comunidad",
-          "MARKET": "Mercado y Bazar",
-          "SYSTEM": "Sistema y Administrativo"
+          "GRADES": "Calificaciones",
+          "CHALLENGES": "Desafíos",
+          "ALERTS": "Alertas",
+          "CHAT": "Mensajes",
+          "MARKET": "Mercado",
+          "SYSTEM": "Sistema"
         },
         "categoryHints": {
           "GRADES": "Resultados y devoluciones",
@@ -20368,6 +20382,10 @@
       "errorUnlinkingDiscord": "No se pudo desvincular Discord.",
       "errorGeneratingDiscord": "No se pudo abrir la autorización de Discord."
     },
+    "mute": {
+      "mute": "Silenciar el sonido de esta categoría",
+      "unmute": "Volver a escuchar el sonido de esta categoría"
+    },
     "discordReturn": {
       "botTitle": "Confirmar el bot de Discord",
       "botHelp": "Discord te redirige a una URL con state y guild_id. Pegala acá. No es el enlace discord.gg de los alumnos.",
@@ -20384,15 +20402,22 @@
     },
     "externalGroups": {
       "title": "Grupos externos",
-      "telegramSection": "Telegram (Foro / Supergrupo)",
-      "telegramInvite": "Invitación de Telegram",
+      "setupTitle": "Configurar los bots del curso",
+      "setupLead": "Los avisos del grupo los publica el bot de la facultad. Los alumnos entran con el enlace; el bot se agrega desde esta pantalla. La guía interactiva, arriba a la derecha, detalla cada paso.",
+      "setupStep1": "Creá el grupo de Telegram y el servidor de Discord del curso.",
+      "setupStep2": "Pegá, en cada uno, el enlace para que entren los alumnos.",
+      "setupStep3": "En Telegram, tocá Generar bind-code, abrí ese enlace dentro del grupo y presioná Iniciar.",
+      "setupStep4": "En Discord, tocá Invitar bot a Discord, confirmá el ingreso y elegí el canal de avisos.",
+      "setupStep5": "Tocá Guardar grupos. Después, Actualizar estado para ver si quedaron listos.",
+      "telegramSection": "Bot de Telegram",
+      "telegramInvite": "Enlace para que entren los alumnos",
       "telegramInvitePlaceholder": "https://t.me/...",
-      "telegramThreadId": "ID de Foro / Tema de Telegram (Topic ID)",
-      "telegramThreadIdPlaceholder": "Ej: 12345 (opcional)",
-      "discordSection": "Discord (Servidor / Hilo)",
-      "discordInvite": "Invitación de Discord",
+      "telegramThreadId": "Tema de avisos",
+      "telegramThreadIdPlaceholder": "Opcional. Vacío = tema General",
+      "discordSection": "Bot de Discord",
+      "discordInvite": "Enlace para que entren los alumnos",
       "discordInvitePlaceholder": "https://discord.gg/...",
-      "discordInviteHint": "Link discord.gg para que los alumnos se unan. El bot se invita con el botón de abajo.",
+      "discordInviteHint": "Enlace del servidor para los alumnos. El bot se agrega con el botón de abajo.",
       "inviteBot": "Invitar bot a Discord",
       "inviteBotSuccess": "El bot quedó en el servidor. Elegí el canal y guardá.",
       "inviteBotError": "No se pudo invitar el bot de Discord.",
@@ -20401,10 +20426,10 @@
       "botMissing": "Bot no invitado",
       "discordChannel": "Canal de avisos",
       "discordChannelPlaceholder": "Elegí un canal de texto",
-      "discordThreadId": "ID de Hilo / Canal Foro de Discord",
-      "discordThreadIdPlaceholder": "Ej: 123456789012345678 (opcional)",
-      "discordThreadName": "Nombre del Hilo de Discord",
-      "discordThreadNamePlaceholder": "Ej: general-notificaciones (opcional)",
+      "discordThreadId": "Hilo de avisos",
+      "discordThreadIdPlaceholder": "Opcional",
+      "discordThreadName": "Nombre del hilo",
+      "discordThreadNamePlaceholder": "Opcional",
       "statusActive": "Campaña activa",
       "statusClosed": "Campaña cerrada",
       "campaignClosedNotice": "La campaña está pausada. Los alumnos no ven las invitaciones y el bot no publica. Podés reabrirla o borrarla.",
@@ -20464,59 +20489,74 @@
     },
     "guide": {
       "openButton": "Guía interactiva",
-      "title": "Guía de Notificaciones y Canales",
-      "subtitle": "Instructivo paso a paso para configurar bots, canales grupales y preferencias personales.",
+      "title": "Guía de notificaciones",
+      "subtitle": "El grupo del curso lo ven todos. Los avisos privados te llegan solo a vos.",
       "closeLabel": "Cerrar guía",
+      "audienceProfessor": "Estás viendo lo que te toca como docente: armar el grupo del curso y, si querés, tu chat privado.",
+      "audienceStudent": "Estás viendo lo que te toca como alumno: entrar al grupo del curso y, si querés, recibir avisos en un chat privado.",
       "tabs": {
-        "telegram": "Telegram Grupal (1:N)",
-        "discord": "Discord Grupal (1:N)",
-        "personal": "Canales Personales (1:1)",
-        "alerts": "Vigencia y Alertas"
+        "join": "Grupos de tus cursos",
+        "telegram": "Grupo de Telegram",
+        "discord": "Servidor de Discord",
+        "personal": "Avisos solo para mí",
+        "alerts": "Alertas del curso"
+      },
+      "join": {
+        "step1Title": "1. Mirá tus invitaciones",
+        "step1Desc": "En la pestaña Invitaciones vas a ver el grupo de Telegram y el servidor de Discord de cada curso en el que estás.",
+        "step2Title": "2. Entrá a Telegram",
+        "step2Desc": "Aceptar abre Telegram y envía tu pedido de ingreso. Tu docente lo aprueba en el grupo.",
+        "step3Title": "3. Entrá a Discord",
+        "step3Desc": "Aceptar abre Discord y entrás al servidor del curso.",
+        "step4Title": "4. Tus notas no van al grupo",
+        "step4Desc": "Entrar al grupo no te manda las notas ni los mensajes privados ahí. Para recibirlos vos, vinculá tu chat en Configuración de canales."
       },
       "telegram": {
-        "step1Title": "1. Creación del bot institucional",
-        "step1Desc": "Iniciá chat con @BotFather en Telegram, ejecutá /newbot y seguí los pasos para obtener el token de API.",
-        "step2Title": "2. Permisos de Administrador",
-        "step2Desc": "Agregá el bot a tu supergrupo o foro de Telegram y otorgale permisos de administrador para enviar mensajes y gestionar enlaces.",
-        "step3Title": "3. Vinculación con bind-code",
-        "step3Desc": "Hacé clic en \"Generar bind-code\" en la plataforma, abrí el enlace generado en Telegram e iniciá el bot en el grupo.",
-        "step4Title": "4. Temas y Foros (Topic ID)",
-        "step4Desc": "Si tu grupo tiene temas activados, obtené el Topic ID desde el enlace de cualquier mensaje en el tema (ej: t.me/c/123/456 -> Topic ID: 456) para que las notificaciones no se mezclen en General."
+        "step1Title": "1. Creá el grupo del curso",
+        "step1Desc": "En Telegram, creá un grupo para los alumnos. Si querés separar los avisos del resto de la charla, activá los temas.",
+        "step2Title": "2. Agregá el bot de la facultad",
+        "step2Desc": "Sumá el bot al grupo y hacelo administrador, así puede escribir los avisos.",
+        "step3Title": "3. Vinculalo desde acá",
+        "step3Desc": "Tocá Generar bind-code, abrí el enlace dentro del grupo y presioná Iniciar. El bot queda asociado a este curso.",
+        "step4Title": "4. Pasales el enlace a los alumnos",
+        "step4Desc": "Pegá el enlace de invitación del grupo en Enlace para que entren los alumnos y tocá Guardar grupos. Si el grupo tiene temas, completá Tema de avisos con el último número del enlace de un mensaje de ese tema. Si lo dejás vacío, el bot publica en General."
       },
       "discord": {
-        "step1Title": "1. Invitación de alumnos",
-        "step1Desc": "Pegá el enlace discord.gg del servidor del curso. Ese link es el que reciben los alumnos al aceptar la invitación.",
-        "step2Title": "2. Invitar el bot de la facultad",
-        "step2Desc": "Hacé clic en \"Invitar bot a Discord\", autorizá el bot en una ventana nueva y pegá la URL a la que Discord te redirigió (trae state y guild_id). No es el enlace discord.gg.",
-        "step3Title": "3. Elegir el canal de avisos",
-        "step3Desc": "Cuando el bot ya está en el servidor, elegí el canal de texto donde debe publicar y guardá. Sin canal el bot está invitado pero no publica."
+        "step1Title": "1. Creá el servidor del curso",
+        "step1Desc": "Creá el servidor de Discord y copiá el enlace de invitación. Empieza con discord.gg. Ese es el enlace que van a usar los alumnos.",
+        "step2Title": "2. Invitá el bot",
+        "step2Desc": "Tocá Invitar bot a Discord y aceptá el ingreso. Discord te manda a una página: copiá esa dirección y pegala para confirmar. No es el enlace discord.gg de los alumnos.",
+        "step3Title": "3. Elegí el canal de avisos",
+        "step3Desc": "Cuando el bot ya está en el servidor, elegí el canal de texto donde tiene que publicar y tocá Guardar grupos. Sin canal, el bot está adentro pero no escribe.",
+        "step4Title": "4. Hilo, solo si lo necesitás",
+        "step4Desc": "Si querés que el bot escriba dentro de un hilo, completá Hilo de avisos. Si no, escribí en el canal que elegiste y dejá el hilo vacío."
       },
       "personal": {
-        "step1Title": "1. Diferencia 1:N vs 1:1",
-        "step1Desc": "Los grupos externos del curso (1:N) envían avisos generales a toda la cohorte. Tus canales personales (1:1) son privados y nominales solo para vos. Unirte al Discord del curso no vincula el 1:1.",
-        "step2Title": "2. Bot privado de Telegram",
-        "step2Desc": "En Canales, hacé clic en \"Vincular Telegram\" y abrí el enlace privado con el bot institucional.",
-        "step3Title": "3. Discord personal con OAuth",
-        "step3Desc": "Hacé clic en \"Vincular Discord\", autorizá identify y pegá la URL de retorno (state y code). No hace falta un webhook.",
-        "step4Title": "4. Matriz de preferencias",
-        "step4Desc": "Seleccioná con precisión cuáles de las 6 categorías (Calificaciones, Desafíos, Alertas, Chat, Mercado, Sistema) querés recibir en cada canal externo."
+        "step1Title": "1. Esto es un chat privado",
+        "step1Desc": "El grupo del curso lo leen todos los alumnos. Acá vinculás un chat solo tuyo: las notas, los mensajes y el resto te llegan a vos, no al grupo.",
+        "step2Title": "2. Telegram",
+        "step2Desc": "En Configuración de canales, tocá Vincular Telegram y después Abrir en Telegram. En la app, presioná Iniciar antes de que venza el enlace.",
+        "step3Title": "3. Discord",
+        "step3Desc": "Tocá Vincular Discord, autorizá tu cuenta y pegá la dirección de la página a la que Discord te redirige.",
+        "step4Title": "4. Elegí qué querés recibir",
+        "step4Desc": "Marcá Calificaciones, Desafíos, Alertas, Mensajes, Mercado o Sistema en cada canal. La campanita de la web los recibe siempre."
       },
       "alerts": {
-        "step1Title": "1. Alertas tempranas de inactividad",
-        "step1Desc": "Como docente podés calibrar cuántos días de inactividad continua y qué porcentaje de alumnos dispararán una alerta temprana automática.",
-        "step2Title": "2. Evaluación y disparo manual",
-        "step2Desc": "Podés probar en cualquier momento el algoritmo de inactividad con el botón \"Probar alerta ahora\", recibiendo la notificación accionable al instante en tu campanita.",
-        "step3Title": "3. Cierre de Campaña",
-        "step3Desc": "Al concluir el cuatrimestre, el cierre de campaña desactiva los grupos externos, revoca enlaces de invitación y pasa la configuración a modo solo lectura."
+        "step1Title": "1. Avisos si el curso se enfría",
+        "step1Desc": "Como docente podés pedir un aviso cuando varios alumnos dejan de entrar o de entregar durante los días que indiques.",
+        "step2Title": "2. Probalo",
+        "step2Desc": "Tocá Probar alerta ahora para ver el aviso en tu campanita, sin esperar al control de la noche.",
+        "step3Title": "3. Pausá los avisos del grupo",
+        "step3Desc": "Al terminar el cuatrimestre podés pausar la campaña. El bot y los enlaces quedan guardados, y los podés reabrir."
       }
     },
     "help": {
-      "telegramTopicTitle": "Tema / Topic ID de Telegram",
-      "telegramTopicStep1": "En supergrupos con temas habilitados, el Topic ID identifica el foro específico de anuncios del curso.",
-      "telegramTopicStep2": "Podés obtenerlo desde el enlace de cualquier mensaje dentro del tema (es el número al final de la URL).",
-      "discordThreadTitle": "Hilos y Canales Foro de Discord",
-      "discordThreadStep1": "El Thread ID permite que el bot publique directamente dentro de un hilo o canal foro en lugar de en la raíz.",
-      "discordThreadStep2": "Copiá el ID del hilo haciendo clic derecho sobre el canal o hilo con el Modo Desarrollador activado en Discord."
+      "telegramTopicTitle": "Tema de avisos",
+      "telegramTopicStep1": "Si el grupo de Telegram tiene temas, el bot publica en el tema que indiques.",
+      "telegramTopicStep2": "Abrí un mensaje de ese tema, copiá el enlace y usá el último número. Si lo dejás vacío, el bot publica en General.",
+      "discordThreadTitle": "Hilo de avisos",
+      "discordThreadStep1": "Si querés que el bot escriba dentro de un hilo, indicá cuál. Si no, escribe en el canal que elegiste.",
+      "discordThreadStep2": "En Discord, clic derecho sobre el hilo y Copiar ID del hilo. Si no ves esa opción, activá el Modo de desarrollador en los ajustes de Discord."
     }
   },
   "challenges": {

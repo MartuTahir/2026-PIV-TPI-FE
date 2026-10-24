@@ -18,7 +18,6 @@ import type { Observable } from 'rxjs';
 import {
   GenericButton,
   GenericEmptyState,
-  GenericIcon,
   GenericPagination,
   GenericSkeleton,
   GenericTabs,
@@ -35,7 +34,7 @@ import { joinedPersonName } from '../../../chat/data-access/person-name';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
 import { chatNotificationAuthorId } from '../../data-access/chat-bell-title';
 import type { UserNotification } from '../../data-access/models/notification.model';
-import { categoryLabel } from '../../data-access/notification-category-label';
+import { filterTabLabel } from '../../data-access/notification-category-label';
 import {
   EMPTY_NOTIFICATION_FILTERS,
   filtersFromQuery,
@@ -86,7 +85,6 @@ const TABS_ID_PREFIX = 'notifications';
     AnnouncePaginationDirective,
     GenericButton,
     GenericEmptyState,
-    GenericIcon,
     GenericPagination,
     GenericSkeleton,
     GenericTabs,
@@ -191,18 +189,6 @@ export class NotificationsPageComponent {
     groupByDay(this.visibleItems(), this.now(), this.i18n.locale()),
   );
 
-  private readonly categoryNames = computed(
-    () =>
-      new Map(
-        this.service
-          .categories()
-          .map(category => [
-            category.code,
-            categoryLabel(this.i18n, category.code, category.defaultLabel),
-          ]),
-      ),
-  );
-
   constructor() {
     effect(() => {
       const { filters, page } = this.state();
@@ -291,7 +277,7 @@ export class NotificationsPageComponent {
   }
 
   itemCategory(item: UserNotification): string | null {
-    return this.categoryNames().get(item.category ?? 'OTHER') ?? null;
+    return item.category ? filterTabLabel(this.i18n, item.category) : null;
   }
 
   onNotificationSelected(item: UserNotification): void {

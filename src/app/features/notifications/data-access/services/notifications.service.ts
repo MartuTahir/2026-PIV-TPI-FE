@@ -23,6 +23,7 @@ import {
   type UserNotification,
   type UserNotificationsPage,
 } from '../models/notification.model';
+import { NotificationMuteService } from '../notification-mute.service';
 import { NotificationFeed } from '../notification-feed';
 import { type NotificationFilters, toFilterParams } from '../notification-filters';
 
@@ -74,6 +75,7 @@ export class NotificationsService {
   private readonly router = inject(Router);
   private readonly createEventSource = inject(NOTIFICATION_EVENT_SOURCE_FACTORY);
   private readonly soundEngine = inject(NotificationSoundEngineService, { optional: true });
+  private readonly mute = inject(NotificationMuteService);
   private readonly channel =
     typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(NOTIFICATIONS_CHANNEL) : null;
 
@@ -404,12 +406,14 @@ export class NotificationsService {
     if (notification.notificationType?.startsWith(TERMS_NOTICE_PREFIX)) {
       this.termsNoticesState.update(count => count + 1);
     }
-    const soundKind = resolveSoundKindFromCategory(
-      notification.category,
-      notification.notificationType,
-    );
-    if (soundKind) {
-      this.soundEngine?.playSound(soundKind, notification.id);
+    if (!this.mute.isMuted(notification.category)) {
+      const soundKind = resolveSoundKindFromCategory(
+        notification.category,
+        notification.notificationType,
+      );
+      if (soundKind) {
+        this.soundEngine?.playSound(soundKind, notification.id);
+      }
     }
     if (!this.isChatNotification(notification)) {
       return;

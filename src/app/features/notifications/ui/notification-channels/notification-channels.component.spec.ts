@@ -179,7 +179,7 @@ describe('NotificationChannelsComponent', () => {
     component.onGenerateTelegramCode();
     fixture.detectChanges();
 
-    expect(host().querySelector('a[href="https://t.me/tpi_bot?start=code"]')).not.toBeNull();
+    expect(host().querySelector('a[href="tg://resolve?domain=tpi_bot&start=code"]')).not.toBeNull();
   });
 
   it('opens Discord OAuth and confirms the pasted return URL', () => {

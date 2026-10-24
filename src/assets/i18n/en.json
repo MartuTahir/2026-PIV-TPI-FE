@@ -20171,7 +20171,7 @@
       "CHAT": "Messages",
       "MARKET": "Market",
       "ACCOUNT": "Account",
-      "SYSTEM": "System and management",
+      "SYSTEM": "System",
       "OTHER": "Other"
     },
     "filters": {
@@ -20179,6 +20179,15 @@
       "category": "Category",
       "allCategories": "All",
       "unreadOnly": "Unread only",
+      "unreadShort": "Unread",
+      "tabs": {
+        "GRADES": "Grades",
+        "CHALLENGES": "Challenges",
+        "ALERTS": "Alerts",
+        "CHAT": "Messages",
+        "MARKET": "Market",
+        "SYSTEM": "System"
+      },
       "search": "Search notifications",
       "searchPlaceholder": "Search your notifications…",
       "clearSearch": "Clear search",
@@ -20300,8 +20309,8 @@
       }
     },
     "personalPreferences": {
-      "title": "Personal Notification Channels (1:1)",
-      "subtitle": "Configure your private messaging channels and choose which notification categories you want to receive on each.",
+      "title": "Notices just for me",
+      "subtitle": "Link Telegram or Discord to get notices in a private chat. The course group is separate: every student is in it.",
       "channelsTitle": "External channels",
       "channelsAriaLabel": "External notification channels",
       "confirmUnlink": "Unlink",
@@ -20319,14 +20328,19 @@
         "generating": "Generating link…",
         "openBot": "Open in Telegram",
         "codeHelp": "Click the button to open the institutional bot in Telegram and complete the nominal linking. This link expires in a few minutes.",
+        "how": "Tap Link Telegram, then Open in Telegram. The bot opens in the app: press Start before the link expires.",
+        "howLabel": "How to link Telegram",
+        "botMissing": "The institutional bot is not configured, so the link does not open a chat.",
         "expires": "Expires: {{ time }}"
       },
       "discord": {
         "title": "Personal Discord",
-        "description": "Receive 1:1 notices on Discord after authorizing your account with identify.",
+        "description": "Receive notices in a private Discord chat after authorizing your account.",
         "linked": "Linked",
         "unlinked": "Not linked",
         "bind": "Link Discord",
+        "how": "Tap Link Discord, authorize your account and paste the URL Discord redirected you to. It has to include state and code.",
+        "howLabel": "How to link Discord",
         "generating": "Opening Discord…",
         "unlink": "Unlink",
         "unlinkConfirmTitle": "Unlink Discord?",
@@ -20339,12 +20353,12 @@
         "discordHeader": "Personal Discord",
         "webAlwaysActive": "Always active",
         "categoryLabels": {
-          "GRADES": "Grades and Feedback",
-          "CHALLENGES": "Challenges and Quests",
-          "ALERTS": "Alerts and Critical Notices",
-          "CHAT": "Messages and Community",
-          "MARKET": "Market and Bazaar",
-          "SYSTEM": "System and Administrative"
+          "GRADES": "Grades",
+          "CHALLENGES": "Challenges",
+          "ALERTS": "Alerts",
+          "CHAT": "Messages",
+          "MARKET": "Market",
+          "SYSTEM": "System"
         },
         "categoryHints": {
           "GRADES": "Results and feedback",
@@ -20368,6 +20382,10 @@
       "errorUnlinkingDiscord": "Could not unlink Discord.",
       "errorGeneratingDiscord": "Could not start Discord authorization."
     },
+    "mute": {
+      "mute": "Silence this category's sound",
+      "unmute": "Turn this category's sound back on"
+    },
     "discordReturn": {
       "botTitle": "Confirm the Discord bot",
       "botHelp": "Discord redirects you to a URL with state and guild_id. Paste it here. It is not the students' discord.gg link.",
@@ -20384,15 +20402,22 @@
     },
     "externalGroups": {
       "title": "External groups",
-      "telegramSection": "Telegram (Forum / Supergroup)",
-      "telegramInvite": "Telegram invitation",
+      "setupTitle": "Set up the course bots",
+      "setupLead": "Course-group notices are posted by the faculty bot. Students join with the link; you add the bot from this screen. The interactive guide, at the top right, walks through each step.",
+      "setupStep1": "Create the course Telegram group and Discord server.",
+      "setupStep2": "Paste, in each one, the link students use to join.",
+      "setupStep3": "On Telegram, tap Generate bind-code, open that link inside the group and press Start.",
+      "setupStep4": "On Discord, tap Invite Discord bot, confirm it joined and pick the announcement channel.",
+      "setupStep5": "Tap Save groups. Then Refresh status to see whether they are ready.",
+      "telegramSection": "Telegram bot",
+      "telegramInvite": "Link for students to join",
       "telegramInvitePlaceholder": "https://t.me/...",
-      "telegramThreadId": "Telegram Forum / Topic ID (Topic ID)",
-      "telegramThreadIdPlaceholder": "e.g. 12345 (optional)",
-      "discordSection": "Discord (Server / Thread)",
-      "discordInvite": "Discord invitation",
+      "telegramThreadId": "Announcement topic",
+      "telegramThreadIdPlaceholder": "Optional. Empty = General topic",
+      "discordSection": "Discord bot",
+      "discordInvite": "Link for students to join",
       "discordInvitePlaceholder": "https://discord.gg/...",
-      "discordInviteHint": "discord.gg link for students to join. Invite the bot with the button below.",
+      "discordInviteHint": "Server link for students. Add the bot with the button below.",
       "inviteBot": "Invite Discord bot",
       "inviteBotSuccess": "The bot is in the server. Pick a channel and save.",
       "inviteBotError": "Could not invite the Discord bot.",
@@ -20401,10 +20426,10 @@
       "botMissing": "Bot not invited",
       "discordChannel": "Announcement channel",
       "discordChannelPlaceholder": "Pick a text channel",
-      "discordThreadId": "Discord Thread / Forum Channel ID",
-      "discordThreadIdPlaceholder": "e.g. 123456789012345678 (optional)",
-      "discordThreadName": "Discord Thread Name",
-      "discordThreadNamePlaceholder": "e.g. general-notifications (optional)",
+      "discordThreadId": "Announcement thread",
+      "discordThreadIdPlaceholder": "Optional",
+      "discordThreadName": "Thread name",
+      "discordThreadNamePlaceholder": "Optional",
       "statusActive": "Active campaign",
       "statusClosed": "Closed campaign",
       "campaignClosedNotice": "The campaign is paused. Students do not see the invites and the bot does not post. You can reopen or delete it.",
@@ -20464,59 +20489,74 @@
     },
     "guide": {
       "openButton": "Interactive guide",
-      "title": "Notification & Channel Guide",
-      "subtitle": "Step-by-step guide to configure bots, group channels, and personal preferences.",
+      "title": "Notification guide",
+      "subtitle": "Everyone in the course sees the group. Private notices reach only you.",
       "closeLabel": "Close guide",
+      "audienceProfessor": "You are seeing what you do as a teacher: set up the course group and, if you want, your private chat.",
+      "audienceStudent": "You are seeing what you do as a student: join the course group and, if you want, get notices in a private chat.",
       "tabs": {
-        "telegram": "Group Telegram (1:N)",
-        "discord": "Group Discord (1:N)",
-        "personal": "Personal Channels (1:1)",
-        "alerts": "Validity & Alerts"
+        "join": "Your course groups",
+        "telegram": "Telegram group",
+        "discord": "Discord server",
+        "personal": "Notices just for me",
+        "alerts": "Course alerts"
+      },
+      "join": {
+        "step1Title": "1. Check your invitations",
+        "step1Desc": "On the Invitations tab you will see the Telegram group and the Discord server of each course you are in.",
+        "step2Title": "2. Join Telegram",
+        "step2Desc": "Accept opens Telegram and sends your request to join. Your teacher approves it in the group.",
+        "step3Title": "3. Join Discord",
+        "step3Desc": "Accept opens Discord and you enter the course server.",
+        "step4Title": "4. Your grades do not go to the group",
+        "step4Desc": "Joining the group does not send your grades or private messages there. To receive them yourself, link your chat in Channel settings."
       },
       "telegram": {
-        "step1Title": "1. Creating the institutional bot",
-        "step1Desc": "Start a chat with @BotFather in Telegram, run /newbot, and follow the steps to obtain the API token.",
-        "step2Title": "2. Administrator permissions",
-        "step2Desc": "Add the bot to your Telegram supergroup or forum and grant it administrator permissions to send messages and manage links.",
-        "step3Title": "3. Linking with bind-code",
-        "step3Desc": "Click \"Generate bind-code\" on the platform, open the generated link in Telegram, and start the bot in the group.",
-        "step4Title": "4. Topics & Forums (Topic ID)",
-        "step4Desc": "If your group has topics enabled, get the Topic ID from the link of any message in the topic (e.g. t.me/c/123/456 -> Topic ID: 456) so announcements do not mix into General."
+        "step1Title": "1. Create the course group",
+        "step1Desc": "In Telegram, create a group for the students. Turn on topics if you want announcements kept apart from the chat.",
+        "step2Title": "2. Add the faculty bot",
+        "step2Desc": "Add the bot to the group and make it an administrator, so it can post the notices.",
+        "step3Title": "3. Link it from here",
+        "step3Desc": "Tap Generate bind-code, open the link inside the group and press Start. The bot is then tied to this course.",
+        "step4Title": "4. Give students the link",
+        "step4Desc": "Paste the group invite into Link for students to join and tap Save groups. If the group has topics, fill Announcement topic with the last number in the link of a message from that topic. Leave it empty and the bot posts in General."
       },
       "discord": {
-        "step1Title": "1. Student invitation",
-        "step1Desc": "Paste the course server's discord.gg link. That is the link students open when they accept the invitation.",
-        "step2Title": "2. Invite the faculty bot",
-        "step2Desc": "Click \"Invite Discord bot\", authorize the bot in a new window and paste the URL Discord redirected you to (it has state and guild_id). It is not the discord.gg link.",
+        "step1Title": "1. Create the course server",
+        "step1Desc": "Create the Discord server and copy the invite link. It starts with discord.gg. That is the link students will use.",
+        "step2Title": "2. Invite the bot",
+        "step2Desc": "Tap Invite Discord bot and accept it. Discord sends you to a page: copy that address and paste it to confirm. It is not the students' discord.gg link.",
         "step3Title": "3. Pick the announcement channel",
-        "step3Desc": "Once the bot is in the server, pick the text channel it should post to and save. Without a channel the bot is invited but silent."
+        "step3Desc": "Once the bot is in the server, pick the text channel it should post to and tap Save groups. Without a channel the bot is inside but silent.",
+        "step4Title": "4. A thread, only if you need one",
+        "step4Desc": "If you want the bot to write inside a thread, fill Announcement thread. Otherwise it writes in the channel you picked and you leave the thread empty."
       },
       "personal": {
-        "step1Title": "1. Difference 1:N vs 1:1",
-        "step1Desc": "Course external groups (1:N) send general notices to the entire cohort. Your personal channels (1:1) are private and nominal only for you. Joining the course Discord does not link 1:1.",
-        "step2Title": "2. Private Telegram Bot",
-        "step2Desc": "In Channels, click \"Link Telegram\" and open the private link with the institutional bot.",
-        "step3Title": "3. Personal Discord with OAuth",
-        "step3Desc": "Click \"Link Discord\", authorize identify and paste the return URL (state and code). No webhook is needed.",
-        "step4Title": "4. Preference Matrix",
-        "step4Desc": "Carefully select which of the 6 categories (Grades, Challenges, Alerts, Chat, Market, System) you want to receive on each external channel."
+        "step1Title": "1. This is a private chat",
+        "step1Desc": "Every student can read the course group. Here you link a chat that is only yours: grades, messages and the rest reach you, not the group.",
+        "step2Title": "2. Telegram",
+        "step2Desc": "In Channel settings, tap Link Telegram and then Open in Telegram. In the app, press Start before the link expires.",
+        "step3Title": "3. Discord",
+        "step3Desc": "Tap Link Discord, authorize your account and paste the address of the page Discord redirected you to.",
+        "step4Title": "4. Choose what you want to receive",
+        "step4Desc": "Check Grades, Challenges, Alerts, Messages, Market or System on each channel. The web bell always receives them."
       },
       "alerts": {
-        "step1Title": "1. Early inactivity alerts",
-        "step1Desc": "As a professor, you can calibrate how many days of continuous inactivity and what percentage of students will trigger an automatic early alert.",
-        "step2Title": "2. Evaluation and manual trigger",
-        "step2Desc": "You can test the inactivity algorithm at any time with the \"Test alert now\" button, instantly receiving the actionable alert in your notification bell.",
-        "step3Title": "3. Campaign Closure",
-        "step3Desc": "At the end of the term, closing the campaign deactivates external groups, revokes invitation links, and switches the configuration to read-only mode."
+        "step1Title": "1. Notices when the course goes quiet",
+        "step1Desc": "As a teacher you can ask for a notice when several students stop signing in or submitting for the number of days you set.",
+        "step2Title": "2. Try it",
+        "step2Desc": "Tap Test alert now to see the notice in your bell, without waiting for the nightly check.",
+        "step3Title": "3. Pause the group notices",
+        "step3Desc": "At the end of the term you can pause the campaign. The bot and the links stay saved, and you can reopen them."
       }
     },
     "help": {
-      "telegramTopicTitle": "Telegram Topic ID",
-      "telegramTopicStep1": "In supergroups with topics enabled, the Topic ID identifies the specific forum thread for course announcements.",
-      "telegramTopicStep2": "You can get it from the link of any message within the topic (it is the number at the end of the URL).",
-      "discordThreadTitle": "Discord Threads & Forum Channels",
-      "discordThreadStep1": "The Thread ID lets the bot post directly inside a thread or forum channel rather than the root.",
-      "discordThreadStep2": "Copy the thread ID by right-clicking the channel or thread with Developer Mode enabled in Discord."
+      "telegramTopicTitle": "Announcement topic",
+      "telegramTopicStep1": "If the Telegram group has topics, the bot posts in the topic you name.",
+      "telegramTopicStep2": "Open a message in that topic, copy the link and use the last number. Leave it empty and the bot posts in General.",
+      "discordThreadTitle": "Announcement thread",
+      "discordThreadStep1": "If you want the bot to write inside a thread, say which one. Otherwise it writes in the channel you picked.",
+      "discordThreadStep2": "In Discord, right-click the thread and Copy Thread ID. If you do not see that option, turn on Developer Mode in Discord settings."
     }
   },
   "challenges": {

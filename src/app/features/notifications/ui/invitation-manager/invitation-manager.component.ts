@@ -17,7 +17,11 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import type { ManagedCourse } from '../../data-access/models/external-invitations.model';
+import { CoursesService } from '../../../courses/data-access/courses.service';
+import {
+  type ManagedCourse,
+  managedCourseName,
+} from '../../data-access/models/external-invitations.model';
 import { ExternalInvitationsService } from '../../data-access/services/external-invitations.service';
 import { ExternalGroupsPanelComponent } from '../external-groups-panel/external-groups-panel.component';
 
@@ -104,11 +108,12 @@ import { ExternalGroupsPanelComponent } from '../external-groups-panel/external-
 
         <div class="manager-panel">
           @if (selected(); as course) {
-            <h3 class="manager-course-title">{{ name(course) }}</h3>
-            <app-external-groups-panel [courseId]="course.course_id" [canConfigure]="true" />
-            <generic-button variant="ghost" size="sm" type="button" (click)="refresh()">
-              {{ 'notifications.invitations.manager.refresh' | t }}
-            </generic-button>
+            <app-external-groups-panel
+              [courseId]="course.course_id"
+              [courseName]="name(course)"
+              [canConfigure]="true"
+              (refreshed)="refresh()"
+            />
           }
         </div>
       </div>
@@ -187,11 +192,6 @@ import { ExternalGroupsPanelComponent } from '../external-groups-panel/external-
       justify-self: stretch;
     }
 
-    .manager-course-title {
-      margin: 0;
-      font-size: var(--fs-h3);
-    }
-
     @media (width <= 48rem) {
       .manager {
         grid-template-columns: minmax(0, 1fr);
@@ -203,6 +203,11 @@ import { ExternalGroupsPanelComponent } from '../external-groups-panel/external-
 export class InvitationManagerComponent {
   private readonly i18n = inject(I18nPort);
   private readonly invitations = inject(ExternalInvitationsService);
+  private readonly cohortPage = inject(CoursesService).getMyCohortsResource(
+    () => 'ALL',
+    () => 0,
+    () => 100,
+  );
 
   readonly courses = this.invitations.managedCourses(signal(true));
   protected readonly rows = computed<readonly ManagedCourse[]>(() => this.courses.value() ?? []);
@@ -220,6 +225,20 @@ export class InvitationManagerComponent {
     () => this.rows().find(row => row.course_id === this.selectedId()) ?? null,
   );
 
+  /** Names of the cohorts this account teaches, keyed by cohort id and course id. */
+  private readonly taughtNames = computed(() => {
+    const names = new Map<string, string>();
+    if (!this.cohortPage.hasValue()) return names;
+    for (const item of this.cohortPage.value()?.content ?? []) {
+      const label = item.courseBaseName?.trim();
+      if (!label) continue;
+      names.set(item.id, label);
+      const baseId = (item as { courseBaseId?: string }).courseBaseId?.trim();
+      if (baseId) names.set(baseId, label);
+    }
+    return names;
+  });
+
   select(courseId: string): void {
     this.selectedId.set(courseId);
   }
@@ -230,9 +249,10 @@ export class InvitationManagerComponent {
   }
 
   protected name(course: ManagedCourse): string {
-    const name = course.course_name?.trim();
-    return name !== undefined && name.length > 0
-      ? name
-      : this.i18n.t('notifications.invitations.unnamedCourse');
+    return (
+      managedCourseName(course) ??
+      this.taughtNames().get(course.course_id) ??
+      this.i18n.t('notifications.invitations.unnamedCourse')
+    );
   }
 }

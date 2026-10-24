@@ -32,6 +32,7 @@ import {
 import { absoluteTime, relativeTime } from '../../data-access/notification-time';
 import { NotificationsService } from '../../data-access/services/notifications.service';
 import { NotificationIconComponent } from '../notification-icon/notification-icon.component';
+import { NotificationMuteComponent } from '../notification-mute/notification-mute.component';
 
 /** Ids of the entries of the card menu. */
 const MENU_MARK_READ = 'mark-read';
@@ -54,6 +55,7 @@ const MENU_OPEN = 'open';
     GenericIcon,
     GenericSpinner,
     NotificationIconComponent,
+    NotificationMuteComponent,
     TPipe,
   ],
   template: `
@@ -77,7 +79,12 @@ const MENU_OPEN = 'open';
       }
 
       <div class="card-content">
-        <h3 class="card-title">{{ visibleTitle() }}</h3>
+        <div class="card-title-row">
+          <h3 class="card-title">{{ visibleTitle() }}</h3>
+          @if (item().category; as category) {
+            <app-notification-mute [category]="category" />
+          }
+        </div>
         <p class="card-body">{{ visibleBody() }}</p>
 
         <div class="card-meta">
@@ -218,6 +225,14 @@ const MENU_OPEN = 'open';
       .card-content {
         display: grid;
         gap: var(--space-1);
+        min-width: 0;
+      }
+
+      .card-title-row {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: var(--space-2);
         min-width: 0;
       }
 
@@ -472,5 +487,5 @@ export class NotificationCardComponent {
 /** Whether an event started on the card menu, which handles its own clicks and keys. */
 function isInsideMenu(event: Event | undefined): boolean {
   const target = event?.target;
-  return target instanceof Element && target.closest('.card-menu') !== null;
+  return target instanceof Element && target.closest('.card-menu, app-notification-mute') !== null;
 }

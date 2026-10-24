@@ -4,6 +4,7 @@ import {
   computed,
   effect,
   inject,
+  input,
   signal,
   untracked,
   type WritableSignal,
@@ -15,8 +16,10 @@ import {
   GenericCallout,
   GenericConfirmModal,
   GenericIcon,
+  GenericIconButton,
   GenericSpinner,
   GenericSwitch,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -28,8 +31,10 @@ import {
   type NotificationCategory,
   type UpdatePersonalPreferencesRequest,
 } from '../../data-access/models/personal-preferences.model';
+import { telegramAppHref } from '../../data-access/telegram-app-link';
 import { NotificationPreferencesService } from '../../data-access/services/notification-preferences.service';
 import { PersonalPreferencesService } from '../../data-access/services/personal-preferences.service';
+import { NotificationMuteComponent } from '../notification-mute/notification-mute.component';
 import { DiscordMarkComponent } from '../discord-mark/discord-mark.component';
 import { DiscordReturnDrawerComponent } from '../discord-return-drawer/discord-return-drawer.component';
 import { NotificationGuideDrawerComponent } from '../notification-guide-drawer/notification-guide-drawer.component';
@@ -63,11 +68,14 @@ function sameSet(a: ReadonlySet<string>, b: readonly string[]): boolean {
     GenericCallout,
     GenericConfirmModal,
     GenericIcon,
+    GenericIconButton,
     GenericSpinner,
     GenericSwitch,
+    GenericTooltip,
     DiscordMarkComponent,
     DiscordReturnDrawerComponent,
     NotificationGuideDrawerComponent,
+    NotificationMuteComponent,
     TelegramMarkComponent,
     TPipe,
   ],
@@ -76,6 +84,9 @@ function sameSet(a: ReadonlySet<string>, b: readonly string[]): boolean {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NotificationChannelsComponent {
+  /** Professors also see how to set up the course bots; students only see their private chat. */
+  readonly forProfessor = input(false);
+
   private readonly preferencesService = inject(PersonalPreferencesService);
   protected readonly webPreferencesService = inject(NotificationPreferencesService);
   private readonly toast = inject(ToastService);
@@ -91,11 +102,10 @@ export class NotificationChannelsComponent {
   );
   readonly isDiscordLinked = computed(() => this.preferences()?.discord_linked ?? false);
 
-  /** Categories the backend offers for personal channels, in catalog order. */
-  readonly categories = computed<readonly NotificationCategory[]>(() => {
-    const offered = this.preferences()?.available_categories ?? [];
-    return offered.length > 0 ? offered : ALL_NOTIFICATION_CATEGORIES;
-  });
+  /** The six personal categories, always in the same order. */
+  readonly categories = computed<readonly NotificationCategory[]>(() => ALL_NOTIFICATION_CATEGORIES);
+
+  readonly telegramOpenHref = computed(() => telegramAppHref(this.telegramDeepLink()));
 
   readonly telegramCategories = signal<ReadonlySet<NotificationCategory>>(new Set());
   readonly discordCategories = signal<ReadonlySet<NotificationCategory>>(new Set());

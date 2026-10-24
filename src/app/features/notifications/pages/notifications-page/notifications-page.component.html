@@ -5,16 +5,6 @@
       <generic-title [level]="1">{{ 'notifications.title' | t }}</generic-title>
       <p class="history-lead">{{ 'notifications.page.lead' | t }}</p>
     </div>
-    <generic-button
-      variant="ghost"
-      size="sm"
-      type="button"
-      [disabled]="service.unreadCount() === 0"
-      (click)="service.markAllAsRead()"
-    >
-      <generic-icon name="check" [size]="16" />
-      {{ 'notifications.markAllRead' | t }}
-    </generic-button>
   </header>
 
   <generic-tabs
@@ -161,7 +151,7 @@
       [id]="panelId('channels')"
       [attr.aria-labelledby]="tabId('channels')"
     >
-      <app-notification-channels />
+      <app-notification-channels [forProfessor]="isProfessor()" />
     </div>
   }
 </section>

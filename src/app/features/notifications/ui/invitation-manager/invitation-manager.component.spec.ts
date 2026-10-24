@@ -4,6 +4,7 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { type Observable, of } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { CoursesService } from '../../../courses/data-access/courses.service';
 import type { ManagedCourse } from '../../data-access/models/external-invitations.model';
 import { ExternalInvitationsService } from '../../data-access/services/external-invitations.service';
 import { ExternalGroupsService } from '../../data-access/services/external-groups.service';
@@ -49,6 +50,20 @@ describe('InvitationManagerComponent', () => {
           },
         },
         {
+          provide: CoursesService,
+          useValue: {
+            getMyCohortsResource: (): Record<string, unknown> => ({
+              hasValue: (): boolean => true,
+              value: (): { content: { id: string; courseBaseName: string }[] } => ({
+                content: [
+                  { id: 'c1', courseBaseName: 'Programación II' },
+                  { id: 'cohort-ingles', courseBaseName: 'Inglés Técnico' },
+                ],
+              }),
+            }),
+          },
+        },
+        {
           provide: ExternalGroupsService,
           useValue: {
             watch: (): Record<string, unknown> => ({
@@ -77,7 +92,7 @@ describe('InvitationManagerComponent', () => {
     const items = host().querySelectorAll('.course');
     expect(items.length).toBe(2);
     expect(items[0].getAttribute('aria-current')).toBe('true');
-    expect(host().querySelector('.manager-course-title')?.textContent).toContain('Programación II');
+    expect(host().querySelector('.panel-title')?.textContent).toContain('Programación II');
     expect(host().querySelector('app-external-groups-panel')).not.toBeNull();
   });
 
@@ -86,7 +101,28 @@ describe('InvitationManagerComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.selectedId()).toBe('c2');
-    expect(host().querySelector('.manager-course-title')?.textContent).toContain('Inglés');
+    expect(host().querySelector('.panel-title')?.textContent).toContain('Inglés');
+  });
+
+  it('uses the course the professor teaches when the invitation has no name', () => {
+    courses.set([
+      {
+        course_id: 'cohort-ingles',
+        course_name: null,
+        groups: {
+          telegram_join_url: null,
+          discord_join_url: null,
+          telegram_ready: false,
+          discord_ready: false,
+          status: 'ACTIVE',
+        },
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(host().querySelector('.course-name')?.textContent).toContain('Inglés Técnico');
+    expect(host().querySelector('.panel-title')?.textContent).toContain('Inglés Técnico');
+    expect(host().textContent).not.toContain('Tu curso');
   });
 
   it('says so when the professor teaches no active course', () => {

@@ -17,6 +17,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericCheckbox,
   GenericEmptyState,
   GenericIcon,
   GenericIconButton,
@@ -41,7 +42,7 @@ import {
   isActionExecuted,
   type UserNotification,
 } from '../../data-access/models/notification.model';
-import { categoryLabel } from '../../data-access/notification-category-label';
+import { filterTabLabel } from '../../data-access/notification-category-label';
 import {
   EMPTY_NOTIFICATION_FILTERS,
   hasActiveFilters,
@@ -110,6 +111,7 @@ interface PeekState {
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericCheckbox,
     GenericEmptyState,
     GenericPopover,
     GenericSpinner,
@@ -171,19 +173,6 @@ export class NotificationBellComponent {
       : this.i18n.t('notifications.bell.triggerWithUnread', { count: this.service.badgeLabel() }),
   );
 
-  /** Category name per code, in the active language. */
-  private readonly categoryNames = computed(
-    () =>
-      new Map(
-        this.service
-          .categories()
-          .map(category => [
-            category.code,
-            categoryLabel(this.i18n, category.code, category.defaultLabel),
-          ]),
-      ),
-  );
-
   constructor() {
     effect(() => {
       const ids = this.service
@@ -242,6 +231,10 @@ export class NotificationBellComponent {
     this.service.setFilters(filters, PANEL_PAGE_SIZE);
   }
 
+  setUnreadOnly(unreadOnly: boolean): void {
+    this.applyFilters({ ...this.service.filters(), unreadOnly });
+  }
+
   clearFilters(): void {
     this.applyFilters(EMPTY_NOTIFICATION_FILTERS);
   }
@@ -265,9 +258,9 @@ export class NotificationBellComponent {
     return isPlaceholderPersonName(title) ? this.i18n.t('notifications.untitled') : title;
   }
 
-  /** Category name of an item, or null while the categories are not loaded. */
+  /** Category name of an item, one of the six short labels. */
   itemCategory(item: UserNotification): string | null {
-    return this.categoryNames().get(item.category ?? 'OTHER') ?? null;
+    return item.category ? filterTabLabel(this.i18n, item.category) : null;
   }
 
   /** Shows the full card of an item whose title or body is cut. */

@@ -6,8 +6,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   standalone: true,
   template: `
     @if (telegramUrl() || discordUrl()) {
-      <section class="links" aria-label="Grupos externos del curso">
-        <h3 class="links__title">Grupos del curso</h3>
+      <section class="links" aria-label="Enlaces para unirse al grupo">
         <div class="links__actions">
           @if (telegramUrl(); as telegram) {
             <a class="links__join" [href]="telegram" target="_blank" rel="noopener noreferrer">
@@ -27,11 +26,6 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
     .links {
       display: grid;
       gap: 0.75rem;
-    }
-
-    .links__title {
-      margin: 0;
-      color: var(--tpi-text, #1a1a2e);
     }
 
     .links__actions {

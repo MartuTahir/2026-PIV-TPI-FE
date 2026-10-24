@@ -5,6 +5,7 @@ import {
   effect,
   inject,
   input,
+  output,
   signal,
   untracked,
 } from '@angular/core';
@@ -66,7 +67,9 @@ export class ExternalGroupsPanelComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly courseId = input('');
+  readonly courseName = input('');
   readonly canConfigure = input(false);
+  readonly refreshed = output<void>();
 
   readonly groupsResource = this.groupsApi.watch(this.courseId);
   readonly saving = signal(false);
@@ -85,6 +88,11 @@ export class ExternalGroupsPanelComponent {
   readonly purging = signal(false);
   readonly guideOpen = signal(false);
 
+  readonly heading = computed(() => {
+    this.i18n.lang();
+    const name = this.courseName().trim();
+    return name.length > 0 ? name : this.i18n.t('notifications.externalGroups.title');
+  });
   readonly groupStatus = computed(() => this.groupsResource.value()?.status ?? 'ACTIVE');
   readonly isCampaignClosed = computed(() => this.groupStatus() === 'CLOSED');
   readonly closedAt = computed(() => this.groupsResource.value()?.closed_at ?? null);
@@ -124,6 +132,15 @@ export class ExternalGroupsPanelComponent {
 
   openGuide(): void {
     this.guideOpen.set(true);
+  }
+
+  /** Reloads the group status and asks the course list to refresh its badges. */
+  refreshStatus(): void {
+    this.groupsResource.reload();
+    if (this.groupsResource.value()?.discord_guild_id) {
+      this.loadChannels();
+    }
+    this.refreshed.emit();
   }
 
   onGuideClosed(): void {

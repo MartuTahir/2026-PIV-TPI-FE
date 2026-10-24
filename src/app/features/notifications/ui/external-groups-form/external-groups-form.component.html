@@ -1,5 +1,17 @@
 <form class="groups" (submit)="$event.preventDefault(); submit()">
-  <h3 class="groups-title">{{ 'notifications.externalGroups.title' | t }}</h3>
+  <section class="setup" aria-labelledby="bot-setup-heading">
+    <h3 id="bot-setup-heading" class="setup-title">
+      {{ 'notifications.externalGroups.setupTitle' | t }}
+    </h3>
+    <p class="setup-lead">{{ 'notifications.externalGroups.setupLead' | t }}</p>
+    <ol class="setup-steps">
+      <li>{{ 'notifications.externalGroups.setupStep1' | t }}</li>
+      <li>{{ 'notifications.externalGroups.setupStep2' | t }}</li>
+      <li>{{ 'notifications.externalGroups.setupStep3' | t }}</li>
+      <li>{{ 'notifications.externalGroups.setupStep4' | t }}</li>
+      <li>{{ 'notifications.externalGroups.setupStep5' | t }}</li>
+    </ol>
+  </section>
 
   <section class="channel-section" aria-labelledby="telegram-heading">
     <h4 id="telegram-heading" class="channel-section-title">
@@ -115,13 +127,26 @@
     >
       {{ 'notifications.externalGroups.generateBindCode' | t }}
     </generic-button>
+    <generic-button
+      type="button"
+      variant="ghost"
+      size="sm"
+      [disabled]="saving()"
+      (click)="requestRefresh.emit()"
+    >
+      {{ 'notifications.invitations.manager.refresh' | t }}
+    </generic-button>
   </div>
 
   @if (bind(); as result) {
     <p class="groups-code" role="status" aria-live="polite">
-      <a [href]="result.deep_link" target="_blank" rel="noopener noreferrer">
-        {{ 'notifications.externalGroups.linkTelegramBot' | t }}
-      </a>
+      @if (telegramOpenHref(); as href) {
+        <a genericButton variant="primary" size="sm" [href]="href">
+          {{ 'notifications.externalGroups.linkTelegramBot' | t }}
+        </a>
+      } @else {
+        <span>{{ 'notifications.personalPreferences.telegram.botMissing' | t }}</span>
+      }
       <span>{{ 'notifications.externalGroups.expiresAt' | t: { date: result.expires_at } }}</span>
     </p>
   }

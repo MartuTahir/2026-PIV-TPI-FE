@@ -29,7 +29,19 @@
           <p class="integration-eyebrow">
             {{ 'notifications.personalPreferences.telegram.title' | t }}
           </p>
-          <h3 class="integration-name">{{ 'notifications.channels.telegramName' | t }}</h3>
+          <h3 class="integration-name">
+            {{ 'notifications.channels.telegramName' | t }}
+            <generic-tooltip [text]="'notifications.personalPreferences.telegram.how' | t">
+              <button
+                genericIconButton
+                type="button"
+                class="help-mark"
+                [attr.aria-label]="'notifications.personalPreferences.telegram.howLabel' | t"
+              >
+                ?
+              </button>
+            </generic-tooltip>
+          </h3>
           <p class="integration-status" [class.is-on]="isTelegramLinked()">
             <span class="status-dot" aria-hidden="true"></span>
             @if (isTelegramLinked()) {
@@ -64,7 +76,7 @@
           }
         </div>
 
-        @if (telegramDeepLink(); as deepLink) {
+        @if (telegramDeepLink()) {
           <div class="integration-extra">
             <generic-callout
               tone="info"
@@ -79,17 +91,14 @@
                   }}
                 </p>
               }
-              <a
-                genericButton
-                variant="primary"
-                size="sm"
-                [href]="deepLink"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <generic-icon name="link" [size]="16" />
-                {{ 'notifications.personalPreferences.telegram.openBot' | t }}
-              </a>
+              @if (telegramOpenHref(); as href) {
+                <a genericButton variant="primary" size="sm" [href]="href">
+                  <generic-icon name="link" [size]="16" />
+                  {{ 'notifications.personalPreferences.telegram.openBot' | t }}
+                </a>
+              } @else {
+                <p>{{ 'notifications.personalPreferences.telegram.botMissing' | t }}</p>
+              }
             </generic-callout>
           </div>
         }
@@ -104,7 +113,19 @@
           <p class="integration-eyebrow">
             {{ 'notifications.personalPreferences.discord.title' | t }}
           </p>
-          <h3 class="integration-name">{{ 'notifications.channels.discordName' | t }}</h3>
+          <h3 class="integration-name">
+            {{ 'notifications.channels.discordName' | t }}
+            <generic-tooltip [text]="'notifications.personalPreferences.discord.how' | t">
+              <button
+                genericIconButton
+                type="button"
+                class="help-mark"
+                [attr.aria-label]="'notifications.personalPreferences.discord.howLabel' | t"
+              >
+                ?
+              </button>
+            </generic-tooltip>
+          </h3>
           <p class="integration-status" [class.is-on]="isDiscordLinked()">
             <span class="status-dot" aria-hidden="true"></span>
             @if (isDiscordLinked()) {
@@ -211,7 +232,10 @@
             <span class="prefs-category" role="rowheader">
               <span class="category-dot" [attr.data-index]="index % 6" aria-hidden="true"></span>
               <span class="category-text">
-                <span class="category-name">{{ categoryLabel(category) }}</span>
+                <span class="category-name">
+                  {{ categoryLabel(category) }}
+                  <app-notification-mute [category]="category" />
+                </span>
                 <span class="category-hint">{{ categoryHint(category) }}</span>
               </span>
             </span>
@@ -291,7 +315,7 @@
   (closed)="onDiscordReturnClosed()"
 />
 
-<app-notification-guide-drawer [(open)]="guideOpen" />
+<app-notification-guide-drawer [(open)]="guideOpen" [forProfessor]="forProfessor()" />
 
 <generic-confirm-modal
   [(open)]="unlinkConfirmOpen"
