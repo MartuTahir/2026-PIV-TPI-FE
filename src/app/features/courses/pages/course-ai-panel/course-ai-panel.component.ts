@@ -8,26 +8,17 @@ import {
   input,
   output,
   signal,
+  TemplateRef,
   untracked,
+  viewChild,
 } from '@angular/core';
-import { formatDate } from '@angular/common';
+import { formatDate, NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
 import { map, Observable, of, switchMap } from 'rxjs';
 
-import {
-  GenericBadge,
-  GenericButton,
-  GenericButtonStyle,
-  GenericCallout,
-  GenericCard,
-  GenericEmptyState,
-  GenericSelect,
-  type GenericSelectOption,
-  GenericSkeleton,
-} from '@2026-p4-fe/ui';
+import { type GenericSelectOption } from '@2026-p4-fe/ui';
 
-import { I18nPort, TPipe } from '../../../../core/i18n';
+import { I18nPort } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   DiscoveredModel,
@@ -43,54 +34,43 @@ import {
   PersonalKeyUse,
 } from '../../../admin/slices/10-llm-models/data-access/function-models.models';
 import { FunctionModelsService } from '../../../admin/slices/10-llm-models/data-access/function-models.service';
+import { PersonalKeyRow } from '../../data-access/personal-key-row.models';
+import { CourseAiModelsComponent } from '../../ui/course-ai-models/course-ai-models.component';
+import { PersonalKeyUseComponent } from '../../ui/personal-key-use/personal-key-use.component';
 
-/** The two things a personal key can be turned on for in a course (decision of 2026-10-21). */
-const USES: readonly PersonalKeyUse[] = ['generator', 'tutor'];
+/** The uses that already show their key controls; the rest of the uses arrive with F2. */
+type ShownUse = 'generator' | 'tutor';
+const USES: readonly ShownUse[] = ['generator', 'tutor'];
 
 /** The course function each personal-key use runs, to look up the models recommended for it. */
 const FUNCTION_OF_USE: Readonly<Record<PersonalKeyUse, LlmFunction>> = {
   generator: 'GENERATOR',
   tutor: 'TUTOR',
+  moderator: 'MODERATOR',
+  authoring: 'AUTHORING',
+  practical_grader: 'PRACTICAL_GRADER',
+  open_answer_grader: 'OPEN_ANSWER_GRADER',
+  agent: 'AGENT',
+  evaluator: 'EVALUATOR',
 };
 
 /** Provider key of the embeddings that run inside llm-service. */
 const LOCAL_EMBEDDINGS = 'onnx-local';
 
-/** How a use stands for the teacher looking at it. */
-export interface PersonalKeyRow {
-  readonly use: PersonalKeyUse;
-  readonly state: 'platform' | 'mine' | 'other';
-  readonly activation: PersonalKeyActivation | null;
-  /** What the use runs with, in words. */
-  readonly summary: string;
-  /** The key failed recently (owner only), already worded. */
-  readonly failure: string;
-}
-
 /**
- * "Tu key en este curso": the teacher turns on a model of one of their personal keys for what they
- * generate (only their requests) or for the course tutor (every student; one per course). The rest
- * of the course AI keeps the platform key. The keys themselves live in the account ("Mis keys").
+ * "Modelos del curso" for a teacher: one read-only card per AI function, and in the cards of the
+ * tutor and the theory generator the teacher can turn on a model of one of their personal keys
+ * (only their requests for the generator; every student for the tutor, one per course). The rest
+ * of the course AI keeps the platform key. The keys themselves live in the account ("Mis claves").
  */
 @Component({
-  selector: 'app-personal-keys-panel',
-  imports: [
-    GenericBadge,
-    GenericButton,
-    GenericButtonStyle,
-    GenericCallout,
-    GenericCard,
-    GenericEmptyState,
-    GenericSelect,
-    GenericSkeleton,
-    RouterLink,
-    TPipe,
-  ],
-  templateUrl: './personal-keys-panel.component.html',
-  styleUrl: './personal-keys-panel.component.css',
+  selector: 'app-course-ai-panel',
+  imports: [CourseAiModelsComponent, NgTemplateOutlet, PersonalKeyUseComponent],
+  templateUrl: './course-ai-panel.component.html',
+  styleUrl: './course-ai-panel.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class PersonalKeysPanelComponent {
+export class CourseAiPanelComponent {
   private readonly providers = inject(LlmProvidersService);
   private readonly models = inject(FunctionModelsService);
   private readonly toast = inject(ToastService);
@@ -102,6 +82,8 @@ export class PersonalKeysPanelComponent {
   readonly changed = output<void>();
 
   readonly uses = USES;
+  readonly assignments = this.models.courseAssignmentsResource(() => this.courseId());
+  readonly deployments = this.models.courseDeploymentsResource(() => this.courseId());
   readonly activations = this.models.personalKeysResource(() => this.courseId());
   /** My personal keys; their models are the only ones that can be turned on. */
   readonly cards = this.providers.cardsResource(() => MINE_SCOPE);
@@ -129,7 +111,7 @@ export class PersonalKeysPanelComponent {
     })),
   );
   /** Same models for both uses, the ones recommended for that use first and badged. */
-  readonly optionsByUse = computed<Record<PersonalKeyUse, GenericSelectOption[]>>(() => {
+  readonly optionsByUse = computed<Record<ShownUse, GenericSelectOption[]>>(() => {
     const recommended = this.i18n.t('admin.llm.functions.recommended');
     const optionsFor = (use: PersonalKeyUse): GenericSelectOption[] => {
       const fits = (choice: ModelChoice): boolean =>
@@ -153,20 +135,32 @@ export class PersonalKeysPanelComponent {
             : {}),
         }));
     };
-    return { generator: optionsFor('generator'), tutor: optionsFor('tutor') };
+    return Object.fromEntries(USES.map(use => [use, optionsFor(use)])) as Record<
+      ShownUse,
+      GenericSelectOption[]
+    >;
   });
   readonly hasKeys = computed(() => !this.cards.error() && this.cards.value().length > 0);
+  /** The cards wait for the assignments; the key controls only need the activations to be there. */
   readonly loading = computed(
-    () =>
-      (this.activations.isLoading() && this.activations.value().length === 0) ||
-      (this.cards.isLoading() && this.cards.value().length === 0),
+    () => this.assignments.isLoading() && this.assignments.value().length === 0,
   );
-  readonly failed = computed(() => !!this.activations.error());
+  /** Only the assignments feed the cards; each key drawer shows the errors of the keys itself. */
+  readonly failed = computed(() => !!this.assignments.error());
+  readonly deploymentsFailed = computed(() => !!this.deployments.error());
   readonly keysFailed = computed(() => !!this.cards.error());
 
   readonly rows = computed<PersonalKeyRow[]>(() =>
     USES.map(use => this.rowOf(use, this.activations.value())),
   );
+
+  private readonly tutorKey = viewChild.required<TemplateRef<unknown>>('tutorKey');
+  private readonly generatorKey = viewChild.required<TemplateRef<unknown>>('generatorKey');
+  /** Where each use of a key lives: in the drawer of the card of its function. */
+  readonly extras = computed<Partial<Record<LlmFunction, TemplateRef<unknown>>>>(() => ({
+    [FUNCTION_OF_USE.tutor]: this.tutorKey(),
+    [FUNCTION_OF_USE.generator]: this.generatorKey(),
+  }));
 
   constructor() {
     effect(() => {
@@ -175,6 +169,22 @@ export class PersonalKeysPanelComponent {
         untracked(() => this.discover(card.id));
       }
     });
+  }
+
+  /**
+   * @param use generator or tutor
+   * @returns the models its select offers
+   */
+  optionsOf(use: ShownUse): GenericSelectOption[] {
+    return this.optionsByUse()[use];
+  }
+
+  /**
+   * @param use generator or tutor
+   * @returns whether turning it on or off is in flight
+   */
+  busyOf(use: PersonalKeyUse): boolean {
+    return this.busy()[use] ?? false;
   }
 
   /**
@@ -263,9 +273,19 @@ export class PersonalKeysPanelComponent {
     this.activations.reload();
   }
 
-  /** Retry after the activations failed to load. */
+  /** Retry after the cards or the activations failed to load. */
   retry(): void {
+    this.assignments.reload();
+    this.deployments.reload();
     this.activations.reload();
+  }
+
+  /**
+   * @param use generator or tutor
+   * @returns how that use stands for the teacher
+   */
+  rowFor(use: PersonalKeyUse): PersonalKeyRow {
+    return this.rows().find(row => row.use === use) ?? this.rowOf(use, []);
   }
 
   /** Retry after the personal keys failed to load. */

@@ -9411,23 +9411,31 @@
           "description": "Checks messages before they reach the tutor."
         },
         "EVALUATOR": {
-          "name": "Evaluator",
+          "name": "Tutor evaluator",
           "description": "Grades attempts against the rubric and open answers. A new model must pass calibration before it becomes active."
         },
         "PRACTICAL_GRADER": {
-          "name": "Practical grader",
+          "name": "Practical evaluator",
           "description": "Grades the students' practical challenges. It has its own model, apart from the tutor evaluator, and does not go through this service's calibration."
         },
         "GENERATOR": {
           "name": "Theory generator",
           "description": "Drafts theory questions from the course material. It is set for the whole platform only."
         },
+        "AGENT": {
+          "name": "Agent",
+          "description": "Answers when someone mentions @agente in the course chats and forums. Without a model of its own it uses the tutor's."
+        },
+        "OPEN_ANSWER_GRADER": {
+          "name": "Theory evaluator",
+          "description": "Grades open questions with the teacher's rubric. It has its own model; without one it uses the evaluator's."
+        },
         "AUTHORING": {
           "name": "Practical generator",
           "description": "Proposes changes to the files of a practical challenge. The teacher reviews the proposal before using it."
         },
         "EMBEDDING": {
-          "name": "Embeddings",
+          "name": "RAG",
           "description": "Vectorizes the course documents so the tutor can find them (RAG)."
         },
         "active": "Active",
@@ -9437,6 +9445,9 @@
         "pendingCalibrationBody": "Until then, the previous evaluator keeps being used.",
         "overrides": "Courses that customize it: {{ count }}",
         "configure": "Configure",
+        "inheritsTutor": "Uses the Tutor's model",
+        "inheritTutor": "Go back to the Tutor's",
+        "inheritedUnknown": "The Tutor's model is not in the list",
         "noModelAssigned": "No model assigned",
         "noBackupAssigned": "No backup",
         "principal": "Principal",
@@ -9474,6 +9485,9 @@
         "reset": "Back to the platform settings",
         "originPlatform": "Platform",
         "originCourse": "This course",
+        "readOnlyNote": "The platform administration sets this model. For now it cannot be changed from the course.",
+        "readOnlyNoteWithKey": "The platform administration sets the platform model. If you want, you can use your own key in this course.",
+        "keyAction": "Use my key",
         "platformTest": "Tested by the administration",
         "notOffered": "The provider no longer offers this model",
         "notApplied": "Changes do not apply until you save.",
@@ -9488,6 +9502,7 @@
           "candidateSaved": "Candidate saved",
           "candidateBody": "Calibrate it so it starts grading.",
           "coursePendingBody": "It is pending the course calibration.",
+          "agentInherited": "The agent uses the tutor's model again.",
           "candidateDropped": "Candidate dropped",
           "reset": "{{ name }} is back to the platform settings",
           "courseConfigurationFailed": "We couldn't configure the model for this course. Check that the credentials are still valid.",
@@ -14289,11 +14304,8 @@
       "loading": "Loading the course…",
       "personal": {
         "title": "Your key in this course",
-        "lede": "Your key is used only for what you generate and, if you turn it on, for your students’ tutor. The material chat and the evaluator keep using the platform AI. What you spend with your key does not count against the course budget.",
-        "manage": "Manage my keys",
         "add": "Add a key",
-        "noKeysTitle": "You have not added a personal key yet",
-        "noKeysBody": "It stays in your account and works for all your courses, but it is used only where you turn it on.",
+        "noKeys": "You have not added a personal key yet. Add it in the Providers tab. It stays in your account and works for all your courses, but it is used only where you turn it on.",
         "noModels": "Your keys do not offer chat models yet.",
         "model": "Model of your key",
         "modelPlaceholder": "Pick a model",
@@ -14306,16 +14318,13 @@
         "mineActive": "Uses your key: {{ key }} · {{ model }}",
         "otherActive": "Uses the personal key of another teacher of the course.",
         "unavailable": "Your key or its model is no longer available: the platform AI is used.",
-        "statusPlatform": "Platform",
-        "statusMine": "Your key",
-        "statusOther": "Another teacher",
         "uses": {
           "generator": {
-            "title": "What you generate",
+            "title": "Theory generator",
             "body": "Questions and drafts you request in this course. If your key fails, the request fails with the reason and the platform AI is not used."
           },
           "tutor": {
-            "title": "Your students’ tutor",
+            "title": "Tutor",
             "body": "Every student of the course uses it. There is one per course: if another teacher turns on their key, it replaces yours. If your key fails, your students go on with the platform tutor."
           }
         },
@@ -14328,14 +14337,19 @@
         "keyAdded": "Your key is saved in your account",
         "loadError": "Your key in this course could not be loaded."
       },
+      "tabs": {
+        "providers": "LLM providers",
+        "models": "LLM models"
+      },
       "functions": {
         "title": "Course models",
-        "lede": "Which model each AI function uses in this course. Only the administration changes them.",
-        "platform": "Platform",
-        "course": "Picked for this course",
-        "pending": "Waiting for the course calibration",
+        "lede": "Which model each AI function uses in this course. Only the administration changes them. In Tutor and Theory generator you can use your own key, and what you spend with it does not count against the course budget.",
+        "setByAdmin": "Set by the administration",
+        "personalMine": "With your personal key",
+        "personalOther": "With another teacher's personal key",
         "personalTutor": "Personal key of a teacher; if it fails, the platform goes on",
         "unknownModel": "Platform model",
+        "deploymentsError": "The models of each function could not be loaded. They are shown without the model name.",
         "loadError": "The course functions could not be loaded."
       }
     },
