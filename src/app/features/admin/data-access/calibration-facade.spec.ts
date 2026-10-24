@@ -243,6 +243,23 @@ describe('describeCalibrationError', () => {
       expect(startNotice.message).not.toContain('(500)');
       expect(startNotice.message).not.toContain('500');
       expect(startNotice.message).not.toContain(detail);
+
+      const apiError = new ApiError(
+        {
+          type: 'https://api.example/errors/internal',
+          title: 'Internal Server Error',
+          status: 500,
+          detail,
+          instance: '/llm/admin/institutional-calibration/runs',
+          requestId: 'req-err-065',
+        },
+        null,
+      );
+      const apiNotice = describeCalibrationError(apiError, i18n, 'load');
+      expect(apiNotice.message).toBe(i18n.t('admin.calibration.errors.loadFailed'));
+      expect(apiNotice.message).not.toContain('(500)');
+      expect(apiNotice.message).not.toContain('500');
+      expect(apiNotice.message).not.toContain(detail);
     }
   });
 });
