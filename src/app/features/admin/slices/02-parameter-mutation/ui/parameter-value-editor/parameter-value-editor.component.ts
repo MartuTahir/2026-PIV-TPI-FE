@@ -8,8 +8,11 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../../core/i18n';
-import { ParameterValueDraft } from '../../data-access/parameter-value-draft';
-import { MIN_LEVEL_CURVE_COUNT } from '../../data-access/parameter-value.validator';
+import { DeleteBlockReason, ParameterValueDraft } from '../../data-access/parameter-value-draft';
+import {
+  MAX_LEVEL_CURVE_COUNT,
+  MIN_LEVEL_CURVE_COUNT,
+} from '../../data-access/parameter-value.validator';
 
 const PAR_15_OPTIONS: GenericSelectOption[] = [
   { value: 'mensual', label: 'Mensual' },
@@ -18,6 +21,12 @@ const PAR_15_OPTIONS: GenericSelectOption[] = [
   { value: 'anual', label: 'Anual' },
   { value: 'ante_cambio_modelo', label: 'Ante cambio de modelo' },
 ];
+
+const DELETE_REASON_KEYS: Readonly<Record<DeleteBlockReason, string>> = {
+  'base-difficulty': 'admin.parameterEditor.deleteBlocked.baseDifficulty',
+  'first-level': 'admin.parameterEditor.deleteBlocked.firstLevel',
+  'min-levels': 'admin.parameterEditor.deleteBlocked.minLevels',
+};
 
 /**
  * Friendly controls for a new parameter value (select, number and grid inputs), with Spanish
@@ -48,7 +57,7 @@ const PAR_15_OPTIONS: GenericSelectOption[] = [
               <label class="field-label" [htmlFor]="idPrefix() + 'field-' + field.key">
                 {{ field.label }}
               </label>
-              @if (draft().canDeleteField(field.key)) {
+              @if (draft().canAddOptions()) {
                 <button
                   genericButton
                   variant="ghost"
@@ -56,13 +65,21 @@ const PAR_15_OPTIONS: GenericSelectOption[] = [
                   destructive
                   type="button"
                   [attr.aria-label]="'admin.parameterEditor.removeAria' | t: { name: field.label }"
-                  [disabled]="locked() || draft().isDeleteDisabled()"
+                  [attr.aria-describedby]="
+                    draft().deleteBlockReason(field.key) ? deleteReasonId(field.key) : null
+                  "
+                  [disabled]="locked() || draft().deleteBlockReason(field.key) !== null"
                   (click)="draft().removeExistingField(field.key)"
                 >
                   {{ 'common.actions.delete' | t }}
                 </button>
               }
             </div>
+            @if (draft().deleteBlockReason(field.key); as reason) {
+              <div class="delete-reason" [id]="deleteReasonId(field.key)">
+                {{ deleteReasonKey(reason) | t: { min: minLevelCount } }}
+              </div>
+            }
             <div class="input-with-unit">
               @if (draft().prefixLabel()) {
                 <span class="prefix-badge">{{ draft().prefixLabel() }}</span>
@@ -88,7 +105,15 @@ const PAR_15_OPTIONS: GenericSelectOption[] = [
 
       @if (draft().isLevelCurve()) {
         <div class="field-hint level-curve-hint">
-          {{ 'admin.parameterEditor.levelCurveHint' | t: { count: minLevelCount } }}
+          {{
+            'admin.parameterEditor.levelCurveHint' | t: { min: minLevelCount, max: maxLevelCount }
+          }}
+        </div>
+      }
+
+      @if (draft().sortsByValue()) {
+        <div class="field-hint level-curve-hint">
+          {{ 'admin.parameterEditor.sortedByValueHint' | t }}
         </div>
       }
 
@@ -230,6 +255,17 @@ export class ParameterValueEditorComponent {
 
   readonly par15Options = PAR_15_OPTIONS;
   readonly minLevelCount = MIN_LEVEL_CURVE_COUNT;
+  readonly maxLevelCount = MAX_LEVEL_CURVE_COUNT;
+
+  /** Id of the sentence that tells why an entry cannot be deleted. */
+  deleteReasonId(key: string): string {
+    return `${this.idPrefix()}delete-reason-${key}`;
+  }
+
+  /** Translation key of the sentence for a reason. */
+  deleteReasonKey(reason: DeleteBlockReason): string {
+    return DELETE_REASON_KEYS[reason];
+  }
 
   /**
    * The number field of an option, whether it was just added or was already saved, so a container

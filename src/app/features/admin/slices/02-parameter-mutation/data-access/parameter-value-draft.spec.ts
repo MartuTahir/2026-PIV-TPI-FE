@@ -80,6 +80,45 @@ describe('createParameterValueDraft', () => {
     expect(draft.draftValue()).toEqual(par01);
   });
 
+  it('says why a base difficulty cannot be deleted, for PAR-01 and PAR-02, and null otherwise', () => {
+    const par01Draft = draftOf({ key: 'PAR-01', value: { ...par01, ultra: 900 } }).draft;
+    const par02Draft = draftOf({ key: 'PAR-02', value: { low: 10, medium: 20, high: 30 } }).draft;
+
+    expect(par01Draft.deleteBlockReason('easy')).toBe('base-difficulty');
+    expect(par01Draft.deleteBlockReason('HARD')).toBe('base-difficulty');
+    expect(par01Draft.deleteBlockReason('ultra')).toBeNull();
+    expect(par02Draft.deleteBlockReason('low')).toBe('base-difficulty');
+    expect(par02Draft.deleteBlockReason('easy')).toBeNull();
+  });
+
+  it('lists the difficulties from the lowest XP to the highest, with the saved value deciding', () => {
+    const { draft } = draftOf({
+      key: 'PAR-01',
+      value: { ...par01, ultra: 900, tiny: 50, mid: 300 },
+    });
+
+    expect(draft.sortsByValue()).toBe(true);
+    expect(draft.objectFields().map(field => field.key)).toEqual([
+      'tiny',
+      'easy',
+      'medium',
+      'mid',
+      'hard',
+      'ultra',
+    ]);
+
+    // Typing a bigger XP does not move the row under the cursor; it moves once it is saved.
+    draft.setObjectField('tiny', 5000);
+    expect(draft.objectFields().map(field => field.key)[0]).toBe('tiny');
+  });
+
+  it('keeps the dictionary order for the parameters that do not sort by value', () => {
+    const { draft } = draftOf({ key: 'PAR-03', value: { optional: 50, mandatory: 100 } });
+
+    expect(draft.sortsByValue()).toBe(false);
+    expect(draft.objectFields().map(field => field.key)).toEqual(['mandatory', 'optional']);
+  });
+
   describe('level curve (PAR-09)', () => {
     it('names the new levels after the last one and stops adding at the tenth', () => {
       const { draft } = draftOf({ key: 'PAR-09', value: levelCurve(9) });
@@ -93,33 +132,62 @@ describe('createParameterValueDraft', () => {
       expect(draft.extras().length).toBe(1);
     });
 
-    it('is valid only with exactly ten levels', () => {
-      expect(draftOf({ key: 'PAR-09', value: levelCurve(9) }).draft.hasValidLevelCount()).toBe(
-        false,
-      );
-      expect(draftOf({ key: 'PAR-09', value: levelCurve(10) }).draft.hasValidLevelCount()).toBe(
-        true,
-      );
-      expect(draftOf({ key: 'PAR-09', value: levelCurve(11) }).draft.hasValidLevelCount()).toBe(
-        false,
-      );
+    it('is valid only from two up to ten levels', () => {
+      const validFor = (count: number): boolean =>
+        draftOf({ key: 'PAR-09', value: levelCurve(count) }).draft.hasValidLevelCount();
+
+      expect(validFor(1)).toBe(false);
+      expect(validFor(2)).toBe(true);
+      expect(validFor(9)).toBe(true);
+      expect(validFor(10)).toBe(true);
+      expect(validFor(11)).toBe(false);
     });
 
-    it('lets an added level be dropped even while the curve is at or under the minimum', () => {
-      const { draft } = draftOf({ key: 'PAR-09', value: levelCurve(8) });
+    it('lets an added level be dropped even while the curve is at the minimum', () => {
+      const { draft } = draftOf({ key: 'PAR-09', value: levelCurve(2) });
       draft.addOption();
-      expect(draft.isDeleteLevelsDisabled()).toBe(true);
+      expect(draft.totalLevelsCount()).toBe(3);
 
       draft.removeOption(draft.extras()[0].id);
 
       expect(draft.extras()).toEqual([]);
-      expect(draft.totalLevelsCount()).toBe(8);
+      expect(draft.totalLevelsCount()).toBe(2);
     });
 
-    it('does not remove a level below ten', () => {
+    it('deletes a level when the curve is above the minimum and renumbers the rest', () => {
       const { draft } = draftOf({ key: 'PAR-09', value: levelCurve(10) });
+      expect(draft.canDeleteField('level_3')).toBe(true);
 
       draft.removeExistingField('level_3');
+
+      expect(draft.draftValue()).toEqual({
+        level_1: 100,
+        level_2: 200,
+        level_3: 400,
+        level_4: 500,
+        level_5: 600,
+        level_6: 700,
+        level_7: 800,
+        level_8: 900,
+        level_9: 1000,
+      });
+    });
+
+    it('does not remove a level below the minimum and says it reached the minimum', () => {
+      const { draft } = draftOf({ key: 'PAR-09', value: levelCurve(2) });
+
+      expect(draft.deleteBlockReason('level_2')).toBe('min-levels');
+      draft.removeExistingField('level_2');
+
+      expect(Object.keys(draft.draftValue() as object).length).toBe(2);
+    });
+
+    it('never deletes level 1: it starts at 0 XP and Roadmap needs it', () => {
+      const { draft } = draftOf({ key: 'PAR-09', value: levelCurve(10) });
+
+      expect(draft.deleteBlockReason('level_1')).toBe('first-level');
+      expect(draft.canDeleteField('level_1')).toBe(false);
+      draft.removeExistingField('level_1');
 
       expect(Object.keys(draft.draftValue() as object).length).toBe(10);
     });
@@ -212,7 +280,7 @@ describe('createParameterValueDraft', () => {
 
     expect(draft.isStringScalar()).toBe(true);
     expect(draft.stringScalarValue()).toBe('abc');
-    expect(draft.isDeleteDisabled()).toBe(false);
+    expect(draft.deleteBlockReason('anything')).toBeNull();
     draft.setValue('xyz');
     expect(draft.stringScalarValue()).toBe('xyz');
   });

@@ -20,6 +20,14 @@ const ADDABLE_OPTION_KEYS: ReadonlySet<string> = new Set(['PAR-01', 'PAR-02', 'P
 /** Level curve: new options are the next levels, so their names are not typed. */
 const LEVEL_CURVE_KEY = 'PAR-09';
 
+/**
+ * Why an entry cannot be deleted. The editor turns each reason into a sentence for the admin:
+ * - `base-difficulty`: Desafíos looks the XP up by easy/medium/hard (low/medium/high for PAR-02).
+ * - `first-level`: Roadmap needs level 1 to start at 0 XP, or it reads the curve as unavailable.
+ * - `min-levels`: the curve already has the fewest levels that still give a progression.
+ */
+export type DeleteBlockReason = 'base-difficulty' | 'first-level' | 'min-levels';
+
 /** The parameter whose value is being edited: its key and the value in force. */
 export interface ParameterValueSource {
   readonly key: string;
@@ -76,9 +84,11 @@ export interface ParameterValueDraft {
   /** The level curve names its new options itself ("Nivel 6", key `level_6`). */
   readonly hasFixedNames: Signal<boolean>;
   readonly isLevelCurve: Signal<boolean>;
+  /** The entries are listed from the lowest value to the highest (difficulties, by their XP). */
+  readonly sortsByValue: Signal<boolean>;
   readonly totalLevelsCount: Signal<number>;
   readonly isDeleteLevelsDisabled: Signal<boolean>;
-  /** The level curve has exactly 10 levels (RF-NIV-04): no level is added past the tenth. */
+  /** A course has at most 10 levels (RF-NIV-04): no level is added past the tenth. */
   readonly isAddLevelsDisabled: Signal<boolean>;
   /** False while the level curve is outside its allowed number of levels. */
   readonly hasValidLevelCount: Signal<boolean>;
@@ -91,8 +101,10 @@ export interface ParameterValueDraft {
 
   /** Label of an option, whether it was just added or was already saved. */
   labelOf(key: string): string;
+  /** True when the saved entry can be deleted right now. */
   canDeleteField(key: string): boolean;
-  isDeleteDisabled(): boolean;
+  /** Why the saved entry cannot be deleted; null when it can, or when the parameter has no delete. */
+  deleteBlockReason(key: string): DeleteBlockReason | null;
   removeExistingField(key: string): void;
   addOption(): void;
   removeOption(id: number): void;
@@ -167,6 +179,9 @@ export function createParameterValueDraft(
     const existingCount = isRecord(draft) ? Object.keys(draft).length : 0;
     return existingCount + extras().length;
   });
+  const sortsByValue = computed(
+    () => parameterDisplay().sortByValue === true && isRecord(source().value),
+  );
   const isDeleteLevelsDisabled = computed(
     () => isLevelCurve() && totalLevelsCount() <= MIN_LEVEL_CURVE_COUNT,
   );
@@ -190,7 +205,10 @@ export function createParameterValueDraft(
     if (isLevelCurve()) {
       keys = [...keys].sort((a, b) => levelNumber(a) - levelNumber(b));
     } else {
-      keys = orderKeys(keys, display);
+      // The saved value orders the rows, not what is being typed, so a row never jumps away
+      // from under the cursor; a new difficulty takes its place once it is saved.
+      const saved = source().value;
+      keys = orderKeys(keys, display, isRecord(saved) ? saved : undefined);
     }
     return keys.map(key => ({
       key,
@@ -235,27 +253,32 @@ export function createParameterValueDraft(
     return extrasError() ? '' : validateParameterValue(source().key, finalValue());
   });
 
-  function canDeleteField(key: string): boolean {
+  function deleteBlockReason(key: string): DeleteBlockReason | null {
     if (!canAddOptions()) {
-      return false;
+      return null;
     }
     if (isLevelCurve()) {
-      return true;
+      const draft = draftValue();
+      const lowest = isRecord(draft) ? Math.min(...Object.keys(draft).map(levelNumber)) : 0;
+      if (levelNumber(key) === lowest) {
+        return 'first-level';
+      }
+      return isDeleteLevelsDisabled() ? 'min-levels' : null;
     }
     const base = BASE_DIFFICULTIES.get(source().key);
-    return !base?.some(b => b.toLowerCase() === key.toLowerCase());
+    return base?.some(b => b.toLowerCase() === key.toLowerCase()) ? 'base-difficulty' : null;
   }
 
-  function isDeleteDisabled(): boolean {
-    return isLevelCurve() ? isDeleteLevelsDisabled() : false;
+  function canDeleteField(key: string): boolean {
+    return canAddOptions() && deleteBlockReason(key) === null;
   }
 
   function removeExistingField(key: string): void {
     const draft = draftValue();
     if (!isRecord(draft)) return;
 
+    if (!canAddOptions() || deleteBlockReason(key) !== null) return;
     if (isLevelCurve()) {
-      if (isDeleteLevelsDisabled()) return;
       const remaining = Object.entries(draft)
         .map(([entryKey, val]) => ({ key: entryKey, num: levelNumber(entryKey), val }))
         .sort((a, b) => a.num - b.num)
@@ -268,7 +291,6 @@ export function createParameterValueDraft(
       draftValue.set(renumbered);
       return;
     }
-    if (!canDeleteField(key)) return;
     const copy = { ...draft };
     delete copy[key];
     draftValue.set(copy);
@@ -297,6 +319,7 @@ export function createParameterValueDraft(
     canAddOptions,
     hasFixedNames,
     isLevelCurve,
+    sortsByValue,
     totalLevelsCount,
     isDeleteLevelsDisabled,
     isAddLevelsDisabled,
@@ -312,7 +335,7 @@ export function createParameterValueDraft(
       );
     },
     canDeleteField,
-    isDeleteDisabled,
+    deleteBlockReason,
     removeExistingField,
     addOption(): void {
       if (isAddLevelsDisabled()) {

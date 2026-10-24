@@ -93,13 +93,85 @@ describe('ParameterValueEditorComponent', () => {
     expect(draft.finalValue()).toEqual({ easy: 100, medium: 250, hard: 500, ultra: 900 });
   });
 
-  it('reminds that the level curve has exactly ten levels', async () => {
-    const curve = Object.fromEntries(
-      Array.from({ length: 10 }, (_, index) => [`level_${index + 1}`, (index + 1) * 100]),
+  function levelCurve(count: number): Record<string, number> {
+    return Object.fromEntries(
+      Array.from({ length: count }, (_, index) => [`level_${index + 1}`, index * 100]),
     );
-    await render({ key: 'PAR-09', value: curve });
+  }
 
-    expect(host.querySelector('.level-curve-hint')?.textContent).toContain('exactamente 10');
+  function deleteButton(key: string): HTMLButtonElement {
+    const button = host
+      .querySelector(`#field-${key}`)
+      ?.closest('.field-group')
+      ?.querySelector<HTMLButtonElement>('button');
+    if (!button) throw new Error(`no delete button for "${key}"`);
+    return button;
+  }
+
+  function reasonOf(key: string): string {
+    return (
+      host
+        .querySelector(`#field-${key}`)
+        ?.closest('.field-group')
+        ?.querySelector('.delete-reason')
+        ?.textContent?.trim() ?? ''
+    );
+  }
+
+  it('reminds that the level curve has between two and ten levels', async () => {
+    await render({ key: 'PAR-09', value: levelCurve(10) });
+
+    expect(host.querySelector('.level-curve-hint')?.textContent).toContain('entre 2 y 10 niveles');
+  });
+
+  it('lets a level be deleted and renumbers the rest', async () => {
+    await render({ key: 'PAR-09', value: levelCurve(10) });
+
+    expect(deleteButton('level_4').disabled).toBe(false);
+    expect(reasonOf('level_4')).toBe('');
+    deleteButton('level_4').click();
+    fixture.detectChanges();
+
+    expect(Object.keys(draft.draftValue() as object).length).toBe(9);
+    expect(host.querySelector('#field-level_10')).toBeNull();
+  });
+
+  it('keeps level 1 and tells why: it starts at 0 XP and Roadmap needs it', async () => {
+    await render({ key: 'PAR-09', value: levelCurve(10) });
+
+    expect(deleteButton('level_1').disabled).toBe(true);
+    expect(reasonOf('level_1')).toContain('arranca en 0 XP');
+    const reasonId = deleteButton('level_1').getAttribute('aria-describedby');
+    expect(reasonId).toBe('delete-reason-level_1');
+    expect(host.querySelector(`#${reasonId}`)?.textContent).toContain('arranca en 0 XP');
+  });
+
+  it('blocks every delete at the minimum of levels and says the minimum was reached', async () => {
+    await render({ key: 'PAR-09', value: levelCurve(2) });
+
+    expect(deleteButton('level_2').disabled).toBe(true);
+    expect(reasonOf('level_2')).toContain('mínimo de 2 niveles');
+  });
+
+  it('shows the delete of a base difficulty disabled and says why, and leaves a custom one free', async () => {
+    await render({ key: 'PAR-01', value: { easy: 100, medium: 250, hard: 500, ultra: 900 } });
+
+    expect(deleteButton('easy').disabled).toBe(true);
+    expect(reasonOf('easy')).toContain('Dificultad base');
+    expect(deleteButton('ultra').disabled).toBe(false);
+    expect(reasonOf('ultra')).toBe('');
+  });
+
+  it('says that the difficulties sort themselves by XP', async () => {
+    await render({ key: 'PAR-01', value: { easy: 100, medium: 250, hard: 500 } });
+
+    expect(host.textContent).toContain('se ordenan solas por el XP');
+  });
+
+  it('shows no delete button on a parameter whose options cannot be changed', async () => {
+    await render({ key: 'PAR-03', value: { mandatory: 100, optional: 50 } });
+
+    expect(host.querySelector('.field-label-row button')).toBeNull();
   });
 
   it('disables every control while locked', async () => {
