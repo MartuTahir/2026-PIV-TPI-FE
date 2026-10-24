@@ -270,6 +270,30 @@ describe('PlayComponent', () => {
     expect(init).toHaveBeenCalled();
   });
 
+  it('announces a failed reading-progress query and retries the read without restarting the world', async () => {
+    const { fixture, init } = await mountStudentWorld(() => Promise.resolve());
+    const port = TestBed.inject(RoadmapDataPort);
+    const read = vi
+      .spyOn(port, 'getSectionReadingProgress')
+      .mockReturnValueOnce(throwError(() => new Error('PRIVATE')));
+    fixture.componentInstance.retryReadingProgress();
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+    expect(html(fixture).textContent).toContain('No pudimos consultar tu progreso de lectura');
+    expect(html(fixture).textContent).not.toContain('PRIVATE');
+    const callout = Array.from(html(fixture).querySelectorAll('generic-callout')).find(el =>
+      el.textContent?.includes('No pudimos consultar tu progreso de lectura'),
+    );
+    callout?.querySelector<HTMLButtonElement>('button')?.click();
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(html(fixture).textContent).not.toContain('No pudimos consultar tu progreso de lectura');
+    expect(init).toHaveBeenCalledTimes(1);
+  });
+
   it('shows a spinner, announced as a status, while the world loads', async () => {
     const { fixture } = await mountStudentWorld(() => new Promise<void>(() => undefined));
     const el = fixture.nativeElement as HTMLElement;

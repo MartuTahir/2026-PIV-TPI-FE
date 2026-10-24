@@ -2982,6 +2982,8 @@
       "emptyTitle": "Todavía no hay insignias creadas",
       "emptyDescription": "Creá la primera insignia para este curso con el botón de arriba.",
       "errors": {
+        "session": "Tu sesión venció. Volvé a iniciar sesión y actualizá el catálogo antes de volver a dar de baja la insignia.",
+        "limited": "Se hicieron demasiadas solicitudes. Esperá unos minutos y actualizá el catálogo antes de volver a intentarlo.",
         "title": "No se pudo crear la insignia",
         "titleEdit": "No se pudo guardar la insignia",
         "duplicateName": "Ya existe una insignia con este nombre en el curso. Elegí otro nombre.",
@@ -16800,6 +16802,7 @@
     }
   },
   "hexWorld": {
+    "readingFailed": "No pudimos consultar tu progreso de lectura. Volvé a intentarlo para ver el estado actualizado.",
     "zoneLinks": "Zonas de esta isla",
     "zoneLinkBack": "Volver a {{ name }}",
     "zoneLinkDone": "{{ name }} (completada)",
@@ -17496,6 +17499,29 @@
     }
   },
   "courseRoadmaps": {
+    "recovery": {
+      "context": "{{ action }}: {{ reason }}",
+      "actions": {
+        "settings": "No pudimos confirmar la configuración de varios roadmaps",
+        "create": "No pudimos confirmar la creación del roadmap",
+        "update": "No pudimos confirmar los cambios del roadmap",
+        "primary": "No pudimos confirmar el cambio de roadmap principal",
+        "archive": "No pudimos confirmar el archivado del roadmap",
+        "clone": "No pudimos confirmar la copia del roadmap en el curso destino",
+        "courses": "No pudimos cargar los cursos destino"
+      },
+      "network": "No hay conexión con el servicio. Comprobá tu conexión y actualizá la lista antes de volver a intentarlo.",
+      "session": "Tu sesión venció. Volvé a iniciar sesión y comprobá la lista antes de volver a intentarlo.",
+      "forbidden": "No tenés permiso para esta operación. Consultá al profesor a cargo o al administrador.",
+      "missing": "El recurso ya no está disponible. Actualizá la lista y revisá la selección.",
+      "conflict": "Hubo otro cambio al mismo tiempo. Actualizá la lista y revisá el estado antes de volver a intentarlo.",
+      "validation": "Revisá los datos ingresados y las opciones disponibles antes de volver a intentarlo.",
+      "limited": "Se hicieron demasiadas solicitudes. Esperá unos minutos y actualizá la lista antes de volver a intentarlo.",
+      "server": "El servicio no está disponible por ahora. Actualizá la lista para comprobar si el cambio se aplicó antes de volver a intentarlo. Si continúa, contactá al administrador.",
+      "unknown": "Actualizá la lista para comprobar el estado antes de volver a intentarlo. Si continúa, contactá al administrador.",
+      "archiveCheck": "Revisá la lista actualizada. Solo podés volver a archivar si el roadmap sigue disponible y no es el principal.",
+      "refresh": "Actualizar lista"
+    },
     "title": "Roadmaps del curso",
     "lead": "El principal es el que ven los alumnos por defecto. Podés sumar otros roadmaps, elegir cómo cuentan su XP y archivar los que ya no uses.",
     "retry": "Reintentar",
@@ -18115,6 +18141,11 @@
     "openedLateAction": "Abrir el intento",
     "openedLateDismiss": "Cerrar aviso",
     "failures": {
+      "session": "No pudimos preparar el intento porque tu sesión venció. Volvé a iniciar sesión.",
+      "forbidden": "No tenés permiso para abrir este desafío. Volvé al curso y consultá al profesor a cargo.",
+      "limited": "Se hicieron demasiadas solicitudes. Esperá unos minutos antes de volver a abrir el desafío.",
+      "validation": "No pudimos preparar el intento con estos datos. Volvé al nodo del curso e intentá abrirlo desde ahí.",
+      "missing": "Este desafío ya no está disponible. Volvé al curso y actualizá el roadmap.",
       "exhausted": "No te quedan intentos disponibles para este desafío.",
       "cooldown": "Todavía no podés abrir otro intento. Esperá unos minutos y volvé a probar.",
       "unavailable": "El servicio de desafíos no responde en este momento. Probá de nuevo en unos segundos.",
@@ -19396,6 +19427,7 @@
     "rankingNote": "Esta vista filtra solo el avance. El ranking y la XP son los de todo el curso, sin importar la comisión.",
     "rankingLink": "Ver el ranking del curso",
     "comparison": {
+      "retryGroup": "Volver a consultar el avance de {{ group }} y actualizar la comparación",
       "title": "Comparar comisiones",
       "tableLabel": "Comparación de avance entre comisiones",
       "rowError": "No pudimos cargar el avance. Recargá la página.",
@@ -19414,6 +19446,11 @@
     }
   },
   "mentorEditor": {
+    "errorSession": "No pudimos guardar el personaje guía porque tu sesión venció. Volvé a iniciar sesión.",
+    "errorUnavailable": "No pudimos guardar el personaje guía porque el servicio no está disponible por ahora. Esperá unos minutos y volvé a intentar.",
+    "errorValidation": "No pudimos guardar el personaje guía con estos datos. Revisá el nombre y las opciones elegidas.",
+    "errorLimited": "No pudimos guardar el personaje guía porque hubo demasiadas solicitudes. Esperá unos minutos y volvé a intentar.",
+    "errorNetwork": "No pudimos comunicarnos con el servicio para guardar el personaje guía. Revisá tu conexión y volvé a intentar.",
     "title": "Personaje guía",
     "intro": "Es quien recibe a tus alumnos en la Biblioteca de cada unidad. Elegí cómo se llama y cómo se ve.",
     "name": "Nombre",

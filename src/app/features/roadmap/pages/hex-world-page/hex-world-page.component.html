@@ -85,6 +85,18 @@
 
       <!-- Level and streak live on the worlds screen: this bar only tells the unit. -->
       <div class="hud-progress hud-progress-secondary">
+        @if (readingProgress.error()) {
+          <generic-callout tone="warning" role="status" [title]="'hexWorld.readingFailed' | t">
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="readingProgress.isLoading()"
+              (click)="retryReadingProgress()"
+            >
+              {{ 'hexWorld.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        }
         @if (readingProgressLabel(); as label) {
           <!-- Mandatory reading progress of the unit, next to the level: the pill is read with its
                full meaning, the icon is decorative. -->

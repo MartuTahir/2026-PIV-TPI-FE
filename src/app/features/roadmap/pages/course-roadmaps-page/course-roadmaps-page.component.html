@@ -223,29 +223,46 @@
 <generic-modal
   size="sm"
   [(open)]="archiveOpen"
+  [dismissable]="!saving()"
   [title]="'courseRoadmaps.archive.title' | t: { name: archiving()?.name ?? '' }"
   [closeLabel]="'courseRoadmaps.close' | t"
 >
   <p class="archive-body">{{ 'courseRoadmaps.archive.body' | t }}</p>
   <p class="archive-body archive-warning">{{ 'courseRoadmaps.archive.noUndo' | t }}</p>
+  @if (archiveError()) {
+    <generic-callout tone="danger" role="alert">
+      {{ archiveError() }}
+      <p>{{ 'courseRoadmaps.recovery.archiveCheck' | t }}</p>
+      <generic-button
+        variant="ghost"
+        size="sm"
+        [disabled]="list.isLoading()"
+        (click)="list.reload()"
+      >
+        {{ 'courseRoadmaps.recovery.refresh' | t }}
+      </generic-button>
+    </generic-callout>
+  }
   <div footer class="form-actions">
     <button
       genericButton
       type="button"
       variant="secondary"
       cdkFocusInitial
+      [disabled]="saving()"
       (click)="cancelArchive()"
     >
       {{ 'courseRoadmaps.cancel' | t }}
     </button>
-    <generic-button variant="danger" [disabled]="saving()" (click)="confirmArchive()">
+    <generic-button variant="danger" [disabled]="!canArchive()" (click)="confirmArchive()">
       {{ (saving() ? 'courseRoadmaps.archive.saving' : 'courseRoadmaps.archive.confirm') | t }}
     </generic-button>
   </div>
 </generic-modal>
 
-<generic-modal
+<generic-drawer
   size="md"
+  side="right"
   [(open)]="cloneOpen"
   [title]="'courseRoadmaps.clone.title' | t: { name: cloning()?.name ?? '' }"
   [closeLabel]="'courseRoadmaps.close' | t"
@@ -337,4 +354,4 @@
       </button>
     }
   </div>
-</generic-modal>
+</generic-drawer>

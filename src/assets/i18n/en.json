@@ -2982,6 +2982,8 @@
       "emptyTitle": "No badges created yet",
       "emptyDescription": "Create the first badge for this course using the button above.",
       "errors": {
+        "session": "Your session expired. Sign in again and refresh the catalog before trying to remove the badge again.",
+        "limited": "Too many requests were made. Wait a few minutes and refresh the catalog before trying again.",
         "title": "The badge could not be created",
         "titleEdit": "The badge could not be saved",
         "duplicateName": "A badge with this name already exists in the course. Choose another name.",
@@ -16800,6 +16802,7 @@
     }
   },
   "hexWorld": {
+    "readingFailed": "We could not read your reading progress. Try again to see its current state.",
     "zoneLinks": "Zones of this island",
     "zoneLinkBack": "Back to {{ name }}",
     "zoneLinkDone": "{{ name }} (complete)",
@@ -17496,6 +17499,29 @@
     }
   },
   "courseRoadmaps": {
+    "recovery": {
+      "context": "{{ action }}: {{ reason }}",
+      "actions": {
+        "settings": "We could not confirm the multiple-roadmap setting",
+        "create": "We could not confirm roadmap creation",
+        "update": "We could not confirm the roadmap changes",
+        "primary": "We could not confirm the primary roadmap change",
+        "archive": "We could not confirm roadmap archiving",
+        "clone": "We could not confirm the roadmap copy in the destination course",
+        "courses": "We could not load destination courses"
+      },
+      "network": "The service could not be reached. Check your connection and refresh the list before trying again.",
+      "session": "Your session expired. Sign in again and check the list before trying again.",
+      "forbidden": "You do not have permission for this operation. Contact the course teacher or administrator.",
+      "missing": "The resource is no longer available. Refresh the list and check your selection.",
+      "conflict": "Another change happened at the same time. Refresh the list and check its state before trying again.",
+      "validation": "Check the entered values and available options before trying again.",
+      "limited": "Too many requests were made. Wait a few minutes and refresh the list before trying again.",
+      "server": "The service is currently unavailable. Refresh the list to check whether the change was applied before trying again. If this continues, contact the administrator.",
+      "unknown": "Refresh the list to check its state before trying again. If this continues, contact the administrator.",
+      "archiveCheck": "Check the refreshed list. You can archive again only if the roadmap is still available and is not the primary one.",
+      "refresh": "Refresh list"
+    },
     "title": "Course roadmaps",
     "lead": "The primary roadmap is the one students see by default. You can add other roadmaps, choose how their XP counts and archive the ones you no longer use.",
     "retry": "Retry",
@@ -18115,6 +18141,11 @@
     "openedLateAction": "Open the attempt",
     "openedLateDismiss": "Dismiss notice",
     "failures": {
+      "session": "We could not prepare the attempt because your session expired. Sign in again.",
+      "forbidden": "You do not have permission to open this challenge. Return to the course and contact its teacher.",
+      "limited": "Too many requests were made. Wait a few minutes before opening the challenge again.",
+      "validation": "We could not prepare the attempt with these values. Return to the course node and open it from there.",
+      "missing": "This challenge is no longer available. Return to the course and refresh the roadmap.",
       "exhausted": "You have no attempts left for this challenge.",
       "cooldown": "You cannot open another attempt yet. Wait a few minutes and try again.",
       "unavailable": "The challenge service is not responding right now. Try again in a few seconds.",
@@ -19396,6 +19427,7 @@
     "rankingNote": "This view only filters the progress. The ranking and the XP belong to the whole cohort, whatever the group.",
     "rankingLink": "See the ranking of the cohort",
     "comparison": {
+      "retryGroup": "Read progress for {{ group }} again and refresh the comparison",
       "title": "Compare groups",
       "tableLabel": "Progress comparison across groups",
       "rowError": "We could not load the progress. Reload the page.",
@@ -19414,6 +19446,11 @@
     }
   },
   "mentorEditor": {
+    "errorSession": "We could not save the course guide because your session expired. Sign in again.",
+    "errorUnavailable": "We could not save the course guide because the service is currently unavailable. Wait a few minutes and try again.",
+    "errorValidation": "We could not save the course guide with these values. Check its name and the selected options.",
+    "errorLimited": "We could not save the course guide because too many requests were made. Wait a few minutes and try again.",
+    "errorNetwork": "We could not reach the service to save the course guide. Check your connection and try again.",
     "title": "Guide character",
     "intro": "Welcomes your students at the Library of every unit. Choose its name and its look.",
     "name": "Name",
