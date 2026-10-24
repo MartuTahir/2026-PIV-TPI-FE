@@ -190,5 +190,128 @@ describe('ChatStompService', () => {
 
       expect(service.status()).toBe('ERROR');
     });
+
+    it('keeps reconnecting after the ERROR threshold instead of giving up', () => {
+      vi.useFakeTimers();
+      try {
+        const internals = service as unknown as {
+          handleSocketClose: () => void;
+          reconnectAttempts: number;
+          reconnectTimer: ReturnType<typeof setTimeout> | null;
+        };
+
+        // Past the threshold the status reads ERROR, but a retry is still scheduled.
+        for (let i = 0; i < 8; i++) {
+          internals.handleSocketClose();
+        }
+
+        expect(service.status()).toBe('ERROR');
+        expect(internals.reconnectTimer).not.toBeNull();
+      } finally {
+        vi.clearAllTimers();
+        vi.useRealTimers();
+      }
+    });
+
+    it('reconnectNow does nothing while already connected', () => {
+      (
+        service as unknown as { handleIncomingRawData: (raw: string) => void }
+      ).handleIncomingRawData('CONNECTED\nversion:1.2\n\n\0');
+      expect(service.status()).toBe('CONNECTED');
+
+      service.reconnectNow();
+
+      expect(service.status()).toBe('CONNECTED');
+    });
+  });
+
+  describe('Reconnection', () => {
+    /** Socket stub that never opens, so each retry can be counted without a real server. */
+    class FakeWebSocket {
+      static readonly CONNECTING = 0;
+      static readonly OPEN = 1;
+      static instances = 0;
+      readyState = FakeWebSocket.CONNECTING;
+      binaryType = 'blob';
+      onopen: (() => void) | null = null;
+      onmessage: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      onclose: (() => void) | null = null;
+
+      constructor() {
+        FakeWebSocket.instances++;
+      }
+
+      close(): void {
+        this.readyState = 3;
+      }
+    }
+
+    const internals = (): { handleSocketClose: () => void } =>
+      service as unknown as { handleSocketClose: () => void };
+
+    beforeEach(() => {
+      FakeWebSocket.instances = 0;
+      vi.stubGlobal('WebSocket', FakeWebSocket);
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.clearAllTimers();
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    });
+
+    it('does not open a socket on focus when the chat was never started', () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(new Event('online'));
+
+      expect(FakeWebSocket.instances).toBe(0);
+      expect(service.status()).toBe('DISCONNECTED');
+    });
+
+    it('skips the pending backoff and connects at once when the network comes back', () => {
+      internals().handleSocketClose();
+      expect(service.status()).toBe('RECONNECTING');
+
+      window.dispatchEvent(new Event('online'));
+
+      expect(FakeWebSocket.instances).toBe(1);
+      expect(service.status()).toBe('CONNECTING');
+    });
+
+    it('keeps the backoff while a handshake is already in flight', () => {
+      internals().handleSocketClose();
+      vi.advanceTimersByTime(3000);
+      expect(FakeWebSocket.instances).toBe(1);
+
+      service.reconnectNow();
+
+      expect(FakeWebSocket.instances).toBe(1);
+      expect(service.status()).toBe('RECONNECTING');
+    });
+
+    it('stays in ERROR while each retry past the threshold is in flight', () => {
+      for (let i = 0; i < 6; i++) {
+        internals().handleSocketClose();
+      }
+      expect(service.status()).toBe('ERROR');
+
+      vi.advanceTimersByTime(18000);
+
+      expect(FakeWebSocket.instances).toBe(1);
+      expect(service.status()).toBe('ERROR');
+    });
+
+    it('caps the wait between retries at 30 seconds', () => {
+      for (let i = 0; i < 20; i++) {
+        internals().handleSocketClose();
+      }
+
+      vi.advanceTimersByTime(29999);
+      expect(FakeWebSocket.instances).toBe(0);
+      vi.advanceTimersByTime(1);
+      expect(FakeWebSocket.instances).toBe(1);
+    });
   });
 });
