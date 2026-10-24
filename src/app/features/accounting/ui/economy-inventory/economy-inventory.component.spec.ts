@@ -427,6 +427,34 @@ describe('EconomyInventoryComponent', () => {
     expect(popup()).toBeNull();
   });
 
+  it('lets the picked item go when a smaller page leaves its tile out, as a resized window does', () => {
+    const many = Array.from({ length: 25 }, (_, i) =>
+      item(`General ${String(i).padStart(2, '0')}`),
+    );
+    show({ ...course, unlockedItems: many, equippedItems: [] });
+    click(poolTile('General 05'));
+    expect(popup()).not.toBeNull();
+
+    // What fitPageToList does when the window shrinks; jsdom has no layout to resize.
+    const screen = fixture.componentInstance as unknown as {
+      pageSize: { set(size: number): void };
+      picked: () => unknown;
+    };
+    screen.pageSize.set(4);
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(popup()).toBeNull();
+    expect(screen.picked()).toBeNull();
+  });
+
+  it('marks the popup as a modal dialog, since focus stays inside it', () => {
+    click(poolTile('Libro de Signals'));
+
+    expect(popup()?.getAttribute('role')).toBe('dialog');
+    expect(popup()?.getAttribute('aria-modal')).toBe('true');
+  });
+
   it('moves focus into the popup and back to the tile when its close button is pressed', async () => {
     click(poolTile('Libro de Signals'));
     await fixture.whenStable();
