@@ -23,6 +23,7 @@ import {
   Forum,
   PostComment,
   PostDetail,
+  TagResponse,
   ThreadAnswer,
   VoteResponse,
 } from './community.models';
