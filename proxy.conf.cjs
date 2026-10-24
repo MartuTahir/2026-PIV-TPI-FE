@@ -34,10 +34,4 @@ if (notifications) {
   };
 }
 
-// Route course endpoints to local mock server (port 8001) for local chat testing
-if (base['/api/course']) base['/api/course'].target = 'http://localhost:8001';
-if (base['/api/course/enrollments']) base['/api/course/enrollments'].target = 'http://localhost:8001';
-if (base['/api/v1/courses']) base['/api/v1/courses'].target = 'http://localhost:8001';
-if (base['/api/v1/cohorts']) base['/api/v1/cohorts'].target = 'http://localhost:8001';
-
 module.exports = base;

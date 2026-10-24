@@ -139,10 +139,6 @@ export class NotificationSoundEngineService {
 
   constructor() {
     this.preloadAllBuffers();
-    if (!environment.production && typeof window !== 'undefined') {
-      (window as unknown as { __soundEngine?: NotificationSoundEngineService }).__soundEngine =
-        this;
-    }
   }
 
   /**
