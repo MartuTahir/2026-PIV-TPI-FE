@@ -99,11 +99,14 @@ export class CoursesTableComponent {
       unnamed: !courseNames.has(course.courseCohortId),
       // The exact order is decided by the page with the decimal strings; the number only lets the
       // table keep that order when it re-sorts the page it was given.
-      allocated: Number(course.allocatedUsd) || 0,
+      allocated:
+        course.allocatedUsd === null ? Number.POSITIVE_INFINITY : Number(course.allocatedUsd) || 0,
       allocatedLabel: moneyCell(course.allocatedUsd, locale),
-      consumed: Number(course.consumedUsd) || 0,
+      consumed:
+        course.consumedUsd === null ? Number.POSITIVE_INFINITY : Number(course.consumedUsd) || 0,
       consumedLabel: moneyCell(course.consumedUsd, locale),
-      remaining: Number(course.remainingUsd) || 0,
+      remaining:
+        course.remainingUsd === null ? Number.POSITIVE_INFINITY : Number(course.remainingUsd) || 0,
       remainingLabel: moneyCell(course.remainingUsd, locale),
       calls: course.calls,
       callsLabel: numbers.format(course.calls),

@@ -1,3 +1,5 @@
+import { describe, expect, it } from 'vitest';
+
 import { MOCK_STUDENT } from './ai-consumption-users.fixture';
 import { UserConsumption } from './ai-consumption.models';
 import { CourseConsumption, coursesConsumptionOf, sortCourses } from './courses-consumption';
