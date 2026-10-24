@@ -80,6 +80,24 @@ describe('TeacherPanelCourseFormComponent', () => {
     ).toEqual(['Programación IV', 'Redes']);
   });
 
+  it('render_coursesFromTheAdminOverview_areAvailableWhenTheCatalogHasNotListedThem', () => {
+    fixture.componentRef.setInput('extraCourseIds', ['c-admin-alert', 'c-admin-kpi']);
+    fixture.detectChanges();
+    input().click();
+    fixture.detectChanges();
+
+    expect(
+      Array.from(host().querySelectorAll('[role="option"]')).map(option =>
+        option.textContent?.trim(),
+      ),
+    ).toContain('Curso sin nombre (1)');
+    expect(
+      Array.from(host().querySelectorAll('[role="option"]')).map(option =>
+        option.textContent?.trim(),
+      ),
+    ).toContain('Curso sin nombre (2)');
+  });
+
   it('typing_aPieceOfACourseId_findsNoCourse', () => {
     // GIVEN: ids are UUIDs, so matching them would let any hex fragment ("de", "ba") list a course
     input().value = 'c-prog';

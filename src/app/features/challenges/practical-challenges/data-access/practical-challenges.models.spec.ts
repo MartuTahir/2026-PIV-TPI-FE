@@ -9,6 +9,8 @@ import {
   SUPPORTED_PRACTICAL_MODALITIES,
   isCreatableWorkspaceType,
   creatableTypesFor,
+  creatablePracticalTypes,
+  isCreatablePracticalType,
   fixedLanguageOf,
   ProgrammingLanguage,
   isSupportedModality,
@@ -129,5 +131,23 @@ describe('Practical challenge models', () => {
     for (const reason of Object.values(CorrectionReason)) {
       expect(spanishI18n().has(`practicalLabels.correctionReason.${reason}`)).toBe(true);
     }
+  });
+
+  it('offers bug fixing and the inline types only in Java', () => {
+    expect(creatablePracticalTypes('JAVA')).toEqual([
+      ChallengeType.AlgorithmsWithAutomaticTests,
+      ChallengeType.BugFixing,
+      ChallengeType.BugHunting,
+      ChallengeType.CodeCompletion,
+    ]);
+    expect(creatablePracticalTypes('JAVASCRIPT')).toEqual([
+      ChallengeType.AlgorithmsWithAutomaticTests,
+    ]);
+    expect(isCreatablePracticalType(ChallengeType.BugHunting, 'JAVA')).toBe(true);
+    expect(isCreatablePracticalType(ChallengeType.BugHunting, 'JAVASCRIPT')).toBe(false);
+    expect(isCreatablePracticalType(ChallengeType.BugFixing, 'JAVA')).toBe(true);
+    expect(isCreatablePracticalType(ChallengeType.BugFixing, 'JAVASCRIPT')).toBe(false);
+    expect(isCreatablePracticalType(ChallengeType.Refactoring, 'JAVA')).toBe(false);
+    expect(isCreatablePracticalType(undefined, 'JAVA')).toBe(false);
   });
 });

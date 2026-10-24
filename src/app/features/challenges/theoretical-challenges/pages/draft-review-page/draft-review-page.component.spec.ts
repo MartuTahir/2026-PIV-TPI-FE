@@ -4,20 +4,17 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
-import { Mock, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Mock, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 
-import { GenericButton, GenericSelect } from '@2026-p4-fe/ui';
+import { GenericButton } from '@2026-p4-fe/ui';
 
 import { DraftQuestion, DraftView } from '../../data-access/question-generator.models';
 import { QuestionGeneratorService } from '../../data-access/question-generator.service';
 import { QuestionImportService } from '../../data-access/question-import';
-import { ItemCategory } from '../../data-access/item-category.models';
-import { ItemCategoryService } from '../../data-access/item-category.service';
 import { DraftQuestionCardComponent } from '../../ui/draft-question-card/draft-question-card.component';
-import { ItemCategoryPickerComponent } from '../../ui/item-category-picker/item-category-picker.component';
 import { DraftReviewPageComponent, filterQuestions } from './draft-review-page.component';
 
 interface FakeDraftResource {
@@ -88,15 +85,8 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
   let resource: FakeDraftResource;
   let generator: Record<string, Mock>;
   let importItem: Mock;
-  let categories: WritableSignal<ItemCategory[]>;
-  let reloadCategories: Mock;
 
   beforeEach(() => {
-    categories = signal<ItemCategory[]>([
-      { id: 3, name: 'Pilas', itemCount: 4 },
-      { id: 5, name: 'Colas', itemCount: 0 },
-    ]);
-    reloadCategories = vi.fn();
     const value = signal<DraftView | undefined>(undefined);
     resource = {
       value,
@@ -123,13 +113,6 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
           useValue: { ...generator, draftResource: (): FakeDraftResource => resource },
         },
         { provide: QuestionImportService, useValue: { importItem } },
-        {
-          provide: ItemCategoryService,
-          useValue: {
-            categories: { hasValue: (): boolean => true, value: categories },
-            reload: reloadCategories,
-          },
-        },
       ],
     });
   });
@@ -264,25 +247,28 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     });
   });
 
-  it('HU92 - filters the questions with a labelled select that shows the count of each state', () => {
+  it('HU120 - filters the questions with tabs, the kit standard without counts', () => {
     const fixture = render(
       draftOf([question(), question({ id: 'q-2', position: 2, reviewStatus: 'DISCARDED' })]),
     );
-    const select = fixture.debugElement.query(By.directive(GenericSelect))
-      .componentInstance as GenericSelect;
+    const tabs = (): HTMLButtonElement[] => [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+    ];
 
-    expect(select.label()).toBe('Mostrar preguntas');
-    expect(select.options().map(option => option.label)).toEqual([
-      'Todas (2)',
-      'Pendientes (1)',
-      'Aprobadas (0)',
-      'Descartadas (1)',
+    expect(tabs().map(tab => tab.textContent?.trim())).toEqual([
+      'Todas',
+      'Pendientes',
+      'Aprobadas',
+      'Descartadas',
     ]);
+    expect(text(fixture)).not.toContain('Mostrar preguntas');
 
-    select.value.set('DISCARDED');
+    tabs()[3].click();
     fixture.detectChanges();
 
     expect(cards(fixture).map(card => card.question().id)).toEqual(['q-2']);
+    const panel = (fixture.nativeElement as HTMLElement).querySelector('[role="tabpanel"]');
+    expect(panel?.getAttribute('aria-labelledby')).toBe(tabs()[3].id);
   });
 
   it('CA2 - editing an approved question sends it back to pending and updates the counts', () => {
@@ -480,6 +466,27 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     );
   });
 
+  it('HU120 - closes the summary of the import with its X, and the focus goes to the top', () => {
+    importItem.mockReturnValueOnce(of({ item: { itemId: 10 }, created: true }));
+    const fixture = render(
+      draftOf([question({ reviewStatus: 'APPROVED' })], { status: 'APPROVED' }),
+    );
+    click(fixture, 'Importar al banco');
+    answer(fixture, 'Importar 1');
+    expect(text(fixture)).toContain('1 creadas en tu banco.');
+
+    const close = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'button[aria-label="Cerrar el resumen de la importación"]',
+    );
+    close?.click();
+    fixture.detectChanges();
+
+    expect(text(fixture)).not.toContain('1 creadas en tu banco.');
+    expect(document.activeElement).toBe(
+      (fixture.nativeElement as HTMLElement).querySelector('header.header'),
+    );
+  });
+
   it('HU87 CA2, CA3 - importing again only creates what was missing', () => {
     importItem
       .mockReturnValueOnce(of({ item: { itemId: 10 }, created: false }))
@@ -511,12 +518,6 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
         { status: 'APPROVED' },
       );
 
-    const picker = (
-      fixture: ComponentFixture<DraftReviewPageComponent>,
-    ): ItemCategoryPickerComponent =>
-      fixture.debugElement.query(By.directive(ItemCategoryPickerComponent))
-        .componentInstance as ItemCategoryPickerComponent;
-
     const bankLink = (
       fixture: ComponentFixture<DraftReviewPageComponent>,
     ): HTMLAnchorElement | undefined =>
@@ -529,11 +530,11 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       answer(fixture, 'Importar 2');
     };
 
-    it('imports without categories by default', () => {
+    it('HU120 - imports without categories: they are chosen from the bank', () => {
       importItem.mockReturnValue(of({ item: { itemId: 10 }, created: true }));
       const fixture = render(approvedDraft());
 
-      expect(text(fixture)).toContain('Categorías (opcional)');
+      expect(text(fixture)).not.toContain('Categorías');
       importAll(fixture);
 
       for (const [request] of importItem.mock.calls as [object][]) {
@@ -541,46 +542,16 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       }
     });
 
-    it('sends the chosen categories with every imported question, and refreshes their counts', () => {
-      importItem.mockReturnValue(of({ item: { itemId: 10 }, created: true }));
-      const fixture = render(approvedDraft());
-
-      picker(fixture).selected.set([5, 3]);
-      fixture.detectChanges();
-      importAll(fixture);
-
-      const sent = (importItem.mock.calls as [{ categoryIds?: number[] }][]).map(
-        ([request]) => request.categoryIds,
-      );
-      expect(sent).toEqual([
-        [5, 3],
-        [5, 3],
-      ]);
-      expect(reloadCategories).toHaveBeenCalled();
-    });
-
-    it('says which existing questions show in no course bank and which did not get the categories', () => {
+    it('says which existing questions show in no course bank', () => {
       importItem
         .mockReturnValueOnce(of({ item: { itemId: 10 }, created: false, outsideCourse: true }))
-        .mockReturnValueOnce(
-          of({
-            item: { itemId: 11 },
-            created: false,
-            outsideCourse: false,
-            categoriesApplied: false,
-          }),
-        );
+        .mockReturnValueOnce(of({ item: { itemId: 11 }, created: false, outsideCourse: false }));
       const fixture = render(approvedDraft());
 
-      picker(fixture).selected.set([3]);
-      fixture.detectChanges();
       importAll(fixture);
 
       expect(text(fixture)).toContain(
         '1 se importaron antes de que el banco fuera por curso: no aparecen en el banco de este curso.',
-      );
-      expect(text(fixture)).toContain(
-        'A 1 de las que ya estaban importadas no les pudimos agregar las categorías elegidas.',
       );
     });
 
@@ -605,6 +576,188 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       importAll(fixture);
 
       expect(bankLink(fixture)).toBeUndefined();
+    });
+  });
+
+  describe('reviewing several questions at once (HU120)', () => {
+    const three = (): DraftQuestion[] => [
+      question(),
+      question({ id: 'q-2', position: 2, reviewStatus: 'APPROVED' }),
+      question({ id: 'q-3', position: 3, reviewStatus: 'DISCARDED' }),
+    ];
+
+    beforeEach(() => {
+      generator['reviewQuestion'].mockImplementation(
+        (_cohort: string, _request: string, id: string, status: DraftQuestion['reviewStatus']) =>
+          of({ ...three().find(item => item.id === id)!, reviewStatus: status }),
+      );
+    });
+
+    const pick = (fixture: ComponentFixture<DraftReviewPageComponent>, ...ids: string[]): void => {
+      for (const card of cards(fixture)) {
+        if (ids.includes(card.question().id)) {
+          card.selected.set(true);
+        }
+      }
+      fixture.detectChanges();
+    };
+    const reviewed = (): [string, string][] =>
+      (generator['reviewQuestion'].mock.calls as [string, string, string, string][]).map(
+        ([, , id, status]) => [id, status],
+      );
+
+    it('offers a checkbox on every question while the version is in review', () => {
+      const fixture = render(draftOf(three()));
+
+      expect(cards(fixture).every(card => card.selectable())).toBe(true);
+      expect(text(fixture)).toContain('0 seleccionadas');
+    });
+
+    it('"Seleccionar todas" picks every question of the tab, and lets them go again', () => {
+      const fixture = render(draftOf(three()));
+
+      click(fixture, 'Seleccionar todas');
+      expect(text(fixture)).toContain('3 seleccionadas');
+      expect(cards(fixture).every(card => card.selected())).toBe(true);
+
+      click(fixture, 'Quitar la selección');
+      expect(text(fixture)).toContain('0 seleccionadas');
+    });
+
+    it('approves only the picked ones that change, one by one, and lets them go', () => {
+      const fixture = render(draftOf(three()));
+      pick(fixture, 'q-1', 'q-2');
+
+      click(fixture, 'Aprobar seleccionadas (1)');
+
+      expect(reviewed()).toEqual([['q-1', 'APPROVED']]);
+      expect(text(fixture)).toContain('0 seleccionadas');
+    });
+
+    it('asks before discarding the picked ones, as the card does for one', () => {
+      const fixture = render(draftOf(three()));
+      pick(fixture, 'q-1', 'q-2');
+
+      click(fixture, 'Descartar seleccionadas (2)');
+      expect(reviewed()).toEqual([]);
+      answer(fixture, 'Descartar');
+
+      expect(reviewed()).toEqual([
+        ['q-1', 'DISCARDED'],
+        ['q-2', 'DISCARDED'],
+      ]);
+    });
+
+    it('sends the reviewed picked ones back to pending', () => {
+      const fixture = render(draftOf(three()));
+      pick(fixture, 'q-1', 'q-2', 'q-3');
+
+      click(fixture, 'Volver a pendiente (2)');
+
+      expect(reviewed()).toEqual([
+        ['q-2', 'PENDING'],
+        ['q-3', 'PENDING'],
+      ]);
+    });
+
+    it('lets the picked ones go when another tab is opened', () => {
+      const fixture = render(draftOf(three()));
+      pick(fixture, 'q-1');
+
+      const tab = [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          '[role="tab"]',
+        ),
+      ].find(candidate => candidate.textContent?.trim() === 'Pendientes');
+      tab!.click();
+      fixture.detectChanges();
+
+      expect(text(fixture)).toContain('0 seleccionadas');
+    });
+
+    it('has no selection once the version is approved, nor the hint to review', () => {
+      const fixture = render(draftOf(three(), { status: 'APPROVED' }));
+
+      expect(cards(fixture).some(card => card.selectable())).toBe(false);
+      expect(text(fixture)).not.toContain('Seleccionar todas');
+      expect(text(fixture)).not.toContain('podés editarla, regenerarla o descartarla');
+    });
+  });
+
+  describe('the help of the version and of the import (HU120)', () => {
+    const helpButton = (
+      fixture: ComponentFixture<DraftReviewPageComponent>,
+      topic: string,
+    ): HTMLButtonElement | undefined =>
+      [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
+      ].find(button => button.getAttribute('aria-label') === `Ayuda: ${topic}`);
+
+    it('explains the version beside its heading, never inside it', () => {
+      const fixture = render(draftOf([question()]));
+
+      const help = helpButton(fixture, 'Versión');
+      expect(help).toBeDefined();
+      expect(help?.closest('h2')).toBeNull();
+      expect(text(fixture)).not.toContain('Para aprobar el conjunto no puede quedar');
+    });
+
+    it('explains the import beside its button, once the version is approved', () => {
+      const fixture = render(
+        draftOf([question({ reviewStatus: 'APPROVED' })], { status: 'APPROVED' }),
+      );
+
+      const help = helpButton(fixture, 'Importar al banco');
+      expect(help?.closest('.button-with-help')?.textContent).toContain('Importar al banco');
+    });
+  });
+
+  describe('going back to the top (HU120)', () => {
+    const originalScrollTo = window.scrollTo;
+    const originalMatchMedia = window.matchMedia;
+
+    beforeEach(() => {
+      window.scrollTo = vi.fn();
+      window.matchMedia = vi.fn().mockReturnValue({ matches: false });
+    });
+
+    afterEach(() => {
+      window.scrollTo = originalScrollTo;
+      window.matchMedia = originalMatchMedia;
+      Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+    });
+
+    const scrollDown = (fixture: ComponentFixture<DraftReviewPageComponent>, y: number): void => {
+      Object.defineProperty(window, 'scrollY', { value: y, configurable: true });
+      window.dispatchEvent(new Event('scroll'));
+      fixture.detectChanges();
+    };
+    const backButton = (
+      fixture: ComponentFixture<DraftReviewPageComponent>,
+    ): HTMLButtonElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('button[aria-label="Volver arriba"]');
+
+    it('shows once the page went far down, and takes the view and the focus to the top', () => {
+      const fixture = render(draftOf([question()]));
+      expect(backButton(fixture)).toBeNull();
+
+      scrollDown(fixture, 700);
+      backButton(fixture)!.click();
+
+      expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+      expect(document.activeElement).toBe(
+        (fixture.nativeElement as HTMLElement).querySelector('header.header'),
+      );
+    });
+
+    it('goes back without motion when less of it was asked for', () => {
+      window.matchMedia = vi.fn().mockReturnValue({ matches: true });
+      const fixture = render(draftOf([question()]));
+
+      scrollDown(fixture, 700);
+      backButton(fixture)!.click();
+
+      expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'auto' });
     });
   });
 

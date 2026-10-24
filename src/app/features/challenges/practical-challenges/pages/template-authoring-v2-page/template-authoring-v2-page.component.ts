@@ -82,7 +82,10 @@ import {
   ChallengeAuthoringService,
   ChallengeAuthoringWriteError,
 } from '../../data-access/challenge-authoring.service';
-import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
+import {
+  ChallengeProvisioningPoller,
+  isChallengeProvisioningConflict,
+} from '../../data-access/challenge-provisioning.poller';
 import { isKeyAuthoredType } from '../../data-access/inline-attempt.models';
 import {
   BUG_FIX_BASELINE_POLL_MS,
@@ -1459,10 +1462,19 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       void navigation.catch(() => undefined);
     });
     // The template read skips the global error toast (a missing challenge is redirected above),
-    // so every other failure is surfaced here; the error state below offers the retry.
+    // so every other failure is surfaced here; the error state below offers the retry. A
+    // repository still being created is not a failure: an inline challenge refuses its read
+    // until then, and the setup page it is redirected to waits for it.
     effect(() => {
       const error = this.filesResource.error();
-      if (!error || error === this.reportedFilesError || httpStatus(error) === 404) return;
+      if (
+        !error ||
+        error === this.reportedFilesError ||
+        httpStatus(error) === 404 ||
+        isChallengeProvisioningConflict(error)
+      ) {
+        return;
+      }
       this.reportedFilesError = error;
       untracked(() => this.toast.error(this.i18n.t('practicalAuthoringV2.loadError')));
     });
