@@ -838,6 +838,7 @@
         "title": "Behavior",
         "preserved": "Preserved",
         "broken": "Not preserved",
+        "unknown": "Not evaluated",
         "tests": "{{ passed }} of {{ total }} hidden regression tests.",
         "unavailable": "The correction did not report behavior."
       },

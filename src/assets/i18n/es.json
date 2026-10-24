@@ -838,6 +838,7 @@
         "title": "Comportamiento",
         "preserved": "Preservado",
         "broken": "No preservado",
+        "unknown": "Sin evaluar",
         "tests": "{{ passed }} de {{ total }} tests de regresión ocultos.",
         "unavailable": "La corrección no informó el comportamiento."
       },

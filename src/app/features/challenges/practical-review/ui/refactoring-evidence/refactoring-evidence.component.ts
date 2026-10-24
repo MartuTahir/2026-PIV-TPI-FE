@@ -63,15 +63,19 @@ export class RefactoringEvidenceComponent {
 
   readonly retry = output<void>();
 
-  readonly behaviorTextKey = computed(() =>
-    this.evidence()?.behavior?.preserved === true
+  readonly behaviorTextKey = computed(() => {
+    const preserved = this.evidence()?.behavior?.preserved;
+    return preserved === true
       ? `${KEY}.behavior.preserved`
-      : `${KEY}.behavior.broken`,
-  );
+      : preserved === false
+        ? `${KEY}.behavior.broken`
+        : `${KEY}.behavior.unknown`;
+  });
 
-  readonly behaviorTone = computed<'success' | 'danger'>(() =>
-    this.evidence()?.behavior?.preserved === true ? 'success' : 'danger',
-  );
+  readonly behaviorTone = computed<'success' | 'danger' | 'neutral'>(() => {
+    const preserved = this.evidence()?.behavior?.preserved;
+    return preserved === true ? 'success' : preserved === false ? 'danger' : 'neutral';
+  });
 
   readonly behaviorTests = computed<string | null>(() => {
     this.i18n.lang();
@@ -158,7 +162,7 @@ export class RefactoringEvidenceComponent {
 
   private formatMetric(value: number | null): string {
     if (value === null) return this.i18n.t(`${KEY}.metrics.unavailable`);
-    return Number.isInteger(value) ? String(value) : value.toFixed(1);
+    return this.formatDecimal(value, Number.isInteger(value) ? 0 : 1);
   }
 
   private formatDelta(
@@ -167,9 +171,18 @@ export class RefactoringEvidenceComponent {
     thresholdLabel: string,
   ): string {
     if (value === null) return this.i18n.t(`${KEY}.metrics.unavailable`);
-    const percentage = `${value.toFixed(2)} %`;
+    const percentage = `${this.formatDecimal(value, 2)} %`;
     if (threshold === null) return percentage;
-    const comparison = this.i18n.t(thresholdLabel, { value: threshold });
+    const comparison = this.i18n.t(thresholdLabel, {
+      value: this.formatDecimal(threshold, Number.isInteger(threshold) ? 0 : 2),
+    });
     return `${percentage} (${comparison})`;
+  }
+
+  private formatDecimal(value: number, digits: number): string {
+    return new Intl.NumberFormat(this.i18n.locale(), {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    }).format(value);
   }
 }

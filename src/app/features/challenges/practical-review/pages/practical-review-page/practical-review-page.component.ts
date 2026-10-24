@@ -858,8 +858,18 @@ export class PracticalReviewPageComponent {
   );
   readonly refactoringError = computed(() => {
     if (this.refactoringLoading()) return false;
-    if (this.refactoringCorrection()?.refactoring) return false;
-    return !!this.refactoringCorrectionById.error() || !!this.refactoringLatestCorrection.error();
+    const byId = this.refactoringCorrectionById.hasValue()
+      ? this.refactoringCorrectionById.value()
+      : undefined;
+    const latest = this.refactoringLatestCorrection.hasValue()
+      ? this.refactoringLatestCorrection.value()
+      : undefined;
+    // A readable correction is never an error, even when it has no evidence block: the panel says
+    // so instead. Only a failure that can change on retry is offered as one.
+    if (byId !== undefined || latest !== undefined) return false;
+    return [this.refactoringCorrectionById.error(), this.refactoringLatestCorrection.error()]
+      .filter((error): error is Error => !!error)
+      .some(error => readFailure(error) !== 'unavailable');
   });
   readonly refactoringEvidence = computed(() =>
     refactoringEvidenceView(this.refactoringCorrection()?.refactoring),
@@ -1034,12 +1044,14 @@ export class PracticalReviewPageComponent {
     this.countedAttempt.reload();
     this.submission.reload();
     this.aiEvaluation.reload();
+    this.retryRefactoringCorrection();
   }
 
   /** Motor reads the correction again from Practical when the review is read again. */
   reloadCorrection(): void {
     this.service.clearCache();
     this.review.reload();
+    this.retryRefactoringCorrection();
   }
 
   reloadFiles(): void {

@@ -982,6 +982,73 @@ describe('PracticalReviewPageComponent', () => {
     expect(text()).toContain('No cumple la política');
   });
 
+  it('shows no evidence instead of a retry when the correction is not available', async () => {
+    challengeBody = { id: 'c1', language: 'JAVA', type: 'REFACTORING' };
+    await openTeacher();
+    await answerDelivery();
+    await answerSummary();
+    await answerName();
+    await tick();
+    http
+      .expectOne(PRACTICAL('a1', 'corrections/corr-1'))
+      .flush({ title: 'not found' }, { status: 404, statusText: 'Not Found' });
+    await tick();
+    http
+      .expectOne(PRACTICAL('a1', 'correction'))
+      .flush({ title: 'not found' }, { status: 404, statusText: 'Not Found' });
+    await tick();
+
+    expect(text()).toContain('Esta correcci\u00f3n no incluye la comparaci\u00f3n de refactoring.');
+    expect(text()).not.toContain('No pudimos cargar la correcci\u00f3n de refactoring');
+    await drain();
+  });
+
+  it('reloads the refactoring correction when the result is refreshed', async () => {
+    challengeBody = { id: 'c1', language: 'JAVA', type: 'REFACTORING' };
+    await openTeacher();
+    await answerDelivery();
+    await answerSummary();
+    await answerName();
+    await tick();
+    http.expectOne(PRACTICAL('a1', 'corrections/corr-1')).flush({
+      attempt_id: 'a1',
+      status: 'COMPLETED',
+      refactoring: {
+        behavior: { preserved: true, tests_passed: 8, tests_total: 8 },
+        maintainability: { improved: true },
+        policy_version: 1,
+        tests_sha: 'abcdef1234567890',
+      },
+    });
+    await tick();
+
+    fixture.componentInstance.reloadCorrection();
+    await tick();
+    http.expectOne(REVIEW('a1')).flush(review(DELIVERED));
+    await tick();
+    for (let round = 0; round < 2; round++) {
+      http
+        .match(PRACTICAL('a1', 'corrections/corr-1'))
+        .filter(request => !request.cancelled)
+        .forEach(request =>
+          request.flush({
+            attempt_id: 'a1',
+            status: 'COMPLETED',
+            refactoring: {
+              behavior: { preserved: false, tests_passed: 7, tests_total: 8 },
+              maintainability: { improved: false },
+              policy_version: 1,
+              tests_sha: 'abcdef1234567890',
+            },
+          }),
+        );
+      await tick();
+    }
+    await drain();
+
+    expect(text()).toContain('No preservado');
+  });
+
   it('does not read the refactoring correction for another challenge type', async () => {
     await openTeacher();
     await answerDelivery();
@@ -1611,7 +1678,10 @@ describe('PracticalReviewPageComponent', () => {
   /** Answers every read still open, including the ones a reload starts again. */
   const drain = async (): Promise<void> => {
     for (let round = 0; round < 4; round++) {
-      http.match(() => true).forEach(req => req.flush({}));
+      http
+        .match(() => true)
+        .filter(req => !req.cancelled)
+        .forEach(req => req.flush({}));
       await tick();
     }
   };

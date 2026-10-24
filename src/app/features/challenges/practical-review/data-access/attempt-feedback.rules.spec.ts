@@ -355,6 +355,14 @@ describe('refactoringEvidenceView', () => {
     expect(view?.testsSha).toBe('abcdef1234567890');
   });
 
+  it('keeps an unreported behavior as unknown instead of a failure', () => {
+    const view = refactoringEvidenceView(
+      refactoringEvidence({ behavior: { testsPassed: 3, testsTotal: 4 } }),
+    );
+
+    expect(view?.behavior).toEqual({ preserved: null, testsPassed: 3, testsTotal: 4 });
+  });
+
   it('reads numbers sent as decimal strings', () => {
     const view = refactoringEvidenceView(
       refactoringEvidence({

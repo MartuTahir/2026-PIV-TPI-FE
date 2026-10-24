@@ -244,9 +244,9 @@ export interface RefactoringMetricRow {
   readonly submitted: number | null;
 }
 
-/** Behavior gate of a refactoring correction. */
+/** Behavior gate of a refactoring correction; `null` when the back did not report it. */
 export interface RefactoringBehaviorView {
-  readonly preserved: boolean;
+  readonly preserved: boolean | null;
   readonly testsPassed: number | null;
   readonly testsTotal: number | null;
 }
@@ -282,7 +282,12 @@ export function refactoringEvidenceView(
   if (!evidence) return null;
   const behavior: RefactoringBehaviorView | null = evidence.behavior
     ? {
-        preserved: evidence.behavior.preserved === true,
+        preserved:
+          evidence.behavior.preserved === true
+            ? true
+            : evidence.behavior.preserved === false
+              ? false
+              : null,
         testsPassed: toNumber(evidence.behavior.testsPassed),
         testsTotal: toNumber(evidence.behavior.testsTotal),
       }

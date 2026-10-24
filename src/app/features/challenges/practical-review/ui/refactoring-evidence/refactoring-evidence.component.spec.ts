@@ -70,9 +70,21 @@ describe('RefactoringEvidenceComponent', () => {
     expect(root.textContent).toContain('Cumple la política');
     expect(root.textContent).toContain('Complejidad (0-100)');
     expect(root.textContent).toContain('50');
-    expect(root.textContent).toContain('25.00 %');
+    expect(root.textContent).toContain('25,00 %');
     expect(root.textContent).toContain('10 %');
     expect(root.textContent).not.toContain('cumple');
+  });
+
+  it('does not report an unknown behavior as a failed gate', () => {
+    const unknown = refactoringEvidenceView({
+      behavior: { testsPassed: 3, testsTotal: 4 },
+      maintainability: { improved: true },
+    })!;
+    render({ evidence: unknown });
+
+    const root = elementOf(fixture);
+    expect(root.textContent).toContain('Sin evaluar');
+    expect(root.textContent).not.toContain('No preservado');
   });
 
   it('shows the audit identifiers only when asked', () => {
