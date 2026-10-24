@@ -53,7 +53,7 @@ describe('TimeseriesFiltersComponent', () => {
     const labels = Array.from(host().querySelectorAll('[role="group"] > *')).map(field =>
       field.querySelector('label')?.textContent?.trim(),
     );
-    expect(labels).toEqual(['Desde', 'Hasta', 'Agrupar por', 'Dominio']);
+    expect(labels).toEqual(['Desde', 'Hasta', 'Agrupar por', 'Funcionalidad']);
   });
 
   it('render_anyRange_showsBothDatesWithTheSameUtcHint', () => {

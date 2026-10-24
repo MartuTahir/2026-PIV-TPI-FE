@@ -15,6 +15,7 @@ import {
   type ModeratorRow,
 } from '../../data-access/cohort-moderators.store';
 import type { CohortMe, CohortPermissions } from '../../data-access/community.models';
+import { CommunityContextLoader } from '../../data-access/community-context.loader';
 import { CommunityStore } from '../../data-access/community.store';
 import { ModeratorAssignDrawerComponent } from '../../ui/moderator-assign-drawer/moderator-assign-drawer.component';
 import { ModeratorRevokeConfirmComponent } from '../../ui/moderator-revoke-confirm/moderator-revoke-confirm.component';
@@ -57,7 +58,10 @@ describe('ModeratorsPageComponent', () => {
   };
   let toast: { success: ReturnType<typeof vi.fn>; dismiss: ReturnType<typeof vi.fn> };
 
+  let retryContext: ReturnType<typeof vi.fn>;
+
   beforeEach(async () => {
+    retryContext = vi.fn();
     canAssign = signal(true);
     loading = signal(false);
     loadError = signal<string | null>(null);
@@ -88,6 +92,7 @@ describe('ModeratorsPageComponent', () => {
           'community.help.moderators.title': 'Moderadores',
         }),
         provideRouter([]),
+        { provide: CommunityContextLoader, useValue: { retry: retryContext } },
         { provide: ToastService, useValue: toast },
         { provide: MiniProfileService, useValue: { get: (): typeof NEVER => NEVER } },
         { provide: RegionalFormatService, useValue: { dateTime: (v: string): string => v } },
@@ -183,6 +188,17 @@ describe('ModeratorsPageComponent', () => {
     expect(text).toContain('community.moderators.page.permissionsError.title');
     expect(text).not.toContain('community.moderators.page.denied.title');
     expect(store.load).not.toHaveBeenCalled();
+  });
+
+  it('retries the permissions in place instead of reloading the document', () => {
+    canAssign.set(false);
+    communityStore.setMe(null as unknown as CohortMe);
+    communityStore.setError('community.errorState');
+    render();
+
+    host.querySelector<HTMLButtonElement>('generic-callout button')?.click();
+
+    expect(retryContext).toHaveBeenCalledTimes(1);
   });
 
   it('loads once on init with the permission and renders one h1 with its subtitle', () => {
