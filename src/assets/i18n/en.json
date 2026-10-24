@@ -8440,7 +8440,8 @@
           "caption": "Global parameters catalog",
           "retry": "Retry",
           "rowActionsAria": "Actions for {{ key }}",
-          "title": "Global parameters"
+          "title": "Global parameters",
+          "dynamicBadge": "Dynamic"
         },
         "create": {
           "button": "Create parameter",
@@ -8520,8 +8521,30 @@
             "jsonRulesInvalid": "Rules JSON format must be a valid object.",
             "numericRangeOrder": "Minimum value cannot be greater than maximum value.",
             "numericMinInvalid": "Minimum value is not a valid number.",
-            "numericMaxInvalid": "Maximum value is not a valid number."
-          }
+            "numericMaxInvalid": "Maximum value is not a valid number.",
+            "nonNegativeInteger": "Enter a whole number greater than or equal to 0.",
+            "lengthRangeOrder": "The minimum length cannot be greater than the maximum.",
+            "itemsRangeOrder": "The minimum number of items cannot be greater than the maximum.",
+            "patternInvalid": "The pattern is not a valid regular expression.",
+            "defaultValueTooShort": "The initial value is shorter than the minimum length.",
+            "defaultValueTooLong": "The initial value is longer than the maximum length.",
+            "defaultValuePatternMismatch": "The initial value does not match the pattern.",
+            "defaultValueTooFewItems": "The initial list has fewer items than the minimum.",
+            "defaultValueTooManyItems": "The initial list has more items than the maximum."
+          },
+          "minLengthLabel": "Minimum length",
+          "minLengthPlaceholder": "E.g. 1",
+          "maxLengthLabel": "Maximum length",
+          "maxLengthPlaceholder": "E.g. 50",
+          "patternLabel": "Pattern (regular expression)",
+          "patternHint": "The whole text has to match the pattern.",
+          "patternPlaceholder": "E.g. [A-Z]{3}-[0-9]+",
+          "allowBlankLabel": "Allow empty text",
+          "allowBlankHint": "If you leave it unchecked, the value cannot be empty or only spaces.",
+          "minItemsLabel": "Minimum number of items",
+          "minItemsPlaceholder": "E.g. 1",
+          "maxItemsLabel": "Maximum number of items",
+          "maxItemsPlaceholder": "E.g. 10"
         },
         "help": {
           "catalog": {
@@ -8533,7 +8556,7 @@
           "validationRules": {
             "title": "Validation constraints",
             "step1": "They are optional limits the value must meet before it can be saved.",
-            "step2": "Numbers take a minimum and a maximum; objects and lists take rules in JSON format; the other types take none."
+            "step2": "For numbers you set a minimum and a maximum; for texts, the length and a pattern; for lists, the number of items; for objects, rules in JSON format; yes/no values take no restrictions."
           },
           "difficultiesAndLevels": {
             "title": "Difficulties and levels",

@@ -187,6 +187,272 @@ describe('ParameterCreateDrawerComponent', () => {
     expect(component.jsonRulesError()).toBe('');
   });
 
+  it('offers the microservice keys the Backoffice seeds, not the old ones', () => {
+    // WHEN
+    const values = component.ownerMicroserviceOptions().map(option => option.value);
+
+    // THEN
+    expect(values).toContain('T05_PRACTICES');
+    expect(values).toContain('T09_MARKET');
+    expect(values).not.toContain('T05_PRACTICALS');
+    expect(values).not.toContain('T09_MARKETPLACE');
+    expect(values).toEqual([
+      'T01_USERS',
+      'T02_COURSES',
+      'T03_CHALLENGES',
+      'T05_PRACTICES',
+      'T07_LLM',
+      'T08_BANK',
+      'T09_MARKET',
+      'T10_ROADMAP',
+      'T12_BACKOFFICE',
+    ]);
+  });
+
+  describe('STRING rules', () => {
+    beforeEach(() => {
+      component.valueType.set('STRING');
+      fixture.detectChanges();
+    });
+
+    it('shows length, pattern and blank fields instead of the no-rules hint', () => {
+      // THEN
+      const group = element.querySelector('fieldset.rules-fieldset');
+      expect(group?.querySelectorAll('generic-input').length).toBe(3);
+      expect(group?.querySelector('generic-checkbox')).toBeTruthy();
+      expect(group?.querySelector('.rules-hint')).toBeNull();
+    });
+
+    it('refuses a length that is not a whole number of at least 0', () => {
+      // WHEN
+      component.minLength.set('-1');
+      component.maxLength.set('2.5');
+
+      // THEN
+      expect(component.minLengthError()).toContain('entero');
+      expect(component.maxLengthError()).toContain('entero');
+      expect(component.isValid()).toBe(false);
+    });
+
+    it('refuses a minimum length greater than the maximum', () => {
+      // WHEN
+      component.minLength.set('10');
+      component.maxLength.set('5');
+
+      // THEN
+      expect(component.lengthRangeError()).toContain('largo mínimo');
+
+      // WHEN
+      component.maxLength.set('10');
+      expect(component.lengthRangeError()).toBe('');
+    });
+
+    it('refuses a pattern that is not a regular expression', () => {
+      // WHEN
+      component.pattern.set('[A-Z');
+
+      // THEN
+      expect(component.patternError()).toContain('expresión regular');
+
+      // WHEN
+      component.pattern.set('[A-Z]{3}');
+      expect(component.patternError()).toBe('');
+    });
+
+    it('checks the default text against the length and the pattern', () => {
+      // GIVEN
+      component.minLength.set('3');
+      component.maxLength.set('5');
+      component.pattern.set('[A-Z]+');
+
+      // WHEN / THEN
+      component.defaultValue.set('AB');
+      expect(component.defaultValueError()).toContain('más corto');
+      component.defaultValue.set('ABCDEF');
+      expect(component.defaultValueError()).toContain('supera');
+      component.defaultValue.set('abcd');
+      expect(component.defaultValueError()).toContain('patrón');
+      component.defaultValue.set('ABCD');
+      expect(component.defaultValueError()).toBe('');
+    });
+
+    it('sends the rules in snake_case and only the ones that were filled in', () => {
+      // GIVEN
+      const createdSpy = vi.fn();
+      component.created.subscribe(createdSpy);
+      component.paramKey.set('t09.market.code');
+      component.name.set('Código');
+      component.ownerMicroservice.set('T09_MARKET');
+      component.defaultValue.set('ABC-12');
+      component.minLength.set('3');
+      component.maxLength.set('20');
+      component.pattern.set('[A-Z]{3}-[0-9]+');
+      component.allowBlank.set(true);
+
+      // WHEN
+      component.onSubmit();
+
+      // THEN
+      expect(createdSpy).toHaveBeenCalledTimes(1);
+      expect(createdSpy.mock.calls[0][0]).toMatchObject({
+        owner_microservice: 'T09_MARKET',
+        value_type: 'STRING',
+        default_value: 'ABC-12',
+        validation_rules: {
+          min_length: 3,
+          max_length: 20,
+          pattern: '[A-Z]{3}-[0-9]+',
+          allow_blank: true,
+        },
+      });
+    });
+
+    it('sends no rules when none was filled in, and leaves allow_blank out when unchecked', () => {
+      // GIVEN
+      const createdSpy = vi.fn();
+      component.created.subscribe(createdSpy);
+      component.paramKey.set('t09.market.label');
+      component.name.set('Etiqueta');
+      component.defaultValue.set('hola');
+
+      // WHEN
+      component.onSubmit();
+
+      // THEN
+      expect(createdSpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ validation_rules: null }),
+      );
+
+      // WHEN: only the minimum length
+      createdSpy.mockClear();
+      component.minLength.set('2');
+      component.onSubmit();
+
+      // THEN
+      expect(createdSpy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ validation_rules: { min_length: 2 } }),
+      );
+    });
+
+    it('does not emit when a rule is invalid', () => {
+      // GIVEN
+      const createdSpy = vi.fn();
+      component.created.subscribe(createdSpy);
+      component.paramKey.set('t09.market.label');
+      component.name.set('Etiqueta');
+      component.defaultValue.set('hola');
+      component.minLength.set('10');
+      component.maxLength.set('5');
+
+      // WHEN
+      component.onSubmit();
+
+      // THEN
+      expect(createdSpy).not.toHaveBeenCalled();
+      expect(component.touched()).toBe(true);
+    });
+  });
+
+  describe('ARRAY rules', () => {
+    beforeEach(() => {
+      component.valueType.set('ARRAY');
+      fixture.detectChanges();
+    });
+
+    it('shows the minimum and maximum of items, not the free JSON rules', () => {
+      // THEN
+      const group = element.querySelector('fieldset.rules-fieldset');
+      expect(group?.querySelectorAll('generic-input').length).toBe(2);
+      expect(group?.querySelector('generic-textarea')).toBeNull();
+    });
+
+    it('refuses counts that are not whole numbers of at least 0', () => {
+      // WHEN
+      component.minItems.set('-2');
+      component.maxItems.set('x');
+
+      // THEN
+      expect(component.minItemsError()).toContain('entero');
+      expect(component.maxItemsError()).toContain('entero');
+    });
+
+    it('refuses a minimum of items greater than the maximum', () => {
+      // WHEN
+      component.minItems.set('4');
+      component.maxItems.set('2');
+
+      // THEN
+      expect(component.itemsRangeError()).toContain('mínimo de elementos');
+      expect(component.isValid()).toBe(false);
+    });
+
+    it('checks the number of items of the default list', () => {
+      // GIVEN
+      component.minItems.set('2');
+      component.maxItems.set('3');
+
+      // WHEN / THEN
+      component.defaultValue.set('["a"]');
+      expect(component.defaultValueError()).toContain('menos elementos');
+      component.defaultValue.set('["a","b","c","d"]');
+      expect(component.defaultValueError()).toContain('máximo');
+      component.defaultValue.set('["a","b"]');
+      expect(component.defaultValueError()).toBe('');
+    });
+
+    it('sends min_items and max_items in snake_case', () => {
+      // GIVEN
+      const createdSpy = vi.fn();
+      component.created.subscribe(createdSpy);
+      component.paramKey.set('t10.unit.allowed_tags');
+      component.name.set('Etiquetas permitidas');
+      component.defaultValue.set('["a","b"]');
+      component.minItems.set('1');
+      component.maxItems.set('5');
+
+      // WHEN
+      component.onSubmit();
+
+      // THEN
+      expect(createdSpy.mock.calls[0][0]).toMatchObject({
+        value_type: 'ARRAY',
+        default_value: ['a', 'b'],
+        validation_rules: { min_items: 1, max_items: 5 },
+      });
+    });
+  });
+
+  it('keeps the free JSON rules for an OBJECT', () => {
+    // GIVEN
+    component.valueType.set('OBJECT');
+    fixture.detectChanges();
+
+    // THEN
+    const group = element.querySelector('fieldset.rules-fieldset');
+    expect(group?.querySelector('generic-textarea')).toBeTruthy();
+  });
+
+  it('clears the new rule fields when the form is reset', () => {
+    // GIVEN
+    component.minLength.set('1');
+    component.maxLength.set('9');
+    component.pattern.set('a+');
+    component.allowBlank.set(true);
+    component.minItems.set('1');
+    component.maxItems.set('2');
+
+    // WHEN
+    component.onCancel();
+
+    // THEN
+    expect(component.minLength()).toBe('');
+    expect(component.maxLength()).toBe('');
+    expect(component.pattern()).toBe('');
+    expect(component.allowBlank()).toBe(false);
+    expect(component.minItems()).toBe('');
+    expect(component.maxItems()).toBe('');
+  });
+
   it('emits created payload with parsed default value on valid submit', () => {
     // GIVEN
     const createdSpy = vi.fn();

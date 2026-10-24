@@ -21,6 +21,15 @@ export interface GlobalParameter {
 }
 
 /**
+ * A dynamic parameter is one created after the platform catalog: its key is neither a `PAR-` nor
+ * a `SYS-` key (those prefixes are reserved). Backoffice does not send this flag yet, so the
+ * screen deduces it from the key.
+ */
+export function isDynamicParameterKey(key: string): boolean {
+  return !key.startsWith('PAR-') && !key.startsWith('SYS-');
+}
+
+/**
  * Parameters edited in the system settings screen (`/admin/settings`) instead of the catalog, so
  * the catalog does not list them twice: PAR-27, the maximum of trusted devices per user.
  */
