@@ -119,7 +119,7 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
             <div class="title-row">
               <h2 class="content-title">{{ 'courses.general.contentTitle' | t }}</h2>
               @if (isStudent()) {
-                <app-help-hint [topic]="help.lockedSections" />
+                <app-help-hint [topic]="help.studentCourseContent" />
               } @else {
                 <app-help-hint [topic]="help.sectionVisibility" />
               }
