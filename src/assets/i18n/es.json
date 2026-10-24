@@ -11360,10 +11360,7 @@
         "cloneCourse": "No se pudo clonar el curso. Revisá que el backend esté activo y los datos sean válidos.",
         "createCourseForbidden": "Tu rol no puede crear cursos. Pedile a un gestor de tu institución que lo haga.",
         "createSubjectForbidden": "Tu rol no puede crear materias. Pedile a un gestor de tu institución que lo haga.",
-        "deactivateDraftForbidden": "No tenés permisos para dar de baja este borrador.",
-        "duplicateSubjectName": "Ya existe una materia activa con ese nombre en la institución. Elegí otro nombre.",
-        "duplicateSubjectShortName": "Ya existe una materia activa con esa sigla en la institución. Elegí otra sigla.",
-        "duplicateCourseName": "Ya existe un curso con ese nombre. Elegí otro nombre."
+        "deactivateDraftForbidden": "No tenés permisos para dar de baja este borrador."
       }
     },
     "card": {
@@ -13383,7 +13380,6 @@
         "projectorClosedTitle": "La clase está cerrada.",
         "liveStalledTitle": "Se cortó la actualización en vivo",
         "liveStalledBody": "Los contadores y la lista de presentes pueden no estar al día. Revisá tu conexión y actualizá.",
-        "liveStalledRetry": "Actualizar ahora",
         "projectorClosedBody": "Reabrila para volver a mostrar el código.",
         "stats": {
           "present": "Presentes",

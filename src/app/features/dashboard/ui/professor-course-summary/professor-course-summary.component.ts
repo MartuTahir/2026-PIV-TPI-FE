@@ -30,34 +30,36 @@ import { CohortCardComponent } from '../../../courses/ui/cohort-card/cohort-card
     TPipe,
   ],
   template: `
-    <app-cohort-card
-      [cohort]="cohort()"
-      [currentUser]="currentUser()"
-      view="summary"
-      (viewCohort)="opened.emit($event.id)"
-      (openRoadmap)="roadmapOpened.emit($event.id)"
-    >
-      <div dashboard-actions class="summary-actions">
-        <a genericButton variant="primary" size="sm" [routerLink]="['/courses', cohort().id]">
-          {{ 'homeSummary.openCourse' | t }}
-        </a>
-        <a
-          genericButton
-          variant="ghost"
-          size="sm"
-          [routerLink]="['/courses', cohort().id, 'grades']"
-        >
-          {{ 'homeSummary.professor.grades' | t }}
-        </a>
-      </div>
-    </app-cohort-card>
-    @if (pending.error()) {
-      <generic-callout tone="danger" [title]="'homeSummary.loadError' | t">
-        <generic-button variant="ghost" size="sm" (click)="pending.reload()">
-          {{ 'homeSummary.retry' | t }}
-        </generic-button>
-      </generic-callout>
-    }
+    <section class="professor-course-summary">
+      <app-cohort-card
+        [cohort]="cohort()"
+        [currentUser]="currentUser()"
+        view="summary"
+        (viewCohort)="opened.emit($event.id)"
+        (openRoadmap)="roadmapOpened.emit($event.id)"
+      >
+        <div dashboard-actions class="summary-actions">
+          <a genericButton variant="primary" size="sm" [routerLink]="['/courses', cohort().id]">
+            {{ 'homeSummary.openCourse' | t }}
+          </a>
+          <a
+            genericButton
+            variant="ghost"
+            size="sm"
+            [routerLink]="['/courses', cohort().id, 'grades']"
+          >
+            {{ 'homeSummary.professor.grades' | t }}
+          </a>
+        </div>
+      </app-cohort-card>
+      @if (pending.error()) {
+        <generic-callout tone="danger" [title]="'homeSummary.loadError' | t">
+          <generic-button variant="ghost" size="sm" (click)="pending.reload()">
+            {{ 'homeSummary.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      }
+    </section>
   `,
   styleUrl: './professor-course-summary.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -40,8 +40,9 @@ export function validateCommunityAttachment(
   if (file.size > COMMUNITY_ATTACHMENT_MAX_BYTES) {
     return 'community.attachments.errors.tooLarge';
   }
-  if (!isCommunityAttachmentTypeSupported(file))
+  if (!isCommunityAttachmentTypeSupported(file)) {
     return 'community.attachments.errors.unsupportedType';
+  }
   return null;
 }
 

@@ -156,24 +156,22 @@ interface PollKey {
             role="tabpanel"
             [attr.aria-label]="'courses.attendance.qr.tabPanel' | t"
           >
-            @if (liveSyncError() || liveStalled()) {
+            @if (liveSyncError()) {
               <generic-callout
                 tone="warning"
-                [title]="
-                  (liveSyncError()
-                    ? 'courses.attendance.qr.liveSyncErrorTitle'
-                    : 'courses.attendance.qr.liveStalledTitle'
-                  ) | t
-                "
+                [title]="'courses.attendance.qr.liveSyncErrorTitle' | t"
               >
-                <p>
-                  {{
-                    (liveSyncError()
-                      ? 'courses.attendance.qr.liveSyncErrorBody'
-                      : 'courses.attendance.qr.liveStalledBody'
-                    ) | t
-                  }}
-                </p>
+                <p>{{ 'courses.attendance.qr.liveSyncErrorBody' | t }}</p>
+                <generic-button action variant="secondary" size="sm" (click)="retryLive()">
+                  {{ 'common.actions.retry' | t }}
+                </generic-button>
+              </generic-callout>
+            } @else if (liveStalled()) {
+              <generic-callout
+                tone="warning"
+                [title]="'courses.attendance.qr.liveStalledTitle' | t"
+              >
+                <p>{{ 'courses.attendance.qr.liveStalledBody' | t }}</p>
                 <generic-button action variant="secondary" size="sm" (click)="retryLive()">
                   {{ 'common.actions.retry' | t }}
                 </generic-button>
@@ -979,7 +977,7 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
   }
 
   /** One extra read, for the moments when polling is off (closed class) or a change just happened. */
-  protected refreshLive(): void {
+  private refreshLive(): void {
     const classId = this.classId();
     if (!classId) return;
     const requestedAt = this.actionCount;
@@ -991,13 +989,17 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
 
   /** Manual read offered when the live update stopped working. */
   protected retryLive(): void {
+    this.liveFailures.set(0);
+    this.liveSyncError.set(false);
     this.refreshLive();
   }
 
   /** Counts a failed live read; the poll keeps going and the next success clears the warning. */
   private onLiveFailure(): typeof EMPTY {
-    this.liveSyncError.set(true);
     this.liveFailures.update(failures => failures + 1);
+    if (this.liveFailures() >= LIVE_FAILURES_BEFORE_WARNING) {
+      this.liveSyncError.set(true);
+    }
     return EMPTY;
   }
 

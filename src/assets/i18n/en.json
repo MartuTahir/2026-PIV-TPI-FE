@@ -11360,10 +11360,7 @@
         "cloneCourse": "Couldn't clone the course. Check that the backend is running and the data is valid.",
         "createCourseForbidden": "Your role can't create courses. Ask a manager at your institution to do it.",
         "createSubjectForbidden": "Your role can't create subjects. Ask a manager at your institution to do it.",
-        "deactivateDraftForbidden": "You don't have permission to remove this draft.",
-        "duplicateSubjectName": "An active subject with that name already exists in the institution. Choose another name.",
-        "duplicateSubjectShortName": "An active subject with that short name already exists in the institution. Choose another short name.",
-        "duplicateCourseName": "A course with that name already exists. Choose another name."
+        "deactivateDraftForbidden": "You don't have permission to remove this draft."
       }
     },
     "card": {
@@ -13383,7 +13380,6 @@
         "projectorClosedTitle": "The class is closed.",
         "liveStalledTitle": "The live update stopped",
         "liveStalledBody": "The counters and the attendee list may be out of date. Check your connection and refresh.",
-        "liveStalledRetry": "Refresh now",
         "projectorClosedBody": "Reopen it to show the code again.",
         "stats": {
           "present": "Present",

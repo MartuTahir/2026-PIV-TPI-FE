@@ -107,7 +107,7 @@ import { HomeAttendanceRowComponent } from '../home-attendance-row/home-attendan
           @if (attempts.isLoading()) {
             <generic-skeleton variant="text" [lines]="3" />
           } @else if (attempts.error()) {
-            <generic-empty-state role="alert" [description]="'homeSummary.loadError' | t" />
+            <generic-empty-state [description]="'homeSummary.loadError' | t" />
             <generic-button variant="ghost" size="sm" (click)="attempts.reload()">
               {{ 'homeSummary.retry' | t }}
             </generic-button>

@@ -2,23 +2,21 @@ import { bootstrapApplication } from '@angular/platform-browser';
 import { AppComponent } from './app/app.component';
 import { appConfig } from './app/app.config';
 
-function startApplication(): void {
-  bootstrapApplication(AppComponent, appConfig).catch((err: unknown) => {
-    // eslint-disable-next-line no-console
-    console.error(err);
+bootstrapApplication(AppComponent, appConfig).catch((err: unknown) => {
+  // eslint-disable-next-line no-console
+  console.error(err);
 
-    const message = document.createElement('p');
-    message.setAttribute('role', 'alert');
-    message.textContent =
-      'No se pudo iniciar la aplicación. Revisá tu conexión e intentá de nuevo.';
+  const container = document.createElement('div');
+  container.setAttribute('role', 'alert');
 
-    const retry = document.createElement('button');
-    retry.type = 'button';
-    retry.textContent = 'Reintentar';
-    retry.addEventListener('click', startApplication, { once: true });
+  const message = document.createElement('p');
+  message.textContent = 'No se pudo iniciar la aplicación.';
 
-    document.body.replaceChildren(message, retry);
-  });
-}
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.textContent = 'Reintentar';
+  retry.addEventListener('click', () => location.reload(), { once: true });
 
-startApplication();
+  container.append(message, retry);
+  document.body.appendChild(container);
+});
