@@ -10543,6 +10543,7 @@
         "threeDTitle": "Vista 3D en el Muelle"
       },
       "loadingBoard": "Cargando tus materias y cursos...",
+      "loadingAria": "Cargando materias y cursos",
       "boardErrorTitle": "Error al cargar los cursos",
       "boardErrorBody": "No se pudieron obtener los cursos asignados. Verificá que el backend esté activo.",
       "emptyTitle": "No se encontraron cursos",

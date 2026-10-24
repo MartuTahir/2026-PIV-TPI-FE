@@ -10543,6 +10543,7 @@
         "threeDTitle": "3D Pier Harbor View"
       },
       "loadingBoard": "Loading your subjects and courses...",
+      "loadingAria": "Loading subjects and courses",
       "boardErrorTitle": "Couldn't load the courses",
       "boardErrorBody": "We couldn't fetch your assigned courses. Check that the backend is running.",
       "emptyTitle": "No courses found",
