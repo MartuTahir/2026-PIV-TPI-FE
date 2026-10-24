@@ -95,6 +95,63 @@ describe('GoogleButtonComponent', () => {
     );
   });
 
+  describe("name of Google's own button", () => {
+    function googleButton(host: HTMLElement): HTMLElement | null {
+      return host.querySelector<HTMLElement>('.host [role="button"]');
+    }
+
+    // Google paints its own text, in the language of the account: here, Spanish.
+    function paint(target: HTMLElement): void {
+      const button = document.createElement('div');
+      button.setAttribute('role', 'button');
+      button.textContent = 'Continuar con Google';
+      target.replaceChildren(button);
+    }
+
+    it('gives it the label of the app, not the text Google wrote', async () => {
+      const render = vi.fn((target: HTMLElement) => {
+        paint(target);
+        return Promise.resolve();
+      });
+      const host = create({ configured: true, render });
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(googleButton(host)?.getAttribute('aria-label')).toBe('Vincular Google');
+    });
+
+    it('names it again when Google draws its button anew', async () => {
+      let target: HTMLElement | null = null;
+      const render = vi.fn((hostElement: HTMLElement) => {
+        target = hostElement;
+        paint(hostElement);
+        return Promise.resolve();
+      });
+      const host = create({ configured: true, render });
+      await fixture.whenStable();
+
+      paint(target!);
+      await Promise.resolve();
+
+      expect(googleButton(host)?.getAttribute('aria-label')).toBe('Vincular Google');
+    });
+
+    it('follows the label when it changes', async () => {
+      const render = vi.fn((target: HTMLElement) => {
+        paint(target);
+        return Promise.resolve();
+      });
+      const host = create({ configured: true, render });
+      await fixture.whenStable();
+
+      fixture.componentRef.setInput('label', 'Link Google');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(googleButton(host)?.getAttribute('aria-label')).toBe('Link Google');
+    });
+  });
+
   it("marks Google's overlay as busy so it stops taking clicks while a request is running", async () => {
     const host = create({ configured: true, render: () => Promise.resolve() });
     await fixture.whenStable();
