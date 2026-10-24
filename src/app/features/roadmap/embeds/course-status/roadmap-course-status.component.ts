@@ -1,6 +1,6 @@
 import { Component, computed, effect, inject, input, untracked } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
@@ -15,15 +15,10 @@ import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 @Component({
   selector: 'app-roadmap-course-status',
   standalone: true,
-  imports: [GenericButton, GenericCallout, GenericSpinner, TPipe],
+  imports: [GenericButton, GenericCallout, TPipe],
   template: `
     @let sync = store.sectionSync();
-    @if (sync.status === 'syncing') {
-      <!-- Quiet background sync: a small spinner, its text only for screen readers. -->
-      <div class="sync-status" aria-live="polite">
-        <generic-spinner size="sm" [label]="'courseEditor.syncing' | t" />
-      </div>
-    }
+    <!-- The sync runs quietly in the background: only an error is shown. -->
     @if (sync.status === 'error') {
       <generic-callout class="sync-error" tone="danger" [title]="'courseEditor.syncErrorTitle' | t">
         <p>{{ sync.message }}</p>
