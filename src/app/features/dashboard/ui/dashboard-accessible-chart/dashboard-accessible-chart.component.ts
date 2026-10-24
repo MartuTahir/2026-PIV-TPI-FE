@@ -66,6 +66,7 @@ export class DashboardAccessibleChartComponent {
   readonly tableRows = input<GenericTableRow[] | null>(null);
 
   /** Rows per page of the table; without it every row is on one page. */
+  // TODO(ui-kit#pagination-i18n): GenericTable pagination labels currently default to Spanish
   readonly pageSize = input<number | undefined>(undefined);
 
   private readonly i18n = inject(I18nPort);
@@ -75,7 +76,7 @@ export class DashboardAccessibleChartComponent {
 
   protected readonly isTableView = computed<boolean>(() => this.viewMode() === 'list');
 
-  protected readonly hasData = computed<boolean>(() => this.chartData().length > 0);
+  protected readonly hasData = computed<boolean>(() => (this.chartData() ?? []).length > 0);
 
   // `translate()` is the reactive API: these follow the language, `t()` alone would not.
   protected readonly toggleLabel = this.i18n.translate('dashboards.common.toggleViewLabel');
@@ -108,7 +109,7 @@ export class DashboardAccessibleChartComponent {
       return custom;
     }
     const format = this.valueFormat();
-    return this.chartData().map(point => ({
+    return (this.chartData() ?? []).map(point => ({
       label: point.label,
       value: format ? format(point.value) : point.value,
     }));

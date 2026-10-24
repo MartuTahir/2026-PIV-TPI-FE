@@ -134,6 +134,6 @@ Before opening a PR with a new dashboard or chart:
   npm run check:fast
   npm run check:ui-kit
   npm run check:tokens
-  npx ng test --no-watch --include='src/app/core/i18n/dictionaries.spec.ts'
+  npx ng test --no-watch --include="src/app/core/i18n/dictionaries.spec.ts"
   ```
   If `ng test` fails to compile with an out-of-memory error, run it with `$env:NODE_OPTIONS = '--max-old-space-size=6144'`.
