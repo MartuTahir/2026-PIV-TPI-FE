@@ -14,7 +14,6 @@ import {
 import { RoadmapDataPort, type RelationPatch } from './roadmap-data.port';
 import { roadmapErrorMessage, roadmapPartialErrorMessage } from './roadmap-error-message';
 import {
-  Activity,
   CONTENT_LINK_FAILED,
   type CatalogRelationType,
   CourseOverview,
@@ -40,13 +39,7 @@ import {
   withSubsections,
   zonesOf,
 } from './roadmap.models';
-import {
-  asFlatRule,
-  combinedRuleOf,
-  replaceElement,
-  ruleLeaves,
-  withoutElement,
-} from '../../domain/rule-tree';
+import { asFlatRule, combinedRuleOf, withoutElement } from '../../domain/rule-tree';
 import { prerequisitesBrokenByMove, prerequisitesOf } from '../../domain/unlock-rules';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { SyncChannelService } from './sync-channel.service';
@@ -798,8 +791,8 @@ export class RoadmapStore {
   }
 
   /**
-   * Adds a node at the end of its unit, requiring the node that was last until now: nodes unlock
-   * in the order of the unit unless the teacher sets other rules.
+   * Adds a node at the end of its unit. It starts without prerequisites: the order of a unit does
+   * not gate its nodes, only the rules the teacher sets do.
    */
   addActivityAfterPrevious(
     sectionId: string,
@@ -811,13 +804,13 @@ export class RoadmapStore {
   }
 
   /**
-   * Adds a node to a position of its unit and keeps the linear order: `position` is `__start`,
-   * `__end` or the id of the node it goes after. The new node requires the node before it and the
-   * node that now follows requires the new one (preserving its prerequisite mode and any other
-   * prerequisites, replacing the previous node), so the unit still unlocks in order unless the
-   * teacher sets other rules. The node is appended first and then moved to its index. If a rule
-   * cannot be saved the node stays (it is shown and the form closes) and the teacher is told, so
-   * saving again does not duplicate it.
+   * Adds a node to a position of its unit: `position` is `__start`, `__end` or the id of the node
+   * it goes after. The position only sets where it is listed. The node is created without
+   * prerequisites and the neighbors' rules stay as they are: a node created and then given a rule
+   * in a second request is left open by the server for every enrolled student (it freezes the
+   * unlocks reached under the empty rule), so no rule is sent here. If a later step cannot be
+   * saved the node stays (it is shown and the form closes) and the teacher is told, so saving
+   * again does not duplicate it.
    */
   addActivityAt(
     sectionId: string,
@@ -836,31 +829,18 @@ export class RoadmapStore {
     const total = activities.length;
     // Insert by the neighbors' own order (`sort_order` may have gaps after a delete), not by index.
     let targetOrder: number;
-    let previousId: string | undefined;
-    let nextId: string | undefined;
-    let nextActivity: Activity | undefined;
     if (position === '__start') {
       targetOrder = total ? sortOrderOf(activities[0], 0) : 1;
-      nextId = activities[0]?.id;
-      nextActivity = activities[0];
-    } else if (position === '__end') {
-      targetOrder = total ? sortOrderOf(activities[total - 1], total - 1) + 1 : 1;
-      previousId = activities[total - 1]?.id;
     } else {
-      const after = activities.findIndex(activity => activity.id === position);
-      if (after < 0) {
-        targetOrder = total ? sortOrderOf(activities[total - 1], total - 1) + 1 : 1;
-        previousId = activities[total - 1]?.id;
-      } else {
-        targetOrder = sortOrderOf(activities[after], after) + 1;
-        previousId = activities[after].id;
-        nextId = activities[after + 1]?.id;
-        nextActivity = activities[after + 1];
-      }
+      const after = position === '__end' ? -1 : activities.findIndex(({ id }) => id === position);
+      // An unknown node falls back to the end, like `__end`.
+      targetOrder =
+        after < 0
+          ? total
+            ? sortOrderOf(activities[total - 1], total - 1) + 1
+            : 1
+          : sortOrderOf(activities[after], after) + 1;
     }
-
-    const nextMode = nextActivity ? prerequisiteModeOf(nextActivity) : 'AND';
-    const nextCurrentPrereqs = nextId ? prerequisitesOf(this.connections(), nextId) : [];
 
     // The backend inserts at `sort_order` and shifts the following nodes, so one request is enough
     // (no step-by-step moves) and the position is exactly the one the teacher picked.
@@ -869,31 +849,6 @@ export class RoadmapStore {
       .pipe(
         switchMap(created => {
           const rules: Observable<unknown>[] = [];
-          if (previousId) {
-            rules.push(this.port.updateRules(courseCohortId, created.id, 'AND', [previousId]));
-          }
-          const nextCombined = nextActivity && combinedRuleOf(nextActivity);
-          if (nextId && nextCombined) {
-            // A rule with groups is never flattened: the new node takes the place of the previous
-            // one inside it, and a rule that did not name the previous one stays as it is.
-            if (previousId && ruleLeaves(nextCombined).includes(previousId)) {
-              rules.push(
-                this.port.updateRuleTree(
-                  courseCohortId,
-                  nextId,
-                  replaceElement(nextCombined, previousId, created.id),
-                ),
-              );
-            }
-          } else if (nextId) {
-            const nextPrereqs =
-              previousId && nextCurrentPrereqs.includes(previousId)
-                ? nextCurrentPrereqs.map(id => (id === previousId ? created.id : id))
-                : [created.id, ...nextCurrentPrereqs];
-            rules.push(
-              this.port.updateRules(courseCohortId, nextId, nextMode, [...new Set(nextPrereqs)]),
-            );
-          }
           if (dto.allowedItemEffects?.length) {
             rules.push(
               this.port.updateItemEffects(courseCohortId, created.id, dto.allowedItemEffects).pipe(

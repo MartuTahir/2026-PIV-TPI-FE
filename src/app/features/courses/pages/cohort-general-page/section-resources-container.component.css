@@ -29,10 +29,6 @@
   border-color: color-mix(in srgb, var(--tpi-success) 42%, var(--tpi-border));
 }
 
-.challenge-list li.node-available {
-  border-color: color-mix(in srgb, var(--tpi-primary) 42%, var(--tpi-border));
-}
-
 .node-icon {
   display: grid;
   place-items: center;
@@ -130,22 +126,6 @@
   color: var(--tpi-text-secondary);
 }
 
-.node-available .node-state-label,
-.node-title-link-available {
-  color: var(--tpi-primary);
-}
-
-.node-open-lock-icon {
-  width: 16px;
-  height: 16px;
-  flex: none;
-  fill: none;
-  stroke: currentcolor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 2;
-}
-
 .node-details {
   color: var(--tpi-text-secondary);
   font-size: var(--fs-micro);
@@ -154,46 +134,6 @@
 .node-passed {
   color: var(--tpi-success);
   font-size: var(--fs-micro);
-}
-
-.dependency-list {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  margin-top: var(--space-1);
-}
-
-.dependency-label {
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-micro);
-}
-
-.dependency-chip {
-  display: inline-flex;
-  max-width: min(100%, 22rem);
-  min-width: 0;
-  gap: var(--space-1);
-  overflow: hidden;
-}
-
-.dependency-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.dependency-status-icon {
-  flex: none;
-}
-
-.dependency-chip.tpi-btn-ghost {
-  background: var(--bg-surface-alt);
-  color: var(--text-secondary);
-}
-
-.dependency-more {
-  flex: none;
 }
 
 .node-actions {
@@ -208,4 +148,22 @@
 
 .challenge-status:empty {
   display: none;
+}
+
+/*
+ * Dependency focus, as in the teacher's list: while a node is hovered or focused, the rows it
+ * needs are marked and the rest fade. A jump from a prerequisite chip marks only its destination.
+ */
+.challenge-list li.dep-focus,
+.challenge-list li[data-jump='true'] {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.challenge-list li.dep-prerequisite {
+  border-color: var(--tpi-primary);
+}
+
+.challenge-list li.dep-dimmed {
+  opacity: 0.55;
 }

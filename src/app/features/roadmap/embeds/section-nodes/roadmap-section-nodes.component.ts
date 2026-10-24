@@ -88,7 +88,11 @@ import {
   type EditorResult,
   type PendingLink,
 } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
-import { DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
+import { DIFFICULTY_LABEL, NODE_TYPE_ICON, NODE_TYPE_LABEL } from '../../ui/labels';
+import {
+  type PrerequisiteChip,
+  PrerequisiteChipsComponent,
+} from '../../ui/prerequisite-chips/prerequisite-chips.component';
 import {
   NodeCreationWizardComponent,
   type NodeWizardResult,
@@ -150,6 +154,7 @@ interface Prerequisite {
   readonly name: string;
   /** Name of its unit when it is another one than the list's; null when it is in this list. */
   readonly otherUnit: string | null;
+  readonly type: NodeType | null;
   /** Mode of the group it is in: all of them (AND) or any one (OR). */
   readonly mode: PrerequisiteMode;
 }
@@ -186,17 +191,11 @@ interface Dependencies {
 /** Pause before the focus clears when the pointer leaves a row, so crossing a gap does not flicker. */
 const FOCUS_LEAVE_DELAY_MS = 120;
 
+/** How long the destination of a prerequisite chip stays marked after the jump. */
+const JUMP_HIGHLIGHT_MS = 2500;
+
 /** Page size of the fallback catalogue read; the Motor caps `size` at 100. */
 const CATALOG_PAGE_SIZE = 100;
-
-/** Never a decorative name (trophy, medal…): GenericIcon hides those in the sober appearance. */
-const NODE_ICON: Record<NodeType, GenericIconName> = {
-  theory: 'book',
-  'theoretical-challenge': 'quiz',
-  'practical-challenge': 'swords',
-  boss: 'survey',
-  milestone: 'star',
-};
 
 /**
  * Nodes of one Courses section, edited where the section lives (the course content of Courses).
@@ -215,6 +214,7 @@ export type ResourceTarget = 'file' | 'html';
     EntityEditorDialogComponent,
     NodeCreationWizardComponent,
     OverlayFocusDirective,
+    PrerequisiteChipsComponent,
     RulesWizardComponent,
     GenericBadge,
     GenericButton,
@@ -400,18 +400,9 @@ export class RoadmapSectionNodesComponent {
     return row.kind === 'node' ? row.node.name : row.resource.title;
   }
 
-  prerequisiteLabel(prerequisite: Prerequisite): string {
-    return prerequisite.otherUnit
-      ? this.i18n.t('roadmapNodes.dependency.inUnit', {
-          name: prerequisite.name,
-          unit: prerequisite.otherUnit,
-        })
-      : prerequisite.name;
-  }
-
   iconOf(row: NodeRow): GenericIconName {
     if (row.resource) return row.resource.icon;
-    return row.kind === 'node' ? NODE_ICON[row.node.type] : 'book';
+    return row.kind === 'node' ? NODE_TYPE_ICON[row.node.type] : 'book';
   }
 
   /** Rows that are nodes, in order: the keyboard moves a node only among these. */
@@ -665,7 +656,7 @@ export class RoadmapSectionNodesComponent {
 
   private focusNode(nodeId: string): void {
     clearTimeout(this.focusClearTimer);
-    if (this.dragRow() || nodeId === this.dismissedNodeId) return;
+    if (this.movingFocus || this.dragRow() || nodeId === this.dismissedNodeId) return;
     this.dismissedNodeId = null;
     this.focusedNodeId.set(nodeId);
   }
@@ -724,8 +715,49 @@ export class RoadmapSectionNodesComponent {
     return nodeId ? this.dependenciesOf(nodeId, this.dependencyIndex()) : null;
   });
 
-  dependenciesFor(nodeId: string): Dependencies | null {
-    return this.dependenciesOf(nodeId, this.dependencyIndex());
+  /** Chips of every node of the list, built once per change so the inputs stay stable. */
+  readonly prerequisiteChips = computed(() => {
+    const index = this.dependencyIndex();
+    const byNode = new Map<
+      string,
+      { readonly chips: readonly PrerequisiteChip[]; readonly modeKey: string | null }
+    >();
+    for (const row of this.rows()) {
+      if (row.kind !== 'node') continue;
+      const dependencies = this.dependenciesOf(row.node.id, index);
+      if (!dependencies?.prerequisites.length) continue;
+      byNode.set(row.node.id, {
+        modeKey: dependencies.modeKey,
+        chips: dependencies.prerequisites.map(prerequisite => ({
+          id: prerequisite.id,
+          name: prerequisite.name,
+          type: prerequisite.type,
+          unit: prerequisite.otherUnit,
+          mode: prerequisite.mode,
+          completed: null,
+        })),
+      });
+    }
+    return byNode;
+  });
+
+  /** True while a jump moves the focus: that focus must not mark the destination's prerequisites. */
+  private movingFocus = false;
+  private jumpTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Marks only the node a prerequisite chip led to, for a moment, and not what it needs. */
+  private highlightJump(target: HTMLElement): void {
+    clearTimeout(this.jumpTimer);
+    this.document.querySelectorAll('[data-jump]').forEach(el => el.removeAttribute('data-jump'));
+    this.focusedNodeId.set(null);
+    target.setAttribute('data-jump', 'true');
+    this.jumpTimer = setTimeout(() => target.removeAttribute('data-jump'), JUMP_HIGHLIGHT_MS);
+  }
+
+  private focusAfterJump(element: HTMLElement | null | undefined): void {
+    this.movingFocus = true;
+    element?.focus({ preventScroll: true });
+    this.movingFocus = false;
   }
 
   /** Reveals the unit containing a prerequisite and focuses its row. */
@@ -742,7 +774,8 @@ export class RoadmapSectionNodesComponent {
             ? 'auto'
             : 'smooth',
         });
-        target.querySelector<HTMLElement>('button, a')?.focus({ preventScroll: true });
+        this.highlightJump(target);
+        this.focusAfterJump(target.querySelector<HTMLElement>('button, a'));
         return;
       }
       if (depth >= unitNames.length) {
@@ -750,7 +783,8 @@ export class RoadmapSectionNodesComponent {
           this.document.querySelectorAll<HTMLElement>('[data-section-title]'),
         ).find(element => element.dataset['sectionTitle'] === unitNames.at(-1));
         card?.scrollIntoView({ block: 'center' });
-        card?.focus({ preventScroll: true });
+        if (card) this.highlightJump(card);
+        this.focusAfterJump(card);
         return;
       }
       const card = Array.from(
@@ -823,6 +857,7 @@ export class RoadmapSectionNodesComponent {
         id: activity.id,
         name: activity.name,
         otherUnit: sectionId === unitId ? null : sectionName,
+        type: activity.type ?? null,
         mode: modes.get(activity.id) ?? mode,
       });
     }

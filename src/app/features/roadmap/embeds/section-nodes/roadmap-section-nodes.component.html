@@ -76,34 +76,12 @@
             @if (node) {
               <span class="node-type">{{ nodeTypeLabel[node.type] | t }}</span>
             }
-            @if (node && dependenciesFor(node.id); as dependencies) {
-              @if (dependencies.prerequisites.length) {
-                <span class="dependency-list">
-                  <span class="dependency-label">
-                    {{ 'roadmapNodes.dependency.title' | t }}
-                    @if (dependencies.modeKey; as modeKey) {
-                      ({{ modeKey | t }})
-                    }
-                    :
-                  </span>
-                  @for (prerequisite of dependencies.prerequisites; track prerequisite.id) {
-                    <button
-                      genericButton
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      class="dependency-chip"
-                      [attr.aria-label]="
-                        'roadmapNodes.dependency.goTo'
-                          | t: { name: prerequisiteLabel(prerequisite) }
-                      "
-                      (click)="goToPrerequisite(prerequisite.id)"
-                    >
-                      {{ prerequisiteLabel(prerequisite) }}
-                    </button>
-                  }
-                </span>
-              }
+            @if (node && prerequisiteChips().get(node.id); as dependencies) {
+              <app-prerequisite-chips
+                [prerequisites]="dependencies.chips"
+                [modeKey]="dependencies.modeKey"
+                (chosen)="goToPrerequisite($event)"
+              />
             }
             @if (node?.challengeUnavailable) {
               <generic-badge class="node-flag" tone="danger" size="sm">

@@ -11929,7 +11929,9 @@
       "externalVideo": "External video",
       "file": "File · {{ size }}",
       "sizeUnavailable": "Size not available",
-      "openVideoAria": "Watch the video {{ title }}"
+      "openVideoAria": "Watch the video {{ title }}",
+      "read": "Read",
+      "blocked": "Blocked"
     },
     "content": {
       "types": {
@@ -16873,7 +16875,6 @@
     "moveMenuAria": "Move the node {{ name }}",
     "studentStatus": {
       "resolved": "Resolved",
-      "available": "Available",
       "blocked": "Blocked"
     },
     "dependency": {
@@ -17071,7 +17072,7 @@
     "courseAddFailed": "The course could not be created. Go back to My courses and check whether it appears before creating it again.",
     "courseRemoved": "Course removed",
     "courseRemoveFailed": "The course could not be deleted. Refresh My courses and check its state before trying again.",
-    "nodeAddedUnchained": "The node was added, but the rules between neighboring nodes were not fully saved. In the unit editor, open Rules for the new node and the following node, check their prerequisites and save.",
+    "nodeAddedUnchained": "The node was added, but not all of its settings could be saved. Open it from the unit editor, check its options and save.",
     "unitRulesSaved": "Unit rules saved",
     "unitRulesFailed": "The unit rules could not be saved. Check selected units and minimum XP, avoid cycles and save again.",
     "levelFailed": "Your level and XP could not be updated.",

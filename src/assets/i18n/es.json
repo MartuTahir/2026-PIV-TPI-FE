@@ -11929,7 +11929,9 @@
       "externalVideo": "Video externo",
       "file": "Archivo · {{ size }}",
       "sizeUnavailable": "Tamaño no disponible",
-      "openVideoAria": "Ver el video {{ title }}"
+      "openVideoAria": "Ver el video {{ title }}",
+      "read": "Leído",
+      "blocked": "Bloqueado"
     },
     "content": {
       "types": {
@@ -16873,7 +16875,6 @@
     "moveMenuAria": "Mover el nodo {{ name }}",
     "studentStatus": {
       "resolved": "Resuelto",
-      "available": "Disponible",
       "blocked": "Bloqueado"
     },
     "dependency": {
@@ -17071,7 +17072,7 @@
     "courseAddFailed": "No se pudo crear el curso. Volvé a Mis cursos y comprobá si ya aparece antes de crearlo otra vez.",
     "courseRemoved": "Curso eliminado",
     "courseRemoveFailed": "No se pudo eliminar el curso. Actualizá Mis cursos y comprobá su estado antes de reintentar.",
-    "nodeAddedUnchained": "El nodo se agregó, pero no se completaron las reglas entre los nodos vecinos. En el editor de la unidad, abrí Reglas del nodo nuevo y del siguiente, revisá sus prerrequisitos y guardá.",
+    "nodeAddedUnchained": "El nodo se agregó, pero no se pudo guardar toda su configuración. Abrilo desde el editor de la unidad, revisá sus opciones y guardá.",
     "unitRulesSaved": "Reglas de la unidad guardadas",
     "unitRulesFailed": "No se pudieron guardar las reglas de la unidad. Revisá las unidades elegidas y el mínimo de XP, evitá ciclos y volvé a guardar.",
     "levelFailed": "No pudimos actualizar tu nivel y XP.",

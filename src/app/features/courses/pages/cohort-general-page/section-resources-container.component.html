@@ -21,10 +21,17 @@
   />
 } @else {
   @if (challengeNodes().length) {
-    <ul class="challenge-list" [attr.aria-busy]="opening()">
+    <ul class="challenge-list" [attr.aria-busy]="opening()" (mouseleave)="clearFocus()">
       @for (node of challengeNodes(); track node.id) {
+        @let role = dependencyRoleOf(node.id);
         <li
           [id]="'student-roadmap-node-' + node.id"
+          [class.dep-focus]="role === 'focus'"
+          [class.dep-prerequisite]="role === 'prerequisite'"
+          [class.dep-dimmed]="role === 'dimmed'"
+          (mouseenter)="focusNode(node.id)"
+          (focusin)="focusNode(node.id)"
+          (focusout)="onRowFocusOut($event)"
           [class.node-resolved]="studentNodeState(node) === 'resolved'"
           [class.node-available]="studentNodeState(node) === 'available'"
           [class.node-blocked]="studentNodeState(node) === 'blocked'"
@@ -57,25 +64,13 @@
               </span>
             } @else if (studentNodeState(node) === 'available') {
               <generic-button
-                class="node-title-link node-title-link-available"
+                class="node-title-link"
                 variant="link"
                 size="sm"
                 [disabled]="isChallengeLocked(node.id)"
                 (click)="openChallenge(node)"
               >
-                <svg
-                  class="node-open-lock-icon"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                  focusable="false"
-                >
-                  <rect x="4" y="10" width="16" height="11" rx="2" />
-                  <path d="M8 10V7a4 4 0 0 1 7.5-2" />
-                </svg>
                 <span class="node-name">{{ node.name }}</span>
-                <span class="node-state-label">
-                  {{ 'roadmapNodes.studentStatus.available' | t }}
-                </span>
               </generic-button>
             } @else {
               <span class="node-state-heading node-state-heading-blocked">
@@ -87,63 +82,12 @@
             @if (challengeDetails(node); as details) {
               <span class="node-details">{{ details }}</span>
             }
-            @if (prerequisiteNodes().get(node.id); as prerequisites) {
-              @if (prerequisites.length) {
-                <span class="dependency-list">
-                  <span class="dependency-label">{{ 'roadmapNodes.dependency.title' | t }}:</span>
-                  @for (prerequisite of prerequisites; track prerequisite.id; let index = $index) {
-                    @if (isPrerequisiteVisible(node.id, index, prerequisites)) {
-                      <button
-                        genericButton
-                        type="button"
-                        [variant]="completedNodeIds().has(prerequisite.id) ? 'success' : 'ghost'"
-                        size="sm"
-                        class="dependency-chip"
-                        [attr.title]="prerequisite.name"
-                        [attr.aria-label]="
-                          'roadmapNodes.dependency.goToStatus'
-                            | t
-                              : {
-                                  name: prerequisite.name,
-                                  status:
-                                    (completedNodeIds().has(prerequisite.id)
-                                      ? 'courseMap.statusCompleted'
-                                      : 'roadmapNodes.dependency.pending'
-                                    ) | t,
-                                }
-                        "
-                        (click)="goToPrerequisite(prerequisite.id)"
-                      >
-                        <span class="dependency-name">{{ prerequisite.name }}</span>
-                        <generic-icon
-                          class="dependency-status-icon"
-                          [name]="completedNodeIds().has(prerequisite.id) ? 'check' : 'lock'"
-                          [size]="14"
-                          aria-hidden="true"
-                        />
-                      </button>
-                    }
-                  }
-                  @if (hasHiddenPrerequisites(node.id, prerequisites)) {
-                    <button
-                      genericButton
-                      type="button"
-                      variant="quiet"
-                      size="sm"
-                      class="dependency-more"
-                      [attr.aria-expanded]="arePrerequisitesExpanded(node.id)"
-                      (click)="togglePrerequisites(node.id)"
-                    >
-                      {{
-                        (arePrerequisitesExpanded(node.id)
-                          ? 'roadmapNodes.dependency.showLess'
-                          : 'roadmapNodes.dependency.showMore'
-                        ) | t: { count: hiddenPrerequisiteCount(node.id, prerequisites) }
-                      }}
-                    </button>
-                  }
-                </span>
-              }
+            @if (prerequisiteChips().get(node.id); as dependencies) {
+              <app-prerequisite-chips
+                [prerequisites]="dependencies.chips"
+                [modeKey]="dependencies.modeKey"
+                (chosen)="goToPrerequisite($event)"
+              />
             }
           </span>
         </li>
@@ -159,12 +103,16 @@
   <app-section-resource-list
     [contents]="contents()"
     [isLoading]="contentsResource.isLoading()"
+    [resourceNodes]="resourceNodes()"
+    [resourceRoles]="resourceRoles()"
+    (rowFocused)="onResourceFocus($event)"
     [showCompletion]="showCompletion()"
     [completionLabel]="completionLabel()"
     [completionDescription]="completionDescription()"
     [completionChecked]="completionChecked()"
     [completionDisabled]="completionDisabled()"
     (openFileRequested)="openFile($event)"
+    (prerequisiteChosen)="goToPrerequisite($event)"
     (completionRequested)="completionRequested.emit()"
   />
 }

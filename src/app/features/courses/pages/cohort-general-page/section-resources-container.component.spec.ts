@@ -296,10 +296,11 @@ describe('SectionResourcesContainerComponent', () => {
       expect(host.querySelector('.dependency-label')?.textContent).toContain('Depende de');
       expect(chip?.textContent).toContain('Lectura previa');
       expect(chip?.textContent).not.toContain('Pendiente');
-      expect(chip?.querySelector('.dependency-status-icon')).not.toBeNull();
+      expect(chip?.querySelector('.dependency-status-icon')).toBeNull();
       expect(chip?.classList).toContain('tpi-btn-ghost');
       expect(chip?.getAttribute('aria-label')).toContain('Pendiente');
-      expect(host.querySelectorAll('.dependency-chip')).toHaveLength(4);
+      expect(host.querySelector('.node-state-heading-blocked')).not.toBeNull();
+      expect(host.querySelectorAll('.dependency-chip')).toHaveLength(3);
       host.querySelector<HTMLButtonElement>('.dependency-more')?.click();
       fixture.detectChanges();
       expect(host.querySelectorAll('.dependency-chip')).toHaveLength(5);

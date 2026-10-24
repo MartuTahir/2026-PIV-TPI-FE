@@ -16,7 +16,6 @@ import { Router } from '@angular/router';
 
 import {
   GenericButton,
-  GenericButtonStyle,
   GenericCallout,
   GenericConfirmModal,
   GenericIcon,
@@ -35,6 +34,8 @@ import {
   contentDetails,
   contentIconName,
   SectionResourceListComponent,
+  type DependencyRole,
+  type ResourceNodeInfo,
 } from '../../ui/section-resource-list/section-resource-list.component';
 import {
   RoadmapSectionNodesComponent,
@@ -45,11 +46,21 @@ import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-
 import type { Activity } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import {
   isEditableActivity,
+  prerequisiteModeOf,
   withSubsections,
 } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
+import { combinedRuleOf } from '../../../roadmap/domain/rule-tree';
 import { prerequisitesOf } from '../../../roadmap/domain/unlock-rules';
+import { prerequisiteRuleMetOf } from '../../../roadmap/domain/world-unlock';
 import { NODE_TYPE_LABEL } from '../../../roadmap/ui/labels';
+import {
+  type PrerequisiteChip,
+  PrerequisiteChipsComponent,
+} from '../../../roadmap/ui/prerequisite-chips/prerequisite-chips.component';
+
+/** How long the destination of a prerequisite chip stays marked after the jump. */
+const JUMP_HIGHLIGHT_MS = 2500;
 
 /**
  * Smart section-level resource loader used by the cohort overview. For whoever edits the course,
@@ -60,10 +71,10 @@ import { NODE_TYPE_LABEL } from '../../../roadmap/ui/labels';
   standalone: true,
   imports: [
     GenericButton,
-    GenericButtonStyle,
     GenericCallout,
     GenericConfirmModal,
     GenericIcon,
+    PrerequisiteChipsComponent,
     RoadmapSectionNodesComponent,
     SectionResourceListComponent,
     TPipe,
@@ -135,75 +146,171 @@ export class SectionResourcesContainerComponent {
     ) {
       return 'blocked';
     }
+    // The server keeps open a node created before its prerequisites were saved, so the saved
+    // rule is checked here too: a node whose prerequisites are pending reads as blocked.
+    if (this.prerequisiteChips().has(node.id) && !this.ruleMetOf()(node)) return 'blocked';
     return 'available';
-  }
-
-  private readonly expandedPrerequisiteNodes = signal<ReadonlySet<string>>(new Set());
-
-  private prerequisiteVisibleLimit(nodeId: string, prerequisites: readonly Activity[]): number {
-    if (this.expandedPrerequisiteNodes().has(nodeId)) return prerequisites.length;
-    if (prerequisites.length > 1 && prerequisites.some(node => node.name.length > 32)) return 1;
-    const totalNameLength = prerequisites.reduce((total, node) => total + node.name.length, 0);
-    if (prerequisites.length <= 4 && totalNameLength <= 72) return prerequisites.length;
-    if (totalNameLength > 120) return Math.min(2, prerequisites.length);
-    if (totalNameLength > 72) return Math.min(3, prerequisites.length);
-    return Math.min(4, prerequisites.length);
-  }
-
-  isPrerequisiteVisible(
-    nodeId: string,
-    index: number,
-    prerequisites: readonly Activity[],
-  ): boolean {
-    return index < this.prerequisiteVisibleLimit(nodeId, prerequisites);
-  }
-
-  hasHiddenPrerequisites(nodeId: string, prerequisites: readonly Activity[]): boolean {
-    return (
-      this.expandedPrerequisiteNodes().has(nodeId) ||
-      this.prerequisiteVisibleLimit(nodeId, prerequisites) < prerequisites.length
-    );
-  }
-
-  hiddenPrerequisiteCount(nodeId: string, prerequisites: readonly Activity[]): number {
-    return prerequisites.length - this.prerequisiteVisibleLimit(nodeId, prerequisites);
-  }
-
-  arePrerequisitesExpanded(nodeId: string): boolean {
-    return this.expandedPrerequisiteNodes().has(nodeId);
-  }
-
-  togglePrerequisites(nodeId: string): void {
-    this.expandedPrerequisiteNodes.update(expanded => {
-      const next = new Set(expanded);
-      if (next.has(nodeId)) next.delete(nodeId);
-      else next.add(nodeId);
-      return next;
-    });
   }
 
   isCompleted(node: Activity): boolean {
     return this.completedNodeIds().has(node.id);
   }
 
-  /** Saved prerequisites, including nodes in another unit. */
-  readonly prerequisiteNodes = computed(() => {
-    const nodes = withSubsections(this.store?.sections() ?? []).flatMap(
-      section => section.activities,
-    );
-    const byId = new Map(nodes.filter(isEditableActivity).map(node => [node.id, node]));
+  /** Reading nodes of the unit: the contents the student sees listed under «Recursos». */
+  private readonly readingNodes = computed<readonly Activity[]>(() =>
+    (this.unit()?.activities ?? []).filter(node => !!node.contentId),
+  );
+
+  /** Nodes that can list prerequisites: the challenges and the readings. */
+  private readonly chipNodes = computed(() => [...this.challengeNodes(), ...this.readingNodes()]);
+
+  /**
+   * Whether a node's saved prerequisites are met by what the student completed. The server may
+   * keep a node open anyway (an unlock reached before its rules were set is never reverted).
+   */
+  private readonly ruleMetOf = computed(() => {
     const connections = this.store?.connections() ?? [];
-    return new Map(
-      this.challengeNodes().map(node => [
-        node.id,
-        prerequisitesOf(connections, node.id)
-          .map(id => byId.get(id))
-          .filter(
-            (prerequisite): prerequisite is NonNullable<typeof prerequisite> => !!prerequisite,
-          ),
+    const completed = this.completedNodeIds();
+    const xpTotal = this.store?.progress()?.xpTotal ?? 0;
+    return (node: Activity): boolean =>
+      prerequisiteRuleMetOf(node.id, {
+        connections,
+        completed,
+        xpTotal,
+        modeOf: () => prerequisiteModeOf(node),
+        ruleOf: () => combinedRuleOf(node),
+      });
+  });
+
+  /** Role of each listed content while a node is in focus, so «Recursos» marks what it needs. */
+  readonly resourceRoles = computed(
+    () =>
+      new Map<string, DependencyRole>(
+        this.readingNodes().map(node => [node.contentId ?? '', this.dependencyRoleOf(node.id)]),
+      ),
+  );
+
+  /** Focus coming from the resource list: the reading node behind that content, or none. */
+  onResourceFocus(contentId: string | null): void {
+    const node = this.readingNodes().find(item => item.contentId === contentId);
+    if (node) this.focusNode(node.id);
+    else this.clearFocus();
+  }
+
+  /** State and prerequisites of the reading node behind each listed content. */
+  readonly resourceNodes = computed(() => {
+    const chips = this.prerequisiteChips();
+    return new Map<string, ResourceNodeInfo>(
+      this.readingNodes().map(node => [
+        node.contentId ?? '',
+        {
+          state: this.studentNodeState(node),
+          chips: chips.get(node.id)?.chips ?? [],
+          modeKey: chips.get(node.id)?.modeKey ?? null,
+        },
       ]),
     );
   });
+
+  /** Saved prerequisites of each challenge as chips, including nodes that live in another unit. */
+  readonly prerequisiteChips = computed(() => {
+    const sections = withSubsections(this.store?.sections() ?? []);
+    const unitOf = new Map<string, string>();
+    const byId = new Map<string, Activity>();
+    for (const section of sections) {
+      for (const activity of section.activities.filter(isEditableActivity)) {
+        unitOf.set(activity.id, section.id);
+        byId.set(activity.id, activity);
+      }
+    }
+    const unitNames = new Map(sections.map(section => [section.id, section.name]));
+    const currentUnitId = this.unit()?.id;
+    const connections = this.store?.connections() ?? [];
+    const completed = this.completedNodeIds();
+    const byNode = new Map<
+      string,
+      { readonly chips: readonly PrerequisiteChip[]; readonly modeKey: string | null }
+    >();
+    for (const node of this.chipNodes()) {
+      const mode = prerequisiteModeOf(node);
+      const chips = prerequisitesOf(connections, node.id).flatMap(id => {
+        const prerequisite = byId.get(id);
+        if (!prerequisite) return [];
+        const unitId = unitOf.get(id);
+        return [
+          {
+            id,
+            name: prerequisite.name,
+            type: prerequisite.type ?? null,
+            unit: unitId && unitId !== currentUnitId ? (unitNames.get(unitId) ?? null) : null,
+            mode,
+            completed: completed.has(id),
+          },
+        ];
+      });
+      if (!chips.length) continue;
+      let modeKey: string | null = null;
+      if (combinedRuleOf(node)) modeKey = 'roadmapNodes.dependency.modeCombined';
+      else if (chips.length > 1) {
+        modeKey =
+          mode === 'OR' ? 'roadmapNodes.dependency.modeAny' : 'roadmapNodes.dependency.modeAll';
+      }
+      byNode.set(node.id, { chips, modeKey });
+    }
+    return byNode;
+  });
+
+  /** Node whose prerequisites are marked (pointer over or focus inside its row); null at rest. */
+  readonly focusedNodeId = signal<string | null>(null);
+  /** True while a jump to a prerequisite moves the focus: that focus must not mark anything. */
+  private movingFocus = false;
+  private jumpTimer: ReturnType<typeof setTimeout> | undefined;
+
+  private readonly focusedPrerequisiteIds = computed(
+    () =>
+      new Set(
+        (this.prerequisiteChips().get(this.focusedNodeId() ?? '')?.chips ?? []).map(c => c.id),
+      ),
+  );
+
+  /** Role of a row while a node is in focus: the node, one it needs, or neither; null at rest. */
+  dependencyRoleOf(nodeId: string): 'focus' | 'prerequisite' | 'dimmed' | null {
+    const focused = this.focusedNodeId();
+    const needed = this.focusedPrerequisiteIds();
+    // A node with no prerequisites has nothing to point at, so it fades nothing.
+    if (!focused || !needed.size) return null;
+    if (nodeId === focused) return 'focus';
+    return needed.has(nodeId) ? 'prerequisite' : 'dimmed';
+  }
+
+  focusNode(nodeId: string): void {
+    if (!this.movingFocus) this.focusedNodeId.set(nodeId);
+  }
+
+  clearFocus(): void {
+    this.focusedNodeId.set(null);
+  }
+
+  onRowFocusOut(event: FocusEvent): void {
+    const row = event.currentTarget as HTMLElement;
+    if (!row.contains(event.relatedTarget as Node | null)) this.clearFocus();
+  }
+
+  /** Marks only the node a prerequisite chip led to, for a moment, and not what it needs. */
+  private highlightJump(target: HTMLElement): void {
+    clearTimeout(this.jumpTimer);
+    this.document.querySelectorAll('[data-jump]').forEach(el => el.removeAttribute('data-jump'));
+    this.clearFocus();
+    target.setAttribute('data-jump', 'true');
+    this.jumpTimer = setTimeout(() => target.removeAttribute('data-jump'), JUMP_HIGHLIGHT_MS);
+  }
+
+  /** Moves the keyboard focus to the destination of a jump without marking its prerequisites. */
+  private focusAfterJump(element: HTMLElement): void {
+    this.movingFocus = true;
+    element.focus({ preventScroll: true });
+    this.movingFocus = false;
+  }
 
   /** Moves to the prerequisite's challenge, or to its course section when it is reading content. */
   goToPrerequisite(nodeId: string): void {
@@ -222,7 +329,9 @@ export class SectionResourcesContainerComponent {
           ? 'auto'
           : 'smooth',
       });
-      target.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+      this.highlightJump(target);
+      const control = target.querySelector<HTMLElement>('button');
+      if (control) this.focusAfterJump(control);
       return;
     }
     const unit = sections.find(section => section.activities.some(node => node.id === nodeId));
@@ -242,11 +351,12 @@ export class SectionResourcesContainerComponent {
           ? 'auto'
           : 'smooth',
       });
-      (
+      this.highlightJump(destination);
+      this.focusAfterJump(
         node?.querySelector<HTMLElement>('button, a') ??
-        details?.querySelector<HTMLElement>('summary') ??
-        card
-      ).focus({ preventScroll: true });
+          details?.querySelector<HTMLElement>('summary') ??
+          card,
+      );
     }, 0);
   }
 
@@ -448,6 +558,8 @@ export class SectionResourcesContainerComponent {
    * and the download.
    */
   openFile(content: CourseContent): void {
+    // A reading the server locks does not open from the list either.
+    if (this.resourceNodes().get(content.id)?.state === 'blocked') return;
     if (content.type !== 'FILE' && contentPreviewKindOf(content) !== 'video') return;
     // An HTML page is never opened as a raw file: on the app's origin it would run as the user.
     if (isHtmlPage(content)) {

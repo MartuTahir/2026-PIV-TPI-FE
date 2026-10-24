@@ -73,13 +73,18 @@ export function prerequisiteRuleMetOf(
 export function worldUnlockWithProgress(
   towerIds: readonly string[],
   rows: ReadonlyMap<string, NodeProgress>,
+  ruleMetOf?: (nodeId: string) => boolean,
 ): WorldUnlock {
   const open = new Set(
     towerIds.filter(id => {
-      const row = rows.get(id);
-      if ((row?.status ?? 'locked') !== 'locked') return true;
-      // A local graph evaluation cannot overrule a lock reported by the server.
-      return false;
+      const status = rows.get(id)?.status ?? 'locked';
+      // A local graph evaluation cannot lift a lock reported by the server.
+      if (status === 'locked') return false;
+      // A tower the student already passed or tried stays open whatever its rule says now.
+      if (status === 'completed' || status === 'failed') return true;
+      // The server keeps open a node created before its prerequisites were saved (an unlock
+      // reached earlier is never reverted), so an open node still waits for its saved rule.
+      return ruleMetOf?.(id) ?? true;
     }),
   );
   return { open, frontier: towerIds.find(id => !open.has(id)) ?? null };

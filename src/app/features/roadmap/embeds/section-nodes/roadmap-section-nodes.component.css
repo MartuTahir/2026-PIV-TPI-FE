@@ -86,23 +86,6 @@ li.dep-dimmed {
   opacity: 0.55;
 }
 
-.dependency-list {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
-
-.dependency-label {
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-}
-
-.dependency-chip {
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
-
 li.empty {
   display: block;
   color: var(--tpi-text-secondary);
@@ -216,4 +199,11 @@ li.empty {
   .modal-actions {
     flex-direction: column-reverse;
   }
+}
+
+/* A jump from a prerequisite chip marks only its destination, not what it needs. */
+li[data-jump='true'] {
+  z-index: 1;
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
 }
