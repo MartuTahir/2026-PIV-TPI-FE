@@ -824,6 +824,43 @@ describe('CohortGeneralPageComponent', () => {
     expectOrder();
   });
 
+  it('releases the saved section order after refresh and honors insertions and external moves', () => {
+    const root = sectionsService.section;
+    const root2 = { ...root, id: 'root-2', orderIndex: 1 };
+    sectionsService.sectionItems.set([root, root2]);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.onSectionDrop({ previousIndex: 0, currentIndex: 1 } as unknown as Parameters<
+      typeof component.onSectionDrop
+    >[0]);
+    fixture.detectChanges();
+    expect(component.sections().map(section => section.id)).toEqual([root2.id, root.id]);
+
+    // The response to the post-save refresh confirms the persisted order.
+    sectionsService.sectionItems.set([
+      { ...root2, orderIndex: 0 },
+      { ...root, orderIndex: 2 },
+    ]);
+    fixture.detectChanges();
+    const inserted = { ...root, id: 'new-section', orderIndex: 1 };
+    sectionsService.sectionItems.update(sections => [...sections, inserted]);
+    fixture.detectChanges();
+    expect(component.sections().map(section => section.id)).toEqual([
+      root2.id,
+      inserted.id,
+      root.id,
+    ]);
+
+    sectionsService.sectionItems.update(sections =>
+      sections.map(section => ({
+        ...section,
+        orderIndex: section.id === root.id ? -1 : section.orderIndex,
+      })),
+    );
+    fixture.detectChanges();
+    expect(component.sections()[0].id).toBe(root.id);
+  });
+
   it('does not move a section for shortcuts on controls inside its card', () => {
     const control = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
       '.section-item button',

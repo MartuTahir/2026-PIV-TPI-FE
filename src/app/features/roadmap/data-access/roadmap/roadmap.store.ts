@@ -230,6 +230,7 @@ function isAiEndpointUnavailable(err: unknown): boolean {
 
 @Injectable({ providedIn: 'root' })
 export class RoadmapStore {
+  private reloadAfterReorder = false;
   private readonly reorderQueues = new Map<
     string,
     {
@@ -636,6 +637,11 @@ export class RoadmapStore {
    * late answer for a course that is no longer open is ignored.
    */
   reload(): void {
+    if (this.reorderQueues.size > 0) {
+      this.reloadAfterReorder = true;
+      return;
+    }
+    this.reloadAfterReorder = false;
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
     // Only the latest request counts: switching groups (or courses) quickly cancels the previous
@@ -1080,6 +1086,9 @@ export class RoadmapStore {
       return;
     }
     const reorderedActivities = [...activities];
+    // A read started before this move must not overwrite its local order after the save.
+    this.reloadRequest?.unsubscribe();
+    this.reloadSeq++;
     const broken = prerequisitesBrokenByMove(
       activities,
       this.connections(),
@@ -1165,7 +1174,7 @@ export class RoadmapStore {
                 this.feedback.error(
                   this.partialMessage(error, 'roadmapStore.unlinkAfterMoveFailed'),
                 );
-                this.reload();
+                this.reloadAfterReorder = true;
                 return of(false);
               }),
             )
@@ -1184,6 +1193,7 @@ export class RoadmapStore {
     const job = queue.jobs[0];
     if (!job) {
       this.reorderQueues.delete(sectionId);
+      if (this.reorderQueues.size === 0 && this.reloadAfterReorder) this.reload();
       return;
     }
     queue.active = true;
@@ -1216,11 +1226,11 @@ export class RoadmapStore {
           queue.jobs.shift();
           const failedJobs = queue.jobs.splice(0);
           queue.active = false;
+          this.reorderQueues.delete(sectionId);
           this.reload();
           this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeMoveFailed')));
           job.onError();
           failedJobs.forEach(failed => failed.onError());
-          this.reorderQueues.delete(sectionId);
         },
       });
   }

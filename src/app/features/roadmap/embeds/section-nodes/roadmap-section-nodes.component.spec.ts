@@ -669,7 +669,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     const reorder = vi
       .spyOn(port, 'reorderActivity')
       .mockImplementation(() => requests[requestIndex++]);
-    vi.spyOn(port, 'getRoadmap').mockReturnValue(of(staleRoadmap));
+    const read = vi.spyOn(port, 'getRoadmap');
     const expectRenderedOrder = (): void => {
       const elements = Array.from(root.querySelectorAll<HTMLElement>('li[data-row-key]'));
       expect(elements.map(element => element.dataset['rowKey'])).toEqual(expectedOrder);
@@ -681,6 +681,9 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
 
     movedRow.focus();
     for (const [index, direction] of ['up', 'up', 'up', 'down', 'down'].entries()) {
+      const oldRead = new Subject<typeof staleRoadmap>();
+      read.mockReturnValueOnce(oldRead);
+      store().reload();
       const from = expectedOrder.indexOf(movedId);
       const to = from + (direction === 'up' ? -1 : 1);
       const neighborId = expectedOrder[to];
@@ -710,13 +713,47 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       await fixture.whenStable();
       expectRenderedOrder();
 
-      // A response from before the movement must update data without undoing the visible order
-      // or changing which neighbor the next shortcut will use.
-      store().reload();
+      // A read started before the movement is canceled, so its late response cannot undo
+      // the visible order or change which neighbor the next shortcut will use.
+      oldRead.next(staleRoadmap);
+      oldRead.complete();
       fixture.detectChanges();
       await fixture.whenStable();
       expectRenderedOrder();
     }
+  });
+
+  it('honors a fresh server insertion and external order after a completed move', () => {
+    const { fixture, section } = unitWhere(unit => unit.activities.length >= 2);
+    const component = fixture.componentInstance;
+    const [first, second] = component.rows().filter(row => row.kind === 'node');
+    component.onRowDragStart({ preventDefault: () => undefined } as unknown as DragEvent, second);
+    component.onRowDrop(section.id, first);
+    fixture.detectChanges();
+
+    const fresh = structuredClone(store().roadmap()!);
+    const unit = fresh.sections.find(candidate => candidate.id === section.id)!;
+    const inserted = { ...unit.activities[0], id: 'inserted-in-middle', sortOrder: 2 };
+    unit.activities.splice(1, 0, inserted);
+    const read = vi.spyOn(TestBed.inject(RoadmapDataPort), 'getRoadmap').mockReturnValue(of(fresh));
+    store().reload();
+    fixture.detectChanges();
+    expect(
+      component
+        .rows()
+        .slice(0, 3)
+        .map(row => component.rowKey(row)),
+    ).toEqual([second.node.id, inserted.id, first.node.id]);
+
+    const external = structuredClone(fresh);
+    const externalUnit = external.sections.find(candidate => candidate.id === section.id)!;
+    externalUnit.activities.reverse();
+    read.mockReturnValue(of(external));
+    store().reload();
+    fixture.detectChanges();
+    expect(component.rows().map(row => component.rowKey(row))).toEqual(
+      externalUnit.activities.map(node => node.id),
+    );
   });
 
   it('recovers lost focus only for the last focused list when several sections are expanded', async () => {

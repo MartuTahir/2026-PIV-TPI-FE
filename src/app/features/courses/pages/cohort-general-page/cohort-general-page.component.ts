@@ -508,6 +508,7 @@ export class CohortGeneralPageComponent {
     orderedIds: string[];
   } | null = null;
   private confirmedSectionIds: readonly string[] | null = null;
+  private sectionOrderSnapshot: readonly SectionResponse[] | null = null;
   private sectionReorderEpoch = 0;
 
   constructor() {
@@ -516,6 +517,7 @@ export class CohortGeneralPageComponent {
       this.sectionReorderEpoch++;
       this.pendingSectionOrder = null;
       this.confirmedSectionIds = null;
+      this.sectionOrderSnapshot = null;
       this.isReordering.set(false);
       this.lastLoadedSections.set([]);
       this.optimisticSectionIds.set(null);
@@ -524,6 +526,17 @@ export class CohortGeneralPageComponent {
     effect(() => {
       const page = this.sectionsResource.value();
       if (page) this.lastLoadedSections.set(page.content);
+      if (
+        page &&
+        this.sectionOrderSnapshot &&
+        page.content !== this.sectionOrderSnapshot &&
+        !this.isReordering() &&
+        !this.pendingSectionOrder
+      ) {
+        this.optimisticSectionIds.set(null);
+        this.confirmedSectionIds = null;
+        this.sectionOrderSnapshot = null;
+      }
     });
 
     effect(() => {
@@ -1004,6 +1017,8 @@ export class CohortGeneralPageComponent {
           return;
         }
         this.sectionStatus.set(this.i18n.t('courses.general.saveOrderSuccess'));
+        // Release the overlay only when the read after the final write supplies fresh data.
+        this.sectionOrderSnapshot = this.sectionsResource.value()?.content ?? [];
         this.reloadSections();
       },
       error: (error: HttpErrorResponse) => {
@@ -1014,6 +1029,7 @@ export class CohortGeneralPageComponent {
         this.reorderError.set(
           requestErrorMessage(error, 'courses.general.saveOrderError', this.i18n),
         );
+        this.sectionOrderSnapshot = this.sectionsResource.value()?.content ?? [];
         this.sectionsResource.reload();
       },
     });

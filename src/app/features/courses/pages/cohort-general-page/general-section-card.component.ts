@@ -1,3 +1,4 @@
+import { CdkDragHandle } from '@angular/cdk/drag-drop';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -11,8 +12,6 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-
-import { CdkDragHandle } from '@angular/cdk/drag-drop';
 
 import { GenericBadge, GenericDropdown, GenericIcon, GenericMenuItem } from '@2026-p4-fe/ui';
 

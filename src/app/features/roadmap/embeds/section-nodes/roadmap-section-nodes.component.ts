@@ -153,11 +153,6 @@ type NodeRow =
   | { readonly kind: 'node'; readonly node: EditableActivity; readonly resource?: SectionResource }
   | { readonly kind: 'resource'; readonly resource: SectionResource };
 
-interface NodeOrder {
-  readonly sectionId: string;
-  readonly ids: readonly string[];
-}
-
 /** A prerequisite of the node in focus, in course order, with the unit it lives in. */
 interface Prerequisite {
   readonly id: string;
@@ -309,9 +304,8 @@ export class RoadmapSectionNodesComponent {
 
   /** Name of each node type, written under the node's name in its row. */
   protected readonly nodeTypeLabel = NODE_TYPE_LABEL;
-  /** Like the sections list, retain the chosen order across save responses and refreshes. */
-  private readonly optimisticNodeOrder = signal<NodeOrder | null>(null);
-  private confirmedNodeOrder: NodeOrder | null = null;
+  private pendingNodeMoves = 0;
+  private shortcutNodeId: string | null = null;
 
   /**
    * Nodes of the unit in their order, each with the resource it reads, followed by the resources
@@ -322,15 +316,6 @@ export class RoadmapSectionNodesComponent {
     const resources = this.resources();
     const unit = this.unit();
     const nodes = (unit?.activities ?? []).filter(isEditableActivity);
-    const optimisticOrder = this.optimisticNodeOrder();
-    if (optimisticOrder && optimisticOrder.sectionId === unit?.id) {
-      const indexById = new Map(optimisticOrder.ids.map((id, index) => [id, index]));
-      nodes.sort(
-        (a, b) =>
-          (indexById.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
-          (indexById.get(b.id) ?? Number.MAX_SAFE_INTEGER),
-      );
-    }
     const used = new Set<string>();
     const rows: NodeRow[] = nodes.map(node => {
       const resource = resources.find(r => readsResource(node, r));
@@ -707,8 +692,6 @@ export class RoadmapSectionNodesComponent {
     this.restoreFocus();
   }
 
-  private shortcutNodeId: string | null = null;
-
   /** Only the last focused list may recover a shortcut when DOM reordering drops focus. */
   onDocumentFocusChange(event: Event): void {
     if (!(event.target instanceof Node) || !this.host.nativeElement.contains(event.target)) {
@@ -1020,18 +1003,6 @@ export class RoadmapSectionNodesComponent {
     before: boolean,
     onError: () => void = (): void => undefined,
   ): void {
-    const currentIds = this.nodeRows().map(row => row.node.id);
-    const from = currentIds.indexOf(nodeId);
-    if (from < 0 || !currentIds.includes(targetId) || nodeId === targetId) return;
-    const nextIds = [...currentIds];
-    nextIds.splice(from, 1);
-    const targetIndex = nextIds.indexOf(targetId);
-    nextIds.splice(before ? targetIndex : targetIndex + 1, 0, nodeId);
-    const nextOrder: NodeOrder = { sectionId, ids: nextIds };
-    if (this.pendingNodeMoves === 0 || this.confirmedNodeOrder?.sectionId !== sectionId) {
-      this.confirmedNodeOrder = { sectionId, ids: currentIds };
-    }
-    this.optimisticNodeOrder.set(nextOrder);
     this.pendingNodeMoves++;
     this.isDropping.set(true);
     const reset = (): void => {
@@ -1044,20 +1015,14 @@ export class RoadmapSectionNodesComponent {
       targetId,
       before,
       () => {
-        if (this.unit()?.id === sectionId) this.confirmedNodeOrder = nextOrder;
         reset();
       },
       () => {
-        if (this.unit()?.id === sectionId) {
-          this.optimisticNodeOrder.set(this.confirmedNodeOrder);
-        }
         reset();
         onError();
       },
     );
   }
-
-  private pendingNodeMoves = 0;
 
   /** Second line of a row: what the resource is, then what the node asks of the student. */
   detailsOf(row: NodeRow): string {
