@@ -550,6 +550,40 @@ describe('CohortSettingsPageComponent (authoring HTTP boundary)', () => {
     });
     await harness.navigateByUrl('/courses/cohort-1/settings', CohortSettingsPageComponent);
     await settle();
+    await answerCohortReread(overrides);
+  }
+
+  /**
+   * Answers the cohort reread the page starts on entry to refresh the calibration status.
+   * Its detail also reads the teaching staff, so both reads are answered before the save
+   * under test; anything else stays pending and fails the test through `controller.verify()`.
+   */
+  async function answerCohortReread(overrides: Partial<CourseCohortDetail> = {}): Promise<void> {
+    const detail = { ...cohort, ...overrides };
+    const reread = controller.expectOne('/api/course/course-cohorts/cohort-1');
+    expect(reread.request.method).toBe('GET');
+    reread.flush({
+      id: detail.id,
+      course_base_id: detail.courseBaseId,
+      course_base_name: detail.courseBaseName,
+      status: detail.status,
+      start_date: detail.startDate,
+      end_date: detail.endDate,
+      professor_role: detail.professorRole,
+      settings: detail.settings,
+      ai_enabled: detail.aiEnabled,
+      authoring_enabled: detail.authoringEnabled,
+      calibration_status: detail.calibrationStatus,
+    });
+
+    for (const role of ['PROFESSOR', 'PROFESSOR_READ_ONLY']) {
+      const staff = controller.expectOne(
+        `/api/course/course-cohorts/cohort-1/participants?role=${role}&size=50`,
+      );
+      expect(staff.request.method).toBe('GET');
+      staff.flush({ content: [] });
+    }
+    await settle();
   }
 
   beforeEach(async () => {
