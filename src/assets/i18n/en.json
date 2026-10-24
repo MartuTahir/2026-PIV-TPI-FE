@@ -12577,7 +12577,7 @@
       },
       "errors": {
         "emptyFile": "The file is empty.",
-        "fileType": "File type not allowed. You can upload PDF, Word, Excel, PowerPoint, CSV, TXT or images (PNG, JPG, WEBP).",
+        "fileType": "File type not allowed. You can upload PDF, Word, Excel, PowerPoint, CSV, TXT, Markdown (.md) or images (PNG, JPG, WEBP).",
         "fileTooLarge": "The file exceeds the {{ maxMb }} MB limit.",
         "urlRequired": "The URL is required.",
         "urlTooLong": "The URL can't be longer than {{ maxLength }} characters.",

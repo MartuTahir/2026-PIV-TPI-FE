@@ -23,11 +23,7 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import {
-  CourseContent,
-  contentTypeLabel,
-  extensionOf,
-} from '../../data-access/course-content.models';
+import { CourseContent, contentTypeLabel } from '../../data-access/course-content.models';
 import { isHtmlPage } from '../../data-access/html-page';
 
 export interface ExternalContentFormValue {
@@ -363,12 +359,7 @@ export class SectionResourcesEditorComponent {
   submitFile(): void {
     const [file] = this.selectedFiles();
     if (!file) return;
-    const ext = extensionOf(file.name);
-    const fileToEmit =
-      (ext === 'md' || ext === 'markdown') && file.type !== 'text/markdown'
-        ? new File([file], file.name, { type: 'text/markdown', lastModified: file.lastModified })
-        : file;
-    this.fileSelected.emit(fileToEmit);
+    this.fileSelected.emit(file);
     this.closeFileModal();
   }
 

@@ -12577,7 +12577,7 @@
       },
       "errors": {
         "emptyFile": "El archivo está vacío.",
-        "fileType": "Tipo de archivo no permitido. Podés subir PDF, Word, Excel, PowerPoint, CSV, TXT o imágenes (PNG, JPG, WEBP).",
+        "fileType": "Tipo de archivo no permitido. Podés subir PDF, Word, Excel, PowerPoint, CSV, TXT, Markdown (.md) o imágenes (PNG, JPG, WEBP).",
         "fileTooLarge": "El archivo supera el máximo de {{ maxMb }} MB.",
         "urlRequired": "La URL es obligatoria.",
         "urlTooLong": "La URL no puede superar los {{ maxLength }} caracteres.",
