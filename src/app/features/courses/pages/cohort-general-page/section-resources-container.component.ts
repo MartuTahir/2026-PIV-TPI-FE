@@ -276,11 +276,10 @@ export class SectionResourcesContainerComponent {
   /** Role of a row while a node is in focus: the node, one it needs, or neither; null at rest. */
   dependencyRoleOf(nodeId: string): 'focus' | 'prerequisite' | 'dimmed' | null {
     const focused = this.focusedNodeId();
-    const needed = this.focusedPrerequisiteIds();
-    // A node with no prerequisites has nothing to point at, so it fades nothing.
-    if (!focused || !needed.size) return null;
+    // Like the teacher's list: the node in focus is marked even when it needs nothing.
+    if (!focused) return null;
     if (nodeId === focused) return 'focus';
-    return needed.has(nodeId) ? 'prerequisite' : 'dimmed';
+    return this.focusedPrerequisiteIds().has(nodeId) ? 'prerequisite' : 'dimmed';
   }
 
   focusNode(nodeId: string): void {
