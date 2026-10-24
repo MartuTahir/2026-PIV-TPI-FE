@@ -46,6 +46,7 @@ import {
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
   challengeErrorMessage,
@@ -189,6 +190,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
 @Component({
   selector: 'app-attempt-page',
   imports: [
+    OverlayFocusDirective,
     ArcadeWalkwayComponent,
     AttemptResultComponent,
     AttemptQuestionNavComponent,
