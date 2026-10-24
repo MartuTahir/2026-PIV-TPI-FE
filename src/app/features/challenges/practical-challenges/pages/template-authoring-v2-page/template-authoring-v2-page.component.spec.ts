@@ -788,9 +788,25 @@ describe('TemplateAuthoringV2PageComponent', () => {
     });
 
     it('returns focus to the trigger when the open panel closes while focused', () => {
-      const host = openEditor();
+      memberships.getMembership.mockReturnValue(
+        of({ courseCohortId: COHORT_ID, role: 'PROFESSOR', canRead: true, canWrite: true }),
+      );
+      coursesApi.getCohortById.mockReturnValue(
+        of({ id: COHORT_ID, status: 'ACTIVE', aiEnabled: true, authoringEnabled: true }),
+      );
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }], {
+        courseCohortId: COHORT_ID,
+        versionCommitSha: 'rev-1',
+      });
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
       const toggle = host.querySelector<HTMLButtonElement>('.copilot-toggle')!;
       toggle.click();
+      fixture.detectChanges();
+      TestBed.tick();
       fixture.detectChanges();
 
       const instruction = host.querySelector<HTMLTextAreaElement>(
@@ -984,7 +1000,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
     await fixture.whenStable();
     const host = fixture.nativeElement as HTMLElement;
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    const exit = host.querySelector<HTMLButtonElement>('[data-testid="exit-without-saving"]')!;
+    const exit = host.querySelector<HTMLButtonElement>(
+      '[data-testid="exit-without-saving"] button',
+    )!;
 
     expect(host.querySelector('.challenge-heading a')).toBeNull();
     expect(exit.disabled).toBe(false);
@@ -2753,7 +2771,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
     page.saving.set(true);
     fixture.detectChanges();
 
-    const exit = host.querySelector<HTMLButtonElement>('[data-testid="exit-without-saving"]')!;
+    const exit = host.querySelector<HTMLButtonElement>(
+      '[data-testid="exit-without-saving"] button',
+    )!;
     expect(exit.disabled).toBe(true);
 
     page.cancelHeader();
@@ -3615,7 +3635,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(instance.challengeId()).toBe('challenge-1');
     expect(host.querySelector<HTMLElement>('.challenge-actions')!.hidden).toBe(true);
 
-    const exit = host.querySelector<HTMLButtonElement>('[data-testid="calibration-exit"]')!;
+    const exit = host.querySelector<HTMLButtonElement>('[data-testid="calibration-exit"] button')!;
     expect(exit).not.toBeNull();
     expect(exit.disabled).toBe(false);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
