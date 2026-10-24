@@ -128,6 +128,14 @@ export const COURSES_ROUTES: Routes = [
           ),
       },
       {
+        path: 'repositories/:contentId',
+        title: titleOf('courses.repository.routeTitle'),
+        loadComponent: () =>
+          import('./pages/repository-viewer-page/repository-viewer-page.component').then(
+            m => m.RepositoryViewerPageComponent,
+          ),
+      },
+      {
         path: 'my-attempts',
         title: () => inject(I18nPort).t('courses.nav.myAttempts'),
         canActivate: [cohortStudentGuard],

@@ -1,0 +1,290 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
+
+import { finalize } from 'rxjs';
+
+import {
+  GenericButton,
+  GenericButtonStyle,
+  GenericCallout,
+  GenericPageLoading,
+} from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
+
+import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CourseContent } from '../../data-access/course-content.models';
+import { CourseContentService } from '../../data-access/course-content.service';
+import { courseCodeMessage } from '../../data-access/http-error.utils';
+import {
+  normalizeRepositoryPath,
+  parentFolderOf,
+  shortCommit,
+} from '../../data-access/repository-browser.models';
+import { RepositoryBrowserComponent } from '../../ui/repository-browser/repository-browser.component';
+
+/**
+ * Viewer page of a published GitHub repository (`/courses/:cohortId/repositories/:contentId`).
+ * Students browse the tree saved at the pinned commit and read its files as text; the open folder
+ * and file live in the query (`path`, `file`), so the browser's back button and a shared link
+ * land on the same place. Whoever edits the course can move it to the latest commit.
+ */
+@Component({
+  selector: 'app-repository-viewer-page',
+  standalone: true,
+  imports: [
+    BackLinkComponent,
+    ErrorStateComponent,
+    GenericButton,
+    GenericButtonStyle,
+    GenericCallout,
+    GenericPageLoading,
+    RepositoryBrowserComponent,
+    TPipe,
+  ],
+  template: `
+    <section class="repository-page">
+      <app-back-link [to]="backLink()" [label]="'courses.preview.back' | t" />
+
+      @if (contentsResource.error()) {
+        <app-error-state
+          [title]="'courses.preview.loadErrorTitle' | t"
+          [description]="'courses.preview.loadErrorBody' | t"
+          [retryLabel]="'courses.preview.retry' | t"
+          (retry)="contentsResource.reload()"
+        />
+      } @else if (content(); as repository) {
+        <header class="page-header">
+          <div class="page-heading">
+            <h1>{{ repository.title }}</h1>
+            <p class="page-details">{{ details() }}</p>
+          </div>
+          <div class="page-actions">
+            @if (canWrite()) {
+              <generic-button
+                variant="secondary"
+                size="sm"
+                [disabled]="refreshing()"
+                (click)="refresh(repository)"
+              >
+                {{
+                  (refreshing() ? 'courses.repository.refreshing' : 'courses.repository.refresh')
+                    | t
+                }}
+              </generic-button>
+            }
+            @if (repository.externalUrl; as url) {
+              <a
+                genericButton
+                variant="primary"
+                size="sm"
+                [href]="url"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {{ 'courses.repository.openOnGithub' | t }}
+                <span class="visually-hidden">{{ 'courses.resourceList.newTab' | t }}</span>
+              </a>
+            }
+          </div>
+        </header>
+
+        <p class="visually-hidden" role="status">{{ refreshMessage() }}</p>
+        @if (refreshMessage()) {
+          <generic-callout tone="success" [title]="refreshMessage()" />
+        }
+        @if (refreshError()) {
+          <generic-callout tone="danger" [title]="'courses.repository.refreshErrorTitle' | t">
+            <p>{{ refreshError() }}</p>
+          </generic-callout>
+        }
+        @if (repository.repository?.treeTruncated) {
+          <generic-callout tone="warning" [title]="'courses.repository.truncatedTitle' | t">
+            <p>{{ 'courses.repository.truncatedBody' | t }}</p>
+          </generic-callout>
+        }
+
+        <app-repository-browser
+          [rootLabel]="rootLabel()"
+          [folderPath]="folderPath()"
+          [folder]="folderResource.value()"
+          [folderLoading]="folderResource.isLoading()"
+          [folderError]="folderError()"
+          [shownPath]="shownPath()"
+          [isReadme]="!openFile() && shownPath() !== null"
+          [file]="fileResource.value()"
+          [fileLoading]="fileResource.isLoading()"
+          [fileError]="fileError()"
+          (folderRequested)="openFolder($event)"
+          (fileRequested)="openFileAt($event)"
+          (folderRetry)="folderResource.reload()"
+          (fileRetry)="fileResource.reload()"
+        />
+      } @else if (isLoadingContent()) {
+        <generic-page-loading [title]="'courses.repository.loading' | t" />
+      } @else {
+        <app-error-state
+          [title]="'courses.repository.notFoundTitle' | t"
+          [description]="'courses.repository.notFoundBody' | t"
+        />
+      }
+    </section>
+  `,
+  styleUrl: './repository-viewer-page.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class RepositoryViewerPageComponent {
+  private readonly contentService = inject(CourseContentService);
+  private readonly facade = inject(CohortContextFacade);
+  private readonly i18n = inject(I18nPort);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+
+  /** Content identifier bound from the route parameter `:contentId`. */
+  readonly contentId = input<string>();
+  /** Section that holds the repository, from the query: it is looked up in that section's list. */
+  readonly sectionId = input<string>();
+  /** Page the user came from, offered as the way back when it is a local path. */
+  readonly returnUrl = input<string>();
+  /** Open folder, from the query; the root when missing. */
+  readonly path = input<string>();
+  /** Open file, from the query; the README of the folder is shown when missing. */
+  readonly file = input<string>();
+
+  private readonly cohortId = computed(() => this.facade.cohort()?.id);
+  readonly canWrite = this.facade.canWrite;
+
+  readonly contentsResource = this.contentService.listContents(
+    () => this.cohortId(),
+    () => this.sectionId(),
+    () => !this.sectionId(),
+  );
+
+  /** The published repository; any other kind of content has another viewer. */
+  readonly content = computed<CourseContent | undefined>(() => {
+    if (this.contentsResource.error()) return undefined;
+    return (this.contentsResource.value() ?? []).find(
+      item =>
+        item.id === this.contentId() && item.status === 'READY' && item.type === 'GITHUB_REPO',
+    );
+  });
+
+  readonly isLoadingContent = computed(() => !this.cohortId() || this.contentsResource.isLoading());
+
+  readonly folderPath = computed(() => normalizeRepositoryPath(this.path()));
+  readonly openFile = computed(() => normalizeRepositoryPath(this.file()) || null);
+
+  readonly folderResource = this.contentService.repositoryFolder(
+    () => this.content()?.id,
+    () => this.folderPath(),
+  );
+
+  /** The open file or, while none is, the README of the folder on screen. */
+  readonly shownPath = computed<string | null>(() => {
+    const open = this.openFile();
+    if (open) return open;
+    const folder = this.folderResource.value();
+    return folder?.path === this.folderPath() ? (folder?.readmePath ?? null) : null;
+  });
+
+  readonly fileResource = this.contentService.repositoryFile(
+    () => this.content()?.id,
+    () => this.shownPath(),
+  );
+
+  readonly folderError = computed(() =>
+    this.messageOf(this.folderResource.error(), 'courses.repository.folderErrorBody'),
+  );
+  readonly fileError = computed(() =>
+    this.messageOf(this.fileResource.error(), 'courses.repository.fileErrorBody'),
+  );
+
+  /** `owner/name`, the root of the trail. */
+  readonly rootLabel = computed(() => {
+    const repository = this.content()?.repository;
+    return repository ? `${repository.owner}/${repository.name}` : '';
+  });
+
+  readonly details = computed(() => {
+    this.i18n.lang();
+    const repository = this.content()?.repository;
+    if (!repository) return '';
+    return this.i18n.t('courses.repository.details', {
+      name: `${repository.owner}/${repository.name}`,
+      ref: repository.ref,
+      commit: shortCommit(repository.commitSha),
+    });
+  });
+
+  /** Back to where the user came from, without its query, or to the course. */
+  readonly backLink = computed(() => {
+    const url = safeReturnUrl(this.returnUrl() ?? null)?.split(/[?#]/)[0];
+    if (url) return url;
+    const cohortId = this.cohortId();
+    return cohortId ? `/courses/${cohortId}/general` : '/courses';
+  });
+
+  readonly refreshing = signal(false);
+  readonly refreshMessage = signal('');
+  readonly refreshError = signal('');
+
+  /** Opens a folder; the README of that folder takes the place of any open file. */
+  openFolder(path: string): void {
+    this.navigate(path, null);
+  }
+
+  /** Opens a file, and the folder that holds it, so the list shows where it is. */
+  openFileAt(path: string): void {
+    this.navigate(parentFolderOf(path), path);
+  }
+
+  /**
+   * Moves the repository to the latest commit of its branch. When the commit changed, the tree on
+   * screen may not exist any more, so the browser goes back to the root.
+   */
+  refresh(content: CourseContent): void {
+    if (!this.canWrite() || this.refreshing()) return;
+    const previous = content.repository?.commitSha;
+    this.refreshing.set(true);
+    this.refreshMessage.set('');
+    this.refreshError.set('');
+    this.contentService
+      .refreshRepository(content.id)
+      .pipe(finalize(() => this.refreshing.set(false)))
+      .subscribe({
+        next: updated => {
+          const commit = updated.repository?.commitSha;
+          if (!commit || commit === previous) {
+            this.refreshMessage.set(this.i18n.t('courses.repository.upToDate'));
+            return;
+          }
+          this.refreshMessage.set(
+            this.i18n.t('courses.repository.refreshed', { commit: shortCommit(commit) }),
+          );
+          this.contentsResource.reload();
+          this.navigate('', null);
+          this.folderResource.reload();
+        },
+        error: (error: unknown) =>
+          this.refreshError.set(this.messageOf(error, 'courses.repository.refreshErrorBody')),
+      });
+  }
+
+  private navigate(path: string, file: string | null): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { path: path || null, file },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  /** The text of the backend code, or this screen's own text: never the backend detail. */
+  private messageOf(error: unknown, fallbackKey: string): string {
+    if (!error) return '';
+    this.i18n.lang();
+    return courseCodeMessage(error, this.i18n) ?? this.i18n.t(fallbackKey);
+  }
+}

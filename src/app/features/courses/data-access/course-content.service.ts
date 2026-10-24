@@ -1,8 +1,9 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, from, map, of, switchMap, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 
 import {
   CourseContent,
@@ -12,6 +13,10 @@ import {
   CreateCourseContentRequest,
   mimeTypeFor,
 } from './course-content.models';
+import { RepositoryFile, RepositoryFolder } from './repository-browser.models';
+
+/** The repository browser shows its own errors, next to what it could load. */
+const QUIET = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
 
 /**
  * Data-access service for the academic content of a cohort (tpi-course).
@@ -23,6 +28,9 @@ import {
  * - POST   /course/course-contents/{courseContentId}/confirm
  * - GET    /course/course-contents/{courseContentId}/download-url
  * - DELETE /course/course-contents/{courseContentId}
+ * - GET    /course/course-contents/{courseContentId}/repository/tree[?path=]
+ * - GET    /course/course-contents/{courseContentId}/repository/file?path=
+ * - POST   /course/course-contents/{courseContentId}/repository/refresh
  *
  * The models are camelCase; the global case converter interceptor translates them
  * to and from the snake_case names of the contract. Query parameters are not
@@ -188,6 +196,69 @@ export class CourseContentService {
    */
   deleteContent(courseContentId: string): Observable<void> {
     return this.httpService.delete<void>(`/course/course-contents/${courseContentId}`);
+  }
+
+  /**
+   * Declarative query resource reading one folder of a published GitHub repository, from the tree
+   * saved at its pinned commit: it never reaches GitHub. Paused while no content id is available.
+   *
+   * @param courseContentId Signal returning the GITHUB_REPO content identifier (or undefined).
+   * @param path Signal returning the folder, from the root; the empty path is the root.
+   */
+  repositoryFolder(
+    courseContentId: () => string | undefined,
+    path: () => string,
+  ): HttpResourceRef<RepositoryFolder | undefined> {
+    return this.httpService.resource<RepositoryFolder>(() => {
+      const contentId = courseContentId();
+      if (!contentId) {
+        return undefined;
+      }
+      const folder = path();
+      const query = folder ? `?path=${encodeURIComponent(folder)}` : '';
+      return {
+        url: `/course/course-contents/${contentId}/repository/tree${query}`,
+        context: QUIET(),
+      };
+    });
+  }
+
+  /**
+   * Declarative query resource reading one file of a published GitHub repository as text. Paused
+   * while there is no content or no file to read.
+   *
+   * @param courseContentId Signal returning the GITHUB_REPO content identifier (or undefined).
+   * @param path Signal returning the file, from the root, or null when none is open.
+   */
+  repositoryFile(
+    courseContentId: () => string | undefined,
+    path: () => string | null,
+  ): HttpResourceRef<RepositoryFile | undefined> {
+    return this.httpService.resource<RepositoryFile>(() => {
+      const contentId = courseContentId();
+      const file = path();
+      if (!contentId || !file) {
+        return undefined;
+      }
+      return {
+        url: `/course/course-contents/${contentId}/repository/file?path=${encodeURIComponent(file)}`,
+        context: QUIET(),
+      };
+    });
+  }
+
+  /**
+   * Moves a published repository to the latest commit of its branch. Only teaching staff with
+   * write access; the backend allows one refresh per content and minute.
+   *
+   * @param courseContentId Identifier of the GITHUB_REPO content.
+   */
+  refreshRepository(courseContentId: string): Observable<CourseContent> {
+    return this.httpService.post<CourseContent, null>(
+      `/course/course-contents/${courseContentId}/repository/refresh`,
+      null,
+      { context: QUIET() },
+    );
   }
 
   private publishFile(

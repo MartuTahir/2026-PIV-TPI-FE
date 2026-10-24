@@ -44,9 +44,14 @@ import type { Activity } from '../../../roadmap/data-access/roadmap/roadmap.mode
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { NODE_TYPE_LABEL } from '../../../roadmap/ui/labels';
 
-/** How a roadmap node reads a resource: a repository opens on GitHub, like a link. */
+/** Opened through Courses, by its id: a file or a repository, each in its own viewer. */
+function opensThroughCourses(content: CourseContent): boolean {
+  return content.type === 'FILE' || content.type === 'GITHUB_REPO';
+}
+
+/** How a roadmap node reads a resource: a repository is read in Courses, like a file. */
 function roadmapKindOf(content: CourseContent): SectionResource['kind'] {
-  if (content.type === 'FILE') return 'FILE';
+  if (opensThroughCourses(content)) return 'FILE';
   if (content.type === 'VIDEO_EXTERNAL') return 'VIDEO';
   return 'LINK';
 }
@@ -195,7 +200,7 @@ export class SectionResourcesContainerComponent {
       detail: isHtmlPage(content)
         ? this.i18n.t('courses.htmlPage.kind')
         : contentDetails(this.i18n, content),
-      url: content.type === 'FILE' ? null : content.externalUrl,
+      url: opensThroughCourses(content) ? null : content.externalUrl,
       ...(isHtmlPage(content) ? { htmlPage: true } : {}),
     }));
   });
@@ -316,9 +321,18 @@ export class SectionResourcesContainerComponent {
   /**
    * Opens a file, or a YouTube or Vimeo video, in the viewer page of the course, with the way back
    * to this page. The viewer shows it inside the page when the browser can, and offers the new tab
-   * and the download.
+   * and the download. A GitHub repository opens in its own browser.
    */
   openFile(content: CourseContent): void {
+    if (content.type === 'GITHUB_REPO') {
+      void this.router.navigate(['/courses', this.courseCohortId(), 'repositories', content.id], {
+        queryParams: {
+          sectionId: content.courseSectionId ?? undefined,
+          returnUrl: this.router.url,
+        },
+      });
+      return;
+    }
     if (content.type !== 'FILE' && contentPreviewKindOf(content) !== 'video') return;
     // An HTML page is never opened as a raw file: on the app's origin it would run as the user.
     if (isHtmlPage(content)) {

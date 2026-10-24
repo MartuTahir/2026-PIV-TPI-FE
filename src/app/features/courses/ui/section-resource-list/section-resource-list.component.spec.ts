@@ -57,7 +57,7 @@ describe('SectionResourceListComponent', () => {
     expect(host.querySelectorAll('a').length).toBe(2);
   });
 
-  it('shows a repository by its owner and name and opens it on GitHub', () => {
+  it('shows a repository by its owner and name and opens it in its viewer', () => {
     fixture.componentRef.setInput('contents', [
       {
         ...BASE,
@@ -81,10 +81,13 @@ describe('SectionResourceListComponent', () => {
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
+    let emitted: CourseContent | undefined;
+    fixture.componentInstance.openFileRequested.subscribe(content => (emitted = content));
+
     expect(host.textContent).toContain('Repositorio de GitHub · utn/tp-final');
-    expect(host.querySelector('a')?.getAttribute('href')).toBe(
-      'https://github.com/utn/tp-final/tree/0123abc',
-    );
+    expect(host.querySelector('a')).toBeNull();
+    host.querySelector<HTMLButtonElement>('button')?.click();
+    expect(emitted?.id).toBe('repo-1');
   });
 
   it('emits a file when its open action is activated', () => {

@@ -32,12 +32,7 @@ import { CourseContent, repositoryName } from '../../data-access/course-content.
                     class="resource-title-link"
                     variant="link"
                     size="sm"
-                    [ariaLabel]="
-                      (content.type === 'FILE'
-                        ? 'courses.resourceList.openFileAria'
-                        : 'courses.resourceList.openVideoAria'
-                      ) | t: { title: content.title }
-                    "
+                    [ariaLabel]="openAriaKey(content) | t: { title: content.title }"
                     (click)="openFileRequested.emit(content)"
                   >
                     {{ content.title }}
@@ -181,15 +176,29 @@ export class SectionResourceListComponent {
   readonly completionDescription = input('');
   readonly completionChecked = input(false);
   readonly completionDisabled = input(false);
-  /** A file, or a YouTube or Vimeo video, to show in the viewer page. */
+  /** A file, a YouTube or Vimeo video, or a GitHub repository, to show in its viewer page. */
   readonly openFileRequested = output<CourseContent>();
   readonly completionRequested = output<void>();
 
   private readonly i18n = inject(I18nPort);
 
-  /** Files and YouTube or Vimeo videos open in the viewer; any other address opens in a new tab. */
+  /**
+   * Files, YouTube or Vimeo videos and GitHub repositories open in their viewer; any other address
+   * opens in a new tab.
+   */
   protected opensInViewer(content: CourseContent): boolean {
-    return content.type === 'FILE' || contentPreviewKindOf(content) === 'video';
+    return (
+      content.type === 'FILE' ||
+      content.type === 'GITHUB_REPO' ||
+      contentPreviewKindOf(content) === 'video'
+    );
+  }
+
+  /** Accessible name of the open action: what kind of thing it opens. */
+  protected openAriaKey(content: CourseContent): string {
+    if (content.type === 'FILE') return 'courses.resourceList.openFileAria';
+    if (content.type === 'GITHUB_REPO') return 'courses.resourceList.openRepositoryAria';
+    return 'courses.resourceList.openVideoAria';
   }
 
   protected iconName(content: CourseContent): ContentIconName {
