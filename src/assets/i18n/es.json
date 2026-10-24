@@ -13268,11 +13268,11 @@
         "statusOther": "Otro docente",
         "uses": {
           "generator": {
-            "title": "Lo que generás vos",
+            "title": "Generador teóricos",
             "body": "Preguntas y borradores que pedís en este curso. Si tu key falla, el pedido falla con el motivo y no se usa la IA de la plataforma."
           },
           "tutor": {
-            "title": "El tutor de tus alumnos",
+            "title": "Tutor",
             "body": "Lo usan todos los alumnos del curso. Hay uno solo por curso: si otro docente activa su key, reemplaza la tuya. Si tu key falla, tus alumnos siguen con el tutor de la plataforma."
           }
         },
@@ -13286,7 +13286,7 @@
       "functions": {
         "title": "Modelos del curso",
         "lede": "Qué modelo usa cada función de IA en este curso. Los cambia solo la administración.",
-        "setByAdmin": "la define la administración",
+        "setByAdmin": "Definido por la administración",
         "personalMine": "Con tu key personal",
         "personalOther": "Con la key personal de otro docente",
         "personalTutor": "Key personal de un docente; si falla, sigue la plataforma",

@@ -85,7 +85,7 @@ export class CourseAiModelsComponent {
       currentModel: deployment?.modelId ?? this.i18n.t('courses.aiSettings.functions.unknownModel'),
       currentProvider: provider,
       currentLabel: deployment && provider ? `${provider} · ${deployment.modelId}` : '',
-      // The card writes it after "Usa la configuración global ·", so it never ends on a bare dot.
+      // A read-only card shows only this line under the model, with no dangling separator.
       assignedLabel: this.i18n.t('courses.aiSettings.functions.setByAdmin'),
     };
   }

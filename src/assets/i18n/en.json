@@ -13268,11 +13268,11 @@
         "statusOther": "Another teacher",
         "uses": {
           "generator": {
-            "title": "What you generate",
+            "title": "Theory generator",
             "body": "Questions and drafts you request in this course. If your key fails, the request fails with the reason and the platform AI is not used."
           },
           "tutor": {
-            "title": "Your students’ tutor",
+            "title": "Tutor",
             "body": "Every student of the course uses it. There is one per course: if another teacher turns on their key, it replaces yours. If your key fails, your students go on with the platform tutor."
           }
         },
@@ -13286,7 +13286,7 @@
       "functions": {
         "title": "Course models",
         "lede": "Which model each AI function uses in this course. Only the administration changes them.",
-        "setByAdmin": "set by the administration",
+        "setByAdmin": "Set by the administration",
         "personalMine": "With your personal key",
         "personalOther": "With another teacher's personal key",
         "personalTutor": "Personal key of a teacher; if it fails, the platform goes on",

@@ -348,6 +348,17 @@ describe('LlmFunctionCardComponent', () => {
       expect(text(host)).not.toContain('Guardar');
     });
 
+    it('theCardSaysOnlyWhoSetsTheModel_withoutTheGlobalSentenceAndItsDanglingDot', () => {
+      const host = render('TUTOR', {
+        scopeKind: 'course',
+        readOnly: true,
+        course: { ...COURSE, assignedLabel: 'Definido por la administración' },
+      });
+
+      expect(text(host)).toContain('Definido por la administración');
+      expect(text(host)).not.toContain('Usa la configuración global');
+    });
+
     it('theTutorShowsItsModelToo_notThePipelineOfSelectors', () => {
       const host = renderReadOnly('TUTOR');
 

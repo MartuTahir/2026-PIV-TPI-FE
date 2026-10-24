@@ -86,8 +86,8 @@ describe('PersonalKeysPanelComponent', () => {
       'Mi Groq · llama-3.1-8b-instant',
     ]);
     expect(panel.rows().map(row => row.state)).toEqual(['platform', 'platform']);
-    expect(host.textContent).toContain('Lo que generás vos');
-    expect(host.textContent).toContain('El tutor de tus alumnos');
+    expect(host.textContent).toContain('Generador teóricos');
+    expect(host.textContent).toContain('Tutor');
     expect(host.textContent).toContain('Usa la IA de la plataforma.');
   });
 
@@ -164,7 +164,7 @@ describe('PersonalKeysPanelComponent', () => {
 
     expect(providers['registerModel']).not.toHaveBeenCalled();
     expect(models['activatePersonalKey']).toHaveBeenCalledWith('c1', 'tutor', 'd1');
-    expect(toast.success).toHaveBeenCalledWith('Tu key quedó activada', 'El tutor de tus alumnos');
+    expect(toast.success).toHaveBeenCalledWith('Tu key quedó activada', 'Tutor');
     expect(activations.reload).toHaveBeenCalled();
     expect(changed).toBe(1);
   });
@@ -242,10 +242,7 @@ describe('PersonalKeysPanelComponent', () => {
 
     panel.deactivate('tutor');
     expect(models['deactivatePersonalKey']).toHaveBeenCalledWith('c1', 'tutor');
-    expect(toast.success).toHaveBeenCalledWith(
-      'Volvió a la IA de la plataforma',
-      'El tutor de tus alumnos',
-    );
+    expect(toast.success).toHaveBeenCalledWith('Volvió a la IA de la plataforma', 'Tutor');
 
     models['activatePersonalKey'].mockReturnValue(
       throwError(() => ({ status: 422, error: { detail: 'Elegí un modelo de chat' } })),

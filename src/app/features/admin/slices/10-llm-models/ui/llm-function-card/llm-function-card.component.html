@@ -52,7 +52,7 @@
             <generic-badge tone="primary" size="sm">
               {{ 'admin.llm.functions.customized' | t }}
             </generic-badge>
-          } @else {
+          } @else if (!readOnly()) {
             <span class="muted">{{ 'admin.llm.functions.usesGlobal' | t }}</span>
           }
           @if (state.assignedLabel) {
