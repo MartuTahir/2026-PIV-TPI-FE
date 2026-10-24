@@ -171,7 +171,8 @@ There is nothing to add per screen. For a student with an equipped pet, the help
 3D beside the pop: it flies in from the button, looks towards the pop, reacts to each step and
 celebrates the last one. It needs a free column beside the button, so it does not appear when the
 pop opens above or below it or the window is narrower than 560 px; then the help works the same
-without it. With `prefers-reduced-motion` the pet stands still.
+without it. The mascot belongs to the arcade appearance: in sober there is none. With
+`prefers-reduced-motion` the pet stands still.
 
 - The pet is asked for once per user (`GET /roadmap/students/me/pet`), when the first help of the
   page is shown. Professors and admins never ask.
@@ -202,7 +203,7 @@ without it. With `prefers-reduced-motion` the pet stands still.
      - axe (WCAG 2 A/AA, 2.2 AA and best practices) with the help open finds nothing **inside the
        help** (violations that were already in the page are not yours: note them, do not fix them
        here);
-     - touch: tapping the "i", "Siguiente" and outside the pop;
+     - touch: tapping the "i", the right arrow and outside the pop;
      - keyboard only: Tab reaches the button with a visible focus, the arrows go through the steps,
        the focus stays in the pop and `Esc` returns it to the button;
      - the fade-out happens, and with `prefers-reduced-motion` it closes at once;
