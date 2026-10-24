@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  Injector,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
 
@@ -514,8 +521,8 @@ export class CourseListPageComponent {
   private readonly studentStatsService = inject(CourseStudentStatsService);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
-  /** Roadmap of the new course, to seed its welcome unit. Absent in tests that do not need it. */
-  private readonly roadmap = inject(RoadmapStore, { optional: true });
+  /** Resolves the roadmap store only when a course is created; the route provides it. */
+  private readonly injector = inject(Injector);
   private readonly surveysService = inject(SurveysService);
 
   readonly pendingSurvey = signal<PendingSurvey | null>(null);
@@ -928,13 +935,19 @@ export class CourseListPageComponent {
    * created with the text of the language active at that moment.
    */
   private prepareWelcomeUnit(courseCohortId: string): void {
-    if (!this.roadmap) return;
-    this.roadmap.ensureOpen(courseCohortId);
-    this.roadmap.addSection(
+    let roadmap: RoadmapStore;
+    try {
+      roadmap = this.injector.get(RoadmapStore);
+    } catch {
+      // The route does not provide the editor (a page without a roadmap): nothing to seed.
+      return;
+    }
+    roadmap.ensureOpen(courseCohortId);
+    roadmap.addSection(
       { name: this.i18n.t('courses.list.welcome.unitName'), xpThreshold: 0 },
       '__end',
       section =>
-        this.roadmap?.addActivity(section.id, {
+        roadmap.addActivity(section.id, {
           name: this.i18n.t('courses.list.welcome.nodeName'),
           type: 'theory',
           isMandatory: false,

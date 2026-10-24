@@ -72,7 +72,7 @@ export interface RequirementPick {
             class="pick unit-pick"
             [variant]="isPicked(unit) ? 'primary' : 'secondary'"
             [attr.aria-pressed]="isBlocked(unit) ? null : isPicked(unit)"
-            [attr.aria-disabled]="isBlocked(unit)"
+            [attr.aria-disabled]="isBlocked(unit) ? 'true' : null"
             (click)="pickUnit(unit)"
           >
             @if (isPicked(unit)) {
@@ -94,7 +94,7 @@ export interface RequirementPick {
                 class="pick"
                 [variant]="isPicked(item) ? 'primary' : 'secondary'"
                 [attr.aria-pressed]="isBlocked(item) ? null : isPicked(item)"
-                [attr.aria-disabled]="isBlocked(item)"
+                [attr.aria-disabled]="isBlocked(item) ? 'true' : null"
                 (click)="pickItem(item)"
               >
                 @if (isPicked(item)) {

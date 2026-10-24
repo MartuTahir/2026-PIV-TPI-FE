@@ -15,7 +15,7 @@ function mount(): {
   query: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   saveRules: ReturnType<typeof vi.fn>;
 } {
-  const nodes: Activity[] = ['a', 'b', 'c'].map(id => ({
+  const nodes: Activity[] = ['a', 'b', 'c', 'd'].map(id => ({
     id,
     name: id,
     type: 'theory',
@@ -122,8 +122,8 @@ describe('RequirementsPickerPageComponent route reuse', () => {
   it('accepts a later node as a prerequisite', () => {
     const { page } = mount();
 
-    page.onToggled({ id: 'c', name: 'c', selected: true });
+    page.onToggled({ id: 'd', name: 'd', selected: true });
 
-    expect(page.leafIds()).toEqual(['a', 'c']);
+    expect(page.leafIds()).toEqual(['a', 'd']);
   });
 });

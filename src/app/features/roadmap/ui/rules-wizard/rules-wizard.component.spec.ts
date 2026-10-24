@@ -596,7 +596,7 @@ describe('RulesWizardComponent (rules of a node or a unit)', () => {
       const live = Array.from(root().querySelectorAll('[aria-live="polite"]')).map(
         item => item.textContent ?? '',
       );
-      expect(live.some(item => item.includes('Se marcó la unidad anterior'))).toBe(true);
+      expect(live.some(item => item.includes('Se marcó la unidad disponible'))).toBe(true);
       expect(live.some(item => item.includes('1 unidades'))).toBe(false);
       expect(component.selectedIds()).toEqual(['u1']);
     });
