@@ -517,10 +517,10 @@ const EMBER_HEIGHT = 12;
 /** Cherry-blossom petals drifting around the Japan plum trees. */
 const PETAL_COUNT = 320;
 const PETAL_HEIGHT = 6;
-const FOG_PUFFS_DENSE = 8;
-const FOG_PUFFS_LIGHT = 3;
+const FOG_PUFFS_DENSE = 24;
+const FOG_PUFFS_LIGHT = 12;
 /** Hard cap of fog sprites alive at once (a world with every node still blocked). */
-const FOG_POOL_MAX = 200;
+const FOG_POOL_MAX = 480;
 /** Grey of the fog over a blocked tower or chest, dense enough to read against any biome. */
 const FOG_NODE_TINT = 0x59616b;
 const FOG_NODE_OPACITY = 0.95;
@@ -3620,7 +3620,7 @@ export class World3dService {
         spread,
         baseY: anchor.dense ? 0.75 : 0.45,
         heightStep: anchor.dense ? 0.35 : Math.max(0.25, Math.min(1.6, (roof - 0.45) / 2)),
-        scale: anchor.dense ? 2.3 : Math.max(1.3, spread * 1.4),
+        scale: anchor.dense ? 1.7 : Math.max(1, spread * 1.1),
         scaleStep: anchor.dense ? 0.3 : 0.2,
       });
     });
