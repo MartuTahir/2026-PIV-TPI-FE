@@ -10,5 +10,12 @@ export {
   timePartOf,
 } from './regional-format';
 export type { DateInput, NumberInput } from './regional-format';
+export { formatRelativeTime, relativeTimeParts } from './relative-time';
+export type {
+  RelativeTimeLimits,
+  RelativeTimeParts,
+  RelativeTimeStyle,
+  RelativeTimeUnit,
+} from './relative-time';
 export { RegionalFormatService } from './regional-format.service';
 export { AppDatePipe, AppDateTimePipe, AppNumberPipe, AppTimePipe } from './regional-format.pipes';

@@ -1,3 +1,8 @@
+import {
+  RelativeTimeUnit,
+  formatRelativeTime,
+  relativeTimeParts,
+} from '../../../../../core/format';
 import { DataFreshness, SourceFreshness } from '../../../data-access/reports.models';
 import { teamName } from '../../../data-access/team-names';
 
@@ -22,6 +27,20 @@ export interface ElapsedParts {
   value: number;
   unit: ElapsedUnit;
 }
+
+/** The unit of core each unit of this screen is written in. */
+const ELAPSED_UNITS: Readonly<Partial<Record<RelativeTimeUnit, ElapsedUnit>>> = {
+  minute: 'minutes',
+  hour: 'hours',
+  day: 'days',
+};
+
+/** The unit of core behind each unit of this screen. */
+const RELATIVE_UNITS: Readonly<Record<ElapsedUnit, RelativeTimeUnit>> = {
+  minutes: 'minute',
+  hours: 'hour',
+  days: 'day',
+};
 
 /** Spanish sentence for a source that never published. */
 export const NEVER_PUBLISHED_TEXT = 'sin eventos';
@@ -62,34 +81,34 @@ export function elapsedParts(minutes: number | null): ElapsedParts | null {
   if (minutes === null || Number.isNaN(minutes)) {
     return null;
   }
-  const safe = Math.max(0, minutes);
-  if (safe < 60) {
-    return { value: Math.round(safe), unit: 'minutes' };
-  }
-  if (safe < 24 * 60) {
-    return { value: Math.max(1, Math.round(safe / 60)), unit: 'hours' };
-  }
-  return { value: Math.max(1, Math.round(safe / (24 * 60))), unit: 'days' };
+  // The unit and the count come from core; here only the bounds (minutes to days) and the shape
+  // this screen reads are decided.
+  const parts = relativeTimeParts(-Math.max(0, minutes) * 60, {
+    smallestUnit: 'minute',
+    largestUnit: 'day',
+  });
+  const unit = parts === null ? undefined : ELAPSED_UNITS[parts.unit];
+  return parts === null || unit === undefined ? null : { value: Math.abs(parts.value), unit };
 }
 
 /**
  * Words for how long ago the data stopped: "hace 5 min", "hace 2 h", "hace 3 días".
  *
  * @param minutes minutes elapsed, or null when no event ever arrived
- * @returns the Spanish sentence, or "sin eventos" when there is no last event
+ * @param locale language of the words (Spanish by default: the rest of the notice is Spanish too)
+ * @returns the sentence, or "sin eventos" when there is no last event
  */
-export function humanDuration(minutes: number | null): string {
+export function humanDuration(minutes: number | null, locale = 'es'): string {
   const parts = elapsedParts(minutes);
   if (parts === null) {
     return NEVER_PUBLISHED_TEXT;
   }
-  if (parts.unit === 'minutes') {
-    return `hace ${parts.value} min`;
-  }
-  if (parts.unit === 'hours') {
-    return `hace ${parts.value} h`;
-  }
-  return parts.value === 1 ? 'hace 1 día' : `hace ${parts.value} días`;
+  // Minutes and hours are short ("hace 5 min", "hace 2 h"); days are spelled out ("hace 3 días").
+  return formatRelativeTime(
+    { value: -parts.value, unit: RELATIVE_UNITS[parts.unit] },
+    locale,
+    parts.unit === 'days' ? 'long' : 'short',
+  );
 }
 
 /**
