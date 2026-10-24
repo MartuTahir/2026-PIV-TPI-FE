@@ -28,7 +28,7 @@ export type ArchipelagoAtmosphere = AtmosphereMode;
 const AUTOPILOT_STALL_SECONDS = 1.2;
 /** Longest trip to an island: past it the boat docks right away so the island always opens. */
 const AUTOPILOT_MAX_SECONDS = 12;
-/** Radius of the green ring around an unlocked island (the island base is 4.8). */
+/** Radius of the gold ring around an unlocked island (the island base is 4.8). */
 const UNLOCK_UNIT_RING_RADIUS = 5.4;
 
 interface AtmospherePalette {
@@ -354,11 +354,6 @@ export class Archipelago3dService {
   private autoPilotPath: THREE.Vector3[] = [];
   private autoPilotIndex = 0;
   private currentDockedId: string | null = null;
-  /**
-   * Island the page picked (a unit or one of its zones): its blue halo stays on while it is the
-   * selection, even before the boat docks there. Null falls back to the docked island.
-   */
-  private selectedId: string | null = null;
   private onDockCallback: (() => void) | null = null;
   private isSailing = false;
   // Autopilot watchdog (see updateBoatNavigation): seconds sailing, closest the boat got to the
@@ -424,7 +419,7 @@ export class Archipelago3dService {
   private questBeaconLight?: THREE.PointLight;
 
   /**
-   * Unlock animation playing now: camera trip to the island, green ring around its base and the sign
+   * Unlock animation playing now: camera trip to the island, gold ring around its base and the sign
    * the page draws when the camera arrives. Null when nothing is celebrating.
    */
   private unlockCelebration: {
@@ -625,7 +620,7 @@ export class Archipelago3dService {
   }
 
   /**
-   * Unlock animation of a unit of the archipelago: the camera moves to its island, a green ring
+   * Unlock animation of a unit of the archipelago: the camera moves to its island, a gold ring
    * pulses around its base for a couple of seconds and the page shows the sign. The page decides
    * when, from the progress diff and the active roadmap/commission; a unit that is not drawn (the
    * roadmap changed under it) returns false and is simply skipped.
@@ -878,11 +873,6 @@ export class Archipelago3dService {
     // 3. Rebuild the mini-islands with the new list of sections
     this.buildHexClusterIslands(newSections);
 
-    // The selection is an island id: if this update dropped it, the halo goes back to the boat.
-    if (this.selectedId && !this.islands.some(island => island.id === this.selectedId)) {
-      this.selectedId = null;
-    }
-
     // A running unlock celebration follows its island; if the unit is gone, the celebration ends
     // (the page takes its sign down and moves on to the next one).
     if (this.unlockCelebration) {
@@ -930,9 +920,6 @@ export class Archipelago3dService {
         }
       }
     }
-
-    // The islands are new: the halo of the selection (or of the docked island) is drawn again.
-    this.updateQuestBeaconPosition();
   }
 
   // -------------------------------------------------------------
@@ -2124,7 +2111,7 @@ export class Archipelago3dService {
       index,
     );
     const ribbonMat = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
+      color: 0xf59e0b,
       transparent: true,
       opacity: 0.95,
       side: THREE.DoubleSide,
@@ -2142,7 +2129,7 @@ export class Archipelago3dService {
       index,
     );
     const glowMat = new THREE.MeshBasicMaterial({
-      color: 0x7dd3fc,
+      color: 0xfde047,
       transparent: true,
       opacity: 0.42,
       side: THREE.DoubleSide,
@@ -2584,7 +2571,7 @@ export class Archipelago3dService {
 
   // -------------------------------------------------------------
   // -------------------------------------------------------------
-  // Light blue Selection Aura Halo Encircling Active Island
+  // Golden Selection Aura Halo Encircling Active Island
   // -------------------------------------------------------------
   private setupQuestBeacon(): void {
     if (this.questBeaconLight) {
@@ -2602,8 +2589,7 @@ export class Archipelago3dService {
   }
 
   private updateQuestBeaconPosition(): void {
-    const selected = this.selectedId ?? this.currentDockedId;
-    const active = this.islands.find(isl => isl.id === selected) ?? this.islands[0];
+    const active = this.islands.find(isl => isl.id === this.currentDockedId) ?? this.islands[0];
     for (const isl of this.islands) {
       if (isl.selectionGroup) {
         isl.selectionGroup.visible = isl.id === active?.id;
@@ -2615,17 +2601,6 @@ export class Archipelago3dService {
     } else if (this.questBeaconLight) {
       this.questBeaconLight.visible = false;
     }
-  }
-
-  /**
-   * Marks the island the page has selected: its blue halo stays on until another one is picked,
-   * while the green ring only pulses once when something unlocks. Null goes back to the docked
-   * island, so the halo never disappears while the boat is somewhere.
-   */
-  setSelectedSection(sectionId: string | null): void {
-    if (this.selectedId === sectionId) return;
-    this.selectedId = sectionId;
-    this.updateQuestBeaconPosition();
   }
 
   // -------------------------------------------------------------
@@ -3784,7 +3759,7 @@ export class Archipelago3dService {
           0.4 + Math.sin(t * 1.8 + foam.phase) * 0.15;
       }
 
-      // 4.6 Light blue organic aura pulse on active island
+      // 4.6 Warm golden organic aura pulse on active island
       for (const isl of this.islands) {
         if (isl.selectionGroup?.visible) {
           const pulse = 1.0 + Math.sin(t * 2.2) * 0.035;
@@ -3963,7 +3938,7 @@ export class Archipelago3dService {
     // 9. V-shaped water wake
     this.updateWake(t);
 
-    // 10. Unlock celebration ring (green pulse around a just-unlocked island)
+    // 10. Unlock celebration ring (gold pulse around a just-unlocked island)
     this.updateUnlockCelebration(dt);
 
     // Keep the scene aligned with the local clock without allocating new Three.js colors per frame.

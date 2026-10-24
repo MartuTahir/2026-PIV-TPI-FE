@@ -126,9 +126,39 @@
         }
       </div>
 
-      <!-- The camera view lives in the settings menu: the HUD keeps only what is used while
-           playing, so the bar stays centred and short (M-04). -->
       <div class="hud-actions">
+        <div class="camera-btn-group" role="group" [attr.aria-label]="'hexWorld.cameraLabel' | t">
+          <button
+            genericButton
+            [variant]="view() === 'third' ? 'secondary' : 'ghost'"
+            size="sm"
+            [title]="'hexWorld.cameraModes.third' | t"
+            [attr.aria-pressed]="view() === 'third'"
+            (click)="setCameraView('third')"
+          >
+            {{ 'hexWorld.cameraModesShort.third' | t }}
+          </button>
+          <button
+            genericButton
+            [variant]="view() === 'first' ? 'secondary' : 'ghost'"
+            size="sm"
+            [title]="'hexWorld.cameraModes.first' | t"
+            [attr.aria-pressed]="view() === 'first'"
+            (click)="setCameraView('first')"
+          >
+            {{ 'hexWorld.cameraModesShort.first' | t }}
+          </button>
+          <button
+            genericButton
+            [variant]="view() === 'free' ? 'secondary' : 'ghost'"
+            size="sm"
+            [title]="'hexWorld.cameraModes.free' | t"
+            [attr.aria-pressed]="view() === 'free'"
+            (click)="setCameraView('free')"
+          >
+            {{ 'hexWorld.cameraModesShort.free' | t }}
+          </button>
+        </div>
         @if (isStudentSession()) {
           <generic-tooltip [text]="'hexWorld.inventoryToggleTitle' | t">
             <button

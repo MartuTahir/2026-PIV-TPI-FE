@@ -30,7 +30,7 @@ import { contentActionItems as buildContentActionItems } from '../../ui/section-
 import { RichContentComponent } from '../../ui/rich-content/rich-content.component';
 import { SectionMarkdownComponent } from '../../ui/section-markdown/section-markdown.component';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
-import { type CourseSectionAncestor, RoadmapUnitSettingsComponent } from '../../../roadmap/embeds';
+import { RoadmapUnitSettingsComponent } from '../../../roadmap/embeds';
 import { GeneralSubsectionCardComponent } from './general-subsection-card.component';
 import { SectionResourcesContainerComponent } from './section-resources-container.component';
 
@@ -162,11 +162,6 @@ export class GeneralSectionCardComponent {
     return section.accessState === 'LOCKED';
   }
 
-  /** This root section as the first ancestor of its subsections, whose zones hang from its unit. */
-  readonly subsectionAncestors = computed<readonly CourseSectionAncestor[]>(() => [
-    { courseSectionId: this.section().id, title: this.section().title },
-  ]);
-
   private readonly store = inject(RoadmapStore, { optional: true });
 
   /** Number of active activities of a unit, shown in its summary row. */
@@ -191,7 +186,7 @@ export class GeneralSectionCardComponent {
       );
     }
 
-    const unit = this.store?.unitOfCourseSection(this.section().title, this.section().id);
+    const unit = this.store?.unitOfCourseSection(this.section().title);
     if (unit) {
       const theoryNodes = unit.activities.filter(a => a.type === 'theory');
       const linkedContentIds = new Set(theoryNodes.map(n => n.contentId).filter(Boolean));
@@ -331,8 +326,7 @@ export class GeneralSectionCardComponent {
 
   contentActionItems(canAddSubsection: boolean): GenericMenuItem[] {
     this.i18n.lang();
-    // The guided assistant is offered here: its floating button was removed (E-12).
-    return buildContentActionItems(canAddSubsection, key => this.i18n.t(key), true, true);
+    return buildContentActionItems(canAddSubsection, key => this.i18n.t(key), true);
   }
 
   /**

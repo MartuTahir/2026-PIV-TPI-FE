@@ -35,7 +35,10 @@ import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.co
 import { InlineResultComponent } from '../../../practical-challenges/ui/inline-result/inline-result.component';
 import { toInlineResult } from '../../../practical-challenges/data-access/inline-attempt.models';
 import { InlineAttemptService } from '../../../practical-challenges/data-access/inline-attempt.service';
-import { ResolutionMode } from '../../../practical-challenges/data-access/practical-challenges.models';
+import {
+  ChallengeType,
+  ResolutionMode,
+} from '../../../practical-challenges/data-access/practical-challenges.models';
 import { PracticalChallengesService } from '../../../practical-challenges/data-access/practical-challenges.service';
 import { trackingState } from '../../../data-access/submission-tracking.models';
 import { EvidencePanelPageComponent } from '../../../practical-challenges/evidence/pages/evidence-panel-page/evidence-panel-page.component';
@@ -54,6 +57,7 @@ import {
   legacyFeedback,
   qualityOf,
   readFailure,
+  refactoringEvidenceView,
   resultGate,
   rubricView,
   technicalFailureOf,
@@ -84,6 +88,7 @@ import { DimensionBreakdownComponent } from '../../ui/dimension-breakdown/dimens
 import { FindingsListComponent } from '../../ui/findings-list/findings-list.component';
 import { ReviewMetricsComponent } from '../../ui/review-metrics/review-metrics.component';
 import { ReviewMarkWarningComponent } from '../../ui/review-mark-warning/review-mark-warning.component';
+import { RefactoringEvidenceComponent } from '../../ui/refactoring-evidence/refactoring-evidence.component';
 import { RubricUsedComponent } from '../../ui/rubric-used/rubric-used.component';
 import { RunTelemetryComponent } from '../../ui/run-telemetry/run-telemetry.component';
 import {
@@ -203,6 +208,7 @@ const stateOf = (failure: CodeFailure | null, loaded: boolean): CodeState => {
     FindingsListComponent,
     ReviewMetricsComponent,
     ReviewMarkWarningComponent,
+    RefactoringEvidenceComponent,
     RubricUsedComponent,
     RunTelemetryComponent,
     SubmissionCodeViewerComponent,
@@ -802,6 +808,78 @@ export class PracticalReviewPageComponent {
     this.codeChallenge.hasValue() ? this.codeChallenge.value()?.language : undefined,
   );
 
+  /** Whether the reviewed challenge is a refactoring one, whose evidence lives in Practical. */
+  readonly isRefactoringChallenge = computed(
+    () =>
+      this.codeChallenge.hasValue() &&
+      this.codeChallenge.value()?.type === ChallengeType.Refactoring,
+  );
+
+  /**
+   * Correction read only for the teacher's refactoring review. Motor composes the grade and the
+   * generic feedback and never forwards the deterministic refactoring block, so it is always read
+   * from Practical. The correction id Motor returned is preferred; when it is absent (LLM
+   * publications) or not readable, the latest correction of the attempt is used instead.
+   */
+  private readonly refactoringByIdTarget = computed(() => {
+    if (!this.isTeacher || !this.isRefactoringChallenge()) return undefined;
+    const attemptId = this.technicalId();
+    const correctionId = this.reviewData()?.correctionId;
+    return attemptId && correctionId ? { attemptId, correctionId } : undefined;
+  });
+  private readonly refactoringCorrectionById = this.service.correction(this.refactoringByIdTarget);
+  private readonly refactoringLatestTarget = computed(() => {
+    if (!this.isTeacher || !this.isRefactoringChallenge()) return undefined;
+    const attemptId = this.technicalId();
+    if (!attemptId) return undefined;
+    if (!this.reviewData()?.correctionId) return attemptId;
+    if (this.refactoringCorrectionById.error()) return attemptId;
+    const byId = this.refactoringCorrectionById.hasValue()
+      ? this.refactoringCorrectionById.value()
+      : undefined;
+    return byId && !byId.refactoring ? attemptId : undefined;
+  });
+  private readonly refactoringLatestCorrection = this.service.latestCorrection(
+    this.refactoringLatestTarget,
+  );
+  readonly refactoringCorrection = computed(() => {
+    const byId = this.refactoringCorrectionById.hasValue()
+      ? this.refactoringCorrectionById.value()
+      : undefined;
+    if (byId?.refactoring) return byId;
+    const latest = this.refactoringLatestCorrection.hasValue()
+      ? this.refactoringLatestCorrection.value()
+      : undefined;
+    return latest?.refactoring ? latest : (byId ?? latest);
+  });
+  readonly refactoringLoading = computed(
+    () =>
+      this.refactoringCorrectionById.isLoading() || this.refactoringLatestCorrection.isLoading(),
+  );
+  readonly refactoringError = computed(() => {
+    if (this.refactoringLoading()) return false;
+    const byId = this.refactoringCorrectionById.hasValue()
+      ? this.refactoringCorrectionById.value()
+      : undefined;
+    const latest = this.refactoringLatestCorrection.hasValue()
+      ? this.refactoringLatestCorrection.value()
+      : undefined;
+    // A readable correction is never an error, even when it has no evidence block: the panel says
+    // so instead. Only a failure that can change on retry is offered as one.
+    if (byId !== undefined || latest !== undefined) return false;
+    return [this.refactoringCorrectionById.error(), this.refactoringLatestCorrection.error()]
+      .filter((error): error is Error => !!error)
+      .some(error => readFailure(error) !== 'unavailable');
+  });
+  readonly refactoringEvidence = computed(() =>
+    refactoringEvidenceView(this.refactoringCorrection()?.refactoring),
+  );
+
+  retryRefactoringCorrection(): void {
+    if (this.refactoringByIdTarget()) this.refactoringCorrectionById.reload();
+    if (this.refactoringLatestTarget()) this.refactoringLatestCorrection.reload();
+  }
+
   /** The correction that set the grade, only once the grade is visible. */
   readonly correctionData = computed(() =>
     this.technicalId() ? correctionOfReview(this.reviewData()) : undefined,
@@ -966,12 +1044,14 @@ export class PracticalReviewPageComponent {
     this.countedAttempt.reload();
     this.submission.reload();
     this.aiEvaluation.reload();
+    this.retryRefactoringCorrection();
   }
 
   /** Motor reads the correction again from Practical when the review is read again. */
   reloadCorrection(): void {
     this.service.clearCache();
     this.review.reload();
+    this.retryRefactoringCorrection();
   }
 
   reloadFiles(): void {
