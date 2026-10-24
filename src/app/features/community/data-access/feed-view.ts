@@ -1,3 +1,4 @@
+import { UserVote } from './community.models';
 import {
   DEFAULT_FEED_PAGE_SIZE,
   DEFAULT_FEED_TAB,
@@ -5,6 +6,7 @@ import {
   FEED_TABS,
   FeedPost,
   FeedTab,
+  PostType,
 } from './feed.models';
 
 /** Filters of the feed, as the screen holds them. `page` is zero based. */
@@ -38,6 +40,16 @@ export interface FeedCard {
   createdAgo: string;
   score: number;
   answersCount: number;
+  /** The viewer's vote; 0 while the backend does not send it. */
+  myVote: UserVote;
+  /** Plain-text start of the body, or null to show none. */
+  excerpt: string | null;
+  /** To tell the viewer's own post apart: nobody votes their own content. */
+  authorUserId: string;
+  /** Only questions can be featured. */
+  postType: PostType;
+  /** A locked post takes no votes. */
+  isLocked: boolean;
 }
 
 interface ParamReader {
@@ -107,6 +119,11 @@ export function toFeedCard(post: FeedPost, now: Date, locale: string): FeedCard 
     createdAgo: relativeTime(post.createdAt, now, locale),
     score: post.score,
     answersCount: post.answersCount,
+    myVote: post.myVote ?? 0,
+    excerpt: post.excerpt?.trim() ? post.excerpt : null,
+    authorUserId: post.author.userId,
+    postType: post.postType,
+    isLocked: post.status === 'LOCKED',
   };
 }
 

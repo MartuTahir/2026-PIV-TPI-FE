@@ -23,6 +23,11 @@ const card = (overrides: Partial<FeedCard> = {}): FeedCard => ({
   createdAgo: 'hace 2 horas',
   score: 3,
   answersCount: 1,
+  myVote: 0,
+  excerpt: null,
+  authorUserId: 'u1',
+  postType: 'QUESTION',
+  isLocked: false,
   ...overrides,
 });
 

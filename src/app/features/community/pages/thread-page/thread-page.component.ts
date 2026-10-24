@@ -58,13 +58,13 @@ import {
   ThreadAnswer,
   UpdateAnswerRequest,
   UpdatePostRequest,
-  UserVote,
   VoteValue,
   getAttachmentDisplayName,
   isImageAttachment,
 } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { acceptsAnswers, availableStatusActions } from '../../data-access/post-moderation';
+import { VoteState, applyVote, voteErrorKey } from '../../data-access/post-votes';
 import { CommunityStore } from '../../data-access/community.store';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
 import { CommentButtonComponent } from '../../ui/comment-button/comment-button.component';
@@ -1575,13 +1575,10 @@ export class ThreadPageComponent implements OnInit {
       return;
     }
 
-    const previousScore = post.score;
-    const previousVote = post.myVote;
+    const previous: VoteState = { score: post.score, myVote: post.myVote };
+    const next = applyVote(previous, value);
 
-    const newVote: UserVote = previousVote === value ? 0 : value;
-    const delta = previousVote === value ? -value : previousVote === -value ? 2 * value : value;
-
-    this.post.update(p => (p ? { ...p, score: previousScore + delta, myVote: newVote } : null));
+    this.post.update(p => (p ? { ...p, ...next } : null));
     this.isVotingPost.set(true);
 
     this.communityService
@@ -1593,9 +1590,9 @@ export class ThreadPageComponent implements OnInit {
           this.isVotingPost.set(false);
         },
         error: err => {
-          this.post.update(p => (p ? { ...p, score: previousScore, myVote: previousVote } : null));
+          this.post.update(p => (p ? { ...p, ...previous } : null));
           this.isVotingPost.set(false);
-          this.showPageToast('error', this.resolveVoteError(err));
+          this.showPageToast('error', this.i18n.t(voteErrorKey(err)));
         },
       });
   }
@@ -1609,17 +1606,10 @@ export class ThreadPageComponent implements OnInit {
       return;
     }
 
-    const previousScore = answer.score;
-    const previousVote = answer.myVote;
+    const previous: VoteState = { score: answer.score, myVote: answer.myVote };
+    const next = applyVote(previous, value);
 
-    const newVote: UserVote = previousVote === value ? 0 : value;
-    const delta = previousVote === value ? -value : previousVote === -value ? 2 * value : value;
-
-    this.answers.update(list =>
-      list.map(a =>
-        a.id === answerId ? { ...a, score: previousScore + delta, myVote: newVote } : a,
-      ),
-    );
+    this.answers.update(list => list.map(a => (a.id === answerId ? { ...a, ...next } : a)));
     this.votingAnswerIds.update(ids => new Set(ids).add(answerId));
 
     this.communityService
@@ -1638,41 +1628,16 @@ export class ThreadPageComponent implements OnInit {
         },
         error: err => {
           this.answers.update(list =>
-            list.map(a =>
-              a.id === answerId ? { ...a, score: previousScore, myVote: previousVote } : a,
-            ),
+            list.map(a => (a.id === answerId ? { ...a, ...previous } : a)),
           );
           this.votingAnswerIds.update(ids => {
             const next = new Set(ids);
             next.delete(answerId);
             return next;
           });
-          this.showPageToast('error', this.resolveVoteError(err));
+          this.showPageToast('error', this.i18n.t(voteErrorKey(err)));
         },
       });
-  }
-
-  /**
-   * Resolves a user-facing error message for failed vote operations.
-   */
-  private resolveVoteError(error: unknown): string {
-    if (error instanceof ApiError) {
-      const type = error.problem.type ?? '';
-      const slug = type.split('/').pop() ?? '';
-      if (slug === 'self-vote') {
-        return this.i18n.t('community.votes.errors.selfVote');
-      }
-      if (slug === 'conflict' || error.problem.status === 409) {
-        return this.i18n.t('community.votes.errors.conflict');
-      }
-      if (slug === 'access-denied' || error.problem.status === 403) {
-        return this.i18n.t('community.votes.errors.forbidden');
-      }
-      if (slug === 'community-read-only') {
-        return this.i18n.t('community.votes.errors.readOnly');
-      }
-    }
-    return this.i18n.t('community.votes.errors.generic');
   }
 
   /**

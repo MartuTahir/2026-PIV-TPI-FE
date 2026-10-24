@@ -65,7 +65,7 @@ static markup with non-kit controls: it is a reference for arrangement only, nev
 - [x] T2 — Left forum list with selection and forum actions, replacing the select (route: delegated writer, run A)
 - [x] T3 — Centre toolbar: composer box, sort tabs as `GenericNavTabs`, search (route: delegated writer, run A)
 - [x] T4 — `vote-buttons` vertical orientation, no native `title` (route: delegated writer, run B)
-- [ ] T5 — Feed voting: `myVote` in the feed model and an optimistic vote in the feed store, shared with the thread
+- [x] T5 — Feed voting: `myVote` in the feed model and an optimistic vote in the feed store, shared with the thread
       (route: delegated writer, run B)
 - [ ] T6 — Feed card redesign: vote column, meta, badges, tags, excerpt, actions row with «Destacar» and share
       (route: delegated writer, run B)
@@ -139,6 +139,17 @@ diff. `npm run verify` by a teammate before merge (this machine lacks RAM).
   (disabled buttons take no focus, so a focus tooltip would never show). RED: 2 failing (own-content explanation
   without `title`, vertical order); GREEN: vote-buttons + thread-page specs 144/144 (the thread spec now reads the
   hidden explanation instead of `title`).
+- 2026-10-24 T5 (run B): `FeedPost` reads the optional `myVote` (#139) and `excerpt` (#140) (the case converter
+  maps `my_vote`); `toFeedCard` defaults them to `0` and `null` (a blank excerpt is `null`) and adds
+  `authorUserId`, `postType` and `isLocked` for the card actions. `data-access/post-votes.ts` holds the pure
+  `applyVote` (toggle off, switch ±2) and `voteErrorKey` (the thread's mapping, unchanged); thread-page
+  `onVotePost`/`onVoteAnswer` use both. `CommunityFeedStore.vote(postId, value)` patches the post in the
+  `httpResource` value (`feed.update`), calls `votePost`, keeps the backend score/vote, rolls back and toasts the
+  `community.votes.errors.*` text on error; it exposes `canVote` (permission and not read only),
+  `currentUserId` and `votingIds`, and ignores own, locked and in-flight posts. Commit T4: 6e120e1b1. RED:
+  compile failures (no `vote`/`votingIds`, no `myVote`/`excerpt`/`isLocked`, no `post-votes`); GREEN: post-votes
+  - feed-view + store specs 66/66; community data-access + thread + feed + card + page specs: 26 files, 612
+    tests passed.
 
 ## Next step
 

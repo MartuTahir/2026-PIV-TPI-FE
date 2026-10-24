@@ -151,6 +151,34 @@ describe('toFeedCard', () => {
       createdAgo: 'hace 2 horas',
     });
   });
+
+  it('defaults the vote to none and the excerpt to null while the backend does not send them', () => {
+    const card = toFeedCard(post(), now, 'es-AR');
+
+    expect(card.myVote).toBe(0);
+    expect(card.excerpt).toBeNull();
+  });
+
+  it('carries the vote, the excerpt, the author id, the type and the lock for the card actions', () => {
+    const card = toFeedCard(
+      post({ myVote: -1, excerpt: 'Me falla el mapeo', status: 'LOCKED' }),
+      now,
+      'es-AR',
+    );
+
+    expect(card).toMatchObject({
+      myVote: -1,
+      excerpt: 'Me falla el mapeo',
+      authorUserId: 'u1',
+      postType: 'QUESTION',
+      isLocked: true,
+    });
+    expect(toFeedCard(post(), now, 'es-AR').isLocked).toBe(false);
+  });
+
+  it('treats an empty excerpt as none', () => {
+    expect(toFeedCard(post({ excerpt: '  ' }), now, 'es-AR').excerpt).toBeNull();
+  });
 });
 
 describe('relativeTime', () => {

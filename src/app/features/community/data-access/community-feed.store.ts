@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { debounceTime, map } from 'rxjs';
@@ -7,9 +7,13 @@ import { ViewMode } from '@2026-p4-fe/ui';
 
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { I18nPort } from '../../../core/i18n';
+import { ToastService } from '../../../core/services/toast.service';
+import { VoteValue } from './community.models';
+import { CommunityService } from './community.service';
 import { CommunityStore } from './community.store';
-import { FeedPage, FeedTab } from './feed.models';
+import { FeedPage, FeedPost, FeedTab } from './feed.models';
 import { FeedQuery, parseFeedQuery, toFeedCard, toFeedQueryParams } from './feed-view';
+import { VoteState, applyVote, voteErrorKey } from './post-votes';
 
 /** `localStorage` key of the cards/list preference of the feed (list-views skill). */
 export const FEED_VIEW_KEY = 'tpi.view.community.feed';
@@ -32,6 +36,9 @@ export class CommunityFeedStore {
   private readonly http = inject(HttpGenericService);
   private readonly i18n = inject(I18nPort);
   private readonly community = inject(CommunityStore);
+  private readonly communityService = inject(CommunityService);
+  private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** Filters as the URL has them. */
   readonly query = toSignal(this.route.queryParamMap.pipe(map(parseFeedQuery)), {
@@ -78,6 +85,17 @@ export class CommunityFeedStore {
 
   /** Estimated release ISO timestamp for locked resolutions of a single challenge, or null. */
   readonly unlocksAt = computed(() => this.lastPage()?.unlocksAt ?? null);
+
+  /** Same rule as the thread: the permission, and never in a read-only community. */
+  readonly canVote = computed(
+    () => (this.community.me()?.permissions.canVote ?? false) && !this.community.isReadOnly(),
+  );
+
+  /** The signed-in person, to tell their own posts apart. */
+  readonly currentUserId = computed(() => this.community.me()?.userId ?? '');
+
+  /** Posts with a vote on its way: their buttons wait. */
+  readonly votingIds = signal<ReadonlySet<string>>(new Set());
 
   constructor() {
     toObservable(this.searchText)
@@ -126,6 +144,61 @@ export class CommunityFeedStore {
 
   reload(): void {
     this.feed.reload();
+  }
+
+  /**
+   * Votes a post of the page: the card changes at once and goes back if the backend refuses. Same
+   * rules as the thread: no vote without permission, in read only, on a locked post or on the own
+   * post, and one vote at a time per post.
+   * @param postId the post
+   * @param value the button clicked
+   */
+  vote(postId: string, value: VoteValue): void {
+    const card = this.cards().find(c => c.id === postId);
+    if (
+      !card ||
+      !this.canVote() ||
+      card.isLocked ||
+      card.authorUserId === this.currentUserId() ||
+      this.votingIds().has(postId)
+    ) {
+      return;
+    }
+    const previous: VoteState = { score: card.score, myVote: card.myVote };
+    this.patchPost(postId, applyVote(previous, value));
+    this.votingIds.update(ids => new Set(ids).add(postId));
+
+    this.communityService
+      .votePost(postId, value)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: res => {
+          this.patchPost(postId, { score: res.score, myVote: res.myVote });
+          this.endVote(postId);
+        },
+        error: err => {
+          this.patchPost(postId, previous);
+          this.endVote(postId);
+          this.toast.error(this.i18n.t(voteErrorKey(err)));
+        },
+      });
+  }
+
+  /** Changes one post of the page in place, without asking for the page again. */
+  private patchPost(postId: string, changes: Partial<FeedPost>): void {
+    this.feed.update(page =>
+      page
+        ? { ...page, items: page.items.map(p => (p.id === postId ? { ...p, ...changes } : p)) }
+        : page,
+    );
+  }
+
+  private endVote(postId: string): void {
+    this.votingIds.update(ids => {
+      const next = new Set(ids);
+      next.delete(postId);
+      return next;
+    });
   }
 
   /**
