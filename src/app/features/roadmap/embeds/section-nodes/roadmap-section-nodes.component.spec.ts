@@ -536,6 +536,31 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(document.activeElement).toBe(firstRow);
   });
 
+  it('restores focus immediately when moving a node up, before the save responds', async () => {
+    const { fixture, section } = unitWhere(s => s.activities.length >= 3);
+    const root = fixture.nativeElement as HTMLElement;
+    const [first, second] = section.activities;
+    const secondRow = root.querySelectorAll<HTMLElement>('li')[1];
+    const request = new Subject<void>();
+    vi.spyOn(TestBed.inject(RoadmapDataPort), 'reorderActivity').mockReturnValue(request);
+
+    secondRow.focus();
+    secondRow.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true }),
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(nodeIds(section.id).slice(0, 2)).toEqual([second.id, first.id]);
+    expect(document.activeElement).toBe(secondRow);
+
+    request.next();
+    request.complete();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(secondRow);
+  });
+
   it('ignores arrows without Alt, and never moves past the ends of the unit', () => {
     const { fixture, section } = unitWhere(s => s.activities.length >= 2);
     const root = fixture.nativeElement as HTMLElement;

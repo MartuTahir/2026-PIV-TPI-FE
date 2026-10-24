@@ -646,25 +646,36 @@ export class RoadmapSectionNodesComponent {
     focusTarget: () => HTMLElement | null,
   ): void {
     const unit = this.unit();
-    if (!this.canWrite() || !unit || row.kind !== 'node') return;
+    if (!this.canWrite() || !unit || row.kind !== 'node' || this.isDropping()) return;
     const position = this.nodePosition(row);
     const total = this.nodeRows().length;
     const target = direction === 'up' ? position - 1 : position + 1;
     if (position < 0 || target < 0 || target >= total) return;
-    this.moveNode(unit.id, row.node.id, direction, () => {
-      this.moveAnnouncement.set(
-        this.i18n.t('roadmapNodes.movedTo', {
-          name: row.node.name,
-          position: target + 1,
-          total,
-        }),
-      );
-      const focused = focusTarget();
-      if (focused) {
-        this.pendingFocus = { element: focused, nodeId: row.node.id, position: target };
-        this.restoreFocus();
-      }
-    });
+    const focused = focusTarget();
+    if (focused) {
+      this.pendingFocus = { element: focused, nodeId: row.node.id, position: target };
+    }
+    this.moveNode(
+      unit.id,
+      row.node.id,
+      direction,
+      () => {
+        this.moveAnnouncement.set(
+          this.i18n.t('roadmapNodes.movedTo', {
+            name: row.node.name,
+            position: target + 1,
+            total,
+          }),
+        );
+      },
+      () => {
+        this.pendingFocus = null;
+        focused?.focus();
+      },
+    );
+    // The store updates the order optimistically before the HTTP response, so restore focus
+    // after that render instead of leaving it on the page until the save completes.
+    this.restoreFocus();
   }
 
   /** Node whose prerequisites are shown (pointer over or focus inside its row); null at rest. */
@@ -949,6 +960,7 @@ export class RoadmapSectionNodesComponent {
     nodeId: string,
     direction: 'up' | 'down',
     onOk: () => void,
+    onError: () => void,
   ): void {
     if (this.isDropping()) return;
     this.isDropping.set(true);
@@ -961,7 +973,10 @@ export class RoadmapSectionNodesComponent {
         reset();
         onOk();
       },
-      reset,
+      () => {
+        reset();
+        onError();
+      },
     );
   }
 
