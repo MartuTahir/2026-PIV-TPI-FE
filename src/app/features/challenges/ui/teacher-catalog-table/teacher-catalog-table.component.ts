@@ -22,6 +22,7 @@ import {
   challengeStatusTone,
   formatChallengeDate,
 } from '../../utils/challenge-authoring.util';
+import { offersQuizEdit, quizEditAvailability } from '../../utils/quiz-edit-availability.util';
 
 /** Id of the details region the row triggers disclose; the catalog page owns the element. */
 export const CATALOG_PANEL_ID = 'challenge-side-panel';
@@ -72,6 +73,8 @@ export class TeacherCatalogTableComponent {
   /** Opens the attempt tracking entry of the chosen challenge. */
   readonly tracking = output<Challenge>();
   readonly edit = output<Challenge>();
+  /** Opens the composer of the challenge's quiz to edit its questions. */
+  readonly editQuestions = output<Challenge>();
   readonly publish = output<Challenge>();
   readonly remove = output<Challenge>();
   readonly content = output<Challenge>();
@@ -136,6 +139,15 @@ export class TeacherCatalogTableComponent {
     ];
     if (editable) {
       actions.push({ id: 'edit', label: this.i18n.t('teacherCatalog.edit') });
+      if (offersQuizEdit(item, manage)) {
+        // Only a draft can have its questions edited; the panel says why a closed one is, and the
+        // composer asks again about attempts when it opens, so the row needs no per-row request.
+        actions.push({
+          id: 'editQuestions',
+          label: this.i18n.t('teacherCatalog.editQuestions'),
+          disabled: quizEditAvailability(item, true) !== 'available',
+        });
+      }
       if (item.type === 'PRACTICAL' && item.incomplete) {
         actions.push({ id: 'content', label: this.i18n.t('teacherCatalog.loadContent') });
       }
@@ -199,6 +211,9 @@ export class TeacherCatalogTableComponent {
         break;
       case 'edit':
         this.edit.emit(item);
+        break;
+      case 'editQuestions':
+        this.editQuestions.emit(item);
         break;
       case 'remove':
         this.remove.emit(item);

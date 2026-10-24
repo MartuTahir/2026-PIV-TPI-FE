@@ -2394,6 +2394,15 @@
     },
     "remove": "Archive",
     "loadContent": "Add content",
+    "editQuestions": "Edit questions",
+    "quizEdit": {
+      "title": "Quiz",
+      "action": "Edit questions",
+      "checking": "Checking whether the quiz already has attempts…",
+      "published": "This challenge is already published: its questions can only be edited while it is a draft.",
+      "archived": "This challenge is archived: its questions can no longer be edited.",
+      "attempts": "A student has already started this quiz: it cannot be edited once it has attempts."
+    },
     "create": "Create challenge",
     "marketplace": "Shared catalog",
     "theoreticalBank": "Theoretical challenges",

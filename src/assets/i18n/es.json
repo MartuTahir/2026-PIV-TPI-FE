@@ -2394,6 +2394,15 @@
     },
     "remove": "Archivar",
     "loadContent": "Cargar contenido",
+    "editQuestions": "Editar preguntas",
+    "quizEdit": {
+      "title": "Cuestionario",
+      "action": "Editar preguntas",
+      "checking": "Verificando si el cuestionario ya tiene intentos…",
+      "published": "Este desafío ya está publicado: las preguntas solo se pueden editar mientras es un borrador.",
+      "archived": "Este desafío está archivado: sus preguntas ya no se pueden editar.",
+      "attempts": "Algún alumno ya empezó este cuestionario: no se puede editar una vez que tiene intentos."
+    },
     "create": "Crear desafío",
     "marketplace": "Catálogo compartido",
     "theoreticalBank": "Desafíos teóricos",

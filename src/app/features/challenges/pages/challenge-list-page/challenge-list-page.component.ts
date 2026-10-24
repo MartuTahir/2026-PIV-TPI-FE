@@ -12,9 +12,9 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Observable, finalize } from 'rxjs';
+import { Observable, catchError, finalize, map, of } from 'rxjs';
 
 import {
   GenericCallout,
@@ -61,6 +61,12 @@ import {
 } from '../../data-access/challenge-error-message';
 import { ChallengeFilters, DEFAULT_CHALLENGE_FILTERS } from '../../types/challenge-filters';
 import { canManageChallenge } from '../../utils/challenge-authoring.util';
+import {
+  QuizEditAvailability,
+  offersQuizEdit,
+  quizEditAvailability,
+} from '../../utils/quiz-edit-availability.util';
+import { ContentCatalogService } from '../../theoretical-challenges/data-access/content-catalog.service';
 import { TeachingDestination } from '../../data-access/teaching-options.models';
 import { TeachingOptionsService } from '../../data-access/teaching-options.service';
 import {
@@ -132,6 +138,7 @@ export class ChallengeListPageComponent {
   protected readonly help = CHALLENGES_HELP_TOPICS;
 
   private readonly service = inject(ChallengesService);
+  private readonly contentCatalog = inject(ContentCatalogService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly marketplace = inject(ChallengeMarketplaceService);
   private readonly router = inject(Router);
@@ -217,6 +224,41 @@ export class ChallengeListPageComponent {
   readonly versionsList = computed(() =>
     this.versionsResource.error() ? undefined : this.versionsResource.value(),
   );
+
+  /**
+   * Whether the quiz of the selected theoretical draft still has no attempts. Only a draft the viewer
+   * manages is asked about: a published or archived challenge is closed whatever the attempts say.
+   * A failed answer leaves the action open: the composer asks again when it opens, and the backend
+   * refuses the save of a quiz that has an attempt.
+   */
+  private readonly quizEditable = rxResource({
+    params: () => ({ id: this.quizEditTarget() }),
+    stream: ({ params }) =>
+      params.id
+        ? this.contentCatalog.loadForEdit(params.id).pipe(
+            map(quiz => quiz.editable),
+            catchError(() => of(true)),
+          )
+        : of(undefined),
+  });
+
+  /** The selected challenge when it is a theoretical draft whose questions the viewer can edit. */
+  private readonly quizEditTarget = computed(() => {
+    const challenge = this.selectedChallenge();
+    return challenge && this.offersQuizEditTo(challenge) && challenge.status === 'DRAFT'
+      ? challenge.id
+      : undefined;
+  });
+
+  /** State of the "Editar preguntas" action in the side panel; null hides it for the selection. */
+  readonly selectedQuizEdit = computed<QuizEditAvailability | null>(() => {
+    const challenge = this.selectedChallenge();
+    if (!challenge || !this.offersQuizEditTo(challenge)) return null;
+    return quizEditAvailability(
+      challenge,
+      this.quizEditable.isLoading() ? undefined : this.quizEditable.value(),
+    );
+  });
 
   readonly selectedDeleteChallenge = signal<Challenge | null>(null);
   readonly isDeleteModalOpen = signal(false);
@@ -731,6 +773,23 @@ export class ChallengeListPageComponent {
   /** Opens the shared authoring form with the selected challenge loaded for editing. */
   openPanelEdit(challenge: Challenge): void {
     void this.router.navigate(['/challenges', challenge.id, 'edit'], { state: { challenge } });
+  }
+
+  /**
+   * Opens the quiz composer on the questions the challenge already has. The composer asks about attempts
+   * again when it opens, so a student who started after this list loaded still blocks the edit.
+   */
+  openQuestionsEditor(challenge: Challenge): void {
+    void this.router.navigate(['/challenges/theoretical/authoring', challenge.id], {
+      queryParams: { edit: 1, returnUrl: '/challenges' },
+    });
+  }
+
+  private offersQuizEditTo(challenge: Challenge): boolean {
+    return offersQuizEdit(
+      challenge,
+      canManageChallenge(challenge, this.currentUserId(), this.isAdmin()),
+    );
   }
 
   /**
