@@ -297,7 +297,10 @@ export class VitrinaCardComponent {
     return this.i18n.has(key) ? this.i18n.t(key) : '';
   });
   readonly period = computed(() =>
-    formatCohortPeriod(this.cohort().startDate, this.cohort().endDate).replace(' — ', ' – '),
+    formatCohortPeriod(this.cohort().startDate, this.cohort().endDate, this.i18n.locale()).replace(
+      ' — ',
+      ' – ',
+    ),
   );
 
   readonly hasOffers = computed(() => {
