@@ -18839,7 +18839,6 @@
       "versionSavedCategoriesFailed": "{{ saved }}, but the categories were not saved ({{ reason }}). Save again to retry.",
       "editTitle": "Edit question",
       "newTitle": "New question",
-      "version": "v{{ number }} of {{ total }}",
       "discard": "Retire",
       "loading": "Loading the question data...",
       "attention": "Check the question",
@@ -18858,10 +18857,13 @@
       "loadFailed": "The question could not be loaded",
       "updated": "Question saved as v{{ number }}",
       "discardFailed": "The question could not be retired",
-      "createAnother": "Create and add another",
-      "typeLocked": "The type of a saved question cannot be changed.",
       "copyOf": "Copy of an existing question: change what you need before creating it.",
-      "copyFailed": "We could not load the question to duplicate. You can start from scratch."
+      "copyFailed": "We could not load the question to duplicate. You can start from scratch.",
+      "newSubtitle": "It is saved in the question bank of this course.",
+      "editSubtitle": "Version {{ number }} of {{ total }}. The type cannot be changed.",
+      "close": "Close the editor",
+      "typesNoun": "types",
+      "backToBank": "Back to the bank"
     },
     "impact": {
       "title": "Confirm the recalculation",

@@ -18839,7 +18839,6 @@
       "versionSavedCategoriesFailed": "{{ saved }}, pero las categorías no se guardaron ({{ reason }}). Guardá de nuevo para reintentarlo.",
       "editTitle": "Editar pregunta",
       "newTitle": "Nueva pregunta",
-      "version": "v{{ number }} de {{ total }}",
       "discard": "Dar de baja",
       "loading": "Cargando datos de la pregunta...",
       "attention": "Revisá la pregunta",
@@ -18858,10 +18857,13 @@
       "loadFailed": "No se pudo cargar la pregunta",
       "updated": "Pregunta guardada como v{{ number }}",
       "discardFailed": "No se pudo dar de baja la pregunta",
-      "createAnother": "Crear y cargar otra",
-      "typeLocked": "El tipo de una pregunta guardada no se puede cambiar.",
       "copyOf": "Copia de una pregunta existente: cambiá lo que necesites antes de crearla.",
-      "copyFailed": "No pudimos cargar la pregunta a duplicar. Podés cargarla desde cero."
+      "copyFailed": "No pudimos cargar la pregunta a duplicar. Podés cargarla desde cero.",
+      "newSubtitle": "Se guarda en el banco de preguntas de este curso.",
+      "editSubtitle": "Versión {{ number }} de {{ total }}. El tipo no se puede cambiar.",
+      "close": "Cerrar el editor",
+      "typesNoun": "tipos",
+      "backToBank": "Volver al banco"
     },
     "impact": {
       "title": "Confirmar el recálculo",
