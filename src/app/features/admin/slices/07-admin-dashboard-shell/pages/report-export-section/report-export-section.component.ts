@@ -18,6 +18,7 @@ import { ReportExportPanelComponent } from '../../ui/report-export-panel/report-
   template: `
     <app-report-export-panel
       [jobs]="reportExports.jobs()"
+      [jobNotices]="reportExports.jobNotices()"
       [submitting]="reportExports.submitting()"
       [downloadingJobId]="reportExports.downloadingJobId()"
       [error]="reportExports.error()"

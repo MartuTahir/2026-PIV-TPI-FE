@@ -252,13 +252,16 @@ export class RubricTemplateEditorPageComponent {
         },
         error: (failure: unknown) => {
           this.creatingNext.set(false);
-          this.toast.error(
-            this.i18n.t(
-              failureAnswer(failure)?.status === 409
-                ? 'admin.rubricTemplates.errors.nextConflict'
-                : 'admin.rubricTemplates.errors.generic',
-            ),
-          );
+          const status = failureAnswer(failure)?.status;
+          const key =
+            status === 409
+              ? 'admin.rubricTemplates.errors.nextConflict'
+              : status === 403
+                ? 'admin.rubricTemplates.errors.forbidden'
+                : status === 0
+                  ? 'admin.rubricTemplates.errors.network'
+                  : 'admin.rubricTemplates.errors.generic';
+          this.toast.error(this.i18n.t(key));
         },
       });
   }

@@ -1,7 +1,13 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, convertToParamMap, provideRouter, RouterLink } from '@angular/router';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  provideRouter,
+  Router,
+  RouterLink,
+} from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GenericCallout } from '@2026-p4-fe/ui';
@@ -13,7 +19,7 @@ import { CohortFacade } from '../../../courses/data-access/cohort.facade';
 import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
 import { sanitizeModularConfig, type AvatarModularConfig } from '../../data-access/avatar-config';
 import { AvatarModularService } from '../../data-access/avatar-modular.service';
-import { AtmosphereMode, Harbor3dService } from '../../data-access/harbor-3d.service';
+import { Harbor3dService } from '../../data-access/harbor-3d.service';
 import { HarborAvatarHudComponent } from '../../ui/harbor-avatar-hud/harbor-avatar-hud.component';
 import { HarborPageComponent } from './harbor-page.component';
 
@@ -35,7 +41,6 @@ class AccountingServiceStub {
 interface Harbor3dMock {
   init: ReturnType<typeof vi.fn>;
   destroy: ReturnType<typeof vi.fn>;
-  setAtmosphere: ReturnType<typeof vi.fn>;
   setSidebarWidth: ReturnType<typeof vi.fn>;
   startAvatarEditor: ReturnType<typeof vi.fn>;
   endAvatarEditor: ReturnType<typeof vi.fn>;
@@ -49,7 +54,6 @@ function harbor3dMock(shouldFail = false): Harbor3dMock {
       ? vi.fn().mockRejectedValue(new Error('WebGL not supported'))
       : vi.fn().mockResolvedValue(undefined),
     destroy: vi.fn(),
-    setAtmosphere: vi.fn(),
     setSidebarWidth: vi.fn(),
     startAvatarEditor: vi.fn(),
     endAvatarEditor: vi.fn(),
@@ -152,17 +156,17 @@ describe('HarborPageComponent', () => {
     expect(scene?.getAttribute('aria-label')).toBe('Escenario 3D interactivo del muelle');
   });
 
-  it('boots the 3D dock, hides spinner, and applies the time of day', async () => {
+  it('boots the 3D dock and leaves time-of-day lighting to the local clock', async () => {
     await setup();
     expect(harbor3d.init).toHaveBeenCalledOnce();
     const [scene, , sky] = harbor3d.init.mock.calls[0] as unknown[];
     expect(scene).toBe(root.querySelector('canvas.harbor-scene'));
     expect(sky).toBe(root.querySelector('canvas.harbor-sky'));
-    expect(harbor3d.setAtmosphere).toHaveBeenCalledWith(fixture.componentInstance.dayMoment());
     expect(fixture.componentInstance.loading3d()).toBe(false);
+    expect(root.querySelector('.harbor-tod-picker')).toBeNull();
   });
 
-  it('opens the avatar editor from the floating button and keeps time-of-day controls visible', async () => {
+  it('opens the avatar editor without showing manual time-of-day controls', async () => {
     await setup();
     const btn =
       root.querySelector<HTMLButtonElement>('.harbor-avatar-btn button') ??
@@ -172,7 +176,8 @@ describe('HarborPageComponent', () => {
 
     expect(harbor3d.startAvatarEditor).toHaveBeenCalledOnce();
     expect(root.querySelector('.harbor-controls.is-editing')).not.toBeNull();
-    expect(root.querySelectorAll('generic-segmented button').length).toBe(3);
+    expect(root.querySelector('.harbor-tod-picker')).toBeNull();
+    expect(root.querySelectorAll('generic-segmented button')).toHaveLength(0);
     expect(root.querySelector('.harbor-avatar-btn')).toBeNull();
 
     const hud = fixture.debugElement.query(By.directive(HarborAvatarHudComponent))
@@ -182,21 +187,10 @@ describe('HarborPageComponent', () => {
     expect(harbor3d.endAvatarEditor).toHaveBeenCalledOnce();
   });
 
-  it('switches the atmosphere from the GenericSegmented control', async () => {
+  it('does not expose controls or persist a manual time-of-day preference', async () => {
     await setup();
-    const buttons = root.querySelectorAll<HTMLButtonElement>('generic-segmented button');
-    expect(buttons.length).toBe(3);
-
-    const initial = fixture.componentInstance.dayMoment();
-    const target: AtmosphereMode = initial === 'night' ? 'day' : 'night';
-    const targetIndex = target === 'day' ? 0 : 2;
-
-    buttons[targetIndex].click();
-    fixture.detectChanges();
-
-    expect(fixture.componentInstance.dayMoment()).toBe(target);
-    expect(harbor3d.setAtmosphere).toHaveBeenCalledWith(target);
-    expect(localStorage.getItem('harbor_tod_preference')).toBe(target);
+    expect(root.querySelectorAll('generic-segmented button')).toHaveLength(0);
+    expect(localStorage.getItem('harbor_tod_preference')).toBeNull();
   });
 
   it('links back to the course detail', async () => {
@@ -246,12 +240,31 @@ describe('HarborPageComponent', () => {
 
 describe('HarborPageComponent with ?editor=true', () => {
   it('deep-links straight into avatar edit mode', async () => {
-    const { harbor3d } = await createPage('true');
+    const { harbor3d, fixture, root } = await createPage('true');
     expect(harbor3d.startAvatarEditor).toHaveBeenCalledOnce();
+    expect(fixture.componentInstance.editorMode()).toBe(true);
+    expect(root.querySelector('app-harbor-avatar-hud')).not.toBeNull();
   });
 });
 
 describe('HarborPageComponent avatar HUD', () => {
+  it('keeps the harbor view open when the avatar edit is marked ready', async () => {
+    const { fixture, harbor3d, avatars, root } = await createPage('true');
+    const router = TestBed.inject(Router);
+    const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    const hud = fixture.debugElement.query(By.directive(HarborAvatarHudComponent))
+      ?.componentInstance as HarborAvatarHudComponent;
+
+    hud.ready.emit();
+    fixture.detectChanges();
+
+    expect(navigateByUrl).not.toHaveBeenCalled();
+    expect(harbor3d.endAvatarEditor).toHaveBeenCalledOnce();
+    expect(avatars.flush).toHaveBeenCalledOnce();
+    expect(root.querySelector('app-harbor-avatar-hud')).toBeNull();
+    expect(root.querySelector('.harbor-scene')).not.toBeNull();
+  });
+
   it('renders the HUD in editor mode and previews saved config changes', async () => {
     const { fixture, harbor3d, avatars, root } = await createPage();
 
@@ -277,7 +290,10 @@ describe('HarborPageComponent avatar HUD', () => {
     expect(harbor3d.focusCamera).toHaveBeenCalledWith('pet');
 
     hud.closed.emit();
+    fixture.detectChanges();
     expect(harbor3d.endAvatarEditor).toHaveBeenCalledOnce();
     expect(fixture.componentInstance.editorMode()).toBe(false);
+    expect(root.querySelector('app-harbor-avatar-hud')).toBeNull();
+    expect(root.querySelector('.harbor-scene')).not.toBeNull();
   });
 });

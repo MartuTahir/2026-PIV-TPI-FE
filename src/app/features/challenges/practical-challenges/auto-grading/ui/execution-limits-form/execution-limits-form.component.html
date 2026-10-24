@@ -18,12 +18,13 @@
         [label]="'autoGrading.target.label' | t"
         (valueChange)="targetChange.emit($event)"
       />
-      @if (targetError(); as error) {
-        <generic-callout tone="danger" density="compact" data-testid="target-error">
-          {{ error }}
-        </generic-callout>
-      } @else if (targetLockedReason(); as reason) {
-        <p class="execution-limits-form-hint" data-testid="target-locked">{{ reason }}</p>
+      @if (!targetError() && targetLockedReason(); as reason) {
+        <generic-status-label
+          tone="warning"
+          data-testid="target-locked"
+          [label]="'autoGrading.target.lockedLabel' | t"
+          [detail]="reason"
+        />
       }
     </div>
   }
@@ -62,5 +63,16 @@
         </p>
       }
     </div>
+  }
+
+  @if (targetOptions().length > 0 && targetError(); as error) {
+    <generic-callout
+      class="execution-limits-form-notice"
+      tone="danger"
+      data-testid="target-error"
+      [title]="'autoGrading.target.errorTitle' | t"
+    >
+      {{ error }}
+    </generic-callout>
   }
 </form>

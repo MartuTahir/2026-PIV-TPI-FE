@@ -24,7 +24,6 @@ body {
 /* The room of the scrollbar is always kept, so the content does not move sideways when a short
    page (a list still loading) and a long one follow each other. */
 html {
-  overflow-x: hidden;
   scrollbar-gutter: stable;
 }
 
@@ -260,4 +259,10 @@ generic-tabs .tpi-tabs {
 :root[data-dyslexia='on'] :is(#dyslexia-boost, *):not(.monaco-editor, .monaco-editor *)::after {
   font-family: var(--font-dyslexic);
   font-size-adjust: var(--font-dyslexic-adjust);
+}
+
+/* GenericSelect: move selection checkmark to the left and tone it green */
+.tpi-select-option .tpi-select-check {
+  order: -1;
+  color: var(--accent-success);
 }

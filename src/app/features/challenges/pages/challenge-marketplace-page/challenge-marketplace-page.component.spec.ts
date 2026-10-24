@@ -641,8 +641,10 @@ describe('ChallengeMarketplacePageComponent', () => {
       [409, 'Quien lo compartió tiene que volver a publicarlo.', false],
       [401, 'Solo los profesores pueden ver el catálogo compartido.', false],
       [403, 'Solo los profesores pueden ver el catálogo compartido.', false],
-      [503, 'Teóricos no está disponible.', true],
-      [500, 'No se pudo cargar la vista previa.', true],
+      [503, 'No pudimos mostrar la vista previa del desafío.', true],
+      [500, 'No pudimos mostrar la vista previa del desafío.', true],
+      [502, 'No pudimos mostrar la vista previa del desafío.', true],
+      [504, 'No pudimos mostrar la vista previa del desafío.', true],
     ])('maps preview status %i to its recovery message', async (status, message, retry) => {
       await respond([recursion]);
       component.openPreview({
@@ -1025,7 +1027,7 @@ describe('ChallengeMarketplacePageComponent', () => {
       expect(component.copyErrorKey()).toBe('challengeMarketplace.copy.conflict');
       const status = root.querySelector('.copy-status')!;
       expect(status.textContent).toContain('No se pudo copiar');
-      expect(status.textContent).toContain('No se pudo completar la copia con estos datos');
+      expect(status.textContent).toContain('No pudimos completar la copia del desafío');
     });
 
     it('ends the attempt on a refusal that arrives as ApiError instead of replaying it', async () => {

@@ -18,8 +18,10 @@
 }
 
 .domain-card {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+
+  /* One track that never grows past the cell: a long name wraps instead of widening the card. */
+  grid-template-columns: minmax(0, 1fr);
   height: 100%;
   width: 100%;
 }
@@ -37,7 +39,7 @@
   align-items: flex-start;
   margin-bottom: var(--space-4);
   gap: var(--space-2);
-  min-height: 2.75rem;
+  min-height: 3.5rem;
 }
 
 .domain-title {

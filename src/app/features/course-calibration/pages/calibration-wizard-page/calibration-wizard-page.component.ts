@@ -356,9 +356,18 @@ export class CalibrationWizardPageComponent {
         return 'courses.calibration.wizard.errors.payloadTooLarge';
       case 403:
         return 'courses.calibration.wizard.errors.forbidden';
+      case 404:
+        return 'courses.calibration.wizard.errors.notFound';
       case 400:
       case 422:
         return 'courses.calibration.wizard.errors.rejected';
+      case 0:
+        return 'courses.calibration.wizard.errors.network';
+      case 500:
+      case 502:
+      case 503:
+      case 504:
+        return 'courses.calibration.wizard.errors.serverError';
       default:
         return 'courses.calibration.wizard.errors.generic';
     }

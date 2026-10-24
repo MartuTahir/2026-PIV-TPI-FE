@@ -24,11 +24,13 @@ import {
   GenericSwitch,
   GenericTabItem,
   GenericTabs,
+  GenericTextarea,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CourseContent } from '../../data-access/course-content.models';
 import {
+  SectionContentFormat,
   SectionDisplayStyle,
   SectionResponse,
   SectionSettingsRequest,
@@ -37,6 +39,21 @@ import {
   ExternalContentFormValue,
   SectionResourcesEditorComponent,
 } from '../section-resources-editor/section-resources-editor.component';
+
+/** Longest `description` the backend accepts (`@Size(max = 1000)`); rich HTML goes in `settings.content.html`. */
+export const SECTION_DESCRIPTION_MAX_LENGTH = 1000;
+
+/**
+ * Plain-text summary for the 1000-char `description`. Sections saved before the split carry
+ * their whole rich HTML there, so the tags are dropped and the text cut to the limit.
+ */
+function toPlainSummary(value: string): string {
+  if (!/<[a-z!/]/i.test(value)) return value;
+  // Block tags become spaces first, or textContent glues «<h2>A</h2><p>B</p>» into «AB».
+  const spaced = value.replace(/<\/?(p|div|h[1-6]|li|br|tr|td|th|blockquote|pre)\b[^>]*>/gi, ' ');
+  const text = new DOMParser().parseFromString(spaced, 'text/html').body.textContent ?? '';
+  return text.replace(/\s+/g, ' ').trim().slice(0, SECTION_DESCRIPTION_MAX_LENGTH);
+}
 
 /** Complete editable value coordinated and persisted by the container page. */
 export interface SectionEditorValue {
@@ -81,6 +98,7 @@ export interface TinyMceEditorConfig {
     GenericSelect,
     GenericSwitch,
     GenericTabs,
+    GenericTextarea,
     SectionResourcesEditorComponent,
     FormsModule,
     EditorComponent,
@@ -134,19 +152,56 @@ export interface TinyMceEditorConfig {
                 [disabled]="saving()"
                 (valueChange)="title.set($event)"
               />
-              <label class="rich-text-label" for="section-description-editor">
-                {{ 'courses.sectionForm.description' | t }}
-              </label>
-              <editor
-                id="section-description-editor"
-                licenseKey="gpl"
+              <generic-textarea
+                [label]="'courses.sectionEditor.summary' | t"
+                [hint]="'courses.sectionEditor.summaryHelp' | t"
+                [rows]="3"
+                [showCount]="true"
+                [maxLength]="descriptionMaxLength"
                 [disabled]="saving()"
-                [init]="editorConfig"
-                [ngModel]="description()"
-                [ngModelOptions]="{ standalone: true }"
-                (ngModelChange)="setDescription($event)"
+                [value]="description()"
+                [error]="descriptionError()"
+                (valueChange)="setDescription($event)"
               />
-              <p class="field-help">{{ 'courses.sectionEditor.descriptionHelp' | t }}</p>
+              <generic-select
+                [label]="'courses.sectionEditor.format' | t"
+                [options]="formatOptions()"
+                [value]="contentFormat()"
+                [disabled]="saving()"
+                (valueChange)="setContentFormat($event)"
+              />
+              @if (contentFormat() === 'HTML') {
+                <label class="rich-text-label" for="section-content-editor">
+                  {{ 'courses.sectionEditor.content' | t }}
+                </label>
+                <editor
+                  id="section-content-editor"
+                  licenseKey="gpl"
+                  [disabled]="saving()"
+                  [init]="editorConfig"
+                  [ngModel]="contentHtml()"
+                  [ngModelOptions]="{ standalone: true }"
+                  (ngModelChange)="contentHtml.set($event)"
+                />
+                <p class="field-help">{{ 'courses.sectionEditor.descriptionHelp' | t }}</p>
+              } @else {
+                <generic-textarea
+                  id="section-content-editor"
+                  [label]="'courses.sectionEditor.content' | t"
+                  [disabled]="saving()"
+                  [value]="contentHtml()"
+                  (valueChange)="contentHtml.set($event)"
+                  [rows]="12"
+                />
+                <p class="field-help">
+                  {{
+                    (contentFormat() === 'MARKDOWN'
+                      ? 'courses.sectionEditor.markdownHelp'
+                      : 'courses.sectionEditor.plainTextHelp'
+                    ) | t
+                  }}
+                </p>
+              }
               <generic-switch
                 [label]="'courses.sectionForm.visible' | t"
                 [disabled]="saving()"
@@ -318,9 +373,18 @@ export class SectionSettingsEditorComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly title = linkedSignal(() => this.section().title);
-  readonly description = linkedSignal(() => this.section().description ?? '');
+  readonly description = linkedSignal(() => toPlainSummary(this.section().description ?? ''));
+  /** Rich HTML body; falls back to the legacy HTML description so nothing is lost on first save. */
+  readonly contentHtml = linkedSignal(
+    () => this.section().settings.content.html || this.section().description || '',
+  );
+  readonly contentFormat = linkedSignal<SectionContentFormat>(
+    () => this.section().settings.content.format ?? 'HTML',
+  );
   readonly isVisible = linkedSignal(() => this.section().isVisible);
   readonly titleError = signal('');
+  readonly descriptionError = signal('');
+  readonly descriptionMaxLength = SECTION_DESCRIPTION_MAX_LENGTH;
   readonly displayStyle = linkedSignal<SectionDisplayStyle>(
     () => this.section().settings.presentation.displayStyle,
   );
@@ -364,6 +428,17 @@ export class SectionSettingsEditorComponent {
       id,
       label: this.i18n.t(`courses.sectionEditor.moreItems.${key}`),
       disabled: true,
+    }));
+  });
+  readonly formatOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    // PLAIN_TEXT is not offered for new content, but a section that already has it must keep a
+    // matching option instead of handing the select a value it does not list.
+    const formats: SectionContentFormat[] = ['HTML', 'MARKDOWN'];
+    if (this.section().settings.content.format === 'PLAIN_TEXT') formats.push('PLAIN_TEXT');
+    return formats.map(value => ({
+      value,
+      label: this.i18n.t(`courses.sectionEditor.formatOptions.${value}`),
     }));
   });
   readonly displayOptions = computed<GenericSelectOption[]>(() => {
@@ -444,6 +519,12 @@ export class SectionSettingsEditorComponent {
     }
   }
 
+  setContentFormat(value: string): void {
+    if (value === 'HTML' || value === 'MARKDOWN' || value === 'PLAIN_TEXT') {
+      this.contentFormat.set(value);
+    }
+  }
+
   setCollapsible(value: boolean): void {
     this.collapsible.set(value);
     if (!value) this.collapsedByDefault.set(false);
@@ -457,9 +538,19 @@ export class SectionSettingsEditorComponent {
       return;
     }
     this.titleError.set('');
+    const description = this.description().trim();
+    if (description.length > SECTION_DESCRIPTION_MAX_LENGTH) {
+      this.descriptionError.set(
+        this.i18n.t('courses.sectionForm.errors.descriptionLength', {
+          max: SECTION_DESCRIPTION_MAX_LENGTH,
+        }),
+      );
+      return;
+    }
+    this.descriptionError.set('');
     this.saved.emit({
       title,
-      description: this.description().trim(),
+      description,
       isVisible: this.isVisible(),
       settings: this.currentSettings(),
     });
@@ -468,7 +559,7 @@ export class SectionSettingsEditorComponent {
   private currentSettings(): SectionSettingsRequest {
     return {
       schemaVersion: 1,
-      content: { format: 'HTML', html: this.description() },
+      content: { format: this.contentFormat(), html: this.contentHtml() },
       presentation: {
         displayStyle: this.displayStyle(),
         accentColor: this.accentColor(),
