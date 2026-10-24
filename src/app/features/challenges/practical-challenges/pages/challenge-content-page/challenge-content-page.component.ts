@@ -1536,7 +1536,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   private preparedChallengeId: string | undefined;
 
   /** Last repository state seen, so only a change to READY reloads the reads it refused. */
-  private previousProvisioningStatus: string | undefined;
+  private previousProvisioningStatus: string | null | undefined;
 
   /** Challenge already sent to the template editor, so the redirect runs once. */
   private redirectedToEditor: string | undefined;
