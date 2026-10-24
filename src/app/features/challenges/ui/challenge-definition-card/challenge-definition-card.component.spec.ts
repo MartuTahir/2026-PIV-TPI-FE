@@ -81,7 +81,7 @@ describe('ChallengeDefinitionCardComponent', () => {
     fixture.detectChanges();
 
     const root = elementOf(fixture);
-    expect(root.querySelector('#rtEditor')?.getAttribute('aria-invalid')).toBe('true');
+    expect(root.querySelector('#challenge-editor-errors')?.getAttribute('role')).toBe('alert');
     expect(root.textContent).toContain('Completá el título.');
     expect(root.textContent).toContain('La descripción es demasiado larga.');
     expect(root.textContent).toContain('Elegí una fecha válida.');

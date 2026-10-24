@@ -59,37 +59,13 @@
         {{ 'challengeCreate.ui.definition.type' | t }}
         <span class="req">*</span>
       </div>
-      <div
-        class="seg type-seg"
-        role="radiogroup"
-        tabindex="-1"
-        [attr.aria-label]="'challengeCreate.ui.definition.type' | t"
-        [attr.aria-describedby]="'typeHint'"
-        [attr.aria-invalid]="typeError() ? 'true' : null"
-        [attr.aria-errormessage]="typeError() ? 'challenge-type-error' : null"
-        (keydown)="onTypeKeydown($event)"
-      >
-        <button
-          type="button"
-          role="radio"
-          [class.on]="type() === 'PRACTICAL'"
-          [attr.aria-checked]="type() === 'PRACTICAL'"
-          [disabled]="disabled() || readOnly() || isTypeLocked()"
-          (click)="type.set('PRACTICAL')"
-        >
-          {{ 'challengeCreate.ui.definition.practical' | t }}
-        </button>
-        <button
-          type="button"
-          role="radio"
-          [class.on]="type() === 'THEORETICAL'"
-          [attr.aria-checked]="type() === 'THEORETICAL'"
-          [disabled]="disabled() || readOnly() || isTypeLocked()"
-          (click)="type.set('THEORETICAL')"
-        >
-          {{ 'challengeCreate.ui.definition.theoretical' | t }}
-        </button>
-      </div>
+      <generic-segmented
+        class="type-seg"
+        [label]="'challengeCreate.ui.definition.type' | t"
+        [options]="typeOptions()"
+        [value]="type()"
+        (valueChange)="onTypeChange($event)"
+      />
       @if (typeError()) {
         <div class="err" id="challenge-type-error" role="alert">{{ typeError() }}</div>
       }
@@ -106,10 +82,12 @@
         {{ 'challengeCreate.ui.definition.difficulty' | t }}
         <span class="req">*</span>
       </div>
-      <app-difficulty-carousel
-        [options]="difficultyOptions()"
-        [(value)]="difficulty"
-        [disabled]="disabled() || readOnly()"
+      <generic-segmented
+        class="difficulty-seg"
+        [label]="'challengeCreate.ui.definition.difficulty' | t"
+        [options]="segmentedDifficultyOptions()"
+        [value]="difficulty()"
+        (valueChange)="onDifficultyChange($event)"
       />
       @if (difficultyError()) {
         <div class="err" role="alert">{{ difficultyError() }}</div>
@@ -124,17 +102,17 @@
           <span>{{ 'challengeCreate.ui.definition.modality' | t }}</span>
           <span class="req">*</span>
         </label>
-        <select
+        <generic-select
           id="modality"
+          class="field-select"
+          [label]="'challengeCreate.ui.definition.modality' | t"
+          [labelHidden]="true"
           [value]="practicalType()"
-          (change)="practicalType.set($any($event.target).value)"
+          (valueChange)="practicalType.set($event)"
+          [options]="practicalTypeOptions()"
           [disabled]="disabled() || readOnly()"
-          required
-        >
-          @for (option of practicalTypeOptions(); track option.value) {
-            <option [value]="option.value">{{ option.label }}</option>
-          }
-        </select>
+          [required]="true"
+        />
         <div class="hint" role="tooltip">
           {{ 'challengeCreate.ui.definition.modalityHint' | t }}
         </div>
@@ -144,17 +122,17 @@
           <span>{{ 'contentPage.language' | t }}</span>
           <span class="req">*</span>
         </label>
-        <select
+        <generic-select
           id="language"
+          class="field-select"
+          [label]="'contentPage.language' | t"
+          [labelHidden]="true"
           [value]="programmingLanguage()"
-          (change)="programmingLanguage.set($any($event.target).value)"
+          (valueChange)="programmingLanguage.set($event)"
+          [options]="languageOptions()"
           [disabled]="disabled() || readOnly()"
-          required
-        >
-          @for (option of languageOptions(); track option.value) {
-            <option [value]="option.value">{{ option.label }}</option>
-          }
-        </select>
+          [required]="true"
+        />
         <div class="hint" role="tooltip">
           {{ 'challengeCreate.ui.definition.languageHint' | t }}
         </div>
@@ -162,33 +140,33 @@
     }
     <div class="field nochg">
       <label class="lbl" for="opensMode">{{ 'challengeCreate.ui.definition.opens' | t }}</label>
-      <select
+      <generic-select
         id="opensMode"
+        class="field-select"
+        [label]="'challengeCreate.ui.definition.opens' | t"
+        [labelHidden]="true"
         [value]="openingMode()"
-        (change)="setOpeningMode($any($event.target).value)"
+        (valueChange)="setOpeningMode($event)"
+        [options]="openingOptions()"
         [disabled]="disabled() || readOnly()"
-      >
-        <option value="publish">{{ 'challengeCreate.ui.definition.openPublish' | t }}</option>
-        <option value="date">{{ 'challengeCreate.ui.definition.openDate' | t }}</option>
-      </select>
+      />
       <div
         class="opens-at when-row"
         [class.is-off]="openingMode() !== 'date'"
         [attr.inert]="openingMode() !== 'date' ? '' : null"
       >
-        <app-challenge-date-combo
-          ariaLabel="{{ 'challengeCreate.ui.definition.date' | t }}"
+        <generic-date-field
+          [dateLabel]="'challengeCreate.ui.definition.date' | t"
           [min]="today"
           [disabled]="disabled() || readOnly()"
           [(value)]="opensDate"
-          [invalid]="!!opensAtError()"
+          [error]="opensAtError()"
         />
-        <app-challenge-time-combo
-          ariaLabel="{{ 'challengeCreate.ui.definition.time' | t }}"
-          idBase="opensTime"
+        <generic-time-field
+          [hourLabel]="'challengeCreate.ui.definition.time' | t"
           [disabled]="disabled() || readOnly()"
           [(value)]="opensTime"
-          [invalid]="!!opensAtError()"
+          [error]="opensAtError()"
         />
       </div>
       @if (opensAtError()) {
@@ -198,38 +176,35 @@
     </div>
     <div class="field nochg">
       <label class="lbl" for="dueMode">{{ 'challengeCreate.ui.definition.deadline' | t }}</label>
-      <select
+      <generic-select
         id="dueMode"
+        class="field-select"
+        [label]="'challengeCreate.ui.definition.deadline' | t"
+        [labelHidden]="true"
         [value]="visibleDeadlineMode()"
-        (change)="setDeadlineMode($any($event.target).value)"
+        (valueChange)="setDeadlineMode($event)"
+        [options]="deadlineOptions()"
         [disabled]="disabled() || readOnly()"
-      >
-        <option value="7">{{ 'challengeCreate.ui.definition.due7' | t }}</option>
-        <option value="14">{{ 'challengeCreate.ui.definition.due14' | t }}</option>
-        <option value="30">{{ 'challengeCreate.ui.definition.due30' | t }}</option>
-        <option value="custom">{{ 'challengeCreate.ui.definition.dueCustom' | t }}</option>
-        <option value="none">{{ 'challengeCreate.ui.definition.dueNone' | t }}</option>
-      </select>
+      />
       <div
         class="due-at when-row"
         [class.is-off]="visibleDeadlineMode() !== 'custom'"
         [attr.inert]="visibleDeadlineMode() !== 'custom' ? '' : null"
       >
-        <app-challenge-date-combo
-          ariaLabel="{{ 'challengeCreate.ui.definition.date' | t }}"
+        <generic-date-field
+          [dateLabel]="'challengeCreate.ui.definition.date' | t"
           [min]="today"
           [disabled]="disabled() || readOnly()"
           [value]="deadlineDate()"
           (valueChange)="setDeadlineDateValue($event)"
-          [invalid]="!!deadlineError()"
+          [error]="deadlineError()"
         />
-        <app-challenge-time-combo
-          ariaLabel="{{ 'challengeCreate.ui.definition.time' | t }}"
-          idBase="deadlineTime"
+        <generic-time-field
+          [hourLabel]="'challengeCreate.ui.definition.time' | t"
           [disabled]="disabled() || readOnly()"
           [value]="deadlineTime()"
           (valueChange)="setDeadlineTimeValue($event)"
-          [invalid]="!!deadlineError()"
+          [error]="deadlineError()"
         />
       </div>
       @if (deadlineError()) {

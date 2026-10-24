@@ -3,6 +3,24 @@
   min-width: 0;
 }
 
+.field {
+  min-height: 66px;
+}
+
+:host generic-select,
+:host generic-input,
+:host generic-switch,
+:host app-number-stepper {
+  display: block;
+  width: 100%;
+}
+
+:host generic-switch {
+  display: flex;
+  align-items: center;
+  height: 40px;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

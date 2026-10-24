@@ -9,22 +9,26 @@ import {
   signal,
 } from '@angular/core';
 
-import { I18nPort, TPipe } from '../../../../core/i18n';
-import { ChallengeDateComboComponent } from '../challenge-date-time-combos/challenge-date-combo.component';
-import { ChallengeTimeComboComponent } from '../challenge-date-time-combos/challenge-time-combo.component';
 import {
-  DifficultyCarouselComponent,
-  DifficultyOption,
-} from '../difficulty-carousel/difficulty-carousel.component';
+  GenericDateField,
+  GenericSegmented,
+  GenericSegmentedOption,
+  GenericSelect,
+  GenericSelectOption,
+  GenericTimeField,
+} from '@2026-p4-fe/ui';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { DifficultyOption } from '../difficulty-carousel/difficulty-carousel.component';
 import { ChallengeRichTextFieldComponent } from '../challenge-rich-text-field/challenge-rich-text-field.component';
 
 @Component({
   selector: 'app-challenge-definition-card',
   standalone: true,
   imports: [
-    ChallengeDateComboComponent,
-    ChallengeTimeComboComponent,
-    DifficultyCarouselComponent,
+    GenericDateField,
+    GenericSegmented,
+    GenericSelect,
+    GenericTimeField,
     ChallengeRichTextFieldComponent,
     TPipe,
   ],
@@ -59,6 +63,21 @@ export class ChallengeDefinitionCardComponent {
   readonly typeError = input('');
   readonly difficultyError = input('');
   readonly today = localDateToday();
+
+  readonly modeOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        value: 'rich',
+        label: this.i18n.t('challengeCreate.richText.richMode'),
+      },
+      {
+        value: 'manual',
+        label: this.i18n.t('challengeCreate.richText.manualMode'),
+      },
+    ];
+  });
+
   readonly typeOptions = computed<
     { value: 'PRACTICAL' | 'THEORETICAL'; label: string; disabled: boolean }[]
   >(() => {
@@ -76,6 +95,29 @@ export class ChallengeDefinitionCardComponent {
       },
     ];
   });
+
+  readonly segmentedDifficultyOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    const isDisabled = this.disabled() || this.readOnly();
+    return [
+      {
+        value: 'BASIC',
+        label: this.i18n.t('teacherCatalog.difficulties.BASIC'),
+        disabled: isDisabled,
+      },
+      {
+        value: 'MEDIUM',
+        label: this.i18n.t('teacherCatalog.difficulties.MEDIUM'),
+        disabled: isDisabled,
+      },
+      {
+        value: 'ADVANCED',
+        label: this.i18n.t('teacherCatalog.difficulties.ADVANCED'),
+        disabled: isDisabled,
+      },
+    ];
+  });
+
   readonly difficultyOptions = computed<readonly DifficultyOption[]>(() => {
     this.i18n.lang();
     return [
@@ -84,6 +126,32 @@ export class ChallengeDefinitionCardComponent {
       { value: 'ADVANCED', label: this.i18n.t('teacherCatalog.difficulties.ADVANCED') },
     ];
   });
+
+  readonly openingOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        value: 'publish',
+        label: this.i18n.t('challengeCreate.ui.definition.openPublish'),
+      },
+      {
+        value: 'date',
+        label: this.i18n.t('challengeCreate.ui.definition.openDate'),
+      },
+    ];
+  });
+
+  readonly deadlineOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: '7', label: this.i18n.t('challengeCreate.ui.definition.due7') },
+      { value: '14', label: this.i18n.t('challengeCreate.ui.definition.due14') },
+      { value: '30', label: this.i18n.t('challengeCreate.ui.definition.due30') },
+      { value: 'custom', label: this.i18n.t('challengeCreate.ui.definition.dueCustom') },
+      { value: 'none', label: this.i18n.t('challengeCreate.ui.definition.dueNone') },
+    ];
+  });
+
   readonly openingMode = computed(() => (this.opensDate() ? 'date' : 'publish'));
   readonly deadlineMode = signal<'7' | '14' | '30' | 'custom' | 'none'>('7');
   private readonly deadlineModeTouched = signal(false);
@@ -126,6 +194,13 @@ export class ChallengeDefinitionCardComponent {
       .querySelector<HTMLButtonElement>(`[data-mode="${mode}"]`)
       ?.focus();
   }
+
+  onModeChange(mode: string, editor: ChallengeRichTextFieldComponent): void {
+    const nextMode = mode as 'rich' | 'manual';
+    this.mode.set(nextMode);
+    editor.setMode(nextMode);
+  }
+
   onTypeKeydown(event: KeyboardEvent): void {
     if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key))
       return;
@@ -146,6 +221,17 @@ export class ChallengeDefinitionCardComponent {
       )
       ?.focus();
   }
+
+  onTypeChange(type: string): void {
+    if (this.disabled() || this.readOnly() || this.isTypeLocked()) return;
+    this.type.set(type as 'PRACTICAL' | 'THEORETICAL');
+  }
+
+  onDifficultyChange(difficulty: string): void {
+    if (this.disabled() || this.readOnly()) return;
+    this.difficulty.set(difficulty as 'BASIC' | 'MEDIUM' | 'ADVANCED');
+  }
+
   setOpeningMode(mode: string): void {
     if (mode === 'publish') {
       this.opensDate.set('');
@@ -153,10 +239,11 @@ export class ChallengeDefinitionCardComponent {
     } else {
       if (!this.opensDate()) this.opensDate.set(this.today);
       setTimeout(() =>
-        this.host.nativeElement.querySelector<HTMLElement>('.opens-at .dc-in')?.focus(),
+        this.host.nativeElement.querySelector<HTMLElement>('.opens-at input')?.focus(),
       );
     }
   }
+
   setDeadlineMode(value: string): void {
     if (!['none', 'custom', '7', '14', '30'].includes(value)) return;
     const mode = value as 'none' | 'custom' | '7' | '14' | '30';
@@ -173,7 +260,7 @@ export class ChallengeDefinitionCardComponent {
         this.deadlineTime.set('23:59');
       }
       setTimeout(() =>
-        this.host.nativeElement.querySelector<HTMLElement>('.due-at .dc-in')?.focus(),
+        this.host.nativeElement.querySelector<HTMLElement>('.due-at input')?.focus(),
       );
       return;
     }
@@ -182,6 +269,7 @@ export class ChallengeDefinitionCardComponent {
     this.deadlineDate.set(localDateToday(date));
     this.deadlineTime.set('23:59');
   }
+
   setDeadlineDateValue(value: string): void {
     this.deadlineDate.set(value);
     this.deadlineModeTouched.set(false);
@@ -193,11 +281,13 @@ export class ChallengeDefinitionCardComponent {
         '7' | '14' | '30' | 'custom' | 'none',
     );
   }
+
   setDeadlineTimeValue(value: string): void {
     this.deadlineTime.set(value);
     if (value) this.setDeadlineDateValue(this.deadlineDate());
   }
 }
+
 function localDateToday(date: Date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
