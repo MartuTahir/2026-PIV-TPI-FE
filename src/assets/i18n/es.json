@@ -21619,5 +21619,177 @@
       "save": "No se pudo guardar la rúbrica LLM. Revisá los datos y volvé a intentar.",
       "forbidden": "Solo el profesor creador del desafío puede editar esta rúbrica."
     }
+  },
+  "dashboards": {
+    "common": {
+      "loading": "Cargando métricas...",
+      "loadError": "No se pudieron cargar los datos del bloque.",
+      "retry": "Reintentar",
+      "empty": "Sin datos registrados para este período.",
+      "period": "Período",
+      "from": "Desde",
+      "to": "Hasta",
+      "filter": "Filtrar",
+      "all": "Todos",
+      "chartView": "Gráfico",
+      "tableView": "Tabla accesible",
+      "toggleViewLabel": "Seleccionar visualización de datos",
+      "actions": {
+        "exportCsv": "Descargar CSV",
+        "refresh": "Actualizar datos",
+        "viewDetails": "Ver detalle"
+      }
+    },
+    "myProgress": {
+      "title": "Mi Progreso",
+      "subtitle": "Rendimiento académico, avance y gamificación en tus cursos",
+      "cards": {
+        "xp": {
+          "title": "Experiencia (XP)",
+          "current": "XP acumulada",
+          "level": "Nivel"
+        },
+        "streak": {
+          "title": "Racha actual",
+          "unit": "días consecutivos"
+        },
+        "lives": {
+          "title": "Vidas disponibles",
+          "unit": "vidas restantes"
+        },
+        "coins": {
+          "title": "Billetera",
+          "unit": "monedas"
+        },
+        "grade": {
+          "title": "Nota promedio",
+          "passingThreshold": "Aprobación: 6.0"
+        },
+        "ranking": {
+          "title": "Posición en ranking",
+          "suffix": "de la cohorte"
+        },
+        "attendance": {
+          "title": "Asistencia a clases",
+          "unit": "% de asistencia"
+        }
+      },
+      "charts": {
+        "xpHistory": {
+          "title": "Evolución de XP en el tiempo",
+          "caption": "Gráfico de línea con la evolución de XP del estudiante a lo largo del tiempo",
+          "dateCol": "Fecha",
+          "xpCol": "Puntos de XP"
+        },
+        "gradeBreakdown": {
+          "title": "Desglose de notas por tipo de desafío",
+          "caption": "Distribución porcentual de calificaciones entre cuestionarios teóricos y prácticos",
+          "typeCol": "Tipo de desafío",
+          "gradeCol": "Nota promedio"
+        }
+      }
+    },
+    "studentDetail": {
+      "title": "Detalle de Alumno",
+      "subtitle": "Ficha académica docente, factores de riesgo y avance individual",
+      "cohortComparison": "Comparativa respecto al promedio del curso",
+      "riskStatus": {
+        "label": "Estado de riesgo",
+        "low": "Bajo riesgo",
+        "medium": "Riesgo medio",
+        "high": "Alto riesgo"
+      },
+      "attendanceDetail": {
+        "title": "Asistencia por clase",
+        "classCol": "Clase",
+        "statusCol": "Estado",
+        "dateCol": "Fecha"
+      }
+    },
+    "course": {
+      "title": "Dashboard del Curso",
+      "subtitle": "Métricas académicas, rendimiento y actividad general de la cohorte",
+      "cohortSelector": "Cohorte seleccionada",
+      "kpis": {
+        "enrollment": "Matrícula total",
+        "activeStudents": "Alumnos activos",
+        "passingRate": "Tasa de aprobación",
+        "averageGrade": "Nota media del curso"
+      },
+      "charts": {
+        "gradeDistribution": {
+          "title": "Distribución de calificaciones",
+          "caption": "Histograma de cantidad de alumnos por rango de notas (0 a 10)",
+          "rangeCol": "Rango de nota",
+          "countCol": "Cantidad de alumnos"
+        },
+        "weeklyActivity": {
+          "title": "Actividad semanal de la cohorte",
+          "caption": "Gráfico de actividad y conexiones de alumnos por semana lectiva",
+          "weekCol": "Semana",
+          "activeStudentsCol": "Alumnos activos"
+        },
+        "riskBreakdown": {
+          "title": "Proporción de alumnos en riesgo",
+          "caption": "Gráfico de dona con la distribución de riesgo académico en el curso",
+          "levelCol": "Nivel de riesgo",
+          "studentsCol": "Alumnos",
+          "pctCol": "Porcentaje"
+        },
+        "aiConsumption": {
+          "title": "Consumo de tutores de IA",
+          "caption": "Total de interacciones y costo económico generado por consultas a modelos de lenguaje",
+          "metricCol": "Indicador",
+          "valueCol": "Valor"
+        },
+        "economy": {
+          "title": "Economía del curso",
+          "caption": "Flujo de monedas ganadas, monedas gastadas y vidas consumidas",
+          "conceptCol": "Concepto",
+          "amountCol": "Total"
+        },
+        "survey": {
+          "title": "Satisfacción (CSAT / NPS)",
+          "caption": "Resumen de satisfacción general y participación en encuestas de cierre",
+          "metricCol": "Métrica",
+          "scoreCol": "Puntaje"
+        }
+      }
+    },
+    "platform": {
+      "title": "Métricas Globales de Plataforma",
+      "subtitle": "Visión institucional: usuarios, cohortes, consumo de IA y economía global",
+      "users": {
+        "title": "Distribución de usuarios por rol",
+        "caption": "Gráfico de dona que clasifica usuarios registrados en alumnos, profesores y administradores",
+        "roleCol": "Rol institucional",
+        "totalCol": "Usuarios totales"
+      },
+      "cohorts": {
+        "title": "Estado de cohortes",
+        "caption": "Cantidad de cohortes activas, planificadas y finalizadas",
+        "statusCol": "Estado",
+        "countCol": "Cohortes"
+      },
+      "globalAi": {
+        "title": "Consumo consolidado de IA",
+        "caption": "Llamadas a la API de LLM y costo acumulado en USD a nivel plataforma",
+        "providerCol": "Proveedor",
+        "costCol": "Costo (USD)"
+      },
+      "globalEconomy": {
+        "title": "Balance económico global",
+        "caption": "Volumen de transacciones en el marketplace y monedas en circulación",
+        "indicatorCol": "Indicador económico",
+        "totalCol": "Total plataforma"
+      }
+    },
+    "a11y": {
+      "chartDescriptionNotice": "Gráfico interactivo. Para usuarios de lectores de pantalla o visualización en tabla, utilice el control de visualización alternativo.",
+      "tableSummary": "Tabla que contiene los mismos valores numéricos presentados en el gráfico",
+      "srOnlyChartTitle": "Título del gráfico para lectores de pantalla",
+      "valueAxisLabel": "Eje de valores",
+      "categoryAxisLabel": "Categorías"
+    }
   }
 }
