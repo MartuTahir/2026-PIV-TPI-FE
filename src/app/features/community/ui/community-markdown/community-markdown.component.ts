@@ -13,7 +13,7 @@ import { GenericCodeBlock } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
 
-import { internalNavigationTarget } from '../../data-access/internal-link';
+import { fragmentTarget, internalNavigationTarget } from '../../data-access/internal-link';
 import { type MarkdownHeadingLevel, renderMarkdown } from '../../data-access/markdown-renderer';
 
 /**
@@ -60,10 +60,17 @@ export class CommunityMarkdownComponent {
   );
 
   /**
-   * Sends a plain click on a link to a route of the app through the router, so it does not reload
-   * the document. Any other click on a link is left to the browser.
+   * Sends a plain click on a link to a route of the app through the router, and one on a
+   * fragment-only link to its element, so neither reloads the document. Any other click on a link
+   * is left to the browser.
    */
   protected onClick(event: MouseEvent): void {
+    const fragment = fragmentTarget(event);
+    if (fragment !== null) {
+      event.preventDefault();
+      this.document.getElementById(fragment)?.scrollIntoView();
+      return;
+    }
     const url = internalNavigationTarget(event, this.document.baseURI);
     if (url === null) return;
     event.preventDefault();

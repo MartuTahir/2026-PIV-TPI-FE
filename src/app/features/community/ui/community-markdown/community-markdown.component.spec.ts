@@ -204,12 +204,24 @@ describe('CommunityMarkdownComponent', () => {
       expect(navigate).toHaveBeenCalledWith('/community');
     });
 
+    it('scrolls to the element of a fragment-only link instead of loading the site root', () => {
+      const target = document.createElement('div');
+      target.id = 'answer';
+      target.scrollIntoView = vi.fn();
+      document.body.append(target);
+      const { event, navigate } = click('[respuesta](#answer)');
+
+      expect(target.scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(event.defaultPrevented).toBe(true);
+      expect(navigate).not.toHaveBeenCalled();
+      target.remove();
+    });
+
     it.each([
       ['a modified click', '[foro](/community)', { ctrlKey: true }],
       ['a Cmd click', '[foro](/community)', { metaKey: true }],
       ['a Shift click', '[foro](/community)', { shiftKey: true }],
       ['a middle click', '[foro](/community)', { button: 1 }],
-      ['a fragment-only link', '[respuesta](#answer)', {}],
       ['an external link', '[guía](https://other.example/guide)', {}],
       ['a mailto link', '[mail](mailto:a@example.com)', {}],
     ])('leaves %s to the browser', (_name, source, init) => {
