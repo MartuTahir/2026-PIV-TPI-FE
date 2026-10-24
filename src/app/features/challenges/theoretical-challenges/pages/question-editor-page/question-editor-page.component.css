@@ -4,9 +4,7 @@
 
 /*
  * The editor takes the whole window, so the question gets the room. The course header above
- * it is out of the way; "Cancelar" returns to the bank. Only the form body scrolls.
- * (The course header alone takes about 320px: filling what is left below it leaves a notebook
- * with barely 420px for the question.)
+ * it is out of the way; the back arrow returns to the bank. Only the form body scrolls.
  */
 .question-editor-container {
   position: fixed;
@@ -24,11 +22,10 @@
 /* Large screens: the editor keeps a readable width and stays centred. */
 @media (width >= 120rem) {
   .question-editor-container {
-    left: 0;
-    right: 0;
+    left: 50%;
     width: 100%;
     max-width: 120rem;
-    margin: 0 auto;
+    transform: translateX(-50%);
   }
 }
 
