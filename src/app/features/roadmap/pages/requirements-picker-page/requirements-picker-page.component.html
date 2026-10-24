@@ -45,7 +45,6 @@
         </generic-callout>
       } @else {
         <app-requirements-canvas
-          [mode]="owner()"
           [units]="current.units"
           [selected]="leafIds()"
           (toggled)="onToggled($event)"

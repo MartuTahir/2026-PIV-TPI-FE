@@ -5,10 +5,10 @@ export const UNLOCK_PULSE_SECONDS = 2.6;
 /** How long the camera takes to reach the target of an unlock. */
 export const UNLOCK_TRAVEL_SECONDS = 0.9;
 
-/** Warm gold of the unlock ring: the same in both worlds, never the only signal (there is a sign). */
-const RING_COLOR = 0xffd54a;
+/** Green of the unlock ring: the same in both worlds, never the only signal (there is a sign). */
+const RING_COLOR = 0x22c55e;
 
-/** Yellow ring on the base of an unlocked target, pulsing while the sign is on screen. */
+/** Green ring on the base of an unlocked target, pulsing while the sign is on screen. */
 export interface UnlockRing {
   readonly mesh: THREE.Mesh;
   /** Seconds it has been pulsing. */

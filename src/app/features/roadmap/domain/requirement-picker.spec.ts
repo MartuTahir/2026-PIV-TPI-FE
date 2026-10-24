@@ -19,6 +19,7 @@ import {
   removeDraftLeaf,
   requirementBlockReason,
   requirementCanvasOf,
+  requirementClosesCycle,
   requirementGroupViews,
   requirementItemsOf,
   requirementSummary,
@@ -80,34 +81,39 @@ describe('requirementCanvasOf', () => {
     unit('u3', []),
   ];
 
-  it('offers a node only the nodes above it in its own unit, never itself', () => {
+  it('offers a node every unit and every node of the roadmap, before or after, never itself', () => {
     const canvas = requirementCanvasOf(sections, 'node', 'b');
 
     expect(canvas).not.toBeNull();
     expect(canvas?.ownerName).toBe('Nodo b');
-    expect(canvas?.units.map(item => item.id)).toEqual(['u1']);
+    expect(canvas?.units.map(item => item.id)).toEqual(['u1', 'u2', 'u3']);
     expect(canvas?.units[0].items.map(item => item.id)).toEqual(['a', 'b']);
-    expect(canvas?.units[0].items.map(item => item.eligible)).toEqual([true, false]);
+    expect(canvas?.units[0].items.map(item => item.eligible)).toEqual([true, true]);
     expect(canvas?.units[0].items[1].self).toBe(true);
+    expect(canvas?.units[1].items.map(item => item.eligible)).toEqual([true, true]);
   });
 
   it('skips the boundary nodes the system wires to the unit', () => {
     const canvas = requirementCanvasOf(sections, 'node', 'a');
 
-    expect(requirementItemsOf(canvas!).map(item => item.id)).toEqual(['a', 'b']);
+    expect(requirementItemsOf(canvas!).map(item => item.id)).toEqual(['a', 'b', 'c', 'd']);
     expect(requirementItemsOf(canvas!)[0].self).toBe(true);
   });
 
-  it('offers a unit only the units before it, in course order', () => {
+  it('offers a unit every other unit and every node of the roadmap', () => {
     const canvas = requirementCanvasOf(sections, 'section', 'u2');
 
     expect(canvas?.ownerName).toBe('Unidad u2');
     expect(canvas?.units.map(item => [item.id, item.eligible, item.self])).toEqual([
       ['u1', true, false],
       ['u2', false, true],
-      ['u3', false, false],
+      ['u3', true, false],
     ]);
     expect(canvas?.units[0].nodeNames).toEqual(['Nodo a', 'Nodo b']);
+    expect(canvas?.units[1].items.map(item => [item.id, item.eligible, item.ownUnit])).toEqual([
+      ['c', false, true],
+      ['d', false, true],
+    ]);
   });
 
   it('marks the owner unit of a node so the canvas never offers it', () => {
@@ -115,6 +121,8 @@ describe('requirementCanvasOf', () => {
 
     expect(canvas?.units.map(item => [item.id, item.eligible, item.self])).toEqual([
       ['u1', false, true],
+      ['u2', true, false],
+      ['u3', true, false],
     ]);
   });
 
@@ -125,7 +133,7 @@ describe('requirementCanvasOf', () => {
 });
 
 describe('whether the rule may name a target', () => {
-  it('accepts what comes before the owner', () => {
+  it('accepts any element the canvas marks as a candidate', () => {
     expect(requirementBlockReason({ eligible: true, self: false })).toBeUndefined();
     expect(isRequirementSelectable({ eligible: true, self: false })).toBe(true);
   });
@@ -135,9 +143,16 @@ describe('whether the rule may name a target', () => {
     expect(isRequirementSelectable({ eligible: true, self: true })).toBe(false);
   });
 
-  it('refuses anything that comes after the owner and says why', () => {
-    expect(requirementBlockReason({ eligible: false, self: false })).toBe('later');
-    expect(isRequirementSelectable({ eligible: false, self: false })).toBe(false);
+  it('refuses an optional node and says why', () => {
+    expect(requirementBlockReason({ eligible: false, self: false, optional: true })).toBe(
+      'optional',
+    );
+    expect(isRequirementSelectable({ eligible: false, self: false, optional: true })).toBe(false);
+  });
+
+  it('refuses a node inside the unit being configured', () => {
+    expect(requirementBlockReason({ eligible: false, self: false, ownUnit: true })).toBe('ownUnit');
+    expect(isRequirementSelectable({ eligible: false, self: false, ownUnit: true })).toBe(false);
   });
 
   it('agrees with the canvas it was read from', () => {
@@ -151,12 +166,14 @@ describe('whether the rule may name a target', () => {
     expect(items.map(item => [item.id, requirementBlockReason(item)])).toEqual([
       ['a', undefined],
       ['b', 'self'],
+      ['c', undefined],
     ]);
     expect(
-      requirementCanvasOf([unit('u1'), unit('u2')], 'section', 'u2')?.units.map(item => [
-        item.id,
-        requirementBlockReason(item),
-      ]),
+      requirementCanvasOf(
+        [unit('u1', [node('a')]), unit('u2', [node('c')])],
+        'section',
+        'u2',
+      )?.units.map(item => [item.id, requirementBlockReason(item)]),
     ).toEqual([
       ['u1', undefined],
       ['u2', 'self'],
@@ -445,7 +462,7 @@ describe('isInternalUrl', () => {
 });
 
 describe('subsection requirement candidates', () => {
-  it('finds a node in a subsection and only offers earlier siblings', () => {
+  it('finds a node in a subsection and offers every other node of the roadmap', () => {
     const parent = unit('parent');
     parent.subsections = [unit('sub', [node('a'), node('b'), node('c')])];
     const canvas = requirementCanvasOf([parent], 'node', 'b');
@@ -453,8 +470,47 @@ describe('subsection requirement candidates', () => {
     expect(
       canvas &&
         requirementItemsOf(canvas)
-          .filter(item => item.eligible)
+          .filter(item => item.eligible && !item.self)
           .map(item => item.id),
-    ).toEqual(['a']);
+    ).toEqual(['a', 'c']);
+  });
+});
+
+describe('requirementClosesCycle', () => {
+  it('refuses a node that already depends on the owner', () => {
+    const sections = [
+      unit('u1', [
+        node('a', {
+          rule: { op: 'AND', operands: [{ elementId: 'c', elementType: 'NODE' }] },
+        }),
+      ]),
+      unit('u2', [node('c')]),
+    ];
+
+    expect(requirementClosesCycle(sections, [], 'node', 'c', 'a')).toBe(true);
+    expect(requirementClosesCycle(sections, [], 'node', 'c', 'b')).toBe(false);
+  });
+
+  it('refuses a whole unit that already requires the owner node', () => {
+    const second = unit('u2', [node('c')]);
+    second.rule = { op: 'AND', operands: [{ elementId: 'c', elementType: 'NODE' }] };
+    const sections = [unit('u1', [node('a')]), second];
+
+    expect(requirementClosesCycle(sections, [], 'node', 'c', 'u2')).toBe(true);
+  });
+
+  it('follows flat connections when no rule tree is stored', () => {
+    const sections = [unit('u1', [node('a'), node('b')])];
+
+    expect(
+      requirementClosesCycle(
+        sections,
+        [{ id: 'ab', nodeOriginId: 'a', nodeDestinationId: 'b' }],
+        'node',
+        'a',
+        'b',
+      ),
+    ).toBe(true);
+    expect(requirementClosesCycle(sections, [], 'node', 'a', 'b')).toBe(false);
   });
 });

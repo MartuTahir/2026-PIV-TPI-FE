@@ -10734,6 +10734,11 @@
       "ARCHIVED": "Archivado"
     },
     "list": {
+      "welcome": {
+        "unitName": "Bienvenida",
+        "nodeName": "¡Bienvenido!",
+        "text": "¡Bienvenido al curso! Empezá por acá: en esta unidad vas a encontrar cómo se organiza el recorrido y qué se espera de vos."
+      },
       "student": {
         "loading": "Cargando tus cursos...",
         "errorTitle": "Error al cargar tus cursos",
@@ -16354,6 +16359,8 @@
     "newNodeInSubsectionOf": "Agregar un desafío a la subsección {{ name }}"
   },
   "entityEditor": {
+    "scopeTitle": "Alcance de estos cambios",
+    "scopeBody": "Estos cambios se aplican solo a este nodo en este curso. No modifican la configuración general del desafío en el catálogo.",
     "challengeList": {
       "difficulty": "Dificultad",
       "allDifficulties": "Todas",
@@ -16954,9 +16961,9 @@
       "onlyXp": "Se abre con {{ xp }} XP como mínimo",
       "withXp": "{{ rule }} · XP mínimo: {{ xp }}",
       "misplaced": "Ya no va antes de esta unidad: destildala para sacarla de la regla.",
-      "allPrevious": "Elegir todas las anteriores",
-      "allPreviousOne": "Se marcó la unidad anterior y se eligió «todas»: se abre al completarla.",
-      "allPreviousDone": "Se marcaron las {{ n }} unidades anteriores y se eligió «todas»: se abre al completarlas todas.",
+      "allPrevious": "Elegir todos los disponibles",
+      "allPreviousOne": "Se marcó la unidad disponible y se eligió «todas»: se abre al completarla.",
+      "allPreviousDone": "Se marcaron las {{ n }} unidades disponibles y se eligió «todas»: se abre al completarlas todas.",
       "xpLabel": "XP mínimo (opcional)",
       "xpHint": "Dejalo vacío si no pedís un mínimo. Es un número entero, 0 o más.",
       "xpInvalid": "Escribí un número entero de 0 o más, sin signo ni decimales.",
@@ -16990,8 +16997,8 @@
   "requirementsPicker": {
     "headingNode": "Prerrequisitos del nodo «{{ name }}»",
     "headingUnit": "Prerrequisitos de la unidad «{{ name }}»",
-    "subtitleNode": "Elegí los nodos que el alumno tiene que completar antes. Solo los que vienen antes en la unidad pueden ser prerrequisito.",
-    "subtitleUnit": "Elegí las unidades que el alumno tiene que completar antes. Solo las unidades anteriores pueden ser prerrequisito.",
+    "subtitleNode": "Elegí los nodos o unidades que el alumno tiene que completar. Puede ser cualquiera del curso, anterior o posterior; no puede ser el propio nodo ni un nodo opcional.",
+    "subtitleUnit": "Elegí los nodos o unidades que el alumno tiene que completar. Puede ser cualquiera del curso, anterior o posterior; no puede ser la propia unidad.",
     "back": "Volver",
     "open": "Elegir prerrequisitos",
     "loading": "Cargando el mapa del curso…",
@@ -17001,13 +17008,13 @@
     "notFoundTitle": "No se encontró el elemento",
     "notFoundBody": "El nodo o la unidad ya no está en el curso. Volvé al editor.",
     "canvasTitle": "Mapa simplificado",
-    "canvasHintNode": "Unidades y nodos del curso. Marcá los nodos que vienen antes; los que vienen después no se pueden elegir.",
-    "canvasHintUnit": "Unidades del curso en orden. Marcá las que el alumno tiene que completar antes.",
-    "noneTitle": "No hay nada antes",
-    "noneBody": "Este elemento no tiene otros antes: no puede pedir prerrequisitos.",
+    "canvasHintNode": "Unidades y nodos del curso. Marcá cualquier nodo o unidad, anterior o posterior; los opcionales no pueden bloquear a otro elemento.",
+    "canvasHintUnit": "Unidades y nodos del curso. Marcá cualquier elemento, anterior o posterior; los nodos opcionales no pueden bloquear a otro elemento.",
+    "noneTitle": "No hay otros elementos",
+    "noneBody": "Este es el único elemento del curso: todavía no puede pedir prerrequisitos.",
     "sideTitle": "Regla de prerrequisitos",
     "droppedTitle": "Se quitaron prerrequisitos guardados",
-    "droppedBody": "{{ n }} elementos de la regla guardada ya no vienen antes del elemento o ya no existen. No se van a guardar.",
+    "droppedBody": "{{ n }} elementos de la regla guardada ya no existen o ya no pueden ser prerrequisito. No se van a guardar.",
     "picked": "Marcados ({{ n }})",
     "pickedEmpty": "Todavía no marcaste ninguno.",
     "remove": "Quitar",
@@ -17042,9 +17049,12 @@
       "label": "Elementos que pueden ser prerrequisito",
       "self": "Es este mismo: no puede ser prerrequisito",
       "selfUnit": "Es esta unidad: no puede ser su propio prerrequisito",
-      "later": "Va después: no puede ser prerrequisito",
-      "laterUnit": "Va después: solo las unidades anteriores pueden ser prerrequisito",
-      "blocked": "«{{ name }}» va después del elemento: no puede ser prerrequisito.",
+      "optional": "Es opcional: puede tener reglas, pero no puede bloquear a otro elemento",
+      "optionalUnit": "Es opcional: no puede ser prerrequisito",
+      "ownUnit": "Pertenece a esta unidad: no puede ser su propio prerrequisito",
+      "cycle": "Ya depende de este elemento: marcarlo cerraría un ciclo",
+      "cycleUnit": "Ya depende de este elemento: marcarla cerraría un ciclo",
+      "blocked": "«{{ name }}» no puede ser prerrequisito de este elemento.",
       "focus": "Foco en «{{ name }}»."
     },
     "announce": {

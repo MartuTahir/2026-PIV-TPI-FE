@@ -355,7 +355,7 @@ describe('RulesWizardComponent (rules of a node or a unit)', () => {
       component.toggle('u2', true);
       component.modeValue = 'OR';
 
-      const shortcut = press('Elegir todas las anteriores');
+      const shortcut = press('Elegir todos los disponibles');
 
       expect(shortcut.tagName).toBe('BUTTON');
       expect(component.selectedIds()).toEqual(['u1', 'u2', 'u3', 'u4']);
@@ -382,7 +382,7 @@ describe('RulesWizardComponent (rules of a node or a unit)', () => {
       const live = Array.from(root().querySelectorAll('[aria-live="polite"]')).map(
         item => item.textContent ?? '',
       );
-      expect(live.some(item => item.includes('Se marcaron las 4 unidades anteriores'))).toBe(true);
+      expect(live.some(item => item.includes('Se marcaron las 4 unidades disponibles'))).toBe(true);
       expect(document.activeElement).toBe(shortcut);
       expect(component.minXp()).toBeUndefined();
     });
@@ -392,7 +392,7 @@ describe('RulesWizardComponent (rules of a node or a unit)', () => {
       const results = emitted(component);
 
       typeXp('500');
-      press('Elegir todas las anteriores');
+      press('Elegir todos los disponibles');
       component.save();
 
       expect(results[0].rule).toEqual({
@@ -412,7 +412,7 @@ describe('RulesWizardComponent (rules of a node or a unit)', () => {
         { kind: 'unit', subject: 'Unidad 5' },
       );
 
-      press('Elegir todas las anteriores');
+      press('Elegir todos los disponibles');
 
       expect(component.selectedIds()).toEqual(['u1', 'u2', 'u3', 'u4']);
     });
@@ -591,7 +591,7 @@ describe('RulesWizardComponent (rules of a node or a unit)', () => {
         subject: 'Unidad 2',
       });
 
-      press('Elegir todas las anteriores');
+      press('Elegir todos los disponibles');
 
       const live = Array.from(root().querySelectorAll('[aria-live="polite"]')).map(
         item => item.textContent ?? '',

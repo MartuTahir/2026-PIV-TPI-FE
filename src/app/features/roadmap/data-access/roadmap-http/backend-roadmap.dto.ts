@@ -243,6 +243,8 @@ export interface BackendPrerequisiteModeRequest {
 /** A node required by a rule tree (`element_id` on the wire). */
 export interface BackendRuleLeaf {
   elementId: string;
+  /** `element_type` on the wire: NODE or SECTION; absent means the owner's type. */
+  elementType?: 'NODE' | 'SECTION';
 }
 
 /** Operands combined with `AND` / `OR`; operands may be groups. */

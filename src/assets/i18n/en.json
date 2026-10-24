@@ -10734,6 +10734,11 @@
       "ARCHIVED": "Archived"
     },
     "list": {
+      "welcome": {
+        "unitName": "Welcome",
+        "nodeName": "Welcome!",
+        "text": "Welcome to the course! Start here: this unit explains how the journey is organised and what is expected from you."
+      },
       "student": {
         "loading": "Loading your courses...",
         "errorTitle": "Couldn't load your courses",
@@ -16354,6 +16359,8 @@
     "newNodeInSubsectionOf": "Add a challenge to the subsection {{ name }}"
   },
   "entityEditor": {
+    "scopeTitle": "Scope of these changes",
+    "scopeBody": "These changes apply only to this node in this course. They do not modify the challenge's general configuration in the catalog.",
     "challengeList": {
       "difficulty": "Difficulty",
       "allDifficulties": "All",
@@ -16954,9 +16961,9 @@
       "onlyXp": "Opens with at least {{ xp }} XP",
       "withXp": "{{ rule }} · Minimum XP: {{ xp }}",
       "misplaced": "It no longer comes before this unit: untick it to take it out of the rule.",
-      "allPrevious": "Pick all the previous ones",
-      "allPreviousOne": "The previous unit was ticked and «all» was chosen: it opens once it is completed.",
-      "allPreviousDone": "The {{ n }} previous units were ticked and «all» was chosen: it opens once every one is completed.",
+      "allPrevious": "Pick all the available ones",
+      "allPreviousOne": "The available unit was ticked and «all» was chosen: it opens once it is completed.",
+      "allPreviousDone": "The {{ n }} available units were ticked and «all» was chosen: it opens once every one is completed.",
       "xpLabel": "Minimum XP (optional)",
       "xpHint": "Leave it empty if you do not ask for a minimum. A whole number, 0 or more.",
       "xpInvalid": "Type a whole number of 0 or more, without sign or decimals.",
@@ -16990,8 +16997,8 @@
   "requirementsPicker": {
     "headingNode": "Prerequisites of the node “{{ name }}”",
     "headingUnit": "Prerequisites of the unit “{{ name }}”",
-    "subtitleNode": "Pick the nodes the student has to complete first. Only the ones before it in the unit can be a prerequisite.",
-    "subtitleUnit": "Pick the units the student has to complete first. Only the units before it can be a prerequisite.",
+    "subtitleNode": "Pick the nodes or units the student has to complete. Any of the course, before or after; not the node itself and not an optional node.",
+    "subtitleUnit": "Pick the nodes or units the student has to complete. Any of the course, before or after; not the unit itself.",
     "back": "Back",
     "open": "Pick prerequisites",
     "loading": "Loading the course map…",
@@ -17001,13 +17008,13 @@
     "notFoundTitle": "The element was not found",
     "notFoundBody": "The node or unit is no longer in the course. Go back to the editor.",
     "canvasTitle": "Simplified map",
-    "canvasHintNode": "Units and nodes of the course. Pick the nodes before this one; the ones after it cannot be picked.",
-    "canvasHintUnit": "Units of the course in order. Pick the ones the student has to complete first.",
-    "noneTitle": "Nothing comes before",
-    "noneBody": "This element has nothing before it: it cannot ask for prerequisites.",
+    "canvasHintNode": "Units and nodes of the course. Pick any node or unit, before or after; optional nodes cannot block another element.",
+    "canvasHintUnit": "Units and nodes of the course. Pick any element, before or after; optional nodes cannot block another element.",
+    "noneTitle": "There are no other elements",
+    "noneBody": "This is the only element of the course: it cannot ask for prerequisites yet.",
     "sideTitle": "Prerequisite rule",
     "droppedTitle": "Saved prerequisites were left out",
-    "droppedBody": "{{ n }} elements of the saved rule no longer come before this element or no longer exist. They will not be saved.",
+    "droppedBody": "{{ n }} elements of the saved rule no longer exist or can no longer be a prerequisite. They will not be saved.",
     "picked": "Picked ({{ n }})",
     "pickedEmpty": "Nothing picked yet.",
     "remove": "Remove",
@@ -17042,9 +17049,12 @@
       "label": "Elements that can be a prerequisite",
       "self": "This is the element itself: it cannot be a prerequisite",
       "selfUnit": "This is the unit itself: it cannot be its own prerequisite",
-      "later": "It comes after: it cannot be a prerequisite",
-      "laterUnit": "It comes later: only the units before it can be a prerequisite",
-      "blocked": "“{{ name }}” comes after the element: it cannot be a prerequisite.",
+      "optional": "It is optional: it may have rules, but it cannot block another element",
+      "optionalUnit": "It is optional: it cannot be a prerequisite",
+      "ownUnit": "It belongs to this unit: it cannot be its own prerequisite",
+      "cycle": "It already depends on this element: marking it would close a cycle",
+      "cycleUnit": "It already depends on this element: marking it would close a cycle",
+      "blocked": "“{{ name }}” cannot be a prerequisite of this element.",
       "focus": "Focus on “{{ name }}”."
     },
     "announce": {

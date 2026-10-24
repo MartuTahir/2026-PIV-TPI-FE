@@ -43,7 +43,7 @@ import {
 } from '../../../marketplace/data-access/catalog-manage.service';
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
 import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
-import { combinedRuleOf, flatRule, needsRuleTree } from '../../domain/rule-tree';
+import { combinedRuleOf, flatRule, needsRuleTree, ruleLeafRefs } from '../../domain/rule-tree';
 import { draftFromRule, requirementSummary } from '../../domain/requirement-picker';
 import { nodeRuleCandidates, prerequisitesOf, type RuleCandidate } from '../../domain/unlock-rules';
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
@@ -855,7 +855,7 @@ export class CourseMapPageComponent {
     const rule =
       combinedRuleOf(activity) ??
       (prerequisites.length ? flatRule(prerequisiteModeOf(activity), prerequisites) : undefined);
-    return nodeRuleSummary(rule, id => this.nodeNameOf(id) || id, {
+    return nodeRuleSummary(rule, id => this.elementNameOf(id), {
       AND: this.i18n.t('rulesWizard.group.and'),
       OR: this.i18n.t('rulesWizard.group.or'),
     });
@@ -990,6 +990,41 @@ export class CourseMapPageComponent {
           variant: relation.visible ? 'default' : 'muted',
           removable: true,
         });
+      }
+    }
+
+    // Rules that name an element of another type (a node requiring a whole unit, or a unit
+    // requiring a node) live only in the rule tree: draw them as their own `requires` arrows.
+    const hasRequires = (source: string, target: string): boolean =>
+      es.some(edge => edge.kind === 'prereq' && edge.source === source && edge.target === target);
+    const ruleEdge = (source: string, target: string): void => {
+      if (hasRequires(source, target) || !byId.has(source) || !byId.has(target)) return;
+      link({
+        id: `rule-${target}-${source}`,
+        source,
+        target,
+        kind: 'prereq',
+        relationType: 'REQUIRES',
+        typeLabel: this.i18n.t('courseMap.edgeTypes.REQUIRES'),
+        lineStyle: 'solid',
+        directed: true,
+        variant: 'default',
+        removable: false,
+      });
+    };
+    for (const unit of withSubsections(this.store.sections())) {
+      const unitRule = unit.rule && needsRuleTree(unit.rule) ? unit.rule : undefined;
+      if (unitRule) {
+        for (const leaf of ruleLeafRefs(unitRule)) {
+          if (leaf.elementType === 'NODE') ruleEdge(leaf.elementId, unit.id);
+        }
+      }
+      for (const node of unit.activities) {
+        const rule = combinedRuleOf(node);
+        if (!rule) continue;
+        for (const leaf of ruleLeafRefs(rule)) {
+          if (leaf.elementType === 'SECTION') ruleEdge(leaf.elementId, node.id);
+        }
       }
     }
 

@@ -18,7 +18,6 @@ import {
   requirementBlockReason,
   type RequirementBlockReason,
   type RequirementItem,
-  type RequirementOwner,
   type RequirementTarget,
   type RequirementUnit,
 } from '../../domain/requirement-picker';
@@ -38,11 +37,11 @@ export interface RequirementPick {
  *
  * Keyboard: with the focus on a target, the arrow keys move to the previous or next one, `Home` and
  * `End` jump to the first and the last. `Enter` and `Space` pick, because every target is a real
- * button. A target that cannot be picked (the owner itself, or anything after it) stays focusable
- * and says why in words, but it is not a pick: `aria-disabled`, a refused click and the note are
- * the same rule, and a blocked target never shows as picked. Everything is announced in a live
- * region, and no state relies on colour alone: the button says whether it is picked and a check
- * mark marks it.
+ * button. A target that cannot be picked (the owner itself, its own unit, or an optional node)
+ * stays focusable and says why in words, but it is not a pick: `aria-disabled`, a refused click and
+ * the note are the same rule, and a blocked target never shows as picked. Everything is announced
+ * in a live region, and no state relies on colour alone: the button says whether it is picked and a
+ * check mark marks it.
  */
 @Component({
   selector: 'app-requirements-canvas',
@@ -64,53 +63,50 @@ export interface RequirementPick {
         >
           <h3 class="unit-name" [id]="'req-unit-' + unit.id">{{ unit.name }}</h3>
 
-          @if (mode() === 'node') {
-            <div class="nodes">
-              @for (item of unit.items; track item.id) {
-                <button
-                  #target
-                  type="button"
-                  genericButton
-                  size="sm"
-                  class="pick"
-                  [variant]="isPicked(item) ? 'primary' : 'secondary'"
-                  [attr.aria-pressed]="isBlocked(item) ? null : isPicked(item)"
-                  [attr.aria-disabled]="isBlocked(item)"
-                  (click)="pickItem(item)"
-                >
-                  @if (isPicked(item)) {
-                    <span class="pick-check" aria-hidden="true">✓</span>
-                  }
-                  <span class="pick-name">{{ item.name }}</span>
-                  @if (itemNote(item); as note) {
-                    <span class="pick-note">{{ note }}</span>
-                  }
-                </button>
-              }
-            </div>
-          } @else {
-            <p class="unit-nodes">{{ nodeNamesOf(unit) }}</p>
-            <button
-              #target
-              type="button"
-              genericButton
-              size="sm"
-              block
-              class="pick unit-pick"
-              [variant]="isPicked(unit) ? 'primary' : 'secondary'"
-              [attr.aria-pressed]="isBlocked(unit) ? null : isPicked(unit)"
-              [attr.aria-disabled]="isBlocked(unit)"
-              (click)="pickUnit(unit)"
-            >
-              @if (isPicked(unit)) {
-                <span class="pick-check" aria-hidden="true">✓</span>
-              }
-              <span class="pick-name">{{ unit.name }}</span>
-              @if (unitNote(unit); as note) {
-                <span class="pick-note">{{ note }}</span>
-              }
-            </button>
-          }
+          <button
+            #target
+            type="button"
+            genericButton
+            size="sm"
+            block
+            class="pick unit-pick"
+            [variant]="isPicked(unit) ? 'primary' : 'secondary'"
+            [attr.aria-pressed]="isBlocked(unit) ? null : isPicked(unit)"
+            [attr.aria-disabled]="isBlocked(unit)"
+            (click)="pickUnit(unit)"
+          >
+            @if (isPicked(unit)) {
+              <span class="pick-check" aria-hidden="true">✓</span>
+            }
+            <span class="pick-name">{{ unit.name }}</span>
+            @if (unitNote(unit); as note) {
+              <span class="pick-note">{{ note }}</span>
+            }
+          </button>
+
+          <div class="nodes">
+            @for (item of unit.items; track item.id) {
+              <button
+                #target
+                type="button"
+                genericButton
+                size="sm"
+                class="pick"
+                [variant]="isPicked(item) ? 'primary' : 'secondary'"
+                [attr.aria-pressed]="isBlocked(item) ? null : isPicked(item)"
+                [attr.aria-disabled]="isBlocked(item)"
+                (click)="pickItem(item)"
+              >
+                @if (isPicked(item)) {
+                  <span class="pick-check" aria-hidden="true">✓</span>
+                }
+                <span class="pick-name">{{ item.name }}</span>
+                @if (itemNote(item); as note) {
+                  <span class="pick-note">{{ note }}</span>
+                }
+              </button>
+            }
+          </div>
         </section>
       }
     </div>
@@ -228,9 +224,7 @@ export interface RequirementPick {
 export class RequirementsCanvasComponent {
   private readonly i18n = inject(I18nPort);
 
-  /** Whether the targets are nodes (a node rule) or units (a unit rule). */
-  readonly mode = input.required<RequirementOwner>();
-  /** Units to draw, in course order. */
+  /** Units to draw, in course order, each with the nodes the rule may name. */
   readonly units = input.required<readonly RequirementUnit[]>();
   /** Ids picked as prerequisites. */
   readonly selected = input<readonly string[]>([]);
@@ -260,7 +254,9 @@ export class RequirementsCanvasComponent {
     return this.note(
       requirementBlockReason(item),
       'requirementsPicker.canvas.self',
-      'requirementsPicker.canvas.later',
+      'requirementsPicker.canvas.optional',
+      'requirementsPicker.canvas.ownUnit',
+      'requirementsPicker.canvas.cycle',
     );
   }
 
@@ -269,12 +265,10 @@ export class RequirementsCanvasComponent {
     return this.note(
       requirementBlockReason(unit),
       'requirementsPicker.canvas.selfUnit',
-      'requirementsPicker.canvas.laterUnit',
+      'requirementsPicker.canvas.optionalUnit',
+      'requirementsPicker.canvas.ownUnit',
+      'requirementsPicker.canvas.cycleUnit',
     );
-  }
-
-  protected nodeNamesOf(unit: RequirementUnit): string {
-    return unit.nodeNames.join(' · ');
   }
 
   protected pickItem(item: RequirementItem): void {
@@ -288,10 +282,14 @@ export class RequirementsCanvasComponent {
   private note(
     reason: RequirementBlockReason | undefined,
     selfKey: string,
-    laterKey: string,
+    optionalKey: string,
+    ownUnitKey: string,
+    cycleKey: string,
   ): string {
     if (reason === 'self') return this.i18n.t(selfKey);
-    if (reason === 'later') return this.i18n.t(laterKey);
+    if (reason === 'ownUnit') return this.i18n.t(ownUnitKey);
+    if (reason === 'optional') return this.i18n.t(optionalKey);
+    if (reason === 'cycle') return this.i18n.t(cycleKey);
     return '';
   }
 

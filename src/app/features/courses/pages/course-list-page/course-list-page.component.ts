@@ -19,6 +19,7 @@ import {
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
+import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { CourseStudentStatsService } from '../../data-access/course-student-stats.service';
 import {
   getCourseAccessTimestamps,
@@ -513,6 +514,8 @@ export class CourseListPageComponent {
   private readonly studentStatsService = inject(CourseStudentStatsService);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
+  /** Roadmap of the new course, to seed its welcome unit. Absent in tests that do not need it. */
+  private readonly roadmap = inject(RoadmapStore, { optional: true });
   private readonly surveysService = inject(SurveysService);
 
   readonly pendingSurvey = signal<PendingSurvey | null>(null);
@@ -918,6 +921,28 @@ export class CourseListPageComponent {
       });
   }
 
+  /**
+   * Seeds the roadmap of a just-created course with a welcome unit and an optional content node, so
+   * the student finds a first screen instead of an empty map. It is best effort: the course is
+   * already created, and the roadmap store owns the messages if either request fails. Both are
+   * created with the text of the language active at that moment.
+   */
+  private prepareWelcomeUnit(courseCohortId: string): void {
+    if (!this.roadmap) return;
+    this.roadmap.ensureOpen(courseCohortId);
+    this.roadmap.addSection(
+      { name: this.i18n.t('courses.list.welcome.unitName'), xpThreshold: 0 },
+      '__end',
+      section =>
+        this.roadmap?.addActivity(section.id, {
+          name: this.i18n.t('courses.list.welcome.nodeName'),
+          type: 'theory',
+          isMandatory: false,
+          description: this.i18n.t('courses.list.welcome.text'),
+        }),
+    );
+  }
+
   closeCreateCohortModal(): void {
     if (!this.isSubmittingCohort()) {
       this.isCreateCohortModalOpen.set(false);
@@ -941,6 +966,7 @@ export class CourseListPageComponent {
           this.isCreateCohortModalOpen.set(false);
           this.selectedCohortToClone.set(null);
           this.reloadCohorts();
+          this.prepareWelcomeUnit(cohort.id);
         },
         error: (error: unknown) => this.showCohortError(error, 'courses.list.errors.createCourse'),
       });

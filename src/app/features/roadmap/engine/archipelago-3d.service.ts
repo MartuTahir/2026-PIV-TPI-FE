@@ -20,7 +20,7 @@ import {
 const AUTOPILOT_STALL_SECONDS = 1.2;
 /** Longest trip to an island: past it the boat docks right away so the island always opens. */
 const AUTOPILOT_MAX_SECONDS = 12;
-/** Radius of the gold ring around an unlocked island (the island base is 4.8). */
+/** Radius of the green ring around an unlocked island (the island base is 4.8). */
 const UNLOCK_UNIT_RING_RADIUS = 5.4;
 
 export type ArchipelagoAtmosphere = 'day' | 'sunset' | 'night';
@@ -339,7 +339,7 @@ export class Archipelago3dService {
   private questBeaconLight?: THREE.PointLight;
 
   /**
-   * Unlock animation playing now: camera trip to the island, gold ring around its base and the sign
+   * Unlock animation playing now: camera trip to the island, green ring around its base and the sign
    * the page draws when the camera arrives. Null when nothing is celebrating.
    */
   private unlockCelebration: {
@@ -540,7 +540,7 @@ export class Archipelago3dService {
   }
 
   /**
-   * Unlock animation of a unit of the archipelago: the camera moves to its island, a gold ring
+   * Unlock animation of a unit of the archipelago: the camera moves to its island, a green ring
    * pulses around its base for a couple of seconds and the page shows the sign. The page decides
    * when, from the progress diff and the active roadmap/commission; a unit that is not drawn (the
    * roadmap changed under it) returns false and is simply skipped.
@@ -1986,7 +1986,7 @@ export class Archipelago3dService {
       index,
     );
     const ribbonMat = new THREE.MeshBasicMaterial({
-      color: 0xf59e0b,
+      color: 0x38bdf8,
       transparent: true,
       opacity: 0.95,
       side: THREE.DoubleSide,
@@ -2004,7 +2004,7 @@ export class Archipelago3dService {
       index,
     );
     const glowMat = new THREE.MeshBasicMaterial({
-      color: 0xfde047,
+      color: 0x7dd3fc,
       transparent: true,
       opacity: 0.42,
       side: THREE.DoubleSide,
@@ -2446,7 +2446,7 @@ export class Archipelago3dService {
 
   // -------------------------------------------------------------
   // -------------------------------------------------------------
-  // Golden Selection Aura Halo Encircling Active Island
+  // Light blue Selection Aura Halo Encircling Active Island
   // -------------------------------------------------------------
   private setupQuestBeacon(): void {
     if (this.questBeaconLight) {
@@ -3614,7 +3614,7 @@ export class Archipelago3dService {
           0.4 + Math.sin(t * 1.8 + foam.phase) * 0.15;
       }
 
-      // 4.6 Warm golden organic aura pulse on active island
+      // 4.6 Light blue organic aura pulse on active island
       for (const isl of this.islands) {
         if (isl.selectionGroup?.visible) {
           const pulse = 1.0 + Math.sin(t * 2.2) * 0.035;
@@ -3793,7 +3793,7 @@ export class Archipelago3dService {
     // 9. V-shaped water wake
     this.updateWake(t);
 
-    // 10. Unlock celebration ring (gold pulse around a just-unlocked island)
+    // 10. Unlock celebration ring (green pulse around a just-unlocked island)
     this.updateUnlockCelebration(dt);
 
     this.renderer.render(this.scene, this.camera);

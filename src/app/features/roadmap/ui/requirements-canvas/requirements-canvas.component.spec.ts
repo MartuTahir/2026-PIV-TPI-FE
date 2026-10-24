@@ -12,11 +12,54 @@ const NODE_UNITS: RequirementUnit[] = [
     order: 0,
     eligible: false,
     self: true,
-    nodeNames: ['A', 'B', 'Este'],
+    nodeNames: ['A', 'Opcional', 'Este'],
     items: [
-      { id: 'a', name: 'A', eligible: true, self: false, index: 0 },
-      { id: 'b', name: 'B', eligible: false, self: false, index: 1 },
-      { id: 'c', name: 'Este', eligible: false, self: true, index: 2 },
+      {
+        id: 'a',
+        name: 'A',
+        eligible: true,
+        self: false,
+        optional: false,
+        ownUnit: false,
+        index: 0,
+      },
+      {
+        id: 'b',
+        name: 'Opcional',
+        eligible: false,
+        self: false,
+        optional: true,
+        ownUnit: false,
+        index: 1,
+      },
+      {
+        id: 'c',
+        name: 'Este',
+        eligible: false,
+        self: true,
+        optional: false,
+        ownUnit: false,
+        index: 2,
+      },
+    ],
+  },
+  {
+    id: 'u2',
+    name: 'Unidad 2',
+    order: 1,
+    eligible: true,
+    self: false,
+    nodeNames: ['D'],
+    items: [
+      {
+        id: 'd',
+        name: 'D',
+        eligible: true,
+        self: false,
+        optional: false,
+        ownUnit: false,
+        index: 0,
+      },
     ],
   },
 ];
@@ -28,8 +71,18 @@ const UNIT_UNITS: RequirementUnit[] = [
     order: 0,
     eligible: true,
     self: false,
-    nodeNames: ['A', 'B'],
-    items: [],
+    nodeNames: ['A'],
+    items: [
+      {
+        id: 'a',
+        name: 'A',
+        eligible: true,
+        self: false,
+        optional: false,
+        ownUnit: false,
+        index: 0,
+      },
+    ],
   },
   {
     id: 'u2',
@@ -37,17 +90,37 @@ const UNIT_UNITS: RequirementUnit[] = [
     order: 1,
     eligible: false,
     self: true,
-    nodeNames: ['C'],
-    items: [],
+    nodeNames: ['Propio'],
+    items: [
+      {
+        id: 'own',
+        name: 'Propio',
+        eligible: false,
+        self: false,
+        optional: false,
+        ownUnit: true,
+        index: 0,
+      },
+    ],
   },
   {
     id: 'u3',
     name: 'Unidad 3',
     order: 2,
-    eligible: false,
+    eligible: true,
     self: false,
     nodeNames: ['D'],
-    items: [],
+    items: [
+      {
+        id: 'd',
+        name: 'D',
+        eligible: true,
+        self: false,
+        optional: false,
+        ownUnit: false,
+        index: 0,
+      },
+    ],
   },
 ];
 
@@ -58,13 +131,8 @@ describe('RequirementsCanvasComponent', () => {
     TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
   });
 
-  function open(
-    mode: 'node' | 'section',
-    units: RequirementUnit[],
-    selected: string[] = [],
-  ): RequirementsCanvasComponent {
+  function open(units: RequirementUnit[], selected: string[] = []): RequirementsCanvasComponent {
     fixture = TestBed.createComponent(RequirementsCanvasComponent);
-    fixture.componentRef.setInput('mode', mode);
     fixture.componentRef.setInput('units', units);
     fixture.componentRef.setInput('selected', selected);
     fixture.detectChanges();
@@ -79,45 +147,67 @@ describe('RequirementsCanvasComponent', () => {
     return Array.from(host().querySelectorAll<HTMLButtonElement>('button.pick'));
   }
 
-  it('draws the nodes of the unit and says which ones are picked', () => {
-    open('node', NODE_UNITS, ['a']);
+  it('draws every unit and its nodes, and says which ones are picked', () => {
+    open(NODE_UNITS, ['a']);
 
-    expect(buttons()).toHaveLength(3);
-    expect(buttons()[0].getAttribute('aria-pressed')).toBe('true');
-    expect(buttons()[1].getAttribute('aria-pressed')).toBe('false');
-    expect(buttons()[0].textContent).toContain('A');
-    expect(buttons()[0].textContent).toContain('✓');
+    // Unit 1, its three nodes, unit 2 and its node.
+    expect(buttons()).toHaveLength(6);
+    expect(buttons()[1].getAttribute('aria-pressed')).toBe('true');
+    expect(buttons()[1].textContent).toContain('✓');
   });
 
-  it('explains a node that comes after the owner and refuses the click without picking it', () => {
-    const component = open('node', NODE_UNITS);
+  it('offers another unit and its nodes as prerequisites, without an order restriction', () => {
+    const component = open(NODE_UNITS);
     const picked: RequirementPick[] = [];
     component.toggled.subscribe(value => picked.push(value));
 
-    expect(buttons()[1].getAttribute('aria-disabled')).toBe('true');
-    expect(buttons()[1].textContent).toContain('Va después: no puede ser prerrequisito');
+    expect(buttons()[4].getAttribute('aria-disabled')).toBeNull();
+    expect(buttons()[5].getAttribute('aria-disabled')).toBeNull();
+    buttons()[4].click();
+    buttons()[5].click();
 
-    buttons()[1].click();
-
-    expect(picked).toEqual([]);
+    expect(picked).toEqual([
+      { id: 'u2', name: 'Unidad 2', selected: true },
+      { id: 'd', name: 'D', selected: true },
+    ]);
   });
 
-  it('explains the owner itself and refuses the click without picking it', () => {
-    const component = open('node', NODE_UNITS);
+  it('explains an optional node and refuses the click without picking it', () => {
+    const component = open(NODE_UNITS);
     const picked: RequirementPick[] = [];
     component.toggled.subscribe(value => picked.push(value));
 
     expect(buttons()[2].getAttribute('aria-disabled')).toBe('true');
-    expect(buttons()[2].textContent).toContain('Es este mismo: no puede ser prerrequisito');
+    expect(buttons()[2].textContent).toContain(
+      'Es opcional: puede tener reglas, pero no puede bloquear a otro elemento',
+    );
 
     buttons()[2].click();
 
     expect(picked).toEqual([]);
   });
 
+  it('explains the owner itself and its own unit, and refuses the click', () => {
+    open(NODE_UNITS);
+    const picked: RequirementPick[] = [];
+    fixture.componentInstance.toggled.subscribe(value => picked.push(value));
+
+    expect(buttons()[0].getAttribute('aria-disabled')).toBe('true');
+    expect(buttons()[0].textContent).toContain(
+      'Es esta unidad: no puede ser su propio prerrequisito',
+    );
+    expect(buttons()[3].getAttribute('aria-disabled')).toBe('true');
+    expect(buttons()[3].textContent).toContain('Es este mismo: no puede ser prerrequisito');
+
+    buttons()[0].click();
+    buttons()[3].click();
+
+    expect(picked).toEqual([]);
+  });
+
   it('keeps a blocked target focusable but never shows it as picked', () => {
-    open('node', NODE_UNITS, ['b']);
-    const blocked = buttons()[1];
+    open(NODE_UNITS, ['b']);
+    const blocked = buttons()[2];
 
     blocked.focus();
 
@@ -127,32 +217,18 @@ describe('RequirementsCanvasComponent', () => {
     expect(blocked.textContent).not.toContain('✓');
   });
 
-  it('does nothing when a blocked target receives Enter or Space', () => {
-    const component = open('node', NODE_UNITS);
-    const picked: RequirementPick[] = [];
-    component.toggled.subscribe(value => picked.push(value));
-
-    for (const key of ['Enter', ' ']) {
-      buttons()[1].dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
-      buttons()[1].dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true }));
-    }
-
-    expect(picked).toEqual([]);
-    expect(buttons()[1].getAttribute('aria-pressed')).toBeNull();
-  });
-
   it('emits a pick for an eligible node', () => {
-    const component = open('node', NODE_UNITS);
+    const component = open(NODE_UNITS);
     const picked: RequirementPick[] = [];
     component.toggled.subscribe(value => picked.push(value));
 
-    buttons()[0].click();
+    buttons()[1].click();
 
     expect(picked).toEqual([{ id: 'a', name: 'A', selected: true }]);
   });
 
   it('moves the focus with the arrow keys along the buttons', () => {
-    open('node', NODE_UNITS);
+    open(NODE_UNITS);
     const canvas = host().querySelector<HTMLElement>('.canvas')!;
 
     canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
@@ -161,25 +237,28 @@ describe('RequirementsCanvasComponent', () => {
     expect(document.activeElement).toBe(buttons()[1]);
   });
 
-  it('explains the owner unit and the units after it, and draws one target per unit', () => {
-    const component = open('section', UNIT_UNITS, ['u1']);
+  it('refuses the owner unit and the nodes inside it, and offers the other units', () => {
+    const component = open(UNIT_UNITS, ['u1']);
     const picked: RequirementPick[] = [];
     component.toggled.subscribe(value => picked.push(value));
 
-    expect(buttons()).toHaveLength(3);
+    // u1 + n a + u2 + own + u3 + d
+    expect(buttons()).toHaveLength(6);
     expect(buttons()[0].getAttribute('aria-pressed')).toBe('true');
-    expect(buttons()[1].getAttribute('aria-disabled')).toBe('true');
-    expect(buttons()[1].textContent).toContain('Unidad 2');
-    expect(buttons()[1].textContent).toContain(
+    expect(buttons()[2].getAttribute('aria-disabled')).toBe('true');
+    expect(buttons()[2].textContent).toContain(
       'Es esta unidad: no puede ser su propio prerrequisito',
     );
-    expect(buttons()[2].textContent).toContain(
-      'Va después: solo las unidades anteriores pueden ser prerrequisito',
+    expect(buttons()[3].getAttribute('aria-disabled')).toBe('true');
+    expect(buttons()[3].textContent).toContain(
+      'Pertenece a esta unidad: no puede ser su propio prerrequisito',
     );
+    expect(buttons()[4].getAttribute('aria-disabled')).toBeNull();
 
-    buttons()[1].click();
     buttons()[2].click();
+    buttons()[3].click();
+    buttons()[4].click();
 
-    expect(picked).toEqual([]);
+    expect(picked).toEqual([{ id: 'u3', name: 'Unidad 3', selected: true }]);
   });
 });

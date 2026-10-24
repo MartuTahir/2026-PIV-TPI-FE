@@ -1,18 +1,20 @@
 import type {
+  Connection,
   PrerequisiteMode,
+  RuleElementType,
   RuleGroup,
   RuleNode,
   Section,
 } from '../data-access/roadmap/roadmap.models';
 import { isEditableActivity, withSubsections } from '../data-access/roadmap/roadmap.models';
-import { isRuleGroup, isValidMinXp, parseMinXp } from './rule-tree';
+import { isRuleGroup, isValidMinXp, needsRuleTree, parseMinXp, ruleLeafRefs } from './rule-tree';
 
 /**
- * What the requirements picker edits: the prerequisites of a node (the nodes above it in its own
- * unit) or of a unit (the units before it in the course). The order is strict — only an element
- * with a lower index can be a prerequisite — and the backend does not enforce it, so the screen
- * does: {@link requirementCanvasOf} offers nothing that comes later, and {@link RequirementItem}
- * says whether it can be picked.
+ * What the requirements picker edits: the prerequisites of a node or of a unit. Any node, unit or
+ * subsection of the same roadmap may be a prerequisite, whether it comes before or after in the
+ * order; the backend rejects cycles, and an optional node can never be a prerequisite of another
+ * element (it may have its own rules). This module offers the candidates, refuses what cannot be
+ * marked and says why, so the canvas and the page never disagree.
  */
 export type RequirementOwner = 'node' | 'section';
 
@@ -20,10 +22,16 @@ export type RequirementOwner = 'node' | 'section';
 export interface RequirementItem {
   readonly id: string;
   readonly name: string;
-  /** It comes before the owner, so it can be a prerequisite. */
+  /** It may be named by the rule: it is not the owner, not optional and not inside the owner unit. */
   readonly eligible: boolean;
   /** The owner itself: shown to place it, never selectable. */
   readonly self: boolean;
+  /** An optional node: it may have rules, but it cannot block another element. */
+  readonly optional: boolean;
+  /** It belongs to the unit being configured, which would leave the unit impossible to open. */
+  readonly ownUnit: boolean;
+  /** Requiring it would close a cycle between nodes and units. */
+  readonly cycle?: boolean;
   /** 0-based position among the items of its unit, used to keep the rule in course order. */
   readonly index: number;
 }
@@ -33,13 +41,15 @@ export interface RequirementUnit {
   readonly id: string;
   readonly name: string;
   readonly order: number;
-  /** The unit comes before the owner unit, so a unit rule can require it. */
+  /** The unit may be named by the rule: it is not the owner unit. */
   readonly eligible: boolean;
-  /** The unit of the owner itself: drawn to place the teacher, never selectable. */
+  /** The unit of the owner: drawn to place the teacher, never selectable as a prerequisite. */
   readonly self: boolean;
+  /** Requiring it would close a cycle between nodes and units. */
+  readonly cycle?: boolean;
   /** Names of the unit's nodes, only to draw them inside the shape. */
   readonly nodeNames: readonly string[];
-  /** What the rule can require inside this unit: only a node owner has targets. */
+  /** What the rule can require inside this unit: its nodes. */
   readonly items: readonly RequirementItem[];
 }
 
@@ -47,22 +57,27 @@ export interface RequirementUnit {
 export interface RequirementCanvas {
   readonly ownerName: string;
   readonly units: readonly RequirementUnit[];
-  /** Owner unit, when the owner is a node: the only unit with selectable nodes. */
+  /** Owner unit, when the owner is a node. */
   readonly ownerUnitId?: string;
 }
 
 /**
- * Why the canvas refuses to mark a target: it is the owner itself, or it comes after it and the
- * order is strict. `undefined` means the rule may name it.
+ * Why the canvas refuses to mark a target: it is the owner itself, it belongs to the owner unit, it
+ * is an optional node or it would close a cycle. `undefined` means the rule may name it.
  */
-export type RequirementBlockReason = 'self' | 'later';
+export type RequirementBlockReason = 'self' | 'ownUnit' | 'optional' | 'cycle';
 
 /** What the canvas needs to know of a target to decide whether the rule may name it. */
 export interface RequirementTarget {
-  /** It comes before the owner, so it can be a prerequisite. */
+  /** It may be a prerequisite, according to the same rules the canvas draws. */
   readonly eligible: boolean;
   /** It is the owner itself. */
   readonly self: boolean;
+  /** It is an optional node, or a node inside the unit being configured. */
+  readonly optional?: boolean;
+  readonly ownUnit?: boolean;
+  /** It already leads to the owner, so requiring it would leave both closed. */
+  readonly cycle?: boolean;
 }
 
 /**
@@ -73,18 +88,83 @@ export function requirementBlockReason(
   target: RequirementTarget,
 ): RequirementBlockReason | undefined {
   if (target.self) return 'self';
-  return target.eligible ? undefined : 'later';
+  if (target.ownUnit) return 'ownUnit';
+  if (target.optional || !target.eligible) return 'optional';
+  if (target.cycle) return 'cycle';
+  return undefined;
 }
 
-/** Whether the rule may name the target: only what comes before the owner and is not itself. */
+/**
+ * Whether naming `candidateId` as a prerequisite of the owner would close a cycle, mixing nodes
+ * and units in one graph. It follows the existing `REQUIRES` edges: the saved rules (nodes and
+ * units, with the type of every leaf) and the flat node connections. The picker uses it to refuse
+ * the element before saving; the backend is still the one that decides.
+ */
+export function requirementClosesCycle(
+  sections: readonly Section[],
+  connections: readonly Connection[],
+  owner: RequirementOwner,
+  ownerId: string,
+  candidateId: string,
+): boolean {
+  const key = (type: RuleElementType, id: string): string => `${type}:${id}`;
+  const ownerKey = key(owner === 'section' ? 'SECTION' : 'NODE', ownerId);
+  // A unit and a node are different elements even if their ids look alike: detect the candidate
+  // kind from the roadmap so a node rule can safely name a whole unit and vice versa.
+  const units = withSubsections(sections);
+  const candidateType: RuleElementType = units.some(section => section.id === candidateId)
+    ? 'SECTION'
+    : 'NODE';
+  const start = key(candidateType, candidateId);
+  const dependencies = new Map<string, Set<string>>();
+  const add = (from: string, to: string): void => {
+    const known = dependencies.get(from) ?? new Set<string>();
+    known.add(to);
+    dependencies.set(from, known);
+  };
+  for (const connection of connections) {
+    add(key('NODE', connection.nodeDestinationId), key('NODE', connection.nodeOriginId));
+  }
+  for (const section of units) {
+    const unitRule = section.rule && needsRuleTree(section.rule) ? section.rule : undefined;
+    if (unitRule) {
+      for (const leaf of ruleLeafRefs(unitRule)) {
+        add(key('SECTION', section.id), key(leaf.elementType ?? 'SECTION', leaf.elementId));
+      }
+    }
+    for (const prerequisiteId of section.prerequisiteSectionIds ?? []) {
+      add(key('SECTION', section.id), key('SECTION', prerequisiteId));
+    }
+    for (const node of section.activities.filter(isEditableActivity)) {
+      const nodeRule = node.rule && needsRuleTree(node.rule) ? node.rule : undefined;
+      if (nodeRule) {
+        for (const leaf of ruleLeafRefs(nodeRule)) {
+          add(key('NODE', node.id), key(leaf.elementType ?? 'NODE', leaf.elementId));
+        }
+      }
+    }
+  }
+  const visited = new Set<string>();
+  const pending = [start];
+  while (pending.length > 0) {
+    const current = pending.pop()!;
+    if (current === ownerKey) return true;
+    if (visited.has(current)) continue;
+    visited.add(current);
+    dependencies.get(current)?.forEach(next => pending.push(next));
+  }
+  return false;
+}
+
+/** Whether the rule may name the target: anything of the roadmap but the owner and its own unit. */
 export function isRequirementSelectable(target: RequirementTarget): boolean {
   return requirementBlockReason(target) === undefined;
 }
 
 /**
- * Builds the canvas of a node or a unit. A node sees its own unit, with every node marked as
- * eligible or not; a unit sees the whole course, with the units before it eligible. Nothing after
- * the owner and the owner itself are ever offered as a prerequisite.
+ * Builds the canvas of a node or a unit. Both see the whole roadmap: a node may require its own
+ * unit's other nodes, and any unit or node of any other unit, before or after. The owner itself,
+ * the owner unit and optional nodes are offered but never selectable, with the reason in words.
  */
 export function requirementCanvasOf(
   sections: readonly Section[],
@@ -92,6 +172,16 @@ export function requirementCanvasOf(
   ownerId: string,
 ): RequirementCanvas | null {
   sections = withSubsections(sections);
+  const itemsOf = (section: Section, ownerUnit: boolean): RequirementItem[] =>
+    section.activities.filter(isEditableActivity).map((node, position) => ({
+      id: node.id,
+      name: node.name,
+      eligible: !ownerUnit && node.isMandatory,
+      self: owner === 'node' && node.id === ownerId,
+      optional: !node.isMandatory,
+      ownUnit: owner === 'section' && ownerUnit,
+      index: position,
+    }));
   if (owner === 'section') {
     const index = sections.findIndex(section => section.id === ownerId);
     if (index < 0) return null;
@@ -101,10 +191,10 @@ export function requirementCanvasOf(
         id: section.id,
         name: section.name,
         order,
-        eligible: order < index,
+        eligible: order !== index,
         self: order === index,
         nodeNames: section.activities.filter(isEditableActivity).map(node => node.name),
-        items: [],
+        items: itemsOf(section, order === index),
       })),
     };
   }
@@ -115,23 +205,15 @@ export function requirementCanvasOf(
     return {
       ownerName: nodes[index].name,
       ownerUnitId: section.id,
-      units: [
-        {
-          id: section.id,
-          name: section.name,
-          order: 0,
-          eligible: false,
-          self: true,
-          nodeNames: nodes.map(node => node.name),
-          items: nodes.map((node, position) => ({
-            id: node.id,
-            name: node.name,
-            eligible: position < index,
-            self: position === index,
-            index: position,
-          })),
-        },
-      ],
+      units: sections.map((unit, order) => ({
+        id: unit.id,
+        name: unit.name,
+        order,
+        eligible: unit.id !== section.id,
+        self: unit.id === section.id,
+        nodeNames: unit.activities.filter(isEditableActivity).map(node => node.name),
+        items: itemsOf(unit, false),
+      })),
     };
   }
   return null;
@@ -434,11 +516,17 @@ function draftMinXp(text: string): number | undefined {
 export function draftToRule(
   draft: RequirementDraft,
   orderOf: (itemId: string) => number = () => 0,
+  typeOf: (itemId: string) => RuleElementType | undefined = () => undefined,
 ): RuleGroup {
   const build = (operands: readonly RequirementDraftNode[]): RuleNode[] => {
     const nodes = operands.flatMap<RuleNode>(operand =>
       operand.kind === 'leaf'
-        ? [{ elementId: operand.itemId }]
+        ? [
+            {
+              elementId: operand.itemId,
+              ...(typeOf(operand.itemId) ? { elementType: typeOf(operand.itemId) } : {}),
+            },
+          ]
         : [
             groupOf(
               operand.op,

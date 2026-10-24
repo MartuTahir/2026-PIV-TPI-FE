@@ -469,7 +469,10 @@ export function toBackendRule(rule: RuleNode): BackendRuleNode {
         operands: rule.operands.map(toBackendRule),
         ...(rule.minXp !== undefined ? { minXp: rule.minXp } : {}),
       }
-    : { elementId: rule.elementId };
+    : {
+        elementId: rule.elementId,
+        ...(rule.elementType !== undefined ? { elementType: rule.elementType } : {}),
+      };
 }
 
 /**
@@ -491,7 +494,10 @@ function readRule(dto: unknown): RuleNode | undefined {
     !('operands' in candidate) &&
     !('minXp' in candidate)
   ) {
-    return { elementId: candidate['elementId'] };
+    const elementType = candidate['elementType'];
+    return elementType === 'NODE' || elementType === 'SECTION'
+      ? { elementId: candidate['elementId'], elementType }
+      : { elementId: candidate['elementId'] };
   }
   const op = candidate['op'];
   const operands = candidate['operands'];

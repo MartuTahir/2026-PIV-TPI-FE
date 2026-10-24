@@ -30,6 +30,7 @@ import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.com
 import type {
   Activity,
   PrerequisiteMode,
+  RuleElementType,
   RuleGroup,
   Section,
 } from '../../data-access/roadmap/roadmap.models';
@@ -46,9 +47,11 @@ import {
   groupMarkedOperands,
   invalidMinXpGroupIds,
   isInternalUrl,
+  isRequirementSelectable,
   lastGroupId,
   removeDraftLeaf,
   requirementCanvasOf,
+  requirementClosesCycle,
   requirementGroupViews,
   requirementItemsOf,
   requirementSummary,
@@ -72,9 +75,10 @@ const ROOT_GROUP = 0;
  * Screen that picks the prerequisites of a node or a unit over a simplified canvas
  * (`teacher/course/:id/requirements?owner=node|section&id=…&returnUrl=…`).
  *
- * The canvas draws each unit as a big shape with its nodes inside; only the elements that come
- * before the owner can be picked, because the order is strict and the backend does not enforce it.
- * What is picked becomes the rule: a flat list, or groups of AND / OR with their own minimum XP
+ * The canvas draws each unit as a big shape with its nodes inside; any node, unit or subsection of
+ * the roadmap can be picked, before or after the owner, but never the owner itself, its own unit
+ * or an optional node. What is picked becomes the rule: a flat list, or groups of AND / OR with
+ * their own minimum XP
  * (`A y (B o C) · 200 XP`), nesting as deep as the teacher needs. `Guardar y volver` saves it with
  * the node or unit rules endpoint the store already uses and returns to `returnUrl`, where the
  * editor reads the rule again; `Volver` leaves without saving.
@@ -166,9 +170,35 @@ export class RequirementsPickerPageComponent {
   }
 
   /** Units and nodes the canvas draws; `null` while loading or when the owner is not in the roadmap. */
-  readonly canvas = computed(() =>
+  private readonly baseCanvas = computed(() =>
     requirementCanvasOf(this.store.sections(), this.owner(), this.ownerId()),
   );
+
+  /**
+   * The canvas plus the cycle check: a candidate that already leads to the owner is marked so the
+   * canvas refuses it and says why. The backend still rejects the rule if it arrives anyway.
+   */
+  readonly canvas = computed(() => {
+    const base = this.baseCanvas();
+    if (!base) return null;
+    const sections = this.store.sections();
+    const connections = this.store.connections();
+    const owner = this.owner();
+    const ownerId = this.ownerId();
+    const closes = (id: string): boolean =>
+      requirementClosesCycle(sections, connections, owner, ownerId, id);
+    return {
+      ...base,
+      units: base.units.map(unit => ({
+        ...unit,
+        cycle: closes(unit.id),
+        items: unit.items.map(item => ({
+          ...item,
+          cycle: !item.self && closes(item.id),
+        })),
+      })),
+    };
+  });
 
   private readonly ownerElement = computed<Activity | Section | undefined>(() => {
     const id = this.ownerId();
@@ -198,22 +228,21 @@ export class RequirementsPickerPageComponent {
     };
   });
 
-  /** Elements the owner may require: only the ones that come before it, never itself. */
+  /** Elements the owner may require: any node or unit of the roadmap, except the refused ones. */
   private readonly selectableIds = computed(() => {
     const canvas = this.canvas();
     if (!canvas) return new Set<string>();
-    return new Set(
-      this.owner() === 'section'
-        ? canvas.units.filter(unit => unit.eligible).map(unit => unit.id)
-        : requirementItemsOf(canvas)
-            .filter(item => item.eligible && !item.self)
-            .map(item => item.id),
-    );
+    return new Set([
+      ...canvas.units.filter(unit => isRequirementSelectable(unit)).map(unit => unit.id),
+      ...requirementItemsOf(canvas)
+        .filter(item => isRequirementSelectable(item))
+        .map(item => item.id),
+    ]);
   });
 
   /**
-   * The saved rule read into the draft. Leaves that are gone, or that no longer come before the
-   * owner, are left out and counted in `dropped`: the screen says so before the teacher saves.
+   * The saved rule read into the draft. Leaves that are gone, or that the rules no longer allow,
+   * are left out and counted in `dropped`: the screen says so before the teacher saves.
    */
   private readonly initial = computed<{ draft: RequirementDraft; dropped: string[] }>(() => {
     const saved = this.savedRule();
@@ -235,12 +264,10 @@ export class RequirementsPickerPageComponent {
     const map = new Map<string, { name: string; unitName: string }>();
     const canvas = this.canvas();
     if (!canvas) return map;
-    if (this.owner() === 'section') {
-      canvas.units.forEach(unit => map.set(unit.id, { name: unit.name, unitName: '' }));
-    } else {
-      const unit = canvas.units[0];
-      unit?.items.forEach(item => map.set(item.id, { name: item.name, unitName: unit.name }));
-    }
+    canvas.units.forEach(unit => {
+      map.set(unit.id, { name: unit.name, unitName: '' });
+      unit.items.forEach(item => map.set(item.id, { name: item.name, unitName: unit.name }));
+    });
     return map;
   });
 
@@ -251,16 +278,28 @@ export class RequirementsPickerPageComponent {
     }),
   );
 
-  /** Position of each element, so the saved rule keeps course order. */
+  /** Position and type of each element, so the saved rule keeps course order and its wire types. */
   private readonly positions = computed(() => {
     const map = new Map<string, number>();
     const canvas = this.canvas();
     if (!canvas) return map;
-    if (this.owner() === 'section') {
-      canvas.units.forEach(unit => map.set(unit.id, unit.order));
-    } else {
-      requirementItemsOf(canvas).forEach(item => map.set(item.id, item.index));
-    }
+    let position = 0;
+    canvas.units.forEach(unit => {
+      map.set(unit.id, position++);
+      unit.items.forEach(item => map.set(item.id, position++));
+    });
+    return map;
+  });
+
+  /** What each id points to on the wire, so a node rule can name units and vice versa. */
+  private readonly elementTypes = computed(() => {
+    const map = new Map<string, RuleElementType>();
+    const canvas = this.canvas();
+    if (!canvas) return map;
+    canvas.units.forEach(unit => {
+      map.set(unit.id, 'SECTION');
+      unit.items.forEach(item => map.set(item.id, 'NODE'));
+    });
     return map;
   });
 
@@ -300,14 +339,15 @@ export class RequirementsPickerPageComponent {
     });
   });
 
-  /** Whether the canvas is worth drawing: a node owner alone in its unit has nothing to require. */
-  readonly hasCandidates = computed(() =>
-    this.owner() === 'section'
-      ? (this.canvas()?.units ?? []).some(unit => unit.eligible)
-      : requirementItemsOf(this.canvas() ?? { ownerName: '', units: [] }).some(
-          item => item.eligible && !item.self,
-        ),
-  );
+  /** Whether the canvas is worth drawing: the owner alone has nothing to require. */
+  readonly hasCandidates = computed(() => {
+    const canvas = this.canvas();
+    if (!canvas) return false;
+    return (
+      canvas.units.some(unit => isRequirementSelectable(unit)) ||
+      requirementItemsOf(canvas).some(item => isRequirementSelectable(item))
+    );
+  });
 
   protected groupTitle(groupId: number): string {
     return groupId === ROOT_GROUP
@@ -354,7 +394,7 @@ export class RequirementsPickerPageComponent {
   /** A click on the canvas: the element goes into the rule or comes out of it. */
   onToggled(pick: RequirementPick): void {
     // The canvas already refuses a blocked target; the page refuses it again, so a stale click can
-    // never put the owner or a later element into the rule.
+    // never put the owner, its own unit or an optional node into the rule.
     if (!this.selectableIds().has(pick.id)) {
       this.announcement.set(this.i18n.t('requirementsPicker.canvas.blocked', { name: pick.name }));
       return;
@@ -421,7 +461,11 @@ export class RequirementsPickerPageComponent {
       this.focusGroup(invalid[0]);
       return;
     }
-    const rule = draftToRule(this.draft(), id => this.positions().get(id) ?? 0);
+    const rule = draftToRule(
+      this.draft(),
+      id => this.positions().get(id) ?? 0,
+      id => this.elementTypes().get(id),
+    );
     const choice = {
       mode: rule.op,
       prerequisiteIds: ruleLeaves(rule),

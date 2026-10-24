@@ -81,7 +81,11 @@ describe('RequirementsPickerPageComponent route reuse', () => {
     page.save();
     expect(saveRules).toHaveBeenCalledWith(
       'c',
-      { mode: 'AND', prerequisiteIds: ['b'] },
+      {
+        mode: 'AND',
+        prerequisiteIds: ['b'],
+        rule: { op: 'AND', operands: [{ elementId: 'b', elementType: 'NODE' }] },
+      },
       expect.any(Function),
       expect.any(Function),
     );
@@ -106,13 +110,20 @@ describe('RequirementsPickerPageComponent route reuse', () => {
     expect(page.saving()).toBe(false);
   });
 
-  it('keeps the owner and the later nodes out of the rule when a pick still arrives', () => {
+  it('keeps the owner out of the rule when a pick still arrives', () => {
     const { page } = mount();
 
     page.onToggled({ id: 'b', name: 'b', selected: true });
-    page.onToggled({ id: 'c', name: 'c', selected: true });
 
     expect(page.leafIds()).toEqual(['a']);
     expect(page.announcement()).toBe('requirementsPicker.canvas.blocked');
+  });
+
+  it('accepts a later node as a prerequisite', () => {
+    const { page } = mount();
+
+    page.onToggled({ id: 'c', name: 'c', selected: true });
+
+    expect(page.leafIds()).toEqual(['a', 'c']);
   });
 });
