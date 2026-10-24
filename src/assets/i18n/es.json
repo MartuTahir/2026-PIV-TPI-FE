@@ -4709,7 +4709,8 @@
       "forbidden": {
         "title": "No tenés permisos para gestionar esta vitrina",
         "description": "Solo docentes del curso, gestores y administradores pueden gestionar su catálogo.",
-        "back": "Volver al Mercado"
+        "back": "Volver al Mercado",
+        "heading": "Gestión del mercado"
       }
     },
     "catalog": {
@@ -4814,7 +4815,7 @@
       "backInStore": "\"{{ name }}\" vuelve a estar en la tienda.",
       "removedFromStore": "\"{{ name }}\" se sacó de la tienda. Los que ya la compraron la conservan.",
       "cohortFallback": "tu curso",
-      "publishTitle": "Publicar oferta",
+      "publishTitle": "Publicar ítem",
       "publishSubtitle": "Sumá una oferta nueva a la vitrina de {{ name }}.",
       "publishFailedTitle": "No pudimos publicar la oferta",
       "readOnlyTitle": "Solo lectura",
@@ -4841,7 +4842,8 @@
       "offerNotFoundDescription": "La oferta solicitada no existe o ya no está disponible en el catálogo del curso.",
       "saveFallback": "No pudimos guardar los cambios.",
       "saved": "Guardaste los cambios de \"{{ name }}\".",
-      "searchLabel": "Buscar ofertas"
+      "searchLabel": "Buscar ofertas",
+      "clearSearch": "Borrar búsqueda"
     },
     "misc": {
       "list": {
@@ -5272,7 +5274,8 @@
             "CHARGED": "Cobrado",
             "RELEASED": "Liberado",
             "UNKNOWN": "Estado desconocido"
-          }
+          },
+          "loadFailedTitle": "No pudimos cargar la meta"
         },
         "form": {
           "legend": "Datos de la meta",
@@ -5614,6 +5617,372 @@
             "dismiss": "Cerrar"
           }
         }
+      }
+    },
+    "professor": {
+      "nav": {
+        "eyebrow": "Mercado del curso",
+        "aria": "Secciones del mercado del curso",
+        "store": "Tienda",
+        "goals": "Metas colaborativas",
+        "auctions": "Subastas",
+        "analysis": "Análisis",
+        "filters": "Filtros",
+        "results": "Resultados"
+      },
+      "filterOption": "{{ label }} ({{ count }})",
+      "store": {
+        "typeLabel": "Tipo",
+        "statusLabel": "Estado",
+        "sortLabel": "Ordenar ofertas",
+        "publish": "Publicar ítem",
+        "noMatchHint": "Probá con otro tipo o estado, o limpiá los filtros.",
+        "backToSection": "Volver a Tienda",
+        "type": {
+          "all": "Todo",
+          "SHIELD": "Escudos",
+          "BOOST_XP": "XP",
+          "BOOST_COINS": "Monedas",
+          "LIFE": "Vidas"
+        },
+        "sort": {
+          "recent": "Recientes",
+          "sold": "Más vendidas",
+          "priceAsc": "Menor precio",
+          "priceDesc": "Mayor precio",
+          "name": "Nombre"
+        }
+      },
+      "goals": {
+        "statusLabel": "Estado",
+        "benefitLabel": "Beneficio",
+        "searchLabel": "Buscar metas",
+        "searchPlaceholder": "Buscá por título de la meta",
+        "noMatch": "No hay metas con esos filtros",
+        "countOne": "1 meta",
+        "countMany": "{{ count }} metas",
+        "backToSection": "Volver a Metas colaborativas",
+        "status": {
+          "ALL": "Todas",
+          "OPEN": "Abiertas",
+          "DRAFT": "Borradores",
+          "FUNDED": "Financiadas",
+          "SETTLING": "En liquidación",
+          "FORFEITING": "Reteniendo aportes",
+          "FAILED": "Fallidas",
+          "CANCELLED": "Canceladas"
+        },
+        "benefit": {
+          "ALL": "Todos",
+          "ITEM": "Ítem de tienda",
+          "EXTERNAL": "Beneficio externo"
+        }
+      },
+      "itemType": {
+        "SHIELD": "Escudo",
+        "BOOST_XP": "Potenciador de XP",
+        "BOOST_COINS": "Potenciador de monedas",
+        "LIFE": "Vida extra"
+      },
+      "analysis": {
+        "title": "Análisis de ventas",
+        "subtitle": "El catálogo de hoy y lo que se vendió en el período elegido.",
+        "catalogTitle": "Catálogo",
+        "catalogHint": "Totales desde que abrió la tienda. No cambian con el período.",
+        "catalogFailed": "No pudimos cargar los totales del catálogo.",
+        "periodTitle": "Ventas en el período",
+        "wholeCourse": "Toda la cursada.",
+        "range": "Del {{ from }} al {{ to }}.",
+        "start": "inicio",
+        "today": "día de hoy",
+        "averagePerOrder": "Promedio por pedido",
+        "byType": "Unidades por tipo de ítem",
+        "unitsOf": "Unidades de {{ type }}",
+        "preset": {
+          "week": "Últimos 7 días",
+          "month": "Últimos 30 días",
+          "course": "Toda la cursada",
+          "custom": "Personalizado"
+        }
+      },
+      "auctions": {
+        "title": "Subastas",
+        "statusLabel": "Estado",
+        "modeLabel": "Modalidad",
+        "searchLabel": "Buscar subastas",
+        "searchPlaceholder": "Buscá por nombre del lote",
+        "sortLabel": "Ordenar subastas",
+        "create": "Nueva subasta",
+        "countOne": "1 subasta",
+        "countMany": "{{ count }} subastas",
+        "noun": "subastas",
+        "loading": "Cargando subastas...",
+        "loadFailedTitle": "No pudimos cargar las subastas",
+        "loadFallback": "No pudimos cargar las subastas del curso.",
+        "historyUnavailable": "Todavía no podemos mostrar las subastas finalizadas ni las canceladas.",
+        "emptyTitle": "Todavía no hay subastas",
+        "emptyDescription": "Subastá un escudo o un potenciador entre los alumnos del curso.",
+        "createFirst": "Crear la primera subasta",
+        "noMatch": "No hay subastas con esos filtros",
+        "noMatchHint": "Probá con otro estado o limpiá los filtros.",
+        "backToSection": "Volver a Subastas",
+        "moreActions": "Más acciones: {{ name }}",
+        "group": {
+          "ALL": "Todas",
+          "OPEN": "En curso",
+          "SCHEDULED": "Programadas",
+          "DRAFT": "Borradores",
+          "ENDED": "Finalizadas",
+          "CANCELLED": "Canceladas"
+        },
+        "modeFilter": {
+          "ALL": "Todas",
+          "VISIBLE": "Puja visible",
+          "BLIND": "Puja ciega"
+        },
+        "mode": {
+          "VISIBLE": "Puja visible",
+          "BLIND": "Puja ciega"
+        },
+        "modeShort": {
+          "VISIBLE": "Visible",
+          "BLIND": "Ciega"
+        },
+        "sort": {
+          "schedule": "Próxima a abrir o cerrar",
+          "updated": "Última edición",
+          "created": "Más antiguas"
+        },
+        "status": {
+          "DRAFT": "Borrador",
+          "SCHEDULED": "Programada",
+          "OPEN": "En curso",
+          "EVALUATING_WINNER": "Cerrando",
+          "CREDITING_ITEM": "Cerrando",
+          "CONFIRMING_LEDGER": "Cerrando",
+          "RELEASING_LOSERS": "Cerrando",
+          "CLOSED": "Cerrada",
+          "MARKED_DESERTED": "Desierta",
+          "CANCELLED": "Cancelada",
+          "FAILED_SETTLEMENT": "No se pudo cerrar"
+        },
+        "finalPhase": "Fase final ciega",
+        "lot": {
+          "charges": "Cargas: {{ n }}",
+          "byTime": "Por tiempo: {{ minutes }} min",
+          "perExam": "Por intento: {{ n }}",
+          "onPassOnly": "Solo si aprueba",
+          "applies": {
+            "ALL": "Todos los desafíos",
+            "THEORETICAL_ONLY": "Solo teóricos",
+            "PRACTICAL_ONLY": "Solo prácticos",
+            "NO_EXAMS": "Sin exámenes"
+          },
+          "unnamed": "Lote sin nombre"
+        },
+        "bid": {
+          "best": "Mejor oferta",
+          "winning": "Oferta ganadora",
+          "lastVisible": "Última oferta visible",
+          "hidden": "Oculta hasta el cierre",
+          "hiddenShort": "Oculta",
+          "none": "Todavía sin ofertas",
+          "noneShort": "Sin ofertas",
+          "deserted": "Nadie ofertó"
+        },
+        "base": "Base: {{ amount }}",
+        "noBase": "Sin base",
+        "increment": "+{{ amount }} por puja",
+        "opensAt": "Abre el {{ date }}",
+        "closedAt": "Cerró el {{ date }}",
+        "cancelled": "Cancelada",
+        "notScheduled": "Sin programar",
+        "countdown": "Tiempo restante",
+        "countdownEnded": "Cerrando",
+        "table": {
+          "caption": "Subastas",
+          "lot": "Lote",
+          "status": "Estado",
+          "mode": "Modalidad",
+          "best": "Mejor oferta",
+          "ends": "Cierre",
+          "actions": "Acciones"
+        },
+        "actions": {
+          "openNow": "Abrir ahora",
+          "schedule": "Programar",
+          "edit": "Editar",
+          "discard": "Descartar borrador",
+          "detail": "Ver detalle",
+          "cancel": "Cancelar subasta",
+          "cancelShort": "Cancelar"
+        },
+        "modals": {
+          "openTitle": "¿Abrir la subasta ahora?",
+          "openBody": "Los alumnos van a poder ofertar desde este momento. Una subasta abierta ya no se puede editar.",
+          "openConfirm": "Abrir subasta",
+          "back": "Volver",
+          "scheduleTitle": "Programar la apertura",
+          "scheduleBody": "La subasta se abre sola en esta fecha. Tiene que terminar antes del cierre de la cursada.",
+          "scheduleConfirm": "Programar subasta",
+          "scheduling": "Programando…",
+          "scheduleLabel": "Apertura",
+          "scheduleRequired": "Elegí la fecha y la hora de apertura.",
+          "cancelTitle": "¿Cancelar la subasta?",
+          "cancelBody": "Nadie recibe el lote y se devuelven las monedas reservadas de todas las ofertas. No se puede deshacer.",
+          "cancelConfirm": "Cancelar subasta",
+          "keep": "Mantener subasta",
+          "discardTitle": "¿Descartar el borrador?",
+          "discardBody": "El borrador se cancela y deja de aparecer entre tus borradores. No se puede deshacer.",
+          "discardConfirm": "Descartar borrador",
+          "keepDraft": "Conservar borrador"
+        },
+        "toasts": {
+          "opened": "Subasta abierta. Los alumnos ya pueden ofertar.",
+          "scheduled": "Subasta programada para el {{ date }}.",
+          "cancelled": "Subasta cancelada. Se liberaron las monedas reservadas.",
+          "discarded": "Borrador descartado.",
+          "draftSaved": "Borrador de subasta guardado.",
+          "saved": "Guardaste los cambios de la subasta.",
+          "error": "No pudimos completar la acción sobre la subasta."
+        },
+        "detail": {
+          "titleFallback": "Detalle de subasta",
+          "lot": "Lote",
+          "winning": "Oferta ganadora",
+          "best": "Mejor oferta",
+          "base": "Base",
+          "increment": "Incremento mínimo",
+          "finalPhase": "Fase final ciega",
+          "minutes": "{{ n }} min",
+          "opens": "Apertura",
+          "duration": "Duración",
+          "finalFrom": "Fase final desde",
+          "closes": "Cierre",
+          "loading": "Cargando la subasta...",
+          "loadFailedTitle": "No pudimos cargar la subasta",
+          "notFoundTitle": "No encontramos esta subasta",
+          "notFoundDescription": "Puede que se haya descartado o que el enlace sea de otro curso.",
+          "resultClosedTitle": "Subasta cerrada",
+          "resultClosedBody": "El lote se entregó al ganador y se liberaron las monedas de las ofertas perdedoras.",
+          "resultDesertedTitle": "Subasta desierta",
+          "resultDesertedBody": "Terminó sin ofertas confirmadas. Nadie recibe el lote.",
+          "resultCancelledTitle": "Subasta cancelada",
+          "resultCancelledBody": "Nadie recibe el lote y se devolvieron todas las monedas reservadas.",
+          "resultPendingTitle": "Resultado al cierre",
+          "resultPendingBody": "Cuando la subasta cierre vas a ver acá el resultado.",
+          "resultClosingTitle": "Cerrando la subasta",
+          "resultClosingBody": "Estamos entregando el lote y liberando las monedas. El resultado aparece en unos instantes.",
+          "resultFailedTitle": "No se pudo cerrar la subasta",
+          "resultFailedBody": "La liquidación falló. Avisá a un administrador para que la revise."
+        },
+        "duration": {
+          "days": "{{ n }} días",
+          "oneDay": "1 día",
+          "hours": "{{ n }} h",
+          "dayHours": "{{ days }} y {{ hours }}"
+        },
+        "form": {
+          "createTitle": "Nueva subasta",
+          "editTitle": "Editar subasta",
+          "createSubtitle": "Subastá un ítem entre los alumnos de {{ name }}.",
+          "editSubtitle": "Los cambios valen para esta subasta mientras no se abra.",
+          "steps": {
+            "type": "Tipo de ítem",
+            "info": "Información y mecánica",
+            "rules": "Reglas",
+            "launch": "Apertura"
+          },
+          "typeTitle": "Elegí qué vas a subastar",
+          "typeHint": "El lote sale de una plantilla base activa. Las vidas no se subastan.",
+          "templateLabel": "Plantilla base",
+          "lifeUnavailable": "Las vidas no se pueden subastar.",
+          "notAvailable": "No disponible",
+          "infoTitle": "Información y mecánica",
+          "infoHint": "Nombre, descripción y efecto del lote. Lo que cambies vale solo para esta subasta; la plantilla no se modifica.",
+          "name": "Nombre del lote",
+          "namePlaceholder": "Por defecto: {{ name }}",
+          "nameHint": "Hasta 150 caracteres.",
+          "description": "Descripción (opcional)",
+          "descriptionPlaceholder": "Si la dejás vacía se usa la de la plantilla",
+          "charges": "Cargas",
+          "applies": "Desafíos que protege",
+          "multiplier": "Multiplicador",
+          "multiplierHint": "Desde x1,10.",
+          "boostMode": "Cómo se entrega",
+          "boostTtl": "Por tiempo",
+          "boostPerExam": "Por intento de examen",
+          "boostDuration": "Duración del potenciador (minutos)",
+          "attempts": "Intentos",
+          "consumption": "Consumo",
+          "consumptionAlways": "Se gasta en cada intento",
+          "consumptionOnPass": "Solo se gasta si el alumno aprueba",
+          "rulesTitle": "Cómo se puja",
+          "rulesHint": "La modalidad define qué ven los alumnos mientras la subasta está abierta.",
+          "modeLabel": "Modalidad",
+          "visibleDescription": "Todos ven la mejor oferta. En la fase final las ofertas pasan a ser ciegas.",
+          "blindDescription": "Nadie ve las ofertas de los demás hasta el cierre.",
+          "durationLegend": "Duración",
+          "days": "Días",
+          "hours": "Horas",
+          "durationHint": "De 1 hora a 14 días.",
+          "base": "Base (opcional)",
+          "baseHint": "Monto inicial en monedas. No tiene que ver con el precio de la tienda.",
+          "increment": "Incremento mínimo por puja (opcional)",
+          "incrementHint": "En monedas. Solo en la puja visible.",
+          "finalPhase": "Fase final ciega (minutos)",
+          "finalPhaseHint": "Obligatoria en la puja visible y menor que la duración.",
+          "reservedTitle": "Monedas reservadas",
+          "reservedBody": "Cuando un alumno oferta se le reservan las monedas. Si otra oferta lo supera o la subasta se cancela, las monedas vuelven a sus disponibles.",
+          "launchTitle": "Cuándo se abre",
+          "launchHint": "Podés dejarla como borrador, programar la apertura o abrirla ahora.",
+          "launchLabel": "Apertura",
+          "launchDraft": "Guardar como borrador",
+          "launchDraftDescription": "Queda editable y no la ven los alumnos.",
+          "launchScheduled": "Programar la apertura",
+          "launchScheduledDescription": "Se abre sola en la fecha que elijas.",
+          "launchOpen": "Abrir ahora",
+          "launchOpenDescription": "Empieza apenas confirmás y ya no se puede editar.",
+          "startLabel": "Apertura",
+          "startHint": "Toda la subasta tiene que terminar antes del cierre de la cursada.",
+          "submitDraft": "Guardar borrador",
+          "submitScheduled": "Programar subasta",
+          "submitOpen": "Abrir subasta",
+          "submitEdit": "Guardar cambios",
+          "saving": "Guardando…",
+          "next": "Siguiente",
+          "back": "Atrás",
+          "cancel": "Cancelar",
+          "previewTitle": "Así la ven tus alumnos",
+          "previewHint": "Vista previa de la subasta abierta.",
+          "previewLeft": "Faltan {{ duration }}",
+          "templatesLoading": "Cargando plantillas...",
+          "templatesFailed": "No pudimos cargar las plantillas base.",
+          "saveFailedTitle": "No pudimos guardar la subasta",
+          "saveFallback": "Revisá los datos e intentá de nuevo.",
+          "notEditable": "Solo se pueden editar los borradores y las subastas programadas.",
+          "errors": {
+            "template": "Elegí una plantilla base.",
+            "name": "Usá hasta 150 caracteres.",
+            "description": "Usá hasta 500 caracteres.",
+            "charges": "Ingresá al menos 1 carga.",
+            "multiplier": "Ingresá un multiplicador desde x1,10.",
+            "boostDuration": "Ingresá al menos 1 minuto.",
+            "attempts": "Ingresá al menos 1 intento.",
+            "duration": "La duración tiene que ir de 1 hora a 14 días.",
+            "base": "Ingresá un monto de 0 o más.",
+            "increment": "Ingresá al menos 1 moneda.",
+            "finalPhase": "Ingresá los minutos de la fase final; tiene que ser menor que la duración.",
+            "start": "Elegí una apertura en el futuro."
+          },
+          "requiredNote": "Los campos con * son obligatorios."
+        },
+        "viewLabel": "Vista de las subastas"
+      },
+      "time": {
+        "dayUnit": "d",
+        "hourUnit": "h",
+        "minuteUnit": "min"
       }
     }
   },
@@ -9585,15 +9954,11 @@
         "clear": "Borrar búsqueda"
       },
       "pager": {
-        "noun": "ofertas",
-        "nav": "Paginación de",
-        "showing": "Mostrando",
-        "of": "de",
-        "previous": "Página anterior",
-        "next": "Página siguiente",
-        "page": "Página"
+        "noun": "ofertas"
       },
-      "unnamed": "Oferta sin nombre"
+      "unnamed": "Oferta sin nombre",
+      "countOne": "1 oferta",
+      "countMany": "{{ count }} ofertas"
     },
     "failures": {
       "title": "Pedidos fallidos por motivo",
