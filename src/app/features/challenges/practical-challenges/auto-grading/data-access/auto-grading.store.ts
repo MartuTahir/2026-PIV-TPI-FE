@@ -57,6 +57,18 @@ export function validOptions(options: readonly number[], max: number): number[] 
 }
 
 /**
+ * Whether a custom limit is acceptable: a whole number from 1 up to the profile maximum.
+ * The Sandbox accepts any value in that range, not only the preset options.
+ *
+ * @param value candidate limit
+ * @param max maximum allowed by the selected profile
+ * @returns true when the value can be used as a limit
+ */
+export function isLimitWithinMax(value: number | null, max: number): value is number {
+  return value !== null && Number.isInteger(value) && value >= 1 && value <= max;
+}
+
+/**
  * Picks the default value when it is a valid option, otherwise the first valid option.
  *
  * @param options valid options of the selected profile
@@ -130,12 +142,12 @@ export function resolveProfileLimits(
   const validMemories = validOptions(profile.limits.memoryOptionsMb, profile.limits.maxMemoryMb);
 
   const timeoutSec =
-    currentTimeout !== null && validTimeouts.includes(currentTimeout)
+    isLimitWithinMax(currentTimeout, profile.limits.maxTimeoutSec)
       ? currentTimeout
       : defaultOrFirst(validTimeouts, profile.limits.defaultTimeoutSec);
 
   const memoryMb =
-    currentMemory !== null && validMemories.includes(currentMemory)
+    isLimitWithinMax(currentMemory, profile.limits.maxMemoryMb)
       ? currentMemory
       : defaultOrFirst(validMemories, profile.limits.defaultMemoryMb);
 
@@ -513,7 +525,8 @@ export const AutoGradingStore = signalStore(
     },
 
     setTimeoutSec(n: number): void {
-      if (store.timeoutOptions().includes(n)) {
+      const profile = store.selectedProfile();
+      if (profile && isLimitWithinMax(n, profile.limits.maxTimeoutSec)) {
         const current = store._selection();
         patchState(store, {
           _selection: {
@@ -525,7 +538,8 @@ export const AutoGradingStore = signalStore(
     },
 
     setMemoryMb(n: number): void {
-      if (store.memoryOptions().includes(n)) {
+      const profile = store.selectedProfile();
+      if (profile && isLimitWithinMax(n, profile.limits.maxMemoryMb)) {
         const current = store._selection();
         patchState(store, {
           _selection: {

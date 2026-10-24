@@ -318,17 +318,53 @@ describe('AutoGradingStore (without TestBed)', () => {
     expect(store.memoryMb()).toBe(512); // kept!
   });
 
-  it('6. setTimeoutSec and setMemoryMb ignore values that are not options', () => {
+  it('6. setTimeoutSec and setMemoryMb ignore values that are not integers inside 1..max', () => {
     fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
     store.loadProfiles();
 
-    // Current timeout is 120
-    store.setTimeoutSec(45);
-    expect(store.timeoutSec()).toBe(120);
+    // Current timeout is 120 (max), current memory is 1024 (max)
+    for (const bad of [0, -5, 121, 45.5, Number.NaN]) {
+      store.setTimeoutSec(bad);
+      expect(store.timeoutSec()).toBe(120);
+    }
+    for (const bad of [0, -1, 1025, 999.9, Number.NaN]) {
+      store.setMemoryMb(bad);
+      expect(store.memoryMb()).toBe(1024);
+    }
+  });
 
-    // Current memory is 1024
+  it('6b. setTimeoutSec and setMemoryMb accept a custom integer up to the profile maximum', () => {
+    fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+    store.loadProfiles();
+
+    store.setTimeoutSec(45);
     store.setMemoryMb(999);
-    expect(store.memoryMb()).toBe(1024);
+    expect(store.timeoutSec()).toBe(45);
+    expect(store.memoryMb()).toBe(999);
+
+    store.setTimeoutSec(1);
+    store.setMemoryMb(1);
+    expect(store.timeoutSec()).toBe(1);
+    expect(store.memoryMb()).toBe(1);
+  });
+
+  it('6c. a custom value is kept when the new profile still allows it and reset when it does not', () => {
+    fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+    store.loadProfiles();
+
+    // python3-pytest: max timeout 60 s, max memory 512 MB
+    store.setTimeoutSec(45);
+    store.setMemoryMb(300);
+    store.selectProfile('python3-pytest');
+    expect(store.timeoutSec()).toBe(45);
+    expect(store.memoryMb()).toBe(300);
+
+    store.selectProfile('java21-junit');
+    store.setTimeoutSec(100);
+    store.setMemoryMb(900);
+    store.selectProfile('python3-pytest');
+    expect(store.timeoutSec()).toBe(30); // profile default
+    expect(store.memoryMb()).toBe(256); // profile default
   });
 
   it('7. timeoutOptions and memoryOptions never exceed maximum limits', () => {
