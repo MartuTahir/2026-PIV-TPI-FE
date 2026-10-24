@@ -11,6 +11,8 @@ import {
 } from '@angular/core';
 
 import { HttpGenericService } from '../../../core/http';
+import { I18nPort } from '../../../core/i18n';
+import { ToastService } from '../../../core/services/toast.service';
 import { PermissionsService } from '../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../core/services/token-store.service';
 
@@ -25,6 +27,9 @@ export class TeachingOptionsService {
   private readonly injector = inject(Injector);
   private readonly session = inject(TokenStoreService);
   private readonly permissions = inject(PermissionsService);
+  private readonly toast = inject(ToastService, { optional: true });
+  private readonly i18n = inject(I18nPort, { optional: true });
+  private partialWarned = false;
   private readonly requested = signal(false);
   readonly enabled = computed(() => this.permissions.can('listOwnCohorts'));
   private readonly owner = computed(() =>

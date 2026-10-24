@@ -448,7 +448,9 @@
       "community-read-only": "Esta comunidad está archivada y se encuentra en modo solo lectura.",
       "not-found": "No encontramos lo que buscabas.",
       "bad-request": "No pudimos procesar la solicitud. Revisá los datos e intentá de nuevo."
-    }
+    },
+    "navigationFailed": "No pudimos redirigirte a la página solicitada. Probá de nuevo.",
+    "teachingOptionsPartial": "No se pudieron cargar todas tus comisiones. Es posible que la lista esté incompleta."
   },
   "core": {
     "helpHint": {
@@ -530,7 +532,10 @@
       "next": "Página siguiente",
       "page": "Página"
     },
-    "unknownCourse": "Curso no disponible"
+    "unknownCourse": "Curso no disponible",
+    "authErrorTitle": "Sesión expirada o sin permisos",
+    "authErrorBody": "No tenés permisos para ver estos intentos o tu sesión ha caducado. Volvé a iniciar sesión.",
+    "relogin": "Iniciar sesión"
   },
   "practicalReview": {
     "tabs": {
@@ -879,7 +884,7 @@
           "conflictSave": "La entrega no está disponible para comentar.",
           "conflictPublish": "No hay comentarios para publicar.",
           "serviceDown": "El servicio de membresías no responde. Probá de nuevo en unos instantes.",
-          "failed": "No se pudo completar la acción. Probá de nuevo.",
+          "failed": "Ocurrió un problema al procesar la revisión. Probá de nuevo.",
           "regrade": {
             "conflict": "No se pudo re-corregir esta revisión. Revisá la entrega y sus sugerencias antes de intentar de nuevo.",
             "notFound": "La re-corrección no está disponible por ahora.",
@@ -2509,7 +2514,8 @@
       "unknown": "Estado no reconocido"
     },
     "viewDelivery": "Ver entrega",
-    "viewDeliveryFor": "Ver entrega de {{ label }}"
+    "viewDeliveryFor": "Ver entrega de {{ label }}",
+    "unknownTitle": "Desafío"
   },
   "challengeLibrary": {
     "title": "Biblioteca de desafíos",
@@ -14846,7 +14852,13 @@
         "message": "Se van a perder los cambios locales que todavía no guardaste. La versión guardada no se modifica.",
         "confirm": "Descartar cambios"
       }
-    }
+    },
+    "forbiddenTitle": "Sin permisos para acceder al intento",
+    "forbiddenBody": "No tenés permisos para ver o resolver este intento. Comprobá que estés inscripto en la comisión o que tu rol docente te permita acceder.",
+    "unauthorizedTitle": "Sesión expirada",
+    "unauthorizedBody": "Tu sesión no es válida o caducó. Volvé a iniciar sesión para continuar.",
+    "relogin": "Iniciar sesión",
+    "tutorServerDown": "El servicio del tutor no responde en este momento. Volvé a intentar en unos minutos."
   },
   "practicalLanguages": {
     "unsupported": "El lenguaje de este desafío no está habilitado. Consultá al equipo docente para continuar.",
