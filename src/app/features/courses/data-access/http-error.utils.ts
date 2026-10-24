@@ -89,6 +89,26 @@ export function userErrorMessage(error: unknown, i18n: I18nPort, fallback: strin
 }
 
 /**
+ * Error message safe and specific to show when publishing content in a section.
+ * When the backend rejects the file type (status 400 with "Allowed types..."),
+ * returns the clear file type error rather than a generic invalid resource message.
+ */
+export function contentErrorMessage(error: unknown, i18n: I18nPort): string {
+  const specific = courseCodeMessage(error, i18n);
+  if (specific) return specific;
+  const status = errorStatus(error);
+  if (status === 403) return i18n.t('courses.sectionSettings.errors.contentForbidden');
+  if (status === 400) {
+    const detail = errorDetail(error, '');
+    if (/allowed types|content.?type/i.test(detail)) {
+      return i18n.t('courses.content.errors.fileType');
+    }
+    return i18n.t('courses.sectionSettings.errors.contentInvalid');
+  }
+  return userErrorMessage(error, i18n, i18n.t('courses.sectionSettings.errors.contentGeneric'));
+}
+
+/**
  * Which name the backend reported as taken. Reads the stable reason (the `type` slug or `code`),
  * never the detail text, so a change of wording on the backend does not break it.
  */

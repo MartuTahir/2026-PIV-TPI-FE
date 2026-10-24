@@ -13,6 +13,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroup } from '../../data-access/cohort-groups.models';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
+import { CourseContent, CourseContentDraft } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
 import {
   CourseSectionPageResponse,
@@ -184,6 +185,13 @@ class CourseContentServiceStub {
   } as unknown as HttpResourceRef<undefined>;
 
   readonly deleteContent = vi.fn<(_contentId: string) => Observable<void>>(() => of(undefined));
+  readonly publish = vi.fn<
+    (
+      _courseCohortId: string,
+      _draft: CourseContentDraft,
+      _courseSectionId?: string,
+    ) => Observable<CourseContent>
+  >(() => of({} as CourseContent));
 
   listSectionContents(): HttpResourceRef<undefined> {
     return this.resource;
@@ -470,4 +478,31 @@ describe('SectionSettingsPageComponent', () => {
       expect(fixture.componentInstance.restrictionSaveError()).toBe(apiError.shown);
     });
   }
+
+  describe('publishing a section file', () => {
+    it('shows a clear error message when the backend rejects the file type (400)', () => {
+      contentService.publish.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 400,
+              error: {
+                detail: 'Allowed types: PDF, DOC, DOCX, TXT, PNG, JPEG, WEBP, HTML, Markdown.',
+              },
+            }),
+        ),
+      );
+
+      fixture.componentRef.setInput('tab', 'resources');
+      fixture.detectChanges();
+
+      const file = new File(['content'], 'sample.xyz', { type: 'application/octet-stream' });
+      fixture.componentInstance.publishFile(file);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.contentRequestError()).toContain(
+        'Tipo de archivo no permitido',
+      );
+    });
+  });
 });
