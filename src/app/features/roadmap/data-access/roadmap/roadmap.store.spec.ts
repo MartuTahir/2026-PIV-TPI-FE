@@ -1464,7 +1464,7 @@ describe('RoadmapStore', () => {
     }
 
     it('keeps every rule when the order changes, with a single reload', () => {
-      const { section, first, second, third } = openUnit();
+      const { section, first, third } = openUnit();
       const flat = vi.spyOn(port, 'updateRules');
       const reload = vi.spyOn(store, 'reload');
       const ok = vi.spyOn(TestBed.inject(SaveFeedbackService), 'ok');
