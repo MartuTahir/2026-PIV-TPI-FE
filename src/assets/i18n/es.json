@@ -3668,7 +3668,7 @@
     },
     "error": {
       "title": "No pudimos cargar tu información de perfil",
-      "description": "Comprobá tu conexión y volvé a intentar.",
+      "description": "Puede ser un problema momentáneo. Volvé a intentar en unos segundos.",
       "retry": "Reintentar",
       "unavailableTitle": "No pudimos comunicarnos con el servidor para consultar este perfil",
       "unavailableDescription": "No significa que la cuenta no exista. Verificá tu conexión y reintentá.",

@@ -4,10 +4,12 @@ import {
   HttpEvent,
   HttpInterceptorFn,
   HttpRequest,
+  HttpResponse,
 } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { DestroyRef, inject, Injectable } from '@angular/core';
 import { Router } from '@angular/router';
-import { Observable, catchError, switchMap, throwError, timer } from 'rxjs';
+import { Observable, catchError, switchMap, tap, throwError, timer } from 'rxjs';
 import { I18nPort } from '../i18n';
 import {
   ApiError,
@@ -90,20 +92,54 @@ const RETRIED_503 = new HttpContextToken<boolean>(() => false);
 const CONNECTION_MESSAGE =
   'No pudimos comunicarnos con el servidor. Revisá tu conexión a internet y volvé a intentar en unos segundos.';
 
-/** A burst of failed requests (a dropped connection fails them all) shows a single toast. */
-const CONNECTION_NOTICE_WINDOW_MS = 10_000;
+/** Least time between two connection toasts, so a flapping connection does not repeat it. */
+export const CONNECTION_NOTICE_WINDOW_MS = 10_000;
 
-/** When the last connection toast was shown; one per app, reset with the root injector. */
+/**
+ * Decides when the connection toast is shown: once per outage, not once per failed request. A
+ * dropped connection fails every request (and every poll keeps failing), so after the toast the
+ * next one waits until the server answers again and the window has passed. While the page is
+ * being left (reload, closing the tab) the requests the browser cuts are not an outage.
+ * One per app, reset with the root injector.
+ */
 @Injectable({ providedIn: 'root' })
 class ConnectionNoticeThrottle {
   private lastShownAt = Number.NEGATIVE_INFINITY;
+  /** The outage was already told and no request has been answered since. */
+  private told = false;
+  private leaving = false;
 
-  /** True, and starts a new window, when no connection toast was shown in the current one. */
+  constructor() {
+    const view = inject(DOCUMENT).defaultView;
+    const onPageHide = (): void => {
+      this.leaving = true;
+    };
+    // Back from the back/forward cache: the same page is in use again.
+    const onPageShow = (): void => {
+      this.leaving = false;
+    };
+    view?.addEventListener('pagehide', onPageHide);
+    view?.addEventListener('pageshow', onPageShow);
+    inject(DestroyRef).onDestroy(() => {
+      view?.removeEventListener('pagehide', onPageHide);
+      view?.removeEventListener('pageshow', onPageShow);
+    });
+  }
+
+  /** True, and marks the outage as told, when the toast should be shown now. */
   take(): boolean {
     const now = Date.now();
-    if (now - this.lastShownAt < CONNECTION_NOTICE_WINDOW_MS) return false;
+    if (this.leaving || this.told || now - this.lastShownAt < CONNECTION_NOTICE_WINDOW_MS) {
+      return false;
+    }
+    this.told = true;
     this.lastShownAt = now;
     return true;
+  }
+
+  /** The server answered (with data or with an error of its own): a later outage is a new one. */
+  answered(): void {
+    this.told = false;
   }
 }
 
@@ -136,12 +172,8 @@ export const SILENT_AUTH_CHECK = new HttpContextToken<boolean>(() => false);
  */
 export const BOOT_SESSION_CHECK = new HttpContextToken<boolean>(() => false);
 
-/** HTTP status behind a failed request, whether it is a raw response or the ApiError we throw. */
-export function httpStatusOf(error: unknown): number | null {
-  if (error instanceof ApiError) return error.problem.status;
-  if (error instanceof HttpErrorResponse) return error.status;
-  return null;
-}
+/** Kept here for the callers that already import it; new code imports it from the model. */
+export { httpStatusOf } from '../models/problem-details.model';
 
 /**
  * For optional lookups whose failure the screen already absorbs (for example, resolving
@@ -187,6 +219,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     if (!(error instanceof HttpErrorResponse)) {
       return throwError(() => error);
     }
+    if (!isUnreachable(error)) connectionNotice.answered();
     const problem = toProblemDetails(error.error);
     if (!problem) {
       noticeUnreachable(error, currentReq);
@@ -280,5 +313,10 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     }
   };
 
-  return next(req).pipe(catchError((error: unknown) => handleHttpError(error, req)));
+  return next(req).pipe(
+    tap(event => {
+      if (event instanceof HttpResponse) connectionNotice.answered();
+    }),
+    catchError((error: unknown) => handleHttpError(error, req)),
+  );
 };

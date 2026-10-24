@@ -9,7 +9,12 @@ import {
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SILENT_AUTH_CHECK, SKIP_ERROR_TOAST, authInterceptor } from './auth.interceptor';
+import {
+  CONNECTION_NOTICE_WINDOW_MS,
+  SILENT_AUTH_CHECK,
+  SKIP_ERROR_TOAST,
+  authInterceptor,
+} from './auth.interceptor';
 import { AuthService } from '../auth/auth.service';
 import { provideFakeI18n } from '../i18n/i18n-testing';
 import { ToastService } from '../services/toast.service';
@@ -612,6 +617,122 @@ describe('authInterceptor', () => {
         .flush(null, { status: 500, statusText: 'Server Error' });
 
       expect(toastSpy.error).not.toHaveBeenCalled();
+    });
+
+    describe('over time', () => {
+      beforeEach(() => {
+        // Only the clock: the requests and the 503 retry keep their real timers.
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2026-10-24T10:00:00Z'));
+      });
+
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      function failOffline(url: string): void {
+        httpClient.get(url).subscribe({ error: () => undefined });
+        httpTestingController.expectOne(url).error(new ProgressEvent('error'));
+      }
+
+      function succeed(url: string): void {
+        httpClient.get(url).subscribe();
+        httpTestingController.expectOne(url).flush({ ok: true });
+      }
+
+      it('does not repeat the toast while the connection stays down, however long it lasts', () => {
+        failOffline('/api/poll');
+        vi.advanceTimersByTime(30_000);
+        failOffline('/api/poll');
+        vi.advanceTimersByTime(30_000);
+        failOffline('/api/poll');
+
+        expect(toastSpy.error).toHaveBeenCalledTimes(1);
+      });
+
+      it('warns again for a new outage once the server answered and 10 s have passed', () => {
+        failOffline('/api/a');
+        succeed('/api/b');
+        vi.advanceTimersByTime(CONNECTION_NOTICE_WINDOW_MS - 1);
+        failOffline('/api/c');
+        expect(toastSpy.error).toHaveBeenCalledTimes(1);
+
+        vi.advanceTimersByTime(1);
+        failOffline('/api/d');
+        expect(toastSpy.error).toHaveBeenCalledTimes(2);
+      });
+
+      it('counts an error answered by the server as the connection being back', () => {
+        failOffline('/api/a');
+        httpClient.get('/api/b').subscribe({ error: () => undefined });
+        httpTestingController.expectOne('/api/b').flush(null, { status: 404, statusText: 'Nope' });
+        vi.advanceTimersByTime(CONNECTION_NOTICE_WINDOW_MS);
+        failOffline('/api/c');
+
+        expect(toastSpy.error).toHaveBeenCalledTimes(2);
+      });
+    });
+
+    it('shows no toast when a 503 retry succeeds, and keeps the notice for a real outage', async () => {
+      let result: unknown;
+      httpClient.get('/api/data').subscribe(res => (result = res));
+      httpTestingController
+        .expectOne('/api/data')
+        .flush(
+          { type: 'https://api.example.com/errors/service-unavailable', status: 503 },
+          { status: 503, statusText: 'Service Unavailable', headers: { 'Retry-After': '0' } },
+        );
+      await new Promise(resolve => setTimeout(resolve, 10));
+      httpTestingController.expectOne('/api/data').flush({ success: true });
+
+      expect(result).toEqual({ success: true });
+      expect(toastSpy.error).not.toHaveBeenCalled();
+
+      httpClient.get('/api/other').subscribe({ error: () => undefined });
+      httpTestingController.expectOne('/api/other').error(new ProgressEvent('error'));
+      expect(toastSpy.error).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows a single toast when the 503 retry gets no answer', async () => {
+      httpClient.get('/api/data').subscribe({ error: () => undefined });
+      httpTestingController
+        .expectOne('/api/data')
+        .flush(
+          { type: 'https://api.example.com/errors/service-unavailable', status: 503 },
+          { status: 503, statusText: 'Service Unavailable', headers: { 'Retry-After': '0' } },
+        );
+      await new Promise(resolve => setTimeout(resolve, 10));
+      httpTestingController.expectOne('/api/data').error(new ProgressEvent('error'));
+
+      expect(toastSpy.error).toHaveBeenCalledExactlyOnceWith(CONNECTION);
+    });
+
+    it('stays silent for a request cancelled by leaving the screen', () => {
+      const subscription = httpClient.get('/api/data').subscribe({ error: () => undefined });
+      const request = httpTestingController.expectOne('/api/data');
+
+      // What a route change does to the requests of the screen it destroys.
+      subscription.unsubscribe();
+
+      expect(request.cancelled).toBe(true);
+      expect(toastSpy.error).not.toHaveBeenCalled();
+    });
+
+    it('stays silent for the requests the browser cuts while the page is reloaded or closed', () => {
+      // The app has been talking to the server before the person leaves.
+      httpClient.get('/api/boot').subscribe();
+      httpTestingController.expectOne('/api/boot').flush({ ok: true });
+
+      window.dispatchEvent(new Event('pagehide'));
+      httpClient.get('/api/a').subscribe({ error: () => undefined });
+      httpTestingController.expectOne('/api/a').error(new ProgressEvent('abort'));
+      expect(toastSpy.error).not.toHaveBeenCalled();
+
+      // Restored from the back/forward cache: the page is in use again.
+      window.dispatchEvent(new Event('pageshow'));
+      httpClient.get('/api/b').subscribe({ error: () => undefined });
+      httpTestingController.expectOne('/api/b').error(new ProgressEvent('error'));
+      expect(toastSpy.error).toHaveBeenCalledTimes(1);
     });
   });
 

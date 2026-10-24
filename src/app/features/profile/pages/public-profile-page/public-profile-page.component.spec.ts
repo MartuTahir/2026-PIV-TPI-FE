@@ -62,6 +62,14 @@ describe('PublicProfilePageComponent', () => {
   /** Answers of the mini profile after the first one, for the retry tests. */
   let laterMini: MiniProfile | null = null;
   let miniRequests = 0;
+  /** Options of the last full-profile request, to check it skips the global toast. */
+  let profileOptions: { quiet?: boolean } | undefined;
+
+  // Reset here, not at the end of a test: a failed expect would otherwise leak them to the next one.
+  afterEach(() => {
+    miniFailure = (): unknown => new Error('404');
+    laterMini = null;
+  });
 
   function miniOf(profile: PublicProfile): MiniProfile {
     return {
@@ -87,8 +95,9 @@ describe('PublicProfilePageComponent', () => {
     miniRequests = 0;
 
     class ProfileServiceStub {
-      getPublicProfile(_id: string): Observable<PublicProfile> {
+      getPublicProfile(_id: string, options?: { quiet?: boolean }): Observable<PublicProfile> {
         profileRequests += 1;
+        profileOptions = options;
         return viewerRole === 'STUDENT'
           ? throwError(() => new Error('403: closed to a STUDENT'))
           : of(profile);
@@ -277,11 +286,6 @@ describe('PublicProfilePageComponent', () => {
       expect(crumbs()).not.toContain('Usuarios');
     });
 
-    afterEach(() => {
-      miniFailure = (): unknown => new Error('404');
-      laterMini = null;
-    });
-
     it('says the profile was not found when the account does not exist', () => {
       miniFailure = (): unknown => new HttpErrorResponse({ status: 404 });
       setUp(classmate, [], 'STUDENT', null);
@@ -313,13 +317,13 @@ describe('PublicProfilePageComponent', () => {
     expect(compiled.querySelector('generic-callout')?.textContent).toContain(
       'No pudimos cargar toda la información de este perfil',
     );
-    miniFailure = (): unknown => new Error('404');
   });
 
   it('still asks staff for the full profile and the directory', () => {
     setUp(adminViewOfProfile, [], 'ADMIN');
 
     expect(profileRequests).toBe(1);
+    expect(profileOptions).toEqual({ quiet: true });
     expect(adminListings).toBe(1);
   });
 });

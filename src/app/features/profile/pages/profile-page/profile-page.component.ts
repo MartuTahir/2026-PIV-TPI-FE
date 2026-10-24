@@ -831,10 +831,13 @@ export class ProfilePageComponent {
     });
   }
 
-  /** Reads `/me` for the page; a failure leaves `me` null so the page says so and offers a retry. */
+  /**
+   * Reads `/me` for the page; a failure leaves `me` null so the page says so and offers a retry.
+   * Quiet: that empty state is the message, a toast on top would repeat it.
+   */
   private loadMe(): void {
     this.profileService
-      .me()
+      .me({ quiet: true })
       .pipe(
         catchError(() => of(null)),
         takeUntilDestroyed(this.destroyRef),

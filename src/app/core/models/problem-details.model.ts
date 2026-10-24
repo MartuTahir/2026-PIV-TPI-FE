@@ -1,3 +1,5 @@
+import { HttpErrorResponse } from '@angular/common/http';
+
 import type { I18nParams } from '../i18n/i18n.models';
 import type { I18nPort } from '../i18n/i18n.port';
 
@@ -477,4 +479,11 @@ export class ApiError extends Error {
     this.params = problem.params ?? {};
     this.errors = problem.errors ?? [];
   }
+}
+
+/** HTTP status behind a failed request, whether it is a raw response or the ApiError we throw. */
+export function httpStatusOf(error: unknown): number | null {
+  if (error instanceof ApiError) return error.problem.status;
+  if (error instanceof HttpErrorResponse) return error.status;
+  return null;
 }

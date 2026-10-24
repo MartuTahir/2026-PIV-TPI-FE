@@ -24,9 +24,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { ApiError } from '../../../../core/models/problem-details.model';
+import { ApiError, httpStatusOf } from '../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { httpStatusOf } from '../../../../core/interceptors/auth.interceptor';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { MiniProfile } from '../../../../core/models/mini-profile.model';
 import { PublicProfile } from '../../../../core/models/auth.model';
@@ -154,9 +153,10 @@ export class PublicProfilePageComponent {
               }),
             );
         // Staff get the full profile; a STUDENT is refused it by design, so it is not even asked.
+        // Quiet, like the mini profile: the page itself says what could not be read.
         const publicReq = this.viewerIsStudent()
           ? of(null)
-          : this.profileService.getPublicProfile(ref).pipe(orElse(null));
+          : this.profileService.getPublicProfile(ref, { quiet: true }).pipe(orElse(null));
         const miniReq = this.miniProfiles.get(ref).pipe(orElse(null));
         const adminReq =
           this.adminUsersService && !this.viewerIsStudent()

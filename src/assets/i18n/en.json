@@ -3668,7 +3668,7 @@
     },
     "error": {
       "title": "We couldn't load your profile information",
-      "description": "Check your connection and try again.",
+      "description": "It may be a temporary problem. Try again in a few seconds.",
       "retry": "Try again",
       "unavailableTitle": "We couldn't reach the server to look up this profile",
       "unavailableDescription": "It doesn't mean the account doesn't exist. Check your connection and try again.",
