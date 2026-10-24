@@ -58,7 +58,7 @@ export function injectHeldNavigation(): HeldNavigationRef {
     return navigate()
       .catch(() => {
         const message =
-          i18n?.translate('errors.navigationFailed') ??
+          i18n?.t('errors.navigationFailed') ??
           'No pudimos redirigirte a la página solicitada. Probá de nuevo.';
         toast?.error(message);
         return false;

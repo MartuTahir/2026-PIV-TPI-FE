@@ -130,10 +130,6 @@ export class MyAttemptsPageComponent {
     const err = this.resource.error() as { status?: number } | null | undefined;
     return err?.status === 401 || err?.status === 403;
   });
-  readonly isAuthError = computed(() => {
-    const err = this.resource.error() as { status?: number } | null | undefined;
-    return err?.status === 401 || err?.status === 403;
-  });
   readonly snapshot = computed(() =>
     this.resource.hasValue() ? this.resource.value() : undefined,
   );
