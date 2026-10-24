@@ -28,6 +28,7 @@
     <app-teacher-panel-course-form
       class="course-picker-control"
       [courseId]="course()"
+      [extraCourseIds]="knownCourseIds()"
       (courseSelected)="onCourseSelected($event)"
     />
 

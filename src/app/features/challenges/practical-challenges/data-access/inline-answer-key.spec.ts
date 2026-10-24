@@ -19,7 +19,7 @@ describe('inline answer key', () => {
   it('writes a bug hunting key the backend reads as YAML and reads it back', () => {
     const key = {
       ...emptyAnswerKey(ChallengeType.BugHunting),
-      bugs: [{ id: 'bug-1', lines: { from: 5, to: 7 }, description: 'Off by one' }],
+      bugs: [{ id: 'bug-1', lines: { from: 5, to: 7 } }],
     };
 
     const file = toAnswerKeyFile(key);
@@ -28,9 +28,22 @@ describe('inline answer key', () => {
       schema_version: 1,
       type: 'BUG_HUNTING',
       source: 'src/main/java/ar/edu/utn/Main.java',
-      bugs: [{ id: 'bug-1', lines: { from: 5, to: 7 }, description: 'Off by one' }],
+      bugs: [{ id: 'bug-1', lines: { from: 5, to: 7 } }],
     });
     expect(fromAnswerKeyFile(file, ChallengeType.BugHunting)).toEqual(key);
+  });
+
+  it('reads a key saved with bug descriptions and drops them on the next write', () => {
+    const legacy = JSON.stringify({
+      schema_version: 1,
+      type: 'BUG_HUNTING',
+      bugs: [{ id: 'bug-1', lines: { from: 2, to: 3 }, description: 'Off by one' }],
+    });
+
+    const key = fromAnswerKeyFile(legacy, ChallengeType.BugHunting);
+
+    expect(key?.bugs).toEqual([{ id: 'bug-1', lines: { from: 2, to: 3 } }]);
+    expect(toAnswerKeyFile(key!)).not.toContain('description');
   });
 
   it('writes a code completion key without empty options', () => {
@@ -153,7 +166,7 @@ describe('inline answer key', () => {
       answerKeyProblems(
         {
           ...emptyAnswerKey(ChallengeType.BugHunting),
-          bugs: [{ id: 'bug-1', lines: { from: 9, to: 12 }, description: '' }],
+          bugs: [{ id: 'bug-1', lines: { from: 9, to: 12 } }],
         },
         'x\n'.repeat(9) + 'x',
       ),
@@ -197,7 +210,7 @@ describe('inline answer key', () => {
   ])('rejects bugs that share a line: %j and %j', (first, second) => {
     const key = {
       ...emptyAnswerKey(ChallengeType.BugHunting),
-      bugs: [first, second].map((lines, index) => ({ id: 'bug-' + index, lines, description: '' })),
+      bugs: [first, second].map((lines, index) => ({ id: 'bug-' + index, lines })),
     };
     expect(answerKeyProblems(key, 'x\n'.repeat(6))).toEqual([
       'inlineAuthoring.problems.bugOverlap',
@@ -210,8 +223,8 @@ describe('inline answer key', () => {
         {
           ...emptyAnswerKey(ChallengeType.BugHunting),
           bugs: [
-            { id: 'a', lines: { from: 1, to: 2 }, description: '' },
-            { id: 'b', lines: { from: 3, to: 4 }, description: '' },
+            { id: 'a', lines: { from: 1, to: 2 } },
+            { id: 'b', lines: { from: 3, to: 4 } },
           ],
         },
         'x\n'.repeat(4),

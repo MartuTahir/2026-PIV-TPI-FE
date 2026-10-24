@@ -581,6 +581,13 @@ export function registerLlmKeysMock(app, { requireSession }) {
   // Platform assignments.
   const single = fn => (req, res) => {
     const assignment = state.global[fn];
+    // The Agent has no row of its own until an admin gives it one: it uses the Tutor's model.
+    if (fn === 'AGENT' && !assignment && state.global.TUTOR) {
+      return send(res, 200, {
+        model_deployment_id: state.global.TUTOR.principal,
+        inherited_from: 'TUTOR',
+      });
+    }
     if (!assignment)
       return problem(res, 409, 'not_assigned', 'La función no tiene modelo asignado.');
     return send(res, 200, { model_deployment_id: assignment.principal });
@@ -678,10 +685,26 @@ export function registerLlmKeysMock(app, { requireSession }) {
       return send(res, 200, moderationChain());
     }),
   );
-  for (const fn of ['MODERATOR', 'PRACTICAL_GRADER', 'GENERATOR', 'AUTHORING', 'EMBEDDING']) {
+  for (const fn of [
+    'MODERATOR',
+    'PRACTICAL_GRADER',
+    'GENERATOR',
+    'AUTHORING',
+    'OPEN_ANSWER_GRADER',
+    'AGENT',
+    'EMBEDDING',
+  ]) {
     app.get(`/api/llm/model-assignments/${fn.toLowerCase()}`, route(single(fn)));
     app.put(`/api/llm/model-assignments/${fn.toLowerCase()}`, route(putSingle(fn)));
   }
+  // Only the Agent goes back to inheriting the Tutor's model.
+  app.delete(
+    '/api/llm/model-assignments/agent',
+    route((req, res) => {
+      delete state.global.AGENT;
+      return send(res, 204);
+    }),
+  );
 
   // Platform evaluator.
   const evaluatorView = id => {

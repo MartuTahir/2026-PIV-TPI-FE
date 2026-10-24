@@ -96,6 +96,7 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
           (openSettings)="goToCourseSection(currentCohort.id, 'settings')"
           (openGroups)="goToCourseSection(currentCohort.id, 'groups')"
           (openParameters)="goToCourseSection(currentCohort.id, 'parameters')"
+          (openQuestionBank)="goToCourseSection(currentCohort.id, 'question-bank')"
           (openRoadmap)="openRoadmap(currentCohort.id)"
         />
 
@@ -314,7 +315,10 @@ export class CohortLayoutPageComponent {
     void this.router.navigate(['/courses']);
   }
 
-  goToCourseSection(cohortId: string, section: 'settings' | 'groups' | 'parameters'): void {
+  goToCourseSection(
+    cohortId: string,
+    section: 'settings' | 'groups' | 'parameters' | 'question-bank',
+  ): void {
     if (!cohortId) return;
     void this.router.navigate(['/courses', cohortId, section]);
   }

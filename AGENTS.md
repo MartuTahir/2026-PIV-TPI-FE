@@ -12,7 +12,7 @@ Any AI agent (Claude, Gemini, Cursor, Copilot, Antigravity) or human developer m
    - Do NOT ask for user confirmation for standard development steps, directory creation, or running lint/format commands.
 2. **Safety Guardrails**:
    - NEVER run destructive commands (`rm -rf` indiscriminately, `git push --force` to `main` or `develop`, `git reset --hard` without verifying uncommitted work).
-   - NEVER run `ng build` locally after changes — rely on static verification (`npm run verify` which runs `npm run lint:all` and `npm run test`).
+   - NEVER run `ng build` locally after changes — rely on static verification (`npm run verify` which runs `npm run lint:all`, without tests).
 3. **Commit Integrity**:
    - Conventional Commits ONLY (`feat(...)`, `fix(...)`, `refactor(...)`, `docs(...)`, `test(...)`, `chore(...)`).
    - NEVER add `Co-Authored-By` or AI attribution lines to Git commits. `Co-Authored-By` is rejected for any co-author, human or AI; credit people in the PR description instead.
@@ -38,7 +38,7 @@ Rules that are only prose get ignored, so every rule below is checked by a comma
 | Claude Code, before finishing | `.claude/hooks/stop.mjs` → `check:fast` on all changed files                                   | Any changed file fails                                        |
 | Claude Code, before a command | `.claude/hooks/guard.mjs`                                                                      | A bypass or protected-file edit (asks the human to confirm)   |
 | `git commit`                  | `.husky/pre-commit` → `npm run check:staged`; `.husky/commit-msg`                              | Staged files fail, or the message is not Conventional Commits |
-| `git push`                    | `.husky/pre-push` → branch name + `npm run verify`                                             | Branch name invalid, lint, tokens, UI kit, or tests fail      |
+| `git push`                    | `.husky/pre-push` → branch name + `npm run verify`                                             | Branch name invalid, lint, tokens, UI kit, or commits fail    |
 | After the push                | `.husky/pre-push` posts the `local-verify` commit status (`scripts/harness/report-status.mjs`) | No status → the PR cannot be merged (required status)         |
 
 Run on demand: `npm run check:fast` (changed files only), `npm run verify` (everything, including commit messages), `npm run verify:push` (verify and publish `local-verify` for the current commit, e.g. after a rebase).
@@ -152,7 +152,7 @@ Whenever an AI agent works on this project (scaffolding features, generating doc
 8. **FORBIDDEN: `zone.js` and Karma**:
    - The application is **Zoneless** (`provideZonelessChangeDetection()`). Do NOT add `zone.js` to polyfills.
 9. **FORBIDDEN: `console.log` in Production Code**:
-   - Use the centralized `LoggerService` (`src/app/core/logger/logger.service.ts`), which sanitizes sensitive fields (`password`, `token`, `secret`) and configures log levels based on the environment.
+   - Use the centralized `LoggerService` (`src/app/core/logger/logger.service.ts`), which sanitizes sensitive fields (`password`, `token`, `secret`) and configures log levels based on the environment. It never serializes a failed HTTP request: any `ApiError`/`HttpErrorResponse` it receives is reduced by `describeHttpError` (`core/logger/`) to `METHOD /path status CODE` in development and to `code`/`request_id` in production, and `sessionId` is omitted in production. Log an expected 4xx with `warn`, not `error`, because production only emits errors.
 10. **FORBIDDEN: `localStorage` for Authentication Tokens or Roles**:
     - Sessions are managed with secure server-side cookies (`HttpOnly`, `SameSite=Strict`) or gateway-injected session headers.
     - Single reviewed exception: `fu-session-hint` in `TokenStoreService`, a data-less flag (`1` signed in, `0` the server said no session, absent unknown) that lets the app boot skip the `/me` + refresh restore once the server has said there is no session. It carries no token, role or claim. The exception is an `eslint-disable-next-line` in `TokenStoreService.writeSessionHint()` that states the reason; the rule checks both literal and constant keys, so any other auth-looking key fails lint. Temporary: replace it with a gateway presence cookie when available.

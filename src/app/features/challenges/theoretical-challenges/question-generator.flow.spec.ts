@@ -166,6 +166,16 @@ describe('Question generator, from the request to the bank (HU92)', () => {
     return button;
   };
 
+  const tabByText = (label: string): HTMLButtonElement => {
+    const tab = Array.from(page().querySelectorAll<HTMLButtonElement>('[role="tab"]')).find(
+      candidate => candidate.textContent?.trim().startsWith(label),
+    );
+    if (!tab) {
+      throw new Error(`There is no tab "${label}"`);
+    }
+    return tab;
+  };
+
   /** Presses a button of the confirmation that a bulk action opens (develop asks before it runs). */
   const answerDialog = (label: string): void => {
     const button = Array.from(
@@ -211,7 +221,8 @@ describe('Question generator, from the request to the bank (HU92)', () => {
     pastRequests: unknown[] = [],
   ): Promise<void> => {
     harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl(GENERATOR_PAGE);
+    // From the bank of the course, as the professor opens it: the course travels in `?course=`.
+    await harness.navigateByUrl(`${GENERATOR_PAGE}?course=${COHORT}`);
     await settle();
     answerGet(`${API}/course/course-cohorts/me`, {
       content: [
@@ -243,8 +254,8 @@ describe('Question generator, from the request to the bank (HU92)', () => {
     // The professor asks for 5 multiple choice questions about one document.
     page().querySelector<HTMLInputElement>('generic-checkbox input')?.click();
     await settle();
-    await typeInto('Preguntas a generar', '5');
-    await typeInto('Opción múltiple', '100');
+    // HU120: questions by type; the total is their sum.
+    await typeInto('Opción múltiple', '5');
     await typeInto('Verdadero o falso', '0');
     await typeInto('Respuesta corta', '0');
     await typeInto('Respuesta abierta', '0');
@@ -260,7 +271,8 @@ describe('Question generator, from the request to the bank (HU92)', () => {
       kind: 'THEORY',
       total_questions: 5,
       type_percent: { multiple_choice: 100, true_false: 0, short_answer: 0, open_answer: 0 },
-      difficulty_percent: { easy: 30, medium: 50, hard: 20 },
+      // HU120: the 5 questions keep the 3/5/2 of the difficulty as 2/2/1 (largest remainder).
+      difficulty_percent: { easy: 40, medium: 40, hard: 20 },
       documents: [{ document_id: 'doc-1' }],
     });
     create.flush(wireRequest('PENDING'), { status: 202, statusText: 'Accepted' });
@@ -301,8 +313,6 @@ describe('Question generator, from the request to the bank (HU92)', () => {
     await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe(REVIEW_PAGE));
     await settle();
     answerGet(DRAFT_URL, wireDraft(['PENDING', 'PENDING', 'PENDING', 'PENDING', 'PENDING']));
-    // HU110: the review page also reads the professor's categories, to choose them on import.
-    answerGet(`${API}/theoretical-challenge/item-categories`, []);
     await settle();
 
     expect(page().querySelectorAll('article')).toHaveLength(5);
@@ -332,7 +342,10 @@ describe('Question generator, from the request to the bank (HU92)', () => {
       [failed],
     );
 
-    // The professor opens the failed request: the page says what happened and offers to adjust it.
+    // The professor opens the failed request from "Tus pedidos" (HU120): the page says what
+    // happened and offers to adjust it.
+    tabByText('Tus pedidos').click();
+    await settle();
     buttonByText('Ver estado').click();
     await settle();
     answerGet(REQUEST_URL, failed);
@@ -345,7 +358,7 @@ describe('Question generator, from the request to the bank (HU92)', () => {
     buttonByText('Ajustar el pedido').click();
     await settle();
     expect(pending(GENERATION_REQUESTS, 'POST')).toHaveLength(0);
-    expect(inputOf('Preguntas a generar').value).toBe('5');
+    expect(inputOf('Opción múltiple').value).toBe('5');
     expect(text()).toContain('El material no alcanzó: sumá documentos o páginas');
     expect(document.activeElement?.id).toBe('request-heading');
 
@@ -362,7 +375,8 @@ describe('Question generator, from the request to the bank (HU92)', () => {
       kind: 'THEORY',
       total_questions: 5,
       type_percent: { multiple_choice: 100, true_false: 0, short_answer: 0, open_answer: 0 },
-      difficulty_percent: { easy: 30, medium: 50, hard: 20 },
+      // HU120: 30/50/20 % of 5 questions is 2/2/1 in the form, sent back as 40/40/20 %.
+      difficulty_percent: { easy: 40, medium: 40, hard: 20 },
       documents: [{ document_id: 'doc-1', page_from: 2, page_to: 3 }, { document_id: 'doc-2' }],
       instructions: 'Preguntas cortas.',
     });
@@ -381,6 +395,8 @@ describe('Question generator, from the request to the bank (HU92)', () => {
     await settle();
     answerRequestList([{ ...wireRequest('READY'), id: NEW_REQUEST }, failed]);
     expect(text()).toContain('Las preguntas están listas para revisar.');
+    tabByText('Tus pedidos').click();
+    await settle();
     expect(text()).toContain('Falló');
     expect(text()).not.toContain('El material no alcanzó: sumá');
   });
@@ -388,8 +404,6 @@ describe('Question generator, from the request to the bank (HU92)', () => {
   it('Scenario 2 - approving 3 and discarding 2 sends exactly 3 items to the bank', async () => {
     await openReview();
     answerGet(DRAFT_URL, wireDraft(['PENDING', 'PENDING', 'PENDING', 'PENDING', 'PENDING']));
-    // HU110: the review page also reads the professor's categories, to choose them on import.
-    answerGet(`${API}/theoretical-challenge/item-categories`, []);
     await settle();
 
     // E6: three questions approved and two discarded, one request each.

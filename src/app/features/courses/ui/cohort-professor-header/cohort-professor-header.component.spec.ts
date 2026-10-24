@@ -206,6 +206,7 @@ describe('CohortProfessorHeaderComponent', () => {
         'settings',
         'groups',
         'parameters',
+        'question-bank',
       ]);
       expect(compiled().textContent).toContain('Administrar curso');
     });
@@ -219,6 +220,7 @@ describe('CohortProfessorHeaderComponent', () => {
         'settings',
         'groups',
         'parameters',
+        'question-bank',
       ]);
     });
 
@@ -230,6 +232,7 @@ describe('CohortProfessorHeaderComponent', () => {
         'settings',
         'groups',
         'parameters',
+        'question-bank',
       ]);
       expect(compiled().textContent).toContain('Administrar curso');
     });
@@ -239,20 +242,24 @@ describe('CohortProfessorHeaderComponent', () => {
       let settings = false;
       let groups = false;
       let parameters = false;
+      let questionBank = false;
       component.assignProfessors.subscribe(() => (assigned = true));
       component.openSettings.subscribe(() => (settings = true));
       component.openGroups.subscribe(() => (groups = true));
       component.openParameters.subscribe(() => (parameters = true));
+      component.openQuestionBank.subscribe(() => (questionBank = true));
 
       component.onAdminAction({ id: 'assign-professors', label: '' });
       component.onAdminAction({ id: 'settings', label: '' });
       component.onAdminAction({ id: 'groups', label: '' });
       component.onAdminAction({ id: 'parameters', label: '' });
+      component.onAdminAction({ id: 'question-bank', label: '' });
 
       expect(assigned).toBe(true);
       expect(settings).toBe(true);
       expect(groups).toBe(true);
       expect(parameters).toBe(true);
+      expect(questionBank).toBe(true);
     });
   });
 });

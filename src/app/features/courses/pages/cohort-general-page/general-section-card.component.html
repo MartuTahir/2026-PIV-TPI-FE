@@ -83,7 +83,6 @@
               <app-general-subsection-card
                 [subsection]="subsection"
                 [depth]="2"
-                [ancestors]="subsectionAncestors()"
                 [subsectionsByParent]="subsectionsByParent()"
                 [canWrite]="canWrite()"
                 [studentView]="studentView()"
@@ -110,14 +109,19 @@
     >
       <summary
         class="section-summary"
+        [attr.aria-keyshortcuts]="
+          canWrite() && !section().parentSectionId ? 'Alt+ArrowUp Alt+ArrowDown' : null
+        "
         [class.can-drag]="canWrite()"
         [class.has-menu]="canWrite()"
         (pointerdown)="onSummaryPointerDown($event)"
         (pointermove)="onSummaryPointerMove($event)"
+        (pointerup)="onSummaryPointerUp()"
+        (pointercancel)="onSummaryPointerUp()"
         (click)="onSummaryClick($event)"
       >
         @if (canWrite()) {
-          <span class="drag-handle" aria-hidden="true">
+          <span class="drag-handle" cdkDragHandle aria-hidden="true">
             <!-- ui-review: decorative handle (aria-hidden); the kit has no grip/drag icon yet. -->
             <svg viewBox="0 0 24 24">
               <circle cx="9" cy="6" r="1.7" />
@@ -286,7 +290,6 @@
                     <app-general-subsection-card
                       [subsection]="subsection"
                       [depth]="2"
-                      [ancestors]="subsectionAncestors()"
                       [subsectionsByParent]="subsectionsByParent()"
                       [canWrite]="canWrite()"
                       [studentView]="studentView()"

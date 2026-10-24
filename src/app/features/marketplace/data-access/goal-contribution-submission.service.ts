@@ -164,7 +164,9 @@ export class GoalContributionSubmissionService {
         },
         error: (error: unknown) => {
           const retryable = isUncertainContributionFailure(error);
-          this.logger.error('Goal contribution request failed', {
+          // A warning, not an error: production only emits errors, so the backend text and ids
+          // below stay out of the user's console.
+          this.logger.warn('Goal contribution request failed', {
             goalId: intent.goalId,
             courseId: intent.courseId,
             idempotencyKey: intent.idempotencyKey,
