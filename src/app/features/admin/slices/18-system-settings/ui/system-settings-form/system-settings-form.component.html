@@ -60,6 +60,61 @@
             }
           </div>
         </div>
+
+        <div class="logo-field">
+          <div class="logo-preview">
+            @if (draft().organizationFavicon) {
+              <img
+                [src]="draft().organizationFavicon"
+                [alt]="'admin.settings.fields.organizationFavicon.previewAlt' | t"
+              />
+            } @else {
+              <span class="logo-placeholder" aria-hidden="true">
+                <generic-icon name="image" [size]="20" />
+              </span>
+            }
+          </div>
+          <div class="logo-controls">
+            <p class="logo-label">{{ 'admin.settings.fields.organizationFavicon.label' | t }}</p>
+            <p class="logo-hint">{{ 'admin.settings.fields.organizationFavicon.hint' | t }}</p>
+            <div class="logo-actions">
+              <generic-import-button
+                [accept]="faviconAccept"
+                variant="secondary"
+                size="sm"
+                [disabled]="saving()"
+                [label]="
+                  (draft().organizationFavicon
+                    ? 'admin.settings.fields.organizationFavicon.change'
+                    : 'admin.settings.fields.organizationFavicon.upload'
+                  ) | t
+                "
+                (filesSelected)="onFaviconSelected($event)"
+              />
+              @if (draft().organizationFavicon) {
+                <generic-button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="saving()"
+                  (click)="removeFavicon()"
+                >
+                  {{ 'admin.settings.fields.organizationFavicon.remove' | t }}
+                </generic-button>
+              }
+            </div>
+            @if (faviconError()) {
+              <generic-callout tone="danger" [live]="true">
+                {{ faviconError()! | t }}
+              </generic-callout>
+            }
+            @if (errors().organizationFavicon) {
+              <generic-callout tone="danger" [live]="true">
+                {{ errors().organizationFavicon! | t }}
+              </generic-callout>
+            }
+          </div>
+        </div>
       }
 
       <p class="organization-hint">
