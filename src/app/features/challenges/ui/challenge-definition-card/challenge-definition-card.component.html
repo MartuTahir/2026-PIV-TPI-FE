@@ -1,0 +1,243 @@
+<section class="card" aria-labelledby="hChallenge" aria-describedby="tipChallenge">
+  <div class="cardh">
+    <span class="ch-ic" aria-hidden="true">✎</span>
+    <h2 id="hChallenge" tabindex="0">{{ 'challengeCreate.ui.definition.title' | t }}</h2>
+    <span class="ch-tip" id="tipChallenge" role="tooltip">
+      {{ 'challengeCreate.ui.definition.tooltip' | t }}
+    </span>
+    <span
+      class="rt-plain"
+      [hidden]="!editor.formatHidden()"
+      [attr.title]="'challengeCreate.richText.hiddenFormatTitle' | t"
+    >
+      {{ 'challengeCreate.richText.hiddenFormat' | t }}
+    </span>
+    <div
+      class="rt-mode"
+      role="radiogroup"
+      tabindex="-1"
+      [attr.aria-label]="'challengeCreate.richText.modeLabel' | t"
+      (keydown)="onModeKeydown($event, editor)"
+    >
+      <button
+        type="button"
+        role="radio"
+        data-mode="rich"
+        [attr.aria-checked]="mode() === 'rich'"
+        [tabIndex]="mode() === 'rich' ? 0 : -1"
+        (click)="editor.setMode('rich')"
+      >
+        {{ 'challengeCreate.richText.richMode' | t }}
+      </button>
+      <button
+        type="button"
+        role="radio"
+        data-mode="manual"
+        [attr.aria-checked]="mode() === 'manual'"
+        [tabIndex]="mode() === 'manual' ? 0 : -1"
+        (click)="editor.setMode('manual')"
+      >
+        {{ 'challengeCreate.richText.manualMode' | t }}
+      </button>
+    </div>
+  </div>
+  <div class="grid2">
+    <app-challenge-rich-text-field
+      #editor
+      [title]="title()"
+      (titleChange)="title.set($event)"
+      [description]="description()"
+      (descriptionChange)="description.set($event)"
+      [(mode)]="mode"
+      [disabled]="disabled()"
+      [readOnly]="readOnly()"
+      [titleError]="titleError()"
+      [descriptionError]="descriptionError()"
+    />
+    <div class="field nochg">
+      <div class="lbl">
+        {{ 'challengeCreate.ui.definition.type' | t }}
+        <span class="req">*</span>
+      </div>
+      <div
+        class="seg type-seg"
+        role="radiogroup"
+        tabindex="-1"
+        [attr.aria-label]="'challengeCreate.ui.definition.type' | t"
+        [attr.aria-describedby]="'typeHint'"
+        [attr.aria-invalid]="typeError() ? 'true' : null"
+        [attr.aria-errormessage]="typeError() ? 'challenge-type-error' : null"
+        (keydown)="onTypeKeydown($event)"
+      >
+        <button
+          type="button"
+          role="radio"
+          [class.on]="type() === 'PRACTICAL'"
+          [attr.aria-checked]="type() === 'PRACTICAL'"
+          [disabled]="disabled() || readOnly() || isTypeLocked()"
+          (click)="type.set('PRACTICAL')"
+        >
+          {{ 'challengeCreate.ui.definition.practical' | t }}
+        </button>
+        <button
+          type="button"
+          role="radio"
+          [class.on]="type() === 'THEORETICAL'"
+          [attr.aria-checked]="type() === 'THEORETICAL'"
+          [disabled]="disabled() || readOnly() || isTypeLocked()"
+          (click)="type.set('THEORETICAL')"
+        >
+          {{ 'challengeCreate.ui.definition.theoretical' | t }}
+        </button>
+      </div>
+      @if (typeError()) {
+        <div class="err" id="challenge-type-error" role="alert">{{ typeError() }}</div>
+      }
+      <div class="hint" id="typeHint" role="tooltip">
+        {{
+          type() === 'PRACTICAL'
+            ? ('challengeCreate.ui.definition.typePracticalHint' | t)
+            : ('challengeCreate.ui.definition.typeTheoreticalHint' | t)
+        }}
+      </div>
+    </div>
+    <div class="field">
+      <div class="lbl">
+        {{ 'challengeCreate.ui.definition.difficulty' | t }}
+        <span class="req">*</span>
+      </div>
+      <app-difficulty-carousel
+        [options]="difficultyOptions()"
+        [(value)]="difficulty"
+        [disabled]="disabled() || readOnly()"
+      />
+      @if (difficultyError()) {
+        <div class="err" role="alert">{{ difficultyError() }}</div>
+      }
+      <div class="hint" role="tooltip">
+        {{ 'challengeCreate.ui.definition.difficultyHint' | t }}
+      </div>
+    </div>
+    @if (type() === 'PRACTICAL' && !hidePracticalFields()) {
+      <div class="field nochg practical-only">
+        <label class="lbl" for="modality">
+          <span>{{ 'challengeCreate.ui.definition.modality' | t }}</span>
+          <span class="req">*</span>
+        </label>
+        <select
+          id="modality"
+          [value]="practicalType()"
+          (change)="practicalType.set($any($event.target).value)"
+          [disabled]="disabled() || readOnly()"
+          required
+        >
+          @for (option of practicalTypeOptions(); track option.value) {
+            <option [value]="option.value">{{ option.label }}</option>
+          }
+        </select>
+        <div class="hint" role="tooltip">
+          {{ 'challengeCreate.ui.definition.modalityHint' | t }}
+        </div>
+      </div>
+      <div class="field practical-only">
+        <label class="lbl" for="language">
+          <span>{{ 'contentPage.language' | t }}</span>
+          <span class="req">*</span>
+        </label>
+        <select
+          id="language"
+          [value]="programmingLanguage()"
+          (change)="programmingLanguage.set($any($event.target).value)"
+          [disabled]="disabled() || readOnly()"
+          required
+        >
+          @for (option of languageOptions(); track option.value) {
+            <option [value]="option.value">{{ option.label }}</option>
+          }
+        </select>
+        <div class="hint" role="tooltip">
+          {{ 'challengeCreate.ui.definition.languageHint' | t }}
+        </div>
+      </div>
+    }
+    <div class="field nochg">
+      <label class="lbl" for="opensMode">{{ 'challengeCreate.ui.definition.opens' | t }}</label>
+      <select
+        id="opensMode"
+        [value]="openingMode()"
+        (change)="setOpeningMode($any($event.target).value)"
+        [disabled]="disabled() || readOnly()"
+      >
+        <option value="publish">{{ 'challengeCreate.ui.definition.openPublish' | t }}</option>
+        <option value="date">{{ 'challengeCreate.ui.definition.openDate' | t }}</option>
+      </select>
+      <div
+        class="opens-at when-row"
+        [class.is-off]="openingMode() !== 'date'"
+        [attr.inert]="openingMode() !== 'date' ? '' : null"
+      >
+        <app-challenge-date-combo
+          ariaLabel="{{ 'challengeCreate.ui.definition.date' | t }}"
+          [min]="today"
+          [disabled]="disabled() || readOnly()"
+          [(value)]="opensDate"
+          [invalid]="!!opensAtError()"
+        />
+        <app-challenge-time-combo
+          ariaLabel="{{ 'challengeCreate.ui.definition.time' | t }}"
+          idBase="opensTime"
+          [disabled]="disabled() || readOnly()"
+          [(value)]="opensTime"
+          [invalid]="!!opensAtError()"
+        />
+      </div>
+      @if (opensAtError()) {
+        <div class="err" role="alert">{{ opensAtError() }}</div>
+      }
+      <div class="hint" role="tooltip">{{ 'challengeCreate.ui.definition.opensHint' | t }}</div>
+    </div>
+    <div class="field nochg">
+      <label class="lbl" for="dueMode">{{ 'challengeCreate.ui.definition.deadline' | t }}</label>
+      <select
+        id="dueMode"
+        [value]="visibleDeadlineMode()"
+        (change)="setDeadlineMode($any($event.target).value)"
+        [disabled]="disabled() || readOnly()"
+      >
+        <option value="7">{{ 'challengeCreate.ui.definition.due7' | t }}</option>
+        <option value="14">{{ 'challengeCreate.ui.definition.due14' | t }}</option>
+        <option value="30">{{ 'challengeCreate.ui.definition.due30' | t }}</option>
+        <option value="custom">{{ 'challengeCreate.ui.definition.dueCustom' | t }}</option>
+        <option value="none">{{ 'challengeCreate.ui.definition.dueNone' | t }}</option>
+      </select>
+      <div
+        class="due-at when-row"
+        [class.is-off]="visibleDeadlineMode() !== 'custom'"
+        [attr.inert]="visibleDeadlineMode() !== 'custom' ? '' : null"
+      >
+        <app-challenge-date-combo
+          ariaLabel="{{ 'challengeCreate.ui.definition.date' | t }}"
+          [min]="today"
+          [disabled]="disabled() || readOnly()"
+          [value]="deadlineDate()"
+          (valueChange)="setDeadlineDateValue($event)"
+          [invalid]="!!deadlineError()"
+        />
+        <app-challenge-time-combo
+          ariaLabel="{{ 'challengeCreate.ui.definition.time' | t }}"
+          idBase="deadlineTime"
+          [disabled]="disabled() || readOnly()"
+          [value]="deadlineTime()"
+          (valueChange)="setDeadlineTimeValue($event)"
+          [invalid]="!!deadlineError()"
+        />
+      </div>
+      @if (deadlineError()) {
+        <div class="err" role="alert">{{ deadlineError() }}</div>
+      }
+      <div class="hint" role="tooltip">
+        <span id="dueText">{{ dueHint() }}</span>
+      </div>
+    </div>
+  </div>
+</section>
