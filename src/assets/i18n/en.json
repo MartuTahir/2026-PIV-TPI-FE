@@ -3580,36 +3580,6 @@
         "period": "Term"
       }
     },
-    "students": {
-      "title": "Enabled students",
-      "retry": "Retry",
-      "lead": "Only the students on this list can enter the course.",
-      "loading": "Loading your courses…",
-      "loadingRoster": "Loading students…",
-      "errorTitle": "We could not load the students",
-      "errorDescription": "Check your connection and tap Retry.",
-      "noCourses": "You have no courses assigned yet",
-      "noCoursesHint": "Once a course is assigned to you, its students will show up here.",
-      "searchLabel": "Search student",
-      "searchPlaceholder": "Search by file number or email",
-      "course": "Course",
-      "view": "Students view",
-      "cards": "Cards",
-      "grid": "Grid",
-      "empty": "There are no enabled students in this course yet.",
-      "emptySearch": "No student matches the search.",
-      "noun": "students",
-      "showing": "Showing",
-      "of": "of",
-      "pageSizeOption": "{{ size }} per page",
-      "pageSizeButton": "Show {{ size }}",
-      "columns": {
-        "student": "Student",
-        "email": "Email",
-        "legajo": "File no."
-      },
-      "perPage": "Per page"
-    },
     "professor": {
       "title": "Access for your team",
       "lead": "Ask to enable the email of colleagues or teaching assistants before they sign up.",
