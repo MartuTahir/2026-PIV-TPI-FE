@@ -203,7 +203,10 @@ describe('PlayComponent', () => {
     expect(objective?.status).toBe('ready');
   });
 
-  async function mountStudentWorld(init: () => Promise<void>): Promise<{
+  async function mountStudentWorld(
+    init: () => Promise<void>,
+    role = 'student',
+  ): Promise<{
     fixture: ComponentFixture<HexWorldPageComponent>;
     init: MockInstance;
   }> {
@@ -229,8 +232,8 @@ describe('PlayComponent', () => {
         {
           provide: AuthService,
           useValue: {
-            currentUser: signal({ id: 'student-1', role: 'student' }),
-            roles: computed(() => 'student'),
+            currentUser: signal({ id: 'student-1', role }),
+            roles: computed(() => role),
           },
         },
         {
@@ -292,6 +295,25 @@ describe('PlayComponent', () => {
     expect(read).toHaveBeenCalledTimes(2);
     expect(html(fixture).textContent).not.toContain('No pudimos consultar tu progreso de lectura');
     expect(init).toHaveBeenCalledTimes(1);
+  });
+
+  it('treats an expected 403 reading-progress answer as no data, not as a failed read', async () => {
+    const { fixture } = await mountStudentWorld(() => Promise.resolve());
+    const port = TestBed.inject(RoadmapDataPort);
+    vi.spyOn(port, 'getSectionReadingProgress').mockReturnValueOnce(
+      throwError(() => ({ status: 403, code: 'student.not-enrolled' })),
+    );
+    fixture.componentInstance.retryReadingProgress();
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+    expect(html(fixture).textContent).not.toContain('No pudimos consultar tu progreso de lectura');
+  });
+
+  it('does not ask the student-only reading-progress endpoint in a teacher preview', async () => {
+    const read = vi.spyOn(InMemoryRoadmapAdapter.prototype, 'getSectionReadingProgress');
+    await mountStudentWorld(() => Promise.resolve(), 'teacher');
+    expect(read).not.toHaveBeenCalled();
   });
 
   it('shows a spinner, announced as a status, while the world loads', async () => {
@@ -1987,8 +2009,7 @@ describe('PlayComponent', () => {
       const panel = panelOf(fixture)!;
       const heading = panel.querySelector('.hud-contents-head')!;
       const close = heading.querySelector<HTMLButtonElement>('button')!;
-      expect(heading.lastElementChild?.tagName.toLowerCase()).toBe('generic-tooltip');
-      expect(heading.lastElementChild?.contains(close)).toBe(true);
+      expect(heading.lastElementChild).toBe(close);
       expect(close.getAttribute('aria-label')).toBe('Ocultar la lista de nodos');
       expect(toggle.getAttribute('aria-expanded')).toBe('true');
       expect(panel.id).toBe(toggle.getAttribute('aria-controls'));
