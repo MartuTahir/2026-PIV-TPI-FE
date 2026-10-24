@@ -15731,8 +15731,8 @@
     "statusTitle": "App status",
     "lastSignal": "Last signal received: {{ time }}",
     "requestFailedTitle": "The code could not be requested",
-    "requestAnother": "Request another code",
-    "generate": "Generate the command",
+    "requestAnother": "Generate another code",
+    "generate": "Generate code",
     "terminalLabel": "Terminal",
     "commandErrorTitle": "The command could not be built",
     "contactTeacher": "Ask your teacher.",
@@ -15740,7 +15740,7 @@
     "imageMissingBody": "There is no assessment app image available yet. Use the code below once the app is installed, or ask your teacher.",
     "codeExpiredTitle": "The code expired",
     "codeExpiredBody": "Request another code. If the app is already open, type it in its window.",
-    "codeValidity": "The code works only once and expires in",
+    "codeValidity": "One-time code · expires in",
     "troubleTitle": "If the terminal shows an error",
     "diagnosticsIntro": "To check that Docker and WSL are ready you can run:",
     "requirementsTitle": "Your computer's requirements",
@@ -15755,14 +15755,14 @@
       "cmd": "Command Prompt (cmd)"
     },
     "status": {
-      "expired": "The attempt closed because the deadline passed.",
-      "submitted": "The attempt was submitted from the app.",
-      "revoked": "The app session was closed. Request a new code to link it again.",
-      "ended": "The app session ended. Request a new code to continue.",
-      "none": "You have not linked the app to this attempt yet.",
-      "online": "The app is linked and connected.",
-      "offline": "The app is linked but offline. The deadline keeps running.",
-      "unknown": "The app is linked. It is not known yet whether it is connected."
+      "expired": "Attempt closed: the deadline passed",
+      "submitted": "Attempt submitted",
+      "revoked": "Session closed, ask for another code",
+      "ended": "Session ended, ask for another code",
+      "none": "App not linked",
+      "online": "App connected",
+      "offline": "App offline, the deadline runs",
+      "unknown": "App linked"
     },
     "failure": {
       "generic": "The code could not be requested. Check your connection and try again.",
@@ -15820,10 +15820,9 @@
         "remedy": "The code expires after 5 minutes and works only once. Request another code here and type it in the app's field: there is no need to run the command again."
       }
     },
-    "eyebrow": "Practical challenge",
+    "eyebrow": "Practical challenge · Put what you know into practice",
     "briefChipsLabel": "Challenge details",
     "difficultyChip": "Difficulty: {{ level }}",
-    "deadlineSummary": "Deadline: {{ date }} · {{ left }}",
     "timeLeft": {
       "remaining": "{{ amount }} left",
       "lessThanMinute": "less than 1 min left",
@@ -15835,10 +15834,8 @@
     },
     "statementErrorTitle": "The statement could not be loaded",
     "statementErrorBody": "You can still open the app. Reload the page to try again.",
-    "howTitle": "How it is solved",
-    "howBody": "Practical challenges are solved in the assessment app, which runs in Docker on your computer. From here you generate the command that opens it and see your session status.",
     "emptyTitle": "Open the app to start",
-    "emptyBody": "We generate a command with a one-time code. You paste it in your terminal and the app opens with this attempt.",
+    "emptyBody": "Generate your access code and copy the command in your terminal to open this attempt.",
     "liveTitle": "Open the app",
     "stepTitle": {
       "pull": "Download the app",
@@ -15853,7 +15850,7 @@
       "blocked": "Step that needs attention"
     },
     "waitingForApp": "Waiting for the app to connect…",
-    "pairHint": "Is the app already open? Type this code in it:",
+    "pairHint": "Your one-time code:",
     "connectedTitle": "Your app is connected",
     "connectedBody": "Solve the challenge in the app window. To submit, use the “Submit” button in the app.",
     "connectedReopen": "If you closed the window by mistake, request another code and open it again.",
@@ -15864,33 +15861,27 @@
     },
     "closedTitle": "This attempt is closed",
     "closedBody": "The app can no longer be opened for this attempt.",
-    "helpTitle": "Help",
-    "troubleSummary": "“docker is not recognized”, “Cannot connect to the Docker daemon”, “no display”, invalid code…",
-    "requirementsSummary": "Windows 10/11 · Docker Desktop with WSL 2 · 8 GB of memory · 15 GB free",
-    "recordSummary": "Files, terminal, Git and tutor chat · kept for 5 years · seen by your teachers",
+    "helpTitle": "Need a hand?",
+    "troubleSummary": "Docker, permissions, the app window or an expired code.",
+    "requirementsSummary": "What you need to run the app.",
+    "recordSummary": "Files, terminal, Git and conversations with the tutor.",
     "requirementLabels": {
       "os": "Operating system",
       "docker": "Docker Desktop",
       "wsl": "WSL and WSLg",
       "resources": "Memory and storage"
     },
-    "beforeStartTitle": "Before you start",
-    "beforeStartBody": "Use a Windows 10/11 computer with Docker Desktop running and updated WSL 2 with WSLg. You need at least 8 GB of memory and 15 GB of free disk space.",
-    "overview": {
-      "download": "Download the app from your terminal.",
-      "open": "Run the command to open this attempt.",
-      "connect": "Review consent in the app and start solving."
-    },
-    "generateHint": "Generate the command when Docker is ready: the pairing code is only valid for a limited time.",
+    "generateHint": "Keep Docker Desktop open. The code lasts 5 minutes and works only once.",
     "terminalHint": "Open {{ terminal }} on your computer. Copy and run the commands in the order shown.",
     "pullHint": "Wait for the download to finish before continuing. If you already have the image, Docker checks whether it is available.",
     "runHint": "Copy the entire command, paste it in the same terminal and press Enter. Keep Docker running while you work.",
     "manualPairTitle": "Is the app already open?",
-    "manualPairSummary": "Link this attempt by entering the code in the app, without running the command again.",
+    "manualPairSummary": "Link this attempt without downloading it again.",
     "guideIntro": "Prepare your computer, open the desktop app and link this attempt. Follow the steps below.",
     "fullCommand": {
       "title": "Full command (if the short one does not work)",
-      "hint": "Use it if scripts are blocked, an antivirus stops the short one, or you want to see each step."
+      "hint": "Unfold the steps to download the app and open the attempt.",
+      "intro": "Use this option if the short command is blocked or you want to run each step on its own."
     },
     "shortCommand": {
       "shown": "Showing the command for {{ os }}",
@@ -15901,7 +15892,6 @@
         "linux": "Linux",
         "macos": "macOS"
       },
-      "whatItDoes": "It downloads the app and opens it. Once the window appears, you can close the terminal.",
       "linuxExperimental": "Linux is experimental: it needs an X11 server (DISPLAY) and Docker running. If the window does not appear, check the help.",
       "macosExperimental": "macOS is experimental and has not been validated on a real Mac. Docker Desktop must support linux/amd64 emulation, including on Apple Silicon.",
       "macosInstall": "First install Docker Desktop. If Homebrew is already installed, install XQuartz with this command in a macOS terminal:",
@@ -15909,6 +15899,40 @@
       "macosManualInstallLink": "the official XQuartz website.",
       "macosSetup": "In XQuartz Preferences > Security, enable Allow connections from network clients, then quit and reopen XQuartz. Run this setup command in an XQuartz terminal, then run the challenge command below. Afterwards revoke access with /opt/X11/bin/xhost -localhost. Never use xhost +.",
       "unavailable": "There is no short command available for this system."
+    },
+    "helpLead": "Open the help that matches your case.",
+    "nextStep": "Your next step",
+    "liveBody": "Copy the command in your terminal and run it to open this attempt.",
+    "pairPending": "Generate a code above and it will show up here.",
+    "pairSteps": {
+      "open": "In the app, open the option to link an attempt.",
+      "enter": "Enter the one-time code.",
+      "consent": "Review the consent to start."
+    },
+    "quickSteps": {
+      "label": "How to open the app",
+      "terminal": {
+        "title": "Open your terminal",
+        "body": "Search for PowerShell in the Windows Start menu, or open Terminal on Linux or macOS."
+      },
+      "run": {
+        "title": "Paste the command and run it",
+        "body": "Press Enter and wait for the app to open."
+      },
+      "start": {
+        "title": "Start your challenge",
+        "body": "Review the consent and start solving."
+      }
+    },
+    "statementTitle": "The brief",
+    "deadlineLabel": "Deadline",
+    "deadlineValue": "{{ date }} · {{ left }}",
+    "requirementsIntro": "For the Windows setup of this guide:",
+    "breadcrumb": {
+      "label": "Challenge trail",
+      "courses": "My courses",
+      "roadmap": "Roadmap unit",
+      "current": "Practical challenge"
     }
   },
   "attemptWorkspace": {

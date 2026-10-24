@@ -14,19 +14,23 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericSkeleton } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { DOCKER_DIAGNOSTICS, dockerRunTroubles } from '../../data-access/docker-run-help';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
 import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
 import { ViewportService } from '../../data-access/viewport.service';
-import {
-  AttemptLaunchBriefComponent,
-  challengeBriefChips,
-} from '../../ui/attempt-launch-brief/attempt-launch-brief.component';
+import { AttemptLaunchBriefComponent } from '../../ui/attempt-launch-brief/attempt-launch-brief.component';
 import { DesktopOnlyNoticeComponent } from '../../ui/desktop-only-notice/desktop-only-notice.component';
 import { LaunchFlowComponent } from '../../ui/launch-flow/launch-flow.component';
+import { LaunchHelpComponent } from '../../ui/launch-help/launch-help.component';
+import {
+  LaunchHeroComponent,
+  LaunchTrailStep,
+  challengeBriefChips,
+} from '../../ui/launch-hero/launch-hero.component';
 
 /**
  * Launch screen shown while the attempt is still being created (`challenges/practical/launch/:desafioId`).
@@ -45,39 +49,29 @@ import { LaunchFlowComponent } from '../../ui/launch-flow/launch-flow.component'
     DesktopOnlyNoticeComponent,
     GenericButton,
     GenericCallout,
-    GenericSkeleton,
     LaunchFlowComponent,
+    LaunchHelpComponent,
+    LaunchHeroComponent,
     TPipe,
   ],
   template: `
-    <section class="preparing-page">
-      <header class="preparing-head">
-        <h1 class="preparing-title">
-          @if (titleLoading()) {
-            <span class="sr-only">{{ 'attemptLaunch.title' | t }}</span>
-            <generic-skeleton variant="title" />
-          } @else {
-            {{ title() }}
-          }
-        </h1>
-        <p class="preparing-intro">{{ 'attemptLaunch.guideIntro' | t }}</p>
-      </header>
-
-      @if (roadmapLink) {
-        <generic-button variant="ghost" size="sm" (click)="back()" data-testid="preparing-back">
-          {{ 'attemptLaunch.backToRoadmap' | t }}
-        </generic-button>
-      }
+    <section class="page preparing-page">
+      <app-launch-hero
+        [heading]="title()"
+        [titleLoading]="titleLoading()"
+        [chips]="chips()"
+        [chipsLoading]="detailLoading()"
+        [hasRoadmap]="roadmapLink !== null"
+        (trailClick)="goTo($event)"
+      />
 
       @if (!isDesktop()) {
         <app-desktop-only-notice />
       } @else if (progress(); as current) {
         <app-attempt-launch-brief
-          [chips]="chips()"
           [statement]="statement()"
           [loading]="detailLoading()"
           [failed]="detailFailed()"
-          [chipsLoading]="detailLoading()"
         />
 
         @if (current.phase === 'failed') {
@@ -97,6 +91,8 @@ import { LaunchFlowComponent } from '../../ui/launch-flow/launch-flow.component'
         } @else {
           <app-launch-flow state="preparing" />
         }
+
+        <app-launch-help [troubles]="troubles()" [diagnostics]="diagnostics" [showPairing]="true" />
       } @else {
         <generic-callout tone="danger" [title]="'attemptLaunch.notOpenTitle' | t">
           <p>{{ 'attemptLaunch.notOpenBody' | t }}</p>
@@ -134,6 +130,11 @@ export class AttemptPreparingPageComponent {
   readonly desafioId = input<string>();
 
   readonly isDesktop = this.viewport.isDesktop;
+  readonly troubles = computed(() => {
+    this.i18n.lang();
+    return dockerRunTroubles(this.i18n);
+  });
+  readonly diagnostics = DOCKER_DIAGNOSTICS.join('\n');
   /** The request behind this page, or null when the page was opened without one. */
   readonly progress = computed(() => {
     const current = this.handoff.progress();
@@ -206,14 +207,17 @@ export class AttemptPreparingPageComponent {
     this.handoff.retry();
   }
 
+  /**
+   * Follows a place of the trail: the courses, or the unit the challenge was opened from.
+   * @param step the place the student picked
+   */
+  goTo(step: LaunchTrailStep): void {
+    const link = step === 'roadmap' ? this.roadmapLink : ['/courses'];
+    if (link) void this.router.navigate(link);
+  }
+
   /** A reload or a copied link has no request behind it: the way out is the courses list. */
   toCourses(): void {
     void this.router.navigate(['/courses']);
-  }
-
-  /** Returns to the unit the challenge was opened from. */
-  back(): void {
-    const link = this.roadmapLink;
-    if (link) void this.router.navigate(link);
   }
 }
