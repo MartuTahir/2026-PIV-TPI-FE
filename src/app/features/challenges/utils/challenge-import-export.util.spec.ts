@@ -127,6 +127,27 @@ describe('challenge import/export', () => {
     expect(result.errors).toContain('challengeCreate.io.errors.xpMultiplier');
   });
 
+  it('rejects calendar dates that do not exist instead of normalising them', () => {
+    for (const dueDate of ['2026-02-31', '2026-13-01', '2025-02-29']) {
+      const result = parseImport(JSON.stringify({ ...file, dueDate }), catalogs);
+      expect(result.ok).toBe(false);
+      expect(result.errors).toContain('challengeCreate.io.errors.date');
+    }
+    expect(parseImport(JSON.stringify({ ...file, dueDate: '2028-02-29' }), catalogs).ok).toBe(true);
+  });
+
+  it('rejects optional boolean settings that are not booleans', () => {
+    for (const bad of ['yes', 1, null]) {
+      for (const key of ['tutorEnabled', 'evaluatorEnabled']) {
+        const result = parseImport(
+          JSON.stringify({ ...file, settings: { ...file.settings, [key]: bad } }),
+          catalogs,
+        );
+        expect(result.ok).toBe(false);
+      }
+    }
+  });
+
   it('exports a filename slug without accents', () => {
     expect(exportChallenge(formValues).filename).toBe('desafio-de-insercion.json');
   });

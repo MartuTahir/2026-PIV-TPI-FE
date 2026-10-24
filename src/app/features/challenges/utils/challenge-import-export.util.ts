@@ -118,6 +118,15 @@ export function exportChallenge(formValue: ChallengeCreateFormValues): {
   return { json: JSON.stringify(document, null, 2), filename: `${slug}.json` };
 }
 
+/** True only for real calendar dates: `2026-02-31` must not be normalised to March. */
+function isCalendarDate(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+}
+
 /** Validates an imported v1 document atomically; errors always return null values. */
 export function parseImport(
   text: string,
@@ -207,6 +216,9 @@ export function parseImport(
   if (!['HALF_UP', 'DOWN', 'NONE'].includes(String(s.scoreRounding)))
     errors.push('challengeCreate.io.errors.rounding');
   if (typeof s.itemsAllowed !== 'boolean') errors.push('challengeCreate.io.errors.items');
+  for (const flag of [s.tutorEnabled, s.evaluatorEnabled])
+    if (flag !== undefined && typeof flag !== 'boolean')
+      errors.push('challengeCreate.io.errors.items');
   let xpMultiplier = typeof s.xpMultiplier === 'number' ? s.xpMultiplier : 0;
   if (s.xpPoints !== null && typeof s.xpPoints === 'number' && difficulty) {
     const base = catalogs.xpByDifficulty[difficultyXpKey[difficulty]];
@@ -222,11 +234,7 @@ export function parseImport(
     errors.push('challengeCreate.io.errors.xpMultiplier');
   const validDate = (value: unknown): string | null => {
     if (value === null) return null;
-    if (
-      typeof value !== 'string' ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
-      Number.isNaN(Date.parse(`${value}T00:00:00`))
-    ) {
+    if (typeof value !== 'string' || !isCalendarDate(value)) {
       errors.push('challengeCreate.io.errors.date');
       return null;
     }
@@ -279,8 +287,8 @@ export function parseImport(
       scoreRounding: s.scoreRounding,
       coins,
       xpMultiplier: Number(xpMultiplier.toFixed(2)),
-      tutorEnabled: s.tutorEnabled ?? false,
-      evaluatorEnabled: s.evaluatorEnabled ?? false,
+      tutorEnabled: s.tutorEnabled === true,
+      evaluatorEnabled: s.evaluatorEnabled === true,
     },
   };
 }
