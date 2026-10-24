@@ -22419,10 +22419,14 @@
         "roadmap": "Roadmap",
         "sandbox": "Sandbox",
         "practicalChallenge": "Practical challenges",
+        "theoreticalChallenge": "Theoretical challenges",
+        "engineChallenge": "Challenge engine",
         "users": "Users",
         "course": "Courses",
         "organization": "Organization",
-        "platform": "Platform"
+        "platform": "Platform",
+        "market": "Market",
+        "backoffice": "Backoffice"
       },
       "effect": {
         "deny": "Deny",
