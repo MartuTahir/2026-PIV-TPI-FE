@@ -1126,7 +1126,12 @@ export class RoadmapStore {
     }
     const reorderedActivities = [...activities];
     const [movedActivity] = reorderedActivities.splice(from, 1);
-    reorderedActivities.splice(before ? to : to + 1, 0, movedActivity);
+    const targetIndexAfterRemoval = from < to ? to - 1 : to;
+    reorderedActivities.splice(
+      before ? targetIndexAfterRemoval : targetIndexAfterRemoval + 1,
+      0,
+      movedActivity,
+    );
     const reorderedSection: Section = {
       ...previousSection,
       activities: reorderedActivities.map((activity, index) => ({

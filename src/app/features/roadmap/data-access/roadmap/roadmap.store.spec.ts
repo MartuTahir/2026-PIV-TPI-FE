@@ -1667,6 +1667,21 @@ describe('RoadmapStore', () => {
       request.complete();
     });
 
+    it('moves a node down by exactly one position before the server responds', () => {
+      const { section, first, second, third } = openUnit();
+      const request = new Subject<void>();
+      vi.spyOn(port, 'reorderActivity').mockReturnValue(request);
+
+      store.moveActivity(section.id, first.id, 'down');
+
+      expect(store.sectionById(section.id)?.activities.map(activity => activity.id)).toEqual([
+        second.id,
+        first.id,
+        third.id,
+      ]);
+      request.complete();
+    });
+
     it('restores the original activity order when the reorder request fails', () => {
       const { section, first, second, third } = openUnit();
       const request = new Subject<void>();
