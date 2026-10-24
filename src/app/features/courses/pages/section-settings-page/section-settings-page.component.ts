@@ -38,7 +38,6 @@ import {
   SectionRestrictionConfiguration,
 } from '../../data-access/course-section.models';
 import {
-  contentErrorMessage,
   courseCodeMessage,
   errorStatus,
   userErrorMessage,
@@ -64,6 +63,15 @@ function settingsErrorMessage(error: unknown, i18n: I18nPort): string {
   if (status === 409) return i18n.t('courses.sectionSettings.errors.conflict');
   if (status === 428) return i18n.t('courses.sectionErrors.missingVersion');
   return userErrorMessage(error, i18n, i18n.t('courses.sectionSettings.errors.generic'));
+}
+
+function contentErrorMessage(error: unknown, i18n: I18nPort): string {
+  const specific = courseCodeMessage(error, i18n);
+  if (specific) return specific;
+  const status = errorStatus(error);
+  if (status === 403) return i18n.t('courses.sectionSettings.errors.contentForbidden');
+  if (status === 400) return i18n.t('courses.sectionSettings.errors.contentInvalid');
+  return userErrorMessage(error, i18n, i18n.t('courses.sectionSettings.errors.contentGeneric'));
 }
 
 /** Routed container for the complete section settings experience. */

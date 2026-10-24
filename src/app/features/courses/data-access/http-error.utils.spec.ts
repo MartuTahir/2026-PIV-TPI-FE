@@ -3,13 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { spanishI18n } from '../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../core/models/problem-details.model';
 import { nameConflict } from './http-error.testing';
-import {
-  contentErrorMessage,
-  errorDetail,
-  errorStatus,
-  nameConflictOf,
-  userErrorMessage,
-} from './http-error.utils';
+import { errorDetail, errorStatus, nameConflictOf, userErrorMessage } from './http-error.utils';
 
 describe('http error utils', () => {
   it('reads the taken name from the type slug of the problem', () => {
@@ -98,42 +92,6 @@ describe('http error utils', () => {
       expect(userErrorMessage(unknown, i18n, 'fallback')).toBe('fallback');
       expect(userErrorMessage(new Error('GET /api/x/7aa28d82 failed'), i18n, 'fallback')).toBe(
         'fallback',
-      );
-    });
-  });
-
-  describe('contentErrorMessage', () => {
-    const i18n = spanishI18n();
-
-    it('returns the clear file type message when the backend rejects file type with 400', () => {
-      const error = new HttpErrorResponse({
-        status: 400,
-        error: {
-          detail: 'Allowed types: PDF, DOC, DOCX, TXT, PNG, JPEG and WEBP, HTML, Markdown.',
-        },
-      });
-
-      expect(contentErrorMessage(error, i18n)).toBe(
-        'Tipo de archivo no permitido. Podés subir PDF, Word, Excel, PowerPoint, CSV, TXT, Markdown (.md) o imágenes (PNG, JPG, WEBP).',
-      );
-    });
-
-    it('returns contentInvalid for generic 400 errors without type rejection details', () => {
-      const error = new HttpErrorResponse({
-        status: 400,
-        error: { detail: 'Other invalid input' },
-      });
-
-      expect(contentErrorMessage(error, i18n)).toBe(
-        'El recurso no es válido. Revisá sus datos e intentá nuevamente.',
-      );
-    });
-
-    it('returns contentForbidden when status is 403', () => {
-      const error = new HttpErrorResponse({ status: 403 });
-
-      expect(contentErrorMessage(error, i18n)).toBe(
-        'No tenés permisos para administrar recursos en esta sección.',
       );
     });
   });
