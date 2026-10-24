@@ -91,9 +91,11 @@
   min-width: 0;
 }
 
+/* The name leads the card: heavier than the protocol, destination and usage lines under it. */
 .name {
   margin: 0;
   font-size: var(--fs-h3);
+  font-weight: 600;
 }
 
 .meta,
@@ -107,8 +109,21 @@
 }
 
 .usage {
+  display: flex;
+  flex-direction: column;
   grid-area: usage;
+  gap: var(--space-1);
   margin: 0;
+}
+
+.usage-line,
+.balance {
+  margin: 0;
+}
+
+/* Spent: more was used than loaded, so the estimate is below zero. */
+.balance.spent {
+  color: var(--tpi-danger);
 }
 
 .mono {

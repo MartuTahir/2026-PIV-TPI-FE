@@ -350,6 +350,11 @@
             {{ 'accounting.inventory.remove' | t }}
           </generic-button>
         }
+
+        <!-- The mascot peeks up from the bottom edge of the popup, cut by it. -->
+        <div class="peek">
+          <app-mascot class="mascot" [mood]="mascotMood()" />
+        </div>
       }
     </section>
   </ng-template>

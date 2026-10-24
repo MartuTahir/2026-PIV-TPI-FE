@@ -9,7 +9,6 @@ import {
 } from '@angular/core';
 
 import {
-  GenericButton,
   GenericButtonStyle,
   GenericDisclosure,
   GenericSegmented,
@@ -38,7 +37,6 @@ import { EvidenceEventHelpComponent } from '../evidence-event-help/evidence-even
 @Component({
   selector: 'app-evidence-telemetry-charts',
   imports: [
-    GenericButton,
     GenericButtonStyle,
     GenericDisclosure,
     GenericSegmented,
@@ -144,8 +142,5 @@ export class EvidenceTelemetryChartsComponent {
   selectPoint(point: GenericTimeChartSelection): void {
     const selection = evidenceSelectionFromPoint(point.data);
     if (selection) this.select(selection);
-  }
-  viewTimeline(): void {
-    this.select({ type: null, ...this.data().appliedRange });
   }
 }

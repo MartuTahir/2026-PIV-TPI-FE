@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { API } from '../../../core/config/api.config';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import {
   AddEmailRequest,
   AdminUser,
@@ -17,9 +18,14 @@ import {
 export class AdminUsersService {
   private readonly http = inject(HttpClient);
 
-  /** ADMIN directory — GET /api/users (active accounts, newest first). */
-  listUsers(): Observable<AdminUser[]> {
-    return this.http.get<AdminUser[]>(API.users);
+  /**
+   * ADMIN directory — GET /api/users (active accounts, newest first).
+   * @param options `quiet` skips the interceptor's error toast, for a caller that explains the failure itself.
+   */
+  listUsers(options: { quiet?: boolean } = {}): Observable<AdminUser[]> {
+    return this.http.get<AdminUser[]>(API.users, {
+      context: new HttpContext().set(SKIP_ERROR_TOAST, options.quiet ?? false),
+    });
   }
 
   deleteUser(id: string, body: DeleteUserRequest): Observable<void> {

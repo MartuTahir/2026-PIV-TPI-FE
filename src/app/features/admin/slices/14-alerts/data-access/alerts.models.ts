@@ -87,24 +87,17 @@ export interface AffectedStudentItem {
 export const ALERT_THRESHOLDS_ENDPOINT = '/backoffice/reports/alert-thresholds';
 export const ALERTS_ENDPOINT = '/backoffice/reports/alerts';
 
-/** Human-readable labels in Spanish for each monitored indicator. */
-export const ALERT_INDICATOR_LABELS: Record<AlertIndicator, string> = {
-  FAILURE_RATE: 'Tasa de reprobación',
-  INACTIVITY_DAYS: 'Días de inactividad',
-  HIGH_RISK_STUDENTS_RATE: 'Alumnos en alto riesgo',
-  DROPOUT_RATE: 'Tasa de abandono',
-  CSAT_SATISFACTION: 'CSAT: Satisfacción',
-  CSAT_DETRACTORS: 'CSAT: Detractores',
-};
+/** Unit an indicator is measured in; `unitText` (alert-labels.ts) says it in the user's language. */
+export type AlertUnit = 'percent' | 'days';
 
-/** Unit / metric suffix for display purposes. */
-export const ALERT_INDICATOR_UNITS: Record<AlertIndicator, string> = {
-  FAILURE_RATE: '%',
-  INACTIVITY_DAYS: 'días',
-  HIGH_RISK_STUDENTS_RATE: '%',
-  DROPOUT_RATE: '%',
-  CSAT_SATISFACTION: '%',
-  CSAT_DETRACTORS: '%',
+/** Unit of each monitored indicator, as the backend measures it. */
+export const ALERT_INDICATOR_UNITS: Record<AlertIndicator, AlertUnit> = {
+  FAILURE_RATE: 'percent',
+  INACTIVITY_DAYS: 'days',
+  HIGH_RISK_STUDENTS_RATE: 'percent',
+  DROPOUT_RATE: 'percent',
+  CSAT_SATISFACTION: 'percent',
+  CSAT_DETRACTORS: 'percent',
 };
 
 /** All available indicators for dropdown selection. */

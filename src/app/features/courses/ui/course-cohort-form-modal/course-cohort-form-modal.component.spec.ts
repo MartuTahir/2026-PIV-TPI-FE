@@ -87,7 +87,7 @@ describe('CourseCohortFormModalComponent', () => {
     const findAction = (): HTMLButtonElement | undefined =>
       Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
-      ).find(button => button.textContent?.includes('Nueva materia'));
+      ).find(button => button.textContent?.includes('Agregar materia'));
 
     expect(findAction()).toBeUndefined();
 
@@ -315,12 +315,10 @@ describe('CourseCohortFormModalComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
     const group = host.querySelector('[role="group"][aria-labelledby="visible-to-students-label"]');
     expect(host.querySelector('#visible-to-students-label')?.textContent?.trim()).toBe(
-      'Visible para los alumnos',
+      'Visibilidad',
     );
     const switchInput = group?.querySelector('input[role="switch"]');
-    expect(switchInput?.closest('label')?.textContent?.trim()).toBe(
-      'Si está apagado, solo lo ven profesores.',
-    );
+    expect(switchInput?.closest('label')?.textContent?.trim()).toBe('Alumnos');
   });
 
   it('maps the visible-to-students switch to the course visibility', () => {

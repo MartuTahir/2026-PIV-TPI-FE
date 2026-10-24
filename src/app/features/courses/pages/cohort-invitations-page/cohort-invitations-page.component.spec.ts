@@ -189,6 +189,11 @@ describe('CohortInvitationsPageComponent', () => {
     );
   }
 
+  /** ⋮ resend menus rendered inside the table rows. */
+  function rowMenus(host: HTMLElement): Element[] {
+    return Array.from(host.querySelectorAll('generic-table generic-dropdown'));
+  }
+
   it('renders the summary counters and the status of every row', () => {
     const { fixture, host } = setup();
     service.summaryValue.set(summary());
@@ -199,8 +204,64 @@ describe('CohortInvitationsPageComponent', () => {
     expect(host.textContent).toContain('No entregada');
     expect(host.textContent).toContain('Registrada');
     expect(host.textContent).toContain('Ana Pérez');
-    expect(host.textContent).toContain('2 sin completar después de 7 días');
-    expect(host.textContent).toContain('3 personas en el padrón');
+    // Unfinished entries after the alert days still get their note in the summary.
+    const warning = host.querySelector('.summary-line .summary-warning');
+    expect(warning?.querySelector('strong')?.textContent?.trim()).toBe('2');
+    expect(warning?.textContent).toContain('pendientes +7 días');
+  });
+
+  it('leaves the unfinished note out when nobody is late', () => {
+    const { fixture, host } = setup();
+    service.summaryValue.set({ ...summary(), unfinishedAfterAlertDays: 0 });
+    fixture.detectChanges();
+
+    expect(host.querySelector('.summary-line')).not.toBeNull();
+    expect(host.querySelector('.summary-line .summary-warning')).toBeNull();
+  });
+
+  it('summarizes the roster in four counters', () => {
+    const { fixture, host, component } = setup();
+    service.summaryValue.set(summary());
+    fixture.detectChanges();
+
+    expect(component.summaryStats().map(stat => [stat.id, stat.value])).toEqual([
+      ['total', 3],
+      ['enrolled', 0],
+      ['invited', 2],
+      ['expired', 1],
+    ]);
+    const items = Array.from(
+      host.querySelectorAll('.summary-line .summary-item:not(.summary-warning)'),
+    );
+    expect(items.length).toBe(4);
+    expect(items.map(item => item.querySelector('strong')?.textContent?.trim())).toEqual([
+      '3',
+      '0',
+      '2',
+      '1',
+    ]);
+    expect(items.map(item => item.textContent?.replace(/\s+/g, ' ').trim())).toEqual(
+      component.summaryStats().map(stat => `${stat.value} ${stat.label}`),
+    );
+  });
+
+  it('shows the participant, status, sent, attempts and reason columns without the kind', () => {
+    const { fixture, host, component } = setup();
+    service.rosterValue.set(roster());
+    fixture.detectChanges();
+
+    expect(component.columns().map(column => column.key)).toEqual([
+      'participant',
+      'status',
+      'sent',
+      'attempts',
+      'reason',
+      'actions',
+    ]);
+    expect(host.querySelector('generic-table')?.textContent).not.toContain('Clase');
+    // Student number and email go together under the name.
+    expect(component.tableRows()[0]['identity']).toBe('11999 · ana@frc.utn.edu.ar');
+    expect(host.textContent).toContain('ana@frc.utn.edu.ar');
   });
 
   it('shows "sin confirmación de envío" for a queue older than 15 minutes', () => {
@@ -273,6 +334,18 @@ describe('CohortInvitationsPageComponent', () => {
     }
   });
 
+  it('keeps the status filter inside the filters panel', () => {
+    const { fixture, component } = setup();
+    expect(document.body.querySelector('.filters-panel generic-select')).toBeNull();
+
+    component.filtersOpen.set(true);
+    fixture.detectChanges();
+
+    expect(document.body.querySelectorAll('.filters-panel generic-select').length).toBe(1);
+    component.filtersOpen.set(false);
+    fixture.detectChanges();
+  });
+
   it('feeds the status filter into the roster resource and resets the page', () => {
     const { fixture, component } = setup();
 
@@ -284,15 +357,16 @@ describe('CohortInvitationsPageComponent', () => {
   });
 
   it('resends the link of one resendable entry', () => {
-    const { fixture, host } = setup();
+    const { fixture, host, component } = setup();
     service.rosterValue.set(roster());
     fixture.detectChanges();
 
-    const resendButtons = Array.from(host.querySelectorAll('button')).filter(button =>
-      button.textContent?.includes('Reenviar'),
-    );
-    expect(resendButtons.length).toBe(2);
-    resendButtons[0].click();
+    // Only the sent and the failed rows can be resent: one ⋮ menu each.
+    expect(rowMenus(host).length).toBe(2);
+    expect(component.tableRows().map(row => row['canResend'])).toEqual([true, true, false]);
+    expect(component.rowMenuItems().map(item => item.label)).toEqual(['Reenviar']);
+
+    component.resend(component.tableRows()[0]);
     fixture.detectChanges();
 
     expect(service.resendCalls).toEqual([['entry-1']]);
@@ -317,13 +391,13 @@ describe('CohortInvitationsPageComponent', () => {
     });
     fixture.detectChanges();
 
-    expect(buttonByText(host, 'Reenviar')).toBeUndefined();
+    expect(rowMenus(host).length).toBe(0);
   });
 
   it('confirms the bulk send and reports how many invitations were requested', () => {
     const { fixture, host } = setup();
 
-    buttonByText(host, 'Enviar a no invitados')?.click();
+    buttonByText(host, 'Enviar pendientes')?.click();
     fixture.detectChanges();
     expect(host.querySelector('[role="dialog"]')).not.toBeNull();
 
@@ -335,9 +409,9 @@ describe('CohortInvitationsPageComponent', () => {
   });
 
   it('exports the not-delivered CSV through the blob saver, named by course and day', () => {
-    const { fixture, host } = setup(true, 'Programación IV');
+    const { fixture, component } = setup(true, 'Programación IV');
 
-    buttonByText(host, 'Exportar no entregadas')?.click();
+    component.onHeaderAction({ id: 'export', label: '' });
     fixture.detectChanges();
 
     expect(service.exportCalls).toBe(1);
@@ -349,22 +423,33 @@ describe('CohortInvitationsPageComponent', () => {
   });
 
   it('names the export by day alone when the course name is not known', () => {
-    const { fixture, host } = setup();
+    const { fixture, component } = setup();
 
-    buttonByText(host, 'Exportar no entregadas')?.click();
+    component.onHeaderAction({ id: 'export', label: '' });
     fixture.detectChanges();
 
     expect(savedBlobs[0].filename).toMatch(/^invitaciones-no-entregadas-\d{4}-\d{2}-\d{2}\.csv$/);
   });
 
+  it('refreshes the roster from "Más acciones"', () => {
+    const { component } = setup();
+
+    component.onHeaderAction({ id: 'refresh', label: '' });
+
+    expect(service.reloadCalls).toBe(1);
+  });
+
   it('hides the write actions for a read-only professor', () => {
-    const { fixture, host } = setup(false);
+    const { fixture, host, component } = setup(false);
     service.rosterValue.set(roster());
     fixture.detectChanges();
 
-    expect(buttonByText(host, 'Enviar a no invitados')).toBeUndefined();
-    expect(buttonByText(host, 'Reenviar')).toBeUndefined();
-    expect(buttonByText(host, 'Exportar no entregadas')).toBeDefined();
+    expect(buttonByText(host, 'Enviar pendientes')).toBeUndefined();
+    expect(rowMenus(host).length).toBe(0);
+    const moreActions = host.querySelector('.toolbar-actions generic-dropdown');
+    expect(moreActions).not.toBeNull();
+    expect(moreActions?.textContent).toContain('Más acciones');
+    expect(component.headerMenuItems().map(item => item.label)).toContain('Exportar no entregadas');
   });
 
   it('shows the failure and a retry action when the roster fails', () => {
@@ -389,7 +474,7 @@ describe('CohortInvitationsPageComponent', () => {
     const { fixture, host } = setup();
     service.sendResult = throwError(() => new Error('boom'));
 
-    buttonByText(host, 'Enviar a no invitados')?.click();
+    buttonByText(host, 'Enviar pendientes')?.click();
     fixture.detectChanges();
     buttonByText(host, 'Confirmar envío')?.click();
     fixture.detectChanges();
@@ -398,7 +483,7 @@ describe('CohortInvitationsPageComponent', () => {
   });
 
   it('reports a resend rejected by the backend', () => {
-    const { fixture, host } = setup();
+    const { fixture, host, component } = setup();
     service.rosterValue.set(roster());
     service.resendResult = of({
       resent: 0,
@@ -406,10 +491,7 @@ describe('CohortInvitationsPageComponent', () => {
     });
     fixture.detectChanges();
 
-    const resendButton = Array.from(host.querySelectorAll('button')).find(button =>
-      button.textContent?.includes('Reenviar'),
-    );
-    resendButton?.click();
+    component.resend(component.tableRows()[0]);
     fixture.detectChanges();
 
     expect(host.textContent).toContain('La fila no admite reenvío');
@@ -424,9 +506,11 @@ describe('CohortInvitationsPageComponent', () => {
   });
 
   it('keeps the export available while the CSV is being built', () => {
-    const { host } = setup();
+    const { component } = setup();
     expect(vi.isMockFunction(service.exportInvitationReportCsv)).toBe(false);
-    expect(buttonByText(host, 'Exportar no entregadas')?.disabled).toBe(false);
+    const exportItem = component.headerMenuItems().find(item => item.id === 'export');
+    expect(exportItem?.label).toBe('Exportar no entregadas');
+    expect(exportItem?.disabled).toBe(false);
   });
 
   it('renders generic-pagination when totalPages > 1 and updates page on change', () => {
@@ -451,7 +535,7 @@ describe('CohortInvitationsPageComponent', () => {
     expect(service.requestFns.page?.()).toBe(1);
   });
 
-  it('renders generic-search-field with showLabel and custom clearLabel', () => {
+  it('renders generic-search-field with its label and custom clearLabel', () => {
     const { fixture } = setup();
     service.rosterValue.set(roster());
     fixture.detectChanges();
@@ -460,11 +544,9 @@ describe('CohortInvitationsPageComponent', () => {
     expect(searchFieldDebug).not.toBeNull();
 
     const searchFieldInstance = searchFieldDebug.componentInstance as {
-      showLabel(): boolean;
       clearLabel(): string;
       label(): string;
     };
-    expect(searchFieldInstance.showLabel()).toBe(true);
     expect(searchFieldInstance.clearLabel()).toBe('Limpiar búsqueda');
     expect(searchFieldInstance.label()).toBe('Buscar');
   });

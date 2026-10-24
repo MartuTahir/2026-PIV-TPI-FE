@@ -59,7 +59,7 @@
           [label]="'admin.alerts.thresholdModal.minLimit' | t: { unit: currentUnitText() }"
           [placeholder]="'admin.alerts.thresholdModal.noMin' | t"
           [hint]="
-            currentUnit() === '%'
+            currentUnit() === 'percent'
               ? ('admin.alerts.thresholdModal.percentHint' | t)
               : ('admin.alerts.thresholdModal.daysMinHint' | t)
           "
@@ -74,7 +74,7 @@
           [label]="'admin.alerts.thresholdModal.maxLimit' | t: { unit: currentUnitText() }"
           [placeholder]="'admin.alerts.thresholdModal.noMax' | t"
           [hint]="
-            currentUnit() === '%'
+            currentUnit() === 'percent'
               ? ('admin.alerts.thresholdModal.percentHint' | t)
               : ('admin.alerts.thresholdModal.daysMaxHint' | t)
           "

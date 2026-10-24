@@ -445,15 +445,16 @@ describe('IngestionMonitorPageComponent', () => {
     expect(FRESHNESS_REFRESH_MS).toBe(5_000);
   });
 
-  it('pageHead_rendersTheTitleWithItsHelpAndNoDescription', async () => {
+  it('pageHead_rendersTheTitleWithItsHelpAndDescription', async () => {
     // GIVEN / WHEN
     await createFixture({ value: [stats] }, { value: [event] });
 
-    // THEN: the help replaces the line that described the screen
+    // THEN: the heading includes a short description and the contextual help
     const title = element().querySelector('.page-head generic-title')?.textContent?.trim();
     expect(title).toBe('Monitor de datos');
-    expect(element().querySelector('.page-description, .view-description')).toBeNull();
-    expect(element().textContent).not.toContain('Monitoreo en tiempo real');
+    expect(element().querySelector('.page-description')?.textContent?.trim()).toBe(
+      'Consultá la actividad reciente, el estado y los errores de cada fuente de eventos.',
+    );
   });
 
   describe('help', () => {

@@ -435,7 +435,7 @@ describe('CohortSettingsFormComponent', () => {
     expect(component.openSection()).toBeNull();
   });
 
-  it('renders the eight sections in order', () => {
+  it('renders the nine sections in order', () => {
     render();
     const sections = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll('app-cohort-settings-section'),
@@ -446,6 +446,7 @@ describe('CohortSettingsFormComponent', () => {
       'appearance',
       'schedule',
       'enrollment',
+      'links',
       'integrations',
       'ai',
       'advanced',
@@ -465,6 +466,7 @@ describe('CohortSettingsFormComponent', () => {
       'Modalidad: Presencial · Fechas: 01/04/26–31/07/26 · Horario: 18:30–22:30',
     );
     expect(component.summaries().enrollment).toContain('Cupo: 40');
+    expect(component.summaries().links).toBe('Sin enlaces configurados');
     expect(component.summaries().integrations).toBe('2 servicios conectados');
     expect(component.summaries().ai).toBe('IA: habilitada');
 
@@ -566,15 +568,14 @@ describe('CohortSettingsFormComponent', () => {
     expect(component.hasChanges()).toBe(false);
   });
 
-  it('disables turning AI on while it is blocked but still lets it be turned off', () => {
+  it('keeps the AI switch enabled in both directions: a missing calibration records a request', () => {
     const switchDisabled = (): boolean =>
       (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
         '[data-section="ai"] generic-switch input',
       )?.disabled ?? false;
-    fixture.componentRef.setInput('aiTurnOnBlocked', true);
     fixture.componentRef.setInput('aiEnabled', false);
     render();
-    expect(switchDisabled()).toBe(true);
+    expect(switchDisabled()).toBe(false);
 
     fixture.componentRef.setInput('aiEnabled', true);
     fixture.detectChanges();
