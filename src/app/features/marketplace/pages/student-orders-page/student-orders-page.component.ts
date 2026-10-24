@@ -422,7 +422,8 @@ export class StudentOrdersPageComponent {
   constructor() {
     effect(onCleanup => {
       const element = this.area()?.nativeElement;
-      if (!element || typeof ResizeObserver === 'undefined') return;
+      if (!element || typeof ResizeObserver === 'undefined' || typeof matchMedia === 'undefined')
+        return;
       const observer = new ResizeObserver(([entry]) =>
         this.areaHeight.set(
           matchMedia(MARKET_FIXED_VIEWPORT_QUERY).matches ? entry.contentRect.height : 0,

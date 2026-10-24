@@ -230,6 +230,57 @@ describe('StudentOrdersPageComponent', () => {
     expect(host.querySelector('generic-pagination')).toBeNull();
   });
 
+  describe('page size measured from the area', () => {
+    let resize: (height: number) => void;
+
+    beforeEach(() => {
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(callback: (entries: unknown[]) => void) {
+            resize = (height): void => callback([{ contentRect: { height } }]);
+          }
+          observe = vi.fn();
+          disconnect = vi.fn();
+        },
+      );
+      vi.stubGlobal('matchMedia', () => ({ matches: true }));
+      fixture = TestBed.createComponent(StudentOrdersPageComponent);
+      fixture.componentRef.setInput('courseId', 'c-1');
+      fixture.detectChanges();
+      host = fixture.nativeElement as HTMLElement;
+      show(Array.from({ length: 30 }, (_, i) => order(i + 1)));
+    });
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('fits as many rows as the measured height holds and follows later resizes', () => {
+      // (600 - 56 pager + 8) / (68 + 8) = 7 rows; (300 - 56 + 8) / 76 = 3 rows.
+      resize(600);
+      fixture.detectChanges();
+      expect(fixture.componentInstance.pageSize()).toBe(7);
+      expect(host.querySelectorAll('li.row').length).toBe(7);
+
+      resize(300);
+      fixture.detectChanges();
+      expect(fixture.componentInstance.pageSize()).toBe(3);
+      expect(host.querySelectorAll('li.row').length).toBe(3);
+    });
+
+    it('always keeps at least one row, however short the area is', () => {
+      resize(40);
+
+      expect(fixture.componentInstance.pageSize()).toBe(1);
+    });
+
+    it('goes back to the default page size when the window stops being a fixed viewport', () => {
+      vi.stubGlobal('matchMedia', () => ({ matches: false }));
+      resize(600);
+
+      expect(fixture.componentInstance.pageSize()).toBe(10);
+    });
+  });
+
   it('points the empty history at the storefront', () => {
     show([]);
     expect(host.textContent).toContain('Todavía no hay compras');
