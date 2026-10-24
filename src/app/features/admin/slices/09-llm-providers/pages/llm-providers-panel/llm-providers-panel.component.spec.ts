@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { it, vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
@@ -26,6 +26,9 @@ import {
 import { FakeResource, fakeResource } from '../../data-access/fake-resource.testing';
 import { LlmProvidersService } from '../../data-access/llm-providers.service';
 import { LlmProvidersPanelComponent } from './llm-providers-panel.component';
+import { AiConsumptionService } from '../../../17-ai-consumption/data-access/ai-consumption.service';
+import { By } from '@angular/platform-browser';
+import { KeyFundsDrawerComponent } from '../../../17-ai-consumption/ui/key-funds-drawer/key-funds-drawer.component';
 
 const problem = (status: number, body: Record<string, unknown>): HttpErrorResponse =>
   new HttpErrorResponse({ status, error: body });
@@ -76,6 +79,7 @@ describe('LlmProvidersPanelComponent', () => {
         provideSystemSettingsTesting(),
         { provide: LlmProvidersService, useValue: service },
         { provide: ToastService, useValue: toast },
+        { provide: AiConsumptionService, useValue: { changeKeyFunds: vi.fn() } },
       ],
     });
     fixture = TestBed.createComponent(LlmProvidersPanelComponent);
@@ -440,6 +444,39 @@ describe('LlmProvidersPanelComponent', () => {
     expect(panel.visible().map(card => card.id)).toContain('g6');
     panel.setMode('cards');
     expect(panel.visible()[0].id).toBe('g0');
+  });
+
+  it.each<[string, 'topUp' | 'correctFunds', 'TOP_UP' | 'SET']>([
+    ['add', 'topUp', 'TOP_UP'],
+    ['correct', 'correctFunds', 'SET'],
+  ])('loadingTheBalance_%s_opensTheFormForThatKeyInThisScope', (_case, action, kind) => {
+    render(MINE_SCOPE);
+    const drawer = fixture.debugElement.query(By.directive(KeyFundsDrawerComponent))
+      .componentInstance as KeyFundsDrawerComponent;
+    const open = vi.spyOn(drawer, 'openFor');
+
+    panel.onAction(GROQ_CARD, action);
+
+    expect(open).toHaveBeenCalledWith(
+      {
+        scope: MINE_SCOPE,
+        credentialId: GROQ_CARD.id,
+        displayName: GROQ_CARD.displayName,
+        funds: null,
+      },
+      kind,
+    );
+  });
+
+  it('aLoadedBalance_reloadsTheCardsAndTellsWhoeverShowsTheSameKeys', () => {
+    render();
+    const changed = vi.fn();
+    panel.changed.subscribe(changed);
+
+    panel.onFundsUpdated();
+
+    expect(cards.reload).toHaveBeenCalled();
+    expect(changed).toHaveBeenCalled();
   });
 
   it('testingAProviderShowsTheResultOnItsCard', () => {
