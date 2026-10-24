@@ -69,10 +69,6 @@
             />
           }
 
-          @if (me.role === 'PROFESSOR') {
-            <app-profile-students-panel />
-          }
-
           @if (permissions.can('requestWhitelist')) {
             <generic-card>
               <section class="panel" aria-labelledby="profile-whitelist-title">

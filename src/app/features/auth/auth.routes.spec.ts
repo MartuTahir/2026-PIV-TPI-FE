@@ -8,8 +8,8 @@ import { provideFakeI18n } from '../../core/i18n/i18n-testing';
 import { TokenStoreService } from '../../core/services/token-store.service';
 
 import { AUTH_ROUTES } from './auth.routes';
-import { ForgotPasswordPageComponent } from './pages/forgot-password-page/forgot-password-page.component';
 import { InvitationPageComponent } from './pages/invitation-page/invitation-page.component';
+import { AuthStage } from './ui/auth-stage/auth-stage';
 
 function routeAt(path: string): Route {
   const route = AUTH_ROUTES.find(candidate => candidate.path === path);
@@ -56,7 +56,8 @@ describe('AUTH_ROUTES', () => {
       });
       const harness = await RouterTestingHarness.create();
 
-      await harness.navigateByUrl('/forgot-password', ForgotPasswordPageComponent);
+      // The page renders inside the shared stage, which is the routed component.
+      await harness.navigateByUrl('/forgot-password', AuthStage);
 
       expect(TestBed.inject(Router).url).toBe('/forgot-password');
       expect(harness.routeNativeElement?.querySelector('form')).not.toBeNull();

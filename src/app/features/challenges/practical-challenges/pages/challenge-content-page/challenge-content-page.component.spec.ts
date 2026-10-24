@@ -1176,17 +1176,16 @@ describe('ChallengeContentPageComponent', () => {
     ]);
   });
 
-  it('lists algorithms, bug fixing and the inline types for Java in the type selector', () => {
+  it('lists algorithms, bug fixing, refactoring and the inline types for Java in the type selector', () => {
     fixture.detectChanges();
 
     const options = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLOptionElement>('#type option'),
     );
-    const refactoring = options.find(option => option.value === 'REFACTORING');
-    expect(refactoring).toBeUndefined();
     expect(options.map(option => option.value)).toEqual([
       'ALGORITHMS_WITH_AUTOMATIC_TESTS',
       'BUG_FIXING',
+      'REFACTORING',
       'BUG_HUNTING',
       'CODE_COMPLETION',
     ]);
@@ -1209,14 +1208,14 @@ describe('ChallengeContentPageComponent', () => {
     ).toBe(true);
   });
 
-  it('only offers bug fixing and the inline types for Java and falls back to algorithms when the language changes', () => {
+  it('only offers bug fixing, refactoring and the inline types for Java and falls back to algorithms when the language changes', () => {
     const component = fixture.componentInstance;
     fixture.detectChanges();
     const typeValues = (): string[] =>
       Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLOptionElement>('#type option'),
       ).map(option => option.value);
-    component.courseForm.controls.type.setValue(ChallengeType.BugFixing);
+    component.courseForm.controls.type.setValue(ChallengeType.Refactoring);
 
     component.courseForm.controls.language.setValue('JAVASCRIPT');
     fixture.detectChanges();
@@ -1232,6 +1231,7 @@ describe('ChallengeContentPageComponent', () => {
     expect(typeValues()).toEqual([
       'ALGORITHMS_WITH_AUTOMATIC_TESTS',
       'BUG_FIXING',
+      'REFACTORING',
       'BUG_HUNTING',
       'CODE_COMPLETION',
     ]);

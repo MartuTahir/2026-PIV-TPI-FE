@@ -23,9 +23,21 @@
 :host(.columns) .item-form-answer {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: var(--space-5);
   min-height: 0;
   overflow-y: auto;
+}
+
+/*
+ * A thin line splits the question from its answer, instead of a box around each part. The room
+ * of the scrollbar is always kept, so the rows do not narrow when the answer starts to scroll,
+ * and a row brought into view never hides under the heading or the rules.
+ */
+:host(.columns) .item-form-answer {
+  padding-left: 1.25rem;
+  border-left: var(--border-width) solid var(--border-subtle);
+  scrollbar-gutter: stable;
+  scroll-padding-block: 3.5rem 4.5rem;
 }
 
 @media (width <= 64rem) {
@@ -38,191 +50,6 @@
   :host(.columns) .item-form-answer {
     overflow-y: visible;
   }
-}
-
-.form-section {
-  border: 1px solid var(--tpi-border);
-  border-radius: 0.5rem;
-  padding: 1.5rem;
-  background: var(--tpi-surface);
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-}
-
-.section-legend {
-  /* With its help beside the text, vertically centered. */
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-weight: 600;
-  font-size: 1.125rem;
-  color: var(--accent-secondary);
-  padding: 0 0.5rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.section-desc {
-  margin: 0;
-  font-size: 0.875rem;
-  color: var(--tpi-text-secondary);
-}
-
-/* Shared by the editors of every type */
-.options-list,
-.col-items-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.option-input-wrapper,
-.tf-statement,
-.item-input {
-  flex: 1;
-}
-
-.option-row {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.5rem;
-  border: 1px solid var(--tpi-border);
-  border-radius: 0.375rem;
-  background: var(--bg-app);
-  transition: border-color 0.2s;
-}
-
-.option-row.is-correct {
-  border-color: var(--accent-success);
-  background: rgb(74 222 128 / 5%);
-}
-
-.item-badge {
-  background: var(--tpi-surface);
-  border: 1px solid var(--tpi-border);
-  color: var(--tpi-text-secondary);
-  font-size: 0.75rem;
-  font-weight: 700;
-  padding: 0.25rem 0.5rem;
-  border-radius: 0.25rem;
-  min-width: 1.5rem;
-  text-align: center;
-}
-
-.col-title {
-  font-size: 1rem;
-  font-weight: 600;
-  margin: 0;
-  color: var(--text-primary);
-}
-
-.correct-selector-btn {
-  background: transparent;
-  border: 1px dashed var(--tpi-border);
-  color: var(--tpi-text-secondary);
-  font-size: 0.75rem;
-  font-weight: 600;
-  padding: 0.375rem 0.75rem;
-  border-radius: 0.25rem;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all 0.2s;
-}
-
-.correct-selector-btn:hover {
-  border-color: var(--accent-success);
-  color: var(--accent-success);
-}
-
-.correct-selector-btn.selected {
-  background: var(--accent-success);
-  border-color: var(--accent-success);
-  color: #000;
-}
-
-/* True / False: statement and answer on one row */
-.tf-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-}
-
-.matching-item-row {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.section-actions {
-  display: flex;
-  gap: 0.75rem;
-  padding-top: 0.5rem;
-}
-
-/* CALCULATED (HU38): one row per variable, its name, its range and its kind */
-.calc-variable-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.75rem;
-}
-
-.calc-variable-row > * {
-  flex: 1 1 8rem;
-}
-
-.calc-variable-row > generic-button {
-  flex: 0 0 auto;
-}
-
-.numeric-fields-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1rem;
-}
-
-@media (width <= 44rem) {
-  .numeric-fields-row {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* Missing Word (HU37) */
-.mw-toolbar {
-  display: flex;
-  justify-content: flex-start;
-}
-
-.mw-gaps-section {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  border-top: 1px solid var(--tpi-border);
-  padding-top: 1.25rem;
-}
-
-.mw-gaps-list {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-}
-
-.mw-gap-card {
-  padding: 1rem;
-  border-radius: 0.375rem;
-  background: var(--bg-app);
-  border: 1px solid var(--tpi-border);
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.mw-gap-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
 }
 
 /* Code under the statement: monospace, and the indentation the professor typed is kept. */
@@ -239,39 +66,29 @@
 
 .code-source ::ng-deep textarea {
   font-family: var(--font-mono, ui-monospace, 'Cascadia Code', Consolas, monospace);
-  font-size: 0.875rem;
+  font-size: var(--fs-ui);
   white-space: pre;
   tab-size: 4;
 }
 
-.order-rank {
-  font-size: 0.875rem;
-  font-weight: 700;
-  color: var(--accent-gold);
-  min-width: 1.75rem;
-}
-
-/* A field and its help side by side, the "i" centered on the field box (38 px tall). */
-.field-help-row {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--space-1);
-}
-
-.field-help-row > generic-input {
+/* Open answer: what the student has to do and the rubric share the height of the column. */
+.open-field {
   flex: 1;
-  min-width: 0;
-}
-
-.field-help-row > app-help-hint {
-  margin-bottom: var(--space-2);
-}
-
-/* A checkbox with a short label and its help beside it. */
-.check-help-row {
+  min-height: 0;
   display: flex;
-  align-items: center;
-  gap: var(--space-1);
+  flex-direction: column;
+}
+
+.open-field ::ng-deep .tpi-field {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Element and kit class: the kit makes its textarea resizable with a rule as specific as ours. */
+.open-field ::ng-deep textarea.tpi-control {
+  flex: 1;
+  resize: none;
 }
 
 /* Two columns: the statement grows into the free height of its column, never past it. */
@@ -281,4 +98,137 @@
   /* Never shorter than three lines: below that, the column scrolls instead of cutting it. */
   min-height: 10.5rem;
   overflow: hidden;
+}
+
+/* HU122: the statement takes all the height of its column, down to the foot of the card. */
+:host(.columns) .statement-input {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+:host(.columns) .statement-input ::ng-deep .tpi-field {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+:host(.columns) .statement-input ::ng-deep textarea {
+  flex: 1;
+  min-height: 0;
+  resize: none;
+}
+
+/* True or false: two big choices side by side, right in the middle of the card. */
+.tf-choices {
+  position: absolute;
+
+  /* Half the card's footer lower, so it sits in the middle of the card and not of the column. */
+  top: calc(50% + var(--space-4));
+  left: 0;
+  right: 0;
+  transform: translateY(-50%);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+}
+
+/* Element and kit classes: the kit sizes its buttons with a more specific rule. */
+button.tf-choice.tpi-btn {
+  height: 9rem;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--fs-title-2);
+}
+
+/* The one not chosen keeps the color of its answer in the border and the text. */
+button.tf-true.tpi-btn-ghost {
+  border-color: var(--accent-success);
+  color: var(--accent-success);
+}
+
+button.tf-false.tpi-btn-ghost {
+  border-color: var(--accent-danger);
+  color: var(--accent-danger);
+}
+
+/* Hovering keeps the color of the answer instead of the kit's blue highlight. */
+button.tf-true.tpi-btn-ghost:hover {
+  background: var(--badge-success-bg);
+  border-color: var(--accent-success);
+}
+
+button.tf-false.tpi-btn-ghost:hover {
+  background: var(--badge-danger-bg);
+  border-color: var(--accent-danger);
+}
+
+/* HU122: numeric, the number and its margin of error side by side, big in the middle. */
+.numeric-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) auto minmax(0, 1fr);
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.numeric-hero ::ng-deep input {
+  height: 3.5rem;
+  font-size: var(--fs-title-2);
+  text-align: center;
+}
+
+.numeric-plus-minus {
+  padding-bottom: var(--space-3);
+  font-size: var(--fs-title-1);
+  font-weight: 700;
+  color: var(--accent-gold);
+}
+
+/* Calculated: the variables in rows, the formula fixed at the foot. */
+.calc-variable-row {
+  align-items: flex-end;
+}
+
+/* Only the first variable names the columns; the others keep their names for readers only. */
+.calc-variable-row + .calc-variable-row ::ng-deep .tpi-field > label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.calc-variable-row .row-rank,
+.calc-variable-row .remove-row {
+  margin-bottom: var(--space-1);
+}
+
+.calc-variable-row > generic-input,
+.calc-variable-row > generic-select {
+  flex: 1 1 6rem;
+  min-width: 0;
+}
+
+.calc-formula {
+  flex: none;
+  margin-top: auto;
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--border-subtle);
+}
+
+:host(.columns) .calc-formula {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: var(--bg-surface);
+}
+
+.calc-formula-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  align-items: end;
+  gap: var(--space-3);
 }

@@ -524,6 +524,12 @@ generic-select {
   flex: 1 1 200px;
 }
 
+/* The link to the personal key sits at the bottom of the card, whatever the cards around it hold. */
+.foot-key {
+  margin-top: auto;
+  justify-content: flex-start;
+}
+
 .drawer-actions {
   display: flex;
   flex-wrap: wrap;
