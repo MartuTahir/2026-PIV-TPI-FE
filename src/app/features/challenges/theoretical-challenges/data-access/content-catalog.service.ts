@@ -101,10 +101,10 @@ export class ContentCatalogService {
 
   /**
    * Reads the quiz a challenge has, as it was saved, to open it in the composer.
-   * It answers `editable: false` once any student opened an attempt or submitted, and 404 when
-   * the challenge has no quiz yet. The composer shows both on the page, so no global notice.
+   * It answers how many attempts the quiz has, and 404 when the challenge has no quiz yet. The
+   * composer shows both on the page, so no global notice.
    * @param challengeId the engine challenge
-   * @returns the quiz with its questions and whether it can still be edited
+   * @returns the quiz with its questions and its open and submitted attempts
    */
   loadForEdit(challengeId: string): Observable<EditableContent> {
     return this.httpService.get<EditableContent>(contentByChallengeEndpoint(challengeId), {
@@ -113,10 +113,10 @@ export class ContentCatalogService {
   }
 
   /**
-   * Replaces the quiz of a challenge (it recomposes: the new content has another id and the old one
-   * is retired), only while no student has an attempt. A quiz that already has one answers 409
-   * `content.edit.has_attempts` and nothing changes. The edits of its saved questions travel here too,
-   * so the backend applies them with the replace or not at all.
+   * Saves a new version of the quiz of a challenge (it recomposes: the new content has another id). The
+   * attempts opened afterwards get it; the open and submitted ones keep their version, so the old
+   * content is only retired when it had none. The edits of its saved questions travel here too, so the
+   * backend applies them with the new version or not at all.
    * @param contentId the content being edited, the one `loadForEdit` returned
    * @param request the whole quiz, with the same rules as composing it, and the saved questions that changed
    * @returns the new content

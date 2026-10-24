@@ -179,11 +179,15 @@ export interface QuestionEdit {
 
 /**
  * The quiz of a challenge as it was saved, to open it in the composer again
- * (`EditableContentResponse`). `editable` is false once any student opened an attempt or
- * submitted: from then on the quiz cannot be edited.
+ * (`EditableContentResponse`). Attempts do not stop the edit: saving creates a new version for the
+ * attempts opened afterwards, and the open and submitted ones keep theirs. The counts are there to
+ * tell the professor so.
  */
 export interface EditableContent {
   challengeId: string;
   content: TeacherContent;
-  editable: boolean;
+  /** Attempts a student is still answering, in any version of the quiz. */
+  openAttempts: number;
+  /** Submissions, in any version of the quiz. */
+  submittedAttempts: number;
 }

@@ -799,13 +799,6 @@ export const FORWARD_ONLY_KEY = 'attempt.navigation.forward_only';
 export const WIZARD_ARCADE_KEY = 'content.wizard.arcade_not_allowed';
 
 /**
- * The 409 of editing a quiz that already has an attempt (an open one or a submission). It travels
- * as the whole message, with no field. Translated with i18n by the composer, so it is not in
- * {@link ERROR_CODES}.
- */
-export const CONTENT_EDIT_HAS_ATTEMPTS_KEY = 'content.edit.has_attempts';
-
-/**
  * Shape of the field part of a backend problem (`statement`, `payload.options`,
  * `criterion.pairs`). Text such as "Item not found with id" is not a field.
  */
@@ -951,16 +944,6 @@ function parseProblems(i18n: I18nPort | null, error: unknown): ParsedBackendErro
  */
 export function hasBackendProblem(error: unknown, field: string, key: string): boolean {
   return parseProblems(null, error).fieldErrors[field] === key;
-}
-
-/**
- * Whether the backend answered with one exact problem that names no field (`content.edit.has_attempts`).
- * @param error the error of the call
- * @param key the error key to look for
- * @returns true when that key is among the general problems the backend sent
- */
-export function hasGeneralBackendProblem(error: unknown, key: string): boolean {
-  return (parseProblems(null, error).generalError ?? '').split('; ').includes(key);
 }
 
 /**

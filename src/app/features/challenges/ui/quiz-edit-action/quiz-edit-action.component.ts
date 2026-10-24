@@ -7,10 +7,7 @@ import { QuizEditAvailability } from '../../utils/quiz-edit-availability.util';
 
 /** Dictionary key of the reason each closed state shows in the tooltip. */
 const REASON_KEYS: Readonly<Record<Exclude<QuizEditAvailability, 'available'>, string>> = {
-  checking: 'teacherCatalog.quizEdit.checking',
-  published: 'teacherCatalog.quizEdit.published',
   archived: 'teacherCatalog.quizEdit.archived',
-  attempts: 'teacherCatalog.quizEdit.attempts',
 };
 
 /**

@@ -3,29 +3,19 @@ import { Challenge } from '../types/challenge-response';
 /**
  * Whether the questions of a theoretical challenge can be edited, and if not, why.
  *
- * - `available`: a draft whose quiz no student has started.
- * - `checking`: a draft whose quiz is still being asked about attempts.
- * - `published` / `archived`: the challenge left the draft state, so its quiz is closed.
- * - `attempts`: a draft whose quiz already has an attempt, open or submitted.
+ * - `available`: a draft or a published challenge. Attempts do not close it: saving creates a new
+ *   version for the attempts opened afterwards, and the open and submitted ones keep theirs.
+ * - `archived`: the challenge was archived, so its quiz is closed.
  */
-export type QuizEditAvailability = 'available' | 'checking' | 'published' | 'archived' | 'attempts';
+export type QuizEditAvailability = 'available' | 'archived';
 
 /**
- * Rule of the "Editar preguntas" action: the questions can be edited only while the challenge is a
- * draft and no student has an attempt on the quiz. The status comes with the challenge; the attempts
- * come from the quiz service, so they are `undefined` until that answer arrives.
+ * Rule of the "Editar preguntas" action: the questions can be edited until the challenge is archived.
  * @param challenge the theoretical challenge of the row or the panel
- * @param editable whether the quiz still has no attempts; `undefined` while it is being asked
  * @returns the state of the action, with the reason when it is closed
  */
-export function quizEditAvailability(
-  challenge: Pick<Challenge, 'status'>,
-  editable: boolean | undefined,
-): QuizEditAvailability {
-  if (challenge.status === 'ARCHIVED') return 'archived';
-  if (challenge.status === 'PUBLISHED') return 'published';
-  if (editable === undefined) return 'checking';
-  return editable ? 'available' : 'attempts';
+export function quizEditAvailability(challenge: Pick<Challenge, 'status'>): QuizEditAvailability {
+  return challenge.status === 'ARCHIVED' ? 'archived' : 'available';
 }
 
 /**

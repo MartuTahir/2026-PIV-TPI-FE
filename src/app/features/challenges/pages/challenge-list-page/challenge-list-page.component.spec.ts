@@ -25,8 +25,6 @@ import {
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
 import { TeachingOptions } from '../../data-access/teaching-options.models';
-import { EditableContent } from '../../theoretical-challenges/data-access/content-catalog.models';
-import { ContentCatalogService } from '../../theoretical-challenges/data-access/content-catalog.service';
 import { TeachingOptionsService } from '../../data-access/teaching-options.service';
 import { ChallengeListPageComponent } from './challenge-list-page.component';
 import { CATALOG_VIEW_KEY } from './challenge-list-page.component';
@@ -65,14 +63,6 @@ describe('ChallengeListPageComponent', () => {
     Promise.resolve(true),
   );
 
-  /** The quiz service: it tells whether the quiz of the selected theoretical draft has attempts. */
-  const loadForEdit = vi.fn<(challengeId: string) => Observable<EditableContent>>();
-  const quizOf = (editable: boolean): EditableContent => ({
-    challengeId: 'quiz-1',
-    editable,
-    content: { contentId: 'content-1', questions: [] },
-  });
-
   const versionsReload = vi.fn();
   const versionsValue = signal<ChallengeVersion[] | undefined>(undefined);
   const versionsError = signal<unknown>(undefined);
@@ -105,8 +95,6 @@ describe('ChallengeListPageComponent', () => {
     withdraw.mockReset();
     updateChallenge.mockReset();
     updateChallengeStatus.mockReset();
-    loadForEdit.mockReset();
-    loadForEdit.mockReturnValue(of(quizOf(true)));
     teachingLoad.mockClear();
     teachingReload.mockClear();
     getOwnChallenges.mockReset();
@@ -197,7 +185,6 @@ describe('ChallengeListPageComponent', () => {
           },
         },
         { provide: ChallengeMarketplaceService, useValue: { publish, withdraw } },
-        { provide: ContentCatalogService, useValue: { loadForEdit } },
       ],
     });
     page = TestBed.runInInjectionContext(() => new ChallengeListPageComponent());
@@ -1629,49 +1616,22 @@ describe('ChallengeListPageComponent', () => {
       await TestBed.inject(ApplicationRef).whenStable();
     };
 
-    it('asks whether the quiz has attempts and opens the action when it has none', async () => {
-      await select(theoretical);
-
-      expect(loadForEdit).toHaveBeenCalledWith('quiz-1');
-      expect(page.selectedQuizEdit()).toBe('available');
-    });
-
-    it('closes the action with the reason when a student already started the quiz', async () => {
-      loadForEdit.mockReturnValue(of(quizOf(false)));
-
-      await select(theoretical);
-
-      expect(page.selectedQuizEdit()).toBe('attempts');
-    });
-
-    it('keeps the action in checking until the answer arrives', async () => {
-      const answer = new Subject<EditableContent>();
-      loadForEdit.mockReturnValue(answer);
-
-      // The pending answer keeps the app unstable, so this one cannot wait for stability.
-      value.set({ content: [theoretical], page: 0, size: 10, totalElements: 1, totalPages: 1 });
-      page.openDrawerDetails(theoretical);
-      TestBed.tick();
-      expect(page.selectedQuizEdit()).toBe('checking');
-
-      answer.next(quizOf(true));
-      await TestBed.inject(ApplicationRef).whenStable();
-      expect(page.selectedQuizEdit()).toBe('available');
-    });
-
-    it('leaves it open when the quiz service fails: the composer asks again and the backend refuses', async () => {
-      loadForEdit.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
-
+    it('opens the action for a theoretical draft, whatever its attempts', async () => {
       await select(theoretical);
 
       expect(page.selectedQuizEdit()).toBe('available');
     });
 
-    it('closes a published challenge without asking about attempts', async () => {
+    it('opens it for a published challenge too: its attempts keep their version', async () => {
       await select({ ...theoretical, status: 'PUBLISHED' });
 
-      expect(loadForEdit).not.toHaveBeenCalled();
-      expect(page.selectedQuizEdit()).toBe('published');
+      expect(page.selectedQuizEdit()).toBe('available');
+    });
+
+    it('closes it with the reason for an archived challenge', async () => {
+      await select({ ...theoretical, status: 'ARCHIVED' });
+
+      expect(page.selectedQuizEdit()).toBe('archived');
     });
 
     it('has no action for a practical challenge nor for a challenge of someone else', async () => {
@@ -1680,7 +1640,6 @@ describe('ChallengeListPageComponent', () => {
 
       await select({ ...theoretical, authorId: 'someone-else' });
       expect(page.selectedQuizEdit()).toBeNull();
-      expect(loadForEdit).not.toHaveBeenCalled();
     });
 
     it('opens the composer on the quiz of the challenge and comes back to the catalog', () => {

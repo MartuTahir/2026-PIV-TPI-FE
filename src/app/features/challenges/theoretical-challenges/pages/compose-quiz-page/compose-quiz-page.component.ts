@@ -85,7 +85,6 @@ import {
   FieldErrors,
   ImpactSummary,
   MultipleChoiceScoringMode,
-  CONTENT_EDIT_HAS_ATTEMPTS_KEY,
   PENALTY_FLOOR,
   TheoryItem,
   TheoryItemBase,
@@ -96,7 +95,6 @@ import {
   WIZARD_ARCADE_KEY,
   backendProblemValue,
   hasBackendProblem,
-  hasGeneralBackendProblem,
   needsConfirmation,
   parseBackendError,
   requestLevelErrors,
@@ -209,13 +207,16 @@ const COMPOSE_STEPS: readonly ComposeStep[] = ['compose', 'review'];
 const CLASSIC_PRESENTATION: PresentationMode = 'CLASSIC';
 
 /**
- * A quiz opened to be edited: loading its questions, ready to edit, closed because a student already
- * has an attempt, or failed to load. `idle` is the composer creating a quiz.
+ * A quiz opened to be edited: loading its questions, ready to edit, or failed to load. `idle` is the
+ * composer creating a quiz. Attempts do not close it: saving creates a new version.
  */
-type EditLoad = 'idle' | 'loading' | 'ready' | 'blocked' | 'failed';
+type EditLoad = 'idle' | 'loading' | 'ready' | 'failed';
 
-/** The quiz got an attempt while it was being edited: the save asks again just before writing. */
-class QuizHasAttemptsError extends Error {}
+/** The attempts of the quiz being edited, which keep their version when it is saved. */
+interface EditAttempts {
+  open: number;
+  submitted: number;
+}
 
 type PreviewErrorMap = Readonly<Record<number, boolean>>;
 type PointsProblem = 'empty' | 'invalid' | 'notPositive' | null;
@@ -325,8 +326,13 @@ export class ComposeQuizPageComponent {
    */
   readonly edit = input<string | undefined>();
   readonly isEditing = computed(() => this.edit() === '1');
-  /** Where the quiz being edited is: asked for, ready, closed by an attempt, or failed to load. */
+  /** Where the quiz being edited is: asked for, ready, or failed to load. */
   readonly editLoad = signal<EditLoad>('idle');
+  /**
+   * The attempts of the quiz being edited, shown above the composer: they keep the version they
+   * answered, and the attempts opened after saving get the new one. Null when it has none.
+   */
+  readonly editAttempts = signal<EditAttempts | null>(null);
   /** Whether the composer shows its workspace: always when creating, once loaded when editing. */
   readonly showComposer = computed(() => !this.isEditing() || this.editLoad() === 'ready');
   /** The quiz as it was loaded to edit; null when composing a new one. */
@@ -777,6 +783,7 @@ export class ComposeQuizPageComponent {
   openForEdit(challengeId: string | undefined): void {
     this.editSubscription?.unsubscribe();
     this.editSeed = null;
+    this.editAttempts.set(null);
     if (!challengeId || !UUID_PATTERN.test(challengeId)) {
       this.editLoad.set('idle');
       return;
@@ -784,10 +791,6 @@ export class ComposeQuizPageComponent {
     this.editLoad.set('loading');
     this.editSubscription = this.contentCatalog.loadForEdit(challengeId).subscribe({
       next: quiz => {
-        if (!quiz.editable) {
-          this.editLoad.set('blocked');
-          return;
-        }
         let seed: QuizEditSeed;
         try {
           seed = quizEditSeed(quiz.content);
@@ -797,6 +800,8 @@ export class ComposeQuizPageComponent {
           return;
         }
         this.editSeed = seed;
+        const { openAttempts: open, submittedAttempts: submitted } = quiz;
+        this.editAttempts.set(open + submitted > 0 ? { open, submitted } : null);
         this.selected.set(seed.selections);
         this.navigation.set(seed.navigation);
         this.randomOrder.set(seed.randomOrder);
@@ -1352,8 +1357,8 @@ export class ComposeQuizPageComponent {
       confirmedKeys.has(write.key)
         ? { ...write.request, recalculationConfirmed: true, ...(reason ? { reason } : {}) }
         : write.request;
-    // Editing a saved quiz: it is asked about attempts again before writing anything, so a student who
-    // started after the quiz was loaded stops the save before the bank is touched.
+    // Editing a saved quiz: the current version is asked again before writing anything, so a save that
+    // replaced it in the meantime is not overwritten from an older one.
     const edit = this.editSeed;
     this.saveSubscription = this.editTarget(id, edit)
       .pipe(
@@ -1440,14 +1445,6 @@ export class ComposeQuizPageComponent {
    */
   private showSaveError(error: unknown): void {
     this.submitting.set(false);
-    // A student started the quiz while it was being edited: the backend refuses it and nothing changed.
-    if (
-      error instanceof QuizHasAttemptsError ||
-      hasGeneralBackendProblem(error, CONTENT_EDIT_HAS_ATTEMPTS_KEY)
-    ) {
-      this.submitError.set(this.i18n.t('myQuiz.save.hasAttempts'));
-      return;
-    }
     // HU51: these rejections name a field the composer has no place for; their text must be seen.
     const impactMessage = this.impactRejection(isDraftSaveError(error) ? error.error : error);
     if (impactMessage) {
@@ -1592,7 +1589,7 @@ export class ComposeQuizPageComponent {
 
   /**
    * The content a save of an edited quiz replaces: asked again right now, not taken from when the quiz
-   * was loaded, because a student may have started since and another save may have replaced it.
+   * was loaded, because another save may have replaced it since.
    * @param challengeId the challenge being edited
    * @param edit the quiz as it was loaded, or null when composing a new one
    * @returns the id of the current content, or null to compose a new one
@@ -1600,10 +1597,7 @@ export class ComposeQuizPageComponent {
   private editTarget(challengeId: string, edit: QuizEditSeed | null): Observable<string | null> {
     if (!edit) return of(null);
     return this.contentCatalog.loadForEdit(challengeId).pipe(
-      map(quiz => {
-        if (!quiz.editable) throw new QuizHasAttemptsError();
-        return quiz.content.contentId;
-      }),
+      map(quiz => quiz.content.contentId),
       // A challenge whose quiz disappeared in the meantime is composed again from what is on screen.
       catchError((error: unknown) =>
         challengeErrorStatus(error) === 404 ? of(null) : throwError(() => error),
@@ -1665,6 +1659,7 @@ export class ComposeQuizPageComponent {
     this.step.set('compose');
     this.selected.set([]);
     this.editSeed = null;
+    this.editAttempts.set(null);
     this.submitting.set(false);
     this.submitError.set(null);
     this.navigation.set('FREE');

@@ -14,12 +14,10 @@ import { AttemptResult, DraftSaved, StudentContent } from './student-attempt.mod
 import { TeacherContentViewService } from './teacher-content-view.service';
 import { StudentAttemptService } from './student-attempt.service';
 import {
-  CONTENT_EDIT_HAS_ATTEMPTS_KEY,
   FORWARD_ONLY_KEY,
   WIZARD_ARCADE_KEY,
   backendProblemValue,
   hasBackendProblem,
-  hasGeneralBackendProblem,
   parseBackendError,
   TheoryItem,
   TheoryItemImpact,
@@ -564,7 +562,7 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
     const CHALLENGE = '5b7e4f0a-8a53-4e0c-9c1f-0d1f6e3b7a21';
     const CONTENT = '0c0f6a4e-2b52-4a68-8f0a-3f8a6f6f1b11';
 
-    it('reads the saved quiz with its item ids, the quiz mode and whether it can be edited', () => {
+    it('reads the saved quiz with its item ids, the quiz mode and its attempts', () => {
       let result: EditableContent | undefined;
       TestBed.inject(ContentCatalogService)
         .loadForEdit(CHALLENGE)
@@ -572,7 +570,8 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
 
       controller.expectOne(`/api/theoretical-challenge/contents/by-challenge/${CHALLENGE}`).flush({
         challenge_id: CHALLENGE,
-        editable: false,
+        open_attempts: 2,
+        submitted_attempts: 5,
         content: {
           content_id: CONTENT,
           grade_scale: 10,
@@ -595,7 +594,8 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
         },
       });
 
-      expect(result?.editable).toBe(false);
+      expect(result?.openAttempts).toBe(2);
+      expect(result?.submittedAttempts).toBe(5);
       expect(result?.content.contentId).toBe(CONTENT);
       expect(result?.content.quizMode).toBe('WIZARD');
       expect(result?.content.gradeScale).toBe(10);
@@ -661,30 +661,6 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
         ],
       });
       request.flush({ content_id: 'new', total_points: 100, correction: 'IMMEDIATE' });
-    });
-
-    it('reads the 409 of a quiz that already has an attempt by its key', () => {
-      let error: unknown;
-      TestBed.inject(ContentCatalogService)
-        .update(CONTENT, {
-          content: {
-            challengeId: CHALLENGE,
-            items: [{ itemVersionId: 71, order: 1, points: 100 }],
-            presentationMode: 'CLASSIC',
-          },
-          questionEdits: [],
-        })
-        .subscribe({ error: (e: unknown) => (error = e) });
-
-      controller
-        .expectOne(`/api/theoretical-challenge/contents/${CONTENT}`)
-        .flush(
-          { status: 409, error: 'Conflict', message: CONTENT_EDIT_HAS_ATTEMPTS_KEY },
-          { status: 409, statusText: 'Conflict' },
-        );
-
-      expect(hasGeneralBackendProblem(error, CONTENT_EDIT_HAS_ATTEMPTS_KEY)).toBe(true);
-      expect(hasGeneralBackendProblem(error, 'content.edit.other')).toBe(false);
     });
   });
 });

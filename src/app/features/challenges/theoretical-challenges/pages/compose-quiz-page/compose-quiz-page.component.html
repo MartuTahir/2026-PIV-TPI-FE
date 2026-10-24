@@ -28,13 +28,16 @@
       @case ('loading') {
         <generic-spinner [label]="'myQuiz.edit.loading' | t" />
       }
-      @case ('blocked') {
-        <generic-callout tone="warning" [title]="'myQuiz.edit.blockedTitle' | t">
-          <p>{{ 'myQuiz.edit.blocked' | t }}</p>
-          <generic-button variant="secondary" size="sm" (click)="leaveEdit()">
-            {{ 'myQuiz.edit.backToCatalog' | t }}
-          </generic-button>
-        </generic-callout>
+      @case ('ready') {
+        @if (editAttempts(); as attempts) {
+          <generic-callout tone="info" [title]="'myQuiz.edit.attemptsTitle' | t">
+            <p>
+              {{
+                'myQuiz.edit.attempts' | t: { open: attempts.open, submitted: attempts.submitted }
+              }}
+            </p>
+          </generic-callout>
+        }
       }
       @case ('failed') {
         <generic-callout tone="danger" [title]="'myQuiz.edit.failedTitle' | t">

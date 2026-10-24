@@ -343,7 +343,7 @@ describe('TeacherCatalogTableComponent', () => {
       component.rowActionsFor(item).find(entry => entry.id === 'editQuestions');
 
     it('offers it enabled on a theoretical draft the viewer manages, and asks the page to open it', () => {
-      expect(action(theoretical)?.disabled).toBe(false);
+      expect(action(theoretical)?.disabled).toBeFalsy();
 
       let asked: Challenge | null = null;
       component.editQuestions.subscribe(item => {
@@ -353,10 +353,11 @@ describe('TeacherCatalogTableComponent', () => {
       expect(asked as Challenge | null).toEqual(theoretical);
     });
 
-    it('keeps it visible but disabled once the challenge is published', () => {
+    it('offers it enabled on a published challenge too: its attempts keep their version', () => {
       const published: Challenge = { ...theoretical, status: 'PUBLISHED' };
 
-      expect(action(published)?.disabled).toBe(true);
+      expect(action(published)).toBeDefined();
+      expect(action(published)?.disabled).toBeFalsy();
     });
 
     it('does not offer it for a practical challenge, which has no quiz', () => {

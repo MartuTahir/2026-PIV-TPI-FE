@@ -153,13 +153,13 @@ describe('ChallengeSidePanelComponent', () => {
     it('also shows it in the read-only drawer, disabled and with the reason, when it is closed', async () => {
       fixture.componentRef.setInput('challenge', theoretical);
       fixture.componentRef.setInput('readOnlyView', true);
-      fixture.componentRef.setInput('quizEdit', 'attempts');
+      fixture.componentRef.setInput('quizEdit', 'archived');
       await fixture.whenStable();
 
       const action = element.querySelector('app-quiz-edit-action')!;
       expect(action.querySelector('button')!.disabled).toBe(true);
       expect(action.querySelector('.blocked')?.getAttribute('aria-label')).toContain(
-        'Algún alumno ya empezó',
+        'está archivado',
       );
     });
   });

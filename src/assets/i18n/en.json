@@ -2398,10 +2398,7 @@
     "quizEdit": {
       "title": "Quiz",
       "action": "Edit questions",
-      "checking": "Checking whether the quiz already has attempts…",
-      "published": "This challenge is already published: its questions can only be edited while it is a draft.",
-      "archived": "This challenge is archived: its questions can no longer be edited.",
-      "attempts": "A student has already started this quiz: it cannot be edited once it has attempts."
+      "archived": "This challenge is archived: its questions can no longer be edited."
     },
     "create": "Create challenge",
     "marketplace": "Shared catalog",
@@ -4111,8 +4108,8 @@
     "edit": {
       "title": "Edit quiz",
       "loading": "Loading the quiz…",
-      "blockedTitle": "This quiz can no longer be edited",
-      "blocked": "A student has already started this quiz: it cannot be edited once it has attempts.",
+      "attemptsTitle": "This quiz already has attempts",
+      "attempts": "Attempts in progress: {{ open }}. Submissions: {{ submitted }}. They keep the version they answered, with their grades; the attempts opened after you save get this version.",
       "failedTitle": "We could not load the quiz",
       "failed": "Try again in a moment. If the problem continues, go back to the list.",
       "retry": "Try again",
@@ -4266,7 +4263,6 @@
       "totalMismatch": "Scores must add up to exactly {{total}}.",
       "backendMissing": "Scores add up to {{sum}} of {{total}}: {{amount}} are missing.",
       "wizardArcade": "A wizard quiz cannot be composed in arcade mode: the wizard is played on its own screens. Choose the classic mode.",
-      "hasAttempts": "A student started this quiz while you were editing it: it can no longer be saved and your changes were not applied.",
       "backendOver": "Scores add up to {{sum}} of {{total}}: {{amount}} are over."
     },
     "mode": {

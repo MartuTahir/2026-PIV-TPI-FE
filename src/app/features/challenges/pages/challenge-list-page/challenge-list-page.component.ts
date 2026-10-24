@@ -12,9 +12,9 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Observable, catchError, finalize, map, of } from 'rxjs';
+import { Observable, finalize } from 'rxjs';
 
 import {
   GenericCallout,
@@ -66,7 +66,6 @@ import {
   offersQuizEdit,
   quizEditAvailability,
 } from '../../utils/quiz-edit-availability.util';
-import { ContentCatalogService } from '../../theoretical-challenges/data-access/content-catalog.service';
 import { TeachingDestination } from '../../data-access/teaching-options.models';
 import { TeachingOptionsService } from '../../data-access/teaching-options.service';
 import {
@@ -138,7 +137,6 @@ export class ChallengeListPageComponent {
   protected readonly help = CHALLENGES_HELP_TOPICS;
 
   private readonly service = inject(ChallengesService);
-  private readonly contentCatalog = inject(ContentCatalogService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly marketplace = inject(ChallengeMarketplaceService);
   private readonly router = inject(Router);
@@ -226,38 +224,13 @@ export class ChallengeListPageComponent {
   );
 
   /**
-   * Whether the quiz of the selected theoretical draft still has no attempts. Only a draft the viewer
-   * manages is asked about: a published or archived challenge is closed whatever the attempts say.
-   * A failed answer leaves the action open: the composer asks again when it opens, and the backend
-   * refuses the save of a quiz that has an attempt.
+   * State of the "Editar preguntas" action in the side panel; null hides it for the selection. Attempts
+   * do not close it: the composer tells how many there are, and they keep their version.
    */
-  private readonly quizEditable = rxResource({
-    params: () => ({ id: this.quizEditTarget() }),
-    stream: ({ params }) =>
-      params.id
-        ? this.contentCatalog.loadForEdit(params.id).pipe(
-            map(quiz => quiz.editable),
-            catchError(() => of(true)),
-          )
-        : of(undefined),
-  });
-
-  /** The selected challenge when it is a theoretical draft whose questions the viewer can edit. */
-  private readonly quizEditTarget = computed(() => {
-    const challenge = this.selectedChallenge();
-    return challenge && this.offersQuizEditTo(challenge) && challenge.status === 'DRAFT'
-      ? challenge.id
-      : undefined;
-  });
-
-  /** State of the "Editar preguntas" action in the side panel; null hides it for the selection. */
   readonly selectedQuizEdit = computed<QuizEditAvailability | null>(() => {
     const challenge = this.selectedChallenge();
     if (!challenge || !this.offersQuizEditTo(challenge)) return null;
-    return quizEditAvailability(
-      challenge,
-      this.quizEditable.isLoading() ? undefined : this.quizEditable.value(),
-    );
+    return quizEditAvailability(challenge);
   });
 
   readonly selectedDeleteChallenge = signal<Challenge | null>(null);
@@ -776,8 +749,8 @@ export class ChallengeListPageComponent {
   }
 
   /**
-   * Opens the quiz composer on the questions the challenge already has. The composer asks about attempts
-   * again when it opens, so a student who started after this list loaded still blocks the edit.
+   * Opens the quiz composer on the questions the challenge already has. Saving creates a new version: the
+   * attempts already open or submitted keep theirs, and the composer says how many there are.
    */
   openQuestionsEditor(challenge: Challenge): void {
     void this.router.navigate(['/challenges/theoretical/authoring', challenge.id], {

@@ -1714,8 +1714,8 @@ describe('ComposeQuizPageComponent', () => {
       gradeScale: 10,
       quizMode: 'WIZARD',
     };
-    const loaded = (editable: boolean): Observable<EditableContent> =>
-      of({ challengeId, editable, content: savedQuiz });
+    const loaded = (open = 0, submitted = 0): Observable<EditableContent> =>
+      of({ challengeId, openAttempts: open, submittedAttempts: submitted, content: savedQuiz });
 
     async function startEditing(): Promise<void> {
       fixture.componentRef.setInput('challengeId', challengeId);
@@ -1734,7 +1734,7 @@ describe('ComposeQuizPageComponent', () => {
     });
 
     it('opens the saved questions with their points, navigation and random order', async () => {
-      loadForEdit.mockReturnValue(loaded(true));
+      loadForEdit.mockReturnValue(loaded());
 
       await startEditing();
 
@@ -1748,15 +1748,15 @@ describe('ComposeQuizPageComponent', () => {
       expect(element.textContent).toContain('¿Qué es un puerto?');
     });
 
-    it('closes the composer with the reason when a student already started the quiz', async () => {
-      loadForEdit.mockReturnValue(loaded(false));
+    it('opens a quiz that already has attempts and says they keep their version', async () => {
+      loadForEdit.mockReturnValue(loaded(1, 2));
 
       await startEditing();
 
-      expect(page.editLoad()).toBe('blocked');
-      expect(page.selected()).toEqual([]);
-      expect(element.querySelector('.workspace')).toBeNull();
-      expect(element.textContent).toContain('Algún alumno ya empezó');
+      expect(page.editLoad()).toBe('ready');
+      expect(page.selected().length).toBe(2);
+      expect(page.editAttempts()).toEqual({ open: 1, submitted: 2 });
+      expect(element.textContent).toContain('Intentos en curso: 1. Entregas: 2.');
     });
 
     it('offers to try again when the quiz cannot be loaded', async () => {
@@ -1766,7 +1766,7 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.editLoad()).toBe('failed');
       expect(element.querySelector('.workspace')).toBeNull();
 
-      loadForEdit.mockReturnValue(loaded(true));
+      loadForEdit.mockReturnValue(loaded());
       page.retryEdit();
       expect(page.editLoad()).toBe('ready');
       expect(page.selected().length).toBe(2);
@@ -1782,7 +1782,7 @@ describe('ComposeQuizPageComponent', () => {
     });
 
     it('saves by replacing the quiz, sending back what the composer cannot change', async () => {
-      loadForEdit.mockReturnValue(loaded(true));
+      loadForEdit.mockReturnValue(loaded());
       route.snapshot = {
         queryParamMap: convertToParamMap({ courseCohortId, returnUrl: '/challenges' }),
       };
@@ -1815,7 +1815,7 @@ describe('ComposeQuizPageComponent', () => {
     });
 
     it('sends the edit of a saved question with the replacement instead of writing it to the bank first', async () => {
-      loadForEdit.mockReturnValue(loaded(true));
+      loadForEdit.mockReturnValue(loaded());
       getItem.mockReturnValue(of({ ...firstDetail, itemId: 7, itemVersionId: 71 }));
       await startEditing();
 
@@ -1844,41 +1844,21 @@ describe('ComposeQuizPageComponent', () => {
       );
     });
 
-    it('writes nothing when a student started the quiz after it was opened', async () => {
-      loadForEdit.mockReturnValue(loaded(true));
+    it('saves a quiz that has attempts as a new version, like any other edit', async () => {
+      loadForEdit.mockReturnValue(loaded(1, 0));
       await startEditing();
-      loadForEdit.mockReturnValue(loaded(false));
 
       page.save();
 
-      expect(update).not.toHaveBeenCalled();
-      expect(createItem).not.toHaveBeenCalled();
-      expect(updateItem).not.toHaveBeenCalled();
-      expect(page.submitting()).toBe(false);
-      expect(page.submitError()).toContain('Un alumno empezó');
-    });
-
-    it('tells the professor when the backend refuses the replacement for an attempt', async () => {
-      loadForEdit.mockReturnValue(loaded(true));
-      update.mockReturnValue(
-        throwError(
-          () =>
-            new HttpErrorResponse({
-              status: 409,
-              error: { status: 409, message: 'content.edit.has_attempts' },
-            }),
-        ),
+      expect(update).toHaveBeenCalledWith(
+        'content-1',
+        expect.objectContaining({ questionEdits: [] }),
       );
-      await startEditing();
-
-      page.save();
-
-      expect(page.submitError()).toContain('Un alumno empezó');
-      expect(page.submitting()).toBe(false);
+      expect(page.submitError()).toBeNull();
     });
 
     it('lets the professor leave a quiz that was only opened, but asks after a change', async () => {
-      loadForEdit.mockReturnValue(loaded(true));
+      loadForEdit.mockReturnValue(loaded());
       await startEditing();
 
       expect(page.canLeave('/challenges')).toBe(true);
@@ -1889,7 +1869,7 @@ describe('ComposeQuizPageComponent', () => {
     });
 
     it('asks before leaving when only the navigation or the random order changed', async () => {
-      loadForEdit.mockReturnValue(loaded(true));
+      loadForEdit.mockReturnValue(loaded());
       await startEditing();
 
       page.randomOrder.set(false);
@@ -1901,7 +1881,8 @@ describe('ComposeQuizPageComponent', () => {
       loadForEdit.mockReturnValue(
         of({
           challengeId,
-          editable: true,
+          openAttempts: 0,
+          submittedAttempts: 0,
           content: { ...savedQuiz, questions: [{ ...savedQuiz.questions[0], itemId: undefined }] },
         }),
       );

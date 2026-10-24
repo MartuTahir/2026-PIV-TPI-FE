@@ -22,7 +22,7 @@ import {
   challengeStatusTone,
   formatChallengeDate,
 } from '../../utils/challenge-authoring.util';
-import { offersQuizEdit, quizEditAvailability } from '../../utils/quiz-edit-availability.util';
+import { offersQuizEdit } from '../../utils/quiz-edit-availability.util';
 
 /** Id of the details region the row triggers disclose; the catalog page owns the element. */
 export const CATALOG_PANEL_ID = 'challenge-side-panel';
@@ -140,13 +140,8 @@ export class TeacherCatalogTableComponent {
     if (editable) {
       actions.push({ id: 'edit', label: this.i18n.t('teacherCatalog.edit') });
       if (offersQuizEdit(item, manage)) {
-        // Only a draft can have its questions edited; the panel says why a closed one is, and the
-        // composer asks again about attempts when it opens, so the row needs no per-row request.
-        actions.push({
-          id: 'editQuestions',
-          label: this.i18n.t('teacherCatalog.editQuestions'),
-          disabled: quizEditAvailability(item, true) !== 'available',
-        });
+        // Only an archived challenge closes its questions, and an archived one never gets here.
+        actions.push({ id: 'editQuestions', label: this.i18n.t('teacherCatalog.editQuestions') });
       }
       if (item.type === 'PRACTICAL' && item.incomplete) {
         actions.push({ id: 'content', label: this.i18n.t('teacherCatalog.loadContent') });

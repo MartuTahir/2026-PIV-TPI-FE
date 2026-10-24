@@ -3,27 +3,16 @@ import { describe, expect, it } from 'vitest';
 import { offersQuizEdit, quizEditAvailability } from './quiz-edit-availability.util';
 
 describe('quizEditAvailability', () => {
-  it('lets a draft without attempts be edited', () => {
-    expect(quizEditAvailability({ status: 'DRAFT' }, true)).toBe('available');
+  it('lets a draft be edited', () => {
+    expect(quizEditAvailability({ status: 'DRAFT' })).toBe('available');
   });
 
-  it('closes a draft whose quiz already has an attempt', () => {
-    expect(quizEditAvailability({ status: 'DRAFT' }, false)).toBe('attempts');
+  it('lets a published challenge be edited: its attempts keep their version', () => {
+    expect(quizEditAvailability({ status: 'PUBLISHED' })).toBe('available');
   });
 
-  it('keeps a draft in checking while the attempts are still being asked', () => {
-    expect(quizEditAvailability({ status: 'DRAFT' }, undefined)).toBe('checking');
-  });
-
-  it('closes a published challenge whatever the attempts say', () => {
-    expect(quizEditAvailability({ status: 'PUBLISHED' }, true)).toBe('published');
-    expect(quizEditAvailability({ status: 'PUBLISHED' }, false)).toBe('published');
-    expect(quizEditAvailability({ status: 'PUBLISHED' }, undefined)).toBe('published');
-  });
-
-  it('closes an archived challenge whatever the attempts say', () => {
-    expect(quizEditAvailability({ status: 'ARCHIVED' }, true)).toBe('archived');
-    expect(quizEditAvailability({ status: 'ARCHIVED' }, undefined)).toBe('archived');
+  it('closes an archived challenge', () => {
+    expect(quizEditAvailability({ status: 'ARCHIVED' })).toBe('archived');
   });
 });
 
