@@ -3,15 +3,18 @@ import {
   Component,
   ElementRef,
   afterNextRender,
+  effect,
   inject,
   input,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 
 import { GenericButton } from '@2026-p4-fe/ui';
 
+import { I18nPort } from '../i18n';
 import { GoogleButtonText, GoogleIdentityService } from './google-identity.service';
 
 /**
@@ -133,6 +136,8 @@ import { GoogleButtonText, GoogleIdentityService } from './google-identity.servi
 })
 export class GoogleButtonComponent {
   private readonly google = inject(GoogleIdentityService);
+  private readonly i18n = inject(I18nPort);
+  private started = false;
   private readonly host = viewChild.required<ElementRef<HTMLElement>>('host');
 
   /** What the stand-in button says, and what the screen reader announces. */
@@ -152,11 +157,27 @@ export class GoogleButtonComponent {
 
   constructor() {
     afterNextRender(() => {
-      if (!this.google.configured) return;
-      this.google
-        .render(this.host().nativeElement, this.gisText(), value => this.credential.emit(value))
-        .then(() => this.ready.set(true))
-        .catch(() => this.ready.set(false));
+      this.started = true;
+      this.draw();
     });
+    // Google paints its button in the language it is given, so it is drawn again when the
+    // person changes language. The first run only subscribes: `afterNextRender` does the first draw.
+    effect(() => {
+      this.i18n.lang();
+      if (this.started) untracked(() => this.draw());
+    });
+  }
+
+  private draw(): void {
+    if (!this.google.configured) return;
+    this.google
+      .render(
+        this.host().nativeElement,
+        this.gisText(),
+        value => this.credential.emit(value),
+        this.i18n.lang(),
+      )
+      .then(() => this.ready.set(true))
+      .catch(() => this.ready.set(false));
   }
 }

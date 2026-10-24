@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { I18nPort } from '../i18n';
+import { provideFakeI18n } from '../i18n/i18n-testing';
 import { GoogleButtonComponent } from './google-button.component';
 import { GoogleIdentityService } from './google-identity.service';
 
@@ -10,7 +12,7 @@ describe('GoogleButtonComponent', () => {
   function create(google: Partial<GoogleIdentityService>): HTMLElement {
     TestBed.configureTestingModule({
       imports: [GoogleButtonComponent],
-      providers: [{ provide: GoogleIdentityService, useValue: google }],
+      providers: [provideFakeI18n(), { provide: GoogleIdentityService, useValue: google }],
     });
     fixture = TestBed.createComponent(GoogleButtonComponent);
     fixture.componentRef.setInput('label', 'Vincular Google');
@@ -67,11 +69,30 @@ describe('GoogleButtonComponent', () => {
       expect.any(HTMLElement),
       'continue_with',
       expect.any(Function),
+      'es',
     );
     expect(host.querySelector('.face')?.hasAttribute('inert')).toBe(true);
     expect(host.querySelector('.host')?.classList.contains('ready')).toBe(true);
     callback('google-token');
     expect(received).toHaveBeenCalledWith('google-token');
+  });
+
+  it('draws the Google button again in the new language when the person switches it', async () => {
+    const render = vi.fn(() => Promise.resolve());
+    create({ configured: true, render });
+    await fixture.whenStable();
+    expect(render).toHaveBeenCalledTimes(1);
+
+    await TestBed.inject(I18nPort).setLang('en');
+    fixture.detectChanges();
+
+    expect(render).toHaveBeenCalledTimes(2);
+    expect(render).toHaveBeenLastCalledWith(
+      expect.any(HTMLElement),
+      'continue_with',
+      expect.any(Function),
+      'en',
+    );
   });
 
   it("marks Google's overlay as busy so it stops taking clicks while a request is running", async () => {
