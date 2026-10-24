@@ -14,7 +14,7 @@
  */
 .rig {
   position: relative;
-  padding-top: 120px;
+  padding-top: 120px; /* ui-review: follows the mascot height (132px) minus the 12px the card covers, not a spacing step */
 }
 
 app-mascot {
