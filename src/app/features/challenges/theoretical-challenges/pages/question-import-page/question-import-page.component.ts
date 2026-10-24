@@ -1,0 +1,248 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Router } from '@angular/router';
+import {
+  GenericButton,
+  GenericButtonStyle,
+  GenericCallout,
+  GenericCard,
+  GenericImportButton,
+  GenericStat,
+  GenericTable,
+  GenericTableAction,
+  GenericTableColumn,
+  GenericTableRow,
+} from '@2026-p4-fe/ui';
+import { finalize } from 'rxjs';
+
+import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { bankUrl, editQuestionUrl, routeCohortId } from '../../data-access/course-bank';
+import {
+  ImportFailure,
+  ImportFileProblem,
+  QUESTION_IMPORT_ACCEPT,
+  QUESTION_IMPORT_MAX_BYTES,
+  QUESTION_IMPORT_MAX_QUESTIONS,
+  QUESTION_IMPORT_TEMPLATE_NAME,
+  QUESTION_IMPORT_TEMPLATE_URL,
+  QuestionImportResult,
+  WHOLE_ROW_FIELD,
+  importFailureOf,
+  importFileProblem,
+  rowReasonKey,
+} from '../../data-access/question-file-import.models';
+import { QuestionFileImportService } from '../../data-access/question-file-import.service';
+import { TheoryBankService } from '../../data-access/theory-bank.service';
+
+/** Action of the "already in your bank" table that opens the existing question. */
+export const OPEN_EXISTING_ACTION = 'open';
+
+/**
+ * HU108: imports questions into the bank of a course from a file.
+ *
+ * A routed page, not a modal (`overlays-and-disclosure` §1): importing creates questions, and the
+ * result can list many rows. The professor downloads the template, picks the file and sends it;
+ * the page then shows the four counters, the rows whose question was already in the bank (with a
+ * link to it) and the rows that were not imported, with the column and the reason. The import is
+ * partial: the rows without problems are already in the bank, so a rejected row only needs to be
+ * fixed and sent again.
+ *
+ * Accessibility: the picker is the kit's `GenericImportButton` (a native, focusable control), the
+ * file is sent with a labelled button instead of on drop, and every message lives in an
+ * `aria-live` region that is always in the page, so screen readers announce it.
+ */
+@Component({
+  selector: 'app-question-import-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    GenericButton,
+    GenericButtonStyle,
+    GenericCallout,
+    GenericCard,
+    GenericImportButton,
+    GenericStat,
+    GenericTable,
+    TPipe,
+  ],
+  templateUrl: './question-import-page.component.html',
+  styleUrl: './question-import-page.component.css',
+})
+export class QuestionImportPageComponent {
+  private readonly imports = inject(QuestionFileImportService);
+  private readonly bank = inject(TheoryBankService);
+  private readonly router = inject(Router);
+  private readonly i18n = inject(I18nPort);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly cohortId = routeCohortId();
+
+  protected readonly accept = QUESTION_IMPORT_ACCEPT;
+  protected readonly templateUrl = QUESTION_IMPORT_TEMPLATE_URL;
+  protected readonly templateName = QUESTION_IMPORT_TEMPLATE_NAME;
+  protected readonly limits = {
+    maxQuestions: String(QUESTION_IMPORT_MAX_QUESTIONS),
+    maxSize: `${QUESTION_IMPORT_MAX_BYTES / (1024 * 1024)} MB`,
+  };
+
+  /** The file ready to be sent, once it passed the checks. */
+  readonly selectedFile = signal<File | undefined>(undefined);
+
+  /** Why the last picked file cannot be sent, if it cannot. */
+  readonly fileProblem = signal<ImportFileProblem | undefined>(undefined);
+
+  /** Whether the file is being sent. */
+  readonly submitting = signal(false);
+
+  /** What happened with every row of the last imported file. */
+  readonly result = signal<QuestionImportResult | undefined>(undefined);
+
+  /** Why the backend rejected the whole file. */
+  readonly failure = signal<ImportFailure | undefined>(undefined);
+
+  /** The title of the summary: everything in, or some rows to fix. */
+  readonly summaryTitle = computed(() =>
+    this.i18n.t(
+      (this.result()?.rejectedCount ?? 0) > 0
+        ? 'theoryBankUi.import.result.partialTitle'
+        : 'theoryBankUi.import.result.doneTitle',
+    ),
+  );
+
+  /** One sentence with the four counters, the one the live region announces. */
+  readonly summaryText = computed(() => {
+    const result = this.result();
+    return result
+      ? this.i18n.t('theoryBankUi.import.result.summary', {
+          added: result.addedCount,
+          processed: result.processedCount,
+          duplicates: result.duplicateCount,
+          rejected: result.rejectedCount,
+        })
+      : '';
+  });
+
+  /** Columns of the table of rows whose question was already in the bank. */
+  readonly duplicateColumns = computed<GenericTableColumn[]>(() => [
+    { key: 'row', header: this.i18n.t('theoryBankUi.import.result.row') },
+    { key: 'item', header: this.i18n.t('theoryBankUi.import.result.question') },
+  ]);
+
+  /** Rows of the table of questions that were already in the bank. */
+  readonly duplicateRows = computed<GenericTableRow[]>(() =>
+    (this.result()?.duplicates ?? []).map(row => ({
+      key: `${row.rowNumber}-${row.itemId}`,
+      row: row.rowNumber,
+      item: this.i18n.t('theoryBankUi.import.result.questionNumber', { id: row.itemId }),
+      itemId: row.itemId,
+    })),
+  );
+
+  /** The action that opens an existing question in the editor. */
+  readonly duplicateActions = computed<GenericTableAction[]>(() => [
+    { id: OPEN_EXISTING_ACTION, label: this.i18n.t('theoryBankUi.import.result.open') },
+  ]);
+
+  /** Columns of the table of rows that were not imported. */
+  readonly errorColumns = computed<GenericTableColumn[]>(() => [
+    { key: 'row', header: this.i18n.t('theoryBankUi.import.result.row') },
+    { key: 'column', header: this.i18n.t('theoryBankUi.import.result.column') },
+    { key: 'reason', header: this.i18n.t('theoryBankUi.import.result.reason') },
+  ]);
+
+  /**
+   * One row per problem. The column is the one of the professor's spreadsheet
+   * (`correct_option`), and the reason reuses the texts of the question editor.
+   */
+  readonly errorRows = computed<GenericTableRow[]>(() =>
+    (this.result()?.errors ?? []).map((error, index) => ({
+      key: `${error.rowNumber}-${index}`,
+      row: error.rowNumber,
+      column:
+        error.field === WHOLE_ROW_FIELD
+          ? this.i18n.t('theoryBankUi.import.result.wholeRow')
+          : error.field,
+      reason: this.i18n.t(rowReasonKey(error.rule, key => this.i18n.has(key))),
+    })),
+  );
+
+  /**
+   * Keeps the picked file if it can be sent, or says why not.
+   * @param files the files the picker returned; only the first one is used
+   */
+  onFilesSelected(files: File[]): void {
+    const file = files[0];
+    this.failure.set(undefined);
+    if (!file) {
+      return;
+    }
+    const problem = importFileProblem(file);
+    this.fileProblem.set(problem);
+    this.selectedFile.set(problem ? undefined : file);
+    if (!problem) {
+      this.result.set(undefined);
+    }
+  }
+
+  /** Drops the picked file without sending it. */
+  clearSelection(): void {
+    this.selectedFile.set(undefined);
+    this.fileProblem.set(undefined);
+  }
+
+  /** Sends the picked file to the bank of the course. */
+  submit(): void {
+    const cohortId = this.cohortId();
+    const file = this.selectedFile();
+    if (!cohortId || !file || this.submitting()) {
+      return;
+    }
+    this.submitting.set(true);
+    this.failure.set(undefined);
+    this.imports
+      .importFile(cohortId, file)
+      .pipe(
+        finalize(() => this.submitting.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: result => {
+          this.result.set(result);
+          this.selectedFile.set(undefined);
+          if (result.addedCount > 0) {
+            // The bank lists the new questions when the professor goes back to it.
+            this.bank.reload();
+          }
+        },
+        error: (error: unknown) => this.failure.set(importFailureOf(error)),
+      });
+  }
+
+  /** Clears the result to import another file. */
+  importAnother(): void {
+    this.result.set(undefined);
+    this.failure.set(undefined);
+    this.clearSelection();
+  }
+
+  /** Goes back to the bank of the course. */
+  backToBank(): void {
+    void this.router.navigate(bankUrl(this.cohortId()));
+  }
+
+  /**
+   * Opens in the editor the question a row matched.
+   * @param event the row and the action of the table
+   */
+  openExisting(event: { row: GenericTableRow; action: GenericTableAction }): void {
+    const itemId = event.row['itemId'];
+    if (event.action.id === OPEN_EXISTING_ACTION && typeof itemId === 'number') {
+      void this.router.navigate(editQuestionUrl(itemId, this.cohortId()));
+    }
+  }
+}
