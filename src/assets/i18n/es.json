@@ -4790,7 +4790,6 @@
         "template": "Elegí una plantilla base para continuar.",
         "nameRequired": "El nombre es obligatorio.",
         "nameTooLong": "El nombre puede tener hasta {{ max }} caracteres.",
-        "descriptionRequired": "La descripción es obligatoria.",
         "descriptionTooLong": "La descripción puede tener hasta 500 caracteres.",
         "priceRequired": "El precio es obligatorio.",
         "priceRange": "Ingresá un entero entre 1 y 999.999 monedas, con hasta 6 dígitos y sin puntos, comas ni espacios.",
