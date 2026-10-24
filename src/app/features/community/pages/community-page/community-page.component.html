@@ -1,19 +1,4 @@
-<div class="community-page-container">
-  <!-- Back navigation without full page reload -->
-  <div class="navigation-bar">
-    <a
-      genericButton
-      variant="ghost"
-      size="sm"
-      [routerLink]="['/courses', cohortId(), 'general']"
-      [attr.aria-label]="'community.backToCohort' | t"
-    >
-      <generic-icon name="arrow-left" [size]="16" />
-      <span>{{ 'community.backToCohort' | t }}</span>
-    </a>
-  </div>
-
-  <!-- Header with title and contextual help button -->
+<section class="page">
   <header class="header-row">
     <div class="title-with-help">
       <generic-title [level]="1" id="community-page-title">
@@ -21,142 +6,146 @@
       </generic-title>
       <app-help-hint [topic]="helpTopic" />
     </div>
-    @if (canCreatePosts()) {
-      <div class="primary-action">
-        <button
-          genericButton
-          variant="primary"
-          size="md"
-          type="button"
-          (click)="openQuestionDrawer()"
-        >
-          <generic-icon name="plus" [size]="16" />
-          <span>{{ 'community.postEditor.titleQuestion' | t }}</span>
-        </button>
-      </div>
-    }
   </header>
 
-  <!-- Archived / Read-Only Callout -->
   @if (isReadOnly()) {
-    <div class="callout-section">
-      <generic-callout tone="warning">
-        <strong>{{ 'community.readOnlyTitle' | t }}:</strong>
-        {{ 'community.readOnlyBody' | t }}
-      </generic-callout>
+    <generic-callout tone="warning">
+      <strong>{{ 'community.readOnlyTitle' | t }}:</strong>
+      {{ 'community.readOnlyBody' | t }}
+    </generic-callout>
+  }
+
+  @if (error()) {
+    <generic-card>
+      <generic-empty-state
+        [title]="'community.errorState.title' | t"
+        [description]="'community.errorState.description' | t"
+        iconType="error"
+      >
+        <button genericButton action variant="primary" size="md" type="button" (click)="retry()">
+          {{ 'community.errorState.retry' | t }}
+        </button>
+      </generic-empty-state>
+    </generic-card>
+  } @else {
+    <!-- Three areas: forums, feed and aside. The columns come from container queries (CSS). -->
+    <div class="community-layout">
+      <section class="community-forums" [attr.aria-label]="'community.forums.sectionLabel' | t">
+        <app-community-forum-selector
+          [forums]="forums()"
+          [selectedForumId]="selectedForumId()"
+          (forumSelected)="onForumSelected($event)"
+        />
+        <app-community-forum-actions
+          [canManage]="canManageForums()"
+          [readOnly]="isReadOnly()"
+          [forum]="selectedForum()"
+          (createRequested)="openCreateForm()"
+          (editRequested)="openEditForm()"
+          (archiveRequested)="requestArchive()"
+          (restoreRequested)="restoreForum()"
+        />
+      </section>
+
+      <div class="community-main">
+        @if (selectedForum()) {
+          <generic-search-field
+            [(value)]="feed.searchText"
+            [label]="'community.feed.search.label' | t"
+            [placeholder]="'community.feed.search.placeholder' | t"
+            [clearLabel]="'community.feed.search.clear' | t"
+          />
+        }
+
+        @if (isLoading()) {
+          <generic-card>
+            <generic-skeleton [lines]="4" />
+          </generic-card>
+        } @else if (forums().length === 0) {
+          <generic-card>
+            <generic-empty-state
+              [title]="'community.emptyForums.title' | t"
+              [description]="
+                (canManageForums() && !isReadOnly()
+                  ? 'community.forums.emptyManageDescription'
+                  : 'community.emptyForums.description'
+                ) | t
+              "
+            />
+          </generic-card>
+        } @else {
+          @if (selectedForum(); as forum) {
+            @if (forum.isArchived) {
+              <generic-callout tone="info">
+                {{ 'community.forums.archivedNotice' | t }}
+              </generic-callout>
+            }
+            <section class="forum-feed" aria-labelledby="selected-forum-title">
+              <header class="forum-header">
+                <div class="forum-heading">
+                  <h2 id="selected-forum-title" class="forum-title">{{ forum.title }}</h2>
+                  @if (forum.isArchived) {
+                    <generic-badge tone="neutral">
+                      {{ 'community.forums.archivedBadge' | t }}
+                    </generic-badge>
+                  }
+                </div>
+                @if (forum.description) {
+                  <p class="forum-description">{{ forum.description }}</p>
+                }
+              </header>
+              <app-community-feed
+                [cohortId]="cohortId()"
+                [query]="feed.query()"
+                [cards]="feed.cards()"
+                [total]="feed.total()"
+                [lockedCount]="feed.lockedCount()"
+                [unlocksAt]="feed.unlocksAt()"
+                [isLoading]="feed.feed.isLoading()"
+                [hasError]="!!feed.feed.error()"
+                [viewMode]="feed.viewMode()"
+                [canAskQuestion]="canAskInForum()"
+                [accentColor]="cohortColor()"
+                (tabChange)="feed.setTab($event)"
+                (tagSelected)="feed.setTag($event)"
+                (tagCleared)="feed.clearTag()"
+                (clearFilters)="feed.clearFilters()"
+                (viewModeChange)="feed.setViewMode($event)"
+                (pageChange)="feed.setPage($event)"
+                (pageSizeChange)="feed.setPageSize($event)"
+                (retry)="feed.reload()"
+                (askQuestion)="openQuestionDrawer()"
+                (publishResolution)="onPublishResolution()"
+              />
+            </section>
+          }
+        }
+      </div>
+
+      <aside class="community-aside">
+        <generic-section-card [title]="'community.about.title' | t" [headingLevel]="2">
+          <div class="about-body">
+            @if (community(); as current) {
+              <p class="about-name">{{ current.name }}</p>
+            }
+            @if (canCreatePosts()) {
+              <button
+                genericButton
+                variant="primary"
+                block
+                type="button"
+                (click)="openQuestionDrawer()"
+              >
+                <generic-icon name="plus" [size]="16" />
+                <span>{{ 'community.about.createPost' | t }}</span>
+              </button>
+            }
+          </div>
+        </generic-section-card>
+      </aside>
     </div>
   }
-
-  <!-- Toolbar above the feed tabs: forum select, its management actions and the search -->
-  @if (!error()) {
-    <section class="forums-section" [attr.aria-label]="'community.forums.sectionLabel' | t">
-      <app-community-forum-selector
-        class="forums-selector"
-        [forums]="forums()"
-        [selectedForumId]="selectedForumId()"
-        (forumSelected)="onForumSelected($event)"
-      />
-      <app-community-forum-actions
-        class="forums-actions"
-        [canManage]="canManageForums()"
-        [readOnly]="isReadOnly()"
-        [forum]="selectedForum()"
-        (createRequested)="openCreateForm()"
-        (editRequested)="openEditForm()"
-        (archiveRequested)="requestArchive()"
-        (restoreRequested)="restoreForum()"
-      />
-      @if (selectedForum()) {
-        <generic-search-field
-          class="forums-search"
-          [(value)]="feed.searchText"
-          [label]="'community.feed.search.label' | t"
-          [placeholder]="'community.feed.search.placeholder' | t"
-          [clearLabel]="'community.feed.search.clear' | t"
-        />
-      }
-    </section>
-  }
-
-  <!-- Content / Feed Area -->
-  <section class="content-area">
-    @if (isLoading()) {
-      <generic-card>
-        <generic-skeleton [lines]="4" />
-      </generic-card>
-    } @else if (error()) {
-      <generic-card>
-        <generic-empty-state
-          [title]="'community.errorState.title' | t"
-          [description]="'community.errorState.description' | t"
-          iconType="error"
-        >
-          <button genericButton action variant="primary" size="md" type="button" (click)="retry()">
-            {{ 'community.errorState.retry' | t }}
-          </button>
-        </generic-empty-state>
-      </generic-card>
-    } @else if (forums().length === 0) {
-      <generic-card>
-        <generic-empty-state
-          [title]="'community.emptyForums.title' | t"
-          [description]="
-            (canManageForums() && !isReadOnly()
-              ? 'community.forums.emptyManageDescription'
-              : 'community.emptyForums.description'
-            ) | t
-          "
-        />
-      </generic-card>
-    } @else {
-      @if (selectedForum(); as forum) {
-        @if (forum.isArchived) {
-          <generic-callout tone="info">
-            {{ 'community.forums.archivedNotice' | t }}
-          </generic-callout>
-        }
-        <section class="forum-feed" aria-labelledby="selected-forum-title">
-          <header class="forum-header">
-            <div class="forum-heading">
-              <h2 id="selected-forum-title" class="forum-title">{{ forum.title }}</h2>
-              @if (forum.isArchived) {
-                <generic-badge tone="neutral">
-                  {{ 'community.forums.archivedBadge' | t }}
-                </generic-badge>
-              }
-            </div>
-            @if (forum.description) {
-              <p class="forum-description">{{ forum.description }}</p>
-            }
-          </header>
-          <app-community-feed
-            [cohortId]="cohortId()"
-            [query]="feed.query()"
-            [cards]="feed.cards()"
-            [total]="feed.total()"
-            [lockedCount]="feed.lockedCount()"
-            [unlocksAt]="feed.unlocksAt()"
-            [isLoading]="feed.feed.isLoading()"
-            [hasError]="!!feed.feed.error()"
-            [viewMode]="feed.viewMode()"
-            [canAskQuestion]="canAskInForum()"
-            [accentColor]="cohortColor()"
-            (tabChange)="feed.setTab($event)"
-            (tagSelected)="feed.setTag($event)"
-            (tagCleared)="feed.clearTag()"
-            (clearFilters)="feed.clearFilters()"
-            (viewModeChange)="feed.setViewMode($event)"
-            (pageChange)="feed.setPage($event)"
-            (pageSizeChange)="feed.setPageSize($event)"
-            (retry)="feed.reload()"
-            (askQuestion)="openQuestionDrawer()"
-            (publishResolution)="onPublishResolution()"
-          />
-        </section>
-      }
-    }
-  </section>
-</div>
+</section>
 
 <!-- Create / edit drawer. The form is rendered only while open, so it always starts fresh. -->
 <generic-drawer

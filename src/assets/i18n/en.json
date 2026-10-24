@@ -20384,7 +20384,10 @@
       "opensInNewTab": "(opens in a new tab)"
     },
     "title": "Community",
-    "backToCohort": "Back to cohort",
+    "about": {
+      "title": "About the community",
+      "createPost": "Create post"
+    },
     "askQuestion": "Ask question",
     "readOnlyTitle": "Archived community",
     "readOnlyBody": "This community is in read-only mode. No new posts or replies are allowed.",

@@ -1,0 +1,122 @@
+# community-redesign — frontend (2026-PIV-TPI-FE, community)
+
+## Objective
+
+Make the community feel like a lively social space for the cohort: a Reddit-like three-column page (forums on the
+left, feed in the centre, «Acerca de» and «Crear publicación» on the right) and a thread that reads as a
+conversation, keeping the platform's arcade look and using only `@2026-p4-fe/ui` and the repo conventions.
+
+## Problem and why
+
+A teacher found the community «muy cuadrado» and asked for something more fun and social. The team chose the
+Reddit-like composition of `community-reddit-mockup./reddit.html` (Desktop) as the layout reference. The mockup is
+static markup with non-kit controls: it is a reference for arrangement only, never copied.
+
+## Scope (authorized, user 2026-10-24)
+
+- Page: three columns; breadcrumb from the shell replaces «Volver a la cohorte».
+- Left: list of the forums of THIS course community (no cross-course communities, no `c/` prefix) and the existing
+  forum actions for teachers. Replaces the forum select delivered in `fix/community-mock-alignment`.
+- Centre: composer box «¿Qué querés compartir?» that opens the existing question drawer; sort tabs; search; feed
+  cards with a vertical vote column, author with avatar, title, badges, tags, optional excerpt and an actions row
+  (answers, «Destacar» for teachers, share link).
+- Right: «Acerca de» card and an always-visible «Crear publicación» button (same drawer).
+- Thread: post with vertical votes; answers as conversation with their comments nested below.
+- Empty states, mobile layout and accessibility pass for everything above.
+- Out of scope: «Comunidad» entry in the course tabs (#133, to agree with the Cursos team), saved posts, community
+  rules, «Debate» post type, post-type filter, backend.
+
+## Decisions
+
+- User (2026-10-24): forum list instead of select; no `c/`; star = «Destacar» (FEATURE), not «Guardar»; no saved
+  posts; no rules; «Crear publicación» stays in the right column besides the composer; one single PR with one commit
+  per task; strict TDD.
+- Earlier user decisions that stay: thread actions bar style and meta row above the title, status badge `md` on the
+  card (overrides the standards' `sm`), whole card opens the thread, no underlined titles, author photo.
+- Calls made by the agent (the user may override):
+  - «Destacar» on the card opens the existing `post-moderation-panel` in a modal, because the backend requires a
+    reason for FEATURE (`post-moderation-panel` marks it required). No one-click star.
+  - Sort tabs move to `GenericNavTabs` because they write `?tab=` to the URL (standards: URL changes → NavTabs).
+  - Forum list uses `GenericListItem` in `role="list"` with our own selected style and `aria-current`; the kit has
+    no active state → UI-kit issue and a `ui-kit#N` tag on the workaround.
+  - Feed cards are `GenericCard` compositions (standards: no hand-made cards); the vote column is ours.
+  - Three columns use container queries like `attempt-launch-page` (no 3-column page exists in the repo); the page
+    keeps the single `width <= 40rem` page breakpoint for the stacked layout.
+  - Thread route gets a `title`/page crumb so the breadcrumb ends in the post; its back link goes (standards: back
+    link or breadcrumb, never both).
+  - Backend fields not yet available (#139 `my_vote`, #140 `excerpt`, #141 counts) are read when present: `myVote`
+    defaults to `0`, the excerpt and the counts are hidden when absent.
+
+## Constraints
+
+- Branch `feature/community-redesign` from `origin/fix/community-mock-alignment` (2b538e5ca) + `origin/develop`
+  merged (739e71ff7). Single PR to `develop` later (user's decision); push and PR are the user's call.
+- `AGENTS.md`, `docs/design/SKILL.md`, `docs/skills/ui-standardization/SKILL.md` (+ `references/standards.md`),
+  `docs/skills/accessibility/SKILL.md`. No `Co-Authored-By`. Never `--no-verify` except with the user's explicit
+  request (`Harness-Bypass` trailer).
+- Tests on this machine: `NG_BUILD_PARALLEL_TS=0 NODE_OPTIONS=--max-old-space-size=6144 npx ng test --no-watch
+--include=…`. `check:fast` before each commit. No `ng serve`/`ng build` while tests run.
+- Delivery strategy: `single-pr` (user). Forecast ~2,000 authored changed lines.
+
+## Tasks
+
+- [x] T1 — Three-column page shell, breadcrumb instead of the back link, right column with «Acerca de» and «Crear
+      publicación» (route: delegated writer, run A; trigger: 3+ non-trivial files)
+- [ ] T2 — Left forum list with selection and forum actions, replacing the select (route: delegated writer, run A)
+- [ ] T3 — Centre toolbar: composer box, sort tabs as `GenericNavTabs`, search (route: delegated writer, run A)
+- [ ] T4 — `vote-buttons` vertical orientation, no native `title` (route: delegated writer, run B)
+- [ ] T5 — Feed voting: `myVote` in the feed model and an optimistic vote in the feed store, shared with the thread
+      (route: delegated writer, run B)
+- [ ] T6 — Feed card redesign: vote column, meta, badges, tags, excerpt, actions row with «Destacar» and share
+      (route: delegated writer, run B)
+- [ ] T7 — Thread as conversation: post vertical votes, answers and nested comments, composer, route title instead
+      of the back link (route: delegated writer, run C)
+- [ ] T8 — Empty states, mobile layout and accessibility pass (route: delegated writer, run C)
+
+## Acceptance criteria
+
+- T1: at ≥ 64rem the page shows three columns; at 40–64rem the right column moves below or the left collapses
+  (documented); at ≤ 40rem one column. No «Volver a la cohorte»; the shell breadcrumb reads Inicio > Cursos >
+  Comunidad. «Crear publicación» opens the question drawer and is hidden when the user cannot create posts.
+- T2: every forum is listed with its title only; the selected one is visually marked and has `aria-current`;
+  selecting navigates with `?foro=`; archived forums are marked; teachers keep create/edit/archive/restore.
+- T3: the composer box opens the drawer (hidden without `canCreatePosts`); sort tabs change `?tab=` and keep the
+  current feed behaviour; search keeps its debounce and URL sync.
+- T4: `app-vote-buttons` accepts a vertical orientation; votes, toggles and disabled/own-content states unchanged;
+  no native `title`.
+- T5: voting from the feed updates the score and the pressed state optimistically and rolls back on error; uses the
+  same rules as the thread (no self-vote, locked/read-only disabled).
+- T6: the card shows vote column, avatar + author + time, title (not underlined), status badge, «Destacada» gold
+  badge when featured, tags, excerpt when present, answers count, «Destacar» for teachers (modal with reason) and
+  share (copies the thread link, announces it); the whole card still opens the thread without breaking the inner
+  controls.
+- T7: the thread post has a vertical vote column; answers read as conversation (avatar, author, role badge when
+  teacher if available, time, body, votes, actions) with comments nested below; accept, moderation, agent notes,
+  attachments and editing keep working; breadcrumb ends in the post title; no back link.
+- T8: every list has its empty state per the standards; the layout has no horizontal scroll at 320–1600px; keyboard
+  and screen-reader pass on the new controls.
+
+## Checks
+
+Focused specs RED → GREEN per task; community folder + `dictionaries.spec.ts` at the end of each run;
+`npm run check:fast`; ESLint, Stylelint, Prettier, `check:tokens`, `check:ui-kit`, overlay focus check on the branch
+diff. `npm run verify` by a teammate before merge (this machine lacks RAM).
+
+## Progress
+
+- 2026-10-24: branch created from `fix/community-mock-alignment`, `develop` merged (739e71ff7), code and kit mapped,
+  document written.
+
+- 2026-10-24 T1 (run A): page root is `section.page` (grid, `--page-gap`, no padding) with
+  `container-type: inline-size`. Breakpoints (container width): below 48rem one column (forums, feed, aside);
+  48–64rem two columns `minmax(0,1fr) 17rem`, forums above the feed, aside sticky on the right; from 64rem three
+  columns `11rem minmax(0,1fr) 17rem`. The page media breakpoint is not needed (container queries cover it). Back
+  link and `community.backToCohort` removed. Aside: `GenericSectionCard` «Acerca de la comunidad» (name only, no
+  invented counts) + block primary «Crear publicación» (`canCreatePosts`), replacing the header button. The page
+  had no moderation/moderators entry points to keep. RED: 9 failing (layout order, back link, aside card and CTA,
+  drawer tests opened from the aside); GREEN: page specs 55/55. CSS layout is a TDD exception (jsdom has no
+  layout).
+
+## Next step
+
+Run A (T1–T3).

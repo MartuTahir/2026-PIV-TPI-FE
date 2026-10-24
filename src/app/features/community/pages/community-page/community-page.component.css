@@ -2,88 +2,110 @@
   display: block;
 }
 
-.community-page-container {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5, 1.5rem);
-  padding: var(--space-4, 1rem) var(--space-5, 1.5rem);
-}
-
-.navigation-bar {
-  display: flex;
-  align-items: center;
+/* Page root per the standards: the shell owns the padding; the container drives the columns. */
+.page {
+  display: grid;
+  gap: var(--page-gap);
+  container-type: inline-size;
 }
 
 .header-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-4, 1rem);
+  gap: var(--space-4);
   flex-wrap: wrap;
 }
 
 .title-with-help {
   display: flex;
   align-items: center;
-  gap: var(--space-2, 0.5rem);
+  gap: var(--space-2);
 }
 
-.primary-action {
-  display: flex;
-  align-items: center;
+/*
+ * One column by default (forums, feed, aside). From 48rem of container the aside takes a right
+ * column and the forums sit above the feed; from 64rem the forums get their own left column.
+ */
+.community-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'forums'
+    'main'
+    'aside';
+  gap: var(--page-gap);
+  align-items: start;
 }
 
-.callout-section {
-  margin-top: var(--space-1, 0.25rem);
-}
-
-/* One row like the mock: the select (about 16rem), its actions and the search that takes the rest,
-   aligned to the bottom so controls with and without a visible label line up. */
-.forums-section {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-3, 0.75rem);
-  margin-top: var(--space-2, 0.5rem);
-}
-
-.forums-selector {
-  flex: 0 1 16rem;
+.community-forums {
+  grid-area: forums;
+  display: grid;
+  gap: var(--space-3);
   min-width: 0;
 }
 
-.forums-actions {
-  flex: 0 0 auto;
+.community-main {
+  grid-area: main;
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
 }
 
-.forums-search {
-  flex: 1 1 16rem;
+.community-aside {
+  grid-area: aside;
   min-width: 0;
+}
+
+.about-body {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.about-name {
+  margin: 0;
+  font-size: var(--fs-body);
+  color: var(--tpi-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+@container (min-width: 48rem) {
+  .community-layout {
+    grid-template-columns: minmax(0, 1fr) 17rem;
+    grid-template-areas:
+      'forums aside'
+      'main aside';
+  }
+
+  .community-aside {
+    position: sticky;
+    top: var(--space-4);
+  }
+}
+
+@container (min-width: 64rem) {
+  .community-layout {
+    grid-template-columns: 11rem minmax(0, 1fr) 17rem;
+    grid-template-areas: 'forums main aside';
+  }
 }
 
 .forum-heading {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2, 0.5rem);
-}
-
-.content-area {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4, 1rem);
-  min-width: 0;
+  gap: var(--space-2);
 }
 
 .forum-feed {
   display: grid;
-  gap: var(--space-4, 1rem);
+  gap: var(--space-4);
   min-width: 0;
 }
 
 .forum-header {
   display: grid;
-  gap: var(--space-2, 0.5rem);
+  gap: var(--space-2);
 }
 
 .forum-title {

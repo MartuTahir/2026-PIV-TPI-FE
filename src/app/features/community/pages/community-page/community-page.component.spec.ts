@@ -201,6 +201,61 @@ describe('CommunityPageComponent', () => {
     expect(callout).toBeTruthy();
   });
 
+  describe('three-column layout', () => {
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const asideCreate = (): HTMLButtonElement | null =>
+      root().querySelector<HTMLButtonElement>('aside.community-aside button');
+
+    it('lays out the forums, the feed and the aside in that DOM order', () => {
+      const forums = root().querySelector('.community-forums');
+      const main = root().querySelector('.community-main');
+      const aside = root().querySelector('aside.community-aside');
+
+      expect(forums?.querySelector('app-community-forum-selector')).toBeTruthy();
+      expect(main?.querySelector('app-community-feed')).toBeTruthy();
+      expect(aside).toBeTruthy();
+      expect(
+        forums!.compareDocumentPosition(main!) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(main!.compareDocumentPosition(aside!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('has no back link: the shell breadcrumb already leads up', () => {
+      expect(root().textContent).not.toContain('community.backToCohort');
+      expect(root().querySelector('a[href*="general"]')).toBeNull();
+    });
+
+    it('shows the community name in the «Acerca de» section of the aside', () => {
+      const about = root().querySelector('aside.community-aside generic-section-card');
+
+      expect(about?.textContent).toContain('community.about.title');
+      expect(about?.textContent).toContain('Comunidad Programación IV');
+    });
+
+    it('opens the question drawer from «Crear publicación» in the aside', () => {
+      expect(asideCreate()?.textContent).toContain('community.about.createPost');
+
+      asideCreate()!.click();
+      fixture.detectChanges();
+
+      expect(component.isQuestionDrawerOpen()).toBe(true);
+    });
+
+    it('keeps a single create action: none in the header', () => {
+      const header = root().querySelector('.header-row')?.textContent ?? '';
+
+      expect(header).not.toContain('community.postEditor.titleQuestion');
+      expect(header).not.toContain('community.about.createPost');
+    });
+
+    it('hides «Crear publicación» without permission to create posts', () => {
+      store.setMe({ ...mockMe, permissions: { ...mockMe.permissions, canCreatePosts: false } });
+      fixture.detectChanges();
+
+      expect(asideCreate()).toBeNull();
+    });
+  });
+
   describe('selection and URL', () => {
     it('selects the forum and replaces the URL entry instead of pushing history', () => {
       const navigateSpy = vi.spyOn(router, 'navigate');
@@ -257,15 +312,14 @@ describe('CommunityPageComponent', () => {
       expect(forums.some(f => f.isArchived)).toBe(true);
     });
 
-    it('puts the forum select and the search in one row above the status tabs', () => {
+    it('puts the search in the feed column, above the status tabs', () => {
       const root = fixture.nativeElement as HTMLElement;
-      const row = root.querySelector('.forums-section');
+      const search = root.querySelector('.community-main generic-search-field');
       const statusTabs = root.querySelector('app-community-feed [role="tablist"]');
 
-      expect(row?.querySelector('app-community-forum-selector select')).toBeTruthy();
-      expect(row?.querySelector('generic-search-field')).toBeTruthy();
+      expect(search).toBeTruthy();
       expect(statusTabs).toBeTruthy();
-      expect(row!.compareDocumentPosition(statusTabs!) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      expect(search!.compareDocumentPosition(statusTabs!) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
         Node.DOCUMENT_POSITION_FOLLOWING,
       );
       expect(root.querySelector('#selected-forum-title')?.textContent).toBe('General');
@@ -477,7 +531,7 @@ describe('CommunityPageComponent', () => {
       );
 
     function openFromHeader(): void {
-      root().querySelector<HTMLButtonElement>('.primary-action button')?.click();
+      root().querySelector<HTMLButtonElement>('aside.community-aside button')?.click();
       fixture.detectChanges();
     }
 

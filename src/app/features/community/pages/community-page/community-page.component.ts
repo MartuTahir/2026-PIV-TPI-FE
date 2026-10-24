@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import { map } from 'rxjs';
 
@@ -24,6 +24,7 @@ import {
   GenericEmptyState,
   GenericIcon,
   GenericSearchField,
+  GenericSectionCard,
   GenericSkeleton,
   GenericTitle,
   ToastService,
@@ -50,8 +51,8 @@ import { PostEditorPageComponent } from '../post-editor-page/post-editor-page.co
 const FORUM_QUERY_PARAM = 'foro';
 
 /**
- * Main container page for a cohort community, displaying navigation, community heading,
- * forum selector and management actions, and the base content layout.
+ * Main container page for a cohort community: the heading, then three areas (forums with their
+ * management actions, the feed, and an aside with «Acerca de» and «Crear publicación»).
  */
 @Component({
   selector: 'app-community-page',
@@ -68,6 +69,7 @@ const FORUM_QUERY_PARAM = 'foro';
     GenericDrawer,
     GenericIcon,
     GenericSearchField,
+    GenericSectionCard,
     HelpHintComponent,
     OverlayFocusDirective,
     CommunityFeedComponent,
@@ -75,7 +77,6 @@ const FORUM_QUERY_PARAM = 'foro';
     CommunityForumFormComponent,
     CommunityForumSelectorComponent,
     PostEditorPageComponent,
-    RouterLink,
     TPipe,
   ],
   // The feed state lives and dies with this page (HU-C2.3-T3).
@@ -246,7 +247,7 @@ export class CommunityPageComponent {
     toFeedReturnParams(this.selectedForumId(), this.feed.query().tab),
   );
 
-  /** «Hacer una pregunta», in the header or in the empty feed, opens the editor in the drawer. */
+  /** «Crear publicación» in the aside, or the empty feed, opens the editor in the drawer. */
   openQuestionDrawer(): void {
     // An archived forum is fine here: the editor falls back to the first active one, as `/new` does.
     if (!this.canCreatePosts()) return;
