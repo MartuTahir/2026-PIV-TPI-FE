@@ -11,7 +11,7 @@
 The project accessibility rules (`docs/skills/accessibility/SKILL.md`) and WCAG 2.2 AA require:
 
 1. **Never convey information by color alone.** The series of `GenericChart` and `GenericTimeChart` use color, so each chart needs its values in text (labels, a caption, a table) and risk levels, states and the like go with a text label.
-2. **A caption and a table alternative for every chart.** `GenericChart` draws an `<svg role="img">` whose accessible name lists every point up to 24 and, from 25 on, only the number of points and the maximum (a summary), and it draws a `<figcaption>` with the `caption`. That is a start, not a replacement: the data must also be reachable as a table, which can be read cell by cell, sorted and navigated with the keyboard.
+2. **A caption and a table alternative for every chart.** `GenericChart` draws an `<svg role="img">` whose accessible name lists every point up to 24 and, from 25 on, only the number of points and the maximum (a summary), and it draws a `<figcaption>` with the `caption`. That is a start, not a replacement: the data must also be reachable as a table, which can be read cell by cell and navigated with the keyboard.
 3. **Kit first, native semantics second.** Use the accessible component of `@2026-p4-fe/ui` when one fits the need. When the kit has none, use native HTML elements with the right semantics (`<button>` for actions, `<table>` for tabular data). WCAG does not forbid native controls.
 4. **Every text goes through the dictionaries.** No hardcoded Spanish or English in templates, `aria-label`, `title`, placeholders, toasts or messages, including the texts of the kit that the wrapper can override (see section 3).
 
@@ -76,16 +76,34 @@ export class MyXpChartComponent {
 | `heading`, `headingLevel`   | no       | Heading of the block and its level (`1`, `2` or `3`, default `3`). Omit it when the page already names the chart. |
 | `valueFormat`               | no       | Formats the values of the chart and of the default table, so both show the same text.                             |
 | `height`                    | no       | Fixed chart height in px. The kit keeps its aspect ratio when omitted.                                            |
-| `tableColumns`, `tableRows` | no       | Only when the table needs more columns than label and value. Both are the consumer's responsibility.              |
+| `tableColumns`, `tableRows` | no       | Only when the table needs more columns than label and value. Pass both together (see the example below).          |
 | `pageSize`                  | no       | Rows per page of the table. Without it every row is on one page (see the limitation below).                       |
 
-When the table needs extra columns, build the rows explicitly (a `GenericChartPoint` is not a `GenericTableRow`):
+When the table needs extra columns, pass the columns **and** the rows, and build the rows explicitly (a `GenericChartPoint` is not a `GenericTableRow`). The default rows use the keys `label` and `value`, so `tableRows` without `tableColumns` would render the default headers over empty cells:
 
 ```typescript
+protected readonly columns = computed<GenericTableColumn[]>(() => [
+  { key: 'week', header: this.weekHeader() },
+  { key: 'xp', header: this.xpHeader(), align: 'right' },
+  { key: 'streak', header: this.streakHeader(), align: 'right' },
+]);
+
 protected readonly rows = computed<GenericTableRow[]>(() =>
   this.points().map(point => ({ week: point.label, xp: point.value, streak: 3 })),
 );
 ```
+
+```html
+<app-dashboard-accessible-chart
+  chartType="line"
+  [caption]="caption()"
+  [chartData]="points()"
+  [tableColumns]="columns()"
+  [tableRows]="rows()"
+/>
+```
+
+The `*Header()` fields come from `this.i18n.translate(...)`. If `tableRows` is empty while `chartData` has points, the table shows the translated `dashboards.common.empty` text instead of the kit default.
 
 ### What it gives for free
 
@@ -96,7 +114,8 @@ protected readonly rows = computed<GenericTableRow[]>(() =>
 
 ### Known limitations
 
-- **Pagination labels are Spanish-only in the kit.** `GenericTable` draws `generic-pagination` with `noun="filas"`, "Mostrando", "de" and "Por página:", and does not let the wrapper translate them. That is why the table shows every row by default; a consumer that passes `pageSize` accepts those labels until the kit exposes them (a UI-kit issue is needed).
+- **Pagination labels are Spanish-only in the kit.** `GenericTable` draws `generic-pagination` with the summary "Mostrando … de … filas" and the accessible names "Paginación de filas", "Página anterior", "Página siguiente" and "Página N", and does not let the wrapper translate them. That is why the table shows every row by default; a consumer that passes `pageSize` accepts those labels until the kit exposes them (a UI-kit issue is needed and is not opened yet, so the code carries no valid `ui-kit#N` tag).
+- **Other kit defaults in custom columns.** A `filterable` column adds a Spanish "todos" option and a `sortable` column sorts with the Spanish locale. The default table has neither; avoid them in `tableColumns` until the kit exposes the texts.
 - **`GenericTimeChart` is not wrapped.** For a time chart, put a `GenericTable` with the same data next to it and a `GenericViewToggle` yourself, following the same rules.
 
 ---
@@ -116,7 +135,7 @@ All the keys of the module live under the root namespace `"dashboards"` (the exi
 
 Notes for the texts:
 
-- Interpolation uses `{{ name }}` (for example `chartSummary` takes `count` and `max`, and `cards.grade.passingThreshold` takes `grade`: format the number with `I18nPort.locale()` and do not write it in the text).
+- Interpolation uses `{{ name }}` (for example `chartSummary` takes `count` and `max`, and `cards.grade.passingThreshold` takes `grade`: format the number with the locale that `I18nPort.locale()` returns (for example with `Intl.NumberFormat`) and do not write it in the text).
 - A `caption` must describe the data that its table shows (same unit, same scope: one student or the whole course).
 
 ---

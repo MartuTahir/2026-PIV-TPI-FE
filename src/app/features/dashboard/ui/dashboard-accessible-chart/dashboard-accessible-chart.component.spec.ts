@@ -1,8 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { GenericChartPoint, GenericTableColumn, GenericTableRow } from '@2026-p4-fe/ui';
+import {
+  GenericChart,
+  GenericChartPoint,
+  GenericTableColumn,
+  GenericTableRow,
+} from '@2026-p4-fe/ui';
 
 import { englishI18n, FakeI18nPort, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { I18nParams, LangCode } from '../../../../core/i18n/i18n.models';
@@ -102,8 +108,8 @@ describe('DashboardAccessibleChartComponent', () => {
       expect(root().querySelector('generic-table')).toBeNull();
     });
 
-    it('handles null or undefined chartData defensively without throwing runtime error', () => {
-      // GIVEN nullish chartData
+    it('handles a null chartData defensively without throwing runtime error', () => {
+      // GIVEN a null chartData (the type forbids it, so it comes from a cast)
       // WHEN the component is rendered
       render({ chartData: null as unknown as GenericChartPoint[] });
 
@@ -115,12 +121,12 @@ describe('DashboardAccessibleChartComponent', () => {
   });
 
   describe('chart view', () => {
-    it('opens on the chart, named by the caption and describing every point', () => {
+    it('opens on the chart, with the caption in its figure and every point in its name', () => {
       // GIVEN standard chart points
       // WHEN the component is rendered in its default view
       render();
 
-      // THEN chart view is displayed with proper caption and aria attributes
+      // THEN chart view is displayed with the caption as figcaption and the points as aria-label
       expect(root().querySelector('generic-chart')).not.toBeNull();
       expect(root().querySelector('generic-table')).toBeNull();
       expect(root().querySelector('figcaption')?.textContent).toContain('XP earned by week');
@@ -135,9 +141,43 @@ describe('DashboardAccessibleChartComponent', () => {
       render();
 
       // THEN an accessibility helper notice for screen readers is rendered
-      expect(root().querySelector('.tpi-sr-only')?.textContent).toContain(
+      expect(root().querySelector('p.tpi-sr-only')?.textContent).toContain(
         i18n.t('dashboards.a11y.chartDescriptionNotice'),
       );
+    });
+
+    it('passes the chart type and the height to the kit chart', () => {
+      // GIVEN a bar chart with a fixed height
+      // WHEN the component is rendered
+      render({ chartType: 'bar', height: 300 });
+
+      // THEN the kit chart receives both inputs
+      const chart = fixture.debugElement.query(By.directive(GenericChart))
+        .componentInstance as GenericChart;
+      expect(chart.type()).toBe('bar');
+      expect(chart.height()).toBe(300);
+    });
+
+    it('lets the kit keep its aspect ratio when no height is given', () => {
+      // GIVEN no height input
+      // WHEN the component is rendered
+      render();
+
+      // THEN the kit chart gets no fixed height
+      const chart = fixture.debugElement.query(By.directive(GenericChart))
+        .componentInstance as GenericChart;
+      expect(chart.height()).toBeUndefined();
+    });
+
+    it('formats the values in the name of the chart, as it does in the table', () => {
+      // GIVEN a value format
+      // WHEN the component is rendered in chart view
+      render({ valueFormat: (value: number) => `${value} XP` });
+
+      // THEN the accessible name of the kit chart carries the formatted values
+      const name = root().querySelector('generic-chart svg')?.getAttribute('aria-label') ?? '';
+      expect(name).toContain('100 XP');
+      expect(name).toContain('450 XP');
     });
 
     it('marks the chart button as the pressed one', () => {
@@ -258,14 +298,45 @@ describe('DashboardAccessibleChartComponent', () => {
       expect(root().querySelector('generic-pagination')).not.toBeNull();
     });
 
-    it('ignores a page size that is not positive', () => {
-      // GIVEN a non-positive pageSize input (0)
+    it.each([0, -3])('ignores a page size that is not positive (%i)', pageSize => {
+      // GIVEN a non-positive pageSize input
       // WHEN rendered in table view
-      render({ chartData: pointsOf(12), pageSize: 0 });
+      render({ chartData: pointsOf(12), pageSize });
       showTable();
 
       // THEN all rows are shown without pagination
       expect(root().querySelectorAll('tbody tr').length).toBe(12);
+      expect(root().querySelector('generic-pagination')).toBeNull();
+    });
+
+    it('drops the screen reader notice about the table once the table is shown', () => {
+      // GIVEN the chart view, which carries the notice
+      render();
+      expect(root().querySelector('p.tpi-sr-only')).not.toBeNull();
+
+      // WHEN switching to the table
+      showTable();
+
+      // THEN the notice is gone, because the user is already in the table
+      expect(root().querySelector('p.tpi-sr-only')).toBeNull();
+    });
+
+    it('translates the empty message of the table when the consumer gives no rows', async () => {
+      // GIVEN points in the chart but an empty list of custom rows
+      render({ tableRows: [] });
+
+      // WHEN switching to the table
+      showTable();
+
+      // THEN the table says so with the dictionary text, not with the kit's Spanish default
+      expect(root().textContent).toContain('Sin datos registrados para este período.');
+      expect(root().textContent).not.toContain('Sin resultados');
+
+      // AND it follows a language change
+      await i18n.setLang('en');
+      fixture.detectChanges();
+      expect(root().textContent).toContain('No data recorded for this period.');
+      expect(root().textContent).not.toContain('Sin datos registrados');
     });
   });
 
@@ -279,6 +350,15 @@ describe('DashboardAccessibleChartComponent', () => {
       const heading = root().querySelector('[role="heading"]');
       expect(heading?.textContent?.trim()).toBe('XP over time');
       expect(heading?.getAttribute('aria-level')).toBe('2');
+    });
+
+    it('renders the heading at level 3 unless told otherwise', () => {
+      // GIVEN a heading without a level
+      // WHEN component renders
+      render({ heading: 'XP over time' });
+
+      // THEN the heading sits at the default level
+      expect(root().querySelector('[role="heading"]')?.getAttribute('aria-level')).toBe('3');
     });
 
     it('renders no heading when the page already names the chart', () => {
@@ -302,7 +382,10 @@ describe('DashboardAccessibleChartComponent', () => {
         i18n.t('dashboards.common.chartView'),
         i18n.t('dashboards.common.tableView'),
       ]);
-      expect(toggleTooltips()).toEqual(['Ver los datos como gráfico', expect.any(String)]);
+      expect(toggleTooltips()).toEqual([
+        'Ver los datos como gráfico',
+        'Ver los mismos datos como tabla accesible',
+      ]);
       const spanishTexts = toggleTexts();
 
       // WHEN language is changed to English
@@ -316,6 +399,29 @@ describe('DashboardAccessibleChartComponent', () => {
         'View the data as a chart',
         'View the same data as an accessible table',
       ]);
+    });
+
+    it('labels the toggle group and points to the table in the active language', async () => {
+      // GIVEN component rendered in Spanish
+      render();
+      const groupLabel = (): string =>
+        root().querySelector('generic-view-toggle [role="group"]')?.getAttribute('aria-label') ??
+        '';
+      const notice = (): string => root().querySelector('p.tpi-sr-only')?.textContent?.trim() ?? '';
+      expect(groupLabel()).toBe('Seleccionar visualización de datos');
+      expect(notice()).toBe(
+        'Estos datos también están disponibles en una tabla accesible: usá el selector de vista.',
+      );
+
+      // WHEN switching language to English
+      await i18n.setLang('en');
+      fixture.detectChanges();
+
+      // THEN the group name and the screen reader notice update to English
+      expect(groupLabel()).toBe('Select data visualization');
+      expect(notice()).toBe(
+        'The same data is also available as an accessible table: use the view selector.',
+      );
     });
 
     it('follows a language change in the empty state', async () => {
