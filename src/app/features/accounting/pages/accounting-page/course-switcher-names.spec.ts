@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { englishI18n, spanishI18n } from '../../../core/i18n/i18n-testing';
-import { CourseRef } from './accounting.models';
+import { englishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
+import { CourseRef } from '../../data-access/accounting.models';
 import { courseSwitcherNames } from './course-switcher-names';
 
 function course(
@@ -64,5 +64,17 @@ describe('courseSwitcherNames', () => {
     ]);
 
     expect(first.name).toBe(`${GESTION} · 1/1 – 31/3`);
+  });
+
+  it('adds the year when the cohorts of the subject start in different years', () => {
+    const names = courseSwitcherNames(spanishI18n(), [
+      course('a', GESTION, '2025-10-13', '2025-12-11'),
+      course('c', GESTION, '2026-10-13', '2026-12-11'),
+    ]);
+
+    expect(names.map(entry => entry.name)).toEqual([
+      `${GESTION} · 13/10/25 – 11/12/25`,
+      `${GESTION} · 13/10/26 – 11/12/26`,
+    ]);
   });
 });
