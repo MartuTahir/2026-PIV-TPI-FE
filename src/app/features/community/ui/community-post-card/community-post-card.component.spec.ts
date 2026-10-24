@@ -41,7 +41,16 @@ describe('CommunityPostCardComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [CommunityPostCardComponent],
-      providers: [provideRouter([]), provideFakeI18n()],
+      providers: [
+        provideRouter([]),
+        provideFakeI18n({
+          'community.feed.card.noAnswers': 'sin respuestas',
+          'community.feed.card.oneAnswer': '1 respuesta',
+          'community.feed.card.multipleAnswers': '{{ count }} respuestas',
+          'community.feed.card.oneVote': '1 voto',
+          'community.feed.card.multipleVotes': '{{ count }} votos',
+        }),
+      ],
     });
     fixture = TestBed.createComponent(CommunityPostCardComponent);
   });
@@ -93,10 +102,10 @@ describe('CommunityPostCardComponent', () => {
     const selected: string[] = [];
     fixture.componentInstance.tagSelected.subscribe(tag => selected.push(tag));
 
-    const badges = host.querySelectorAll('.tags generic-badge');
-    expect(badges).toHaveLength(2);
+    const buttons = host.querySelectorAll('.tags button');
+    expect(buttons).toHaveLength(2);
 
-    (badges[1] as HTMLElement).click();
+    (buttons[1] as HTMLElement).click();
     expect(selected).toEqual(['spring']);
   });
 
@@ -122,5 +131,21 @@ describe('CommunityPostCardComponent', () => {
     contentCard = fixture.debugElement.query(By.directive(GenericContentCard))
       .componentInstance as GenericContentCard;
     expect(contentCard.subtitle()).toBe('Ana María López · hace 2 horas · 1 respuesta · 4 votos');
+  });
+
+  it('shows forum name badge when showForumName is true and card has forumTitle', () => {
+    fixture.componentRef.setInput('showForumName', true);
+    const host = render(card({ forumTitle: 'Consultas Generales' }));
+
+    const forumBadge = host.querySelector('.forum-name generic-badge');
+    expect(forumBadge).toBeTruthy();
+    expect(forumBadge?.textContent?.trim()).toBe('Consultas Generales');
+  });
+
+  it('does not show forum name badge when showForumName is false', () => {
+    fixture.componentRef.setInput('showForumName', false);
+    const host = render(card({ forumTitle: 'Consultas Generales' }));
+
+    expect(host.querySelector('.forum-name')).toBeNull();
   });
 });

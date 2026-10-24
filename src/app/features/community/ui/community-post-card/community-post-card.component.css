@@ -20,3 +20,11 @@
 .tag-chip {
   cursor: pointer;
 }
+
+.tag-button {
+  display: inline-flex;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}

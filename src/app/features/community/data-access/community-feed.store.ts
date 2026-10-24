@@ -1,9 +1,7 @@
-import { Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
+import { Injectable, computed, inject, linkedSignal } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { debounceTime, map } from 'rxjs';
-
-import { ViewMode } from '@2026-p4-fe/ui';
 
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { I18nPort } from '../../../core/i18n';
@@ -12,10 +10,8 @@ import { FeedPage, FeedTab } from './feed.models';
 import { FeedQuery, parseFeedQuery, toFeedCard, toFeedQueryParams } from './feed-view';
 
 /** `localStorage` key of the cards/list preference of the feed (list-views skill). */
-export const FEED_VIEW_KEY = 'tpi.view.community.feed';
 
 /** Cards is the default: the feed is content to browse (list-views skill). */
-const DEFAULT_VIEW_MODE: ViewMode = 'cards';
 
 /** Wait after the last keystroke before searching (HU-C2.3-T3). */
 const SEARCH_DEBOUNCE_MS = 300;
@@ -41,20 +37,17 @@ export class CommunityFeedStore {
   /** What the search field shows: follows the URL, and a keystroke searches after a pause. */
   readonly searchText = linkedSignal(() => this.query().q);
 
-  readonly viewMode = signal<ViewMode>(readViewMode());
-
   readonly feed = this.http.resource<FeedPage>(() => {
     const cohortId = this.community.currentCohortId();
     const forumId = this.community.selectedForum()?.id;
-    if (!cohortId || !forumId) return undefined;
+    if (!cohortId) return undefined;
     const query = this.query();
-    // The case converter only maps bodies: these names go as the backend expects them.
     const params: Record<string, string | number> = {
-      forum_id: forumId,
       tab: query.tab,
       page: query.page,
       size: query.size,
     };
+    if (forumId) params['forum_id'] = forumId;
     if (query.q) params['q'] = query.q;
     if (query.tag) params['tag'] = query.tag;
     return { url: `/community/cohorts/${cohortId}/posts`, params };
@@ -68,7 +61,11 @@ export class CommunityFeedStore {
   readonly cards = computed(() => {
     const now = new Date();
     const locale = this.i18n.locale();
-    return (this.lastPage()?.items ?? []).map(post => toFeedCard(post, now, locale));
+    const forums = this.community.forums();
+    return (this.lastPage()?.items ?? []).map(post => {
+      const forum = forums.find(f => f.id === post.forumId);
+      return toFeedCard(post, now, locale, forum?.title);
+    });
   });
 
   readonly total = computed(() => this.lastPage()?.total ?? 0);
@@ -115,15 +112,6 @@ export class CommunityFeedStore {
     this.update({ q: '', tag: '', page: 0 });
   }
 
-  setViewMode(mode: ViewMode): void {
-    this.viewMode.set(mode);
-    try {
-      localStorage.setItem(FEED_VIEW_KEY, mode);
-    } catch {
-      // Remembering the layout is optional: blocked storage only means it is not remembered.
-    }
-  }
-
   reload(): void {
     this.feed.reload();
   }
@@ -140,14 +128,5 @@ export class CommunityFeedStore {
       queryParamsHandling: 'merge',
       replaceUrl,
     });
-  }
-}
-
-function readViewMode(): ViewMode {
-  try {
-    const stored = localStorage.getItem(FEED_VIEW_KEY);
-    return stored === 'cards' || stored === 'list' ? stored : DEFAULT_VIEW_MODE;
-  } catch {
-    return DEFAULT_VIEW_MODE;
   }
 }

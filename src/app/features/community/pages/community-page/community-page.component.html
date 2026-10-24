@@ -69,47 +69,43 @@
         />
       </generic-card>
     } @else {
-      @if (selectedForum(); as forum) {
-        @if (forum.isArchived) {
-          <generic-callout tone="info">
-            {{ 'community.forums.archivedNotice' | t }}
-          </generic-callout>
-        }
-        <app-community-feed
-          [cohortId]="cohortId()"
-          [forums]="forums()"
-          [selectedForumId]="selectedForumId()"
-          [selectedForum]="selectedForum()"
-          [canManageForums]="canManageForums()"
-          [isReadOnly]="isReadOnly()"
-          [query]="feed.query()"
-          [cards]="feed.cards()"
-          [total]="feed.total()"
-          [isLoading]="feed.feed.isLoading()"
-          [hasError]="!!feed.feed.error()"
-          [viewMode]="feed.viewMode()"
-          [canAskQuestion]="canAskInForum()"
-          [accentColor]="cohortColor()"
-          [lockedCount]="feed.lockedCount()"
-          [unlocksAt]="feed.unlocksAt()"
-          [(searchText)]="feed.searchText"
-          (forumSelected)="onForumSelected($event)"
-          (createForumRequested)="openCreateForm()"
-          (editForumRequested)="openEditForm()"
-          (archiveForumRequested)="requestArchive()"
-          (restoreForumRequested)="restoreForum()"
-          (tabChange)="feed.setTab($event)"
-          (tagSelected)="feed.setTag($event)"
-          (tagCleared)="feed.clearTag()"
-          (clearFilters)="feed.clearFilters()"
-          (viewModeChange)="feed.setViewMode($event)"
-          (pageChange)="feed.setPage($event)"
-          (pageSizeChange)="feed.setPageSize($event)"
-          (retry)="feed.reload()"
-          (askQuestion)="onAskQuestion()"
-          (publishResolution)="onPublishResolution()"
-        />
+      @if (selectedForum()?.isArchived) {
+        <generic-callout tone="info">
+          {{ 'community.forums.archivedNotice' | t }}
+        </generic-callout>
       }
+      <app-community-feed
+        [cohortId]="cohortId()"
+        [forums]="forums()"
+        [selectedForumId]="selectedForumId()"
+        [selectedForum]="selectedForum()"
+        [canManageForums]="canManageForums()"
+        [isReadOnly]="isReadOnly()"
+        [query]="feed.query()"
+        [cards]="feed.cards()"
+        [total]="feed.total()"
+        [isLoading]="feed.feed.isLoading()"
+        [hasError]="!!feed.feed.error()"
+        [canAskQuestion]="canAskInForum()"
+        [accentColor]="cohortColor()"
+        [lockedCount]="feed.lockedCount()"
+        [unlocksAt]="feed.unlocksAt()"
+        [(searchText)]="feed.searchText"
+        (forumSelected)="onForumSelected($event)"
+        (createForumRequested)="openCreateForm()"
+        (editForumRequested)="openEditForm()"
+        (archiveForumRequested)="requestArchive()"
+        (restoreForumRequested)="restoreForum()"
+        (tabChange)="feed.setTab($event)"
+        (tagSelected)="feed.setTag($event)"
+        (tagCleared)="feed.clearTag()"
+        (clearFilters)="feed.clearFilters()"
+        (pageChange)="feed.setPage($event)"
+        (pageSizeChange)="feed.setPageSize($event)"
+        (retry)="feed.reload()"
+        (askQuestion)="onAskQuestion()"
+        (publishResolution)="onPublishResolution()"
+      />
     }
   </section>
 </div>

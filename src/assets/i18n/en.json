@@ -19773,7 +19773,12 @@
         "filterByTag": "Filter by the tag {{ tag }}",
         "moreTags": "{{ count }} more tags",
         "votes": "votes",
-        "answers": "answers"
+        "answers": "answers",
+        "noAnswers": "no answers",
+        "oneAnswer": "1 answer",
+        "multipleAnswers": "{{ count }} answers",
+        "oneVote": "1 vote",
+        "multipleVotes": "{{ count }} votes"
       },
       "search": {
         "label": "Search the forum",
@@ -20349,6 +20354,7 @@
         "editShort": "Edit forum",
         "archiveShort": "Archive"
       },
+      "allForums": "All forums",
       "sectionLabel": "Community forums",
       "archivedBadge": "Archived",
       "archivedNotice": "This forum is archived: you can read what is there, but no new questions can be asked.",
@@ -20537,7 +20543,7 @@
     "postEditor": {
       "titleQuestion": "Ask a Question",
       "titleResolution": "Publish Challenge Resolution",
-      "subtitle": "Share your question or challenge resolution with your cohort",
+      "subtitle": "Questions and answers from your cohort · {{ course }}",
       "typeLabel": "Post type",
       "typeQuestion": "Question",
       "typeResolution": "Challenge Resolution",
@@ -20572,7 +20578,6 @@
       "successToastTitle": "Post published",
       "successQuestionBody": "Your question was successfully published.",
       "successResolutionBody": "Your resolution was successfully published.",
-      "subtitle": "Questions and answers from your cohort · {{ course }}",
       "challengesLoading": "Loading completed challenges…",
       "challengesFailure": "Completed challenges could not be loaded. Retry or enter the challenge identifier.",
       "titleCount": "{{ count }}/{{ max }} characters"

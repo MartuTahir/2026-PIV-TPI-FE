@@ -65,15 +65,6 @@
       [clearLabel]="'community.feed.search.clear' | t"
     />
   </div>
-
-  <generic-view-toggle
-    class="view-toggle"
-    [mode]="viewMode()"
-    [groupLabel]="'community.feed.view.group' | t"
-    [cardsLabel]="'community.feed.view.cards' | t"
-    [listLabel]="'community.feed.view.list' | t"
-    (modeChange)="viewModeChange.emit($event)"
-  />
 </div>
 
 @if (query().tag; as tag) {
@@ -210,19 +201,6 @@
           </div>
         }
       </generic-empty-state>
-    } @else if (viewMode() === 'cards') {
-      <ul class="cards" role="list">
-        @for (card of cards(); track card.id) {
-          <li>
-            <app-community-post-card
-              [card]="card"
-              [cohortId]="cohortId()"
-              [accentColor]="accentColor()"
-              (tagSelected)="tagSelected.emit($event)"
-            />
-          </li>
-        }
-      </ul>
     } @else {
       <ul class="list" role="list">
         @for (card of cards(); track card.id) {
@@ -231,6 +209,7 @@
               [card]="card"
               [cohortId]="cohortId()"
               [accentColor]="accentColor()"
+              [showForumName]="!selectedForumId()"
               (tagSelected)="tagSelected.emit($event)"
             />
           </li>

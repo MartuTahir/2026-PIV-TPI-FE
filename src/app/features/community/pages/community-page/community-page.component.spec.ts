@@ -196,12 +196,25 @@ describe('CommunityPageComponent', () => {
       expect(store.selectedForumId()).toBe('f-2');
     });
 
-    it('falls back to the first active forum and fixes the URL when ?foro= does not exist', async () => {
+    it('falls back to All Forums and removes ?foro= from URL when forum does not exist', async () => {
       await router.navigate([], { queryParams: { foro: 'ghost' } });
       await fixture.whenStable();
 
-      expect(store.selectedForumId()).toBe('f-1');
-      expect(router.url).toContain('foro=f-1');
+      expect(store.selectedForumId()).toBeNull();
+      expect(router.url).not.toContain('foro=');
+    });
+
+    it('selects All Forums and removes ?foro= from URL when selecting empty string', () => {
+      const navigateSpy = vi.spyOn(router, 'navigate');
+      navigateSpy.mockClear();
+
+      component.onForumSelected('');
+
+      expect(store.selectedForumId()).toBeNull();
+      expect(navigateSpy).toHaveBeenCalledWith(
+        [],
+        expect.objectContaining({ queryParams: { foro: null, page: null }, replaceUrl: true }),
+      );
     });
 
     it('keeps the selection when the list is reloaded before the URL catches up', () => {

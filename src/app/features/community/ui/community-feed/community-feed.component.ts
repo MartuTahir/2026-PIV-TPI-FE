@@ -3,6 +3,7 @@ import {
   Component,
   ElementRef,
   computed,
+  inject,
   effect,
   input,
   model,
@@ -21,11 +22,9 @@ import {
   GenericSelectOption,
   GenericSkeleton,
   GenericTabs,
-  GenericViewToggle,
-  ViewMode,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { Forum } from '../../data-access/community.models';
 import { FEED_PAGE_SIZES, FeedTab } from '../../data-access/feed.models';
@@ -57,7 +56,6 @@ const SKELETON_CARDS = [0, 1, 2];
     GenericSelect,
     GenericSkeleton,
     GenericTabs,
-    GenericViewToggle,
     TPipe,
   ],
   templateUrl: './community-feed.component.html',
@@ -65,6 +63,7 @@ const SKELETON_CARDS = [0, 1, 2];
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CommunityFeedComponent {
+  private readonly i18n = inject(I18nPort);
   readonly cohortId = input.required<string>();
   readonly query = input.required<FeedQuery>();
   readonly cards = input.required<FeedCard[]>();
@@ -72,7 +71,6 @@ export class CommunityFeedComponent {
   readonly total = input.required<number>();
   readonly isLoading = input(false);
   readonly hasError = input(false);
-  readonly viewMode = input<ViewMode>('cards');
   /** Whether the person may ask in this forum (permission and not read only). */
   readonly canAskQuestion = input(false);
   /** Color of the cohort for the card outlines, or null for the neutral border. */
@@ -96,7 +94,6 @@ export class CommunityFeedComponent {
   readonly tagSelected = output<string>();
   readonly tagCleared = output<void>();
   readonly clearFilters = output<void>();
-  readonly viewModeChange = output<ViewMode>();
   readonly pageChange = output<number>();
   readonly pageSizeChange = output<number>();
   readonly retry = output<void>();
@@ -112,9 +109,13 @@ export class CommunityFeedComponent {
   protected readonly pageSizes = [...FEED_PAGE_SIZES];
   protected readonly skeletons = SKELETON_CARDS;
 
-  protected readonly forumOptions = computed<GenericSelectOption[]>(() =>
-    this.forums().map(f => ({ value: f.id, label: f.title })),
-  );
+  protected readonly forumOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: '', label: this.i18n.t('community.forums.allForums') },
+      ...this.forums().map(f => ({ value: f.id, label: f.title })),
+    ];
+  });
 
   protected readonly isFiltered = computed(() => !!this.query().q || !!this.query().tag);
 

@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { GenericBadge, GenericContentCard, GenericIcon } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButtonStyle, GenericContentCard, GenericIcon } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { FeedCard, FeedCardStatus } from '../../data-access/feed-view';
 
 const STATUS_TONE: Record<FeedCardStatus, 'success' | 'primary' | 'neutral'> = {
@@ -18,17 +18,19 @@ const STATUS_TONE: Record<FeedCardStatus, 'success' | 'primary' | 'neutral'> = {
 @Component({
   selector: 'app-community-post-card',
   standalone: true,
-  imports: [GenericBadge, GenericContentCard, GenericIcon, TPipe],
+  imports: [GenericBadge, GenericButtonStyle, GenericContentCard, GenericIcon, TPipe],
   templateUrl: './community-post-card.component.html',
   styleUrl: './community-post-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CommunityPostCardComponent {
   private readonly router = inject(Router);
+  private readonly i18n = inject(I18nPort);
 
   readonly card = input.required<FeedCard>();
   readonly cohortId = input.required<string>();
   readonly accentColor = input<string | null>(null);
+  readonly showForumName = input<boolean>(false);
   readonly tagSelected = output<string>();
 
   protected readonly statusTone = computed(() => STATUS_TONE[this.card().status]);
@@ -46,14 +48,18 @@ export class CommunityPostCardComponent {
   protected readonly threadUrl = computed(() => this.threadLink().join('/'));
 
   protected readonly cardSubtitle = computed(() => {
+    this.i18n.lang();
     const c = this.card();
     const answersText =
       c.answersCount === 0
-        ? 'sin respuestas'
+        ? this.i18n.t('community.feed.card.noAnswers')
         : c.answersCount === 1
-          ? '1 respuesta'
-          : `${c.answersCount} respuestas`;
-    const votesText = c.score === 1 ? '1 voto' : `${c.score} votos`;
+          ? this.i18n.t('community.feed.card.oneAnswer')
+          : this.i18n.t('community.feed.card.multipleAnswers', { count: String(c.answersCount) });
+    const votesText =
+      c.score === 1
+        ? this.i18n.t('community.feed.card.oneVote')
+        : this.i18n.t('community.feed.card.multipleVotes', { count: String(c.score) });
     return `${c.authorName} · ${c.createdAgo} · ${answersText} · ${votesText}`;
   });
 

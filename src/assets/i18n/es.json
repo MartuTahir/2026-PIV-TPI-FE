@@ -19773,7 +19773,12 @@
         "filterByTag": "Filtrar por la etiqueta {{ tag }}",
         "moreTags": "{{ count }} etiquetas más",
         "votes": "votos",
-        "answers": "respuestas"
+        "answers": "respuestas",
+        "noAnswers": "sin respuestas",
+        "oneAnswer": "1 respuesta",
+        "multipleAnswers": "{{ count }} respuestas",
+        "oneVote": "1 voto",
+        "multipleVotes": "{{ count }} votos"
       },
       "search": {
         "label": "Buscar en el foro",
@@ -20349,6 +20354,7 @@
         "editShort": "Editar foro",
         "archiveShort": "Archivar"
       },
+      "allForums": "Todos los foros",
       "sectionLabel": "Foros de la comunidad",
       "archivedBadge": "Archivado",
       "archivedNotice": "Este foro está archivado: podés leer lo que hay, pero no se pueden hacer preguntas nuevas.",
@@ -20537,7 +20543,7 @@
     "postEditor": {
       "titleQuestion": "Hacer una pregunta",
       "titleResolution": "Publicar resolución de desafío",
-      "subtitle": "Compartí tu consulta o la solución a un desafío con tu cohorte",
+      "subtitle": "Preguntas y respuestas de tu cohorte · {{ course }}",
       "typeLabel": "Tipo de publicación",
       "typeQuestion": "Pregunta",
       "typeResolution": "Resolución de desafío",
@@ -20572,7 +20578,6 @@
       "successToastTitle": "Publicación creada",
       "successQuestionBody": "Tu pregunta ha sido publicada con éxito.",
       "successResolutionBody": "Tu resolución ha sido publicada con éxito.",
-      "subtitle": "Preguntas y respuestas de tu cohorte · {{ course }}",
       "challengesLoading": "Cargando desafíos completados…",
       "challengesFailure": "No pudimos cargar los desafíos. Podés reintentar o ingresar el identificador del desafío.",
       "titleCount": "{{ count }}/{{ max }} caracteres"
