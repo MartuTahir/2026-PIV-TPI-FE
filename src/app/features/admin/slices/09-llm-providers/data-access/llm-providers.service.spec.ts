@@ -357,7 +357,9 @@ describe('LlmProvidersService', () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
-  it('a503Retry_doesNotLeakItsMutableContextIntoTheNextProviderRequest', async () => {
+  it('a503OnAConnectionTest_isNotResent_andTheNextRequestStartsWithAFreshContext', async () => {
+    // A 503 resends only safe methods: the connection test is a POST, so it fails to its caller.
+    const failures: unknown[] = [];
     const testConnection = (): void => {
       service
         .testNew(GLOBAL_SCOPE, {
@@ -365,7 +367,7 @@ describe('LlmProvidersService', () => {
           configuration: {},
           secrets: {},
         })
-        .subscribe();
+        .subscribe({ error: (e: unknown) => failures.push(e) });
     };
     const retryAfterZero = {
       status: 503,
@@ -377,22 +379,19 @@ describe('LlmProvidersService', () => {
       status: 503,
       detail: 'SECRET: temporary provider diagnostics',
     };
-    const success = { latency_ms: 1, models: [] };
 
     testConnection();
     const first = http.expectOne('/api/llm/admin/provider-credentials/connection-test');
     first.flush(unavailable, retryAfterZero);
     await new Promise<void>(resolve => setTimeout(resolve, 0));
-    http.expectOne('/api/llm/admin/provider-credentials/connection-test').flush(success);
+    http.expectNone('/api/llm/admin/provider-credentials/connection-test');
+    expect(failures).toHaveLength(1);
 
     testConnection();
     const second = http.expectOne('/api/llm/admin/provider-credentials/connection-test');
     expect(second.request.context).not.toBe(first.request.context);
-    second.flush(unavailable, retryAfterZero);
-    await new Promise<void>(resolve => setTimeout(resolve, 0));
-    http.expectOne('/api/llm/admin/provider-credentials/connection-test').flush(success);
-
-    expect(toast.error).not.toHaveBeenCalled();
+    second.flush({ latency_ms: 1, models: [] });
+    expect(failures).toHaveLength(1);
   });
 
   it('errorsKeepTheProblemBodyForTheScreen', () => {
