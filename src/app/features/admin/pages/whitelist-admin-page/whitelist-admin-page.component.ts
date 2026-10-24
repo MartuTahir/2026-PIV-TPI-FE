@@ -440,7 +440,9 @@ export class WhitelistAdminPageComponent {
             this.load();
             return;
           }
-          this.toast.error('No pudimos actualizar la solicitud');
+          this.toast.error(
+            'No fue posible actualizar el estado de la solicitud. Por favor, reintentá la acción.',
+          );
         },
       });
   }

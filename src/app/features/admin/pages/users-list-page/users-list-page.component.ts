@@ -1,5 +1,5 @@
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
-import { httpResource } from '@angular/common/http';
+import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -170,6 +170,23 @@ export class UsersListPageComponent {
   readonly dir = input<string>();
 
   protected readonly users = httpResource<AdminUser[]>(() => API.users);
+  protected readonly errorMessage = computed(() => {
+    const error = this.users.error();
+    if (!error) return '';
+    const status =
+      error instanceof HttpErrorResponse
+        ? error.status
+        : typeof (error as { status?: unknown })?.status === 'number'
+          ? (error as { status: number }).status
+          : 0;
+    if (status === 0) {
+      return 'No pudimos conectar con el servidor. Revisá tu conexión a internet e intentá de nuevo.';
+    }
+    if (status >= 500) {
+      return 'El servidor no pudo procesar la solicitud. Por favor, reintentá en unos momentos.';
+    }
+    return 'No pudimos cargar los usuarios. Si tu conexión a internet funciona correctamente, reintentá en unos instantes.';
+  });
   /** User whose role is being changed in the side panel; `null` hides the panel. */
   protected readonly roleUser = signal<AdminUser | null>(null);
   /** The new-admin form is open in the side panel; it replaces a role panel and vice versa. */
