@@ -446,7 +446,7 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     fixture.detectChanges();
 
     expect(text()).toContain('250 XP');
-    expect(text()).toContain('Otorga 250 XP.');
+    expect(text()).toContain('Otorga 250 XP base');
     expect(component.difficultyXp()).toBe(250);
     const res = saved();
     expect(res.difficulty).toBe('MEDIUM');
