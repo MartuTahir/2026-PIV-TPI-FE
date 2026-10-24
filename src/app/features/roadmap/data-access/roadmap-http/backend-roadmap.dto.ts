@@ -126,6 +126,8 @@ export interface BackendSectionResponse {
   nodes: BackendNodeResponse[];
   /** Subsections of the unit (HU-58), nested; empty or absent for a subsection and older backends. */
   subsections?: BackendSectionResponse[] | null;
+  /** Unit that holds this subsection (HU-58); null or absent on a unit. */
+  parentSectionId?: string | null;
 }
 
 /**
@@ -154,6 +156,8 @@ export interface BackendSectionRequest {
    * meadow, so every section write (rename, reorder) sends it.
    */
   biome: BackendBiome | null;
+  /** Unit the new section goes into as a subsection (HU-58); only on create, the PUT ignores it. */
+  parentSectionId?: string;
   /**
    * Availability window to keep, as ISO-8601 instants. The PUT replaces it too: a body without
    * them clears the window, so every section write sends what the front knows.

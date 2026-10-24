@@ -305,6 +305,7 @@ export function backendSectionToSection(section: BackendSectionResponse): Sectio
     order: section.sortOrder,
     biome: fromBackendBiome(section.biome),
     visible: section.visible ?? true,
+    ...(section.parentSectionId ? { parentSectionId: section.parentSectionId } : {}),
     ...(mode ? { prerequisiteMode: mode } : {}),
     ...(unitIds.length ? { prerequisiteSectionIds: [...unitIds] } : {}),
     ...(tree ? { rule: tree } : {}),
@@ -328,8 +329,8 @@ export function backendRoadmapToRoadmap(
 ): Roadmap {
   const sections = dto.sections.map(backendSectionToSection);
   const connections: Connection[] = [];
-  // The nodes of the subsections too (HU-58): their prerequisites are edges like any other
-  for (const section of dto.sections.flatMap(root => [root, ...(root.subsections ?? [])])) {
+  // The nodes of sections and zones at any depth (HU-58): prerequisites are edges like any other
+  for (const section of flattenBackendSections(dto.sections)) {
     for (const node of section.nodes) {
       const rule = fromBackendRule(node.rule);
       // A nested rule may list in its flat field only the top-level nodes: the graph draws every leaf.
@@ -366,6 +367,16 @@ export function backendRoadmapToRoadmap(
   };
 }
 
+/** Backend sections in depth-first order, including zones nested at any depth. */
+function flattenBackendSections(
+  sections: readonly BackendSectionResponse[],
+): BackendSectionResponse[] {
+  return sections.flatMap(section => [
+    section,
+    ...flattenBackendSections(section.subsections ?? []),
+  ]);
+}
+
 /**
  * Front section draft -> backend create/update body. Always carries the biome: the PUT is a full
  * replacement, so leaving it out would turn the section back to meadow. The availability window
@@ -376,6 +387,7 @@ export function toBackendSectionBody(
   sortOrder: number,
   biome: Biome | undefined,
   window: AvailabilityWindow = {},
+  parentSectionId?: string,
 ): BackendSectionRequest {
   return {
     name,
@@ -383,6 +395,8 @@ export function toBackendSectionBody(
     biome: toBackendBiome(biome),
     ...(window.availableFrom !== undefined ? { availableFrom: window.availableFrom } : {}),
     ...(window.availableUntil !== undefined ? { availableUntil: window.availableUntil } : {}),
+    // A zone of a unit (HU-58): the backend only reads it on create
+    ...(parentSectionId ? { parentSectionId } : {}),
   };
 }
 

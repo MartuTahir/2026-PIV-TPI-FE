@@ -819,6 +819,28 @@ describe('HttpRoadmapAdapter', () => {
     expect(httpService.lastBody).toMatchObject({ name: 'Renamed', sortOrder: 7 });
   });
 
+  it('renames a zone inside a zone, not only a unit (HU-58)', () => {
+    const roadmap = structuredClone(ROADMAP);
+    roadmap.sections[0].subsections = [
+      {
+        id: 'sub-1',
+        name: 'Subsection',
+        sortOrder: 1,
+        nodes: [],
+        subsections: [{ id: 'sub-1a', name: 'Inner', sortOrder: 3, biome: 'SNOW', nodes: [] }],
+      },
+    ];
+    httpService.getHandler = (): Observable<unknown> => of(wrap(roadmap));
+    let failed = false;
+    adapter
+      .updateSection('c-1', 'sub-1a', { name: 'Inner renamed', xpThreshold: 0 })
+      .subscribe({ error: () => (failed = true) });
+
+    expect(failed).toBe(false);
+    expect(httpService.lastEndpoint).toBe('/roadmap/sections/sub-1a');
+    expect(httpService.lastBody).toEqual({ name: 'Inner renamed', sortOrder: 3, biome: 'SNOW' });
+  });
+
   describe('linking a Courses material (T-04.3)', () => {
     const theory = {
       name: 'Intro',

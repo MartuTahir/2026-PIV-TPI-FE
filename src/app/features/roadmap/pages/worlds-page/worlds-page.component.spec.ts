@@ -418,6 +418,57 @@ describe('WorldsComponent (island map)', () => {
     expect(comp.complete(section.id)).toBe(true);
   });
 
+  it('a unit with a pending zone is not complete, though the zone challenge is on its own island (HU-58)', async () => {
+    class WithZone extends InMemoryRoadmapAdapter {
+      override getRoadmap(courseId: string): Observable<Roadmap> {
+        return super.getRoadmap(courseId).pipe(
+          map(roadmap => ({
+            ...roadmap,
+            sections: roadmap.sections.map((section, index) =>
+              index === 0
+                ? {
+                    ...section,
+                    subsections: [
+                      {
+                        id: 'zone-1',
+                        name: 'Bosque de práctica',
+                        xpThreshold: 0,
+                        order: 1,
+                        parentSectionId: section.id,
+                        activities: [
+                          {
+                            id: 'zone-challenge',
+                            name: 'Desafío del bosque',
+                            type: 'theoretical-challenge' as const,
+                            isMandatory: true,
+                            allowedRetries: 1,
+                            positionX: 0,
+                            positionY: 0,
+                          },
+                        ],
+                      },
+                    ],
+                  }
+                : section,
+            ),
+          })),
+        );
+      }
+    }
+    const fixture = await create({ port: WithZone });
+    const comp = fixture.componentInstance as unknown as WorldsInternals;
+    const section = comp.store.sections()[0];
+    const chests = section.activities.filter(a => a.type === 'theory').map(a => a.id);
+    const towers = section.activities.filter(a => a.type !== 'theory').map(a => a.id);
+    const key = `educa.visited.${COURSE_SEED_ID}`;
+
+    localStorage.setItem(key, JSON.stringify({ v: chests, p: towers }));
+    expect(comp.complete(section.id)).toBe(false);
+
+    localStorage.setItem(key, JSON.stringify({ v: chests, p: [...towers, 'zone-challenge'] }));
+    expect(comp.complete(section.id)).toBe(true);
+  });
+
   it('an island without challenges is complete once its chests are read: it has no tower to pass', async () => {
     class ContentOnly extends InMemoryRoadmapAdapter {
       override getRoadmap(courseId: string): Observable<Roadmap> {

@@ -36,9 +36,11 @@ import {
   LIBRARY_ID,
   type ModulePlaced,
   type NpcSpot,
+  type PortalPlaced,
   type WorldLayout,
 } from '../domain/world-gen/world-gen';
 import { AvatarModularService } from './avatar-modular.service';
+import { buildPortal, portalLabel, type PortalState } from './zone-portal';
 import { fogAnchorsOf, fogNodeOf, fogPuffsOf } from '../domain/world-gen/fog-spots';
 import { worldBackgroundAsset } from './world-background-assets';
 import type { NpcKind } from '../domain/npc/npc-dialogue';
@@ -527,6 +529,8 @@ export interface WorldCallbacks {
   onNearTower: (tower: ModulePlaced | null) => void;
   onNearMarket: (market: ModulePlaced | null) => void;
   onAtCastle: (atCastle: boolean) => void;
+  /** The student came close to, or left, the portal to a zone of the unit (HU-58); null = none. */
+  onNearPortal?: (portal: PortalPlaced | null) => void;
   /** The student entered/left the talking range of a character (space only); null = none. */
   onNearNpc?: (npc: NpcSpot | null) => void;
   /**
@@ -724,6 +728,12 @@ export class World3dService {
   private lastNearAttachmentId: string | null = null;
   private lastNearTowerId: string | null = null;
   private lastNearMarketId: string | null = null;
+  /** Portals to the unit's zones on this island (HU-58), by zone id. */
+  private readonly portals = new Map<
+    string,
+    { spot: PortalPlaced; group: THREE.Group; core: THREE.Mesh; state: PortalState }
+  >();
+  private lastNearPortalId: string | null = null;
   private lastAtCastle = false;
 
   // Navigation ring around character's legs/feet pointing to the next section/tower/annex
@@ -2641,6 +2651,9 @@ export class World3dService {
         this.registerCampfire(g);
     }
 
+    // Portals to the unit's zones (HU-58), open until the page passes the student's progress
+    this.placePortals(layout);
+
     // In the tabletop role-playing board aesthetic over a store table, exterior sky clouds are omitted
     for (const _c of layout.clouds) {
       // noop to keep the view of the table and the store clear
@@ -3958,6 +3971,25 @@ export class World3dService {
         this.ngZone.run(() => this.callbacks?.onNearMarket(bestMarket));
       }
 
+      // Proximity to a zone's portal (HU-58); its core swirls meanwhile, unless the student asked
+      // for reduced motion
+      let bestPortal: PortalPlaced | null = null;
+      let pd = 2.6;
+      for (const portal of this.portals.values()) {
+        if (!this.reducedMotion) portal.core.rotation.z += 0.03;
+        const [px, pz] = this.ax(portal.spot.q, portal.spot.r);
+        const d = Math.hypot(char.position.x - px, char.position.z - pz);
+        if (d < pd) {
+          pd = d;
+          bestPortal = portal.spot;
+        }
+      }
+      const portalId = bestPortal?.zoneId ?? null;
+      if (portalId !== this.lastNearPortalId) {
+        this.lastNearPortalId = portalId;
+        this.ngZone.run(() => this.callbacks?.onNearPortal?.(bestPortal));
+      }
+
       // Talking characters: walk/greet on their own; "near" is the closest visible one in range,
       // and only counts outside a conversation (fogged ones are hidden and cannot be talked to)
       if (this.npcs.length) {
@@ -4541,6 +4573,53 @@ export class World3dService {
   private applyJapanVisibility(): void {
     if (this.japanCityGroup) this.japanCityGroup.visible = this.effectsOn && !this.inStore;
     if (this.japanApartmentGroup) this.japanApartmentGroup.visible = this.effectsOn && this.inStore;
+  }
+
+  /**
+   * Opens, locks or marks complete the portals of the island's zones (HU-58) with the student's
+   * progress. A portal whose state changes is rebuilt in place; a zone missing stays as it is.
+   * @param states state of each zone's portal, by zone id
+   */
+  setPortalStates(states: ReadonlyMap<string, PortalState>): void {
+    for (const [zoneId, portal] of this.portals) {
+      const state = states.get(zoneId);
+      if (!state || state === portal.state) continue;
+      this.scene.remove(portal.group);
+      this.disposeGroup(portal.group);
+      this.portals.set(zoneId, this.buildPortalAt(portal.spot, state));
+    }
+  }
+
+  /** The portals of the layout, after dropping the ones of a previous island. */
+  private placePortals(layout: WorldLayout): void {
+    for (const portal of this.portals.values()) {
+      this.scene.remove(portal.group);
+      this.disposeGroup(portal.group);
+    }
+    this.portals.clear();
+    this.lastNearPortalId = null;
+    for (const spot of layout.portals ?? []) {
+      this.portals.set(spot.zoneId, this.buildPortalAt(spot, 'open'));
+    }
+  }
+
+  private buildPortalAt(
+    spot: PortalPlaced,
+    state: PortalState,
+  ): { spot: PortalPlaced; group: THREE.Group; core: THREE.Mesh; state: PortalState } {
+    const { group, core } = buildPortal(state);
+    group.name = `zone-portal:${spot.zoneId}`;
+    const [x, z] = this.ax(spot.q, spot.r);
+    group.position.set(x, 0, z);
+    group.rotation.y = spot.rotY;
+    // The portal's size is made for the archipelago; on the island it stands about a tile tall
+    group.scale.setScalar(this.sx * 0.6);
+    // The way back to the unit reads as a return, not as one more zone
+    const label = portalLabel(spot.back ? `↩ ${spot.title}` : spot.title);
+    label.position.set(0, 2.25, 0);
+    group.add(label);
+    this.scene.add(group);
+    return { spot, group, core, state };
   }
 
   /** Scale a character's model is fitted to (`undefined`: the rig is already at its own size). */

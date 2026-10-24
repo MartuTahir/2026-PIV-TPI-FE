@@ -8,6 +8,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
@@ -20,6 +21,7 @@ import { CohortContextFacade } from '../../../courses/data-access/cohort-context
 import { injectCourseName } from '../../data-access/course-name';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import type { MaterialChoices, Section } from '../../data-access/roadmap/roadmap.models';
+import { unitWithZoneNodes } from '../../data-access/roadmap/roadmap.models';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import type {
   Activity,
@@ -43,7 +45,12 @@ import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/
 import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
 import { combinedRuleOf, flatRule, needsRuleTree } from '../../domain/rule-tree';
 import { draftFromRule, requirementSummary } from '../../domain/requirement-picker';
-import { nodeRuleCandidates, prerequisitesOf, type RuleCandidate } from '../../domain/unlock-rules';
+import {
+  nodeRuleCandidates,
+  prerequisitesOf,
+  unitRuleCandidates,
+  type RuleCandidate,
+} from '../../domain/unlock-rules';
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
 import { VisitService } from '../../data-access/roadmap/visit.service';
 import {
@@ -340,6 +347,7 @@ function linesFor(s: string, untitled: string): string[] {
   imports: [
     GenericTitle,
     GenericButtonStyle,
+    NgTemplateOutlet,
     RouterLink,
     EntityEditorDialogComponent,
     RulesWizardComponent,
@@ -1429,7 +1437,9 @@ export class CourseMapPageComponent {
   }
 
   countsFor(sectionId: string): { nodes: number; done: number } {
-    const activities = this.store.sectionById(sectionId)?.activities ?? [];
+    // A unit counts the nodes of its zones too (HU-58)
+    const section = this.store.sectionById(sectionId);
+    const activities = section ? unitWithZoneNodes(section).activities : [];
     const done = new Set(this.visitedIds());
     return {
       nodes: activities.length,
@@ -1451,7 +1461,8 @@ export class CourseMapPageComponent {
   }
 
   hiddenCount(sectionId: string): number {
-    return this.store.sectionById(sectionId)?.activities.length ?? 0;
+    const section = this.store.sectionById(sectionId);
+    return section ? unitWithZoneNodes(section).activities.length : 0;
   }
 
   toggleCollapse(sectionId: string): void {
@@ -1639,6 +1650,62 @@ export class CourseMapPageComponent {
   reset(): void {
     this.zoom.set(1);
     this.pan.set({ x: 0, y: 0 });
+  }
+
+  /** Same limits as the backend's section name (GraphValidation). */
+  protected readonly zoneNameMin = 3;
+  protected readonly zoneNameMax = 80;
+  /** Levels of zones under a unit, as the backend accepts them (SubsectionGuard.MAX_DEPTH). */
+  protected readonly zoneMaxDepth = 5;
+  /** Section the new zone goes into (HU-58): a unit or a zone; null while the form is closed. */
+  readonly zoneParent = signal<string | null>(null);
+  /** Name typed for the new zone; null while the form is closed. */
+  readonly zoneDraft = signal<string | null>(null);
+  /** Shown after a submit with a name out of bounds. */
+  readonly zoneError = signal('');
+
+  /** Opens the form of a new zone inside a unit or inside another zone. */
+  openNewZone(parentId: string): void {
+    this.zoneError.set('');
+    this.zoneDraft.set('');
+    this.zoneParent.set(parentId);
+  }
+
+  cancelNewZone(): void {
+    this.zoneError.set('');
+    this.zoneDraft.set(null);
+    this.zoneParent.set(null);
+  }
+
+  /** Creates the zone in its section; the form stays open with the name if the backend refuses it. */
+  saveNewZone(parentId: string, event: Event): void {
+    event.preventDefault();
+    const name = (this.zoneDraft() ?? '').trim();
+    if (name.length < this.zoneNameMin || name.length > this.zoneNameMax) {
+      this.zoneError.set(
+        this.i18n.t('courseMap.zoneNameHint', { min: this.zoneNameMin, max: this.zoneNameMax }),
+      );
+      return;
+    }
+    this.zoneError.set('');
+    this.store.addZone(parentId, name, () => this.cancelNewZone());
+  }
+
+  /** Zone whose rules are being edited (T-58.3); null while the editor is closed. */
+  readonly zoneRulesId = signal<string | null>(null);
+  readonly zoneRulesFor = computed(() => {
+    const id = this.zoneRulesId();
+    return id ? (this.store.sectionById(id) ?? null) : null;
+  });
+
+  /** What a zone's rule can require: earlier units and zones, never its own unit. */
+  zoneCandidates(zoneId: string): RuleCandidate[] {
+    return unitRuleCandidates(this.store.sections(), zoneId);
+  }
+
+  /** Saves the zone's rule; on error the editor stays open with the choice. */
+  onZoneRulesSave(zoneId: string, choice: RulesChoice): void {
+    this.store.saveUnitRules(zoneId, choice, () => this.zoneRulesId.set(null));
   }
 
   /** Subsections of a unit (HU-58), or null when it has none: each gets its own button. */

@@ -16,7 +16,49 @@ import {
   type IconKey,
   type NodeType,
   type Section,
+  zonesOf,
 } from '../../data-access/roadmap/roadmap.models';
+
+/**
+ * A zone (subsection) as a small island of its own (HU-58): its own towers and chests, with the
+ * biome of its unit (a zone has none of its own, S4), the path of sections that hold it, a portal
+ * to each of its own zones and one back to the section it hangs from, the way the student came in.
+ * @param zone the zone
+ * @param ancestors sections that hold it, from the unit down to its parent
+ */
+export function worldZoneOf(
+  zone: Section,
+  ancestors: readonly Section[],
+  input: WorldSectionInput = {},
+): WorldSection {
+  const unit = ancestors[0];
+  const parent = ancestors[ancestors.length - 1];
+  return {
+    ...worldSectionOf({ ...zone, biome: zone.biome ?? unit.biome }, input),
+    parentId: parent.id,
+    parentTitle: ancestors.map(section => section.name).join(' › '),
+    portals: [{ id: parent.id, title: parent.name, back: true }, ...zonePortalsOf(zone)],
+  };
+}
+
+/** Portals of a section's island to its own zones (HU-58), in their order. */
+export function zonePortalsOf(section: Section): { id: string; title: string }[] {
+  return zonesOf(section).map(zone => ({ id: zone.id, title: zone.name }));
+}
+
+/**
+ * Every island of the archipelago (HU-58): one per unit, with how many zones it has, and then one
+ * small island per zone of a unit, next to its unit's. Deeper zones are reached only through the
+ * portals of the zone that holds them, so the sea does not fill up with islets.
+ */
+export function archipelagoSectionsOf(sections: readonly Section[]): WorldSection[] {
+  const units = sections.map(unit => {
+    const zoneCount = zonesOf(unit).length;
+    return { ...worldSectionOf(unit), ...(zoneCount > 0 ? { zoneCount } : {}) };
+  });
+  const zones = sections.flatMap(unit => zonesOf(unit).map(zone => worldZoneOf(zone, [unit])));
+  return [...units, ...zones];
+}
 
 // Phase 4b of the move to nodes: the student worlds (archipelago and hexagonal world) keep their
 // game and their generator, and only this translates a section of nodes into the towers and chests

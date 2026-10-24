@@ -11,7 +11,7 @@ import { COURSE_SEED_ID, roadmapSeed } from '../../data-access/mocks/seed';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import type { Activity, NodeType, Roadmap } from '../../data-access/roadmap/roadmap.models';
-import { isEditableActivity } from '../../data-access/roadmap/roadmap.models';
+import { isEditableActivity, withSubsections } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
 import { SaveFeedbackService } from '../../data-access/feedback/save-feedback.service';
@@ -54,7 +54,7 @@ let graphReads = 0;
  * (the roadmap DTO does not keep them) and one edge per prereq of the roadmap.
  */
 function graphWireOf(roadmap: Roadmap | null, roadmapId: string): BackendGraphView {
-  const nodes: BackendGraphViewNode[] = (roadmap?.sections ?? []).flatMap(section =>
+  const nodes: BackendGraphViewNode[] = withSubsections(roadmap?.sections ?? []).flatMap(section =>
     section.activities.filter(isEditableActivity).map(activity => ({
       id: activity.id,
       sectionId: section.id,
@@ -82,7 +82,8 @@ function graphWireOf(roadmap: Roadmap | null, roadmapId: string): BackendGraphVi
     nodes,
     edges,
     layout: {
-      sections: (roadmap?.sections ?? []).map((section, index) => ({
+      // Like the backend, every zone at any depth is a section of the layout too (HU-58)
+      sections: withSubsections(roadmap?.sections ?? []).map((section, index) => ({
         id: section.id,
         name: section.name,
         sortOrder: section.order ?? index + 1,
@@ -761,6 +762,141 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       fixture.detectChanges();
 
       expect((fixture.nativeElement as HTMLElement).querySelector('.side-subsections')).toBeNull();
+    });
+
+    /** The seed course with a zone that has a challenge in its second unit. */
+    function seedWithZoneNode(): { unitId: string; zoneNode: Activity } {
+      const seed = roadmapSeed();
+      const zoneNode: Activity = {
+        id: 'zone-node',
+        name: 'Quiz del bosque',
+        type: 'theoretical-challenge',
+        isMandatory: true,
+        allowedRetries: 1,
+        positionX: 0,
+        positionY: 0,
+      };
+      seed.sections[1].subsections = [
+        {
+          id: 'zone-1',
+          name: 'Bosque de práctica',
+          xpThreshold: 0,
+          order: 1,
+          activities: [zoneNode],
+          parentSectionId: seed.sections[1].id,
+        },
+      ];
+      localStorage.setItem('roadmap-mock-v3', JSON.stringify(seed));
+      return { unitId: seed.sections[1].id, zoneNode };
+    }
+
+    it('draws each zone as a group of its own, with its nodes in it', async () => {
+      const { unitId } = seedWithZoneNode();
+      const fixture = await create();
+      const component = fixture.componentInstance;
+
+      const groups = component.groupBounds().map(group => [group.id, group.name]);
+      const node = component.nodes().find(n => n.id === 'zone-node')!;
+      expect(groups).toContainEqual([unitId, component.store.sectionById(unitId)!.name]);
+      expect(groups).toContainEqual(['zone-1', 'Bosque de práctica']);
+      expect(node.sectionId).toBe('zone-1');
+    });
+
+    it('creates a zone inside the selected unit from its panel', async () => {
+      const { unitId } = seedWithZoneNode();
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const root = fixture.nativeElement as HTMLElement;
+      component.select(unitId);
+      fixture.detectChanges();
+
+      [...root.querySelectorAll<HTMLButtonElement>('button')]
+        .find(button => button.textContent?.trim() === '+ Zona')
+        ?.click();
+      fixture.detectChanges();
+      component.zoneDraft.set('Cueva de integración');
+      component.saveNewZone(unitId, new Event('submit'));
+      fixture.detectChanges();
+
+      expect(component.store.sectionById(unitId)?.subsections?.map(z => z.name)).toEqual([
+        'Bosque de práctica',
+        'Cueva de integración',
+      ]);
+      expect(component.store.sections().map(s => s.name)).not.toContain('Cueva de integración');
+      expect(component.zoneDraft()).toBeNull();
+    });
+
+    it('keeps the zone form open with a name the backend would refuse', async () => {
+      const { unitId } = seedWithZoneNode();
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      component.openNewZone(unitId);
+      component.zoneDraft.set('Zo');
+
+      component.saveNewZone(unitId, new Event('submit'));
+
+      expect(component.zoneError()).toBe('Entre 3 y 80 caracteres');
+      expect(component.zoneDraft()).toBe('Zo');
+      expect(component.zoneParent()).toBe(unitId);
+      expect(component.store.sectionById(unitId)?.subsections).toHaveLength(1);
+    });
+
+    it("offers a zone's rule the units and zones before it, never its own unit (T-58.3)", async () => {
+      const { unitId } = seedWithZoneNode();
+      const fixture = await create();
+      const component = fixture.componentInstance;
+
+      const offered = component.zoneCandidates('zone-1').map(candidate => candidate.id);
+
+      expect(offered).toContain(component.sections()[0].id);
+      expect(offered).not.toContain(unitId);
+      expect(offered).not.toContain('zone-1');
+    });
+
+    it('opens the rules editor of a zone from its row and saves its rule', async () => {
+      const { unitId } = seedWithZoneNode();
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const firstUnit = component.sections()[0].id;
+      component.select(unitId);
+      fixture.detectChanges();
+
+      (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLButtonElement>('[aria-label="Reglas de la zona Bosque de práctica"]')
+        ?.click();
+      fixture.detectChanges();
+      expect(component.zoneRulesFor()?.id).toBe('zone-1');
+
+      component.onZoneRulesSave('zone-1', { mode: 'AND', prerequisiteIds: [firstUnit] });
+      fixture.detectChanges();
+
+      expect(component.store.sectionById('zone-1')?.prerequisiteSectionIds).toEqual([firstUnit]);
+      expect(component.zoneRulesFor()).toBeNull();
+    });
+
+    it('creates a zone inside a zone from the zone row, and draws it as a group too', async () => {
+      const { unitId } = seedWithZoneNode();
+      const fixture = await create();
+      const component = fixture.componentInstance;
+      const root = fixture.nativeElement as HTMLElement;
+      component.select(unitId);
+      fixture.detectChanges();
+
+      root
+        .querySelector<HTMLButtonElement>('[aria-label="Nueva zona de Bosque de práctica"]')
+        ?.click();
+      fixture.detectChanges();
+      expect(component.zoneParent()).toBe('zone-1');
+      component.zoneDraft.set('Claro del bosque');
+      component.saveNewZone('zone-1', new Event('submit'));
+      fixture.detectChanges();
+
+      const inner = component.store.sectionById('zone-1')?.subsections ?? [];
+      expect(inner.map(zone => zone.name)).toEqual(['Claro del bosque']);
+      expect(component.groupBounds().map(group => group.id)).toContain(inner[0].id);
+      expect(root.querySelector('.side-subsections-inner')?.textContent).toContain(
+        'Claro del bosque',
+      );
     });
   });
 

@@ -7,7 +7,12 @@ import type {
   Roadmap,
   Section,
 } from '../data-access/roadmap/roadmap.models';
-import { isEditableActivity } from '../data-access/roadmap/roadmap.models';
+import {
+  isEditableActivity,
+  sectionPath,
+  unitWithZoneNodes,
+  withSubsections,
+} from '../data-access/roadmap/roadmap.models';
 import { combinedRuleOf, ruleLeaves } from './rule-tree';
 
 /**
@@ -16,7 +21,7 @@ import { combinedRuleOf, ruleLeaves } from './rule-tree';
  * and can never close a cycle. Empty for the first node of a unit and for an unknown node.
  */
 export function nodesBefore(sections: Section[], nodeId: string): Activity[] {
-  for (const section of sections) {
+  for (const section of withSubsections(sections)) {
     const editable = section.activities.filter(isEditableActivity);
     const index = editable.findIndex(activity => activity.id === nodeId);
     if (index >= 0) return editable.slice(0, index);
@@ -26,7 +31,9 @@ export function nodesBefore(sections: Section[], nodeId: string): Activity[] {
 
 /** Unit that owns the node, or undefined when no unit has it. */
 function unitOfNode(sections: Section[], nodeId: string): Section | undefined {
-  return sections.find(section => section.activities.some(activity => activity.id === nodeId));
+  return withSubsections(sections).find(section =>
+    section.activities.some(activity => activity.id === nodeId),
+  );
 }
 
 /** Something a rule can require: a node or a unit, with what to show under its name. */
@@ -62,7 +69,7 @@ export function nodeRuleCandidates(
   const editedUnitId = unitOfNode(sections, nodeId)?.id;
   // `nodesBefore` is exactly what sits above the node, so its length is the node's own position.
   const editedIndex = beforeList.length;
-  return sections.flatMap(section => {
+  return withSubsections(sections).flatMap(section => {
     // Only the node's own unit has an order to compare: a prerequisite saved in another unit keeps
     // its own position there, so this one never judges it.
     const sameUnit = section.id === editedUnitId;
@@ -91,7 +98,7 @@ export function connectionsWithoutBoundary(
   connections: readonly Connection[],
 ): Connection[] {
   const boundary = new Set(
-    sections.flatMap(section =>
+    withSubsections(sections).flatMap(section =>
       section.activities.filter(activity => !isEditableActivity(activity)).map(node => node.id),
     ),
   );
@@ -107,20 +114,34 @@ function nodeConnectionsOf(roadmap: Pick<Roadmap, 'sections' | 'connections'>): 
 }
 
 /**
- * What the rule of a unit can require: the units before it in the course, plus any unit saved
- * before (so it can be removed, marked `misplaced`). Requiring a later unit never makes sense, so
- * it is not offered.
+ * What the rule of a unit or of a zone can require: the units and zones before it in the course
+ * (each section followed by its zones, at any depth, T-58.3), plus any one saved before (so it can
+ * be removed, marked `misplaced`). Requiring a later one never makes sense, so it is not offered. A
+ * zone never offers a section that holds it, nor a section the zones inside it: one waiting for the
+ * other would lock both. A zone reads with its path, "Unit › Zone › Inner zone", so two zones with
+ * the same name in different places are told apart.
  */
 export function unitRuleCandidates(sections: Section[], sectionId: string): RuleCandidate[] {
-  const index = sections.findIndex(section => section.id === sectionId);
+  const all = withSubsections(sections);
+  const index = all.findIndex(section => section.id === sectionId);
   if (index < 0) return [];
-  const saved = new Set(sections[index].prerequisiteSectionIds ?? []);
-  return sections
+  const own = all[index];
+  const ancestors = new Set(sectionPath(sections, sectionId).map(section => section.id));
+  const inside = new Set(withSubsections(own.subsections ?? []).map(section => section.id));
+  const saved = new Set(own.prerequisiteSectionIds ?? []);
+  return all
     .map((section, i) => ({ section, i }))
-    .filter(({ section, i }) => (i < index || saved.has(section.id)) && section.id !== sectionId)
+    .filter(
+      ({ section, i }) =>
+        (i < index || saved.has(section.id)) &&
+        !ancestors.has(section.id) &&
+        !inside.has(section.id),
+    )
     .map(({ section, i }) => ({
       id: section.id,
-      name: section.name,
+      name: sectionPath(sections, section.id)
+        .map(step => step.name)
+        .join(' › '),
       blocked: false,
       misplaced: i > index,
     }));
@@ -286,11 +307,20 @@ function missingXpOf(section: Section, progress: Progress): number {
   return minXp === undefined ? 0 : Math.max(0, minXp - progress.xpTotal);
 }
 
-/** A unit is complete once every mandatory node is passed. */
+/**
+ * A unit is complete once every mandatory node is passed, the ones of its zones included (HU-58:
+ * a unit holds its zones). A zone is complete with its own nodes.
+ */
 export function unitComplete(unit: Section, completed: ReadonlySet<string>): boolean {
-  return unit.activities
-    .filter(activity => isEditableActivity(activity) && activity.isMandatory)
+  return unitWithZoneNodes(unit)
+    .activities.filter(activity => isEditableActivity(activity) && activity.isMandatory)
     .every(activity => completed.has(activity.id));
+}
+
+/** Units and zones of the roadmap once each (HU-58), whether `sections` already lists the zones or not. */
+function unitsAndZones(sections: readonly Section[]): Section[] {
+  const seen = new Set<string>();
+  return withSubsections(sections).filter(section => !seen.has(section.id) && seen.add(section.id));
 }
 
 /**
@@ -312,7 +342,8 @@ function pendingUnitPrerequisites(
     return missingXp > 0 ? { mode, pendingNames: [], missingXp } : null;
   }
   const completed = completedNodeIds(progress);
-  const required = sections.filter(candidate => requiredIds.includes(candidate.id));
+  // A unit can require a zone, and a zone a unit or another zone (T-58.3)
+  const required = unitsAndZones(sections).filter(candidate => requiredIds.includes(candidate.id));
   const met =
     required.length === requiredIds.length &&
     (mode === 'OR'
@@ -340,7 +371,8 @@ export function unitLockOf(
   progress: Progress | undefined,
   sectionId: string,
 ): UnitLock | null {
-  const section = sections.find(candidate => candidate.id === sectionId);
+  // The lock of a zone is asked like the one of a unit (HU-58)
+  const section = unitsAndZones(sections).find(candidate => candidate.id === sectionId);
   if (!section || !progress) return null;
   const derived = pendingUnitPrerequisites(section, sections, progress);
   if (derived) return derived;

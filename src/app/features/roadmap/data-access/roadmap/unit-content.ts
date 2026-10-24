@@ -1,7 +1,12 @@
 import { forkJoin, map, of, switchMap, throwError, type Observable } from 'rxjs';
 
 import { RoadmapDataPort } from './roadmap-data.port';
-import { isBoundaryNode, isEditableActivity } from './roadmap.models';
+import {
+  activitiesOf,
+  isBoundaryNode,
+  isEditableActivity,
+  withSubsections,
+} from './roadmap.models';
 import { blocksOnlyTheAttempt } from '../../domain/unlock-rules';
 import type {
   NodeBlockReason,
@@ -59,7 +64,8 @@ export function loadUnitContent(
   // Read by the student's unit page, which explains a failure itself: no global toast.
   return port.getRoadmap(courseCohortId, groupId, { quiet: true }).pipe(
     switchMap(roadmap => {
-      const section = roadmap.sections.find(({ id }) => id === sectionId);
+      // A zone (HU-58) has its own island and its own contents, like a unit
+      const section = withSubsections(roadmap.sections).find(({ id }) => id === sectionId);
       if (!section) {
         return throwError(() => new UnitNotFoundError(sectionId));
       }
@@ -137,7 +143,7 @@ export function visibleNodeNamesOf(
 ): Map<string, string> {
   const progressById = new Map((progress?.nodes ?? []).map(node => [node.nodeId, node]));
   const names = new Map<string, string>();
-  for (const activity of sections.flatMap(section => section.activities)) {
+  for (const activity of activitiesOf(sections)) {
     // A boundary is not a node a rule can name (HU-64): it is system bookkeeping.
     if (isBoundaryNode(activity)) continue;
     const row = progressById.get(activity.id);
