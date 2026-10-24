@@ -62,7 +62,13 @@ export class ChatActivityService {
       .subscribe(activity => {
         this.refreshSoon();
         if (activity) {
-          this.sound?.onIncomingMessage(activity.channelId, activity.authorId, activity.messageId);
+          const isGroup = this.data.isGroupChannel(activity.channelId);
+          this.sound?.onIncomingMessage(
+            activity.channelId,
+            activity.authorId,
+            activity.messageId,
+            isGroup,
+          );
         }
       });
   }

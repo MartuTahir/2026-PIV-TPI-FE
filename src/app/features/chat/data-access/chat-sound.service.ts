@@ -1,6 +1,10 @@
 import { Injectable, InjectionToken, inject, signal } from '@angular/core';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import {
+  NotificationSoundEngineService,
+  type NotificationSoundKind,
+} from '../../../core/services/notification-sound-engine.service';
 import { ChatMuteService } from './chat-mute.service';
 
 /** Storage key to remember user's sound preference across sessions. */
@@ -71,6 +75,7 @@ export class ChatSoundService {
   private readonly auth = inject(AuthService);
   private readonly muteService = inject(ChatMuteService);
   private readonly audioPlayer = inject(CHAT_AUDIO_PLAYER);
+  private readonly soundEngine = inject(NotificationSoundEngineService, { optional: true });
 
   /** User preference signal for chat sound alerts. */
   readonly soundEnabled = signal<boolean>(this.loadStoredPreference());
@@ -84,12 +89,14 @@ export class ChatSoundService {
    * @param channelId Target channel identifier.
    * @param authorId Sender identifier.
    * @param messageId Unique message identifier for idempotency.
+   * @param isGroup Whether the message arrived in a group/course channel.
    * @returns true if sound was triggered, false otherwise.
    */
   onIncomingMessage(
     channelId: string | null | undefined,
     authorId: string | null | undefined,
     messageId?: string | null,
+    isGroup = false,
   ): boolean {
     if (!this.soundEnabled()) {
       return false;
@@ -116,6 +123,11 @@ export class ChatSoundService {
         return false;
       }
       this.rememberMessage(messageId);
+    }
+
+    if (this.soundEngine) {
+      const soundKind: NotificationSoundKind = isGroup ? 'CHAT_GROUP' : 'CHAT_INDIVIDUAL';
+      return this.soundEngine.playSound(soundKind, messageId);
     }
 
     // CA4: Play wrapped in safe execution.
