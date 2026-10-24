@@ -40,6 +40,8 @@ export interface LanguageDefinition {
   readonly publicTests: string;
   readonly privateTests: string;
   readonly testFile: string;
+  /** File name of a new hidden test when it differs from the visible one. */
+  readonly privateTestFile?: string;
   readonly testExtension: string;
   readonly testNamePattern: RegExp | null;
   readonly scaffolding: readonly { readonly path: string; readonly content: string }[];
@@ -63,6 +65,10 @@ export const JAVA_LANGUAGE: LanguageDescriptor = {
 const javascript_source = 'export function solve() {\n  return 0;\n}\n';
 const javascript_test = (hidden: boolean): string =>
   `import { expect, test } from 'vitest';\nimport { solve } from '${hidden ? '../../' : '../'}src/index.js';\n\ntest('solves the challenge', () => {\n  expect(solve()).toBe(0);\n});\n`;
+
+/** Same runner configuration as the base template: visible and hidden suites, both name patterns. */
+const javascript_vitest_config =
+  "import { defineConfig } from 'vitest/config';\n\nexport default defineConfig({\n  test: { include: ['visible/**/*.{test,spec}.js', 'tests/hidden/**/*.{test,spec}.js'] },\n});\n";
 
 /** One entry owns every local language-specific editor and layout decision. */
 export const LANGUAGE_REGISTRY: Readonly<Record<string, LanguageDefinition>> = {
@@ -113,6 +119,7 @@ export const LANGUAGE_REGISTRY: Readonly<Record<string, LanguageDefinition>> = {
     publicTests: 'visible',
     privateTests: 'tests/hidden',
     testFile: 'index.test.js',
+    privateTestFile: 'index.spec.js',
     testExtension: '.test.js',
     testNamePattern: /\.(test|spec)\.js$/i,
     setupPaths: {
@@ -164,10 +171,53 @@ export const LANGUAGE_REGISTRY: Readonly<Record<string, LanguageDefinition>> = {
         path: 'README.md',
         content: '# Challenge\n\nImplement `src/index.js`. Run `npm install` and `npm test`.\n',
       },
+      { path: 'vitest.config.js', content: javascript_vitest_config },
       { path: 'src/index.js', content: javascript_source },
       { path: 'visible/index.test.js', content: javascript_test(false) },
-      { path: 'tests/hidden/index.test.js', content: javascript_test(true) },
+      { path: 'tests/hidden/index.spec.js', content: javascript_test(true) },
     ],
+  },
+  SQL: {
+    authoringTemplate: template =>
+      template === 'readme' ? '# Challenge\n\nDescribe the task and the tables involved.\n' : null,
+    code: 'SQL',
+    label: 'SQL',
+    monacoId: 'sql',
+    gradingProfile: null,
+    javaTestSelectors: false,
+    extensions: ['sql'],
+    mainSource: 'starter.sql',
+    descriptor: '',
+    publicTests: '',
+    privateTests: '',
+    testFile: '',
+    testExtension: '',
+    testNamePattern: null,
+    // A SQL challenge has no project: its template is the statement, an optional starter and the key.
+    scaffolding: [
+      { path: 'README.md', content: '# Challenge\n\nDescribe the task and the tables involved.\n' },
+      { path: 'starter.sql', content: '-- Write your query here\nSELECT\n' },
+    ],
+    setupPaths: {
+      readme: 'README.md',
+      pom: '',
+      main: 'starter.sql',
+      'test-public': '',
+      'test-private': '',
+    },
+    setupExamples: {
+      readme: 'README.md',
+      pom: '',
+      main: 'starter.sql',
+      'test-public': '',
+      'test-private': '',
+    },
+    setupPath: kind => LANGUAGE_REGISTRY['SQL'].setupPaths[kind],
+    setupContent: kind =>
+      LANGUAGE_REGISTRY['SQL'].scaffolding.find(
+        file => file.path === LANGUAGE_REGISTRY['SQL'].setupPaths[kind],
+      )?.content ?? '',
+    setupExampleContent: kind => LANGUAGE_REGISTRY['SQL'].setupContent(kind),
   },
 };
 

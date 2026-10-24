@@ -107,6 +107,42 @@ también se ve como número (`.streak-max`), así que el dato no depende del col
   propia y no para una ajena) y `data-access/roadmap-http/roadmap-mapper.spec.ts` (mapeo de `current_streak`/`max_streak`
   y fallback a 0 si faltan).
 
+## Animación de desbloqueo (unidades y nodos)
+
+Cuando una unidad de la comisión activa se desbloquea, el archipiélago
+(`pages/worlds-page`) lleva la cámara a su isla y dibuja un aro dorado en la base. Cuando se
+desbloquea un nodo de la unidad abierta, el mundo hex (`pages/hex-world-page`) hace lo mismo, nodo
+por nodo y **en cola**. En los dos casos aparece un cartel legible con «Unidad desbloqueada» o
+«Nodo desbloqueado», el nombre y la unidad (o la materia, si es una unidad).
+
+- **Detección (`domain/unlock-celebration.ts`)**: al entrar se toma un snapshot de bloqueados y
+  disponibles (`takeUnlockSnapshot`); con el progreso nuevo (store o canal de sincronización) el
+  runner calcula el diff `bloqueado → disponible` (`unlockedSince`). Solo se anima lo que estaba
+  **bloqueado** y pasó a disponible: nada de lo que ya estaba abierto al cargar, y nada que apareció
+  después sin haber estado bloqueado a la vista.
+- **Contexto**: la unidad y el nodo pertenecen a un `UnlockContext` (roadmap, comisión y — para
+  nodos — unidad abierta). Un roadmap, una comisión o una unidad distintos no solo se ignoran: el
+  runner descarta la cola y reinicia la base, así que un evento de otra pestaña en otro contexto
+  tampoco mueve la cámara.
+- **Volver a la vista de unidades**: el último estado que vio cada pantalla se guarda en
+  `UnlockBaselineStore` (en memoria, por tipo de pantalla y contexto). Al volver desde una unidad,
+  lo que se abrió mientras tanto sí se celebra; en una carga nueva no hay base y no se anima nada.
+  Con la pestaña oculta la cola se retiene y arranca al volver (`suspend`/`resume`).
+- **Cola y cancelación (`UnlockCelebrationRunner`)**: una celebración por vez. `Escape` cancela la
+  actual y descarta el resto; cambiar de unidad, de roadmap o de comisión también.
+- **Motor**: `World3dService.celebrateUnlockNode` y `Archipelago3dService.celebrateUnlockUnit`
+  hacen el viaje de cámara (`CameraController.focusOn`), y al llegar crean el aro con
+  `engine/unlock-ring.ts` (pulso de 2,6 s). `unlockBannerAnchor()` proyecta el objetivo a píxeles
+  para anclar el cartel. El aro y la cámara se liberan al terminar o al cancelar.
+- **Accesibilidad**: el cartel es `app-unlock-banner` (`ui/unlock-banner`), con `role="status"` y
+  `aria-live="polite"`; el texto dice siempre qué se desbloqueó y cómo se llama, así que el color y
+  el pulso son decorativos. Con `prefers-reduced-motion: reduce` no hay viaje de cámara: se muestran
+  el aro y el cartel, y el pulso del cartel se apaga por CSS.
+- **Textos**: `unlockCelebration.*` en `src/assets/i18n/{es,en}.json`.
+- **Tests**: `domain/unlock-celebration.spec.ts` (diff, filtro por contexto, cola y cancelación,
+  base guardada entre visitas) y `engine/camera-controller.spec.ts` (viaje, llegada, retención y
+  cancelación). `ui/unlock-banner/unlock-banner.component.spec.ts` cubre el anuncio y el cierre.
+
 ## Catálogo de insignias del curso (HU-20, T-30.2)
 
 `pages/badges-catalog-page` lista las insignias que ve el alumno en la materia: las del
@@ -172,6 +208,28 @@ mínimo explícito.
   no se reescribe: el editor de unidad no arma grupos.
 - **Pendiente — back**: `develop` de tpi-roadmap rechaza `min_xp` con 400 `rule.min-xp-not-enforced` hasta que se
   mergee la PR 268 (T-58.1 + T-20.2). El motivo de bloqueo para el alumno es de T-58.4.
+
+### Selector de prerrequisitos (pantalla nueva)
+
+`/roadmap/teacher/course/:id/requirements?owner=node|section&id=…&returnUrl=…` (`RequirementsPickerPageComponent`)
+es una pantalla simple para elegir los prerrequisitos de un nodo o de una unidad. Se abre desde el panel lateral del
+mapa, que muestra el resumen de la regla guardada y el enlace «Elegir prerrequisitos».
+
+- **Lienzo**: `RequirementsCanvasComponent` dibuja cada unidad como una forma grande de color con sus nodos adentro,
+  sin las aristas ni el zoom del mapa grande. Solo son elegibles los elementos con índice menor: los nodos anteriores
+  de la misma unidad, o las unidades anteriores. El propio elemento y los posteriores se ven, pero no se pueden marcar
+  (lo dicen en palabras, no solo con color). Teclado: flechas, `Home`/`End`, `Enter`/`Space`; cada cambio se anuncia
+  en una región `aria-live`.
+- **Constructor**: los marcados se agrupan con «Agrupar en Y» / «Agrupar en O»; marcar un grupo permite anidarlo
+  dentro de otro. Cada grupo (y la raíz) tiene su **XP mínimo** opcional. «Quitar grupo» lo disuelve y deja sus
+  elementos, así que no se pierde nada.
+- **Resumen en texto**: «A y (B o C) · 200 XP».
+- **Guardado**: `RoadmapStore.saveRules` / `saveUnitRules`, que ya eligen `{ mode, prerequisite_node_ids }` /
+  `{ mode, prerequisite_section_ids }` para las reglas planas y `{ rule }` con el árbol cuando hay grupos o XP.
+  Raíz vacía y sin XP borra la regla. Al guardar se vuelve al `returnUrl` (solo rutas internas) con
+  `?requirementsUpdated=<id>`; el mapa vuelve a leer la regla del store y muestra el resumen.
+- **Código**: la lógica pura —orden, armado del árbol, validación del XP y resumen— está en
+  `domain/requirement-picker.ts` y sus pruebas en `requirement-picker.spec.ts`.
 
 `/roadmap/teacher/course/:id` queda como el mapa de la materia (sin edición de unidades); las rutas viejas del
 editor de lista redirigen ahí.

@@ -83,7 +83,9 @@ export class GoldenSetProfilePageComponent {
   /** What to tell the ADMIN when the profile query failed; null while it did not. */
   readonly failure = computed<CalibrationNotice | null>(() => {
     const error = this.profile.error();
-    return error && !isMissingProfile(error) ? describeCalibrationError(error, this.i18n) : null;
+    return error && !isMissingProfile(error)
+      ? describeCalibrationError(error, this.i18n, 'load')
+      : null;
   });
 
   /**

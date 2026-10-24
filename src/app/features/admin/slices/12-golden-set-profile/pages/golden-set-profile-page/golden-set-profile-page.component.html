@@ -27,9 +27,6 @@
         "
       >
         <p>{{ problem.message }}</p>
-        @if (problem.detail) {
-          <p class="notice-detail">{{ problem.detail }}</p>
-        }
         <generic-button action variant="ghost" size="sm" (click)="reload()">
           {{ 'admin.calibration.profile.retry' | t }}
         </generic-button>

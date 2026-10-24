@@ -5,7 +5,8 @@ import { Observable, catchError, map, of, switchMap } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 
 import { TheoryTranslate } from './theory-translate';
-import { DraftQuestion, DraftView } from './question-generator.models';
+import { DraftQuestion, DraftQuestionBlank, DraftView } from './question-generator.models';
+import { sumPoints } from './draft-review.rules';
 import { httpFailureOf } from './question-generator.rules';
 import {
   TheoryItem,
@@ -56,6 +57,57 @@ export interface ImportedItem {
 }
 
 /**
+ * A copy of the list in another order, so that what the student sees does not give the answer
+ * away: when the shuffle leaves it as it was, the items are moved one place.
+ * @param items the items in the right order
+ * @param random where the shuffle draws from, from 0 (included) to 1 (excluded)
+ * @returns the same items in a different order, when there are two or more different ones
+ */
+export const shuffledCopy = <T>(items: readonly T[], random: () => number = Math.random): T[] => {
+  const copy = [...items];
+  for (let index = copy.length - 1; index > 0; index--) {
+    const other = Math.floor(random() * (index + 1));
+    [copy[index], copy[other]] = [copy[other], copy[index]];
+  }
+  return copy.length > 1 && copy.every((item, index) => item === items[index])
+    ? [...copy.slice(1), copy[0]]
+    : copy;
+};
+
+/** The key of one blank of a `CLOZE` question in the bank: its type, its points and its own key. */
+interface ClozeBlankKey {
+  type: DraftQuestionBlank['type'];
+  points: number;
+  criterion: unknown;
+}
+
+/** One blank of a `CLOZE` question as the bank holds it: what the student sees and its key. */
+const toClozeBlank = (blank: DraftQuestionBlank): { payload: unknown; key: ClozeBlankKey } => {
+  const key = (criterion: unknown): ClozeBlankKey => ({
+    type: blank.type,
+    points: blank.points,
+    criterion,
+  });
+  switch (blank.type) {
+    case 'MULTIPLE_CHOICE':
+      return {
+        payload: { options: [...(blank.options ?? [])] },
+        key: key({ correctIndex: blank.correctOptionIndex }),
+      };
+    case 'SHORT_ANSWER':
+      return {
+        payload: {},
+        key: key({ answers: blank.expectedAnswer ? [blank.expectedAnswer] : [] }),
+      };
+    case 'NUMERIC':
+      return {
+        payload: {},
+        key: key({ expectedValue: blank.expectedValue, tolerance: blank.tolerance }),
+      };
+  }
+};
+
+/**
  * Converts a generated question into an item of the bank (contract with Tema
  * 07, section 9). The answer goes only in the `criterion`, which students never
  * see; the difficulty and the source fragment are not imported.
@@ -63,6 +115,7 @@ export interface ImportedItem {
  * @param generationRequestId the request the draft belongs to
  * @param courseCohortId the cohort the request belongs to (HU91)
  * @param categoryIds HU110: the professor's categories for the question; none is the default
+ * @param random where the shuffle of `MATCHING` and `ORDERING` draws from
  * @returns the body of `POST /items`, or undefined for a type the bank cannot hold
  */
 export const toImportedItem = (
@@ -70,6 +123,7 @@ export const toImportedItem = (
   generationRequestId: string,
   courseCohortId?: string,
   categoryIds: readonly number[] = [],
+  random: () => number = Math.random,
 ): ImportedItemRequest | undefined => {
   const origin: ItemOrigin = { generationRequestId, position: question.position, courseCohortId };
   const item = (
@@ -108,6 +162,51 @@ export const toImportedItem = (
         { instructions: question.statement },
         { rubric: question.expectedAnswer },
       );
+    case 'MATCHING': {
+      // The right side goes shuffled: in order, each concept would sit next to its definition.
+      const pairs = (question.pairs ?? []).map(pair => ({ ...pair }));
+      return item(
+        'MATCHING',
+        {
+          left: pairs.map(pair => pair.left),
+          right: shuffledCopy(
+            pairs.map(pair => pair.right),
+            random,
+          ),
+        },
+        { pairs },
+      );
+    }
+    case 'ORDERING': {
+      const order = [...(question.orderedItems ?? [])];
+      return item('ORDERING', { items: shuffledCopy(order, random) }, { order });
+    }
+    case 'MISSING_WORD': {
+      const gaps = question.gaps ?? [];
+      return item(
+        'MISSING_WORD',
+        { text: question.text, gaps: gaps.map(gap => ({ options: [...gap.options] })) },
+        { gaps: gaps.map(gap => ({ correctIndex: gap.correctIndex })) },
+      );
+    }
+    case 'NUMERIC':
+      return item(
+        'NUMERIC',
+        {},
+        { expectedValue: question.expectedValue, tolerance: question.tolerance },
+      );
+    case 'CLOZE': {
+      // The bank checks that the total is the sum of the blanks (points_sum_mismatch).
+      const blanks = (question.blanks ?? []).map(toClozeBlank);
+      return item(
+        'CLOZE',
+        { text: question.text, blanks: blanks.map(blank => ({ payload: blank.payload })) },
+        {
+          totalPoints: sumPoints(blanks.map(blank => blank.key.points)),
+          blanks: blanks.map(blank => blank.key),
+        },
+      );
+    }
     default:
       return undefined;
   }

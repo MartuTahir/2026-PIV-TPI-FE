@@ -61,6 +61,9 @@ export const routes: Routes = [
   // ── Fallback ───────────────────────────────────────────────────
   {
     path: '**',
-    redirectTo: 'login',
+    loadComponent: () =>
+      import('./core/ui/not-found-page/not-found-page.component').then(
+        m => m.NotFoundPageComponent,
+      ),
   },
 ];

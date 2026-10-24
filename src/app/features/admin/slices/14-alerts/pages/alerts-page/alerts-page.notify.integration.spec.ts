@@ -428,7 +428,7 @@ describe('AlertsPageComponent with the real wire payload (cross-testing S3-29, S
       expect(dialog()).not.toBeNull();
       expect(dialogButton('Enviar notificación')?.disabled).toBe(false);
       expect(root().querySelector('generic-callout[tone="danger"]')?.textContent).toContain(
-        'Error al enviar la notificación a los alumnos afectados.',
+        'No se pudieron enviar los mensajes a los alumnos afectados. Comprobá el estado del servicio de notificaciones y probá de nuevo.',
       );
       expect(cardOf('Programación IV')?.querySelector('.notify-button')).not.toBeNull();
     });

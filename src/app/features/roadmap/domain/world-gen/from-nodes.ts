@@ -8,12 +8,57 @@ import type {
 import type { Biome } from '../../data-access/roadmap/biomes';
 import {
   defaultIconKeyOf,
+  isBoundaryNode,
+  isEditableActivity,
   type Activity,
   type Connection,
+  type EditableActivity,
   type IconKey,
   type NodeType,
   type Section,
+  zonesOf,
 } from '../../data-access/roadmap/roadmap.models';
+
+/**
+ * A zone (subsection) as a small island of its own (HU-58): its own towers and chests, with the
+ * biome of its unit (a zone has none of its own, S4), the path of sections that hold it, a portal
+ * to each of its own zones and one back to the section it hangs from, the way the student came in.
+ * @param zone the zone
+ * @param ancestors sections that hold it, from the unit down to its parent
+ */
+export function worldZoneOf(
+  zone: Section,
+  ancestors: readonly Section[],
+  input: WorldSectionInput = {},
+): WorldSection {
+  const unit = ancestors[0];
+  const parent = ancestors[ancestors.length - 1];
+  return {
+    ...worldSectionOf({ ...zone, biome: zone.biome ?? unit.biome }, input),
+    parentId: parent.id,
+    parentTitle: ancestors.map(section => section.name).join(' › '),
+    portals: [{ id: parent.id, title: parent.name, back: true }, ...zonePortalsOf(zone)],
+  };
+}
+
+/** Portals of a section's island to its own zones (HU-58), in their order. */
+export function zonePortalsOf(section: Section): { id: string; title: string }[] {
+  return zonesOf(section).map(zone => ({ id: zone.id, title: zone.name }));
+}
+
+/**
+ * Every island of the archipelago (HU-58): one per unit, with how many zones it has, and then one
+ * small island per zone of a unit, next to its unit's. Deeper zones are reached only through the
+ * portals of the zone that holds them, so the sea does not fill up with islets.
+ */
+export function archipelagoSectionsOf(sections: readonly Section[]): WorldSection[] {
+  const units = sections.map(unit => {
+    const zoneCount = zonesOf(unit).length;
+    return { ...worldSectionOf(unit), ...(zoneCount > 0 ? { zoneCount } : {}) };
+  });
+  const zones = sections.flatMap(unit => zonesOf(unit).map(zone => worldZoneOf(zone, [unit])));
+  return [...units, ...zones];
+}
 
 // Phase 4b of the move to nodes: the student worlds (archipelago and hexagonal world) keep their
 // game and their generator, and only this translates a section of nodes into the towers and chests
@@ -25,6 +70,32 @@ const TOWER_TYPES: ReadonlySet<NodeType> = new Set([
   'practical-challenge',
   'boss',
 ]);
+
+/**
+ * Nodes of a unit the student's world draws: the editable activities only. A start/end boundary
+ * (HU-64) is system bookkeeping for the map, not content of the unit, so it is neither a chest nor
+ * a tower; `milestone` is also left out because the backend's `/read` only accepts CONTENT nodes.
+ */
+function drawnNodesOf(section: Section): EditableActivity[] {
+  return section.activities.filter(isEditableActivity).filter(node => node.type !== 'milestone');
+}
+
+/**
+ * Prerequisite edges the student's world may use: those that touch no boundary node. The backend
+ * wires a unit's START to its first node, and an edge to a node the student can never complete
+ * would fog the very first node forever; the boundary is system bookkeeping, not a prerequisite.
+ */
+export function drawableConnections(
+  sections: readonly Section[],
+  connections: readonly Connection[],
+): Connection[] {
+  const boundaryIds = new Set(
+    sections.flatMap(section => section.activities.filter(isBoundaryNode).map(({ id }) => id)),
+  );
+  return connections.filter(
+    edge => !boundaryIds.has(edge.nodeOriginId) && !boundaryIds.has(edge.nodeDestinationId),
+  );
+}
 
 /** Roadmap biome (3D asset folder) to the palette of the worlds; the rest look like meadow. */
 export function worldBiomeOf(biome: Biome | undefined): WorldBiome {
@@ -73,9 +144,9 @@ export interface WorldSectionInput {
  * with a cycle falls back to the section's order, which is what the world has always drawn.
  */
 export function worldSectionOf(section: Section, input: WorldSectionInput = {}): WorldSection {
-  const nodes = section.activities.filter(node => node.type !== 'milestone');
+  const nodes = drawnNodesOf(section);
   const nodeIds = new Set(nodes.map(node => node.id));
-  const connections = input.connections ?? [];
+  const connections = drawableConnections([section], input.connections ?? []);
   const internalEdges = connections.filter(
     edge => nodeIds.has(edge.nodeOriginId) && nodeIds.has(edge.nodeDestinationId),
   );
@@ -161,7 +232,10 @@ export function worldSectionOf(section: Section, input: WorldSectionInput = {}):
  * layout of another one. A cycle (never valid in the roadmap, which keeps a DAG) leaves the
  * section's own order as is, so the world still draws something instead of dropping nodes.
  */
-function topologicalOrderOf(nodes: readonly Activity[], edges: readonly Connection[]): Activity[] {
+function topologicalOrderOf(
+  nodes: readonly EditableActivity[],
+  edges: readonly Connection[],
+): EditableActivity[] {
   const byId = new Map(nodes.map(node => [node.id, node]));
   const position = new Map(nodes.map((node, index) => [node.id, index]));
   const indegree = new Map(nodes.map(node => [node.id, 0]));

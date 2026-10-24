@@ -265,7 +265,7 @@ describe('GoldenSetProfilePageComponent', () => {
       error: { detail: 'No hay política de presupuesto para EVALUATOR' },
     });
 
-    it('is an expected state: an amber notice with the detail of llm-service, not a red failure', () => {
+    it('is an expected state: an amber notice that says why, without raw service detail', () => {
       const { fixture } = setup({ error: notConfigured });
 
       expect(calloutOf(fixture).tone()).toBe('warning');
@@ -273,7 +273,12 @@ describe('GoldenSetProfilePageComponent', () => {
       expect(host(fixture).textContent).toContain(
         'La calibración no está disponible ahora: falta la política de presupuesto del evaluador o el proveedor no responde.',
       );
-      expect(host(fixture).textContent).toContain('No hay política de presupuesto para EVALUATOR');
+      expect(host(fixture).textContent).not.toContain(
+        'No se pudo cargar la información de calibración',
+      );
+      expect(host(fixture).textContent).not.toContain(
+        'No hay política de presupuesto para EVALUATOR',
+      );
       expect(host(fixture).textContent).not.toContain('Reintentá en unos minutos');
       expect(host(fixture).querySelector('dl')).toBeNull();
     });
@@ -289,7 +294,7 @@ describe('GoldenSetProfilePageComponent', () => {
     });
   });
 
-  it('shows the detail of the problem of any other failure, in red', () => {
+  it('uses the safe localized fallback for other HTTP failures, in red', () => {
     const { fixture } = setup({
       error: new HttpErrorResponse({
         status: 403,
@@ -300,18 +305,24 @@ describe('GoldenSetProfilePageComponent', () => {
     expect(calloutOf(fixture).tone()).toBe('danger');
     expect(host(fixture).textContent).toContain('No se pudo cargar el perfil de calibración');
     expect(host(fixture).textContent).toContain(
+      'No se pudo cargar la información de calibración. Intentá de nuevo.',
+    );
+    expect(host(fixture).textContent).not.toContain(
       'Solo ADMIN puede ver la calibración institucional',
     );
   });
 
-  it('tells the ADMIN there is no connection when the request got no answer', () => {
+  it('says there is no connection, in red, when the request got no answer', () => {
     const { fixture } = setup({ error: new HttpErrorResponse({ status: 0 }) });
 
-    expect(host(fixture).textContent).toContain('No hay conexión con el servidor.');
+    expect(calloutOf(fixture).tone()).toBe('danger');
+    expect(host(fixture).textContent).toContain(
+      'No hay conexión con el servidor. Revisá tu red e intentá de nuevo.',
+    );
     expect(host(fixture).textContent).not.toContain('(0)');
   });
 
-  it('shows the message of the ErrorApi for any other failure, with a retry', () => {
+  it('hides the backend message and offers a retry for a server failure', () => {
     const { fixture, profileResource } = setup({
       error: new HttpErrorResponse({
         status: 500,
@@ -320,15 +331,20 @@ describe('GoldenSetProfilePageComponent', () => {
     });
 
     expect(calloutOf(fixture).tone()).toBe('danger');
-    expect(host(fixture).textContent).toContain('Algo falló en el servidor');
+    expect(host(fixture).textContent).toContain(
+      'No se pudo cargar la información de calibración. Intentá de nuevo.',
+    );
+    expect(host(fixture).textContent).not.toContain('Algo falló en el servidor');
     retryButton(fixture)!.click();
     expect(profileResource.reloadCalls).toBe(1);
   });
 
-  it('falls back to the status when the failure carries no message', () => {
+  it('does not expose the HTTP status when the failure carries no message', () => {
     const { fixture } = setup({ error: new HttpErrorResponse({ status: 500 }) });
 
-    expect(host(fixture).textContent).toContain('La solicitud falló (500).');
+    expect(host(fixture).textContent).toContain(
+      'No se pudo cargar la información de calibración. Intentá de nuevo.',
+    );
   });
 
   it('links to the calibration runs and to the governance, styled as kit buttons', () => {

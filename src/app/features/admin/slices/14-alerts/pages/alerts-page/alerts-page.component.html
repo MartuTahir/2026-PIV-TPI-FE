@@ -1,7 +1,9 @@
-<div class="alerts-page">
+<section class="alerts-page" aria-labelledby="alerts-page-title">
   <header class="page-head">
     <div class="title-row">
-      <generic-title [level]="2">Alertas y umbrales de monitoreo</generic-title>
+      <generic-title id="alerts-page-title" [level]="1">
+        {{ 'admin.alerts.title' | t }}
+      </generic-title>
       <app-help-hint [topic]="help.alertsAndThresholds" />
     </div>
 
@@ -47,7 +49,7 @@
   >
     @if (isLoading()) {
       <div class="loading-state" role="status">
-        <span class="tpi-sr-only">Cargando datos de alertas…</span>
+        <span class="tpi-sr-only">{{ 'admin.alerts.loading' | t }}</span>
         <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
       </div>
     } @else {
@@ -96,10 +98,10 @@
 
   <generic-confirm-modal
     destructive
-    [title]="'Confirmar eliminación'"
-    message="¿Estás seguro de que querés eliminar este umbral de alerta? Esta acción no se puede deshacer."
-    confirmLabel="Eliminar umbral"
-    cancelLabel="Cancelar"
+    [title]="'admin.alerts.deleteDialog.title' | t"
+    [message]="'admin.alerts.deleteDialog.message' | t"
+    [confirmLabel]="'admin.alerts.deleteDialog.confirm' | t"
+    [cancelLabel]="'common.actions.cancel' | t"
     [(open)]="isDeleteModalOpen"
     (confirmed)="confirmDeleteThreshold()"
     (cancelled)="cancelDeleteThreshold()"
@@ -127,4 +129,4 @@
     (confirmed)="confirmNotification($event)"
     (closed)="closeNotifyModal()"
   />
-</div>
+</section>

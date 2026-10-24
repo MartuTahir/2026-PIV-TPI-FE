@@ -1,9 +1,26 @@
-import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
+import {
+  HttpResourceRef,
+  HttpResourceRequest,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Router } from '@angular/router';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
+import { vi } from 'vitest';
 
+import { AuthService } from '../../../../../core/auth/auth.service';
 import { HttpGenericService, RequestOptions } from '../../../../../core/http/http-generic.service';
+import { provideFakeI18n } from '../../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../../core/models/problem-details.model';
+import {
+  authInterceptor,
+  SKIP_ERROR_TOAST,
+} from '../../../../../core/interceptors/auth.interceptor';
+import { ToastService } from '../../../../../core/services/toast.service';
+import { TokenStoreService } from '../../../../../core/services/token-store.service';
 import {
   ALERT_THRESHOLDS_ENDPOINT,
   ALERTS_ENDPOINT,
@@ -162,14 +179,11 @@ describe('AlertsService', () => {
 
     it('notifies alert without payload via post() to notify endpoint', () => {
       service.notifyAlert('al-1').subscribe();
-      expect(httpStub.capturedCalls).toEqual([
-        {
-          method: 'POST',
-          endpoint: `${ALERTS_ENDPOINT}/al-1/notify`,
-          body: {},
-          options: undefined,
-        },
-      ]);
+      const [call] = httpStub.capturedCalls;
+      expect(call.method).toBe('POST');
+      expect(call.endpoint).toBe(`${ALERTS_ENDPOINT}/al-1/notify`);
+      expect(call.body).toEqual({});
+      expect(call.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     });
 
     it('notifies alert with payload containing student IDs and reason', () => {
@@ -178,14 +192,11 @@ describe('AlertsService', () => {
         reason: 'Riesgo académico detectado',
       };
       service.notifyAlert('al-1', payload).subscribe();
-      expect(httpStub.capturedCalls).toEqual([
-        {
-          method: 'POST',
-          endpoint: `${ALERTS_ENDPOINT}/al-1/notify`,
-          body: payload,
-          options: undefined,
-        },
-      ]);
+      const [call] = httpStub.capturedCalls;
+      expect(call.method).toBe('POST');
+      expect(call.endpoint).toBe(`${ALERTS_ENDPOINT}/al-1/notify`);
+      expect(call.body).toEqual(payload);
+      expect(call.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     });
   });
 
@@ -233,5 +244,55 @@ describe('AlertsService', () => {
       course.set('cur 2026/2w2');
       expect(urlOf?.()).toBe('/backoffice/reports/courses/cur%202026%2F2w2/teacher');
     });
+  });
+});
+
+describe('AlertsService notifyAlert interceptor contract', () => {
+  let service: AlertsService;
+  let http: HttpTestingController;
+  let toast: { error: ReturnType<typeof vi.fn> };
+
+  beforeEach(() => {
+    toast = { error: vi.fn() };
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([authInterceptor])),
+        provideHttpClientTesting(),
+        HttpGenericService,
+        AlertsService,
+        provideFakeI18n(),
+        { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
+        {
+          provide: Router,
+          useValue: { url: '/admin/alerts', navigate: vi.fn(), navigateByUrl: vi.fn() },
+        },
+        { provide: TokenStoreService, useValue: { patchClaims: vi.fn() } },
+        { provide: ToastService, useValue: toast },
+      ],
+    });
+    service = TestBed.inject(AlertsService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('doesNotToastUnknownProblemDetailBeforeThePageCanShowItsSafeNotificationMessage', () => {
+    let failure: unknown;
+    service.notifyAlert('al-1').subscribe({ error: (error: unknown) => (failure = error) });
+
+    const request = http.expectOne(`/api${ALERTS_ENDPOINT}/al-1/notify`);
+    request.flush(
+      {
+        type: 'about:blank',
+        status: 422,
+        title: 'Unprocessable Entity',
+        detail: 'SECRET: notification worker diagnostics',
+      },
+      { status: 422, statusText: 'Unprocessable Entity' },
+    );
+
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(failure).toBeInstanceOf(ApiError);
+    expect(toast.error).not.toHaveBeenCalled();
   });
 });

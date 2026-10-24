@@ -36,6 +36,7 @@ import { ForumFieldErrors, ForumFormValue } from '../../data-access/community-fo
 import { Forum, UpdateForumRequest } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
+import { toFeedReturnParams } from '../../data-access/feed-view';
 import { toForumMutationError } from '../../data-access/forum-errors';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
 import { CommunityFeedComponent } from '../../ui/community-feed/community-feed.component';
@@ -238,12 +239,17 @@ export class CommunityPageComponent {
     if (forum?.isArchived) this.changeArchivedState(forum, false);
   }
 
+  /** Forum and tab the editor sends the user back to. */
+  readonly editorReturnParams = computed(() =>
+    toFeedReturnParams(this.selectedForumId(), this.feed.query().tab),
+  );
+
   /** The empty-state button of the feed opens the question editor, like the action of the header. */
   onAskQuestion(): void {
     if (!this.canAskInForum()) return;
     void this.router.navigate(['new'], {
       relativeTo: this.route,
-      queryParams: { [FORUM_QUERY_PARAM]: this.selectedForum()?.id },
+      queryParams: this.editorReturnParams(),
     });
   }
 
@@ -252,10 +258,7 @@ export class CommunityPageComponent {
     if (!this.canAskInForum()) return;
     void this.router.navigate(['new'], {
       relativeTo: this.route,
-      queryParams: {
-        tipo: 'CHALLENGE_RESOLUTION',
-        [FORUM_QUERY_PARAM]: this.selectedForum()?.id,
-      },
+      queryParams: { tipo: 'CHALLENGE_RESOLUTION', ...this.editorReturnParams() },
     });
   }
 

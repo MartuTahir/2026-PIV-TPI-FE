@@ -12,18 +12,24 @@
   overflow: visible;
 }
 
-.link {
+.link,
+.stem,
+.trunk {
   fill: none;
-  stroke: var(--tpi-primary);
+  stroke: var(--tpi-text);
   stroke-linecap: round;
-  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-width: 2.5;
 }
 
 /* OR: any one of the prerequisites is enough. */
-.link.any {
+.link.any,
+.stem.any,
+.trunk.any {
   stroke-dasharray: 5 4;
 }
 
-.arrow {
-  fill: var(--tpi-primary);
+.arrow,
+.origin {
+  fill: var(--tpi-text);
 }

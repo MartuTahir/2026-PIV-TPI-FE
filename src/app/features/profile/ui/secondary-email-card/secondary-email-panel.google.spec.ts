@@ -77,9 +77,9 @@ describe('SecondaryEmailPanelComponent with Google', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
 
-  it('shows the Google address as the backup address and says where it comes from', () => {
+  it('shows the Google address as the backup address, with no sentence about where it comes from', () => {
     expect(text()).toContain('ada@gmail.com');
-    expect(text()).toContain('viene de tu cuenta de Google');
+    expect(text()).not.toContain('viene de tu cuenta de Google');
   });
 
   it('sends a plain request without the unlink flag', () => {
