@@ -316,6 +316,9 @@ export class RoadmapStore {
     groupId: this.selectedGroupId(),
     groupKnown: this._roadmapStatus() !== 'group-required',
   }));
+  private readonly _progressFailed = signal(false);
+  /** The student's progress could not be read (not a missing enrollment): the HUD offers a retry. */
+  readonly progressFailed = this._progressFailed.asReadonly();
   readonly progress = toSignal(
     toObservable(this.progressQuery).pipe(
       distinctUntilChanged(
@@ -327,16 +330,26 @@ export class RoadmapStore {
           a.groupId === b.groupId &&
           a.groupKnown === b.groupKnown,
       ),
-      switchMap(({ courseCohortId, studentId, opened, groupId, groupKnown }) =>
-        !opened || !studentId || !courseCohortId || !groupKnown
+      switchMap(({ courseCohortId, studentId, opened, groupId, groupKnown }) => {
+        this._progressFailed.set(false);
+        return !opened || !studentId || !courseCohortId || !groupKnown
           ? of(undefined)
           : this.port.getProgress(studentId, courseCohortId, groupId ?? undefined).pipe(
               // A course with no progress yet (or, against the real backend, a
               // student.not-enrolled 403 until Cursos/Tema 02 exists) must not crash every
               // screen that reads `progress()`.
-              catchError(() => of(undefined)),
-            ),
-      ),
+              catchError((error: unknown) => {
+                this.logger.error('Roadmap progress load failed', {
+                  status: statusOf(error),
+                  code: codeOf(error),
+                  traceId: traceIdOf(error),
+                });
+                // 401/403/404 are the expected cases above; anything else is worth a retry.
+                this._progressFailed.set(![401, 403, 404].includes(statusOf(error) ?? 0));
+                return of(undefined);
+              }),
+            );
+      }),
     ),
   );
   /**

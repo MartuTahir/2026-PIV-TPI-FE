@@ -186,4 +186,9 @@ generic-offer-card {
     padding: 0 var(--space-4) var(--space-3) 0;
     justify-content: flex-start;
   }
+
+  /* The manage row holds two buttons; at 320px they wrap instead of being clipped by the row. */
+  .row:not(.is-shop) .actions {
+    flex-wrap: wrap;
+  }
 }

@@ -494,6 +494,6 @@ describe('GroupProgressPageComponent', () => {
     expect(rows?.[0].textContent).toContain('2W1');
     expect(rows?.[0].textContent).toContain('83% de avance promedio');
     expect(rows?.[1].textContent).toContain('2W2');
-    expect(rows?.[1].textContent).toContain('No se pudo cargar');
+    expect(rows?.[1].textContent).toContain('No pudimos cargar el avance');
   });
 });
