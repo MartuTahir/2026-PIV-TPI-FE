@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { vi } from 'vitest';
 
-import { GenericPopover, GenericStatusIcon } from '@2026-p4-fe/ui';
+import { AppearanceService, GenericPopover, GenericStatusIcon } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../i18n/i18n-testing';
 import { HelpHintComponent } from './help-hint.component';
@@ -535,6 +535,44 @@ describe('HelpHintComponent', () => {
       create({ mascot: { kind: 'fox' } });
 
       expect(gapOfPopover()).toBe(120);
+    });
+
+    describe('appearance', () => {
+      afterEach(() => TestBed.inject(AppearanceService).set('arcade'));
+
+      it('does not bring it in the sober appearance, nor leave room for it', async () => {
+        create({ mascot: { kind: 'fox' } });
+        TestBed.inject(AppearanceService).set('sober');
+        fixture.detectChanges();
+
+        expect(gapOfPopover()).toBe(8);
+        await open();
+
+        expect(stage.show).not.toHaveBeenCalled();
+      });
+
+      it('brings it in again when the appearance goes back to arcade', async () => {
+        create({ mascot: { kind: 'fox' } });
+        TestBed.inject(AppearanceService).set('sober');
+        await open();
+        expect(stage.show).not.toHaveBeenCalled();
+
+        TestBed.inject(AppearanceService).set('arcade');
+        await settle();
+
+        expect(stage.show).toHaveBeenCalledTimes(1);
+      });
+
+      it('takes it down when the appearance changes to sober with the help open', async () => {
+        create({ mascot: { kind: 'fox' } });
+        await open();
+        expect(stage.show).toHaveBeenCalledTimes(1);
+
+        TestBed.inject(AppearanceService).set('sober');
+        await settle();
+
+        expect(stage.hide).toHaveBeenCalledTimes(1);
+      });
     });
 
     it('takes it down when the help closes', async () => {

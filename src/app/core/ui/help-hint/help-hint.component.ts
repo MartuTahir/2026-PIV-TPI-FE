@@ -16,6 +16,7 @@ import {
 } from '@angular/core';
 
 import {
+  AppearanceService,
   GenericButton,
   GenericPopover,
   GenericStatusIcon,
@@ -67,6 +68,7 @@ export class HelpHintComponent {
   private readonly i18n = inject(I18nPort);
   private readonly mascotSource = inject(HELP_MASCOT_SOURCE);
   private readonly stage = inject(HelpMascotStage);
+  private readonly appearance = inject(AppearanceService);
 
   /** What to explain, as translation keys. Leave it unset to pass `title` and `steps` instead. */
   readonly topic = input<HelpTopic | null>(null);
@@ -106,8 +108,10 @@ export class HelpHintComponent {
 
   /**
    * Equipped pet of the student when it belongs to the 20-pet catalog; `null` otherwise.
+   * The mascot belongs to the arcade look: in the sober appearance there is none.
    */
   private readonly pet = computed<HelpMascot | null>(() => {
+    if (this.appearance.appearance() !== 'arcade') return null;
     const mascot = this.mascotSource.mascot();
     return mascot && petSpec(mascot.kind, mascot.variant) ? mascot : null;
   });
