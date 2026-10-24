@@ -24,6 +24,7 @@ import {
 import { StudentRowView, livesSourceNoteKey } from '../../data-access/teacher-panel.view';
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { TeacherPanelLivesHeartsComponent } from '../lives-hearts/lives-hearts.component';
 
 /**
@@ -47,6 +48,7 @@ import { TeacherPanelLivesHeartsComponent } from '../lives-hearts/lives-hearts.c
     GenericTextarea,
     GenericXpBar,
     TeacherPanelLivesHeartsComponent,
+    HelpHintComponent,
     TPipe,
   ],
   templateUrl: './student-detail.component.html',

@@ -198,6 +198,32 @@ describe('TeacherPanelStudentDetailComponent', () => {
     expect(text()).not.toContain('pasó a');
   });
 
+  it('should show Sin cambios on a neutral badge without repeating risk levels when there is no change', () => {
+    show(
+      student({
+        evolution: {
+          trend: 'SAME',
+          words: 'Sin cambios',
+          symbol: '=',
+          from: 'Riesgo bajo',
+          to: 'Riesgo bajo',
+        },
+      }),
+    );
+
+    const trend = dialog()?.querySelector('.trend');
+    expect(trend?.getAttribute('data-trend')).toBe('SAME');
+    expect(trend?.querySelector('generic-badge')?.textContent?.trim()).toBe('Sin cambios');
+    expect(trend?.textContent).not.toContain('pasó a');
+  });
+
+  it('should explain with a help hint when the student has no lives policy assigned', () => {
+    show(student({ lives: null, maxLives: null, livesSource: null, livesExhausted: 0 }));
+
+    expect(text()).toContain('Sin política de vidas asignada');
+    expect(dialog()?.querySelector('.no-lives-indicator app-help-hint')).not.toBeNull();
+  });
+
   it('should list the reasons of the status one by one', () => {
     show(student());
 
