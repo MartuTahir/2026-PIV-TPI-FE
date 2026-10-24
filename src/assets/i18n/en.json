@@ -20929,7 +20929,10 @@
       "cannotSaveBlocked": "Cannot save yet: {{ reason }}.",
       "profileResetLimits": "Limits reset to {{ profile }} defaults: {{ timeout }} s and {{ memory }} MB. If you wanted other values, choose them again.",
       "profileAvailableClasses": "Changing the profile changes the available classes: tests targeting items that do not exist in the new profile are flagged with errors so you can fix them.",
-      "profileAvailableFiles": "Changing the profile changes the available files: tests targeting items that do not exist in the new profile are flagged with errors so you can fix them."
+      "profileAvailableFiles": "Changing the profile changes the available files: tests targeting items that do not exist in the new profile are flagged with errors so you can fix them.",
+      "blockedLimits": "Apply or discard changes in Execution and limits",
+      "blockedEmpty": "No tests",
+      "blockedPoints": "Points add up to {{ total }}: they must add up to 100"
     }
   },
   "studentAttempts": {
