@@ -1,7 +1,4 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
-
-import { GenericStat } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 
@@ -37,12 +34,13 @@ describe('MonthMetricsComponent', () => {
   }
 
   const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
-  const stats = (): GenericStat[] =>
-    fixture.debugElement
-      .queryAll(By.directive(GenericStat))
-      .map(node => node.componentInstance as GenericStat);
-  const statNamed = (label: string): GenericStat | undefined =>
-    stats().find(stat => stat.label() === label);
+  const stats = (): HTMLElement[] => Array.from(element().querySelectorAll('ul.stats li'));
+  const statNamed = (label: string): { value: () => string; hint: () => string } | undefined => {
+    const item = stats().find(li => li.querySelector('.k')?.textContent?.trim() === label);
+    const text = (selector: string): string =>
+      item?.querySelector(selector)?.textContent?.trim() ?? '';
+    return item && { value: () => text('.v'), hint: () => text('.hint') };
+  };
 
   it('says which month the data belongs to', () => {
     // GIVEN the month the service measured
@@ -63,30 +61,6 @@ describe('MonthMetricsComponent', () => {
     expect(heading?.textContent).toContain('Datos de Octubre de 2026');
     expect(heading?.getAttribute('aria-level')).toBe('2');
     expect(element().querySelector('ul.stats')?.getAttribute('role')).toBe('list');
-  });
-
-  it('writes the cost and the ceiling exactly, in US dollars', () => {
-    // GIVEN
-    // WHEN
-    render();
-
-    // THEN
-    expect(statNamed('Costo del mes')?.value()).toBe('US$ 16,75');
-    expect(statNamed('Techo mensual')?.value()).toBe('US$ 50,00');
-  });
-
-  it('keeps every decimal the service sends, up to four, and groups the thousands', () => {
-    // GIVEN a tiny cost and a big one
-    // WHEN
-    render({ ...MONTH, costUsd: '0.0001' });
-    const tiny = statNamed('Costo del mes')?.value();
-    fixture.componentRef.setInput('month', { ...MONTH, costUsd: '1234567.8900' });
-    fixture.detectChanges();
-    const big = statNamed('Costo del mes')?.value();
-
-    // THEN
-    expect(tiny).toBe('US$ 0,0001');
-    expect(big).toBe('US$ 1.234.567,89');
   });
 
   it('shows the calls and the tokens grouped by the language of the user', () => {
@@ -111,7 +85,9 @@ describe('MonthMetricsComponent', () => {
     expect(statNamed('Proyección de cierre')?.hint()).toBe(
       'Estimación lineal hasta el fin de mes.',
     );
-    expect(stats().length).toBe(6);
+    // The hint is visible text, not a tooltip a keyboard or a screen reader cannot reach
+    expect(stats().some(li => li.hasAttribute('title'))).toBe(false);
+    expect(stats().length).toBe(4);
   });
 
   it('marks a past month as closed and leaves its projection out, since it is the cost itself', () => {
@@ -123,7 +99,7 @@ describe('MonthMetricsComponent', () => {
     expect(element().textContent).toContain('Mes cerrado');
     expect(element().textContent).not.toContain('Mes en curso');
     expect(statNamed('Proyección de cierre')).toBeUndefined();
-    expect(stats().length).toBe(5);
+    expect(stats().length).toBe(3);
   });
 
   describe('columns by the width of the block', () => {
@@ -167,28 +143,29 @@ describe('MonthMetricsComponent', () => {
       return /grid-template-columns:\s*([^;]+)/.exec(rule?.[1] ?? '')?.[1].trim();
     }
 
-    it('stacks the five figures of a closed month at 30 rem, where two columns leave one alone', () => {
-      // GIVEN a closed month, which draws five figures
+    it('keeps the three figures of a closed month in a row at 36 rem, where two columns leave one alone', () => {
+      // GIVEN a closed month, which draws three figures
       render({ ...MONTH, isPartial: false, projectedCloseUsd: MONTH.costUsd });
 
-      // WHEN the block is 30 rem wide or less
-      const rules = containerRules('30rem');
+      // WHEN the block is 36 rem wide or less
+      const rules = containerRules('36rem');
 
-      // THEN the closed month takes one column, and the open one keeps two columns of three rows
+      // THEN the closed month keeps three columns, and the open one takes two rows of two
       expect(element().querySelector('ul.stats')?.classList.contains('closed')).toBe(true);
-      expect(columnsOf(rules, '.stats.closed')).toBe('minmax(0, 1fr)');
+      expect(columnsOf(rules, '.stats.closed')).toBe('repeat(3, minmax(0, 1fr))');
       expect(columnsOf(rules, '.stats')).toBe('repeat(2, minmax(0, 1fr))');
     });
 
-    it('keeps one column for every figure at 16 rem, closed month included', () => {
+    it('keeps one column for every figure at 24 rem, closed month included', () => {
       // GIVEN the narrowest block
       render({ ...MONTH, isPartial: false, projectedCloseUsd: MONTH.costUsd });
 
       // WHEN
-      const rules = containerRules('16rem');
+      const rules = containerRules('24rem');
 
       // THEN
       expect(columnsOf(rules, '.stats')).toBe('minmax(0, 1fr)');
+      expect(columnsOf(rules, '.stats.closed')).toBe('minmax(0, 1fr)');
     });
   });
 

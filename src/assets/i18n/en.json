@@ -825,7 +825,58 @@
       "PRACTICAL_FEEDBACK_PERFORMANCE": "Performance: score {{ score }} with an average time of {{ averageMs }} ms. Check for loops or repeated calculations that could be avoided.",
       "PRACTICAL_FEEDBACK_BUG_FIXED": "You fixed the bug: the {{ required }} tests that failed with the original code pass now.",
       "PRACTICAL_FEEDBACK_BUG_NOT_FIXED": "The bug is not fixed yet: of the {{ required }} tests that failed with the original code, {{ fixed }} pass.",
-      "PRACTICAL_FEEDBACK_BUG_FIX_REGRESSIONS": "{{ count }} test(s) that passed with the original code fail now: check that the fix does not break what already worked."
+      "PRACTICAL_FEEDBACK_BUG_FIX_REGRESSIONS": "{{ count }} test(s) that passed with the original code fail now: check that the fix does not break what already worked.",
+      "PRACTICAL_FEEDBACK_REFACTORING_BEHAVIOR_PRESERVED": "Behavior preserved: {{ passed }} of {{ total }} hidden regression tests pass.",
+      "PRACTICAL_FEEDBACK_REFACTORING_BEHAVIOR_BROKEN": "Behavior not preserved: only {{ passed }} of {{ total }} hidden regression tests pass.",
+      "PRACTICAL_FEEDBACK_REFACTORING_MAINTAINABILITY_IMPROVED": "Maintainability met the policy (minimum complexity improvement {{ minImprovement }} %).",
+      "PRACTICAL_FEEDBACK_REFACTORING_MAINTAINABILITY_NOT_IMPROVED": "Maintainability did not meet the policy (minimum complexity improvement {{ minImprovement }} %)."
+    },
+    "refactoring": {
+      "title": "Refactoring correction",
+      "scope": "Behavior and maintainability of the solution, compared with the challenge's frozen baseline.",
+      "behavior": {
+        "title": "Behavior",
+        "preserved": "Preserved",
+        "broken": "Not preserved",
+        "unknown": "Not evaluated",
+        "tests": "{{ passed }} of {{ total }} hidden regression tests.",
+        "unavailable": "The correction did not report behavior."
+      },
+      "maintainability": {
+        "title": "Maintainability",
+        "improved": "Meets the policy",
+        "notImproved": "Does not meet the policy",
+        "unknown": "Not evaluated",
+        "unavailable": "The correction did not report maintainability."
+      },
+      "metrics": {
+        "title": "Maintainability metrics",
+        "baseline": "Baseline",
+        "submitted": "Submitted",
+        "delta": "Difference and thresholds",
+        "complexityScore": "Complexity (0-100)",
+        "styleScore": "Style (0-100)",
+        "cyclomaticComplexity": "Cyclomatic complexity",
+        "maxNestingDepth": "Nesting depth",
+        "complexityImprovement": "Complexity improvement",
+        "styleRegression": "Style regression",
+        "minimum": "minimum {{ value }} %",
+        "maximum": "maximum {{ value }} %",
+        "met": "meets",
+        "notMet": "does not meet",
+        "unavailable": "—",
+        "empty": "No maintainability metrics are available for this correction."
+      },
+      "audit": {
+        "title": "Audit data",
+        "policyVersion": "Policy version",
+        "testsSha": "Tests commit"
+      },
+      "error": {
+        "title": "We could not load the refactoring correction",
+        "body": "The grade and the rest of the review are still available. Try again."
+      },
+      "noEvidence": "This correction does not include the refactoring comparison."
     },
     "aiEvaluation": {
       "title": "AI-use evaluation",
@@ -1087,6 +1138,7 @@
       "retry": "Continue to content",
       "destinationRequired": "Select an available cohort and the practical challenge options before continuing. If the cohort comes from the course, wait for it to load or retry the lookup.",
       "bugFixingHint": "The starter code must carry the bug: when you save the content, the platform runs the hidden tests against that code, and the ones that fail are what the student must fix.",
+      "refactoringHint": "The starter code must work: when you save the content, the platform runs the hidden tests against that code, freezes its metrics and the student must improve maintainability without changing behavior.",
       "sqlHint": "It is solved in the browser: the server runs and grades the student script against the data you load. You load it on the next screen.",
       "contextUnavailable": "We could not verify this course's cohort. Retry the lookup or return to the course; no other cohort will be assigned automatically.",
       "prepareFailed": "The challenge was created, but we could not prepare its content. Use Continue to content to retry without creating another challenge.",
@@ -3579,36 +3631,6 @@
         "course": "Course",
         "period": "Term"
       }
-    },
-    "students": {
-      "title": "Enabled students",
-      "retry": "Retry",
-      "lead": "Only the students on this list can enter the course.",
-      "loading": "Loading your courses…",
-      "loadingRoster": "Loading students…",
-      "errorTitle": "We could not load the students",
-      "errorDescription": "Check your connection and tap Retry.",
-      "noCourses": "You have no courses assigned yet",
-      "noCoursesHint": "Once a course is assigned to you, its students will show up here.",
-      "searchLabel": "Search student",
-      "searchPlaceholder": "Search by file number or email",
-      "course": "Course",
-      "view": "Students view",
-      "cards": "Cards",
-      "grid": "Grid",
-      "empty": "There are no enabled students in this course yet.",
-      "emptySearch": "No student matches the search.",
-      "noun": "students",
-      "showing": "Showing",
-      "of": "of",
-      "pageSizeOption": "{{ size }} per page",
-      "pageSizeButton": "Show {{ size }}",
-      "columns": {
-        "student": "Student",
-        "email": "Email",
-        "legajo": "File no."
-      },
-      "perPage": "Per page"
     },
     "professor": {
       "title": "Access for your team",
@@ -7939,9 +7961,9 @@
       "help": {
         "monthSummary": {
           "title": "Month summary",
-          "step1": "You can pick the current month or any of the eleven before it. Months are measured in UTC.",
+          "step1": "How much the AI spent in the chosen month, how much of the monthly limit is left and the providers' balance. You can pick the current month or any of the eleven before it. Months are measured in UTC.",
           "step2": "The current month is partial: it counts from day 1 up to today. A closed month counts all its days.",
-          "step3": "Courses with AI turned off are not counted."
+          "step3": "Courses with AI turned off are not counted. Amounts are estimated from tokens and a price table, so they may differ from the provider's invoice."
         },
         "monthMetrics": {
           "title": "Month data",
@@ -8016,7 +8038,7 @@
         "evaluator": "Evaluator",
         "rag": "RAG",
         "moderation": "Moderator",
-        "generator": "Theoretical challenge generator",
+        "generator": "Theory generator",
         "authoring": "Authoring copilot",
         "openAnswerGrader": "Theoretical challenge grader",
         "practicalGrader": "Practical challenge grader",
@@ -8025,7 +8047,6 @@
       },
       "summary": {
         "title": "Month summary",
-        "description": "What the AI spent in the chosen month, how much is left of the monthly ceiling and the balance of the providers.",
         "filters": {
           "label": "Summary filters",
           "month": "Month"
@@ -8038,14 +8059,33 @@
           "closed": "Closed month",
           "tokensIn": "Input tokens",
           "tokensOut": "Output tokens",
-          "ceiling": "Monthly ceiling",
           "projected": "Projected month-end cost",
-          "projectedHint": "Linear estimate up to the end of the month."
+          "projectedHint": "Linear estimate up to the end of the month.",
+          "estimatedTag": "est."
         },
         "ceiling": {
           "title": "Monthly ceiling usage",
-          "percent": "{{ percent }} of the ceiling",
+          "percent": "{{ percent }} of the {{ ceiling }} ceiling used",
           "barLabel": "Monthly ceiling usage: {{ cost }} of {{ ceiling }}",
+          "edit": {
+            "button": "Edit ceiling",
+            "title": "Edit monthly ceiling",
+            "subtitle": "Applies from the current month.",
+            "label": "Monthly ceiling (US$)",
+            "placeholder": "Enter the monthly ceiling",
+            "help": "Current ceiling: {{ current }}. It is the total for the month, not an increment.",
+            "save": "Save ceiling",
+            "saved": "Monthly ceiling updated.",
+            "saveFailed": "The ceiling could not be saved. Try again.",
+            "rejected": "Not saved: the service rejected the amount or the reason. Check them and try again.",
+            "reasonLabel": "Reason",
+            "reasonPlaceholder": "Tell us why you are changing the ceiling",
+            "cancel": "Cancel",
+            "sending": "Saving…",
+            "invalidAmount": "The amount must be a positive number with up to 4 decimals.",
+            "maximumUsd": "The ceiling cannot exceed {{ maximum }}.",
+            "reasonRequired": "Tell us the reason for the change."
+          },
           "levels": {
             "ok": "Normal usage",
             "warning": "Warning: getting close to the ceiling",
@@ -8196,8 +8236,8 @@
         "errors": "Errors",
         "errorRate": "Error rate",
         "shareChart": "Cost share",
-        "shareList": "Cost and share by feature",
-        "shareChartCaption": "Percentage cost distribution by feature",
+        "shareSource": "Cost recorded for each AI feature in the chosen month.",
+        "shareSourceLink": "See detail by feature",
         "otherDomains": "Other",
         "viewCards": "Cards",
         "viewList": "List",
@@ -11042,8 +11082,6 @@
       "noCoursesDescription": "Once you enroll in a course, its economy shows up here.",
       "movements": "Movements",
       "auctions": "Auctions",
-      "movementsSubtitle": "Every lives and coins movement of the course, with its detail.",
-      "auctionsSubtitle": "The auctions you won in the course and the coins you paid for each one.",
       "backToWallet": "Back to the inventory"
     },
     "recent": {
@@ -16398,6 +16436,8 @@
     "contentSaved": "Content saved.",
     "saveContent": "Save content",
     "saveAndReturn": "Save content and return to the catalog",
+    "saveAndReturnToCourse": "Save and return to the course",
+    "saveAndReturnToCatalog": "Save and return to the catalog",
     "addFileTitle": "Add file",
     "addProjectFileTitle": "Add file to the project",
     "fileKind": "File type",
@@ -16461,7 +16501,9 @@
     },
     "preparingRepository": "We're preparing your repository",
     "preparingHint": "This may take a few seconds. You'll be able to edit the challenge content shortly.",
-    "statementHint": "It is saved with the rest of the content when you press \"Save content\".",
+    "repositoryCreatingBody": "The challenge is already prepared. The editor opens as soon as the repository is ready; it takes a few seconds.",
+    "repositoryFailedBody": "Retry the creation to author the challenge content.",
+    "repositoryFailedFinal": "This creation cannot be retried from here: contact support.",
     "statementRequired": "Write the statement before saving: it is the first thing the student reads.",
     "comingSoon": "(coming soon)"
   },
@@ -19413,6 +19455,88 @@
       "previewRequestFailed": "The draft test could not be requested. Try again.",
       "previewRejected": "The draft was rejected. Check the file paths and limits; this preview uses the saved private tests."
     },
+    "refactoringBaseline": {
+      "panelTitle": "Starter validation",
+      "savedStatus": "Saved validation: {{ status }}",
+      "previewStatus": "Draft: {{ status }}",
+      "preview": "Test the draft",
+      "previewRunning": "Testing the draft…",
+      "previewHint": "Testing the draft runs the tests and computes the metrics against the unsaved editor code: it changes neither the baseline nor the attempt gate.",
+      "retryStored": "Retry saved validation",
+      "status": {
+        "NOT_RUN": "Not run",
+        "UNAVAILABLE": "Status unavailable",
+        "PENDING": "Running",
+        "READY": "Valid",
+        "INVALID": "Invalid",
+        "FAILED": "Execution failed"
+      },
+      "draftStatus": {
+        "NOT_RUN": "Not run",
+        "UNAVAILABLE": "Status unavailable",
+        "PENDING": "Running",
+        "READY": "Valid",
+        "INVALID": "Invalid",
+        "FAILED": "Execution failed"
+      },
+      "title": {
+        "READY": "The starter is valid",
+        "INVALID": "The starter is not valid",
+        "FAILED": "The starter could not be validated",
+        "LOAD_FAILED": "The baseline status could not be read"
+      },
+      "body": {
+        "READY": "{{ passing }} regression test(s) pass and the metrics were frozen as the baseline. Attempts are now enabled.",
+        "INVALID": "The starter does not pass every regression test or its metrics could not be computed. Check that it compiles and that every test passes without being skipped. The challenge does not allow attempts yet.",
+        "FAILED": "The starter validation could not be run. Check that it compiles and run it again.",
+        "LOAD_FAILED": "The result could not be retrieved. Use “Retry saved validation” to request a new run."
+      },
+      "rerunFailed": "A new starter validation could not be requested. Try again.",
+      "previewFinished": "Draft preview finished",
+      "previewFailedTitle": "The draft could not be tested",
+      "previewSummary": "{{ passing }} test/s pass and {{ failing }} fail with the current editor code.",
+      "previewFailed": "The draft preview could not be run.",
+      "previewInvalidTitle": "The draft did not pass the validation",
+      "previewInvalid": "The draft does not pass every regression test or its metrics could not be computed. Check the failing tests and test it again.",
+      "previewLoadFailed": "The result of the draft test could not be read. Test it again.",
+      "previewRequestFailed": "The draft test could not be requested. Try again.",
+      "previewRejected": "The draft was rejected. Check the file paths and limits; this preview uses the saved private tests.",
+      "previewLimits": {
+        "files": "The draft must have between 1 and 100 files (tests excluded) to be tested.",
+        "size": "The draft code exceeds the 512 KB the test accepts.",
+        "java": "The draft needs at least one .java file to be tested."
+      },
+      "missingTitle": "Required files are missing",
+      "missingBody": "The challenge is not complete yet. Add or fix these files before saving:",
+      "staleTitle": "The draft test is out of date",
+      "staleBody": "The draft changed after the last test. Test it again to see its current metrics and tests.",
+      "staleBadge": "Test out of date",
+      "metricsTitle": "Maintainability metrics",
+      "baselineMetrics": "Baseline",
+      "draftMetrics": "Draft",
+      "deltaMetrics": "Delta and thresholds",
+      "metricsEmpty": "No metrics yet: save the template to compute the baseline or test the draft.",
+      "testsBaselineTitle": "Saved validation tests",
+      "testsPreviewTitle": "Draft tests",
+      "testsFailing": "Failing",
+      "testsPassing": "Passing",
+      "testsNone": "None.",
+      "metrics": {
+        "complexityScore": "Complexity (0-100)",
+        "styleScore": "Style (0-100)",
+        "cyclomaticComplexity": "Cyclomatic complexity",
+        "maxNestingDepth": "Maximum nesting depth",
+        "complexityIssueCount": "Complexity findings",
+        "styleIssueCount": "Style findings",
+        "complexityImprovement": "Complexity improvement",
+        "styleRegression": "Style regression",
+        "minimum": "minimum {{ value }} %",
+        "maximum": "maximum {{ value }} %",
+        "met": "meets",
+        "notMet": "does not meet",
+        "unavailable": "—"
+      }
+    },
     "fromTemplateShort": "From template",
     "collapseExplorerShort": "Hide explorer",
     "expandExplorerShort": "Show explorer",
@@ -19504,7 +19628,8 @@
       "java": "Java class",
       "public-test": "Public test",
       "private-test": "Private test",
-      "readme": "Markdown README"
+      "readme": "Markdown README",
+      "refactoringPolicy": "Refactoring policy"
     },
     "fileName": "File name",
     "folderName": "Folder path",
@@ -19819,10 +19944,21 @@
     "codeHintBlanks": "Write the complete, correct code. Then select what the student has to complete and choose \"Mark as blank\" (or press Alt+M).",
     "markBlank": "Mark as blank",
     "removeBlank": "Remove blank",
+    "removeBlankNamed": "Remove blank {{ n }}",
+    "removeBlankConfirm": {
+      "title": "Remove blank {{ n }}?",
+      "messageOptions": "The options you entered for this blank are lost and its marker turns back into code.",
+      "messageWritten": "The answers you entered for this blank are lost and its marker turns back into code.",
+      "confirm": "Remove blank",
+      "cancel": "Cancel"
+    },
+    "correctOption": "Correct",
+    "wrongOption": "Wrong {{ n }}",
     "bugsTitle": "Bugs",
     "noBugs": "No bug is marked yet.",
-    "bugDescription": "Bug {{ n }} (lines {{ lines }}): description",
+    "bugLines": "Bug {{ n }} (lines {{ lines }})",
     "remove": "Remove",
+    "removeNamed": "Remove {{ name }}",
     "answerMode": "How the student answers",
     "modeOptions": "Picks among options",
     "modeWritten": "Writes the answer",
@@ -19831,9 +19967,7 @@
     "proportional": "Proportional to the right blanks",
     "noBlanks": "There are no blanks yet: select a part of the code and choose \"Mark as blank\".",
     "blankLegend": "Blank {{ n }}",
-    "option": "Option {{ n }}",
     "addOption": "Add option",
-    "correct": "Correct option",
     "writtenHint": "The written answer is compared with the correct one and the other accepted answers, ignoring extra spaces (i<n counts as i < n). Upper and lower case count.",
     "expectedAnswer": "Correct answer",
     "acceptedAnswer": "Other accepted answer {{ n }}",
@@ -19863,19 +19997,23 @@
     "statement": "Statement",
     "bugs": {
       "title": "Where is the bug?",
-      "hint": "Pick the number of the first line of the bug and then the last one. For a one-line bug, pick it twice. Mark each bug separately.",
+      "hint": "Pick the first line of the bug and then the last one. For a one-line bug, pick it twice. Mark each bug separately.",
       "codeLabel": "Challenge code",
       "pending": "A range starts at line {{ line }}: pick the last line of the bug.",
       "cancelPending": "Cancel",
       "marked": "Marked bugs",
       "none": "No bug is marked yet.",
       "range": "Bug {{ n }}: lines {{ lines }}",
-      "remove": "Remove"
+      "remove": "Remove",
+      "removeNamed": "Remove bug {{ n }}"
     },
     "blanks": {
       "title": "Complete the code",
-      "hint": "Pick the option of each blank straight in the code.",
+      "hint": "Drag each option to its blank or click it to place it. To take it out, click the option in the blank.",
       "label": "Blank {{ n }}",
+      "placeOption": "Place \"{{ option }}\" in blank {{ n }}",
+      "removeChosen": "Take \"{{ option }}\" out of blank {{ n }}",
+      "poolEmpty": "You already placed an option in this blank.",
       "choose": "Pick an option",
       "hintWritten": "Write straight into each blank of the code."
     },
@@ -22061,7 +22199,11 @@
       "successResolutionBody": "Your resolution was successfully published.",
       "challengesLoading": "Loading completed challenges…",
       "challengesFailure": "Completed challenges could not be loaded. Retry or enter the challenge identifier.",
-      "titleCount": "{{ count }}/{{ max }} characters"
+      "titleCount": "{{ count }}/{{ max }} characters",
+      "removeTag": "Remove tag {{ tag }}",
+      "maxTagsReached": "Maximum of 5 tags reached",
+      "tagUsage": "{{ count }} questions",
+      "tagsCount": "{{ current }}/{{ max }} tags"
     },
     "questionEditor": {
       "heading": "Ask a question",
