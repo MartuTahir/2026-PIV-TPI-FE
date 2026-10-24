@@ -542,8 +542,6 @@ describe('UsersListPageComponent', () => {
 
   describe('error handling messages (ERR-069)', () => {
     it('shows network connection advice when status is 0', async () => {
-      fixture = TestBed.createComponent(UsersListPageComponent);
-      fixture.detectChanges();
       const req = http.expectOne(API.users);
       req.error(new ProgressEvent('error'), { status: 0 });
       fixture.detectChanges();
@@ -553,8 +551,6 @@ describe('UsersListPageComponent', () => {
     });
 
     it('shows server failure advice when request fails with 500 ApiError', async () => {
-      fixture = TestBed.createComponent(UsersListPageComponent);
-      fixture.detectChanges();
       const req = http.expectOne(API.users);
       req.flush(
         { type: 'about:blank', title: 'Internal Server Error', status: 500, detail: 'db down' },

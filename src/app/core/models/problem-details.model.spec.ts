@@ -467,7 +467,14 @@ describe('error code dictionary', () => {
 describe('httpStatusOf', () => {
   it('extracts status from ApiError', () => {
     const error = new ApiError(
-      { type: 'about:blank', title: 'Error', status: 403, detail: '' },
+      {
+        type: 'about:blank',
+        title: 'Error',
+        status: 403,
+        detail: '',
+        instance: '',
+        requestId: '',
+      },
       'access-denied',
     );
     expect(httpStatusOf(error)).toBe(403);
@@ -480,7 +487,14 @@ describe('httpStatusOf', () => {
 
   it('extracts status from wrapped resource error cause', () => {
     const inner = new ApiError(
-      { type: 'about:blank', title: 'Error', status: 422, detail: '' },
+      {
+        type: 'about:blank',
+        title: 'Error',
+        status: 422,
+        detail: '',
+        instance: '',
+        requestId: '',
+      },
       'validation',
     );
     const resourceError = new Error('Resource failed', { cause: inner });

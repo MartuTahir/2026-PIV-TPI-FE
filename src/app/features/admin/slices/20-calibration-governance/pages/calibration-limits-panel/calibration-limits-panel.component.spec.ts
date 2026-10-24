@@ -122,7 +122,14 @@ describe('CalibrationLimitsPanelComponent', () => {
   it('says to check entered values when validation fails with an ApiError (422)', () => {
     render();
     const apiError = new ApiError(
-      { type: 'about:blank', title: 'Validation', status: 422, detail: 'invalid' },
+      {
+        type: 'about:blank',
+        title: 'Validation',
+        status: 422,
+        detail: 'invalid',
+        instance: '',
+        requestId: '',
+      },
       'validation',
     );
     service.updateLimits.mockReturnValue(throwError(() => apiError));
