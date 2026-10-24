@@ -57,49 +57,58 @@ export interface ResourceNodeInfo {
               </span>
               <span class="resource-copy">
                 @let info = resourceNodes().get(content.id);
-                @if (info?.state === 'blocked') {
-                  <span class="resource-title resource-title-blocked">
+                <span class="resource-heading">
+                  @if (info?.state === 'blocked') {
                     <generic-icon name="lock" [size]="16" aria-hidden="true" />
-                    {{ content.title }}
+                  } @else if (info?.state === 'resolved') {
+                    <generic-icon
+                      class="resource-read-icon"
+                      name="check"
+                      [size]="16"
+                      aria-hidden="true"
+                    />
+                  }
+                  @if (info?.state === 'blocked') {
+                    <span class="resource-title resource-title-blocked">{{ content.title }}</span>
+                  } @else if (opensInViewer(content)) {
+                    <generic-button
+                      class="resource-title-link"
+                      variant="link"
+                      size="sm"
+                      [ariaLabel]="
+                        (content.type === 'FILE'
+                          ? 'courses.resourceList.openFileAria'
+                          : 'courses.resourceList.openVideoAria'
+                        ) | t: { title: content.title }
+                      "
+                      (click)="openFileRequested.emit(content)"
+                    >
+                      {{ content.title }}
+                    </generic-button>
+                  } @else if (content.externalUrl; as url) {
+                    <a
+                      class="resource-title-link"
+                      [href]="url"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {{ content.title }}
+                      <span class="sr-only">{{ 'courses.resourceList.newTab' | t }}</span>
+                    </a>
+                  } @else {
+                    <span class="resource-title">{{ content.title }}</span>
+                  }
+                  @if (info?.state === 'blocked') {
                     <span class="resource-state-label">
                       {{ 'courses.resourceList.blocked' | t }}
                     </span>
-                  </span>
-                } @else if (opensInViewer(content)) {
-                  <generic-button
-                    class="resource-title-link"
-                    variant="link"
-                    size="sm"
-                    [ariaLabel]="
-                      (content.type === 'FILE'
-                        ? 'courses.resourceList.openFileAria'
-                        : 'courses.resourceList.openVideoAria'
-                      ) | t: { title: content.title }
-                    "
-                    (click)="openFileRequested.emit(content)"
-                  >
-                    {{ content.title }}
-                  </generic-button>
-                } @else if (content.externalUrl; as url) {
-                  <a
-                    class="resource-title-link"
-                    [href]="url"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {{ content.title }}
-                    <span class="sr-only">{{ 'courses.resourceList.newTab' | t }}</span>
-                  </a>
-                } @else {
-                  <span class="resource-title">{{ content.title }}</span>
-                }
+                  } @else if (info?.state === 'resolved') {
+                    <span class="resource-state-label resource-state-read">
+                      {{ 'courses.resourceList.read' | t }}
+                    </span>
+                  }
+                </span>
                 <span class="resource-details">{{ resourceDetails(content) }}</span>
-                @if (info?.state === 'resolved') {
-                  <span class="resource-read">
-                    <generic-icon name="check" [size]="14" aria-hidden="true" />
-                    {{ 'courses.resourceList.read' | t }}
-                  </span>
-                }
                 @if (info && info.chips.length) {
                   <app-prerequisite-chips
                     [prerequisites]="info.chips"
@@ -209,6 +218,16 @@ export interface ResourceNodeInfo {
       color: var(--tpi-primary);
       text-decoration: none;
     }
+    .resource-heading {
+      display: flex;
+      min-width: 0;
+      align-items: center;
+      gap: var(--space-2);
+    }
+    .resource-read-icon,
+    .resource-state-label.resource-state-read {
+      color: var(--tpi-success);
+    }
     .resource-title-blocked {
       display: inline-flex;
       align-items: center;
@@ -217,14 +236,6 @@ export interface ResourceNodeInfo {
     }
     .resource-state-label {
       color: var(--tpi-text-secondary);
-      font-size: var(--fs-micro);
-      font-weight: 600;
-    }
-    .resource-read {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--space-1);
-      color: var(--tpi-success);
       font-size: var(--fs-micro);
       font-weight: 600;
     }
