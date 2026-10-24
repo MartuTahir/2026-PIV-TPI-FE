@@ -1,0 +1,41 @@
+.save-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3, 0.75rem);
+  min-height: 3.5rem;
+  margin-top: auto;
+  padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.save-bar-status {
+  flex: 1;
+  min-width: 12rem;
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.save-bar-status.is-ok {
+  color: var(--tpi-success);
+}
+
+.save-bar-status a {
+  margin-left: var(--space-2, 0.5rem);
+  color: var(--link-color, var(--tpi-primary));
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.to-top-btn {
+  position: fixed;
+  right: var(--space-4, 1rem);
+  bottom: 5.5rem;
+  z-index: 30;
+}
