@@ -20,6 +20,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { CourseLookupService } from '../../../admin/data-access/course-lookup.service';
 import { GovernanceEventType, IaGovernanceAlert } from '../../data-access/ia-governance.models';
@@ -350,6 +351,7 @@ export class GovernanceAlertsPageComponent {
   private readonly governanceService = inject(IaGovernanceService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
 
   /** Only an admin may widen the scope; the backend ignores the filter otherwise. */
   readonly isAdmin = this.tokenStore.isAdmin;
@@ -519,7 +521,9 @@ export class GovernanceAlertsPageComponent {
         this.alertsResource.reload();
       },
       error: () => {
-        this.operationError.set('No fue posible marcar la alerta como leída.');
+        const message = 'No fue posible marcar la alerta como leída.';
+        this.operationError.set(message);
+        this.toast.error(message);
       },
     });
   }
