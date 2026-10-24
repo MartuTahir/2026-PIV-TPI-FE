@@ -58,6 +58,7 @@
   },
   "errors": {
     "unexpected": "Ocurrió un error inesperado. Volvé a intentarlo en unos segundos.",
+    "connection": "No pudimos comunicarnos con el servidor. Revisá tu conexión a internet y volvé a intentar en unos segundos.",
     "byCode": {
       "NOTIFICATIONS_MAIL_NOT_FOUND": "No encontramos un envío de mail registrado para ese evento. Revisá que el evento sea correcto.",
       "NOTIFICATIONS_USER_NOTIFICATION_NOT_FOUND": "Esa notificación ya no está disponible. Es posible que la hayas eliminado desde otro dispositivo; actualizá la lista.",
@@ -378,7 +379,6 @@
       "PENDING_LLM_EVALUATIONS": "El evaluador todavía tiene intentos sin nota publicada. Esperá a que se califiquen antes de archivar."
     },
     "byStatus": {
-      "0": "No pudimos comunicarnos con el servidor. Revisá tu conexión a internet y volvé a intentar en unos segundos.",
       "400": "No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.",
       "401": "Tu sesión expiró o no estás identificado. Iniciá sesión de nuevo para continuar.",
       "403": "No tenés permiso para hacer esto. Si creés que es un error, consultalo con un docente o un administrador.",

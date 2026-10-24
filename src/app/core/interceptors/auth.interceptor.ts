@@ -85,7 +85,7 @@ const INLINE_HANDLED: ReadonlySet<ErrorTypeSlug> = new Set([
 
 const RETRIED_503 = new HttpContextToken<boolean>(() => false);
 
-/** Used when the dictionary is not loaded yet; mirrors `errors.byStatus.0` of `es.json`. */
+/** Used when the dictionary is not loaded yet; mirrors `errors.connection` of `es.json`. */
 const CONNECTION_MESSAGE =
   'No pudimos comunicarnos con el servidor. Revisá tu conexión a internet y volvé a intentar en unos segundos.';
 
@@ -174,7 +174,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     ) {
       return;
     }
-    const key = errorStatusMessageKey(error.status);
+    // `errors.connection`, not `errors.byStatus.0`: some screens read a missing status as 0.
+    const key = error.status === 0 ? 'errors.connection' : errorStatusMessageKey(error.status);
     toast.error(i18n?.has(key) ? i18n.t(key) : CONNECTION_MESSAGE);
   };
 
