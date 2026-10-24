@@ -5,26 +5,31 @@
 >
   <header class="section-heading">
     <div>
+      @if (compact()) {
+        <p class="composition-label">{{ 'evidencePanel.dashboardV2.overviewLabel' | t }}</p>
+      }
       <h3 id="evidence-composition-title">
         {{ 'evidencePanel.dashboardV2.compositionTitle' | t }}
       </h3>
-      @if (!compact()) {
+      @if (compact()) {
+        <p>{{ 'evidencePanel.dashboardV2.compositionIntroAttempt' | t }}</p>
+        <p class="composition-note">{{ 'evidencePanel.dashboardV2.compactNote' | t }}</p>
+      } @else {
         <p>{{ 'evidencePanel.dashboardV2.compositionIntro' | t }}</p>
       }
     </div>
-    <generic-button variant="primary" (click)="viewTimeline()">
-      {{ 'evidencePanel.dashboardV2.timeline' | t }}
-    </generic-button>
   </header>
   @if (total() > 0) {
-    <div class="composition-view-selector">
-      <generic-segmented
-        [options]="viewOptions()"
-        [label]="'evidencePanel.dashboardV2.views.label' | t"
-        [value]="chartView()"
-        (valueChange)="chartView.set($event)"
-      />
-    </div>
+    @if (!compact()) {
+      <div class="composition-view-selector">
+        <generic-segmented
+          [options]="viewOptions()"
+          [label]="'evidencePanel.dashboardV2.views.label' | t"
+          [value]="chartView()"
+          (valueChange)="chartView.set($event)"
+        />
+      </div>
+    }
     <div class="composition-body" [class.composition-body-pie]="chartView() === 'pie'">
       <div
         class="composition-chart"
@@ -62,7 +67,7 @@
             [attr.aria-label]="'evidencePanel.dashboardV2.compositionTitle' | t"
           >
             @for (group of groups(); track group.id) {
-              <div class="overview-group" [style.border-inline-start-color]="group.color">
+              <div class="overview-group">
                 <generic-disclosure
                   [title]="group.name"
                   [count]="groupTotal(group.items)"
@@ -138,7 +143,9 @@
         }
       </div>
     </div>
-    <p class="composition-footnote">{{ 'evidencePanel.dashboardV2.denominator' | t }}</p>
+    @if (!compact()) {
+      <p class="composition-footnote">{{ 'evidencePanel.dashboardV2.denominator' | t }}</p>
+    }
   } @else {
     <p class="empty-note">{{ 'evidencePanel.dashboardV2.noEvents' | t }}</p>
   }

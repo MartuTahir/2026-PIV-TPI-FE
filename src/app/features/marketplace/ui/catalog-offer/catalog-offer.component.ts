@@ -44,7 +44,12 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
   ],
   template: `
     <ng-template #art>
-      <generic-item-icon [kind]="offer().kind" [tier]="offer().tier" [size]="artSize()" />
+      <generic-item-icon
+        class="art-icon"
+        [kind]="offer().kind"
+        [tier]="offer().tier"
+        [size]="artSize()"
+      />
     </ng-template>
 
     <ng-template #coin>
@@ -132,7 +137,7 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
               </generic-badge>
             }
           </div>
-          <h3 class="name tpi-offer-name">{{ offer().name }}</h3>
+          <h2 class="name tpi-offer-name">{{ offer().name }}</h2>
           @if (offer().effect) {
             <p class="effect">{{ offer().effect }}</p>
           }
@@ -165,6 +170,8 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
         <div class="actions"><ng-container [ngTemplateOutlet]="actions" /></div>
       </article>
     } @else {
+      <!-- TODO(ui-kit#pending): GenericOfferCard names the offer with a fixed <h3> and has no
+           heading level input; under the page's <h1> the list view uses <h2>. -->
       <generic-offer-card
         [name]="offer().name"
         [typeLabel]="offer().typeLabel"
@@ -244,7 +251,7 @@ export class CatalogOfferComponent {
   /** Shop mode: the student wants to buy the offer. */
   readonly buy = output<number>();
 
-  protected readonly artSize = computed(() => (this.view() === 'list' ? 32 : 44));
+  protected readonly artSize = computed(() => (this.view() === 'list' ? 56 : 76));
   protected readonly toneClass = computed(() => `tone-${this.offer().tone}`);
   /** Starts with the visible label, then names the offer so every card's button is distinct. */
   protected readonly toggleLabel = computed(() => {

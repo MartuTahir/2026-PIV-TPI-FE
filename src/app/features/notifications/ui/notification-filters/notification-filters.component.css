@@ -4,42 +4,46 @@
 
 .filters {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 .filters-compact {
-  gap: 0.5rem;
+  gap: var(--space-2);
+}
+
+/* Search and chips share the first line, as in the design; they stack on narrow screens. */
+.filters-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+}
+
+.filters-search {
+  flex: 1 1 18rem;
+  max-width: 28rem;
+  min-width: 0;
+}
+
+.filters-chips {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .filters-row {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
-.filters-category {
-  flex: 1 1 10rem;
+.filters-unread {
+  align-self: center;
+}
+
+.filters-date {
+  flex: 0 1 11rem;
   min-width: 0;
-}
-
-.filters-categories {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.filters-legend {
-  margin-bottom: 0.5rem;
-  padding: 0;
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
-}
-
-.filters-choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
 }
 
 .filters-error {
@@ -48,5 +52,5 @@
 }
 
 .filters-clear {
-  justify-self: start;
+  align-self: center;
 }

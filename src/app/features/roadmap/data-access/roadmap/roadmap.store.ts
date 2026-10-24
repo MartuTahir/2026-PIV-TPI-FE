@@ -38,6 +38,7 @@ import {
   SectionSyncState,
   sortOrderOf,
   withSubsections,
+  zonesOf,
 } from './roadmap.models';
 import {
   asFlatRule,
@@ -310,12 +311,19 @@ export class RoadmapStore {
     studentId: this.studentId,
     tick: this._progressTick(),
     opened: this._hasOpened(),
-    // The same group the roadmap is read with (the chosen one or the backend's), and only once the
-    // roadmap says which one it is: the progress never goes out with a different group (T-33.1).
+    // The same group the roadmap is read with (the chosen one or the backend's).
+    // Dispatched in parallel with getRoadmap without waiting for roadmap resolution unless a group is required.
     groupId: this.selectedGroupId(),
-    // While the backend still asks for a group, the progress would only answer the same 400.
-    groupKnown: this._roadmapStatus() !== 'loading' && this._roadmapStatus() !== 'group-required',
+    // With no selected group, wait for the roadmap response: the server may require one and
+    // progress without it is an invalid request. A selected group is already safe to query while
+    // that group's roadmap reloads.
+    groupKnown:
+      !['idle', 'loading', 'group-required'].includes(this._roadmapStatus()) ||
+      this.selectedGroupId() !== null,
   }));
+  private readonly _progressFailed = signal(false);
+  /** The student's progress could not be read (not a missing enrollment): the HUD offers a retry. */
+  readonly progressFailed = this._progressFailed.asReadonly();
   readonly progress = toSignal(
     toObservable(this.progressQuery).pipe(
       distinctUntilChanged(
@@ -327,16 +335,26 @@ export class RoadmapStore {
           a.groupId === b.groupId &&
           a.groupKnown === b.groupKnown,
       ),
-      switchMap(({ courseCohortId, studentId, opened, groupId, groupKnown }) =>
-        !opened || !studentId || !courseCohortId || !groupKnown
+      switchMap(({ courseCohortId, studentId, opened, groupId, groupKnown }) => {
+        this._progressFailed.set(false);
+        return !opened || !studentId || !courseCohortId || !groupKnown
           ? of(undefined)
           : this.port.getProgress(studentId, courseCohortId, groupId ?? undefined).pipe(
               // A course with no progress yet (or, against the real backend, a
               // student.not-enrolled 403 until Cursos/Tema 02 exists) must not crash every
               // screen that reads `progress()`.
-              catchError(() => of(undefined)),
-            ),
-      ),
+              catchError((error: unknown) => {
+                this.logger.error('Roadmap progress load failed', {
+                  status: statusOf(error),
+                  code: codeOf(error),
+                  traceId: traceIdOf(error),
+                });
+                // 401/403/404 are the expected cases above; anything else is worth a retry.
+                this._progressFailed.set(![401, 403, 404].includes(statusOf(error) ?? 0));
+                return of(undefined);
+              }),
+            );
+      }),
     ),
   );
   /**
@@ -471,23 +489,26 @@ export class RoadmapStore {
    */
   open(courseCohortId: string, roadmapId: string | null = null): void {
     this._hasOpened.set(true);
-    // The chosen group belongs to its course: reopening the same course (the unit page does it)
-    // keeps it, another course starts without one (T-33.1).
-    if (courseCohortId !== this._courseCohortId()) {
+    // Reopening the same course keeps previous data (stale-while-revalidate) to prevent blank flashes
+    const sameCourse = this._courseCohortId() === courseCohortId && this._roadmapId() === roadmapId;
+    if (!sameCourse) {
       this._chosenGroupId.set(null);
       this._groupSelection.set(null);
+      this._roadmap.set(null);
+      this._roadmapMissing.set(false);
+      this._materials.set({});
+      this._materialsStatus.set('idle');
+      this._sectionSync.set({ status: 'idle' });
+      this._retiredUnits.set([]);
+    }
+    // Set the gate before publishing the new course id: progressQuery observes both signals and
+    // must never see a new course paired with the previous roadmap's `ready` status.
+    if (!sameCourse || !this._roadmap()) {
+      this._roadmapStatus.set('loading');
     }
     this._courseCohortId.set(courseCohortId);
     this._roadmapId.set(roadmapId);
-    // Always overwritten, so a roadmap picked before never leaks into another course or page.
     this.selection?.select(courseCohortId, roadmapId);
-    this._roadmap.set(null);
-    this._roadmapMissing.set(false);
-    this._roadmapStatus.set('loading');
-    this._materials.set({});
-    this._materialsStatus.set('idle');
-    this._sectionSync.set({ status: 'idle' });
-    this._retiredUnits.set([]);
     this.reload();
   }
 
@@ -682,6 +703,28 @@ export class RoadmapStore {
       },
       error: err =>
         this.feedback.error(this.message(err, this.i18n.t('roadmapStore.sectionAddFailed'))),
+    });
+  }
+
+  /**
+   * Creates a zone (subsection) inside a unit, after its last zone (HU-58). Zones are made here,
+   * by hand: the Courses sync only brings units. The created zone goes to `onOk`.
+   */
+  addZone(unitId: string, name: string, onOk: (zone: Section) => void = noop): void {
+    const courseCohortId = this.courseCohortId();
+    const unit = this.sectionById(unitId);
+    if (!courseCohortId || !unit) return;
+    const zones = zonesOf(unit);
+    const sortOrder = zones.length ? zones[zones.length - 1].order + 1 : 1;
+    const dto = { name, xpThreshold: 0, parentSectionId: unitId };
+    this.port.addSection(courseCohortId, dto, sortOrder).subscribe({
+      next: created => {
+        this.reload();
+        this.feedback.ok(this.i18n.t('roadmapStore.zoneAdded', { name: created.name }));
+        onOk(created);
+      },
+      error: err =>
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.zoneAddFailed'))),
     });
   }
 

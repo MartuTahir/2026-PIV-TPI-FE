@@ -1506,4 +1506,42 @@ describe('ChallengeCreatePageComponent', () => {
     fixture.detectChanges();
     expect(component.practicalType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
   });
+
+  it('creates an SQL query when SQL is the chosen language, and returns to algorithms after', () => {
+    const catalog = TestBed.inject(LanguageCatalogService);
+    (
+      catalog.languages as import('@angular/core').WritableSignal<readonly LanguageDescriptor[]>
+    ).set([
+      JAVA_LANGUAGE,
+      {
+        ...JAVA_LANGUAGE,
+        code: 'SQL',
+        name: 'SQL',
+        extensions: ['sql'],
+        defaultFile: 'starter.sql',
+        applicableDimensions: ['correctness'],
+        availableStyleChecks: [],
+        defaultStyleChecks: [],
+      },
+    ]);
+    expect(component.languageOptions().map(option => option.value)).toEqual(['JAVA', 'SQL']);
+    component.programmingLanguage.set('SQL');
+    fixture.detectChanges();
+    expect(component.practicalTypeOptions().map(option => option.value)).toEqual(['SQL_QUERY']);
+    expect(component.practicalType()).toBe(PracticalChallengeType.SqlQuery);
+    fillRequired();
+    expect(component.practicalConfigurationValid()).toBe(true);
+    component.onSubmit();
+    expect(ensureFromMotor.mock.calls[0]).toEqual([
+      mockCreatedChallenge.id,
+      'course-base-1',
+      'SQL_QUERY',
+      DESTINATION_COHORT_ID,
+      'SQL',
+    ]);
+
+    component.programmingLanguage.set('JAVA');
+    fixture.detectChanges();
+    expect(component.practicalType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+  });
 });

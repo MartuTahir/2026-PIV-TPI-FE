@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
@@ -16,6 +15,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { injectCourseName } from '../../data-access/course-name';
+import { roadmapFailureStatus } from '../../data-access/load-failure';
 import {
   type CourseMentor,
   CourseMentorService,
@@ -192,10 +192,22 @@ export class CourseEditorPageComponent {
       },
       error: (error: unknown) => {
         this.mentorSaving.set(false);
-        const forbidden = error instanceof HttpErrorResponse && error.status === 403;
-        this.mentorError.set(
-          this.i18n.t(forbidden ? 'mentorEditor.errorForbidden' : 'mentorEditor.errorSave'),
-        );
+        const status = roadmapFailureStatus(error);
+        const key =
+          status === 403
+            ? 'errorForbidden'
+            : status === 401
+              ? 'errorSession'
+              : status === 400 || status === 422
+                ? 'errorValidation'
+                : status === 429
+                  ? 'errorLimited'
+                  : status === 0
+                    ? 'errorNetwork'
+                    : status !== undefined && status >= 500
+                      ? 'errorUnavailable'
+                      : 'errorSave';
+        this.mentorError.set(this.i18n.t('mentorEditor.' + key));
       },
     });
   }

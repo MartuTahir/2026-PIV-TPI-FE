@@ -6,7 +6,6 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.35rem;
 }
 
 .no-actions-indicator {
@@ -16,67 +15,4 @@
   color: var(--tpi-text-secondary);
   font-weight: 500;
   user-select: none;
-}
-
-.edit-action-btn,
-.status-action-btn,
-.reactivate-action-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-1);
-  white-space: nowrap;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  color: var(--tpi-text-secondary);
-  cursor: pointer;
-  transition: all 0.15s ease-in-out;
-}
-
-.edit-action-btn svg,
-.status-action-btn svg,
-.reactivate-action-btn svg {
-  pointer-events: none;
-}
-
-.edit-action-btn:hover {
-  color: var(--tpi-primary);
-  background: color-mix(in srgb, var(--tpi-primary) 12%, transparent);
-  border-color: color-mix(in srgb, var(--tpi-primary) 25%, transparent);
-}
-
-.edit-action-btn.active {
-  color: var(--tpi-primary);
-  background: color-mix(in srgb, var(--tpi-primary) 20%, transparent);
-  border-color: color-mix(in srgb, var(--tpi-primary) 40%, transparent);
-}
-
-.reactivate-action-btn:hover {
-  color: var(--tpi-primary);
-  background: color-mix(in srgb, var(--tpi-primary) 12%, transparent);
-  border-color: color-mix(in srgb, var(--tpi-primary) 25%, transparent);
-}
-
-.delete-action-btn {
-  color: var(--tpi-danger);
-}
-
-.delete-action-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-  color: var(--tpi-text-secondary);
-}
-
-.delete-action-btn:hover:not(:disabled) {
-  color: var(--on-accent-danger);
-  background: var(--tpi-danger);
-  border-color: var(--tpi-danger);
-}
-
-.edit-action-btn:focus-visible,
-.status-action-btn:focus-visible,
-.reactivate-action-btn:focus-visible {
-  outline: 2px solid var(--tpi-primary);
-  outline-offset: 1px;
 }

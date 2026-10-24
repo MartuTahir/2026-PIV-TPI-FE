@@ -98,6 +98,20 @@ describe('RoadmapStore', () => {
     expect(store.sections().length).toBeGreaterThan(0);
   });
 
+  it('keeps the current roadmap visible while reopening the same course refreshes it', () => {
+    store.open(COURSE_SEED_ID);
+    const previous = store.roadmap();
+    const refresh = new Subject<Roadmap>();
+    vi.spyOn(port, 'getRoadmap').mockReturnValue(refresh);
+
+    store.open(COURSE_SEED_ID);
+
+    expect(store.roadmap()).toBe(previous);
+    expect(store.sections().length).toBeGreaterThan(0);
+    refresh.next({ ...previous!, name: 'Refreshed roadmap' });
+    expect(store.roadmap()?.name).toBe('Refreshed roadmap');
+  });
+
   it('persists selected item effects after creating a challenge node', () => {
     store.open(COURSE_SEED_ID);
     const sectionId = store.sections()[0].id;
@@ -961,6 +975,39 @@ describe('RoadmapStore', () => {
     expect(store.level()?.totalXp).toBe(600);
   });
 
+  describe('failed progress read', () => {
+    const asStudent = (): void => {
+      TestBed.inject(AuthService).currentUser.set({
+        id: 'stu-demo',
+        email: '',
+        firstName: '',
+        lastName: '',
+        role: 'student',
+      });
+    };
+
+    it('exposes a server failure so the HUD can offer a retry', () => {
+      vi.spyOn(port, 'getProgress').mockReturnValue(throwError(() => ({ status: 503 })));
+      asStudent();
+
+      store.open(OTHER_COURSE);
+      TestBed.tick();
+
+      expect(store.progress()).toBeUndefined();
+      expect(store.progressFailed()).toBe(true);
+    });
+
+    it('stays quiet when the student has no progress yet or is not enrolled', () => {
+      vi.spyOn(port, 'getProgress').mockReturnValue(throwError(() => ({ status: 403 })));
+      asStudent();
+
+      store.open(OTHER_COURSE);
+      TestBed.tick();
+
+      expect(store.progressFailed()).toBe(false);
+    });
+  });
+
   it('completedNodeIds() keeps only the nodes the backend reports as completed', () => {
     vi.spyOn(port, 'getProgress').mockReturnValue(
       of({
@@ -1009,6 +1056,39 @@ describe('RoadmapStore', () => {
       expect(store.roadmapStatus()).toBe('group-required');
       expect(store.availableGroups()).toEqual(GROUPS);
       expect(store.roadmap()).toBeNull();
+    });
+
+    it('does not request progress without a group while the roadmap is still resolving', () => {
+      const roadmapResponse = new Subject<Roadmap>();
+      const getRoadmap = vi.spyOn(port, 'getRoadmap').mockReturnValue(roadmapResponse);
+      const getProgress = vi.spyOn(port, 'getProgress');
+      vi.spyOn(port, 'getMyLevel').mockReturnValue(
+        of({
+          level: 1,
+          totalXp: 0,
+          currentLevelXp: 0,
+          nextLevelXp: 100,
+          xpToNextLevel: 100,
+          maxLevel: false,
+        }),
+      );
+      TestBed.inject(AuthService).currentUser.set({
+        id: 'student-pending-group',
+        email: '',
+        firstName: '',
+        lastName: '',
+        role: 'student',
+      });
+
+      store.open(OTHER_COURSE);
+      TestBed.tick();
+      expect(getRoadmap).toHaveBeenCalledWith(OTHER_COURSE, undefined, { quiet: true });
+      expect(getProgress).not.toHaveBeenCalled();
+
+      roadmapResponse.error({ status: 400, availableGroups: GROUPS });
+      TestBed.tick();
+      expect(store.roadmapStatus()).toBe('group-required');
+      expect(getProgress).not.toHaveBeenCalled();
     });
 
     it('reads the roadmap and the progress of the group the student picks, with the same XP', () => {
