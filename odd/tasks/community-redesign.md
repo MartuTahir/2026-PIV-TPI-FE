@@ -74,7 +74,7 @@ static markup with non-kit controls: it is a reference for arrangement only, nev
 - [x] T8 — Empty states, mobile layout and accessibility pass (route: delegated writer, run C)
 - [x] T9 — Left «Explorar» views (Todas, Destacadas, Sin respuesta, Resoluciones) replacing the sort tabs, and a
       Recientes/Populares sort in the centre for «Todas» (route: delegated writer, run D)
-- [ ] T10 — Hero above the feed: «Comunidad» label, forum title and description, forum actions for teachers
+- [x] T10 — Hero above the feed: «Comunidad» label, forum title and description, forum actions for teachers
       (route: delegated writer, run D)
 - [ ] T11 — Right column blocks: popular tags (filter), «Ayudá a un compañero» (3 unanswered), Destacadas (3 featured)
       (route: delegated writer, run D)
@@ -252,6 +252,17 @@ diff. `npm run verify` by a teammate before merge (this machine lacks RAM).
   Open: at 48–64rem the left blocks still stack above the feed (T1 layout); with «Explorar» they push it
   further down. RED: compile failures (no `community-views-nav`, no `sortChange`, no `viewOfTab`/
   `tabOfView`); GREEN: feed-view + feed + views-nav + page (+ integration) specs 5 files, 161 tests.
+
+- 2026-10-24 T10 (run D): the centre column opens with a hero (`.forum-hero` wrapping a `GenericCard padding="md"`,
+  not a `GenericSectionCard`, because its heading is the forum title itself, not a section name): a small
+  «Comunidad» label (`community.hero.label`, muted, uppercase), the selected forum title as the only
+  `h2#selected-forum-title` (the page h1 stays the community name; the feed `section` is still labelled by
+  it), the archived badge, and the description only when present. The cohort color paints the same 4px top
+  strip as the feed cards (`visionColor`, `--cohort-color`); no new colors. `community-forum-actions` gains
+  `part` (`all` default, `create`, `forum`): the forum list heading keeps only «Nuevo foro», the hero gets
+  only the ⋮ menu (edit/archive/restore; disabled with its hint in read only). The old `forum-header` above
+  the feed and its CSS are gone. Commit T9: 696cc1248. RED: 9 failing (3 forum-actions `part`, 6 page
+  hero); GREEN: forum-actions + page (+ integration) specs 3 files, 104 tests.
 
 ## Next step
 

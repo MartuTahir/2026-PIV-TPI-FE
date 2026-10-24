@@ -107,32 +107,66 @@
   }
 }
 
-.forum-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
 .forum-feed {
   display: grid;
   gap: var(--space-4);
   min-width: 0;
 }
 
-.forum-header {
+/* Positioned for the top strip in the cohort color (same rule as the feed cards). */
+.forum-hero {
+  position: relative;
+  min-width: 0;
+}
+
+.forum-hero.has-color::before {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: var(--space-1);
+  content: '';
+  background: var(--cohort-color);
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+}
+
+.hero-body {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.hero-text {
   display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.hero-label {
+  margin: 0;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--tpi-text-secondary);
+}
+
+.hero-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
 }
 
-.forum-title {
+.hero-title {
   margin: 0;
   font-family: var(--font-display, inherit);
   font-size: var(--fs-h2);
   color: var(--tpi-text, inherit);
+  overflow-wrap: anywhere;
 }
 
-.forum-description {
+.hero-description {
   margin: 0;
   font-size: var(--fs-body);
   color: var(--tpi-text-secondary, inherit);

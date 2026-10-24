@@ -53,18 +53,53 @@
         >
           <app-community-forum-actions
             actions
+            part="create"
             [canManage]="canManageForums()"
             [readOnly]="isReadOnly()"
             [forum]="selectedForum()"
             (createRequested)="openCreateForm()"
-            (editRequested)="openEditForm()"
-            (archiveRequested)="requestArchive()"
-            (restoreRequested)="restoreForum()"
           />
         </app-community-forum-selector>
       </ng-template>
 
       <div class="community-main">
+        @if (!isLoading() && forums().length > 0 && selectedForum(); as forum) {
+          <!-- The cohort color only paints the top strip, as on the feed cards. -->
+          <div
+            class="forum-hero"
+            [class.has-color]="!!cohortColor()"
+            [style.--cohort-color]="cohortColor() | visionColor"
+          >
+            <generic-card padding="md">
+              <div class="hero-body">
+                <div class="hero-text">
+                  <p class="hero-label">{{ 'community.hero.label' | t }}</p>
+                  <div class="hero-heading">
+                    <h2 id="selected-forum-title" class="hero-title">{{ forum.title }}</h2>
+                    @if (forum.isArchived) {
+                      <generic-badge tone="neutral">
+                        {{ 'community.forums.archivedBadge' | t }}
+                      </generic-badge>
+                    }
+                  </div>
+                  @if (forum.description) {
+                    <p class="hero-description">{{ forum.description }}</p>
+                  }
+                </div>
+                <app-community-forum-actions
+                  part="forum"
+                  [canManage]="canManageForums()"
+                  [readOnly]="isReadOnly()"
+                  [forum]="forum"
+                  (editRequested)="openEditForm()"
+                  (archiveRequested)="requestArchive()"
+                  (restoreRequested)="restoreForum()"
+                />
+              </div>
+            </generic-card>
+          </div>
+        }
+
         @if (canCompose()) {
           <generic-card class="composer" padding="md">
             <div class="composer-row">
@@ -127,19 +162,6 @@
               </generic-callout>
             }
             <section class="forum-feed" aria-labelledby="selected-forum-title">
-              <header class="forum-header">
-                <div class="forum-heading">
-                  <h2 id="selected-forum-title" class="forum-title">{{ forum.title }}</h2>
-                  @if (forum.isArchived) {
-                    <generic-badge tone="neutral">
-                      {{ 'community.forums.archivedBadge' | t }}
-                    </generic-badge>
-                  }
-                </div>
-                @if (forum.description) {
-                  <p class="forum-description">{{ forum.description }}</p>
-                }
-              </header>
               <app-community-feed
                 [cohortId]="cohortId()"
                 [query]="feed.query()"

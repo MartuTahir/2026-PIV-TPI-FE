@@ -38,6 +38,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -69,8 +70,9 @@ const NARROW_REM = 48;
 const FORUM_QUERY_PARAM = 'foro';
 
 /**
- * Main container page for a cohort community: the heading, then three areas (forums with their
- * management actions, the feed, and an aside with «Acerca de» and «Crear publicación»).
+ * Main container page for a cohort community: the heading, then three areas (views and forums on
+ * the left, the hero of the selected forum and the feed in the centre, and an aside with «Acerca de»
+ * and «Crear publicación»).
  */
 @Component({
   selector: 'app-community-page',
@@ -103,6 +105,7 @@ const FORUM_QUERY_PARAM = 'foro';
     PostEditorPageComponent,
     PostModerationPanelComponent,
     TPipe,
+    VisionColorPipe,
   ],
   // The feed state lives and dies with this page (HU-C2.3-T3).
   providers: [CommunityFeedStore],

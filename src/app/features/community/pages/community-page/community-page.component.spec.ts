@@ -374,6 +374,60 @@ describe('CommunityPageComponent', () => {
     });
   });
 
+  describe('hero', () => {
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const hero = (): HTMLElement | null => root().querySelector('.community-main .forum-hero');
+    const grantForumPermission = (): void =>
+      store.setMe({ ...mockMe, permissions: { ...mockMe.permissions, canCreateForums: true } });
+
+    it('opens the feed column, above the composer', () => {
+      const composer = root().querySelector('.community-main .composer');
+
+      expect(hero()).not.toBeNull();
+      expect(hero()!.compareDocumentPosition(composer!) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    });
+
+    it('shows the «Comunidad» label, the forum title as h2 and its description', () => {
+      expect(hero()?.querySelector('.hero-label')?.textContent?.trim()).toBe(
+        'community.hero.label',
+      );
+      expect(hero()?.querySelector('h2#selected-forum-title')?.textContent?.trim()).toBe('General');
+      expect(hero()?.querySelector('.hero-description')?.textContent?.trim()).toBe(
+        'Consultas generales del curso',
+      );
+    });
+
+    it('leaves the description out when the forum has none', () => {
+      store.setSelectedForumId('f-archived');
+      fixture.detectChanges();
+
+      expect(hero()?.querySelector('h2')?.textContent?.trim()).toBe('Foro Viejo');
+      expect(hero()?.querySelector('.hero-description')).toBeNull();
+    });
+
+    it('replaces the old forum heading above the feed', () => {
+      expect(root().querySelector('.forum-header')).toBeNull();
+      expect(root().querySelectorAll('#selected-forum-title')).toHaveLength(1);
+    });
+
+    it('gives teachers the menu of the selected forum, «Nuevo foro» stays with the forum list', () => {
+      grantForumPermission();
+      fixture.detectChanges();
+
+      expect(hero()?.querySelector('app-community-forum-actions generic-dropdown')).not.toBeNull();
+      expect(hero()?.querySelector('button[data-action="create"]')).toBeNull();
+      const forumNav = root().querySelector('app-community-forum-selector');
+      expect(forumNav?.querySelector('button[data-action="create"]')).not.toBeNull();
+      expect(forumNav?.querySelector('generic-dropdown')).toBeNull();
+    });
+
+    it('has no forum actions for students', () => {
+      expect(hero()?.querySelector('app-community-forum-actions button')).toBeNull();
+    });
+  });
+
   describe('feed views', () => {
     const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
     const viewsNav = (): CommunityViewsNavComponent =>
