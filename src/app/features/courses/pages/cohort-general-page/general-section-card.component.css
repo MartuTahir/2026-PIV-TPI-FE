@@ -327,9 +327,10 @@
   gap: 0.75rem;
 }
 
+/* Centered on the header row: lines up with the biome picker, also when the unit is expanded. */
 .section-menu-slot {
   position: absolute;
-  top: 0.5rem;
+  top: 1.25rem;
   right: 0.5rem;
   z-index: 5;
 }

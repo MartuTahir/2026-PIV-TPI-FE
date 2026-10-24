@@ -30,12 +30,8 @@ import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 
-import {
-  ALERT_INDICATOR_LABELS,
-  ALERT_INDICATOR_UNITS,
-  Alert,
-  AlertStatus,
-} from '../../data-access/alerts.models';
+import { indicatorName, valueWithUnit } from '../../data-access/alert-labels';
+import { Alert, AlertStatus } from '../../data-access/alerts.models';
 import { formatAlertDescription } from '../../data-access/alerts-formatter';
 
 /** i18n prefix of the list texts. */
@@ -327,26 +323,19 @@ export class ActiveAlertsListComponent {
     return this.format.dateTime(value ?? '');
   }
 
-  /**
-   * Resolves the human-readable label in Spanish for the breached indicator.
-   */
+  /** Name of the breached indicator, in the user's language. */
   getIndicatorLabel(alert: Alert): string {
-    return ALERT_INDICATOR_LABELS[alert.indicator] ?? alert.indicator;
+    return indicatorName(this.i18n, alert.indicator);
   }
 
-  /**
-   * Formats the current breach metric value with appropriate unit.
-   */
+  /** The current value of the breached indicator, with its unit. */
   formatValue(alert: Alert): string {
-    const unit = ALERT_INDICATOR_UNITS[alert.indicator] ?? '';
-    return unit ? `${alert.currentValue} ${unit}` : `${alert.currentValue}`;
+    return valueWithUnit(this.i18n, alert.indicator, alert.currentValue);
   }
 
-  /**
-   * Translates and formats the technical alert details into a friendly Spanish description.
-   */
+  /** The technical details of the alert as a description in the user's language. */
   getAlertDescription(alert: Alert): string {
-    return formatAlertDescription(alert);
+    return formatAlertDescription(alert, this.i18n);
   }
 
   /** Everything the admin reads about an alert, as the search compares it. */

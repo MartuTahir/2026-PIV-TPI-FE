@@ -1,6 +1,31 @@
 import { inject } from '@angular/core';
-import { CanActivateFn, Router } from '@angular/router';
+import { CanActivateFn, Router, UrlTree } from '@angular/router';
+import { I18nPort } from '../i18n';
+import { ToastService } from '../services/toast.service';
 import { TokenStoreService } from '../services/token-store.service';
+
+/** The screens a gate sends people to, with the notice that explains the detour. */
+const GATE_NOTICE_KEYS = {
+  '/account-pending': 'auth.gates.accountPending',
+  '/change-password': 'auth.gates.passwordChange',
+  '/accept-terms': 'auth.gates.termsPending',
+  '/onboarding': 'auth.gates.onboardingPending',
+} as const;
+
+export type GatePath = keyof typeof GATE_NOTICE_KEYS;
+
+/**
+ * Tells the person why the page they asked for gave way to a gate screen. Shared by
+ * `gatesGuard` and the auth interceptor, which redirect to the same screens. Without the
+ * i18n layer, or while the dictionary loads, the toast is skipped and the redirect still happens.
+ * A page that fires several requests gets several gate 403s at once: the notice shows only once.
+ */
+export function announceGate(path: GatePath, toast: ToastService, i18n: I18nPort | null): void {
+  const key = GATE_NOTICE_KEYS[path];
+  if (!i18n?.has(key)) return;
+  const message = i18n.t(key);
+  if (!toast.toasts().some(current => current.message === message)) toast.info(message);
+}
 
 /**
  * Client-side shortcut for the backend gates (§2 of the handoff, + TERMS).
@@ -16,11 +41,18 @@ export const gatesGuard: CanActivateFn = () => {
   if (!tokenStore.isAuthenticated()) {
     return router.createUrlTree(['/login']);
   }
+  const toast = inject(ToastService);
+  const i18n = inject(I18nPort, { optional: true });
+  const redirect = (path: GatePath): UrlTree => {
+    announceGate(path, toast, i18n);
+    return router.createUrlTree([path]);
+  };
+
   if (tokenStore.accountStatus() !== 'ACTIVE') {
-    return router.createUrlTree(['/account-pending']);
+    return redirect('/account-pending');
   }
   if (tokenStore.mustChangePassword()) {
-    return router.createUrlTree(['/change-password']);
+    return redirect('/change-password');
   }
   // TERMS before ONBOARDING (DEC-T01: first acceptance is always blocking,
   // with no exception) - nobody sees the welcome tour before deciding on
@@ -28,10 +60,10 @@ export const gatesGuard: CanActivateFn = () => {
   // security concern, not a legal one, and the one-time bootstrap password
   // must be changed before anything else regardless of terms state.
   if (tokenStore.termsReacceptanceRequired()) {
-    return router.createUrlTree(['/accept-terms']);
+    return redirect('/accept-terms');
   }
   if (tokenStore.onboardingPending()) {
-    return router.createUrlTree(['/onboarding']);
+    return redirect('/onboarding');
   }
   return true;
 };

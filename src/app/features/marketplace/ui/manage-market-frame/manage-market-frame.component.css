@@ -1,0 +1,52 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.store-body {
+  display: grid;
+
+  /* Same side column as the student store, so both markets line up. */
+  grid-template-columns: 15rem minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.filters {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: var(--space-4);
+  padding-right: var(--space-4);
+  border-right: var(--border-width) solid var(--tpi-border);
+}
+
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.toolbar-card {
+  display: block;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+@media (width <= 40rem) {
+  .store-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .filters {
+    padding-right: 0;
+    padding-bottom: var(--space-4);
+    border-right: 0;
+    border-bottom: var(--border-width) solid var(--tpi-border);
+  }
+}
