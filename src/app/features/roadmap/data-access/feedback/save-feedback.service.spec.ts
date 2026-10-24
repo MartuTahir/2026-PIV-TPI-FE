@@ -32,20 +32,29 @@ describe('SaveFeedbackService', () => {
     expect(messages()).toEqual(['Orden guardado']);
   });
 
-  it('does not repeat the same error while it is on screen (K-04)', () => {
+  it('never replaces an error: every failure stays visible', () => {
     feedback.error('No se pudo mover el nodo');
     feedback.error('No se pudo mover el nodo');
     feedback.ok('Orden guardado');
 
-    expect(messages()).toEqual(['No se pudo mover el nodo', 'Orden guardado']);
+    expect(messages()).toEqual([
+      'No se pudo mover el nodo',
+      'No se pudo mover el nodo',
+      'Orden guardado',
+    ]);
   });
 
-  it('keeps at most two messages on screen, dropping the oldest (K-04)', () => {
+  it('keeps at most two copies of the same error, dropping the oldest', () => {
+    feedback.error('No se pudo quitar el nodo');
+    feedback.error('No se pudo quitar el nodo');
     feedback.error('No se pudo quitar el nodo');
     feedback.error('No se pudo mover el nodo');
-    feedback.error('No se pudo guardar el nodo');
 
-    expect(messages()).toEqual(['No se pudo mover el nodo', 'No se pudo guardar el nodo']);
+    expect(messages()).toEqual([
+      'No se pudo quitar el nodo',
+      'No se pudo quitar el nodo',
+      'No se pudo mover el nodo',
+    ]);
   });
 
   it('shows a new success toast after the previous one was closed by hand', () => {

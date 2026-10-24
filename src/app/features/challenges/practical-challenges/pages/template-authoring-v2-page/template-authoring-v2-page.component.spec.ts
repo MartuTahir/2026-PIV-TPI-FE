@@ -28,6 +28,10 @@ import {
   BUG_FIX_BASELINE_POLL_MS,
   BUG_FIX_BASELINE_TIMEOUT_MS,
 } from '../../data-access/bug-fix-baseline-notice';
+import {
+  REFACTORING_BASELINE_POLL_MS,
+  REFACTORING_BASELINE_TIMEOUT_MS,
+} from '../../data-access/refactoring-baseline-notice';
 import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
 import {
   ChallengeAuthoringService,
@@ -208,16 +212,36 @@ describe('TemplateAuthoringV2PageComponent', () => {
     value: (): unknown => undefined,
     reload: vi.fn(),
   });
+  const refactoringPreviewAvailable = signal(true);
+  const refactoringPreviewSignature = signal<string | null>(null);
   const api = {
     challenge: resource(),
     templateFiles: resource(),
     contentStatus: resource(),
     bugFixBaseline: resource(),
     bugFixPreview: resource(),
+    refactoringBaseline: resource(),
+    refactoringPreview: resource(),
+    hasRefactoringPreview: (): boolean => refactoringPreviewAvailable(),
+    refactoringPreviewSignature: refactoringPreviewSignature.asReadonly(),
+    clearRefactoringPreview: vi.fn(() => {
+      refactoringPreviewAvailable.set(false);
+      refactoringPreviewSignature.set(null);
+    }),
     retryStoredBugFixBaseline: vi.fn(() => of({ status: 'PENDING' })),
     rerunBugFixBaseline: vi.fn(
       (_files: readonly { path: string; content: string }[]): Observable<unknown> =>
         of({ status: 'PENDING' }),
+    ),
+    retryStoredRefactoringBaseline: vi.fn(() => of({ status: 'PENDING' })),
+    rerunRefactoringBaseline: vi.fn(
+      (
+        _files: readonly { path: string; content: string }[],
+        signature: string | null,
+      ): Observable<unknown> => {
+        refactoringPreviewSignature.set(signature);
+        return of({ status: 'PENDING' });
+      },
     ),
     select: vi.fn(),
     reload: vi.fn(),
@@ -313,8 +337,15 @@ describe('TemplateAuthoringV2PageComponent', () => {
     api.contentStatus = resource();
     api.bugFixBaseline = resource();
     api.bugFixPreview = resource();
+    api.refactoringBaseline = resource();
+    api.refactoringPreview = resource();
+    refactoringPreviewAvailable.set(true);
+    refactoringPreviewSignature.set(null);
+    api.clearRefactoringPreview.mockClear();
     api.rerunBugFixBaseline.mockClear();
     api.retryStoredBugFixBaseline.mockClear();
+    api.rerunRefactoringBaseline.mockClear();
+    api.retryStoredRefactoringBaseline.mockClear();
     toast.error.mockClear();
     toast.show.mockClear();
     api.syncTemplate.mockClear();
@@ -1388,6 +1419,541 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.bugFixBaseline()).toEqual(baseline);
       expect(api.syncTemplate).not.toHaveBeenCalled();
       expect(fixture.componentInstance.rerunningBaseline()).toBe(false);
+    });
+  });
+
+  describe('refactoring baseline (starter validation)', () => {
+    const renderRefactoring = (
+      files = [
+        { path: 'Main.java', content: 'class Main {}' },
+        { path: 'tests/PrivateTest.java', content: 'class PrivateTest {}' },
+        { path: 'src/test/java/MainTest.java', content: 'class MainTest {}' },
+      ],
+    ): void => {
+      api.challenge.hasValue = (): boolean => true;
+      api.challenge.value = (): unknown => ({ ...challenge, type: 'REFACTORING' });
+      api.templateFiles.hasValue = (): boolean => true;
+      api.templateFiles.value = (): unknown => files;
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.detectChanges();
+    };
+    const metrics = {
+      complexityScore: 45,
+      styleScore: 70,
+      cyclomaticComplexity: 12,
+      maxNestingDepth: 3,
+      complexityIssueCount: 4,
+      styleIssueCount: 1,
+    };
+    const baselineOf = (baseline: Record<string, unknown>): Record<string, unknown> => ({
+      baselineId: 'baseline-1',
+      templateCommitSha: 'sha-1',
+      testsCommitSha: 'tests-sha',
+      failingTests: [],
+      passingTests: ['MainTest#works'],
+      metrics,
+      reason: null,
+      requestedAt: '2026-01-01T00:00:00Z',
+      completedAt: null,
+      ...baseline,
+    });
+    const givenBaseline = (baseline: Record<string, unknown>): void => {
+      api.refactoringBaseline.hasValue = (): boolean => true;
+      api.refactoringBaseline.value = (): unknown => baselineOf(baseline);
+    };
+    /** A baseline the test can change, so the page sees it move from one state to the next. */
+    const givenChangingBaseline = (
+      baseline: Record<string, unknown>,
+    ): ((next: Record<string, unknown>) => void) => {
+      const current = signal<Record<string, unknown>>(baselineOf(baseline));
+      api.refactoringBaseline.hasValue = (): boolean => true;
+      api.refactoringBaseline.value = (): unknown => current();
+      return next => {
+        current.set(baselineOf(next));
+        fixture.detectChanges();
+      };
+    };
+    const givenPreview = (preview: Record<string, unknown>): void => {
+      refactoringPreviewAvailable.set(true);
+      api.refactoringPreview.hasValue = (): boolean => true;
+      api.refactoringPreview.value = (): unknown => ({
+        previewId: 'preview-1',
+        metrics,
+        baselineMetrics: metrics,
+        complexityImprovementPct: 16.67,
+        styleRegressionPct: 0,
+        minComplexityImprovementPct: 10,
+        maxStyleRegressionPct: 0,
+        failingTests: [],
+        passingTests: ['MainTest#works'],
+        reason: null,
+        requestedAt: '2026-01-01T00:00:00Z',
+        completedAt: null,
+        ...preview,
+      });
+    };
+    const page = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const text = (selector: string): string =>
+      page().querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+    const previewButton = (): HTMLButtonElement | undefined =>
+      page().querySelector<HTMLButtonElement>('button.preview-draft') ?? undefined;
+    const retryButton = (): HTMLButtonElement | undefined =>
+      Array.from(page().querySelectorAll<HTMLButtonElement>('button')).find(button =>
+        button.textContent?.includes('Reintentar validación guardada'),
+      );
+
+    it('shows the starter panel for a refactoring challenge and not the bug-fixing one', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY' });
+      renderRefactoring();
+
+      expect(fixture.componentInstance.isRefactoring()).toBe(true);
+      expect(page().querySelector('[data-testid="refactoring-baseline"]')).not.toBeNull();
+      expect(page().querySelector('[data-testid="action-group-tests"]')).toBeNull();
+    });
+
+    it('keeps the saved validation and its actions in the header outside the content tab', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY' });
+      renderRefactoring();
+      const actions = page().querySelector('.challenge-actions');
+
+      expect(actions?.hasAttribute('hidden')).toBe(false);
+      expect(text('[data-testid="refactoring-run-status"]')).toBe('Validación guardada: Válida');
+
+      fixture.componentInstance.selectTab('rubric');
+      fixture.detectChanges();
+      expect(actions?.hasAttribute('hidden')).toBe(false);
+
+      fixture.componentInstance.selectTab('calibration');
+      fixture.detectChanges();
+      expect(actions?.hasAttribute('hidden')).toBe(true);
+    });
+
+    it('shows the required files that are still missing', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.contentStatus.hasValue = (): boolean => true;
+      api.contentStatus.value = (): unknown => ({
+        complete: false,
+        missing: ['tests/refactoring.yml'],
+      });
+      renderRefactoring();
+
+      expect(text('[data-testid="refactoring-missing"]')).toContain('tests/refactoring.yml');
+    });
+
+    it('marks the preview stale after an edit and clears it on save', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY' });
+      givenPreview({ status: 'READY' });
+      renderRefactoring();
+
+      fixture.componentInstance.rerunRefactoringBaseline();
+      fixture.componentInstance.editContent('class Main { int changed; }');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.refactoringPreviewStale()).toBe(true);
+      expect(
+        page().querySelector('[data-testid="refactoring-preview-stale-badge"]'),
+      ).not.toBeNull();
+      expect(page().querySelector('[data-testid="refactoring-preview-stale"]')).not.toBeNull();
+
+      fixture.componentInstance.save();
+      fixture.detectChanges();
+      expect(api.clearRefactoringPreview).toHaveBeenCalled();
+      expect(fixture.componentInstance.refactoringPreview()).toBeNull();
+    });
+
+    it('keeps a preview stale when the draft changed before re-entering the page', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY' });
+      givenPreview({ status: 'READY' });
+      refactoringPreviewSignature.set('previous-visit-draft');
+      renderRefactoring();
+
+      expect(fixture.componentInstance.refactoringPreviewStale()).toBe(true);
+      expect(page().querySelector('[data-testid="refactoring-preview-stale"]')).not.toBeNull();
+    });
+
+    it('waits for the saved run before offering the draft preview', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY' });
+      api.refactoringBaseline.isLoading = (): boolean => true;
+      renderRefactoring();
+
+      expect(previewButton()?.disabled).toBe(true);
+    });
+
+    it('resets the template kind when the challenge changes', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY' });
+      renderRefactoring();
+      fixture.componentInstance.templateKind.set('refactoringPolicy');
+
+      fixture.componentRef.setInput('challengeId', 'challenge-2');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.templateKind()).toBe('java');
+    });
+
+    it('adds the refactoring policy when the sample is loaded', async () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      renderRefactoring();
+
+      await fixture.componentInstance.loadSample();
+
+      expect(
+        fixture.componentInstance.draftFiles().some(file => file.path === 'tests/refactoring.yml'),
+      ).toBe(true);
+    });
+
+    it('offers the refactoring policy template only for a refactoring challenge', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY' });
+      renderRefactoring();
+      expect(fixture.componentInstance.templateOptions().map(option => option.value)).toContain(
+        'refactoringPolicy',
+      );
+
+      fixture.destroy();
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([]);
+      expect(fixture.componentInstance.templateOptions().map(option => option.value)).not.toContain(
+        'refactoringPolicy',
+      );
+    });
+
+    it('creates the refactoring policy under the tests directory', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY' });
+      renderRefactoring([]);
+
+      fixture.componentInstance.beginCreation('template');
+      fixture.componentInstance.chooseTemplate('refactoringPolicy');
+      expect(fixture.componentInstance.newName()).toBe('refactoring.yml');
+      fixture.componentInstance.submitEntry(new Event('submit'));
+      fixture.detectChanges();
+
+      const policy = fixture.componentInstance
+        .draftFiles()
+        .find(file => file.path === 'tests/refactoring.yml');
+      expect(policy?.content).toContain('type: REFACTORING');
+    });
+
+    it('does not repeat the outcome of the saved baseline each time the page opens', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY' });
+      renderRefactoring();
+      fixture.detectChanges();
+
+      expect(toast.show).not.toHaveBeenCalled();
+      expect(text('[data-testid="refactoring-run-status"]')).toBe('Validación guardada: Válida');
+      expect(previewButton()).not.toBeUndefined();
+    });
+
+    it('never offers the draft preview before the starter was validated', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.refactoringBaseline.error = (): unknown => ({ status: 404 });
+      renderRefactoring();
+
+      expect(fixture.componentInstance.refactoringBaselineNotRun()).toBe(true);
+      expect(fixture.componentInstance.refactoringBaselineLoadFailed()).toBe(false);
+      expect(toast.show).not.toHaveBeenCalled();
+      expect(previewButton()?.disabled).toBe(true);
+    });
+
+    it('waits for the current starter validation before previewing the draft', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'PENDING' });
+      renderRefactoring();
+
+      expect(previewButton()?.disabled).toBe(true);
+      expect(text('[data-testid="refactoring-run-status"]')).toBe(
+        'Validación guardada: En ejecución',
+      );
+    });
+
+    it('tells in a toast, once, how a baseline seen pending ended', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      const finish = givenChangingBaseline({ status: 'PENDING' });
+      renderRefactoring();
+      expect(toast.show).not.toHaveBeenCalled();
+
+      finish({ status: 'READY', passingTests: ['MainTest#works'], failingTests: [] });
+      finish({ status: 'READY', passingTests: ['MainTest#works'], failingTests: [] });
+
+      expect(toast.show).toHaveBeenCalledTimes(1);
+      expect(toast.show).toHaveBeenCalledWith(
+        'success',
+        'El código inicial es válido',
+        '1 test/s de regresión pasan y las métricas quedaron congeladas como línea base. Los intentos ya están habilitados.',
+        6000,
+      );
+    });
+
+    it('warns when the baseline requested by a save is invalid', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      const next = givenChangingBaseline({ status: 'READY' });
+      renderRefactoring();
+
+      fixture.componentInstance.editContent('class Main { int changed; }');
+      fixture.componentInstance.save();
+      next({
+        baselineId: 'run-2',
+        templateCommitSha: 'sha-1',
+        status: 'INVALID',
+        reason: 'One regression test fails',
+      });
+
+      const [kind, title, detail, timeout] = (toast.show.mock.lastCall ?? []) as unknown[];
+      expect([kind, title, timeout]).toEqual(['warning', 'El código inicial no es válido', 6000]);
+      expect(String(detail)).toContain('El código inicial no pasa todos los tests de regresión');
+      expect(String(detail)).toContain('El desafío todavía no habilita intentos.');
+    });
+
+    it('tells nothing while the baseline is pending and reads it again until it ends', () => {
+      vi.useFakeTimers();
+      try {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        givenBaseline({ status: 'PENDING' });
+        renderRefactoring();
+
+        expect(toast.show).not.toHaveBeenCalled();
+        expect(text('[data-testid="refactoring-run-status"]')).toBe(
+          'Validación guardada: En ejecución',
+        );
+        vi.advanceTimersByTime(REFACTORING_BASELINE_POLL_MS);
+        expect(api.refactoringBaseline.reload).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('reports any other baseline read failure in an error toast', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.refactoringBaseline.error = (): unknown => ({ status: 503 });
+      renderRefactoring();
+
+      expect(fixture.componentInstance.refactoringBaselineLoadFailed()).toBe(true);
+      const [kind, title, , timeout] = (toast.show.mock.lastCall ?? []) as unknown[];
+      expect([kind, title, timeout]).toEqual([
+        'error',
+        'No se pudo leer el estado de la línea base',
+        8000,
+      ]);
+      expect(text('[data-testid="refactoring-run-status"]')).toBe(
+        'Validación guardada: Estado no disponible',
+      );
+    });
+
+    it('keeps the saved baseline badge apart from a draft preview that passed', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'INVALID' });
+      givenPreview({ status: 'READY' });
+      renderRefactoring();
+
+      expect(text('[data-testid="refactoring-run-status"]')).toBe('Validación guardada: Inválida');
+      expect(text('[data-testid="refactoring-preview-status"]')).toBe('Borrador: Válido');
+    });
+
+    it('tells, and shows in the panel, that the draft preview could not be read', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY' });
+      api.refactoringPreview.error = (): unknown => ({ status: 503 });
+      renderRefactoring();
+
+      expect(text('[data-testid="refactoring-preview-status"]')).toBe(
+        'Borrador: Estado no disponible',
+      );
+      expect(toast.error).toHaveBeenCalledWith(
+        'No se pudo leer el resultado de la prueba del borrador. Volvé a probarlo.',
+      );
+    });
+
+    it('previews the draft with the non-test editor files only', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      renderRefactoring();
+
+      fixture.componentInstance.rerunRefactoringBaseline();
+
+      const [previewFiles, previewSignature] = api.rerunRefactoringBaseline.mock.calls[0] ?? [];
+      expect(previewFiles).toEqual([{ path: 'Main.java', content: 'class Main {}' }]);
+      expect(typeof previewSignature).toBe('string');
+    });
+
+    it('retries a failed starter validation', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'FAILED' });
+      renderRefactoring();
+
+      fixture.componentInstance.retryStoredRefactoringBaseline();
+
+      expect(api.retryStoredRefactoringBaseline).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks for a new validation and reloads it after saving', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      renderRefactoring();
+      api.refactoringBaseline.reload.mockClear();
+
+      fixture.componentInstance.editContent('class Main { int x; }');
+      fixture.componentInstance.save();
+
+      expect(api.syncTemplate).toHaveBeenCalled();
+      expect(api.refactoringBaseline.reload).toHaveBeenCalled();
+      expect(fixture.componentInstance.awaitingRefactoringBaseline()).toBe(true);
+    });
+
+    it('waits for the saved commit even when the first refresh still returns an older baseline', () => {
+      vi.useFakeTimers();
+      try {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        const next = givenChangingBaseline({ status: 'READY', templateCommitSha: 'sha-0' });
+        renderRefactoring();
+        fixture.componentInstance.editContent('class Main { int changed; }');
+        fixture.componentInstance.save();
+        fixture.detectChanges();
+
+        expect(text('[data-testid="refactoring-run-status"]')).toContain('En ejecución');
+        const reloads = api.refactoringBaseline.reload.mock.calls.length;
+        next({ status: 'READY', templateCommitSha: 'sha-0' });
+        vi.advanceTimersByTime(REFACTORING_BASELINE_POLL_MS);
+        fixture.detectChanges();
+        expect(api.refactoringBaseline.reload.mock.calls.length).toBeGreaterThan(reloads);
+        expect(toast.show).not.toHaveBeenCalled();
+
+        next({ baselineId: 'other-run', templateCommitSha: 'sha-0', status: 'READY' });
+        expect(toast.show).not.toHaveBeenCalled();
+        next({ baselineId: 'run-2', templateCommitSha: 'sha-1', status: 'INVALID' });
+        expect(text('[data-testid="refactoring-run-status"]')).toContain('Inválida');
+        expect(toast.show).toHaveBeenCalledTimes(1);
+        const finishedReloads = api.refactoringBaseline.reload.mock.calls.length;
+        vi.advanceTimersByTime(REFACTORING_BASELINE_POLL_MS * 2);
+        expect(api.refactoringBaseline.reload.mock.calls.length).toBe(finishedReloads);
+      } finally {
+        fixture.destroy();
+        vi.useRealTimers();
+      }
+    });
+
+    it('expires an old baseline, stops polling, and allows retrying the saved baseline', () => {
+      vi.useFakeTimers();
+      try {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        const next = givenChangingBaseline({ status: 'READY', templateCommitSha: 'sha-0' });
+        renderRefactoring();
+        fixture.componentInstance.editContent('class Main { int changed; }');
+        fixture.componentInstance.save();
+        fixture.detectChanges();
+
+        vi.advanceTimersByTime(REFACTORING_BASELINE_POLL_MS);
+        fixture.detectChanges();
+        api.syncTemplate.mockReturnValueOnce(
+          of({ commitSha: 'sha-2', branch: 'main', timestamp: '' }),
+        );
+        fixture.componentInstance.editContent('class Main { int changedAgain; }');
+        fixture.componentInstance.save();
+        fixture.detectChanges();
+        vi.advanceTimersByTime(REFACTORING_BASELINE_TIMEOUT_MS - REFACTORING_BASELINE_POLL_MS);
+        fixture.detectChanges();
+        expect(fixture.componentInstance.refactoringBaselinePending()).toBe(true);
+        vi.advanceTimersByTime(REFACTORING_BASELINE_POLL_MS);
+        fixture.detectChanges();
+        expect(fixture.componentInstance.refactoringBaselinePending()).toBe(false);
+        expect(text('[data-testid="refactoring-run-status"]')).toContain('Estado no disponible');
+        const retry = retryButton();
+        expect(retry?.textContent).toContain('Reintentar validación guardada');
+        const reloads = api.refactoringBaseline.reload.mock.calls.length;
+        vi.advanceTimersByTime(REFACTORING_BASELINE_POLL_MS * 2);
+        expect(api.refactoringBaseline.reload.mock.calls.length).toBe(reloads);
+
+        retry?.click();
+        fixture.detectChanges();
+        expect(api.retryStoredRefactoringBaseline).toHaveBeenCalledTimes(1);
+        expect(fixture.componentInstance.refactoringBaselinePending()).toBe(true);
+        expect(text('[data-testid="refactoring-run-status"]')).toContain('En ejecución');
+        next({ baselineId: 'retried-run', templateCommitSha: 'sha-2', status: 'READY' });
+        expect(fixture.componentInstance.refactoringBaselinePending()).toBe(false);
+        expect(text('[data-testid="refactoring-run-status"]')).toContain('Válida');
+      } finally {
+        fixture.destroy();
+        vi.useRealTimers();
+      }
+    });
+
+    it('polls a missing baseline without reading its throwing value and stops at the deadline', () => {
+      vi.useFakeTimers();
+      try {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        const failure = signal<unknown>({ status: 404 });
+        api.refactoringBaseline.error = (): unknown => failure();
+        api.refactoringBaseline.value = (): never => {
+          throw new Error('Resource has no value');
+        };
+        api.refactoringBaseline.reload.mockImplementation(() => failure.set({ status: 404 }));
+        renderRefactoring();
+        fixture.componentInstance.editContent('class Main { int changed; }');
+        expect(() => fixture.componentInstance.save()).not.toThrow();
+        fixture.detectChanges();
+
+        for (let i = 0; i < 2; i++) {
+          vi.advanceTimersByTime(REFACTORING_BASELINE_POLL_MS);
+          expect(() => fixture.detectChanges()).not.toThrow();
+        }
+        expect(api.refactoringBaseline.reload.mock.calls.length).toBeGreaterThan(2);
+        vi.advanceTimersByTime(REFACTORING_BASELINE_TIMEOUT_MS);
+        fixture.detectChanges();
+        expect(fixture.componentInstance.refactoringBaselinePending()).toBe(false);
+        expect(fixture.componentInstance.refactoringBaselineNotRun()).toBe(false);
+        expect(text('[data-testid="refactoring-run-status"]')).toContain('Estado no disponible');
+        expect(retryButton()).not.toBeUndefined();
+      } finally {
+        api.refactoringBaseline.reload.mockReset();
+        fixture.destroy();
+        vi.useRealTimers();
+      }
+    });
+
+    it('tells what to change instead of sending a draft without Java sources', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY' });
+      renderRefactoring([{ path: 'README.md', content: '# Calc' }]);
+
+      fixture.componentInstance.rerunRefactoringBaseline();
+
+      expect(api.rerunRefactoringBaseline).not.toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledWith(
+        'El borrador necesita al menos un archivo .java para probarlo.',
+      );
+    });
+
+    it('tells the professor when a draft preview could not be requested', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.rerunRefactoringBaseline.mockReturnValueOnce(throwError(() => new Error('down')));
+      givenBaseline({ status: 'READY' });
+      renderRefactoring();
+
+      fixture.componentInstance.rerunRefactoringBaseline();
+
+      expect(toast.error).toHaveBeenCalledWith(
+        'No se pudo pedir la prueba del borrador. Volvé a intentar.',
+      );
+      expect(fixture.componentInstance.rerunningRefactoringBaseline()).toBe(false);
+    });
+
+    it('explains a rejected refactoring preview instead of suggesting an unchanged retry', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.rerunRefactoringBaseline.mockReturnValueOnce(
+        throwError(() => new ChallengeAuthoringWriteError(400, 'Invalid source paths')),
+      );
+      givenBaseline({ status: 'READY' });
+      renderRefactoring();
+
+      fixture.componentInstance.rerunRefactoringBaseline();
+
+      expect(toast.error).toHaveBeenCalledWith(
+        'El borrador fue rechazado. Revisá las rutas y los límites de los archivos; esta prueba usa los tests privados guardados.',
+      );
+      expect(fixture.componentInstance.rerunningRefactoringBaseline()).toBe(false);
     });
   });
 

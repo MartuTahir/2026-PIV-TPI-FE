@@ -75,9 +75,6 @@
   "src/app/features/challenges/theoretical-challenges/ui/theory-item-form/theory-item-form.component.html": {
     "button": 1
   },
-  "src/app/features/challenges/theoretical-challenges/ui/theory-item-form/theory-matching-editor.component.html": {
-    "select": 1
-  },
   "src/app/features/challenges/theoretical-challenges/ui/toggle-switch/toggle-switch.component.ts": {
     "button": 1
   },

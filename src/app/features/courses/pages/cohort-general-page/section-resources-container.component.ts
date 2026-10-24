@@ -35,7 +35,6 @@ import {
   SectionResourceListComponent,
 } from '../../ui/section-resource-list/section-resource-list.component';
 import {
-  type CourseSectionAncestor,
   RoadmapSectionNodesComponent,
   type ResourceTarget,
   type SectionResource,
@@ -96,10 +95,8 @@ export class SectionResourcesContainerComponent {
   /** Roadmap unit store, provided on the courses route; absent on pages that only read resources. */
   private readonly store = inject(RoadmapStore, { optional: true });
 
-  /** Roadmap unit or zone the section maps to: anchored by its Courses id, else by name. */
-  readonly unit = computed(() =>
-    this.store?.unitOfCourseSection(this.sectionTitle(), this.courseSectionId()),
-  );
+  /** Roadmap unit the section maps to, matched by name (same rule as the editor's node list). */
+  readonly unit = computed(() => this.store?.unitOfCourseSection(this.sectionTitle()));
 
   /** Challenge nodes of the unit, in order: the student's direct entry to each one. */
   readonly challengeNodes = computed<readonly Activity[]>(() =>
@@ -179,8 +176,6 @@ export class SectionResourcesContainerComponent {
   readonly editNodes = input(false);
   /** Title of the section, which names its roadmap unit. */
   readonly sectionTitle = input('');
-  /** Courses sections above this one, root first: a subsection lives in a zone, not a unit. */
-  readonly ancestors = input<readonly CourseSectionAncestor[]>([]);
 
   /** The ready resources as the roadmap nodes list shows them. */
   readonly resources = computed<SectionResource[]>(() => {
