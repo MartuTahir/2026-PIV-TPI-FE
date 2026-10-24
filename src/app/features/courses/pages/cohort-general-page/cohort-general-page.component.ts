@@ -64,7 +64,10 @@ import {
   SectionFormModalComponent,
   SectionFormValue,
 } from '../../ui/section-form-modal/section-form-modal.component';
-import type { CourseRoadmap } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.models';
+import {
+  roadmapsVisibleToGroup,
+  type CourseRoadmap,
+} from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.models';
 import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.service';
 import { RoadmapCourseStatusComponent } from '../../../roadmap/embeds';
 import { ChallengePoolStore } from '../../../roadmap/data-access/challenge-pool/challenge-pool.store';
@@ -141,6 +144,15 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
           </span>
           @if (canWrite()) {
             <ng-container ngProjectAs="[actions]">
+              @if (commissionOptions().length > 1) {
+                <generic-select
+                  class="commission-select"
+                  [label]="'courseEditor.commissionSelect.label' | t"
+                  [options]="commissionOptions()"
+                  [value]="selectedGroupId() ?? ''"
+                  (valueChange)="onGroupChange($event)"
+                />
+              }
               @if (hasMultipleRoadmaps()) {
                 <generic-select
                   class="roadmap-select"
@@ -204,7 +216,13 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
       }
       <p class="sr-only" role="status" aria-live="polite">{{ sectionStatus() }}</p>
 
-      @if (isContentLoading()) {
+      @if (hasNoVisibleRoadmaps()) {
+        <div class="workspace-message">
+          <generic-callout tone="warning" [title]="'courseEditor.commissionSelect.emptyTitle' | t">
+            <p>{{ 'courseEditor.commissionSelect.emptyBody' | t }}</p>
+          </generic-callout>
+        </div>
+      } @else if (isContentLoading()) {
         <div class="loading-state">
           <generic-spinner [label]="'courses.general.loading' | t" />
         </div>
@@ -432,6 +450,10 @@ export class CohortGeneralPageComponent {
     this.route.queryParamMap.pipe(map(params => params.get('roadmap'))),
     { initialValue: this.route.snapshot.queryParamMap.get('roadmap') },
   );
+  readonly selectedGroupId = toSignal(
+    this.route.queryParamMap.pipe(map(params => params.get('group'))),
+    { initialValue: this.route.snapshot.queryParamMap.get('group') },
+  );
 
   private readonly roadmapCourseIdSignal = computed(() =>
     this.canWrite() ? (this.cohortId() ?? '') : '',
@@ -443,25 +465,50 @@ export class CohortGeneralPageComponent {
     return this.roadmapsResource.value() ?? [];
   });
 
-  readonly hasMultipleRoadmaps = computed(() => this.canWrite() && this.roadmaps().length > 1);
+  readonly visibleRoadmaps = computed(() =>
+    roadmapsVisibleToGroup(this.roadmaps(), this.selectedGroupId()),
+  );
+
+  readonly hasNoVisibleRoadmaps = computed(
+    () => !!this.selectedGroupId() && this.visibleRoadmaps().length === 0,
+  );
+
+  readonly hasMultipleRoadmaps = computed(
+    () => this.canWrite() && this.visibleRoadmaps().length > 1,
+  );
 
   readonly primaryRoadmap = computed(() => this.roadmaps().find(r => r.isPrimary));
 
   readonly selectedRoadmapId = computed(() => {
-    return this.roadmapId() ?? this.primaryRoadmap()?.roadmapId ?? '';
+    const visible = this.visibleRoadmaps();
+    const selected = visible.find(r => r.roadmapId === this.roadmapId());
+    return (
+      selected?.roadmapId ??
+      visible.find(r => r.isPrimary)?.roadmapId ??
+      visible[0]?.roadmapId ??
+      ''
+    );
   });
 
   readonly roadmapOptions = computed<GenericSelectOption[]>(() => {
     const primaryLabel = this.i18n.t('courseEditor.roadmapSelect.primary');
-    return this.roadmaps().map(r => ({
+    return this.visibleRoadmaps().map(r => ({
       value: r.roadmapId,
       label: r.isPrimary ? `${r.name} (${primaryLabel})` : r.name,
     }));
   });
 
+  readonly commissionOptions = computed<GenericSelectOption[]>(() => [
+    { value: '', label: this.i18n.t('courseEditor.commissionSelect.all') },
+    ...(this.groupsResource.error() ? [] : (this.groupsResource.value() ?? [])).map(group => ({
+      value: group.id,
+      label: group.name,
+    })),
+  ]);
+
   readonly isNonPrimaryRoadmap = computed(() => {
     if (!this.canWrite()) return false;
-    const rid = this.roadmapId();
+    const rid = this.selectedRoadmapId();
     if (!rid) return false;
     const primary = this.primaryRoadmap();
     if (primary?.roadmapId === rid) return false;
@@ -469,10 +516,25 @@ export class CohortGeneralPageComponent {
   });
 
   onRoadmapChange(roadmapId: string): void {
-    const isPrimary = this.roadmaps().find(r => r.roadmapId === roadmapId)?.isPrimary ?? false;
+    const isPrimary =
+      this.visibleRoadmaps().find(r => r.roadmapId === roadmapId)?.isPrimary ?? false;
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { roadmap: isPrimary ? null : roadmapId },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  onGroupChange(groupId: string): void {
+    const visible = roadmapsVisibleToGroup(this.roadmaps(), groupId || null);
+    const selected = visible.find(roadmap => roadmap.roadmapId === this.roadmapId());
+    const fallback = selected ?? visible.find(roadmap => roadmap.isPrimary) ?? visible[0];
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        group: groupId || null,
+        roadmap: fallback?.isPrimary ? null : (fallback?.roadmapId ?? null),
+      },
       queryParamsHandling: 'merge',
     });
   }
@@ -621,6 +683,20 @@ export class CohortGeneralPageComponent {
   readonly groupsResource = this.cohortGroupsService.listGroups(() =>
     this.canViewRestrictions() ? this.cohortId() : undefined,
   );
+  private readonly selectedGroupFallback = effect(() => {
+    const groups = this.groupsResource.error() ? undefined : this.groupsResource.value();
+    this.roadmaps();
+    if (!groups || this.roadmapsResource.isLoading()) return;
+    const selected = this.roadmapId();
+    if (!selected || this.visibleRoadmaps().some(roadmap => roadmap.roadmapId === selected)) return;
+    const visible = this.visibleRoadmaps();
+    const fallback = visible.find(roadmap => roadmap.isPrimary) ?? visible[0];
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { roadmap: fallback?.isPrimary ? null : (fallback?.roadmapId ?? null) },
+      queryParamsHandling: 'merge',
+    });
+  });
   readonly restrictionConfigurations = signal<Record<string, SectionRestrictionConfiguration>>({});
   private readonly groupNames = computed(
     () => new Map((this.groupsResource.value() ?? []).map(group => [group.id, group.name])),
@@ -916,7 +992,14 @@ export class CohortGeneralPageComponent {
     const cohortId = this.cohortId();
     if (!cohortId) return;
     if (item.id === 'roadmap-map') {
-      void this.router.navigate(['/roadmap/teacher/course', cohortId]);
+      const groupId = this.selectedGroupId();
+      const roadmapId = this.selectedRoadmapId();
+      void this.router.navigate(['/roadmap/teacher/course', cohortId], {
+        queryParams: {
+          ...(groupId ? { group: groupId } : {}),
+          ...(roadmapId && this.isNonPrimaryRoadmap() ? { roadmap: roadmapId } : {}),
+        },
+      });
       return;
     }
     if (item.id === 'roadmap-badges') {
@@ -1098,9 +1181,14 @@ export class CohortGeneralPageComponent {
     const cohortId = this.cohortId();
     if (!cohortId) return;
     const roadmapId = this.selectedRoadmapId();
-    const queryParams =
-      roadmapId && this.isNonPrimaryRoadmap() ? { roadmap: roadmapId } : undefined;
-    void this.router.navigate(['/roadmap/play', cohortId, section.id], { queryParams });
+    const groupId = this.selectedGroupId();
+    const queryParams = {
+      ...(groupId ? { group: groupId } : {}),
+      ...(roadmapId && this.isNonPrimaryRoadmap() ? { roadmap: roadmapId } : {}),
+    };
+    void this.router.navigate(['/roadmap/play', cohortId, section.id], {
+      queryParams: Object.keys(queryParams).length ? queryParams : undefined,
+    });
   }
 
   openSectionResources(section: SectionResponse): void {

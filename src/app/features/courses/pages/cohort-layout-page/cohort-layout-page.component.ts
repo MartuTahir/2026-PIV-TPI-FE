@@ -328,7 +328,12 @@ export class CohortLayoutPageComponent {
     if (!cohortId) return;
     const rawRoadmap: unknown = this.router.parseUrl(this.router.url).queryParams['roadmap'];
     const roadmapId = typeof rawRoadmap === 'string' && rawRoadmap ? rawRoadmap : undefined;
-    const queryParams = roadmapId ? { roadmap: roadmapId } : undefined;
+    const rawGroup: unknown = this.router.parseUrl(this.router.url).queryParams['group'];
+    const groupId = typeof rawGroup === 'string' && rawGroup ? rawGroup : undefined;
+    const queryParams = {
+      ...(roadmapId ? { roadmap: roadmapId } : {}),
+      ...(groupId ? { group: groupId } : {}),
+    };
     void this.router.navigate(['/roadmap/play', cohortId], { queryParams });
   }
 

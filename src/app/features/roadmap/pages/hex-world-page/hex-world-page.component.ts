@@ -629,7 +629,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   );
   readonly unitQuery = computed(() => {
     const rid = this.roadmapId();
-    return rid ? { roadmap: rid } : undefined;
+    const groupId = this.route.snapshot.queryParamMap.get('group');
+    if (!rid && !groupId) return undefined;
+    return {
+      ...(rid ? { roadmap: rid } : {}),
+      ...(groupId ? { group: groupId } : {}),
+    };
   });
   /** Whether the panel with the unit's content list is shown. */
   readonly contentsOpen = signal(true);

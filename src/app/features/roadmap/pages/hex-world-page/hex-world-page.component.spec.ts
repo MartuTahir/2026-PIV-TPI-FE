@@ -3234,7 +3234,8 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
             useValue: {
               snapshot: {
                 queryParamMap: {
-                  get: (key: string): string | null => (key === 'roadmap' ? 'r-practice' : null),
+                  get: (key: string): string | null =>
+                    key === 'roadmap' ? 'r-practice' : key === 'group' ? 'group-1' : null,
                 },
                 paramMap: {
                   get: (key: string): string | null =>
@@ -3261,7 +3262,10 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       fixture.detectChanges();
 
       expect(openSpy).toHaveBeenCalledWith(COURSE_SEED_ID, 'r-practice');
-      expect(fixture.componentInstance.unitQuery()).toEqual({ roadmap: 'r-practice' });
+      expect(fixture.componentInstance.unitQuery()).toEqual({
+        roadmap: 'r-practice',
+        group: 'group-1',
+      });
       expect(fixture.componentInstance.roadmapId()).toBe('r-practice');
     });
 

@@ -17749,6 +17749,12 @@
       "title": "You are editing a roadmap that is not the primary one",
       "body": "Changes to units and nodes go to this roadmap. Units are not synced with Courses: that only happens on the primary one.",
       "back": "Back to roadmaps"
+    },
+    "commissionSelect": {
+      "label": "Commission",
+      "all": "All commissions",
+      "emptyTitle": "No roadmaps for this commission",
+      "emptyBody": "This commission cannot see any roadmap yet. Assign at least one roadmap to it in the roadmap visibility settings."
     }
   },
   "courseRoadmaps": {

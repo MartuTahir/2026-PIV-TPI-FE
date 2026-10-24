@@ -17749,6 +17749,12 @@
       "title": "Estás editando un roadmap que no es el principal",
       "body": "Los cambios de unidades y nodos van a este roadmap. Las unidades no se sincronizan con Materias: eso solo pasa en el principal.",
       "back": "Volver a los roadmaps"
+    },
+    "commissionSelect": {
+      "label": "Comisión",
+      "all": "Todas las comisiones",
+      "emptyTitle": "Esta comisión no tiene roadmaps visibles",
+      "emptyBody": "Esta comisión todavía no puede ver ningún roadmap. Asignale al menos uno desde la configuración de visibilidad de los roadmaps."
     }
   },
   "courseRoadmaps": {

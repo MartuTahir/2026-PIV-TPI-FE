@@ -334,7 +334,7 @@ export class WorldsPageComponent implements OnDestroy {
 
   protected readonly courseId: string;
   protected readonly roadmapId: string | null;
-  protected readonly unitQuery: { roadmap: string } | undefined;
+  protected readonly unitQuery: { roadmap?: string; group?: string } | undefined;
   /** Without WebGL the 3D archipelago cannot be drawn: the page shows a notice instead. */
   protected readonly webgl = supportsWebgl();
   /** Course name from Courses (the roadmap only knows the cohort id); empty until it arrives, `null` if Courses fails. */
@@ -405,7 +405,14 @@ export class WorldsPageComponent implements OnDestroy {
     const id = route.paramMap.get('id') ?? '';
     this.courseId = id;
     this.roadmapId = route.queryParamMap.get('roadmap');
-    this.unitQuery = this.roadmapId ? { roadmap: this.roadmapId } : undefined;
+    const groupId = route.queryParamMap.get('group');
+    this.unitQuery =
+      this.roadmapId || groupId
+        ? {
+            ...(this.roadmapId ? { roadmap: this.roadmapId } : {}),
+            ...(groupId ? { group: groupId } : {}),
+          }
+        : undefined;
     this.courseName = toSignal(
       cachedName !== null
         ? of(cachedName)

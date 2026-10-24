@@ -18,6 +18,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import { CohortGroupsService } from '../../../courses/data-access/cohort-groups.service';
 import { injectCourseName } from '../../data-access/course-name';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import type { MaterialChoices, Section } from '../../data-access/roadmap/roadmap.models';
@@ -42,6 +43,7 @@ import {
   mapOffer,
 } from '../../../marketplace/data-access/catalog-manage.service';
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
+import { roadmapsVisibleToGroup } from '../../data-access/course-roadmaps/course-roadmaps.models';
 import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
 import { combinedRuleOf, flatRule, needsRuleTree } from '../../domain/rule-tree';
 import { draftFromRule, requirementSummary } from '../../domain/requirement-picker';
@@ -398,6 +400,7 @@ export class CourseMapPageComponent {
   private readonly logger = inject(LoggerService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly cohortGroups = inject(CohortGroupsService);
   private readonly roadmapRole = inject(RoadmapRoleService);
   /**
    * Cohort of the course, when the map is opened from it: its AI switch decides whether a node may
@@ -409,6 +412,9 @@ export class CourseMapPageComponent {
   /** Roadmaps of the course, to name the one that is open and offer the others. */
   private readonly roadmapList = this.courseRoadmaps.listResource(
     () => this.store.courseCohortId() ?? '',
+  );
+  private readonly groupsResource = this.cohortGroups.listGroups(
+    () => this.store.courseCohortId() ?? undefined,
   );
   readonly sections = this.store.sections;
   readonly zoom = signal(1);
@@ -432,15 +438,43 @@ export class CourseMapPageComponent {
   readonly focusedEdgeId = signal<string | null>(null);
 
   /** Roadmap picked in the header; empty hides the selector when the course has only one. */
+  protected readonly selectedGroupId = toSignal(
+    this.route.queryParamMap.pipe(
+      distinctUntilChanged((a, b) => a.get('group') === b.get('group')),
+    ),
+    { initialValue: this.route.snapshot.queryParamMap },
+  );
+  readonly commissionOptions = computed<GenericSelectOption[]>(() => [
+    { value: '', label: this.i18n.t('courseEditor.commissionSelect.all') },
+    ...(this.groupsResource.error() ? [] : (this.groupsResource.value() ?? [])).map(group => ({
+      value: group.id,
+      label: group.name,
+    })),
+  ]);
+  readonly visibleRoadmaps = computed(() =>
+    roadmapsVisibleToGroup(
+      this.roadmapList.error() ? [] : (this.roadmapList.value() ?? []),
+      this.selectedGroupId().get('group'),
+    ),
+  );
+  readonly hasNoVisibleRoadmaps = computed(
+    () => !!this.selectedGroupId().get('group') && this.visibleRoadmaps().length === 0,
+  );
   readonly roadmapOptions = computed<GenericSelectOption[]>(() =>
-    (this.roadmapList.error() ? [] : (this.roadmapList.value() ?? [])).map(roadmap => ({
+    this.visibleRoadmaps().map(roadmap => ({
       value: roadmap.roadmapId,
       label: roadmap.name,
     })),
   );
   readonly showRoadmapPicker = computed(() => this.roadmapOptions().length > 1);
-  readonly activeRoadmapId = computed(
-    () => this.store.roadmapId() ?? this.selectedRoadmapIdFromRoute() ?? '',
+  readonly activeRoadmapId = computed(() =>
+    this.visibleRoadmaps().some(
+      r => r.roadmapId === (this.store.roadmapId() ?? this.selectedRoadmapIdFromRoute()),
+    )
+      ? (this.store.roadmapId() ?? this.selectedRoadmapIdFromRoute() ?? '')
+      : (this.visibleRoadmaps().find(r => r.isPrimary)?.roadmapId ??
+        this.visibleRoadmaps()[0]?.roadmapId ??
+        ''),
   );
   readonly activeRoadmapName = computed(() => {
     const options = this.roadmapOptions();
@@ -449,9 +483,15 @@ export class CourseMapPageComponent {
   });
   /** Commission the map is drawn for; the teacher sees them all when the backend does not filter. */
   readonly commissionLabel = computed(() => {
-    const id = this.store.selectedGroupId();
+    const id = this.selectedGroupId().get('group') ?? this.store.selectedGroupId();
     if (!id) return this.i18n.t('courseMap.allCommissions');
-    return this.store.availableGroups().find(group => group.id === id)?.name ?? id;
+    return (
+      (!this.groupsResource.error()
+        ? this.groupsResource.value()?.find(group => group.id === id)?.name
+        : undefined) ??
+      this.store.availableGroups().find(group => group.id === id)?.name ??
+      id
+    );
   });
 
   /** Roadmap of the address (`?roadmap=`), which the parent page opens. */
@@ -475,6 +515,18 @@ export class CourseMapPageComponent {
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { roadmap: roadmapId },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  onCommissionChange(groupId: string): void {
+    const roads = this.roadmapList.error() ? [] : (this.roadmapList.value() ?? []);
+    const visible = roadmapsVisibleToGroup(roads, groupId || null);
+    const current = visible.find(r => r.roadmapId === this.activeRoadmapId());
+    const fallback = current ?? visible.find(r => r.isPrimary) ?? visible[0];
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { group: groupId || null, roadmap: fallback?.roadmapId ?? null },
       queryParamsHandling: 'merge',
     });
   }

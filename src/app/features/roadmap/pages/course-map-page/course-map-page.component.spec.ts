@@ -6,6 +6,7 @@ import { inject, signal } from '@angular/core';
 import { Observable, map, of, throwError } from 'rxjs';
 
 import { CoursesService } from '../../../courses/data-access/courses.service';
+import { CohortGroupsService } from '../../../courses/data-access/cohort-groups.service';
 
 import { COURSE_SEED_ID, roadmapSeed } from '../../data-access/mocks/seed';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
@@ -146,6 +147,10 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
         provideRouter([]),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         provideSpanishI18n(),
+        {
+          provide: CohortGroupsService,
+          useValue: { listGroups: () => ({ value: signal([]), error: () => undefined }) },
+        },
         // The map opens the Motor preview when the staff enters a challenge node.
         { provide: RoadmapRoleService, useValue: { role: (): string => 'TEACHER' } },
         // The map reads its nodes, positions and relations from the graph view (T-18.5).

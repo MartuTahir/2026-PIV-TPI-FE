@@ -1345,6 +1345,75 @@ describe('CohortGeneralPageComponent', () => {
       });
     });
   });
+
+  describe('commission-filtered roadmaps (F7)', () => {
+    it('keeps every roadmap in the default all-commissions view', () => {
+      roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+
+      expect(root.querySelector('.roadmap-select')?.textContent).toContain('Práctico');
+      expect(root.querySelector('.commission-select')).toBeTruthy();
+    });
+
+    it('filters to roadmaps visible to the selected commission', () => {
+      roadmapsList.set([
+        PRIMARY_ROADMAP,
+        { ...PRACTICE_ROADMAP, visibleToAll: false, groupIds: ['group-2'] },
+      ]);
+      queryParamsSubject.next(convertToParamMap({ group: 'group-1' }));
+      mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({ group: 'group-1' });
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+
+      expect(root.querySelector('.roadmap-select')).toBeNull();
+      expect(root.querySelector<HTMLSelectElement>('.commission-select select')?.value).toBe(
+        'group-1',
+      );
+    });
+
+    it('changes to a visible roadmap when the current one is hidden for the selected commission', () => {
+      roadmapsList.set([
+        PRIMARY_ROADMAP,
+        { ...PRACTICE_ROADMAP, visibleToAll: false, groupIds: ['group-2'] },
+      ]);
+      queryParamsSubject.next(convertToParamMap({ roadmap: 'r-2' }));
+      mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({ roadmap: 'r-2' });
+      fixture.detectChanges();
+      const navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      fixture.componentInstance.onGroupChange('group-1');
+
+      expect(navigateSpy).toHaveBeenCalledWith(
+        [],
+        expect.objectContaining({
+          queryParams: { group: 'group-1', roadmap: null },
+        }),
+      );
+    });
+
+    it('shows a warning instead of the roadmap list when a commission has no visible roadmaps', () => {
+      roadmapsList.set([
+        { ...PRIMARY_ROADMAP, visibleToAll: false, groupIds: [] },
+        { ...PRACTICE_ROADMAP, visibleToAll: false, groupIds: ['group-2'] },
+      ]);
+      queryParamsSubject.next(convertToParamMap({ group: 'group-1' }));
+      mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({ group: 'group-1' });
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+
+      expect(root.querySelector('generic-callout[tone="warning"]')).toBeTruthy();
+      expect(root.querySelector('.section-list')).toBeNull();
+    });
+
+    it('does not show a commission selector when the course has no commissions', () => {
+      groupsService.groupsValue.set([]);
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+
+      expect(root.querySelector('.commission-select')).toBeNull();
+    });
+  });
 });
 
 describe('CohortGeneralPageComponent empty sections', () => {

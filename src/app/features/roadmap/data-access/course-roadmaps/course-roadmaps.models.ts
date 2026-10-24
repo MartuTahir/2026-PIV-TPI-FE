@@ -34,6 +34,17 @@ export function isForSomeGroups(roadmap: CourseRoadmap): boolean {
   return roadmap.visibleToAll === false;
 }
 
+/** Roadmaps visible to a selected course group; an empty group keeps the course-wide view. */
+export function roadmapsVisibleToGroup(
+  roadmaps: readonly CourseRoadmap[],
+  groupId: string | null | undefined,
+): CourseRoadmap[] {
+  if (!groupId) return [...roadmaps];
+  return roadmaps.filter(
+    roadmap => roadmap.visibleToAll !== false || roadmap.groupIds?.includes(groupId),
+  );
+}
+
 /** Course settings of the roadmap service (T-57.1). */
 export interface CourseRoadmapSettings {
   readonly courseId: string;
