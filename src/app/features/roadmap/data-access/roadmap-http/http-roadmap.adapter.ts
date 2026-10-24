@@ -1278,6 +1278,9 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     return this.http
       .get<ApiResponse<SectionReadingProgress>>(
         `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/sections/${sectionId}/reading-progress`,
+        // The page absorbs 403/404 (not enrolled, section not theirs) as «no reading data» and
+        // shows its own retry for the rest, so the interceptor must not add a global toast.
+        groupRequestOptions(undefined, true),
       )
       .pipe(
         map((response: ApiResponse<SectionReadingProgress>) => response.data),
