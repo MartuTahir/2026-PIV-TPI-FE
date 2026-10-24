@@ -86,12 +86,9 @@
   font: inherit;
 }
 
+/* The kit's inline field sizes itself (`chars`); this only keeps it within the code box. */
 .code-fill-blank {
-  display: inline-block;
-  vertical-align: middle;
-  min-width: 10ch;
   max-width: 100%;
-  white-space: normal;
 }
 
 /*

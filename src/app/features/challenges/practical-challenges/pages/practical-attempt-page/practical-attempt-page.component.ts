@@ -229,13 +229,15 @@ interface CodeSegment {
                   | t
               }}
             </p>
-            <!-- TODO(ui-kit#160): use the public inline field variant when available. -->
-            <!-- Each blank is answered in its place in the code: the control takes the placeholder. -->
+            <!-- Each blank is answered in its place in the code: the control takes the placeholder.
+                 Its label only names it for assistive technology; the placeholder shows which one. -->
             <pre
               class="code-fill"
             ><code>@for (segment of codeSegments(); track $index) {@if (segment.blank; as blank) {@if (blank.kind === 'FREE_TEXT') {<generic-input
               class="code-fill-blank"
-              [style.width.ch]="blankWidth(blank.blankId)"
+              inline
+              labelHidden
+              [chars]="blankWidth(blank.blankId)"
               [label]="'inlineAttempt.blanks.label' | t: { n: blank.number }"
               [placeholder]="'inlineAttempt.blanks.label' | t: { n: blank.number }"
               [maxlength]="maxWrittenAnswer"

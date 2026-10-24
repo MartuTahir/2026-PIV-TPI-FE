@@ -430,12 +430,14 @@ describe('PracticalAttemptPageComponent', () => {
     if (!input) throw new Error('No blank input in the code');
     expect(input.maxLength).toBe(500);
     expect(input.labels?.[0]?.textContent).toContain('Hueco 1');
+    // The kit's inline field: compact, named by a visually hidden label, sized in characters.
     const field = input.closest<HTMLElement>('generic-input');
-    expect(field?.style.width).toBe('10ch');
+    expect(field?.classList).toContain('is-inline');
+    expect(field?.style.getPropertyValue('--tpi-chars')).toBe('10');
     input.value = 'a[i] > max && a[i] > 0';
     input.dispatchEvent(new Event('input'));
     fixture.detectChanges();
-    expect(field?.style.width).toBe('24ch');
+    expect(field?.style.getPropertyValue('--tpi-chars')).toBe('24');
     vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
 
     expect(http.expectOne(`${BASE}/answer`).request.body).toEqual({
