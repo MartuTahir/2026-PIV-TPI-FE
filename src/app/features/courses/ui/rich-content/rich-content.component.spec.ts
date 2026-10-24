@@ -72,6 +72,31 @@ describe('RichContentComponent', () => {
     expect(badStyles).not.toContain('\\');
   });
 
+  it('blocks external image functions and border-image properties in inline styles', () => {
+    const borderImageSource = cleanRichHtml(
+      '<p style=\'border-image-source:image-set("http://x" 1x)\'>text</p>',
+    );
+    expect(borderImageSource).toBe('<p>text</p>');
+
+    const borderImageUrl = cleanRichHtml('<p style="border-image:url(a)">text</p>');
+    expect(borderImageUrl).toBe('<p>text</p>');
+
+    const borderImageSlice = cleanRichHtml('<p style="border-image-slice:10">text</p>');
+    expect(borderImageSlice).toBe('<p>text</p>');
+
+    const bgColorImageSet = cleanRichHtml('<p style="background-color:image-set(...)">text</p>');
+    expect(bgColorImageSet).toBe('<p>text</p>');
+
+    const colorSrc = cleanRichHtml('<p style="color:src(x)">text</p>');
+    expect(colorSrc).toBe('<p>text</p>');
+
+    const safeBorder = cleanRichHtml('<p style="border:1px solid red">text</p>');
+    expect(safeBorder).toContain('style="border: 1px solid red"');
+
+    const safeBorderRadius = cleanRichHtml('<p style="border-radius:4px">text</p>');
+    expect(safeBorderRadius).toContain('style="border-radius: 4px"');
+  });
+
   it('strips scripts, inline handlers and javascript urls', () => {
     const cleaned = cleanRichHtml(
       '<script>alert(1)</script><button onclick="alert(1)">x</button><a href="javascript:alert(1)">y</a>',

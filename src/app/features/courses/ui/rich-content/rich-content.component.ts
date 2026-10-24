@@ -39,6 +39,13 @@ const EXACT_ALLOWED_STYLE_PROPERTIES = new Set([
 
 const FORBIDDEN_STYLE_VALUE_PATTERNS = [
   /url\s*\(/i,
+  /image-set\s*\(/i,
+  /\bimage\s*\(/i,
+  /\bsrc\s*\(/i,
+  /cross-fade\s*\(/i,
+  /element\s*\(/i,
+  /paint\s*\(/i,
+  /attr\s*\(/i,
   /expression\s*\(/i,
   /@import/i,
   /javascript\s*:/i,
@@ -47,6 +54,9 @@ const FORBIDDEN_STYLE_VALUE_PATTERNS = [
 ];
 
 function isAllowedStyleProperty(property: string): boolean {
+  if (property.startsWith('border-image')) {
+    return false;
+  }
   if (EXACT_ALLOWED_STYLE_PROPERTIES.has(property)) {
     return true;
   }
