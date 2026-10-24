@@ -1,0 +1,14 @@
+<nav class="views-nav" [attr.aria-labelledby]="headingId">
+  <h2 class="views-nav-title" [id]="headingId">{{ 'community.explore.title' | t }}</h2>
+  <div role="list">
+    @for (view of views; track view) {
+      <!-- ui-kit#221: GenericListItem has no current state; own style + aria-current (see TS). -->
+      <generic-list-item
+        clickable
+        [title]="'community.feed.tabs.' + view | t"
+        [class.is-selected]="view === current()"
+        (itemClick)="select(view)"
+      />
+    }
+  </div>
+</nav>

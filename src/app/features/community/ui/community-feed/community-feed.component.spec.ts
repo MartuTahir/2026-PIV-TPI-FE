@@ -1,9 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter, Router } from '@angular/router';
+import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
-import { GenericNavTabs, GenericPagination, GenericViewToggle } from '@2026-p4-fe/ui';
+import {
+  GenericNavTabs,
+  GenericPagination,
+  GenericSegmented,
+  GenericViewToggle,
+} from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { FeedCard, FeedQuery } from '../../data-access/feed-view';
@@ -80,55 +85,53 @@ describe('CommunityFeedComponent', () => {
     feed = fixture.componentInstance;
   });
 
-  describe('tabs', () => {
-    const tabLinks = (host: HTMLElement): HTMLAnchorElement[] =>
-      Array.from(host.querySelectorAll<HTMLAnchorElement>('generic-nav-tabs nav a'));
+  describe('sort', () => {
+    const sort = (): GenericSegmented | null =>
+      (fixture.debugElement.query(By.directive(GenericSegmented))?.componentInstance as
+        GenericSegmented | undefined) ?? null;
 
-    it('offers the five tabs in order as page navigation, with the active one from the query', () => {
-      const host = render({ query: { ...QUERY, tab: 'unanswered' } });
-      const tabs = kit(GenericNavTabs);
+    it('has no tabs: the views live in the left column', () => {
+      const host = render();
 
-      expect(tabs.items().map(tab => tab.id)).toEqual([
-        'popular',
-        'recent',
-        'unanswered',
-        'featured',
-        'resolutions',
-      ]);
-      expect(tabLinks(host).map(link => link.textContent?.trim())).toEqual([
-        'community.feed.tabs.popular',
-        'community.feed.tabs.recent',
-        'community.feed.tabs.unanswered',
-        'community.feed.tabs.featured',
-        'community.feed.tabs.resolutions',
-      ]);
-      expect(tabs.navLabel()).toBe('community.feed.tabs.navLabel');
-      expect(tabs.activeId()).toBe('unanswered');
-      expect(tabLinks(host)[2].getAttribute('aria-current')).toBe('page');
-      expect(tabLinks(host)[0].hasAttribute('aria-current')).toBe(false);
-      expect(host.querySelector('[role="tablist"], [role="tabpanel"]')).toBeNull();
+      expect(fixture.debugElement.query(By.directive(GenericNavTabs))).toBeNull();
+      expect(host.querySelector('generic-nav-tabs')).toBeNull();
     });
 
-    it('moves to the tab through the URL, back to the first page and keeping the search', async () => {
-      const router = TestBed.inject(Router);
-      await router.navigateByUrl('/?q=jpa&page=3');
-      const host = render({ query: { ...QUERY, q: 'jpa', page: 2 } });
+    it.each(['recent', 'popular'] as const)(
+      'offers Recientes/Populares in «Todas» (%s tab)',
+      tab => {
+        render({ query: { ...QUERY, tab } });
 
-      tabLinks(host)[0].click();
-      await fixture.whenStable();
+        expect(sort()?.label()).toBe('community.feed.tabs.sort');
+        expect(
+          sort()
+            ?.options()
+            .map(option => [option.value, option.label]),
+        ).toEqual([
+          ['recent', 'community.feed.tabs.recent'],
+          ['popular', 'community.feed.tabs.popular'],
+        ]);
+        expect(sort()?.value()).toBe(tab);
+      },
+    );
 
-      expect(router.url).toBe('/?q=jpa&tab=popular');
-    });
+    it.each(['featured', 'unanswered', 'resolutions'] as const)(
+      'keeps the backend order in the %s view, with no sort control',
+      tab => {
+        render({ query: { ...QUERY, tab } });
 
-    it('leaves the default tab out of the URL', async () => {
-      const router = TestBed.inject(Router);
-      await router.navigateByUrl('/?tab=popular');
-      const host = render({ query: { ...QUERY, tab: 'popular' } });
+        expect(sort()).toBeNull();
+      },
+    );
 
-      tabLinks(host)[1].click();
-      await fixture.whenStable();
+    it('asks for the other sort when the person switches it', () => {
+      render();
+      const sorts = emitted<string>(next => feed.sortChange.subscribe(next));
 
-      expect(router.url).toBe('/');
+      sort()?.value.set('popular');
+      fixture.detectChanges();
+
+      expect(sorts).toEqual(['popular']);
     });
   });
 

@@ -25,16 +25,25 @@
   } @else {
     <!-- Three areas: forums, feed and aside. The columns come from container queries (CSS). -->
     <div class="community-layout">
-      <!-- One column: the forum list folds into «Foros (N)» so the feed is not pushed down. -->
+      <!-- One column: the views and the forum list fold into «Explorar» and «Foros (N)», so the
+           feed is not pushed down. -->
       <div class="community-forums">
         @if (isNarrow()) {
+          <generic-disclosure [title]="'community.explore.title' | t">
+            <ng-container [ngTemplateOutlet]="viewsNav" />
+          </generic-disclosure>
           <generic-disclosure [title]="'community.forums.listTitle' | t" [count]="forums().length">
             <ng-container [ngTemplateOutlet]="forumList" />
           </generic-disclosure>
         } @else {
+          <ng-container [ngTemplateOutlet]="viewsNav" />
           <ng-container [ngTemplateOutlet]="forumList" />
         }
       </div>
+
+      <ng-template #viewsNav>
+        <app-community-views-nav [tab]="feed.query().tab" (tabSelected)="feed.setTab($event)" />
+      </ng-template>
 
       <ng-template #forumList>
         <app-community-forum-selector
@@ -149,6 +158,7 @@
                 [canFeature]="canFeature()"
                 (vote)="feed.vote($event.postId, $event.value)"
                 (featureRequested)="openFeature($event)"
+                (sortChange)="feed.setTab($event)"
                 (tagSelected)="feed.setTag($event)"
                 (tagCleared)="feed.clearTag()"
                 (clearFilters)="feed.clearFilters()"

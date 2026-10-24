@@ -179,3 +179,27 @@ export function toFeedReturnParams(
 ): Record<string, string | null> {
   return { foro: forumId ?? null, tab: tab === DEFAULT_FEED_TAB ? null : tab };
 }
+
+/** Views of the «Explorar» list, in the order the screen shows them. */
+export const FEED_VIEWS = ['all', 'featured', 'unanswered', 'resolutions'] as const;
+
+export type FeedView = (typeof FEED_VIEWS)[number];
+
+/**
+ * The view a tab belongs to: «Todas» holds the two sorts (recent and popular), every other tab is a
+ * view of its own.
+ * @param tab the tab of the feed
+ * @returns the view to mark as current
+ */
+export function viewOfTab(tab: FeedTab): FeedView {
+  return tab === 'recent' || tab === 'popular' ? 'all' : tab;
+}
+
+/**
+ * The tab a view opens on: «Todas» starts on the default sort.
+ * @param view the view the person picked
+ * @returns the tab to request
+ */
+export function tabOfView(view: FeedView): FeedTab {
+  return view === 'all' ? DEFAULT_FEED_TAB : view;
+}

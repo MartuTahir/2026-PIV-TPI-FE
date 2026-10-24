@@ -20397,12 +20397,13 @@
     "feedPlaceholder": "Posts for this forum will be available soon.",
     "feed": {
       "tabs": {
+        "all": "All",
         "popular": "Popular",
         "recent": "Recent",
         "unanswered": "Unanswered",
         "featured": "Featured",
         "resolutions": "Resolutions",
-        "navLabel": "Sort posts"
+        "sort": "Sort by"
       },
       "status": {
         "resolved": "Solved",
@@ -21275,6 +21276,9 @@
     },
     "author": {
       "unknown": "Unknown author"
+    },
+    "explore": {
+      "title": "Explore"
     }
   },
   "homeSummary": {

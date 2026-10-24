@@ -72,6 +72,13 @@ static markup with non-kit controls: it is a reference for arrangement only, nev
 - [x] T7 — Thread as conversation: post vertical votes, answers and nested comments, composer, route title instead
       of the back link (route: delegated writer, run C)
 - [x] T8 — Empty states, mobile layout and accessibility pass (route: delegated writer, run C)
+- [x] T9 — Left «Explorar» views (Todas, Destacadas, Sin respuesta, Resoluciones) replacing the sort tabs, and a
+      Recientes/Populares sort in the centre for «Todas» (route: delegated writer, run D)
+- [ ] T10 — Hero above the feed: «Comunidad» label, forum title and description, forum actions for teachers
+      (route: delegated writer, run D)
+- [ ] T11 — Right column blocks: popular tags (filter), «Ayudá a un compañero» (3 unanswered), Destacadas (3 featured)
+      (route: delegated writer, run D)
+- [ ] T12 — Left «Gestión» links for teachers: Moderación and Moderadores (route: delegated writer, run D)
 
 ## Acceptance criteria
 
@@ -95,6 +102,19 @@ static markup with non-kit controls: it is a reference for arrangement only, nev
   attachments and editing keep working; breadcrumb ends in the post title; no back link.
 - T8: every list has its empty state per the standards; the layout has no horizontal scroll at 320–1600px; keyboard
   and screen-reader pass on the new controls.
+
+- Round 2 (user, 2026-10-24, after the first browser review): views go to the left column as a list, not tabs; a
+  hero with «Comunidad» and the forum name and description; fuller side columns using existing endpoints only
+  (tags, unanswered, featured, moderation links). No members/ranking block (no endpoint).
+- T9: «Explorar» lists Todas/Destacadas/Sin respuesta/Resoluciones with the current one marked (`aria-current`);
+  «Todas» maps to `tab=recent` or `tab=popular` through a `GenericSegmented` Recientes/Populares shown only for
+  «Todas»; the other views keep their backend order; URL and back navigation keep working.
+- T10: the hero shows «Comunidad», the selected forum title and its description (when present); teachers get the
+  forum's edit/archive/restore actions there; the old forum heading above the feed is gone.
+- T11: popular tags come from `GET /cohorts/{id}/tags` and filter the feed on click; «Ayudá a un compañero» and
+  «Destacadas» show up to 3 community-wide posts each (feed `tab=unanswered|featured&size=3`, no `forum_id`) linking
+  to the thread, each block hidden when empty and resilient to errors (block hides, page keeps working).
+- T12: teachers with the matching permissions see links to Moderación and Moderadores; students do not.
 
 ## Checks
 
@@ -217,9 +237,22 @@ diff. `npm run verify` by a teammate before merge (this machine lacks RAM).
 
 - Commits: R0 9fe62cbd6, T7 02068ab2b, T8 242881f44. Community suite + dictionaries: 56 files, 1086 tests passed.
 
+- 2026-10-24 T9 (run D): new `ui/community-views-nav` («Explorar» `nav` named by its h2, a `role="list"` of
+  clickable `GenericListItem`: Todas, Destacadas, Sin respuesta, Resoluciones) above the forum list. The
+  current view gets the selector's `is-selected` style and `aria-current="page"` through the same
+  `afterRenderEffect` (`ui-kit#221`). `data-access/feed-view.ts` maps both ways: `viewOfTab` (recent and
+  popular → `all`) and `tabOfView` (`all` → `recent`). Picking another view emits its tab and the page calls
+  `CommunityFeedStore.setTab` (merge: `?foro=` stays, `page` resets); picking the current view emits nothing,
+  so «Todas» keeps the chosen sort. The feed lost its `GenericNavTabs` (and `RouterLink`); in «Todas» it
+  shows a `GenericSegmented size="sm"` «Ordenar» Recientes/Populares in the toolbar and emits `sortChange`
+  (page → `setTab`); the other views have no sort control. Keys: `community.explore.title`,
+  `community.feed.tabs.all`, `community.feed.tabs.sort` (replaces the unused `navLabel`). Mobile call
+  (agent): below 48rem the views fold into their own closed `GenericDisclosure` «Explorar» above «Foros (N)»
+  — two short rows keep the feed high, and a view is not a forum, so they do not share the «Foros» title.
+  Open: at 48–64rem the left blocks still stack above the feed (T1 layout); with «Explorar» they push it
+  further down. RED: compile failures (no `community-views-nav`, no `sortChange`, no `viewOfTab`/
+  `tabOfView`); GREEN: feed-view + feed + views-nav + page (+ integration) specs 5 files, 161 tests.
+
 ## Next step
 
-All tasks done. Pending coordination: front PR #1185 (read-only, HU-C1.2-T4) should merge first, then merge
-`develop` here and adapt `community-page`. Manual pass left to a person: keyboard and screen reader on the page and the thread, 320px and
-200% zoom in a browser, `/impeccable audit` (not installed on this machine), then `npm run verify` by a teammate
-and the single PR to `develop` (user's call).
+Run D (T9–T12).

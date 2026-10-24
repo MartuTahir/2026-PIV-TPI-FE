@@ -1,7 +1,7 @@
 /*
  * One column that can shrink: a bare `display: grid` makes an `auto` column, which grows to the
- * min-content of its widest child. The five tabs do not wrap (about 600px), so on a phone they
- * stretched the panel, the results and every card past the screen.
+ * min-content of its widest child, and on a phone a wide toolbar stretched the panel, the results
+ * and every card past the screen.
  */
 :host {
   display: grid;
@@ -14,10 +14,6 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
-  min-width: 0;
-}
-
-.tabs {
   min-width: 0;
 }
 

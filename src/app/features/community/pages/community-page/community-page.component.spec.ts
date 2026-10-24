@@ -26,6 +26,7 @@ import { FeedCard } from '../../data-access/feed-view';
 import { CommunityFeedComponent } from '../../ui/community-feed/community-feed.component';
 import { PostModerationPanelComponent } from '../../ui/post-moderation-panel/post-moderation-panel.component';
 import { CommunityForumSelectorComponent } from '../../ui/community-forum-selector/community-forum-selector.component';
+import { CommunityViewsNavComponent } from '../../ui/community-views-nav/community-views-nav.component';
 import { PostEditorComponent } from '../../ui/post-editor/post-editor.component';
 import { PostEditorPageComponent } from '../post-editor-page/post-editor-page.component';
 import { CommunityPageComponent } from './community-page.component';
@@ -294,11 +295,21 @@ describe('CommunityPageComponent', () => {
 
     it('folds the forum list into «Foros (N)» on a narrow container, above the feed', async () => {
       const root = await renderAt(320);
-      const disclosure = root.querySelector('.community-forums generic-disclosure');
+      const disclosure = root.querySelectorAll('.community-forums generic-disclosure')[1];
 
       expect(disclosure?.querySelector('app-community-forum-selector')).not.toBeNull();
       expect(disclosure?.textContent).toContain('community.forums.listTitle');
       expect(disclosure?.textContent).toContain(String(mockForums.length));
+    });
+
+    it('folds the views into their own «Explorar» disclosure on a narrow container', async () => {
+      const root = await renderAt(320);
+      const disclosures = root.querySelectorAll('.community-forums generic-disclosure');
+
+      expect(disclosures).toHaveLength(2);
+      expect(disclosures[0].querySelector('app-community-views-nav')).not.toBeNull();
+      expect(disclosures[0].textContent).toContain('community.explore.title');
+      expect(disclosures[1].querySelector('app-community-views-nav')).toBeNull();
     });
 
     it('keeps the forum list open on a wide container', async () => {
@@ -363,6 +374,48 @@ describe('CommunityPageComponent', () => {
     });
   });
 
+  describe('feed views', () => {
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const viewsNav = (): CommunityViewsNavComponent =>
+      fixture.debugElement.query(By.directive(CommunityViewsNavComponent))
+        .componentInstance as CommunityViewsNavComponent;
+    const feedCmp = (): CommunityFeedComponent =>
+      fixture.debugElement.query(By.directive(CommunityFeedComponent))
+        .componentInstance as CommunityFeedComponent;
+    const urlParams = (): URLSearchParams => new URLSearchParams(router.url.split('?')[1] ?? '');
+
+    it('lists the views in the left column, above the forums', () => {
+      const views = root().querySelector('.community-forums app-community-views-nav');
+      const forums = root().querySelector('.community-forums app-community-forum-selector');
+
+      expect(views).not.toBeNull();
+      expect(views!.compareDocumentPosition(forums!) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+      expect(viewsNav().tab()).toBe('recent');
+    });
+
+    it('opens a view keeping the forum and going back to the first page', async () => {
+      await router.navigate([], { queryParams: { foro: 'f-2', page: 3 } });
+      await fixture.whenStable();
+
+      viewsNav().tabSelected.emit('unanswered');
+      await fixture.whenStable();
+
+      expect(urlParams().get('tab')).toBe('unanswered');
+      expect(urlParams().get('foro')).toBe('f-2');
+      expect(urlParams().has('page')).toBe(false);
+    });
+
+    it('switches the sort of «Todas» through the URL', async () => {
+      feedCmp().sortChange.emit('popular');
+      await fixture.whenStable();
+
+      expect(urlParams().get('tab')).toBe('popular');
+      expect(urlParams().get('foro')).toBe('f-1');
+    });
+  });
+
   describe('selection and URL', () => {
     it('selects the forum and replaces the URL entry instead of pushing history', () => {
       const navigateSpy = vi.spyOn(router, 'navigate');
@@ -416,7 +469,10 @@ describe('CommunityPageComponent', () => {
       fixture.detectChanges();
 
       const left = (fixture.nativeElement as HTMLElement).querySelector('.community-forums');
-      expect(left?.querySelectorAll('nav [role="list"] generic-list-item').length).toBe(3);
+      expect(
+        left?.querySelectorAll('app-community-forum-selector [role="list"] generic-list-item')
+          .length,
+      ).toBe(3);
       expect(left?.querySelector('nav app-community-forum-actions button')).toBeTruthy();
     });
 
@@ -428,14 +484,14 @@ describe('CommunityPageComponent', () => {
       expect(forums.some(f => f.isArchived)).toBe(true);
     });
 
-    it('puts the search in the feed column, above the status tabs', () => {
+    it('puts the search in the feed column, above the sort', () => {
       const root = fixture.nativeElement as HTMLElement;
       const search = root.querySelector('.community-main generic-search-field');
-      const statusTabs = root.querySelector('app-community-feed generic-nav-tabs');
+      const sort = root.querySelector('app-community-feed generic-segmented');
 
       expect(search).toBeTruthy();
-      expect(statusTabs).toBeTruthy();
-      expect(search!.compareDocumentPosition(statusTabs!) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      expect(sort).toBeTruthy();
+      expect(search!.compareDocumentPosition(sort!) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
         Node.DOCUMENT_POSITION_FOLLOWING,
       );
       expect(root.querySelector('#selected-forum-title')?.textContent).toBe('General');

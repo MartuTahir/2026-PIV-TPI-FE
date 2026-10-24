@@ -7,7 +7,9 @@ import {
   relativeTime,
   toFeedCard,
   toFeedQueryParams,
+  tabOfView,
   toFeedReturnParams,
+  viewOfTab,
 } from './feed-view';
 
 const params = (values: Record<string, string>): { get(name: string): string | null } => ({
@@ -201,5 +203,26 @@ describe('relativeTime', () => {
 
   it('gives an empty text for an unreadable date', () => {
     expect(relativeTime('no-es-fecha', now, 'es-AR')).toBe('');
+  });
+});
+
+describe('feed views', () => {
+  it.each([
+    ['recent', 'all'],
+    ['popular', 'all'],
+    ['featured', 'featured'],
+    ['unanswered', 'unanswered'],
+    ['resolutions', 'resolutions'],
+  ] as const)('the %s tab belongs to the %s view', (tab, view) => {
+    expect(viewOfTab(tab)).toBe(view);
+  });
+
+  it.each([
+    ['all', 'recent'],
+    ['featured', 'featured'],
+    ['unanswered', 'unanswered'],
+    ['resolutions', 'resolutions'],
+  ] as const)('the %s view opens on the %s tab', (view, tab) => {
+    expect(tabOfView(view)).toBe(tab);
   });
 });

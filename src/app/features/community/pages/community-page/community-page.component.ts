@@ -55,6 +55,7 @@ import { CommunityFeedComponent } from '../../ui/community-feed/community-feed.c
 import { CommunityForumActionsComponent } from '../../ui/community-forum-actions/community-forum-actions.component';
 import { CommunityForumFormComponent } from '../../ui/community-forum-form/community-forum-form.component';
 import { CommunityForumSelectorComponent } from '../../ui/community-forum-selector/community-forum-selector.component';
+import { CommunityViewsNavComponent } from '../../ui/community-views-nav/community-views-nav.component';
 import {
   ModerationSubmission,
   PostModerationPanelComponent,
@@ -98,6 +99,7 @@ const FORUM_QUERY_PARAM = 'foro';
     CommunityForumActionsComponent,
     CommunityForumFormComponent,
     CommunityForumSelectorComponent,
+    CommunityViewsNavComponent,
     PostEditorPageComponent,
     PostModerationPanelComponent,
     TPipe,

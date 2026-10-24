@@ -10,16 +10,14 @@ import {
   viewChild,
   inject,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
 import {
   GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
-  GenericNavTabItem,
-  GenericNavTabLink,
-  GenericNavTabs,
   GenericPagination,
+  GenericSegmented,
+  GenericSegmentedOption,
   GenericSkeleton,
   GenericViewToggle,
   ViewMode,
@@ -28,17 +26,17 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { VoteValue } from '../../data-access/community.models';
-import { FEED_PAGE_SIZES, FEED_TABS } from '../../data-access/feed.models';
-import { FeedCard, FeedQuery, toFeedQueryParams } from '../../data-access/feed-view';
+import { FEED_PAGE_SIZES, FeedTab } from '../../data-access/feed.models';
+import { FeedCard, FeedQuery, viewOfTab } from '../../data-access/feed-view';
 import { CommunityPostCardComponent } from '../community-post-card/community-post-card.component';
 
 /** Cards shown while the first page loads. */
 const SKELETON_CARDS = [0, 1, 2];
 
 /**
- * The feed of a forum: sort tabs (Populares, Recientes, Sin respuesta, Destacadas, Resoluciones)
- * as links that write `?tab=`, the active tag, the cards/list toggle, the posts and the
- * pagination. The page projects its search above the tabs (`feedSearch`). Presentational: the
+ * The feed of a forum: the Recientes/Populares sort (only in the «Todas» view; the views live in
+ * the left column), the active tag, the cards/list toggle, the posts and the pagination. The page
+ * projects its search above them (`feedSearch`). Presentational: the
  * filters arrive as a {@link FeedQuery} and every other change goes out as an output, so the URL
  * stays the only state.
  * Cards is the default view (list-views skill: content to browse).
@@ -51,12 +49,10 @@ const SKELETON_CARDS = [0, 1, 2];
     GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
-    GenericNavTabLink,
-    GenericNavTabs,
     GenericPagination,
+    GenericSegmented,
     GenericSkeleton,
     GenericViewToggle,
-    RouterLink,
     TPipe,
   ],
   templateUrl: './community-feed.component.html',
@@ -98,6 +94,8 @@ export class CommunityFeedComponent {
   readonly retry = output<void>();
   readonly askQuestion = output<void>();
   readonly publishResolution = output<void>();
+  /** The sort of «Todas» the person picked (`recent` or `popular`). */
+  readonly sortChange = output<FeedTab>();
   readonly vote = output<{ postId: string; value: VoteValue }>();
   /** The card whose «Destacar» or «Quitar destacado» was clicked. */
   readonly featureRequested = output<FeedCard>();
@@ -107,18 +105,18 @@ export class CommunityFeedComponent {
 
   private readonly i18n = inject(I18nPort);
 
-  /** The five sort tabs; `href` is unused because the link template renders a `routerLink`. */
-  protected readonly tabItems = computed<GenericNavTabItem[]>(() => {
+  /** Sorts of «Todas». */
+  private static readonly SORTS: readonly FeedTab[] = ['recent', 'popular'];
+
+  protected readonly sortOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
-    return FEED_TABS.map(id => ({ id, label: this.i18n.t(`community.feed.tabs.${id}`), href: '' }));
+    return CommunityFeedComponent.SORTS.map(value => ({
+      value,
+      label: this.i18n.t(`community.feed.tabs.${value}`),
+    }));
   });
 
-  /** Query params of each tab: the same ones `CommunityFeedStore.setTab` writes (first page). */
-  protected readonly tabQueryParams = computed(() =>
-    Object.fromEntries(
-      FEED_TABS.map(tab => [tab, toFeedQueryParams({ ...this.query(), tab, page: 0 })]),
-    ),
-  );
+  protected readonly isAllView = computed(() => viewOfTab(this.query().tab) === 'all');
 
   protected readonly isResolutionsTab = computed(() => this.query().tab === 'resolutions');
 
@@ -175,6 +173,11 @@ export class CommunityFeedComponent {
       this.postsBeforePageChange.set(null);
       this.results()?.nativeElement.focus({ preventScroll: false });
     });
+  }
+
+  protected onSort(value: string): void {
+    const sort = CommunityFeedComponent.SORTS.find(tab => tab === value);
+    if (sort) this.sortChange.emit(sort);
   }
 
   protected onPageChange(page: number): void {

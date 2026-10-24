@@ -20397,12 +20397,13 @@
     "feedPlaceholder": "Las publicaciones de este foro estarán disponibles próximamente.",
     "feed": {
       "tabs": {
+        "all": "Todas",
         "popular": "Populares",
         "recent": "Recientes",
         "unanswered": "Sin respuesta",
         "featured": "Destacadas",
         "resolutions": "Resoluciones",
-        "navLabel": "Ordenar publicaciones"
+        "sort": "Ordenar"
       },
       "status": {
         "resolved": "Resuelta",
@@ -21275,6 +21276,9 @@
     },
     "author": {
       "unknown": "Autor desconocido"
+    },
+    "explore": {
+      "title": "Explorar"
     }
   },
   "homeSummary": {

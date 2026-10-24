@@ -1,24 +1,5 @@
-<!-- The page projects its search here, so the search and the sort tabs form one toolbar. -->
+<!-- The page projects its search here, above the sort and the posts. -->
 <ng-content select="[feedSearch]" />
-
-<generic-nav-tabs
-  class="tabs"
-  [items]="tabItems()"
-  [activeId]="query().tab"
-  [navLabel]="'community.feed.tabs.navLabel' | t"
->
-  <ng-template genericNavTabLink let-item let-active="active">
-    <a
-      class="tpi-tab"
-      [routerLink]="[]"
-      [queryParams]="tabQueryParams()[item.id]"
-      queryParamsHandling="merge"
-      [attr.aria-current]="active ? 'page' : null"
-    >
-      {{ item.label }}
-    </a>
-  </ng-template>
-</generic-nav-tabs>
 
 <div class="panel">
   <div class="toolbar">
@@ -37,6 +18,17 @@
           {{ 'community.feed.clearTag' | t }}
         </button>
       </p>
+    }
+
+    <!-- Only «Todas» has a sort: the other views keep the order of the backend. -->
+    @if (isAllView()) {
+      <generic-segmented
+        size="sm"
+        [options]="sortOptions()"
+        [value]="query().tab"
+        (valueChange)="onSort($event)"
+        [label]="'community.feed.tabs.sort' | t"
+      />
     }
 
     <generic-view-toggle
