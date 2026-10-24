@@ -273,7 +273,7 @@ export class CommunityPageComponent {
   /**
    * The kit drawer closes itself before it emits `closed`. Open it again right away, so it stays on
    * screen while the person decides; it closes for good only through the open signal.
-   * A cancellable close request on GenericDrawer (kit gap) would remove this re-open.
+   * TODO(ui-kit#218): replace this re-open with the kit's cancellable close once it ships.
    */
   onQuestionDrawerClosed(): void {
     this.questionDrawer()?.open.set(true);
