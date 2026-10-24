@@ -112,6 +112,21 @@ describe('CohortGitIntegrationComponent', () => {
     expect(service.reload).toHaveBeenCalled();
   });
 
+  it('blocks installation and offers a retry when the canonical GET returns 404', () => {
+    service.error.set(new HttpErrorResponse({ status: 404 }));
+
+    render();
+
+    expect(text()).toContain('No pudimos leer la organización vinculada.');
+    expect(text()).not.toContain('Todavía no vinculaste una organización de GitHub.');
+    expect(linkButton().disabled).toBe(true);
+    component.link();
+    expect(service.startCohortGithubInstallation).not.toHaveBeenCalled();
+
+    host().querySelector<HTMLButtonElement>('generic-callout generic-button button')!.click();
+    expect(service.reload).toHaveBeenCalled();
+  });
+
   it('blocks installation until the canonical GET finishes loading', () => {
     service.loading.set(true);
     render();

@@ -60,7 +60,7 @@ const GENERIC_ERROR_KEY = 'courses.settingsForm.gitResult.errors.generic';
 /**
  * Git integration of a cohort. The organization is read-only and comes from the backend
  * (`GET .../git`); the button starts the GitHub App installation and navigates in the same tab.
- * A 409/404 from the GET means "not linked yet", any other failure offers a retry.
+ * A 409 from the GET means "not linked yet", any other failure offers a retry.
  */
 @Component({
   selector: 'app-cohort-git-integration',
@@ -95,12 +95,12 @@ export class CohortGitIntegrationComponent {
     return isCohortGitConfigured(config) ? (config?.organization ?? '').trim() : '';
   });
   readonly isLinked = computed(() => this.organization().length > 0);
-  /** 409 and 404 are valid "not linked" states; anything else is a failure with retry. */
+  /** Only 409 is a valid "not linked" state; anything else is a failure with retry. */
   readonly loadFailed = computed(() => {
     const error = this.gitResource.error();
     if (!error) return false;
     const status = errorStatus(error);
-    return status !== 409 && status !== 404;
+    return status !== 409;
   });
   readonly linkDisabled = computed(
     () =>
