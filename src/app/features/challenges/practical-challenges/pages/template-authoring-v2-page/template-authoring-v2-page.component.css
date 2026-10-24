@@ -75,7 +75,6 @@
 }
 
 .header-tabs {
-  flex: 1 1 24rem;
   min-width: 0;
 }
 
@@ -92,7 +91,7 @@
 .save-block {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
+  align-items: center;
   gap: var(--space-1);
   min-width: 0;
 }
@@ -147,7 +146,7 @@
 }
 
 .action-group-status {
-  justify-content: flex-end;
+  justify-content: center;
   min-height: 1rem;
 }
 
@@ -400,17 +399,9 @@
     align-items: stretch;
   }
 
-  .header-tabs {
-    flex-basis: 100%;
-  }
-
   .challenge-actions {
     width: 100%;
     margin-inline-start: 0;
-  }
-
-  .save-block {
-    align-items: flex-start;
   }
 
   .editor-layout,

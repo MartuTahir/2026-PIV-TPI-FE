@@ -246,16 +246,6 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
               </a>
               <generic-title [level]="1">{{ challengeTitle() }}</generic-title>
             </div>
-            <generic-tabs
-              #authoringTabs
-              class="authoring-tabs header-tabs"
-              idPrefix="template-authoring-tabs"
-              [tabs]="tabItems()"
-              [(activeId)]="shownTab"
-              align="start"
-              [attr.aria-label]="'rubricAuthoring.tabs.label' | t"
-              (tabChange)="selectTab($event.id)"
-            />
             <div class="challenge-actions" [hidden]="activeTab() === 'calibration'">
               @if (isBugFixing()) {
                 <div class="action-group action-group-tests" data-testid="action-group-tests">
@@ -351,6 +341,10 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                     genericButton
                     type="button"
                     class="preview-draft"
+                  <button
+                    genericButton
+                    type="button"
+                    class="preview-draft"
                     variant="ghost"
                     size="md"
                     [disabled]="
@@ -434,6 +428,29 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                 </div>
               }
               <div class="save-block">
+                <div class="action-group action-group-status" data-testid="action-group-status">
+                  @if (frontendBadgeText(); as badge) {
+                    <generic-badge
+                      class="frontend-badge"
+                      tone="neutral"
+                      appearance="outline"
+                      data-testid="frontend-badge"
+                    >
+                      {{ badge }}
+                    </generic-badge>
+                  }
+                  <span class="status" [class.status-dirty]="headerDirty()">
+                    <span class="status-dot" aria-hidden="true"></span>
+                    {{
+                      (headerDirty()
+                        ? headerPending() === 1
+                          ? 'practicalAuthoringV2.pendingChange'
+                          : 'practicalAuthoringV2.pendingChanges'
+                        : 'practicalAuthoringV2.unchanged'
+                      ) | t: { count: headerPending() }
+                    }}
+                  </span>
+                </div>
                 @if (activeTab() !== 'execution') {
                   <div class="action-group action-group-save" data-testid="action-group-save">
                     <generic-button
@@ -471,32 +488,19 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                     </generic-tooltip>
                   </div>
                 }
-                <div class="action-group action-group-status" data-testid="action-group-status">
-                  @if (frontendBadgeText(); as badge) {
-                    <generic-badge
-                      class="frontend-badge"
-                      tone="neutral"
-                      appearance="outline"
-                      data-testid="frontend-badge"
-                    >
-                      {{ badge }}
-                    </generic-badge>
-                  }
-                  <span class="status" [class.status-dirty]="headerDirty()">
-                    <span class="status-dot" aria-hidden="true"></span>
-                    {{
-                      (headerDirty()
-                        ? headerPending() === 1
-                          ? 'practicalAuthoringV2.pendingChange'
-                          : 'practicalAuthoringV2.pendingChanges'
-                        : 'practicalAuthoringV2.unchanged'
-                      ) | t: { count: headerPending() }
-                    }}
-                  </span>
-                </div>
               </div>
             </div>
           </div>
+          <generic-tabs
+            #authoringTabs
+            class="authoring-tabs header-tabs"
+            idPrefix="template-authoring-tabs"
+            [tabs]="tabItems()"
+            [(activeId)]="shownTab"
+            align="start"
+            [attr.aria-label]="'rubricAuthoring.tabs.label' | t"
+            (tabChange)="selectTab($event.id)"
+          />
         </header>
         @if (calibrationVisited()) {
           <section

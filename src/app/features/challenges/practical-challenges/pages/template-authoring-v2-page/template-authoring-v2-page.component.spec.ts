@@ -663,15 +663,20 @@ describe('TemplateAuthoringV2PageComponent', () => {
       return fixture.nativeElement as HTMLElement;
     };
 
-    it('fills the viewport and puts the tabs with the header actions', () => {
+    it('fills the viewport, puts the tabs below the header row and the status above the actions', () => {
       const host = openEditor();
-      const top = host.querySelector<HTMLElement>('.challenge-top');
+      const header = host.querySelector<HTMLElement>('.challenge-header');
+      const top = header?.querySelector<HTMLElement>('.challenge-top');
+      const tabs = header?.querySelector<HTMLElement>('generic-tabs') ?? null;
 
       expect(host.getAttribute('data-shell-fullbleed')).not.toBeNull();
+      expect(header).not.toBeNull();
       expect(top).not.toBeNull();
       expect(top!.querySelector('.challenge-heading')).not.toBeNull();
-      expect(top!.querySelector('generic-tabs')).not.toBeNull();
       expect(top!.querySelector('.challenge-actions')).not.toBeNull();
+      expect(top!.querySelector('generic-tabs')).toBeNull();
+      expect(tabs).not.toBeNull();
+      expect(top!.compareDocumentPosition(tabs!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
       const saveBlock = top!.querySelector<HTMLElement>('.save-block');
       const save = saveBlock?.querySelector('[data-testid="action-group-save"]');
@@ -680,7 +685,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(save).not.toBeNull();
       expect(status).not.toBeNull();
       expect(
-        save!.compareDocumentPosition(status!) & Node.DOCUMENT_POSITION_FOLLOWING,
+        status!.compareDocumentPosition(save!) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
       expect(status!.querySelector('.status')?.textContent).toContain('Sin cambios');
     });
