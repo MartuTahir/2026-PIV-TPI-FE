@@ -23,12 +23,20 @@ const DICTIONARY: Record<string, string> = {
   'test.coins.s3': 'Tercer paso.',
   'test.xp.title': 'XP',
   'test.xp.s1': 'Un solo paso.',
+  'test.items.title': 'Hasta {{ max }} ítems',
+  'test.items.s1': 'Se usan hasta {{ max }}.',
 };
 
 const COINS: HelpTopic = {
   id: 'coins',
   titleKey: 'test.coins.title',
   stepKeys: ['test.coins.s1', 'test.coins.s2', 'test.coins.s3'],
+};
+
+const ITEMS: HelpTopic = {
+  id: 'items',
+  titleKey: 'test.items.title',
+  stepKeys: ['test.items.s1'],
 };
 
 const XP: HelpTopic = {
@@ -42,11 +50,12 @@ describe('HelpHintComponent', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
-  function create(options: { topic?: HelpTopic } = {}): void {
-    const { topic = COINS } = options;
+  function create(options: { topic?: HelpTopic; params?: Record<string, number> } = {}): void {
+    const { topic = COINS, params } = options;
     TestBed.configureTestingModule({ providers: [provideFakeI18n(DICTIONARY)] });
     fixture = TestBed.createComponent(HelpHintComponent);
     fixture.componentRef.setInput('topic', topic);
+    if (params) fixture.componentRef.setInput('params', params);
     fixture.detectChanges();
   }
 
@@ -103,6 +112,15 @@ describe('HelpHintComponent', () => {
     expect(trigger()!.getAttribute('aria-label')).toBe('Ayuda: Monedas');
     expect(trigger()!.getAttribute('aria-expanded')).toBe('false');
     expect(panel()).toBeNull();
+  });
+
+  it('fills the placeholders of the title and the steps with its params', async () => {
+    create({ topic: ITEMS, params: { max: 4 } });
+
+    await open();
+
+    expect(trigger()!.getAttribute('aria-label')).toBe('Ayuda: Hasta 4 ítems');
+    expect(stepText()).toBe('Se usan hasta 4.');
   });
 
   it('opens a dialog named after the concept with the first step', async () => {
