@@ -9,6 +9,7 @@ import {
   HttpGenericService,
   type RequestOptions,
 } from '../../../../core/http/http-generic.service';
+import { NotificationSoundEngineService } from '../../../../core/services/notification-sound-engine.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import type {
   NotificationCategoriesResponse,
@@ -694,6 +695,31 @@ describe('NotificationsService', () => {
       );
       expect(call).toBeDefined();
       expect(call?.method).toBe('POST');
+    });
+  });
+
+  describe('sound notifications', () => {
+    it('plays category-specific sound when a new notification is received via stream', () => {
+      const soundEngine = TestBed.inject(NotificationSoundEngineService);
+      const playSpy = vi.spyOn(soundEngine, 'playSound').mockReturnValue(true);
+      service.connectStream();
+
+      const incoming: UserNotification = {
+        ...notification('notif-challenge-1'),
+        category: 'CHALLENGES',
+      };
+
+      FakeEventSource.last?.emit(
+        'NOTIFICATION_RECEIVED',
+        JSON.stringify({
+          type: 'NOTIFICATION_RECEIVED',
+          occurredAt: '2026-09-29T12:00:00.000Z',
+          unreadCount: 1,
+          notification: incoming,
+        }),
+      );
+
+      expect(playSpy).toHaveBeenCalledWith('CHALLENGES', 'notif-challenge-1');
     });
   });
 });
