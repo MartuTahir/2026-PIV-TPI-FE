@@ -121,6 +121,7 @@
           [groupsLoaded]="groups.hasValue()"
           (edit)="openEdit($event)"
           (makePrimary)="makePrimary($event)"
+          (changeSectionSource)="askSectionSourceChange($event)"
           (archive)="askArchive($event)"
           (clone)="openClone($event)"
         />
@@ -266,6 +267,20 @@
     </generic-button>
   </div>
 </generic-modal>
+
+<generic-confirm-modal
+  [(open)]="sectionSourceConfirmOpen"
+  [title]="'courseRoadmaps.sectionSource.confirmTitle' | t"
+  [message]="
+    (sectionSourceTarget() === 'OWN'
+      ? 'courseRoadmaps.sectionSource.confirmOwn'
+      : 'courseRoadmaps.sectionSource.confirmCourse'
+    ) | t: { name: sectionSourceRoadmap()?.name ?? '' }
+  "
+  [confirmLabel]="'courseRoadmaps.sectionSource.confirm' | t"
+  [cancelLabel]="'courseRoadmaps.cancel' | t"
+  (confirmed)="confirmSectionSourceChange()"
+/>
 
 <generic-drawer
   size="md"

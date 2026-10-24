@@ -29,6 +29,28 @@
         {{ 'courseRoadmaps.actions.edit' | t }}
       </generic-button>
       @if (!roadmap.isPrimary) {
+        <span class="section-source">
+          {{
+            (roadmap.sectionSource === 'OWN'
+              ? 'courseRoadmaps.sectionSource.own'
+              : 'courseRoadmaps.sectionSource.course'
+            ) | t
+          }}
+        </span>
+        <generic-button
+          variant="ghost"
+          size="sm"
+          [disabled]="readOnly()"
+          [ariaLabel]="'courseRoadmaps.sectionSource.changeOf' | t: { name: roadmap.name }"
+          (click)="changeSectionSource.emit(roadmap)"
+        >
+          {{
+            (roadmap.sectionSource === 'OWN'
+              ? 'courseRoadmaps.sectionSource.followCourse'
+              : 'courseRoadmaps.sectionSource.makeIndependent'
+            ) | t
+          }}
+        </generic-button>
         <generic-button
           variant="ghost"
           size="sm"
@@ -101,6 +123,32 @@
             <span class="card-label">{{ 'courseRoadmaps.columns.audience' | t }}:</span>
             {{ audienceOf(roadmap) }}
           </p>
+          @if (!roadmap.isPrimary) {
+            <p class="card-scope">
+              <span class="card-label">{{ 'courseRoadmaps.sectionSource.label' | t }}:</span>
+              {{
+                (roadmap.sectionSource === 'OWN'
+                  ? 'courseRoadmaps.sectionSource.own'
+                  : 'courseRoadmaps.sectionSource.course'
+                ) | t
+              }}
+            </p>
+            @if (!readOnly()) {
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [ariaLabel]="'courseRoadmaps.sectionSource.changeOf' | t: { name: roadmap.name }"
+                (click)="changeSectionSource.emit(roadmap)"
+              >
+                {{
+                  (roadmap.sectionSource === 'OWN'
+                    ? 'courseRoadmaps.sectionSource.followCourse'
+                    : 'courseRoadmaps.sectionSource.makeIndependent'
+                  ) | t
+                }}
+              </generic-button>
+            }
+          }
           <ng-container
             [ngTemplateOutlet]="rowActions"
             [ngTemplateOutletContext]="{ $implicit: roadmap }"

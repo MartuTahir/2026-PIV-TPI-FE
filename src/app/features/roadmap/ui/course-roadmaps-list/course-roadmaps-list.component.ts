@@ -65,6 +65,8 @@ export class CourseRoadmapsListComponent {
   readonly archive = output<CourseRoadmap>();
   /** Clone it into another course; allowed even when this course is archived. */
   readonly clone = output<CourseRoadmap>();
+  /** Change whether a non-primary roadmap owns its sections or follows Courses. */
+  readonly changeSectionSource = output<CourseRoadmap>();
 
   readonly columns = computed<GenericTableColumn[]>(() => [
     { key: 'name', header: this.i18n.t('courseRoadmaps.columns.name') },

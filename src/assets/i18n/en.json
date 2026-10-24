@@ -17871,12 +17871,26 @@
       "COURSE": "XP earned in this roadmap adds to the course total.",
       "ROADMAP": "XP builds up separately, only for this roadmap."
     },
+    "sectionSource": {
+      "label": "Section source",
+      "course": "Follows course content",
+      "own": "Independent",
+      "makeIndependent": "Make independent",
+      "followCourse": "Follow course content",
+      "changeOf": "Change the section source of {{ name }}",
+      "confirmTitle": "Change the section source?",
+      "confirmOwn": "“{{ name }}” will have sections independent of the course content.",
+      "confirmCourse": "“{{ name }}” will follow the course content sections.",
+      "confirm": "Change"
+    },
     "feedback": {
       "cloned": "The roadmap was cloned as \"{{ name }}\".",
       "multipleOn": "The course now allows several roadmaps.",
       "multipleOff": "The course no longer allows new roadmaps. The existing ones stay as they are.",
       "created": "“{{ name }}” was created.",
       "saved": "“{{ name }}” was saved.",
+      "sectionSourceOwn": "“{{ name }}” is now independent of the course content.",
+      "sectionSourceCourse": "“{{ name }}” now follows the course content.",
       "primary": "“{{ name }}” is now the primary roadmap.",
       "archived": "“{{ name }}” was archived. Students keep their progress."
     },

@@ -22,6 +22,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericCheckbox,
+  GenericConfirmModal,
   GenericDrawer,
   GenericEmptyState,
   GenericInput,
@@ -102,6 +103,7 @@ const GROUP_ERRORS = new Set([
     GenericButtonStyle,
     GenericCallout,
     GenericCheckbox,
+    GenericConfirmModal,
     GenericDrawer,
     GenericEmptyState,
     GenericInput,
@@ -215,6 +217,9 @@ export class CourseRoadmapsPageComponent {
 
   readonly archiveOpen = signal(false);
   readonly archiveError = signal('');
+  readonly sectionSourceConfirmOpen = signal(false);
+  readonly sectionSourceRoadmap = signal<CourseRoadmap | null>(null);
+  readonly sectionSourceTarget = signal<'COURSE' | 'OWN'>('OWN');
   /** Reconcile a failed write before another attempt; never retry an absent or primary row. */
   readonly canArchive = computed(() => {
     const selected = this.archiving();
@@ -445,6 +450,39 @@ export class CourseRoadmapsPageComponent {
       return;
     }
     this.fail(error, 'update', this.editError);
+  }
+
+  /** Ask before changing whether a non-primary roadmap follows the course sections. */
+  askSectionSourceChange(roadmap: CourseRoadmap): void {
+    if (this.saving() || this.readOnly() || roadmap.isPrimary) return;
+    this.sectionSourceRoadmap.set(roadmap);
+    this.sectionSourceTarget.set(roadmap.sectionSource === 'OWN' ? 'COURSE' : 'OWN');
+    this.sectionSourceConfirmOpen.set(true);
+  }
+
+  confirmSectionSourceChange(): void {
+    const roadmap = this.sectionSourceRoadmap();
+    if (this.saving() || this.readOnly() || !roadmap || roadmap.isPrimary) return;
+    const sectionSource = this.sectionSourceTarget();
+    this.saving.set(true);
+    this.service.update(roadmap.roadmapId, { sectionSource }).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.toast.success(
+          this.i18n.t(
+            sectionSource === 'OWN'
+              ? 'courseRoadmaps.feedback.sectionSourceOwn'
+              : 'courseRoadmaps.feedback.sectionSourceCourse',
+            { name: roadmap.name },
+          ),
+        );
+        this.list.reload();
+      },
+      error: (error: unknown) => {
+        this.saving.set(false);
+        this.fail(error, 'update');
+      },
+    });
   }
 
   // ── Primary ────────────────────────────────────────────────────────────────

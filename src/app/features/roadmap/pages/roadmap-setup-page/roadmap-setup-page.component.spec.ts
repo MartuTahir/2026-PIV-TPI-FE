@@ -129,6 +129,9 @@ describe('RoadmapSetupPageComponent', () => {
       'Roadmap 2W2',
       'Extra',
     ]);
+    expect(mutations.create).toHaveBeenNthCalledWith(1, 'c-1', 'Roadmap 2W1');
+    expect(mutations.create).toHaveBeenNthCalledWith(2, 'c-1', 'Roadmap 2W2', 'OWN');
+    expect(mutations.create).toHaveBeenNthCalledWith(3, 'c-1', 'Extra', 'OWN');
     expect(mutations.updateSettings).toHaveBeenCalledExactlyOnceWith('c-1', true);
     expect(mutations.assignGroups.mock.calls.map(([, all, ids]) => [all, [...ids]])).toEqual([
       [false, ['g-1']],

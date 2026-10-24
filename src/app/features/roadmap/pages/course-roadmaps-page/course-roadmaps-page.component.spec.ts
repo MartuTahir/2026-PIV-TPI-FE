@@ -347,6 +347,22 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     expect(control('Hacer principal Roadmap principal')).toBeDefined();
   });
 
+  it('confirms section source changes for non-primary roadmaps before PATCHing', async () => {
+    await open([PRIMARY, { ...PRACTICE, sectionSource: 'COURSE' }]);
+
+    expect(control('Cambiar el origen de las unidades de Roadmap principal')).toBeUndefined();
+    click('Cambiar el origen de las unidades de Práctico');
+    expect(page().textContent).toContain('¿Cambiar el origen de las unidades?');
+    click('Cambiar');
+
+    const request = http.expectOne('/api/roadmap/roadmaps/r-2');
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({ sectionSource: 'OWN' });
+    request.flush(envelope({ ...PRACTICE, sectionSource: 'OWN' }));
+    await expectReload([PRIMARY, { ...PRACTICE, sectionSource: 'OWN' }]);
+    expect(page().textContent).toContain('Independiente');
+  });
+
   it('renames and changes the XP mode in one PATCH, sending only what changed', async () => {
     await open([PRIMARY, PRACTICE]);
 
@@ -911,7 +927,13 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
       await openClone();
 
       fillAndSubmit('c-1');
-      http.expectOne(CLONE_URL).flush(cloned('c-1', []));
+      const request = http.expectOne(CLONE_URL);
+      expect(request.request.body).toEqual({
+        targetCourseId: 'c-1',
+        name: 'Práctico B',
+        sectionSource: 'OWN',
+      });
+      request.flush(cloned('c-1', []));
       await expectReload([
         PRIMARY,
         PRACTICE,

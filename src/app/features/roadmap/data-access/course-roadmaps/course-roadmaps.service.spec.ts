@@ -212,6 +212,17 @@ describe('CourseRoadmapsService', () => {
     expect(cloned?.unlinked).toEqual([{ type: 'SECTION', id: 's-9', name: 'Unidad 1' }]);
   });
 
+  it('sends sectionSource only when cloning with an explicit source', () => {
+    service.clone('r-1', 'c-1', 'Independiente', 'OWN').subscribe();
+    const request = http.expectOne('/api/roadmap/roadmaps/r-1/clone');
+    expect(request.request.body).toEqual({
+      targetCourseId: 'c-1',
+      name: 'Independiente',
+      sectionSource: 'OWN',
+    });
+    request.flush(envelope({ ...PRIMARY, roadmapId: 'r-10', isPrimary: false, unlinked: [] }));
+  });
+
   it.each([
     ['roadmap.name-taken', 409],
     ['roadmap.multiple-not-allowed', 409],

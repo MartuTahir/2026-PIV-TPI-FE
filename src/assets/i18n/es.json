@@ -17871,12 +17871,26 @@
       "COURSE": "El XP que se gana en este roadmap suma al total del curso.",
       "ROADMAP": "El XP se acumula aparte, solo para este roadmap."
     },
+    "sectionSource": {
+      "label": "Origen de las unidades",
+      "course": "Sigue el contenido del curso",
+      "own": "Independiente",
+      "makeIndependent": "Hacer independiente",
+      "followCourse": "Seguir el contenido del curso",
+      "changeOf": "Cambiar el origen de las unidades de {{ name }}",
+      "confirmTitle": "¿Cambiar el origen de las unidades?",
+      "confirmOwn": "«{{ name }}» va a tener unidades independientes del contenido del curso.",
+      "confirmCourse": "«{{ name }}» va a seguir las unidades del contenido del curso.",
+      "confirm": "Cambiar"
+    },
     "feedback": {
       "cloned": "Se clonó el roadmap como «{{ name }}».",
       "multipleOn": "Ahora el curso admite varios roadmaps.",
       "multipleOff": "El curso ya no admite crear más roadmaps. Los que existen siguen igual.",
       "created": "Se creó «{{ name }}».",
       "saved": "Se guardó «{{ name }}».",
+      "sectionSourceOwn": "«{{ name }}» ahora es independiente del contenido del curso.",
+      "sectionSourceCourse": "«{{ name }}» ahora sigue el contenido del curso.",
       "primary": "«{{ name }}» es ahora el roadmap principal.",
       "archived": "Se archivó «{{ name }}». El progreso de los alumnos se conserva."
     },
