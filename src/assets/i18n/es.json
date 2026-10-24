@@ -13366,6 +13366,8 @@
         "ofTotal": "de {{ total }} alumnos",
         "loadErrorTitle": "No pudimos cargar la clase",
         "loadErrorBody": "Puede que ya no exista o que no tengas acceso.",
+        "liveSyncErrorTitle": "No se pudo actualizar la asistencia en vivo.",
+        "liveSyncErrorBody": "La lista puede estar desactualizada. Volvé a intentar actualizarla.",
         "close": "Cerrar clase",
         "reopen": "Reabrir clase",
         "leave": {
@@ -13449,6 +13451,9 @@
         "confirm": "Confirmar asistencia",
         "confirming": "Confirmando…",
         "notYou": "¿No sos {{ name }}? Cerrar sesión",
+        "loggingOut": "Cerrando sesión…",
+        "logoutErrorTitle": "No se pudo cerrar la sesión.",
+        "logoutErrorBody": "Podés volver a intentarlo o continuar con esta cuenta.",
         "registered": "Asistencia registrada",
         "expired": "El código venció",
         "expiredBody": "Volvé a escanear el QR del proyector.",

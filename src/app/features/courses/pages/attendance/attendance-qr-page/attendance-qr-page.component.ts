@@ -156,6 +156,29 @@ interface PollKey {
             role="tabpanel"
             [attr.aria-label]="'courses.attendance.qr.tabPanel' | t"
           >
+            @if (liveSyncError() || liveStalled()) {
+              <generic-callout
+                tone="warning"
+                [title]="
+                  (liveSyncError()
+                    ? 'courses.attendance.qr.liveSyncErrorTitle'
+                    : 'courses.attendance.qr.liveStalledTitle'
+                  ) | t
+                "
+              >
+                <p>
+                  {{
+                    (liveSyncError()
+                      ? 'courses.attendance.qr.liveSyncErrorBody'
+                      : 'courses.attendance.qr.liveStalledBody'
+                    ) | t
+                  }}
+                </p>
+                <generic-button action variant="secondary" size="sm" (click)="retryLive()">
+                  {{ 'common.actions.retry' | t }}
+                </generic-button>
+              </generic-callout>
+            }
             <div class="stats">
               <generic-stat
                 [label]="'courses.attendance.qr.stats.present' | t"
@@ -315,17 +338,6 @@ interface PollKey {
                   </generic-badge>
                 </div>
               </div>
-              @if (liveStalled()) {
-                <generic-callout
-                  tone="warning"
-                  [title]="'courses.attendance.qr.liveStalledTitle' | t"
-                >
-                  <p>{{ 'courses.attendance.qr.liveStalledBody' | t }}</p>
-                  <generic-button action variant="secondary" size="sm" (click)="retryLive()">
-                    {{ 'courses.attendance.qr.liveStalledRetry' | t }}
-                  </generic-button>
-                </generic-callout>
-              }
               <app-attendance-manual-table
                 entryMode="KEYS"
                 [students]="rosterStudents()"
@@ -587,6 +599,8 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
   protected readonly liveStalled = computed(
     () => this.liveFailures() >= LIVE_FAILURES_BEFORE_WARNING,
   );
+  /** Whether the most recent live attendance refresh failed. */
+  protected readonly liveSyncError = signal(false);
 
   private readonly live = signal<AttendanceLive | undefined>(undefined);
   private readonly classStatus = linkedSignal<AttendanceClassStatus>(
@@ -954,6 +968,7 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
 
   private applyLive(live: AttendanceLive, requestedAt: number): void {
     this.liveFailures.set(0);
+    this.liveSyncError.set(false);
     this.live.set(live);
     this.classStatus.set(live.classStatus);
     // A response requested before the professor's last action can still show the old state, so
@@ -964,7 +979,7 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
   }
 
   /** One extra read, for the moments when polling is off (closed class) or a change just happened. */
-  private refreshLive(): void {
+  protected refreshLive(): void {
     const classId = this.classId();
     if (!classId) return;
     const requestedAt = this.actionCount;
@@ -981,6 +996,7 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
 
   /** Counts a failed live read; the poll keeps going and the next success clears the warning. */
   private onLiveFailure(): typeof EMPTY {
+    this.liveSyncError.set(true);
     this.liveFailures.update(failures => failures + 1);
     return EMPTY;
   }

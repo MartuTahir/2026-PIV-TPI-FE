@@ -9,7 +9,8 @@ function startApplication(): void {
 
     const message = document.createElement('p');
     message.setAttribute('role', 'alert');
-    message.textContent = 'No se pudo iniciar la aplicación. Revisá tu conexión e intentá de nuevo.';
+    message.textContent =
+      'No se pudo iniciar la aplicación. Revisá tu conexión e intentá de nuevo.';
 
     const retry = document.createElement('button');
     retry.type = 'button';

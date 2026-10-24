@@ -13366,6 +13366,8 @@
         "ofTotal": "of {{ total }} students",
         "loadErrorTitle": "We could not load the class",
         "loadErrorBody": "It may no longer exist or you may not have access.",
+        "liveSyncErrorTitle": "Live attendance could not be updated.",
+        "liveSyncErrorBody": "The list may be out of date. Try refreshing it again.",
         "close": "Close class",
         "reopen": "Reopen class",
         "leave": {
@@ -13449,6 +13451,9 @@
         "confirm": "Confirm attendance",
         "confirming": "Confirming…",
         "notYou": "Not {{ name }}? Sign out",
+        "loggingOut": "Signing out…",
+        "logoutErrorTitle": "You could not be signed out.",
+        "logoutErrorBody": "You can try again or continue with this account.",
         "registered": "Attendance registered",
         "expired": "The code expired",
         "expiredBody": "Scan the QR on the projector again.",
