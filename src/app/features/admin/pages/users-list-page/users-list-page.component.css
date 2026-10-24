@@ -154,6 +154,12 @@ tbody tr.is-editing {
   stroke-width: 2;
 }
 
+.user-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
 .user-link {
   display: flex;
   align-items: center;

@@ -192,11 +192,14 @@ describe('UsersListPageComponent', () => {
     expect(text).toContain('Reintentar');
   });
 
-  it('opens the mini profile from the name of each user', async () => {
+  it('keeps the name as a real link to the profile, beside the mini profile trigger', async () => {
     await load(buildUsers(25));
     const card = rows()[0].querySelector('app-user-mini-profile');
-    expect(card?.querySelector('.user-name')?.textContent?.trim()).toBe('Nombre24 Apellido');
-    expect(rows()[0].querySelector('a.user-link')).toBeNull();
+    const link = card?.querySelector<HTMLAnchorElement>('a.user-link');
+    expect(link?.textContent?.trim()).toBe('Nombre24 Apellido');
+    expect(link?.getAttribute('href')).toMatch(/^\/profile\/public\/.+/);
+    // A link inside the popover's trigger button would be invalid markup.
+    expect(card?.querySelector('.tpi-popover-trigger a')).toBeNull();
   });
 
   it('puts the email in its own cell, with the full address as a tooltip', async () => {

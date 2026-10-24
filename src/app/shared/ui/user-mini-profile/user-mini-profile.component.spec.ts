@@ -54,6 +54,7 @@ class ChangingHost {
       [publicRef]="ref()"
     >
       <span class="visible-name">Ana Torres</span>
+      <a miniProfileLink class="profile-link" href="/profile/public/u-1">Ana Torres</a>
     </app-user-mini-profile>
   `,
 })
@@ -446,6 +447,53 @@ describe('UserMiniProfileComponent', () => {
       expect(open).toHaveBeenCalledTimes(4);
       expect(open).toHaveBeenCalledWith('/profile/public/u-1', '_blank', 'noopener');
       expect(router.navigate).not.toHaveBeenCalled();
+    });
+
+    describe('with a native link in the miniProfileLink slot', () => {
+      const link = (): HTMLAnchorElement =>
+        root().querySelector<HTMLAnchorElement>('.profile-link')!;
+
+      it('renders the link beside the trigger button, never inside it', () => {
+        expect(link()).not.toBeNull();
+        expect(hoverTrigger().contains(link())).toBe(false);
+        expect(host().contains(link())).toBe(true);
+      });
+
+      it('opens the card when the pointer rests on the link', async () => {
+        link().dispatchEvent(new MouseEvent('mouseenter'));
+        host().dispatchEvent(new MouseEvent('mouseenter'));
+        await advance(200);
+
+        expect(isOpen()).toBe(true);
+      });
+
+      it('leaves a click on the link to the browser', async () => {
+        const reached = vi.fn((event: Event) => event.preventDefault());
+        root().addEventListener('click', reached);
+
+        link().dispatchEvent(
+          new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }),
+        );
+        link().dispatchEvent(
+          new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, ctrlKey: true }),
+        );
+        await settle();
+
+        // The component neither stopped the click nor took over the navigation.
+        expect(reached).toHaveBeenCalledTimes(2);
+        expect(router.navigate).not.toHaveBeenCalled();
+        expect(isOpen()).toBe(false);
+      });
+
+      it('leaves a middle click on the link to the browser', () => {
+        const open = vi.spyOn(globalThis, 'open').mockReturnValue(null);
+        const middle = new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 });
+
+        link().dispatchEvent(middle);
+
+        expect(middle.defaultPrevented).toBe(false);
+        expect(open).not.toHaveBeenCalled();
+      });
     });
 
     it('leaves a keyboard or screen reader activation to the card', async () => {

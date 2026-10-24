@@ -53,6 +53,11 @@ function isMouseClick(event: MouseEvent): boolean {
   return event.detail > 0 && pointerType !== 'touch' && pointerType !== 'pen';
 }
 
+/** Whether the click landed on a native link, which the browser already takes care of. */
+function isOnLink(event: MouseEvent): boolean {
+  return event.target instanceof Element && event.target.closest('a[href]') !== null;
+}
+
 /** What the open card shows. */
 type CardState = 'idle' | 'loading' | 'ready' | 'missing' | 'error';
 
@@ -62,7 +67,9 @@ type CardState = 'idle' | 'loading' | 'ready' | 'missing' | 'error';
  * (location, local time, workplace, social links) and a link to the full profile.
  *
  * The card is read when it opens, never before. The projected content is the popover
- * trigger, so it must be visual only: no button or link inside it.
+ * trigger, so it must be visual only: no button or link inside it. A real link to the profile goes
+ * in the `miniProfileLink` slot, next to the trigger: it keeps its native behavior (keyboard, new
+ * tab, announced as a link) and, being inside this element, opens the card on hover like the trigger.
  */
 @Component({
   selector: 'app-user-mini-profile',
@@ -250,7 +257,7 @@ export class UserMiniProfileComponent {
    * are left to the popover so they open the card, which has the "Ver perfil" link.
    */
   protected onClick(event: MouseEvent): void {
-    if (!this.hoverEnabled() || !isMouseClick(event)) return;
+    if (!this.hoverEnabled() || !isMouseClick(event) || isOnLink(event)) return;
     event.stopPropagation();
     this.clearHoverTimer();
     this.open.set(false);
@@ -260,7 +267,7 @@ export class UserMiniProfileComponent {
 
   /** Middle click on the name opens the profile in a new tab, like it does on a link. */
   protected onAuxClick(event: MouseEvent): void {
-    if (!this.hoverEnabled() || event.button !== 1) return;
+    if (!this.hoverEnabled() || event.button !== 1 || isOnLink(event)) return;
     event.preventDefault();
     this.openProfileInNewTab();
   }

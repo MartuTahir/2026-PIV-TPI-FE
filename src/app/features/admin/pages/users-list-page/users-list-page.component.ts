@@ -12,7 +12,7 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import {
   GenericAvatar,
@@ -134,6 +134,7 @@ function statusValues(raw: string | undefined): string[] {
     DatePipe,
     NgTemplateOutlet,
     RoleLabelPipe,
+    RouterLink,
     GenericAvatar,
     GenericBadge,
     GenericButton,

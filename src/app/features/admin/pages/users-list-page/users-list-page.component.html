@@ -173,20 +173,25 @@
                 <tr [class.is-editing]="user.id === roleUser()?.id">
                   <td>
                     <app-user-mini-profile
+                      class="user-cell"
                       [userId]="user.id"
                       [publicRef]="user.publicRef ?? null"
                       [openOnHover]="true"
                       [name]="user.firstNames + ' ' + user.lastNames"
                     >
-                      <span class="user-link">
-                        <generic-avatar
-                          size="xs"
-                          ring="none"
-                          aria-hidden="true"
-                          [name]="user.firstNames + ' ' + user.lastNames"
-                        />
+                      <generic-avatar
+                        size="xs"
+                        ring="none"
+                        aria-hidden="true"
+                        [name]="user.firstNames + ' ' + user.lastNames"
+                      />
+                      <a
+                        miniProfileLink
+                        class="user-link"
+                        [routerLink]="['/profile/public', user.publicRef ?? user.id]"
+                      >
                         <span class="user-name">{{ user.firstNames }} {{ user.lastNames }}</span>
-                      </span>
+                      </a>
                     </app-user-mini-profile>
                   </td>
                   <td>
