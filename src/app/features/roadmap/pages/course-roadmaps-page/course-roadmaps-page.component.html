@@ -79,11 +79,13 @@
         autocomplete="off"
         [required]="true"
         [label]="'courseRoadmaps.fields.name' | t"
-        [hint]="'courseRoadmaps.fields.nameHint' | t: { max: nameMaxLength }"
         [maxlength]="nameMaxLength"
         [error]="createError()"
         [(value)]="createName"
       />
+      <p class="create-hint">
+        {{ 'courseRoadmaps.fields.nameHint' | t: { max: nameMaxLength } }}
+      </p>
       <div class="form-actions">
         <generic-button type="submit" variant="primary" [disabled]="saving()">
           {{ (saving() ? 'courseRoadmaps.create.saving' : 'courseRoadmaps.create.submit') | t }}

@@ -273,6 +273,11 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     await open([PRIMARY]);
 
     click('Nuevo roadmap');
+    const createPanel = page().querySelector('.create-panel');
+    expect(createPanel?.querySelector('.create-name')).toBeTruthy();
+    expect(createPanel?.querySelector('.create-hint')).toBeTruthy();
+    expect(createPanel?.querySelector('.form-actions')).toBeTruthy();
+    expect(getComputedStyle(createPanel!).display).toBe('grid');
     component().createName.set('  Práctico  ');
     submit('form.create-panel');
     const request = http.expectOne(LIST_URL);

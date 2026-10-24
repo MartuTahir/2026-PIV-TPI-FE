@@ -1353,7 +1353,10 @@ describe('CohortGeneralPageComponent', () => {
       const root = fixture.nativeElement as HTMLElement;
 
       expect(root.querySelector('.roadmap-select')?.textContent).toContain('Práctico');
-      expect(root.querySelector('.commission-select')).toBeTruthy();
+      const groupSelect = root.querySelector('.commission-select');
+      expect(groupSelect).toBeTruthy();
+      expect(groupSelect?.getAttribute('label')).toBeNull();
+      expect(groupSelect?.querySelector('select')?.getAttribute('aria-label')).toBe('Grupo');
     });
 
     it('filters to roadmaps visible to the selected commission', () => {
