@@ -1350,6 +1350,9 @@
         "contextErrorBody": "La consigna no está disponible o no se pudo cargar. Podés reintentar sin perder el resto de la revisión.",
         "delivered": "La entrega",
         "submissionScope": "Los archivos se leen de la entrega guardada, nunca del espacio de trabajo actual del alumno.",
+        "openReview": "Ver entrega y corregir",
+        "openReviewHint": "La entrega se revisa como en GitHub: los cambios de cada archivo, comentarios en las líneas y el ajuste de la nota.",
+        "reviewInTab": "Los cambios, los comentarios y la nota de esta entrega están en la pestaña Entrega.",
         "submissionError": "Entrega no disponible",
         "submissionErrorBody": "No hay una entrega disponible para consultar con tu acceso actual.",
         "correction": "Puntaje técnico",
@@ -14499,6 +14502,8 @@
         "previousAttempts": "Intentos anteriores ({{ count }})",
         "telemetry": "Ver telemetría",
         "telemetryNamed": "Ver telemetría de {{ attempt }} en {{ challenge }}",
+        "delivery": "Ver entrega",
+        "deliveryNamed": "Ver entrega de {{ attempt }} en {{ challenge }}",
         "correct": "Corregir entrega",
         "correctNamed": "Corregir {{ attempt }} en {{ challenge }}",
         "type": {

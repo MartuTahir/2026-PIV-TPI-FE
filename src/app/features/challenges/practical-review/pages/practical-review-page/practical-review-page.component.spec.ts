@@ -409,6 +409,56 @@ describe('PracticalReviewPageComponent', () => {
       expect(fixture.componentInstance.backQuery()).toEqual({ cohortId: 'cohort-1' });
     });
 
+    it('goes back to the student breakdown when it was opened from there', async () => {
+      await open(
+        { challengeId: 'c1', cohortId: 'cohort-1', studentId: 'student-1' },
+        { reviewMode: 'teacher' },
+      );
+      http.expectOne(REVIEW('a1')).flush(review(DELIVERED));
+      await answerTeacherReads();
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+
+      const component = fixture.componentInstance;
+      expect(component.backUrl()).toBe('/courses/cohort-1/grades');
+      expect(component.backQuery()).toEqual({ studentId: 'student-1', challengeId: 'c1' });
+      expect(component.backLabelKey()).toBe('courses.grades.breakdown.backToStudent');
+    });
+
+    it('opens the delivery tab when the address asks for it', async () => {
+      await open(
+        { challengeId: 'c1', cohortId: 'cohort-1', tab: 'technical' },
+        { reviewMode: 'teacher' },
+      );
+      const component = fixture.componentInstance;
+      expect(component.activeTab()).toBe('technical');
+      expect(component.codeOpen()).toBe(true);
+      expect(component.telemetryOpen()).toBe(false);
+      http
+        .match(() => true)
+        .forEach(req => req.flush(null, { status: 404, statusText: 'Not found' }));
+      await tick();
+      http
+        .match(() => true)
+        .forEach(req => req.flush(null, { status: 404, statusText: 'Not found' }));
+    });
+
+    it('ignores a tab the teacher route does not have', async () => {
+      await open(
+        { challengeId: 'c1', cohortId: 'cohort-1', tab: 'unknown' },
+        { reviewMode: 'teacher' },
+      );
+      expect(fixture.componentInstance.activeTab()).toBe('summary');
+      http
+        .match(() => true)
+        .forEach(req => req.flush(null, { status: 404, statusText: 'Not found' }));
+      await tick();
+      http
+        .match(() => true)
+        .forEach(req => req.flush(null, { status: 404, statusText: 'Not found' }));
+    });
+
     it('names the page with the challenge title, which the teacher history does not carry', async () => {
       challengeBody = { id: 'c1', language: 'JAVA', title: 'Árbol binario' };
       await openTeacher();
