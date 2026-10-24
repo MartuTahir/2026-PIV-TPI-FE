@@ -124,11 +124,14 @@ export class TermsService {
    * Marks a notice as seen without formally accepting it (scenarios 4a/5a). Defaults to
    * the current ACTIVE version; pass the upcoming SCHEDULED version's own code to mark
    * that one seen instead, so its "a new version is coming" notice stops nagging.
+   * @param options `quiet` skips the interceptor's error toast, for a caller that explains the failure itself.
    */
-  dismissTermsNotice(versionCode?: string): Observable<void> {
-    return this.http.post<void, DismissTermsNoticeRequest>(API.dismissTermsNotice, {
-      versionCode,
-    });
+  dismissTermsNotice(versionCode?: string, options: { quiet?: boolean } = {}): Observable<void> {
+    return this.http.post<void, DismissTermsNoticeRequest>(
+      API.dismissTermsNotice,
+      { versionCode },
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, options.quiet ?? false) },
+    );
   }
 
   /** Marks a cancelled launch's notice as seen (DEC-T24), so it stops showing once acknowledged. */

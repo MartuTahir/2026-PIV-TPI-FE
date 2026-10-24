@@ -1,4 +1,4 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 
@@ -18,12 +18,16 @@ class HttpGenericServiceStub {
   postBody: unknown;
   postOptions: RequestOptions | undefined;
   resourceEndpoint = '';
+  resourceContext: HttpContext | undefined;
 
   getResponses = new Map<string, Observable<unknown>>();
 
-  resource<T>(urlOrRequestFn: () => string | undefined): HttpResourceRef<T | undefined> {
+  resource<T>(
+    urlOrRequestFn: () => string | HttpResourceRequest | undefined,
+  ): HttpResourceRef<T | undefined> {
     const res = urlOrRequestFn();
-    this.resourceEndpoint = typeof res === 'string' ? res : '';
+    this.resourceEndpoint = typeof res === 'string' ? res : (res?.url ?? '');
+    this.resourceContext = typeof res === 'object' && res !== null ? res.context : undefined;
     return {} as HttpResourceRef<T | undefined>;
   }
 
@@ -692,5 +696,28 @@ describe('CoursesService', () => {
     service.getCohortGitConfig('cohort-git-1').subscribe();
 
     expect(httpService.getEndpoint).toBe('/course/course-cohorts/cohort-git-1/git');
+  });
+
+  it('builds the reactive Git configuration resource with inline errors for the 409 state', () => {
+    service.getCohortGitConfigResource(() => 'cohort-git-1');
+
+    expect(httpService.resourceEndpoint).toBe('/course/course-cohorts/cohort-git-1/git');
+    expect(httpService.resourceContext?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('skips the Git configuration request when the cohort id is not available yet', () => {
+    service.getCohortGitConfigResource(() => undefined);
+
+    expect(httpService.resourceEndpoint).toBe('');
+  });
+
+  it('posts the empty body that starts the GitHub installation flow with inline errors', () => {
+    service.startCohortGithubInstallation('cohort-git-1').subscribe();
+
+    expect(httpService.postEndpoint).toBe(
+      '/course/course-cohorts/cohort-git-1/git/installations/github/start',
+    );
+    expect(httpService.postBody).toEqual({});
+    expect(httpService.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 });

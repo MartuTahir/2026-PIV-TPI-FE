@@ -1,7 +1,7 @@
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 
 import { AlertThreshold } from '../../data-access/alerts.models';
 import { AlertThresholdTableComponent } from './alert-threshold-table.component';
@@ -166,5 +166,52 @@ describe('AlertThresholdTableComponent', () => {
     pickRowAction('Eliminar');
 
     expect(deletedThreshold).toEqual(mockThresholds[0]);
+  });
+});
+
+describe('AlertThresholdTableComponent in English', () => {
+  it('renders the headers, the indicators, the ranges, the scope and the actions in English', async () => {
+    await TestBed.configureTestingModule({
+      imports: [AlertThresholdTableComponent],
+      providers: [provideEnglishI18n()],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(AlertThresholdTableComponent);
+    fixture.componentRef.setInput('thresholds', [
+      {
+        id: 'th-1',
+        indicator: 'FAILURE_RATE',
+        courseId: 'CURS-2W2',
+        minValue: 0,
+        maxValue: 30,
+        enabled: true,
+        createdAt: '2026-10-07T12:00:00Z',
+        updatedAt: null,
+      },
+      {
+        id: 'th-2',
+        indicator: 'INACTIVITY_DAYS',
+        courseId: null,
+        minValue: null,
+        maxValue: 14,
+        enabled: false,
+        createdAt: '2026-10-07T12:00:00Z',
+        updatedAt: null,
+      },
+    ] satisfies AlertThreshold[]);
+    fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    const component = fixture.componentInstance;
+
+    for (const header of ['Indicator', 'Scope (course)', 'Acceptable range', 'Status']) {
+      expect(text).toContain(header);
+    }
+    expect(text).toContain('Failure rate');
+    expect(text).toContain('Days of inactivity');
+    expect(text).toContain('0 % — 30 %');
+    expect(text).toContain('No min. — 14 days');
+    expect(text).toContain('Unnamed course');
+    expect(text).not.toMatch(/Tasa de reprobación|Sin mín|días|Rango aceptable/);
+    expect(component.rowActions().map(action => action.label)).toEqual(['Edit', 'Delete']);
+    expect(component.rows()[1]['scope']).toBe('Global (platform)');
   });
 });

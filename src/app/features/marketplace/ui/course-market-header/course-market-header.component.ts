@@ -37,16 +37,6 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
   template: `
     <header class="head">
       <div class="tools">
-        <!-- Only once the courses are known: an empty list while they load would show the
-             name as text and then jump to the dropdown. -->
-        @if (!coursesLoading()) {
-          <app-course-switcher
-            [courses]="courses()"
-            [courseId]="courseId()"
-            [currentName]="displayName()"
-            (courseChange)="changeCourse($event)"
-          />
-        }
         <!-- Available coins (already net of the reserved ones) and, only when there are
              any, the coins held by purchases still in progress. -->
         @if (hasWallet()) {
@@ -72,6 +62,16 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
               }
             </a>
           </generic-tooltip>
+        }
+        <!-- Only once the courses are known: an empty list while they load would show the
+             name as text and then jump to the dropdown. -->
+        @if (!coursesLoading()) {
+          <app-course-switcher
+            [courses]="courses()"
+            [courseId]="courseId()"
+            [currentName]="displayName()"
+            (courseChange)="changeCourse($event)"
+          />
         }
       </div>
     </header>
@@ -111,9 +111,7 @@ export class CourseMarketHeaderComponent {
     { initialValue: this.router.url },
   );
   readonly visibleSections = computed(() =>
-    this.sections.filter(
-      section => !['orders', 'inventory'].includes(section.path) || this.showInventory(),
-    ),
+    this.sections.filter(section => !['orders', 'inventory'].includes(section.path)),
   );
   readonly displayName = computed(() => {
     this.i18n.lang();
@@ -125,21 +123,23 @@ export class CourseMarketHeaderComponent {
     );
   });
   // ponytail: a presentational header reaching the breadcrumb service, because every course market page renders it.
-  // Placed before the route titles: the course and its section are what a screen like an offer or a
-  // goal hangs from, so they come first and the screen's own title last.
+  // Replaces the shell section with Courses > course > Market > section, followed by any
+  // route title for an offer or goal detail.
   constructor() {
     inject(BreadcrumbService).bindPageCrumbs(() => {
       this.i18n.lang();
       const course = '/marketplace/course/' + encodeURIComponent(this.courseId());
       const section = this.sections.find(candidate => candidate.path === this.currentSection());
       return [
-        { label: this.displayName(), path: course },
+        { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
+        { label: this.displayName(), path: '/courses/' + encodeURIComponent(this.courseId()) },
+        { label: this.i18n.t('navbar.items.marketplace'), path: course },
         {
           label: this.i18n.t(section?.label ?? 'marketplace.misc.header.section.showcase'),
           path: section?.path ? `${course}/${section.path}` : course,
         },
       ];
-    }, 'before');
+    }, 'section');
   }
   /** The wallet chip is hidden while the balance is unknown or unavailable. */
   protected readonly hasWallet = computed(() => typeof this.balance() === 'number');

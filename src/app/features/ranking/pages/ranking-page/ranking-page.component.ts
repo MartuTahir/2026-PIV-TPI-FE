@@ -405,20 +405,35 @@ export class RankingPageComponent {
     () => MY_COURSES_URL,
   );
 
+  /**
+   * Courses the ranking endpoint refused with 403 during this session (K-03). The picker stops
+   * offering them: the backend already said this user does not belong to them, even when
+   * `course-cohorts/me` still lists them (see `docs/ranking/course-scope.md`).
+   */
+  private readonly refusedCourses = signal<ReadonlySet<string>>(new Set());
+
   /** Whether current logged in user is a student. */
   protected readonly isStudent = computed(
     () => (this.auth.currentUser()?.role ?? '').toUpperCase() === 'STUDENT',
   );
 
-  /** Courses to pick from, by the name the course shows everywhere else. */
+  /**
+   * Courses to pick from, by the name the course shows everywhere else (K-03). A student only
+   * gets the active ones; staff get their assignments. The list is deduplicated by id and leaves
+   * out whatever the ranking endpoint already refused, so a course that is not really theirs does
+   * not come back to the picker and loop.
+   */
   protected readonly choices = computed(() => {
     const isStudent = this.isStudent();
+    const refused = this.refusedCourses();
     const raw = this.myCourses.value()?.content ?? [];
     const list = isStudent ? raw.filter(c => c.status === 'ACTIVE') : raw;
-    return list.map(course => ({
-      id: course.id,
-      name: cohortDisplayName(course),
-    }));
+    const seen = new Set<string>();
+    return list.flatMap(course => {
+      if (!course.id || refused.has(course.id) || seen.has(course.id)) return [];
+      seen.add(course.id);
+      return [{ id: course.id, name: cohortDisplayName(course) }];
+    });
   });
 
   /** Name of the course currently being viewed; null when not found in myCourses. */
@@ -682,9 +697,15 @@ export class RankingPageComponent {
       switchMap(([id, group]) =>
         id
           ? this.data.getRanking(id, group).pipe(
-              catchError((error: unknown) =>
-                of({ failure: error instanceof RankingLoadError ? error.kind : 'unknown' }),
-              ),
+              catchError((error: unknown) => {
+                const failure = error instanceof RankingLoadError ? error.kind : 'unknown';
+                // The backend has the last word on who belongs to a course: keep it out of the
+                // picker for the rest of the session (K-03).
+                if (failure === 'forbidden') {
+                  this.refusedCourses.update(set => new Set(set).add(id));
+                }
+                return of({ failure });
+              }),
               startWith(undefined),
             )
           : of(undefined),
@@ -1292,6 +1313,18 @@ export class RankingPageComponent {
   protected openDetail(line: Line): void {
     this.selected.set(line.row);
   }
+
+  /** A podium step opens the detail of whoever holds it; an empty place has nothing to open. */
+  protected openPodiumStep(step: PodiumStep): void {
+    if (step.lead) this.selected.set(step.lead.row);
+  }
+
+  /** Students in each zone, for the summary above the cards (K-01). */
+  protected readonly standingCounts = computed(() => {
+    const counts: Record<Standing, number> = { promo: 0, regular: 0, risk: 0 };
+    for (const line of this.lines()) counts[line.standing] += 1;
+    return counts;
+  });
 
   protected retry(): void {
     this.reloadCount.update(count => count + 1);

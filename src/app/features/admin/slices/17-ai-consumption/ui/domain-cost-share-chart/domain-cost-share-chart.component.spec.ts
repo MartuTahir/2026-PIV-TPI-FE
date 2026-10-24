@@ -44,8 +44,12 @@ function costItem(domain: DomainConsumption['domain'], costUsd: string): DomainC
 describe('DomainCostShareChartComponent', () => {
   let fixture: ComponentFixture<DomainCostShareChartComponent>;
 
-  const donutTotal = (): string | undefined =>
-    (fixture.nativeElement as HTMLElement).querySelector('.tpi-chart-total')?.textContent?.trim();
+  /** Legend rows of the donut: name and percentage, as written beside each slice. */
+  const rows = (): string[] =>
+    Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.tpi-chart-label'),
+      label => label.textContent?.replace(/\s+/g, ' ').replace(' · ', ' ').trim() ?? '',
+    );
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -55,72 +59,84 @@ describe('DomainCostShareChartComponent', () => {
     fixture = TestBed.createComponent(DomainCostShareChartComponent);
   });
 
-  it('renders donut chart and accessible table with calculated percentages', () => {
+  it('shows the donut with the name and percentage of each function in its legend', () => {
+    fixture.componentRef.setInput('items', SAMPLE_ITEMS);
+    fixture.detectChanges();
+
+    expect(rows()).toEqual(['Tutor 60 %', 'Mención / Agente 40 %']);
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('generic-chart')).not.toBeNull();
+    expect(host.querySelector('generic-table')).toBeNull();
+    expect(host.querySelector('.tpi-chart-total')?.textContent?.trim()).toBe('100 %');
+  });
+
+  it('adds up what is left after the three biggest as one "Otras" row', () => {
+    fixture.componentRef.setInput('items', [
+      costItem('tutor', '50.0000'),
+      costItem('evaluator', '20.0000'),
+      costItem('moderation', '10.0000'),
+      costItem('generator', '8.0000'),
+      costItem('agent', '6.0000'),
+      costItem('rag', '4.0000'),
+      costItem('platform', '2.0000'),
+    ]);
+    fixture.detectChanges();
+
+    expect(rows().length).toBe(4);
+    expect(rows()[3]).toBe('Otras 20 %');
+  });
+
+  it('adds together the entries that carry the same name instead of repeating it', () => {
+    fixture.componentRef.setInput('items', [
+      costItem('tutor', '90.0000'),
+      costItem('brand_new' as DomainConsumption['domain'], '6.0000'),
+      costItem('brand_new' as DomainConsumption['domain'], '4.0000'),
+    ]);
+    fixture.detectChanges();
+
+    expect(rows()).toEqual(['Tutor 90 %', 'brand_new 10 %']);
+  });
+
+  it('keeps an unknown domain apart from the cost that is truly unattributed', () => {
+    fixture.componentRef.setInput('items', [
+      costItem('unattributed', '6.0000'),
+      costItem('brand_new' as DomainConsumption['domain'], '4.0000'),
+    ]);
+    fixture.detectChanges();
+
+    expect(rows()).toEqual(['Sin funcionalidad informada 60 %', 'brand_new 40 %']);
+  });
+
+  it('hides the donut from assistive technology, since the list says all of it', () => {
     fixture.componentRef.setInput('items', SAMPLE_ITEMS);
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
-    const chart = host.querySelector('generic-chart');
-    expect(chart).not.toBeNull();
-
-    const table = host.querySelector('generic-table');
-    expect(table).not.toBeNull();
-
-    const text = host.textContent ?? '';
-    expect(text).toContain('Tutor');
-    expect(text).toContain('Mención / Agente');
-    expect(text).toContain('60 %');
-    expect(text).toContain('40 %');
+    expect(host.querySelector('generic-chart')?.closest('[aria-hidden="true"]')).not.toBeNull();
   });
 
-  it('shows the donut total as a formatted 100 % even when rounded shares would not add up', () => {
-    const unroundedShares = [
-      costItem('tutor', '3.0000'),
-      costItem('moderation', '3.0000'),
-      costItem('unattributed', '1.0000'),
-    ];
-
-    fixture.componentRef.setInput('items', unroundedShares);
+  it('lists every function with its cost for screen readers, the folded ones included', () => {
+    fixture.componentRef.setInput('items', [
+      costItem('tutor', '50.0000'),
+      costItem('evaluator', '20.0000'),
+      costItem('moderation', '10.0000'),
+      costItem('generator', '8.0000'),
+      costItem('agent', '6.0000'),
+    ]);
     fixture.detectChanges();
 
-    expect(donutTotal()).toBe('100 %');
+    const items = (fixture.nativeElement as HTMLElement).querySelectorAll('ul.tpi-sr-only li');
+    expect(items.length).toBe(5);
+    expect(items[0].textContent).toContain('Tutor');
+    expect(items[0].textContent).toContain('50');
   });
 
-  it('keeps shares that round to 0 in the donut so the total still reads 100 %', () => {
-    // 0.04 of 1000.12 is 0.003999 %: it rounds to 0.00, but dropping it would show 99,99 %.
-    const withTinyShares = [
-      costItem('tutor', '1000.0000'),
-      costItem('rag', '0.0400'),
-      costItem('platform', '0.0400'),
-      costItem('generator', '0.0400'),
-    ];
-
-    fixture.componentRef.setInput('items', withTinyShares);
-    fixture.detectChanges();
-
-    expect(donutTotal()).toBe('100 %');
-  });
-
-  it('shows empty notice when all domain costs are zero', () => {
-    const zeroItems: DomainConsumption[] = [
-      {
-        domain: 'tutor',
-        calls: 0,
-        tokensIn: 0,
-        tokensOut: 0,
-        costUsd: '0.0000',
-        avgCostPerCallUsd: '0.0000',
-        errors: 0,
-        errorRatePct: '0.00',
-      },
-    ];
-
-    fixture.componentRef.setInput('items', zeroItems);
+  it('shows the empty notice when all domain costs are zero', () => {
+    fixture.componentRef.setInput('items', [costItem('tutor', '0.0000')]);
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('generic-chart')).toBeNull();
-    expect(host.querySelector('generic-table')).toBeNull();
     expect(host.textContent).toContain('Sin costo en el período');
   });
 });

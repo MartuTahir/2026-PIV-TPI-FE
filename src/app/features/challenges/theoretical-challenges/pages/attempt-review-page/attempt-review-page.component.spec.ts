@@ -7,7 +7,8 @@ import { vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { AttemptReviewService } from '../../data-access/attempt-review.service';
 import { AttemptResult, StudentContent } from '../../data-access/student-attempt.models';
-import { AttemptReviewPageComponent } from './attempt-review-page.component';
+import { ApiError } from '../../../../../core/models/problem-details.model';
+import { AttemptReviewPageComponent, reviewErrorKey } from './attempt-review-page.component';
 
 describe('AttemptReviewPageComponent', () => {
   const ATTEMPT = '3fa85f64-5717-4562-b3fc-2c963f66afa6';
@@ -189,6 +190,85 @@ describe('AttemptReviewPageComponent', () => {
     service.load.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
     render();
     expect(text()).toContain('Este intento no existe');
+  });
+
+  it('tells the student that the attempt is not theirs on 403, and that it does not exist on 404, even when wrapped in ApiError', () => {
+    const apiError403 = new ApiError(
+      {
+        type: 'about:blank',
+        title: 'Forbidden',
+        status: 403,
+        detail: '',
+        instance: '',
+        requestId: '',
+      },
+      'access-denied',
+    );
+    service.load.mockReturnValue(throwError(() => apiError403));
+    render();
+    expect(text()).toContain('Este intento no es tuyo');
+
+    const apiError404 = new ApiError(
+      {
+        type: 'about:blank',
+        title: 'Not Found',
+        status: 404,
+        detail: '',
+        instance: '',
+        requestId: '',
+      },
+      'not-found',
+    );
+    service.load.mockReturnValue(throwError(() => apiError404));
+    render();
+    expect(text()).toContain('Este intento no existe');
+  });
+
+  describe('reviewErrorKey', () => {
+    it('maps 404 ApiError to notFound', () => {
+      const err = new ApiError(
+        {
+          type: 'about:blank',
+          title: 'Not Found',
+          status: 404,
+          detail: '',
+          instance: '',
+          requestId: '',
+        },
+        'not-found',
+      );
+      expect(reviewErrorKey(err)).toBe('theoretical.attempt.review.notFound');
+    });
+
+    it('maps 403 ApiError to forbidden', () => {
+      const err = new ApiError(
+        {
+          type: 'about:blank',
+          title: 'Forbidden',
+          status: 403,
+          detail: '',
+          instance: '',
+          requestId: '',
+        },
+        'access-denied',
+      );
+      expect(reviewErrorKey(err)).toBe('theoretical.attempt.review.forbidden');
+    });
+
+    it('maps 500 ApiError to generic', () => {
+      const err = new ApiError(
+        {
+          type: 'about:blank',
+          title: 'Server error',
+          status: 500,
+          detail: '',
+          instance: '',
+          requestId: '',
+        },
+        null,
+      );
+      expect(reviewErrorKey(err)).toBe('theoretical.attempt.review.generic');
+    });
   });
 
   it('offers a link back to the attempt', () => {

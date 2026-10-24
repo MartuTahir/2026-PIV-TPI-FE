@@ -7,14 +7,24 @@ description: Add or change the user-facing text of backend error codes in the TP
 
 Complements rule 12 of [`AGENTS.md`](../../../AGENTS.md) (i18n). Skillhub: `add-a-backend-error-message-to-the-central-dictionary` (provisional) is the same procedure for any team; `localized-api-error-copy` (provisional) states the general principle of keeping backend text out of the UI.
 
-The front does not show the backend `detail`, with or without a `code`. There are two exceptions, both on purpose: field validation (the `detail` names the field) and an error that carries a `code` while the dictionary has not loaded yet (a short window at startup; see "Errors without a `code`" below). It resolves the text from the dictionaries (`resolveErrorMessage`, `src/app/core/models/problem-details.model.ts`):
+The front never shows the backend `detail` or `title`, with or without a `code`. It resolves the text from the dictionaries (`resolveErrorMessage`, `src/app/core/models/problem-details.model.ts`, used by the interceptor and by blob downloads):
 
 1. `errors.byCode.<CODE>`
-2. `errors.byType.<slug>`
-3. `errors.byStatus.<status>` (`5xx` for 500+)
-4. `errors.unexpected`
+2. field validation only: `errors.validation.byCode.<CODE>` of each item of `errors[]` (see "Field validation" below)
+3. `errors.byType.<slug>`
+4. `errors.byStatus.<status>` (`5xx` for 500+)
+5. `errors.unexpected`
 
-Adding a message is a dictionary entry. No TypeScript changes.
+Adding a message for a `code` is a dictionary entry. No TypeScript changes. A new `type` slug is the one case that touches TypeScript: add it to `ErrorTypeSlug` and give it a text in `ERROR_MESSAGES` (it `satisfies` a `Record` over every slug but `validation`, so it does not compile without one) and in `errors.byType` of both dictionaries.
+
+## Field validation
+
+A `400` with `code` `VALIDATION_ERROR` (or type `validation`) carries one item per invalid field in `errors[]`, each with its own field code (`VALIDATION_REQUIRED`, `VALIDATION_TOO_LONG`, `USERS_PASSWORD_MISMATCH`...). Its `detail` (`email: must be a well-formed email address`) names DTO fields in English, so it is not shown:
+
+- The message is one sentence per distinct field code, from `errors.validation.byCode.<CODE>`, followed by `errors.validation.retry`. Field names are left out on purpose.
+- With no item whose code has a text, the text of the status is used (`errors.byStatus.400`). `validation` has no agreed text on purpose, so a screen with its own text for the action keeps using it (`ApiError.hidesServerDetail` is `true` for a validation body without `code`).
+- Forms mark their own fields from `ApiError.errors` (`field` and `code` of each item), never from the message.
+- A new field code is a new entry in `errors.validation.byCode` of both dictionaries, written as _what is wrong_ (the `retry` sentence already says what to do).
 
 ## Errors without a `code`
 
@@ -22,9 +32,8 @@ A service that has not migrated sends a body with a `type` (or nothing) and no `
 
 - With an agreed `type` (`errors.byType.<slug>`) the agreed text is used.
 - Otherwise the text of the HTTP status is used (`errors.byStatus.<status>`, then `errors.unexpected`). There is nothing to add to the dictionary for these: the migration of the service (it sending a `code`) is what lets you write a specific text.
-- Until the dictionary is loaded, `ApiError.message` of an error without a `code` is `GENERIC_ERROR_MESSAGE` (a mirror of `errors.unexpected` in `es.json`; the spec keeps both equal). An error that carries a `code` keeps its `detail` in that window, as it did before: it is a known gap, not a text to rely on, and nothing should show `error.message` before the dictionary is ready.
-- Field validation is the exception: it keeps the server `detail` because it names the field.
-- `ApiError.hidesServerDetail` is `true` when the message stands in for a backend text that was left out. A screen that has a better text of its own (for example "No se pudo actualizar el desafío") should use it when this is `true`; see `challengeErrorMessage` in `features/challenges/data-access/challenge-error-message.ts`.
+- Until the dictionary is loaded, `ApiError.message` is the agreed Spanish text of the type (`ERROR_MESSAGES`) or, without one, `GENERIC_ERROR_MESSAGE` (a mirror of `errors.unexpected` in `es.json`; the spec keeps both equal). This holds with or without a `code`: the `detail` is never the fallback.
+- `ApiError.hidesServerDetail` is `true` when the message is a generic stand-in rather than a text for this error (no agreed type, and no `code` or no translation). A screen that has a better text of its own (for example "No se pudo actualizar el desafío") should use it when this is `true`; see `challengeErrorMessage` in `features/challenges/data-access/challenge-error-message.ts`.
 
 ## Steps
 
@@ -51,7 +60,7 @@ Rules:
 - No HTTP codes, service names, field names of the database or stack details.
 - Do not blame the user; say what they can do.
 - If the person cannot fix it (service down), say so and suggest retrying later.
-- Field validation keeps the server `detail` on purpose (it names the field); do not add `VALIDATION_*` codes.
+- Do not add `VALIDATION_*` codes to `errors.byCode`: field codes go in `errors.validation.byCode` (see "Field validation").
 
 ## Do not
 

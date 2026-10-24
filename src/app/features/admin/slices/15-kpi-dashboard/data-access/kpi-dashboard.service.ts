@@ -78,18 +78,24 @@ export class KpiDashboardService {
   >(() => ({ url: KPI_ENDPOINT, context: new HttpContext().set(SKIP_ERROR_TOAST, true) }));
 
   /** The KPIs of each course: the platform view without its consolidated entry. */
-  readonly courseKpis = computed<CsatKpi[]>(() =>
-    (this.platformKpis.value() ?? []).filter(
+  readonly courseKpis = computed<CsatKpi[]>(() => {
+    if (!this.platformKpis.hasValue()) {
+      return [];
+    }
+    return (this.platformKpis.value() ?? []).filter(
       (entry): entry is CsatKpi & { courseId: string } =>
         entry.courseId !== null && entry.courseId !== 'ALL',
-    ),
-  );
+    );
+  });
 
   /**
    * Consolidated CSAT KPIs of the whole platform: the first entry of the
    * platform view, whose course id "ALL" is the platform marker.
    */
   readonly kpi = computed<CsatKpi | null>(() => {
+    if (!this.platformKpis.hasValue()) {
+      return null;
+    }
     const list = this.platformKpis.value() ?? [];
     const consolidated =
       list.find(entry => entry.courseId === null || entry.courseId === 'ALL') ?? list[0] ?? null;

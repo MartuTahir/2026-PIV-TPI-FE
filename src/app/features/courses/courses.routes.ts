@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { Routes } from '@angular/router';
+import { ActivatedRouteSnapshot, Routes } from '@angular/router';
 
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { unsavedChangesGuard as leaveConfirmationGuard } from '../../core/guards/unsaved-changes.guard';
@@ -17,6 +17,7 @@ import { CourseListPageComponent } from './pages/course-list-page/course-list-pa
 import { pendingCorrectionsGuard } from '../course-calibration/data-access/pending-corrections.guard';
 import { provideRoadmapEditor } from '../roadmap/embeds';
 import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
+import { MANAGE_MARKET_BASE } from '../marketplace/data-access/manage-market-link';
 import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
 
 /**
@@ -29,7 +30,7 @@ const titleOf = (key: string) => (): string => inject(I18nPort).t(key);
  * Routes for the courses feature.
  */
 export const COURSES_ROUTES: Routes = [
-  { path: '', component: CourseListPageComponent },
+  { path: '', component: CourseListPageComponent, providers: [provideRoadmapEditor()] },
   {
     path: 'access-denied',
     title: titleOf('courses.accessDenied.title'),
@@ -359,6 +360,26 @@ export const COURSES_ROUTES: Routes = [
         ],
       },
       {
+        // The professor's course market (catalog, auctions, goals, sales), inside the course shell.
+        // The market pages read `courseId`, so it is handed over from this route's `:cohortId`.
+        path: 'market',
+        title: titleOf('courses.nav.market'),
+        canActivate: [cohortProfessorGuard],
+        // Every link of the market pages stays under this route instead of /marketplace/manage.
+        providers: [
+          {
+            provide: MANAGE_MARKET_BASE,
+            useValue: (courseId: string) => ['/courses', courseId, 'market'],
+          },
+        ],
+        resolve: {
+          courseId: (route: ActivatedRouteSnapshot) =>
+            route.pathFromRoot.find(r => r.params['cohortId'])?.params['cohortId'] as string,
+        },
+        loadChildren: () =>
+          import('../marketplace/marketplace.routes').then(m => m.MANAGE_COURSE_ROUTES),
+      },
+      {
         path: 'groups',
         title: titleOf('courses.routes.groups.title'),
         canActivate: [cohortProfessorGuard],
@@ -384,7 +405,7 @@ export const COURSES_ROUTES: Routes = [
           description: 'courses.routes.aiConsumption.description',
         },
       },
-      // Course parameters, a nav tab next to Configuración; each parameter saves on its own.
+      // Course parameters remain a dedicated screen; each parameter saves on its own.
       {
         path: 'parameters',
         title: () => inject(I18nPort).t('courses.nav.parameters'),

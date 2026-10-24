@@ -151,6 +151,8 @@ export class CohortContextFacade {
   /**
    * Applies a saved configuration to the active cohort so the layout reflects it
    * right away. Keeps the professor role, which the update response does not carry.
+   * Turning AI on can record a request and move the calibration back to PENDING, so
+   * both travel with the AI flag.
    */
   applyConfiguration(updated: CourseCohortDetail): void {
     this.cohort.update(current =>
@@ -161,6 +163,8 @@ export class CohortContextFacade {
             endDate: updated.endDate,
             settings: updated.settings,
             aiEnabled: updated.aiEnabled,
+            calibrationStatus: updated.calibrationStatus,
+            aiRequestedAt: updated.aiRequestedAt,
           }
         : current,
     );

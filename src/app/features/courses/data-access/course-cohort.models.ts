@@ -134,4 +134,6 @@ export interface CourseCohortResponse {
   settings?: Record<string, unknown>;
   aiEnabled?: boolean;
   calibrationStatus?: CalibrationStatus;
+  /** Moment the teacher asked for AI while there was no active calibration; AI stays off. */
+  aiRequestedAt?: string | null;
 }
