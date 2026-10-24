@@ -210,6 +210,44 @@ describe('gatesGuard', () => {
     setup(true, ['STUDENT']);
     expect(TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never))).toBe(true);
   });
+
+  const gateNotices: [GatesState, string][] = [
+    [{ accountStatus: 'PENDING' }, 'auth.gates.accountPending'],
+    [{ mustChangePassword: true }, 'auth.gates.passwordChange'],
+    [{ termsReacceptanceRequired: true }, 'auth.gates.termsPending'],
+    [{ onboardingPending: true }, 'auth.gates.onboardingPending'],
+  ];
+
+  for (const [gates, key] of gateNotices) {
+    it(`explains the redirect with ${key}`, () => {
+      TestBed.configureTestingModule({ providers: [provideFakeI18n({ [key]: `notice ${key}` })] });
+      setup(true, ['STUDENT'], gates);
+      const info = vi.spyOn(TestBed.inject(ToastService), 'info');
+      TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never));
+      expect(info.mock.calls).toEqual([[`notice ${key}`]]);
+    });
+  }
+
+  it('still redirects, without a toast, while the dictionary is not loaded', () => {
+    TestBed.configureTestingModule({ providers: [provideFakeI18n()] });
+    setup(true, ['STUDENT'], { mustChangePassword: true });
+    const info = vi.spyOn(TestBed.inject(ToastService), 'info');
+    const tree = asUrlTree(
+      TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never)),
+    );
+    expect(tree.toString()).toBe('/change-password');
+    expect(info).not.toHaveBeenCalled();
+  });
+
+  it('does not toast a gate-clear visitor', () => {
+    TestBed.configureTestingModule({
+      providers: [provideFakeI18n({ 'auth.gates.termsPending': 'notice' })],
+    });
+    setup(true, ['STUDENT']);
+    const info = vi.spyOn(TestBed.inject(ToastService), 'info');
+    TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never));
+    expect(info).not.toHaveBeenCalled();
+  });
 });
 
 describe('permissionGuard', () => {
