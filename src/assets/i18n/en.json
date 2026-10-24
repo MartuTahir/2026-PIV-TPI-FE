@@ -7318,7 +7318,7 @@
         "closeLabel": "Close notification modal",
         "indicator": "Indicator:",
         "scope": "Scope:",
-        "metricValue": "Recorded value:",
+        "metricValue": "Latest measured value:",
         "affectedStudents": "Affected students:",
         "loadingLabel": "Identifying affected students…",
         "loadingDescription": "Identifying students at risk in the course…",
@@ -7441,7 +7441,7 @@
           "indicator": "Indicator",
           "course": "Course",
           "status": "Status",
-          "value": "Value when triggered",
+          "value": "Latest measured value",
           "triggeredAt": "Triggered",
           "notification": "Notice"
         }
@@ -7500,12 +7500,19 @@
         "connectionFailed": "We couldn't connect to the server. Check your connection and try again.",
         "permissionDenied": "You don't have permission to perform this action.",
         "notFound": "We couldn't find what you were looking for.",
-        "running": "Generating the report…"
+        "running": "Generating the report…",
+        "builderTab": "Dynamic builder",
+        "exportTab": "Export files",
+        "generatingStatus": "Generating the report.",
+        "generatedStatus": "Report generated: {{ rows }} in total.",
+        "savedTemplate": "Template “{{ name }}” saved."
       },
       "results": {
         "label": "Report result",
         "emptyTitle": "No results",
-        "emptyBody": "There is no data for the chosen period and filters."
+        "emptyBody": "There is no data for the chosen period and filters.",
+        "allCourses": "All courses",
+        "unnamedCourse": "Unnamed course"
       },
       "form": {
         "label": "Report definition",
@@ -7531,7 +7538,23 @@
         "templateName": "Template name",
         "templateNamePlaceholder": "E.g.: Weekly course pass rate",
         "favorite": "Mark as favorite",
-        "saveTemplate": "Save template"
+        "saveTemplate": "Save template",
+        "templateNameRequired": "Enter a name for the template.",
+        "tabs": {
+          "metrics": "Metrics · {{ count }}",
+          "groupBy": "Group by · {{ count }}",
+          "risk": "Risk · {{ count }}",
+          "none": "none",
+          "all": "all"
+        },
+        "summaryPlatform": "the whole platform",
+        "summaryUnnamedCourse": "an unnamed course",
+        "summaryOneMetric": "1 metric",
+        "summaryManyMetrics": "{{ count }} metrics",
+        "summaryGrouped": "by {{ dimensions }}",
+        "summaryUngrouped": "ungrouped",
+        "summaryAllRisk": "all risk levels",
+        "joinAnd": " and "
       },
       "help": {
         "reportBuilder": {
@@ -7549,7 +7572,71 @@
         "periodFuture": "The period cannot include future dates.",
         "periodTooShort": "The period must cover at least {{ min }} days, including the start and end dates.",
         "periodTooLong": "The period cannot exceed {{ max }} days, including the start and end dates.",
-        "courseRequired": "Enter the course of the report."
+        "courseRequired": "Enter the course of the report.",
+        "startAfterEnd": "The start date cannot be later than the end date.",
+        "futureDate": "You cannot choose a future date."
+      },
+      "oneRow": "1 row",
+      "manyRows": "{{ count }} rows",
+      "metrics": {
+        "unknown": "Other metric",
+        "activeStudents": "Active students",
+        "weeklyActivity": "Weekly activity",
+        "resolutionPace": "Resolution pace (challenges per student per week)",
+        "approvalRate": "Pass rate",
+        "failureRate": "Failure rate",
+        "avgResolutionTime": "Average resolution time",
+        "aiTutorUsage": "AI tutor usage",
+        "xpEarned": "XP earned",
+        "riskDistribution": "Risk distribution",
+        "csatSatisfiedPct": "CSAT: % satisfied",
+        "csatDetractorPct": "CSAT: % detractors",
+        "surveyResponses": "Survey responses",
+        "surveyAbstentions": "Survey abstentions",
+        "promotionRate": "Promotion rate",
+        "dropoutRate": "Dropout rate",
+        "lateSubmissions": "Late submissions"
+      },
+      "dimensions": {
+        "week": "Week",
+        "challenge": "Challenge",
+        "riskLevel": "Risk level",
+        "course": "Course"
+      },
+      "sources": {
+        "t01": "Users",
+        "t02": "Courses",
+        "t03": "Challenges",
+        "t05": "Practicals",
+        "t07": "AI evaluation",
+        "t08": "Bank",
+        "t10": "Roadmap",
+        "t12": "Backoffice"
+      },
+      "availability": {
+        "awaitingSource": "Available once integration with the {{ source }} module is complete.",
+        "awaitingUnknown": "Available once integration with its data source is complete.",
+        "notProvidedSource": "The {{ source }} module does not provide this data.",
+        "notProvidedUnknown": "Its data source does not provide this data.",
+        "unknown": "Not available yet.",
+        "aiTutorUsage": "The Challenges module does not report whether the AI tutor was used in each attempt."
+      },
+      "freshness": {
+        "never": "no events",
+        "minutesAgo": "{{ count }} min ago",
+        "hoursAgo": "{{ count }} h ago",
+        "oneDayAgo": "1 day ago",
+        "daysAgo": "{{ count }} days ago",
+        "unknownSource": "Other source",
+        "delayedSources": "Delayed sources: {{ sources }}.",
+        "unknownTitle": "Data freshness not reported",
+        "unknownBody": "The cutoff of this report’s data was not reported.",
+        "noEvents": "None of the sources has published events yet.",
+        "cutoff": "The report includes events received through {{ cutoff }}.",
+        "threshold": "A source has had no updates for more than {{ minutes }} minutes.",
+        "unavailable": "These metrics are not available for this period or integration yet: {{ metrics }}.",
+        "staleTitle": "Data may be out of date",
+        "pendingTitle": "Metrics with no data yet"
       }
     },
     "reportExport": {
@@ -8044,7 +8131,8 @@
         "openAnswerGrader": "Theoretical challenge grader",
         "practicalGrader": "Practical challenge grader",
         "platform": "Platform",
-        "unattributed": "No feature reported"
+        "unattributed": "No feature reported",
+        "unknown": "Other domain"
       },
       "summary": {
         "title": "Month summary",

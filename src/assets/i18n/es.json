@@ -7318,7 +7318,7 @@
         "closeLabel": "Cerrar modal de notificación",
         "indicator": "Indicador:",
         "scope": "Alcance:",
-        "metricValue": "Valor registrado:",
+        "metricValue": "Último valor medido:",
         "affectedStudents": "Alumnos afectados:",
         "loadingLabel": "Identificando alumnos afectados…",
         "loadingDescription": "Identificando alumnos en riesgo en el curso…",
@@ -7441,7 +7441,7 @@
           "indicator": "Indicador",
           "course": "Curso",
           "status": "Estado",
-          "value": "Valor al dispararse",
+          "value": "Último valor medido",
           "triggeredAt": "Disparada",
           "notification": "Notificación"
         }
@@ -7500,12 +7500,19 @@
         "connectionFailed": "No pudimos conectarnos con el servidor. Revisá tu conexión y probá de nuevo.",
         "permissionDenied": "No tenés permisos para realizar esta acción.",
         "notFound": "No encontramos lo que buscabas.",
-        "running": "Generando el reporte…"
+        "running": "Generando el reporte…",
+        "builderTab": "Constructor dinámico",
+        "exportTab": "Exportar archivos",
+        "generatingStatus": "Generando el reporte.",
+        "generatedStatus": "Reporte generado: {{ rows }} en total.",
+        "savedTemplate": "Plantilla «{{ name }}» guardada."
       },
       "results": {
         "label": "Resultado del reporte",
         "emptyTitle": "Sin resultados",
-        "emptyBody": "No hay datos para el período y los filtros elegidos."
+        "emptyBody": "No hay datos para el período y los filtros elegidos.",
+        "allCourses": "Todos los cursos",
+        "unnamedCourse": "Curso sin nombre"
       },
       "form": {
         "label": "Definición del reporte",
@@ -7531,7 +7538,23 @@
         "templateName": "Nombre de la plantilla",
         "templateNamePlaceholder": "Ej.: Aprobación semanal del curso",
         "favorite": "Marcar como favorita",
-        "saveTemplate": "Guardar plantilla"
+        "saveTemplate": "Guardar plantilla",
+        "templateNameRequired": "Poné un nombre para la plantilla.",
+        "tabs": {
+          "metrics": "Métricas · {{ count }}",
+          "groupBy": "Agrupar por · {{ count }}",
+          "risk": "Riesgo · {{ count }}",
+          "none": "ninguna",
+          "all": "todos"
+        },
+        "summaryPlatform": "toda la plataforma",
+        "summaryUnnamedCourse": "un curso sin nombre",
+        "summaryOneMetric": "1 métrica",
+        "summaryManyMetrics": "{{ count }} métricas",
+        "summaryGrouped": "por {{ dimensions }}",
+        "summaryUngrouped": "sin agrupar",
+        "summaryAllRisk": "todos los niveles de riesgo",
+        "joinAnd": " y "
       },
       "help": {
         "reportBuilder": {
@@ -7549,7 +7572,71 @@
         "periodFuture": "El período no puede incluir fechas futuras.",
         "periodTooShort": "El período debe cubrir al menos {{ min }} días, contando el de inicio y el de fin.",
         "periodTooLong": "El período no puede superar los {{ max }} días, contando el de inicio y el de fin.",
-        "courseRequired": "Indicá el curso del reporte."
+        "courseRequired": "Indicá el curso del reporte.",
+        "startAfterEnd": "La fecha de inicio no puede ser posterior a la de fin.",
+        "futureDate": "No podés elegir una fecha futura."
+      },
+      "oneRow": "1 fila",
+      "manyRows": "{{ count }} filas",
+      "metrics": {
+        "unknown": "Otra métrica",
+        "activeStudents": "Alumnos activos",
+        "weeklyActivity": "Actividad semanal",
+        "resolutionPace": "Ritmo de resolución (desafíos por alumno por semana)",
+        "approvalRate": "Tasa de aprobación",
+        "failureRate": "Tasa de reprobación",
+        "avgResolutionTime": "Tiempo promedio de resolución",
+        "aiTutorUsage": "Uso del tutor IA",
+        "xpEarned": "XP ganada",
+        "riskDistribution": "Distribución de riesgo",
+        "csatSatisfiedPct": "CSAT: % satisfechos",
+        "csatDetractorPct": "CSAT: % detractores",
+        "surveyResponses": "Respuestas de encuesta",
+        "surveyAbstentions": "Abstenciones de encuesta",
+        "promotionRate": "Tasa de promoción",
+        "dropoutRate": "Tasa de abandono",
+        "lateSubmissions": "Entregas tardías"
+      },
+      "dimensions": {
+        "week": "Semana",
+        "challenge": "Desafío",
+        "riskLevel": "Nivel de riesgo",
+        "course": "Curso"
+      },
+      "sources": {
+        "t01": "Usuarios",
+        "t02": "Cursos",
+        "t03": "Desafíos",
+        "t05": "Prácticos",
+        "t07": "Evaluación con IA",
+        "t08": "Banco",
+        "t10": "Roadmap",
+        "t12": "Backoffice"
+      },
+      "availability": {
+        "awaitingSource": "Se habilita cuando se complete la integración con el módulo de {{ source }}.",
+        "awaitingUnknown": "Se habilita cuando se complete la integración con su fuente de datos.",
+        "notProvidedSource": "El módulo de {{ source }} no informa este dato.",
+        "notProvidedUnknown": "Su fuente de datos no informa este dato.",
+        "unknown": "Todavía no está disponible.",
+        "aiTutorUsage": "El módulo de Desafíos no informa si se usó el tutor IA en cada intento."
+      },
+      "freshness": {
+        "never": "sin eventos",
+        "minutesAgo": "hace {{ count }} min",
+        "hoursAgo": "hace {{ count }} h",
+        "oneDayAgo": "hace 1 día",
+        "daysAgo": "hace {{ count }} días",
+        "unknownSource": "Otra fuente",
+        "delayedSources": "Fuentes atrasadas: {{ sources }}.",
+        "unknownTitle": "Frescura no informada",
+        "unknownBody": "No se informó hasta cuándo llegan los datos de este reporte.",
+        "noEvents": "Ninguna de las fuentes publicó eventos todavía.",
+        "cutoff": "El reporte incluye los eventos recibidos hasta el {{ cutoff }}.",
+        "threshold": "Alguna fuente superó los {{ minutes }} minutos sin novedades.",
+        "unavailable": "Las siguientes métricas aún no se encuentran disponibles para este período o integración: {{ metrics }}.",
+        "staleTitle": "Datos posiblemente desactualizados",
+        "pendingTitle": "Métricas sin datos todavía"
       }
     },
     "reportExport": {
@@ -8044,7 +8131,8 @@
         "openAnswerGrader": "Corrector de desafíos teóricos",
         "practicalGrader": "Corrector de desafíos prácticos",
         "platform": "Plataforma",
-        "unattributed": "Sin funcionalidad informada"
+        "unattributed": "Sin funcionalidad informada",
+        "unknown": "Otro dominio"
       },
       "summary": {
         "title": "Resumen del mes",

@@ -1,4 +1,11 @@
-import { ReportConfig, ReportTemplate } from '../../../data-access/reports.models';
+import { englishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
+
+import {
+  ReportConfig,
+  ReportDimension,
+  ReportMetric,
+  ReportTemplate,
+} from '../../../data-access/reports.models';
 import {
   DEFAULT_PAGE_SIZE,
   DIMENSION_LABELS,
@@ -7,6 +14,8 @@ import {
   MIN_PAGE_SIZE,
   RISK_LEVEL_LABELS,
   configRunRequest,
+  dimensionLabel,
+  metricLabel,
   newTemplate,
   rowsLabel,
   sortTemplates,
@@ -22,6 +31,25 @@ const CONFIG: ReportConfig = {
 };
 
 describe('report-builder.models', () => {
+  it('labels_closedCatalog_haveTranslationsInBothLanguages', () => {
+    // GIVEN
+    const spanish = spanishI18n();
+    const english = englishI18n();
+
+    // WHEN / THEN
+    for (const metric of Object.keys(METRIC_LABELS) as ReportMetric[]) {
+      expect(metricLabel(metric, spanish)).toBe(METRIC_LABELS[metric]);
+      expect(metricLabel(metric, english)).not.toContain('admin.');
+    }
+    for (const dimension of Object.keys(DIMENSION_LABELS) as ReportDimension[]) {
+      expect(dimensionLabel(dimension, spanish)).toBe(DIMENSION_LABELS[dimension]);
+      expect(dimensionLabel(dimension, english)).not.toContain('admin.');
+    }
+    expect(metricLabel('APPROVAL_RATE', english)).toBe('Pass rate');
+    expect(metricLabel('unknown' as ReportMetric, english)).toBe('Other metric');
+    expect(rowsLabel(2, english)).toBe('2 rows');
+  });
+
   it('configRunRequest_withDefaults_runsTheConfigWithoutTemplate', () => {
     // GIVEN / WHEN
     const request = configRunRequest(CONFIG);

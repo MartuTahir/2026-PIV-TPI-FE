@@ -1,3 +1,5 @@
+import { englishI18n } from '../../../../../core/i18n/i18n-testing';
+
 import { DataFreshness, SourceFreshness } from '../../../data-access/reports.models';
 
 import {
@@ -31,6 +33,20 @@ const freshness = (overrides: Partial<DataFreshness> = {}): DataFreshness => ({
 });
 
 describe('elapsedParts', () => {
+  it('buildFreshnessNotice_english_translatesSourcesAndMissingMetrics', () => {
+    // GIVEN
+    const value = freshness({ stale: true, sources: [source()] });
+
+    // WHEN
+    const notice = buildFreshnessNotice(value, ['Pass rate'], englishI18n());
+
+    // THEN
+    expect(notice?.title).toBe('Data may be out of date');
+    expect(notice?.paragraphs.join(' ')).toContain('Delayed sources: Challenges (2 h ago).');
+    expect(notice?.paragraphs.join(' ')).toContain('Pass rate');
+    expect(humanDuration(null, englishI18n())).toBe('no events');
+  });
+
   const CASES: readonly (readonly [number | null, ElapsedParts | null])[] = [
     [null, null],
     [Number.NaN, null],
