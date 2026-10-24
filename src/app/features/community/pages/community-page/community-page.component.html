@@ -50,13 +50,29 @@
       </div>
 
       <div class="community-main">
-        @if (selectedForum()) {
-          <generic-search-field
-            [(value)]="feed.searchText"
-            [label]="'community.feed.search.label' | t"
-            [placeholder]="'community.feed.search.placeholder' | t"
-            [clearLabel]="'community.feed.search.clear' | t"
-          />
+        @if (canCreatePosts()) {
+          <generic-card class="composer" padding="md">
+            <div class="composer-row">
+              <!-- Decorative: the prompt button carries the name of the action. -->
+              <span class="composer-avatar" aria-hidden="true">
+                @if (composerUser(); as user) {
+                  <generic-avatar [name]="user.name" [src]="user.avatarUrl" size="md" />
+                } @else {
+                  <generic-icon name="user" [size]="24" />
+                }
+              </span>
+              <button
+                genericButton
+                class="composer-prompt"
+                variant="secondary"
+                block
+                type="button"
+                (click)="openQuestionDrawer()"
+              >
+                {{ 'community.composer.prompt' | t }}
+              </button>
+            </div>
+          </generic-card>
         }
 
         @if (isLoading()) {
@@ -108,7 +124,6 @@
                 [viewMode]="feed.viewMode()"
                 [canAskQuestion]="canAskInForum()"
                 [accentColor]="cohortColor()"
-                (tabChange)="feed.setTab($event)"
                 (tagSelected)="feed.setTag($event)"
                 (tagCleared)="feed.clearTag()"
                 (clearFilters)="feed.clearFilters()"
@@ -118,7 +133,15 @@
                 (retry)="feed.reload()"
                 (askQuestion)="openQuestionDrawer()"
                 (publishResolution)="onPublishResolution()"
-              />
+              >
+                <generic-search-field
+                  feedSearch
+                  [(value)]="feed.searchText"
+                  [label]="'community.feed.search.label' | t"
+                  [placeholder]="'community.feed.search.placeholder' | t"
+                  [clearLabel]="'community.feed.search.clear' | t"
+                />
+              </app-community-feed>
             </section>
           }
         }

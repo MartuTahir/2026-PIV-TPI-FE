@@ -10,35 +10,36 @@ import {
   viewChild,
   inject,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import {
   GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
+  GenericNavTabItem,
+  GenericNavTabLink,
+  GenericNavTabs,
   GenericPagination,
   GenericSkeleton,
-  GenericTabs,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
-import { FEED_PAGE_SIZES, FeedTab } from '../../data-access/feed.models';
-import { FeedCard, FeedQuery } from '../../data-access/feed-view';
+import { FEED_PAGE_SIZES, FEED_TABS } from '../../data-access/feed.models';
+import { FeedCard, FeedQuery, toFeedQueryParams } from '../../data-access/feed-view';
 import { CommunityPostCardComponent } from '../community-post-card/community-post-card.component';
-
-/** Shared by the tabs and the panel this component renders, so `aria-controls` points at it. */
-const TABS_ID_PREFIX = 'community-feed';
 
 /** Cards shown while the first page loads. */
 const SKELETON_CARDS = [0, 1, 2];
 
 /**
- * The feed of a forum: tabs (Populares, Recientes, Sin respuesta, Destacadas, Resoluciones),
- * the active tag, the cards/list toggle, the posts and the pagination. The search lives in the
- * page toolbar, next to the forum select, above these tabs. Presentational: the filters arrive
- * as a {@link FeedQuery} and every change goes out as an output, so the URL stays the only state.
+ * The feed of a forum: sort tabs (Populares, Recientes, Sin respuesta, Destacadas, Resoluciones)
+ * as links that write `?tab=`, the active tag, the cards/list toggle, the posts and the
+ * pagination. The page projects its search above the tabs (`feedSearch`). Presentational: the
+ * filters arrive as a {@link FeedQuery} and every other change goes out as an output, so the URL
+ * stays the only state.
  * Cards is the default view (list-views skill: content to browse).
  */
 @Component({
@@ -49,10 +50,12 @@ const SKELETON_CARDS = [0, 1, 2];
     GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
+    GenericNavTabLink,
+    GenericNavTabs,
     GenericPagination,
     GenericSkeleton,
-    GenericTabs,
     GenericViewToggle,
+    RouterLink,
     TPipe,
   ],
   templateUrl: './community-feed.component.html',
@@ -77,7 +80,6 @@ export class CommunityFeedComponent {
   /** Estimated release ISO timestamp for locked resolutions of a single challenge. */
   readonly unlocksAt = input<string | null>(null);
 
-  readonly tabChange = output<FeedTab>();
   readonly tagSelected = output<string>();
   readonly tagCleared = output<void>();
   readonly clearFilters = output<void>();
@@ -88,11 +90,23 @@ export class CommunityFeedComponent {
   readonly askQuestion = output<void>();
   readonly publishResolution = output<void>();
 
-  protected readonly tabsIdPrefix = TABS_ID_PREFIX;
   protected readonly pageSizes = [...FEED_PAGE_SIZES];
   protected readonly skeletons = SKELETON_CARDS;
 
   private readonly i18n = inject(I18nPort);
+
+  /** The five sort tabs; `href` is unused because the link template renders a `routerLink`. */
+  protected readonly tabItems = computed<GenericNavTabItem[]>(() => {
+    this.i18n.lang();
+    return FEED_TABS.map(id => ({ id, label: this.i18n.t(`community.feed.tabs.${id}`), href: '' }));
+  });
+
+  /** Query params of each tab: the same ones `CommunityFeedStore.setTab` writes (first page). */
+  protected readonly tabQueryParams = computed(() =>
+    Object.fromEntries(
+      FEED_TABS.map(tab => [tab, toFeedQueryParams({ ...this.query(), tab, page: 0 })]),
+    ),
+  );
 
   protected readonly isResolutionsTab = computed(() => this.query().tab === 'resolutions');
 
@@ -149,10 +163,6 @@ export class CommunityFeedComponent {
       this.postsBeforePageChange.set(null);
       this.results()?.nativeElement.focus({ preventScroll: false });
     });
-  }
-
-  protected onTabChange(id: string): void {
-    this.tabChange.emit(id as FeedTab);
   }
 
   protected onPageChange(page: number): void {

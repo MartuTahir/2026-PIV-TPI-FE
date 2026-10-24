@@ -1,9 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
-import { GenericPagination, GenericTabs, GenericViewToggle } from '@2026-p4-fe/ui';
+import { GenericNavTabs, GenericPagination, GenericViewToggle } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { FeedCard, FeedQuery } from '../../data-access/feed-view';
@@ -75,43 +75,54 @@ describe('CommunityFeedComponent', () => {
   });
 
   describe('tabs', () => {
-    it('offers the five tabs in order, with the active one from the query', () => {
-      render({ query: { ...QUERY, tab: 'unanswered' } });
-      const tabs = kit(GenericTabs);
+    const tabLinks = (host: HTMLElement): HTMLAnchorElement[] =>
+      Array.from(host.querySelectorAll<HTMLAnchorElement>('generic-nav-tabs nav a'));
 
-      expect(tabs.tabs().map(tab => tab.id)).toEqual([
+    it('offers the five tabs in order as page navigation, with the active one from the query', () => {
+      const host = render({ query: { ...QUERY, tab: 'unanswered' } });
+      const tabs = kit(GenericNavTabs);
+
+      expect(tabs.items().map(tab => tab.id)).toEqual([
         'popular',
         'recent',
         'unanswered',
         'featured',
         'resolutions',
       ]);
-      expect(tabs.tabs().map(tab => tab.label)).toEqual([
+      expect(tabLinks(host).map(link => link.textContent?.trim())).toEqual([
         'community.feed.tabs.popular',
         'community.feed.tabs.recent',
         'community.feed.tabs.unanswered',
         'community.feed.tabs.featured',
         'community.feed.tabs.resolutions',
       ]);
+      expect(tabs.navLabel()).toBe('community.feed.tabs.navLabel');
       expect(tabs.activeId()).toBe('unanswered');
+      expect(tabLinks(host)[2].getAttribute('aria-current')).toBe('page');
+      expect(tabLinks(host)[0].hasAttribute('aria-current')).toBe(false);
+      expect(host.querySelector('[role="tablist"], [role="tabpanel"]')).toBeNull();
     });
 
-    it('renders the tab panel the tabs point at', () => {
-      const host = render({ query: { ...QUERY, tab: 'featured' } });
-      const tabs = kit(GenericTabs);
-      const panel = host.querySelector('[role="tabpanel"]');
+    it('moves to the tab through the URL, back to the first page and keeping the search', async () => {
+      const router = TestBed.inject(Router);
+      await router.navigateByUrl('/?q=jpa&page=3');
+      const host = render({ query: { ...QUERY, q: 'jpa', page: 2 } });
 
-      expect(panel?.id).toBe(tabs.panelId('featured'));
-      expect(panel?.getAttribute('aria-labelledby')).toBe(tabs.tabId('featured'));
+      tabLinks(host)[0].click();
+      await fixture.whenStable();
+
+      expect(router.url).toBe('/?q=jpa&tab=popular');
     });
 
-    it('emits the tab the person picks', () => {
-      render();
-      const picked = emitted<string>(next => feed.tabChange.subscribe(next));
+    it('leaves the default tab out of the URL', async () => {
+      const router = TestBed.inject(Router);
+      await router.navigateByUrl('/?tab=popular');
+      const host = render({ query: { ...QUERY, tab: 'popular' } });
 
-      kit(GenericTabs).tabChange.emit({ id: 'popular', label: 'x' });
+      tabLinks(host)[1].click();
+      await fixture.whenStable();
 
-      expect(picked).toEqual(['popular']);
+      expect(router.url).toBe('/');
     });
   });
 

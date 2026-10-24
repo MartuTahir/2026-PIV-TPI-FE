@@ -63,7 +63,7 @@ static markup with non-kit controls: it is a reference for arrangement only, nev
 - [x] T1 — Three-column page shell, breadcrumb instead of the back link, right column with «Acerca de» and «Crear
       publicación» (route: delegated writer, run A; trigger: 3+ non-trivial files)
 - [x] T2 — Left forum list with selection and forum actions, replacing the select (route: delegated writer, run A)
-- [ ] T3 — Centre toolbar: composer box, sort tabs as `GenericNavTabs`, search (route: delegated writer, run A)
+- [x] T3 — Centre toolbar: composer box, sort tabs as `GenericNavTabs`, search (route: delegated writer, run A)
 - [ ] T4 — `vote-buttons` vertical orientation, no native `title` (route: delegated writer, run B)
 - [ ] T5 — Feed voting: `myVote` in the feed model and an optimistic vote in the feed store, shared with the thread
       (route: delegated writer, run B)
@@ -123,7 +123,16 @@ diff. `npm run verify` by a teammate before merge (this machine lacks RAM).
   the heading (`[actions]`). Removed the unused `community.forumSelector.*`, `community.forums.selector.*` and
   `community.forums.sectionLabel`; two forum-form texts now say «lista de foros» instead of «selector». Commit T1:
   2f0ecd659. RED: 7 failing (6 selector + 1 page); GREEN: selector + page specs 63/63.
+- 2026-10-24 T3 (run A): composer `GenericCard` at the top of the feed column with the person's avatar (from
+  `AuthService.currentUser`, decorative; `user` icon while unknown) and a block secondary «¿Qué querés compartir?»
+  that opens the question drawer (`canCreatePosts`, so hidden without permission and in read only). Sort tabs are
+  `GenericNavTabs` with a `genericNavTabLink` template: `routerLink` + the same query params as
+  `CommunityFeedStore.setTab` (`toFeedQueryParams`, first page, default tab omitted), `aria-current="page"` on the
+  active link; the feed's `tabChange` output is gone (the link navigates; `setTab` stays for the store API). The
+  page projects the search into the feed (`feedSearch`) right above the tabs, keeping its debounce/URL sync.
+  Commit T2: a3824c780. RED: 6 failing (3 feed tabs, composer drawer/avatar, search above the nav tabs); GREEN:
+  feed + page specs 92/92; community folder + `dictionaries.spec.ts`: 55 files, 1032 tests passed.
 
 ## Next step
 
-Run A (T1–T3).
+Run B (T4–T6). T3 commit SHA: see `git log` (`feat(community): add the composer and sort tabs to the feed column`).

@@ -1,24 +1,26 @@
-<generic-tabs
-  #tabs
-  class="tabs"
-  [idPrefix]="tabsIdPrefix"
-  [tabs]="[
-    { id: 'popular', label: 'community.feed.tabs.popular' | t },
-    { id: 'recent', label: 'community.feed.tabs.recent' | t },
-    { id: 'unanswered', label: 'community.feed.tabs.unanswered' | t },
-    { id: 'featured', label: 'community.feed.tabs.featured' | t },
-    { id: 'resolutions', label: 'community.feed.tabs.resolutions' | t },
-  ]"
-  [activeId]="query().tab"
-  (tabChange)="onTabChange($event.id)"
-/>
+<!-- The page projects its search here, so the search and the sort tabs form one toolbar. -->
+<ng-content select="[feedSearch]" />
 
-<div
-  class="panel"
-  role="tabpanel"
-  [id]="tabs.panelId(query().tab)"
-  [attr.aria-labelledby]="tabs.tabId(query().tab)"
+<generic-nav-tabs
+  class="tabs"
+  [items]="tabItems()"
+  [activeId]="query().tab"
+  [navLabel]="'community.feed.tabs.navLabel' | t"
 >
+  <ng-template genericNavTabLink let-item let-active="active">
+    <a
+      class="tpi-tab"
+      [routerLink]="[]"
+      [queryParams]="tabQueryParams()[item.id]"
+      queryParamsHandling="merge"
+      [attr.aria-current]="active ? 'page' : null"
+    >
+      {{ item.label }}
+    </a>
+  </ng-template>
+</generic-nav-tabs>
+
+<div class="panel">
   <div class="toolbar">
     @if (query().tag; as tag) {
       <p class="active-tag">

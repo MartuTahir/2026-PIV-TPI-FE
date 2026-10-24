@@ -15,6 +15,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { map } from 'rxjs';
 
 import {
+  GenericAvatar,
   GenericBadge,
   GenericButtonStyle,
   GenericCallout,
@@ -30,6 +31,7 @@ import {
   ToastService,
 } from '@2026-p4-fe/ui';
 
+import { AuthService } from '../../../../core/auth/auth.service';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -58,6 +60,7 @@ const FORUM_QUERY_PARAM = 'foro';
   selector: 'app-community-page',
   standalone: true,
   imports: [
+    GenericAvatar,
     GenericTitle,
     GenericCard,
     GenericSkeleton,
@@ -93,6 +96,7 @@ export class CommunityPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
+  private readonly auth = inject(AuthService);
 
   readonly helpTopic = COMMUNITY_HELP_TOPICS.community;
 
@@ -114,6 +118,16 @@ export class CommunityPageComponent {
   readonly isLoading = this.store.isLoading;
   readonly error = this.store.error;
   readonly canManageForums = this.store.canManageForums;
+
+  /** Person shown next to the composer prompt; null until the session is known (icon instead). */
+  readonly composerUser = computed(() => {
+    const user = this.auth.currentUser();
+    if (!user) return null;
+    return {
+      name: `${user.firstName} ${user.lastName}`.trim(),
+      avatarUrl: user.avatarUrl ?? undefined,
+    };
+  });
 
   /** Create/edit drawer state. `editingForum` is null while creating. */
   readonly isFormOpen = signal(false);
@@ -247,7 +261,7 @@ export class CommunityPageComponent {
     toFeedReturnParams(this.selectedForumId(), this.feed.query().tab),
   );
 
-  /** «Crear publicación» in the aside, or the empty feed, opens the editor in the drawer. */
+  /** The composer, «Crear publicación» in the aside or the empty feed open the editor in the drawer. */
   openQuestionDrawer(): void {
     // An archived forum is fine here: the editor falls back to the first active one, as `/new` does.
     if (!this.canCreatePosts()) return;

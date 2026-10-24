@@ -15,6 +15,8 @@ try {
 
 import { GenericSearchField, ToastService } from '@2026-p4-fe/ui';
 
+import { AuthService } from '../../../../core/auth/auth.service';
+
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
 import { CohortCommunity, CohortMe, Forum } from '../../data-access/community.models';
@@ -148,6 +150,12 @@ describe('CommunityPageComponent', () => {
             })),
           },
         },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ firstName: 'Ana', lastName: 'Gómez', avatarUrl: null }),
+          },
+        },
         provideRouter([]),
         provideFakeI18n(),
       ],
@@ -256,6 +264,39 @@ describe('CommunityPageComponent', () => {
     });
   });
 
+  describe('composer', () => {
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const composer = (): HTMLButtonElement | null =>
+      root().querySelector<HTMLButtonElement>('.community-main .composer button');
+
+    it('opens the question drawer from «¿Qué querés compartir?»', () => {
+      expect(composer()?.textContent).toContain('community.composer.prompt');
+
+      composer()!.click();
+      fixture.detectChanges();
+
+      expect(component.isQuestionDrawerOpen()).toBe(true);
+    });
+
+    it('shows the avatar of the person next to the prompt', () => {
+      expect(root().querySelector('.composer generic-avatar')?.textContent).toContain('AG');
+    });
+
+    it('is hidden without permission to create posts', () => {
+      store.setMe({ ...mockMe, permissions: { ...mockMe.permissions, canCreatePosts: false } });
+      fixture.detectChanges();
+
+      expect(root().querySelector('.composer')).toBeNull();
+    });
+
+    it('is hidden while the community is read only', () => {
+      store.setCommunity({ ...mockCommunity, status: 'READ_ONLY' });
+      fixture.detectChanges();
+
+      expect(root().querySelector('.composer')).toBeNull();
+    });
+  });
+
   describe('selection and URL', () => {
     it('selects the forum and replaces the URL entry instead of pushing history', () => {
       const navigateSpy = vi.spyOn(router, 'navigate');
@@ -324,7 +365,7 @@ describe('CommunityPageComponent', () => {
     it('puts the search in the feed column, above the status tabs', () => {
       const root = fixture.nativeElement as HTMLElement;
       const search = root.querySelector('.community-main generic-search-field');
-      const statusTabs = root.querySelector('app-community-feed [role="tablist"]');
+      const statusTabs = root.querySelector('app-community-feed generic-nav-tabs');
 
       expect(search).toBeTruthy();
       expect(statusTabs).toBeTruthy();
@@ -708,7 +749,7 @@ describe('CommunityPageComponent', () => {
 
       const root = fixture.nativeElement as HTMLElement;
       expect(root.querySelector('generic-empty-state')).toBeTruthy();
-      expect(root.querySelector('[role="tabpanel"]')).toBeNull();
+      expect(root.querySelector('app-community-feed')).toBeNull();
     });
 
     it('invites a teacher to create the first forum in the empty state', () => {

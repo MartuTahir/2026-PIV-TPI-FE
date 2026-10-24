@@ -20384,6 +20384,9 @@
       "opensInNewTab": "(opens in a new tab)"
     },
     "title": "Community",
+    "composer": {
+      "prompt": "What do you want to share?"
+    },
     "about": {
       "title": "About the community",
       "createPost": "Create post"
@@ -20398,7 +20401,8 @@
         "recent": "Recent",
         "unanswered": "Unanswered",
         "featured": "Featured",
-        "resolutions": "Resolutions"
+        "resolutions": "Resolutions",
+        "navLabel": "Sort posts"
       },
       "status": {
         "resolved": "Solved",

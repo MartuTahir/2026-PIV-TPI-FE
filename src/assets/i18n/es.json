@@ -20384,6 +20384,9 @@
       "opensInNewTab": "(se abre en una pestaña nueva)"
     },
     "title": "Comunidad",
+    "composer": {
+      "prompt": "¿Qué querés compartir?"
+    },
     "about": {
       "title": "Acerca de la comunidad",
       "createPost": "Crear publicación"
@@ -20398,7 +20401,8 @@
         "recent": "Recientes",
         "unanswered": "Sin respuesta",
         "featured": "Destacadas",
-        "resolutions": "Resoluciones"
+        "resolutions": "Resoluciones",
+        "navLabel": "Ordenar publicaciones"
       },
       "status": {
         "resolved": "Resuelta",
