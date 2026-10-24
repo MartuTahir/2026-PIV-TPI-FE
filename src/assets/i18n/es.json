@@ -18234,8 +18234,6 @@
     }
   },
   "requirementsPicker": {
-    "headingNode": "Prerrequisitos del nodo «{{ name }}»",
-    "headingUnit": "Prerrequisitos de la unidad «{{ name }}»",
     "subtitleNode": "Elegí los nodos o unidades que el alumno tiene que completar. Puede ser cualquiera del curso, anterior o posterior; no puede ser el propio nodo ni un nodo opcional.",
     "subtitleUnit": "Elegí los nodos o unidades que el alumno tiene que completar. Puede ser cualquiera del curso, anterior o posterior; no puede ser la propia unidad.",
     "back": "Volver",
@@ -18256,7 +18254,13 @@
     "retry": "Reintentar",
     "notFoundTitle": "No se encontró el elemento",
     "notFoundBody": "El nodo o la unidad ya no está en el curso. Volvé al editor.",
-    "canvasTitle": "Mapa simplificado",
+    "canvasTitle": "Unidades y nodos",
+    "advancedGroups": "Combinar con grupos (avanzado)",
+    "ruleLead": "El alumno tiene que completar:",
+    "headingNodePrefix": "Prerrequisitos del nodo",
+    "headingUnitPrefix": "Prerrequisitos de la unidad",
+    "kindNode": "Nodo",
+    "kindUnit": "Unidad",
     "canvasHintNode": "Unidades y nodos del curso. Marcá cualquier nodo o unidad, anterior o posterior; los opcionales no pueden bloquear a otro elemento.",
     "canvasHintUnit": "Unidades y nodos del curso. Marcá cualquier elemento, anterior o posterior; los nodos opcionales no pueden bloquear a otro elemento.",
     "noneTitle": "No hay otros elementos",
@@ -18296,6 +18300,9 @@
     "saveError": "La regla no se guardó. Volvé a intentar; lo que elegiste sigue acá.",
     "canvas": {
       "label": "Elementos que pueden ser prerrequisito",
+      "wholeUnit": "Toda la unidad",
+      "nodesOf": "Nodos de {{ name }}",
+      "itemsCount": "{{ n }} nodos",
       "self": "Es este mismo: no puede ser prerrequisito",
       "selfUnit": "Es esta unidad: no puede ser su propio prerrequisito",
       "optional": "Es opcional: puede tener reglas, pero no puede bloquear a otro elemento",

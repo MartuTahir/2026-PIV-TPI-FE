@@ -2,6 +2,11 @@
   display: block;
 }
 
+/* The name of the node or unit stands out from the rest of the title. */
+.owner-name {
+  color: var(--tpi-primary);
+}
+
 .subtitle {
   margin: 0 0 var(--space-4);
   color: var(--tpi-text-secondary);
@@ -35,9 +40,16 @@
   background: var(--tpi-surface);
 }
 
+/* Three levels: the page title, the title of each pane, and the small label of each block. */
 .pane-title {
   margin: 0;
-  font-size: var(--fs-title-3);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--tpi-border);
+  font-size: var(--fs-title-2);
+}
+
+app-back-link {
+  margin-block-end: var(--space-3);
 }
 
 .block {
@@ -50,7 +62,9 @@
 
 .block-title {
   margin: 0;
-  font-size: var(--fs-h3);
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 600;
 }
 
 .block-title:focus-visible {
@@ -65,6 +79,10 @@
   overflow-wrap: anywhere;
 }
 
+.canvas-pane .hint {
+  max-width: 60ch;
+}
+
 .picked-list {
   display: grid;
   gap: var(--space-1);
@@ -73,24 +91,35 @@
   list-style: none;
 }
 
+/* A chosen element reads as chosen: tinted, with the accent on its start edge. */
 .picked-row {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  padding: var(--space-1) 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--tpi-primary) 40%, var(--tpi-border));
+  border-inline-start: 4px solid var(--tpi-primary);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--tpi-primary) 12%, var(--tpi-surface));
+}
+
+.picked-text {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+  min-width: 0;
 }
 
 .picked-name {
   min-width: 0;
-  font-weight: 600;
   overflow-wrap: anywhere;
 }
 
 .picked-unit {
-  font-weight: 400;
   color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
 }
 
 .group-actions {
@@ -156,16 +185,44 @@
 
 .summary {
   margin: 0;
+  font-size: var(--fs-h3);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 
+/* The rule in words leads the panel: no divider above it. */
+.summary-block {
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* Groups are the advanced part: a quiet toggle that weighs nothing until it is opened. */
+.advanced {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.advanced-toggle {
+  justify-self: start;
+}
+
+.advanced-body {
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* Save is the one action: full width, with the way out quiet underneath. */
 .actions {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  justify-items: center;
   gap: var(--space-2);
   padding-top: var(--space-3);
   border-top: 1px solid var(--tpi-border);
+}
+
+.actions generic-button:first-child {
+  justify-self: stretch;
 }
 
 .visually-hidden {

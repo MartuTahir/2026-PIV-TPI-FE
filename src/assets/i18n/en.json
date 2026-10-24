@@ -18234,8 +18234,6 @@
     }
   },
   "requirementsPicker": {
-    "headingNode": "Prerequisites of the node “{{ name }}”",
-    "headingUnit": "Prerequisites of the unit “{{ name }}”",
     "subtitleNode": "Pick the nodes or units the student has to complete. Any of the course, before or after; not the node itself and not an optional node.",
     "subtitleUnit": "Pick the nodes or units the student has to complete. Any of the course, before or after; not the unit itself.",
     "back": "Back",
@@ -18256,7 +18254,13 @@
     "retry": "Try again",
     "notFoundTitle": "The element was not found",
     "notFoundBody": "The node or unit is no longer in the course. Go back to the editor.",
-    "canvasTitle": "Simplified map",
+    "canvasTitle": "Units and nodes",
+    "advancedGroups": "Combine with groups (advanced)",
+    "ruleLead": "The student has to complete:",
+    "headingNodePrefix": "Prerequisites of the node",
+    "headingUnitPrefix": "Prerequisites of the unit",
+    "kindNode": "Node",
+    "kindUnit": "Unit",
     "canvasHintNode": "Units and nodes of the course. Pick any node or unit, before or after; optional nodes cannot block another element.",
     "canvasHintUnit": "Units and nodes of the course. Pick any element, before or after; optional nodes cannot block another element.",
     "noneTitle": "There are no other elements",
@@ -18296,6 +18300,9 @@
     "saveError": "The rule was not saved. Try again; what you picked is still here.",
     "canvas": {
       "label": "Elements that can be a prerequisite",
+      "wholeUnit": "Whole unit",
+      "nodesOf": "Nodes of {{ name }}",
+      "itemsCount": "{{ n }} nodes",
       "self": "This is the element itself: it cannot be a prerequisite",
       "selfUnit": "This is the unit itself: it cannot be its own prerequisite",
       "optional": "It is optional: it may have rules, but it cannot block another element",

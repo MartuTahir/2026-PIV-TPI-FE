@@ -143,17 +143,34 @@ describe('RequirementsCanvasComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  function buttons(): HTMLButtonElement[] {
-    return Array.from(host().querySelectorAll<HTMLButtonElement>('button.pick'));
+  /** The kit check boxes, in reading order: each unit, then its nodes. */
+  function boxes(): HTMLElement[] {
+    return Array.from(host().querySelectorAll<HTMLElement>('generic-checkbox'));
+  }
+
+  function inputs(): HTMLInputElement[] {
+    return Array.from(host().querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
   }
 
   it('draws every unit and its nodes, and says which ones are picked', () => {
     open(NODE_UNITS, ['a']);
 
     // Unit 1, its three nodes, unit 2 and its node.
-    expect(buttons()).toHaveLength(6);
-    expect(buttons()[1].getAttribute('aria-pressed')).toBe('true');
-    expect(buttons()[1].textContent).toContain('✓');
+    expect(inputs()).toHaveLength(6);
+    expect(inputs()[1].checked).toBe(true);
+    expect(inputs()[0].checked).toBe(false);
+  });
+
+  it('leads each unit card with the whole unit and hangs its nodes below it', () => {
+    open(NODE_UNITS);
+
+    const cards = Array.from(host().querySelectorAll<HTMLElement>('.unit'));
+    expect(cards).toHaveLength(2);
+    // The unit box says it means the whole unit, unlike a node box.
+    expect(cards[1].querySelector('.unit-row')?.textContent).toContain('Unidad 2');
+    expect(cards[1].querySelector('.unit-row')?.textContent).toContain('Toda la unidad');
+    expect(cards[1].querySelector('.nodes')?.textContent).toContain('D');
+    expect(cards[1].querySelector('.nodes')?.textContent).not.toContain('Toda la unidad');
   });
 
   it('offers another unit and its nodes as prerequisites, without an order restriction', () => {
@@ -161,10 +178,10 @@ describe('RequirementsCanvasComponent', () => {
     const picked: RequirementPick[] = [];
     component.toggled.subscribe(value => picked.push(value));
 
-    expect(buttons()[4].getAttribute('aria-disabled')).toBeNull();
-    expect(buttons()[5].getAttribute('aria-disabled')).toBeNull();
-    buttons()[4].click();
-    buttons()[5].click();
+    expect(inputs()[4].disabled).toBe(false);
+    expect(inputs()[5].disabled).toBe(false);
+    inputs()[4].click();
+    inputs()[5].click();
 
     expect(picked).toEqual([
       { id: 'u2', name: 'Unidad 2', selected: true },
@@ -172,49 +189,58 @@ describe('RequirementsCanvasComponent', () => {
     ]);
   });
 
-  it('explains an optional node and refuses the click without picking it', () => {
+  it('marks several elements without a modifier key: each box changes only its own', () => {
+    const component = open(NODE_UNITS, ['a']);
+    const picked: RequirementPick[] = [];
+    component.toggled.subscribe(value => picked.push(value));
+
+    inputs()[5].click();
+    inputs()[1].click();
+
+    expect(picked).toEqual([
+      { id: 'd', name: 'D', selected: true },
+      { id: 'a', name: 'A', selected: false },
+    ]);
+  });
+
+  it('explains an optional node and does not let it be picked', () => {
     const component = open(NODE_UNITS);
     const picked: RequirementPick[] = [];
     component.toggled.subscribe(value => picked.push(value));
 
-    expect(buttons()[2].getAttribute('aria-disabled')).toBe('true');
-    expect(buttons()[2].textContent).toContain(
+    expect(inputs()[2].disabled).toBe(true);
+    expect(boxes()[2].textContent).toContain(
       'Es opcional: puede tener reglas, pero no puede bloquear a otro elemento',
     );
 
-    buttons()[2].click();
+    inputs()[2].click();
 
     expect(picked).toEqual([]);
   });
 
-  it('explains the owner itself and its own unit, and refuses the click', () => {
+  it('explains the owner itself and its own unit, and does not let them be picked', () => {
     open(NODE_UNITS);
     const picked: RequirementPick[] = [];
     fixture.componentInstance.toggled.subscribe(value => picked.push(value));
 
-    expect(buttons()[0].getAttribute('aria-disabled')).toBe('true');
-    expect(buttons()[0].textContent).toContain(
+    expect(inputs()[0].disabled).toBe(true);
+    expect(boxes()[0].textContent).toContain(
       'Es esta unidad: no puede ser su propio prerrequisito',
     );
-    expect(buttons()[3].getAttribute('aria-disabled')).toBe('true');
-    expect(buttons()[3].textContent).toContain('Es este mismo: no puede ser prerrequisito');
+    expect(inputs()[3].disabled).toBe(true);
+    expect(boxes()[3].textContent).toContain('Es este mismo: no puede ser prerrequisito');
 
-    buttons()[0].click();
-    buttons()[3].click();
+    inputs()[0].click();
+    inputs()[3].click();
 
     expect(picked).toEqual([]);
   });
 
-  it('keeps a blocked target focusable but never shows it as picked', () => {
+  it('never shows a blocked target as picked, even if the rule names it', () => {
     open(NODE_UNITS, ['b']);
-    const blocked = buttons()[2];
 
-    blocked.focus();
-
-    expect(document.activeElement).toBe(blocked);
-    expect(blocked.disabled).toBe(false);
-    expect(blocked.getAttribute('aria-pressed')).toBeNull();
-    expect(blocked.textContent).not.toContain('✓');
+    expect(inputs()[2].disabled).toBe(true);
+    expect(inputs()[2].checked).toBe(false);
   });
 
   it('emits a pick for an eligible node', () => {
@@ -222,28 +248,12 @@ describe('RequirementsCanvasComponent', () => {
     const picked: RequirementPick[] = [];
     component.toggled.subscribe(value => picked.push(value));
 
-    buttons()[1].click();
+    inputs()[1].click();
 
     expect(picked).toEqual([{ id: 'a', name: 'A', selected: true }]);
   });
 
-  it('adds with Ctrl+click without unmarking what was already picked', () => {
-    const component = open(NODE_UNITS, ['a']);
-    const picked: RequirementPick[] = [];
-    component.toggled.subscribe(value => picked.push(value));
-
-    buttons()[4].dispatchEvent(new MouseEvent('click', { ctrlKey: true, bubbles: true }));
-
-    expect(picked).toEqual([{ id: 'u2', name: 'Unidad 2', selected: true, additive: true }]);
-
-    // Ctrl+click on something already marked asks for nothing: the gesture only adds.
-    picked.length = 0;
-    buttons()[1].dispatchEvent(new MouseEvent('click', { ctrlKey: true, bubbles: true }));
-
-    expect(picked).toEqual([]);
-  });
-
-  it('explains a unit that holds the owner and refuses the click', () => {
+  it('explains a unit that holds the owner and does not let it be picked', () => {
     open([
       {
         id: 'parent',
@@ -259,22 +269,12 @@ describe('RequirementsCanvasComponent', () => {
     const picked: RequirementPick[] = [];
     fixture.componentInstance.toggled.subscribe(value => picked.push(value));
 
-    expect(buttons()[0].getAttribute('aria-disabled')).toBe('true');
-    expect(buttons()[0].textContent).toContain('Es un elemento que contiene a este');
+    expect(inputs()[0].disabled).toBe(true);
+    expect(boxes()[0].textContent).toContain('Es un elemento que contiene a este');
 
-    buttons()[0].click();
+    inputs()[0].click();
 
     expect(picked).toEqual([]);
-  });
-
-  it('moves the focus with the arrow keys along the buttons', () => {
-    open(NODE_UNITS);
-    const canvas = host().querySelector<HTMLElement>('.canvas')!;
-
-    canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    fixture.detectChanges();
-
-    expect(document.activeElement).toBe(buttons()[1]);
   });
 
   it('refuses the owner unit and the nodes inside it, and offers the other units', () => {
@@ -283,21 +283,21 @@ describe('RequirementsCanvasComponent', () => {
     component.toggled.subscribe(value => picked.push(value));
 
     // u1 + n a + u2 + own + u3 + d
-    expect(buttons()).toHaveLength(6);
-    expect(buttons()[0].getAttribute('aria-pressed')).toBe('true');
-    expect(buttons()[2].getAttribute('aria-disabled')).toBe('true');
-    expect(buttons()[2].textContent).toContain(
+    expect(inputs()).toHaveLength(6);
+    expect(inputs()[0].checked).toBe(true);
+    expect(inputs()[2].disabled).toBe(true);
+    expect(boxes()[2].textContent).toContain(
       'Es esta unidad: no puede ser su propio prerrequisito',
     );
-    expect(buttons()[3].getAttribute('aria-disabled')).toBe('true');
-    expect(buttons()[3].textContent).toContain(
+    expect(inputs()[3].disabled).toBe(true);
+    expect(boxes()[3].textContent).toContain(
       'Pertenece a esta unidad: no puede ser su propio prerrequisito',
     );
-    expect(buttons()[4].getAttribute('aria-disabled')).toBeNull();
+    expect(inputs()[4].disabled).toBe(false);
 
-    buttons()[2].click();
-    buttons()[3].click();
-    buttons()[4].click();
+    inputs()[2].click();
+    inputs()[3].click();
+    inputs()[4].click();
 
     expect(picked).toEqual([{ id: 'u3', name: 'Unidad 3', selected: true }]);
   });
