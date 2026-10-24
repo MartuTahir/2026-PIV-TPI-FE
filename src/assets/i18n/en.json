@@ -5547,7 +5547,8 @@
       "menuLabel": "Actions for the message of {{ name }}",
       "copied": "Message copied",
       "copyFailed": "The message could not be copied",
-      "statusPendingReview": "Under moderation review"
+      "statusPendingReview": "Under moderation review",
+      "statusReportedReview": "Under report review"
     },
     "report": {
       "title": "Report message",
@@ -5714,6 +5715,12 @@
       "activeContacts": "Active contacts",
       "online": "{{ count }} online",
       "unreadConversations": "{{ count }} unread conversations"
+    },
+    "expanded": {
+      "empty": {
+        "title": "Select a conversation",
+        "description": "Choose someone from the list to start chatting."
+      }
     },
     "reply": {
       "inReplyTo": "In reply to",

@@ -5547,7 +5547,8 @@
       "menuLabel": "Acciones del mensaje de {{ name }}",
       "copied": "Mensaje copiado",
       "copyFailed": "No se pudo copiar el mensaje",
-      "statusPendingReview": "En revisión de moderación"
+      "statusPendingReview": "En revisión de moderación",
+      "statusReportedReview": "En revisión por reporte"
     },
     "report": {
       "title": "Reportar mensaje",
@@ -5714,6 +5715,12 @@
       "activeContacts": "Contactos activos",
       "online": "{{ count }} online",
       "unreadConversations": "{{ count }} conversaciones sin leer"
+    },
+    "expanded": {
+      "empty": {
+        "title": "Seleccioná una conversación",
+        "description": "Elegí a alguien de la lista para empezar a chatear."
+      }
     },
     "reply": {
       "inReplyTo": "En respuesta a",

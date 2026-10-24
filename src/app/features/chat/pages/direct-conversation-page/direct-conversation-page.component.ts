@@ -240,8 +240,9 @@ export class DirectConversationPageComponent {
     return { authorName: quote.authorName, text: quote.text ?? '' };
   });
 
-  readonly messages = computed<CourseChannelMessage[]>(() =>
-    this.channelState.messages().map(message => ({
+  readonly messages = computed<CourseChannelMessage[]>(() => {
+    const reportedIds = this.channelState.reportedMessageIds();
+    return this.channelState.messages().map(message => ({
       id: message.id || message.clientMessageId,
       text: message.text,
       from: message.from,
@@ -255,8 +256,9 @@ export class DirectConversationPageComponent {
       status: message.status,
       displayMessage: message.displayMessage,
       replyTo: message.replyTo ? quoteOf(message.replyTo, this.quoteContext()) : undefined,
-    })),
-  );
+      reported: reportedIds.has(message.id || message.clientMessageId),
+    }));
+  });
 
   constructor() {
     this.route?.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {

@@ -272,8 +272,9 @@ export class CourseChannelPageComponent {
     return { authorName: quote.authorName, text: quote.text ?? '' };
   });
 
-  readonly messages = computed<CourseChannelMessage[]>(() =>
-    this.channelState.messages().map(message => ({
+  readonly messages = computed<CourseChannelMessage[]>(() => {
+    const reportedIds = this.channelState.reportedMessageIds();
+    return this.channelState.messages().map(message => ({
       id: message.id || message.clientMessageId,
       text: message.text,
       from: message.from,
@@ -289,8 +290,9 @@ export class CourseChannelPageComponent {
       mentions: (message.mentions ?? []).flatMap(userId => this.people.nameOf(userId) ?? []),
       highlighted: message.id === this.aroundMessageId(),
       replyTo: message.replyTo ? quoteOf(message.replyTo, this.quoteContext()) : undefined,
-    })),
-  );
+      reported: reportedIds.has(message.id),
+    }));
+  });
 
   /** True while the feed shows the lines around a mentioned message, not the newest ones. */
   readonly showingOlder = computed(() => this.aroundMessageId() !== null);

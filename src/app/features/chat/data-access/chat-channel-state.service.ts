@@ -73,6 +73,9 @@ export class ChatChannelStateService {
   /** Connection status mirrored from the STOMP protocol service. */
   readonly connectionStatus = this.stomp.status;
 
+  /** Set of message ids the viewer reported in the current channel session. */
+  readonly reportedMessageIds = signal<ReadonlySet<string>>(new Set());
+
   /** Computed flag indicating whether any messages in this channel are currently blocked. */
   readonly hasBlockedMessages = computed(() =>
     this.messages().some(msg => msg.status === 'BLOCKED'),
@@ -123,6 +126,7 @@ export class ChatChannelStateService {
     this.messages.set([]);
     this.latestBlockedFeedback.set(null);
     this.replyToId.set(null);
+    this.reportedMessageIds.set(new Set());
     this.clearWaiting();
     this.agentNotice.set(null);
 
@@ -170,6 +174,7 @@ export class ChatChannelStateService {
     this.messages.set([]);
     this.latestBlockedFeedback.set(null);
     this.replyToId.set(null);
+    this.reportedMessageIds.set(new Set());
     this.clearWaiting();
     this.agentNotice.set(null);
   }
@@ -505,6 +510,11 @@ export class ChatChannelStateService {
    */
   clearBlockedNotice(): void {
     this.latestBlockedFeedback.set(null);
+  }
+
+  /** Records a message the viewer reported, so the view can show the review state. */
+  markReported(messageId: string): void {
+    this.reportedMessageIds.update(set => new Set([...set, messageId]));
   }
 
   /**

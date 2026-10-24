@@ -3,6 +3,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  TemplateRef,
+  ViewContainerRef,
   computed,
   effect,
   inject,
@@ -12,9 +14,15 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription, finalize } from 'rxjs';
+import { Overlay, OverlayRef } from '@angular/cdk/overlay';
+import { TemplatePortal } from '@angular/cdk/portal';
+
+import { DatePipe } from '@angular/common';
 
 import {
+  GenericButtonStyle,
   GenericEmptyState,
+  GenericIconButton,
   GenericSearchField,
   GenericSegmented,
   GenericSegmentedOption,
@@ -42,7 +50,6 @@ import {
   MessageRequest,
   MessageRequestFolder,
 } from '../../data-access/chat.models';
-import { NotePerson } from '../../data-access/notes.models';
 import { PresenceService } from '../../data-access/presence.service';
 import { ChatPanelListComponent } from '../../ui/chat-panel-list/chat-panel-list.component';
 import { ChatPanelSearchResultsComponent } from '../../ui/chat-panel-search-results/chat-panel-search-results.component';
@@ -50,10 +57,25 @@ import { ChatPanelComponent } from '../../ui/chat-panel/chat-panel.component';
 import { ChatPanelRequestsComponent } from '../../ui/chat-panel-requests/chat-panel-requests.component';
 import { CourseChannelPageComponent } from '../course-channel-page/course-channel-page.component';
 import { DirectConversationPageComponent } from '../direct-conversation-page/direct-conversation-page.component';
-import { ChatNotesComponent } from '../chat-notes/chat-notes.component';
 
 /** Key this container registers its presence watch under. */
 const PRESENCE_OWNER = 'chat-panel';
+
+export interface DifusionRecipient {
+  readonly userId: string;
+  readonly name: string;
+  readonly courseId: string;
+  readonly courseName: string;
+}
+
+export interface DifusionHistoryItem {
+  readonly id: string;
+  readonly name: string;
+  readonly message: string;
+  readonly sentAt: string;
+  readonly recipientCount: number;
+  readonly courseNames: readonly string[];
+}
 
 /** Status the list consumes: the data layer `'idle'` folds into `'loading'`. */
 type ChatPanelListStatus = 'loading' | 'ready' | 'error';
@@ -70,14 +92,16 @@ type ChatPanelListStatus = 'loading' | 'ready' | 'error';
   selector: 'app-chat-panel-page',
   standalone: true,
   imports: [
+    DatePipe,
     ChatPanelComponent,
     ChatPanelRequestsComponent,
-    ChatNotesComponent,
     ChatPanelListComponent,
     ChatPanelSearchResultsComponent,
     CourseChannelPageComponent,
     DirectConversationPageComponent,
+    GenericButtonStyle,
     GenericEmptyState,
+    GenericIconButton,
     GenericSearchField,
     GenericSegmented,
     TPipe,
@@ -100,7 +124,14 @@ export class ChatPanelPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
 
+  private readonly cdkOverlay = inject(Overlay);
+  private readonly vcr = inject(ViewContainerRef);
+  private expandedOverlayRef: OverlayRef | null = null;
+  private readonly expandedTpl = viewChild<TemplateRef<unknown>>('expandedTpl');
+
   readonly isAdmin = computed(() => this.data.actorRole() === 'ADMIN');
+  readonly isProfessor = computed(() => this.data.actorRole() === 'PROFESSOR');
+  readonly canSendDifusion = computed(() => this.isProfessor() || this.isAdmin());
   /** Role filter the Notes strip follows. The panel itself no longer filters by role. */
   readonly roleFilter = signal<ChatRoleFilter>('ALL');
 
@@ -195,21 +226,10 @@ export class ChatPanelPageComponent {
 
   /** A new room is being opened: the results stay on screen but cannot be selected again. */
   readonly opening = signal(false);
-  private noteOpen: Subscription | null = null;
-  private pendingNoteScope: string | null = null;
-  private readonly notes = viewChild<ChatNotesComponent>('notes');
-  private readonly noteScope = computed(() =>
-    [
-      this.auth.currentUser()?.id,
-      this.data.actorRole(),
-      this.state.courseId(),
-      this.roleFilter(),
-      this.state.isOpen(),
-      this.state.view(),
-      this.isSearching(),
-      this.notes()?.chatSelection(),
-    ].join(':'),
-  );
+  /** Whether the chat is shown in the full-screen expanded overlay. */
+  readonly expanded = signal(false);
+  /** Active tab in the expanded sidebar. */
+  readonly expandedTab = signal<'individual' | 'group' | 'requests' | 'difusion'>('individual');
 
   /** Id of the direct conversation the panel is showing, or null for the list or a group room. */
   readonly directConversationId = computed(() => {
@@ -324,13 +344,27 @@ export class ChatPanelPageComponent {
       const peerIds = this.state.isOpen() ? this.listedPeerIds() : [];
       untracked(() => this.presence.watchUsers(PRESENCE_OWNER, peerIds));
     });
+
+    // Expanded overlay lives as a CDK overlay sibling of the popover pane so that
+    // position:fixed children resolve against the viewport (not the pane's transform).
     effect(() => {
-      const scope = this.noteScope();
+      const isExpanded = this.expanded();
+      const tpl = this.expandedTpl();
       untracked(() => {
-        if (this.pendingNoteScope !== null && this.pendingNoteScope !== scope) {
-          this.noteOpen?.unsubscribe();
-          this.noteOpen = null;
-          this.pendingNoteScope = null;
+        if (isExpanded && tpl) {
+          this.expandedOverlayRef = this.cdkOverlay.create({
+            hasBackdrop: false,
+            positionStrategy: this.cdkOverlay.position().global().top('0').left('0'),
+            scrollStrategy: this.cdkOverlay.scrollStrategies.block(),
+            width: '100vw',
+            height: '100vh',
+            panelClass: 'chat-expanded-cdk-pane',
+          });
+          this.expandedOverlayRef.attach(new TemplatePortal(tpl, this.vcr));
+        } else {
+          this.expandedOverlayRef?.detach();
+          this.expandedOverlayRef?.dispose();
+          this.expandedOverlayRef = null;
         }
       });
     });
@@ -391,29 +425,6 @@ export class ChatPanelPageComponent {
       });
   }
 
-  openNoteChat(person: NotePerson): void {
-    const role = person.role;
-    if (
-      !this.auth.currentUser()?.id ||
-      person.userId === this.auth.currentUser()?.id ||
-      !this.state.isOpen() ||
-      this.state.view() !== 'list' ||
-      this.isSearching() ||
-      this.opening() ||
-      (role !== 'STUDENT' && role !== 'PROFESSOR' && role !== 'ADMIN' && role !== 'GESTOR')
-    )
-      return;
-    const directory = this.data.peopleFor(this.isAdmin() ? null : this.state.courseId());
-    const recipient = directory.find(entry => entry.userId === person.userId) ?? {
-      ...person,
-      role,
-      legajo: null,
-    };
-    const scope = this.noteScope();
-    this.pendingNoteScope = scope;
-    this.noteOpen = this.openResult(recipient, () => this.noteScope() === scope) ?? null;
-  }
-
   /** Accepts a message request and opens its conversation, where both may now write. */
   acceptRequest(request: MessageRequest): void {
     this.requests
@@ -464,6 +475,94 @@ export class ChatPanelPageComponent {
         next: () => this.toast.success(this.i18n.t('chat.invitations.declined')),
         error: () => this.toast.error(this.i18n.t('chat.invitations.error')),
       });
+  }
+
+  /** Tabs shown in the expanded sidebar — same as the panel (Difusión has its own nav button). */
+  readonly expandedTabOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [...this.tabOptions()];
+  });
+
+  /** Signals for the Difusión compose flow. */
+  readonly difusionName = signal('');
+  readonly difusionDraft = signal('');
+  readonly difusionCourseFilter = signal<string>('ALL');
+  readonly difusionSelectedRecipients = signal<ReadonlySet<string>>(new Set());
+  readonly difusionHistory = signal<readonly DifusionHistoryItem[]>([]);
+  readonly difusionSelectedHistory = signal<DifusionHistoryItem | null>(null);
+
+  /** People of the selected course filter (or all courses when ALL). */
+  readonly difusionFilteredPeople = computed<readonly DifusionRecipient[]>(() => {
+    const filter = this.difusionCourseFilter();
+    const all = this.directoryPeople();
+    const people = filter === 'ALL' ? all : all.filter(p => p.courseId === filter);
+    return people.map(p => ({
+      userId: p.userId,
+      name: p.name,
+      courseId: p.courseId ?? '',
+      courseName: this.data.courses().find(c => c.id === p.courseId)?.name ?? p.courseId ?? '',
+    }));
+  });
+
+  toggleDifusionRecipient(userId: string): void {
+    this.difusionSelectedRecipients.update(set => {
+      const next = new Set(set);
+      if (next.has(userId)) {
+        next.delete(userId);
+      } else {
+        next.add(userId);
+      }
+      return next;
+    });
+  }
+
+  selectAllFromCourse(): void {
+    const people = this.difusionFilteredPeople();
+    this.difusionSelectedRecipients.update(set => {
+      const next = new Set(set);
+      people.forEach(p => next.add(p.userId));
+      return next;
+    });
+  }
+
+  clearDifusionRecipients(): void {
+    this.difusionSelectedRecipients.set(new Set());
+  }
+
+  reuseHistoryItem(item: DifusionHistoryItem): void {
+    this.difusionName.set(item.name);
+    this.difusionDraft.set(item.message);
+    this.difusionSelectedHistory.set(item);
+  }
+
+  sendDifusion(): void {
+    const message = this.difusionDraft().trim();
+    const name = this.difusionName().trim() || message.slice(0, 40);
+    if (!message || this.difusionSelectedRecipients().size === 0) return;
+    const recipients = this.difusionFilteredPeople().filter(p =>
+      this.difusionSelectedRecipients().has(p.userId),
+    );
+    const courseNames = [...new Set(recipients.map(p => p.courseName))];
+    const newItem: DifusionHistoryItem = {
+      id: crypto.randomUUID(),
+      name,
+      message,
+      sentAt: new Date().toISOString(),
+      recipientCount: this.difusionSelectedRecipients().size,
+      courseNames,
+    };
+    this.difusionHistory.update(history => [newItem, ...history]);
+    this.difusionDraft.set('');
+    this.difusionName.set('');
+    this.difusionSelectedRecipients.set(new Set());
+    this.difusionSelectedHistory.set(null);
+  }
+
+  selectExpandedTab(value: string): void {
+    const valid = ['individual', 'group', 'requests', 'difusion'] as const;
+    if ((valid as readonly string[]).includes(value)) {
+      this.expandedTab.set(value as 'individual' | 'group' | 'requests' | 'difusion');
+    }
   }
 
   /** User-facing text of a failed open: a 403 means the room is not enabled yet. */

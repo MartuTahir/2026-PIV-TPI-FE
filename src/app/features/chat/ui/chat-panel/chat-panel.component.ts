@@ -21,6 +21,8 @@ import { ChatPanelView } from '../../data-access/chat-panel.models';
 export class ChatPanelComponent {
   readonly view = input.required<ChatPanelView>();
   readonly back = output<void>();
+  /** The person asked to expand the panel to a full-screen overlay. */
+  readonly expand = output<void>();
   /** The person asked to close the panel. */
   readonly closed = output<void>();
 }

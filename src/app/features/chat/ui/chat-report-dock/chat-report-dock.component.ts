@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angu
 
 import { I18nPort } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
+import { ChatChannelStateService } from '../../data-access/chat-channel-state.service';
 import { ChatReportsService } from '../../data-access/chat-reports.service';
 import {
   ChatMessageReportModalComponent,
@@ -31,6 +32,7 @@ import {
 })
 export class ChatReportDockComponent {
   private readonly reportsService = inject(ChatReportsService);
+  private readonly channelState = inject(ChatChannelStateService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
 
@@ -78,6 +80,7 @@ export class ChatReportDockComponent {
         this.reportedIds.update(ids =>
           ids.includes(submitPayload.messageId) ? ids : [...ids, submitPayload.messageId],
         );
+        this.channelState.markReported(submitPayload.messageId);
         this.toast.success(this.i18n.t('chat.report.successToast'));
         this.targetMessageId.set(null);
         this.submitting.set(false);
