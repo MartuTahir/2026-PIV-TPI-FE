@@ -9,3 +9,4 @@ export {
   type ResourceTarget,
 } from './section-nodes/roadmap-section-nodes.component';
 export type { SectionResource } from './section-nodes/section-resource';
+export { RoadmapUnitSettingsComponent } from './unit-settings/roadmap-unit-settings.component';

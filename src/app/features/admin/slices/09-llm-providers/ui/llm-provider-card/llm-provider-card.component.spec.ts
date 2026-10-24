@@ -4,7 +4,16 @@ import { it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ANTHROPIC_CARD, GROQ_CARD, ONNX_CARD } from '../../data-access/llm-provider.fixture';
+import { KeyFunds } from '../../../17-ai-consumption/data-access/ai-consumption.models';
 import { ProviderCard, ProviderTestState } from '../../data-access/llm-provider.models';
+
+const FUNDS: KeyFunds = {
+  fundedUsd: '20.0000',
+  consumedUsd: '7.5000',
+  remainingUsd: '12.5000',
+  since: '2026-10-01T10:00:00Z',
+  lastMovement: { kind: 'SET', amountUsd: '20.0000', by: 'u-1', at: '2026-10-01T10:00:00Z' },
+};
 import { LlmProviderCardComponent, ProviderCardAction } from './llm-provider-card.component';
 
 describe('LlmProviderCardComponent', () => {
@@ -93,6 +102,48 @@ describe('LlmProviderCardComponent', () => {
       fixture.componentRef.setInput('test', { status: 'running' });
       fixture.detectChanges();
       expect(text(host)).toContain('Probando…');
+    });
+  });
+
+  describe('balance', () => {
+    it('showsTheApproximateBalanceOfTheKeyUnderItsUsage', () => {
+      const host = render({ ...GROQ_CARD, funds: FUNDS });
+
+      expect(text(host)).toMatch(/Saldo aprox\.: US\$\s?12,50 de US\$\s?20,00/);
+      expect(host.querySelector('.balance.spent')).toBeNull();
+      expect(host.querySelector('.usage .balance')).not.toBeNull();
+    });
+
+    it('turnsRedOnceTheKeyIsSpent', () => {
+      const host = render({ ...GROQ_CARD, funds: { ...FUNDS, remainingUsd: '-0.4000' } });
+
+      expect(host.querySelector('.balance.spent')).not.toBeNull();
+    });
+
+    it('saysSoWhenTheKeyWasNeverLoaded', () => {
+      const host = render({ ...GROQ_CARD, funds: { ...FUNDS, lastMovement: null } });
+
+      expect(text(host)).toContain('Saldo sin cargar');
+    });
+
+    it('showsNothingWhenLlmServiceSendsNoBalance', () => {
+      const host = render(GROQ_CARD);
+
+      expect(host.querySelector('.balance')).toBeNull();
+    });
+
+    it('showsNothingForABuiltInProvider_whichCostsNothing', () => {
+      const host = render({ ...ONNX_CARD, funds: FUNDS }, { needsKey: false, builtin: true });
+
+      expect(host.querySelector('.balance')).toBeNull();
+    });
+
+    it('offersAddingAndCorrectingTheBalanceInTheMenu', () => {
+      render({ ...GROQ_CARD, funds: FUNDS });
+
+      const items = fixture.componentInstance.menuItems().map(item => item.label);
+      expect(items).toContain('Agregar saldo');
+      expect(items).toContain('Corregir saldo');
     });
   });
 

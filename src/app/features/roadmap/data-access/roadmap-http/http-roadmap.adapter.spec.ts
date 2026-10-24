@@ -714,6 +714,18 @@ describe('HttpRoadmapAdapter', () => {
     expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-2');
     expect(body['livesPolicy']).toBe('RECOVERY');
     expect(body['lifeRecovery']).toBeUndefined();
+    expect(body['allowedRetries']).toBe(0);
+    for (const key of [
+      'availableFrom',
+      'availableUntil',
+      'timeLimitMinutes',
+      'available_from',
+      'available_until',
+      'time_limit_minutes',
+    ]) {
+      expect(body[key]).toBeUndefined();
+    }
+    expect(httpService.writeEndpoints).toEqual(['/roadmap/nodes/n-2']);
     expect(activityId).toBe('n-2');
     expect(livesPolicy).toBe('RECOVERY');
   });
@@ -752,6 +764,33 @@ describe('HttpRoadmapAdapter', () => {
     expect(httpService.lastBody).not.toHaveProperty('timeLimitMinutes');
   });
 
+  it('preserves existing node windows and limits when an edit omits those fields', () => {
+    const existing = structuredClone(ROADMAP);
+    existing.sections[0].nodes[1] = {
+      ...existing.sections[0].nodes[1],
+      availableFrom: '2026-10-23T10:00:00Z',
+      availableUntil: '2026-10-24T10:00:00Z',
+      allowedRetries: 3,
+      timeLimitMinutes: 30,
+    };
+    httpService.getHandler = (): Observable<unknown> => of(wrap(existing));
+
+    adapter
+      .updateActivity('c-1', 's-1', 'n-2', {
+        name: 'Renamed',
+        type: 'boss',
+        isMandatory: true,
+      })
+      .subscribe();
+
+    expect(httpService.lastBody).toMatchObject({
+      availableFrom: '2026-10-23T10:00:00Z',
+      availableUntil: '2026-10-24T10:00:00Z',
+      allowedRetries: 3,
+      timeLimitMinutes: 30,
+    });
+  });
+
   it('edits nodes inside a subsection without treating them as missing', () => {
     const roadmap = structuredClone(ROADMAP);
     roadmap.sections[0].subsections = [
@@ -778,6 +817,28 @@ describe('HttpRoadmapAdapter', () => {
     expect(failed).toBe(false);
     expect(httpService.lastEndpoint).toBe('/roadmap/nodes/sub-node');
     expect(httpService.lastBody).toMatchObject({ name: 'Renamed', sortOrder: 7 });
+  });
+
+  it('renames a zone inside a zone, not only a unit (HU-58)', () => {
+    const roadmap = structuredClone(ROADMAP);
+    roadmap.sections[0].subsections = [
+      {
+        id: 'sub-1',
+        name: 'Subsection',
+        sortOrder: 1,
+        nodes: [],
+        subsections: [{ id: 'sub-1a', name: 'Inner', sortOrder: 3, biome: 'SNOW', nodes: [] }],
+      },
+    ];
+    httpService.getHandler = (): Observable<unknown> => of(wrap(roadmap));
+    let failed = false;
+    adapter
+      .updateSection('c-1', 'sub-1a', { name: 'Inner renamed', xpThreshold: 0 })
+      .subscribe({ error: () => (failed = true) });
+
+    expect(failed).toBe(false);
+    expect(httpService.lastEndpoint).toBe('/roadmap/sections/sub-1a');
+    expect(httpService.lastBody).toEqual({ name: 'Inner renamed', sortOrder: 3, biome: 'SNOW' });
   });
 
   describe('linking a Courses material (T-04.3)', () => {

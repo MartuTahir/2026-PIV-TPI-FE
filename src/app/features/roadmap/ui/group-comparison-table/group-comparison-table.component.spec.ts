@@ -55,7 +55,7 @@ describe('GroupComparisonTableComponent', () => {
     expect(rows[1].querySelector('generic-progress')).not.toBeNull();
   });
 
-  it('displays "No se pudo cargar" for rows with an error', () => {
+  it('displays the load error for rows with an error', () => {
     const summaries: GroupComparisonRow[] = [
       {
         group: { id: 'g-1', name: '2W1' },
@@ -78,7 +78,7 @@ describe('GroupComparisonTableComponent', () => {
     expect(rows).toHaveLength(2);
 
     expect(rows[1].textContent).toContain('2W2');
-    expect(rows[1].textContent).toContain('No se pudo cargar');
+    expect(rows[1].textContent).toContain('No pudimos cargar el avance');
     expect(rows[1].querySelector('generic-progress')).toBeNull();
   });
 
