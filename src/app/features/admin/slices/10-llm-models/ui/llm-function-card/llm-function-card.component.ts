@@ -115,6 +115,11 @@ export class LlmFunctionCardComponent {
   readonly overrides = input(0);
   readonly evaluator = input<EvaluatorState | null>(null);
   readonly course = input<CourseFunctionState | null>(null);
+  /**
+   * Only shows what the function runs with: no selectors, no test, no save. A teacher sees the
+   * course AI this way, since only an ADMIN changes the models of a course.
+   */
+  readonly readOnly = input(false);
 
   readonly saveRequested = output<FunctionDraft>();
   readonly testRequested = output<string>();
@@ -187,7 +192,7 @@ export class LlmFunctionCardComponent {
 
   /** The course variant shows the selectors once personalized or while personalizing. */
   readonly showSelectors = computed(() => {
-    if (this.hasCandidate()) {
+    if (this.readOnly() || this.hasCandidate()) {
       return false;
     }
     return !this.isCourse() || this.course()?.source === 'COURSE' || this.customizing();

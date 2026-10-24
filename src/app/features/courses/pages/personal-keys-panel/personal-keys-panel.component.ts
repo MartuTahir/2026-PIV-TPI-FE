@@ -12,13 +12,11 @@ import {
 } from '@angular/core';
 import { formatDate } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
 import { map, Observable, of, switchMap } from 'rxjs';
 
 import {
   GenericBadge,
   GenericButton,
-  GenericButtonStyle,
   GenericCallout,
   GenericCard,
   GenericEmptyState,
@@ -77,13 +75,11 @@ export interface PersonalKeyRow {
   imports: [
     GenericBadge,
     GenericButton,
-    GenericButtonStyle,
     GenericCallout,
     GenericCard,
     GenericEmptyState,
     GenericSelect,
     GenericSkeleton,
-    RouterLink,
     TPipe,
   ],
   templateUrl: './personal-keys-panel.component.html',

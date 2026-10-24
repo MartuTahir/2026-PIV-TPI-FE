@@ -8679,6 +8679,7 @@
         "reset": "Back to the platform settings",
         "originPlatform": "Platform",
         "originCourse": "This course",
+        "readOnlyNote": "The platform administration sets this model. For now it cannot be changed from the course.",
         "platformTest": "Tested by the administration",
         "notOffered": "The provider no longer offers this model",
         "notApplied": "Changes do not apply until you save.",
@@ -13247,10 +13248,9 @@
       "personal": {
         "title": "Your key in this course",
         "lede": "Your key is used only for what you generate and, if you turn it on, for your students’ tutor. The material chat and the evaluator keep using the platform AI. What you spend with your key does not count against the course budget.",
-        "manage": "Manage my keys",
         "add": "Add a key",
         "noKeysTitle": "You have not added a personal key yet",
-        "noKeysBody": "It stays in your account and works for all your courses, but it is used only where you turn it on.",
+        "noKeysBody": "Add it further down, under “My keys”. It stays in your account and works for all your courses, but it is used only where you turn it on.",
         "noModels": "Your keys do not offer chat models yet.",
         "model": "Model of your key",
         "modelPlaceholder": "Pick a model",
@@ -13286,9 +13286,9 @@
       "functions": {
         "title": "Course models",
         "lede": "Which model each AI function uses in this course. Only the administration changes them.",
-        "platform": "Platform",
-        "course": "Picked for this course",
-        "pending": "Waiting for the course calibration",
+        "setByAdmin": "set by the administration",
+        "personalMine": "With your personal key",
+        "personalOther": "With another teacher's personal key",
         "personalTutor": "Personal key of a teacher; if it fails, the platform goes on",
         "unknownModel": "Platform model",
         "loadError": "The course functions could not be loaded."

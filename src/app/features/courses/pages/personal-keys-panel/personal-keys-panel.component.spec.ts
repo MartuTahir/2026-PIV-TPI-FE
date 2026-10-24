@@ -256,11 +256,12 @@ describe('PersonalKeysPanelComponent', () => {
     expect(panel.busy().tutor).toBe(false);
   });
 
-  it('withoutKeysOffersToAddOne_andDoesNothingWithoutAModel', () => {
+  it('withoutKeysPointsToTheKeysPanel_andDoesNothingWithoutAModel', () => {
     const host = render([]);
 
     expect(host.textContent).toContain('Todavía no cargaste una key personal');
-    expect(host.querySelector('a[href="/profile/ai-keys"]')).not.toBeNull();
+    expect(host.textContent).toContain('Cargala más abajo, en «Mis claves»');
+    expect(host.querySelector('a[href="/profile/ai-keys"]')).toBeNull();
     panel.activate('generator');
     expect(models['activatePersonalKey']).not.toHaveBeenCalled();
   });

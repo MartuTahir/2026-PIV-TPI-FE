@@ -147,7 +147,7 @@
     @if (!isCourse() && overrides() > 0) {
       <p class="overrides">{{ 'admin.llm.functions.overrides' | t: { count: overrides() } }}</p>
     }
-    @if (!isTutor()) {
+    @if (!isTutor() || readOnly()) {
       <div class="active-card">
         <div class="active-card-content">
           <div class="active-card-meta">
@@ -168,7 +168,7 @@
             <p class="active-card-sub">{{ assigned }}</p>
           }
         </div>
-        @if (activeModelRef(); as activeRef) {
+        @if (!readOnly() && activeModelRef(); as activeRef) {
           <div class="active-card-action" aria-live="polite">
             <generic-button
               class="tier-test-btn"
@@ -226,11 +226,19 @@
       @if (course()?.pending) {
         <generic-callout tone="warning" [title]="'admin.llm.functions.pendingCalibration' | t">
           {{ 'admin.llm.functions.pendingCalibrationBody' | t }}
-          <generic-button variant="link" size="sm" (click)="goToCalibration.emit()">
-            {{ 'courses.calibration.goFromEvaluator' | t }}
-          </generic-button>
+          @if (!readOnly()) {
+            <generic-button variant="link" size="sm" (click)="goToCalibration.emit()">
+              {{ 'courses.calibration.goFromEvaluator' | t }}
+            </generic-button>
+          }
         </generic-callout>
       }
+    }
+
+    @if (readOnly()) {
+      <generic-callout tone="info" density="compact">
+        {{ 'admin.llm.functions.readOnlyNote' | t }}
+      </generic-callout>
     }
 
     @if (showSelectors()) {
@@ -424,7 +432,7 @@
           }
         </div>
       }
-    } @else if (isCourse() && !hasCandidate()) {
+    } @else if (isCourse() && !hasCandidate() && !readOnly()) {
       <generic-button variant="secondary" size="sm" (click)="personalize()">
         {{ 'admin.llm.functions.personalize' | t }}
       </generic-button>
@@ -433,7 +441,7 @@
 
   <div footer class="drawer-actions">
     @if (dirty()) {
-      @if (course()?.source === 'COURSE') {
+      @if (course()?.source === 'COURSE' && !readOnly()) {
         <generic-button
           variant="ghost"
           size="sm"
@@ -460,7 +468,7 @@
         {{ saveLabel() }}
       </generic-button>
     } @else {
-      @if (course()?.source === 'COURSE') {
+      @if (course()?.source === 'COURSE' && !readOnly()) {
         <generic-button
           variant="ghost"
           size="sm"

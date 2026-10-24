@@ -8679,6 +8679,7 @@
         "reset": "Volver a la configuración global",
         "originPlatform": "Plataforma",
         "originCourse": "Este curso",
+        "readOnlyNote": "Este modelo lo define la administración de la plataforma. Por ahora no se puede cambiar desde el curso.",
         "platformTest": "Lo prueba la administración",
         "notOffered": "El proveedor ya no ofrece este modelo",
         "notApplied": "Los cambios no se aplican hasta que guardes.",
@@ -13247,10 +13248,9 @@
       "personal": {
         "title": "Tu key en este curso",
         "lede": "Tu key se usa solo para lo que generás vos y, si lo activás, para el tutor de tus alumnos. El chat del material y el evaluador siguen con la IA de la plataforma. Lo que gastes con tu key no cuenta contra el presupuesto del curso.",
-        "manage": "Administrar mis keys",
         "add": "Cargar una key",
         "noKeysTitle": "Todavía no cargaste una key personal",
-        "noKeysBody": "Queda en tu cuenta y vale para todos tus cursos, pero se usa solo donde la actives.",
+        "noKeysBody": "Cargala más abajo, en «Mis claves». Queda en tu cuenta y vale para todos tus cursos, pero se usa solo donde la actives.",
         "noModels": "Tus keys todavía no ofrecen modelos de chat.",
         "model": "Modelo de tu key",
         "modelPlaceholder": "Elegí un modelo",
@@ -13286,9 +13286,9 @@
       "functions": {
         "title": "Modelos del curso",
         "lede": "Qué modelo usa cada función de IA en este curso. Los cambia solo la administración.",
-        "platform": "Plataforma",
-        "course": "Elegido para este curso",
-        "pending": "Espera la calibración del curso",
+        "setByAdmin": "la define la administración",
+        "personalMine": "Con tu key personal",
+        "personalOther": "Con la key personal de otro docente",
         "personalTutor": "Key personal de un docente; si falla, sigue la plataforma",
         "unknownModel": "Modelo de la plataforma",
         "loadError": "No se pudieron cargar las funciones del curso."

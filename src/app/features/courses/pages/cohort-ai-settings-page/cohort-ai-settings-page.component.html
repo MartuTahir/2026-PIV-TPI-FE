@@ -1,19 +1,6 @@
 <section class="page" aria-labelledby="course-ai-title">
   <header class="header">
-    <div class="title-row">
-      <h2 id="course-ai-title">{{ 'courses.aiSettings.title' | t }}</h2>
-      @if (!isAdmin()) {
-        <a
-          class="keys-link"
-          genericButton
-          variant="primary"
-          size="sm"
-          routerLink="/profile/ai-keys"
-        >
-          {{ 'navbar.account.aiKeys' | t }}
-        </a>
-      }
-    </div>
+    <h2 id="course-ai-title">{{ 'courses.aiSettings.title' | t }}</h2>
     <p class="intro">{{ 'courses.aiSettings.intro' | t }}</p>
   </header>
 
@@ -22,15 +9,16 @@
       <app-llm-functions-panel [scope]="courseScope" (goToCalibration)="goToCalibration()" />
     } @else if (courseScope.kind === 'course') {
       <app-course-agent-panel [courseId]="courseScope.courseId" />
-      <app-personal-keys-panel [courseId]="courseScope.courseId" (changed)="reloadSummary()" />
-      <app-course-ai-functions-summary
+      <app-course-ai-models
         [assignments]="assignments.value()"
         [deployments]="deployments.value()"
-        [personalTutor]="personalTutor()"
+        [activations]="activations.value()"
         [loading]="summaryLoading()"
         [failed]="!!assignments.error()"
         (retry)="retrySummary()"
       />
+      <app-personal-keys-panel [courseId]="courseScope.courseId" (changed)="reloadSummary()" />
+      <app-llm-providers-panel [scope]="mine" (changed)="refreshPersonalKeys()" />
     }
   } @else {
     <div class="loading" role="status" [attr.aria-label]="'courses.aiSettings.loading' | t">

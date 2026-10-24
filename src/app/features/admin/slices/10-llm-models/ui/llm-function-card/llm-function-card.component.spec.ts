@@ -317,4 +317,56 @@ describe('LlmFunctionCardComponent', () => {
       expect(blocked?.badge?.ariaLabel).toBe('Recomendado');
     });
   });
+
+  describe('readOnly: a teacher looking at the course AI', () => {
+    const COURSE = {
+      source: 'GLOBAL',
+      pending: false,
+      currentModel: 'gpt-oss-120b',
+      currentProvider: 'Groq A',
+      currentLabel: 'Groq A · gpt-oss-120b',
+      currentRef: 'p1|gpt-oss-120b',
+      assignedLabel: '',
+    };
+
+    function renderReadOnly(key: FunctionSpec['key'], course = COURSE): HTMLElement {
+      const host = render(key, { scopeKind: 'course', course, readOnly: true });
+      card.drawerOpen.set(true);
+      fixture.detectChanges();
+      return host;
+    }
+
+    it('showsTheModelInUseAndOnlyTheNote_withoutSelectorsTestOrSave', () => {
+      const host = renderReadOnly('EVALUATOR');
+
+      expect(text(host)).toContain('Groq A · gpt-oss-120b');
+      expect(text(host)).toContain('Este modelo lo define la administración');
+      expect(card.showSelectors()).toBe(false);
+      expect(host.querySelector('generic-select')).toBeNull();
+      expect(text(host)).not.toContain('Probar');
+      expect(text(host)).not.toContain('Personalizar para este curso');
+      expect(text(host)).not.toContain('Guardar');
+    });
+
+    it('theTutorShowsItsModelToo_notThePipelineOfSelectors', () => {
+      const host = renderReadOnly('TUTOR');
+
+      expect(text(host)).toContain('Groq A · gpt-oss-120b');
+      expect(host.querySelector('generic-select')).toBeNull();
+      expect(text(host)).not.toContain('Añadir respaldo');
+    });
+
+    it('aCoursePickedFunctionHasNoWayBackToTheGlobalOne', () => {
+      const host = renderReadOnly('MODERATOR', { ...COURSE, source: 'COURSE' });
+
+      expect(text(host)).not.toContain('Volver a la configuración global');
+    });
+
+    it('aPendingCalibrationIsExplainedWithoutOfferingTheCalibrationPage', () => {
+      const host = renderReadOnly('EVALUATOR', { ...COURSE, pending: true });
+
+      expect(text(host)).toContain('Pendiente de calibración del curso');
+      expect(text(host)).not.toContain('Ir a Calibración');
+    });
+  });
 });

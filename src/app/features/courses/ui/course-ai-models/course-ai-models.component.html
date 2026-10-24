@@ -1,0 +1,34 @@
+<section class="models" aria-labelledby="course-ai-models-title">
+  <div class="intro">
+    <h3 class="title" id="course-ai-models-title">
+      {{ 'courses.aiSettings.functions.title' | t }}
+    </h3>
+    <p class="lede">{{ 'courses.aiSettings.functions.lede' | t }}</p>
+  </div>
+
+  @if (loading()) {
+    <div class="grid" aria-busy="true">
+      <generic-skeleton variant="card" />
+      <generic-skeleton variant="card" />
+    </div>
+  } @else if (failed()) {
+    <generic-callout tone="danger" [title]="'courses.aiSettings.functions.loadError' | t">
+      <generic-button variant="ghost" size="sm" (click)="retry.emit()">
+        {{ 'admin.llm.common.retry' | t }}
+      </generic-button>
+    </generic-callout>
+  } @else {
+    <ul class="grid" role="list">
+      @for (card of cards(); track card.spec.key) {
+        <li>
+          <app-llm-function-card
+            scopeKind="course"
+            [spec]="card.spec"
+            [course]="card.state"
+            [readOnly]="true"
+          />
+        </li>
+      }
+    </ul>
+  }
+</section>

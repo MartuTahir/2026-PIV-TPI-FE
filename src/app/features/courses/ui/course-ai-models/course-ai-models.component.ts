@@ -1,0 +1,106 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+
+import { GenericButton, GenericCallout, GenericSkeleton } from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import {
+  CourseAssignment,
+  CourseDeployment,
+  FunctionSpec,
+  FUNCTIONS,
+  LlmFunction,
+  PersonalKeyActivation,
+} from '../../../admin/slices/10-llm-models/data-access/function-models.models';
+import {
+  CourseFunctionState,
+  LlmFunctionCardComponent,
+} from '../../../admin/slices/10-llm-models/ui/llm-function-card/llm-function-card.component';
+
+/** One function of the course with how it stands, ready for its read-only card. */
+export interface CourseModelCard {
+  readonly spec: FunctionSpec;
+  readonly state: CourseFunctionState;
+}
+
+/**
+ * "Modelos del curso" for a teacher: the same function cards as the platform screen, read only.
+ * Since 2026-10-21 only an ADMIN changes them; a teacher's personal key may answer the tutor (for
+ * every student) and what the teacher generates, and the card says so when it does.
+ */
+@Component({
+  selector: 'app-course-ai-models',
+  imports: [GenericButton, GenericCallout, GenericSkeleton, LlmFunctionCardComponent, TPipe],
+  templateUrl: './course-ai-models.component.html',
+  styleUrl: './course-ai-models.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class CourseAiModelsComponent {
+  private readonly i18n = inject(I18nPort);
+
+  readonly assignments = input.required<readonly CourseAssignment[]>();
+  readonly deployments = input<readonly CourseDeployment[]>([]);
+  /** The personal keys turned on in the course (the teacher's own, or whoever runs the tutor). */
+  readonly activations = input<readonly PersonalKeyActivation[]>([]);
+  readonly loading = input(false);
+  readonly failed = input(false);
+  readonly retry = output<void>();
+
+  readonly cards = computed<CourseModelCard[]>(() => {
+    this.i18n.lang();
+    // The same functions as the ADMIN screen; Embeddings is infrastructure, not a choice to show.
+    return FUNCTIONS.filter(spec => spec.key !== 'EMBEDDING').map(spec => ({
+      spec,
+      state: this.stateOf(spec.key),
+    }));
+  });
+
+  private stateOf(fn: LlmFunction): CourseFunctionState {
+    const personal = this.personalKeyOf(fn);
+    const assignment = this.assignments().find(item => item.function === fn);
+    const pending = assignment?.activationState === 'PENDING_CALIBRATION';
+    if (personal) {
+      return {
+        source: 'COURSE',
+        pending,
+        currentModel:
+          personal.model?.modelId ?? this.i18n.t('courses.aiSettings.functions.personalTutor'),
+        currentProvider: personal.model?.credentialName ?? null,
+        currentLabel: personal.model
+          ? `${personal.model.credentialName} · ${personal.model.modelId}`
+          : '',
+        assignedLabel: this.i18n.t(
+          personal.mine
+            ? 'courses.aiSettings.functions.personalMine'
+            : 'courses.aiSettings.functions.personalOther',
+        ),
+      };
+    }
+    const deployment = this.deployments().find(
+      item => item.id === assignment?.principalModelDeploymentId,
+    );
+    const provider = deployment ? (deployment.credentialName ?? deployment.provider) : null;
+    return {
+      source: assignment?.source ?? 'GLOBAL',
+      pending,
+      currentModel: deployment?.modelId ?? this.i18n.t('courses.aiSettings.functions.unknownModel'),
+      currentProvider: provider,
+      currentLabel: deployment && provider ? `${provider} · ${deployment.modelId}` : '',
+      // The card writes it after "Usa la configuración global ·", so it never ends on a bare dot.
+      assignedLabel: this.i18n.t('courses.aiSettings.functions.setByAdmin'),
+    };
+  }
+
+  /** The personal key that answers a function in this course, if there is one. */
+  private personalKeyOf(fn: LlmFunction): PersonalKeyActivation | null {
+    const use = fn === 'TUTOR' ? 'tutor' : fn === 'GENERATOR' ? 'generator' : null;
+    if (!use) {
+      return null;
+    }
+    // The generator of another teacher only answers that teacher's requests: it is not shown.
+    return (
+      this.activations().find(
+        item => item.function === use && item.status === 'ACTIVE' && (use === 'tutor' || item.mine),
+      ) ?? null
+    );
+  }
+}

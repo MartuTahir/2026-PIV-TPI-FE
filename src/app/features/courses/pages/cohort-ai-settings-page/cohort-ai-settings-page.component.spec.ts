@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 
@@ -14,6 +15,7 @@ import { LlmProvidersService } from '../../../admin/slices/09-llm-providers/data
 import { PersonalKeyActivation } from '../../../admin/slices/10-llm-models/data-access/function-models.models';
 import { FunctionModelsService } from '../../../admin/slices/10-llm-models/data-access/function-models.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { PersonalKeysPanelComponent } from '../personal-keys-panel/personal-keys-panel.component';
 import { CohortAiSettingsPageComponent } from './cohort-ai-settings-page.component';
 
 describe('CohortAiSettingsPageComponent', () => {
@@ -78,11 +80,13 @@ describe('CohortAiSettingsPageComponent', () => {
 
     expect(host.textContent).toContain('Tu key en este curso');
     expect(host.textContent).toContain('Modelos del curso');
-    const keysLink = host.querySelector<HTMLAnchorElement>('a.keys-link');
-    expect(keysLink?.textContent?.trim()).toBe('Mis keys de IA');
-    expect(keysLink?.getAttribute('href')).toBe('/profile/ai-keys');
     expect(host.querySelector('app-personal-keys-panel')).not.toBeNull();
-    expect(host.querySelector('app-course-ai-functions-summary')).not.toBeNull();
+    // The models are the same cards as the platform screen, read only, and the keys are managed
+    // with the same providers panel as in the account.
+    expect(host.querySelector('app-course-ai-models')).not.toBeNull();
+    expect(host.querySelector('app-llm-function-card')).not.toBeNull();
+    expect(host.querySelector('app-llm-providers-panel')).not.toBeNull();
+    expect(host.querySelector('a.keys-link')).toBeNull();
     expect(host.querySelector('app-course-agent-panel')).not.toBeNull();
     // The functions are not editable by a teacher (decision of 2026-10-21).
     expect(host.querySelector('app-llm-functions-panel')).toBeNull();
@@ -99,24 +103,25 @@ describe('CohortAiSettingsPageComponent', () => {
     expect(host.querySelector('app-llm-functions-panel')).not.toBeNull();
     expect(host.querySelector('app-personal-keys-panel')).toBeNull();
     expect(host.querySelector('app-course-agent-panel')).toBeNull();
+    expect(host.querySelector('app-course-ai-models')).toBeNull();
   });
 
-  it('aPersonalTutorShowsInTheSummaryAndFollowsTheChanges', () => {
+  it('turningAKeyOnOrChangingMyKeysRefreshesTheCards', () => {
     render();
     cohort.set({ id: 'c1' });
     TestBed.tick();
-    activations.value.set([
-      {
-        function: 'tutor',
-        ownerUserId: 'u2',
-        mine: false,
-        status: 'ACTIVE',
-        updatedAt: '2026-10-21T12:00:00Z',
-      },
-    ]);
+    fixture.detectChanges();
+    const keysPanel = fixture.debugElement.query(By.directive(PersonalKeysPanelComponent))
+      .componentInstance as PersonalKeysPanelComponent;
+    const refreshKeys = vi.spyOn(keysPanel, 'refreshKeys');
 
-    expect(fixture.componentInstance.personalTutor()?.ownerUserId).toBe('u2');
     fixture.componentInstance.reloadSummary();
+    expect(activations.reload).toHaveBeenCalledTimes(1);
+    expect(refreshKeys).not.toHaveBeenCalled();
+
+    activations.reload.mockClear();
+    fixture.componentInstance.refreshPersonalKeys();
+    expect(refreshKeys).toHaveBeenCalledTimes(1);
     expect(activations.reload).toHaveBeenCalled();
   });
 
