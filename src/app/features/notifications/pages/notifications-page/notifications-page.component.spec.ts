@@ -176,7 +176,7 @@ describe('NotificationsPageComponent', () => {
         error: (): undefined => undefined,
         reload: (): void => undefined,
       }),
-      accept: vi.fn().mockReturnValue(of({ invite_url: 'https://t.me/+curso' })),
+      accept: vi.fn().mockReturnValue(of({ inviteUrl: 'https://t.me/+curso' })),
       decline: vi.fn().mockReturnValue(of(undefined)),
       reloads: 0,
     };
@@ -354,16 +354,16 @@ describe('NotificationsPageComponent', () => {
 
   describe('invitations tab', () => {
     const telegram: ExternalInvitation = {
-      course_id: 'course-1',
-      course_name: 'Programación II',
+      courseId: 'course-1',
+      courseName: 'Programación II',
       channel: 'TELEGRAM',
-      invite_url: 'https://t.me/+curso',
-      invited_at: new Date().toISOString(),
+      inviteUrl: 'https://t.me/+curso',
+      invitedAt: new Date().toISOString(),
     };
     const discord: ExternalInvitation = {
       ...telegram,
       channel: 'DISCORD',
-      invite_url: 'https://discord.gg/curso',
+      inviteUrl: 'https://discord.gg/curso',
     };
 
     function tabIds(): string[] {

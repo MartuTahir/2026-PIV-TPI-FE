@@ -268,12 +268,12 @@ export class NotificationsPageComponent {
    * browser does not block it, then records the answer.
    */
   acceptInvitation(invitation: ExternalInvitation): void {
-    window.open(invitation.invite_url, '_blank', 'noopener,noreferrer');
-    this.answer(invitation, this.invitationsApi.accept(invitation.course_id, invitation.channel));
+    window.open(invitation.inviteUrl, '_blank', 'noopener,noreferrer');
+    this.answer(invitation, this.invitationsApi.accept(invitation.courseId, invitation.channel));
   }
 
   declineInvitation(invitation: ExternalInvitation): void {
-    this.answer(invitation, this.invitationsApi.decline(invitation.course_id, invitation.channel));
+    this.answer(invitation, this.invitationsApi.decline(invitation.courseId, invitation.channel));
   }
 
   protected panelId(tab: NotificationsTab): string {

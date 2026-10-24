@@ -64,16 +64,16 @@ import { ExternalGroupsPanelComponent } from '../external-groups-panel/external-
           [attr.aria-label]="'notifications.invitations.manager.coursesLabel' | t"
         >
           <ul class="course-list">
-            @for (course of rows(); track course.course_id) {
+            @for (course of rows(); track course.courseId) {
               <li>
                 <button
                   genericButton
                   variant="quiet"
                   type="button"
                   class="course"
-                  [class.course-selected]="course.course_id === selectedId()"
-                  [attr.aria-current]="course.course_id === selectedId() ? 'true' : null"
-                  (click)="select(course.course_id)"
+                  [class.course-selected]="course.courseId === selectedId()"
+                  [attr.aria-current]="course.courseId === selectedId() ? 'true' : null"
+                  (click)="select(course.courseId)"
                 >
                   <span class="course-name">{{ name(course) }}</span>
                   <span class="course-badges">
@@ -83,13 +83,13 @@ import { ExternalGroupsPanelComponent } from '../external-groups-panel/external-
                       </generic-badge>
                     } @else {
                       <generic-badge
-                        [tone]="course.groups.telegram_join_url ? 'success' : 'neutral'"
+                        [tone]="course.groups.telegramJoinUrl ? 'success' : 'neutral'"
                         size="sm"
                       >
                         {{ 'notifications.channels.telegramShort' | t }}
                       </generic-badge>
                       <generic-badge
-                        [tone]="course.groups.discord_join_url ? 'success' : 'neutral'"
+                        [tone]="course.groups.discordJoinUrl ? 'success' : 'neutral'"
                         size="sm"
                       >
                         {{ 'notifications.channels.discordShort' | t }}
@@ -105,7 +105,7 @@ import { ExternalGroupsPanelComponent } from '../external-groups-panel/external-
         <div class="manager-panel">
           @if (selected(); as course) {
             <h3 class="manager-course-title">{{ name(course) }}</h3>
-            <app-external-groups-panel [courseId]="course.course_id" [canConfigure]="true" />
+            <app-external-groups-panel [courseId]="course.courseId" [canConfigure]="true" />
             <generic-button variant="ghost" size="sm" type="button" (click)="refresh()">
               {{ 'notifications.invitations.manager.refresh' | t }}
             </generic-button>
@@ -212,12 +212,12 @@ export class InvitationManagerComponent {
     source: this.rows,
     computation: (rows, previous) => {
       const kept = previous?.value;
-      return kept && rows.some(row => row.course_id === kept) ? kept : (rows[0]?.course_id ?? null);
+      return kept && rows.some(row => row.courseId === kept) ? kept : (rows[0]?.courseId ?? null);
     },
   });
 
   protected readonly selected = computed(
-    () => this.rows().find(row => row.course_id === this.selectedId()) ?? null,
+    () => this.rows().find(row => row.courseId === this.selectedId()) ?? null,
   );
 
   select(courseId: string): void {
@@ -230,7 +230,7 @@ export class InvitationManagerComponent {
   }
 
   protected name(course: ManagedCourse): string {
-    const name = course.course_name?.trim();
+    const name = course.courseName?.trim();
     return name !== undefined && name.length > 0
       ? name
       : this.i18n.t('notifications.invitations.unnamedCourse');

@@ -8,6 +8,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   ALL_NOTIFICATION_CATEGORIES,
+  type DiscordUserOAuthResponse,
   type TelegramBindCodeResponse,
   type UpdatePersonalPreferencesRequest,
   type UserExternalAccountView,
@@ -16,26 +17,24 @@ import { PersonalPreferencesService } from '../../data-access/services/personal-
 import { NotificationChannelsComponent } from './notification-channels.component';
 
 const LINKED: UserExternalAccountView = {
-  user_id: 'user-123',
-  telegram_linked: true,
-  telegram_chat_id_masked: '123***789',
-  discord_linked: true,
-  discord_webhook_url_masked: 'https://discord.com/api/webhooks/123/abc***',
-  available_categories: ALL_NOTIFICATION_CATEGORIES,
-  telegram_categories: ['GRADES', 'CHALLENGES'],
-  discord_categories: ['ALERTS'],
-  linked_at: '2026-10-01T10:00:00Z',
-  updated_at: '2026-10-15T15:00:00Z',
+  userId: 'user-123',
+  telegramLinked: true,
+  telegramChatIdMasked: '123***789',
+  discordLinked: true,
+  availableCategories: ALL_NOTIFICATION_CATEGORIES,
+  telegramCategories: ['GRADES', 'CHALLENGES'],
+  discordCategories: ['ALERTS'],
+  linkedAt: '2026-10-01T10:00:00Z',
+  updatedAt: '2026-10-15T15:00:00Z',
 };
 
 const UNLINKED: UserExternalAccountView = {
   ...LINKED,
-  telegram_linked: false,
-  telegram_chat_id_masked: null,
-  discord_linked: false,
-  discord_webhook_url_masked: null,
-  telegram_categories: [],
-  discord_categories: [],
+  telegramLinked: false,
+  telegramChatIdMasked: null,
+  discordLinked: false,
+  telegramCategories: [],
+  discordCategories: [],
 };
 
 describe('NotificationChannelsComponent', () => {
@@ -54,7 +53,13 @@ describe('NotificationChannelsComponent', () => {
       },
     }),
     generateTelegramBindCode: (): Observable<TelegramBindCodeResponse> =>
-      of({ deep_link: 'https://t.me/tpi_bot?start=code', expires_at: '2026-10-20T12:00:00Z' }),
+      of({ deepLink: 'https://t.me/tpi_bot?start=code', expiresAt: '2026-10-20T12:00:00Z' }),
+    issueDiscordOAuth: (): Observable<DiscordUserOAuthResponse> =>
+      of({
+        authorizeUrl: 'https://discord.com/oauth2/authorize?state=u1',
+        expiresAt: '2026-10-20T12:00:00Z',
+      }),
+    confirmDiscordOAuth: vi.fn().mockReturnValue(of(LINKED)),
     updatePreferences: (
       request: UpdatePersonalPreferencesRequest,
     ): Observable<UserExternalAccountView> => {
@@ -109,20 +114,9 @@ describe('NotificationChannelsComponent', () => {
 
     component.onSavePreferences();
 
-    expect(lastUpdate?.telegram_categories).toEqual(['GRADES', 'CHALLENGES', 'SYSTEM']);
-    expect(lastUpdate?.discord_webhook_url).toBeUndefined();
+    expect(lastUpdate?.telegramCategories).toEqual(['GRADES', 'CHALLENGES', 'SYSTEM']);
+    expect(Object.hasOwn(lastUpdate ?? {}, 'discordWebhookUrl')).toBe(false);
     expect(reloads).toBe(1);
-  });
-
-  it('sends a new Discord webhook typed in its card', () => {
-    component.toggleDiscordForm();
-    component.discordWebhookInput.set(' https://discord.com/api/webhooks/new ');
-    fixture.detectChanges();
-    expect(component.isDirty()).toBe(true);
-
-    component.onSavePreferences();
-
-    expect(lastUpdate?.discord_webhook_url).toBe('https://discord.com/api/webhooks/new');
   });
 
   it('discards the local changes', () => {
@@ -152,6 +146,20 @@ describe('NotificationChannelsComponent', () => {
     fixture.detectChanges();
 
     expect(host().querySelector('a[href="https://t.me/tpi_bot?start=code"]')).not.toBeNull();
+  });
+
+  it('opens Discord OAuth and confirms the pasted return URL', () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    preferences.set(UNLINKED);
+    fixture.detectChanges();
+
+    component.onLinkDiscord();
+    expect(open).toHaveBeenCalled();
+    expect(component.discordReturnOpen()).toBe(true);
+
+    component.confirmDiscordReturn('https://app.example/cb?state=u1&code=auth');
+    expect(service.confirmDiscordOAuth).toHaveBeenCalledWith({ state: 'u1', code: 'auth' });
+    open.mockRestore();
   });
 
   it('asks before unlinking and unlinks on confirm', () => {

@@ -26,6 +26,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { CountBubbleDirective } from '../../../../shared/ui/count-bubble/count-bubble.directive';
 import { UserLookupService } from '../../../admin/data-access/user-lookup.service';
 import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
@@ -47,6 +48,7 @@ import {
   type NotificationFilters,
 } from '../../data-access/notification-filters';
 import { relativeTime } from '../../data-access/notification-time';
+import { ExternalInvitationsService } from '../../data-access/services/external-invitations.service';
 import { NotificationsService } from '../../data-access/services/notifications.service';
 import { NotificationFiltersComponent } from '../notification-filters/notification-filters.component';
 import { NotificationIconComponent } from '../notification-icon/notification-icon.component';
@@ -56,6 +58,8 @@ export const PANEL_PAGE_SIZE = 10;
 const HISTORY_ROUTE = '/notifications';
 /** Query parameter of the history page that opens its channel settings tab. */
 const CHANNELS_TAB_QUERY = { tab: 'channels' } as const;
+/** Query parameter of the history page that opens the invitation centre. */
+const INVITATIONS_TAB_QUERY = { tab: 'invitations' } as const;
 
 /** Item texts the panel clamps to two lines. */
 const CLAMPED_TEXT = '.bell-clamp';
@@ -127,6 +131,15 @@ export class NotificationBellComponent {
   private readonly router = inject(Router);
   private readonly chatPanel = inject(ChatPanelStateService);
   private readonly toast = inject(ToastService);
+  private readonly tokens = inject(TokenStoreService);
+  private readonly invitationsApi = inject(ExternalInvitationsService);
+
+  private readonly isStudent = computed(() => this.tokens.roles().includes('STUDENT'));
+  private readonly pendingInvitations = this.invitationsApi.pending(this.isStudent);
+  /** Pending course-group invites, shown on the invitations shortcut. */
+  protected readonly invitationCount = computed(() =>
+    this.isStudent() ? (this.pendingInvitations.value()?.length ?? 0) : 0,
+  );
 
   /**
    * Chat notices stay in the list only for a role that has the panel. Anyone else
@@ -327,6 +340,12 @@ export class NotificationBellComponent {
   openChannels(): void {
     this.service.closePanel();
     void this.router.navigate([HISTORY_ROUTE], { queryParams: CHANNELS_TAB_QUERY });
+  }
+
+  /** Leaves the panel for the invitation centre. */
+  openInvitations(): void {
+    this.service.closePanel();
+    void this.router.navigate([HISTORY_ROUTE], { queryParams: INVITATIONS_TAB_QUERY });
   }
 
   /** How long ago the notice arrived, abbreviated: "Hace 4 min". */

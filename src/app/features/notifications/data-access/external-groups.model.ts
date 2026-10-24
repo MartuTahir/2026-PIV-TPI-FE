@@ -1,28 +1,56 @@
 export type ExternalGroupStatus = 'ACTIVE' | 'CLOSED';
 
+/** Public view of a course's Telegram/Discord groups. Secrets stay on the server. */
 export interface ExternalGroupView {
-  readonly telegram_join_url: string | null;
-  readonly discord_join_url: string | null;
-  readonly telegram_ready: boolean;
-  readonly discord_ready: boolean;
-  readonly telegram_thread_id?: number | null;
-  readonly discord_thread_id?: string | null;
-  readonly discord_thread_name?: string | null;
+  readonly telegramJoinUrl: string | null;
+  readonly discordJoinUrl: string | null;
+  readonly telegramReady: boolean;
+  readonly discordReady: boolean;
+  readonly telegramThreadId?: number | null;
+  readonly discordThreadId?: string | null;
+  readonly discordThreadName?: string | null;
+  readonly discordGuildId?: string | null;
+  readonly discordChannelId?: string | null;
+  readonly discordBotReady?: boolean;
   readonly status: ExternalGroupStatus;
-  readonly closed_at?: string | null;
-  readonly closed_by?: string | null;
+  readonly closedAt?: string | null;
+  readonly closedBy?: string | null;
 }
 
+/** Professor edit. A null field is left unchanged on the server; a blank string clears it. */
 export interface UpdateExternalGroupRequest {
-  readonly telegram_invite_url?: string | null;
-  readonly telegram_thread_id?: number | null;
-  readonly discord_invite_url?: string | null;
-  readonly discord_webhook_url?: string | null;
-  readonly discord_thread_id?: string | null;
-  readonly discord_thread_name?: string | null;
+  readonly telegramInviteUrl?: string | null;
+  readonly telegramThreadId?: number | null;
+  readonly discordInviteUrl?: string | null;
+  readonly discordThreadId?: string | null;
+  readonly discordThreadName?: string | null;
+  readonly discordGuildId?: string | null;
+  readonly discordChannelId?: string | null;
 }
 
 export interface TelegramBindCodeResponse {
-  readonly deep_link: string;
-  readonly expires_at: string;
+  readonly deepLink: string;
+  readonly expiresAt: string;
+}
+
+/** One-time Discord OAuth URL that adds the faculty bot to a server. */
+export interface DiscordBotInviteResponse {
+  readonly inviteUrl: string;
+  readonly expiresAt: string;
+}
+
+/** Discord OAuth return after the professor invited the bot. */
+export interface DiscordBotCallbackRequest {
+  readonly state: string;
+  readonly guildId: string;
+}
+
+export interface DiscordGuildChannelView {
+  readonly id: string;
+  readonly name: string;
+  readonly type: number;
+}
+
+export interface DiscordGuildChannelsResponse {
+  readonly channels: readonly DiscordGuildChannelView[];
 }

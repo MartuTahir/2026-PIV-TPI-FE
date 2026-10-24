@@ -150,6 +150,11 @@
     }
 
     <footer class="bell-footer">
+      @if (invitationCount() > 0) {
+        <generic-button variant="ghost" size="sm" type="button" (click)="openInvitations()">
+          {{ 'notifications.bell.invitations' | t: { count: invitationCount() } }}
+        </generic-button>
+      }
       <generic-button variant="ghost" size="sm" type="button" (click)="openHistory()">
         {{ 'notifications.bell.seeAll' | t }}
         <generic-icon name="arrow-right" [size]="16" />

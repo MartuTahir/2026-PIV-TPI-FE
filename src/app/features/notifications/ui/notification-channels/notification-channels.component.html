@@ -108,42 +108,33 @@
           <p class="integration-status" [class.is-on]="isDiscordLinked()">
             <span class="status-dot" aria-hidden="true"></span>
             @if (isDiscordLinked()) {
-              {{ 'notifications.personalPreferences.discord.configured' | t }}
+              {{ 'notifications.personalPreferences.discord.linked' | t }}
             } @else {
-              {{ 'notifications.personalPreferences.discord.unconfigured' | t }}
+              {{ 'notifications.personalPreferences.discord.unlinked' | t }}
             }
           </p>
         </div>
         <div class="integration-action">
-          <generic-button variant="secondary" size="sm" type="button" (click)="toggleDiscordForm()">
-            {{ 'notifications.channels.configure' | t }}
-          </generic-button>
+          @if (isDiscordLinked()) {
+            <generic-button variant="ghost" size="sm" type="button" (click)="askUnlink('discord')">
+              {{ 'notifications.personalPreferences.discord.unlink' | t }}
+            </generic-button>
+          } @else {
+            <generic-button
+              variant="secondary"
+              size="sm"
+              type="button"
+              [disabled]="isGeneratingDiscordOAuth()"
+              (click)="onLinkDiscord()"
+            >
+              @if (isGeneratingDiscordOAuth()) {
+                {{ 'notifications.personalPreferences.discord.generating' | t }}
+              } @else {
+                {{ 'notifications.personalPreferences.discord.bind' | t }}
+              }
+            </generic-button>
+          }
         </div>
-
-        @if (discordFormOpen()) {
-          <div class="integration-extra">
-            @if (discordWebhookUrlMasked(); as maskedWebhook) {
-              <p class="integration-detail">{{ maskedWebhook }}</p>
-            }
-            <generic-input
-              [label]="'notifications.personalPreferences.discord.webhookLabel' | t"
-              [placeholder]="'notifications.personalPreferences.discord.webhookPlaceholder' | t"
-              [hint]="'notifications.personalPreferences.discord.webhookHint' | t"
-              [value]="discordWebhookInput()"
-              (valueChange)="discordWebhookInput.set($event)"
-            />
-            @if (isDiscordLinked()) {
-              <generic-button
-                variant="danger"
-                size="sm"
-                type="button"
-                (click)="askUnlink('discord')"
-              >
-                {{ 'notifications.personalPreferences.discord.unlink' | t }}
-              </generic-button>
-            }
-          </div>
-        }
       </article>
     </section>
 
@@ -255,6 +246,18 @@
     }
   </div>
 }
+
+<app-discord-return-drawer
+  [open]="discordReturnOpen()"
+  [busy]="confirmingDiscord()"
+  [expiresAt]="discordOAuth()?.expiresAt ?? null"
+  [errorKey]="discordReturnError()"
+  [titleKey]="'notifications.discordReturn.userTitle'"
+  [helpKey]="'notifications.discordReturn.userHelp'"
+  (confirmed)="confirmDiscordReturn($event)"
+  (reopen)="reopenDiscordAuthorize()"
+  (closed)="onDiscordReturnClosed()"
+/>
 
 <app-notification-guide-drawer [(open)]="guideOpen" />
 

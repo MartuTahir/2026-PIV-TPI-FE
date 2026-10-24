@@ -10,7 +10,9 @@ import {
 } from '../../../../core/http/http-generic.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
+import { ExternalInvitationsService } from '../../data-access/services/external-invitations.service';
 import type {
   ExecuteActionResponse,
   NotificationCategoriesResponse,
@@ -164,6 +166,18 @@ describe('NotificationBellComponent', () => {
           },
         },
         { provide: ToastService, useValue: toastSpy },
+        { provide: TokenStoreService, useValue: { roles: (): string[] => [] } },
+        {
+          provide: ExternalInvitationsService,
+          useValue: {
+            pending: (): Record<string, unknown> => ({
+              value: (): unknown[] => [],
+              isLoading: (): boolean => false,
+              error: (): undefined => undefined,
+              reload: (): void => undefined,
+            }),
+          },
+        },
         provideSpanishI18n(),
       ],
     }).compileComponents();

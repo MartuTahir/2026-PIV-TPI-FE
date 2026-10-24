@@ -14,21 +14,23 @@ import { ExternalGroupsService } from '../../data-access/services/external-group
 import { ExternalGroupsPanelComponent } from './external-groups-panel.component';
 
 const readyView: ExternalGroupView = {
-  telegram_join_url: 'https://t.me/piv',
-  discord_join_url: 'https://discord.gg/piv',
-  telegram_ready: true,
-  discord_ready: true,
+  telegramJoinUrl: 'https://t.me/piv',
+  discordJoinUrl: 'https://discord.gg/piv',
+  telegramReady: true,
+  discordReady: true,
+  discordBotReady: true,
   status: 'ACTIVE',
 };
 
 const closedView: ExternalGroupView = {
-  telegram_join_url: 'https://t.me/piv',
-  discord_join_url: 'https://discord.gg/piv',
-  telegram_ready: true,
-  discord_ready: true,
+  telegramJoinUrl: 'https://t.me/piv',
+  discordJoinUrl: 'https://discord.gg/piv',
+  telegramReady: true,
+  discordReady: true,
+  discordBotReady: true,
   status: 'CLOSED',
-  closed_at: '2026-10-19T20:00:00Z',
-  closed_by: 'docente-1',
+  closedAt: '2026-10-19T20:00:00Z',
+  closedBy: 'docente-1',
 };
 
 describe('ExternalGroupsPanelComponent', () => {
@@ -36,11 +38,15 @@ describe('ExternalGroupsPanelComponent', () => {
   let component: ExternalGroupsPanelComponent;
   const view = signal<ExternalGroupView | undefined>(readyView);
   const bind: TelegramBindCodeResponse = {
-    deep_link: 'https://t.me/bot?start=abc',
-    expires_at: '2026-10-08T12:00:00Z',
+    deepLink: 'https://t.me/bot?start=abc',
+    expiresAt: '2026-10-08T12:00:00Z',
   };
   let reloadSpy = vi.fn();
   let closeCampaignSpy = vi.fn();
+  let reopenCampaignSpy = vi.fn();
+  let purgeSpy = vi.fn();
+  let issueDiscordInviteSpy = vi.fn();
+  let confirmDiscordInviteSpy = vi.fn();
   let toastSpy = {
     show: vi.fn(),
     success: vi.fn(),
@@ -65,6 +71,15 @@ describe('ExternalGroupsPanelComponent', () => {
     view.set(readyView);
     reloadSpy = vi.fn();
     closeCampaignSpy = vi.fn().mockReturnValue(of(closedView));
+    reopenCampaignSpy = vi.fn().mockReturnValue(of(readyView));
+    purgeSpy = vi.fn().mockReturnValue(of(readyView));
+    issueDiscordInviteSpy = vi.fn().mockReturnValue(
+      of({
+        inviteUrl: 'https://discord.com/oauth2/authorize?state=s1',
+        expiresAt: '2026-10-25T12:00:00Z',
+      }),
+    );
+    confirmDiscordInviteSpy = vi.fn().mockReturnValue(of(readyView));
     toastSpy = {
       show: vi.fn(),
       success: vi.fn(),
@@ -94,7 +109,12 @@ describe('ExternalGroupsPanelComponent', () => {
             }),
             save: (): Observable<ExternalGroupView> => of(readyView),
             createBindCode: (): Observable<TelegramBindCodeResponse> => of(bind),
+            issueDiscordInvite: issueDiscordInviteSpy,
+            confirmDiscordInvite: confirmDiscordInviteSpy,
+            listDiscordChannels: (): Observable<{ channels: [] }> => of({ channels: [] }),
             closeCampaign: closeCampaignSpy,
+            reopenCampaign: reopenCampaignSpy,
+            purge: purgeSpy,
           },
         },
       ],
@@ -114,11 +134,11 @@ describe('ExternalGroupsPanelComponent', () => {
       expect(link.getAttribute('rel')).toBe('noopener noreferrer');
     }
     expect(host().querySelector('generic-input')).toBeNull();
-    expect(host().textContent).not.toContain('Webhook de Discord');
+    expect(host().textContent).not.toContain('Invitar bot a Discord');
   });
 
   it('hides a join link when that network is not ready', async () => {
-    view.set({ ...readyView, telegram_ready: false, discord_ready: false });
+    view.set({ ...readyView, telegramReady: false, discordReady: false });
     await create(false);
 
     expect(host().querySelector('a')).toBeNull();
@@ -129,7 +149,7 @@ describe('ExternalGroupsPanelComponent', () => {
 
     expect(host().textContent).toContain('Invitación de Telegram');
     expect(host().textContent).toContain('Invitación de Discord');
-    expect(host().textContent).toContain('Webhook de Discord');
+    expect(host().textContent).toContain('Invitar bot a Discord');
     expect(host().textContent).toContain('Guardar grupos');
 
     const bindButton = [...host().querySelectorAll('button, generic-button')].find(element =>
@@ -143,7 +163,7 @@ describe('ExternalGroupsPanelComponent', () => {
     const deepLink = [...host().querySelectorAll('a')].find(link =>
       link.textContent?.includes('Vincular bot de Telegram'),
     );
-    expect(deepLink?.getAttribute('href')).toBe(bind.deep_link);
+    expect(deepLink?.getAttribute('href')).toBe(bind.deepLink);
     expect(deepLink?.getAttribute('target')).toBe('_blank');
     expect(deepLink?.getAttribute('rel')).toBe('noopener noreferrer');
   });
@@ -163,12 +183,12 @@ describe('ExternalGroupsPanelComponent', () => {
     fixture.detectChanges();
 
     expect(payload).toEqual({
-      telegram_invite_url: 'https://t.me/piv',
-      telegram_thread_id: null,
-      discord_invite_url: 'https://discord.gg/piv',
-      discord_webhook_url: null,
-      discord_thread_id: null,
-      discord_thread_name: null,
+      telegramInviteUrl: 'https://t.me/piv',
+      telegramThreadId: null,
+      discordInviteUrl: 'https://discord.gg/piv',
+      discordThreadId: null,
+      discordThreadName: null,
+      discordChannelId: null,
     });
   });
 
@@ -184,9 +204,7 @@ describe('ExternalGroupsPanelComponent', () => {
     await fixture.whenStable();
 
     expect(host().textContent).toContain('Campaña cerrada');
-    expect(host().textContent).toContain(
-      'La campaña de notificaciones de este curso ha sido cerrada',
-    );
+    expect(host().textContent).toContain('La campaña está pausada');
   });
 
   it('shows close campaign button only when docente can configure, campaign is active, and channels exist', async () => {
@@ -202,7 +220,7 @@ describe('ExternalGroupsPanelComponent', () => {
     await fixture.whenStable();
     expect(host().textContent).not.toContain('Cerrar campaña');
 
-    view.set({ ...readyView, telegram_ready: false, discord_ready: false });
+    view.set({ ...readyView, telegramReady: false, discordReady: false });
     fixture.detectChanges();
     await fixture.whenStable();
     expect(host().textContent).not.toContain('Cerrar campaña');
@@ -222,7 +240,7 @@ describe('ExternalGroupsPanelComponent', () => {
     expect(component.confirmCloseOpen()).toBe(true);
     const modal = host().querySelector('generic-confirm-modal');
     expect(modal).not.toBeNull();
-    expect(host().textContent).toContain('¿Cerrar campaña de notificaciones?');
+    expect(host().textContent).toContain('¿Pausar campaña de notificaciones?');
   });
 
   it('calls closeCampaign on confirmation, reloads resource and shows success toast', async () => {
@@ -243,5 +261,66 @@ describe('ExternalGroupsPanelComponent', () => {
       'Campaña de notificaciones cerrada con éxito.',
     );
     expect(component.confirmCloseOpen()).toBe(false);
+  });
+
+  it('reopens a closed campaign from the header', async () => {
+    view.set(closedView);
+    await create(true);
+
+    const reopenBtn = [...host().querySelectorAll('generic-button')].find(element =>
+      element.textContent?.includes('Reabrir campaña'),
+    );
+    expect(reopenBtn).toBeDefined();
+    reopenBtn?.dispatchEvent(new Event('click'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(reopenCampaignSpy).toHaveBeenCalledWith('course-1');
+    expect(reloadSpy).toHaveBeenCalled();
+  });
+
+  it('opens the purge modal and purges on confirm', async () => {
+    view.set(closedView);
+    await create(true);
+
+    const purgeBtn = [...host().querySelectorAll('generic-button')].find(element =>
+      element.textContent?.includes('Borrar configuración'),
+    );
+    purgeBtn?.dispatchEvent(new Event('click'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.confirmPurgeOpen()).toBe(true);
+    component.onConfirmPurge();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(purgeSpy).toHaveBeenCalledWith('course-1');
+    expect(reloadSpy).toHaveBeenCalled();
+    expect(component.confirmPurgeOpen()).toBe(false);
+  });
+
+  it('opens Discord authorize and confirms the pasted return URL', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    await create(true);
+
+    component.requestDiscordInvite();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(issueDiscordInviteSpy).toHaveBeenCalledWith('course-1');
+    expect(open).toHaveBeenCalled();
+    expect(component.discordReturnOpen()).toBe(true);
+
+    component.confirmDiscordReturn('https://app.example/cb?state=s1&guild_id=123456789012345678');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(confirmDiscordInviteSpy).toHaveBeenCalledWith('course-1', {
+      state: 's1',
+      guildId: '123456789012345678',
+    });
+    expect(component.discordReturnOpen()).toBe(false);
+    open.mockRestore();
   });
 });

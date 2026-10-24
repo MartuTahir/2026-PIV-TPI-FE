@@ -500,8 +500,8 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     const view = this.groupsResource.value();
     if (!view) return 0;
     return (
-      Number(view.telegram_ready && !!view.telegram_join_url) +
-      Number(view.discord_ready && !!view.discord_join_url)
+      Number(view.telegramReady && !!view.telegramJoinUrl) +
+      Number(view.discordReady && !!view.discordJoinUrl)
     );
   });
   readonly settings = computed(() => readCohortSettings(this.cohort()?.settings));

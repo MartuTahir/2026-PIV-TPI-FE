@@ -1,6 +1,8 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { of } from 'rxjs';
+
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { ManagedCourse } from '../../data-access/models/external-invitations.model';
 import { ExternalInvitationsService } from '../../data-access/services/external-invitations.service';
@@ -9,13 +11,13 @@ import { InvitationManagerComponent } from './invitation-manager.component';
 
 function course(id: string, name: string, telegram: string | null): ManagedCourse {
   return {
-    course_id: id,
-    course_name: name,
+    courseId: id,
+    courseName: name,
     groups: {
-      telegram_join_url: telegram,
-      discord_join_url: null,
-      telegram_ready: telegram !== null,
-      discord_ready: false,
+      telegramJoinUrl: telegram,
+      discordJoinUrl: null,
+      telegramReady: telegram !== null,
+      discordReady: false,
       status: 'ACTIVE',
     },
   };
@@ -55,6 +57,14 @@ describe('InvitationManagerComponent', () => {
               error: (): undefined => undefined,
               reload: (): void => undefined,
             }),
+            save: (): ReturnType<typeof of> => of({}),
+            createBindCode: (): ReturnType<typeof of> => of({}),
+            issueDiscordInvite: (): ReturnType<typeof of> => of({}),
+            confirmDiscordInvite: (): ReturnType<typeof of> => of({}),
+            listDiscordChannels: (): ReturnType<typeof of> => of({ channels: [] }),
+            closeCampaign: (): ReturnType<typeof of> => of({}),
+            reopenCampaign: (): ReturnType<typeof of> => of({}),
+            purge: (): ReturnType<typeof of> => of({}),
           },
         },
       ],

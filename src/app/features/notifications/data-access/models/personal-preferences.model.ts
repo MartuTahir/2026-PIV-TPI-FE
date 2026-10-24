@@ -20,31 +20,45 @@ export const ALL_NOTIFICATION_CATEGORIES: readonly NotificationCategory[] = [
  * 1:1 Personal external notification account settings for the authenticated user.
  */
 export interface UserExternalAccountView {
-  readonly user_id: string;
-  readonly telegram_linked: boolean;
-  readonly telegram_chat_id_masked: string | null;
-  readonly discord_linked: boolean;
-  readonly discord_webhook_url_masked: string | null;
-  readonly available_categories: readonly NotificationCategory[];
-  readonly telegram_categories: readonly NotificationCategory[];
-  readonly discord_categories: readonly NotificationCategory[];
-  readonly linked_at: string | null;
-  readonly updated_at: string | null;
+  readonly userId: string;
+  readonly telegramLinked: boolean;
+  readonly telegramChatIdMasked: string | null;
+  readonly discordLinked: boolean;
+  readonly availableCategories: readonly NotificationCategory[];
+  readonly telegramCategories: readonly NotificationCategory[];
+  readonly discordCategories: readonly NotificationCategory[];
+  readonly linkedAt: string | null;
+  readonly updatedAt: string | null;
 }
 
 /**
- * Personal bot bind code deep link returned by `POST /api/notifications/users/me/external-account/telegram/bind-code`.
+ * Personal bot bind code deep link returned by Telegram bind-code.
  */
 export interface TelegramBindCodeResponse {
-  readonly deep_link: string;
-  readonly expires_at: string;
+  readonly deepLink: string;
+  readonly expiresAt: string;
+}
+
+/**
+ * One-time Discord OAuth URL that binds personal identify.
+ */
+export interface DiscordUserOAuthResponse {
+  readonly authorizeUrl: string;
+  readonly expiresAt: string;
+}
+
+/**
+ * Discord OAuth return after the user authorized identify.
+ */
+export interface DiscordUserCallbackRequest {
+  readonly state: string;
+  readonly code: string;
 }
 
 /**
  * Request payload to update personal 1:1 notification preferences.
  */
 export interface UpdatePersonalPreferencesRequest {
-  readonly discord_webhook_url?: string | null;
-  readonly telegram_categories?: readonly NotificationCategory[];
-  readonly discord_categories?: readonly NotificationCategory[];
+  readonly telegramCategories?: readonly NotificationCategory[];
+  readonly discordCategories?: readonly NotificationCategory[];
 }

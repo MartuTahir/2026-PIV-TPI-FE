@@ -31,17 +31,53 @@
     <generic-input
       [label]="'notifications.externalGroups.discordInvite' | t"
       [placeholder]="'notifications.externalGroups.discordInvitePlaceholder' | t"
+      [hint]="'notifications.externalGroups.discordInviteHint' | t"
       [value]="discordInviteUrl()"
       (valueChange)="discordInviteUrl.set($event)"
       [disabled]="disabled() || saving()"
     />
-    <generic-input
-      [label]="'notifications.externalGroups.discordWebhook' | t"
-      [placeholder]="'notifications.externalGroups.discordWebhookPlaceholder' | t"
-      [value]="discordWebhookUrl()"
-      (valueChange)="discordWebhookUrl.set($event)"
-      [disabled]="disabled() || saving()"
-    />
+
+    <div class="bot-row">
+      <div class="bot-status">
+        @if (discordBotReady()) {
+          <generic-badge tone="success" size="sm">
+            {{ 'notifications.externalGroups.botReady' | t }}
+          </generic-badge>
+        } @else if (discordGuildId()) {
+          <generic-badge tone="warning" size="sm">
+            {{ 'notifications.externalGroups.botNeedsChannel' | t }}
+          </generic-badge>
+        } @else {
+          <generic-badge tone="neutral" size="sm">
+            {{ 'notifications.externalGroups.botMissing' | t }}
+          </generic-badge>
+        }
+      </div>
+      <generic-button
+        type="button"
+        variant="secondary"
+        size="sm"
+        [disabled]="disabled() || saving() || invitingDiscord()"
+        (click)="requestDiscordInvite.emit()"
+      >
+        @if (invitingDiscord()) {
+          <generic-spinner size="sm" />
+        }
+        {{ 'notifications.externalGroups.inviteBot' | t }}
+      </generic-button>
+    </div>
+
+    @if (channelOptions().length > 0) {
+      <generic-select
+        [label]="'notifications.externalGroups.discordChannel' | t"
+        [placeholder]="'notifications.externalGroups.discordChannelPlaceholder' | t"
+        [options]="channelOptions()"
+        [value]="discordChannelId()"
+        (valueChange)="discordChannelId.set($event)"
+        [disabled]="disabled() || saving()"
+      />
+    }
+
     <div class="threads-row">
       <div class="field-with-hint">
         <generic-input
@@ -83,10 +119,10 @@
 
   @if (bind(); as result) {
     <p class="groups-code" role="status" aria-live="polite">
-      <a [href]="result.deep_link" target="_blank" rel="noopener noreferrer">
+      <a [href]="result.deepLink" target="_blank" rel="noopener noreferrer">
         {{ 'notifications.externalGroups.linkTelegramBot' | t }}
       </a>
-      <span>{{ 'notifications.externalGroups.expiresAt' | t: { date: result.expires_at } }}</span>
+      <span>{{ 'notifications.externalGroups.expiresAt' | t: { date: result.expiresAt } }}</span>
     </p>
   }
 </form>
