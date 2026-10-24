@@ -1,90 +1,100 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import { GenericBadge, GenericTitle } from '@2026-p4-fe/ui';
+import { GenericAvatar, GenericBadge, GenericTitle } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
+import { StatusFamily, StatusView, statusView } from '../../../../../../core/ui/status/status-tone';
 import { EVIDENCE_HELP_TOPICS } from '../../help-topics';
 import { EvidenceFlag, EvidenceSummary } from '../../evidence-panel.models';
 import { evidenceValueText } from '../../evidence-catalog';
-import { formatEvidenceTimestamp } from '../../evidence-timestamps';
 import { EvidenceTelemetryRange } from '../../data-access/evidence-telemetry.models';
 
-/** Compact identity and integrity context; charts own the aggregate visualizations. */
+/** Session states mapped to the shared status families; an unknown state reads as idle. */
+const SESSION_FAMILIES: Readonly<Record<string, StatusFamily>> = {
+  ACTIVE: 'running',
+  ENDED: 'done',
+  EXPIRED: 'attention',
+  REVOKED: 'failed',
+};
+
+/** Who is reviewed and when: the identity line of the process screen. Charts own the aggregates. */
 @Component({
   selector: 'app-evidence-summary-header',
-  imports: [GenericBadge, GenericTitle, HelpHintComponent, TPipe],
+  imports: [GenericAvatar, GenericBadge, GenericTitle, HelpHintComponent, TPipe],
   template: `
     <section class="summary" [attr.aria-label]="'evidencePanel.summary.ariaLabel' | t">
-      @if (!embedded()) {
-        <header class="summary__header">
-          <div>
-            <div class="summary__title-row">
-              <generic-title [level]="1">{{ 'evidencePanel.summary.title' | t }}</generic-title>
-              <app-help-hint [topic]="help.capture" />
-            </div>
-            <p class="summary__student">
-              {{ studentName() || ('evidencePanel.summary.studentUnavailable' | t) }}
-            </p>
+      <div class="summary__identity">
+        @if (!embedded()) {
+          <div class="summary__title-row">
+            <generic-title [level]="1">{{ 'evidencePanel.summary.title' | t }}</generic-title>
+            <app-help-hint [topic]="help.capture" />
           </div>
-        </header>
-      }
-      <ul class="summary__sessions" [attr.aria-label]="'evidencePanel.summary.sessions.title' | t">
-        @for (session of visibleSessions(); track session.sessionId) {
-          <li class="summary__session">
-            <strong>
-              {{
-                sessionDevices()[session.sessionId] ||
-                  ('evidencePanel.summary.deviceUnavailable' | t)
-              }}
-            </strong>
-            <span class="summary__session-number">
-              {{
-                'evidencePanel.summary.sessionNumber'
-                  | t: { number: sessionNumber(session.sessionId) }
-              }}
-            </span>
-            <generic-badge [tone]="sessionStateTone(session.state)" size="sm">
-              {{ valueText('session', session.state) }}
-            </generic-badge>
-            <span class="summary__session-time">
-              <time [attr.datetime]="session.startedAt">{{ timestamp(session.startedAt) }}</time>
-              @if (session.endedAt; as endedAt) {
-                <span aria-hidden="true">→</span>
-                <time [attr.datetime]="endedAt">{{ timestamp(endedAt) }}</time>
-              }
-            </span>
-          </li>
-        } @empty {
-          <li>{{ 'evidencePanel.summary.sessions.empty' | t }}</li>
+          <span class="summary__palette" aria-hidden="true"></span>
         }
-      </ul>
+        <div class="summary__meta">
+          @if (attemptLabel()) {
+            <span class="summary__attempt">{{ attemptLabel() }}</span>
+          }
+          <ul
+            class="summary__sessions"
+            [attr.aria-label]="'evidencePanel.summary.sessions.title' | t"
+          >
+            @for (session of visibleSessions(); track session.sessionId) {
+              <li class="summary__session">
+                @let view = sessionView(session.state);
+                <generic-badge [tone]="view.tone" [appearance]="view.appearance" size="sm">
+                  @if (visibleSessions().length > 1) {
+                    {{
+                      'evidencePanel.summary.sessionNumber'
+                        | t: { number: sessionNumber(session.sessionId) }
+                    }}
+                    ·
+                  }
+                  {{ valueText('session', session.state) }}
+                </generic-badge>
+                @if (sessionDevices()[session.sessionId]; as device) {
+                  <span class="summary__device">{{ device }}</span>
+                }
+              </li>
+            } @empty {
+              <li>{{ 'evidencePanel.summary.sessions.empty' | t }}</li>
+            }
+          </ul>
+        </div>
+      </div>
+      @if (!embedded()) {
+        <div class="summary__student">
+          <generic-avatar [name]="studentLabel()" size="md" />
+          <p class="summary__student-text">
+            <strong>{{ studentLabel() }}</strong>
+            @if (windowLabel()) {
+              <span>{{ windowLabel() }}</span>
+            }
+          </p>
+        </div>
+      }
     </section>
   `,
   styles: `
     .summary {
-      display: grid;
-      gap: 0.75rem;
-    }
-    .summary__header {
       display: flex;
       flex-wrap: wrap;
-      justify-content: space-between;
       align-items: center;
-      gap: 0.5rem 1rem;
+      justify-content: space-between;
+      gap: var(--space-4) var(--space-6);
     }
-    .summary__student {
-      margin: 0.125rem 0 0;
-      font-size: var(--fs-body);
-      color: var(--tpi-text);
+    .summary__identity {
+      display: grid;
+      gap: var(--space-2);
+      min-width: 0;
     }
     .summary__title-row {
       display: flex;
       align-items: center;
       gap: var(--space-1);
       min-width: 0;
-      flex-shrink: 0;
     }
     .summary__title-row generic-title {
       min-width: 0;
@@ -93,45 +103,65 @@ import { EvidenceTelemetryRange } from '../../data-access/evidence-telemetry.mod
     .summary__title-row app-help-hint {
       flex-shrink: 0;
     }
-    .summary__sessions {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: grid;
-      gap: 0.5rem;
-      max-height: 9rem;
-      overflow: auto;
+    /* The screen palette (declared by the evidence page) as the title's underline. */
+    .summary__palette {
+      display: block;
+      width: 4.5rem;
+      height: 4px;
+      border-radius: var(--radius-pill);
+      background: linear-gradient(
+        90deg,
+        var(--evidence-sky) 0 25%,
+        var(--evidence-pink) 25% 50%,
+        var(--evidence-lime) 50% 75%,
+        var(--evidence-orange) 75% 100%
+      );
     }
-    .summary__session {
+    .summary__meta {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 0.375rem 0.75rem;
-      padding-block: 0.5rem;
-      border-block: 1px solid var(--tpi-border);
+      gap: var(--space-2) var(--space-3);
+      color: var(--tpi-text-secondary);
       font-size: var(--fs-small);
     }
-    .summary__session strong {
-      color: var(--tpi-text);
-      overflow-wrap: anywhere;
-    }
-    .summary__session-number,
-    .summary__session-time {
-      color: var(--tpi-text);
-    }
-    .summary__session-time {
+    .summary__sessions {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
-      gap: 0.375rem;
-      margin-inline-start: auto;
-      font-variant-numeric: tabular-nums;
+      gap: var(--space-2);
+      margin: 0;
+      padding: 0;
+      list-style: none;
     }
-    @media (max-width: 40rem) {
-      .summary__session-time {
-        flex-basis: 100%;
-        margin-inline-start: 0;
-      }
+    .summary__session {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+    }
+    .summary__device {
+      overflow-wrap: anywhere;
+    }
+    .summary__student {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      min-width: 0;
+    }
+    .summary__student-text {
+      display: grid;
+      gap: var(--space-1);
+      margin: 0;
+      min-width: 0;
+    }
+    .summary__student-text strong {
+      color: var(--tpi-text);
+      font-size: var(--fs-ui);
+      overflow-wrap: anywhere;
+    }
+    .summary__student-text span {
+      color: var(--tpi-text-secondary);
+      font-size: var(--fs-small);
+      font-variant-numeric: tabular-nums;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -156,30 +186,43 @@ export class EvidenceSummaryHeaderComponent {
   readonly embedded = input(false);
   /** Human-readable device metadata, when an authorized session read provides it. */
   readonly sessionDevices = input<Readonly<Record<string, string>>>({});
+  /** The challenge and attempt this evidence belongs to, when the grades named them. */
+  readonly attemptLabel = input('');
   readonly flagClicked = output<EvidenceFlag>();
+
+  readonly studentLabel = computed(() => {
+    this.i18n.lang();
+    const name = this.studentName()?.trim() ?? '';
+    return name.length > 0 ? name : this.i18n.t('evidencePanel.summary.studentUnavailable');
+  });
+
+  /** The day and the hours the sessions span, e.g. "19 oct 2026, 20:12–20:43". */
+  readonly windowLabel = computed(() => {
+    this.i18n.lang();
+    const sessions = this.summary().sessions;
+    const starts = sessions.map(session => Date.parse(session.startedAt)).filter(Number.isFinite);
+    if (!starts.length) return '';
+    const start = Math.min(...starts);
+    const format = new Intl.DateTimeFormat(this.i18n.locale(), {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
+    if (sessions.some(session => session.state === 'ACTIVE')) {
+      return `${format.format(start)} · ${this.i18n.t('evidencePanel.summary.ongoing')}`;
+    }
+    const ends = sessions.map(session => Date.parse(session.endedAt ?? '')).filter(Number.isFinite);
+    return ends.length ? format.formatRange(start, Math.max(start, ...ends)) : format.format(start);
+  });
 
   sessionNumber(id: string): number {
     return this.summary().sessions.findIndex(session => session.sessionId === id) + 1;
   }
 
+  sessionView(state: string): StatusView {
+    return statusView(SESSION_FAMILIES[state] ?? 'idle');
+  }
+
   valueText(family: string, code: string): string {
     return evidenceValueText(this.i18n, family, code);
-  }
-  timestamp(value: string | null | undefined): string {
-    return formatEvidenceTimestamp(value, this.i18n.locale());
-  }
-  sessionStateTone(state: string): 'success' | 'primary' | 'gold' | 'danger' | 'neutral' {
-    switch (state) {
-      case 'ACTIVE':
-        return 'success';
-      case 'ENDED':
-        return 'primary';
-      case 'EXPIRED':
-        return 'gold';
-      case 'REVOKED':
-        return 'danger';
-      default:
-        return 'neutral';
-    }
   }
 }

@@ -2,9 +2,15 @@ import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter, Router } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
-import { MockInstance, vi } from 'vitest';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  ParamMap,
+  provideRouter,
+  Router,
+} from '@angular/router';
+import { Observable, of, Subject, throwError } from 'rxjs';
+import { expect, it, MockInstance, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
@@ -39,6 +45,7 @@ class ExternalGroupsServiceStub {
 }
 
 class CoursesServiceStub {
+  getCohortById = vi.fn<(id: string) => Observable<CourseCohortDetail>>();
   activateCourseCohort =
     vi.fn<(id: string, aiEnabled?: boolean) => Observable<CourseCohortResponse>>();
   archiveCourseCohort = vi.fn<(id: string) => Observable<CourseCohortResponse>>();
@@ -77,6 +84,20 @@ describe('CohortSettingsPageComponent', () => {
   let service: CoursesServiceStub;
   let router: Router;
   let activationResponse: Observable<CourseCohortResponse>;
+  let routeCohortId: string | null = 'cohort-1';
+  const activatedRouteStub = {
+    get pathFromRoot(): { snapshot: { paramMap: ParamMap } }[] {
+      return [
+        { snapshot: { paramMap: convertToParamMap({}) } },
+        {
+          snapshot: {
+            paramMap: convertToParamMap(routeCohortId ? { cohortId: routeCohortId } : {}),
+          },
+        },
+        { snapshot: { paramMap: convertToParamMap({}) } },
+      ];
+    },
+  };
   let requestedCohortId = '';
   let requestedAiEnabled: boolean | undefined;
   const cohortList = { reload: vi.fn<() => void>() };
@@ -115,6 +136,8 @@ describe('CohortSettingsPageComponent', () => {
 
   beforeEach(async () => {
     service = new CoursesServiceStub();
+    service.getCohortById.mockReturnValue(of(cohort));
+    routeCohortId = 'cohort-1';
     cohortList.reload.mockClear();
 
     activationResponse = of({
@@ -137,6 +160,7 @@ describe('CohortSettingsPageComponent', () => {
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
+        { provide: ActivatedRoute, useValue: activatedRouteStub },
         CohortContextFacade,
         { provide: CoursesService, useValue: service },
         { provide: CohortFacade, useValue: cohortList },
@@ -276,6 +300,122 @@ describe('CohortSettingsPageComponent', () => {
       );
       expect(component.confirmActivationDisabled()).toBe(false);
     });
+  });
+
+  describe('refreshing the course on entry', () => {
+    const draft: CourseCohortDetail = {
+      ...cohort,
+      status: 'DRAFT',
+      professorRole: 'GESTOR',
+      aiEnabled: true,
+      calibrationStatus: 'PENDING',
+    };
+
+    function openAnotherInstance(): void {
+      fixture.destroy();
+      service.getCohortById.mockClear();
+      fixture = TestBed.createComponent(CohortSettingsPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+    }
+
+    it('rereads the course and reflects a calibration activated elsewhere', () => {
+      facade.setCohort(draft);
+      const response = new Subject<CourseCohortDetail>();
+      service.getCohortById.mockReturnValueOnce(response.asObservable());
+
+      openAnotherInstance();
+      component.openConfirmation();
+      fixture.detectChanges();
+
+      expect(service.getCohortById).toHaveBeenCalledExactlyOnceWith('cohort-1');
+      expect(component.calibrationRequirement()).toBe('checking');
+      expect(component.confirmActivationDisabled()).toBe(true);
+
+      response.next({ ...draft, calibrationStatus: 'APPROVED' });
+      response.complete();
+      fixture.detectChanges();
+
+      expect(component.calibrationRequirement()).toBe('met');
+      expect(component.confirmActivationDisabled()).toBe(false);
+    });
+
+    it('leaves the initial request to the layout when the context is empty', () => {
+      facade.setCohort(null);
+
+      openAnotherInstance();
+
+      expect(service.getCohortById).not.toHaveBeenCalled();
+    });
+
+    it('does not reread a different cached course than the one in the URL', () => {
+      facade.setCohort({ ...draft, id: 'cohort-9' });
+
+      openAnotherInstance();
+
+      expect(service.getCohortById).not.toHaveBeenCalled();
+    });
+
+    it('does not refresh without a cohort id in the route', () => {
+      routeCohortId = null;
+
+      openAnotherInstance();
+
+      expect(service.getCohortById).not.toHaveBeenCalled();
+    });
+
+    it('does not flash the AI warning while the course is being reread', () => {
+      facade.setCohort(draft);
+      const response = new Subject<CourseCohortDetail>();
+      service.getCohortById.mockReturnValueOnce(response.asObservable());
+
+      openAnotherInstance();
+
+      expect(component.aiCalibrationHint()).toBe('');
+      expect(text()).not.toContain('Sin una calibración aprobada');
+
+      response.next(draft);
+      response.complete();
+      fixture.detectChanges();
+      expect(component.aiCalibrationHint()).toContain('calibración');
+    });
+
+    it('explains the pending check in the modal and keeps confirmation disabled', () => {
+      // Even a cached approval must not allow confirmation while it is being refreshed.
+      facade.setCohort({ ...draft, calibrationStatus: 'APPROVED' });
+      const response = new Subject<CourseCohortDetail>();
+      service.getCohortById.mockReturnValueOnce(response.asObservable());
+
+      openAnotherInstance();
+      component.openConfirmation();
+      fixture.detectChanges();
+
+      const requirement = document.querySelector(
+        '.activation-requirements .requirement[data-state="checking"]',
+      );
+      expect(requirement?.querySelector('.requirement-note')?.textContent).toContain('Verificando');
+      expect(requirement?.querySelector('.tpi-sr-only')?.textContent).toContain('Verificando');
+      const confirm = [...document.querySelectorAll<HTMLButtonElement>('button')].find(button =>
+        button.textContent?.includes('Confirmar activación'),
+      );
+      expect(confirm?.disabled).toBe(true);
+      response.complete();
+    });
+
+    it.each(['PENDING', 'REJECTED'] as const)(
+      'blocks activation when the refreshed calibration is %s',
+      calibrationStatus => {
+        facade.setCohort({ ...draft, calibrationStatus: 'APPROVED' });
+        service.getCohortById.mockReturnValueOnce(of({ ...draft, calibrationStatus }));
+
+        openAnotherInstance();
+        component.openConfirmation();
+        fixture.detectChanges();
+
+        expect(component.calibrationRequirement()).toBe('unmet');
+        expect(component.confirmActivationDisabled()).toBe(true);
+      },
+    );
   });
 
   it('shows the activation requirements in the confirmation, not on the page', () => {
@@ -666,6 +806,22 @@ describe('CohortSettingsPageComponent', () => {
     expect(requestedAiEnabled).toBe(false);
   });
 
+  it('preserves a pending AI request when activating the cohort', () => {
+    facade.setCohort({
+      ...cohort,
+      status: 'DRAFT',
+      professorRole: 'GESTOR',
+      aiEnabled: false,
+      calibrationStatus: 'PENDING',
+      aiRequestedAt: '2026-10-24T05:20:15Z',
+    });
+    requestedAiEnabled = true;
+    component.openConfirmation();
+    component.activateCohort();
+    expect(requestedCohortId).toBe('cohort-1');
+    expect(requestedAiEnabled).toBeUndefined();
+  });
+
   it('saves the AI usage together with the rest of the configuration', () => {
     service.updateCohortConfiguration.mockReturnValueOnce(of({ ...cohort, aiEnabled: false }));
 
@@ -678,23 +834,22 @@ describe('CohortSettingsPageComponent', () => {
     expect(facade.cohort()?.aiEnabled).toBe(false);
   });
 
-  it('blocks turning AI on in an active cohort until the calibration is approved', () => {
+  it('lets an active cohort request AI before the calibration', () => {
     facade.setCohort({ ...cohort, aiEnabled: false, calibrationStatus: 'PENDING' });
     fixture.detectChanges();
 
-    expect(component.aiTurnOnBlocked()).toBe(true);
+    expect(component.aiSwitchOn()).toBe(false);
     expect(component.aiCalibrationHint()).toBe(
-      'Para habilitar la IA en un curso activo, la calibración de la IA debe estar aprobada.',
+      'Sin una calibración aprobada, al guardar se registra el pedido de IA y se enciende cuando la calibración quede activa.',
     );
 
     facade.setCohort({ ...cohort, aiEnabled: false, calibrationStatus: 'APPROVED' });
     fixture.detectChanges();
 
-    expect(component.aiTurnOnBlocked()).toBe(false);
     expect(component.aiCalibrationHint()).toBe('');
   });
 
-  it('lets a draft turn AI on before the calibration and reminds it is needed to activate', () => {
+  it('lets a draft request AI before the calibration', () => {
     facade.setCohort({
       ...cohort,
       status: 'DRAFT',
@@ -703,9 +858,8 @@ describe('CohortSettingsPageComponent', () => {
     });
     fixture.detectChanges();
 
-    expect(component.aiTurnOnBlocked()).toBe(false);
     expect(component.aiCalibrationHint()).toBe(
-      'Para activar el curso, la calibración de la IA debe estar aprobada.',
+      'Sin una calibración aprobada, al guardar se registra el pedido de IA y se enciende cuando la calibración quede activa.',
     );
   });
 

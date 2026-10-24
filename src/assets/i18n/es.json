@@ -505,6 +505,12 @@
       "next": "Siguiente",
       "done": "Entendido",
       "step": "Paso {{ current }} de {{ total }}"
+    },
+    "searchableSelect": {
+      "toggleOptions": "Desplegar opciones",
+      "placeholder": "Buscar…",
+      "noResults": "Sin coincidencias",
+      "required": "obligatorio"
     }
   },
   "myAttempts": {
@@ -1231,20 +1237,21 @@
       },
       "summary": {
         "title": "Resumen",
-        "description": "Explorá la actividad registrada y las señales de este intento. Las señales orientan la revisión; no son decisiones docentes."
+        "description": "Explorá la actividad registrada y las señales de este intento. Las señales orientan la revisión; no son decisiones docentes.",
+        "tab": "Explorar proceso"
       },
       "challenge": {
-        "title": "Info del desafío",
-        "description": "Compará lo solicitado con la entrega guardada. La consigna disponible y los criterios usados para corregir indican su alcance para no confundir versiones."
+        "title": "Desafío y entrega",
+        "description": "Compará lo solicitado con la entrega guardada. La consigna disponible y los criterios usados para corregir indican su alcance para no confundir versiones.",
+        "tab": "Desafío y entrega"
       },
       "marks": {
-        "title": "Marcas a revisar",
-        "description": "Revisá las señales, recorré la línea de tiempo y la tabla completa de capturas, y registrá una decisión con fundamento y citas. Los eventos sin señales también están disponibles."
+        "title": "Mis marcas de revisión",
+        "description": "Observaciones vinculadas a la evidencia. Revisá las señales automáticas y registrá una decisión con fundamento y citas.",
+        "tab": "Mis marcas"
       },
       "signalSummary": "Señales automáticas del intento: {{ count }}",
-      "signalScope": "Las señales indican dónde mirar, no prueban una conducta indebida. Las marcas docentes se consultan y gestionan por separado en Marcas a revisar.",
-      "openMarks": "Revisar señales, capturas y marcas",
-      "openChallenge": "Consultar desafío y entrega",
+      "signalScope": "Las señales indican dónde mirar, no prueban una conducta indebida. Las marcas docentes se consultan y gestionan por separado en Mis marcas.",
       "activity": "Explorar actividad registrada",
       "activityHint": "Gráficos por período de archivos, ejecuciones, tutor y continuidad de captura",
       "captureScope": "La línea de tiempo y la tabla representan los mismos registros autorizados. Los filtros acotan lo que ves; no eliminan capturas. Abrí un registro para consultar su contenido y citarlo en una marca.",
@@ -1260,7 +1267,7 @@
           "error": "Hubo un problema técnico durante la evaluación; no equivale a una respuesta incorrecta del alumno.",
           "unknown": "El servicio informó un estado de corrección que todavía no se puede interpretar."
         },
-        "summaryUnavailable": "No hay un resultado técnico disponible todavía. En Info del desafío podés consultar su estado y reintentar la carga.",
+        "summaryUnavailable": "No hay un resultado técnico disponible todavía. En Desafío y entrega podés consultar su estado y reintentar la carga.",
         "gradeScope": "Este es el resultado técnico de la entrega. La nota académica que cuenta se consulta en el desglose de calificaciones del curso.",
         "requested": "Lo solicitado",
         "currentStatement": "Consigna disponible actualmente",
@@ -1421,7 +1428,6 @@
       "compositionIntro": "Qué se registró durante el período seleccionado.",
       "compositionDescription": "Gráfico de anillo con la proporción de eventos por tipo, ordenados y coloreados por grupo, sin etiquetas visibles. Al pasar el puntero aparecen el nombre, la cantidad y el porcentaje. Cada tipo tiene un botón equivalente con sus datos y ayuda.",
       "records": "registros",
-      "timeline": "Explorar línea de tiempo",
       "selectHelp": "Un color por grupo. Al desplegar un grupo se muestran sus tipos, que permiten consultar los eventos.",
       "groupSummary": "{{ count }} tipos de eventos · {{ percent }} del total",
       "groupSummaryOne": "1 tipo de evento · {{ percent }} del total",
@@ -1468,7 +1474,10 @@
         "ENV_REPORTED": "Informes del entorno",
         "GIT_PUSH_ACCEPTED": "Envíos de código aceptados",
         "ATTEMPT_FROZEN": "Cierres del intento"
-      }
+      },
+      "overviewLabel": "La sesión, de un vistazo",
+      "compositionIntroAttempt": "Qué se registró durante el intento.",
+      "compactNote": "Cuenta registros, no tiempo de trabajo."
     },
     "dashboard": {
       "help": "Seleccioná un registro del gráfico para ver sus eventos en la tabla. Todos los paneles comparten el mismo período UTC.",
@@ -1681,7 +1690,8 @@
         "factMany": "{{ count }} hechos citados",
         "confirm": "Afirmar",
         "appeal": "Marcar apelada",
-        "discard": "Descartar"
+        "discard": "Descartar",
+        "viewEvidence": "Ver evidencia"
       },
       "motive": {
         "EXTERNAL_COPY": "Copia desde fuera del entorno",
@@ -1700,6 +1710,19 @@
         "CONFIRMED": "Afirmada",
         "DISMISSED": "Descartada",
         "APPEALED": "Apelada"
+      },
+      "quickMark": {
+        "title": "Agregar marca de revisión",
+        "label": "Observación docente",
+        "placeholder": "Describí qué observaste en esta evidencia…",
+        "hint": "Entre 20 y 2000 caracteres. Queda citado este evento.",
+        "tooShort": "Escribí al menos {{ min }} caracteres para que la observación se entienda sin abrir la evidencia.",
+        "scope": "Se guarda como observación abierta y solo la ven los docentes. El alumno no la ve hasta que la confirmes en Mis marcas.",
+        "save": "Guardar marca",
+        "saved": "Marca guardada",
+        "savedDetail": "La encontrás en Mis marcas.",
+        "failedTitle": "No se pudo guardar la marca",
+        "failedDetail": "Tu texto sigue acá. Probá de nuevo en unos segundos."
       }
     },
     "catalog": {
@@ -1982,7 +2005,7 @@
     "summary": {
       "ariaLabel": "Resumen de evidencia",
       "eyebrow": "Evidencia del intento",
-      "title": "Evidencia de la sesión",
+      "title": "Proceso de resolución",
       "attempt": "Intento",
       "studentUnavailable": "Nombre del alumno no disponible",
       "deviceUnavailable": "Dispositivo no informado",
@@ -2021,7 +2044,8 @@
       "capturers": {
         "title": "Componentes de captura",
         "empty": "Este intento no tiene componentes de captura registrados."
-      }
+      },
+      "ongoing": "en curso"
     },
     "confidence": {
       "shortLabels": {
@@ -2138,7 +2162,42 @@
         "loading": "Cargando más eventos",
         "loadMore": "Cargar más eventos",
         "end": "No hay más eventos para mostrar."
-      }
+      },
+      "search": {
+        "label": "Buscar en el recorrido",
+        "placeholder": "Buscar evento, archivo o comando…",
+        "clear": "Borrar la búsqueda"
+      },
+      "categories": {
+        "label": "Filtrar por tipo de evento",
+        "all": "Todos",
+        "files": "Archivos",
+        "ai": "Tutor IA",
+        "terminal": "Terminal",
+        "other": "Otros",
+        "legend": "Colores por tipo de evento"
+      },
+      "chronological": "Orden cronológico",
+      "gap": {
+        "kind": "Continuidad de la evidencia",
+        "unexplainedTitle": "Intervalo sin evidencia",
+        "reconciledTitle": "Corte de señales",
+        "sequenceWindow": "Eventos {{ from }} a {{ to }}"
+      },
+      "inspector": {
+        "label": "Evidencia del evento seleccionado",
+        "emptyTitle": "Elegí un momento del recorrido",
+        "emptyDescription": "Seleccioná un evento de la lista o un punto de la línea de tiempo para ver su evidencia.",
+        "position": "{{ position }} de {{ total }} en la secuencia",
+        "previous": "Anterior",
+        "next": "Siguiente evento",
+        "addMark": "Agregar marca",
+        "close": "Cerrar el panel de evidencia",
+        "unavailable": "Este registro no guarda contenido para mostrar. Su tipo, su hora y su origen alcanzan para ubicarlo en la secuencia.",
+        "openHint": "El contenido de este evento se carga solo cuando lo pedís."
+      },
+      "signalsNote": "Las señales orientan la revisión; no prueban una conducta indebida.",
+      "timeZone": "Horario local · {{ zone }}"
     },
     "detail": {
       "unclassifiedContent": "Este tipo de registro todavía no tiene una vista de contenido disponible. Los campos técnicos sin interpretar no se muestran.",
@@ -2247,7 +2306,8 @@
             "model": "Modelo",
             "tokens": "Tokens",
             "guardAction": "Acción de la guardia"
-          }
+          },
+          "tutorName": "Tutor IA"
         },
         "push": {
           "ref": "Referencia",
@@ -2319,6 +2379,50 @@
           "autoPeriodic": "Envío automático periódico",
           "submit": "Envío de la entrega"
         }
+      }
+    },
+    "attempts": {
+      "navLabel": "Intentos del alumno en este desafío"
+    },
+    "process": {
+      "stats": {
+        "label": "Resumen del intento",
+        "duration": {
+          "label": "Duración de sesión",
+          "hours": "{{ hours }} h {{ minutes }} min",
+          "minutes": "{{ minutes }} min {{ seconds }} s",
+          "seconds": "{{ seconds }} s",
+          "sessionsOne": "1 sesión registrada",
+          "sessionsMany": "{{ count }} sesiones registradas",
+          "ongoing": "Una sesión sigue en curso"
+        },
+        "captures": {
+          "label": "Actividad capturada",
+          "of": "registros",
+          "hint": "{{ count }} con señales"
+        },
+        "files": {
+          "label": "Cambios de archivos",
+          "snapshotsOne": "1 instantánea disponible",
+          "snapshotsMany": "{{ count }} instantáneas disponibles",
+          "counting": "Contando los registros…"
+        },
+        "signals": {
+          "label": "Para mirar en contexto",
+          "flagsOne": "1 señal para revisar",
+          "flagsMany": "{{ count }} señales para revisar",
+          "gapsOne": "Un intervalo sin evidencia",
+          "gapsMany": "{{ count }} intervalos sin evidencia",
+          "none": "Sin señales",
+          "noneHint": "No hay puntos marcados automáticamente.",
+          "goToEvent": "Ir al evento en la secuencia",
+          "goToGap": "Ir al intervalo en la secuencia"
+        }
+      },
+      "trail": {
+        "title": "Recorrido del alumno",
+        "description": "Seguí la secuencia y seleccioná un evento para ver su evidencia.",
+        "scope": "Intento completo · {{ date }}"
       }
     }
   },
@@ -7760,11 +7864,22 @@
           "step2": "Son totales acumulados, no del mes que elijas. Consumido no incluye los cursos con la IA desactivada.",
           "step3": "Si el consumo supera lo aportado, el restante queda negativo; si lo aportado es cero, se lee \"Sin fondos aportados\"."
         },
+        "systems": {
+          "title": "Sistemas",
+          "step1": "Sistemas junta las métricas técnicas de la IA en el período: tokens por proveedor y por modelo, y la latencia de cada dominio. No muestra alumnos, docentes ni cursos.",
+          "step2": "Los tokens suman los de entrada y salida de cada modelo en todos los dominios. Desde y Hasta son días completos en UTC; por defecto, desde hace 7 días hasta hoy. No se cuentan los cursos con la IA desactivada.",
+          "step3": "p50 es la mediana del tiempo de las llamadas de un dominio y p95, el tiempo que no superó el 95 % de ellas, en milisegundos. Los dominios sin llamadas no aparecen."
+        },
         "balanceByProvider": {
           "title": "Saldo por proveedor",
           "step1": "El saldo se lleva por key: lo cargado menos el costo de los tokens que usó. Cada proveedor suma sus keys globales y de curso, y % Consumido es Consumido sobre Aportado. El gasto del período es lo que gastó cada key entre las fechas elegidas (por defecto, el mes en curso), sumado por proveedor; no cambia el saldo.",
           "step2": "«Agregar saldo» suma un monto a la key; «Corregir saldo» fija lo que tiene ahora y el consumo se cuenta desde ahí. El consumo sin key no tiene saldo y se muestra aparte.",
           "step3": "Los importes se estiman con los tokens y una tabla de precios, así que pueden diferir de lo que cobra el proveedor. No incluyen los cursos con la IA desactivada."
+        },
+        "courseUsage": {
+          "title": "Consumo por curso",
+          "step1": "Cuánto consume cada curso y cada profesor en el período.",
+          "step2": "Los costos se calculan con los tokens y la tabla de precios, así que pueden diferir de la factura del proveedor."
         },
         "domainUsage": {
           "title": "Consumo por funcionalidad",
@@ -7805,7 +7920,9 @@
         "rag": "RAG",
         "moderation": "Moderador",
         "generator": "Generador de desafíos teóricos",
+        "authoring": "Copiloto de autoría",
         "openAnswerGrader": "Corrector de desafíos teóricos",
+        "practicalGrader": "Corrector de desafíos prácticos",
         "platform": "Plataforma",
         "unattributed": "Sin funcionalidad informada"
       },
@@ -8027,19 +8144,18 @@
       "users": {
         "disabledTitle": "Vista por usuario deshabilitada",
         "disabledDescription": "El servicio la mantiene apagada hasta que se apruebe la decisión de privacidad sobre el consumo por usuario. Mientras tanto, el consumo agregado está en Resumen, Funcionalidades y Evolución.",
-        "tableCaption": "Consumo por usuario del curso",
-        "title": "Usuarios y total del curso",
-        "subtitle": "Cuánto consume cada usuario y cuánto tiene asignado cada curso en el período.",
+        "coursesCaption": "Consumo de IA por curso",
+        "title": "Consumo por curso",
         "tabLabel": "Elegí qué rol ver",
-        "studentsTab": "Alumnos",
+        "coursesTab": "Cursos",
         "professorsTab": "Profesores",
         "courseFilter": {
           "label": "Curso",
           "clear": "Quitar curso",
           "hint": "Dejalo vacío para ver todos los cursos."
         },
-        "emptyTitle": "No hay consumo de usuarios",
-        "emptyDescription": "Ningún usuario registró consumo de IA con esta vista y estos filtros.",
+        "emptyTitle": "No hay consumo registrado",
+        "emptyDescription": "No se registró consumo de IA con esta vista y estos filtros.",
         "columns": {
           "user": "Usuario",
           "course": "Curso",
@@ -8049,29 +8165,9 @@
           "calls": "Llamadas",
           "tokens": "Tokens"
         },
-        "userNameless": "Usuario sin nombre",
         "courseUnnamed": "Curso sin nombre",
-        "noApplicable": "No aplica",
-        "pools": {
-          "title": "Bolsas de los cursos",
-          "total": "Total",
-          "allocated": "Asignado",
-          "available": "Disponible",
-          "courseColumn": "Curso",
-          "actions": "Acciones",
-          "noun": "cursos",
-          "empty": "No hay bolsas de cursos para mostrar.",
-          "setBudget": "Fijar total",
-          "setBudgetLabel": "Fijar el total del curso {{ course }}",
-          "view": {
-            "label": "Ver las bolsas como",
-            "cards": "Tarjetas",
-            "list": "Tabla"
-          }
-        },
         "pager": {
-          "noun": "usuarios",
-          "summary": "Usuarios {{ from }}–{{ to }} de {{ total }}",
+          "coursesNoun": "cursos",
           "previous": "Página anterior",
           "next": "Página siguiente",
           "page": "Página {{ number }} de {{ totalPages }}",
@@ -8112,33 +8208,8 @@
             "emptyDescription": "Este profesor ya no figura en el consumo con el curso elegido."
           }
         },
-        "setBudget": "Fijar total del curso",
-        "saving": "Guardando…",
-        "saved": "Total del curso actualizado.",
-        "saveFailed": "No se pudo fijar el total del curso.",
         "auditErrorTitle": "No se pudo leer el consumo",
-        "auditErrorHint": "El servicio no pudo auditar la consulta, así que no devolvió los datos. Probá de nuevo.",
-        "budget": {
-          "title": "Fijar total del curso",
-          "subtitle": "El total que el curso puede gastar: asignado y disponible se recalculan solo.",
-          "courseLabel": "Curso",
-          "totalLabel": "Total del curso (U$S)",
-          "totalPlaceholder": "Ej.: 50.0000",
-          "totalHelp": "Es el total vigente, no un incremento. El mínimo lo define el servidor.",
-          "reasonLabel": "Motivo",
-          "reasonPlaceholder": "Contanos por qué cambiás el total",
-          "minimumUsd": "El mínimo aceptado es {{ minimum }}.",
-          "cancel": "Cancelar",
-          "sending": "Guardando…",
-          "save": "Guardar total",
-          "invalidAmount": "El monto debe ser un numero positivo con hasta 4 decimales.",
-          "reasonRequired": "Contanos el motivo del cambio.",
-          "maximumUsd": "El total no puede superar {{ maximum }}.",
-          "confirmTitle": "Confirmar nuevo total",
-          "confirmMessage": "Vas a fijar el total de {{ course }} en {{ total }}. Esto cambia lo que el curso puede gastar en IA.",
-          "confirm": "Confirmar total"
-        },
-        "setBudgetEmpty": "Sin curso para editar"
+        "auditErrorHint": "El servicio no pudo auditar la consulta, así que no devolvió los datos. Probá de nuevo."
       },
       "providers": {
         "tableCaption": "Saldo por proveedor",
@@ -8232,6 +8303,33 @@
           "TOP_UP": "Recarga de {{ amount }} · {{ date }}"
         }
       },
+      "systems": {
+        "title": "Sistemas",
+        "filtersAria": "Período de las métricas",
+        "filterFrom": "Desde",
+        "filterTo": "Hasta",
+        "partialTitle": "Faltan dominios",
+        "partialBody": "No se pudo cargar el detalle de: {{ domains }}. Las cifras de esta pestaña no los incluyen.",
+        "retry": "Reintentar",
+        "emptyTitle": "Sin consumo en este período",
+        "emptyDescription": "Ningún dominio tuvo llamadas de IA en las fechas elegidas.",
+        "providersTitle": "Tokens por proveedor",
+        "providersChart": "Tokens (entrada + salida) por proveedor",
+        "providersCaption": "Llamadas y tokens de cada proveedor",
+        "provider": "Proveedor",
+        "calls": "Llamadas",
+        "tokensIn": "Tokens de entrada",
+        "tokensOut": "Tokens de salida",
+        "tokensTotal": "Tokens totales",
+        "latencyTitle": "Latencia por dominio (p50 / p95)",
+        "latencyP50Chart": "p50 por dominio, en milisegundos",
+        "latencyP95Chart": "p95 por dominio, en milisegundos",
+        "latencyCaption": "Llamadas y latencia p50 y p95 de cada dominio con llamadas",
+        "domain": "Dominio",
+        "p50": "p50 (ms)",
+        "p95": "p95 (ms)",
+        "chartSummary": "{{ count }} valores, máximo {{ max }}"
+      },
       "keyFunds": {
         "topUpTitle": "Agregar saldo — {{ key }}",
         "correctTitle": "Corregir saldo — {{ key }}",
@@ -8313,10 +8411,15 @@
         "summaryBoth": "{{ late }} de {{ total }} {{ lateWord }} y {{ degraded }} con errores",
         "delayedSingular": "atrasado",
         "delayedPlural": "atrasados",
+        "viewMode": "Modo de visualización",
+        "viewCardsLabel": "Tarjetas",
         "viewCards": "Ver como tarjetas",
+        "viewListLabel": "Tabla",
         "viewList": "Ver como tabla",
         "viewEventsOfWithStatus": "Ver eventos de {{ name }}, estado {{ status }}",
         "pageTitle": "Monitor de datos",
+        "pageDescription": "Consultá la actividad reciente, el estado y los errores de cada fuente de eventos.",
+        "actionsHeader": "Acciones",
         "topics": "Temas",
         "notUpdatedTitle": "Sin actualizar",
         "freshnessFailed": "No se pudo actualizar la frescura; se muestran los últimos datos recibidos.",
@@ -8389,7 +8492,8 @@
         "aiProviders": "Saldo por proveedor",
         "aiDomains": "Funcionalidades",
         "aiTimeseries": "Evolución del costo",
-        "aiUsers": "Usuarios y cursos",
+        "aiUsers": "Consumo por curso",
+        "aiSystems": "Sistemas",
         "alerts": "Alertas y umbrales",
         "ingestion": "Monitor de datos",
         "teacherPanel": "Panel docente",
@@ -8468,7 +8572,8 @@
           "caption": "Catálogo de parámetros globales",
           "retry": "Reintentar",
           "rowActionsAria": "Acciones de {{ key }}",
-          "title": "Parámetros globales"
+          "title": "Parámetros globales",
+          "dynamicBadge": "Dinámico"
         },
         "create": {
           "button": "Crear parámetro",
@@ -8548,8 +8653,30 @@
             "jsonRulesInvalid": "El formato JSON de las reglas debe ser un objeto válido.",
             "numericRangeOrder": "El valor mínimo no puede ser mayor al valor máximo.",
             "numericMinInvalid": "El valor mínimo no es un número válido.",
-            "numericMaxInvalid": "El valor máximo no es un número válido."
-          }
+            "numericMaxInvalid": "El valor máximo no es un número válido.",
+            "nonNegativeInteger": "Ingresá un número entero mayor o igual a 0.",
+            "lengthRangeOrder": "El largo mínimo no puede ser mayor que el máximo.",
+            "itemsRangeOrder": "El mínimo de elementos no puede ser mayor que el máximo.",
+            "patternInvalid": "El patrón no es una expresión regular válida.",
+            "defaultValueTooShort": "El valor inicial es más corto que el largo mínimo.",
+            "defaultValueTooLong": "El valor inicial supera el largo máximo.",
+            "defaultValuePatternMismatch": "El valor inicial no coincide con el patrón.",
+            "defaultValueTooFewItems": "La lista inicial tiene menos elementos que el mínimo.",
+            "defaultValueTooManyItems": "La lista inicial supera el máximo de elementos."
+          },
+          "minLengthLabel": "Largo mínimo",
+          "minLengthPlaceholder": "Ej.: 1",
+          "maxLengthLabel": "Largo máximo",
+          "maxLengthPlaceholder": "Ej.: 50",
+          "patternLabel": "Patrón (expresión regular)",
+          "patternHint": "El texto completo tiene que coincidir con el patrón.",
+          "patternPlaceholder": "Ej.: [A-Z]{3}-[0-9]+",
+          "allowBlankLabel": "Permitir texto vacío",
+          "allowBlankHint": "Si no la marcás, el valor no puede quedar vacío ni tener solo espacios.",
+          "minItemsLabel": "Mínimo de elementos",
+          "minItemsPlaceholder": "Ej.: 1",
+          "maxItemsLabel": "Máximo de elementos",
+          "maxItemsPlaceholder": "Ej.: 10"
         },
         "help": {
           "catalog": {
@@ -8561,7 +8688,7 @@
           "validationRules": {
             "title": "Restricciones de validación",
             "step1": "Son límites opcionales que el valor tiene que cumplir para poder guardarse.",
-            "step2": "En los números se fija un mínimo y un máximo; en objetos y listas, reglas en formato JSON; los demás tipos no llevan restricciones."
+            "step2": "En los números se fija un mínimo y un máximo; en los textos, el largo y un patrón; en las listas, la cantidad de elementos; en los objetos, reglas en formato JSON; los sí/no no llevan restricciones."
           },
           "difficultiesAndLevels": {
             "title": "Dificultades y niveles",
@@ -8665,13 +8792,43 @@
           "parameterConfirmed": "Parámetro {{ key }} confirmado"
         },
         "riskChart": {
-          "title": "Riesgo del curso",
-          "high": "Alto",
-          "medium": "Medio",
-          "low": "Bajo",
+          "title": "Riesgo académico de los alumnos",
+          "high": "Riesgo alto",
+          "medium": "Riesgo medio",
+          "low": "Riesgo bajo",
           "link": "Ver panel docente",
+          "view": {
+            "label": "Vista del riesgo",
+            "chart": "Gráfico",
+            "levels": "Por nivel"
+          },
+          "captionOne": "{{ course }} · 1 alumno, {{ calculated }} con riesgo calculado; según sus días sin actividad y los desafíos que reprobó",
+          "captionMany": "{{ course }} · {{ count }} alumnos, {{ calculated }} con riesgo calculado; según sus días sin actividad y los desafíos que reprobaron",
+          "chartCaption": "Alumnos con riesgo calculado",
+          "levelLink": "{{ level }}: ver {{ count }} en el panel docente",
+          "share": "{{ share }} % de los alumnos con riesgo calculado",
           "emptyTitle": "Sin cursos con datos",
-          "emptyDescription": "Elegí un curso para ver el riesgo de sus alumnos."
+          "emptyDescription": "Elegí un curso para ver el riesgo de sus alumnos.",
+          "noStudentsTitle": "Sin alumnos con riesgo calculado",
+          "noStudentsDescription": "El riesgo aparece cuando los alumnos del curso empiezan a resolver desafíos.",
+          "approval": "Aprobación del curso {{ rate }} %",
+          "computedAt": "Calculado {{ when }}",
+          "worsenedOne": "1 empeoró",
+          "worsenedMany": "{{ count }} empeoraron",
+          "improvedOne": "1 mejoró",
+          "improvedMany": "{{ count }} mejoraron",
+          "sincePrevious": "desde el cálculo anterior",
+          "noChange": "Nadie cambió de nivel desde el cálculo anterior",
+          "reasonsTitle": "Motivos más frecuentes",
+          "reasons": {
+            "INACTIVITY_GT_10_DAYS": "Más de 10 días sin actividad",
+            "INACTIVITY_5_TO_10_DAYS": "Entre 5 y 10 días sin actividad",
+            "FAILURE_RATE_GT_60": "Reprueban más del 60 % de los desafíos",
+            "FAILURE_RATE_40_TO_60": "Reprueban entre el 40 % y el 60 % de los desafíos",
+            "LIVES_EXHAUSTED": "Se quedaron sin vidas",
+            "INSUFFICIENT_SAMPLE": "Menos de 3 desafíos evaluados",
+            "MODERATE_PERFORMANCE_GAP": "Rendimiento algo por debajo del esperado"
+          }
         },
         "csatChart": {
           "title": "Satisfacción por curso",
@@ -9531,7 +9688,8 @@
         "compare": "Comparar alumnos"
       },
       "courseForm": {
-        "course": "Curso"
+        "course": "Curso",
+        "pickedHint": "El panel se abre al elegir el curso."
       },
       "summary": {
         "label": "Resumen del curso",
@@ -12070,7 +12228,8 @@
         "ai": {
           "title": "Inteligencia artificial",
           "on": "IA: habilitada",
-          "off": "IA: deshabilitada"
+          "off": "IA: deshabilitada",
+          "pending": "Pedido de IA pendiente"
         },
         "advanced": {
           "title": "Configuración avanzada",
@@ -12091,7 +12250,9 @@
         "message": "Tenés cambios sin guardar en la configuración. Si salís ahora, se pierden.",
         "confirm": "Salir sin guardar",
         "cancel": "Seguir editando"
-      }
+      },
+      "aiRequested": "Pedido de IA registrado. La IA se enciende sola cuando la calibración quede activa.",
+      "aiRequestOnSave": "Sin una calibración aprobada, al guardar se registra el pedido de IA y se enciende cuando la calibración quede activa."
     },
     "settingsForm": {
       "identification": "Identificación",
@@ -12972,7 +13133,16 @@
       "deleteError": "No se pudo eliminar el grupo.",
       "deleteConfirmTitle": "¿Eliminar grupo?",
       "deleteConfirmBody": "El grupo “{{ name }}” será eliminado y sus integrantes dejarán de pertenecer a él; sus otros grupos no cambian.",
-      "deleteConfirmAction": "Eliminar grupo"
+      "deleteConfirmAction": "Eliminar grupo",
+      "navigatorTitle": "Grupos",
+      "filterLabel": "Buscar grupo",
+      "filterPlaceholder": "Buscar grupo...",
+      "filterClear": "Limpiar búsqueda de grupos",
+      "filterEmpty": "Ningún grupo coincide con la búsqueda.",
+      "memberCount": "{{ count }} integrantes",
+      "memberCountOne": "1 integrante",
+      "moreActions": "Más acciones de {{ name }}",
+      "layoutAria": "Grupos e integrantes"
     },
     "groupCreate": {
       "subtitle": "Definí un nombre para organizar estudiantes dentro de este curso.",
@@ -12987,7 +13157,7 @@
       "eyebrow": "Administrar integrantes",
       "membersOnPage": "{{ count }} integrantes en esta página",
       "search": "Buscar estudiantes",
-      "searchPlaceholder": "Nombre, apellido o email",
+      "searchPlaceholder": "Buscar por nombre, apellido o email...",
       "searchAction": "Buscar",
       "clear": "Limpiar",
       "members": "Miembros del grupo",
@@ -13010,7 +13180,11 @@
       "moveModalSubtitle": "Seleccioná el grupo de destino para los {{ count }} estudiantes seleccionados.",
       "targetGroupLabel": "Grupo de destino",
       "confirmMove": "Mover a este grupo",
-      "noGroup": "Sin grupo"
+      "noGroup": "Sin grupo",
+      "memberCount": "{{ count }} integrantes",
+      "memberCountOne": "1 integrante",
+      "addNoCount": "← Añadir",
+      "removeNoCount": "Quitar →"
     },
     "professorAssignment": {
       "title": "Asignar profesor",
@@ -21818,6 +21992,11 @@
       "chartView": "Gráfico",
       "tableView": "Tabla accesible",
       "toggleViewLabel": "Seleccionar visualización de datos",
+      "chartViewTitle": "Ver los datos como gráfico",
+      "tableViewTitle": "Ver los mismos datos como tabla accesible",
+      "chartSummary": "{{ count }} valores, máximo {{ max }}",
+      "labelColumn": "Categoría",
+      "valueColumn": "Valor",
       "actions": {
         "exportCsv": "Descargar CSV",
         "refresh": "Actualizar datos",
@@ -21847,7 +22026,7 @@
         },
         "grade": {
           "title": "Nota promedio",
-          "passingThreshold": "Aprobación: 6.0"
+          "passingThreshold": "Aprobación: {{ grade }}"
         },
         "ranking": {
           "title": "Posición en ranking",
@@ -21867,7 +22046,7 @@
         },
         "gradeBreakdown": {
           "title": "Desglose de notas por tipo de desafío",
-          "caption": "Distribución porcentual de calificaciones entre cuestionarios teóricos y prácticos",
+          "caption": "Gráfico con la nota promedio del estudiante según el tipo de desafío",
           "typeCol": "Tipo de desafío",
           "gradeCol": "Nota promedio"
         }
@@ -21909,7 +22088,7 @@
         },
         "weeklyActivity": {
           "title": "Actividad semanal de la cohorte",
-          "caption": "Gráfico de actividad y conexiones de alumnos por semana lectiva",
+          "caption": "Gráfico con la cantidad de alumnos activos del curso por semana lectiva",
           "weekCol": "Semana",
           "activeStudentsCol": "Alumnos activos"
         },
@@ -21969,9 +22148,8 @@
       }
     },
     "a11y": {
-      "chartDescriptionNotice": "Gráfico interactivo. Para usuarios de lectores de pantalla o visualización en tabla, utilice el control de visualización alternativo.",
+      "chartDescriptionNotice": "Estos datos también están disponibles en una tabla accesible: usá el selector de vista.",
       "tableSummary": "Tabla que contiene los mismos valores numéricos presentados en el gráfico",
-      "srOnlyChartTitle": "Título del gráfico para lectores de pantalla",
       "valueAxisLabel": "Eje de valores",
       "categoryAxisLabel": "Categorías"
     }

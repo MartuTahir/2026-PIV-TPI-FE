@@ -505,6 +505,12 @@
       "next": "Next",
       "done": "Got it",
       "step": "Step {{ current }} of {{ total }}"
+    },
+    "searchableSelect": {
+      "toggleOptions": "Show options",
+      "placeholder": "Search…",
+      "noResults": "No matches",
+      "required": "required"
     }
   },
   "myAttempts": {
@@ -1231,20 +1237,21 @@
       },
       "summary": {
         "title": "Summary",
-        "description": "Explore recorded activity and signals for this attempt. Signals guide review; they are not teacher decisions."
+        "description": "Explore recorded activity and signals for this attempt. Signals guide review; they are not teacher decisions.",
+        "tab": "Explore process"
       },
       "challenge": {
-        "title": "Challenge info",
-        "description": "Compare the requested work with the saved submission. The available instructions and grading criteria explain their version scope."
+        "title": "Challenge and submission",
+        "description": "Compare the requested work with the saved submission. The available instructions and grading criteria explain their version scope.",
+        "tab": "Challenge and submission"
       },
       "marks": {
-        "title": "Review marks",
-        "description": "Inspect signals, the complete capture timeline and table, then record a decision with rationale and citations. Events without signals remain available."
+        "title": "My review marks",
+        "description": "Observations linked to the evidence. Check the automatic signals and record a decision with its rationale and citations.",
+        "tab": "My marks"
       },
       "signalSummary": "Automatic signals for this attempt: {{ count }}",
-      "signalScope": "Signals indicate where to look; they do not prove misconduct. Teacher marks are inspected and managed separately in Review marks.",
-      "openMarks": "Review signals, captures and marks",
-      "openChallenge": "Inspect challenge and submission",
+      "signalScope": "Signals show where to look; they do not prove misconduct. Teacher marks are viewed and managed separately in My marks.",
       "activity": "Explore recorded activity",
       "activityHint": "Period charts for files, runs, tutor and capture continuity",
       "captureScope": "The timeline and table represent the same authorized records. Filters narrow what you see without deleting captures. Open a record to inspect its content and cite it in a mark.",
@@ -1260,7 +1267,7 @@
           "error": "A technical problem occurred during evaluation; this does not mean the student's answer was incorrect.",
           "unknown": "The service reported a correction state that cannot yet be interpreted."
         },
-        "summaryUnavailable": "No technical result is available yet. Check its status and retry in Challenge info.",
+        "summaryUnavailable": "No technical result is available yet. In Challenge and submission you can check its status and retry loading it.",
         "gradeScope": "This is the submission's technical result. The counted academic grade is available in the course grade breakdown.",
         "requested": "Requested work",
         "currentStatement": "Currently available instructions",
@@ -1421,7 +1428,6 @@
       "compositionIntro": "What was recorded during the selected period.",
       "compositionDescription": "Doughnut chart showing event proportions by type, ordered and colored by group, with no visible labels. Hovering reveals the name, count and percentage. Each type has an equivalent button with its data and help.",
       "records": "records",
-      "timeline": "Explore the timeline",
       "selectHelp": "One color per group. Expand a group to see its types and select one to view its events.",
       "groupSummary": "{{ count }} event types · {{ percent }} of all events",
       "groupSummaryOne": "1 event type · {{ percent }} of all events",
@@ -1468,7 +1474,10 @@
         "ENV_REPORTED": "Environment reports",
         "GIT_PUSH_ACCEPTED": "Accepted code pushes",
         "ATTEMPT_FROZEN": "Attempt closures"
-      }
+      },
+      "overviewLabel": "The session at a glance",
+      "compositionIntroAttempt": "What was recorded during the attempt.",
+      "compactNote": "It counts records, not working time."
     },
     "dashboard": {
       "help": "Select a chart item to inspect its events in the table. All panels share the same UTC period.",
@@ -1681,7 +1690,8 @@
         "factMany": "{{ count }} cited facts",
         "confirm": "Affirm",
         "appeal": "Mark as appealed",
-        "discard": "Discard"
+        "discard": "Discard",
+        "viewEvidence": "See the evidence"
       },
       "motive": {
         "EXTERNAL_COPY": "Copy from outside the environment",
@@ -1700,6 +1710,19 @@
         "CONFIRMED": "Affirmed",
         "DISMISSED": "Discarded",
         "APPEALED": "Appealed"
+      },
+      "quickMark": {
+        "title": "Add a review mark",
+        "label": "Teacher observation",
+        "placeholder": "Describe what you noticed in this evidence…",
+        "hint": "Between 20 and 2000 characters. This event is cited.",
+        "tooShort": "Write at least {{ min }} characters so the observation reads without opening the evidence.",
+        "scope": "It is saved as an open observation that only teachers see. The student sees nothing until you confirm it in My marks.",
+        "save": "Save mark",
+        "saved": "Mark saved",
+        "savedDetail": "You will find it in My marks.",
+        "failedTitle": "The mark could not be saved",
+        "failedDetail": "Your text is still here. Try again in a few seconds."
       }
     },
     "catalog": {
@@ -1982,7 +2005,7 @@
     "summary": {
       "ariaLabel": "Evidence summary",
       "eyebrow": "Attempt evidence",
-      "title": "Session evidence",
+      "title": "Solving process",
       "attempt": "Attempt",
       "studentUnavailable": "Student name unavailable",
       "deviceUnavailable": "Device not reported",
@@ -2021,7 +2044,8 @@
       "capturers": {
         "title": "Capture components",
         "empty": "This attempt has no registered capture components."
-      }
+      },
+      "ongoing": "in progress"
     },
     "confidence": {
       "shortLabels": {
@@ -2138,7 +2162,42 @@
         "loading": "Loading more events",
         "loadMore": "Load more events",
         "end": "There are no more events to show."
-      }
+      },
+      "search": {
+        "label": "Search the trail",
+        "placeholder": "Search an event, file or command…",
+        "clear": "Clear the search"
+      },
+      "categories": {
+        "label": "Filter by event type",
+        "all": "All",
+        "files": "Files",
+        "ai": "AI tutor",
+        "terminal": "Terminal",
+        "other": "Other",
+        "legend": "Colors by event type"
+      },
+      "chronological": "Chronological order",
+      "gap": {
+        "kind": "Evidence continuity",
+        "unexplainedTitle": "Interval without evidence",
+        "reconciledTitle": "Signal break",
+        "sequenceWindow": "Events {{ from }} to {{ to }}"
+      },
+      "inspector": {
+        "label": "Evidence of the selected event",
+        "emptyTitle": "Pick a moment of the trail",
+        "emptyDescription": "Select an event in the list or a point on the timeline to see its evidence.",
+        "position": "{{ position }} of {{ total }} in the sequence",
+        "previous": "Previous",
+        "next": "Next event",
+        "addMark": "Add a mark",
+        "close": "Close the evidence panel",
+        "unavailable": "This record keeps no content to show. Its type, time and source are enough to place it in the sequence.",
+        "openHint": "The content of this event loads only when you ask for it."
+      },
+      "signalsNote": "Signals guide the review; they do not prove misconduct.",
+      "timeZone": "Local time · {{ zone }}"
     },
     "detail": {
       "unclassifiedContent": "A content view is not yet available for this record type. Uninterpreted technical fields are not displayed.",
@@ -2247,7 +2306,8 @@
             "model": "Model",
             "tokens": "Tokens",
             "guardAction": "Guard action"
-          }
+          },
+          "tutorName": "AI tutor"
         },
         "push": {
           "ref": "Ref",
@@ -2319,6 +2379,50 @@
           "autoPeriodic": "Periodic auto push",
           "submit": "Submission push"
         }
+      }
+    },
+    "attempts": {
+      "navLabel": "The student's attempts at this challenge"
+    },
+    "process": {
+      "stats": {
+        "label": "Attempt summary",
+        "duration": {
+          "label": "Session duration",
+          "hours": "{{ hours }} h {{ minutes }} min",
+          "minutes": "{{ minutes }} min {{ seconds }} s",
+          "seconds": "{{ seconds }} s",
+          "sessionsOne": "1 recorded session",
+          "sessionsMany": "{{ count }} recorded sessions",
+          "ongoing": "A session is still in progress"
+        },
+        "captures": {
+          "label": "Captured activity",
+          "of": "records",
+          "hint": "{{ count }} with signals"
+        },
+        "files": {
+          "label": "File changes",
+          "snapshotsOne": "1 snapshot available",
+          "snapshotsMany": "{{ count }} snapshots available",
+          "counting": "Counting the records…"
+        },
+        "signals": {
+          "label": "Worth a look in context",
+          "flagsOne": "1 signal to review",
+          "flagsMany": "{{ count }} signals to review",
+          "gapsOne": "One interval without evidence",
+          "gapsMany": "{{ count }} intervals without evidence",
+          "none": "No signals",
+          "noneHint": "Nothing was flagged automatically.",
+          "goToEvent": "Go to the event in the sequence",
+          "goToGap": "Go to the interval in the sequence"
+        }
+      },
+      "trail": {
+        "title": "The student's trail",
+        "description": "Follow the sequence and select an event to see its evidence.",
+        "scope": "Whole attempt · {{ date }}"
       }
     }
   },
@@ -7760,11 +7864,22 @@
           "step2": "They are cumulative totals, not for the month you choose. Consumed leaves out the courses with AI turned off.",
           "step3": "If consumption exceeds what was funded, the remaining amount goes negative; if the funded total is zero, it reads \"No funds provided\"."
         },
+        "systems": {
+          "title": "Systems",
+          "step1": "Systems gathers the technical metrics of the AI in the period: tokens by provider and by model, and the latency of each domain. It shows no students, teachers or courses.",
+          "step2": "Tokens add up the input and output tokens of each model across every domain. From and To are whole days in UTC; by default, from 7 days ago to today. Courses with AI turned off are not counted.",
+          "step3": "p50 is the median time of the calls of a domain and p95 the time that 95 % of them did not exceed, in milliseconds. Domains without calls are not shown."
+        },
         "balanceByProvider": {
           "title": "Balance by provider",
           "step1": "The balance is kept per key: what was loaded minus the cost of the tokens it used. Each provider adds up its global and course keys, and % Consumed is Consumed over Funded. Spent in period is what each key spent between the chosen dates (the current month by default), summed per provider; it does not change the balance.",
           "step2": "“Add funds” adds an amount to the key; “Correct balance” sets what it has now and usage counts from then. Usage without a key has no balance and is shown apart.",
           "step3": "Amounts are estimated from the tokens and a price table, so they may differ from what the provider charges. Courses with AI turned off are left out."
+        },
+        "courseUsage": {
+          "title": "Usage by course",
+          "step1": "How much each course and each professor consumes in the period.",
+          "step2": "Costs are calculated from the tokens and the price table, so they may differ from the provider's invoice."
         },
         "domainUsage": {
           "title": "Usage by feature",
@@ -7805,7 +7920,9 @@
         "rag": "RAG",
         "moderation": "Moderator",
         "generator": "Theoretical challenge generator",
+        "authoring": "Authoring copilot",
         "openAnswerGrader": "Theoretical challenge grader",
+        "practicalGrader": "Practical challenge grader",
         "platform": "Platform",
         "unattributed": "No feature reported"
       },
@@ -8027,19 +8144,18 @@
       "users": {
         "disabledTitle": "Per-user view disabled",
         "disabledDescription": "The service keeps it off until the privacy decision on per-user usage is approved. Meanwhile, the aggregated usage is in Summary, Features and Timeseries.",
-        "tableCaption": "Usage by course user",
-        "title": "Users and course total",
-        "subtitle": "How much each user consumes and how much every course has assigned in the period.",
+        "coursesCaption": "AI usage by course",
+        "title": "Usage by course",
         "tabLabel": "Choose which role to see",
-        "studentsTab": "Students",
+        "coursesTab": "Courses",
         "professorsTab": "Professors",
         "courseFilter": {
           "label": "Course",
           "clear": "Clear course",
           "hint": "Leave it empty to see every course."
         },
-        "emptyTitle": "No user consumption",
-        "emptyDescription": "No user registered AI consumption with this view and these filters.",
+        "emptyTitle": "No consumption recorded",
+        "emptyDescription": "No AI consumption was recorded with this view and these filters.",
         "columns": {
           "user": "User",
           "course": "Course",
@@ -8049,29 +8165,9 @@
           "calls": "Calls",
           "tokens": "Tokens"
         },
-        "userNameless": "Unnamed user",
         "courseUnnamed": "Unnamed course",
-        "noApplicable": "Not applicable",
-        "pools": {
-          "title": "Course pools",
-          "total": "Total",
-          "allocated": "Allocated",
-          "available": "Available",
-          "courseColumn": "Course",
-          "actions": "Actions",
-          "noun": "courses",
-          "empty": "There are no course pools to show.",
-          "setBudget": "Set total",
-          "setBudgetLabel": "Set the total of course {{ course }}",
-          "view": {
-            "label": "Show the pools as",
-            "cards": "Cards",
-            "list": "Table"
-          }
-        },
         "pager": {
-          "noun": "users",
-          "summary": "Users {{ from }}–{{ to }} of {{ total }}",
+          "coursesNoun": "courses",
           "previous": "Previous page",
           "next": "Next page",
           "page": "Page {{ number }} of {{ totalPages }}",
@@ -8112,33 +8208,8 @@
             "emptyDescription": "This professor no longer shows in the consumption for the chosen course."
           }
         },
-        "setBudget": "Set course total",
-        "saving": "Saving…",
-        "saved": "Course total updated.",
-        "saveFailed": "Could not set the course total.",
         "auditErrorTitle": "Could not read the consumption",
-        "auditErrorHint": "The service could not audit the query, so it returned no data. Try again.",
-        "budget": {
-          "title": "Set course total",
-          "subtitle": "The total the course may spend; allocated and available are recomputed only.",
-          "courseLabel": "Course",
-          "totalLabel": "Course total (US$)",
-          "totalPlaceholder": "e.g. 50.0000",
-          "totalHelp": "It is the current total, not an increment. The server defines the minimum.",
-          "reasonLabel": "Reason",
-          "reasonPlaceholder": "Tell us why you change the total",
-          "minimumUsd": "The minimum accepted is {{ minimum }}.",
-          "cancel": "Cancel",
-          "sending": "Saving…",
-          "save": "Save total",
-          "invalidAmount": "The amount must be a positive number with up to 4 decimals.",
-          "reasonRequired": "Tell us why you change the total.",
-          "maximumUsd": "The total cannot exceed {{ maximum }}.",
-          "confirmTitle": "Confirm the new total",
-          "confirmMessage": "You are about to set the total of {{ course }} to {{ total }}. This changes what the course can spend on AI.",
-          "confirm": "Confirm total"
-        },
-        "setBudgetEmpty": "No course to edit"
+        "auditErrorHint": "The service could not audit the query, so it returned no data. Try again."
       },
       "providers": {
         "tableCaption": "Balance by provider",
@@ -8232,6 +8303,33 @@
           "TOP_UP": "Top-up of {{ amount }} · {{ date }}"
         }
       },
+      "systems": {
+        "title": "Systems",
+        "filtersAria": "Period of the metrics",
+        "filterFrom": "From",
+        "filterTo": "To",
+        "partialTitle": "Some domains are missing",
+        "partialBody": "The detail of {{ domains }} could not be loaded. The figures of this tab leave them out.",
+        "retry": "Retry",
+        "emptyTitle": "No usage in this period",
+        "emptyDescription": "No domain had AI calls on the chosen dates.",
+        "providersTitle": "Tokens by provider",
+        "providersChart": "Tokens (input + output) by provider",
+        "providersCaption": "Calls and tokens of each provider",
+        "provider": "Provider",
+        "calls": "Calls",
+        "tokensIn": "Input tokens",
+        "tokensOut": "Output tokens",
+        "tokensTotal": "Total tokens",
+        "latencyTitle": "Latency by domain (p50 / p95)",
+        "latencyP50Chart": "p50 by domain, in milliseconds",
+        "latencyP95Chart": "p95 by domain, in milliseconds",
+        "latencyCaption": "Calls and p50 and p95 latency of each domain with calls",
+        "domain": "Domain",
+        "p50": "p50 (ms)",
+        "p95": "p95 (ms)",
+        "chartSummary": "{{ count }} values, highest {{ max }}"
+      },
       "keyFunds": {
         "topUpTitle": "Add funds — {{ key }}",
         "correctTitle": "Correct balance — {{ key }}",
@@ -8313,10 +8411,15 @@
         "summaryBoth": "{{ late }} of {{ total }} delayed and {{ degraded }} with errors",
         "delayedSingular": "delayed",
         "delayedPlural": "delayed",
+        "viewMode": "View mode",
+        "viewCardsLabel": "Cards",
         "viewCards": "View as cards",
+        "viewListLabel": "Table",
         "viewList": "View as table",
         "viewEventsOfWithStatus": "View events of {{ name }}, status {{ status }}",
         "pageTitle": "Data monitor",
+        "pageDescription": "Check the recent activity, status, and errors of each event source.",
+        "actionsHeader": "Actions",
         "topics": "Topics",
         "notUpdatedTitle": "Not updated",
         "freshnessFailed": "Could not update freshness; displaying the latest received data.",
@@ -8389,7 +8492,8 @@
         "aiProviders": "Balance per provider",
         "aiDomains": "Features",
         "aiTimeseries": "Cost trend",
-        "aiUsers": "Users and courses",
+        "aiUsers": "Usage by course",
+        "aiSystems": "Systems",
         "alerts": "Alerts and thresholds",
         "ingestion": "Data monitor",
         "teacherPanel": "Teacher panel",
@@ -8468,7 +8572,8 @@
           "caption": "Global parameters catalog",
           "retry": "Retry",
           "rowActionsAria": "Actions for {{ key }}",
-          "title": "Global parameters"
+          "title": "Global parameters",
+          "dynamicBadge": "Dynamic"
         },
         "create": {
           "button": "Create parameter",
@@ -8548,8 +8653,30 @@
             "jsonRulesInvalid": "Rules JSON format must be a valid object.",
             "numericRangeOrder": "Minimum value cannot be greater than maximum value.",
             "numericMinInvalid": "Minimum value is not a valid number.",
-            "numericMaxInvalid": "Maximum value is not a valid number."
-          }
+            "numericMaxInvalid": "Maximum value is not a valid number.",
+            "nonNegativeInteger": "Enter a whole number greater than or equal to 0.",
+            "lengthRangeOrder": "The minimum length cannot be greater than the maximum.",
+            "itemsRangeOrder": "The minimum number of items cannot be greater than the maximum.",
+            "patternInvalid": "The pattern is not a valid regular expression.",
+            "defaultValueTooShort": "The initial value is shorter than the minimum length.",
+            "defaultValueTooLong": "The initial value is longer than the maximum length.",
+            "defaultValuePatternMismatch": "The initial value does not match the pattern.",
+            "defaultValueTooFewItems": "The initial list has fewer items than the minimum.",
+            "defaultValueTooManyItems": "The initial list has more items than the maximum."
+          },
+          "minLengthLabel": "Minimum length",
+          "minLengthPlaceholder": "E.g. 1",
+          "maxLengthLabel": "Maximum length",
+          "maxLengthPlaceholder": "E.g. 50",
+          "patternLabel": "Pattern (regular expression)",
+          "patternHint": "The whole text has to match the pattern.",
+          "patternPlaceholder": "E.g. [A-Z]{3}-[0-9]+",
+          "allowBlankLabel": "Allow empty text",
+          "allowBlankHint": "If you leave it unchecked, the value cannot be empty or only spaces.",
+          "minItemsLabel": "Minimum number of items",
+          "minItemsPlaceholder": "E.g. 1",
+          "maxItemsLabel": "Maximum number of items",
+          "maxItemsPlaceholder": "E.g. 10"
         },
         "help": {
           "catalog": {
@@ -8561,7 +8688,7 @@
           "validationRules": {
             "title": "Validation constraints",
             "step1": "They are optional limits the value must meet before it can be saved.",
-            "step2": "Numbers take a minimum and a maximum; objects and lists take rules in JSON format; the other types take none."
+            "step2": "For numbers you set a minimum and a maximum; for texts, the length and a pattern; for lists, the number of items; for objects, rules in JSON format; yes/no values take no restrictions."
           },
           "difficultiesAndLevels": {
             "title": "Difficulties and levels",
@@ -8665,13 +8792,43 @@
           "parameterConfirmed": "Parameter {{ key }} confirmed"
         },
         "riskChart": {
-          "title": "Course risk",
-          "high": "High",
-          "medium": "Medium",
-          "low": "Low",
+          "title": "Students’ academic risk",
+          "high": "High risk",
+          "medium": "Medium risk",
+          "low": "Low risk",
           "link": "View teacher panel",
+          "view": {
+            "label": "Risk view",
+            "chart": "Chart",
+            "levels": "By level"
+          },
+          "captionOne": "{{ course }} · 1 student, {{ calculated }} with a computed risk; by days without activity and failed challenges",
+          "captionMany": "{{ course }} · {{ count }} students, {{ calculated }} with a computed risk; by days without activity and failed challenges",
+          "chartCaption": "Students with a computed risk",
+          "levelLink": "{{ level }}: view {{ count }} in the teacher panel",
+          "share": "{{ share }} % of students with a computed risk",
           "emptyTitle": "No courses with data",
-          "emptyDescription": "Choose a course to see its students’ risk."
+          "emptyDescription": "Choose a course to see its students’ risk.",
+          "noStudentsTitle": "No students with a computed risk",
+          "noStudentsDescription": "Risk shows up once the students of the course start solving challenges.",
+          "approval": "Course approval {{ rate }}%",
+          "computedAt": "Computed {{ when }}",
+          "worsenedOne": "1 got worse",
+          "worsenedMany": "{{ count }} got worse",
+          "improvedOne": "1 improved",
+          "improvedMany": "{{ count }} improved",
+          "sincePrevious": "since the previous computation",
+          "noChange": "Nobody changed level since the previous computation",
+          "reasonsTitle": "Most frequent reasons",
+          "reasons": {
+            "INACTIVITY_GT_10_DAYS": "More than 10 days without activity",
+            "INACTIVITY_5_TO_10_DAYS": "Between 5 and 10 days without activity",
+            "FAILURE_RATE_GT_60": "Fail more than 60% of challenges",
+            "FAILURE_RATE_40_TO_60": "Fail between 40% and 60% of challenges",
+            "LIVES_EXHAUSTED": "Ran out of lives",
+            "INSUFFICIENT_SAMPLE": "Fewer than 3 challenges assessed",
+            "MODERATE_PERFORMANCE_GAP": "Performance somewhat below expected"
+          }
         },
         "csatChart": {
           "title": "Satisfaction by course",
@@ -9531,7 +9688,8 @@
         "compare": "Compare students"
       },
       "courseForm": {
-        "course": "Course"
+        "course": "Course",
+        "pickedHint": "The panel opens when you pick the course."
       },
       "summary": {
         "label": "Course summary",
@@ -12070,7 +12228,8 @@
         "ai": {
           "title": "Artificial intelligence",
           "on": "AI: enabled",
-          "off": "AI: disabled"
+          "off": "AI: disabled",
+          "pending": "AI request pending"
         },
         "advanced": {
           "title": "Advanced settings",
@@ -12091,7 +12250,9 @@
         "message": "You have unsaved changes in the settings. If you leave now, they will be lost.",
         "confirm": "Leave without saving",
         "cancel": "Keep editing"
-      }
+      },
+      "aiRequested": "AI request recorded. AI turns on by itself once the calibration is active.",
+      "aiRequestOnSave": "Without an approved calibration, saving records the AI request and AI turns on once the calibration is active."
     },
     "settingsForm": {
       "identification": "Identification",
@@ -12972,7 +13133,16 @@
       "deleteError": "Couldn't delete the group.",
       "deleteConfirmTitle": "Delete group?",
       "deleteConfirmBody": "The group “{{ name }}” will be deleted and its members will leave it; their other groups do not change.",
-      "deleteConfirmAction": "Delete group"
+      "deleteConfirmAction": "Delete group",
+      "navigatorTitle": "Groups",
+      "filterLabel": "Search group",
+      "filterPlaceholder": "Search group...",
+      "filterClear": "Clear group search",
+      "filterEmpty": "No group matches the search.",
+      "memberCount": "{{ count }} members",
+      "memberCountOne": "1 member",
+      "moreActions": "More actions for {{ name }}",
+      "layoutAria": "Groups and members"
     },
     "groupCreate": {
       "subtitle": "Choose a name to organize students within this course.",
@@ -12987,7 +13157,7 @@
       "eyebrow": "Manage members",
       "membersOnPage": "{{ count }} members on this page",
       "search": "Search students",
-      "searchPlaceholder": "First name, last name or email",
+      "searchPlaceholder": "Search by first name, last name or email...",
       "searchAction": "Search",
       "clear": "Clear",
       "members": "Group members",
@@ -13010,7 +13180,11 @@
       "moveModalSubtitle": "Select the target group for the {{ count }} selected students.",
       "targetGroupLabel": "Target group",
       "confirmMove": "Move to this group",
-      "noGroup": "No group"
+      "noGroup": "No group",
+      "memberCount": "{{ count }} members",
+      "memberCountOne": "1 member",
+      "addNoCount": "← Add",
+      "removeNoCount": "Remove →"
     },
     "professorAssignment": {
       "title": "Assign professor",
@@ -21818,6 +21992,11 @@
       "chartView": "Chart",
       "tableView": "Accessible table",
       "toggleViewLabel": "Select data visualization",
+      "chartViewTitle": "View the data as a chart",
+      "tableViewTitle": "View the same data as an accessible table",
+      "chartSummary": "{{ count }} values, maximum {{ max }}",
+      "labelColumn": "Category",
+      "valueColumn": "Value",
       "actions": {
         "exportCsv": "Download CSV",
         "refresh": "Refresh data",
@@ -21847,7 +22026,7 @@
         },
         "grade": {
           "title": "Average Grade",
-          "passingThreshold": "Passing grade: 6.0"
+          "passingThreshold": "Passing grade: {{ grade }}"
         },
         "ranking": {
           "title": "Ranking Position",
@@ -21867,7 +22046,7 @@
         },
         "gradeBreakdown": {
           "title": "Grade Breakdown by Challenge Type",
-          "caption": "Percentage distribution of grades between theoretical and practical quizzes",
+          "caption": "Chart showing the student's average grade by challenge type",
           "typeCol": "Challenge Type",
           "gradeCol": "Average Grade"
         }
@@ -21909,13 +22088,13 @@
         },
         "weeklyActivity": {
           "title": "Weekly Cohort Activity",
-          "caption": "Student connections and activity chart across teaching weeks",
+          "caption": "Chart showing the number of active students in the course by teaching week",
           "weekCol": "Week",
           "activeStudentsCol": "Active Students"
         },
         "riskBreakdown": {
           "title": "Proportion of Students at Risk",
-          "caption": "Donut chart showing academic risk distribution across the cohort",
+          "caption": "Donut chart showing the academic risk distribution across the course",
           "levelCol": "Risk Level",
           "studentsCol": "Students",
           "pctCol": "Percentage"
@@ -21969,9 +22148,8 @@
       }
     },
     "a11y": {
-      "chartDescriptionNotice": "Interactive chart. For screen reader users or tabular view, use the alternative visualization control.",
+      "chartDescriptionNotice": "The same data is also available as an accessible table: use the view selector.",
       "tableSummary": "Table containing the identical numeric figures displayed in the chart",
-      "srOnlyChartTitle": "Chart title for screen readers",
       "valueAxisLabel": "Value axis",
       "categoryAxisLabel": "Categories"
     }
