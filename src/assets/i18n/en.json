@@ -11653,7 +11653,7 @@
       "loadOrderError": "We couldn't load the section order. Reload the page to see the updated list.",
       "saveOrderError": "Couldn't save the order. The previous one was restored.",
       "saveOrderSuccess": "Unit order updated.",
-      "roadmapMap": "View roadmap map",
+      "roadmapShort": "Roadmap",
       "roadmapBadges": "Course badges",
       "staffActions": "Management actions",
       "manageMarketplace": "Manage storefront",

@@ -11653,7 +11653,7 @@
       "loadOrderError": "No pudimos cargar el orden de las secciones. Recargá la página para ver el listado actualizado.",
       "saveOrderError": "No se pudo guardar el orden. Se restauró el anterior.",
       "saveOrderSuccess": "Se actualizó el orden de las unidades.",
-      "roadmapMap": "Ver mapa del roadmap",
+      "roadmapShort": "Roadmap",
       "roadmapBadges": "Insignias del curso",
       "staffActions": "Acciones de gestión",
       "manageMarketplace": "Gestionar vitrina",

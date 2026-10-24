@@ -12,9 +12,9 @@ import type { RuleGroup } from '../../data-access/roadmap/roadmap.models';
 import { formatRule, isRuleGroup, type RuleWords } from '../../domain/rule-tree';
 
 /** Radius of the small circle that carries the type glyph. */
-export const NODE_RADIUS = 24;
+export const NODE_RADIUS = 32;
 /** Width of the slot a node occupies: the circle plus the two title lines under it. */
-export const NODE_SLOT_WIDTH = 104;
+export const NODE_SLOT_WIDTH = 120;
 /** Height of the slot: the badges above the circle and the title below it. */
 export const NODE_SLOT_HEIGHT = 108;
 /** Empty space the separation pass keeps between two slots of the same unit. */

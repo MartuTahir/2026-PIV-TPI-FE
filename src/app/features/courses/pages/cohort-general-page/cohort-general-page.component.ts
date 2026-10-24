@@ -189,6 +189,14 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
               <generic-button variant="primary" size="sm" (click)="openCreateSection()">
                 {{ 'courses.general.newSection' | t }}
               </generic-button>
+              <a
+                genericButton
+                variant="gold"
+                size="sm"
+                [routerLink]="['/roadmap/teacher/course', cohortId() ?? '']"
+              >
+                {{ 'courses.general.roadmapShort' | t }}
+              </a>
               <generic-dropdown
                 [label]="'courses.general.moreActions' | t"
                 align="right"
@@ -679,10 +687,7 @@ export class CohortGeneralPageComponent {
   /** Secondary actions grouped under "More actions" so the primary CTA stays alone. */
   readonly workspaceItems = computed<GenericMenuItem[]>(() => {
     this.i18n.lang();
-    return [
-      { id: 'roadmap-map', label: this.i18n.t('courses.general.roadmapMap') },
-      { id: 'roadmap-badges', label: this.i18n.t('courses.general.roadmapBadges') },
-    ];
+    return [{ id: 'roadmap-badges', label: this.i18n.t('courses.general.roadmapBadges') }];
   });
   private readonly subsectionsByParent = computed(() => {
     const grouped = new Map<string, SectionResponse[]>();

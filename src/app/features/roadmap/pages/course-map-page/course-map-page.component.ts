@@ -408,7 +408,7 @@ export class CourseMapPageComponent {
   readonly zoom = signal(1);
   readonly pan = signal({ x: 0, y: 0 });
   private static readonly MIN_ZOOM = 1.0;
-  private static readonly MAX_ZOOM = 4;
+  private static readonly MAX_ZOOM = 8;
   private readonly svgRef = viewChild<ElementRef<SVGSVGElement>>('svg');
   readonly selId = signal('');
   readonly selectedEdgeId = signal<string | null>(null);

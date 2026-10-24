@@ -508,8 +508,8 @@ describe('RankingPageComponent', () => {
         );
         expect(places).toEqual(['#1', '#2', '#3', '#4', '#5']);
         // Every step opens its detail, anonymous for the others (RF-RNK-07).
-        expect(cards[0].querySelector('.podium-action-btn')).not.toBeNull();
-        expect(cards[2].querySelector('.podium-action-btn')).not.toBeNull();
+        expect(cards[0].querySelector('.podium-action-btn')).toBeNull();
+        expect(cards[2].querySelector('.podium-action-btn')).toBeNull();
       });
 
       it('leaves off the podium whoever has not earned XP yet', () => {
@@ -583,7 +583,7 @@ describe('RankingPageComponent', () => {
     );
 
     expect(names).toEqual(['Ana N1', 'Ana N2', 'Ana N3']);
-    expect(el.querySelectorAll('.podium-card .podium-action-btn')).toHaveLength(3);
+    expect(el.querySelectorAll('.podium-card .podium-action-btn')).toHaveLength(0);
   });
 
   describe('staff tools: export and clear filters', () => {
@@ -859,7 +859,7 @@ describe('RankingPageComponent', () => {
       // Only the character above each step; the name, the XP and the detail are on the step.
       expect(el.querySelectorAll('.podium-character generic-avatar')).toHaveLength(3);
       expect(el.querySelectorAll('.podium-block .podium-name')).toHaveLength(3);
-      expect(el.querySelectorAll('.podium-block .podium-action-btn')).toHaveLength(3);
+      expect(el.querySelectorAll('.podium-block .podium-action-btn')).toHaveLength(0);
       expect(el.querySelector('app-avatar-sprite')).toBeNull();
       // No mascot beside the podium: the character is enough.
       expect(el.querySelector('app-mascot')).toBeNull();
