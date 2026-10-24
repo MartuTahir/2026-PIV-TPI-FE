@@ -43,6 +43,7 @@ import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import {
+  groupUncoveredMessage,
   managementErrorKey,
   type RoadmapManagementAction,
 } from '../../data-access/course-roadmaps/course-roadmaps-error-message';
@@ -432,7 +433,13 @@ export class CourseRoadmapsPageComponent {
   private failEdit(error: unknown): void {
     const code = error instanceof RoadmapApiError ? error.code : 'unknown';
     if (GROUP_ERRORS.has(code)) {
-      this.editGroupsError.set(this.i18n.t(roadmapErrorKey(code)));
+      this.editGroupsError.set(
+        (error instanceof RoadmapApiError
+          ? groupUncoveredMessage(code, error.params, this.courseGroups(), (key, params) =>
+              this.i18n.t(key, params),
+            )
+          : undefined) ?? this.i18n.t(roadmapErrorKey(code)),
+      );
       this.groups.reload();
       this.list.reload();
       return;
@@ -628,6 +635,13 @@ export class CourseRoadmapsPageComponent {
 
   private failureMessage(error: unknown, action: RoadmapManagementAction): string {
     const failure = this.diagnose(error, action);
+    const uncovered = groupUncoveredMessage(
+      failure.code,
+      failure.params,
+      this.courseGroups(),
+      (key, params) => this.i18n.t(key, params),
+    );
+    if (uncovered) return uncovered;
     if (
       action !== 'clone' &&
       (failure.code === 'course.archived' || failure.code === 'ROADMAP_COURSE_ARCHIVED')

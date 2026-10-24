@@ -25,6 +25,8 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { CohortGroup } from '../../../courses/data-access/cohort-groups.models';
 import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
 import type { CourseRoadmap } from '../../data-access/course-roadmaps/course-roadmaps.models';
+import { groupUncoveredMessage } from '../../data-access/course-roadmaps/course-roadmaps-error-message';
+import { RoadmapApiError } from '../../data-access/roadmap-http/http-roadmap.adapter';
 
 type AssignmentMode = 'share' | 'new' | 'clone';
 
@@ -190,7 +192,7 @@ export class GroupRoadmapAssignmentComponent {
         if (!this.created) {
           this.created =
             this.mode() === 'new'
-              ? await firstValueFrom(this.service.create(courseId, this.name().trim()))
+              ? await firstValueFrom(this.service.create(courseId, this.name().trim(), 'OWN'))
               : await firstValueFrom(
                   this.service.clone(this.selectedId(), courseId, this.name().trim()),
                 );
@@ -229,8 +231,15 @@ export class GroupRoadmapAssignmentComponent {
       }
       this.open.set(false);
       this.finished.emit(true);
-    } catch {
-      this.failure.set(this.i18n.t('courseRoadmaps.groupAssignment.partialFailure'));
+    } catch (error: unknown) {
+      const groups = [...this.previousGroups(), this.group()];
+      this.failure.set(
+        (error instanceof RoadmapApiError
+          ? groupUncoveredMessage(error.code, error.params, groups, (key, params) =>
+              this.i18n.t(key, params),
+            )
+          : undefined) ?? this.i18n.t('courseRoadmaps.groupAssignment.partialFailure'),
+      );
       this.roadmaps.reload();
       this.settings.reload();
     } finally {

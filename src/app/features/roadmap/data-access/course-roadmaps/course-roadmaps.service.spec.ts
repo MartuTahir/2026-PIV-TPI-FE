@@ -135,6 +135,15 @@ describe('CourseRoadmapsService', () => {
     expect(created?.roadmapId).toBe('r-2');
   });
 
+  it('sends sectionSource when creating an OWN roadmap', () => {
+    service.create('c-1', 'Mi roadmap', 'OWN').subscribe();
+    const request = http.expectOne('/api/roadmap/courses/c-1/roadmaps');
+    expect(request.request.body).toEqual({ name: 'Mi roadmap', sectionSource: 'OWN' });
+    request.flush(
+      envelope({ ...PRIMARY, roadmapId: 'r-3', name: 'Mi roadmap', sectionSource: 'OWN' }),
+    );
+  });
+
   it('edits a roadmap with PATCH /roadmaps/{id}, sending only what changes', () => {
     service.update('r-2', { isPrimary: true }).subscribe();
 

@@ -69,11 +69,15 @@ export class CourseRoadmapsService {
   }
 
   /** Creates a roadmap. The first one of a course becomes the primary one. */
-  create(courseId: string, name: string): Observable<CourseRoadmap> {
+  create(
+    courseId: string,
+    name: string,
+    sectionSource?: 'COURSE' | 'OWN',
+  ): Observable<CourseRoadmap> {
     return this.http
       .post<ApiResponse<CourseRoadmap>>(
         `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(courseId)}/roadmaps`,
-        { name },
+        { name, ...(sectionSource ? { sectionSource } : {}) },
       )
       .pipe(
         map(response => response.data),

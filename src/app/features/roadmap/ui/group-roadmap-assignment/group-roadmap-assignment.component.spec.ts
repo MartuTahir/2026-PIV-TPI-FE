@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
 import type { CourseRoadmap } from '../../data-access/course-roadmaps/course-roadmaps.models';
+import { RoadmapApiError } from '../../data-access/roadmap-http/http-roadmap.adapter';
 import { GroupRoadmapAssignmentComponent } from './group-roadmap-assignment.component';
 
 const oldGroups = [
@@ -31,7 +32,10 @@ const assignedRoadmap: CourseRoadmap = {
 };
 
 describe('GroupRoadmapAssignmentComponent', () => {
-  const setup = async (roadmaps: CourseRoadmap[], failures: { assign?: boolean } = {}) => {
+  const setup = async (
+    roadmaps: CourseRoadmap[],
+    failures: { assign?: boolean; error?: unknown } = {},
+  ) => {
     const calls: string[] = [];
     const service = {
       listResource: vi.fn(() => ({ value: () => roadmaps, hasValue: () => true, reload: vi.fn() })),
@@ -58,7 +62,8 @@ describe('GroupRoadmapAssignmentComponent', () => {
       }),
       assignGroups: vi.fn((id: string, _all: boolean, ids: readonly string[]) => {
         calls.push(`assign:${id}:${ids.join(',')}`);
-        if (failures.assign && id === 'new-r') return throwError(() => new Error('failed'));
+        if (failures.assign && id === 'new-r')
+          return throwError(() => failures.error ?? new Error('failed'));
         return of({});
       }),
     };
@@ -90,8 +95,22 @@ describe('GroupRoadmapAssignmentComponent', () => {
     const { component, service, calls } = await setup([allRoadmap]);
     component.mode.set('new');
     await component.save();
+    expect(service.create).toHaveBeenCalledWith('c1', 'Roadmap Group 3', 'OWN');
     expect(calls).toEqual(['settings', 'create', 'update', 'assign:new-r:g3', 'assign:r1:g1,g2']);
     expect(service.update).toHaveBeenCalledWith('new-r', { progressScope: 'ROADMAP' });
+  });
+
+  it('shows uncovered group names when assigning a new-from-scratch roadmap fails', async () => {
+    const { component } = await setup([allRoadmap], {
+      assign: true,
+      error: new RoadmapApiError('assignGroups', 409, 'roadmap.group-uncovered', 'failed', {
+        params: { groupIds: ['g2', 'g3'] },
+      }),
+    });
+    component.mode.set('new');
+    await component.save();
+    expect(component.failure()).toContain('Group 2');
+    expect(component.failure()).toContain('Group 3');
   });
 
   it('clones into the same course and scopes the clone before assigning it', async () => {

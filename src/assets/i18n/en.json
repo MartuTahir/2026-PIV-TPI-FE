@@ -17920,7 +17920,9 @@
       "conflict": "Another change to the course roadmaps happened at the same time. Check the list and try again.",
       "unknown": "The change could not be confirmed. Refresh the list to check its state before trying again. If it persists, contact the administrator.",
       "groupsRequired": "Pick at least one group or mark the roadmap for every student of the course.",
-      "groupUnknown": "One of the groups no longer exists in the course. We refreshed the list."
+      "groupUnknown": "One of the groups no longer exists in the course. We refreshed the list.",
+      "groupUncovered": "Every group must have at least one roadmap. One or more groups would be left without a roadmap.",
+      "groupUncoveredWithNames": "Every group must have at least one roadmap. These groups would be left without one: {{ groups }}."
     },
     "audience": {
       "all": "All students",

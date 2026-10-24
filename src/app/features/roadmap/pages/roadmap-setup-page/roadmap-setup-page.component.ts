@@ -19,6 +19,8 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CohortGroupsService } from '../../../courses/data-access/cohort-groups.service';
 import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
 import type { CourseRoadmap } from '../../data-access/course-roadmaps/course-roadmaps.models';
+import { groupUncoveredMessage } from '../../data-access/course-roadmaps/course-roadmaps-error-message';
+import { RoadmapApiError } from '../../data-access/roadmap-http/http-roadmap.adapter';
 
 interface Draft {
   name: string;
@@ -67,6 +69,7 @@ export class RoadmapSetupPageComponent {
   readonly confirmOpen = signal(false);
   readonly saving = signal(false);
   readonly failure = signal(false);
+  readonly failureMessage = signal('');
   readonly initialized = signal(false);
   private readonly multipleAllowedAfterSave = signal(false);
   readonly existing = computed(() => (this.list.hasValue() ? this.list.value() : []));
@@ -135,6 +138,7 @@ export class RoadmapSetupPageComponent {
     this.confirmOpen.set(false);
     this.saving.set(true);
     this.failure.set(false);
+    this.failureMessage.set('');
     try {
       const rows = this.drafts();
       if (!this.existing().length && !rows[0]?.created)
@@ -159,8 +163,15 @@ export class RoadmapSetupPageComponent {
         this.drafts.set([...rows]);
       }
       await this.router.navigate(['/roadmap/teacher/course', courseId, 'roadmaps']);
-    } catch {
+    } catch (error: unknown) {
       this.drafts.set([...this.drafts()]);
+      this.failureMessage.set(
+        (error instanceof RoadmapApiError
+          ? groupUncoveredMessage(error.code, error.params, this.groupList(), (key, params) =>
+              this.i18n.t(key, params),
+            )
+          : undefined) ?? '',
+      );
       this.failure.set(true);
     } finally {
       this.saving.set(false);

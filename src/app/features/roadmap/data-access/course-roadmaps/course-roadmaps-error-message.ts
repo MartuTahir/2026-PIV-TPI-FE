@@ -28,3 +28,23 @@ export function managementErrorKey(code: string, status: number, cloning = false
                     : 'unknown';
   return `courseRoadmaps.recovery.${statusKey}`;
 }
+
+/** Resolves uncovered course groups to names when the current screen has that data. */
+export function groupUncoveredMessage(
+  code: string,
+  params: Readonly<Record<string, unknown>>,
+  groups: readonly { readonly id: string; readonly name: string }[],
+  translate: (key: string, params?: Record<string, string | number>) => string,
+): string | undefined {
+  if (code !== 'roadmap.group-uncovered' && code !== 'ROADMAP_GROUP_UNCOVERED') return undefined;
+  const ids = params['groupIds'];
+  const names = Array.isArray(ids)
+    ? ids.flatMap(id => {
+        const group = typeof id === 'string' ? groups.find(item => item.id === id) : undefined;
+        return group ? [group.name] : [];
+      })
+    : [];
+  return names.length
+    ? translate('courseRoadmaps.errors.groupUncoveredWithNames', { groups: names.join(', ') })
+    : translate('courseRoadmaps.errors.groupUncovered');
+}

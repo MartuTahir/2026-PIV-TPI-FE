@@ -17,6 +17,8 @@ export interface CourseRoadmap {
   /** The roadmap the course routes (`/courses/{id}`) answer; exactly one per course. */
   readonly isPrimary: boolean;
   readonly progressScope: ProgressScope;
+  /** Whether units follow Courses sections or belong only to this roadmap. */
+  readonly sectionSource?: 'COURSE' | 'OWN';
   /** The course was archived in Courses: every roadmap of it is read-only. */
   readonly archived: boolean;
   readonly createdAt: string;
@@ -105,6 +107,8 @@ const KNOWN_ERRORS: Readonly<Record<string, string>> = {
   ROADMAP_GROUPS_REQUIRED: 'groupsRequired',
   'roadmap.group-unknown': 'groupUnknown',
   ROADMAP_GROUP_UNKNOWN: 'groupUnknown',
+  'roadmap.group-uncovered': 'groupUncovered',
+  ROADMAP_GROUP_UNCOVERED: 'groupUncovered',
 };
 
 /** i18n key (under `courseRoadmaps.errors`) of the message for a backend error code. */

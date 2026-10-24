@@ -17920,7 +17920,9 @@
       "conflict": "Otro cambio en los roadmaps del curso se hizo al mismo tiempo. Revisá la lista y probá de nuevo.",
       "unknown": "No se pudo confirmar el cambio. Actualizá la lista para comprobar su estado antes de volver a intentarlo. Si continúa, contactá al administrador.",
       "groupsRequired": "Elegí al menos una comisión o marcá el roadmap para todos los alumnos del curso.",
-      "groupUnknown": "Una de las comisiones ya no existe en el curso. Actualizamos la lista."
+      "groupUnknown": "Una de las comisiones ya no existe en el curso. Actualizamos la lista.",
+      "groupUncovered": "Cada comisión tiene que ver al menos un roadmap. Una o más comisiones quedarían sin roadmap.",
+      "groupUncoveredWithNames": "Cada comisión tiene que ver al menos un roadmap. Quedarían sin roadmap: {{ groups }}."
     },
     "audience": {
       "all": "Todos los alumnos",

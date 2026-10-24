@@ -76,6 +76,9 @@
     }
     @if (failure()) {
       <generic-callout tone="danger" [title]="'roadmapSetup.failure' | t">
+        @if (failureMessage()) {
+          <p>{{ failureMessage() }}</p>
+        }
         <ul>
           @for (draft of drafts(); track $index) {
             <li>
