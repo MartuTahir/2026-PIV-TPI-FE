@@ -401,6 +401,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(saved?.name).toBe('Nuevo nombre');
     expect(saved?.description).toBe('Otra');
     expect(saved?.isMandatory).toBe(node.isMandatory);
+    // The dialog keeps the challenge's attempts override when it is not changed.
     expect(saved?.allowedRetries).toBe(node.allowedRetries);
   });
 
@@ -840,6 +841,44 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
 
     expect(component.editing()).not.toBeNull();
     expect(availability).not.toHaveBeenCalled();
+  });
+
+  it('saves whether the node uses the AI on its own endpoint, persisting a reload', () => {
+    const { fixture, section, node } = firstNodeWhere(a => a.type === 'practical-challenge');
+    const component = fixture.componentInstance;
+
+    component.editNode(section.id, node);
+    component.onSave({
+      title: node.name,
+      description: node.description ?? '',
+      nodeType: node.type,
+      usesAi: true,
+    });
+
+    expect(component.editing()).toBeNull();
+    store().open(COURSE_SEED_ID);
+    const reloaded = store()
+      .sectionById(section.id)
+      ?.activities.find(a => a.id === node.id);
+    expect(reloaded?.usesAi).toBe(true);
+  });
+
+  it('closes the editor when the backend has no AI endpoint yet (404)', () => {
+    const { fixture, section, node } = firstNodeWhere(a => a.type === 'practical-challenge');
+    const component = fixture.componentInstance;
+    const port = TestBed.inject(RoadmapDataPort);
+    vi.spyOn(port, 'updateAiUsage').mockReturnValue(throwError(() => ({ status: 404 })));
+
+    component.editNode(section.id, node);
+    component.onSave({
+      title: node.name,
+      description: node.description ?? '',
+      nodeType: node.type,
+      usesAi: true,
+    });
+
+    // The node is already stored: only the AI flag waits for the backend.
+    expect(component.editing()).toBeNull();
   });
 
   describe('node whose challenge the Motor archived (HU-01 CA8, T-32.2)', () => {
@@ -1356,7 +1395,6 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(navigate.mock.calls[0]?.[0]).toEqual(['/challenges', 'new']);
     const queryParams = navigate.mock.calls[0]?.[1]?.queryParams;
     expect(queryParams).toMatchObject({
-      title: 'Parcial',
       description: 'Primer parcial',
       difficulty: 'MEDIUM',
       origin: 'course',
@@ -1364,6 +1402,8 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       nodeUnitId: section.id,
       returnUrl: router.url,
     });
+    // The challenge title starts empty: the node name is not inherited (it is asked when saving).
+    expect(queryParams).not.toHaveProperty('title');
     expect(queryParams).not.toHaveProperty('type');
   });
 

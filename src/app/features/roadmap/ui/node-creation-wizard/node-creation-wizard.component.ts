@@ -18,10 +18,13 @@ import {
   GenericInput,
   GenericDrawer,
   GenericRadioGroup,
+  GenericSegmented,
+  type GenericSegmentedOption,
   GenericSelect,
   type GenericSelectOption,
   GenericSpinner,
   GenericStepper,
+  GenericSwitch,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
@@ -158,9 +161,11 @@ const NODE_NAME_MIN = 2;
     GenericInput,
     GenericDrawer,
     GenericRadioGroup,
+    GenericSegmented,
     GenericSelect,
     GenericSpinner,
     GenericStepper,
+    GenericSwitch,
     GenericTextarea,
     TPipe,
   ],
@@ -450,12 +455,25 @@ const NODE_NAME_MIN = 2;
             <generic-callout tone="info" [title]="'nodeWizard.rewardTitle' | t">
               {{ 'nodeWizard.rewardBody' | t: { xp: xpPreview() } }}
             </generic-callout>
+            <generic-segmented
+              [label]="'entityEditor.livesPolicy' | t"
+              [options]="livesOptions()"
+              [value]="livesPolicyValue"
+              (valueChange)="livesPolicyValue = $event"
+            />
+            <p class="field-hint">{{ 'entityEditor.livesHint' | t }}</p>
             <generic-checkbox
               [label]="'nodeWizard.challengeMandatoryLabel' | t"
               [description]="'nodeWizard.challengeMandatoryHint' | t"
               [(checked)]="isMandatory"
             />
           }
+          <generic-switch
+            [label]="'entityEditor.usesAi' | t"
+            [hint]="usesAiHint()"
+            [disabled]="!aiAllowed()"
+            [(checked)]="usesAi"
+          />
           <div class="availability">
             <h4>{{ 'entityEditor.sections.availability' | t }}</h4>
             <div class="grid-2">
@@ -614,6 +632,9 @@ export class NodeCreationWizardComponent implements OnInit {
     materials: [],
   }));
 
+  /** Whether the course has the platform AI on; with it off, the new node cannot use the AI. */
+  readonly aiEnabled = input(true);
+
   /** Node ready to save, with its unit. */
   readonly completed = output<NodeWizardResult>();
 
@@ -664,6 +685,10 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly challengeId = signal('');
   readonly difficulty = signal<Difficulty>('MEDIUM');
   readonly isMandatory = signal(true);
+  /** Lives of a challenge node: consumed per attempt or recovered. Never the LLM. */
+  readonly livesPolicy = signal<'STANDARD' | 'RECOVERY'>('STANDARD');
+  /** Whether the new node uses the platform AI; locked off while the course has the AI disabled. */
+  readonly usesAi = signal(false);
   /** Availability window and challenge limits, as the node editor asks them (T-41.2). */
   readonly availableFromField = signal('');
   readonly availableUntilField = signal('');
@@ -1044,6 +1069,34 @@ export class NodeCreationWizardComponent implements OnInit {
 
   readonly xpPreview = computed(() => XP_BY_DIFFICULTY[this.difficulty()]);
 
+  /** Lives choices of a challenge node; the kit renders them as two exclusive pressed buttons. */
+  readonly livesOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'STANDARD', label: this.i18n.t('entityEditor.lives.consume') },
+      { value: 'RECOVERY', label: this.i18n.t('entityEditor.lives.recovery') },
+    ];
+  });
+
+  /** Whether the course allows the AI: with it off the switch is locked and off. */
+  readonly aiAllowed = computed(() => this.aiEnabled());
+
+  /** Why the AI switch is where it is: the course forbids it, or what it does for the node. */
+  readonly usesAiHint = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.aiAllowed() ? 'entityEditor.usesAiHint' : 'entityEditor.usesAiDisabledHint',
+    );
+  });
+
+  /** Two-way bridge of the lives control with the union it keeps. */
+  get livesPolicyValue(): string {
+    return this.livesPolicy();
+  }
+  set livesPolicyValue(value: string) {
+    if (value === 'STANDARD' || value === 'RECOVERY') this.livesPolicy.set(value);
+  }
+
   readonly canLeaveSection = computed(
     () => this.sections().length === 0 || this.sectionId() !== '',
   );
@@ -1120,6 +1173,9 @@ export class NodeCreationWizardComponent implements OnInit {
       difficulty: theory ? undefined : this.difficulty(),
       contentId: theory ? this.contentId() : undefined,
       challengeId: theory ? undefined : this.challengeId().trim() || undefined,
+      livesPolicy: theory ? undefined : this.livesPolicy(),
+      // The AI flag is saved on its own endpoint by the store; a course with AI off never turns it on.
+      usesAi: this.aiAllowed() ? this.usesAi() : false,
       availableFrom: localDateTimeToIso(this.availableFromField()),
       availableUntil: localDateTimeToIso(this.availableUntilField()),
       // Retries and the time limit only make sense for a challenge: absent lets the Motor decide.

@@ -45,11 +45,7 @@ import { IslandHoverCardComponent } from '../../ui/island-card/island-hover-card
 import { LevelHudComponent } from '../../ui/level-hud/level-hud.component';
 import { StreakComponent } from '../../ui/streak/streak.component';
 import { UnlockBannerComponent } from '../../ui/unlock-banner/unlock-banner.component';
-import {
-  Archipelago3dService,
-  type ArchipelagoSection,
-  type ArchipelagoAtmosphere,
-} from '../../engine/archipelago-3d.service';
+import { Archipelago3dService, type ArchipelagoSection } from '../../engine/archipelago-3d.service';
 import { ArchipelagoDockService } from '../../data-access/session/archipelago-dock.service';
 
 import {
@@ -59,8 +55,6 @@ import {
   GenericIcon,
   GenericIconButton,
   GenericPageLoading,
-  GenericSegmented,
-  type GenericSegmentedOption,
   GenericSelect,
   GenericTooltip,
   type GenericSelectOption,
@@ -102,7 +96,6 @@ function supportsWebgl(): boolean {
     GenericIcon,
     GenericIconButton,
     GenericPageLoading,
-    GenericSegmented,
     GenericSelect,
     GenericTooltip,
     TPipe,
@@ -152,20 +145,6 @@ function supportsWebgl(): boolean {
               @if (store.progress()) {
                 <app-streak class="worlds-streak" [current]="streak()" [max]="maxStreak()" />
               }
-            </div>
-            <span class="worlds-divider" aria-hidden="true"></span>
-            <div
-              class="worlds-atmosphere"
-              role="toolbar"
-              [attr.aria-label]="'worldsPage.controlsAria' | t"
-            >
-              <generic-segmented
-                size="sm"
-                [label]="'worldsPage.atmosphereAria' | t"
-                [options]="atmosphereOptions()"
-                [value]="atmosphere()"
-                (valueChange)="onAtmosphereChange($event)"
-              />
             </div>
           </div>
         </header>
@@ -352,7 +331,6 @@ export class WorldsPageComponent implements OnDestroy {
   protected readonly webgl = supportsWebgl();
   /** Course name from Courses (the roadmap only knows the cohort id); empty until it arrives. */
   protected readonly courseName: Signal<string>;
-  protected readonly atmosphere = signal<ArchipelagoAtmosphere>('day');
   protected readonly docking = signal(false);
   protected readonly toast = signal<string | null>(null);
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
@@ -804,28 +782,6 @@ export class WorldsPageComponent implements OnDestroy {
     if (stop.isStart) parts.push(this.i18n.t('worldsPage.routeStart'));
     if (stop.isGoal) parts.push(this.i18n.t('worldsPage.routeGoal'));
     return parts.filter(Boolean).join('. ');
-  }
-
-  protected readonly atmosphereOptions = computed<GenericSegmentedOption[]>(() => {
-    this.i18n.lang();
-    return [
-      { value: 'day', label: this.i18n.t('worldsPage.day') },
-      { value: 'sunset', label: this.i18n.t('worldsPage.sunset') },
-      { value: 'night', label: this.i18n.t('worldsPage.night') },
-    ];
-  });
-
-  protected onAtmosphereChange(value: string): void {
-    if (value === 'day' || value === 'sunset' || value === 'night') {
-      this.setAtmosphere(value);
-    }
-  }
-
-  protected setAtmosphere(mode: ArchipelagoAtmosphere): void {
-    this.atmosphere.set(mode);
-    if (this.engineStarted) {
-      this.archipelago3d.setAtmosphere(mode);
-    }
   }
 
   private section(id: string): Section | undefined {

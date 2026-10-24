@@ -39,12 +39,14 @@ import { needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
 import {
   RoadmapDataPort,
   type NewTypedRelation,
+  type RelationPatch,
   type RoadmapReadOptions,
 } from '../roadmap/roadmap-data.port';
 import { CATALOG_TO_WIRE_RELATION } from '../roadmap/generic-graph.models';
 import type { RoadmapFieldError } from '../roadmap/roadmap-error-message';
 import { RoadmapSelection } from '../roadmap/roadmap-selection';
 import {
+  BackendAiUsageRequest,
   BackendAvailabilityRequest,
   BackendContentLinkRequest,
   BackendContentRead,
@@ -83,6 +85,7 @@ import {
   toBackendSectionBody,
 } from './roadmap-mapper';
 import type {
+  BackendTypedRelationPatch,
   BackendTypedRelationRequest,
   BackendTypedRelationResponse,
 } from './backend-graph-view.dto';
@@ -524,7 +527,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     let previousContentId: string | undefined;
     return this.getRoadmap(courseCohortId).pipe(
       switchMap((roadmap: Roadmap) => {
-        const activities = roadmap.sections.flatMap((section: Section) => section.activities);
+        const activities = withSubsections(roadmap.sections).flatMap(section => section.activities);
         const index = activities.findIndex((activity: Activity) => activity.id === activityId);
         const current = activities[index];
         if (index < 0 || !current) {
@@ -533,61 +536,39 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           );
         }
         previousContentId = current.contentId;
-        const availabilityChanged =
-          (dto.availableFrom ?? undefined) !== (current.availableFrom ?? undefined) ||
-          (dto.availableUntil ?? undefined) !== (current.availableUntil ?? undefined);
-        const timeLimitChanged =
-          (dto.timeLimitMinutes ?? undefined) !== (current.timeLimitMinutes ?? undefined);
-        // A null in `NodePatch` leaves the field untouched, so clearing the retries needs the PUT.
-        const retriesCleared = dto.allowedRetries === null && current.allowedRetries !== undefined;
-        if (availabilityChanged || timeLimitChanged || retriesCleared) {
-          // NodeRequest is a full replacement. Keep every field the dialog does not edit from
-          // the current node, while letting blank availability/limit fields clear their values.
-          const merged: NewActivity = {
-            name: dto.name,
-            type: dto.type,
-            isMandatory: dto.isMandatory,
-            challengeId: dto.challengeId ?? current.challengeId,
-            livesPolicy: dto.livesPolicy ?? current.livesPolicy,
-            iconKey: dto.iconKey ?? current.iconKey,
-            description: dto.description ?? current.description,
-            difficulty: dto.difficulty ?? current.difficulty,
-            resourceUrl: dto.resourceUrl ?? current.resourceUrl,
-            resourceType: dto.resourceType ?? current.resourceType,
-            positionX: dto.positionX ?? current.positionX,
-            positionY: dto.positionY ?? current.positionY,
-            biome: dto.biome ?? current.biome,
-            allowedRetries:
-              dto.allowedRetries !== undefined ? dto.allowedRetries : current.allowedRetries,
-            availableFrom: dto.availableFrom,
-            availableUntil: dto.availableUntil,
-            timeLimitMinutes: dto.timeLimitMinutes,
-          };
-          return this.http.put<ApiResponse<BackendNodeResponse>>(
-            `${ROADMAP_API_PREFIX}/nodes/${activityId}`,
-            toBackendNodeBody(merged, current.sortOrder ?? index + 1),
-          );
-        }
-        // T-41.1: PATCH parcial — solo campos editables. livesPolicy se preserva
-        // desde current/dto para que un RECOVERY no caiga a STANDARD.
+        // Window and challenge limits are only writable through the full PUT contract.
+        // Keep the node's order, position and lives policy while replacing the editor fields.
         const mergedLivesPolicy = dto.livesPolicy ?? current.livesPolicy;
-        return this.http.patch<ApiResponse<BackendNodeResponse>>(
+        return this.http.put<ApiResponse<BackendNodeResponse>>(
           `${ROADMAP_API_PREFIX}/nodes/${activityId}`,
-          toBackendNodePatchBody({
-            type: dto.type,
-            name: dto.name,
-            mandatory: dto.isMandatory,
-            challengeId: dto.challengeId ?? current.challengeId,
-            livesPolicy: mergedLivesPolicy,
-            iconKey: dto.iconKey ?? current.iconKey,
-            difficulty: dto.difficulty ?? current.difficulty,
-            resourceUrl: dto.resourceUrl,
-            resourceType: dto.resourceType,
-            allowedRetries: dto.allowedRetries,
-          }),
+          toBackendNodeBody(
+            {
+              ...dto,
+              challengeId: dto.challengeId ?? current.challengeId,
+              livesPolicy: mergedLivesPolicy,
+              iconKey: dto.iconKey ?? current.iconKey,
+              difficulty: dto.difficulty ?? current.difficulty,
+              positionX: dto.positionX ?? current.positionX,
+              positionY: dto.positionY ?? current.positionY,
+              biome: dto.biome ?? current.biome,
+              availableFrom: Object.hasOwn(dto, 'availableFrom')
+                ? dto.availableFrom
+                : current.availableFrom,
+              availableUntil: Object.hasOwn(dto, 'availableUntil')
+                ? dto.availableUntil
+                : current.availableUntil,
+              allowedRetries:
+                dto.allowedRetries !== undefined ? dto.allowedRetries : current.allowedRetries,
+              timeLimitMinutes:
+                dto.timeLimitMinutes !== undefined
+                  ? dto.timeLimitMinutes
+                  : current.timeLimitMinutes,
+            },
+            sortOrderOf(current, index),
+          ),
         );
       }),
-      // PATCH /nodes/{id} returns the updated node itself, not the whole roadmap.
+      // PUT /nodes/{id} returns the updated node itself, not the whole roadmap.
       map((response: ApiResponse<BackendNodeResponse>) => backendNodeToActivity(response.data)),
       switchMap((saved: Activity) => {
         const contentId = dto.contentId;
@@ -643,7 +624,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       switchMap((roadmap: Roadmap) => {
         // Only the node's own unit takes part: `sortOrder` is per unit, so resolving the node in a
         // global list would target the order of a node of another unit and make the move jump.
-        const section = roadmap.sections.find((s: Section) => s.id === sectionId);
+        const section = withSubsections(roadmap.sections).find((s: Section) => s.id === sectionId);
         const siblings = section?.activities ?? [];
         const index = siblings.findIndex((activity: Activity) => activity.id === activityId);
         const neighborIndex = direction === 'up' ? index - 1 : index + 1;
@@ -692,10 +673,10 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   ): Observable<void> {
     return this.getRoadmap(courseCohortId).pipe(
       switchMap((roadmap: Roadmap) => {
-        const section = roadmap.sections.find((s: Section) => s.id === sectionId);
+        const section = withSubsections(roadmap.sections).find((s: Section) => s.id === sectionId);
         const activities = section
           ? section.activities
-          : roadmap.sections.flatMap((s: Section) => s.activities);
+          : withSubsections(roadmap.sections).flatMap((s: Section) => s.activities);
         const draggedIndex = activities.findIndex((a: Activity) => a.id === activityId);
         const targetIndex = activities.findIndex((a: Activity) => a.id === targetActivityId);
         const dragged = activities[draggedIndex];
@@ -727,6 +708,72 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   }
 
   /**
+   * Exchanges the place of two siblings: two PATCH /nodes/{id} with the `sort_order` of the other
+   * one. The rest of the unit keeps its order, which is what dropping a node on a sibling means.
+   */
+  override swapActivityOrder(
+    courseCohortId: string,
+    sectionId: string,
+    firstActivityId: string,
+    secondActivityId: string,
+  ): Observable<void> {
+    return this.getRoadmap(courseCohortId).pipe(
+      switchMap((roadmap: Roadmap) => {
+        const section = withSubsections(roadmap.sections).find((s: Section) => s.id === sectionId);
+        const activities = section?.activities ?? [];
+        const firstIndex = activities.findIndex((a: Activity) => a.id === firstActivityId);
+        const secondIndex = activities.findIndex((a: Activity) => a.id === secondActivityId);
+        const first = activities[firstIndex];
+        const second = activities[secondIndex];
+        if (!first || !second || firstIndex === secondIndex) {
+          return throwError(
+            () => new RoadmapApiError('swapActivityOrder', 404, 'node.not-found', firstActivityId),
+          );
+        }
+        const firstOrder = sortOrderOf(first, firstIndex);
+        const secondOrder = sortOrderOf(second, secondIndex);
+        if (firstOrder === secondOrder) return of(undefined);
+        return this.http
+          .patch<ApiResponse<BackendNodeResponse>>(
+            `${ROADMAP_API_PREFIX}/nodes/${firstActivityId}`,
+            toBackendNodePatchBody({ sortOrder: secondOrder }),
+          )
+          .pipe(
+            switchMap(() =>
+              this.http.patch<ApiResponse<BackendNodeResponse>>(
+                `${ROADMAP_API_PREFIX}/nodes/${secondActivityId}`,
+                toBackendNodePatchBody({ sortOrder: firstOrder }),
+              ),
+            ),
+            map((): void => undefined),
+          );
+      }),
+      this.fail('swapActivityOrder'),
+    );
+  }
+
+  /**
+   * Moves a node to another unit — mirrors PATCH /nodes/{id}/section with `section_id` (added by
+   * the backend). The node is appended at the end of the destination unit.
+   */
+  override moveActivityToSection(
+    courseCohortId: string,
+    activityId: string,
+    sectionId: string,
+  ): Observable<void> {
+    void courseCohortId;
+    return this.http
+      .patch<ApiResponse<BackendNodeResponse>>(
+        `${ROADMAP_API_PREFIX}/nodes/${activityId}/section`,
+        { sectionId },
+      )
+      .pipe(
+        map((): void => undefined),
+        this.fail('moveActivityToSection'),
+      );
+  }
+
+  /**
    * Marks a node available or not (T-41.3) — mirrors PATCH /nodes/{nodeId}/availability.
    */
   override updateAvailability(
@@ -744,6 +791,25 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       .pipe(
         map((response: ApiResponse<BackendNodeResponse>) => backendNodeToActivity(response.data)),
         this.fail('updateAvailability'),
+      );
+  }
+
+  /**
+   * Turns the platform AI on or off for one node — mirrors PATCH /nodes/{nodeId}/ai. The body key
+   * becomes `uses_ai` on the wire through the case converter.
+   */
+  override updateAiUsage(
+    courseCohortId: string,
+    nodeId: string,
+    usesAi: boolean,
+  ): Observable<Activity> {
+    void courseCohortId;
+    const body: BackendAiUsageRequest = { usesAi };
+    return this.http
+      .patch<ApiResponse<BackendNodeResponse>>(`${ROADMAP_API_PREFIX}/nodes/${nodeId}/ai`, body)
+      .pipe(
+        map((response: ApiResponse<BackendNodeResponse>) => backendNodeToActivity(response.data)),
+        this.fail('updateAiUsage'),
       );
   }
 
@@ -831,7 +897,9 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   ): Observable<Connection> {
     return this.getRoadmap(courseCohortId).pipe(
       switchMap((roadmap: Roadmap) => {
-        const activities = roadmap.sections.flatMap((section: Section) => section.activities);
+        const activities = withSubsections(roadmap.sections).flatMap(
+          (section: Section) => section.activities,
+        );
         const destination = activities.find(
           (activity: Activity) => activity.id === nodeDestinationId,
         );
@@ -885,7 +953,9 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     const nodeDestinationId = connectionId.slice(separator + 2);
     return this.getRoadmap(courseCohortId).pipe(
       switchMap((roadmap: Roadmap) => {
-        const activities = roadmap.sections.flatMap((section: Section) => section.activities);
+        const activities = withSubsections(roadmap.sections).flatMap(
+          (section: Section) => section.activities,
+        );
         const destination = activities.find(
           (activity: Activity) => activity.id === nodeDestinationId,
         );
@@ -979,6 +1049,58 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           return created;
         }),
         this.fail('addRelation'),
+      );
+  }
+
+  /**
+   * Edits a typed relation — mirror of PATCH /roadmaps/{roadmapId}/relations/{relationId}. Only
+   * the fields present in the patch travel; `requires` is refused, as it belongs to the rules.
+   */
+  override updateRelation(
+    courseCohortId: string,
+    relationId: string,
+    patch: RelationPatch,
+  ): Observable<RoadmapRelation> {
+    if (patch.relationType === 'REQUIRES') {
+      return throwError(
+        () =>
+          new RoadmapApiError(
+            'updateRelation',
+            400,
+            'relation.requires-uses-rules',
+            'requires comes from the node or unit rules',
+          ),
+      );
+    }
+    const roadmapId = this.roadmapIdOf(courseCohortId);
+    if (!roadmapId) {
+      return throwError(
+        () => new RoadmapApiError('updateRelation', 404, 'roadmap.not-found-by-id', courseCohortId),
+      );
+    }
+    const body: BackendTypedRelationPatch = {};
+    if (patch.relationType) body.relationType = CATALOG_TO_WIRE_RELATION[patch.relationType];
+    if (patch.label !== undefined) body.label = patch.label ?? '';
+    if (patch.visible !== undefined) body.visible = patch.visible;
+    return this.http
+      .patch<ApiResponse<BackendTypedRelationResponse>>(
+        `${ROADMAP_API_PREFIX}/roadmaps/${roadmapId}/relations/${encodeURIComponent(relationId)}`,
+        body,
+      )
+      .pipe(
+        map((response: ApiResponse<BackendTypedRelationResponse>) => {
+          const updated = backendRelationToRoadmapRelation(response.data);
+          if (!updated) {
+            throw new RoadmapApiError(
+              'updateRelation',
+              400,
+              'relation.type-unknown',
+              response.data.relationType,
+            );
+          }
+          return updated;
+        }),
+        this.fail('updateRelation'),
       );
   }
 

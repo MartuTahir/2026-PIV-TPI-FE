@@ -30,6 +30,13 @@
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
 }
 
+/* Kit fields must shrink within their grid column, including long translated labels. */
+.grid-2 > * {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .actions {
   display: flex;
   align-items: center;

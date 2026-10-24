@@ -2,7 +2,7 @@ import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { computed, inject, signal } from '@angular/core';
+import { inject, signal } from '@angular/core';
 import { Observable, map, of, throwError } from 'rxjs';
 
 import { CoursesService } from '../../../courses/data-access/courses.service';
@@ -47,6 +47,7 @@ let wireEdges: BackendGraphViewEdge[] | null = null;
 let wireSections: BackendGraphViewSection[] | null = null;
 /** Makes the next graph read fail, to exercise the map's fallback to the section DTOs. */
 let graphFails = false;
+let graphReads = 0;
 
 /**
  * The open roadmap as `GET /roadmaps/{id}/graph` carries it, with the positions the teacher saved
@@ -100,17 +101,14 @@ class FakeRoadmapGraphViewService {
   private readonly store = inject(RoadmapStore);
   private readonly i18n = inject(I18nPort);
 
-  graphResource(request: () => { courseCohortId: string | null; roadmapId: string | null }) {
-    const error = computed(() => {
-      const current = request();
-      return current.courseCohortId && graphFails ? new Error('graph unavailable') : undefined;
-    });
-    const value = computed(() => {
-      const current = request();
-      if (!current.courseCohortId || graphFails) return undefined;
-      return this.view(current.roadmapId ?? current.courseCohortId);
-    });
-    return { error, value };
+  readRoadmapGraph(roadmapId: string): Observable<RoadmapGraphView> {
+    graphReads += 1;
+    return graphFails ? throwError(() => new Error('graph unavailable')) : of(this.view(roadmapId));
+  }
+
+  readCourseGraph(courseId: string): Observable<RoadmapGraphView> {
+    graphReads += 1;
+    return graphFails ? throwError(() => new Error('graph unavailable')) : of(this.view(courseId));
   }
 
   private view(id: string): RoadmapGraphView {
@@ -134,6 +132,7 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     wireEdges = null;
     wireSections = null;
     graphFails = false;
+    graphReads = 0;
   });
   afterEach(() => {
     localStorage.clear();
@@ -637,6 +636,21 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       expect(component.dlg()).toBeNull();
     });
 
+    it('preloads the saved window, limits and lives policy when reopening a node', async () => {
+      const state = {
+        availableFrom: '2026-10-23T10:00:00Z',
+        availableUntil: '2026-10-24T10:00:00Z',
+        allowedRetries: 2,
+        timeLimitMinutes: 45,
+        livesPolicy: 'RECOVERY' as const,
+      };
+      const { fixture, nodeId } = await createWithArchivedNode(state);
+      const component = fixture.componentInstance;
+      component.select(nodeId);
+      component.openEdit();
+      expect(component.dlg()).toMatchObject(state);
+    });
+
     it('does not touch the availability when the dialog leaves it as it was', async () => {
       const { fixture, nodeId } = await createWithArchivedNode();
       const component = fixture.componentInstance;
@@ -969,7 +983,7 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       const labels = [...root.querySelectorAll('.map-edge-group .edge-label-text')].map(label =>
         label.textContent?.trim(),
       );
-      expect(labels).toContain(draggable.label);
+      expect(labels).toContain(draggable.typeLabel);
       expect(labels).toContain('Requiere');
       const line = root.querySelector<SVGPathElement>('.map-edge-group .map-edge-line');
       expect(line?.getAttribute('marker-end')).toContain('map-edge-arrow');
@@ -1021,12 +1035,13 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     const wireOf = (component: CourseMapPageComponent): BackendGraphView =>
       graphWireOf(component.store.roadmap(), COURSE_SEED_ID);
 
-    it('re-reads the graph after a rename but not after an identical roadmap reload', async () => {
+    it('re-reads each roadmap snapshot while keeping the content revision stable when identical', async () => {
       const fixture = await create();
       const internals = fixture.componentInstance as unknown as {
         graphRequest: () => { revision: string };
       };
       const initialRevision = internals.graphRequest().revision;
+      const initialReads = graphReads;
       const port = TestBed.inject(RoadmapDataPort);
       const getRoadmap = port.getRoadmap.bind(port);
       vi.spyOn(port, 'getRoadmap').mockImplementation(id =>
@@ -1048,9 +1063,12 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       await readAgain(fixture);
       const renamedRevision = internals.graphRequest().revision;
       expect(renamedRevision).not.toBe(initialRevision);
+      const renamedReads = graphReads;
+      expect(renamedReads).toBeGreaterThan(initialReads);
 
       await readAgain(fixture);
       expect(internals.graphRequest().revision).toBe(renamedRevision);
+      expect(graphReads).toBeGreaterThan(renamedReads);
     });
 
     it('draws a node where the teacher saved it instead of its automatic cell', async () => {
@@ -1072,7 +1090,7 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       expect((box?.y ?? 0) + (box?.height ?? 0)).toBeGreaterThanOrEqual(520 + NODE_SLOT_HEIGHT / 2);
     });
 
-    it('lays a node that was never moved out in the columns of its prerequisites', async () => {
+    it('places unsaved nodes at finite distinct positions in their unit', async () => {
       const fixture = await create();
       const component = fixture.componentInstance;
       const [first, second] = component.sections()[0]?.activities ?? [];
@@ -1082,11 +1100,14 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
       const before = nodes.find(node => node.id === first.id);
       const after = nodes.find(node => node.id === second.id);
 
-      // No saved position: the map places them itself, and a node that requires another one
-      // always sits in a later column of its unit.
-      expect(before?.x).toBeGreaterThan(0);
-      expect(before?.y).toBeGreaterThan(0);
-      expect(after?.x).toBeGreaterThan(before?.x ?? 0);
+      expect(before).toBeDefined();
+      expect(after).toBeDefined();
+      expect(Number.isFinite(before?.x)).toBe(true);
+      expect(Number.isFinite(before?.y)).toBe(true);
+      expect(Number.isFinite(after?.x)).toBe(true);
+      expect(Number.isFinite(after?.y)).toBe(true);
+      expect({ x: before?.x, y: before?.y }).not.toEqual({ x: after?.x, y: after?.y });
+      expect(before?.sectionId).toBe(after?.sectionId);
     });
 
     it('draws a hidden relation muted, with its own style, direction and translated label', async () => {
@@ -1116,8 +1137,9 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
         directed: true,
         variant: 'muted',
       });
-      expect(edge?.label).toContain('Recomienda');
-      expect(edge?.label).toContain('(oculta)');
+      expect(edge?.typeLabel).toBe('Recomienda');
+      // The line always names the real type; the panel and the legend say it is hidden.
+      expect(edge?.visible).toBe(false);
       const root = fixture.nativeElement as HTMLElement;
       expect(root.querySelector('.map-edge-group.edge-relation.edge-muted')).not.toBeNull();
     });

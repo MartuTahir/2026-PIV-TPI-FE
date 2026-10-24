@@ -118,6 +118,7 @@ function toGraphEdge(
     visible: edge.visible,
     affectsUnlock: edge.affectsUnlock,
   };
+  if (edge.label) graphEdge.ownLabel = edge.label;
   if (relationType) graphEdge.relationType = relationType;
   return graphEdge;
 }

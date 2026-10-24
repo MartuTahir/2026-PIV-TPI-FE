@@ -115,7 +115,10 @@ import {
 } from '../../ui/rules-wizard/rules-wizard.component';
 import type { SectionResource } from './section-resource';
 
-interface Editing {
+interface Editing extends Pick<
+  EditorResult,
+  'availableFrom' | 'availableUntil' | 'allowedRetries' | 'timeLimitMinutes' | 'allowedItemEffects'
+> {
   isNew: boolean;
   sectionId: string;
   nodeId?: string;
@@ -139,6 +142,8 @@ interface Editing {
   availableUntil?: string;
   allowedRetries?: number;
   timeLimitMinutes?: number;
+  /** Whether the node uses the platform AI (backend `uses_ai`); absent means off. */
+  usesAi?: boolean;
   /** Coming back from creating the challenge or resource: the dialog links it once listed. */
   pendingLink?: PendingLink;
 }
@@ -273,6 +278,8 @@ export class RoadmapSectionNodesComponent {
 
   /** Whether the user can edit nodes: false for students (read-only without actions or drag). */
   readonly canWrite = input(true);
+  /** Whether the course has the platform AI on: with it off the node editor locks the AI switch. */
+  readonly aiEnabled = input(true);
   /** Whether the dialog may start the challenge authoring flow this page cannot complete for GESTOR. */
   readonly canAuthorChallenges = computed(() => this.permissions.can('authorChallenges'));
   /** Emitted when a challenge node is clicked (typically by a student). */
@@ -1198,6 +1205,7 @@ export class RoadmapSectionNodesComponent {
           livesPolicy: r.livesPolicy,
           available: r.available,
           iconKey: r.iconKey,
+          usesAi: r.usesAi,
         },
       });
     }
@@ -1205,7 +1213,8 @@ export class RoadmapSectionNodesComponent {
     this.cancelEditing();
     void this.router.navigate(['/challenges', 'new'], {
       queryParams: {
-        title: r.title || null,
+        // The node name is not inherited: the challenge gets its own title, which starts empty.
+        // The node is named when it is saved, after coming back.
         description: r.description || null,
         difficulty: r.difficulty ?? null,
         origin: 'course',
@@ -1220,6 +1229,11 @@ export class RoadmapSectionNodesComponent {
         returnUrl,
       },
     });
+  }
+
+  /** The dialog picked another challenge: its Motor retries are what an empty field inherits. */
+  onChallengeSelected(challengeId: string): void {
+    this.loadRetriesFromMotor(challengeId || undefined);
   }
 
   /**
@@ -1254,6 +1268,7 @@ export class RoadmapSectionNodesComponent {
         url: r.url ?? '',
         isMandatory: r.isMandatory ?? true,
         nodeType: e.nodeType,
+        usesAi: r.usesAi,
       },
     });
     this.cancelEditing();
@@ -1289,6 +1304,7 @@ export class RoadmapSectionNodesComponent {
       livesPolicy: draft.form.livesPolicy,
       available: draft.form.available,
       iconKey: draft.form.iconKey,
+      usesAi: draft.form.usesAi,
       pendingLink: draft.intent === 'resource' ? { knownIds: draft.knownIds } : undefined,
     });
   }
@@ -1335,7 +1351,9 @@ export class RoadmapSectionNodesComponent {
       availableFrom: node.availableFrom,
       availableUntil: node.availableUntil,
       allowedRetries: node.allowedRetries,
-      timeLimitMinutes: node.timeLimitMinutes,
+      timeLimitMinutes: node.timeLimitMinutes ?? undefined,
+      allowedItemEffects: node.allowedItemEffects,
+      usesAi: node.usesAi ?? false,
     });
     this.loadRetriesFromMotor(node.challengeId);
   }
@@ -1403,6 +1421,8 @@ export class RoadmapSectionNodesComponent {
           difficulty: challenge.difficulty,
           available: challenge.status === 'PUBLISHED' ? (current.available ?? true) : false,
         });
+        // The new challenge decides the retries an empty field inherits.
+        this.loadRetriesFromMotor(challenge.id);
       },
       error: missing,
     });
@@ -1566,13 +1586,34 @@ export class RoadmapSectionNodesComponent {
       // chained after the edit: if the edit fails, availability stays untouched.
       const availabilityChanged =
         r.available !== undefined && r.available !== (current.available ?? true);
-      // The rule (edited in the same dialog) travels last, on its own endpoint too.
-      const saveRules = (): void => {
-        if (r.ruleIds === undefined) {
+      // The rule (edited in the same dialog) travels on its own endpoint; the AI flag last.
+      const saveAi = (): void => {
+        const usesAi = r.usesAi ?? false;
+        if (usesAi === (current.usesAi ?? false)) {
           close();
           return;
         }
-        this.store.updateRules(nodeId, r.ruleMode ?? 'AND', [...r.ruleIds], close);
+        this.store.updateAiUsage(nodeId, usesAi, close);
+      };
+      const saveRules = (): void => {
+        if (r.ruleIds === undefined) {
+          saveEffects();
+          return;
+        }
+        this.store.updateRules(nodeId, r.ruleMode ?? 'AND', [...r.ruleIds], saveEffects);
+      };
+      const saveEffects = (): void => {
+        const effects = r.allowedItemEffects;
+        const currentEffects = current.allowedItemEffects ?? [];
+        if (
+          effects === undefined ||
+          (effects.length === currentEffects.length &&
+            effects.every(effect => currentEffects.includes(effect)))
+        ) {
+          saveAi();
+          return;
+        }
+        this.store.updateItemEffects(nodeId, effects, saveAi);
       };
       const saveAvailability = (): void => {
         if (availabilityChanged && r.available !== undefined) {

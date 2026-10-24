@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable, map, of, throwError } from 'rxjs';
-import { RoadmapDataPort, type NewTypedRelation } from './roadmap-data.port';
+import { RoadmapDataPort, type NewTypedRelation, type RelationPatch } from './roadmap-data.port';
 import { needsRuleTree, ruleLeaves, validateRule, withoutElement } from '../../domain/rule-tree';
 import { missingRuleOf } from '../../domain/missing-rule';
 import { blockReasonOf } from '../../domain/unlock-rules';
@@ -309,6 +309,21 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     return of(structuredClone(activity));
   }
 
+  /** Turns the platform AI on or off for one node (mirror of PATCH /nodes/{nodeId}/ai). */
+  override updateAiUsage(
+    courseCohortId: string,
+    nodeId: string,
+    usesAi: boolean,
+  ): Observable<Activity> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    const activity = roadmap && this.node(roadmap, nodeId);
+    if (!roadmap || !activity)
+      return throwError(() => new RoadmapApiError(`No existe la actividad ${nodeId}`, 404));
+    activity.usesAi = usesAi;
+    this.save(roadmap);
+    return of(structuredClone(activity));
+  }
+
   override updateItemEffects(
     courseCohortId: string,
     nodeId: string,
@@ -364,6 +379,63 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     }
     section.activities.splice(before ? targetIndex : targetIndex + 1, 0, activity);
     section.activities.forEach((a, index) => (a.sortOrder = index + 1));
+    this.save(roadmap);
+    return of(void 0);
+  }
+
+  /** Exchanges the place of two siblings, keeping the rest of the unit where it is. */
+  swapActivityOrder(
+    courseCohortId: string,
+    sectionId: string,
+    firstActivityId: string,
+    secondActivityId: string,
+  ): Observable<void> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    const section = roadmap && this.section(roadmap, sectionId);
+    if (!roadmap || !section) return of(void 0);
+    const first = section.activities.findIndex(a => a.id === firstActivityId);
+    const second = section.activities.findIndex(a => a.id === secondActivityId);
+    if (first < 0 || second < 0 || first === second) return of(void 0);
+    // The two slots trade their node: the rest of the unit keeps its place.
+    const swapped = section.activities[first];
+    section.activities[first] = section.activities[second];
+    section.activities[second] = swapped;
+    section.activities.forEach((a, index) => (a.sortOrder = index + 1));
+    this.save(roadmap);
+    return of(void 0);
+  }
+
+  /**
+   * Moves a node to another unit of the same roadmap — mirror of PATCH /nodes/{id}/section. The
+   * node is appended at the end of the destination unit, as the backend does.
+   */
+  moveActivityToSection(
+    courseCohortId: string,
+    activityId: string,
+    sectionId: string,
+  ): Observable<void> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    if (!roadmap) {
+      return throwError(() => new RoadmapApiError(`El roadmap ${courseCohortId} no existe`, 404));
+    }
+    const target = this.section(roadmap, sectionId);
+    if (!target) {
+      return throwError(
+        () => new RoadmapApiError(`La unidad ${sectionId} no existe en este roadmap`, 404),
+      );
+    }
+    const origin = roadmap.sections.find(section =>
+      section.activities.some(activity => activity.id === activityId),
+    );
+    if (!origin) {
+      return throwError(() => new RoadmapApiError(`El nodo ${activityId} no existe`, 404));
+    }
+    if (origin.id === sectionId) return of(void 0);
+    const index = origin.activities.findIndex(activity => activity.id === activityId);
+    const [moved] = origin.activities.splice(index, 1);
+    origin.activities.forEach((a, position) => (a.sortOrder = position + 1));
+    target.activities.push(moved);
+    target.activities.forEach((a, position) => (a.sortOrder = position + 1));
     this.save(roadmap);
     return of(void 0);
   }
@@ -508,6 +580,46 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     roadmap.relations = [...relations, created];
     this.save(roadmap);
     return of(structuredClone(created));
+  }
+
+  /**
+   * Changes the type, own label or visibility of a typed relation — mirror of
+   * PATCH /roadmaps/{id}/relations/{relationId}. `requires` is a rule, so it is never edited here.
+   */
+  updateRelation(
+    courseCohortId: string,
+    relationId: string,
+    patch: RelationPatch,
+  ): Observable<RoadmapRelation> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    if (!roadmap) {
+      return throwError(() => new RoadmapApiError(`El roadmap ${courseCohortId} no existe`, 404));
+    }
+    const relations = roadmap.relations ?? [];
+    const current = relations.find(relation => relation.id === relationId);
+    if (!current) {
+      return throwError(() => new RoadmapApiError(`La relación ${relationId} no existe`, 404));
+    }
+    if (patch.relationType === 'REQUIRES') {
+      return throwError(
+        () =>
+          new RoadmapApiError(
+            'Los requires se editan desde las reglas del nodo o de la unidad',
+            400,
+          ),
+      );
+    }
+    const updated: RoadmapRelation = {
+      ...current,
+      ...(patch.relationType ? { relationType: patch.relationType } : {}),
+      ...(patch.label === undefined ? {} : { label: patch.label }),
+      ...(patch.visible === undefined ? {} : { visible: patch.visible }),
+    };
+    roadmap.relations = relations.map(relation =>
+      relation.id === relationId ? updated : relation,
+    );
+    this.save(roadmap);
+    return of(structuredClone(updated));
   }
 
   /** Logical removal of a typed relation — mirror of DELETE /roadmaps/{id}/relations/{relationId}. */

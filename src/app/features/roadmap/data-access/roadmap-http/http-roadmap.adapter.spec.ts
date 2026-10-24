@@ -125,9 +125,8 @@ class HttpGenericServiceStub {
   lastBody: unknown;
   lastOptions: RequestOptions | undefined;
   patchHandler: ((endpoint: string, body: unknown) => Observable<never>) | undefined;
-  readonly patchEndpoints: string[] = [];
-  putHandler: ((endpoint: string, body: unknown) => Observable<never>) | undefined;
-  readonly putEndpoints: string[] = [];
+  putHandler: ((endpoint: string, body: unknown) => Observable<unknown>) | undefined;
+  readonly writeEndpoints: string[] = [];
   /** Failure the next POST answers, e.g. a problem+json the API returned. */
   postHandler: ((endpoint: string, body: unknown) => Observable<never>) | undefined;
   /** Entity the next POST answers instead of the default created section. */
@@ -186,8 +185,12 @@ class HttpGenericServiceStub {
     this.lastEndpoint = endpoint;
     this.lastBody = body;
     this.lastOptions = options;
-    this.putEndpoints.push(endpoint);
-    if (this.putHandler) return this.putHandler(endpoint, body);
+    if (endpoint.includes('/nodes/')) this.writeEndpoints.push(endpoint);
+    if (this.putHandler) return this.putHandler(endpoint, body) as Observable<T>;
+    if (endpoint.includes('/nodes/')) {
+      const node = ROADMAP.sections[0].nodes.find(entry => endpoint.endsWith(`/${entry.id}`));
+      return of(wrap({ ...node, ...(body as object) }) as T);
+    }
     // PUT /sections/{id} and PUT /nodes/{id} return the updated entity itself.
     const sent = body as Partial<BackendSectionRequest>;
     return of(
@@ -201,7 +204,7 @@ class HttpGenericServiceStub {
   }
 
   patch<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
-    this.patchEndpoints.push(endpoint);
+    this.writeEndpoints.push(endpoint);
     this.lastEndpoint = endpoint;
     this.lastBody = body;
     this.lastOptions = options;
@@ -542,7 +545,7 @@ describe('HttpRoadmapAdapter', () => {
       [409, 'node.rule-combined'],
       [409, 'node.rule-combined'],
     ]);
-    expect(httpService.patchEndpoints).toEqual([]);
+    expect(httpService.writeEndpoints).toEqual([]);
   });
 
   it('saves unit rules through PATCH /sections/{id}/rules with mode and unit ids', () => {
@@ -612,6 +615,31 @@ describe('HttpRoadmapAdapter', () => {
     expect(available).toBe(false);
   });
 
+  it('turns the AI of a node on through PATCH /nodes/{id}/ai', () => {
+    httpService.patchHandler = (endpoint: string, body: unknown): Observable<never> => {
+      void endpoint;
+      const parsed = body as Record<string, unknown>;
+      const updated = {
+        id: 'n-2',
+        type: 'CONTENT',
+        name: 'Lectura',
+        sortOrder: 1,
+        mandatory: true,
+        usesAi: parsed['usesAi'],
+      };
+      return of(wrap(updated) as never) as unknown as Observable<never>;
+    };
+
+    let usesAi: boolean | undefined;
+    adapter.updateAiUsage('c-1', 'n-2', true).subscribe(activity => {
+      usesAi = activity.usesAi;
+    });
+
+    expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-2/ai');
+    expect(httpService.lastBody).toEqual({ usesAi: true });
+    expect(usesAi).toBe(true);
+  });
+
   it('lists the Courses files of each unit paired by name (T-04.3)', () => {
     httpService.getHandler = (endpoint: string): Observable<unknown> =>
       endpoint.includes('/sections')
@@ -652,8 +680,8 @@ describe('HttpRoadmapAdapter', () => {
     expect((failure as RoadmapApiError).status).toBe(503);
   });
 
-  it('updates an activity through PATCH /nodes/{id} preserving RECOVERY and allowed retries', () => {
-    httpService.patchHandler = (endpoint: string, body: unknown): Observable<never> => {
+  it('updates an activity through PUT /nodes/{id} preserving RECOVERY (T-41.1)', () => {
+    httpService.putHandler = (endpoint: string, body: unknown): Observable<never> => {
       void endpoint;
       const parsed = body as Record<string, unknown>;
       const updated = {
@@ -697,140 +725,98 @@ describe('HttpRoadmapAdapter', () => {
     ]) {
       expect(body[key]).toBeUndefined();
     }
-    expect(httpService.putEndpoints).toEqual([]);
+    expect(httpService.writeEndpoints).toEqual(['/roadmap/nodes/n-2']);
     expect(activityId).toBe('n-2');
     expect(livesPolicy).toBe('RECOVERY');
   });
 
-  it('uses a full PUT when availability changes, preserving current node fields', () => {
-    const roadmap = structuredClone(ROADMAP);
-    Object.assign(roadmap.sections[0].nodes[1], {
-      description: 'Existing description',
-      difficulty: 'ADVANCED',
-      resourceUrl: 'https://example.test/resource',
-      resourceType: 'video',
-      positionX: 41,
-      positionY: 72,
-      biome: 'Desert',
-      iconKey: 'GENERIC_SKULL',
-      challengeId: 'challenge-2',
-      livesPolicy: 'RECOVERY',
-      availableFrom: '2026-01-10T10:00:00Z',
-      allowedRetries: 4,
-      timeLimitMinutes: 35,
-    });
-    httpService.getHandler = (): Observable<unknown> => of(wrap(roadmap));
-    httpService.putHandler = (_endpoint: string, body: unknown): Observable<never> =>
-      of(
-        wrap({
-          ...roadmap.sections[0].nodes[1],
-          ...(body as Record<string, unknown>),
-        }) as never,
-      ) as Observable<never>;
-
-    adapter
-      .updateActivity('c-1', 's-1', 'n-2', {
-        name: 'Final edited',
-        type: 'boss',
-        isMandatory: true,
-        availableFrom: '2026-02-10T10:00:00Z',
-        allowedRetries: 4,
-        timeLimitMinutes: 35,
-      })
-      .subscribe();
-
-    expect(httpService.putEndpoints).toEqual(['/roadmap/nodes/n-2']);
-    expect(httpService.patchEndpoints).toEqual([]);
-    const body = httpService.lastBody as Record<string, unknown>;
-    expect(body).toMatchObject({
-      type: 'EXAM',
-      name: 'Final edited',
+  it('persists and clears node windows and challenge limits through the full update', () => {
+    const dto = {
+      name: 'Challenge',
+      type: 'practical-challenge' as const,
+      isMandatory: true,
+      challengeId: 'challenge-1',
+      availableFrom: '2026-10-23T10:00:00Z',
+      availableUntil: '2026-10-24T10:00:00Z',
+      allowedRetries: 2,
+      timeLimitMinutes: 45,
+    };
+    adapter.updateActivity('c-1', 's-1', 'n-2', dto).subscribe();
+    expect(httpService.lastBody).toMatchObject({
       sortOrder: 2,
-      challengeId: 'challenge-2',
-      mandatory: true,
-      livesPolicy: 'RECOVERY',
-      iconKey: 'GENERIC_SKULL',
-      description: 'Existing description',
-      difficulty: 'ADVANCED',
-      resourceUrl: 'https://example.test/resource',
-      resourceType: 'video',
-      positionX: 41,
-      positionY: 72,
-      biome: 'Desert',
-      availableFrom: '2026-02-10T10:00:00Z',
-      allowedRetries: 4,
-      timeLimitMinutes: 35,
+      availableFrom: dto.availableFrom,
+      availableUntil: dto.availableUntil,
+      allowedRetries: 2,
+      timeLimitMinutes: 45,
     });
-    expect(body['prerequisiteMode']).toBeUndefined();
-    expect(body['prerequisiteNodeIds']).toBeUndefined();
-    expect(body['rule']).toBeUndefined();
+
+    adapter
+      .updateActivity('c-1', 's-1', 'n-2', {
+        name: dto.name,
+        type: dto.type,
+        isMandatory: true,
+        challengeId: dto.challengeId,
+      })
+      .subscribe();
+    expect(httpService.lastBody).not.toHaveProperty('availableFrom');
+    expect(httpService.lastBody).not.toHaveProperty('availableUntil');
+    expect(httpService.lastBody).not.toHaveProperty('allowedRetries');
+    expect(httpService.lastBody).not.toHaveProperty('timeLimitMinutes');
   });
 
-  it('clears retries through PUT (a PATCH null keeps them) and preserves them when untouched', () => {
-    const roadmap = structuredClone(ROADMAP);
-    Object.assign(roadmap.sections[0].nodes[1], { allowedRetries: 4 });
-    httpService.getHandler = (): Observable<unknown> => of(wrap(roadmap));
+  it('preserves existing node windows and limits when an edit omits those fields', () => {
+    const existing = structuredClone(ROADMAP);
+    existing.sections[0].nodes[1] = {
+      ...existing.sections[0].nodes[1],
+      availableFrom: '2026-10-23T10:00:00Z',
+      availableUntil: '2026-10-24T10:00:00Z',
+      allowedRetries: 3,
+      timeLimitMinutes: 30,
+    };
+    httpService.getHandler = (): Observable<unknown> => of(wrap(existing));
 
     adapter
       .updateActivity('c-1', 's-1', 'n-2', {
-        name: 'Final',
-        type: 'boss',
-        isMandatory: true,
-        allowedRetries: null,
-      })
-      .subscribe();
-    expect(httpService.putEndpoints).toContain('/roadmap/nodes/n-2');
-    expect((httpService.lastBody as Record<string, unknown>)['allowedRetries']).toBeNull();
-
-    adapter
-      .updateActivity('c-1', 's-1', 'n-2', {
-        name: 'Final v2',
+        name: 'Renamed',
         type: 'boss',
         isMandatory: true,
       })
       .subscribe();
-    expect((httpService.lastBody as Record<string, unknown>)['allowedRetries']).toBeUndefined();
+
+    expect(httpService.lastBody).toMatchObject({
+      availableFrom: '2026-10-23T10:00:00Z',
+      availableUntil: '2026-10-24T10:00:00Z',
+      allowedRetries: 3,
+      timeLimitMinutes: 30,
+    });
   });
 
-  it('sends null when clearing the time limit through PUT and preserves untouched limits', () => {
+  it('edits nodes inside a subsection without treating them as missing', () => {
     const roadmap = structuredClone(ROADMAP);
-    Object.assign(roadmap.sections[0].nodes[1], { timeLimitMinutes: 35, allowedRetries: 4 });
+    roadmap.sections[0].subsections = [
+      {
+        id: 'sub-1',
+        name: 'Subsection',
+        sortOrder: 1,
+        nodes: [{ ...ROADMAP.sections[0].nodes[0], id: 'sub-node', sortOrder: 7 }],
+      },
+    ];
     httpService.getHandler = (): Observable<unknown> => of(wrap(roadmap));
-    httpService.putHandler = (_endpoint: string, body: unknown): Observable<never> =>
-      of(
-        wrap({ ...roadmap.sections[0].nodes[1], ...(body as Record<string, unknown>) }) as never,
-      ) as Observable<never>;
-
+    let failed = false;
     adapter
-      .updateActivity('c-1', 's-1', 'n-2', {
-        name: 'Final',
-        type: 'boss',
-        isMandatory: true,
-        timeLimitMinutes: null,
+      .updateActivity('c-1', 'sub-1', 'sub-node', {
+        name: 'Renamed',
+        type: 'theory',
+        isMandatory: false,
       })
-      .subscribe();
-
-    const body = httpService.lastBody as Record<string, unknown>;
-    expect(body['timeLimitMinutes']).toBeNull();
-    expect(body['allowedRetries']).toBe(4);
-  });
-
-  it('uses a full PUT when only the time limit changes', () => {
-    const roadmap = structuredClone(ROADMAP);
-    Object.assign(roadmap.sections[0].nodes[1], { timeLimitMinutes: 20 });
-    httpService.getHandler = (): Observable<unknown> => of(wrap(roadmap));
-    adapter
-      .updateActivity('c-1', 's-1', 'n-2', {
-        name: 'Final',
-        type: 'boss',
-        isMandatory: true,
-        timeLimitMinutes: 30,
-      })
-      .subscribe();
-
-    expect(httpService.putEndpoints).toEqual(['/roadmap/nodes/n-2']);
-    expect(httpService.patchEndpoints).toEqual([]);
-    expect((httpService.lastBody as Record<string, unknown>)['timeLimitMinutes']).toBe(30);
+      .subscribe({
+        error: () => {
+          failed = true;
+        },
+      });
+    expect(failed).toBe(false);
+    expect(httpService.lastEndpoint).toBe('/roadmap/nodes/sub-node');
+    expect(httpService.lastBody).toMatchObject({ name: 'Renamed', sortOrder: 7 });
   });
 
   describe('linking a Courses material (T-04.3)', () => {
@@ -857,7 +843,7 @@ describe('HttpRoadmapAdapter', () => {
         .updateActivity('c-1', 's-1', 'n-1', { ...theory, contentId: 'mat-1' })
         .subscribe(activity => (contentId = activity.contentId));
 
-      expect(httpService.patchEndpoints).toEqual([
+      expect(httpService.writeEndpoints).toEqual([
         '/roadmap/nodes/n-1',
         '/roadmap/nodes/n-1/content',
       ]);
@@ -880,7 +866,7 @@ describe('HttpRoadmapAdapter', () => {
       adapter.updateActivity('c-1', 's-1', 'n-1', theory).subscribe();
       adapter.updateActivity('c-1', 's-1', 'n-1', { ...theory, contentId: null }).subscribe();
 
-      expect(httpService.patchEndpoints).toEqual(['/roadmap/nodes/n-1', '/roadmap/nodes/n-1']);
+      expect(httpService.writeEndpoints).toEqual(['/roadmap/nodes/n-1', '/roadmap/nodes/n-1']);
     });
 
     it('links the material of a new node once it is created', () => {
@@ -888,7 +874,7 @@ describe('HttpRoadmapAdapter', () => {
 
       adapter.addActivity('c-1', 's-1', { ...theory, contentId: 'mat-1' }).subscribe();
 
-      expect(httpService.patchEndpoints).toEqual(['/roadmap/nodes/n-9/content']);
+      expect(httpService.writeEndpoints).toEqual(['/roadmap/nodes/n-9/content']);
       expect(httpService.lastBody).toEqual({ contentId: 'mat-1' });
     });
 
@@ -925,7 +911,7 @@ describe('HttpRoadmapAdapter', () => {
     });
 
     it('does not report a material problem when it is the node that fails to save', () => {
-      httpService.patchHandler = (): Observable<never> =>
+      httpService.putHandler = (): Observable<never> =>
         throwError(() => new HttpErrorResponse({ status: 500 }));
       let failure: RoadmapApiError | undefined;
 
@@ -934,7 +920,7 @@ describe('HttpRoadmapAdapter', () => {
         .subscribe({ error: (error: RoadmapApiError) => (failure = error) });
 
       expect(failure?.code).not.toBe(CONTENT_LINK_FAILED);
-      expect(httpService.patchEndpoints).toEqual(['/roadmap/nodes/n-1']);
+      expect(httpService.writeEndpoints).toEqual(['/roadmap/nodes/n-1']);
     });
   });
 

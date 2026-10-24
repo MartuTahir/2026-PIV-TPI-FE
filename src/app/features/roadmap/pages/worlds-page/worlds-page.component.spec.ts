@@ -174,7 +174,10 @@ describe('WorldsComponent (island map)', () => {
     expect(left?.querySelector('a.worlds-back')).toBeTruthy();
     expect(left?.querySelector('.worlds-title')).toBeTruthy();
     expect(right?.querySelector('app-level-hud')).toBeTruthy();
-    expect(right?.querySelector('.worlds-atmosphere')).toBeTruthy();
+    expect(right?.querySelector('.worlds-atmosphere')).toBeNull();
+    expect(right?.textContent).not.toContain('Día');
+    expect(right?.textContent).not.toContain('Ocaso');
+    expect(right?.textContent).not.toContain('Noche');
     expect(hud.querySelector('[role="tablist"]')).toBeNull();
     expect(hud.textContent).not.toContain('Mi personaje');
     expect(hud.textContent).not.toContain('Carta Náutica');
@@ -478,35 +481,6 @@ describe('WorldsComponent (island map)', () => {
     comp.store.markContentRead(chestId);
     TestBed.tick();
     expect(mock3d.updateSections).toHaveBeenCalledTimes(1);
-  });
-
-  it('allows switching atmosphere lighting presets from the floating HUD', async () => {
-    const fixture = await create();
-    TestBed.tick();
-    const sunsetBtn = fixture.debugElement
-      .queryAll(By.css('.worlds-atmosphere button'))
-      .find(el => (el.nativeElement as HTMLElement).textContent?.includes('Ocaso'));
-    expect(sunsetBtn).toBeTruthy();
-    (sunsetBtn?.nativeElement as HTMLButtonElement | undefined)?.click();
-    fixture.detectChanges();
-    expect(mock3d.setAtmosphere).toHaveBeenCalledWith('sunset');
-
-    const nightBtn = fixture.debugElement
-      .queryAll(By.css('.worlds-atmosphere button'))
-      .find(el => (el.nativeElement as HTMLElement).textContent?.includes('Noche'));
-    expect(nightBtn).toBeTruthy();
-    (nightBtn?.nativeElement as HTMLButtonElement | undefined)?.click();
-    fixture.detectChanges();
-    expect(mock3d.setAtmosphere).toHaveBeenCalledWith('night');
-  });
-
-  it('does not render manual zoom button, keeping the archipelago at optimal zoom framing', async () => {
-    const fixture = await create();
-    TestBed.tick();
-    const zoomBtn = fixture.debugElement
-      .queryAll(By.css('.worlds-atmosphere button'))
-      .find(el => (el.nativeElement as HTMLElement).textContent?.includes('100%'));
-    expect(zoomBtn).toBeFalsy();
   });
 
   describe('group of the student (HU-44, T-33.1)', () => {

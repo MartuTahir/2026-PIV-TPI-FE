@@ -22,9 +22,12 @@ import {
   GenericInput,
   type GenericIconName,
   GenericSearchField,
+  GenericSegmented,
+  type GenericSegmentedOption,
   GenericSelect,
   type GenericSelectOption,
   GenericSpinner,
+  GenericSwitch,
   type GenericTabItem,
   GenericTabs,
   GenericTextarea,
@@ -54,12 +57,7 @@ import {
 } from '../../data-access/roadmap/roadmap.models';
 import type { RuleCandidate } from '../../domain/unlock-rules';
 import { Icon3dComponent } from '../icon-3d/icon-3d.component';
-import {
-  ATTACHMENT_TYPE_LABEL,
-  ICON_KEY_LABEL,
-  LIVES_POLICY_LABEL,
-  NODE_TYPE_LABEL,
-} from '../labels';
+import { ATTACHMENT_TYPE_LABEL, ICON_KEY_LABEL, NODE_TYPE_LABEL } from '../labels';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import {
   countIsInvalid,
@@ -151,6 +149,11 @@ export interface EditorResult {
   allowedRetries?: number | null;
   /** Time limit of a challenge node in minutes. Absent means the challenge has no time limit. */
   timeLimitMinutes?: number | null;
+  /**
+   * Whether the node uses the platform AI. Saved by its own endpoint, not by the node body, so the
+   * host writes it once the rest of the node is stored.
+   */
+  usesAi?: boolean;
 }
 
 /**
@@ -191,8 +194,10 @@ interface MaterialSourceOption {
     GenericTooltip,
     GenericInput,
     GenericSearchField,
+    GenericSegmented,
     GenericSelect,
     GenericSpinner,
+    GenericSwitch,
     GenericTabs,
     GenericTextarea,
     Icon3dComponent,
@@ -228,6 +233,10 @@ export class EntityEditorDialogComponent {
   readonly challengePool = input<ChallengePoolCatalog>(emptyChallengePoolCatalog());
   /** Retries reported by the Motor (P-23): shown read-only, never edited here. */
   readonly retriesFromMotor = input<number | null>(null);
+  /** Whether the course has the platform AI on. A course with it off turns the node's AI off. */
+  readonly aiEnabled = input(true);
+  /** Whether the saved node already uses the AI (backend `uses_ai`); absent means off. */
+  readonly initialUsesAi = input(false);
   /** Availability window of the node, as ISO-8601 instants; absent means no bound. */
   readonly initialAvailableFrom = input<string | undefined>(undefined);
   readonly initialAvailableUntil = input<string | undefined>(undefined);
@@ -279,9 +288,12 @@ export class EntityEditorDialogComponent {
   readonly retryChallengePool = output<void>();
   /**
    * The teacher asks to author a new challenge for this node, starting from what the dialog
-   * already holds (title, description and node type); the entry URL locks that modality.
+   * already holds (title, description and node type); the entry URL locks that modality. The node
+   * name is not required here: it is only asked for when the node is saved.
    */
   readonly createChallenge = output<EditorResult>();
+  /** Another challenge was picked (or the type cleared it): the host reads its Motor retries. */
+  readonly challengeSelected = output<string>();
 
   private readonly i18n = inject(I18nPort);
 
@@ -295,6 +307,8 @@ export class EntityEditorDialogComponent {
   readonly challengeId = signal('');
   readonly isMandatory = signal(true);
   readonly livesPolicy = signal<LivesPolicy>('STANDARD');
+  /** Whether the node uses the platform AI; forced off while the course has the AI disabled. */
+  readonly usesAi = signal(false);
   readonly available = signal(true);
   readonly iconKey = signal<IconKey | undefined>(undefined);
   readonly contentId = signal(NO_MATERIAL);
@@ -582,8 +596,6 @@ export class EntityEditorDialogComponent {
   types: AttachmentType[] = ['document', 'video', 'link', 'image', 'exercise'];
   nodeTypeLabel = NODE_TYPE_LABEL;
   nodeTypes: NodeType[] = ['theory', 'theoretical-challenge', 'practical-challenge', 'boss'];
-  livesPolicyLabel = LIVES_POLICY_LABEL;
-  livesPolicies: LivesPolicy[] = ['STANDARD', 'RECOVERY', 'LLM'];
   iconKeys = ICON_KEYS;
   iconKeyLabel = ICON_KEY_LABEL;
 
@@ -625,7 +637,10 @@ export class EntityEditorDialogComponent {
       this.nodeType.set(this.initialNodeType());
       this.challengeId.set(this.initialChallengeId());
       this.isMandatory.set(this.initialIsMandatory());
-      this.livesPolicy.set(this.initialLivesPolicy());
+      // The editor never shows nor saves the LLM policy: a node saved with it falls back to
+      // consuming a life, which is the explicit choice the teacher sees here.
+      this.livesPolicy.set(this.initialLivesPolicy() === 'RECOVERY' ? 'RECOVERY' : 'STANDARD');
+      this.usesAi.set(this.aiEnabled() && this.initialUsesAi());
       this.available.set(this.initialAvailable());
       this.iconKey.set(this.initialIconKey());
       this.contentId.set(this.initialContentId() ?? NO_MATERIAL);
@@ -649,6 +664,8 @@ export class EntityEditorDialogComponent {
       const nodeType = this.initialNodeType();
       const available = this.initialAvailable();
       const difficulty = this.initialDifficulty();
+      const aiEnabled = this.aiEnabled();
+      const initialUsesAi = this.initialUsesAi();
       if (!this.initialized()) return;
       untracked(() => {
         if (this.challengeId() !== challengeId) this.challengeId.set(challengeId);
@@ -657,6 +674,9 @@ export class EntityEditorDialogComponent {
         if (difficulty !== undefined && this.difficulty() !== difficulty) {
           this.difficulty.set(difficulty);
         }
+        // A course that turns the AI off turns it off on the node too: it can never be saved on.
+        const allowed = aiEnabled ? initialUsesAi : false;
+        if (this.usesAi() !== allowed) this.usesAi.set(allowed);
       });
     });
     // Coming back from uploading the resource: link it as soon as the unit's files show it. Only
@@ -724,6 +744,8 @@ export class EntityEditorDialogComponent {
       entry => entry.challengeId === challenge.challengeId,
     );
     if (match) this.difficulty.set(match.difficulty);
+    // Its own attempts are what an empty field inherits: the host reads them from the Motor.
+    this.challengeSelected.emit(challenge.challengeId);
   }
 
   /**
@@ -831,6 +853,8 @@ export class EntityEditorDialogComponent {
     this.nodeType.set(type);
     const restoredId = type === this.initialNodeType() ? this.initialChallengeId() : '';
     this.challengeId.set(restoredId);
+    // Another challenge (or none) now decides the retries the node can inherit.
+    this.challengeSelected.emit(restoredId);
   }
 
   /** Only theoretical/practical challenges accept a non-STANDARD lives policy (backend rule). */
@@ -865,14 +889,42 @@ export class EntityEditorDialogComponent {
     }));
   });
 
-  /** Lives policies of a challenge node. */
-  readonly livesPolicyOptions = computed<GenericSelectOption[]>(() => {
+  /** Lives of a challenge node: consuming one per attempt, or recovering one. Never the LLM. */
+  readonly livesOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
-    return this.livesPolicies.map(policy => ({
-      value: policy,
-      label: this.i18n.t(this.livesPolicyLabel[policy]),
-    }));
+    return [
+      { value: 'STANDARD', label: this.i18n.t('entityEditor.lives.consume') },
+      { value: 'RECOVERY', label: this.i18n.t('entityEditor.lives.recovery') },
+    ];
   });
+
+  /** Whether the course allows the AI on this node: the switch is off and locked when it does not. */
+  readonly aiAllowed = computed(() => this.aiEnabled());
+
+  /** Why the AI switch is where it is: the course forbids it, or what it does for the node. */
+  readonly usesAiHint = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.aiAllowed() ? 'entityEditor.usesAiHint' : 'entityEditor.usesAiDisabledHint',
+    );
+  });
+
+  /**
+   * Retries of the challenge the node has chosen right now, with the precedence the teacher needs:
+   * leaving the node's attempts empty uses the challenge's own. Hidden without a challenge.
+   */
+  readonly retriesHint = computed(() => {
+    this.i18n.lang();
+    const retries = this.retriesFromMotor();
+    if (!this.isChallengeType() || !this.challengeId() || retries === null) return '';
+    return this.i18n.t('entityEditor.retries', { n: retries });
+  });
+
+  setLivesPolicy(policy: string): void {
+    // LLM is not a choice here: lives are consumed or recovered, never decided by the AI.
+    if (policy !== 'STANDARD' && policy !== 'RECOVERY') return;
+    this.livesPolicy.set(policy);
+  }
 
   /** Difficulty the teacher can change: it decides the XP the node awards. */
   readonly difficultyOptions = computed<GenericSelectOption[]>(() => {
@@ -913,15 +965,6 @@ export class EntityEditorDialogComponent {
   set nodeTypeValue(value: string) {
     const type = this.nodeTypes.includes(value as NodeType) ? (value as NodeType) : 'theory';
     if (type !== this.nodeType()) this.changeNodeType(type);
-  }
-
-  get livesPolicyValue(): string {
-    return this.livesPolicy();
-  }
-  set livesPolicyValue(value: string) {
-    this.livesPolicy.set(
-      this.livesPolicies.includes(value as LivesPolicy) ? (value as LivesPolicy) : 'STANDARD',
-    );
   }
 
   /**
@@ -1020,7 +1063,11 @@ export class EntityEditorDialogComponent {
   /** XP the node gives by the difficulty of its challenge (`XP_BY_DIFFICULTY`). */
   readonly difficultyXp = computed(() => XP_BY_DIFFICULTY[this.difficulty()]);
 
-  /** Hands the current choices to the challenge creation form; nothing is saved here. */
+  /**
+   * Hands the current choices to the challenge creation form; nothing is saved here. The node name
+   * is deliberately not checked: it is asked for when the node is saved, so a teacher can author
+   * the challenge first and name the node afterwards.
+   */
   requestNewChallenge(): void {
     if (!this.isChallengeType() || !this.canCreateChallenge()) return;
     this.createChallenge.emit(this.snapshot());
@@ -1070,9 +1117,11 @@ export class EntityEditorDialogComponent {
       difficulty: this.isChallengeType() ? this.difficulty() : undefined,
       availableFrom: this.availableFromIso(),
       availableUntil: this.availableUntilIso(),
-      allowedRetries: countOf(this.allowedRetriesField()),
-      timeLimitMinutes: countOf(this.timeLimitField()),
+      allowedRetries: this.isChallengeType() ? countOf(this.allowedRetriesField()) : undefined,
+      timeLimitMinutes: this.isChallengeType() ? countOf(this.timeLimitField()) : undefined,
       allowedItemEffects: [...this.itemEffects()],
+      // A course with the AI off never gets it on: the switch is locked off in that case.
+      usesAi: this.aiAllowed() ? this.usesAi() : false,
     };
   }
 }

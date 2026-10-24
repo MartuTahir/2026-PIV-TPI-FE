@@ -209,6 +209,28 @@ mínimo explícito.
 - **Pendiente — back**: `develop` de tpi-roadmap rechaza `min_xp` con 400 `rule.min-xp-not-enforced` hasta que se
   mergee la PR 268 (T-58.1 + T-20.2). El motivo de bloqueo para el alumno es de T-58.4.
 
+### Selector de prerrequisitos (pantalla nueva)
+
+`/roadmap/teacher/course/:id/requirements?owner=node|section&id=…&returnUrl=…` (`RequirementsPickerPageComponent`)
+es una pantalla simple para elegir los prerrequisitos de un nodo o de una unidad. Se abre desde el panel lateral del
+mapa, que muestra el resumen de la regla guardada y el enlace «Elegir prerrequisitos».
+
+- **Lienzo**: `RequirementsCanvasComponent` dibuja cada unidad como una forma grande de color con sus nodos adentro,
+  sin las aristas ni el zoom del mapa grande. Solo son elegibles los elementos con índice menor: los nodos anteriores
+  de la misma unidad, o las unidades anteriores. El propio elemento y los posteriores se ven, pero no se pueden marcar
+  (lo dicen en palabras, no solo con color). Teclado: flechas, `Home`/`End`, `Enter`/`Space`; cada cambio se anuncia
+  en una región `aria-live`.
+- **Constructor**: los marcados se agrupan con «Agrupar en Y» / «Agrupar en O»; marcar un grupo permite anidarlo
+  dentro de otro. Cada grupo (y la raíz) tiene su **XP mínimo** opcional. «Quitar grupo» lo disuelve y deja sus
+  elementos, así que no se pierde nada.
+- **Resumen en texto**: «A y (B o C) · 200 XP».
+- **Guardado**: `RoadmapStore.saveRules` / `saveUnitRules`, que ya eligen `{ mode, prerequisite_node_ids }` /
+  `{ mode, prerequisite_section_ids }` para las reglas planas y `{ rule }` con el árbol cuando hay grupos o XP.
+  Raíz vacía y sin XP borra la regla. Al guardar se vuelve al `returnUrl` (solo rutas internas) con
+  `?requirementsUpdated=<id>`; el mapa vuelve a leer la regla del store y muestra el resumen.
+- **Código**: la lógica pura —orden, armado del árbol, validación del XP y resumen— está en
+  `domain/requirement-picker.ts` y sus pruebas en `requirement-picker.spec.ts`.
+
 `/roadmap/teacher/course/:id` queda como el mapa de la materia (sin edición de unidades); las rutas viejas del
 editor de lista redirigen ahí.
 

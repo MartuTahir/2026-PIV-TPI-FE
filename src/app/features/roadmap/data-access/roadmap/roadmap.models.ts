@@ -183,7 +183,10 @@ export interface Activity {
   availableFrom?: string;
   availableUntil?: string;
   // Time limit of the node's challenge in minutes (backend `time_limit_minutes`); absent means none.
-  timeLimitMinutes?: number;
+  timeLimitMinutes?: number | null;
+  // Whether the node uses the platform AI (backend `uses_ai`). Absent means false: a node does not
+  // use the AI until the teacher turns it on, and the course can forbid it.
+  usesAi?: boolean;
   // Only for type 'theory': Courses material linked to the node (HU-04). Absent means none.
   contentId?: string;
   // Start or end node the system creates per unit (HU-64), with no `type`. A boundary is read-only
@@ -288,6 +291,17 @@ export interface RuleGroup {
 /** A rule tree as the backend sends and receives it: leaves are nodes, groups combine them. */
 export type RuleNode = RuleLeaf | RuleGroup;
 
+/**
+ * Payload that saves the unlock rules of a node: the flat body (mode plus prerequisites) or the
+ * tree when it needs one. An empty list with no tree clears the rules.
+ */
+export interface RuleSaveRequest {
+  mode: PrerequisiteMode;
+  prerequisiteIds: string[];
+  /** Only when the rule has groups or a minimum XP a flat list would lose. */
+  rule?: RuleGroup;
+}
+
 /** Effective unlock rules of a node after saving — mirror of the backend's RulesResponse. */
 export interface NodeRules {
   nodeId: string;
@@ -313,6 +327,8 @@ export interface CourseOverview extends CourseSummary {
 
 /** Creation/edition of an activity from the teacher's editor (Phase 2). */
 export interface NewActivity {
+  /** Item effects are persisted after creation through their dedicated endpoint. */
+  allowedItemEffects?: ItemEffect[];
   name: string;
   type: NodeType;
   isMandatory: boolean;
@@ -342,6 +358,8 @@ export interface NewActivity {
   availableUntil?: string;
   // Time limit of the node's challenge in minutes (backend `time_limit_minutes`). Absent means none.
   timeLimitMinutes?: number | null;
+  // Whether the node uses the platform AI (backend `uses_ai`). Absent keeps it off.
+  usesAi?: boolean;
   // Courses material to link to a 'theory' node (HU-04, T-04.3): null unlinks, absent keeps it.
   contentId?: string | null;
 }

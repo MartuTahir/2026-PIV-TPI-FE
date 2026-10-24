@@ -163,7 +163,10 @@
   top: 4rem;
   right: 0.5rem;
   width: 18rem;
+  max-height: calc(100% - 5rem);
   padding: var(--space-4);
+  overflow: hidden auto;
+  overflow-wrap: anywhere;
   border: 1px solid color-mix(in srgb, var(--accent-primary-fill) 40%, transparent);
   border-radius: var(--radius-card);
   background: var(--tpi-surface);
@@ -435,8 +438,8 @@
 
 .hex-loading {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+  align-items: center;
+  justify-content: center;
   width: min(80%, 28rem);
   margin-top: var(--space-3);
   font-family: var(--font-ui);
