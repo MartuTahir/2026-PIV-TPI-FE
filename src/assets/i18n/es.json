@@ -16026,6 +16026,19 @@
     "unsupported": "El lenguaje de este desafío no está habilitado. Consultá al equipo docente para continuar.",
     "workspaceNotConfigured": "El entorno de este lenguaje todavía no está configurado. Consultá al equipo docente antes de volver a intentar."
   },
+  "practicalFrontend": {
+    "label": "Frontend",
+    "options": {
+      "none": "Sin frontend",
+      "angular": "Angular",
+      "typescript": "TypeScript",
+      "javascript": "JavaScript",
+      "static": "Estático (HTML/CSS)"
+    },
+    "rejected": "El frontend elegido solo se puede usar con desafíos Java. Elegí Java o «Sin frontend».",
+    "badge": "Frontend: {{ kind }}",
+    "emptyFolder": "El desafío usa {{ kind }} pero todavía no tiene archivos en frontend/. Creá los archivos del frontend dentro de esa carpeta."
+  },
   "writeError": {
     "http": "{{ action }} falló (HTTP {{ status }}).",
     "type": " Tipo: {{ type }}.",
@@ -16475,7 +16488,8 @@
       "publicTestsOptional": "los tests públicos (opcionales)",
       "hiddenTests": "los tests privados obligatorios",
       "answerKey": "la clave de corrección",
-      "answerKeyProblem": "la clave de corrección ({{ problem }})"
+      "answerKeyProblem": "la clave de corrección ({{ problem }})",
+      "frontendFile": "el archivo {{ path }}"
     },
     "preparingRepository": "Estamos preparando tu repositorio",
     "preparingHint": "Esto puede tardar unos segundos. Enseguida vas a poder editar el contenido del desafío.",

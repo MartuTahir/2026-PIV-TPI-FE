@@ -16026,6 +16026,19 @@
     "unsupported": "This challenge language is not enabled. Contact your teaching team to continue.",
     "workspaceNotConfigured": "The environment for this language is not configured yet. Contact your teaching team before trying again."
   },
+  "practicalFrontend": {
+    "label": "Frontend",
+    "options": {
+      "none": "No frontend",
+      "angular": "Angular",
+      "typescript": "TypeScript",
+      "javascript": "JavaScript",
+      "static": "Static (HTML/CSS)"
+    },
+    "rejected": "The selected frontend can only be used with Java challenges. Choose Java or \"No frontend\".",
+    "badge": "Frontend: {{ kind }}",
+    "emptyFolder": "The challenge uses {{ kind }} but does not have any files in frontend/ yet. Create the frontend files inside that folder."
+  },
   "writeError": {
     "http": "{{ action }} failed (HTTP {{ status }}).",
     "type": " Type: {{ type }}.",
@@ -16475,7 +16488,8 @@
       "publicTestsOptional": "the public tests (optional)",
       "hiddenTests": "the required hidden private tests",
       "answerKey": "the answer key",
-      "answerKeyProblem": "the answer key ({{ problem }})"
+      "answerKeyProblem": "the answer key ({{ problem }})",
+      "frontendFile": "the file {{ path }}"
     },
     "preparingRepository": "We're preparing your repository",
     "preparingHint": "This may take a few seconds. You'll be able to edit the challenge content shortly.",
