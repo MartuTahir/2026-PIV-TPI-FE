@@ -84,6 +84,17 @@ describe('LlmProvidersPanelComponent', () => {
 
   afterEach(() => fixture?.destroy());
 
+  it('theHelpBesideTheTitleShowsTheTranslatedLede', () => {
+    const host = render();
+
+    host.querySelector<HTMLButtonElement>('app-help-hint button[aria-haspopup="dialog"]')?.click();
+    fixture.detectChanges();
+
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+      'Las conexiones a proveedores de modelos.',
+    );
+  });
+
   it('theTestProtocolIsNotOfferedAsAProvider', () => {
     render();
 
@@ -104,7 +115,7 @@ describe('LlmProvidersPanelComponent', () => {
     expect(host.querySelectorAll('app-llm-provider-card').length).toBe(3);
     expect(text).toContain('Vault conectado');
     expect(text).toContain('Proveedores: 3 · Claves: 2');
-    expect(panel.introHelp().stepKeys[1]).toBe('admin.llm.providers.globalNote');
+    expect(text).toContain('Configuración global.');
     expect(host.querySelectorAll('app-help-hint').length).toBe(2);
     expect(panel.destination(GROQ_CARD)).toBe('api.groq.com');
     expect(panel.destination(ANTHROPIC_CARD)).toBe('api.anthropic.com');
@@ -117,7 +128,9 @@ describe('LlmProvidersPanelComponent', () => {
     const text = host.textContent ?? '';
 
     expect(text).toContain('Claves del curso');
-    expect(panel.introHelp().stepKeys[1]).toBe('admin.llm.providers.courseBudget');
+    expect(text).toContain(
+      'El consumo con estas claves también descuenta del presupuesto de IA del curso.',
+    );
     expect(text).toContain('Este curso usa las claves de la plataforma');
   });
 
@@ -126,10 +139,7 @@ describe('LlmProvidersPanelComponent', () => {
     const text = host.textContent ?? '';
 
     expect(text).toContain('Mis claves');
-    expect(panel.introHelp().stepKeys).toEqual([
-      'admin.llm.providers.mineLede',
-      'admin.llm.providers.mineNote',
-    ]);
+    expect(text).toContain('no cuenta contra el presupuesto');
     expect(text).toContain('Todavía no cargaste claves');
     expect(host.querySelector('#providers-title-mine')).not.toBeNull();
   });

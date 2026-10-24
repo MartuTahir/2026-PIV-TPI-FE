@@ -27,6 +27,13 @@
   font-size: var(--fs-h2);
 }
 
+.note {
+  max-width: 62ch;
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
 .title-row {
   display: flex;
   gap: var(--space-1);

@@ -24,9 +24,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
-import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
-import type { HelpTopic } from '../../../../../../core/ui/help-hint/help-hint.models';
 import { ToastService } from '../../../../../../core/services/toast.service';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import {
   LlmScope,
   needsKey,
@@ -40,6 +39,7 @@ import {
 } from '../../data-access/llm-provider.models';
 import { FIXED_DESTINATIONS, hostOf } from '../../data-access/llm-provider-presets';
 import { LlmProvidersService } from '../../data-access/llm-providers.service';
+import { LLM_PROVIDERS_HELP_TOPICS } from '../../help-topics';
 import {
   LlmProviderCardComponent,
   ProviderCardAction,
@@ -182,17 +182,9 @@ export class LlmProvidersPanelComponent {
   readonly isCourse = computed(() => this.scope().kind === 'course');
   /** Copy of the panel for each scope: platform, course keys or the teacher's own keys. */
   readonly copy = computed(() => PANEL_COPY[this.scope().kind]);
-  /** What this list is, behind the "i" beside the title (the scope picks the texts). */
-  readonly introHelp = computed<HelpTopic>(() => ({
-    id: `providers-${this.scope().kind}`,
-    titleKey: this.copy().title,
-    stepKeys: [this.copy().lede, this.copy().note],
-  }));
-  readonly vaultHelp: HelpTopic = {
-    id: 'providers-vault',
-    titleKey: 'admin.llm.providers.vault.up',
-    stepKeys: ['admin.llm.providers.vault.upBody'],
-  };
+  /** What this list is, behind the "i" beside the title (the scope picks the topic). */
+  readonly introHelp = computed(() => LLM_PROVIDERS_HELP_TOPICS[this.scope().kind]);
+  readonly vaultHelp = LLM_PROVIDERS_HELP_TOPICS.vault;
   readonly vaultDown = computed(() => this.status.value()?.reachable === false);
   readonly total = computed(() => this.cards.value().length);
   readonly visible = computed(() =>

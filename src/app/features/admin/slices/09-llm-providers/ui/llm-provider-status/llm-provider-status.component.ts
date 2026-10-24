@@ -11,8 +11,8 @@ import {
 
 /**
  * Status of a provider, shared by the card and the detail drawer: the state llm-service reports
- * and the last connection test. `compact` (the card) shows one badge, the test when there is one
- * and the state otherwise; the full version (the drawer) shows both, the test named as such.
+ * and the last connection test. `compact` (the card) leaves out the state of an active provider
+ * and shows the test bare; the full version (the drawer) shows both, the test named as such.
  * Only one copy announces changes (`live`), so a test running with the drawer open is read once.
  */
 @Component({
@@ -49,11 +49,9 @@ export class LlmProviderStatusComponent {
   readonly testBadge = computed(() => providerTestBadge(this.test(), this.i18n));
   /**
    * The compact version leaves out the state of a healthy provider: "Activo" is what every card
-   * says, so only what departs from it (disabled, unknown) or the last test is worth a badge.
+   * says, so only what departs from it (disabled, unknown) is shown, beside the last test if any.
    */
-  readonly showState = computed(
-    () => !this.compact() || (!this.test() && this.state() !== 'ACTIVE'),
-  );
+  readonly showState = computed(() => !this.compact() || this.state() !== 'ACTIVE');
   readonly running = computed(() => this.test()?.status === 'running');
 
   /** @param result text of the test badge, prefixed with "Última prueba" in the full version */
