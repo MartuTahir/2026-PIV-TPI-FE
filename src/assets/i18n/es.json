@@ -12668,7 +12668,13 @@
       "summary": "Resumen",
       "summaryHelp": "Texto breve que se muestra en el encabezado de la sección.",
       "content": "Contenido",
+      "format": "Formato de contenido",
+      "formatOptions": {
+        "HTML": "HTML",
+        "MARKDOWN": "Markdown"
+      },
       "descriptionHelp": "Podés aplicar formato, crear listas y tablas, e insertar enlaces y bloques de código.",
+      "markdownHelp": "Podés escribir texto con sintaxis Markdown (encabezados, listas, enlaces y bloques de código).",
       "presentation": "Presentación",
       "presentationHint": "Aspecto y comportamiento del bloque dentro del curso.",
       "design": "Diseño",

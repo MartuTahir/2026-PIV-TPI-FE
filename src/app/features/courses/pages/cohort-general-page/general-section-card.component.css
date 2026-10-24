@@ -296,6 +296,81 @@
   white-space: pre-wrap;
 }
 
+:host ::ng-deep .section-markdown {
+  display: grid;
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+:host ::ng-deep .section-markdown :is(.markdown-html, .markdown-plain) {
+  font-family: var(--font-body);
+  font-size: var(--fs-body);
+  line-height: 1.6;
+  color: var(--tpi-text);
+  overflow-wrap: anywhere;
+}
+
+:host ::ng-deep .section-markdown .markdown-html :is(p, ul, ol, blockquote, pre, hr) {
+  margin: 0 0 var(--space-3);
+}
+
+:host ::ng-deep .section-markdown .markdown-html > :last-child {
+  margin-bottom: 0;
+}
+
+:host ::ng-deep .section-markdown .markdown-html :is(ul, ol) {
+  padding-inline-start: var(--space-5);
+}
+
+:host ::ng-deep .section-markdown .markdown-html :is(h2, h3, h4, h5, h6) {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+:host ::ng-deep .section-markdown .markdown-html h2 {
+  font-size: var(--fs-h3);
+}
+
+:host ::ng-deep .section-markdown .markdown-html h3 {
+  font-size: var(--fs-lead);
+}
+
+:host ::ng-deep .section-markdown .markdown-html a {
+  color: var(--tpi-primary);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+:host ::ng-deep .section-markdown .markdown-html code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+
+:host ::ng-deep .section-markdown .markdown-html pre {
+  padding: var(--space-3);
+  overflow-x: auto;
+  background: var(--tpi-bg);
+  border-radius: var(--radius-control);
+}
+
+:host ::ng-deep .section-markdown .markdown-html blockquote {
+  padding-inline-start: var(--space-3);
+  border-inline-start: var(--border-width) solid var(--tpi-border);
+  color: var(--tpi-text-secondary);
+}
+
+:host ::ng-deep .section-markdown .markdown-html hr {
+  border: 0;
+  border-top: var(--border-width) solid var(--tpi-border);
+}
+
+:host ::ng-deep .section-markdown .markdown-plain {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
 .section-meta {
   margin-top: 0.75rem;
   color: var(--tpi-text-secondary);

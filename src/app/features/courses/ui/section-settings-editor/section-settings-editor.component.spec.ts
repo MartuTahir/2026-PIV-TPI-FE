@@ -60,6 +60,30 @@ describe('SectionSettingsEditorComponent', () => {
     expect(emitted.settings.presentation.displayStyle).toBe('BANNER');
   });
 
+  it('allows picking MARKDOWN format and emits it in settings', () => {
+    const component = fixture.componentInstance;
+    const saved = vi.fn<(value: SectionEditorValue) => void>();
+    component.saved.subscribe(saved);
+
+    expect(component.formatOptions().map(opt => opt.value)).toEqual(['HTML', 'MARKDOWN']);
+
+    component.setContentFormat('MARKDOWN');
+    component.contentHtml.set('# Título en Markdown\n- Elemento 1');
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('generic-textarea#section-content-editor')).not.toBeNull();
+    expect(host.querySelector('editor#section-content-editor')).toBeNull();
+
+    component.submit(new Event('submit') as SubmitEvent);
+
+    const emitted = saved.mock.calls[0][0];
+    expect(emitted.settings.content).toEqual({
+      format: 'MARKDOWN',
+      html: '# Título en Markdown\n- Elemento 1',
+    });
+  });
+
   it('shows settings, an enabled resource tab and future options', () => {
     const component = fixture.componentInstance;
 

@@ -30,6 +30,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CourseContent } from '../../data-access/course-content.models';
 import {
+  SectionContentFormat,
   SectionDisplayStyle,
   SectionResponse,
   SectionSettingsRequest,
@@ -162,19 +163,38 @@ export interface TinyMceEditorConfig {
                 [error]="descriptionError()"
                 (valueChange)="setDescription($event)"
               />
-              <label class="rich-text-label" for="section-content-editor">
-                {{ 'courses.sectionEditor.content' | t }}
-              </label>
-              <editor
-                id="section-content-editor"
-                licenseKey="gpl"
+              <generic-select
+                [label]="'courses.sectionEditor.format' | t"
+                [options]="formatOptions()"
+                [value]="contentFormat()"
                 [disabled]="saving()"
-                [init]="editorConfig"
-                [ngModel]="contentHtml()"
-                [ngModelOptions]="{ standalone: true }"
-                (ngModelChange)="contentHtml.set($event)"
+                (valueChange)="setContentFormat($event)"
               />
-              <p class="field-help">{{ 'courses.sectionEditor.descriptionHelp' | t }}</p>
+              @if (contentFormat() === 'HTML') {
+                <label class="rich-text-label" for="section-content-editor">
+                  {{ 'courses.sectionEditor.content' | t }}
+                </label>
+                <editor
+                  id="section-content-editor"
+                  licenseKey="gpl"
+                  [disabled]="saving()"
+                  [init]="editorConfig"
+                  [ngModel]="contentHtml()"
+                  [ngModelOptions]="{ standalone: true }"
+                  (ngModelChange)="contentHtml.set($event)"
+                />
+                <p class="field-help">{{ 'courses.sectionEditor.descriptionHelp' | t }}</p>
+              } @else {
+                <generic-textarea
+                  id="section-content-editor"
+                  [label]="'courses.sectionEditor.content' | t"
+                  [disabled]="saving()"
+                  [value]="contentHtml()"
+                  (valueChange)="contentHtml.set($event)"
+                  [rows]="12"
+                />
+                <p class="field-help">{{ 'courses.sectionEditor.markdownHelp' | t }}</p>
+              }
               <generic-switch
                 [label]="'courses.sectionForm.visible' | t"
                 [disabled]="saving()"
@@ -351,6 +371,9 @@ export class SectionSettingsEditorComponent {
   readonly contentHtml = linkedSignal(
     () => this.section().settings.content.html || this.section().description || '',
   );
+  readonly contentFormat = linkedSignal<SectionContentFormat>(
+    () => this.section().settings.content.format ?? 'HTML',
+  );
   readonly isVisible = linkedSignal(() => this.section().isVisible);
   readonly titleError = signal('');
   readonly descriptionError = signal('');
@@ -398,6 +421,13 @@ export class SectionSettingsEditorComponent {
       id,
       label: this.i18n.t(`courses.sectionEditor.moreItems.${key}`),
       disabled: true,
+    }));
+  });
+  readonly formatOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return (['HTML', 'MARKDOWN'] as const).map(value => ({
+      value,
+      label: this.i18n.t(`courses.sectionEditor.formatOptions.${value}`),
     }));
   });
   readonly displayOptions = computed<GenericSelectOption[]>(() => {
@@ -478,6 +508,12 @@ export class SectionSettingsEditorComponent {
     }
   }
 
+  setContentFormat(value: string): void {
+    if (value === 'HTML' || value === 'MARKDOWN') {
+      this.contentFormat.set(value);
+    }
+  }
+
   setCollapsible(value: boolean): void {
     this.collapsible.set(value);
     if (!value) this.collapsedByDefault.set(false);
@@ -512,7 +548,7 @@ export class SectionSettingsEditorComponent {
   private currentSettings(): SectionSettingsRequest {
     return {
       schemaVersion: 1,
-      content: { format: 'HTML', html: this.contentHtml() },
+      content: { format: this.contentFormat(), html: this.contentHtml() },
       presentation: {
         displayStyle: this.displayStyle(),
         accentColor: this.accentColor(),
