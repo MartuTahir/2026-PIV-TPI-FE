@@ -1,0 +1,123 @@
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+
+import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
+
+import { TPipe } from '../../../../../core/i18n';
+import { PlanItem } from '../../data-access/plan-items';
+
+/**
+ * Sidebar "Tu plan": the list of evaluations of the rubric with the share each one takes. The host
+ * projects what goes above the list (starting point, who grades) and below it (the total). It
+ * collapses to a rail of dots; below 1000px it is a plain block and the toggle is hidden.
+ */
+@Component({
+  selector: 'app-plan-nav',
+  imports: [GenericButtonStyle, GenericIcon, TPipe],
+  template: `
+    <nav
+      class="nav"
+      [class.nav-collapsed]="collapsed()"
+      [attr.aria-label]="'rubricAuthoring.plan.title' | t"
+    >
+      <div class="head">
+        @if (!collapsed()) {
+          <span class="title">{{ 'rubricAuthoring.plan.title' | t }}</span>
+        }
+        <button
+          genericButton
+          variant="quiet"
+          size="sm"
+          type="button"
+          class="toggle"
+          [attr.aria-label]="
+            (collapsed() ? 'rubricAuthoring.plan.expand' : 'rubricAuthoring.plan.collapse') | t
+          "
+          [attr.aria-expanded]="!collapsed()"
+          (click)="collapsed.set(!collapsed())"
+        >
+          <generic-icon [name]="collapsed() ? 'arrow-right' : 'arrow-left'" [size]="16" />
+        </button>
+      </div>
+      @if (collapsed()) {
+        <span class="dots" aria-hidden="true">
+          @for (item of items(); track item.key) {
+            <span
+              class="dot"
+              [attr.data-tone]="item.tone"
+              [class.dot-current]="item.key === selected()"
+            ></span>
+          }
+        </span>
+      }
+      <div class="body" [hidden]="collapsed()">
+        <ng-content select="[planNavTop]" />
+        <h3 class="group">{{ groupLabel() }} · {{ items().length }} · {{ sum() }} %</h3>
+        <ul class="list">
+          @for (item of items(); track item.key) {
+            <li>
+              <button
+                genericButton
+                variant="quiet"
+                type="button"
+                class="row"
+                [attr.aria-current]="item.key === selected() ? 'true' : null"
+                [attr.data-applicable]="item.applicable"
+                (click)="selectItem.emit(item.key)"
+              >
+                <span class="line">
+                  <span class="name">{{ isKey(item) ? (item.label | t) : item.label }}</span>
+                  @if (item.share !== null) {
+                    <span class="share">{{ item.share }} %</span>
+                  }
+                </span>
+                @if (item.share !== null) {
+                  <span class="bar" aria-hidden="true">
+                    <span
+                      class="fill"
+                      [attr.data-tone]="item.tone"
+                      [style.width.%]="item.share"
+                    ></span>
+                  </span>
+                }
+                @if (!item.applicable) {
+                  <span class="meta">{{ 'rubricAuthoring.plan.notApplicable' | t }}</span>
+                }
+                @if (item.hasIssues) {
+                  <span class="meta meta-flag">
+                    <generic-icon name="alert" [size]="14" />
+                    {{ 'rubricAuthoring.plan.review' | t }}
+                  </span>
+                }
+              </button>
+            </li>
+          }
+        </ul>
+        <ng-content select="[planNavBottom]" />
+      </div>
+    </nav>
+  `,
+  styleUrl: './plan-nav.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class PlanNavComponent {
+  /** Rows of the plan, in the order they are listed. */
+  readonly items = input.required<readonly PlanItem[]>();
+  /** Key of the row whose panel is open. */
+  readonly selected = input.required<string>();
+  /** Already translated name of the group, e.g. "Las corrige el sistema". */
+  readonly groupLabel = input.required<string>();
+  /** Emits the key of the row the person chose. */
+  readonly selectItem = output<string>();
+
+  readonly collapsed = signal(false);
+  /** Sum of the shares of the group, rounded to the two decimals the weights carry. */
+  readonly sum = computed(
+    () =>
+      Math.round(this.items().reduce((total, item) => total + (item.share ?? 0), 0) * 100) / 100,
+  );
+
+  /** System areas and the instructions row carry a translation key; AI criteria carry free text. */
+  isKey(item: PlanItem): boolean {
+    return item.family === 'system' || item.key === 'instructions';
+  }
+}

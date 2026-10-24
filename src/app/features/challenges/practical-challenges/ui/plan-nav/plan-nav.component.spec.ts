@@ -1,0 +1,118 @@
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { PlanItem } from '../../data-access/plan-items';
+
+import { PlanNavComponent } from './plan-nav.component';
+
+const item = (key: string, share: number | null, extra: Partial<PlanItem> = {}): PlanItem => ({
+  key,
+  family: 'ai',
+  label: key.toUpperCase(),
+  share,
+  applicable: true,
+  hasIssues: false,
+  tone: 0,
+  ...extra,
+});
+
+@Component({
+  imports: [PlanNavComponent],
+  template: `
+    <app-plan-nav [items]="items" selected="a" groupLabel="Grupo">
+      <p planNavTop class="top">top</p>
+      <p planNavBottom class="bottom">bottom</p>
+    </app-plan-nav>
+  `,
+})
+class HostComponent {
+  readonly items = [item('a', 60), item('b', 40)];
+}
+
+describe('PlanNavComponent', () => {
+  const create = (items: readonly PlanItem[], selected = 'a') => {
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+    const fixture = TestBed.createComponent(PlanNavComponent);
+    fixture.componentRef.setInput('items', items);
+    fixture.componentRef.setInput('selected', selected);
+    fixture.componentRef.setInput('groupLabel', 'Las corrige el sistema');
+    const picked: string[] = [];
+    fixture.componentInstance.selectItem.subscribe(key => picked.push(key));
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    return { fixture, root, picked, rows: () => [...root.querySelectorAll<HTMLElement>('.row')] };
+  };
+
+  it('renders a row per item with its share', () => {
+    const { rows, root } = create([item('a', 60), item('b', 40), item('instructions', null)]);
+
+    expect(rows().length).toBe(3);
+    expect(rows()[0].textContent).toContain('60 %');
+    expect(rows()[1].textContent).toContain('40 %');
+    expect(rows()[2].textContent).not.toContain('%');
+    expect(root.querySelector('.group')?.textContent).toContain(
+      'Las corrige el sistema · 3 · 100 %',
+    );
+  });
+
+  it('marks the selected row with aria-current', () => {
+    const { rows } = create([item('a', 60), item('b', 40)], 'b');
+
+    expect(rows()[0].getAttribute('aria-current')).toBeNull();
+    expect(rows()[1].getAttribute('aria-current')).toBe('true');
+  });
+
+  it('shows Revisar on items with issues', () => {
+    const { rows } = create([item('a', 60, { hasIssues: true }), item('b', 40)]);
+
+    expect(rows()[0].textContent).toContain('Revisar');
+    expect(rows()[1].textContent).not.toContain('Revisar');
+  });
+
+  it('emits select on click; a native button also answers Enter and Space', () => {
+    const { rows, picked } = create([item('a', 60), item('b', 40)]);
+
+    rows()[1].click();
+
+    expect(picked).toEqual(['b']);
+    expect(rows()[1].tagName).toBe('BUTTON');
+  });
+
+  it('disabled look and reason for non-applicable items', () => {
+    const { rows } = create([
+      item('a', 100),
+      item('b', 0, { applicable: false, label: 'Rendimiento' }),
+    ]);
+
+    expect(rows()[1].getAttribute('data-applicable')).toBe('false');
+    expect(rows()[1].textContent).toContain('No aplica a este lenguaje');
+    expect(rows()[0].getAttribute('data-applicable')).toBe('true');
+  });
+
+  it('collapses to a rail and expands back with an accessible toggle', () => {
+    const { root, fixture } = create([item('a', 60)]);
+    const toggle = () => root.querySelector<HTMLElement>('.toggle');
+
+    expect(toggle()?.getAttribute('aria-label')).toBe('Contraer el plan');
+    expect(toggle()?.getAttribute('aria-expanded')).toBe('true');
+
+    toggle()?.click();
+    fixture.detectChanges();
+
+    expect(toggle()?.getAttribute('aria-label')).toBe('Expandir el plan');
+    expect(toggle()?.getAttribute('aria-expanded')).toBe('false');
+    expect(root.querySelector('.body')?.hasAttribute('hidden')).toBe(true);
+    expect(root.querySelectorAll('.dot').length).toBe(1);
+  });
+
+  it('projects the top and bottom slots', () => {
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelector('.body .top')).not.toBeNull();
+    expect(root.querySelector('.body .bottom')).not.toBeNull();
+  });
+});

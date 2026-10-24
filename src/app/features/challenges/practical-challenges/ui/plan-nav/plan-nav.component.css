@@ -1,0 +1,180 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3, 0.75rem);
+  padding: var(--space-3, 0.75rem);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.title {
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.nav-collapsed {
+  align-items: center;
+  width: fit-content;
+}
+
+.nav-collapsed .head {
+  justify-content: center;
+}
+
+.dots {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.dot {
+  width: 0.65rem;
+  height: 0.65rem;
+  border: 1px solid var(--tpi-border);
+  border-radius: 50%;
+}
+
+.dot-current {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3, 0.75rem);
+  min-width: 0;
+}
+
+.body[hidden] {
+  display: none;
+}
+
+.group {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The kit button centers its content; a row is a left-aligned stack. */
+.row.row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.35rem;
+  width: 100%;
+  height: auto;
+  padding: 0.5rem 0.65rem;
+  text-align: left;
+  white-space: normal;
+}
+
+.row[aria-current='true'] {
+  background: color-mix(in srgb, var(--tpi-primary) 12%, var(--tpi-surface));
+  box-shadow: inset 3px 0 0 var(--tpi-primary);
+}
+
+.line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.share {
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.row[data-applicable='false'] .name,
+.row[data-applicable='false'] .share {
+  color: var(--tpi-text-secondary);
+}
+
+.bar {
+  display: block;
+  height: 0.4rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--tpi-border);
+}
+
+.fill {
+  display: block;
+  height: 100%;
+}
+
+.meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.meta-flag {
+  color: var(--tpi-danger);
+  font-weight: 600;
+}
+
+/* Same tints of the primary color as the split summary: names and numbers carry the meaning. */
+.fill[data-tone='0'],
+.dot[data-tone='0'] {
+  background: var(--tpi-primary);
+}
+
+.fill[data-tone='1'],
+.dot[data-tone='1'] {
+  background: color-mix(in srgb, var(--tpi-primary) 75%, var(--tpi-surface));
+}
+
+.fill[data-tone='2'],
+.dot[data-tone='2'] {
+  background: color-mix(in srgb, var(--tpi-primary) 55%, var(--tpi-surface));
+}
+
+.fill[data-tone='3'],
+.dot[data-tone='3'] {
+  background: color-mix(in srgb, var(--tpi-primary) 38%, var(--tpi-surface));
+}
+
+.fill[data-tone='4'],
+.dot[data-tone='4'] {
+  background: color-mix(in srgb, var(--tpi-primary) 22%, var(--tpi-surface));
+}
+
+@media (width <= 1000px) {
+  .toggle {
+    display: none;
+  }
+}
