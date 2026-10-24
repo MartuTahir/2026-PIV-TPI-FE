@@ -463,6 +463,14 @@ export class WorldsPageComponent implements OnDestroy {
       });
     });
 
+    // The chosen island keeps its blue halo on the 3D map while it is the selection, also before
+    // the boat docks there; the green ring only pulses once when something unlocks.
+    effect(() => {
+      const chosen = this.chosenId();
+      if (!this.engineStarted) return;
+      untracked(() => this.archipelago3d.setSelectedSection(chosen));
+    });
+
     // Unlock celebration of a unit: only a unit of THIS roadmap and commission that was locked when
     // the screen opened and opened later. A reload of another roadmap or another commission never
     // animates, and neither does anything already open on arrival.
@@ -631,6 +639,8 @@ export class WorldsPageComponent implements OnDestroy {
       // The chosen island, or the one the boat was docked at before entering a unit
       this.chosenId() ?? this.docks.lastOf(this.courseId),
     );
+    // The halo of the selection where the page already chose an island.
+    this.archipelago3d.setSelectedSection(this.chosenId());
     // The world is drawn: the unlock celebration held since the route opened can play now.
     if (document.visibilityState === 'visible') this.celebrations.resume();
   }

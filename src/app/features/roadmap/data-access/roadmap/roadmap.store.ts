@@ -40,14 +40,8 @@ import {
   withSubsections,
   zonesOf,
 } from './roadmap.models';
-import {
-  asFlatRule,
-  combinedRuleOf,
-  replaceElement,
-  ruleLeaves,
-  withoutElement,
-} from '../../domain/rule-tree';
-import { prerequisitesBrokenByMove, prerequisitesOf } from '../../domain/unlock-rules';
+import { combinedRuleOf, needsRuleTree, replaceElement, ruleLeaves } from '../../domain/rule-tree';
+import { prerequisitesOf } from '../../domain/unlock-rules';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { SyncChannelService } from './sync-channel.service';
 import { RoadmapSelection } from './roadmap-selection';
@@ -785,14 +779,65 @@ export class RoadmapStore {
   }
 
   /**
-   * Unit of the open roadmap that a Courses section became (HU-36). They are paired by name, as
-   * the sync keeps each unit named after its section and the roadmap does not carry the section
-   * id. Undefined when no unit or more than one shares the name, so a wrong unit is never guessed.
+   * Unit or zone of the open roadmap that a Courses section became (HU-36, HU-58). Zones hold
+   * their own nodes at any depth, so the lookup covers the whole tree. The anchor is the
+   * Courses id when the backend sends it (`courseSectionId`); otherwise the name, which the
+   * sync keeps equal to its section. Undefined when nothing matches or more than one does, so a
+   * wrong section is never guessed.
    */
-  unitOfCourseSection(sectionTitle: string): Section | undefined {
+  unitOfCourseSection(sectionTitle: string, courseSectionId?: string): Section | undefined {
+    const sections = withSubsections(this.sections());
+    if (courseSectionId) {
+      const anchored = sections.filter(section => section.courseSectionId === courseSectionId);
+      if (anchored.length > 0) return anchored.length === 1 ? anchored[0] : undefined;
+    }
     const name = sectionTitle.trim().toLowerCase();
-    const units = this.sections().filter(u => u.name.trim().toLowerCase() === name);
-    return units.length === 1 ? units[0] : undefined;
+    const named = sections.filter(section => section.name.trim().toLowerCase() === name);
+    return named.length === 1 ? named[0] : undefined;
+  }
+
+  /**
+   * Makes sure a Courses subsection has its roadmap zone before a node is added to it, creating
+   * the missing chain under `parentUnitId` (HU-58). The Courses sync only mirrors root sections,
+   * so zones are the only way a subsection can hold challenges. `names` goes from the first
+   * missing zone down to the subsection itself; each one is created inside the previous.
+   */
+  ensureZonePath(
+    parentUnitId: string,
+    names: readonly string[],
+    onOk: (zone: Section) => void = noop,
+    onError: () => void = noop,
+  ): void {
+    const courseCohortId = this.courseCohortId();
+    const path = names.map(name => name.trim()).filter(name => name.length > 0);
+    if (!courseCohortId || path.length === 0) {
+      onError();
+      return;
+    }
+    const create = (parentId: string, index: number): Observable<Section> => {
+      const parent = this.sectionById(parentId);
+      const zones = parent ? zonesOf(parent) : [];
+      const sortOrder = zones.length ? zones[zones.length - 1].order + 1 : 1;
+      const dto: NewSection = { name: path[index], xpThreshold: 0, parentSectionId: parentId };
+      return this.port
+        .addSection(courseCohortId, dto, sortOrder)
+        .pipe(
+          switchMap(created =>
+            index + 1 < path.length ? create(created.id, index + 1) : of(created),
+          ),
+        );
+    };
+    create(parentUnitId, 0).subscribe({
+      next: created => {
+        this.reload();
+        this.feedback.ok(this.i18n.t('roadmapStore.zoneAdded', { name: created.name }));
+        onOk(created);
+      },
+      error: err => {
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.zoneAddFailed')));
+        onError();
+      },
+    });
   }
 
   addActivity(sectionId: string, dto: NewActivity, onOk: () => void = noop): void {
@@ -845,6 +890,7 @@ export class RoadmapStore {
     position: string,
     onOk: () => void = noop,
     onError: () => void = noop,
+    presetRule?: RuleGroup,
   ): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) {
@@ -889,7 +935,20 @@ export class RoadmapStore {
       .pipe(
         switchMap(created => {
           const rules: Observable<unknown>[] = [];
-          if (previousId) {
+          if (presetRule) {
+            // The teacher chose the prerequisites in the wizard: they replace the unit's linear
+            // rule instead of being added to it (the endpoint leaves exactly what it is sent).
+            rules.push(
+              needsRuleTree(presetRule)
+                ? this.port.updateRuleTree(courseCohortId, created.id, presetRule)
+                : this.port.updateRules(
+                    courseCohortId,
+                    created.id,
+                    presetRule.op,
+                    ruleLeaves(presetRule),
+                  ),
+            );
+          } else if (previousId) {
             rules.push(this.port.updateRules(courseCohortId, created.id, 'AND', [previousId]));
           }
           const nextCombined = nextActivity && combinedRuleOf(nextActivity);
@@ -1039,6 +1098,9 @@ export class RoadmapStore {
    * Moves a node next to another one of its unit, before or after it, in one request. The backend
    * shifts the siblings; the target's own order is used, so it works even when `sort_order` has
    * gaps after a delete.
+   *
+   * Order is not a condition of a rule (any element may require any other, before or after), so a
+   * move only reorders: every prerequisite the node has stays as it is, and no rule is unlinked.
    */
   moveActivityTo(
     sectionId: string,
@@ -1056,66 +1118,12 @@ export class RoadmapStore {
       onError();
       return;
     }
-    // A rule can only look backwards: the edges this move leaves pointing forward are unlinked after
-    // the order is saved, in one batch with a single reload and a single toast.
-    const broken = prerequisitesBrokenByMove(
-      activities,
-      this.connections(),
-      activityId,
-      targetActivityId,
-      before,
-    );
-    const count = [...broken.values()].reduce((sum, origins) => sum + origins.length, 0);
     this.port
       .reorderActivity(courseCohortId, sectionId, activityId, targetActivityId, before)
-      .pipe(
-        switchMap(() => {
-          const unlinks: Observable<unknown>[] = [];
-          for (const [nodeId, origins] of broken) {
-            const node = activities.find(activity => activity.id === nodeId);
-            if (!node) continue;
-            const grouped = combinedRuleOf(node);
-            if (grouped) {
-              const rule = origins.reduce((pruned, id) => withoutElement(pruned, id), grouped);
-              // A tree left flat (or empty) goes back to the flat body, as `saveRules` does.
-              const flat = asFlatRule(rule);
-              unlinks.push(
-                flat
-                  ? this.port.updateRules(courseCohortId, nodeId, flat.mode, flat.prerequisiteIds)
-                  : this.port.updateRuleTree(courseCohortId, nodeId, rule),
-              );
-            } else {
-              const remaining = prerequisitesOf(this.connections(), nodeId).filter(
-                id => !origins.includes(id),
-              );
-              unlinks.push(
-                this.port.updateRules(courseCohortId, nodeId, prerequisiteModeOf(node), remaining),
-              );
-            }
-          }
-          return unlinks.length
-            ? forkJoin(unlinks).pipe(
-                map(() => true),
-                catchError((error: unknown) => {
-                  this.feedback.error(
-                    this.partialMessage(error, 'roadmapStore.unlinkAfterMoveFailed'),
-                  );
-                  return of(false);
-                }),
-              )
-            : of(true);
-        }),
-      )
       .subscribe({
-        next: pruned => {
+        next: () => {
           this.reload();
-          if (pruned && count > 0) {
-            const key =
-              count === 1
-                ? 'roadmapStore.orderSavedUnlinked.one'
-                : 'roadmapStore.orderSavedUnlinked.many';
-            this.feedback.ok(this.i18n.t(key, { count }));
-          } else if (pruned) this.feedback.ok(this.i18n.t('roadmapStore.orderSaved'));
+          this.feedback.ok(this.i18n.t('roadmapStore.orderSaved'));
           onOk();
         },
         error: err => {

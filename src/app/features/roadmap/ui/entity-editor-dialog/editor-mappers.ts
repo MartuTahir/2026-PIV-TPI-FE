@@ -64,6 +64,15 @@ export function isoToLocalDateTime(value: string | undefined): string {
 }
 
 /**
+ * Local `'yyyy-mm-ddTHH:mm'` of today at midnight: the opening a new node starts with (E-04), so the
+ * teacher does not have to type a date the past only to make the node usable.
+ */
+export function todayLocalDateTime(now: Date = new Date()): string {
+  const pad = (part: number): string => String(part).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T00:00`;
+}
+
+/**
  * Whether the availability window closes before it opens, as the backend refuses it. Both ends
  * are ISO-8601 instants; a missing end means no bound, so it never conflicts.
  */

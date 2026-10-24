@@ -82,6 +82,7 @@
               <app-general-subsection-card
                 [subsection]="subsection"
                 [depth]="2"
+                [ancestors]="subsectionAncestors()"
                 [subsectionsByParent]="subsectionsByParent()"
                 [canWrite]="canWrite()"
                 [studentView]="studentView()"
@@ -273,6 +274,7 @@
                     <app-general-subsection-card
                       [subsection]="subsection"
                       [depth]="2"
+                      [ancestors]="subsectionAncestors()"
                       [subsectionsByParent]="subsectionsByParent()"
                       [canWrite]="canWrite()"
                       [studentView]="studentView()"

@@ -400,8 +400,8 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(saved?.name).toBe('Nuevo nombre');
     expect(saved?.description).toBe('Otra');
     expect(saved?.isMandatory).toBe(node.isMandatory);
-    // The dialog keeps the challenge's attempts override when it is not changed.
-    expect(saved?.allowedRetries).toBe(node.allowedRetries);
+    // A challenge node keeps the attempts the teacher did not change.
+    expect(saved?.allowedRetries).toBe(node.allowedRetries ?? undefined);
   });
 
   it('changes mandatory reading of a content node from the dialog (HU-11, T-11.4)', () => {
@@ -701,7 +701,9 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     const component = fixture.componentInstance;
 
     expect(headerText(fixture)).toContain('Unidad abierta desde el inicio');
-    expect(component.unitCandidates(second.id).map(c => c.id)).toEqual([first.id]);
+    expect(component.unitCandidates(second.id).map(c => c.id)).toEqual(
+      sections.filter(section => section.id !== second.id).map(section => section.id),
+    );
 
     component.openUnitRules();
     fixture.detectChanges();
@@ -926,9 +928,9 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     const component = fixture.componentInstance;
 
     component.editNode(section.id, node);
-    expect(component.retriesFromMotor()).toBe(2);
+    expect(component.challengeDefaults()?.retries).toBe(2);
     component.cancelEditing();
-    expect(component.retriesFromMotor()).toBeNull();
+    expect(component.challengeDefaults()).toBeNull();
 
     const challenges = TestBed.inject(ChallengesService);
     vi.spyOn(challenges, 'getChallengeVersions').mockReturnValue(
@@ -942,7 +944,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
 
     component.editNode(section.id, node);
 
-    expect(component.retriesFromMotor()).toBe(4);
+    expect(component.challengeDefaults()?.retries).toBe(4);
   });
 
   describe('dependency focus (what a node needs, shown on hover or focus)', () => {
@@ -1516,6 +1518,25 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
 
     expect(errorToast).toHaveBeenCalledWith('Courses no responde');
     expect(fixture.componentInstance.editing()).toBeNull();
+  });
+
+  it('creates the zone of a nested subsection before opening its challenge dialog', () => {
+    const root = store().sections()[0];
+    const fixture = TestBed.createComponent(RoadmapSectionNodesComponent);
+    fixture.componentRef.setInput('sectionTitle', 'Subsección anidada');
+    fixture.componentRef.setInput('courseSectionId', 'sub-course-1');
+    fixture.componentRef.setInput('ancestors', [{ courseSectionId: root.id, title: root.name }]);
+    fixture.detectChanges();
+
+    fixture.componentInstance.addChallenge();
+
+    const zone = store().unitOfCourseSection('Subsección anidada', 'sub-course-1');
+    expect(zone?.parentSectionId).toBe(root.id);
+    expect(fixture.componentInstance.editing()).toMatchObject({
+      isNew: true,
+      sectionId: zone?.id,
+      heading: 'roadmapNodes.newChallengeHeading',
+    });
   });
 
   /** Saves the draft the challenge dialog leaves before going to the authoring form. */

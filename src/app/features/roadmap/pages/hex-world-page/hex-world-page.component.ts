@@ -917,6 +917,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly avatarName = signal('');
   /** Camera view: free (orbital), third (behind) or first (eyes). */
   readonly view = signal<View>(this.theme.cameraView());
+  /**
+   * Node the list just walked to on its own: the `?node=` change that follows must not walk again
+   * (it would repeat the walk and the fog message). Cleared as soon as the URL catches up.
+   */
+  private lastWalkedNode: string | null = null;
 
   /** Settings that are set once and need no room in the bar: camera, effects, the character. */
   protected readonly settingsItems = computed<GenericMenuItem[]>(() => {
@@ -1065,10 +1070,24 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     });
     // T-05.4: a link of the node list (`?node=<id>`) walks the character to that node once the
     // world is loaded (chest, tower or, on the moon, the character); on arrival the proximity check
-    // opens its panel. When it cannot go there, a message says why.
+    // opens its panel. When it cannot go there, a message says why. A node the list already walked
+    // to on its own click is not walked twice.
     effect(() => {
       const node = this.node();
-      if (node && !this.loading()) untracked(() => this.goToNode(node));
+      if (!node || this.loading()) return;
+      if (this.lastWalkedNode === node) {
+        this.lastWalkedNode = null;
+        return;
+      }
+      untracked(() => this.goToNode(node));
+    });
+    // The picked node keeps its blue ring on the ground while it is the selection, and the ring is
+    // drawn again on the new world after a rebuild (the layout is replaced).
+    effect(() => {
+      const node = this.node() ?? null;
+      const ready = this.worldReady();
+      if (!ready) return;
+      untracked(() => this.world3d.setSelectedNode?.(node));
     });
     // The backend progress arrives after the world is drawn (and changes after each read): open
     // the fog segments and towers it unlocks without reloading the island.
@@ -1702,12 +1721,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   /**
-   * A tap on a node of the list. A different node changes `?node=` and the effect walks there; the
-   * same node again leaves the URL as it is, so here it walks again (e.g. after the student cut the
-   * walk short with the keyboard) and repeats the fog message.
+   * A tap on a node of the list walks the character there, also when it is another node: the
+   * address keeps `?node=` so a reload or a shared link lands on it, but the walk never waits for
+   * the router. The node the character is already at is not walked to again: its panel is open.
    */
   protected pickNode(nodeId: string): void {
-    if (nodeId === this.node() && !this.loading()) this.goToNode(nodeId);
+    if (this.loading()) return;
+    if (nodeId === this.near()?.attachmentId) return;
+    this.lastWalkedNode = nodeId;
+    this.goToNode(nodeId);
   }
 
   /** Walks to a node of the list, or says why it cannot (fog or no place in the map). */
