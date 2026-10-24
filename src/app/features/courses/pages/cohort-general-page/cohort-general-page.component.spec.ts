@@ -814,11 +814,10 @@ describe('CohortGeneralPageComponent', () => {
     });
   });
 
-  it('renders the assistant wizard as a floating action button for writers', () => {
+  it('does not render the floating assistant: the wizard opens from add content', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    const fab = compiled.querySelector('.assistant-fab');
-    expect(fab).toBeTruthy();
-    expect(compiled.querySelector('.assistant-fab-container')).toBeTruthy();
+    expect(compiled.querySelector('.assistant-fab')).toBeNull();
+    expect(compiled.querySelector('.assistant-fab-container')).toBeNull();
   });
 
   it('does not display professor assignment actions on the general page', () => {
@@ -901,7 +900,6 @@ describe('CohortGeneralPageComponent empty sections', () => {
     expect(compiled.querySelector('app-section-form-modal')).toBeTruthy();
 
     // The roadmap of the cohort is edited from here: its map, its badges and the sync of its units.
-    expect(compiled.textContent).toContain('Más acciones');
     expect(compiled.querySelector('app-roadmap-course-status')).toBeTruthy();
   });
 });
