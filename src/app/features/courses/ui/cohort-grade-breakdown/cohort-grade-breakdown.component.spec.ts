@@ -15,6 +15,7 @@ try {
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseGradeBreakdown, GradebookColumn } from '../../data-access/cohort-grades.models';
 import { CohortGradeBreakdownComponent } from './cohort-grade-breakdown.component';
+import { isDisclosureOpen } from '../../../../testing/disclosure.testing';
 
 const column = (challengeId: string): GradebookColumn => ({
   challengeId,
@@ -185,8 +186,7 @@ describe('CohortGradeBreakdownComponent', () => {
     expect(text(primary?.querySelector('.attempt-score-value') ?? null)).toBe('75,5 / 100');
     expect(primary?.querySelector('.attempt-score')?.classList.contains('passed')).toBe(true);
 
-    const disclosure = loops?.querySelector<HTMLDetailsElement>('generic-disclosure details');
-    expect(disclosure?.open).toBe(false);
+    expect(isDisclosureOpen(loops?.querySelector('generic-disclosure'))).toBe(false);
     expect(text(loops?.querySelector('generic-disclosure') ?? null)).toContain(
       'Intentos anteriores (2)',
     );

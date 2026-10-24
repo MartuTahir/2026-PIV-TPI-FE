@@ -2162,7 +2162,8 @@ describe('ThreadPageComponent', () => {
           instance: '/posts/post-1/comments',
           requestId: 'req-1',
         },
-        null,
+        // The interceptor derives the slug from the problem type; mirror it here.
+        slug as never,
       );
 
     it('renders the comments under the question and under each answer', async () => {
@@ -2450,6 +2451,7 @@ describe('ThreadPageComponent', () => {
       });
       expect(component.confirmingCommentId()).toBe('comment-mine');
       expect(toastService.error).not.toHaveBeenCalled();
+      expect(store.isReadOnly()).toBe(true);
     });
 
     it.each([403, 404, 409])('keeps the comment and shows the %i inline', async status => {
@@ -2465,6 +2467,7 @@ describe('ThreadPageComponent', () => {
       expect(component.confirmingCommentId()).toBe('comment-mine');
       expect(toastService.error).not.toHaveBeenCalled();
       expect(component.isDeleting()).toBe(false);
+      expect(store.isReadOnly()).toBe(false);
     });
 
     it('clears the inline failure when the confirmation is reopened or cancelled', async () => {

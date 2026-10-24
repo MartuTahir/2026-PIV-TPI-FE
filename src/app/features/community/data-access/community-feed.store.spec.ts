@@ -1,3 +1,4 @@
+import '@angular/compiler';
 import { provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -5,13 +6,20 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { Router, provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../core/i18n/i18n-testing';
 import { CommunityFeedStore, FEED_VIEW_KEY } from './community-feed.store';
 import { CommunityStore } from './community.store';
 import { FeedPage } from './feed.models';
+
+try {
+  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+} catch {
+  // Already initialized
+}
 
 const COHORT = 'c1';
 const FORUM = 'f1';
@@ -43,6 +51,37 @@ const page = (overrides: Partial<FeedPage> = {}): FeedPage => ({
 describe('CommunityFeedStore', () => {
   let http: HttpTestingController;
   let router: Router;
+
+  beforeAll(() => {
+    if (!globalThis.localStorage || typeof globalThis.localStorage.getItem !== 'function') {
+      const store = new Map<string, string>();
+      const mockStorage: Storage = {
+        get length() {
+          return store.size;
+        },
+        clear() {
+          store.clear();
+        },
+        getItem(key: string) {
+          return store.get(key) ?? null;
+        },
+        key(index: number) {
+          return Array.from(store.keys())[index] ?? null;
+        },
+        removeItem(key: string) {
+          store.delete(key);
+        },
+        setItem(key: string, value: string) {
+          store.set(key, String(value));
+        },
+      };
+      Object.defineProperty(globalThis, 'localStorage', {
+        value: mockStorage,
+        configurable: true,
+        writable: true,
+      });
+    }
+  });
 
   async function createStore(
     url = '/',
@@ -118,6 +157,7 @@ describe('CommunityFeedStore', () => {
   afterEach(() => {
     vi.useRealTimers();
     http.verify();
+    TestBed.resetTestingModule();
   });
 
   describe('request', () => {
@@ -137,7 +177,7 @@ describe('CommunityFeedStore', () => {
       await createStore('/?tab=popular&q=jpa&tag=spring&page=3&size=12');
 
       const params = feedRequest().request.params;
-      expect(params.get('tab')).toBe('popular');
+      expect(params.has('tab')).toBe(false); // search ignores active tab (F-12)
       expect(params.get('q')).toBe('jpa');
       expect(params.get('tag')).toBe('spring');
       expect(params.get('page')).toBe('2');
@@ -228,6 +268,27 @@ describe('CommunityFeedStore', () => {
       await nextRequest('tag', null);
     });
 
+    it('when search is active, the tab is omitted so the backend searches across all posts (F-12)', async () => {
+      await createStore('/?tab=unanswered&q=compila');
+
+      const params = feedRequest().request.params;
+      expect(params.has('tab')).toBe(false);
+      expect(params.get('q')).toBe('compila');
+    });
+
+    it('clearSearch drops search, keeps tag and tab, and goes to the first page', async () => {
+      const store = await createStore('/?tab=popular&q=jpa&tag=spring&page=3');
+      feedRequest().flush(page());
+
+      store.clearSearch();
+      await vi.waitFor(() => expect(urlParams().has('q')).toBe(false));
+
+      expect(urlParams().get('tag')).toBe('spring');
+      expect(urlParams().get('tab')).toBe('popular');
+      expect(urlParams().has('page')).toBe(false);
+      expect(store.searchText()).toBe('');
+      await nextRequest('q', null);
+    });
     it('clearing the filters drops search and tag, keeps the tab and goes to the first page', async () => {
       const store = await createStore('/?tab=popular&q=jpa&tag=spring&page=3');
       feedRequest().flush(page());

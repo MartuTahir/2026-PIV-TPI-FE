@@ -22,10 +22,14 @@ export class CommunityStore {
   readonly selectedForumId = signal<string | null>(null);
   readonly isLoading = signal<boolean>(false);
   readonly error = signal<string | null>(null);
+  readonly readOnlyOverride = signal<boolean>(false);
 
-  /** True when either the community itself or the user's view indicates archived / read-only. */
+  /** True when either the community itself, the user's view, or a 409 conflict indicates archived / read-only. */
   readonly isReadOnly = computed(
-    () => this.community()?.status === 'READ_ONLY' || this.me()?.isReadOnly === true,
+    () =>
+      this.community()?.status === 'READ_ONLY' ||
+      this.me()?.isReadOnly === true ||
+      this.readOnlyOverride(),
   );
 
   /** Color of the cohort for the accent of the cards, or null for the neutral border. */
@@ -90,6 +94,10 @@ export class CommunityStore {
     this.selectedForumId.set(forumId);
   }
 
+  markReadOnly(): void {
+    this.readOnlyOverride.set(true);
+  }
+
   /**
    * Replaces the forum list after a mutation, keeping the selection only while that forum still
    * exists (archived or not). The list is stored as the server returned it.
@@ -113,6 +121,7 @@ export class CommunityStore {
     this.selectedForumId.set(
       this.resolveSelectedId(data.forums, preferredForumId ?? this.selectedForumId()),
     );
+    this.readOnlyOverride.set(false);
   }
 
   setLoading(isLoading: boolean): void {
@@ -131,6 +140,7 @@ export class CommunityStore {
     this.selectedForumId.set(null);
     this.isLoading.set(false);
     this.error.set(null);
+    this.readOnlyOverride.set(false);
   }
 
   private resolveSelectedId(forums: Forum[], candidateId: string | null): string | null {

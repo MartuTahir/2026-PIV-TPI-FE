@@ -51,11 +51,14 @@ export class CommunityFeedStore {
     // The case converter only maps bodies: these names go as the backend expects them.
     const params: Record<string, string | number> = {
       forum_id: forumId,
-      tab: query.tab,
       page: query.page,
       size: query.size,
     };
-    if (query.q) params['q'] = query.q;
+    if (query.q) {
+      params['q'] = query.q;
+    } else {
+      params['tab'] = query.tab;
+    }
     if (query.tag) params['tag'] = query.tag;
     return { url: `/community/cohorts/${cohortId}/posts`, params };
   });
@@ -103,6 +106,11 @@ export class CommunityFeedStore {
 
   setTag(tag: string): void {
     this.update({ tag, page: 0 });
+  }
+
+  clearSearch(): void {
+    this.searchText.set('');
+    this.update({ q: '', page: 0 });
   }
 
   clearTag(): void {
