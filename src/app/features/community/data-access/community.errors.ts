@@ -1,6 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
-import { ApiError } from '../../../core/models/problem-details.model';
+import {
+  ApiError,
+  ProblemDetails,
+  problemTypeSlug,
+} from '../../../core/models/problem-details.model';
 
 /** Action whose failure is being described. */
 export type CommunityAction =
@@ -109,7 +113,15 @@ interface FieldError {
 
 /** Problem slug of the failure, or `null` when it carries no problem+json body. */
 function wireSlug(error: unknown): string | null {
-  return error instanceof ApiError ? error.slug : null;
+  if (error instanceof ApiError) return error.slug;
+  if (error instanceof HttpErrorResponse) {
+    const body: unknown = error.error;
+    if (typeof body !== 'object' || body === null) return null;
+    const { slug, type } = body as { slug?: unknown; type?: unknown };
+    if (typeof slug === 'string') return slug;
+    if (typeof type === 'string') return problemTypeSlug(body as ProblemDetails);
+  }
+  return null;
 }
 
 /** HTTP status of the failure, `0` when the request never reached the backend, or `null`. */
@@ -160,6 +172,28 @@ function invalidField(error: unknown, action: CommunityAction): string | null {
     if (name in FIELD_BY_NAME) return FIELD_BY_NAME[name];
   }
   return null;
+}
+
+/** Whether the failure says the community is read-only (`community-read-only` problem). */
+export function isCommunityReadOnlyError(error: unknown): boolean {
+  return communityFailureCause(error) === 'readOnly';
+}
+
+/** Whether the failure is an HTTP 403 / access denied. */
+export function isForbiddenError(error: unknown): boolean {
+  return communityFailureCause(error) === 'forbidden';
+}
+
+/**
+ * Switches the store to read-only mode when a mutation failed with `community-read-only`.
+ * Call it from the error handler of every write (POST, PUT, PATCH, DELETE), before computing
+ * the message; reads never answer that problem.
+ */
+export function handleCommunityMutationError(
+  error: unknown,
+  store: { markReadOnly: () => void },
+): void {
+  if (isCommunityReadOnlyError(error)) store.markReadOnly();
 }
 
 /**

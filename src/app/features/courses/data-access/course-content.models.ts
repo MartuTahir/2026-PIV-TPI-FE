@@ -102,6 +102,7 @@ const FILE_TYPES: readonly { mime: string; extensions: readonly string[] }[] = [
   },
   { mime: 'text/csv', extensions: ['csv'] },
   { mime: 'text/plain', extensions: ['txt'] },
+  { mime: 'text/markdown', extensions: ['md', 'markdown'] },
   { mime: 'image/png', extensions: ['png'] },
   { mime: 'image/jpeg', extensions: ['jpg', 'jpeg'] },
   { mime: 'image/webp', extensions: ['webp'] },

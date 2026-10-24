@@ -1,7 +1,9 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { GOLDEN_SET_API_BASE, keepWireCase } from '../../../data-access/calibration-facade';
 
 /** Endpoint of the institutional calibration profile of llm-service (T07). */
@@ -28,7 +30,29 @@ export class CalibrationProfileService {
   profileResource(): HttpResourceRef<unknown> {
     return this.httpService.resource<unknown>(() => ({
       url: CALIBRATION_PROFILE_ENDPOINT,
-      context: keepWireCase(),
+      context: keepWireCase().set(SKIP_ERROR_TOAST, true),
     }));
   }
+
+  /**
+   * Configures the institutional profile: the published rubric template and the published
+   * institutional golden set every platform calibration uses from now on (OpenAPI 4.19.0 keeps
+   * the same `POST`; the admin can now pick both from the Backoffice).
+   *
+   * @param input the two published versions.
+   * @returns completes when llm-service stored the profile.
+   */
+  configure(input: ProfileInput): Observable<void> {
+    return this.httpService.post<void>(
+      CALIBRATION_PROFILE_ENDPOINT,
+      { golden_set_version_id: input.goldenSetVersionId, rubric_version_id: input.rubricVersionId },
+      { context: keepWireCase().set(SKIP_ERROR_TOAST, true) },
+    );
+  }
+}
+
+/** What the admin picks for the institutional profile. */
+export interface ProfileInput {
+  readonly goldenSetVersionId: string;
+  readonly rubricVersionId: string;
 }

@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { CONTENT_FILE_ACCEPT } from '../../data-access/course-content.models';
 import { SectionResourcesEditorComponent } from './section-resources-editor.component';
 
 describe('SectionResourcesEditorComponent', () => {
@@ -26,8 +27,25 @@ describe('SectionResourcesEditorComponent', () => {
     fixture.detectChanges();
 
     expect(host.querySelector('[role="dialog"]')).not.toBeNull();
-    expect(host.querySelector('generic-import-button')).not.toBeNull();
+    const importButton = host.querySelector('generic-import-button');
+    expect(importButton).not.toBeNull();
+    expect(importButton?.querySelector('input[type="file"]')?.getAttribute('accept')).toBe(
+      CONTENT_FILE_ACCEPT,
+    );
+    expect(CONTENT_FILE_ACCEPT).toContain('.md,.markdown');
     expect(host.querySelector('generic-button[footer]')).not.toBeNull();
+  });
+
+  it('emits the selected file as chosen', () => {
+    const emitted: File[] = [];
+    fixture.componentInstance.fileSelected.subscribe(file => emitted.push(file));
+
+    const selected = new File(['# title'], 'notes.md', { type: '' });
+    fixture.componentInstance.selectFiles([selected]);
+    fixture.componentInstance.submitFile();
+
+    expect(emitted.length).toBe(1);
+    expect(emitted[0]).toBe(selected);
   });
 
   it('keeps the selected file local until the user confirms publication', () => {

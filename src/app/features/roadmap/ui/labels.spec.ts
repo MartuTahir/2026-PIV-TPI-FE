@@ -26,9 +26,9 @@ describe('BIOME_LABEL', () => {
 });
 
 describe('materialTypeLabel', () => {
-  it('names the known types and shows an unknown one as Courses sent it', () => {
+  it('names the known types and gives an unknown one a neutral name', () => {
     expect(materialTypeLabel(i18n, 'FILE')).toBe('Archivo');
     expect(materialTypeLabel(i18n, 'GITHUB_REPO')).toBe('Repositorio de GitHub');
-    expect(materialTypeLabel(i18n, 'WEIRD')).toBe('WEIRD');
+    expect(materialTypeLabel(i18n, 'WEIRD')).toBe('Material complementario');
   });
 });

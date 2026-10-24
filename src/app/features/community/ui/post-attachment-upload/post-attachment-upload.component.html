@@ -83,7 +83,8 @@
 <!-- ui-kit#206: keep the kit's 5 MB rejection guard until its text and rejected-file output are localizable. -->
 <generic-file-modal
   [(open)]="pickerOpen"
-  [(files)]="pickerFiles"
+  [files]="pickerFiles()"
+  (filesChange)="onPickerFilesChange($event)"
   [title]="'community.attachments.pickerTitle' | t"
   [subtitle]="'community.attachments.pickerDescription' | t"
   [dropzoneLabel]="'community.attachments.dropzoneLabel' | t"
@@ -94,6 +95,12 @@
   [maxSizeMb]="maxFileSizeMb"
   (openChange)="onPickerOpenChange($event)"
 >
+  @if (rejectedPickerFileCount() > 0) {
+    <generic-callout footer tone="warning" role="status">
+      <p>{{ 'community.attachments.errors.unsupportedSelection' | t }}</p>
+    </generic-callout>
+  }
+
   <generic-button footer variant="ghost" type="button" (click)="onPickerOpenChange(false)">
     {{ 'community.attachments.cancel' | t }}
   </generic-button>

@@ -207,23 +207,77 @@ describe('NotificationBellComponent', () => {
     );
   });
 
-  it('lists a notification and asks for the next page', async () => {
+  it('lists the latest notices only, with no "load more"', async () => {
     http.items = [notification('n1')];
     http.hasNext = true;
     await create();
     await clickTrigger();
 
     expect(panel().textContent).toContain('Nuevo desafio');
+    expect(http.params.at(-1)).toEqual({ page: 0, size: 10 });
     const loadMore = [...panel().querySelectorAll('button, generic-button')].find(element =>
       element.textContent?.includes('Cargar más'),
     );
-    expect(loadMore).toBeTruthy();
-    (loadMore as HTMLElement).click();
+    expect(loadMore).toBeUndefined();
+  });
+
+  it('shows the header of the design with the count of new notices', async () => {
+    await create();
+    await clickTrigger();
+
+    expect(panel().querySelector('.bell-eyebrow')?.textContent).toContain('Centro de actividad');
+    expect(panel().querySelector('.bell-new')?.textContent).toContain('3 nuevas');
+  });
+
+  it('closes the panel from its close button', async () => {
+    await create();
+    await clickTrigger();
+
+    panel().querySelector<HTMLButtonElement>('button[aria-label="Cerrar notificaciones"]')?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(TestBed.inject(NotificationsService).isPanelOpen()).toBe(false);
+  });
+
+  it('closes the chat panel when the bell opens, and the bell when the chat opens', async () => {
+    const chatPanel = TestBed.inject(ChatPanelStateService);
+    chatPanel.open();
+    await create();
+    await clickTrigger();
+
+    expect(chatPanel.isOpen()).toBe(false);
+    expect(TestBed.inject(NotificationsService).isPanelOpen()).toBe(true);
+
+    chatPanel.open();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(TestBed.inject(NotificationsService).isPanelOpen()).toBe(false);
+  });
+
+  it('opens the chat panel on its list for a message request', async () => {
+    http.items = [
+      {
+        ...notification('request-1'),
+        title: 'Ana Gómez quiere enviarte un mensaje',
+        body: 'Nuevo mensaje',
+        category: 'CHAT',
+        notificationType: 'CHAT_MESSAGE_REQUEST',
+        targetUrl: '/chat/requests',
+      },
+    ];
+    await create();
+    const chatPanel = TestBed.inject(ChatPanelStateService);
+    chatPanel.setAvailable(true);
+    await clickTrigger();
+
+    panel().querySelector<HTMLButtonElement>('.bell-item')?.click();
     fixture.detectChanges();
 
-    expect(http.gets.filter(endpoint => endpoint === '/api/notifications').length).toBeGreaterThan(
-      1,
-    );
+    expect(chatPanel.isOpen()).toBe(true);
+    expect(chatPanel.pendingTarget()).toBeNull();
+    expect(navigated).toEqual([]);
   });
 
   it('renders a market notification from title, body and target url', async () => {
@@ -347,7 +401,11 @@ describe('NotificationBellComponent', () => {
     await clickTrigger();
 
     expect(http.gets).toContain('/api/notifications/categories');
-    expect(panel().querySelector('.bell-item-category')?.textContent).toContain('Mensajes');
+    const item = panel().querySelector('.bell-item');
+    expect(item?.textContent).toContain('Mensajes');
+    expect(item?.querySelector('app-notification-icon .tile')?.getAttribute('data-tone')).toBe(
+      'info',
+    );
   });
 
   it('reloads the panel with the filters picked in it', async () => {
@@ -365,7 +423,7 @@ describe('NotificationBellComponent', () => {
 
     expect(http.params.at(-1)).toEqual({
       page: 0,
-      size: 20,
+      size: 10,
       categories: ['CHAT'],
       unreadOnly: true,
     });
@@ -390,7 +448,7 @@ describe('NotificationBellComponent', () => {
     (clear as HTMLElement).click();
     fixture.detectChanges();
 
-    expect(http.params.at(-1)).toEqual({ page: 0, size: 20 });
+    expect(http.params.at(-1)).toEqual({ page: 0, size: 10 });
   });
 
   it('shows a failed load as a danger callout with a retry', async () => {
@@ -462,7 +520,7 @@ describe('NotificationBellComponent', () => {
     await clickTrigger();
 
     const seeAll = [...panel().querySelectorAll('generic-button')].find(element =>
-      element.textContent?.includes('Ver todas'),
+      element.textContent?.includes('Ver todo en pantalla completa'),
     );
     (seeAll as HTMLElement).click();
     fixture.detectChanges();
@@ -471,21 +529,18 @@ describe('NotificationBellComponent', () => {
     expect(TestBed.inject(NotificationsService).isPanelOpen()).toBe(false);
   });
 
-  it('navigates to /profile from the preferences button in the footer', async () => {
+  it('opens the channel settings of the history page from the settings button', async () => {
     await create();
     await clickTrigger();
 
-    const preferencesBtn = [...panel().querySelectorAll('generic-button')].find(element =>
-      element.textContent?.includes('Preferencias'),
-    );
-    expect(preferencesBtn).toBeTruthy();
-    (preferencesBtn as HTMLElement).click();
+    panel()
+      .querySelector<HTMLButtonElement>('button[aria-label="Configuración de canales"]')
+      ?.click();
     fixture.detectChanges();
 
-    expect(navigated).toEqual(['/profile']);
     expect(navigatedCommands[0]).toEqual({
-      commands: ['/profile'],
-      extras: { queryParams: { tab: 'security' } },
+      commands: ['/notifications'],
+      extras: { queryParams: { tab: 'channels' } },
     });
     expect(TestBed.inject(NotificationsService).isPanelOpen()).toBe(false);
   });

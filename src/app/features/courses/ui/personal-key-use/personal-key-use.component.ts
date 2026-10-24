@@ -30,11 +30,14 @@ export class PersonalKeyUseComponent {
   readonly picked = input('');
   /** The teacher has at least one personal key. */
   readonly hasKeys = input(false);
+  /** True when the personal keys could not be loaded. */
+  readonly keysFailed = input(false);
   readonly busy = input(false);
 
   readonly pick = output<string>();
   readonly activate = output<void>();
   readonly deactivate = output<void>();
+  readonly retryKeys = output<void>();
 
   readonly hasModels = computed(() => this.options().length > 0);
 }

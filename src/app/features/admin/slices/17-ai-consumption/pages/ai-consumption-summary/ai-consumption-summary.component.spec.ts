@@ -25,6 +25,7 @@ import { MONTHS_OFFERED } from '../../data-access/summary-month';
 import { AiConsumptionSummaryComponent } from './ai-consumption-summary.component';
 
 const SUMMARY_URL = '/api/llm/admin/consumption/summary';
+const DOMAINS_URL = '/api/llm/admin/consumption/domains';
 
 /** The summary as the service sends it: snake_case on the wire, amounts as text. */
 function wireSummary(calls = 12345): Record<string, unknown> {
@@ -67,6 +68,8 @@ describe('AiConsumptionSummaryComponent', () => {
   });
 
   afterEach(() => {
+    // The share chart asks for the domains of the month; these tests are about the summary.
+    answerDomains();
     controller.verify();
     vi.useRealTimers();
   });
@@ -78,9 +81,17 @@ describe('AiConsumptionSummaryComponent', () => {
     TestBed.tick();
   }
 
+  /** Answers the domains request of the share chart, which the summary tests do not look at. */
+  function answerDomains(): void {
+    for (const request of controller.match(candidate => candidate.url === DOMAINS_URL)) {
+      request.flush({ period: { from: '', to: '' }, include_non_ai: false, items: [] });
+    }
+  }
+
   /** Lets the page publish the answer it just received. */
   async function settle(): Promise<void> {
     TestBed.tick();
+    answerDomains();
     await TestBed.inject(ApplicationRef).whenStable();
     fixture.detectChanges();
   }
@@ -334,6 +345,38 @@ describe('AiConsumptionSummaryComponent', () => {
     expect(element().textContent).toContain('US$ 16,75');
     expect(element().textContent).toContain('Uso normal');
     expect(element().textContent).toContain('US$ 100,00');
+  });
+
+  it('shows the cost share by domain of the month once the service answers it', async () => {
+    // GIVEN
+    open();
+    expectSummary().flush(wireSummary());
+
+    // WHEN the domains of the same month arrive
+    const request = controller.expectOne(candidate => candidate.url === DOMAINS_URL);
+    expect(request.request.params.get('include_non_ai')).toBe('false');
+    request.flush({
+      period: { from: '2026-10-01', to: '2026-10-12' },
+      include_non_ai: false,
+      estimated: true,
+      items: [
+        {
+          domain: 'tutor',
+          calls: 3,
+          tokens_in: 10,
+          tokens_out: 5,
+          cost_usd: '3.0000',
+          avg_cost_per_call_usd: '1.0000',
+          errors: 0,
+          error_rate_pct: '0.00',
+        },
+      ],
+    });
+    await settle();
+
+    // THEN
+    expect(element().querySelector('app-domain-cost-share-chart generic-chart')).not.toBeNull();
+    expect(element().textContent).toContain('Tutor · 100 %');
   });
 
   it('labels the amounts as estimated while loading and once loaded', async () => {

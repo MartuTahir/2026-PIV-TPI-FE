@@ -29,6 +29,8 @@ import {
 } from '../../data-access/goal-manage-display';
 import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
 
+import { injectManageMarketLink } from '../../data-access/manage-market-link';
+
 /**
  * Presentational card representing a single collective goal in the course listing (US-9480).
  */
@@ -87,10 +89,7 @@ import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
             </generic-badge>
           </div>
 
-          <a
-            class="goal-title-link"
-            [routerLink]="['/marketplace/manage', courseId(), 'goals', goal().goalId]"
-          >
+          <a class="goal-title-link" [routerLink]="link(courseId(), 'goals', goal().goalId)">
             <h2 class="goal-title">{{ goal().title }}</h2>
           </a>
         </div>
@@ -138,7 +137,7 @@ import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
                   genericButton
                   variant="secondary"
                   size="sm"
-                  [routerLink]="['/marketplace/manage', courseId(), 'goals', goal().goalId]"
+                  [routerLink]="link(courseId(), 'goals', goal().goalId)"
                 >
                   {{ 'marketplace.goals.manage.actions.viewDetail' | t }}
                 </a>
@@ -163,7 +162,7 @@ import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
                   genericButton
                   variant="ghost"
                   size="sm"
-                  [routerLink]="['/marketplace/manage', courseId(), 'goals', goal().goalId, 'edit']"
+                  [routerLink]="link(courseId(), 'goals', goal().goalId, 'edit')"
                 >
                   {{ 'marketplace.goals.manage.actions.edit' | t }}
                 </a>
@@ -210,6 +209,8 @@ import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
 })
 export class GoalCardComponent {
   private readonly i18n = inject(I18nPort);
+
+  protected readonly link = injectManageMarketLink();
 
   readonly courseId = input.required<string>();
   readonly goal = input.required<GoalSummary>();

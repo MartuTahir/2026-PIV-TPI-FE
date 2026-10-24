@@ -130,12 +130,13 @@ export class CourseAiPanelComponent {
     };
     return { generator: optionsFor('generator'), tutor: optionsFor('tutor') };
   });
-  readonly hasKeys = computed(() => this.cards.value().length > 0);
+  readonly hasKeys = computed(() => !this.cards.error() && this.cards.value().length > 0);
   /** The cards wait for the assignments; the key controls only need the activations to be there. */
   readonly loading = computed(
     () => this.assignments.isLoading() && this.assignments.value().length === 0,
   );
   readonly failed = computed(() => !!this.assignments.error() || !!this.activations.error());
+  readonly keysFailed = computed(() => !!this.cards.error());
 
   readonly rows = computed<PersonalKeyRow[]>(() =>
     USES.map(use => this.rowOf(use, this.activations.value())),
@@ -259,6 +260,11 @@ export class CourseAiPanelComponent {
     return this.rows().find(row => row.use === use) ?? this.rowOf(use, []);
   }
 
+  /** Retry after the personal keys failed to load. */
+  retryKeys(): void {
+    this.cards.reload();
+  }
+
   private rowOf(
     use: PersonalKeyUse,
     activations: readonly PersonalKeyActivation[],
@@ -331,12 +337,11 @@ export class CourseAiPanelComponent {
     const problem = toProviderProblem(failure);
     this.toast.error(
       this.i18n.t('admin.llm.common.failedTitle'),
-      problem.detail ??
-        this.i18n.t(
-          problem.status === 0 || problem.status >= 500
-            ? 'admin.llm.common.unavailable'
-            : 'admin.llm.common.unexpected',
-        ),
+      this.i18n.t(
+        problem.status === 0 || problem.status >= 500
+          ? 'admin.llm.common.unavailable'
+          : 'admin.llm.common.unexpected',
+      ),
     );
     this.cards.reload();
   }

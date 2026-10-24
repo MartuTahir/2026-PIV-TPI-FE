@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, model } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericInput, GenericTextarea } from '@2026-p4-fe/ui';
+import { GenericButton, GenericInput, GenericTextarea } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
@@ -17,7 +17,7 @@ const KEY = 'practicalReview.code.review.grade';
  */
 @Component({
   selector: 'app-grade-adjustment-form',
-  imports: [GenericButton, GenericCallout, GenericInput, GenericTextarea, TPipe],
+  imports: [GenericButton, GenericInput, GenericTextarea, TPipe],
   template: `
     <section class="grade" [attr.aria-label]="title()">
       <h3 class="grade-title">{{ title() }}</h3>
@@ -61,9 +61,6 @@ const KEY = 'practicalReview.code.review.grade';
         [disabled]="disabled()"
         (valueChange)="reason.set($event)"
       />
-      <generic-callout tone="info" density="compact">
-        {{ 'practicalReview.code.review.grade.held' | t }}
-      </generic-callout>
     </section>
   `,
   styleUrl: './grade-adjustment-form.component.css',

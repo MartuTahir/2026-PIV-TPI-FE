@@ -33,6 +33,7 @@ import {
 } from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
 import { RichContentComponent } from '../../ui/rich-content/rich-content.component';
+import { SectionMarkdownComponent } from '../../ui/section-markdown/section-markdown.component';
 import { SectionResourcesContainerComponent } from '../cohort-general-page/section-resources-container.component';
 import { contentActionItems as buildContentActionItems } from '../../ui/section-content-actions/section-content-actions';
 import {
@@ -61,6 +62,7 @@ import {
     GenericPageLoading,
     RichContentComponent,
     SectionFormModalComponent,
+    SectionMarkdownComponent,
     SectionResourcesContainerComponent,
     TPipe,
   ],
@@ -121,14 +123,22 @@ import {
               }
             </header>
 
-            <app-rich-content
-              class="section-description"
-              [html]="
-                current.description ||
-                current.settings.content.html ||
-                ('courses.sectionCard.noDescription' | t)
-              "
-            />
+            @if (markdownBody(); as markdown) {
+              <app-section-markdown
+                class="section-description"
+                [markdown]="markdown"
+                [topHeadingLevel]="2"
+              />
+            } @else {
+              <app-rich-content
+                class="section-description"
+                [html]="
+                  current.description ||
+                  current.settings.content.html ||
+                  ('courses.sectionCard.noDescription' | t)
+                "
+              />
+            }
             @if (canWrite() || current.accessState !== 'LOCKED') {
               <app-section-resources-container
                 [courseCohortId]="current.courseCohortId"
@@ -343,6 +353,17 @@ export class CohortSectionDetailPageComponent {
     return (this.sectionsResource.value()?.content ?? []).find(
       item => item.id === this.sectionId(),
     );
+  });
+  /**
+   * The section text when it is shown from `settings.content` and was written in Markdown, so it is
+   * rendered as Markdown here too and not as literal `#` and `**`. A section with a summary keeps
+   * showing the summary first, as before.
+   */
+  readonly markdownBody = computed(() => {
+    const current = this.section();
+    if (!current || current.description) return '';
+    const { format, html } = current.settings.content;
+    return format?.toUpperCase() === 'MARKDOWN' ? html : '';
   });
   readonly isLoading = computed(() =>
     this.facade.canWrite() ? this.resource.isLoading() : this.sectionsResource.isLoading(),
