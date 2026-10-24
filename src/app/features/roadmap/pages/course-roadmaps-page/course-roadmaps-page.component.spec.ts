@@ -6,7 +6,9 @@ import { provideRouter, RouterOutlet } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { mockOverlayLayout } from '../../../../core/a11y/testing/overlay-focus-test-helpers';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { LoggerService } from '../../../../core/logger/logger.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import type { CourseRoadmap } from '../../data-access/course-roadmaps/course-roadmaps.models';
 import { CourseRoadmapsPageComponent } from './course-roadmaps-page.component';
@@ -60,9 +62,12 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
   let harness: RouterTestingHarness;
   let http: HttpTestingController;
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+  const logger = { error: vi.fn() };
 
   beforeEach(() => {
+    mockOverlayLayout();
     localStorage.clear();
+    logger.error.mockClear();
     toast = { success: vi.fn(), error: vi.fn() };
     TestBed.configureTestingModule({
       providers: [
@@ -70,6 +75,7 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
         provideHttpClientTesting(),
         provideSpanishI18n(),
         { provide: ToastService, useValue: toast },
+        { provide: LoggerService, useValue: logger },
         provideRouter([
           {
             path: 'teacher/course/:id',
@@ -84,6 +90,7 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
 
   afterEach(() => {
     http.verify();
+    vi.restoreAllMocks();
     localStorage.clear();
   });
 
@@ -650,10 +657,96 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     expect(page().textContent).not.toContain('Práctico');
   });
 
+  it('keeps a failed archive open and checks the list before allowing another attempt', async () => {
+    await open([PRIMARY, PRACTICE]);
+    click('Archivar Práctico');
+    click('Archivar');
+    http
+      .expectOne('/api/roadmap/roadmaps/r-2/archive')
+      .flush({ detail: 'PRIVATE DATABASE DETAIL' }, { status: 503, statusText: 'Unavailable' });
+    harness.detectChanges();
+    expect(component().archiveOpen()).toBe(true);
+    expect(component().canArchive()).toBe(false);
+    component().confirmArchive();
+    http.expectNone('/api/roadmap/roadmaps/r-2/archive');
+    await expectReload([PRIMARY, PRACTICE]);
+    expect(component().canArchive()).toBe(true);
+    expect(page().querySelector('generic-modal')?.textContent).toContain('archivado del roadmap');
+    expect(page().textContent).not.toContain('PRIVATE DATABASE DETAIL');
+    expect(toast.error).not.toHaveBeenCalled();
+    click('Archivar');
+    http
+      .expectOne('/api/roadmap/roadmaps/r-2/archive')
+      .flush(null, { status: 204, statusText: 'No Content' });
+    await expectReload([PRIMARY]);
+    expect(component().archiveOpen()).toBe(false);
+  });
+
+  it('never repeats an archive when reconciliation shows it already disappeared', async () => {
+    await open([PRIMARY, PRACTICE]);
+    click('Archivar Práctico');
+    click('Archivar');
+    http.expectOne('/api/roadmap/roadmaps/r-2/archive').error(new ProgressEvent('error'));
+    await expectReload([PRIMARY]);
+    expect(component().canArchive()).toBe(false);
+    component().confirmArchive();
+    http.expectNone('/api/roadmap/roadmaps/r-2/archive');
+  });
+
+  it('keeps archive retry disabled if reconciliation fails, and offers a read-only refresh', async () => {
+    await open([PRIMARY, PRACTICE]);
+    click('Archivar Práctico');
+    click('Archivar');
+    http
+      .expectOne('/api/roadmap/roadmaps/r-2/archive')
+      .flush({}, { status: 500, statusText: 'Error' });
+    harness.detectChanges();
+    http.expectOne(LIST_URL).flush({}, { status: 503, statusText: 'Unavailable' });
+    await settle();
+    expect(component().canArchive()).toBe(false);
+    click('Actualizar lista');
+    http.expectOne(LIST_URL).flush(envelope([PRIMARY, PRACTICE]));
+    await settle();
+    expect(component().canArchive()).toBe(true);
+  });
+
+  it('includes the failed primary operation and safe HTTP reason in an unknown error', async () => {
+    await open([PRIMARY, PRACTICE]);
+    click('Hacer principal Práctico');
+    http
+      .expectOne('/api/roadmap/roadmaps/r-2')
+      .flush(
+        { code: 'NEW_SERVER_CODE', detail: 'SECRET', traceId: 'trace-123' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    await expectReload([PRIMARY, PRACTICE]);
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('roadmap principal'));
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('No tenés permiso'));
+    expect(logger.error).toHaveBeenCalledWith('Course roadmap operation failed', {
+      operation: 'primary',
+      status: 403,
+      code: 'NEW_SERVER_CODE',
+      traceId: 'trace-123',
+    });
+    expect(JSON.stringify(logger.error.mock.calls)).not.toContain('SECRET');
+  });
+
+  it('recognizes the contracted uppercase archived code as read-only', async () => {
+    await open([PRIMARY, PRACTICE]);
+    click('Hacer principal Práctico');
+    http
+      .expectOne('/api/roadmap/roadmaps/r-2')
+      .flush({ code: 'ROADMAP_COURSE_ARCHIVED' }, { status: 409, statusText: 'Conflict' });
+    await expectReload([PRIMARY, PRACTICE]);
+    expect(component().readOnly()).toBe(true);
+  });
+
   it('cancels the archive without calling the backend', async () => {
     await open([PRIMARY, PRACTICE]);
 
     click('Archivar Práctico');
+    await settle();
+    expect(document.activeElement).toBe(control('Cancelar'));
     click('Cancelar');
 
     expect(component().archiveOpen()).toBe(false);
@@ -694,9 +787,9 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     const SECTION = { type: 'SECTION', id: 's-1', name: 'Unidad 1' };
     const NODE = { type: 'NODE', id: 'n-1', name: 'Lectura de bucles' };
 
-    /** The clone dialog is the last modal of the page (the archive one comes first and is empty). */
+    /** The clone form is the last drawer of the page (the edit drawer comes first). */
     const cloneModalText = (): string =>
-      Array.from(page().querySelectorAll('generic-modal')).at(-1)?.textContent ?? '';
+      Array.from(page().querySelectorAll('generic-drawer')).at(-1)?.textContent ?? '';
 
     function cloned(courseId: string, unlinked: unknown[]): object {
       return envelope({
@@ -720,6 +813,41 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
       component().cloneName.set(name);
       submit('form.clone-form');
     }
+
+    it('keeps clone input and destination context after an unexpected conflict', async () => {
+      await openClone();
+      fillAndSubmit('c-2');
+      http
+        .expectOne(CLONE_URL)
+        .flush({ detail: 'PRIVATE' }, { status: 409, statusText: 'Conflict' });
+      await settle();
+      expect(component().cloneOpen()).toBe(true);
+      expect(component().cloneTarget()).toBe('c-2');
+      expect(component().cloneName()).toBe('Práctico B');
+      expect(cloneModalText()).toContain('curso destino');
+      expect(cloneModalText()).toContain('otro cambio');
+      expect(cloneModalText()).not.toContain('PRIVATE');
+    });
+
+    it('logs destination-course loading metadata without retaining server text', async () => {
+      await open([PRIMARY, PRACTICE]);
+      click('Clonar Práctico');
+      http
+        .expectOne(COURSES_URL)
+        .flush(
+          { code: 'DENIED', detail: 'PRIVATE', traceId: 'courses-trace' },
+          { status: 401, statusText: 'Unauthorized' },
+        );
+      await settle();
+      expect(component().cloneSessionFailed()).toBe(true);
+      expect(logger.error).toHaveBeenCalledWith('Course roadmap operation failed', {
+        operation: 'courses',
+        status: 401,
+        code: 'DENIED',
+        traceId: 'courses-trace',
+      });
+      expect(JSON.stringify(logger.error.mock.calls)).not.toContain('PRIVATE');
+    });
 
     it('offers to clone every roadmap, also when the course is archived', async () => {
       await open([{ ...PRIMARY, archived: true }]);

@@ -216,6 +216,15 @@ export const isInlineType = (type: ChallengeType | string | null | undefined): b
   type === ChallengeType.BugHunting || type === ChallengeType.CodeCompletion;
 
 /**
+ * Tells whether a challenge type is authored with an answer key instead of a project: the inline
+ * types and the SQL query, whose key (not a test suite) is what grades the attempt.
+ * @param type challenge type
+ * @returns true when the setup page edits the key and the project editor stays out
+ */
+export const isKeyAuthoredType = (type: ChallengeType | string | null | undefined): boolean =>
+  isInlineType(type) || type === ChallengeType.SqlQuery;
+
+/**
  * Splits code into its lines, ignoring a trailing line break.
  * @param source the code
  * @returns its lines

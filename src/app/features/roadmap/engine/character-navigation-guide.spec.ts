@@ -39,6 +39,7 @@ interface World3dInternals {
   floaters: unknown[];
   iconFloaters: unknown[];
   fogWall: unknown[];
+  attachmentFogBounds: Map<string, unknown>;
   groups: Map<string, unknown>;
   colliders: unknown[];
   walk: Set<string>;
@@ -206,6 +207,7 @@ describe('Character Navigation Guide (Floor Ring & Arrow)', () => {
       internals.floaters = [];
       internals.iconFloaters = [];
       internals.fogWall = [];
+      internals.attachmentFogBounds = new Map();
       internals.groups = new Map();
       internals.colliders = [];
       internals.walk = new Set();

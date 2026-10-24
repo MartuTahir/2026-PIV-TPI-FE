@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { API } from '../../../core/config/api.config';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 
 /** Where the callback returns after a successful link (§9.4). One-shot flag. */
 export type GitLinkReturn = 'onboarding' | 'profile';
@@ -55,8 +56,11 @@ export class GitLinkService {
     return this.http.delete<void>(API.gitLinkByProvider(provider));
   }
 
-  list(): Observable<GitProviderLinkView[]> {
-    return this.http.get<GitProviderLinkView[]>(API.gitLinks);
+  /** @param options `quiet` skips the interceptor's error toast, for a caller that explains the failure itself. */
+  list(options: { quiet?: boolean } = {}): Observable<GitProviderLinkView[]> {
+    return this.http.get<GitProviderLinkView[]>(API.gitLinks, {
+      context: new HttpContext().set(SKIP_ERROR_TOAST, options.quiet ?? false),
+    });
   }
 
   /**

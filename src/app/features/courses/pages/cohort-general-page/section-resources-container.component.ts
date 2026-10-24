@@ -26,6 +26,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { contentPreviewKindOf } from '../../data-access/content-preview';
 import { CourseContent } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
+import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { isHtmlPage } from '../../data-access/html-page';
 import { SectionsService } from '../../data-access/sections.service';
 import {
@@ -34,6 +35,7 @@ import {
   SectionResourceListComponent,
 } from '../../ui/section-resource-list/section-resource-list.component';
 import {
+  type CourseSectionAncestor,
   RoadmapSectionNodesComponent,
   type ResourceTarget,
   type SectionResource,
@@ -68,6 +70,11 @@ export class SectionResourcesContainerComponent {
   private readonly sectionsService = inject(SectionsService, { optional: true });
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
+  /** Cohort of the page: its AI switch decides whether a node may use the platform AI. */
+  private readonly cohortFacade = inject(CohortContextFacade, { optional: true });
+
+  /** Whether the course has the AI on; absent context keeps it on (the cohort never said no). */
+  readonly aiEnabled = computed(() => this.cohortFacade?.cohort()?.aiEnabled !== false);
 
   readonly courseCohortId = input.required<string>();
   readonly courseSectionId = input.required<string>();
@@ -89,8 +96,10 @@ export class SectionResourcesContainerComponent {
   /** Roadmap unit store, provided on the courses route; absent on pages that only read resources. */
   private readonly store = inject(RoadmapStore, { optional: true });
 
-  /** Roadmap unit the section maps to, matched by name (same rule as the editor's node list). */
-  readonly unit = computed(() => this.store?.unitOfCourseSection(this.sectionTitle()));
+  /** Roadmap unit or zone the section maps to: anchored by its Courses id, else by name. */
+  readonly unit = computed(() =>
+    this.store?.unitOfCourseSection(this.sectionTitle(), this.courseSectionId()),
+  );
 
   /** Challenge nodes of the unit, in order: the student's direct entry to each one. */
   readonly challengeNodes = computed<readonly Activity[]>(() =>
@@ -155,7 +164,7 @@ export class SectionResourcesContainerComponent {
   /** Line under the challenge name: only its kind of challenge, never its difficulty or XP. */
   challengeDetails(node: Activity): string {
     this.i18n.lang();
-    return this.i18n.t(NODE_TYPE_LABEL[node.type]);
+    return node.type ? this.i18n.t(NODE_TYPE_LABEL[node.type]) : '';
   }
   readonly contentsResource = this.contentService.listSectionContents(
     () => this.courseCohortId(),
@@ -170,6 +179,8 @@ export class SectionResourcesContainerComponent {
   readonly editNodes = input(false);
   /** Title of the section, which names its roadmap unit. */
   readonly sectionTitle = input('');
+  /** Courses sections above this one, root first: a subsection lives in a zone, not a unit. */
+  readonly ancestors = input<readonly CourseSectionAncestor[]>([]);
 
   /** The ready resources as the roadmap nodes list shows them. */
   readonly resources = computed<SectionResource[]>(() => {
@@ -309,13 +320,10 @@ export class SectionResourcesContainerComponent {
     if (content.type !== 'FILE' && contentPreviewKindOf(content) !== 'video') return;
     // An HTML page is never opened as a raw file: on the app's origin it would run as the user.
     if (isHtmlPage(content)) {
-      void this.router.navigate([
-        '/courses',
-        this.courseCohortId(),
-        'general',
-        'pages',
-        content.id,
-      ]);
+      void this.router.navigate(
+        ['/courses', this.courseCohortId(), 'general', 'pages', content.id],
+        { queryParams: { sectionId: content.courseSectionId ?? undefined } },
+      );
       return;
     }
     void this.router.navigate(['/courses', this.courseCohortId(), 'files', content.id], {

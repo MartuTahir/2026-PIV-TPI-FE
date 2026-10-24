@@ -240,14 +240,14 @@ describe('CodeReviewService', () => {
           grade_revision: 2,
           previous_quality: null,
           quality: 80,
-          delivery_status: 'HELD',
+          confirmed_at: '2026-10-23T15:10:00Z',
         },
       ],
     });
     await TestBed.inject(ApplicationRef).whenStable();
 
     expect(resource.value()?.currentRevision).toBe(2);
-    expect(resource.value()?.adjustments[0]?.deliveryStatus).toBe('HELD');
+    expect(resource.value()?.adjustments[0]?.confirmedAt).toBe('2026-10-23T15:10:00Z');
   });
 
   it('confirms a grade once, with snake_case, the round and no toast', () => {

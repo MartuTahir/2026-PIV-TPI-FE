@@ -11,6 +11,7 @@ import {
 import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { ChallengesService } from '../../data-access/challenges.service';
@@ -85,15 +86,18 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
   const mockVersionsError = signal<unknown>(undefined);
   const mockVersionsLoading = signal(false);
 
+  const reloadVersions = vi.fn();
   const mockChallengesService = {
     getChallengeVersionsResource: (): {
       value: typeof mockVersions;
       error: typeof mockVersionsError;
       isLoading: typeof mockVersionsLoading;
+      reload: typeof reloadVersions;
     } => ({
       value: mockVersions,
       error: mockVersionsError,
       isLoading: mockVersionsLoading,
+      reload: reloadVersions,
     }),
   };
 
@@ -113,6 +117,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     mockVersions.set([{ id: 'v1', versionNumber: 1, title: 'Desafío Algoritmos' }]);
     mockVersionsLoading.set(false);
     mockVersionsError.set(undefined);
+    reloadVersions.mockClear();
     assignedCourses$ = of([
       { courseId: 'course-1', courseName: 'Algoritmos y Estructuras de Datos' },
     ]);
@@ -437,12 +442,65 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
 
     mockAttemptsError.set(new HttpErrorResponse({ status: 404 }));
     fixture.detectChanges();
-    expect(component.errorMessage()).toContain('no fue encontrado');
+    expect(component.errorMessage()).toContain('No encontramos');
 
     mockAttemptsError.set(new HttpErrorResponse({ status: 503 }));
     fixture.detectChanges();
-    expect(component.errorMessage()).toContain('no está disponible');
-    expect(component.errorMessage()).toContain('Volvé a probar');
+    expect(component.errorMessage()).toContain('Volvé a intentarlo en unos minutos');
+  });
+
+  it('recognizes wrapped API failures without exposing technical details', () => {
+    mockAttemptsError.set(
+      new ApiError(
+        { status: 403, detail: 'private backend detail' } as ProblemDetails,
+        'access-denied',
+      ),
+    );
+    fixture.detectChanges();
+    expect(component.errorMessage()).toBe(
+      'No tenés permisos para consultar los intentos de este curso. Solicitá acceso al equipo docente.',
+    );
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+      'private backend detail',
+    );
+  });
+
+  it('retries the failed attempts from the visible button and preserves filters', () => {
+    const reload = vi.spyOn(component.attemptsResource, 'reload');
+    component.searchQuery.set('Carlos');
+    component.statusFilter.set('PASSED');
+    mockAttemptsError.set(new HttpErrorResponse({ status: 500 }));
+    fixture.detectChanges();
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '.error-container button',
+    );
+    expect(button?.textContent).toContain('Reintentar');
+    button!.click();
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(component.searchQuery()).toBe('Carlos');
+    expect(component.statusFilter()).toBe('PASSED');
+  });
+
+  it('retries the challenge details when that source failed', () => {
+    mockVersionsError.set(new HttpErrorResponse({ status: 500 }));
+    fixture.detectChanges();
+    component.retryLoad();
+    expect(reloadVersions).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries a failed course assignment lookup instead of leaving an empty course list', () => {
+    assignedCourses$ = throwError(() => new HttpErrorResponse({ status: 503 }));
+    const failedFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
+    failedFixture.detectChanges();
+    expect(failedFixture.componentInstance.errorMessage()).toContain(
+      'Volvé a intentarlo en unos minutos',
+    );
+    assignedCourses$ = of([{ courseId: 'course-1', courseName: 'Algorithms' }]);
+    failedFixture.componentInstance.retryLoad();
+    failedFixture.detectChanges();
+    expect(failedFixture.componentInstance.assignmentError()).toBeNull();
+    expect(failedFixture.componentInstance.selectedCourseId()).toBe('course-1');
+    failedFixture.destroy();
   });
 
   it('does NOT display the challenge ID in the header meta', () => {
@@ -652,7 +710,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     mockVersions.set(undefined);
     fixture.detectChanges();
 
-    expect(component.errorMessage()).toContain('no fue encontrado');
+    expect(component.errorMessage()).toContain('No encontramos');
     expect(component.isInitialLoading()).toBe(false);
     expect((fixture.nativeElement as HTMLElement).querySelector('.error-container')).not.toBeNull();
     expect((fixture.nativeElement as HTMLElement).querySelector('.title-skeleton')).toBeNull();
@@ -664,7 +722,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     const notFoundFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
     notFoundFixture.detectChanges();
 
-    expect(notFoundFixture.componentInstance.errorMessage()).toContain('no fue encontrado');
+    expect(notFoundFixture.componentInstance.errorMessage()).toContain('No encontramos');
     expect(notFoundFixture.componentInstance.isInitialLoading()).toBe(false);
     expect(
       (notFoundFixture.nativeElement as HTMLElement).querySelector('.error-container'),

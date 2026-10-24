@@ -1,6 +1,6 @@
 <ul class="cards">
   @for (card of cards(); track card.row.student.userId) {
-    <li [class.expanded]="card.open">
+    <li>
       <generic-card padding="md">
         <article class="card">
           <header class="card-header">
@@ -14,15 +14,32 @@
 
           <dl class="facts">
             <div class="fact">
-              <dt>{{ 'courses.grades.table.final' | t }}</dt>
-              <dd class="final">{{ card.finalLabel ?? ('courses.grades.table.noScore' | t) }}</dd>
+              <dt>
+                {{
+                  (card.isClosed ? 'courses.grades.breakdown.final' : 'courses.grades.table.final')
+                    | t
+                }}
+              </dt>
+              <dd
+                class="final"
+                [class.passed]="card.scoreState === 'passed'"
+                [class.failed]="card.scoreState === 'failed'"
+              >
+                {{ card.finalLabel ?? ('courses.grades.cellShort.notStarted' | t) }}
+              </dd>
             </div>
             <div class="fact">
               <dt>{{ 'courses.grades.table.status' | t }}</dt>
               <dd>
-                <generic-badge [tone]="card.tone" size="sm">
-                  {{ 'courses.grades.status.' + card.row.status | t }}
-                </generic-badge>
+                @if (card.showStatusBadge) {
+                  <generic-badge tone="danger" size="sm">
+                    {{ 'courses.grades.status.' + card.row.status | t }}
+                  </generic-badge>
+                } @else {
+                  <span class="status-text">
+                    {{ 'courses.grades.status.' + card.row.status | t }}
+                  </span>
+                }
               </dd>
             </div>
           </dl>
@@ -35,7 +52,9 @@
           </p>
           <p class="pending">
             @if (card.row.pendingCorrections > 0) {
-              {{ 'courses.grades.card.pending' | t: { count: card.row.pendingCorrections } }}
+              <generic-badge tone="gold" size="sm">
+                {{ 'courses.grades.card.pending' | t: { count: card.row.pendingCorrections } }}
+              </generic-badge>
             } @else {
               {{ 'courses.grades.card.noPending' | t }}
             }
@@ -46,34 +65,15 @@
             variant="ghost"
             size="sm"
             class="open"
-            [attr.aria-expanded]="card.open"
-            [attr.aria-controls]="'breakdown-' + card.row.student.userId"
+            aria-haspopup="dialog"
             [attr.aria-label]="
-              (card.open ? 'courses.grades.breakdown.hide' : 'courses.grades.breakdown.open')
-                | t: { name: card.row.student.fullName }
+              'courses.grades.breakdown.open' | t: { name: card.row.student.fullName }
             "
-            (click)="toggle(card.row.student.userId)"
+            (click)="select(card.row.student.userId)"
           >
             <generic-icon name="eye" [size]="14" label="" />
-            {{
-              (card.open
-                ? 'courses.grades.breakdown.hideShort'
-                : 'courses.grades.breakdown.openShort'
-              ) | t
-            }}
+            {{ 'courses.grades.breakdown.openShort' | t }}
           </button>
-          @if (card.open) {
-            <div class="detail" [id]="'breakdown-' + card.row.student.userId">
-              <app-cohort-grade-breakdown
-                [cohortId]="cohortId()"
-                [expandedChallengeId]="expandedChallengeId()"
-                [state]="breakdownState()"
-                [breakdown]="breakdown()"
-                [columns]="columns()"
-                (retry)="retry.emit()"
-              />
-            </div>
-          }
         </article>
       </generic-card>
     </li>

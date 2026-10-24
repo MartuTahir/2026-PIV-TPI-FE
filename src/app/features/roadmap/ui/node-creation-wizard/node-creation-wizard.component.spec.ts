@@ -73,7 +73,8 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     expect(body).toContain('2. Unidad');
     expect(body).toContain('3. Tipo');
     expect(body).toContain('4. Detalle');
-    expect(body).toContain('5. Revisión');
+    expect(body).toContain('5. Prerrequisitos');
+    expect(body).toContain('6. Revisión');
     expect(body).toContain('¿Qué querés crear?');
   });
 
@@ -231,6 +232,8 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     });
     fixture.detectChanges();
     expect(text(fixture)).toContain('No se pudieron cargar los desafíos');
+    expect(text(fixture)).toContain('El servicio de desafíos no respondió');
+    expect(text(fixture)).not.toMatch(/Motor|backend/i);
     expect(live?.textContent).toContain('No se pudieron cargar los desafíos');
   });
 
@@ -313,6 +316,20 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     expect(text(fixture)).toContain(es.entityEditor.materialRequired);
     component.goToStep('review');
     expect(component.activeStepId()).toBe('detail');
+  });
+
+  it('words the material load failure for a new node, without Materias nor "modify" (audit ERR-318)', async () => {
+    const fixture = await create();
+    fixture.componentRef.setInput('materialsOf', () => ({ status: 'error', materials: [] }));
+    const component = fixture.componentInstance;
+    component.sectionId.set('u1');
+    component.goToStep('type');
+    component.goToStep('detail');
+    fixture.detectChanges();
+
+    expect(text(fixture)).toContain('No pudimos cargar los materiales disponibles');
+    expect(text(fixture)).toContain('Intentá nuevamente para poder asociar un recurso');
+    expect(text(fixture)).not.toMatch(/Materias|se modifica|Motor/i);
   });
 
   it('does not create a reading when the unit materials could not be listed', async () => {
@@ -582,5 +599,56 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     component.goToStep('sectionForm');
     fixture.detectChanges();
     expect(text(fixture)).not.toContain('¿Dónde va la unidad en el curso?');
+  });
+
+  it('offers consuming or recovering a life on a challenge, never the LLM', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    component.sectionId.set('u1');
+    component.goToStep('type');
+    component.nodeTypeValue = 'practical-challenge';
+    component.goToStep('detail');
+    fixture.detectChanges();
+
+    expect(component.livesOptions().map(option => option.label)).toEqual([
+      'Consume vida',
+      'Recuperación de vida',
+    ]);
+    expect(text(fixture)).not.toContain('LLM');
+
+    component.livesPolicyValue = 'RECOVERY';
+    let result: NodeWizardResult | undefined;
+    component.completed.subscribe(r => (result = r));
+    component.name.set('Práctica');
+    component.challengeId.set('11111111-1111-1111-1111-111111111111');
+    component.create();
+
+    expect(result?.node.livesPolicy).toBe('RECOVERY');
+  });
+
+  it('locks the AI switch off when the course has the AI disabled', async () => {
+    const fixture = await create();
+    fixture.componentRef.setInput('materialsOf', () => ({
+      status: 'ready',
+      materials: [{ contentId: 'm1', title: 'Video de punteros' }],
+    }));
+    const component = fixture.componentInstance;
+    fixture.componentRef.setInput('aiEnabled', false);
+    component.sectionId.set('u1');
+    component.goToStep('type');
+    component.goToStep('detail');
+    fixture.detectChanges();
+
+    expect(component.aiAllowed()).toBe(false);
+    expect(text(fixture)).toContain(es.entityEditor.usesAiDisabledHint);
+
+    component.usesAi.set(true);
+    let result: NodeWizardResult | undefined;
+    component.completed.subscribe(r => (result = r));
+    component.name.set('Lectura');
+    component.contentId.set('m1');
+    component.create();
+
+    expect(result?.node.usesAi).toBe(false);
   });
 });

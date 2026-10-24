@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  Injector,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
 
@@ -19,6 +26,7 @@ import {
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
+import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { CourseStudentStatsService } from '../../data-access/course-student-stats.service';
 import {
   getCourseAccessTimestamps,
@@ -319,6 +327,25 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
         </main>
       </section>
 
+      @if (isCreateCohortModalOpen()) {
+        <app-course-cohort-form-modal
+          [courseBases]="availableCourseBases()"
+          [initialCourseBaseId]="newCourseBaseId()"
+          [canCreateCourseBase]="canCreateSubjectFromCohortForm()"
+          [professors]="availableProfessors()"
+          [existingCohorts]="cohorts()"
+          [cloneOriginCohort]="selectedCohortToClone()"
+          [submitting]="isSubmittingCohort()"
+          [requestError]="cohortRequestError()"
+          [nameConflict]="cohortNameConflict()"
+          (createCourseBaseRequested)="openCreateModal()"
+          (submitted)="createCourseCohort($event)"
+          (cloneSubmitted)="cloneCourseCohort($event)"
+          (cancelled)="closeCreateCohortModal()"
+        />
+      }
+
+      <!-- After the cohort form so it stacks on top when opened from its subject picker. -->
       @if (isCreateModalOpen()) {
         <app-course-base-form-modal
           [institutionId]="institutionId()!"
@@ -326,21 +353,6 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
           [requestError]="requestError()"
           (submitted)="createCourseBase($event)"
           (cancelled)="closeCreateModal()"
-        />
-      }
-
-      @if (isCreateCohortModalOpen()) {
-        <app-course-cohort-form-modal
-          [courseBases]="availableCourseBases()"
-          [professors]="availableProfessors()"
-          [existingCohorts]="cohorts()"
-          [cloneOriginCohort]="selectedCohortToClone()"
-          [submitting]="isSubmittingCohort()"
-          [requestError]="cohortRequestError()"
-          [nameConflict]="cohortNameConflict()"
-          (submitted)="createCourseCohort($event)"
-          (cloneSubmitted)="cloneCourseCohort($event)"
-          (cancelled)="closeCreateCohortModal()"
         />
       }
     }
@@ -509,6 +521,8 @@ export class CourseListPageComponent {
   private readonly studentStatsService = inject(CourseStudentStatsService);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
+  /** Resolves the roadmap store only when a course is created; the route provides it. */
+  private readonly injector = inject(Injector);
   private readonly surveysService = inject(SurveysService);
 
   readonly pendingSurvey = signal<PendingSurvey | null>(null);
@@ -626,6 +640,19 @@ export class CourseListPageComponent {
   readonly isAdmin = this.facade.isAdmin;
   readonly canCreateSubject = this.facade.isGestor;
   readonly canCreateCohort = computed(() => !this.isAdmin());
+  /**
+   * Professors may also create a subject, but only from inside the cohort form; the page header
+   * action stays for managers. The backend has the last word on the permission.
+   */
+  readonly canCreateSubjectFromCohortForm = this.canCreateCohort;
+
+  /** Whether the subject form may open or submit right now. */
+  private mayCreateSubject(): boolean {
+    return (
+      this.canCreateSubject() ||
+      (this.isCreateCohortModalOpen() && this.canCreateSubjectFromCohortForm())
+    );
+  }
 
   // Toolbar state
   readonly search = signal('');
@@ -696,6 +723,8 @@ export class CourseListPageComponent {
   readonly isSubmittingCohort = signal(false);
   readonly selectedCohortToClone = signal<CourseCohortItem | null>(null);
   readonly availableCourseBases = signal<CourseBaseResponse[]>([]);
+  /** Subject created from inside the cohort form, preselected there once it exists. */
+  readonly newCourseBaseId = signal('');
   readonly availableProfessors = signal<ProfessorOption[]>([]);
   readonly cohortRequestError = signal('');
   readonly cohortNameConflict = signal(false);
@@ -790,7 +819,7 @@ export class CourseListPageComponent {
   }
 
   openCreateModal(): void {
-    if (!this.isGestor()) {
+    if (!this.mayCreateSubject()) {
       return;
     }
     this.requestError.set('');
@@ -824,7 +853,7 @@ export class CourseListPageComponent {
   }
 
   createCourseBase(payload: CreateCourseBaseRequest): void {
-    if (!this.isGestor()) {
+    if (!this.mayCreateSubject()) {
       return;
     }
     this.isSubmitting.set(true);
@@ -836,6 +865,11 @@ export class CourseListPageComponent {
         next: courseBase => {
           this.createdCourseName.set(courseBase.name);
           this.isCreateModalOpen.set(false);
+          // Opened from the cohort form: offer the new subject there, already picked.
+          if (this.isCreateCohortModalOpen()) {
+            this.availableCourseBases.update(bases => [...bases, courseBase]);
+            this.newCourseBaseId.set(courseBase.id);
+          }
         },
         error: (error: unknown) => {
           // The taken name is also told by the `type` slug of services that send no code yet.
@@ -858,6 +892,7 @@ export class CourseListPageComponent {
       return;
     }
     this.selectedCohortToClone.set(originCohort ?? null);
+    this.newCourseBaseId.set('');
     this.cohortRequestError.set('');
     this.cohortNameConflict.set(false);
     this.createdCohort.set(null);
@@ -893,6 +928,34 @@ export class CourseListPageComponent {
       });
   }
 
+  /**
+   * Seeds the roadmap of a just-created course with a welcome unit and an optional content node, so
+   * the student finds a first screen instead of an empty map. It is best effort: the course is
+   * already created, and the roadmap store owns the messages if either request fails. Both are
+   * created with the text of the language active at that moment.
+   */
+  private prepareWelcomeUnit(courseCohortId: string): void {
+    let roadmap: RoadmapStore;
+    try {
+      roadmap = this.injector.get(RoadmapStore);
+    } catch {
+      // The route does not provide the editor (a page without a roadmap): nothing to seed.
+      return;
+    }
+    roadmap.ensureOpen(courseCohortId);
+    roadmap.addSection(
+      { name: this.i18n.t('courses.list.welcome.unitName'), xpThreshold: 0 },
+      '__end',
+      section =>
+        roadmap.addActivity(section.id, {
+          name: this.i18n.t('courses.list.welcome.nodeName'),
+          type: 'theory',
+          isMandatory: false,
+          description: this.i18n.t('courses.list.welcome.text'),
+        }),
+    );
+  }
+
   closeCreateCohortModal(): void {
     if (!this.isSubmittingCohort()) {
       this.isCreateCohortModalOpen.set(false);
@@ -916,6 +979,7 @@ export class CourseListPageComponent {
           this.isCreateCohortModalOpen.set(false);
           this.selectedCohortToClone.set(null);
           this.reloadCohorts();
+          this.prepareWelcomeUnit(cohort.id);
         },
         error: (error: unknown) => this.showCohortError(error, 'courses.list.errors.createCourse'),
       });
