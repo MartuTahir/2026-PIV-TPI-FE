@@ -194,7 +194,7 @@ export class GroupRoadmapAssignmentComponent {
             this.mode() === 'new'
               ? await firstValueFrom(this.service.create(courseId, this.name().trim(), 'OWN'))
               : await firstValueFrom(
-                  this.service.clone(this.selectedId(), courseId, this.name().trim()),
+                  this.service.clone(this.selectedId(), courseId, this.name().trim(), 'OWN'),
                 );
           this.markCompleted(this.mode() === 'new' ? 'create' : 'clone');
         }

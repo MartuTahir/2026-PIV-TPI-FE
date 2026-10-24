@@ -17755,10 +17755,10 @@
       "back": "Back to roadmaps"
     },
     "commissionSelect": {
-      "label": "Commission",
-      "all": "All commissions",
-      "emptyTitle": "No roadmaps for this commission",
-      "emptyBody": "This commission cannot see any roadmap yet. Assign at least one roadmap to it in the roadmap visibility settings."
+      "label": "Group",
+      "all": "All groups",
+      "emptyTitle": "No roadmaps for this group",
+      "emptyBody": "This group cannot see any roadmap yet. Assign at least one roadmap to it in the roadmap visibility settings."
     }
   },
   "courseRoadmaps": {
@@ -17913,6 +17913,7 @@
       "nameRequired": "Type a name for the roadmap.",
       "nameTooLong": "The name can have up to {{ max }} characters.",
       "primaryArchive": "The primary roadmap cannot be archived. First make another one primary.",
+      "primaryOwn": "The primary roadmap must follow the course content. Choose another roadmap to make it independent.",
       "primaryUnset": "The primary roadmap changes by making another one primary.",
       "courseArchived": "The course is archived: its roadmaps are read-only.",
       "notOwner": "Only the professor in charge of the course can manage its roadmaps.",

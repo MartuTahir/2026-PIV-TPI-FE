@@ -51,9 +51,9 @@
 }
 
 .create-panel {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
   gap: var(--space-3);
   padding: var(--space-4);
   border: 1px solid var(--tpi-border);
@@ -62,7 +62,9 @@
 }
 
 .create-name {
-  flex: 1 1 18rem;
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  min-width: 0;
 }
 
 .form-actions {

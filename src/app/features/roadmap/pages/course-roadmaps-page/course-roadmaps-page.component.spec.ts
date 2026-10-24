@@ -277,7 +277,7 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     submit('form.create-panel');
     const request = http.expectOne(LIST_URL);
     expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual({ name: 'Práctico' });
+    expect(request.request.body).toEqual({ name: 'Práctico', sectionSource: 'OWN' });
     request.flush(envelope(PRACTICE));
     await expectReload([PRIMARY, PRACTICE]);
 
@@ -497,7 +497,7 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
       submit('form.edit-form');
 
       const error = page().querySelector('.groups-error');
-      expect(error?.textContent).toContain('Elegí al menos una comisión');
+      expect(error?.textContent).toContain('Elegí al menos un grupo');
       expect(error?.getAttribute('role')).toBe('alert');
       expect(page().querySelector('.groups-field')?.getAttribute('aria-describedby')).toBe(
         'groups-error',
@@ -520,7 +520,7 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
       await expectReload([PRIMARY, FOR_2W1]);
 
       expect(page().querySelector('.groups-error')?.textContent).toContain(
-        'Una de las comisiones ya no existe',
+        'Uno de los grupos ya no existe',
       );
       expect(toast.error).not.toHaveBeenCalled();
       expect(component().editOpen()).toBe(true);
@@ -567,7 +567,7 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
         click('Editar Práctico');
         submit('form.edit-form');
         expect(page().querySelector('.groups-error')?.textContent).toContain(
-          'Elegí al menos una comisión',
+          'Elegí al menos un grupo',
         );
 
         groupBox('2W2').click();

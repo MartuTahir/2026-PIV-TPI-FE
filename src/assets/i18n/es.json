@@ -17755,10 +17755,10 @@
       "back": "Volver a los roadmaps"
     },
     "commissionSelect": {
-      "label": "Comisión",
-      "all": "Todas las comisiones",
-      "emptyTitle": "Esta comisión no tiene roadmaps visibles",
-      "emptyBody": "Esta comisión todavía no puede ver ningún roadmap. Asignale al menos uno desde la configuración de visibilidad de los roadmaps."
+      "label": "Grupo",
+      "all": "Todos los grupos",
+      "emptyTitle": "Este grupo no tiene roadmaps visibles",
+      "emptyBody": "Este grupo todavía no puede ver ningún roadmap. Asignale al menos uno desde la configuración de visibilidad de los roadmaps."
     }
   },
   "courseRoadmaps": {
@@ -17913,16 +17913,17 @@
       "nameRequired": "Escribí un nombre para el roadmap.",
       "nameTooLong": "El nombre puede tener hasta {{ max }} caracteres.",
       "primaryArchive": "El roadmap principal no se puede archivar. Primero elegí otro como principal.",
+      "primaryOwn": "El roadmap principal debe seguir el contenido del curso. Elegí otro roadmap para hacerlo independiente.",
       "primaryUnset": "El principal se cambia eligiendo otro roadmap como principal.",
       "courseArchived": "El curso está archivado: sus roadmaps son de solo lectura.",
       "notOwner": "Solo el profesor a cargo del curso puede gestionar sus roadmaps.",
       "notFound": "Ese roadmap ya no existe o fue archivado. Actualizamos la lista.",
       "conflict": "Otro cambio en los roadmaps del curso se hizo al mismo tiempo. Revisá la lista y probá de nuevo.",
       "unknown": "No se pudo confirmar el cambio. Actualizá la lista para comprobar su estado antes de volver a intentarlo. Si continúa, contactá al administrador.",
-      "groupsRequired": "Elegí al menos una comisión o marcá el roadmap para todos los alumnos del curso.",
-      "groupUnknown": "Una de las comisiones ya no existe en el curso. Actualizamos la lista.",
-      "groupUncovered": "Cada comisión tiene que ver al menos un roadmap. Una o más comisiones quedarían sin roadmap.",
-      "groupUncoveredWithNames": "Cada comisión tiene que ver al menos un roadmap. Quedarían sin roadmap: {{ groups }}."
+      "groupsRequired": "Elegí al menos un grupo o marcá el roadmap para todos los alumnos del curso.",
+      "groupUnknown": "Uno de los grupos ya no existe en el curso. Actualizamos la lista.",
+      "groupUncovered": "Cada grupo tiene que ver al menos un roadmap. Uno o más grupos quedarían sin roadmap.",
+      "groupUncoveredWithNames": "Cada grupo tiene que ver al menos un roadmap. Quedarían sin roadmap: {{ groups }}."
     },
     "audience": {
       "all": "Todos los alumnos",
@@ -22974,19 +22975,19 @@
     "lead": "Elegí quién ve cada roadmap del curso.",
     "back": "Volver a roadmaps",
     "open": "Configurar roadmaps",
-    "noGroupsTitle": "Todavía no hay comisiones",
-    "noGroupsBody": "Podés crear un roadmap compartido y agregar comisiones más adelante.",
+    "noGroupsTitle": "Todavía no hay grupos",
+    "noGroupsBody": "Podés crear un roadmap compartido y agregar grupos más adelante.",
     "groupsLink": "Ir a Grupos",
     "modeLabel": "Distribución de roadmaps",
     "shared": "Uno compartido",
-    "perGroup": "Uno por comisión",
+    "perGroup": "Uno por grupo",
     "adding": "El curso ya tiene roadmaps. Agregá los que necesites.",
     "primary": "Roadmap principal",
     "roadmap": "Roadmap",
     "name": "Nombre",
-    "assignment": "Comisiones que lo ven",
-    "allGroups": "Todas las comisiones",
-    "uncoveredTitle": "Hay comisiones sin roadmap",
+    "assignment": "Grupos que lo ven",
+    "allGroups": "Todos los grupos",
+    "uncoveredTitle": "Hay grupos sin roadmap",
     "failure": "No se completó todo. Se conservaron los avances; reintentá para completar lo pendiente.",
     "done": "asignado",
     "pendingAssignment": "pendiente de asignación",

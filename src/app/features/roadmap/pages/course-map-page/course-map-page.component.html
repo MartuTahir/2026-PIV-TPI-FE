@@ -73,7 +73,7 @@
       <generic-select
         class="context-select"
         variant="native"
-        [label]="'courseEditor.commissionSelect.label' | t"
+        [ariaLabel]="'courseEditor.commissionSelect.label' | t"
         [options]="commissionOptions()"
         [value]="selectedGroupId().get('group') ?? ''"
         (valueChange)="onCommissionChange($event)"

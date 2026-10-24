@@ -153,7 +153,7 @@ export class RoadmapSetupPageComponent {
           this.multipleAllowedAfterSave.set(true);
         }
       for (const row of rows) {
-        row.created ??= await firstValueFrom(this.service.create(courseId, row.name.trim()));
+        row.created ??= await firstValueFrom(this.service.create(courseId, row.name.trim(), 'OWN'));
         if (!row.assigned && !(row.all && row.created.visibleToAll !== false)) {
           await firstValueFrom(
             this.service.assignGroups(row.created.roadmapId, row.all, row.groupIds),

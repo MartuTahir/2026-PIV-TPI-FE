@@ -117,7 +117,7 @@ describe('GroupRoadmapAssignmentComponent', () => {
     const { component, service, calls } = await setup([allRoadmap]);
     component.mode.set('clone');
     await component.save();
-    expect(service.clone).toHaveBeenCalledWith('r1', 'c1', 'Roadmap Group 3');
+    expect(service.clone).toHaveBeenCalledWith('r1', 'c1', 'Roadmap Group 3', 'OWN');
     expect(calls).toEqual(['settings', 'clone', 'update', 'assign:new-r:g3', 'assign:r1:g1,g2']);
   });
 

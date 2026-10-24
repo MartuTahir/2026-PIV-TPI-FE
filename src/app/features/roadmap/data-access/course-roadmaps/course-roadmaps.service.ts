@@ -123,11 +123,16 @@ export class CourseRoadmapsService {
    * another course of the teacher (or this one) under a new name (T-71.3). The answer lists what
    * lost its anchor to Courses when the target is another course.
    */
-  clone(roadmapId: string, targetCourseId: string, name: string): Observable<ClonedRoadmap> {
+  clone(
+    roadmapId: string,
+    targetCourseId: string,
+    name: string,
+    sectionSource?: 'COURSE' | 'OWN',
+  ): Observable<ClonedRoadmap> {
     return this.http
       .post<ApiResponse<ClonedRoadmap>>(
         `${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(roadmapId)}/clone`,
-        { targetCourseId, name },
+        { targetCourseId, name, ...(sectionSource ? { sectionSource } : {}) },
       )
       .pipe(
         map(response => response.data),

@@ -13,6 +13,8 @@
 
 .draft {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
   gap: 1rem;
   border: 1px solid var(--tpi-border);
   border-radius: 0.5rem;
@@ -20,8 +22,17 @@
 }
 
 .draft fieldset {
+  grid-column: 1 / -1;
   display: grid;
   gap: 0.5rem;
+}
+
+.draft > h2 {
+  grid-column: 1 / -1;
+}
+
+.draft-name {
+  min-width: 0;
 }
 
 .actions {

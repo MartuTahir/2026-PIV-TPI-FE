@@ -41,6 +41,7 @@
           {{ i + 1 }}
         </h2>
         <generic-input
+          class="draft-name"
           [label]="'roadmapSetup.name' | t"
           [value]="draft.name"
           (valueChange)="update(i, $event)"

@@ -147,7 +147,7 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
               @if (commissionOptions().length > 1) {
                 <generic-select
                   class="commission-select"
-                  [label]="'courseEditor.commissionSelect.label' | t"
+                  [ariaLabel]="'courseEditor.commissionSelect.label' | t"
                   [options]="commissionOptions()"
                   [value]="selectedGroupId() ?? ''"
                   (valueChange)="onGroupChange($event)"
@@ -162,7 +162,7 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
                   (valueChange)="onRoadmapChange($event)"
                 />
               }
-              <generic-button variant="primary" size="md" (click)="openCreateSection()">
+              <generic-button variant="primary" size="sm" (click)="openCreateSection()">
                 {{ 'courses.general.newSection' | t }}
               </generic-button>
               <generic-dropdown

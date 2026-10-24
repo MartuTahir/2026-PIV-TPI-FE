@@ -337,7 +337,7 @@ export class CourseRoadmapsPageComponent {
       return;
     }
     this.saving.set(true);
-    this.service.create(id, name).subscribe({
+    this.service.create(id, name, this.roadmaps().length > 0 ? 'OWN' : undefined).subscribe({
       next: created => {
         this.saving.set(false);
         this.createOpen.set(false);
@@ -555,25 +555,27 @@ export class CourseRoadmapsPageComponent {
     this.cloneNameError.set(this.validateName(name));
     if (!target || this.cloneNameError()) return;
     this.saving.set(true);
-    this.service.clone(roadmap.roadmapId, target, name).subscribe({
-      next: cloned => {
-        this.saving.set(false);
-        this.toast.success(this.i18n.t('courseRoadmaps.feedback.cloned', { name: cloned.name }));
-        const here = cloned.courseId === this.courseId();
-        if (here) this.list.reload();
-        if (cloned.unlinked.length > 0) {
-          this.cloneResult.set(cloned);
-          return;
-        }
-        this.cloneOpen.set(false);
-        // The row the teacher was on can be redrawn with the new list.
-        if (here) this.focusHeading();
-      },
-      error: (error: unknown) => {
-        this.saving.set(false);
-        this.failClone(error);
-      },
-    });
+    this.service
+      .clone(roadmap.roadmapId, target, name, target === this.courseId() ? 'OWN' : undefined)
+      .subscribe({
+        next: cloned => {
+          this.saving.set(false);
+          this.toast.success(this.i18n.t('courseRoadmaps.feedback.cloned', { name: cloned.name }));
+          const here = cloned.courseId === this.courseId();
+          if (here) this.list.reload();
+          if (cloned.unlinked.length > 0) {
+            this.cloneResult.set(cloned);
+            return;
+          }
+          this.cloneOpen.set(false);
+          // The row the teacher was on can be redrawn with the new list.
+          if (here) this.focusHeading();
+        },
+        error: (error: unknown) => {
+          this.saving.set(false);
+          this.failClone(error);
+        },
+      });
   }
 
   /** A name error shows at the name field; any other one inside the dialog, so it keeps its place. */
