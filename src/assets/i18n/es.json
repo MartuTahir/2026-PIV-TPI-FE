@@ -20878,7 +20878,18 @@
       "noChanges": "No hay cambios respecto de la versión guardada.",
       "lineSummary": "{{ added }} líneas agregadas y {{ removed }} líneas eliminadas.",
       "neverPublishedTitle": "Todavía no hay una versión guardada",
-      "neverPublishedBody": "Este desafío no tiene un archivo grading.yml guardado, así que no hay nada con qué comparar. El YAML de arriba es lo que vas a guardar."
+      "neverPublishedBody": "Este desafío no tiene un archivo grading.yml guardado, así que no hay nada con qué comparar. El YAML de arriba es lo que vas a guardar.",
+      "valid": "Listo para guardar",
+      "validWithDiff": "Listo para guardar: {{ added }} líneas agregadas y {{ removed }} quitadas en el YAML.",
+      "blockedErrorsOne": "Este YAML todavía no se puede guardar: 1 prueba tiene errores.",
+      "blockedErrorsMany": "Este YAML todavía no se puede guardar: {{ count }} pruebas tienen errores.",
+      "noTests": "No hay pruebas. El YAML no tiene suites todavía.",
+      "pointsSum": "Los puntos suman {{ total }}: tienen que sumar exactamente 100 para poder guardar.",
+      "review": "Revisar",
+      "moreErrors": "…y {{ count }} más",
+      "targetChange": "Destino de ejecución: {{ from }} → {{ to }} (no va en el YAML: se asigna en el Sandbox al guardar).",
+      "retiredTitle": "tests/grading.retired.json",
+      "retiredDescription": "Pruebas eliminadas: su identificador queda reservado y no se vuelve a usar. El Sandbox ignora este archivo."
     },
     "limitsEdit": {
       "title": "Perfil y límites",
@@ -20902,6 +20913,23 @@
       "errorTitle": "No se pudo asignar el destino",
       "saveFailed": "No se pudo guardar el destino. Probá de nuevo.",
       "unavailable": "El destino elegido ya no está disponible. Elegí otro y probá de nuevo."
+    },
+    "saveBar": {
+      "regionAria": "Guardado",
+      "noChanges": "Sin cambios",
+      "ready": "Cambios sin guardar · Listo para guardar",
+      "blockedPrefix": "Cambios sin guardar · ",
+      "blockedErrorsOne": "Hay 1 prueba con errores",
+      "blockedErrorsMany": "Hay {{ count }} pruebas con errores",
+      "saving": "Guardando…",
+      "saved": "Guardado",
+      "save": "Guardar",
+      "review": "Revisar",
+      "toTop": "Volver arriba",
+      "cannotSaveBlocked": "No se puede guardar todavía: {{ reason }}.",
+      "profileResetLimits": "Los límites vuelven a los predefinidos de {{ profile }}: {{ timeout }} s y {{ memory }} MB. Si querías otros, elegilos de nuevo.",
+      "profileAvailableClasses": "Al cambiar de perfil cambian las clases disponibles: las pruebas que apunten a algo que no exista en el nuevo perfil quedan marcadas con error para que las corrijas.",
+      "profileAvailableFiles": "Al cambiar de perfil cambian los archivos disponibles: las pruebas que apunten a algo que no exista en el nuevo perfil quedan marcadas con error para que las corrijas."
     }
   },
   "studentAttempts": {

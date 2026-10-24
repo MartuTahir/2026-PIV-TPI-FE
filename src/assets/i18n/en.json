@@ -20878,7 +20878,18 @@
       "noChanges": "There are no changes against the saved version.",
       "lineSummary": "{{ added }} lines added and {{ removed }} lines removed.",
       "neverPublishedTitle": "There is no saved version yet",
-      "neverPublishedBody": "This challenge has no saved grading.yml file, so there is nothing to compare against. The YAML above is what you are going to save."
+      "neverPublishedBody": "This challenge has no saved grading.yml file, so there is nothing to compare against. The YAML above is what you are going to save.",
+      "valid": "Ready to save",
+      "validWithDiff": "Ready to save: {{ added }} lines added and {{ removed }} removed in the YAML.",
+      "blockedErrorsOne": "This YAML cannot be saved yet: 1 test has errors.",
+      "blockedErrorsMany": "This YAML cannot be saved yet: {{ count }} tests have errors.",
+      "noTests": "No tests. The YAML has no suites yet.",
+      "pointsSum": "Points add up to {{ total }}: they must add up to exactly 100 to save.",
+      "review": "Review",
+      "moreErrors": "...and {{ count }} more",
+      "targetChange": "Execution target: {{ from }} → {{ to }} (not in the YAML: assigned in Sandbox on save).",
+      "retiredTitle": "tests/grading.retired.json",
+      "retiredDescription": "Retired tests: their identifier remains reserved and cannot be reused. Sandbox ignores this file."
     },
     "limitsEdit": {
       "title": "Profile and limits",
@@ -20902,6 +20913,23 @@
       "errorTitle": "The target could not be assigned",
       "saveFailed": "The target could not be saved. Try again.",
       "unavailable": "The chosen target is no longer available. Pick another one and try again."
+    },
+    "saveBar": {
+      "regionAria": "Save",
+      "noChanges": "No changes",
+      "ready": "Unsaved changes · Ready to save",
+      "blockedPrefix": "Unsaved changes · ",
+      "blockedErrorsOne": "There is 1 test with errors",
+      "blockedErrorsMany": "There are {{ count }} tests with errors",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "save": "Save",
+      "review": "Review",
+      "toTop": "Back to top",
+      "cannotSaveBlocked": "Cannot save yet: {{ reason }}.",
+      "profileResetLimits": "Limits reset to {{ profile }} defaults: {{ timeout }} s and {{ memory }} MB. If you wanted other values, choose them again.",
+      "profileAvailableClasses": "Changing the profile changes the available classes: tests targeting items that do not exist in the new profile are flagged with errors so you can fix them.",
+      "profileAvailableFiles": "Changing the profile changes the available files: tests targeting items that do not exist in the new profile are flagged with errors so you can fix them."
     }
   },
   "studentAttempts": {
