@@ -505,6 +505,12 @@
       "next": "Next",
       "done": "Got it",
       "step": "Step {{ current }} of {{ total }}"
+    },
+    "searchableSelect": {
+      "toggleOptions": "Show options",
+      "placeholder": "Search…",
+      "noResults": "No matches",
+      "required": "required"
     }
   },
   "myAttempts": {
@@ -8419,10 +8425,15 @@
         "summaryBoth": "{{ late }} of {{ total }} delayed and {{ degraded }} with errors",
         "delayedSingular": "delayed",
         "delayedPlural": "delayed",
+        "viewMode": "View mode",
+        "viewCardsLabel": "Cards",
         "viewCards": "View as cards",
+        "viewListLabel": "Table",
         "viewList": "View as table",
         "viewEventsOfWithStatus": "View events of {{ name }}, status {{ status }}",
         "pageTitle": "Data monitor",
+        "pageDescription": "Check the recent activity, status, and errors of each event source.",
+        "actionsHeader": "Actions",
         "topics": "Topics",
         "notUpdatedTitle": "Not updated",
         "freshnessFailed": "Could not update freshness; displaying the latest received data.",
@@ -9691,7 +9702,8 @@
         "compare": "Compare students"
       },
       "courseForm": {
-        "course": "Course"
+        "course": "Course",
+        "pickedHint": "The panel opens when you pick the course."
       },
       "summary": {
         "label": "Course summary",

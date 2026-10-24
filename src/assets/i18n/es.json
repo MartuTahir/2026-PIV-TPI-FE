@@ -505,6 +505,12 @@
       "next": "Siguiente",
       "done": "Entendido",
       "step": "Paso {{ current }} de {{ total }}"
+    },
+    "searchableSelect": {
+      "toggleOptions": "Desplegar opciones",
+      "placeholder": "Buscar…",
+      "noResults": "Sin coincidencias",
+      "required": "obligatorio"
     }
   },
   "myAttempts": {
@@ -8419,10 +8425,15 @@
         "summaryBoth": "{{ late }} de {{ total }} {{ lateWord }} y {{ degraded }} con errores",
         "delayedSingular": "atrasado",
         "delayedPlural": "atrasados",
+        "viewMode": "Modo de visualización",
+        "viewCardsLabel": "Tarjetas",
         "viewCards": "Ver como tarjetas",
+        "viewListLabel": "Tabla",
         "viewList": "Ver como tabla",
         "viewEventsOfWithStatus": "Ver eventos de {{ name }}, estado {{ status }}",
         "pageTitle": "Monitor de datos",
+        "pageDescription": "Consultá la actividad reciente, el estado y los errores de cada fuente de eventos.",
+        "actionsHeader": "Acciones",
         "topics": "Temas",
         "notUpdatedTitle": "Sin actualizar",
         "freshnessFailed": "No se pudo actualizar la frescura; se muestran los últimos datos recibidos.",
@@ -9691,7 +9702,8 @@
         "compare": "Comparar alumnos"
       },
       "courseForm": {
-        "course": "Curso"
+        "course": "Curso",
+        "pickedHint": "El panel se abre al elegir el curso."
       },
       "summary": {
         "label": "Resumen del curso",
