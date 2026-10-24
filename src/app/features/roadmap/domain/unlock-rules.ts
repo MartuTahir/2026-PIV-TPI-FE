@@ -52,6 +52,7 @@ export function nodeRuleCandidates(
 ): RuleCandidate[] {
   const editableConnections = connectionsWithoutBoundary(sections, connections);
   const saved = new Set(prerequisitesOf(editableConnections, nodeId));
+  const cyclic = nodesThatWouldCloseCycle(editableConnections, nodeId);
   return sections.flatMap(section =>
     section.activities
       .filter(isEditableActivity)
@@ -60,7 +61,7 @@ export function nodeRuleCandidates(
         id: node.id,
         name: node.name,
         detail: section.name,
-        blocked: !node.isMandatory && !saved.has(node.id),
+        blocked: (!node.isMandatory || cyclic.has(node.id)) && !saved.has(node.id),
         misplaced: false,
       })),
   );

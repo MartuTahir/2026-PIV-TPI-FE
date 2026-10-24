@@ -233,6 +233,12 @@ describe('nodeRuleCandidates', () => {
 
     expect(candidates.find(c => c.id === 'c')?.blocked).toBe(false);
   });
+
+  it('blocks a node that already leads to the owner, so the edge would close a cycle', () => {
+    const candidates = nodeRuleCandidates(sections, [edge('e', 'c')], 'e');
+
+    expect(candidates.find(c => c.id === 'c')?.blocked).toBe(true);
+  });
 });
 
 describe('unitRuleCandidates', () => {
