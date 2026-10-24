@@ -172,14 +172,19 @@ describe('alerts-formatter', () => {
     );
   });
 
-  it('preserves existing custom Spanish text', () => {
+  it('formats the known legacy Spanish breach message in the current language', () => {
     const alert: Alert = {
       ...baseAlert,
       details: 'La tasa de reprobación superó el límite fijado.',
     };
     expect(formatAlertDescription(alert, es)).toBe(
-      'La tasa de reprobación superó el límite fijado.',
+      'El valor registrado (45 %) transgredió el umbral configurado.',
     );
+  });
+
+  it('preserves arbitrary custom text when there is no translation contract', () => {
+    const alert: Alert = { ...baseAlert, details: 'Mensaje personalizado del equipo docente.' };
+    expect(formatAlertDescription(alert, es)).toBe('Mensaje personalizado del equipo docente.');
   });
 });
 
@@ -207,5 +212,14 @@ describe('alerts-formatter in English', () => {
     expect(formatAlertDescription({ ...alert, details: null }, en)).toBe(
       'No additional details recorded.',
     );
+  });
+
+  it('translates the known legacy Spanish breach message into English', () => {
+    expect(
+      formatAlertDescription(
+        { ...alert, details: 'La tasa de reprobación superó el límite fijado.' },
+        en,
+      ),
+    ).toBe('The recorded value (12 days) broke the configured threshold.');
   });
 });

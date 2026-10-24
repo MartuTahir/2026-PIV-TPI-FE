@@ -7,6 +7,7 @@ const KEYS = 'admin.alerts.alertDescription';
 
 const MANUAL_RESOLUTION_SPLIT = /\s*\|\s*Alert resolved manually by administrator/i;
 const MANUAL_RESOLUTION_STANDALONE = /^Alert resolved manually by administrator$/i;
+const KNOWN_SPANISH_BREACH_DETAILS = new Set(['la tasa de reprobación superó el límite fijado.']);
 const RESTORED_PATTERN =
   /restored to acceptable boundaries\s*\(\s*min:\s*([^,]+),\s*max:\s*([^)]+)\)/i;
 const BREACH_PATTERN = /boundaries:\s*min[=:]\s*([^,]+),\s*max[=:]\s*([^)]+)/i;
@@ -87,6 +88,11 @@ export function formatAlertDescription(alert: Alert, i18n: I18nPort): string {
     return say('breached');
   }
 
-  // Already friendly Spanish or custom message
+  // This legacy backend sentence is known and can be translated; arbitrary custom details cannot.
+  if (KNOWN_SPANISH_BREACH_DETAILS.has(text.toLocaleLowerCase())) {
+    return say('breached');
+  }
+
+  // Preserve arbitrary custom text because there is no translation contract for it.
   return text + manualResolutionSuffix;
 }

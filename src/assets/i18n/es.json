@@ -6833,7 +6833,7 @@
         "saveFailed": "No se pudo guardar el umbral de alerta. {{ reason }}",
         "deleteFailed": "No se pudo eliminar el umbral. {{ reason }}",
         "notifySent": "Notificación enviada a los alumnos afectados.",
-        "notifyFailed": "Error al enviar la notificación a los alumnos afectados."
+        "notifyFailed": "No se pudieron enviar los mensajes a los alumnos afectados. Comprobá el estado del servicio de notificaciones y probá de nuevo."
       },
       "deleteDialog": {
         "title": "Confirmar eliminación",

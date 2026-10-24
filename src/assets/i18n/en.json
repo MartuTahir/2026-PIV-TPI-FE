@@ -6833,7 +6833,7 @@
         "saveFailed": "The alert threshold could not be saved. {{ reason }}",
         "deleteFailed": "The threshold could not be deleted. {{ reason }}",
         "notifySent": "Notice sent to the affected students.",
-        "notifyFailed": "The notice could not be sent to the affected students."
+        "notifyFailed": "We couldn't send messages to the affected students. Check the status of the notifications service and try again."
       },
       "deleteDialog": {
         "title": "Confirm deletion",
