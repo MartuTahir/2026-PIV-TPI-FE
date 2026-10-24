@@ -150,7 +150,7 @@ describe('CohortAiConsumptionPageComponent', () => {
   }
 
   it('renders the approved summary, fixed provider table and named student rows', () => {
-    expect(text()).toContain('Consumo y presupuesto de IA');
+    expect(text()).toContain('Inteligencia artificial');
     expect(text()).toContain('Presupuesto total');
     expect(text()).toContain('openai');
     expect(text()).toContain('Ana Pérez');

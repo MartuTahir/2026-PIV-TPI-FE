@@ -315,13 +315,10 @@ export class SectionResourcesContainerComponent {
     if (content.type !== 'FILE' && contentPreviewKindOf(content) !== 'video') return;
     // An HTML page is never opened as a raw file: on the app's origin it would run as the user.
     if (isHtmlPage(content)) {
-      void this.router.navigate([
-        '/courses',
-        this.courseCohortId(),
-        'general',
-        'pages',
-        content.id,
-      ]);
+      void this.router.navigate(
+        ['/courses', this.courseCohortId(), 'general', 'pages', content.id],
+        { queryParams: { sectionId: content.courseSectionId ?? undefined } },
+      );
       return;
     }
     void this.router.navigate(['/courses', this.courseCohortId(), 'files', content.id], {

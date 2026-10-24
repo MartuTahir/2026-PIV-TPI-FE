@@ -236,6 +236,7 @@
       "USERS_TOTP_SETUP_REQUIRED": "Primero tenés que empezar la configuración de la app autenticadora. Volvé a iniciar el proceso.",
       "USERS_TOTP_SETUP_CONFLICT": "Se hizo otro cambio en tu app autenticadora al mismo tiempo. Actualizá la página y volvé a intentar.",
       "USERS_INVALID_PASSWORD": "La contraseña no es correcta. Revisala y volvé a intentar.",
+      "USERS_TRUSTED_DEVICE_NOT_FOUND": "Ese dispositivo ya no está en tu lista de confianza. Actualizá la página para ver la lista al día.",
       "USERS_TERMS_VERSION_OUTDATED": "Los términos cambiaron mientras los leías. Recargá la página, leé la versión vigente y aceptala.",
       "USERS_CANNOT_DEACTIVATE_SELF": "No podés desactivar tu propia cuenta. Pedile a otra persona con permisos que lo haga.",
       "USERS_CANNOT_CHANGE_OWN_ROLE": "No podés cambiar tu propio rol. Pedile a un administrador que lo haga.",
@@ -451,9 +452,49 @@
       "provider-account-taken": "Ese proveedor ya está usado por otra cuenta.",
       "provider-not-linked": "No tenés una cuenta vinculada con ese proveedor.",
       "provider-unavailable": "El proveedor no responde. Probá de nuevo más tarde.",
+      "whitelist-request-expired": "Esta solicitud venció antes de resolverse, así que ya no se puede procesar. Si todavía hace falta, hay que crear una nueva.",
+      "secondary-email-taken": "Ese email de respaldo ya pertenece a otra cuenta. Usá otro.",
+      "institutional-email": "El email de respaldo tiene que ser personal, no institucional. Ingresá otro.",
+      "secondary-already-verified": "Ese email de respaldo ya está verificado, no hace falta repetirlo.",
+      "secondary-not-found": "Tu cuenta no tiene un email de respaldo. Agregá uno desde tu perfil.",
+      "pending-mismatch": "Ese no es el email al que enviamos el código. Ingresá el mismo que usaste al pedirlo.",
+      "secondary-not-verified": "Tu email de respaldo todavía no está verificado. Verificalo con el código que te enviamos.",
+      "replacement-required": "Ya tenés un email de respaldo. Confirmá que querés reemplazarlo y volvé a guardar.",
+      "google-unlink-required": "Guardar este email desvincula tu cuenta de Google. Aceptá el aviso y volvé a guardar para continuar.",
+      "google-already-linked": "Tu cuenta ya tiene Google vinculado. Desvinculalo antes de vincular otra cuenta.",
+      "google-subject-taken": "Esa cuenta de Google ya está vinculada a otro usuario. Usá otra cuenta de Google.",
+      "invalid-google-credential": "No pudimos validar tu cuenta de Google. Volvé a intentarlo; si se repite, recargá la página.",
+      "google-not-linked": "Esa cuenta de Google no está vinculada a ninguna cuenta. Iniciá sesión con tu email y vinculala desde tu perfil.",
+      "google-email-unusable": "El email que informa Google no se puede usar acá. Usá otra cuenta de Google o ingresá con tu email.",
+      "google-unavailable": "El ingreso con Google no está disponible en este momento. Ingresá con tu email y contraseña.",
+      "provider-invalid-identity": "El proveedor devolvió datos que no pudimos usar. Probá de nuevo en unos minutos.",
+      "invalid-avatar": "No pudimos usar esa foto. Elegí una imagen en un formato admitido y de menor tamaño.",
+      "avatar-not-uploaded": "La foto no llegó a subirse. Volvé a elegirla y probá de nuevo.",
+      "storage-unavailable": "El almacenamiento de archivos no está disponible en este momento. Probá de nuevo en unos minutos.",
+      "invalid-password": "La contraseña no es correcta. Revisala y volvé a intentar.",
+      "totp-already-active": "La app autenticadora ya está activa en tu cuenta. Desactivala antes de configurar otra.",
+      "totp-not-active": "La app autenticadora no está activa en tu cuenta, así que no hay nada que cambiar. Actualizá la página.",
+      "totp-setup-required": "Primero tenés que empezar la configuración de la app autenticadora. Volvé a iniciar el proceso.",
+      "totp-setup-conflict": "Se hizo otro cambio en tu app autenticadora al mismo tiempo. Actualizá la página y volvé a intentar.",
+      "trusted-device-not-found": "Ese dispositivo ya no está en tu lista de confianza. Actualizá la página para ver la lista al día.",
       "community-read-only": "Esta comunidad está archivada y se encuentra en modo solo lectura.",
       "not-found": "No encontramos lo que buscabas.",
       "bad-request": "No pudimos procesar la solicitud. Revisá los datos e intentá de nuevo."
+    },
+    "validation": {
+      "retry": "Revisá los datos ingresados y volvé a intentar.",
+      "byCode": {
+        "VALIDATION_REQUIRED": "Falta completar un dato obligatorio.",
+        "VALIDATION_TOO_SHORT": "Un dato es más corto de lo permitido.",
+        "VALIDATION_TOO_LONG": "Un dato supera el largo permitido.",
+        "VALIDATION_OUT_OF_RANGE": "Un valor está fuera del rango permitido.",
+        "VALIDATION_INVALID_FORMAT": "Un dato no tiene el formato esperado.",
+        "VALIDATION_INVALID_VALUE": "Un dato tiene un valor que no se acepta.",
+        "VALIDATION_DUPLICATE": "Hay un dato repetido.",
+        "USERS_PASSWORD_TOO_COMMON": "La contraseña es demasiado común: elegí una más difícil de adivinar.",
+        "USERS_PASSWORD_MISMATCH": "Las contraseñas no coinciden.",
+        "USERS_CONTAINS_HTML": "El texto no puede incluir código HTML."
+      }
     }
   },
   "core": {
@@ -924,8 +965,7 @@
           "finalLabel": "Nota de la solución (0 a 100)",
           "finalHint": "Es la nota antes de las penalizaciones (por ejemplo, entrega tardía). Hasta dos decimales. Dejalo vacío para publicar sin cambiar la nota.",
           "reasonLabel": "Motivo de la nota",
-          "held": "La nota queda guardada para este intento, pero todavía no se envía al Motor ni la ve el alumno.",
-          "line": "Nota vigente: {{ quality }} (revisión {{ revision }}) · todavía sin enviar al Motor",
+          "line": "Nota vigente: {{ quality }} (revisión {{ revision }})",
           "adjustAction": "Ajustar nota",
           "adjustTitle": "Ajustar la nota",
           "confirm": "Confirmar nota",
@@ -7741,8 +7781,8 @@
           "step3": "Los importes se estiman con los tokens y una tabla de precios, así que pueden diferir de lo que cobra el proveedor. No incluyen los cursos con la IA desactivada."
         },
         "domainUsage": {
-          "title": "Consumo por dominio",
-          "step1": "El dominio es la función que usó la IA, como el tutor o el evaluador. Plataforma es el uso sin curso, como la calibración.",
+          "title": "Consumo por funcionalidad",
+          "step1": "Una funcionalidad es la parte de la plataforma que usó la IA, como el tutor o el evaluador. Plataforma es el uso sin curso, como la calibración.",
           "step2": "Desde y Hasta son días completos en UTC; por defecto, desde hace 7 días hasta hoy. No se cuentan los cursos con la IA desactivada.",
           "step3": "Errores son las llamadas que no terminaron bien; Tasa de error, Errores ÷ Llamadas. Los costos son estimados y pueden diferir de lo que cobra el proveedor."
         }
@@ -7781,7 +7821,7 @@
         "generator": "Generador de desafíos teóricos",
         "openAnswerGrader": "Corrector de desafíos teóricos",
         "platform": "Plataforma",
-        "unattributed": "Sin dominio informado"
+        "unattributed": "Sin funcionalidad informada"
       },
       "summary": {
         "title": "Resumen del mes",
@@ -7829,14 +7869,14 @@
       },
       "timeseries": {
         "title": "Evolución del costo",
-        "subtitle": "Costo de IA por día, semana o mes, en total o por dominio.",
-        "domainScope": "Dominio: {{ domain }}",
-        "allDomains": "Todos los dominios",
+        "subtitle": "Costo de IA por día, semana o mes, en total o por funcionalidad.",
+        "domainScope": "Funcionalidad: {{ domain }}",
+        "allDomains": "Todas las funcionalidades",
         "resultsLabel": "Resultados",
         "refreshing": "Actualizando con los filtros nuevos…",
         "fixRange": "Corregí el rango de fechas para ver la evolución.",
         "empty": "No hay consumo en el rango",
-        "emptyHint": "Probá con otro rango de fechas u otro dominio.",
+        "emptyHint": "Probá con otro rango de fechas u otra funcionalidad.",
         "chartNote": "Montos redondeados al centavo. Abrí «Ver detalle» en un período para ver sus cifras exactas.",
         "view": {
           "label": "Ver como",
@@ -7924,12 +7964,12 @@
         "filters": {
           "label": "Filtros de la evolución",
           "granularity": "Agrupar por",
-          "domain": "Dominio",
+          "domain": "Funcionalidad",
           "from": "Desde",
           "to": "Hasta",
           "rangeHint": "Fecha en UTC. Rango de hasta 12 meses.",
-          "domainSearch": "Buscar dominio…",
-          "domainNoResults": "Ningún dominio coincide"
+          "domainSearch": "Buscar funcionalidad…",
+          "domainNoResults": "Ninguna funcionalidad coincide"
         },
         "range": {
           "missing": "Completá las dos fechas.",
@@ -7946,9 +7986,9 @@
         }
       },
       "domainsRanking": {
-        "title": "Consumo por dominio",
-        "tableCaption": "Ranking de consumo por dominio",
-        "domain": "Dominio",
+        "title": "Consumo por funcionalidad",
+        "tableCaption": "Ranking de consumo por funcionalidad",
+        "domain": "Funcionalidad",
         "calls": "Llamadas",
         "tokens": "Tokens (Entrada / Salida)",
         "cost": "Costo (USD)",
@@ -7956,32 +7996,33 @@
         "errors": "Errores",
         "errorRate": "Tasa de error",
         "shareChart": "Participación en el costo",
-        "shareChartCaption": "Distribución porcentual del costo por dominio",
-        "shareList": "Desglose accesible de participación",
+        "shareList": "Costo y participación por funcionalidad",
+        "shareChartCaption": "Distribución porcentual del costo por funcionalidad",
+        "otherDomains": "Otras",
         "viewCards": "Tarjetas",
         "viewList": "Lista",
         "viewMode": "Modo de vista",
         "filterFrom": "Desde",
         "filterTo": "Hasta",
         "filtersAria": "Filtros de consumo",
-        "searchPlaceholder": "Buscar dominio...",
+        "searchPlaceholder": "Buscar funcionalidad...",
         "actions": "Acciones",
         "viewDetail": "Ver detalle",
-        "viewDetailAria": "Ver detalle del dominio {{ domain }}",
+        "viewDetailAria": "Ver detalle de la funcionalidad {{ domain }}",
         "emptyTitle": "No hay consumo registrado",
-        "emptyDescription": "No se registraron llamadas a LLM en ningún dominio para el período seleccionado.",
-        "emptyCostDescription": "Sin costo en el período para los dominios registrados."
+        "emptyDescription": "No se registraron llamadas a LLM en ninguna funcionalidad para el período seleccionado.",
+        "emptyCostDescription": "Sin costo en el período para las funcionalidades registradas."
       },
       "domainDetail": {
-        "title": "Detalle del dominio",
+        "title": "Detalle de la funcionalidad",
         "subtitle": "Métricas de uso y desglose de modelos consumidos.",
         "close": "Cerrar",
-        "backToRanking": "Volver a dominios",
+        "backToRanking": "Volver a funcionalidades",
         "backNavAria": "Navegación de retorno",
-        "notFoundTitle": "Dominio no encontrado",
-        "notFoundDescription": "El dominio solicitado no existe en el catálogo institucional.",
+        "notFoundTitle": "Funcionalidad no encontrada",
+        "notFoundDescription": "La funcionalidad solicitada no existe en el catálogo institucional.",
         "periodEmptyTitle": "Sin consumo en este período",
-        "periodEmptyDescription": "Este dominio no tuvo llamadas registradas en las fechas seleccionadas.",
+        "periodEmptyDescription": "Esta funcionalidad no tuvo llamadas registradas en las fechas seleccionadas.",
         "metricsTitle": "Métricas generales",
         "totalCost": "Costo total",
         "totalCalls": "Llamadas totales",
@@ -7995,11 +8036,11 @@
         "modelsCaption": "Desglose de llamadas y costo por modelo",
         "provider": "Proveedor",
         "model": "Modelo",
-        "noModels": "No hay modelos registrados para este dominio en el período."
+        "noModels": "No hay modelos registrados para esta funcionalidad en el período."
       },
       "users": {
         "disabledTitle": "Vista por usuario deshabilitada",
-        "disabledDescription": "El servicio la mantiene apagada hasta que se apruebe la decisión de privacidad sobre el consumo por usuario. Mientras tanto, el consumo agregado está en Resumen, Dominios y Evolución.",
+        "disabledDescription": "El servicio la mantiene apagada hasta que se apruebe la decisión de privacidad sobre el consumo por usuario. Mientras tanto, el consumo agregado está en Resumen, Funcionalidades y Evolución.",
         "tableCaption": "Consumo por usuario del curso",
         "title": "Usuarios y total del curso",
         "subtitle": "Cuánto consume cada usuario y cuánto tiene asignado cada curso en el período.",
@@ -8360,7 +8401,7 @@
         "calibration": "Calibración",
         "aiSummary": "Resumen",
         "aiProviders": "Saldo por proveedor",
-        "aiDomains": "Dominios",
+        "aiDomains": "Funcionalidades",
         "aiTimeseries": "Evolución del costo",
         "aiUsers": "Usuarios y cursos",
         "alerts": "Alertas y umbrales",
@@ -8441,7 +8482,8 @@
           "caption": "Catálogo de parámetros globales",
           "retry": "Reintentar",
           "rowActionsAria": "Acciones de {{ key }}",
-          "title": "Parámetros globales"
+          "title": "Parámetros globales",
+          "dynamicBadge": "Dinámico"
         },
         "create": {
           "button": "Crear parámetro",
@@ -8521,8 +8563,30 @@
             "jsonRulesInvalid": "El formato JSON de las reglas debe ser un objeto válido.",
             "numericRangeOrder": "El valor mínimo no puede ser mayor al valor máximo.",
             "numericMinInvalid": "El valor mínimo no es un número válido.",
-            "numericMaxInvalid": "El valor máximo no es un número válido."
-          }
+            "numericMaxInvalid": "El valor máximo no es un número válido.",
+            "nonNegativeInteger": "Ingresá un número entero mayor o igual a 0.",
+            "lengthRangeOrder": "El largo mínimo no puede ser mayor que el máximo.",
+            "itemsRangeOrder": "El mínimo de elementos no puede ser mayor que el máximo.",
+            "patternInvalid": "El patrón no es una expresión regular válida.",
+            "defaultValueTooShort": "El valor inicial es más corto que el largo mínimo.",
+            "defaultValueTooLong": "El valor inicial supera el largo máximo.",
+            "defaultValuePatternMismatch": "El valor inicial no coincide con el patrón.",
+            "defaultValueTooFewItems": "La lista inicial tiene menos elementos que el mínimo.",
+            "defaultValueTooManyItems": "La lista inicial supera el máximo de elementos."
+          },
+          "minLengthLabel": "Largo mínimo",
+          "minLengthPlaceholder": "Ej.: 1",
+          "maxLengthLabel": "Largo máximo",
+          "maxLengthPlaceholder": "Ej.: 50",
+          "patternLabel": "Patrón (expresión regular)",
+          "patternHint": "El texto completo tiene que coincidir con el patrón.",
+          "patternPlaceholder": "Ej.: [A-Z]{3}-[0-9]+",
+          "allowBlankLabel": "Permitir texto vacío",
+          "allowBlankHint": "Si no la marcás, el valor no puede quedar vacío ni tener solo espacios.",
+          "minItemsLabel": "Mínimo de elementos",
+          "minItemsPlaceholder": "Ej.: 1",
+          "maxItemsLabel": "Máximo de elementos",
+          "maxItemsPlaceholder": "Ej.: 10"
         },
         "help": {
           "catalog": {
@@ -8534,7 +8598,7 @@
           "validationRules": {
             "title": "Restricciones de validación",
             "step1": "Son límites opcionales que el valor tiene que cumplir para poder guardarse.",
-            "step2": "En los números se fija un mínimo y un máximo; en objetos y listas, reglas en formato JSON; los demás tipos no llevan restricciones."
+            "step2": "En los números se fija un mínimo y un máximo; en los textos, el largo y un patrón; en las listas, la cantidad de elementos; en los objetos, reglas en formato JSON; los sí/no no llevan restricciones."
           },
           "difficultiesAndLevels": {
             "title": "Dificultades y niveles",
@@ -10451,17 +10515,20 @@
   "cohort": {
     "invitations": {
       "title": "Invitaciones",
-      "subtitle": "Seguimiento de las invitaciones al padrón: quién ya la recibió, quién se registró y quién quedó sin matricularse.",
       "exporting": "Exportando...",
       "export": "Exportar no entregadas",
       "exportFileName": "invitaciones-no-entregadas",
-      "sendToNotInvited": "Enviar a no invitados",
-      "refresh": "Actualizar",
+      "sendToNotInvited": "Enviar pendientes",
+      "refresh": "Actualizar estados",
       "summary": {
         "label": "Resumen de invitaciones",
-        "people": "personas en el padrón del curso",
-        "expired": "{{ count }} links vencidos sin matricular.",
-        "unfinished": "{{ count }} sin completar después de {{ days }} días."
+        "stats": {
+          "total": "personas",
+          "enrolled": "matriculadas",
+          "invited": "invitadas",
+          "expired": "vencidas",
+          "unfinished": "pendientes +{{ days }} días"
+        }
       },
       "search": "Buscar",
       "searchPlaceholder": "Legajo o email institucional",
@@ -10489,15 +10556,12 @@
       },
       "goToRoster": "Ir al padrón",
       "columns": {
-        "studentNumber": "Legajo",
-        "name": "Nombre",
-        "email": "Email institucional",
         "sent": "Enviado",
         "status": "Estado",
-        "kind": "Clase",
         "reason": "Motivo",
         "attempts": "Intentos",
-        "actions": "Acciones"
+        "actions": "Acciones",
+        "participant": "Participante"
       },
       "resendFor": "Reenviar invitación a {{ email }}",
       "resend": "Reenviar",
@@ -10544,7 +10608,14 @@
         "exportFailedTitle": "No se pudo exportar",
         "exportFailed": "No pudimos generar el CSV de no entregadas."
       },
-      "searchClear": "Limpiar búsqueda"
+      "searchClear": "Limpiar búsqueda",
+      "moreActions": "Más acciones",
+      "filtersButton": "Filtros",
+      "filtersButtonActive": "Filtros ({{ count }} activos)",
+      "filtersTitle": "Filtros de invitaciones",
+      "filtersDone": "Listo",
+      "clearFilters": "Limpiar filtros",
+      "rowActionsAria": "Acciones de {{ email }}"
     },
     "settings": {
       "invitations": {
@@ -11058,8 +11129,8 @@
   },
   "courses": {
     "parameters": {
-      "title": "Parámetros del curso",
-      "subtitle": "Valores actuales del curso y ajustes personalizados.",
+      "title": "Parámetros",
+      "subtitle": "Consultá y modificá los parámetros del curso.",
       "revision": "Revisión {{ revision }}",
       "loading": "Cargando parámetros...",
       "errorTitle": "No pudimos cargar los parámetros",
@@ -11925,8 +11996,8 @@
       "PENDING_LLM_EVALUATIONS_COUNT_SINCE": "El evaluador todavía tiene {{ count }} intento(s) sin nota publicada, el más antiguo desde el {{ date }}. Esperá a que se califiquen antes de archivar."
     },
     "settings": {
-      "title": "Configuración del curso",
-      "intro": "Elegí una sección para ver o cambiar su configuración. Cerrada, cada una muestra un resumen de lo que tiene cargado.",
+      "title": "Configuración",
+      "intro": "Administrá las opciones generales del curso.",
       "status": {
         "ACTIVE": "Activo",
         "ARCHIVED": "Archivado",
@@ -11943,7 +12014,7 @@
       "archivedBody": "El curso quedó archivado y en solo lectura.",
       "archiveErrorTitle": "No se pudo archivar el curso",
       "deleteErrorTitle": "No se pudo dar de baja el curso",
-      "clone": "Clonar este curso",
+      "clone": "Clonar curso",
       "delete": "Dar de baja este curso",
       "activationCopy": "Al activar el curso se generará el código de invitación y quedará disponible para el inicio de la cursada, {{ ai }}.",
       "activationWithAi": "con el uso de IA habilitado",
@@ -12061,7 +12132,8 @@
         "ai": {
           "title": "Inteligencia artificial",
           "on": "IA: habilitada",
-          "off": "IA: deshabilitada"
+          "off": "IA: deshabilitada",
+          "pending": "Pedido de IA pendiente"
         },
         "advanced": {
           "title": "Configuración avanzada",
@@ -12082,7 +12154,9 @@
         "message": "Tenés cambios sin guardar en la configuración. Si salís ahora, se pierden.",
         "confirm": "Salir sin guardar",
         "cancel": "Seguir editando"
-      }
+      },
+      "aiRequested": "Pedido de IA registrado. La IA se enciende sola cuando la calibración quede activa.",
+      "aiRequestOnSave": "Sin una calibración aprobada, al guardar se registra el pedido de IA y se enciende cuando la calibración quede activa."
     },
     "settingsForm": {
       "identification": "Identificación",
@@ -12536,7 +12610,7 @@
       "emptyDescription": "Cuando publiques un archivo, enlace o video, aparecerá aquí.",
       "open": "Abrir",
       "htmlType": "Código HTML",
-      "htmlHint": "Escribí o pegá una página web y mirá la vista previa antes de publicarla. Los alumnos ven la página, nunca el código.",
+      "htmlHint": "Escribí o pegá una página web antes de publicarla. Los alumnos ven la página, nunca el código.",
       "writeHtml": "Escribir código HTML"
     },
     "restrictionEditor": {
@@ -12629,15 +12703,14 @@
       "viewTabsAria": "Vistas de participantes e invitaciones",
       "invitationSectionAria": "Código de invitación del curso",
       "participantsTab": "Participantes",
-      "participantsTabCount": "Participantes ({{ count }})",
       "invitationsTab": "Invitaciones",
-      "title": "Participantes del curso",
-      "subtitle": "Consulta la nómina unificada de alumnos y equipo docente, filtra por rol o grupo, e importa o exporta padrones.",
+      "title": "Participantes",
+      "subtitle": "Gestioná alumnos y docentes del curso.",
       "toolbarAria": "Búsqueda y filtros",
       "searchLabel": "Buscar por nombre o email",
       "searchPlaceholder": "Buscar por nombre o correo...",
-      "uploadAria": "Cargar alumnos al padrón",
-      "upload": "Cargar alumnos",
+      "uploadAria": "Importar participantes al padrón",
+      "upload": "Importar",
       "exportAria": "Exportar participantes a archivo CSV",
       "exportModal": {
         "title": "Exportar participantes",
@@ -12660,7 +12733,7 @@
         }
       },
       "exporting": "Exportando...",
-      "export": "Exportar CSV",
+      "export": "Exportar",
       "sortAria": "Abrir opciones de ordenamiento",
       "sortBy": "Ordenar por",
       "filterAria": "Abrir opciones de filtrado",
@@ -12736,16 +12809,25 @@
       "reactivateConfirmText": "¿Estás seguro de que querés volver a activar a este alumno en el curso? Volverá a tener acceso a la cursada.",
       "confirmReactivate": "Confirmar reactivación",
       "cancelReactivate": "Cancelar",
-      "retryReload": "Reintentar"
+      "retryReload": "Reintentar",
+      "manageCode": "Administrar",
+      "customizeCode": "Personalizar código",
+      "regenerateCode": "Regenerar código",
+      "regenerateTitle": "¿Regenerar el código de invitación?",
+      "regenerateMessage": "El código actual deja de funcionar: quienes lo tengan ya no van a poder usarlo para entrar al curso.",
+      "regenerateConfirm": "Regenerar código",
+      "filtersButton": "Filtros",
+      "filtersButtonActive": "Filtros ({{ count }} activos)",
+      "filtersTitle": "Filtros de participantes",
+      "filtersDone": "Listo"
     },
     "participantsTable": {
       "aria": "Nómina de participantes",
-      "name": "Nombre Completo",
-      "email": "Email",
+      "name": "Participante",
       "role": "Rol",
       "group": "Grupo",
       "status": "Estado",
-      "lastConnection": "Última Conexión",
+      "lastConnection": "Última actividad",
       "actions": "Acciones",
       "selectRoleAria": "Seleccionar rol de {{ name }}",
       "manageGroupsAria": "Administrar grupos de {{ name }}",
@@ -12767,7 +12849,8 @@
         "GESTOR": "Gestor"
       },
       "reactivate": "Volver a activar participante",
-      "reactivateAria": "Volver a activar a {{ name }}"
+      "reactivateAria": "Volver a activar a {{ name }}",
+      "rowActionsAria": "Acciones de {{ name }}"
     },
     "roster": {
       "title": "Padrón del curso",
@@ -12915,9 +12998,8 @@
       }
     },
     "groups": {
-      "eyebrow": "Organización del curso",
       "title": "Grupos",
-      "subtitle": "Creá grupos y administrá qué estudiantes participan en cada uno.",
+      "subtitle": "Creá grupos y administrá sus integrantes.",
       "create": "Crear grupo",
       "loading": "Cargando grupos...",
       "loadErrorTitle": "No se pudieron cargar los grupos",
@@ -12955,7 +13037,16 @@
       "deleteError": "No se pudo eliminar el grupo.",
       "deleteConfirmTitle": "¿Eliminar grupo?",
       "deleteConfirmBody": "El grupo “{{ name }}” será eliminado y sus integrantes dejarán de pertenecer a él; sus otros grupos no cambian.",
-      "deleteConfirmAction": "Eliminar grupo"
+      "deleteConfirmAction": "Eliminar grupo",
+      "navigatorTitle": "Grupos",
+      "filterLabel": "Buscar grupo",
+      "filterPlaceholder": "Buscar grupo...",
+      "filterClear": "Limpiar búsqueda de grupos",
+      "filterEmpty": "Ningún grupo coincide con la búsqueda.",
+      "memberCount": "{{ count }} integrantes",
+      "memberCountOne": "1 integrante",
+      "moreActions": "Más acciones de {{ name }}",
+      "layoutAria": "Grupos e integrantes"
     },
     "groupCreate": {
       "subtitle": "Definí un nombre para organizar estudiantes dentro de este curso.",
@@ -12970,7 +13061,7 @@
       "eyebrow": "Administrar integrantes",
       "membersOnPage": "{{ count }} integrantes en esta página",
       "search": "Buscar estudiantes",
-      "searchPlaceholder": "Nombre, apellido o email",
+      "searchPlaceholder": "Buscar por nombre, apellido o email...",
       "searchAction": "Buscar",
       "clear": "Limpiar",
       "members": "Miembros del grupo",
@@ -12993,7 +13084,11 @@
       "moveModalSubtitle": "Seleccioná el grupo de destino para los {{ count }} estudiantes seleccionados.",
       "targetGroupLabel": "Grupo de destino",
       "confirmMove": "Mover a este grupo",
-      "noGroup": "Sin grupo"
+      "noGroup": "Sin grupo",
+      "memberCount": "{{ count }} integrantes",
+      "memberCountOne": "1 integrante",
+      "addNoCount": "← Añadir",
+      "removeNoCount": "Quitar →"
     },
     "professorAssignment": {
       "title": "Asignar profesor",
@@ -13091,7 +13186,7 @@
         "take": "Tomar asistencia",
         "history": "Historial y alertas",
         "ranking": "Ranking",
-        "settings": "Configuración de asistencias"
+        "settings": "Configuración"
       },
       "studentNav": {
         "mine": "Mi asistencia"
@@ -13476,7 +13571,8 @@
         "expired": "El código venció",
         "expiredBody": "Volvé a escanear el QR del proyector.",
         "errorTitle": "No pudimos registrar tu asistencia"
-      }
+      },
+      "description": "Registrá y consultá la asistencia del curso."
     },
     "harbor": {
       "title": "Muelle del archipiélago",
@@ -13835,7 +13931,16 @@
         "cards": "Tarjetas",
         "cardsTitle": "Ver como tarjetas",
         "list": "Lista",
-        "listTitle": "Ver como lista"
+        "listTitle": "Ver como lista",
+        "filtersButton": "Filtros",
+        "filtersButtonActive": "Filtros ({{ count }} activos)",
+        "filtersTitle": "Filtros de calificaciones",
+        "filtersDone": "Listo",
+        "moreActions": "Más acciones",
+        "activeFilters": "Filtros activos",
+        "removeFilter": "Quitar filtro {{ filter }}",
+        "clearAll": "Limpiar todo",
+        "submissionsOf": "Ver entregas: {{ challenge }}"
       },
       "table": {
         "caption": "Calificaciones de los alumnos por desafío",
@@ -13951,7 +14056,9 @@
       },
       "csv": {
         "studentNumber": "Legajo"
-      }
+      },
+      "description": "Consultá resultados, entregas y estado de los alumnos del curso.",
+      "policyHelp": "Cómo se calcula la nota final"
     },
     "calibration": {
       "reason": {
@@ -15011,8 +15118,8 @@
       "historicalAllocations": "Se incluyen {{ count }} asignaciones históricas de alumnos que no figuran en el padrón actual. Siguen contando en el presupuesto y se muestran solo para consulta.",
       "idempotencyConflict": "La operación sigue en curso o su clave se utilizó con otros datos. Revisá el resultado antes de reintentar.",
       "conflict": "La operación entró en conflicto con el estado actual. Actualizá los datos y revisá el resultado antes de reintentar.",
-      "title": "Consumo y presupuesto de IA",
-      "description": "Revisá el gasto del curso y administrá el presupuesto de tus alumnos.",
+      "title": "Inteligencia artificial",
+      "description": "Gestioná el consumo y presupuesto de IA del curso.",
       "overview": "Presupuesto del curso",
       "total": "Presupuesto total (USD)",
       "spent": "Consumido estimado (USD)",
@@ -15122,7 +15229,6 @@
       "readOnlyTitle": "Solo lectura",
       "readOnlyBody": "No tenés permiso para agregar contenido en este curso.",
       "pageTitle": "Título de la página",
-      "untitled": "Página sin título",
       "titleRequired": "Escribí un título para la página.",
       "titleTooLong": "El título puede tener hasta {{ max }} caracteres.",
       "loadFile": "Cargar archivo .html",
@@ -15130,11 +15236,6 @@
       "editor": "Editor",
       "editorHint": "Para pegar HTML usá el botón «Código fuente».",
       "size": "{{ size }} KB de {{ max }} KB",
-      "preview": "Vista previa",
-      "previewHint": "Así la van a ver tus alumnos.",
-      "previewLabel": "Vista previa de la página",
-      "previewEmptyTitle": "Todavía no hay nada para mostrar",
-      "previewEmptyBody": "Escribí en el editor o cargá un archivo .html.",
       "removedTitle": "Quitamos partes que no se pueden usar",
       "removedBody": "Por seguridad, la página no puede ejecutar código. Esto no se va a guardar:",
       "removed": {
@@ -15182,7 +15283,6 @@
       "backShort": "Volver",
       "lead": "Escribí o pegá el código de la página. Tus alumnos ven solo la página terminada, nunca el código.",
       "pageTitlePlaceholder": "Por ejemplo: Introducción a la unidad",
-      "previewLive": "En vivo",
       "readyNote": "Lista para guardar en la unidad.",
       "pendingNote": "Para guardar, escribí un título y el contenido de la página.",
       "picker": {
@@ -17113,7 +17213,6 @@
     "unitsBadge": "{{ n }} unidades",
     "nodesBadge": "{{ n }} nodos",
     "prereqBadge": "{{ n }} prerrequisitos",
-    "syncing": "Actualizando las unidades desde Materias…",
     "syncErrorTitle": "No se actualizaron las unidades desde Materias",
     "retry": "Reintentar",
     "retiredTitle": "Unidades dadas de baja en Materias",
@@ -18282,7 +18381,8 @@
     "cards": {
       "label": "Preguntas del banco",
       "edited": "Editada el {{ date }}"
-    }
+    },
+    "subtitle": "Creá y administrá las preguntas disponibles."
   },
   "theoryQuestion": {
     "true": "Verdadero",
@@ -21797,6 +21897,11 @@
       "chartView": "Gráfico",
       "tableView": "Tabla accesible",
       "toggleViewLabel": "Seleccionar visualización de datos",
+      "chartViewTitle": "Ver los datos como gráfico",
+      "tableViewTitle": "Ver los mismos datos como tabla accesible",
+      "chartSummary": "{{ count }} valores, máximo {{ max }}",
+      "labelColumn": "Categoría",
+      "valueColumn": "Valor",
       "actions": {
         "exportCsv": "Descargar CSV",
         "refresh": "Actualizar datos",
@@ -21826,7 +21931,7 @@
         },
         "grade": {
           "title": "Nota promedio",
-          "passingThreshold": "Aprobación: 6.0"
+          "passingThreshold": "Aprobación: {{ grade }}"
         },
         "ranking": {
           "title": "Posición en ranking",
@@ -21846,7 +21951,7 @@
         },
         "gradeBreakdown": {
           "title": "Desglose de notas por tipo de desafío",
-          "caption": "Distribución porcentual de calificaciones entre cuestionarios teóricos y prácticos",
+          "caption": "Gráfico con la nota promedio del estudiante según el tipo de desafío",
           "typeCol": "Tipo de desafío",
           "gradeCol": "Nota promedio"
         }
@@ -21888,7 +21993,7 @@
         },
         "weeklyActivity": {
           "title": "Actividad semanal de la cohorte",
-          "caption": "Gráfico de actividad y conexiones de alumnos por semana lectiva",
+          "caption": "Gráfico con la cantidad de alumnos activos del curso por semana lectiva",
           "weekCol": "Semana",
           "activeStudentsCol": "Alumnos activos"
         },
@@ -21948,9 +22053,8 @@
       }
     },
     "a11y": {
-      "chartDescriptionNotice": "Gráfico interactivo. Para usuarios de lectores de pantalla o visualización en tabla, utilice el control de visualización alternativo.",
+      "chartDescriptionNotice": "Estos datos también están disponibles en una tabla accesible: usá el selector de vista.",
       "tableSummary": "Tabla que contiene los mismos valores numéricos presentados en el gráfico",
-      "srOnlyChartTitle": "Título del gráfico para lectores de pantalla",
       "valueAxisLabel": "Eje de valores",
       "categoryAxisLabel": "Categorías"
     }

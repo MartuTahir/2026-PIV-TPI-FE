@@ -252,6 +252,27 @@ describe('CohortContextFacade', () => {
     expect(facade.cohort()?.professorRole).toBe('PROFESSOR');
   });
 
+  it('keeps the saved AI request and clears it once calibration enables AI', () => {
+    facade.setCohort(mockCohort);
+    facade.applyConfiguration({
+      ...mockCohort,
+      aiEnabled: false,
+      calibrationStatus: 'PENDING',
+      aiRequestedAt: '2026-10-24T05:20:15Z',
+    });
+    expect(facade.cohort()?.aiRequestedAt).toBe('2026-10-24T05:20:15Z');
+    expect(facade.cohort()?.calibrationStatus).toBe('PENDING');
+    facade.applyConfiguration({
+      ...mockCohort,
+      aiEnabled: true,
+      calibrationStatus: 'APPROVED',
+      aiRequestedAt: null,
+    });
+    expect(facade.cohort()?.aiRequestedAt).toBeNull();
+    expect(facade.cohort()?.aiEnabled).toBe(true);
+    expect(facade.cohort()?.calibrationStatus).toBe('APPROVED');
+  });
+
   it('ignores a configuration saved for a different cohort', () => {
     facade.setCohort(mockCohort);
 

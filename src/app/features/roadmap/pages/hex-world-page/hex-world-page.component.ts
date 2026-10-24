@@ -1270,8 +1270,18 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       });
   }
 
-  reload(): void {
-    window.location.reload();
+  /**
+   * Retries a failed world build in place: the same teardown and rebuild a route change does, so
+   * the page keeps its session and route. Reloading the document is only the fallback when the
+   * teardown itself throws, since the renderer is then in a state we cannot trust.
+   */
+  retryWorld(): void {
+    try {
+      this.rebuildWorld();
+    } catch (e: unknown) {
+      this.logger.error('Failed to rebuild the 3D world, reloading the page', e);
+      window.location.reload();
+    }
   }
 
   /** Switches to a specific camera view and saves preference. */
