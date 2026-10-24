@@ -2,8 +2,8 @@
 // The team agreed to reuse it without adding a direct package.json dependency.
 import DOMPurify, { type Config } from 'dompurify';
 
-/** Backend change pending: ChallengeCreateRequest/UpdateRequest @Size(description) 500 -> 20000.
- * Until deployed, the backend refuses longer descriptions and the page shows that refusal. */
+/** Same limit as the engine's ChallengeTextLimits.DESCRIPTION_MAX_LENGTH (tpi-engine-challenge#377).
+ * An engine deployed before that change refuses more than 500 and the page shows that refusal. */
 export const DESCRIPTION_HTML_MAX_LENGTH = 20000;
 
 const purifier = DOMPurify();
