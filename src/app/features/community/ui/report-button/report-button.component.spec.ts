@@ -8,6 +8,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError, type ProblemDetails } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CommunityService } from '../../data-access/community.service';
+import { CommunityStore } from '../../data-access/community.store';
 import { ReportButtonComponent } from './report-button.component';
 
 /** Problem the backend answers, as the shared error model carries it. */
@@ -127,6 +128,7 @@ describe('ReportButtonComponent', () => {
     expect(modal()?.textContent).toContain('Ya reportaste este contenido');
     expect(modal()?.querySelector('generic-callout[tone="warning"]')).not.toBeNull();
     expect(reported).toBe(0);
+    expect(TestBed.inject(CommunityStore).isReadOnly()).toBe(false);
   });
 
   it('shows any other failure inline and keeps the dialog open to retry', () => {
@@ -138,6 +140,7 @@ describe('ReportButtonComponent', () => {
     expect(modal()?.textContent).toContain('La comunidad está archivada');
     expect(modal()?.querySelector('generic-callout[tone="danger"]')).not.toBeNull();
     expect(reported).toBe(0);
+    expect(TestBed.inject(CommunityStore).isReadOnly()).toBe(true);
   });
 
   it('clears a previous failure when the dialog is reopened', () => {

@@ -58,6 +58,7 @@
   },
   "errors": {
     "unexpected": "Ocurrió un error inesperado. Volvé a intentarlo en unos segundos.",
+    "connection": "No pudimos comunicarnos con el servidor. Revisá tu conexión a internet y volvé a intentar en unos segundos.",
     "notFound": {
       "title": "No encontramos la página que buscás",
       "description": "Verificá el enlace o volvé al inicio.",
@@ -3813,8 +3814,12 @@
       "cancel": "Cancelar"
     },
     "error": {
-      "title": "No pudimos cargar tu perfil",
-      "description": "Probá recargando la página en unos segundos.",
+      "title": "No pudimos cargar tu información de perfil",
+      "description": "Puede ser un problema momentáneo. Volvé a intentar en unos segundos.",
+      "retry": "Reintentar",
+      "unavailableTitle": "No pudimos comunicarnos con el servidor para consultar este perfil",
+      "unavailableDescription": "No significa que la cuenta no exista. Verificá tu conexión y reintentá.",
+      "partialTitle": "No pudimos cargar toda la información de este perfil. Reintentá para completarla.",
       "notFoundTitle": "No encontramos este perfil.",
       "notFoundDescription": "Puede que la cuenta ya no exista o que no tengas permiso para verla."
     },
@@ -11596,17 +11601,28 @@
         "step2": "Un curso en Borrador se prepara antes de empezar; al activarlo se genera su código de invitación y los alumnos pueden inscribirse.",
         "step3": "Un curso Archivado queda en solo lectura: se puede consultar, pero ya no se modifica."
       },
+      "studentCohortStatus": {
+        "title": "Estado de tu cursada",
+        "step1": "Activo significa que la cursada está en marcha: podés recorrer el contenido, resolver desafíos y registrar tu asistencia.",
+        "step2": "Archivado significa que la cursada ya cerró: queda en modo consulta para que revises el material, tus intentos y tus notas cuando quieras."
+      },
       "sectionVisibility": {
         "title": "Visibilidad de las secciones",
         "step1": "Cada sección está Visible u Oculta: los alumnos solo ven las visibles y el equipo docente ve todas.",
         "step2": "Una sección nueva se crea oculta, salvo que actives «Visible para estudiantes» al crearla.",
         "step3": "«Fuera del índice» solo cambia cómo se presenta la sección; no le quita el acceso a nadie."
       },
+      "studentCourseContent": {
+        "title": "Contenido del curso",
+        "step1": "El curso se organiza en secciones y subsecciones con material de estudio (videos, lecturas o enlaces) y desafíos prácticos.",
+        "step2": "Entrá a cada sección para ver todos sus recursos o abrir sus desafíos.",
+        "step3": "Cuando termines una sección, podés marcarla como completada para llevar tu progreso al día y destrabar las secciones que dependan de ella."
+      },
       "lockedSections": {
         "title": "Secciones bloqueadas",
-        "step1": "Una sección bloqueada es una que podés ver pero todavía no podés abrir.",
-        "step2": "Se habilita cuando cumplís sus condiciones: una fecha, pertenecer a un grupo o completar antes otra sección.",
-        "step3": "Si una sección es requisito de otra, la marcás desde acá con «Marcar como completada»."
+        "step1": "Una sección con candado pide cumplir una o más condiciones antes de abrirse: haber completado otra sección, estar dentro de una fecha o pertenecer a un grupo.",
+        "step2": "Debajo del título ves exactamente qué condición te falta cumplir para destrabarla.",
+        "step3": "Si la condición es completar una sección anterior, entrá a esa sección y tocá «Marcar como completada» cuando la termines."
       },
       "participants": {
         "title": "Participantes",
@@ -11645,8 +11661,9 @@
       },
       "attendancePercent": {
         "title": "Porcentaje de asistencia",
-        "step1": "El porcentaje de asistencia es la parte de las clases contadas en la que el alumno estuvo presente; cada clase sin presente es una falta.",
-        "step2": "Una clase con QR empieza a contar recién cuando el docente la cierra."
+        "step1": "Se calcula dividiendo las clases en las que estuviste presente sobre el total de clases cerradas del curso.",
+        "step2": "Cada clase cerrada en la que no figurás presente suma una falta.",
+        "step3": "Las clases con código QR empiezan a contar en tu porcentaje recién cuando el docente cierra la toma de asistencia."
       },
       "attendanceStatuses": {
         "title": "Estados de asistencia",
@@ -11660,11 +11677,17 @@
         "step2": "El límite empieza en 3 faltas y se cambia en la configuración de asistencias.",
         "step3": "La observación que escribís en cada alerta la ve el alumno."
       },
+      "studentAttendanceHistory": {
+        "title": "Estados y alerta de faltas",
+        "step1": "En cada clase figurás como Presente (suma asistencia) o Ausente (suma una falta).",
+        "step2": "El docente puede agregar una etiqueta aclaratoria (por ejemplo, «Llegó tarde» o «Se fue antes») y una observación en la fila de la clase.",
+        "step3": "Si alcanzás el límite de faltas del curso, se activa el aviso de alerta por faltas junto al contador y podés ver el comentario del docente si dejó uno."
+      },
       "attendanceRanking": {
         "title": "Ranking de asistencias",
-        "step1": "El ranking ordena a los alumnos del curso por porcentaje de asistencia, de mayor a menor.",
-        "step2": "Si dos tienen el mismo porcentaje comparten el puesto; quien todavía no tiene porcentaje va al final.",
-        "step3": "Lo ven el equipo docente y los alumnos del curso."
+        "step1": "Ordena a los inscriptos de mayor a menor según su porcentaje de asistencia.",
+        "step2": "Si empatás en porcentaje con otro compañero, comparten el puesto; quien todavía no tiene porcentaje va al final.",
+        "step3": "Solo entran en el cálculo las clases que ya fueron cerradas."
       },
       "qrAttendance": {
         "title": "Asistencia con QR",
@@ -11677,6 +11700,12 @@
         "step1": "Las alertas de sospecha avisan si un alumno confirmó el QR desde otra red o desde un dispositivo poco habitual; nunca le impiden registrarse.",
         "step2": "Cada tipo tiene un nivel y lo podés ocultar; las alertas ocultas se siguen registrando.",
         "step3": "«Confirmar presente» solo la da por revisada; «Pasar a ausente» le cambia la marca."
+      },
+      "studentCourses": {
+        "title": "Tus cursos y modos de vista",
+        "step1": "En En curso ves las materias activas que estás cursando ahora y en Historial las cursadas archivadas para consultar su material y tus notas.",
+        "step2": "Podés alternar la vista entre tarjetas, filas o el puerto 3D.",
+        "step3": "Si activás «Abrir cursos en Modo Aventura», al entrar a un curso vas directo al mapa interactivo de desafíos en lugar del panel clásico."
       }
     },
     "common": {
@@ -11784,6 +11813,7 @@
       "copyCodeAria": "Copiar código de invitación: {{ code }}",
       "copied": "¡Copiado!",
       "copy": "Copiar",
+      "copyFailed": "No se pudo copiar el código. Seleccionalo y copialo manualmente.",
       "viewCourseAria": "Ver curso {{ name }}",
       "viewCourse": "Ver curso",
       "roadmap": "Modo Aventura",
@@ -11864,15 +11894,15 @@
       "active": "Activo",
       "archived": "Archivado",
       "statsAria": "Progreso y estadísticas del curso",
-      "livesTitle": "Vidas disponibles",
+      "livesTitle": "Vidas disponibles para intentar desafíos del curso",
       "lives": "Vidas",
-      "coinsTitle": "Monedas acumuladas",
+      "coinsTitle": "Monedas acumuladas en el curso para usar en la tienda",
       "coins": "Monedas",
       "backpackTitle": "Inventario y mochila",
       "backpack": "Mochila",
       "backpackLink": "Ver inventario y mochila del curso",
       "viewBackpack": "Ver mochila",
-      "xpTitle": "Nivel y experiencia",
+      "xpTitle": "Tu nivel actual y puntos de experiencia (XP) en el curso",
       "level": "Nivel {{ level }}",
       "chatAria": "Chat del curso: {{ name }}",
       "chat": "Chat",
@@ -12139,8 +12169,9 @@
       "schedule": "Horario: {{ start }} a {{ end }}",
       "classroom": "Aula: {{ value }}",
       "studentStatsAria": "Tus estadísticas en esta asignatura",
-      "inventoryTitle": "Mochila e inventario del curso",
+      "inventoryTitle": "Abrir tu mochila con los ítems comprados en el curso",
       "myBadges": "Mis insignias",
+      "myBadgesTooltip": "Ver las insignias que desbloqueaste en este curso",
       "invitationAria": "Código de invitación del curso",
       "codeAria": "Código {{ code }}",
       "copyAria": "Copiar código de invitación {{ code }}",
@@ -13718,6 +13749,7 @@
       },
       "mine": {
         "title": "Mis asistencias",
+        "historyTitle": "Historial de clases",
         "loadError": "No pudimos cargar tus asistencias.",
         "loadErrorHint": "Probá de nuevo en unos segundos.",
         "observationOf": "Observación de la clase del {{ date }}",
@@ -13833,6 +13865,8 @@
         "ofTotal": "de {{ total }} alumnos",
         "loadErrorTitle": "No pudimos cargar la clase",
         "loadErrorBody": "Puede que ya no exista o que no tengas acceso.",
+        "liveSyncErrorTitle": "No se pudo actualizar la asistencia en vivo.",
+        "liveSyncErrorBody": "La lista puede estar desactualizada. Volvé a intentar actualizarla.",
         "close": "Cerrar clase",
         "reopen": "Reabrir clase",
         "leave": {
@@ -13848,7 +13882,6 @@
         "projectorClosedTitle": "La clase está cerrada.",
         "liveStalledTitle": "Se cortó la actualización en vivo",
         "liveStalledBody": "Los contadores y la lista de presentes pueden no estar al día. Revisá tu conexión y actualizá.",
-        "liveStalledRetry": "Actualizar ahora",
         "projectorClosedBody": "Reabrila para volver a mostrar el código.",
         "stats": {
           "present": "Presentes",
@@ -13916,6 +13949,9 @@
         "confirm": "Confirmar asistencia",
         "confirming": "Confirmando…",
         "notYou": "¿No sos {{ name }}? Cerrar sesión",
+        "loggingOut": "Cerrando sesión…",
+        "logoutErrorTitle": "No se pudo cerrar la sesión.",
+        "logoutErrorBody": "Podés volver a intentarlo o continuar con esta cuenta.",
         "registered": "Asistencia registrada",
         "expired": "El código venció",
         "expiredBody": "Volvé a escanear el QR del proyector.",
@@ -21018,6 +21054,7 @@
       },
       "errors": {
         "unsupportedType": "{{ filename }}: el tipo de archivo no está permitido.",
+        "unsupportedSelection": "Se omitieron archivos con formatos no admitidos. Elegí solo los tipos indicados arriba.",
         "tooLarge": "{{ filename }} supera el límite de 5 MB.",
         "tooMany": "No podés adjuntar más de 10 archivos a una publicación.",
         "uploadFailed": "No pudimos subir {{ filename }}. Revisá tu conexión e intentá de nuevo.",
@@ -21122,7 +21159,7 @@
     "backToCohort": "Volver a la cohorte",
     "askQuestion": "Preguntar",
     "readOnlyTitle": "Comunidad archivada",
-    "readOnlyBody": "Esta comunidad se encuentra en modo solo lectura. No se permiten nuevas publicaciones ni respuestas.",
+    "readOnlyBody": "Podés consultar preguntas y debates anteriores, pero no se permiten nuevas publicaciones ni respuestas.",
     "feedPlaceholder": "Las publicaciones de este foro estarán disponibles próximamente.",
     "feed": {
       "tabs": {
@@ -21149,7 +21186,8 @@
       "search": {
         "label": "Buscar en el foro",
         "placeholder": "Buscar preguntas",
-        "clear": "Borrar la búsqueda"
+        "clear": "Borrar la búsqueda",
+        "hint": "Busca palabras completas en títulos y contenido."
       },
       "activeTag": "Etiqueta:",
       "clearTag": "Quitar",
@@ -21170,7 +21208,16 @@
       "filteredOut": {
         "title": "No encontramos preguntas con esos filtros.",
         "description": "Probá con otras palabras u otra etiqueta.",
-        "clear": "Limpiar filtros"
+        "clear": "Limpiar filtros",
+        "searchInForumTitle": "No encontramos preguntas en {{ forum }} que coincidan con «{{ query }}».",
+        "searchInForumWithTagTitle": "No encontramos preguntas en {{ forum }} con la etiqueta «{{ tag }}» que coincidan con «{{ query }}».",
+        "searchAllTitle": "No encontramos preguntas que coincidan con «{{ query }}».",
+        "tagTitle": "No encontramos preguntas en {{ forum }} con la etiqueta «{{ tag }}».",
+        "descriptionSearch": "Probá buscando con otras palabras, quitando los filtros o buscando en todos los foros.",
+        "clearSearch": "Quitar la búsqueda",
+        "clearTag": "Quitar la etiqueta",
+        "searchAllForums": "Buscar en todos los foros",
+        "clearAll": "Limpiar todos los filtros"
       },
       "empty": {
         "title": "Todavía no hay preguntas acá.",
@@ -21190,6 +21237,33 @@
       "pageUnavailable": {
         "title": "Esta página no tiene preguntas disponibles.",
         "description": "Volvé a cargar esta página o usá el paginador para buscar las preguntas disponibles."
+      },
+      "activeFilters": "Filtros activos",
+      "chips": {
+        "forum": "Foro: {{ forum }}",
+        "search": "Búsqueda: {{ query }}",
+        "tag": "Etiqueta: {{ tag }}",
+        "clearForum": "Buscar en todos los foros",
+        "clearSearch": "Quitar búsqueda",
+        "clearTag": "Quitar etiqueta {{ tag }}",
+        "clearAll": "Limpiar todos los filtros"
+      },
+      "emptyRecent": {
+        "title": "Todavía no hay preguntas acá.",
+        "description": "Cuando alguien pregunte en este foro, la pregunta va a aparecer en esta lista."
+      },
+      "emptyPopular": {
+        "title": "Todavía no hay preguntas populares.",
+        "description": "Las preguntas con votos y respuestas de la comunidad van a aparecer acá."
+      },
+      "emptyUnanswered": {
+        "title": "No hay preguntas sin respuesta.",
+        "description": "Todas las preguntas de este foro ya recibieron al menos una respuesta."
+      },
+      "emptyFeatured": {
+        "title": "Todavía no hay preguntas destacadas.",
+        "description": "Las preguntas destacadas por el equipo docente van a aparecer acá.",
+        "descriptionTeacher": "Podés destacar una pregunta desde su menú de moderación."
       }
     },
     "emptyForums": {
@@ -22005,6 +22079,8 @@
   },
   "homeSummary": {
     "unavailable": "No disponible por ahora",
+    "loadError": "No pudimos cargar estos datos.",
+    "retry": "Reintentar",
     "openCourse": "Abrir curso",
     "attendance": {
       "mine": "Mi asistencia",

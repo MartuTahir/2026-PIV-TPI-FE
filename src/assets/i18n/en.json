@@ -58,6 +58,7 @@
   },
   "errors": {
     "unexpected": "Something went wrong. Please try again in a moment.",
+    "connection": "We couldn't reach the server. Check your internet connection and try again in a few seconds.",
     "notFound": {
       "title": "We could not find the page you are looking for",
       "description": "Check the link or go back to the start.",
@@ -3813,8 +3814,12 @@
       "cancel": "Cancel"
     },
     "error": {
-      "title": "We couldn't load your profile",
-      "description": "Try reloading the page in a few seconds.",
+      "title": "We couldn't load your profile information",
+      "description": "It may be a temporary problem. Try again in a few seconds.",
+      "retry": "Try again",
+      "unavailableTitle": "We couldn't reach the server to look up this profile",
+      "unavailableDescription": "It doesn't mean the account doesn't exist. Check your connection and try again.",
+      "partialTitle": "We couldn't load all of this profile's information. Try again to complete it.",
       "notFoundTitle": "We couldn't find this profile.",
       "notFoundDescription": "The account may no longer exist, or you may not have permission to see it."
     },
@@ -11596,17 +11601,28 @@
         "step2": "A Draft course is prepared before it starts; activating it creates its invitation code and students can enroll.",
         "step3": "An Archived course is read-only: it can be consulted but no longer changed."
       },
+      "studentCohortStatus": {
+        "title": "Your course status",
+        "step1": "Active means the course is underway: you can browse the content, solve challenges, and record your attendance.",
+        "step2": "Archived means the course has ended: it stays in read-only mode so you can review materials, your attempts, and your grades anytime."
+      },
       "sectionVisibility": {
         "title": "Section visibility",
         "step1": "Each section is Visible or Hidden: students only see the visible ones and the teaching team sees all of them.",
         "step2": "A new section is created hidden, unless you turn on “Visible to students” when you create it.",
         "step3": "“Not in the index” only changes how the section is presented; it does not take access away from anyone."
       },
+      "studentCourseContent": {
+        "title": "Course content",
+        "step1": "The course is organized into sections and subsections with study materials (videos, readings, or links) and practice challenges.",
+        "step2": "Open each section to view all its resources or start its challenges.",
+        "step3": "When you finish a section, you can mark it as completed to track your progress and unlock any sections that depend on it."
+      },
       "lockedSections": {
         "title": "Locked sections",
-        "step1": "A locked section is one you can see but cannot open yet.",
-        "step2": "It opens when you meet its conditions: a date, belonging to a group or completing another section first.",
-        "step3": "If a section is a requirement of another one, you mark it here with “Mark as completed”."
+        "step1": "A locked section requires meeting one or more conditions before opening: completing another section, being within a date range, or belonging to a group.",
+        "step2": "Right under the title you can see the exact condition you still need to meet to unlock it.",
+        "step3": "If the condition is completing an earlier section, open that section and tap “Mark as completed” once you finish it."
       },
       "participants": {
         "title": "Participants",
@@ -11645,8 +11661,9 @@
       },
       "attendancePercent": {
         "title": "Attendance percentage",
-        "step1": "The attendance percentage is the share of the counted classes in which the student was present; each class without a present is an absence.",
-        "step2": "A QR class starts counting only when the teacher closes it."
+        "step1": "It is calculated by dividing the classes where you were marked present by the total number of closed classes in the course.",
+        "step2": "Each closed class where you are not marked present counts as one absence.",
+        "step3": "QR code classes only start counting toward your percentage once the instructor closes attendance for that session."
       },
       "attendanceStatuses": {
         "title": "Attendance statuses",
@@ -11660,11 +11677,17 @@
         "step2": "The limit starts at 3 absences and is changed in the attendance settings.",
         "step3": "The note you write on each alert is shown to the student."
       },
+      "studentAttendanceHistory": {
+        "title": "Attendance statuses and absence alert",
+        "step1": "In each class you are recorded as Present (counts as attended) or Absent (counts as an absence).",
+        "step2": "Your instructor may add a descriptive tag (such as “Arrived late” or “Left early”) and a note on that class row.",
+        "step3": "If you reach the course's absence threshold, the absence alert warning appears next to your counter along with any comment left by your instructor."
+      },
       "attendanceRanking": {
         "title": "Attendance ranking",
-        "step1": "The ranking orders the students of the course by attendance percentage, from highest to lowest.",
-        "step2": "If two have the same percentage they share the position; whoever has no percentage yet goes last.",
-        "step3": "The teaching team and the students of the course can see it."
+        "step1": "Orders enrolled students from highest to lowest by attendance percentage.",
+        "step2": "If you tie on percentage with a classmate, you share the position; anyone without a percentage yet goes last.",
+        "step3": "Only closed classes are included in the calculation."
       },
       "qrAttendance": {
         "title": "QR attendance",
@@ -11677,6 +11700,12 @@
         "step1": "Suspicion alerts warn when a student confirmed the QR from another network or from an unusual device; they never stop the student from registering.",
         "step2": "Each type has a level and you can hide it; hidden alerts are still recorded.",
         "step3": "“Confirm present” only marks it as reviewed; “Set absent” changes their mark."
+      },
+      "studentCourses": {
+        "title": "Your courses and view modes",
+        "step1": "Under In progress you see the active courses you are currently taking, and under History your archived courses to review materials and grades.",
+        "step2": "You can switch the layout between cards, rows, or the 3D harbor view.",
+        "step3": "If you turn on “Open courses in Adventure Mode”, opening a course takes you straight to the interactive challenge map instead of the classic panel."
       }
     },
     "common": {
@@ -11784,6 +11813,7 @@
       "copyCodeAria": "Copy invitation code: {{ code }}",
       "copied": "Copied!",
       "copy": "Copy",
+      "copyFailed": "The code could not be copied. Select it and copy it manually.",
       "viewCourseAria": "View course {{ name }}",
       "viewCourse": "View course",
       "roadmap": "Adventure Mode",
@@ -11864,15 +11894,15 @@
       "active": "Active",
       "archived": "Archived",
       "statsAria": "Course progress and stats",
-      "livesTitle": "Available lives",
+      "livesTitle": "Lives available to attempt course challenges",
       "lives": "Lives",
-      "coinsTitle": "Coins earned",
+      "coinsTitle": "Coins earned in the course to spend in the shop",
       "coins": "Coins",
       "backpackTitle": "Inventory and backpack",
       "backpack": "Backpack",
       "backpackLink": "View the course inventory and backpack",
       "viewBackpack": "View backpack",
-      "xpTitle": "Level and experience",
+      "xpTitle": "Your current level and experience points (XP) in the course",
       "level": "Level {{ level }}",
       "chatAria": "Course chat: {{ name }}",
       "chat": "Chat",
@@ -12139,8 +12169,9 @@
       "schedule": "Schedule: {{ start }} to {{ end }}",
       "classroom": "Classroom: {{ value }}",
       "studentStatsAria": "Your stats in this subject",
-      "inventoryTitle": "Course backpack and inventory",
+      "inventoryTitle": "Open your backpack with items purchased in this course",
       "myBadges": "My badges",
+      "myBadgesTooltip": "View the badges you unlocked in this course",
       "invitationAria": "Course invitation code",
       "codeAria": "Code {{ code }}",
       "copyAria": "Copy invitation code {{ code }}",
@@ -13718,6 +13749,7 @@
       },
       "mine": {
         "title": "My attendance",
+        "historyTitle": "Class history",
         "loadError": "We could not load your attendance.",
         "loadErrorHint": "Try again in a few seconds.",
         "observationOf": "Note of the class of {{ date }}",
@@ -13833,6 +13865,8 @@
         "ofTotal": "of {{ total }} students",
         "loadErrorTitle": "We could not load the class",
         "loadErrorBody": "It may no longer exist or you may not have access.",
+        "liveSyncErrorTitle": "Live attendance could not be updated.",
+        "liveSyncErrorBody": "The list may be out of date. Try refreshing it again.",
         "close": "Close class",
         "reopen": "Reopen class",
         "leave": {
@@ -13848,7 +13882,6 @@
         "projectorClosedTitle": "The class is closed.",
         "liveStalledTitle": "The live update stopped",
         "liveStalledBody": "The counters and the attendee list may be out of date. Check your connection and refresh.",
-        "liveStalledRetry": "Refresh now",
         "projectorClosedBody": "Reopen it to show the code again.",
         "stats": {
           "present": "Present",
@@ -13916,6 +13949,9 @@
         "confirm": "Confirm attendance",
         "confirming": "Confirming…",
         "notYou": "Not {{ name }}? Sign out",
+        "loggingOut": "Signing out…",
+        "logoutErrorTitle": "You could not be signed out.",
+        "logoutErrorBody": "You can try again or continue with this account.",
         "registered": "Attendance registered",
         "expired": "The code expired",
         "expiredBody": "Scan the QR on the projector again.",
@@ -21018,6 +21054,7 @@
       },
       "errors": {
         "unsupportedType": "{{ filename }}: this file type is not supported.",
+        "unsupportedSelection": "Files with unsupported formats were skipped. Choose only the file types listed above.",
         "tooLarge": "{{ filename }} exceeds the 5 MB limit.",
         "tooMany": "You cannot attach more than 10 files to a post.",
         "uploadFailed": "We could not upload {{ filename }}. Check your connection and try again.",
@@ -21122,7 +21159,7 @@
     "backToCohort": "Back to cohort",
     "askQuestion": "Ask question",
     "readOnlyTitle": "Archived community",
-    "readOnlyBody": "This community is in read-only mode. No new posts or replies are allowed.",
+    "readOnlyBody": "You can browse past questions and discussions, but new posts and replies are not allowed.",
     "feedPlaceholder": "Posts for this forum will be available soon.",
     "feed": {
       "tabs": {
@@ -21149,7 +21186,8 @@
       "search": {
         "label": "Search the forum",
         "placeholder": "Search questions",
-        "clear": "Clear the search"
+        "clear": "Clear the search",
+        "hint": "Searches whole words in titles and content."
       },
       "activeTag": "Tag:",
       "clearTag": "Remove",
@@ -21170,7 +21208,16 @@
       "filteredOut": {
         "title": "No questions match those filters.",
         "description": "Try other words or another tag.",
-        "clear": "Clear filters"
+        "clear": "Clear filters",
+        "searchInForumTitle": "No questions in {{ forum }} match “{{ query }}”.",
+        "searchInForumWithTagTitle": "No questions in {{ forum }} with tag “{{ tag }}” match “{{ query }}”.",
+        "searchAllTitle": "No questions match “{{ query }}”.",
+        "tagTitle": "No questions in {{ forum }} with tag “{{ tag }}”.",
+        "descriptionSearch": "Try searching with other words, removing filters or searching all forums.",
+        "clearSearch": "Remove search",
+        "clearTag": "Remove tag",
+        "searchAllForums": "Search all forums",
+        "clearAll": "Clear all filters"
       },
       "empty": {
         "title": "There are no questions here yet.",
@@ -21190,6 +21237,33 @@
       "pageUnavailable": {
         "title": "No questions are available on this page.",
         "description": "Reload this page or use the pager to find available questions."
+      },
+      "activeFilters": "Active filters",
+      "chips": {
+        "forum": "Forum: {{ forum }}",
+        "search": "Search: {{ query }}",
+        "tag": "Tag: {{ tag }}",
+        "clearForum": "Search all forums",
+        "clearSearch": "Remove search",
+        "clearTag": "Remove tag {{ tag }}",
+        "clearAll": "Clear all filters"
+      },
+      "emptyRecent": {
+        "title": "There are no questions here yet.",
+        "description": "When someone asks in this forum, the question will show up in this list."
+      },
+      "emptyPopular": {
+        "title": "No popular questions yet.",
+        "description": "Questions with community votes and answers will appear here."
+      },
+      "emptyUnanswered": {
+        "title": "No unanswered questions.",
+        "description": "All questions in this forum have already received at least one answer."
+      },
+      "emptyFeatured": {
+        "title": "No featured questions yet.",
+        "description": "Questions featured by the teaching team will appear here.",
+        "descriptionTeacher": "You can feature a question from its moderation menu."
       }
     },
     "emptyForums": {
@@ -22005,6 +22079,8 @@
   },
   "homeSummary": {
     "unavailable": "Unavailable for now",
+    "loadError": "We couldn't load this information.",
+    "retry": "Retry",
     "openCourse": "Open course",
     "attendance": {
       "mine": "My attendance",
