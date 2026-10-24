@@ -242,6 +242,22 @@ describe('HarborPageComponent with ?editor=true', () => {
 });
 
 describe('HarborPageComponent avatar HUD', () => {
+  it('returns to the course when the avatar edit is marked ready', async () => {
+    const { fixture, harbor3d, avatars, root } = await createPage();
+    const router = TestBed.inject(Router);
+    const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    const hud = fixture.debugElement.query(By.directive(HarborAvatarHudComponent))
+      ?.componentInstance as HarborAvatarHudComponent;
+
+    hud.ready.emit();
+    fixture.detectChanges();
+
+    expect(navigateByUrl).toHaveBeenCalledWith('/courses/cohort-1');
+    expect(harbor3d.endAvatarEditor).toHaveBeenCalledOnce();
+    expect(avatars.flush).toHaveBeenCalledOnce();
+    expect(root.querySelector('app-harbor-avatar-hud')).toBeNull();
+  });
+
   it('renders the HUD in editor mode and previews saved config changes', async () => {
     const { fixture, harbor3d, avatars, root } = await createPage();
 

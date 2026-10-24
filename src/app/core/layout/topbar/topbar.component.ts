@@ -106,7 +106,7 @@ export class TopbarComponent {
     const total = this.unreadTotal();
     return total > 99 ? '99+' : String(total);
   });
-  private readonly currentUrl = toSignal(
+  protected readonly currentUrl = toSignal(
     this.router.events.pipe(
       filter((event): event is NavigationEnd => event instanceof NavigationEnd),
       map(event => event.urlAfterRedirects),
