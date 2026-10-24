@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { GroupComparisonRow } from '../../data-access/group-progress/group-progress-summary';
@@ -80,6 +80,19 @@ describe('GroupComparisonTableComponent', () => {
     expect(rows[1].textContent).toContain('2W2');
     expect(rows[1].textContent).toContain('No pudimos cargar el avance');
     expect(rows[1].querySelector('generic-progress')).toBeNull();
+    const retried = vi.fn();
+    fixture.componentInstance.retryRequested.subscribe(retried);
+    const retry = rows[1].querySelector<HTMLButtonElement>(
+      'button[aria-label*="Volver a consultar"]',
+    );
+    expect(retry).not.toBeNull();
+    retry?.click();
+    expect(retried).toHaveBeenCalledTimes(1);
+    fixture.componentRef.setInput('retrying', true);
+    fixture.detectChanges();
+    expect(retry?.disabled).toBe(true);
+    retry?.click();
+    expect(retried).toHaveBeenCalledTimes(1);
   });
 
   it('emits groupSelected when the select button of a row is clicked', () => {

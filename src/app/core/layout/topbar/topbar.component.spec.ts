@@ -287,7 +287,7 @@ describe('TopbarComponent', () => {
     trigger().click();
     fixture.detectChanges();
 
-    expect(menu()?.querySelector('a[href="/roadmap/student/avatar"]')).toBeNull();
+    expect(menu()?.querySelector('a[href="/harbor?editor=true"]')).toBeNull();
     expect(menu()?.querySelector('a[href^="/accounting"]')).toBeNull();
   });
 
@@ -301,7 +301,7 @@ describe('TopbarComponent', () => {
     trigger().click();
     fixture.detectChanges();
 
-    expect(menu()?.querySelector('a[href="/roadmap/student/avatar"]')).not.toBeNull();
+    expect(menu()?.querySelector('a[href="/harbor?editor=true"]')).not.toBeNull();
     expect(menu()?.querySelector('a[href="/accounting/inventory"]')).not.toBeNull();
     expect(menu()?.querySelector('a[href="/accounting"]')).toBeNull();
     expect(menu()?.querySelector('.legajo')).not.toBeNull();

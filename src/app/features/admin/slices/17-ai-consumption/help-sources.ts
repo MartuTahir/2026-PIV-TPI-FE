@@ -16,7 +16,8 @@ const ESTIMATED_OWNER = 'defined by Luciano Paz (Group 06, Backoffice), 2026-10-
 const SCREENS_OWNER = 'defined by Máximo Cerquatti (Group 06, Backoffice), 2026-10-22';
 
 /** The definitions of the courses and professors screen were written and approved here. */
-const COURSES_OWNER = 'defined by Valentina Maldonado, reviewed and approved by Damián Baigorria (Group 06, Backoffice), 2026-10-24';
+const COURSES_OWNER =
+  'defined by Valentina Maldonado, reviewed and approved by Damián Baigorria (Group 06, Backoffice), 2026-10-24';
 
 /** Contract of the llm-service at the commit the providers and domains definitions were read. */
 const CURRENT_CONTRACT = 'tpi-llm@81dedd07:docs/contracts/llm-service.openapi.yaml';

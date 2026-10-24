@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GenericToastData, ToastService as UiToastService } from '@2026-p4-fe/ui';
 
+import { provideSpanishI18n } from '../i18n/i18n-testing';
 import { ToastService } from './toast.service';
 
 describe('ToastService', () => {
@@ -19,15 +20,33 @@ describe('ToastService', () => {
 
   beforeEach(() => {
     mockUiToasts = signal<GenericToastData[]>([]);
+    let nextId = 1;
     uiToastSpy = {
-      show: vi.fn().mockReturnValue('toast-1'),
-      dismiss: vi.fn(),
-      clear: vi.fn(),
+      // Mirrors the kit: the toast stays visible until it is dismissed or cleared.
+      show: vi.fn((message: string, options?: { tone?: GenericToastData['tone'] }) => {
+        const id = `toast-${nextId++}`;
+        mockUiToasts.update(list => [
+          ...list,
+          {
+            id,
+            message,
+            tone: options?.tone ?? 'neutral',
+            duration: 4000,
+          },
+        ]);
+        return id;
+      }),
+      dismiss: vi.fn((id: string) => mockUiToasts.update(list => list.filter(t => t.id !== id))),
+      clear: vi.fn(() => mockUiToasts.set([])),
       toasts: mockUiToasts,
     };
 
     TestBed.configureTestingModule({
-      providers: [ToastService, { provide: UiToastService, useValue: uiToastSpy }],
+      providers: [
+        ToastService,
+        { provide: UiToastService, useValue: uiToastSpy },
+        provideSpanishI18n(),
+      ],
     });
 
     service = TestBed.inject(ToastService);
@@ -88,6 +107,18 @@ describe('ToastService', () => {
     });
   });
 
+  it('uses a localized fallback when both title and detail are blank', () => {
+    service.error('  ', ' \n ');
+
+    expect(uiToastSpy.show).toHaveBeenCalledWith(
+      'Ocurrió un error inesperado. Volvé a intentarlo en unos segundos.',
+      {
+        tone: 'danger',
+        duration: 8000,
+      },
+    );
+  });
+
   it('delegates dismiss converting numeric id to string', () => {
     service.dismiss(42);
 
@@ -117,5 +148,32 @@ describe('ToastService', () => {
       },
     ]);
     expect(service.toasts()).toEqual(mockUiToasts());
+  });
+
+  it('shows the same message once while it is on screen (K-04)', () => {
+    const first = service.success('Orden guardado');
+    const second = service.success('Orden guardado');
+
+    expect(second).toBe(first);
+    expect(uiToastSpy.show).toHaveBeenCalledTimes(1);
+    expect(service.toasts().map(toast => toast.message)).toEqual(['Orden guardado']);
+  });
+
+  it('keeps at most two toasts, dropping the oldest (K-04)', () => {
+    service.info('Primero');
+    service.info('Segundo');
+    service.info('Tercero');
+
+    expect(uiToastSpy.dismiss).toHaveBeenCalledWith('toast-1');
+    expect(service.toasts().map(toast => toast.message)).toEqual(['Segundo', 'Tercero']);
+  });
+
+  it('shows the message again after it was dismissed', () => {
+    const first = service.success('Orden guardado');
+    service.dismiss(first);
+    const second = service.success('Orden guardado');
+
+    expect(second).not.toBe(first);
+    expect(service.toasts()).toHaveLength(1);
   });
 });

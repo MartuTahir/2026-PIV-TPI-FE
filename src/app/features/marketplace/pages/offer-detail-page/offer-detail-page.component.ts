@@ -17,6 +17,8 @@ import { OfferDetailService } from '../../data-access/offer-detail.service';
 import { OfferDetailComponent } from '../../ui/offer-detail/offer-detail.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
+import { livesCapOf } from '../../data-access/lives-cap';
 
 /** Why the offer cannot be shown. */
 type OfferFailure = 'unavailable' | 'forbidden' | 'failed';
@@ -88,7 +90,11 @@ type OfferFailure = 'unavailable' | 'forbidden' | 'failed';
       }
       @default {
         @if (offer(); as current) {
-          <app-offer-detail [offer]="current" />
+          <app-offer-detail
+            [offer]="current"
+            [maxLivesReached]="maxLivesReached()"
+            [partialLives]="partialLives()"
+          />
         } @else if (offerResource.isLoading()) {
           <div>
             <div aria-busy="true" aria-hidden="true">
@@ -105,6 +111,7 @@ type OfferFailure = 'unavailable' | 'forbidden' | 'failed';
 })
 export class OfferDetailPageComponent {
   private readonly service = inject(OfferDetailService);
+  private readonly header = inject(MarketHeaderDataService);
 
   /** Offer id, bound from the `:offerId` route parameter. */
   readonly offerId = input<string>();
@@ -157,6 +164,13 @@ export class OfferDetailPageComponent {
   protected readonly offer = computed(() =>
     this.failure() === undefined ? this.offerResource.value() : undefined,
   );
+
+  /** How a LIFE offer fits the student's lives cap, read from the account the header opens. */
+  private readonly livesCap = computed(() =>
+    livesCapOf(this.offer(), this.header.accountOf(this.courseId())),
+  );
+  protected readonly maxLivesReached = computed(() => this.livesCap().maxReached);
+  protected readonly partialLives = computed(() => this.livesCap().partial);
 
   protected retry(): void {
     this.offerResource.reload();

@@ -104,9 +104,15 @@ export class ProfileService {
     );
   }
 
-  /** Another user's public profile: first name, last name, GitHub handle, avatar. */
-  getPublicProfile(id: string): Observable<PublicProfile> {
-    return this.httpService.get<PublicProfile>(API.profile(id));
+  /**
+   * Another user's public profile: first name, last name, GitHub handle, avatar.
+   *
+   * @param options `quiet` skips the interceptor's error toast, for a caller that explains the failure itself.
+   */
+  getPublicProfile(id: string, options: { quiet?: boolean } = {}): Observable<PublicProfile> {
+    return this.httpService.get<PublicProfile>(API.profile(id), {
+      context: new HttpContext().set(SKIP_ERROR_TOAST, options.quiet ?? false),
+    });
   }
 
   /**

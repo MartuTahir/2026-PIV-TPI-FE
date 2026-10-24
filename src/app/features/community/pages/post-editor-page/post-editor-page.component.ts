@@ -20,7 +20,10 @@ import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state
 import { ToastService } from '../../../../core/services/toast.service';
 import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
-import { describeCommunityFailure } from '../../data-access/community.errors';
+import {
+  describeCommunityFailure,
+  handleCommunityMutationError,
+} from '../../data-access/community.errors';
 import {
   classifyAttachmentUploadError,
   communityAttachmentContentType,
@@ -264,6 +267,7 @@ export class PostEditorPageComponent {
         },
         error: (err: unknown) => {
           this.loading.set(false);
+          handleCommunityMutationError(err, this.store);
           this.fieldErrors.set(questionServerErrors(err));
           const errorKey = describeCommunityFailure(err, 'publish');
           this.serverError.set(this.i18n.t(errorKey));
@@ -350,6 +354,7 @@ export class PostEditorPageComponent {
           this.uploadNextAttachment(postId, pending, index + 1, forumId, postType);
         },
         error: (err: unknown) => {
+          handleCommunityMutationError(err, this.store);
           const failure = classifyAttachmentUploadError(err);
           this.updateAttachmentItem(item.id, {
             status: 'failed',
