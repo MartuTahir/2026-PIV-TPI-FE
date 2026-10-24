@@ -301,6 +301,8 @@ export class ChallengeAuthoringService {
    * @param type practical challenge type chosen by the professor
    * @param courseCohortId optional course cohort (comisión) that resolves the
    *        Git configuration; absent it falls back to the course id
+   * @param language optional programming language when the challenge type supports more than one
+   * @param frontendKind optional frontend kind for Java challenges (none, angular, etc.)
    * @returns the challenge as the service knows it
    */
   ensureFromMotor(
@@ -309,6 +311,7 @@ export class ChallengeAuthoringService {
     type: ChallengeType,
     courseCohortId?: string,
     language?: string,
+    frontendKind?: string,
   ): Observable<PracticalChallengeResponse> {
     return this.writeJson<PracticalChallengeResponse>('POST', challengeListEndpoint(), {
       challengeId,
@@ -316,6 +319,7 @@ export class ChallengeAuthoringService {
       type,
       ...(courseCohortId ? { courseCohortId } : {}),
       ...(language ? { language } : {}),
+      ...(frontendKind && frontendKind !== 'none' ? { frontendKind } : {}),
     }).pipe(
       tap(created => {
         this.provisioningHintState.set(

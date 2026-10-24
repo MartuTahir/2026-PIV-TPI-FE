@@ -95,6 +95,8 @@ export interface PracticalChallengeDetail {
   readonly language: ProgrammingLanguage | string;
   readonly repositoryUrl: string;
   readonly versionCommitSha: string;
+  /** Frontend next to the Java backend (`none`, `angular`, ...); absent means `none`. */
+  readonly frontendKind?: string;
 }
 
 /**
