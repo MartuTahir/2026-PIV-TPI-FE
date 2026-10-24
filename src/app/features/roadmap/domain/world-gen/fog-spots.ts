@@ -70,3 +70,59 @@ export function fogAnchorsOf(
   }
   return anchors;
 }
+
+/** One puff of the fog over a spot: where it sits, how big it is and how it drifts. */
+export interface FogPuff {
+  readonly bx: number;
+  readonly by: number;
+  readonly bz: number;
+  readonly scale: number;
+  readonly opacity: number;
+  readonly phase: number;
+  readonly rotSpeed: number;
+}
+
+/** How the fog is drawn over one spot: dense over a blocked tower or island, light over a chest. */
+export interface FogSpot {
+  /** World position of the spot the puffs gather around. */
+  readonly x: number;
+  readonly z: number;
+  readonly dense: boolean;
+  /** Puffs drawn over it. */
+  readonly count: number;
+  /** Added to the ring angle, so two neighbouring spots never line up. */
+  readonly seed: number;
+  /** Added to the drift phase; the seed when omitted. */
+  readonly phaseSeed?: number;
+  /** Radius of the ring, in the map's own world units. */
+  readonly spread: number;
+  /** Height of the lowest puff and how much each following one rises. */
+  readonly baseY: number;
+  readonly heightStep: number;
+  /** Size of the first puff and how much each following one grows. */
+  readonly scale: number;
+  readonly scaleStep: number;
+}
+
+/**
+ * Puffs of the fog over one spot, in world units. The hex world places them over every blocked node
+ * and the archipelago over every locked island with the same recipe, so a blocked node and a locked
+ * island read as the same thing: the fog is the world's, never a veil drawn on top of the page.
+ */
+export function fogPuffsOf(spot: FogSpot): FogPuff[] {
+  const puffs: FogPuff[] = [];
+  for (let puff = 0; puff < spot.count; puff++) {
+    const angle = (puff / spot.count) * Math.PI * 2 + spot.seed;
+    const radius = spot.spread * (0.3 + ((puff * 7) % 5) / 8);
+    puffs.push({
+      bx: spot.x + Math.cos(angle) * radius,
+      bz: spot.z + Math.sin(angle) * radius,
+      by: spot.baseY + (puff % 3) * spot.heightStep,
+      scale: spot.scale + (puff % 3) * spot.scaleStep,
+      opacity: spot.dense ? 0.62 : 0.32,
+      phase: puff * 0.85 + (spot.phaseSeed ?? spot.seed),
+      rotSpeed: (0.015 + (puff % 4) * 0.01) * (puff % 2 === 0 ? 1 : -1),
+    });
+  }
+  return puffs;
+}

@@ -193,7 +193,7 @@ describe('TotpPanelComponent', () => {
       fixture = TestBed.createComponent(TotpPanelComponent);
       fixture.detectChanges();
 
-      expect(text()).toContain('No pudimos cargar esta sección');
+      expect(text()).toContain('No pudimos leer el estado');
       expect(text()).not.toContain('Cargando');
       expect(toast.error).not.toHaveBeenCalled();
 
@@ -205,7 +205,7 @@ describe('TotpPanelComponent', () => {
       fixture.detectChanges();
 
       expect(text()).toContain('Activada');
-      expect(text()).not.toContain('No pudimos cargar esta sección');
+      expect(text()).not.toContain('No pudimos leer el estado');
     });
 
     it('still knows it is off after turning it off, so the confirmation can close', () => {

@@ -1,5 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
+import { ApiError } from '../../../../../core/models/problem-details.model';
+
 /**
  * Where an LLM provider key lives: the whole platform (ADMIN), one course (legacy course keys),
  * or the calling teacher ("Mis claves", usable in every course they teach). Same screens and the
@@ -135,13 +137,13 @@ const asString = (value: unknown): string | null =>
  * @returns the status, code, user-facing detail, field and usages
  */
 export function toProviderProblem(failure: unknown): ProviderProblem {
-  if (!(failure instanceof HttpErrorResponse)) {
+  if (!(failure instanceof HttpErrorResponse) && !(failure instanceof ApiError)) {
     return { status: 0, error: null, detail: null, field: null, usages: [] };
   }
-  const raw: unknown = failure.error;
+  const raw: unknown = failure instanceof ApiError ? failure.problem : failure.error;
   const body: RawProblem = isRecord(raw) ? raw : {};
   return {
-    status: failure.status,
+    status: failure instanceof ApiError ? failure.problem.status : failure.status,
     error: asString(body.error) as ProviderErrorCode | null,
     detail: asString(body.detail),
     field: asString(body.field),

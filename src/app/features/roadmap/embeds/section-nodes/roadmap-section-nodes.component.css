@@ -17,25 +17,6 @@
   font-size: var(--fs-small);
 }
 
-.unit-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-3) calc(var(--space-4) + var(--space-1));
-  margin-bottom: var(--space-3);
-}
-
-.biome-select {
-  display: block;
-  flex: 0 1 16rem;
-}
-
-.unit-rule-text {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-}
-
 .nodes-hint {
   margin: 0 0 var(--space-2);
   color: var(--tpi-text-secondary);
