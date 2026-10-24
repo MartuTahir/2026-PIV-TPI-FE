@@ -35,7 +35,7 @@ import {
   contentIconName,
   SectionResourceListComponent,
   type DependencyRole,
-  type ResourceNodeInfo,
+  type ResourceEntry,
 } from '../../ui/section-resource-list/section-resource-list.component';
 import {
   RoadmapSectionNodesComponent,
@@ -185,45 +185,51 @@ export class SectionResourcesContainerComponent {
       });
   });
 
-  /** Role of each listed content while a node is in focus, so «Recursos» marks what it needs. */
-  readonly resourceRoles = computed(() => {
-    const focused = this.focusedNodeId();
-    const nodeByContent = new Map(this.readingNodes().map(node => [node.contentId, node]));
-    return new Map<string, DependencyRole>(
-      this.contents().map(content => {
-        const node = nodeByContent.get(content.id);
-        if (node) return [content.id, this.dependencyRoleOf(node.id)];
-        // A content with no node has nothing to need, but it is marked like any other node.
-        if (!focused) return [content.id, null];
-        return [content.id, focused === looseContentKey(content.id) ? 'focus' : 'dimmed'];
-      }),
-    );
-  });
-
-  /** Focus coming from the resource list: the node behind that content, or the content itself. */
-  onResourceFocus(contentId: string | null): void {
-    if (contentId === null) {
-      this.clearFocus();
-      return;
-    }
-    const node = this.readingNodes().find(item => item.contentId === contentId);
-    this.focusNode(node ? node.id : looseContentKey(contentId));
-  }
-
-  /** State and prerequisites of the reading node behind each listed content. */
-  readonly resourceNodes = computed(() => {
+  /**
+   * The rows of «Recursos»: one per reading node, because several nodes may point to the same
+   * file, and the plain file when it has none. A row is keyed by its node (or its content).
+   */
+  readonly resourceEntries = computed<readonly ResourceEntry[]>(() => {
     const chips = this.prerequisiteChips();
-    return new Map<string, ResourceNodeInfo>(
-      this.readingNodes().map(node => [
-        node.contentId ?? '',
-        {
+    const readings = this.readingNodes();
+    return this.contents().flatMap((content): ResourceEntry[] => {
+      const nodes = readings.filter(node => node.contentId === content.id);
+      if (!nodes.length) return [{ key: content.id, content }];
+      return nodes.map(node => ({
+        key: node.id,
+        content,
+        info: {
+          name: node.name,
           state: this.studentNodeState(node),
           chips: chips.get(node.id)?.chips ?? [],
           modeKey: chips.get(node.id)?.modeKey ?? null,
         },
-      ]),
+      }));
+    });
+  });
+
+  /** Role of each row while a node is in focus, so «Recursos» marks what it needs. */
+  readonly resourceRoles = computed(() => {
+    const focused = this.focusedNodeId();
+    return new Map<string, DependencyRole>(
+      this.resourceEntries().map(entry => {
+        // A file with no node has nothing to need, but it is marked like any other node.
+        if (entry.info) return [entry.key, this.dependencyRoleOf(entry.key)];
+        const loose = focused === looseContentKey(entry.key) ? 'focus' : 'dimmed';
+        return [entry.key, focused ? loose : null];
+      }),
     );
   });
+
+  /** Focus coming from the resource list: the node behind that row, or the file itself. */
+  onResourceFocus(key: string | null): void {
+    if (key === null) {
+      this.clearFocus();
+      return;
+    }
+    const isNode = this.readingNodes().some(node => node.id === key);
+    this.focusNode(isNode ? key : looseContentKey(key));
+  }
 
   /** Saved prerequisites of each challenge as chips, including nodes that live in another unit. */
   readonly prerequisiteChips = computed(() => {
@@ -331,7 +337,7 @@ export class SectionResourcesContainerComponent {
       .flatMap(section => section.activities)
       .find(node => node.id === nodeId);
     const targetId = activity?.contentId
-      ? `course-resource-${activity.contentId}`
+      ? `course-resource-${nodeId}`
       : `student-roadmap-node-${nodeId}`;
     const target = this.document.getElementById(targetId);
     if (target) {
@@ -571,7 +577,8 @@ export class SectionResourcesContainerComponent {
    */
   openFile(content: CourseContent): void {
     // A reading the server locks does not open from the list either.
-    if (this.resourceNodes().get(content.id)?.state === 'blocked') return;
+    const rows = this.resourceEntries().filter(entry => entry.content.id === content.id);
+    if (rows.length && rows.every(entry => entry.info?.state === 'blocked')) return;
     if (content.type !== 'FILE' && contentPreviewKindOf(content) !== 'video') return;
     // An HTML page is never opened as a raw file: on the app's origin it would run as the user.
     if (isHtmlPage(content)) {

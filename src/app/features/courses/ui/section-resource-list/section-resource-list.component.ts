@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import { GenericButton, GenericCheckbox, GenericIcon, GenericSpinner } from '@2026-p4-fe/ui';
 
@@ -11,14 +11,26 @@ import {
   PrerequisiteChipsComponent,
 } from '../../../roadmap/ui/prerequisite-chips/prerequisite-chips.component';
 
-/** What the student's roadmap says about the reading node behind a listed content. */
 /** Part a row plays while a node of the unit is marked: the node, one it needs, or neither. */
 export type DependencyRole = 'focus' | 'prerequisite' | 'dimmed' | null;
 
+/** What the student's roadmap says about the reading node behind a listed row. */
 export interface ResourceNodeInfo {
+  /** Name of the reading node: the teacher's title, which may differ from the file's. */
+  readonly name: string;
   readonly state: 'resolved' | 'available' | 'blocked';
   readonly chips: readonly PrerequisiteChip[];
   readonly modeKey: string | null;
+}
+
+/**
+ * A listed row. Two reading nodes may point to the same file, so a row is a node when the file has
+ * one (the key is the node's id) and the plain file otherwise (the key is the content's id).
+ */
+export interface ResourceEntry {
+  readonly key: string;
+  readonly content: CourseContent;
+  readonly info?: ResourceNodeInfo;
 }
 
 /** Accessible list of ready resources assigned to one course section node. */
@@ -38,25 +50,26 @@ export interface ResourceNodeInfo {
       <div class="resource-loading">
         <generic-spinner [label]="'courses.resourceList.loading' | t" />
       </div>
-    } @else if (contents().length > 0 || showCompletion()) {
+    } @else if (rows().length > 0 || showCompletion()) {
       <section class="resources" [attr.aria-label]="'courses.resourceList.aria' | t">
         <h4>{{ 'courses.resourceList.title' | t }}</h4>
         <ul (mouseleave)="rowFocused.emit(null)">
-          @for (content of contents(); track content.id; let isFirst = $first) {
+          @for (row of rows(); track row.key; let isFirst = $first) {
+            @let content = row.content;
+            @let info = row.info;
             <li
-              [id]="'course-resource-' + content.id"
-              [class.dep-focus]="resourceRoles().get(content.id) === 'focus'"
-              [class.dep-prerequisite]="resourceRoles().get(content.id) === 'prerequisite'"
-              [class.dep-dimmed]="resourceRoles().get(content.id) === 'dimmed'"
-              (mouseenter)="rowFocused.emit(content.id)"
-              (focusin)="rowFocused.emit(content.id)"
+              [id]="'course-resource-' + row.key"
+              [class.dep-focus]="resourceRoles().get(row.key) === 'focus'"
+              [class.dep-prerequisite]="resourceRoles().get(row.key) === 'prerequisite'"
+              [class.dep-dimmed]="resourceRoles().get(row.key) === 'dimmed'"
+              (mouseenter)="rowFocused.emit(row.key)"
+              (focusin)="rowFocused.emit(row.key)"
               (focusout)="onRowFocusOut($event)"
             >
               <span class="resource-icon" aria-hidden="true">
                 <generic-icon [name]="iconName(content)" [size]="20" />
               </span>
               <span class="resource-copy">
-                @let info = resourceNodes().get(content.id);
                 <span class="resource-heading">
                   @if (info?.state === 'blocked') {
                     <generic-icon name="lock" [size]="16" aria-hidden="true" />
@@ -69,7 +82,7 @@ export interface ResourceNodeInfo {
                     />
                   }
                   @if (info?.state === 'blocked') {
-                    <span class="resource-title resource-title-blocked">{{ content.title }}</span>
+                    <span class="resource-title resource-title-blocked">{{ titleOf(row) }}</span>
                   } @else if (opensInViewer(content)) {
                     <generic-button
                       class="resource-title-link"
@@ -79,11 +92,11 @@ export interface ResourceNodeInfo {
                         (content.type === 'FILE'
                           ? 'courses.resourceList.openFileAria'
                           : 'courses.resourceList.openVideoAria'
-                        ) | t: { title: content.title }
+                        ) | t: { title: titleOf(row) }
                       "
                       (click)="openFileRequested.emit(content)"
                     >
-                      {{ content.title }}
+                      {{ titleOf(row) }}
                     </generic-button>
                   } @else if (content.externalUrl; as url) {
                     <a
@@ -92,11 +105,11 @@ export interface ResourceNodeInfo {
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      {{ content.title }}
+                      {{ titleOf(row) }}
                       <span class="sr-only">{{ 'courses.resourceList.newTab' | t }}</span>
                     </a>
                   } @else {
-                    <span class="resource-title">{{ content.title }}</span>
+                    <span class="resource-title">{{ titleOf(row) }}</span>
                   }
                   @if (info?.state === 'blocked') {
                     <span class="resource-state-label">
@@ -108,7 +121,7 @@ export interface ResourceNodeInfo {
                     </span>
                   }
                 </span>
-                <span class="resource-details">{{ resourceDetails(content) }}</span>
+                <span class="resource-details">{{ detailsOf(row) }}</span>
                 @if (info && info.chips.length) {
                   <app-prerequisite-chips
                     [prerequisites]="info.chips"
@@ -129,7 +142,7 @@ export interface ResourceNodeInfo {
               }
             </li>
           }
-          @if (showCompletion() && contents().length === 0) {
+          @if (showCompletion() && rows().length === 0) {
             <li class="completion-only">
               <generic-checkbox
                 class="completion-control"
@@ -269,13 +282,16 @@ export interface ResourceNodeInfo {
 export class SectionResourceListComponent {
   readonly contents = input.required<readonly CourseContent[]>();
   readonly isLoading = input(false);
-  /** Roadmap state and prerequisites of each content that is a reading node, by content id. */
-  readonly resourceNodes = input<ReadonlyMap<string, ResourceNodeInfo>>(new Map());
+  /** The rows to show, one per reading node; without it, one row per content. */
+  readonly entries = input<readonly ResourceEntry[] | null>(null);
+  protected readonly rows = computed<readonly ResourceEntry[]>(
+    () => this.entries() ?? this.contents().map(content => ({ key: content.id, content })),
+  );
   /** Id of the prerequisite node the student chose to go to. */
   readonly prerequisiteChosen = output<string>();
-  /** Role of each listed content while a node's prerequisites are marked; null at rest. */
+  /** Role of each row, by its key, while a node's prerequisites are marked; null at rest. */
   readonly resourceRoles = input<ReadonlyMap<string, DependencyRole>>(new Map());
-  /** Content under the pointer or the focus, or null when it leaves the list. */
+  /** Key of the row under the pointer or the focus, or null when it leaves the list. */
   readonly rowFocused = output<string | null>();
 
   onRowFocusOut(event: FocusEvent): void {
@@ -304,6 +320,19 @@ export class SectionResourceListComponent {
 
   protected resourceDetails(content: CourseContent): string {
     return contentDetails(this.i18n, content);
+  }
+
+  /** The node's name when the row is a node, the file's title otherwise. */
+  protected titleOf(row: ResourceEntry): string {
+    return row.info?.name ?? row.content.title;
+  }
+
+  /** The file's own title joins the details when the node is called something else. */
+  protected detailsOf(row: ResourceEntry): string {
+    const details = this.resourceDetails(row.content);
+    return row.info?.name && row.info.name !== row.content.title
+      ? `${row.content.title} · ${details}`
+      : details;
   }
 }
 
