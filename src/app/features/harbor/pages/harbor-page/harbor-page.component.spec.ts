@@ -242,7 +242,7 @@ describe('HarborPageComponent with ?editor=true', () => {
 });
 
 describe('HarborPageComponent avatar HUD', () => {
-  it('returns to the course when the avatar edit is marked ready', async () => {
+  it('keeps the harbor view open when the avatar edit is marked ready', async () => {
     const { fixture, harbor3d, avatars, root } = await createPage();
     const router = TestBed.inject(Router);
     const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
@@ -252,10 +252,11 @@ describe('HarborPageComponent avatar HUD', () => {
     hud.ready.emit();
     fixture.detectChanges();
 
-    expect(navigateByUrl).toHaveBeenCalledWith('/courses/cohort-1');
+    expect(navigateByUrl).not.toHaveBeenCalled();
     expect(harbor3d.endAvatarEditor).toHaveBeenCalledOnce();
     expect(avatars.flush).toHaveBeenCalledOnce();
     expect(root.querySelector('app-harbor-avatar-hud')).toBeNull();
+    expect(root.querySelector('.harbor-scene')).not.toBeNull();
   });
 
   it('renders the HUD in editor mode and previews saved config changes', async () => {

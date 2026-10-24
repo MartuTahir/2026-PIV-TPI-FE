@@ -1,4 +1,3 @@
-import { Location } from '@angular/common';
 import {
   AfterViewInit,
   ChangeDetectionStrategy,
@@ -298,7 +297,6 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
 
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly location = inject(Location);
   private readonly harbor3d = inject(Harbor3dService);
   private readonly avatars = inject(AvatarModularService);
   private readonly facade = inject(CohortFacade);
@@ -403,23 +401,7 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
   }
 
   protected finishAvatarEditing(): void {
-    const returnUrl = this.courseReturnUrl();
     this.closeAvatarEditor();
-    void this.router.navigateByUrl(returnUrl);
-  }
-
-  private courseReturnUrl(): string {
-    const state = this.location.getState() as { returnUrl?: unknown } | null;
-    const returnUrl = state?.returnUrl;
-    if (
-      typeof returnUrl === 'string' &&
-      (returnUrl === '/courses' || returnUrl.startsWith('/courses/'))
-    ) {
-      return returnUrl;
-    }
-
-    const cohortId = this.cohortId();
-    return cohortId ? `/courses/${encodeURIComponent(cohortId)}` : '/courses';
   }
 
   protected onConfigChange(newConfig: AvatarModularConfig): void {
