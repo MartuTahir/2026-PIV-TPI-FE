@@ -136,9 +136,6 @@ describe('ThreadPageComponent', () => {
     'community.attachments.success': 'Archivos adjuntos cargados.',
     'community.thread.errors.submitFailed': 'No se pudo publicar la respuesta.',
     'community.thread.errors.acceptFailed': 'No se pudo actualizar la solución.',
-    'community.thread.errors.locked': 'Esta publicación está cerrada.',
-    'community.thread.errors.readOnly': 'La comunidad se encuentra en modo solo lectura.',
-    'community.thread.errors.accessDenied': 'No tenés permisos para realizar esta acción.',
     'community.votes.upvote': 'Votar a favor',
     'community.votes.downvote': 'Votar en contra',
     'community.votes.score': 'Puntuación: {{ score }}',
@@ -2819,13 +2816,17 @@ describe('ThreadPageComponent', () => {
       expect(validateBtns.length).toBe(0);
 
       // If an error is returned directly (e.g. via direct call)
-      const error403 = new ApiError({
-        type: 'https://example.com/errors/access-denied',
-        title: 'Forbidden',
-        status: 403,
-        detail: 'PROFESSOR_READ_ONLY cannot validate officially',
-        instance: '/api/community/answers/answer-1/validation',
-      });
+      const error403 = new ApiError(
+        {
+          type: 'https://example.com/errors/access-denied',
+          title: 'Forbidden',
+          status: 403,
+          detail: 'PROFESSOR_READ_ONLY cannot validate officially',
+          instance: '/api/community/answers/answer-1/validation',
+          requestId: 'req-test-403',
+        },
+        null,
+      );
 
       communityService.validateAnswer.mockReturnValue(throwError(() => error403));
       // Manually invoking toggle method simulating unauthorized action
@@ -3125,13 +3126,17 @@ describe('ThreadPageComponent', () => {
       fixture.detectChanges();
       await fixture.whenStable();
 
-      const error409 = new ApiError({
-        type: 'https://example.com/errors/conflict',
-        title: 'Conflict',
-        status: 409,
-        detail: 'Post is locked',
-        instance: '/api/community/posts/post-1/validation',
-      });
+      const error409 = new ApiError(
+        {
+          type: 'https://example.com/errors/conflict',
+          title: 'Conflict',
+          status: 409,
+          detail: 'Post is locked',
+          instance: '/api/community/posts/post-1/validation',
+          requestId: 'req-test-409',
+        },
+        null,
+      );
       communityService.validatePost.mockReturnValue(throwError(() => error409));
 
       component.onToggleValidatePost();
@@ -3170,13 +3175,17 @@ describe('ThreadPageComponent', () => {
       fixture.detectChanges();
       await fixture.whenStable();
 
-      const readOnlyError = new ApiError({
-        type: 'https://example.com/errors/community-read-only',
-        title: 'Read Only',
-        status: 409,
-        detail: 'Community is read only',
-        instance: '/api/community/answers/answer-1/validation',
-      });
+      const readOnlyError = new ApiError(
+        {
+          type: 'https://example.com/errors/community-read-only',
+          title: 'Read Only',
+          status: 409,
+          detail: 'Community is read only',
+          instance: '/api/community/answers/answer-1/validation',
+          requestId: 'req-test-readonly',
+        },
+        null,
+      );
       communityService.validateAnswer.mockReturnValue(throwError(() => readOnlyError));
 
       component.onToggleValidateAnswer(mockPost.answers[0]);
