@@ -41,12 +41,13 @@ describe('CommunityViewsNavComponent', () => {
     expect(root().querySelector('nav')?.getAttribute('aria-labelledby')).toBe(heading?.id);
   });
 
-  it('lists the four views in order', () => {
+  it('lists the five views in order', () => {
     render('recent');
 
     expect(items().map(item => item.querySelector('.title')?.textContent?.trim())).toEqual([
       'community.feed.tabs.all',
       'community.feed.tabs.featured',
+      'community.feed.tabs.answered',
       'community.feed.tabs.unanswered',
       'community.feed.tabs.resolutions',
     ]);
@@ -56,8 +57,9 @@ describe('CommunityViewsNavComponent', () => {
     ['recent', 0],
     ['popular', 0],
     ['featured', 1],
-    ['unanswered', 2],
-    ['resolutions', 3],
+    ['answered', 2],
+    ['unanswered', 3],
+    ['resolutions', 4],
   ] as const)(
     'marks the current view of the %s tab with aria-current and a style',
     (tab, index) => {
@@ -77,8 +79,9 @@ describe('CommunityViewsNavComponent', () => {
     button(1)?.click();
     button(2)?.click();
     button(3)?.click();
+    button(4)?.click();
 
-    expect(tabs).toEqual(['featured', 'unanswered', 'resolutions']);
+    expect(tabs).toEqual(['featured', 'answered', 'unanswered', 'resolutions']);
   });
 
   it('opens «Todas» on the recent tab, and keeps the sort when it is already open', () => {

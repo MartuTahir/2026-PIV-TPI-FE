@@ -737,6 +737,18 @@ describe('CommunityService', () => {
     const requestOf = (call: number): (() => Request) =>
       httpMock.resource.mock.calls[call][0] as () => Request;
 
+    it('asks for the stats of the cohort without a toast', () => {
+      const cohortId = signal<string | undefined>(undefined);
+      service.stats(cohortId);
+
+      expect(requestOf(0)()).toBeUndefined();
+
+      cohortId.set(mockCohortId);
+      const request = requestOf(0)();
+      expect(request?.url).toBe(`/community/cohorts/${mockCohortId}/stats`);
+      expect(request?.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
     it('asks for the most used tags of the cohort, without a prefix and without a toast', () => {
       const cohortId = signal<string | undefined>(undefined);
       service.popularTags(cohortId);

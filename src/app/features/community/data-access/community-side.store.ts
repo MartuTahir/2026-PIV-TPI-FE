@@ -4,7 +4,7 @@ import { Injectable, computed, inject } from '@angular/core';
 import { I18nPort } from '../../../core/i18n';
 import { CommunityService } from './community.service';
 import { CommunityStore } from './community.store';
-import { FeedPage, FeedTab } from './feed.models';
+import { FeedPage, FeedTab, FeedTag } from './feed.models';
 import { relativeTime } from './feed-view';
 
 /** A post of the side column: a link to its thread with a second line (forum · how long ago). */
@@ -12,6 +12,16 @@ export interface SidePost {
   id: string;
   title: string;
   meta: string;
+  authorName: string | null;
+  avatarUrl: string | null;
+}
+
+/** Activity numbers shown in «Acerca de la comunidad». */
+export interface CommunityActivity {
+  posts: number;
+  questionsUnanswered: number;
+  activeParticipants: number;
+  medianFirstResponseSeconds: number | null;
 }
 
 /** Popular tags the side column shows. */
@@ -36,12 +46,38 @@ export class CommunitySideStore {
     this.community.currentCohortId() ?? undefined;
 
   private readonly tagsResource = this.service.popularTags(this.cohortId);
+  private readonly statsResource = this.service.stats(this.cohortId);
   private readonly unansweredResource = this.service.postsPreview(() => this.preview('unanswered'));
   private readonly featuredResource = this.service.postsPreview(() => this.preview('featured'));
 
   readonly tags = computed(() =>
     (valueOf(this.tagsResource) ?? []).slice(0, MAX_TAGS).map(tag => tag.name),
   );
+
+  /** The tags with their total usage, most used first (hero suggestions and «Trending Topics»). */
+  readonly tagItems = computed<FeedTag[]>(() =>
+    [...(valueOf(this.tagsResource) ?? [])].sort((a, b) => b.usageCount - a.usageCount),
+  );
+
+  readonly tagsLoading = computed(() => this.tagsResource.isLoading());
+
+  readonly tagsFailed = computed(() => !!this.tagsResource.error());
+
+  /** Activity numbers of the community, or null until they arrive (or when they fail). */
+  readonly stats = computed<CommunityActivity | null>(() => {
+    const raw = valueOf(this.statsResource);
+    if (!raw) return null;
+    return {
+      posts: raw.posts,
+      questionsUnanswered: raw.questionsUnanswered,
+      activeParticipants: raw.activeParticipants_7d ?? raw.activeParticipants7d ?? 0,
+      medianFirstResponseSeconds: raw.medianFirstResponseSeconds ?? null,
+    };
+  });
+
+  readonly statsLoading = computed(() => this.statsResource.isLoading());
+
+  readonly statsFailed = computed(() => !!this.statsResource.error());
 
   readonly unanswered = computed(() => this.toSidePosts(valueOf(this.unansweredResource)));
 
@@ -62,6 +98,8 @@ export class CommunitySideStore {
       meta: [forums.get(post.forumId), relativeTime(post.createdAt, now, locale)]
         .filter(Boolean)
         .join(' · '),
+      authorName: post.author.displayName ?? null,
+      avatarUrl: post.author.avatarUrl ?? null,
     }));
   }
 }

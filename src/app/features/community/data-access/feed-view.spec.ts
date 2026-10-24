@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { FeedPost, FeedTag } from './feed.models';
 import {
   FeedQuery,
+  capExcerpt,
   parseFeedQuery,
   relativeTime,
   toFeedCard,
@@ -224,5 +225,28 @@ describe('feed views', () => {
     ['resolutions', 'resolutions'],
   ] as const)('the %s view opens on the %s tab', (view, tab) => {
     expect(tabOfView(view)).toBe(tab);
+  });
+});
+
+describe('capExcerpt', () => {
+  it('keeps a short text as it is', () => {
+    expect(capExcerpt('  corto   y claro ')).toBe('corto y claro');
+  });
+
+  it('cuts a long text on a word boundary with an ellipsis, within the cap', () => {
+    const text = 'palabra '.repeat(40);
+    const capped = capExcerpt(text, 30);
+    expect(capped.length).toBeLessThanOrEqual(30);
+    expect(capped.endsWith('…')).toBe(true);
+    expect(
+      capped
+        .slice(0, -1)
+        .split(' ')
+        .every(word => word === 'palabra'),
+    ).toBe(true);
+  });
+
+  it('cuts inside a single word only when it alone is longer than the cap', () => {
+    expect(capExcerpt('x'.repeat(50), 10)).toBe(`${'x'.repeat(9)}…`);
   });
 });

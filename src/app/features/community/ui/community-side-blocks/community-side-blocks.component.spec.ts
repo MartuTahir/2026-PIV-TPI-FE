@@ -10,6 +10,8 @@ const sidePost = (id: string): SidePost => ({
   id,
   title: `Pregunta ${id}`,
   meta: 'General · ayer',
+  authorName: 'Ana Pérez',
+  avatarUrl: null,
 });
 
 describe('CommunitySideBlocksComponent', () => {
@@ -24,7 +26,10 @@ describe('CommunitySideBlocksComponent', () => {
   function render(inputs: Record<string, unknown> = {}): void {
     const values: Record<string, unknown> = {
       cohortId: 'c1',
-      tags: ['java', 'spring'],
+      tags: [
+        { id: 't1', name: 'java', normalizedName: 'java', usageCount: 5 },
+        { id: 't2', name: 'spring', normalizedName: 'spring', usageCount: 3 },
+      ],
       unanswered: [sidePost('p1'), sidePost('p2')],
       featured: [sidePost('p3')],
       ...inputs,
@@ -57,13 +62,13 @@ describe('CommunitySideBlocksComponent', () => {
     const tags: string[] = [];
     fixture.componentInstance.tagSelected.subscribe(tag => tags.push(tag));
     const buttons = Array.from(
-      block('community.side.tags.title')!.querySelectorAll<HTMLButtonElement>(
-        '[role="list"] button',
-      ),
+      block('community.side.tags.title')!.querySelectorAll<HTMLButtonElement>('.topics button'),
     );
 
-    expect(buttons.map(button => button.textContent?.trim())).toEqual(['java', 'spring']);
-    expect(buttons[0].getAttribute('aria-label')).toBe('community.feed.card.filterByTag');
+    expect(buttons.map(button => button.querySelector('.topic-name')?.textContent?.trim())).toEqual(
+      ['#java', '#spring'],
+    );
+    expect(buttons[0].getAttribute('aria-label')).toBe('community.discovery.trending.tagAria');
     buttons[1].click();
     expect(tags).toEqual(['spring']);
   });
@@ -72,7 +77,7 @@ describe('CommunitySideBlocksComponent', () => {
     render();
     const links = Array.from(
       block('community.side.unanswered.title')!.querySelectorAll<HTMLAnchorElement>(
-        '[role="list"] generic-list-item a',
+        '[role="list"] .row-title',
       ),
     );
 
@@ -80,12 +85,12 @@ describe('CommunitySideBlocksComponent', () => {
       '/courses/c1/community/posts/p1',
       '/courses/c1/community/posts/p2',
     ]);
-    expect(links[0].querySelector('.title')?.textContent?.trim()).toBe('Pregunta p1');
-    expect(links[0].querySelector('.meta')?.textContent?.trim()).toBe('General · ayer');
+    expect(links[0].textContent?.trim()).toBe('Pregunta p1');
+    expect(links[0].closest('.row')?.querySelector('.row-meta')?.textContent?.trim()).toBe(
+      'General · ayer',
+    );
     expect(
-      block('community.side.featured.title')!
-        .querySelector('generic-list-item a')
-        ?.getAttribute('href'),
+      block('community.side.featured.title')!.querySelector('.row-title')?.getAttribute('href'),
     ).toBe('/courses/c1/community/posts/p3');
   });
 
@@ -95,5 +100,36 @@ describe('CommunitySideBlocksComponent', () => {
     expect(block('community.side.tags.title')).toBeNull();
     expect(block('community.side.unanswered.title')).toBeNull();
     expect(block('community.side.featured.title')).not.toBeNull();
+  });
+
+  it('puts «Destacadas» above «Ayuda a un compañero»', () => {
+    render();
+    const titles = Array.from(root().querySelectorAll('h2')).map(h => h.textContent?.trim());
+    expect(titles.indexOf('community.side.featured.title')).toBeLessThan(
+      titles.indexOf('community.side.unanswered.title'),
+    );
+  });
+
+  it('can show only the tags or only the activity', () => {
+    render({ showActivity: false });
+    expect(block('community.side.tags.title')).not.toBeNull();
+    expect(block('community.side.featured.title')).toBeNull();
+
+    render({ showActivity: true, showTags: false });
+    expect(block('community.side.tags.title')).toBeNull();
+    expect(block('community.side.featured.title')).not.toBeNull();
+  });
+
+  it('shows the first six tags and leaves the rest for the drawer', () => {
+    const many = Array.from({ length: 9 }, (_, i) => ({
+      id: 't' + String(i),
+      name: 'tag' + String(i),
+      normalizedName: 'tag' + String(i),
+      usageCount: 9 - i,
+    }));
+    render({ tags: many });
+
+    expect(root().querySelectorAll('.topics .topic')).toHaveLength(6);
+    expect(root().querySelector('.view-all')).not.toBeNull();
   });
 });

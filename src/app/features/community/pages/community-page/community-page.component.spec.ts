@@ -47,13 +47,25 @@ describe('CommunityPageComponent', () => {
     createPost: ReturnType<typeof vi.fn>;
     moderate: ReturnType<typeof vi.fn>;
     popularTags: ReturnType<typeof vi.fn>;
+    stats: ReturnType<typeof vi.fn>;
     postsPreview: ReturnType<typeof vi.fn>;
   };
 
   /** Stands in for an `HttpResourceRef` that already answered. */
-  const answered = <T>(value: T): { value: () => T; hasValue: () => boolean } => ({
+  const answered = <T>(
+    value: T,
+  ): {
+    value: () => T;
+    hasValue: () => boolean;
+    isLoading: () => boolean;
+    error: () => undefined;
+    reload: () => void;
+  } => ({
     value: () => value,
     hasValue: () => true,
+    isLoading: () => false,
+    error: () => undefined,
+    reload: vi.fn(),
   });
 
   const mockCohortId = 'c-100';
@@ -71,7 +83,7 @@ describe('CommunityPageComponent', () => {
   const mockMe: CohortMe = {
     userId: 'u-1',
     cohortId: mockCohortId,
-    cohortRole: 'STUDENT',
+    cohortRole: 'PROFESSOR',
     isCohortModerator: false,
     isReadOnly: false,
     permissions: {
@@ -145,6 +157,14 @@ describe('CommunityPageComponent', () => {
       createPost: vi.fn(),
       moderate: vi.fn(),
       popularTags: vi.fn(() => answered([{ id: 't1', name: 'java', normalizedName: 'java' }])),
+      stats: vi.fn(() =>
+        answered({
+          posts: 7,
+          questionsUnanswered: 2,
+          activeParticipants_7d: 4,
+          medianFirstResponseSeconds: 3600,
+        }),
+      ),
       postsPreview: vi.fn(() => answered({ items: [], page: 0, size: 3, total: 0 })),
     };
 
@@ -187,6 +207,8 @@ describe('CommunityPageComponent', () => {
     store.setForums(mockForums);
     store.setSelectedForumId('f-1');
 
+    // Most tests exercise the list; the default state shows the discovery sections instead.
+    await router.navigateByUrl('/?browse=1');
     fixture = TestBed.createComponent(CommunityPageComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
@@ -228,7 +250,7 @@ describe('CommunityPageComponent', () => {
   describe('three-column layout', () => {
     const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
     const asideCreate = (): HTMLButtonElement | null =>
-      root().querySelector<HTMLButtonElement>('aside.community-aside .about-body button');
+      root().querySelector<HTMLButtonElement>('.community-main .composer button');
 
     it('lays out the forums, the feed and the aside in that DOM order', () => {
       const forums = root().querySelector('.community-forums');
@@ -256,8 +278,8 @@ describe('CommunityPageComponent', () => {
       expect(about?.textContent).toContain('Comunidad Programación IV');
     });
 
-    it('opens the question drawer from «Crear publicación» in the aside', () => {
-      expect(asideCreate()?.textContent).toContain('community.about.createPost');
+    it('opens the question drawer from the composer, and the aside has no duplicate button', () => {
+      expect(root().querySelector('aside.community-aside .about-body button')).toBeNull();
 
       asideCreate()!.click();
       fixture.detectChanges();
@@ -348,7 +370,7 @@ describe('CommunityPageComponent', () => {
       const level1 = root().querySelectorAll('h1, [role="heading"][aria-level="1"]');
       expect(level1).toHaveLength(1);
       expect(root().querySelector('.community-forums h2')).not.toBeNull();
-      expect(root().querySelector('.community-main h2')).not.toBeNull();
+      expect(root().querySelector('.forum-hero h2')).not.toBeNull();
     });
   });
 
@@ -387,7 +409,7 @@ describe('CommunityPageComponent', () => {
 
   describe('hero', () => {
     const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
-    const hero = (): HTMLElement | null => root().querySelector('.community-main .forum-hero');
+    const hero = (): HTMLElement | null => root().querySelector('.forum-hero');
     const grantForumPermission = (): void =>
       store.setMe({ ...mockMe, permissions: { ...mockMe.permissions, canCreateForums: true } });
 
@@ -400,10 +422,11 @@ describe('CommunityPageComponent', () => {
       );
     });
 
-    it('shows the «Comunidad» label, the forum title as h2 and its description', () => {
-      expect(hero()?.querySelector('.hero-label')?.textContent?.trim()).toBe(
-        'community.hero.label',
-      );
+    it('puts «course - forum» in the page heading, and the forum title as h2 with its description in the hero', () => {
+      expect(hero()?.querySelector('.hero-label')).toBeNull();
+      expect(
+        root().querySelector('#community-page-title')?.textContent?.replace(/s+/g, ' ').trim(),
+      ).toBe('Comunidad Programación IV - General');
       expect(hero()?.querySelector('h2#selected-forum-title')?.textContent?.trim()).toBe('General');
       expect(hero()?.querySelector('.hero-description')?.textContent?.trim()).toBe(
         'Consultas generales del curso',
@@ -454,7 +477,11 @@ describe('CommunityPageComponent', () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
       );
       expect(sideBlocks().cohortId()).toBe(mockCohortId);
-      expect(sideBlocks().tags()).toEqual(['java']);
+      expect(
+        sideBlocks()
+          .tags()
+          .map(tag => tag.name),
+      ).toEqual(['java']);
       expect(sideBlocks().unanswered()).toEqual([]);
     });
 
@@ -629,9 +656,9 @@ describe('CommunityPageComponent', () => {
       expect(forums.some(f => f.isArchived)).toBe(true);
     });
 
-    it('puts the search in the feed column, above the sort', () => {
+    it('puts the search in the full-width hero, above the sort', () => {
       const root = fixture.nativeElement as HTMLElement;
-      const search = root.querySelector('.community-main generic-search-field');
+      const search = root.querySelector('.forum-hero generic-search-field');
       const sort = root.querySelector('app-community-feed generic-segmented');
 
       expect(search).toBeTruthy();
@@ -664,6 +691,16 @@ describe('CommunityPageComponent', () => {
         'community.forums.archivedBadge',
       );
       expect(root.textContent).toContain('community.forums.archivedNotice');
+    });
+
+    it('offers no composer and opens no drawer for an archived selected forum', () => {
+      store.setSelectedForumId('f-archived');
+      fixture.detectChanges();
+
+      expect(component.canCompose()).toBe(false);
+      expect((fixture.nativeElement as HTMLElement).querySelector('.composer')).toBeNull();
+      component.openQuestionDrawer();
+      expect(component.isQuestionDrawerOpen()).toBe(false);
     });
 
     it('shows no archived notice for an active forum', () => {
@@ -848,7 +885,7 @@ describe('CommunityPageComponent', () => {
       );
 
     function openFromHeader(): void {
-      root().querySelector<HTMLButtonElement>('aside.community-aside .about-body button')?.click();
+      root().querySelector<HTMLButtonElement>('.community-main .composer button')?.click();
       fixture.detectChanges();
     }
 
@@ -1208,6 +1245,95 @@ describe('CommunityPageComponent', () => {
       panel()?.cancelled.emit();
       fixture.detectChanges();
       expect(panel()).toBeUndefined();
+    });
+  });
+
+  describe('search and discovery', () => {
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+    const open = async (url: string): Promise<void> => {
+      await router.navigateByUrl(url);
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    it('puts the search with its filters in the hero, as a labelled search landmark', () => {
+      const search = root().querySelector('.forum-hero [role="search"]');
+      expect(search?.getAttribute('aria-label')).toBe('community.hero.search.landmark');
+      expect(search?.querySelector('generic-search-field')).toBeTruthy();
+      expect(search?.querySelectorAll('.search-bar generic-select').length).toBe(2);
+      expect(search?.querySelector('generic-combobox')).toBeNull();
+    });
+
+    it('shows the discovery sections, not the list, in the default state', async () => {
+      await open('/?foro=f-1');
+
+      expect(component.feed.isDiscovery()).toBe(true);
+      expect(root().querySelector('app-community-discovery')).toBeTruthy();
+      expect(root().querySelector('app-community-feed')).toBeNull();
+    });
+
+    it.each(['/?foro=f-1&q=jpa', '/?foro=f-1&tag=java', '/?foro=f-1&tab=unanswered'])(
+      'swaps the discovery sections for the results with %s',
+      async url => {
+        await open(url);
+
+        expect(root().querySelector('app-community-discovery')).toBeNull();
+        expect(root().querySelector('app-community-feed')).toBeTruthy();
+      },
+    );
+
+    it('keeps the full list open after «Ver todo» of a section', async () => {
+      await open('/?foro=f-1');
+
+      component.feed.browseTab('popular');
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(router.url).toContain('tab=popular');
+      expect(router.url).toContain('browse=1');
+      expect(root().querySelector('app-community-feed')).toBeTruthy();
+    });
+
+    it('shows a chip for each active filter and clears them all back to discovery', async () => {
+      await open('/?foro=f-1&q=jpa&tag=java');
+
+      const chips = root().querySelectorAll('.forum-hero .active ul button');
+      // Search and tag, plus «Limpiar filtros».
+      expect(chips.length).toBe(3);
+
+      component.feed.resetAll();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(router.url).not.toContain('q=');
+      expect(router.url).not.toContain('tag=');
+      expect(root().querySelector('app-community-discovery')).toBeTruthy();
+    });
+
+    it('maps the status filter to the tab, and «Todas» back to the default sort', async () => {
+      await open('/?foro=f-1');
+
+      component.feed.setStatus('unanswered');
+      await fixture.whenStable();
+      expect(router.url).toContain('tab=unanswered');
+
+      component.feed.setStatus('all');
+      await fixture.whenStable();
+      expect(router.url).not.toContain('tab=');
+    });
+
+    it('remembers a search that reached the URL and offers it again as a chip', async () => {
+      // Earlier tests in this file left searches in the storage the page restored.
+      component.clearRecentSearches();
+      await open('/?foro=f-1&q=Spring%20Boot');
+
+      expect(component.recentSearches()).toEqual(['Spring Boot']);
+      expect(localStorage.getItem('tpi.community.recentSearches.c-100')).toBe('["Spring Boot"]');
+
+      component.clearRecentSearches();
+      expect(component.recentSearches()).toEqual([]);
+      expect(localStorage.getItem('tpi.community.recentSearches.c-100')).toBeNull();
     });
   });
 });

@@ -31,8 +31,6 @@ import {
   GenericIcon,
   GenericListItem,
   GenericModal,
-  GenericSearchField,
-  GenericSectionCard,
   GenericSkeleton,
   GenericTitle,
   ToastService,
@@ -44,20 +42,30 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { CommunityDiscoveryStore } from '../../data-access/community-discovery.store';
 import { CommunityFeedStore } from '../../data-access/community-feed.store';
 import { CommunitySideStore } from '../../data-access/community-side.store';
 import { ForumFieldErrors, ForumFormValue } from '../../data-access/community-forum-form.models';
-import { Forum, UpdateForumRequest } from '../../data-access/community.models';
+import { Forum, UpdateForumRequest, VoteValue } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
+import { ActiveFilter, activeFilters, statusOfQuery } from '../../data-access/feed-filters';
 import { FeedCard, toFeedReturnParams } from '../../data-access/feed-view';
 import { toForumMutationError } from '../../data-access/forum-errors';
 import { moderationErrorKey } from '../../data-access/post-moderation';
+import {
+  loadRecentSearches,
+  pushRecentSearch,
+  saveRecentSearches,
+} from '../../data-access/recent-searches';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
+import { CommunityAboutComponent } from '../../ui/community-about/community-about.component';
+import { CommunityDiscoveryComponent } from '../../ui/community-discovery/community-discovery.component';
 import { CommunityFeedComponent } from '../../ui/community-feed/community-feed.component';
 import { CommunityForumActionsComponent } from '../../ui/community-forum-actions/community-forum-actions.component';
 import { CommunityForumFormComponent } from '../../ui/community-forum-form/community-forum-form.component';
 import { CommunityForumSelectorComponent } from '../../ui/community-forum-selector/community-forum-selector.component';
+import { CommunityHeroSearchComponent } from '../../ui/community-hero-search/community-hero-search.component';
 import { CommunitySideBlocksComponent } from '../../ui/community-side-blocks/community-side-blocks.component';
 import { CommunityViewsNavComponent } from '../../ui/community-views-nav/community-views-nav.component';
 import {
@@ -66,8 +74,28 @@ import {
 } from '../../ui/post-moderation-panel/post-moderation-panel.component';
 import { PostEditorPageComponent } from '../post-editor-page/post-editor-page.component';
 
-/** Container width (rem) below which the page is one column, as the container query in the CSS. */
+/** Width (rem) below which the page is one column. */
 const NARROW_REM = 48;
+
+/** Width (rem) from which the hero centers its title and the forums get their own column. */
+const HERO_WIDE_REM = 40;
+const THREE_COLUMNS_REM = 64;
+
+/** Nearest ancestor that scrolls the page (the shell's main area), or the document. */
+function scrollportOf(el: HTMLElement): HTMLElement {
+  for (let node = el.parentElement; node; node = node.parentElement) {
+    const { overflowY } = getComputedStyle(node);
+    if (overflowY === 'auto' || overflowY === 'scroll') return node;
+  }
+  return el.ownerDocument.documentElement;
+}
+
+/**
+ * Width tier of the page, read by the CSS through `data-layout`. It replaces container queries:
+ * `container-type` contains layout, which makes the page the containing block of every
+ * `position: fixed` descendant and traps the kit drawers and tooltips inside the columns.
+ */
+type PageLayout = 'xs' | 'sm' | 'md' | 'lg';
 
 /** Query param that carries the selected forum, so a forum has a shareable URL. */
 const FORUM_QUERY_PARAM = 'foro';
@@ -95,16 +123,17 @@ const FORUM_QUERY_PARAM = 'foro';
     GenericIcon,
     GenericListItem,
     GenericModal,
-    GenericSearchField,
-    GenericSectionCard,
     ErrorStateComponent,
     HelpHintComponent,
     NgTemplateOutlet,
     OverlayFocusDirective,
+    CommunityAboutComponent,
+    CommunityDiscoveryComponent,
     CommunityFeedComponent,
     CommunityForumActionsComponent,
     CommunityForumFormComponent,
     CommunityForumSelectorComponent,
+    CommunityHeroSearchComponent,
     CommunitySideBlocksComponent,
     CommunityViewsNavComponent,
     PostEditorPageComponent,
@@ -112,8 +141,8 @@ const FORUM_QUERY_PARAM = 'foro';
     TPipe,
     VisionColorPipe,
   ],
-  // The feed and side column state live and die with this page (HU-C2.3-T3).
-  providers: [CommunityFeedStore, CommunitySideStore],
+  // The feed, side column and discovery state live and die with this page (HU-C2.3-T3).
+  providers: [CommunityFeedStore, CommunitySideStore, CommunityDiscoveryStore],
   templateUrl: './community-page.component.html',
   styleUrl: './community-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -122,6 +151,7 @@ export class CommunityPageComponent {
   readonly store = inject(CommunityStore);
   readonly feed = inject(CommunityFeedStore);
   readonly side = inject(CommunitySideStore);
+  readonly discovery = inject(CommunityDiscoveryStore);
   private readonly communityService = inject(CommunityService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -161,13 +191,17 @@ export class CommunityPageComponent {
   });
 
   /**
-   * The composer and «Crear publicación» need an active forum: without one the editor only says
-   * the person may not post, which is not the reason.
+   * The composer needs an active forum, and the selected one must not be archived (read only):
+   * without that the editor only says the person may not post, which is not the reason.
    */
-  readonly canCompose = computed(() => this.canCreatePosts() && this.activeForums().length > 0);
+  readonly canCompose = computed(
+    () =>
+      this.canCreatePosts() && this.activeForums().length > 0 && !this.selectedForum()?.isArchived,
+  );
 
   /** One column (below 48rem of container): the forum list folds into «Foros (N)» above the feed. */
   readonly isNarrow = signal(false);
+  protected readonly layout = signal<PageLayout>('lg');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -179,12 +213,85 @@ export class CommunityPageComponent {
         parseFloat(
           getComputedStyle(this.host.nativeElement.ownerDocument.documentElement).fontSize,
         ) || 16;
-      const observer = new ResizeObserver(([entry]) =>
-        this.isNarrow.set(entry.contentRect.width < NARROW_REM * rem),
+      // Side columns taller than the window: they move with the page until their end shows, then
+      // they stay. Their `top` goes negative by the part that does not fit, so there is no inner
+      // scrollbar and nothing is cut off.
+      const columns = Array.from(
+        this.host.nativeElement.querySelectorAll<HTMLElement>(
+          '.community-forums, .community-aside',
+        ),
       );
+      const scrollport = scrollportOf(this.host.nativeElement);
+      const updateStickyTops = (): void => {
+        const view =
+          scrollport === scrollport.ownerDocument.documentElement
+            ? (scrollport.ownerDocument.defaultView?.innerHeight ?? 0)
+            : scrollport.clientHeight;
+        for (const column of columns) {
+          const top = Math.min(rem, view - column.offsetHeight - rem);
+          column.style.setProperty('--sticky-top', `${Math.round(top)}px`);
+        }
+      };
+      const stickyObserver = new ResizeObserver(updateStickyTops);
+      stickyObserver.observe(scrollport);
+      for (const column of columns) stickyObserver.observe(column);
+      updateStickyTops();
+      const observer = new ResizeObserver(([entry]) => {
+        const width = entry.contentRect.width / rem;
+        this.isNarrow.set(width < NARROW_REM);
+        this.layout.set(
+          width < HERO_WIDE_REM
+            ? 'xs'
+            : width < NARROW_REM
+              ? 'sm'
+              : width < THREE_COLUMNS_REM
+                ? 'md'
+                : 'lg',
+        );
+      });
       observer.observe(this.host.nativeElement);
-      this.destroyRef.onDestroy(() => observer.disconnect());
+
+      this.destroyRef.onDestroy(() => {
+        observer.disconnect();
+        stickyObserver.disconnect();
+      });
     });
+  }
+
+  /** Filters that are on, as chips in the hero. */
+  readonly activeFilters = computed(() => activeFilters(this.feed.query()));
+  readonly status = computed(() => statusOfQuery(this.feed.query()));
+
+  /** The viewer's recent searches in this community, newest first (kept in this browser only). */
+  readonly recentSearches = signal<string[]>([]);
+
+  private readonly restoreRecentSearches = effect(() => {
+    const cohortId = this.cohortId();
+    untracked(() => this.recentSearches.set(loadRecentSearches(cohortId)));
+  });
+
+  /** A search that reached the URL is worth remembering; typing that never settles is not. */
+  private readonly rememberSearch = effect(() => {
+    const q = this.feed.query().q;
+    const cohortId = this.cohortId();
+    if (!q || !cohortId) return;
+    untracked(() => {
+      const next = pushRecentSearch(this.recentSearches(), q);
+      this.recentSearches.set(next);
+      saveRecentSearches(cohortId, next);
+    });
+  });
+
+  clearRecentSearches(): void {
+    this.recentSearches.set([]);
+    saveRecentSearches(this.cohortId(), []);
+  }
+
+  /** A chip of the hero: drops that one filter and keeps the others. */
+  removeFilter(filter: ActiveFilter): void {
+    if (filter.kind === 'q') this.feed.setSearch('');
+    else if (filter.kind === 'tag') this.feed.clearTag();
+    else this.feed.setStatus('all');
   }
 
   /** Create/edit drawer state. `editingForum` is null while creating. */
@@ -236,13 +343,14 @@ export class CommunityPageComponent {
    */
   readonly managementLinks = computed(() => {
     const permissions = this.store.me()?.permissions;
+    if (!this.store.isStaff()) return [];
     const base = ['/courses', this.cohortId(), 'community'];
     return [
-      { key: 'moderation', allowed: permissions?.canManageReports },
-      { key: 'moderators', allowed: permissions?.canAssignModerators },
+      { key: 'moderation', icon: 'alert' as const, allowed: permissions?.canManageReports },
+      { key: 'moderators', icon: 'users' as const, allowed: permissions?.canAssignModerators },
     ]
       .filter(item => item.allowed === true)
-      .map(item => ({ key: item.key, link: [...base, item.key] }));
+      .map(item => ({ key: item.key, icon: item.icon, link: [...base, item.key] }));
   });
 
   /** Same gate as the ⋮ of the thread: the permission, and never in read only. */
@@ -288,12 +396,25 @@ export class CommunityPageComponent {
           this.featureTarget.set(null);
           this.notify(`community.postModeration.toast.${action}`, {});
           this.feed.reload();
+          this.discovery.reloadAll();
         },
         error: (err: unknown) => {
           this.isFeaturing.set(false);
           this.featureErrorKey.set(moderationErrorKey(err, 'community.postModeration.errors.'));
         },
       });
+  }
+
+  /** A vote on a card of News or Most Rated: same rules as the feed, patching their own lists. */
+  voteInDiscovery(event: { postId: string; value: VoteValue }): void {
+    const card = [...this.discovery.news().cards, ...this.discovery.mostRated().cards].find(
+      c => c.id === event.postId,
+    );
+    if (!card) return;
+    this.feed.vote(event.postId, event.value, {
+      card,
+      patch: (postId, changes) => this.discovery.patchPost(postId, changes),
+    });
   }
 
   onForumSelected(forumId: string): void {
@@ -382,7 +503,7 @@ export class CommunityPageComponent {
 
   /** The composer, «Crear publicación» in the aside or the empty feed open the editor in the drawer. */
   openQuestionDrawer(): void {
-    // An archived forum is fine here: the editor falls back to the first active one, as `/new` does.
+    // An archived forum is read only: the backend refuses new questions there (409).
     if (!this.canCompose()) return;
     this.isQuestionDrawerOpen.set(true);
   }

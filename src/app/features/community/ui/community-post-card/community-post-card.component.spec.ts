@@ -98,15 +98,14 @@ describe('CommunityPostCardComponent', () => {
     expect(text(host, 'generic-badge')).toBe(key);
   });
 
-  it('puts the status badge, a size bigger, in a column on the right of the title', () => {
+  it('puts the small status badges in the meta row, next to the time', () => {
     const host = render(card({ status: 'answered', isFeatured: true }));
-    const head = host.querySelector('.head');
-    const detail = head?.querySelector(':scope > .detail');
+    const detail = host.querySelector('.meta > .detail');
     const badge = fixture.debugElement.query(By.css('.detail generic-badge'));
 
-    expect(head?.firstElementChild?.matches('h3.title')).toBe(true);
-    expect(head?.lastElementChild).toBe(detail);
-    expect((badge.componentInstance as GenericBadge).size()).toBe('md');
+    expect(detail).not.toBeNull();
+    expect(host.querySelector('.head .detail')).toBeNull();
+    expect((badge.componentInstance as GenericBadge).size()).toBe('sm');
     expect(detail?.querySelector('.featured')).not.toBeNull();
   });
 
@@ -164,17 +163,17 @@ describe('CommunityPostCardComponent', () => {
     });
   });
 
-  it('shows the excerpt only when the post has one', () => {
+  it('shows the excerpt text only when the post has one, and keeps an empty area otherwise', () => {
     expect(text(render(card({ excerpt: 'Me falla el mapeo' })), '.excerpt')).toBe(
       'Me falla el mapeo',
     );
-    expect(render(card({ excerpt: null })).querySelector('.excerpt')).toBeNull();
+    expect(text(render(card({ excerpt: null })), '.excerpt')).toBe('');
   });
 
   describe('actions row', () => {
     const action = (host: HTMLElement, label: string): HTMLButtonElement | undefined =>
-      Array.from(host.querySelectorAll<HTMLButtonElement>('.actions button')).find(
-        button => button.textContent?.trim() === label,
+      Array.from(host.querySelectorAll<HTMLButtonElement>('.icon-actions button')).find(
+        button => button.getAttribute('aria-label') === label,
       );
 
     it('says how many answers there are, as text and not as a second link', () => {
@@ -273,10 +272,10 @@ describe('CommunityPostCardComponent', () => {
     expect(render(card()).querySelector('.tags')).toBeNull();
   });
 
-  it('draws each tag as a kit badge inside its filter button, so the button keeps the focus', () => {
+  it('draws each tag as an interactive kit badge, so the tone is never overridden by a button', () => {
     const host = render(card({ tags: ['java', 'spring'] }));
     const chips = host.querySelectorAll(
-      '.tags li.tag-item > generic-tooltip > button > generic-badge',
+      '.tags li.tag-item > generic-tooltip > generic-badge[interactive]',
     );
 
     expect(chips).toHaveLength(2);
@@ -304,21 +303,20 @@ describe('CommunityPostCardComponent', () => {
     expect(tooltipTexts()).toContain(longTag);
   });
 
-  it('shows the full name of the author in a tooltip, since a long one is cut with an ellipsis', () => {
+  it('cuts a long author name with an ellipsis and has no tooltip on the author', () => {
     const name = 'Juan Cruz Carreggio de la Vega Montenegro y Etcheverry';
     const host = render(card({ authorName: name }));
 
     expect(text(host, '.author .author-name')).toBe(name);
-    expect(tooltipTexts()).toContain(name);
+    expect(tooltipTexts()).not.toContain(name);
   });
 
   it.each(['', '   ', 'd249ab58-85b9-4a91-9727-411cdd934abc'])(
-    'shows an honest fallback in the feed and tooltip for author %j',
+    'shows an honest fallback for author %j',
     authorName => {
       const host = render(card({ authorName }));
 
       expect(text(host, 'app-community-author generic-text')).toBe('community.author.unknown');
-      expect(tooltipTexts()).toContain('community.author.unknown');
       expect(host.querySelector('app-community-author generic-avatar')).not.toBeNull();
       if (authorName.trim()) expect(host.textContent).not.toContain(authorName);
     },
@@ -384,7 +382,20 @@ describe('CommunityPostCardComponent', () => {
     expect(text(host, '.meta time')).toBe('hace 2 horas');
   });
 
-  it('is a kit card', () => {
-    expect(render(card()).querySelector('article generic-card')).not.toBeNull();
+  it('is a plain list row, not a card', () => {
+    expect(render(card()).querySelector('article generic-card')).toBeNull();
+  });
+
+  describe('row size', () => {
+    it('reserves the excerpt area when there is no excerpt, so every row has the same height', () => {
+      const host = render(card({ excerpt: null }));
+      expect(host.querySelector('.post-card .excerpt')).not.toBeNull();
+    });
+
+    it('keeps the whole title and excerpt in title attributes', () => {
+      const host = render(card({ title: 'Un titulo largo', excerpt: 'Un texto largo' }));
+      expect(host.querySelector('.title-link')?.getAttribute('title')).toBe('Un titulo largo');
+      expect(host.querySelector('.excerpt')?.getAttribute('title')).toBe('Un texto largo');
+    });
   });
 });

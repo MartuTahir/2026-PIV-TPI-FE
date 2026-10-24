@@ -19,8 +19,6 @@ import {
   GenericSegmented,
   GenericSegmentedOption,
   GenericSkeleton,
-  GenericViewToggle,
-  ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -52,7 +50,6 @@ const SKELETON_CARDS = [0, 1, 2];
     GenericPagination,
     GenericSegmented,
     GenericSkeleton,
-    GenericViewToggle,
     TPipe,
   ],
   templateUrl: './community-feed.component.html',
@@ -67,7 +64,6 @@ export class CommunityFeedComponent {
   readonly total = input.required<number>();
   readonly isLoading = input(false);
   readonly hasError = input(false);
-  readonly viewMode = input<ViewMode>('cards');
   /** Whether the person may ask in this forum (permission and not read only). */
   readonly canAskQuestion = input(false);
   /** Color of the cohort for the card outlines, or null for the neutral border. */
@@ -88,7 +84,6 @@ export class CommunityFeedComponent {
   readonly tagSelected = output<string>();
   readonly tagCleared = output<void>();
   readonly clearFilters = output<void>();
-  readonly viewModeChange = output<ViewMode>();
   readonly pageChange = output<number>();
   readonly pageSizeChange = output<number>();
   readonly retry = output<void>();

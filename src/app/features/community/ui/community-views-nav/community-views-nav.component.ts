@@ -9,8 +9,9 @@ import {
   output,
 } from '@angular/core';
 
-import { GenericListItem } from '@2026-p4-fe/ui';
+import { GenericIcon, GenericIconName, GenericListItem } from '@2026-p4-fe/ui';
 
+import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 import { TPipe } from '../../../../core/i18n';
 import { FeedTab } from '../../data-access/feed.models';
 import { FEED_VIEWS, FeedView, tabOfView, viewOfTab } from '../../data-access/feed-view';
@@ -24,7 +25,7 @@ let nextInstanceId = 0;
  */
 @Component({
   selector: 'app-community-views-nav',
-  imports: [GenericListItem, TPipe],
+  imports: [GenericIcon, GenericListItem, TPipe, VisionColorPipe],
   templateUrl: './community-views-nav.component.html',
   styleUrl: './community-views-nav.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -34,6 +35,16 @@ export class CommunityViewsNavComponent {
 
   protected readonly headingId = `community-views-nav-${nextInstanceId++}`;
   protected readonly views = FEED_VIEWS;
+  protected readonly icons: Record<FeedView, GenericIconName> = {
+    all: 'inbox',
+    featured: 'star',
+    answered: 'quiz',
+    unanswered: 'chat',
+    resolutions: 'check',
+  };
+
+  /** Color of the cohort for the accent of the rows, or null for the primary token. */
+  readonly accent = input<string | null>(null);
 
   /** The tab of the feed, as the URL has it. */
   readonly tab = input.required<FeedTab>();

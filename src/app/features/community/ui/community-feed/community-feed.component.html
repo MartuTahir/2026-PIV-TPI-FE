@@ -30,17 +30,6 @@
         [label]="'community.feed.tabs.sort' | t"
       />
     }
-
-    <generic-view-toggle
-      class="view-toggle"
-      [mode]="viewMode()"
-      (modeChange)="viewModeChange.emit($event)"
-      [groupLabel]="'community.feed.view.group' | t"
-      [cardsLabel]="'community.feed.view.cards' | t"
-      [cardsTitle]="'community.feed.view.cards' | t"
-      [listLabel]="'community.feed.view.list' | t"
-      [listTitle]="'community.feed.view.list' | t"
-    />
   </div>
   @if (hasLockedResolutions()) {
     <div class="locked-banner" role="status">
@@ -70,7 +59,7 @@
   <div class="results" #results tabindex="-1" [attr.aria-busy]="isLoading()">
     @if (isLoading() && !hasPosts()) {
       <p class="visually-hidden" role="status">{{ 'community.feed.loading' | t }}</p>
-      <ul class="skeleton-grid" aria-hidden="true">
+      <ul class="list" aria-hidden="true">
         @for (skeleton of skeletons; track skeleton) {
           <li><generic-skeleton variant="card" /></li>
         }
@@ -152,7 +141,7 @@
         }
       </generic-empty-state>
     } @else {
-      <ul [class]="viewMode() === 'list' ? 'list' : 'cards'" role="list">
+      <ul class="list" role="list">
         @for (card of cards(); track card.id) {
           <li>
             <app-community-post-card

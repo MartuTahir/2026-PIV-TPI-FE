@@ -14,6 +14,7 @@ import { FeedPage, FeedPost, FeedTag } from './feed.models';
 
 const COHORT = 'c1';
 const TAGS_URL = `/api/community/cohorts/${COHORT}/tags`;
+const STATS_URL = `/api/community/cohorts/${COHORT}/stats`;
 const POSTS_URL = `/api/community/cohorts/${COHORT}/posts`;
 
 const tag = (name: string): FeedTag => ({
@@ -52,6 +53,14 @@ describe('CommunitySideStore', () => {
     TestBed.tick();
     await Promise.resolve();
     TestBed.tick();
+    // The activity numbers have their own spec; here the request only has to be answered.
+    http.match(STATS_URL).forEach(request =>
+      request.flush({
+        posts: 0,
+        questions_unanswered: 0,
+        medianFirstResponseSeconds: null,
+      }),
+    );
   }
 
   beforeEach(() => {
@@ -79,7 +88,10 @@ describe('CommunitySideStore', () => {
     TestBed.tick();
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.match(STATS_URL).forEach(request => request.flush({ posts: 0, questions_unanswered: 0 }));
+    http.verify();
+  });
 
   it('asks the whole community for three unanswered and three featured posts', () => {
     const tags = http.expectOne(TAGS_URL);
@@ -109,10 +121,24 @@ describe('CommunitySideStore', () => {
     await settle();
 
     expect(store.unanswered()).toEqual([
-      { id: 'p1', title: 'Pregunta p1', meta: 'General · ahora' },
-      { id: 'p2', title: 'Pregunta p2', meta: 'ahora' },
+      {
+        id: 'p1',
+        title: 'Pregunta p1',
+        meta: 'General · ahora',
+        authorName: 'Ana',
+        avatarUrl: null,
+      },
+      { id: 'p2', title: 'Pregunta p2', meta: 'ahora', authorName: 'Ana', avatarUrl: null },
     ]);
-    expect(store.featured()).toEqual([{ id: 'p3', title: 'Pregunta p3', meta: 'General · ahora' }]);
+    expect(store.featured()).toEqual([
+      {
+        id: 'p3',
+        title: 'Pregunta p3',
+        meta: 'General · ahora',
+        authorName: 'Ana',
+        avatarUrl: null,
+      },
+    ]);
   });
 
   it('has nothing to show when a request fails, so the block hides', async () => {

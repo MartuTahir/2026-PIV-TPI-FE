@@ -6,7 +6,14 @@
 import { UserVote } from './community.models';
 
 /** Feed tabs, in the order the screen shows them. `recent` is the backend default. */
-export const FEED_TABS = ['popular', 'recent', 'unanswered', 'featured', 'resolutions'] as const;
+export const FEED_TABS = [
+  'popular',
+  'recent',
+  'answered',
+  'unanswered',
+  'featured',
+  'resolutions',
+] as const;
 
 export type FeedTab = (typeof FEED_TABS)[number];
 

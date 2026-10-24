@@ -1,8 +1,11 @@
-<section class="page">
+<section class="page" [attr.data-layout]="layout()">
   <header class="header-row">
     <div class="title-with-help">
       <generic-title [level]="1" id="community-page-title">
         {{ community()?.name || ('community.title' | t) }}
+        @if (!isLoading() && selectedForum(); as forum) {
+          <span class="title-forum">- {{ forum.title }}</span>
+        }
       </generic-title>
       <app-help-hint [topic]="helpTopic" />
     </div>
@@ -23,6 +26,64 @@
       (retry)="retry()"
     />
   } @else {
+    <!-- The hero spans the page; the three columns start below it. -->
+    @if (!isLoading() && forums().length > 0 && selectedForum(); as forum) {
+      <!-- The cohort color only paints the top strip, as on the feed cards. -->
+      <div
+        class="forum-hero"
+        [class.has-color]="!!cohortColor()"
+        [style.--cohort-color]="cohortColor() | visionColor"
+      >
+        <generic-card padding="md">
+          <div class="hero-content">
+            <div class="hero-body">
+              <div class="hero-text">
+                <div class="hero-heading">
+                  <h2 id="selected-forum-title" class="hero-title">{{ forum.title }}</h2>
+                  @if (forum.isArchived) {
+                    <generic-badge tone="neutral">
+                      {{ 'community.forums.archivedBadge' | t }}
+                    </generic-badge>
+                  }
+                </div>
+                @if (forum.description) {
+                  <p class="hero-description">{{ forum.description }}</p>
+                }
+              </div>
+              <app-community-forum-actions
+                class="hero-actions"
+                part="forum"
+                [canManage]="canManageForums()"
+                [readOnly]="isReadOnly()"
+                [forum]="forum"
+                (editRequested)="openEditForm()"
+                (archiveRequested)="requestArchive()"
+                (restoreRequested)="restoreForum()"
+              />
+            </div>
+
+            <app-community-hero-search
+              [(searchText)]="feed.searchText"
+              [forums]="forums()"
+              [forumId]="selectedForumId()"
+              [tag]="feed.query().tag"
+              [status]="status()"
+              [suggestedTags]="side.tagItems()"
+              [recentSearches]="recentSearches()"
+              [filters]="activeFilters()"
+              (forumSelected)="onForumSelected($event)"
+              (tagSelected)="$event ? feed.setTag($event) : feed.clearTag()"
+              (statusSelected)="feed.setStatus($event)"
+              (searchPicked)="feed.setSearch($event)"
+              (recentsCleared)="clearRecentSearches()"
+              (filterRemoved)="removeFilter($event)"
+              (filtersCleared)="feed.resetAll()"
+            />
+          </div>
+        </generic-card>
+      </div>
+    }
+
     <!-- Three areas: forums, feed and aside. The columns come from container queries (CSS). -->
     <div class="community-layout">
       <!-- One column: the views and the forum list fold into «Explorar» and «Foros (N)», so the
@@ -36,17 +97,34 @@
             <ng-container [ngTemplateOutlet]="forumList" />
           </generic-disclosure>
         } @else {
-          <ng-container [ngTemplateOutlet]="viewsNav" />
-          <ng-container [ngTemplateOutlet]="forumList" />
+          <generic-card padding="md">
+            <ng-container [ngTemplateOutlet]="viewsNav" />
+          </generic-card>
+          <generic-card padding="md">
+            <ng-container [ngTemplateOutlet]="forumList" />
+          </generic-card>
         }
+
+        <!-- Popular tags: left column, below the forums. -->
+        <app-community-side-blocks
+          [cohortId]="cohortId()"
+          [tags]="side.tagItems()"
+          [showActivity]="false"
+          (tagSelected)="feed.setTag($event)"
+        />
       </div>
 
       <ng-template #viewsNav>
-        <app-community-views-nav [tab]="feed.query().tab" (tabSelected)="feed.setTab($event)" />
+        <app-community-views-nav
+          [accent]="cohortColor()"
+          [tab]="feed.query().tab"
+          (tabSelected)="feed.setTab($event)"
+        />
       </ng-template>
 
       <ng-template #forumList>
         <app-community-forum-selector
+          [accent]="cohortColor()"
           [forums]="forums()"
           [selectedForumId]="selectedForumId()"
           (forumSelected)="onForumSelected($event)"
@@ -71,6 +149,7 @@
               @for (item of managementLinks(); track item.key) {
                 <generic-list-item
                   [title]="'community.management.' + item.key | t"
+                  [icon]="item.icon"
                   [link]="item.link"
                 />
               }
@@ -80,43 +159,6 @@
       </ng-template>
 
       <div class="community-main">
-        @if (!isLoading() && forums().length > 0 && selectedForum(); as forum) {
-          <!-- The cohort color only paints the top strip, as on the feed cards. -->
-          <div
-            class="forum-hero"
-            [class.has-color]="!!cohortColor()"
-            [style.--cohort-color]="cohortColor() | visionColor"
-          >
-            <generic-card padding="md">
-              <div class="hero-body">
-                <div class="hero-text">
-                  <p class="hero-label">{{ 'community.hero.label' | t }}</p>
-                  <div class="hero-heading">
-                    <h2 id="selected-forum-title" class="hero-title">{{ forum.title }}</h2>
-                    @if (forum.isArchived) {
-                      <generic-badge tone="neutral">
-                        {{ 'community.forums.archivedBadge' | t }}
-                      </generic-badge>
-                    }
-                  </div>
-                  @if (forum.description) {
-                    <p class="hero-description">{{ forum.description }}</p>
-                  }
-                </div>
-                <app-community-forum-actions
-                  part="forum"
-                  [canManage]="canManageForums()"
-                  [readOnly]="isReadOnly()"
-                  [forum]="forum"
-                  (editRequested)="openEditForm()"
-                  (archiveRequested)="requestArchive()"
-                  (restoreRequested)="restoreForum()"
-                />
-              </div>
-            </generic-card>
-          </div>
-        }
-
         @if (canCompose()) {
           <generic-card class="composer" padding="md">
             <div class="composer-row">
@@ -178,72 +220,74 @@
                 {{ 'community.forums.archivedNotice' | t }}
               </generic-callout>
             }
-            <section class="forum-feed" aria-labelledby="selected-forum-title">
-              <app-community-feed
-                [cohortId]="cohortId()"
-                [query]="feed.query()"
-                [cards]="feed.cards()"
-                [total]="feed.total()"
-                [lockedCount]="feed.lockedCount()"
-                [unlocksAt]="feed.unlocksAt()"
-                [isLoading]="feed.feed.isLoading()"
-                [hasError]="!!feed.feed.error()"
-                [viewMode]="feed.viewMode()"
-                [canAskQuestion]="canAskInForum()"
-                [accentColor]="cohortColor()"
-                [canVote]="feed.canVote()"
-                [currentUserId]="feed.currentUserId()"
-                [votingIds]="feed.votingIds()"
-                [canFeature]="canFeature()"
-                (vote)="feed.vote($event.postId, $event.value)"
-                (featureRequested)="openFeature($event)"
-                (sortChange)="feed.setTab($event)"
-                (tagSelected)="feed.setTag($event)"
-                (tagCleared)="feed.clearTag()"
-                (clearFilters)="feed.clearFilters()"
-                (viewModeChange)="feed.setViewMode($event)"
-                (pageChange)="feed.setPage($event)"
-                (pageSizeChange)="feed.setPageSize($event)"
-                (retry)="feed.reload()"
-                (askQuestion)="openQuestionDrawer()"
-                (publishResolution)="onPublishResolution()"
-              >
-                <generic-search-field
-                  feedSearch
-                  [(value)]="feed.searchText"
-                  [label]="'community.feed.search.label' | t"
-                  [placeholder]="'community.feed.search.placeholder' | t"
-                  [clearLabel]="'community.feed.search.clear' | t"
+            @if (feed.isDiscovery()) {
+              <section class="forum-feed" aria-labelledby="selected-forum-title">
+                <app-community-discovery
+                  [cohortId]="cohortId()"
+                  [trending]="side.tagItems()"
+                  [trendingLoading]="side.tagsLoading()"
+                  [trendingFailed]="side.tagsFailed()"
+                  [news]="discovery.news()"
+                  [mostRated]="discovery.mostRated()"
+                  [accentColor]="cohortColor()"
+                  [canVote]="feed.canVote()"
+                  [currentUserId]="feed.currentUserId()"
+                  [votingIds]="feed.votingIds()"
+                  [canFeature]="canFeature()"
+                  (vote)="voteInDiscovery($event)"
+                  (featureRequested)="openFeature($event)"
+                  (tagSelected)="feed.setTag($event)"
+                  (seeAll)="feed.browseTab($event)"
+                  (retryNews)="discovery.reloadNews()"
+                  (retryMostRated)="discovery.reloadMostRated()"
                 />
-              </app-community-feed>
-            </section>
+              </section>
+            } @else {
+              <section class="forum-feed" aria-labelledby="selected-forum-title">
+                <app-community-feed
+                  [cohortId]="cohortId()"
+                  [query]="feed.query()"
+                  [cards]="feed.cards()"
+                  [total]="feed.total()"
+                  [lockedCount]="feed.lockedCount()"
+                  [unlocksAt]="feed.unlocksAt()"
+                  [isLoading]="feed.feed.isLoading()"
+                  [hasError]="!!feed.feed.error()"
+                  [canAskQuestion]="canAskInForum()"
+                  [accentColor]="cohortColor()"
+                  [canVote]="feed.canVote()"
+                  [currentUserId]="feed.currentUserId()"
+                  [votingIds]="feed.votingIds()"
+                  [canFeature]="canFeature()"
+                  (vote)="feed.vote($event.postId, $event.value)"
+                  (featureRequested)="openFeature($event)"
+                  (sortChange)="feed.setTab($event)"
+                  (tagSelected)="feed.setTag($event)"
+                  (tagCleared)="feed.clearTag()"
+                  (clearFilters)="feed.clearFilters()"
+                  (pageChange)="feed.setPage($event)"
+                  (pageSizeChange)="feed.setPageSize($event)"
+                  (retry)="feed.reload()"
+                  (askQuestion)="openQuestionDrawer()"
+                  (publishResolution)="onPublishResolution()"
+                ></app-community-feed>
+              </section>
+            }
           }
         }
       </div>
 
       <aside class="community-aside" [attr.aria-label]="'community.about.title' | t">
-        <generic-section-card [title]="'community.about.title' | t" [headingLevel]="2">
-          <div class="about-body">
-            @if (community(); as current) {
-              <p class="about-name">{{ current.name }}</p>
-            }
-            @if (canCompose()) {
-              <button
-                genericButton
-                variant="primary"
-                block
-                type="button"
-                (click)="openQuestionDrawer()"
-              >
-                <generic-icon name="plus" [size]="16" />
-                <span>{{ 'community.about.createPost' | t }}</span>
-              </button>
-            }
-          </div>
-        </generic-section-card>
+        <app-community-about
+          [name]="community()?.name ?? null"
+          [stats]="side.stats()"
+          [statsLoading]="side.statsLoading()"
+          [statsFailed]="side.statsFailed()"
+        />
         <app-community-side-blocks
           [cohortId]="cohortId()"
-          [tags]="side.tags()"
+          [tags]="side.tagItems()"
+          [showTags]="false"
           [unanswered]="side.unanswered()"
           [featured]="side.featured()"
           (tagSelected)="feed.setTag($event)"

@@ -9,8 +9,9 @@ import {
   output,
 } from '@angular/core';
 
-import { GenericListItem } from '@2026-p4-fe/ui';
+import { GenericIcon, GenericListItem } from '@2026-p4-fe/ui';
 
+import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 import { TPipe } from '../../../../core/i18n';
 import { Forum } from '../../data-access/community.models';
 
@@ -24,7 +25,7 @@ let nextInstanceId = 0;
 @Component({
   selector: 'app-community-forum-selector',
   standalone: true,
-  imports: [GenericListItem, TPipe],
+  imports: [GenericIcon, GenericListItem, TPipe, VisionColorPipe],
   templateUrl: './community-forum-selector.component.html',
   styleUrl: './community-forum-selector.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -36,6 +37,9 @@ export class CommunityForumSelectorComponent {
 
   readonly forums = input.required<Forum[]>();
   readonly selectedForumId = input<string | null>(null);
+
+  /** Color of the cohort for the accent of the rows, or null for the primary token. */
+  readonly accent = input<string | null>(null);
 
   readonly forumSelected = output<string>();
 

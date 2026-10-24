@@ -2,13 +2,7 @@ import { DOCUMENT, Location } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
-import {
-  GenericBadge,
-  GenericButtonStyle,
-  GenericCard,
-  GenericIcon,
-  GenericTooltip,
-} from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButtonStyle, GenericIcon, GenericTooltip } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
@@ -52,7 +46,7 @@ export function tagTone(name: string): TagTone {
 }
 
 /**
- * One post of the feed, as a kit card: a vote column on the left and, on the right, the meta row
+ * One post of the feed, as a list row: a vote column on the left and, on the right, the meta row
  * (avatar, author, time), the title (the one link of the card, stretched over it), the status and
  * «Destacada» badges, at most two tags plus "+N", the excerpt when there is one and an actions row
  * (answers count, «Destacar» for who may feature questions, «Compartir»). The color of the cohort
@@ -68,7 +62,6 @@ export function tagTone(name: string): TagTone {
     CommunityAuthorComponent,
     GenericBadge,
     GenericButtonStyle,
-    GenericCard,
     GenericIcon,
     GenericTooltip,
     RouterLink,

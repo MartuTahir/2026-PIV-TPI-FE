@@ -3,12 +3,7 @@ import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
-import {
-  GenericNavTabs,
-  GenericPagination,
-  GenericSegmented,
-  GenericViewToggle,
-} from '@2026-p4-fe/ui';
+import { GenericNavTabs, GenericPagination, GenericSegmented } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { FeedCard, FeedQuery } from '../../data-access/feed-view';
@@ -51,7 +46,6 @@ describe('CommunityFeedComponent', () => {
       total: 2,
       isLoading: false,
       hasError: false,
-      viewMode: 'cards',
       canAskQuestion: true,
       ...inputs,
     };
@@ -149,19 +143,6 @@ describe('CommunityFeedComponent', () => {
     it('has no tag filter when none is active', () => {
       expect(render().querySelector('.active-tag')).toBeNull();
     });
-
-    it('switches between cards and list with the same posts', () => {
-      const host = render({ viewMode: 'cards' });
-      const modes = emitted<string>(next => feed.viewModeChange.subscribe(next));
-      expect(host.querySelectorAll('ul.cards > li')).toHaveLength(2);
-
-      kit(GenericViewToggle).mode.set('list');
-      expect(modes).toEqual(['list']);
-
-      render({ viewMode: 'list' });
-      expect(host.querySelector('ul.cards')).toBeNull();
-      expect(host.querySelectorAll('ul.list > li')).toHaveLength(2);
-    });
   });
 
   describe('states', () => {
@@ -170,7 +151,7 @@ describe('CommunityFeedComponent', () => {
 
       expect(host.querySelector('.results')?.getAttribute('aria-busy')).toBe('true');
       expect(host.querySelectorAll('generic-skeleton').length).toBeGreaterThan(0);
-      expect(host.querySelector('ul.cards')).toBeNull();
+      expect(host.querySelector('ul[role="list"]')).toBeNull();
     });
 
     it('announces a load failure and offers retry until the feed recovers', () => {
@@ -194,7 +175,7 @@ describe('CommunityFeedComponent', () => {
       expect(host.querySelectorAll('generic-skeleton').length).toBeGreaterThan(0);
       render();
       expect(host.querySelector('[role="alert"]')).toBeNull();
-      expect(host.querySelectorAll('ul.cards > li')).toHaveLength(2);
+      expect(host.querySelectorAll('ul.list > li')).toHaveLength(2);
     });
 
     it.each([{}, { q: 'java' }, { tag: 'java' }])(
@@ -305,7 +286,7 @@ describe('CommunityFeedComponent', () => {
 
       host.querySelector<HTMLButtonElement>('app-community-post-card .tags button')?.click();
 
-      expect(host.querySelector('ul.cards')?.getAttribute('role')).toBe('list');
+      expect(host.querySelector('ul.list')?.getAttribute('role')).toBe('list');
       expect(tags).toEqual(['java']);
     });
 

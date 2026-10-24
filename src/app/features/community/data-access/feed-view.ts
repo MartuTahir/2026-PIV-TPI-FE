@@ -59,6 +59,9 @@ interface ParamReader {
 /** Tags a card shows before "+N", so every card keeps the same height. */
 export const MAX_CARD_TAGS = 2;
 
+/** Characters of the excerpt a card carries; the CSS clamp still decides how many lines show. */
+export const MAX_CARD_EXCERPT = 160;
+
 /** Longest `q` the backend accepts. */
 const MAX_QUERY_LENGTH = 200;
 
@@ -98,6 +101,22 @@ export function toFeedQueryParams(query: FeedQuery): Record<string, string | num
 }
 
 /**
+ * Cuts a text at a word boundary with an ellipsis, so the DOM never carries a long body.
+ * @param text the plain-text start of the body
+ * @param max the most characters to keep, ellipsis included
+ * @returns the text, or itself when it already fits
+ */
+export function capExcerpt(text: string, max = MAX_CARD_EXCERPT): string {
+  const clean = text.trim().replace(/\s+/g, ' ');
+  if (clean.length <= max) return clean;
+  const room = clean.slice(0, max - 1);
+  const lastSpace = room.lastIndexOf(' ');
+  // Mid-word only when the first word alone is longer than the cap.
+  const cut = lastSpace > 0 ? room.slice(0, lastSpace) : room;
+  return `${cut.replace(/[\s.,;:!?-]+$/, '')}…`;
+}
+
+/**
  * Builds the card of a post.
  * @param post the post as the backend sends it
  * @param now the instant the relative time is measured from
@@ -120,7 +139,7 @@ export function toFeedCard(post: FeedPost, now: Date, locale: string): FeedCard 
     score: post.score,
     answersCount: post.answersCount,
     myVote: post.myVote ?? 0,
-    excerpt: post.excerpt?.trim() ? post.excerpt : null,
+    excerpt: post.excerpt?.trim() ? capExcerpt(post.excerpt) : null,
     authorUserId: post.author.userId,
     postType: post.postType,
     isLocked: post.status === 'LOCKED',
@@ -181,7 +200,7 @@ export function toFeedReturnParams(
 }
 
 /** Views of the «Explorar» list, in the order the screen shows them. */
-export const FEED_VIEWS = ['all', 'featured', 'unanswered', 'resolutions'] as const;
+export const FEED_VIEWS = ['all', 'featured', 'answered', 'unanswered', 'resolutions'] as const;
 
 export type FeedView = (typeof FEED_VIEWS)[number];
 

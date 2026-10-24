@@ -119,7 +119,7 @@ describe('VoteButtonsComponent', () => {
     expect(voteSpy).not.toHaveBeenCalled();
   });
 
-  it('leaves the buttons enabled and without a tooltip on content from someone else', () => {
+  it('leaves the buttons enabled and on content from someone else', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const buttons = compiled.querySelectorAll<HTMLButtonElement>('button');
     expect(buttons[0].disabled).toBe(false);
@@ -128,9 +128,13 @@ describe('VoteButtonsComponent', () => {
     expect(compiled.querySelector('.community-vote-own')).toBeNull();
   });
 
-  it('stacks the buttons around the score when the orientation is vertical', () => {
+  it('stacks the buttons by default and lays them in a row when horizontal', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const pill = compiled.querySelector('.community-vote-pill');
+    expect(pill?.classList.contains('is-vertical')).toBe(true);
+
+    fixture.componentRef.setInput('orientation', 'horizontal');
+    fixture.detectChanges();
     expect(pill?.classList.contains('is-vertical')).toBe(false);
 
     fixture.componentRef.setInput('orientation', 'vertical');

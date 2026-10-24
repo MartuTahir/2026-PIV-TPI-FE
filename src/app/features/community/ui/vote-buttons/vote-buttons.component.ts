@@ -6,7 +6,7 @@ import {
   input,
   output,
 } from '@angular/core';
-import { GenericButtonStyle, GenericIcon, GenericTooltip } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { UserVote, VoteValue } from '../../data-access/community.models';
@@ -19,7 +19,7 @@ import { UserVote, VoteValue } from '../../data-access/community.models';
 @Component({
   selector: 'app-vote-buttons',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TPipe, GenericIcon, GenericButtonStyle, GenericTooltip],
+  imports: [TPipe, GenericIcon, GenericButtonStyle],
   templateUrl: './vote-buttons.component.html',
   styleUrl: './vote-buttons.component.css',
 })
@@ -33,9 +33,9 @@ export class VoteButtonsComponent {
   /** Disables voting (e.g. author's own content, locked post, or read-only mode). */
   readonly disabled = input(false, { transform: booleanAttribute });
 
-  /** Horizontal pill (default) or the buttons stacked above and below the score. */
-  readonly orientation = input<'horizontal' | 'vertical'>('horizontal');
-  /** The viewer wrote this content: the buttons stay disabled and a tooltip and hidden text say why. */
+  /** Buttons stacked above and below the score (default), or a horizontal pill. */
+  readonly orientation = input<'horizontal' | 'vertical'>('vertical');
+  /** The viewer wrote this content: the buttons stay disabled and hidden text tells screen readers why (no hover tooltip). */
   readonly ownContent = input(false, { transform: booleanAttribute });
 
   /** Indicates an in-flight voting request (disables buttons). */

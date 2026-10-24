@@ -38,39 +38,30 @@
   font-size: var(--fs-small);
 }
 
-.view-toggle {
-  margin-inline-start: auto;
-}
-
 .results:focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
   outline-offset: var(--focus-ring-offset);
 }
 
-.cards,
-.list,
-.skeleton-grid {
+/* One list: rows share a single bordered surface and are told apart by a subtle border. */
+.list {
   display: grid;
-  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
   margin: 0;
   padding: 0;
+  overflow: hidden;
   list-style: none;
+  background: var(--bg-surface);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-card);
 }
 
-/* Cards: columns of at least 20rem and rows of one height, so every card matches its row. */
-.cards,
-.skeleton-grid {
-  grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
-  grid-auto-rows: 1fr;
-}
-
-.list {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.cards > li,
 .list > li {
   min-width: 0;
+}
+
+.list > li + li {
+  border-block-start: var(--border-width) solid var(--border-subtle);
 }
 
 .state-action {

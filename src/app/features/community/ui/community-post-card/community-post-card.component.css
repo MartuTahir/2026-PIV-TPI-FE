@@ -4,36 +4,51 @@
 }
 
 /*
- * Positioned so the stretched title link covers the whole card. The kit card draws the surface;
- * the color of the cohort goes only on a top strip over it (prototype rules, FRONTEND.md §6.1).
+ * One list row. Positioned so the stretched title link covers the whole row; the rows of a list
+ * share one bordered surface and are told apart by the border the list draws between them. The
+ * excerpt area is always reserved, so every row has the same height.
  */
 .post-card {
   position: relative;
   min-width: 0;
+  min-block-size: 8.5rem;
+}
+
+/*
+ * The kit tooltips live inside the card, whose children sit at z-index 1. Without this, the
+ * z-index 1 pieces of the NEXT card (later in the DOM) paint over a tooltip opened in this one.
+ * The card under the pointer or the focus rises above its siblings.
+ */
+.post-card:is(:hover, :focus-within) {
+  z-index: 2;
 }
 
 .has-color::before {
   position: absolute;
-  inset: 0 0 auto;
+  inset: 0 auto 0 0;
   z-index: 1;
-  height: var(--space-1);
+  width: var(--space-1);
   content: '';
   background: var(--cohort-color);
-  border-radius: var(--radius-card) var(--radius-card) 0 0;
 }
 
-/* Vote column on the left, content on the right (the mock's Reddit-like card). */
+/* Vote column on the left, centered; content on the right. */
 .layout {
   display: flex;
   min-width: 0;
+  min-block-size: inherit;
 }
 
 .vote-rail {
   position: relative;
   z-index: 1;
+  display: flex;
   flex: none;
-  padding: var(--space-3) var(--space-2);
-  border-right: var(--border-width) solid var(--border-subtle);
+  align-items: center;
+  justify-content: center;
+  padding-block: var(--space-2);
+  padding-inline: var(--space-2);
+  border-inline-end: var(--border-width) solid var(--border-subtle);
 }
 
 .content {
@@ -53,14 +68,6 @@
   min-width: 0;
   font-size: var(--fs-small);
   color: var(--text-secondary);
-}
-
-/* The kit tooltip is an inline-flex host: it has to be the one that shrinks for the ellipsis to work. */
-.author-tip {
-  position: relative;
-  z-index: 1;
-  flex: 0 1 auto;
-  min-width: 0;
 }
 
 .author {
@@ -107,19 +114,20 @@ time {
   min-width: 0;
   margin: 0;
   font-family: var(--font-ui);
-  font-size: var(--fs-title-3);
+  font-size: var(--fs-body);
+  font-weight: 600;
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
 
-/* Two lines at most, never underlined. */
+/* One line, cut with an ellipsis; the whole title is in the title attribute. Never underlined. */
 .title-link {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  display: block;
   overflow: hidden;
   color: var(--text-primary);
   text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /*
@@ -147,9 +155,13 @@ time {
   color: var(--accent-primary-text);
 }
 
+/* Single row: the tags that do not fit are cut, and "+N" says how many were left out. */
 .tags {
   display: flex;
-  flex-wrap: wrap;
+  flex: 1 1 0;
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow: hidden;
   align-items: center;
   gap: var(--space-1);
   margin: 0;
@@ -162,16 +174,6 @@ time {
   z-index: 1;
   min-width: 0;
   max-width: 100%;
-}
-
-/*
- * The tag is a filter button that wraps a kit badge: the button gives keyboard and focus, the badge
- * gives the color. No horizontal padding, so the chips sit close to each other; the button keeps
- * its height, which is the touch target.
- */
-.tag-button {
-  max-width: 100%;
-  padding-inline: 0;
 }
 
 /*
@@ -191,20 +193,27 @@ time {
   color: var(--text-secondary);
 }
 
-/* Two lines of the body at most, so a long excerpt never makes one card much taller. */
+/* Two lines of the body at most, always reserved, so a long excerpt never makes one row taller. */
 .excerpt {
   display: -webkit-box;
   -webkit-line-clamp: 2;
+  line-clamp: 2;
   -webkit-box-orient: vertical;
+  min-block-size: 3em;
   margin: 0;
   overflow: hidden;
+  font-size: var(--fs-small);
+  line-height: 1.5;
   color: var(--text-secondary);
   overflow-wrap: anywhere;
 }
 
+/* One footer row: tags on the left, answers on the right. */
 .actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  margin-block-start: auto;
   align-items: center;
   gap: var(--space-1) var(--space-3);
   font-size: var(--fs-small);
@@ -212,12 +221,58 @@ time {
 }
 
 .answers {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
 }
 
-.action {
+/* Icon-only actions at the top right of the card; 44px touch targets. */
+.icon-actions {
   position: relative;
   z-index: 1;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline-start: auto;
+}
+
+/*
+ * The visible button is small, in proportion to the meta row. The 44px hit area is an invisible
+ * pseudo-element around it (WCAG 2.2 target size), so it never grows the row.
+ */
+.action {
+  position: relative;
+  min-inline-size: 0;
+  min-block-size: 0;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  padding: 0;
+}
+
+/* A featured post shows its star in gold, filled: the state reads without hovering. */
+.action.is-featured {
+  color: var(--accent-gold);
+}
+
+.action.is-featured generic-icon {
+  fill: currentcolor;
+}
+
+.action::before {
+  position: absolute;
+  inset: -0.5rem;
+  content: '';
+}
+
+/* The meta row keeps one line while there is room and wraps under the title on a phone. */
+@media (width <= 30rem) {
+  .meta {
+    flex-wrap: wrap;
+  }
+
+  .content {
+    padding: var(--space-2) var(--space-3);
+  }
 }

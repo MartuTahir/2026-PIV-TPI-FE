@@ -21207,7 +21207,26 @@
     },
     "about": {
       "title": "Acerca de la comunidad",
-      "createPost": "Crear publicación"
+      "stats": {
+        "posts": "Publicaciones",
+        "unanswered": "Preguntas sin responder",
+        "active": "Participantes activos (7 días)",
+        "median": "Primera respuesta (mediana)",
+        "noMedian": "Todavía no hay respuestas",
+        "loading": "Cargando la actividad de la comunidad…",
+        "error": "No pudimos cargar la actividad de la comunidad."
+      },
+      "duration": {
+        "seconds": "{{ count }} s",
+        "minutes": "{{ count }} min",
+        "hours": "{{ count }} h",
+        "days": "{{ count }} d"
+      },
+      "rules": {
+        "title": "Propósito y reglas del foro",
+        "soon": "Próximamente",
+        "placeholder": "Acá vas a ver para qué sirve este foro y las reglas que ayudan a mantener un buen clima."
+      }
     },
     "askQuestion": "Preguntar",
     "readOnlyTitle": "Comunidad archivada",
@@ -21218,6 +21237,7 @@
         "all": "Todas",
         "popular": "Populares",
         "recent": "Recientes",
+        "answered": "Respondidas",
         "unanswered": "Sin respuesta",
         "featured": "Destacadas",
         "resolutions": "Resoluciones",
@@ -21251,11 +21271,6 @@
       "activeTag": "Etiqueta:",
       "clearTag": "Quitar",
       "clearTagLabel": "Quitar el filtro por la etiqueta {{ tag }}",
-      "view": {
-        "group": "Vista del foro",
-        "cards": "Tarjetas",
-        "list": "Lista"
-      },
       "summary": "Mostrando {{ from }}–{{ to }} de {{ total }} preguntas",
       "loading": "Cargando las preguntas…",
       "noun": "preguntas",
@@ -21911,7 +21926,17 @@
         "deleteCancel": "Cancelar",
         "deleteSuccess": "Archivo adjunto eliminado correctamente.",
         "deleteError": "No se pudo eliminar el archivo adjunto. Intenta de nuevo más tarde.",
-        "downloadError": "No se pudo obtener el enlace de descarga. Intenta de nuevo más tarde."
+        "downloadError": "No se pudo obtener el enlace de descarga. Intenta de nuevo más tarde.",
+        "preview": {
+          "open": "Ver {{ filename }} en grande",
+          "close": "Cerrar vista previa",
+          "previous": "Imagen anterior",
+          "next": "Imagen siguiente",
+          "position": "Imagen {{ current }} de {{ total }}",
+          "loading": "Cargando vista previa",
+          "error": "No se pudo mostrar {{ filename }}. Probá descargarla.",
+          "thumbnailError": "Sin vista previa"
+        }
       },
       "errors": {
         "submitFailed": "No se pudo publicar la respuesta. Intenta de nuevo más tarde.",
@@ -22012,7 +22037,9 @@
           "deleting": "Eliminando...",
           "success": "Comentario eliminado."
         }
-      }
+      },
+      "filterByTag": "Ver preguntas con la etiqueta {{ tag }}",
+      "forumArchivedNotice": "Este foro está archivado: es de solo lectura. No se puede responder, comentar, votar ni editar."
     },
     "votes": {
       "upvote": "Votar a favor",
@@ -22136,7 +22163,70 @@
       "title": "Explorar"
     },
     "hero": {
-      "label": "Comunidad"
+      "search": {
+        "landmark": "Buscar en la comunidad",
+        "filters": {
+          "title": "Filtros",
+          "forum": "Foro",
+          "tag": "Etiqueta",
+          "tagAria": "Filtrar por etiqueta",
+          "allTags": "Todas las etiquetas",
+          "noTags": "No hay etiquetas que coincidan",
+          "tagPlaceholder": "Buscar etiqueta",
+          "status": "Estado"
+        },
+        "status": {
+          "all": "Todas",
+          "featured": "Destacadas",
+          "answered": "Respondidas",
+          "unanswered": "Sin respuesta",
+          "resolutions": "Resoluciones"
+        },
+        "suggestions": {
+          "tags": "Etiquetas más usadas",
+          "tagAria": "Filtrar por la etiqueta {{ tag }}",
+          "recent": "Búsquedas recientes",
+          "recentAria": "Buscar de nuevo {{ term }}",
+          "clearRecent": "Borrar recientes"
+        },
+        "active": {
+          "title": "Filtros activos",
+          "remove": "Quitar el filtro {{ filter }}",
+          "clear": "Limpiar filtros",
+          "q": "Búsqueda: {{ value }}",
+          "tag": "Etiqueta: {{ value }}",
+          "status": "Estado: {{ value }}",
+          "none": "Sin filtros activos",
+          "count": "Filtros activos: {{ count }}"
+        }
+      }
+    },
+    "discovery": {
+      "loading": "Cargando…",
+      "seeAll": "Ver todo",
+      "seeAllLabel": "Ver todo en {{ section }}",
+      "error": {
+        "title": "No pudimos cargar esta sección.",
+        "retry": "Reintentar"
+      },
+      "trending": {
+        "title": "Temas en tendencia",
+        "description": "Etiquetas ordenadas por la cantidad total de veces que se usaron.",
+        "usage": "{{ count }} usos",
+        "tagAria": "Filtrar por la etiqueta {{ tag }}, usada {{ count }} veces",
+        "empty": "Todavía no hay etiquetas en uso.",
+        "error": "No pudimos cargar los temas en tendencia."
+      },
+      "news": {
+        "title": "Novedades",
+        "emptyTitle": "Todavía no hay novedades",
+        "emptyDescription": "Cuando alguien publique una pregunta en este foro, la vas a ver acá."
+      },
+      "mostRated": {
+        "title": "Más valoradas",
+        "emptyTitle": "Todavía no hay preguntas valoradas",
+        "emptyDescription": "Las preguntas con más votos de este foro aparecen acá."
+      }
     },
     "side": {
       "tags": {
@@ -22153,6 +22243,20 @@
       "title": "Gestión",
       "moderation": "Moderación",
       "moderators": "Moderadores"
+    },
+    "tagExplorer": {
+      "viewAll": "Ver todos ({{ count }})",
+      "subtitle": "{{ count }} etiquetas, ordenadas por uso.",
+      "close": "Cerrar la lista de etiquetas",
+      "search": {
+        "label": "Buscar etiqueta",
+        "placeholder": "Buscar etiqueta…",
+        "clear": "Borrar la búsqueda"
+      },
+      "empty": {
+        "title": "Ninguna etiqueta coincide",
+        "description": "Probá con otro texto."
+      }
     }
   },
   "homeSummary": {

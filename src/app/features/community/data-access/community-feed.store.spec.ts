@@ -9,7 +9,7 @@ import { Router, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../core/i18n/i18n-testing';
-import { CommunityFeedStore, FEED_VIEW_KEY } from './community-feed.store';
+import { CommunityFeedStore } from './community-feed.store';
 import { ToastService } from '../../../core/services/toast.service';
 import { CohortMe } from './community.models';
 import { CommunityStore } from './community.store';
@@ -62,7 +62,8 @@ describe('CommunityFeedStore', () => {
     url = '/',
     forumId: string | null = FORUM,
   ): Promise<CommunityFeedStore> {
-    await router.navigateByUrl(url);
+    // The default state shows the discovery sections and requests no list: these tests need it.
+    await router.navigateByUrl(url.includes('?') ? `${url}&browse=1` : `${url}?browse=1`);
     const community = TestBed.inject(CommunityStore);
     community.setCohortId(COHORT);
     if (forumId) {
@@ -114,7 +115,6 @@ describe('CommunityFeedStore', () => {
   }
 
   beforeEach(() => {
-    localStorage.removeItem(FEED_VIEW_KEY);
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -292,51 +292,6 @@ describe('CommunityFeedStore', () => {
 
       expect(store.searchText()).toBe('spring');
       feedRequest().flush(page());
-    });
-  });
-
-  describe('view mode', () => {
-    it('starts in cards and remembers the choice per person', async () => {
-      const store = await createStore();
-      feedRequest().flush(page());
-
-      expect(store.viewMode()).toBe('cards');
-      store.setViewMode('list');
-
-      expect(store.viewMode()).toBe('list');
-      expect(localStorage.getItem(FEED_VIEW_KEY)).toBe('list');
-    });
-
-    it('reads the remembered choice', async () => {
-      localStorage.setItem(FEED_VIEW_KEY, 'list');
-
-      expect((await createStore()).viewMode()).toBe('list');
-      feedRequest().flush(page());
-    });
-
-    it('ignores an unknown remembered choice', async () => {
-      localStorage.setItem(FEED_VIEW_KEY, 'grid');
-
-      expect((await createStore()).viewMode()).toBe('cards');
-      feedRequest().flush(page());
-    });
-
-    it('keeps working when the browser blocks storage', async () => {
-      const blocked = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-        throw new Error('SecurityError');
-      });
-      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-        throw new Error('SecurityError');
-      });
-
-      const store = await createStore();
-      feedRequest().flush(page());
-
-      expect(store.viewMode()).toBe('cards');
-      expect(() => store.setViewMode('list')).not.toThrow();
-      expect(store.viewMode()).toBe('list');
-      blocked.mockRestore();
-      vi.restoreAllMocks();
     });
   });
 
