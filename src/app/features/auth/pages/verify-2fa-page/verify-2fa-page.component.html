@@ -28,6 +28,7 @@
       <generic-input
         type="text"
         autocomplete="off"
+        [maxlength]="recoveryMaxLength"
         [label]="'auth.verify.totp.recoveryCode' | t"
         [hint]="'auth.verify.totp.recoveryHint' | t"
         [required]="true"
@@ -37,8 +38,9 @@
       />
     } @else {
       <generic-input
-        type="tel"
+        type="text"
         autocomplete="one-time-code"
+        [maxlength]="codeLength"
         [label]="(usesApp() ? 'auth.verify.totp.code' : 'auth.verify.code') | t"
         [hint]="(usesApp() ? 'auth.verify.totp.codeHint' : 'auth.verify.codeHint') | t"
         [required]="true"

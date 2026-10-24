@@ -2,12 +2,10 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  ElementRef,
   inject,
   OnDestroy,
   OnInit,
   signal,
-  viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -25,7 +23,12 @@ import { AlternateCodeRequest } from '../../../../core/models/auth.model';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { LoginFlowState } from '../../../../core/services/login-flow-state.service';
-import { RECOVERY_CODE, tidyRecoveryCode } from '../../../../core/utils/recovery-code';
+import {
+  RECOVERY_CODE,
+  RECOVERY_CODE_MAX_LENGTH,
+  tidyRecoveryCode,
+} from '../../../../core/utils/recovery-code';
+import { VERIFICATION_CODE_LENGTH } from '../../../../core/utils/verification-code';
 import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { AUTH_HELP_TOPICS } from '../../help-topics';
@@ -71,9 +74,10 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
   private readonly i18n = inject(I18nPort);
   private readonly stage = inject(AuthStageController, { optional: true });
   private readonly toast = inject(ToastService);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  /** The code field on screen: only one of the two (code or recovery) is rendered at a time. */
-  private readonly codeInput = viewChild(GenericInput);
+
+  /** Limits the fields themselves: nothing past these lengths can be typed or pasted. */
+  protected readonly codeLength = VERIFICATION_CODE_LENGTH;
+  protected readonly recoveryMaxLength = RECOVERY_CODE_MAX_LENGTH;
 
   protected readonly maskedEmail = signal(this.loginFlowState.pending()?.maskedEmail ?? '');
   protected readonly alternateAvailable = signal(
@@ -219,31 +223,15 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
   });
 
   updateCode(value: string): void {
-    const sanitizedCode = value.replace(/\D/g, '').slice(0, 6);
-    this.code.set(sanitizedCode);
-    this.showInControl(sanitizedCode, value);
-    if (sanitizedCode.length === 6) {
+    this.code.set(value);
+    if (value.length === VERIFICATION_CODE_LENGTH) {
       this.submit();
     }
   }
 
   /** Keeps what the person typed, without spaces and in capitals, as the codes are printed. */
   updateRecovery(value: string): void {
-    const tidy = tidyRecoveryCode(value);
-    this.recoveryCode.set(tidy);
-    this.showInControl(tidy, value);
-  }
-
-  /**
-   * Writes the cleaned text back into the native control. The `[value]` binding alone misses it
-   * when the cleaned text equals the previous one (a letter typed after six digits), so the
-   * rejected character would stay on screen.
-   */
-  private showInControl(clean: string, typed: string): void {
-    if (clean === typed) return;
-    this.codeInput()?.value.set(clean);
-    const control = this.host.nativeElement.querySelector('input');
-    if (control) control.value = clean;
+    this.recoveryCode.set(tidyRecoveryCode(value));
   }
 
   /** Switches between the code of the app and a recovery code, and drops the last error. */
@@ -255,7 +243,9 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
 
   protected readonly canSubmit = computed(() => {
     if (this.loading() || this.secondsLeft() === 0) return false;
-    return this.recoveryMode() ? RECOVERY_CODE.test(this.recoveryCode()) : this.code().length === 6;
+    return this.recoveryMode()
+      ? RECOVERY_CODE.test(this.recoveryCode())
+      : this.code().length === VERIFICATION_CODE_LENGTH;
   });
 
   /** The person changed the way of answering, so there is something to announce. */

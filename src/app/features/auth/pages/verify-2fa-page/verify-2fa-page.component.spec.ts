@@ -54,18 +54,10 @@ describe('Verify2faPageComponent', () => {
     expect(host.querySelector('input')?.getAttribute('autocomplete')).toBe('one-time-code');
   });
 
-  it('removes a letter from the field even when the digits stay the same', () => {
+  it('limits the code field to the length of the code', () => {
     create(true);
-    const input = host.querySelector('input')!;
 
-    input.value = '12345';
-    input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    input.value = '12345a';
-    input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-
-    expect(input.value).toBe('12345');
+    expect(host.querySelector('input')?.getAttribute('maxlength')).toBe('6');
   });
 
   it('ticks every second and keeps the seconds zero-padded', () => {
