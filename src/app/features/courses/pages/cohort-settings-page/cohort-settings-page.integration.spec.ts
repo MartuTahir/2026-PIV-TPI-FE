@@ -243,7 +243,7 @@ describe('CohortSettingsPageComponent (integration)', () => {
     await open();
     facade.setCohort({ ...cohort, aiEnabled: false, calibrationStatus: 'PENDING' });
     await settle();
-    section('ai').querySelector<HTMLElement>('summary')!.click();
+    section('ai').querySelector<HTMLElement>('generic-disclosure .toggle')!.click();
     const aiSwitch = section('ai').querySelector<HTMLInputElement>('generic-switch input');
     aiSwitch!.click();
     await settle();
@@ -257,7 +257,9 @@ describe('CohortSettingsPageComponent (integration)', () => {
     expect(saveBarButton('Guardar cambios').disabled).toBe(true);
     expect(aiSwitch?.checked).toBe(true);
     expect(section('ai').textContent).toContain('Pedido de IA registrado');
-    expect(section('ai').querySelector('summary')?.textContent).toContain('Pedido de IA pendiente');
+    expect(section('ai').querySelector('generic-disclosure .head')?.textContent).toContain(
+      'Pedido de IA pendiente',
+    );
 
     aiSwitch!.click();
     await settle();
@@ -317,7 +319,11 @@ describe('CohortSettingsPageComponent (integration)', () => {
 
   it('opens the closed section with the invalid field instead of saving', async () => {
     await open();
-    expect(section('enrollment').querySelector('details')?.open).toBe(false);
+    expect(
+      section('enrollment')
+        .querySelector('generic-disclosure .shell')
+        ?.classList.contains('is-open'),
+    ).toBe(false);
 
     type(maxStudentsInput(), '999');
     expect(section('enrollment').classList).toContain('is-invalid');
@@ -326,7 +332,11 @@ describe('CohortSettingsPageComponent (integration)', () => {
     await settle();
 
     expect(service.updateCohortConfiguration).not.toHaveBeenCalled();
-    expect(section('enrollment').querySelector('details')?.open).toBe(true);
+    expect(
+      section('enrollment')
+        .querySelector('generic-disclosure .shell')
+        ?.classList.contains('is-open'),
+    ).toBe(true);
     expect(saveStatus()).not.toContain('cambio sin guardar');
   });
 

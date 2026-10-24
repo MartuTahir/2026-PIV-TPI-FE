@@ -204,7 +204,9 @@ describe('EvidenceTelemetryComponent authorization lifecycle', () => {
       });
     await settle();
     const list = root().querySelector('.telemetry-signals')!;
-    expect(list.querySelector('details')?.open).toBe(true);
+    expect(list.querySelector('generic-disclosure .shell')?.classList.contains('is-open')).toBe(
+      true,
+    );
     expect(list.textContent).toContain('problema de integridad');
     expect(list.textContent).toContain('Pegado');
     expect(list.querySelectorAll('app-evidence-linked-events li').length).toBe(1);

@@ -324,7 +324,9 @@ describe('AttendanceSettingsPageComponent', () => {
     expect(groups[0].textContent).toContain('Toma manual');
     expect(groups[1].textContent).toContain('Toma por QR');
     expect(groups[2].textContent).toContain('Alerta por faltas');
-    expect(groups.every(group => group.querySelector('details')?.open === false)).toBe(true);
+    expect(
+      groups.every(group => group.querySelector('.shell')?.classList.contains('is-open') === false),
+    ).toBe(true);
   });
 
   it('keeps the statuses under manual attendance and the QR time and alerts under QR', async () => {

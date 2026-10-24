@@ -972,10 +972,10 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
     it('folds the three help sections by default, each with a summary', () => {
       render();
 
-      const sections = elementOf(fixture).querySelectorAll('app-launch-help details');
+      const sections = elementOf(fixture).querySelectorAll('app-launch-help generic-disclosure');
       expect(sections).toHaveLength(3);
       for (const section of Array.from(sections)) {
-        expect(section.hasAttribute('open')).toBe(false);
+        expect(section.querySelector('.shell')?.classList.contains('is-open')).toBe(false);
       }
       expect(textOf(fixture)).toContain('Windows 10/11 · Docker Desktop con WSL 2');
       expect(textOf(fixture)).toContain('se guarda 5 años');

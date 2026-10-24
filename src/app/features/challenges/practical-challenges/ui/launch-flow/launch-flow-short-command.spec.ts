@@ -94,7 +94,7 @@ describe('LaunchFlowComponent short command', () => {
       expect(host.querySelector('ol.steps')).not.toBeNull();
       expect(host.querySelector('[data-testid="pull-command"]')).not.toBeNull();
       expect(host.querySelector('[data-testid="run-command"]')).not.toBeNull();
-      expect(host.querySelectorAll('details').length).toBe(1);
+      expect(host.querySelectorAll('generic-disclosure').length).toBe(1);
     });
 
     it('keeps the long flow structure of the launch screen', () => {
@@ -114,7 +114,7 @@ describe('LaunchFlowComponent short command', () => {
       expect(host.querySelectorAll('[data-testid="pair-code"]').length).toBe(1);
       expect(host.querySelector('.flow-head')?.contains(terminalGroup(host))).toBe(true);
       expect(host.querySelector('.flow > .flow-text')).not.toBeNull();
-      expect(host.querySelector('details [role="group"]')).toBeNull();
+      expect(host.querySelector('generic-disclosure [role="group"]')).toBeNull();
     });
 
     it('renders the same markup for absent, null and empty commands', () => {
@@ -154,7 +154,7 @@ describe('LaunchFlowComponent short command', () => {
       const full = disclosure(host);
 
       expect(full?.textContent).toContain(i18n.t('attemptLaunch.fullCommand.title'));
-      expect(full?.querySelector('details')?.open).toBe(false);
+      expect(full?.querySelector('.shell')?.classList.contains('is-open')).toBe(false);
       expect(full?.contains(terminalGroup(host))).toBe(true);
       expect(host.querySelector('.flow-head')?.contains(terminalGroup(host))).toBe(false);
       expect(full?.querySelector('ol.steps')).not.toBeNull();
@@ -241,15 +241,21 @@ describe('LaunchFlowComponent short command', () => {
           .click();
         fixture.detectChanges();
       };
-      const details = (fixture: ComponentFixture<LaunchFlowComponent>): HTMLDetailsElement =>
-        el(fixture).querySelector<HTMLDetailsElement>('[data-testid="full-command"] details')!;
+      const toggleDetails = (fixture: ComponentFixture<LaunchFlowComponent>): void => {
+        el(fixture)
+          .querySelector<HTMLButtonElement>('[data-testid="full-command"] .toggle')!
+          .click();
+        fixture.detectChanges();
+      };
+      const isDetailsOpen = (fixture: ComponentFixture<LaunchFlowComponent>): boolean =>
+        el(fixture)
+          .querySelector('[data-testid="full-command"] .shell')
+          ?.classList.contains('is-open') ?? false;
 
       it('keeps the picked system and the open disclosure through live, expired and live', () => {
         const fixture = mount(withBoth);
         choose(fixture, i18n.t('attemptLaunch.shortCommand.os.linux'));
-        details(fixture).open = true;
-        details(fixture).dispatchEvent(new Event('toggle'));
-        fixture.detectChanges();
+        toggleDetails(fixture);
 
         fixture.componentRef.setInput('state', 'expired');
         fixture.detectChanges();
@@ -262,7 +268,7 @@ describe('LaunchFlowComponent short command', () => {
         expect(
           el(fixture).querySelector('[data-testid="short-command-code"]')?.textContent,
         ).toContain(UNIX);
-        expect(details(fixture).open).toBe(true);
+        expect(isDetailsOpen(fixture)).toBe(true);
       });
 
       it('shows the new command when the code is replaced while live', () => {

@@ -10,8 +10,12 @@ describe('CohortSettingsSectionComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  function summary(): HTMLElement {
-    return host().querySelector<HTMLElement>('details > summary')!;
+  function header(): HTMLElement {
+    return host().querySelector<HTMLElement>('.head')!;
+  }
+
+  function isOpen(): boolean {
+    return host().querySelector('.shell')?.classList.contains('is-open') ?? false;
   }
 
   beforeEach(async () => {
@@ -27,38 +31,35 @@ describe('CohortSettingsSectionComponent', () => {
   });
 
   it('shows the title, the summary and the icon tile in its header', () => {
-    expect(summary().querySelector('h2')?.textContent).toContain('Apariencia');
-    expect(summary().querySelector('.tpi-disc-sum')?.textContent).toContain(
+    expect(header().querySelector('h2')?.textContent).toContain('Apariencia');
+    expect(header().querySelector('.tpi-disc-sum')?.textContent).toContain(
       'Color: sin personalizar',
     );
-    expect(summary().querySelector('.tile generic-icon')).toBeTruthy();
+    expect(header().querySelector('.tile generic-icon')).toBeTruthy();
   });
 
   it('keeps the chevron at the end of the header', () => {
-    expect(summary().lastElementChild?.classList).toContain('chevron');
+    expect(header().lastElementChild?.classList).toContain('chevron');
   });
 
   it('starts closed and opens from a click anywhere on the header', async () => {
-    const details = host().querySelector('details')!;
-    expect(details.open).toBe(false);
+    expect(isOpen()).toBe(false);
 
-    summary().click();
-    // The browser reports the toggle in a later task.
-    await new Promise(resolve => setTimeout(resolve));
+    header().querySelector<HTMLElement>('.toggle')!.click();
     await fixture.whenStable();
 
-    expect(details.open).toBe(true);
+    expect(isOpen()).toBe(true);
     expect(component.open()).toBe(true);
   });
 
   it('opens and closes from the bound value', () => {
     fixture.componentRef.setInput('open', true);
     fixture.detectChanges();
-    expect(host().querySelector('details')!.open).toBe(true);
+    expect(isOpen()).toBe(true);
 
     fixture.componentRef.setInput('open', false);
     fixture.detectChanges();
-    expect(host().querySelector('details')!.open).toBe(false);
+    expect(isOpen()).toBe(false);
   });
 
   it('carries no mark while it is untouched', () => {
@@ -103,13 +104,13 @@ describe('CohortSettingsSectionComponent', () => {
     fixture.componentRef.setInput('icon', null);
     fixture.detectChanges();
 
-    expect(summary().querySelector('.tile')).toBeNull();
+    expect(header().querySelector('.tile')).toBeNull();
   });
 
   it('shows no summary line when the summary is empty', () => {
     fixture.componentRef.setInput('summary', '');
     fixture.detectChanges();
 
-    expect(summary().querySelector('.tpi-disc-sum')).toBeNull();
+    expect(header().querySelector('.tpi-disc-sum')).toBeNull();
   });
 });

@@ -123,10 +123,10 @@ describe('SectionSettingsEditorComponent', () => {
 
   it('renders a plain summary and the rich content editor', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    const groups = compiled.querySelectorAll<HTMLDetailsElement>('generic-disclosure details');
+    const groups = compiled.querySelectorAll<HTMLElement>('generic-disclosure');
 
     expect(groups.length).toBe(2);
-    expect(groups[0].open).toBe(true);
+    expect(groups[0].querySelector('.shell')?.classList.contains('is-open')).toBe(true);
     expect(compiled.textContent).toContain('Resumen');
     expect(compiled.querySelector('generic-textarea')).toBeTruthy();
     expect(compiled.querySelector('#section-content-editor')).toBeTruthy();

@@ -255,7 +255,9 @@ describe('LegalTermsPageComponent', () => {
   });
 
   const openStates = (fixture: ComponentFixture<unknown>): boolean[] =>
-    Array.from(elementOf(fixture).querySelectorAll('details')).map(node => node.open);
+    Array.from(elementOf(fixture).querySelectorAll('generic-disclosure')).map(
+      node => node.querySelector('.shell')?.classList.contains('is-open') ?? false,
+    );
 
   it('opens the drafts collapsible only when there is exactly one draft, and never the others', async () => {
     const one = await createFixture([DRAFT, ACTIVE]);
