@@ -9343,11 +9343,11 @@
           "description": "Revisa los mensajes antes de que lleguen al tutor."
         },
         "EVALUATOR": {
-          "name": "Evaluador",
+          "name": "Evaluador Tutor",
           "description": "Corrige los intentos contra la rúbrica y las respuestas abiertas. Un modelo nuevo tiene que pasar la calibración antes de activarse."
         },
         "PRACTICAL_GRADER": {
-          "name": "Corrector prácticos",
+          "name": "Evaluador Práctico",
           "description": "Corrige los desafíos prácticos de los alumnos. Tiene su propio modelo, aparte del evaluador del tutor, y no pasa por la calibración de este servicio."
         },
         "GENERATOR": {
@@ -9359,7 +9359,7 @@
           "description": "Responde cuando mencionan @agente en los chats y foros del curso. Sin un modelo propio usa el del tutor."
         },
         "OPEN_ANSWER_GRADER": {
-          "name": "Corrector abiertas",
+          "name": "Evaluador Teórico",
           "description": "Corrige las preguntas abiertas con la rúbrica del docente. Tiene su propio modelo; si no se le asigna uno, usa el del evaluador."
         },
         "AUTHORING": {
@@ -9367,7 +9367,7 @@
           "description": "Propone cambios en los archivos de un desafío práctico. El docente revisa la propuesta antes de usarla."
         },
         "EMBEDDING": {
-          "name": "Embeddings",
+          "name": "RAG",
           "description": "Vectoriza los documentos del curso para que el tutor los encuentre (RAG)."
         },
         "active": "Activo",

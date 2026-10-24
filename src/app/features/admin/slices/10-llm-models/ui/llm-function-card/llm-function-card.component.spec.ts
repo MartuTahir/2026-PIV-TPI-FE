@@ -277,7 +277,7 @@ describe('LlmFunctionCardComponent', () => {
       saved: { principal: 'p2|claude-haiku-5-5', backups: [] },
     });
 
-    expect(text(host)).toContain('Corrector abiertas');
+    expect(text(host)).toContain('Evaluador Teórico');
     expect(text(host)).toContain('claude-haiku-5-5');
     expect(card.helpTopic().id).toBe('openAnswerGrader');
   });

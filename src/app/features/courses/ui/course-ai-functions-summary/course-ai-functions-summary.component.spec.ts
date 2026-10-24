@@ -55,16 +55,20 @@ describe('CourseAiFunctionsSummaryComponent', () => {
 
     expect(summary.items().map(item => item.label)).toEqual([
       'Tutor',
+      'Agente',
       'Clasificador del tutor',
-      'Evaluador',
+      'Evaluador Tutor',
+      'Evaluador Teórico',
       'Generador teóricos',
       'Generador prácticos',
-      'Corrector prácticos',
+      'Evaluador Práctico',
     ]);
     expect(summary.items().map(item => item.value)).toEqual([
       'Plataforma · Groq A · gpt-oss-120b',
       'Plataforma · Modelo de la plataforma',
+      'Plataforma · Modelo de la plataforma',
       'Elegido para este curso · anthropic · claude-haiku-5-5 (Espera la calibración del curso)',
+      'Plataforma · Modelo de la plataforma',
       'Plataforma · Modelo de la plataforma',
       'Plataforma · Modelo de la plataforma',
       'Plataforma · Modelo de la plataforma',

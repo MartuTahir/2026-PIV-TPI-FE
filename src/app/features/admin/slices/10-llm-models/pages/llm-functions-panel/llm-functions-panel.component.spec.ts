@@ -178,14 +178,14 @@ describe('LlmFunctionsPanelComponent', () => {
     const host = render();
 
     expect(panel.savedDrafts().PRACTICAL_GRADER.principal).toBe('p1|llama-3.3-70b-versatile');
-    expect(host.textContent).toContain('Corrector prácticos');
+    expect(host.textContent).toContain('Evaluador Práctico');
 
     panel.save('PRACTICAL_GRADER', { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] });
 
     expect(models['saveSingle']).toHaveBeenCalledWith('PRACTICAL_GRADER', 'd2', expect.any(String));
     expect(resources['practical_grader'].reload).toHaveBeenCalled();
     expect(toast.success).toHaveBeenCalledWith(
-      'Corrector prácticos actualizado',
+      'Evaluador Práctico actualizado',
       expect.any(String),
     );
   });
@@ -197,7 +197,7 @@ describe('LlmFunctionsPanelComponent', () => {
     const next = moderator?.nextElementSibling;
 
     expect(next?.tagName.toLowerCase()).toBe('app-llm-function-card');
-    expect(next?.textContent).toContain('Corrector prácticos');
+    expect(next?.textContent).toContain('Evaluador Práctico');
     expect(panel.functions().map(fn => fn.key)).toEqual([
       'TUTOR',
       'AGENT',
@@ -217,7 +217,7 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.savedDrafts().OPEN_ANSWER_GRADER.principal).toBe(
       'p1|meta-llama/llama-guard-4-12b',
     );
-    expect(host.textContent).toContain('Corrector abiertas');
+    expect(host.textContent).toContain('Evaluador Teórico');
 
     panel.save('OPEN_ANSWER_GRADER', { principal: 'p2|claude-haiku-5-5', backups: [] });
 
@@ -236,7 +236,7 @@ describe('LlmFunctionsPanelComponent', () => {
     fixture.detectChanges();
 
     expect(panel.functions().map(fn => fn.key)).not.toContain('OPEN_ANSWER_GRADER');
-    expect(host.textContent).not.toContain('Corrector abiertas');
+    expect(host.textContent).not.toContain('Evaluador Teórico');
     expect(host.textContent).not.toContain('No se pudieron cargar los modelos');
   });
 
@@ -319,7 +319,7 @@ describe('LlmFunctionsPanelComponent', () => {
     fixture.detectChanges();
 
     expect(panel.failed()).toBe(false);
-    expect(host.textContent).toContain('Corrector prácticos');
+    expect(host.textContent).toContain('Evaluador Práctico');
     expect(panel.savedDrafts().PRACTICAL_GRADER).toEqual({ principal: null, backups: [] });
   });
 
@@ -331,9 +331,9 @@ describe('LlmFunctionsPanelComponent', () => {
 
     expect(panel.failed()).toBe(false);
     expect(host.textContent).not.toContain('No se pudieron cargar los modelos');
-    expect(host.textContent).not.toContain('Corrector prácticos');
+    expect(host.textContent).not.toContain('Evaluador Práctico');
     const moderator = host.querySelector('app-chat-moderation-card');
-    expect(moderator?.nextElementSibling?.textContent).toContain('Embeddings');
+    expect(moderator?.nextElementSibling?.textContent).toContain('RAG');
   });
 
   it('thePracticalGeneratorWithoutModel_showsItsCardEmpty', () => {
@@ -369,7 +369,7 @@ describe('LlmFunctionsPanelComponent', () => {
         expect.arrayContaining(['AUTHORING', 'PRACTICAL_GRADER']),
       );
       expect(host.textContent).toContain('Generador prácticos');
-      expect(host.textContent).toContain('Corrector prácticos');
+      expect(host.textContent).toContain('Evaluador Práctico');
     });
 
     it('aFunctionTheCourseAssignmentsLackIsHidden_evenIfTheGlobalReadSucceeds', () => {
@@ -867,7 +867,7 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.courseState('EVALUATOR')?.pending).toBe(true);
     panel.save('EVALUATOR', { principal: 'platform|d1', backups: [] });
     expect(toast.success).toHaveBeenCalledWith(
-      'Evaluador actualizado',
+      'Evaluador Tutor actualizado',
       'Queda pendiente de la calibración del curso.',
     );
   });
