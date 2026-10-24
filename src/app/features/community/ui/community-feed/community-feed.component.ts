@@ -16,6 +16,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
+  GenericIcon,
   GenericPagination,
   GenericSearchField,
   GenericSkeleton,
@@ -50,6 +51,7 @@ const SKELETON_CARDS = [0, 1, 2];
     GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
+    GenericIcon,
     GenericPagination,
     GenericSearchField,
     GenericSkeleton,
@@ -78,6 +80,8 @@ export class CommunityFeedComponent {
   readonly lockedCount = input(0);
   /** Estimated release ISO timestamp for locked resolutions of a single challenge. */
   readonly unlocksAt = input<string | null>(null);
+  readonly forumTitle = input<string | null>(null);
+  readonly canManage = input(false);
 
   /** What the search field shows; the container searches after a pause. */
   readonly searchText = model('');
@@ -85,6 +89,8 @@ export class CommunityFeedComponent {
   readonly tabChange = output<FeedTab>();
   readonly tagSelected = output<string>();
   readonly tagCleared = output<void>();
+  readonly clearSearch = output<void>();
+  readonly searchAllForums = output<void>();
   readonly clearFilters = output<void>();
   readonly viewModeChange = output<ViewMode>();
   readonly pageChange = output<number>();
@@ -121,6 +127,88 @@ export class CommunityFeedComponent {
   });
 
   protected readonly isFiltered = computed(() => !!this.query().q || !!this.query().tag);
+  protected readonly activeFilterCount = computed(() => {
+    let count = 0;
+    if (this.query().q) count++;
+    if (this.query().tag) count++;
+    if (this.forumTitle()) count++;
+    return count;
+  });
+
+  protected readonly filteredEmptyTitle = computed(() => {
+    const q = this.query().q;
+    const tag = this.query().tag;
+    const forum = this.forumTitle();
+    if (q && tag && forum) {
+      return this.i18n.t('community.feed.filteredOut.searchInForumWithTagTitle', {
+        forum,
+        tag,
+        query: q,
+      });
+    }
+    if (q && forum) {
+      return this.i18n.t('community.feed.filteredOut.searchInForumTitle', { forum, query: q });
+    }
+    if (q) {
+      return this.i18n.t('community.feed.filteredOut.searchAllTitle', { query: q });
+    }
+    if (tag && forum) {
+      return this.i18n.t('community.feed.filteredOut.tagTitle', { forum, tag });
+    }
+    return this.i18n.t('community.feed.filteredOut.title');
+  });
+
+  protected readonly filteredEmptyDescription = computed(() => {
+    if (this.query().q) {
+      return this.i18n.t('community.feed.filteredOut.descriptionSearch');
+    }
+    return this.i18n.t('community.feed.filteredOut.description');
+  });
+
+  protected readonly tabEmptyTitle = computed(() => {
+    const tab = this.query().tab;
+    switch (tab) {
+      case 'recent':
+        return this.i18n.t('community.feed.emptyRecent.title');
+      case 'popular':
+        return this.i18n.t('community.feed.emptyPopular.title');
+      case 'unanswered':
+        return this.i18n.t('community.feed.emptyUnanswered.title');
+      case 'featured':
+        return this.i18n.t('community.feed.emptyFeatured.title');
+      case 'resolutions':
+        return this.i18n.t('community.feed.emptyResolutions.title');
+      default:
+        return this.i18n.t('community.feed.empty.title');
+    }
+  });
+
+  protected readonly tabEmptyDescription = computed(() => {
+    const tab = this.query().tab;
+    switch (tab) {
+      case 'recent':
+        return this.i18n.t('community.feed.emptyRecent.description');
+      case 'popular':
+        return this.i18n.t('community.feed.emptyPopular.description');
+      case 'unanswered':
+        return this.i18n.t('community.feed.emptyUnanswered.description');
+      case 'featured':
+        return this.canManage()
+          ? this.i18n.t('community.feed.emptyFeatured.descriptionTeacher')
+          : this.i18n.t('community.feed.emptyFeatured.description');
+      case 'resolutions':
+        return this.i18n.t('community.feed.emptyResolutions.description');
+      default:
+        return this.i18n.t('community.feed.empty.description');
+    }
+  });
+
+  protected readonly canShowEmptyAction = computed(() => {
+    const tab = this.query().tab;
+    if (tab === 'resolutions') return this.canAskQuestion();
+    if (tab === 'recent' || tab === 'popular') return this.canAskQuestion();
+    return false;
+  });
 
   protected readonly hasPosts = computed(() => this.cards().length > 0);
 

@@ -254,6 +254,14 @@ export class CommunityPageComponent {
   }
 
   /** The empty-state button of the resolutions tab opens the editor preconfigured for resolutions. */
+  onSearchAllForums(): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { [FORUM_QUERY_PARAM]: null },
+      queryParamsHandling: 'merge',
+    });
+  }
+
   onPublishResolution(): void {
     if (!this.canAskInForum()) return;
     void this.router.navigate(['new'], {
