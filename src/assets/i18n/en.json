@@ -10750,6 +10750,10 @@
         "badges": "Special badges and achievements earned in the course.",
         "level": "Level reached based on total experience points.",
         "percentile": "Share of the course at this place or below it. The P90 zone is the top 10 %: an exact 90th percentile stays out."
+      },
+      "roadmap": {
+        "label": "Ranking scope",
+        "course": "Entire course"
       }
     },
     "detail": {
@@ -17933,6 +17937,32 @@
       "withDeleted": "{{ names }} (deleted: {{ count }})",
       "onlyDeleted": "Deleted groups: {{ count }}",
       "deletedNote": "Assigned groups that no longer exist in the course: {{ count }}. They are removed on save."
+    },
+    "groupAssignment": {
+      "title": "Choose a roadmap for this group",
+      "description": "Choose how {{ group }} will access roadmaps.",
+      "modeLabel": "Roadmap access",
+      "share": "Share an existing roadmap",
+      "new": "Create a roadmap from scratch",
+      "clone": "Clone an existing roadmap",
+      "roadmap": "Roadmap",
+      "cloneSource": "Roadmap to clone",
+      "name": "New roadmap name",
+      "unassignedWarning": "Students without a group may stop seeing shared roadmaps while group filtering is active.",
+      "confirm": "Continue",
+      "saving": "Saving…",
+      "failure": "The setup could not finish. You can retry the remaining steps.",
+      "partialFailure": "A service call failed; no completed creation or cloning will be repeated.",
+      "pending": "The remaining steps will be retried.",
+      "steps": {
+        "share": "Shared roadmap access updated",
+        "settings": "Multiple roadmaps enabled",
+        "create": "New roadmap created",
+        "clone": "Roadmap cloned",
+        "scope": "Roadmap progress scope set",
+        "assignment": "New roadmap assigned to the group",
+        "sharedRoadmaps": "Previously shared roadmaps restricted"
+      }
     }
   },
   "courseBuilder": {

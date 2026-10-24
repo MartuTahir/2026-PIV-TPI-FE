@@ -10750,6 +10750,10 @@
         "badges": "Insignias especiales obtenidas en el curso.",
         "level": "Nivel alcanzado según la experiencia acumulada.",
         "percentile": "Porcentaje del curso que está en este puesto o por debajo. La zona P90 es el 10 % superior: un percentil 90 justo queda afuera."
+      },
+      "roadmap": {
+        "label": "Alcance del ranking",
+        "course": "Todo el curso"
       }
     },
     "detail": {
@@ -17933,6 +17937,32 @@
       "withDeleted": "{{ names }} (borradas: {{ count }})",
       "onlyDeleted": "Comisiones borradas: {{ count }}",
       "deletedNote": "Comisiones asignadas que ya no existen en el curso: {{ count }}. Se quitan al guardar."
+    },
+    "groupAssignment": {
+      "title": "Elegí un roadmap para este grupo",
+      "description": "Elegí cómo accederá {{ group }} a los roadmaps.",
+      "modeLabel": "Acceso al roadmap",
+      "share": "Compartir un roadmap existente",
+      "new": "Crear un roadmap desde cero",
+      "clone": "Clonar un roadmap existente",
+      "roadmap": "Roadmap",
+      "cloneSource": "Roadmap para clonar",
+      "name": "Nombre del nuevo roadmap",
+      "unassignedWarning": "Los estudiantes sin grupo pueden dejar de ver los roadmaps compartidos mientras esté activo el filtro por grupo.",
+      "confirm": "Continuar",
+      "saving": "Guardando…",
+      "failure": "No se pudo completar la configuración. Podés reintentar los pasos pendientes.",
+      "partialFailure": "Falló una operación; no se repetirá la creación o clonación ya completada.",
+      "pending": "Se reintentarán los pasos pendientes.",
+      "steps": {
+        "share": "Se actualizó el acceso al roadmap compartido",
+        "settings": "Se habilitaron varios roadmaps",
+        "create": "Se creó el roadmap nuevo",
+        "clone": "Se clonó el roadmap",
+        "scope": "Se configuró el progreso por roadmap",
+        "assignment": "Se asignó el roadmap nuevo al grupo",
+        "sharedRoadmaps": "Se restringieron los roadmaps compartidos"
+      }
     }
   },
   "courseBuilder": {

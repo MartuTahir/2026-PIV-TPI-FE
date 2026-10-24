@@ -46,6 +46,8 @@ import { CohortGroupMembersManagerComponent } from '../../ui/cohort-group-member
 import { CohortGroupsNavigatorComponent } from '../../ui/cohort-groups-navigator/cohort-groups-navigator.component';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
+import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.service';
+import { GroupRoadmapAssignmentComponent } from '../../../roadmap/ui/group-roadmap-assignment/group-roadmap-assignment.component';
 
 /**
  * Message for a failed group request: the specific reason the backend reports with its `code`,
@@ -94,6 +96,7 @@ const DELETE_GROUP_ACTION = 'delete';
     CohortGroupMembersManagerComponent,
     CohortGroupsNavigatorComponent,
     CourseTabHeaderComponent,
+    GroupRoadmapAssignmentComponent,
     HelpHintComponent,
     TPipe,
   ],
@@ -292,6 +295,15 @@ const DELETE_GROUP_ACTION = 'delete';
         </div>
       </generic-modal>
     }
+
+    @if (roadmapAssignmentGroup(); as groupToAssign) {
+      <app-group-roadmap-assignment
+        [courseId]="activeCohortId()!"
+        [group]="groupToAssign"
+        [previousGroups]="previousGroups()"
+        (finished)="closeRoadmapAssignment($event)"
+      />
+    }
   `,
   styles: `
     .groups-page {
@@ -373,6 +385,7 @@ const DELETE_GROUP_ACTION = 'delete';
 })
 export class CohortGroupsPageComponent {
   private readonly service = inject(CohortGroupsService);
+  private readonly courseRoadmaps = inject(CourseRoadmapsService);
   private readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
 
@@ -390,6 +403,11 @@ export class CohortGroupsPageComponent {
   readonly participantOverrides = signal<ReadonlyMap<string, CohortParticipant>>(new Map());
 
   readonly groupsResource = this.service.listGroups(() => this.activeCohortId());
+  readonly courseRoadmapsResource = this.courseRoadmaps.listResource(
+    () => this.activeCohortId() ?? '',
+  );
+  readonly roadmapAssignmentGroup = signal<CohortGroup | null>(null);
+  readonly previousGroups = signal<readonly CohortGroup[]>([]);
   readonly groups = computed(() => this.groupsResource.value() ?? []);
   readonly selectedGroup = computed<CohortGroup | undefined>(() =>
     this.groups().find(group => group.id === this.selectedGroupId()),
@@ -506,6 +524,7 @@ export class CohortGroupsPageComponent {
   createGroup(name: string): void {
     const cohortId = this.activeCohortId();
     if (!cohortId || this.isCreatingGroup()) return;
+    const groupsBeforeCreate = this.groups();
 
     this.isCreatingGroup.set(true);
     this.createError.set('');
@@ -519,10 +538,24 @@ export class CohortGroupsPageComponent {
           this.pendingCreatedGroupId.set(group.id);
           this.successMessage.set(this.i18n.t('courses.groups.created', { name: group.name }));
           this.groupsResource.reload();
+          if (
+            this.canWrite() &&
+            groupsBeforeCreate.length > 0 &&
+            this.courseRoadmapsResource.hasValue() &&
+            (this.courseRoadmapsResource.value()?.length ?? 0) > 0
+          ) {
+            this.previousGroups.set(groupsBeforeCreate);
+            this.roadmapAssignmentGroup.set(group);
+          }
         },
         error: (error: HttpErrorResponse) =>
           this.createError.set(groupErrorMessage(error, 'courses.groups.createError', this.i18n)),
       });
+  }
+
+  closeRoadmapAssignment(saved: boolean): void {
+    this.roadmapAssignmentGroup.set(null);
+    if (saved) this.courseRoadmapsResource.reload();
   }
 
   openEditModal(group: CohortGroup): void {
