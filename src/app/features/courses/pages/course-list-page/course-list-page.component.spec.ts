@@ -282,6 +282,50 @@ describe('CourseListPageComponent', () => {
       expect(component.isSubmitting()).toBe(false);
     });
 
+    it('adds the subject created from the cohort form and preselects it there', () => {
+      component.institutionId.set('institution-1');
+      component.availableCourseBases.set([]);
+      component.isCreateCohortModalOpen.set(true);
+      component.isCreateModalOpen.set(true);
+
+      component.createCourseBase({ institutionId: 'institution-1', name: 'Programación IV' });
+
+      expect(component.isCreateModalOpen()).toBe(false);
+      expect(component.isCreateCohortModalOpen()).toBe(true);
+      expect(component.availableCourseBases().map(base => base.id)).toEqual(['course-1']);
+      expect(component.newCourseBaseId()).toBe('course-1');
+    });
+
+    it('lets a professor create a subject only from inside the cohort form', () => {
+      authService.currentUser.set({
+        id: 'user-regular',
+        email: 'prof@utn.edu.ar',
+        firstName: 'Prof',
+        lastName: 'Regular',
+        role: 'teacher',
+      });
+      coursesService.mockCohortsSignal.set({
+        content: [],
+        page: 0,
+        size: 10,
+        totalElements: 0,
+        totalPages: 0,
+      });
+      fixture.detectChanges();
+      expect(component.isGestor()).toBe(false);
+      component.institutionId.set('institution-1');
+
+      component.openCreateModal();
+      expect(component.isCreateModalOpen()).toBe(false);
+
+      component.isCreateCohortModalOpen.set(true);
+      component.openCreateModal();
+      expect(component.isCreateModalOpen()).toBe(true);
+
+      component.createCourseBase({ institutionId: 'institution-1', name: 'Programación IV' });
+      expect(component.newCourseBaseId()).toBe('course-1');
+    });
+
     it('renders "Crear materia" button when user is a gestor', () => {
       expect(component.isGestor()).toBe(true);
 

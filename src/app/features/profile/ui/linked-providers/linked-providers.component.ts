@@ -1,7 +1,12 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
-import { catchError, of } from 'rxjs';
-import { GenericButton, GenericCard, GenericConfirmModal, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericCard,
+  GenericConfirmModal,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -40,6 +45,7 @@ const ERROR_KEYS: ReadonlyMap<string, string> = new Map([
   standalone: true,
   imports: [
     NgTemplateOutlet,
+    GenericCallout,
     GenericCard,
     GenericButton,
     GenericConfirmModal,
@@ -70,6 +76,8 @@ export class LinkedProvidersComponent {
 
   protected readonly providers = PROVIDERS;
   protected readonly links = signal<GitProviderLinkView[] | null>(null);
+  /** The list could not be read: an empty list would wrongly say no account is linked. */
+  protected readonly loadFailed = signal(false);
   protected readonly busyProvider = signal<GitLinkProvider | null>(null);
   protected readonly confirmOpen = signal(false);
   protected readonly confirmProvider = signal<GitLinkProvider | null>(null);
@@ -151,14 +159,21 @@ export class LinkedProvidersComponent {
     });
   }
 
+  protected retry(): void {
+    this.loadFailed.set(false);
+    this.links.set(null);
+    this.reload();
+  }
+
   private reload(holdEntry = false): void {
-    this.gitLinks
-      .list()
-      .pipe(catchError(() => of([] as GitProviderLinkView[])))
-      .subscribe(links => {
+    this.gitLinks.list({ quiet: true }).subscribe({
+      next: links => {
+        this.loadFailed.set(false);
         this.links.set(links);
         if (links.length > 0 && !holdEntry) this.linked.emit();
-      });
+      },
+      error: () => this.loadFailed.set(true),
+    });
   }
 
   /** Returns true when the notice is an error, so onboarding does not skip past it. */

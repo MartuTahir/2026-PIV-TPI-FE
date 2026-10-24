@@ -57,11 +57,6 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
             import('../../features/challenges/attempts.routes').then(m => m.ATTEMPTS_ROUTES),
         },
         {
-          path: 'ai-tutor',
-          loadChildren: () =>
-            import('../../features/ai-tutor/ai-tutor.routes').then(m => m.AI_TUTOR_ROUTES),
-        },
-        {
           path: 'accounting',
           loadChildren: () =>
             import('../../features/accounting/accounting.routes').then(m => m.ACCOUNTING_ROUTES),

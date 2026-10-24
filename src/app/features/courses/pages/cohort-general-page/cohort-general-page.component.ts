@@ -27,7 +27,6 @@ import {
   GenericIcon,
   GenericMenuItem,
   GenericSpinner,
-  type GenericIconName,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -35,7 +34,6 @@ import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.compo
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
-import { readCohortSettings } from '../../data-access/cohort-settings.models';
 import {
   courseCodeMessage,
   errorStatus,
@@ -54,8 +52,6 @@ import {
 } from '../../data-access/section.models';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
 import { SectionsService } from '../../data-access/sections.service';
-import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
-import type { ExternalGroupView } from '../../../notifications/data-access/external-groups.model';
 import { SectionDeleteConfirmModalComponent } from '../../ui/section-delete-confirm-modal/section-delete-confirm-modal.component';
 import {
   SectionFormModalComponent,
@@ -72,23 +68,6 @@ import {
 } from '../../../roadmap/ui/node-creation-wizard/node-creation-wizard.component';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { GeneralSectionCardComponent } from './general-section-card.component';
-
-export interface CohortDisplayLink {
-  readonly id: string;
-  readonly name: string;
-  readonly description?: string;
-  readonly url: string;
-  readonly icon: GenericIconName;
-}
-
-function resolveJoinUrl(
-  view: ExternalGroupView | undefined,
-  network: 'telegram' | 'discord',
-): string | null {
-  if (!view) return null;
-  const url = network === 'telegram' ? view.telegram_join_url : view.discord_join_url;
-  return url && url.trim().length > 0 ? url : null;
-}
 
 /** Translated message per status; the backend text is never shown, it can carry technical ids. */
 function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): string {
@@ -128,41 +107,6 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
   ],
   template: `
     <section class="general-page-container" [attr.aria-label]="'courses.general.aria' | t">
-      @if (courseLinks().length > 0) {
-        <section
-          class="course-links-card"
-          [attr.aria-label]="'courses.general.courseLinksAria' | t"
-        >
-          <header class="course-links-header">
-            <span class="links-title-icon">
-              <generic-icon name="link" [size]="16" />
-            </span>
-            <span class="course-links-title">{{ 'courses.general.courseLinksTitle' | t }}</span>
-          </header>
-          <div class="course-links-grid">
-            @for (link of courseLinks(); track link.id) {
-              <a
-                class="course-link-chip"
-                [href]="link.url"
-                target="_blank"
-                rel="noopener noreferrer"
-                [attr.title]="link.description || link.name"
-              >
-                <span class="chip-icon">
-                  <generic-icon [name]="link.icon" [size]="14" />
-                </span>
-                <span class="chip-text">
-                  <strong class="chip-name">{{ link.name }}</strong>
-                  @if (link.description) {
-                    <span class="chip-desc">{{ link.description }}</span>
-                  }
-                </span>
-              </a>
-            }
-          </div>
-        </section>
-      }
-
       @if (sectionSuccess()) {
         <generic-callout tone="green" [title]="'courses.general.savedTitle' | t">
           <p>{{ sectionSuccess() }}</p>
@@ -340,94 +284,6 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
       gap: var(--page-gap);
       width: 100%;
     }
-    .course-links-card {
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-      padding: 0.85rem 1rem;
-      border: 1px solid var(--tpi-border);
-      border-radius: 8px;
-      background: var(--tpi-surface);
-      max-width: 100%;
-      min-width: 0;
-      overflow: hidden;
-      box-sizing: border-box;
-    }
-    .course-links-header {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      color: var(--tpi-text);
-      font-weight: 600;
-      font-size: 0.88rem;
-    }
-    .links-title-icon {
-      display: grid;
-      place-items: center;
-      color: var(--tpi-primary);
-    }
-    .course-links-title {
-      letter-spacing: 0.01em;
-    }
-    .course-links-grid {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.6rem;
-      max-width: 100%;
-      min-width: 0;
-    }
-    .course-link-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-      padding: 0.4rem 0.75rem;
-      border: 1px solid var(--tpi-border);
-      border-radius: 6px;
-      background: var(--tpi-bg);
-      color: var(--tpi-text);
-      text-decoration: none;
-      font-size: 0.85rem;
-      max-width: 100%;
-      min-width: 0;
-      box-sizing: border-box;
-      transition:
-        border-color 0.15s ease,
-        background 0.15s ease;
-    }
-    .course-link-chip:hover {
-      border-color: var(--tpi-primary);
-      background: color-mix(in srgb, var(--tpi-primary) 8%, var(--tpi-bg));
-    }
-    .course-link-chip:focus-visible {
-      outline: 2px solid var(--tpi-primary);
-      outline-offset: 2px;
-    }
-    .chip-icon {
-      display: grid;
-      place-items: center;
-      color: var(--tpi-primary);
-      flex-shrink: 0;
-    }
-    .chip-text {
-      display: inline-flex;
-      flex-direction: column;
-      line-height: 1.2;
-      min-width: 0;
-      max-width: 100%;
-      overflow: hidden;
-    }
-    .chip-name {
-      font-weight: 500;
-      overflow-wrap: anywhere;
-      word-break: break-word;
-    }
-    .chip-desc {
-      font-size: 0.75rem;
-      color: var(--tpi-text-secondary);
-      overflow-wrap: anywhere;
-      word-break: break-word;
-      white-space: normal;
-    }
     .content-header {
       display: flex;
       align-items: flex-end;
@@ -556,7 +412,6 @@ export class CohortGeneralPageComponent {
   private readonly cohortGroupsService = inject(CohortGroupsService);
   private readonly restrictionsService = inject(SectionRestrictionsService);
   private readonly sectionsService = inject(SectionsService);
-  private readonly externalGroupsApi = inject(ExternalGroupsService);
   private readonly i18n = inject(I18nPort);
   protected readonly roadmapStore = inject(RoadmapStore);
 
@@ -577,54 +432,6 @@ export class CohortGeneralPageComponent {
 
   /** Identifier of the active cohort, derived from the shared cohort context. */
   readonly cohortId = computed(() => this.cohort()?.id);
-
-  private readonly courseIdSignal = computed(() => this.cohortId() ?? '');
-  readonly externalGroupsResource = this.externalGroupsApi.watch(this.courseIdSignal);
-  /**
-   * External groups of the course, or nothing while Notifications fails: a resource in error
-   * throws when its value is read, and that would leave the whole General tab without content.
-   */
-  private readonly externalGroups = computed(() =>
-    this.externalGroupsResource.error() ? undefined : this.externalGroupsResource.value(),
-  );
-  readonly telegramJoinUrl = computed(() => resolveJoinUrl(this.externalGroups(), 'telegram'));
-  readonly discordJoinUrl = computed(() => resolveJoinUrl(this.externalGroups(), 'discord'));
-
-  /** Aggregated links and external channels (Telegram, Discord, general course links). */
-  readonly courseLinks = computed<readonly CohortDisplayLink[]>(() => {
-    const list: CohortDisplayLink[] = [];
-    const settings = readCohortSettings(this.cohort()?.settings);
-    for (const link of settings.generalLinks) {
-      if (link.url.trim()) {
-        list.push({
-          id: link.id || link.url,
-          name: link.name.trim() || link.url,
-          description: link.description?.trim(),
-          url: link.url,
-          icon: 'link',
-        });
-      }
-    }
-    const telegram = this.telegramJoinUrl();
-    if (telegram) {
-      list.push({
-        id: 'telegram',
-        name: this.i18n.t('courses.links.telegramGroup'),
-        url: telegram,
-        icon: 'chat',
-      });
-    }
-    const discord = this.discordJoinUrl();
-    if (discord) {
-      list.push({
-        id: 'discord',
-        name: this.i18n.t('courses.links.discordGroup'),
-        url: discord,
-        icon: 'chat',
-      });
-    }
-    return list;
-  });
 
   /** Restriction summaries are visible only to the teaching staff. */
   readonly canViewRestrictions = computed(() => {
