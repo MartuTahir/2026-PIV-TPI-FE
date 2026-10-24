@@ -602,6 +602,68 @@ describe('PlayComponent', () => {
     expect(fixture.componentInstance.currentBiome()).toBe('lava');
   });
 
+  it('retries a failed world build in place without reloading the document', async () => {
+    const mockWorld3d = {
+      init: vi
+        .fn()
+        .mockRejectedValueOnce(new Error('WebGL context lost'))
+        .mockResolvedValue(undefined),
+      setView: vi.fn(),
+      applyTheme: vi.fn(),
+      setEffectsEnabled: vi.fn(),
+      refreshVisibility: vi.fn(),
+      destroy: vi.fn(),
+      dispose: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [HexWorldPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
+        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
+          },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: { get: (): string | null => null },
+              paramMap: {
+                get: (key: string): string | null =>
+                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+              },
+            },
+          },
+        },
+      ],
+    })
+      .overrideComponent(HexWorldPageComponent, {
+        set: { providers: [{ provide: World3dService, useValue: mockWorld3d }] },
+      })
+      .compileComponents();
+
+    const fixture = TestBed.createComponent(HexWorldPageComponent);
+    fixture.detectChanges();
+    await settle();
+    expect(fixture.componentInstance.error()).not.toBe('');
+
+    fixture.componentInstance.retryWorld();
+    await settle();
+
+    expect(mockWorld3d.destroy).toHaveBeenCalledTimes(1);
+    expect(mockWorld3d.init).toHaveBeenCalledTimes(2);
+    expect(fixture.componentInstance.error()).toBe('');
+  });
+
   it('uses the name and look the course gave its guide, in every biome (T-69.2)', async () => {
     const mockWorld3d = {
       init: vi.fn().mockResolvedValue(undefined),
