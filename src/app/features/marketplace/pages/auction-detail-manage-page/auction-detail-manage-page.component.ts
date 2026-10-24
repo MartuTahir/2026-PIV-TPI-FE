@@ -3,7 +3,6 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, signal } f
 import { RouterLink } from '@angular/router';
 
 import {
-  GenericBackLink,
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
@@ -21,6 +20,7 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { statusView } from '../../../../core/ui/status/status-tone';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { AuctionManageService } from '../../data-access/auction-manage.service';
 import {
   formatAuctionDateTime,
@@ -59,7 +59,6 @@ function minutesBefore(iso: string, minutes: number): string {
   selector: 'app-auction-detail-manage-page',
   imports: [
     ErrorStateComponent,
-    GenericBackLink,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
@@ -70,6 +69,7 @@ function minutesBefore(iso: string, minutes: number): string {
     GenericIcon,
     GenericItemIcon,
     GenericPageLoading,
+    BackLinkComponent,
     ManageForbiddenStateComponent,
     RouterLink,
     TPipe,
@@ -109,8 +109,8 @@ function minutesBefore(iso: string, minutes: number): string {
           <div class="head-block">
             <header class="page-head">
               <div class="head-text">
-                <generic-back-link
-                  [link]="sectionLink()"
+                <app-back-link
+                  [to]="sectionLink()"
                   [label]="'marketplace.professor.auctions.backToSection' | t"
                 />
                 <h1>{{ auction.name }}</h1>

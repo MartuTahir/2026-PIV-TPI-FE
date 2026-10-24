@@ -539,7 +539,7 @@ describe('EditOfferPageComponent · redesigned editor shell', () => {
   });
 
   it('heads the page with a way back to Tienda, the title and the subtitle', () => {
-    expect(host().querySelector('generic-back-link')?.textContent).toContain('Volver a Tienda');
+    expect(host().querySelector('app-back-link')?.textContent).toContain('Volver a Tienda');
     expect(host().querySelector('h1')?.textContent).toBe('Editar oferta');
     expect(text()).toContain('Los cambios se ven en la tienda de Cohorte 2026 apenas guardás.');
   });

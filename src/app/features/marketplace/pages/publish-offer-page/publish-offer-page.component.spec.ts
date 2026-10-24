@@ -400,7 +400,7 @@ describe('PublishOfferPageComponent · redesigned editor shell', () => {
   });
 
   it('heads the page with a way back to Tienda, the title and the subtitle', () => {
-    expect(host().querySelector('generic-back-link')?.textContent).toContain('Volver a Tienda');
+    expect(host().querySelector('app-back-link')?.textContent).toContain('Volver a Tienda');
     expect(host().querySelector('h1')?.textContent).toBe('Publicar ítem');
     expect(text()).toContain('Sumá una oferta nueva a la vitrina de Cohorte 2026.');
   });

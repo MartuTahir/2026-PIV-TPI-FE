@@ -15,7 +15,6 @@ import {
 import { Router, RouterLink } from '@angular/router';
 
 import {
-  GenericBackLink,
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
@@ -35,6 +34,7 @@ import { overlayTrigger } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { GoalProfessorView } from '../../data-access/course-goals-manage.models';
 import { CourseGoalsManageService } from '../../data-access/course-goals-manage.service';
@@ -58,7 +58,6 @@ const CLOCK_TICK_MS = 30_000;
   selector: 'app-goal-detail-manage-page',
   standalone: true,
   imports: [
-    GenericBackLink,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
@@ -71,6 +70,7 @@ const CLOCK_TICK_MS = 30_000;
     GenericProgress,
     GenericSkeleton,
     GenericTitle,
+    BackLinkComponent,
     CourseClosedNoticeComponent,
     GoalContributorsTableComponent,
     ManageForbiddenStateComponent,
@@ -85,8 +85,8 @@ const CLOCK_TICK_MS = 30_000;
         <div class="head-block">
           <header class="page-head">
             <div class="head-text">
-              <generic-back-link
-                [link]="['/marketplace/manage', courseId(), 'goals']"
+              <app-back-link
+                [to]="['/marketplace/manage', courseId(), 'goals']"
                 [label]="'marketplace.professor.goals.backToSection' | t"
               />
               <generic-title #pageHeading [level]="1">

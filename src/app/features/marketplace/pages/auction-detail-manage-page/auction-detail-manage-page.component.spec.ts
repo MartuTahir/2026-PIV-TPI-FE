@@ -86,7 +86,7 @@ describe('AuctionDetailManagePageComponent', () => {
     await settle();
 
     const element = elementOf(fixture);
-    expect(element.querySelector('generic-back-link')?.textContent).toContain('Volver a Subastas');
+    expect(element.querySelector('app-back-link')?.textContent).toContain('Volver a Subastas');
     expect(element.querySelector('h1')?.textContent?.trim()).toBe('Escudo del final');
     expect(text()).toContain('Programación II');
   });

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
-import { GenericBackLink } from '@2026-p4-fe/ui';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
 /**
  * Head of the market editor pages (offers, goals, auctions): a way back to the section they
@@ -10,12 +10,12 @@ import { GenericBackLink } from '@2026-p4-fe/ui';
 @Component({
   selector: 'app-offer-editor-head',
   standalone: true,
-  imports: [GenericBackLink],
+  imports: [BackLinkComponent],
   template: `
     <div class="head-block">
       <header>
         @if (backLink(); as link) {
-          <generic-back-link [link]="link" [label]="backLabel()" />
+          <app-back-link [to]="link" [label]="backLabel()" />
         }
         <h1>{{ title() }}</h1>
         <p class="subtitle">{{ subtitle() }}</p>
