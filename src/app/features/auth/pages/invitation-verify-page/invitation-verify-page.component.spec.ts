@@ -112,7 +112,7 @@ describe('InvitationVerifyPageComponent', () => {
 
     expect(host.textContent).toContain('ana@frc.utn.edu.ar');
 
-    component.updateCode('12a34567');
+    component.updateCode('123456');
     fixture.detectChanges();
 
     expect(service.verifyCalls.length).toBe(0);
