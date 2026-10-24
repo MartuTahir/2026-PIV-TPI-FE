@@ -508,7 +508,20 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
     '/api/llm/admin/golden-sets',
     route((req, res) => {
       const name = String(req.body?.name ?? '').trim();
-      if (!name) return problem(res, 422, 'validation', 'El Golden Set debe tener un nombre');
+      if (!name || name.length > 160)
+        return problem(res, 422, 'validation', 'El nombre es obligatorio, de hasta 160 caracteres');
+      // Like llm-service: unique among the live institutional golden sets, ignoring case.
+      if (
+        platform.goldenSets.some(
+          item => item.state !== 'SUPERSEDED' && item.name.toLowerCase() === name.toLowerCase(),
+        )
+      )
+        return problem(
+          res,
+          409,
+          'conflict',
+          'Ya existe un Golden Set institucional con ese nombre',
+        );
       const version = {
         id: randomUUID(),
         family_id: randomUUID(),

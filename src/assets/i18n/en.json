@@ -9518,7 +9518,8 @@
           "select": "Choose for calibration",
           "selected": "Candidate chosen: the next run calibrates it.",
           "selecting": "Choosing {{ model }}…",
-          "selectError": "The candidate could not be chosen. It needs a card and must not be archived.",
+          "selectError": "The candidate could not be chosen. It needs a card and must be neither archived nor disabled.",
+          "selectDisabled": "That candidate is disabled: it cannot be chosen for calibration.",
           "testChat": "Test chat",
           "rowActionsAria": "Actions of {{ model }}",
           "modelsLoadError": "The evaluator in use and the chosen candidate could not be loaded"
@@ -9538,6 +9539,7 @@
         "promotion": {
           "label": "Evaluator",
           "PROMOTED": "It became active and assigned as the platform evaluator",
+          "ACTIVATED": "It became active and verified, without reassigning the platform evaluator (reassignment is turned off)",
           "FAILED": "It could not be activated or assigned ({{ reason }}): the evaluator did not change",
           "NONE": "It passed without a promotion trace (before this was recorded)",
           "UNKNOWN": "State without its own text: {{ state }}"
@@ -10194,7 +10196,8 @@
         "hint": "Teachers see it when picking a base for their course.",
         "submit": "Create draft",
         "creating": "Creating…",
-        "required": "Give the golden set a name."
+        "required": "Give the golden set a name.",
+        "duplicate": "There is already an institutional golden set with that name. Pick another one."
       },
       "delete": {
         "title": "Delete the draft “{{ name }}”?",
@@ -10214,6 +10217,8 @@
         "title": "Institutional golden set version",
         "intro": "Sample conversations with the score of each institutional dimension. The institutional calibration compares the candidate model against these scores.",
         "loadError": "We could not load this version",
+        "notFound": "This version no longer exists",
+        "notFoundBody": "It may have been deleted, or the link is old. Go back to the institutional golden set list.",
         "readOnlySuperseded": "This version was superseded by a newer one and is kept for reference only.",
         "published": "Golden set published. The institutional calibrations that used it expired: calibrate again."
       },

@@ -204,4 +204,17 @@ describe('GoldenSetVersionPageComponent', () => {
     host.querySelector<HTMLButtonElement>('generic-empty-state button')?.click();
     expect(resource.reload).toHaveBeenCalled();
   });
+
+  it('a version that does not exist (404) says so and leads back, without a retry', () => {
+    const host = render(detail('DRAFT', []));
+    resource.value.set(undefined);
+    resource.error.set(new HttpErrorResponse({ status: 404 }));
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('admin.goldenSetCases.version.notFound');
+    expect(host.textContent).not.toContain('admin.goldenSetCases.version.loadError');
+    expect(host.querySelector('generic-empty-state button')).toBeNull();
+    const back = host.querySelector<HTMLAnchorElement>('generic-empty-state a');
+    expect(back?.getAttribute('href')).toBe('/admin/llm/golden-set/cases');
+  });
 });

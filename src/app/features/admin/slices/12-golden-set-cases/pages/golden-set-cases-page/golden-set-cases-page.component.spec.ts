@@ -127,6 +127,38 @@ describe('GoldenSetCasesPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith(`${GOLDEN_SET_CASES_PATH}/gs-new`);
   });
 
+  it('a name already in use (409) is told on the name field, not as a page failure', () => {
+    render();
+    service.create.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+
+    page.setName('Base TUP');
+    page.create();
+
+    expect(page.nameError()).toBe('admin.goldenSetCases.create.duplicate');
+    expect(page.error()).toBeNull();
+    expect(page.busy()).toBe(false);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('any other failure creating a draft stays a page failure', () => {
+    render();
+    service.create.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+
+    page.setName('Base TUP');
+    page.create();
+
+    expect(page.nameError()).toBe('');
+    expect(page.error()).toBe('admin.goldenSetCases.errors.generic');
+  });
+
+  it('keeps the loading announcement mounted once the list is on screen', () => {
+    render();
+
+    const status = (fixture.nativeElement as HTMLElement).querySelector('p[role="status"]');
+    expect(status).not.toBeNull();
+    expect(status?.textContent?.trim()).toBe('');
+  });
+
   it('the next version of a published one is created and opened', () => {
     render();
 

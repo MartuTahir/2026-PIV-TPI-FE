@@ -607,6 +607,30 @@ describe('GoldenSetRunsPageComponent', () => {
       expect(promotion.value).toContain('LLM_CANDIDATE_NOT_ACTIVATABLE');
     });
 
+    it('tells an evaluator activated without being assigned (promotion turned off)', () => {
+      const { component } = setup();
+
+      component.selectedRun.set({
+        id: 'run-1',
+        state: 'PASSED',
+        evaluator_promotion: { state: 'ACTIVATED', reason_code: null, at: null },
+      });
+
+      const promotion = component.facts()[0];
+      expect(promotion.value).toContain('sin reasignar');
+      expect(promotion.value).not.toContain('ACTIVATED');
+    });
+
+    it('does not ask llm-service to choose a disabled candidate and says why', () => {
+      const { component, selectMock } = setup();
+      const disabled = { ...component.candidateList()[0], state: 'DISABLED' };
+
+      component.select(disabled);
+
+      expect(selectMock).not.toHaveBeenCalled();
+      expect(component.errorMessage()).toContain('deshabilitado');
+    });
+
     it('names a promotion state it has no text for instead of showing a dictionary key', () => {
       const { component } = setup();
 

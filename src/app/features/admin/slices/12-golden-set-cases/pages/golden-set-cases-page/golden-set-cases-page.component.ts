@@ -37,6 +37,7 @@ import {
   VersionState,
 } from '../../../../../course-calibration/data-access/calibration.models';
 import { InstitutionalGoldenSetsService } from '../../data-access/institutional-golden-sets.service';
+import { describeGoldenSetFailure } from '../../golden-set-failure';
 import { GOLDEN_SET_CASES_HELP_TOPICS } from '../../help-topics';
 
 /** Where the institutional golden set lives in the Backoffice, under the "Calibración" tab. */
@@ -231,7 +232,13 @@ export class GoldenSetCasesPageComponent {
         error: (failure: unknown) => {
           this.busy.set(false);
           this.deleting.set(null);
-          this.error.set(this.describe(failure, 'admin.goldenSetCases.errors.deleteConflict'));
+          this.error.set(
+            describeGoldenSetFailure(
+              failure,
+              this.i18n,
+              'admin.goldenSetCases.errors.deleteConflict',
+            ),
+          );
         },
       });
   }
@@ -243,14 +250,17 @@ export class GoldenSetCasesPageComponent {
       this.nameError.set(this.i18n.t('admin.goldenSetCases.create.required'));
       return;
     }
-    this.run(this.service.create(name));
+    // The name is unique among the institutional golden sets (409): it is the field that is wrong.
+    this.run(this.service.create(name), () =>
+      this.nameError.set(this.i18n.t('admin.goldenSetCases.create.duplicate')),
+    );
   }
 
   /**
    * @param request the write that creates a version
-   * @param conflictKey what a 409 means for it, when it has its own message
+   * @param conflict what a 409 means for it: its own message, or what to do instead of a message
    */
-  private run(request: Observable<GoldenSetVersion>, conflictKey?: string): void {
+  private run(request: Observable<GoldenSetVersion>, conflict?: string | (() => void)): void {
     if (this.busy()) {
       return;
     }
@@ -263,20 +273,18 @@ export class GoldenSetCasesPageComponent {
       },
       error: (failure: unknown) => {
         this.busy.set(false);
-        this.error.set(this.describe(failure, conflictKey));
+        if (typeof conflict === 'function' && failureAnswer(failure)?.status === 409) {
+          conflict();
+          return;
+        }
+        this.error.set(
+          describeGoldenSetFailure(
+            failure,
+            this.i18n,
+            typeof conflict === 'string' ? conflict : undefined,
+          ),
+        );
       },
     });
-  }
-
-  /** @param failure what the write failed with @param conflictKey the text of a 409, if it has one */
-  private describe(failure: unknown, conflictKey?: string): string {
-    const status = failureAnswer(failure)?.status;
-    return this.i18n.t(
-      status === 409 && conflictKey
-        ? conflictKey
-        : status === 403
-          ? 'admin.goldenSetCases.errors.forbidden'
-          : 'admin.goldenSetCases.errors.generic',
-    );
   }
 }

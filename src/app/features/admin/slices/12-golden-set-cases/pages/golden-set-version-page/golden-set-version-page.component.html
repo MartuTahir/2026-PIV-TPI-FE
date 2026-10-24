@@ -25,6 +25,17 @@
       <generic-skeleton variant="text" [lines]="2" />
       <generic-skeleton variant="card" />
     </div>
+  } @else if (missing()) {
+    <!-- A 404 never heals with a retry: the version was deleted or the link is old. -->
+    <generic-empty-state
+      role="status"
+      [title]="'admin.goldenSetCases.version.notFound' | t"
+      [description]="'admin.goldenSetCases.version.notFoundBody' | t"
+    >
+      <a action genericButton variant="ghost" size="sm" [routerLink]="backHref">
+        {{ 'admin.goldenSetCases.version.back' | t }}
+      </a>
+    </generic-empty-state>
   } @else if (detail.error() && !detail.value()) {
     <generic-empty-state
       role="status"

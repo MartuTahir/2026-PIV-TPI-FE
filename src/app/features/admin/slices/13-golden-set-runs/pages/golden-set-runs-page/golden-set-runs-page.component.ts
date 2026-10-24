@@ -67,7 +67,10 @@ const SCORE_FORMAT = '1.0-2';
 export const NOT_PASSED_CODE = 'PAR14_NOT_MET';
 
 /** Promotion states with their own text; any other one is shown as it came, never as a key. */
-const PROMOTION_STATES: ReadonlySet<string> = new Set(['PROMOTED', 'FAILED', 'NONE']);
+const PROMOTION_STATES: ReadonlySet<string> = new Set(['PROMOTED', 'ACTIVATED', 'FAILED', 'NONE']);
+
+/** A candidate llm-service never takes as the calibration target (409 LLM_CANDIDATE_NOT_FOUND). */
+const DISABLED_CANDIDATE = 'DISABLED';
 
 /**
  * Golden set runs page (S13, HU06): the ADMIN starts an institutional (base)
@@ -313,13 +316,17 @@ export class GoldenSetRunsPageComponent {
     }
   }
 
-  /** Makes the candidate the one the next run calibrates. */
+  /** Makes the candidate the one the next run calibrates; a disabled one is refused here. */
   select(candidate: EvaluatorCandidate): void {
     if (this.selecting()) {
       return;
     }
     this.errorMessage.set(null);
     this.successMessage.set(null);
+    if (candidate.state === DISABLED_CANDIDATE) {
+      this.errorMessage.set(this.i18n.t('admin.calibration.runs.candidates.selectDisabled'));
+      return;
+    }
     this.selecting.set(candidate);
     this.service
       .selectForCalibration(candidate.id)

@@ -9518,7 +9518,8 @@
           "select": "Elegir para calibrar",
           "selected": "Candidato elegido: la próxima corrida lo calibra.",
           "selecting": "Eligiendo {{ model }}…",
-          "selectError": "No se pudo elegir el candidato. Tiene que tener tarjeta y no estar archivado.",
+          "selectError": "No se pudo elegir el candidato. Tiene que tener tarjeta, no estar archivado ni deshabilitado.",
+          "selectDisabled": "Ese candidato está deshabilitado: no se puede elegir para calibrar.",
           "testChat": "Probar chat",
           "rowActionsAria": "Acciones de {{ model }}",
           "modelsLoadError": "No se pudo cargar el evaluador en uso ni el candidato elegido"
@@ -9538,6 +9539,7 @@
         "promotion": {
           "label": "Evaluador",
           "PROMOTED": "Quedó activo y asignado como evaluador de la plataforma",
+          "ACTIVATED": "Quedó activo y verificado, sin reasignar el evaluador de la plataforma (la reasignación está apagada)",
           "FAILED": "No se pudo activar o asignar ({{ reason }}): el evaluador no cambió",
           "NONE": "Aprobó sin dejar rastro de la promoción (anterior a este registro)",
           "UNKNOWN": "Estado sin texto propio: {{ state }}"
@@ -10194,7 +10196,8 @@
         "hint": "Los docentes lo ven al elegir una base para su curso.",
         "submit": "Crear borrador",
         "creating": "Creando…",
-        "required": "Poné un nombre para el golden set."
+        "required": "Poné un nombre para el golden set.",
+        "duplicate": "Ya hay un golden set institucional con ese nombre. Elegí otro."
       },
       "delete": {
         "title": "¿Borrar el borrador «{{ name }}»?",
@@ -10214,6 +10217,8 @@
         "title": "Versión del golden set institucional",
         "intro": "Conversaciones de ejemplo con la nota de cada dimensión institucional. La calibración institucional compara al modelo candidato contra estas notas.",
         "loadError": "No pudimos cargar esta versión",
+        "notFound": "Esta versión ya no existe",
+        "notFoundBody": "Puede que la hayan borrado o que el enlace sea viejo. Volvé a la lista del golden set institucional.",
         "readOnlySuperseded": "Esta versión fue reemplazada por una más nueva y queda solo para consulta.",
         "published": "Golden set publicado. Las calibraciones institucionales que lo usaban vencieron: volvé a calibrar."
       },

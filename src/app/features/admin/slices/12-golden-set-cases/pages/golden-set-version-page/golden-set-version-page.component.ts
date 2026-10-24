@@ -26,11 +26,12 @@ import { TPipe } from '../../../../../../core/i18n';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-link.component';
 import {
-  failureAnswer,
   GoldenSetCase,
+  isNotFound,
 } from '../../../../../course-calibration/data-access/calibration.models';
 import { GoldenSetVersionView } from '../../../../../course-calibration/pages/golden-set-editor-page/golden-set-version-view';
 import { InstitutionalGoldenSetsService } from '../../data-access/institutional-golden-sets.service';
+import { describeGoldenSetFailure } from '../../golden-set-failure';
 import {
   GOLDEN_SET_CASES_PATH,
   versionTone,
@@ -91,6 +92,8 @@ export class GoldenSetVersionPageComponent extends GoldenSetVersionView {
   });
   readonly editable = computed(() => this.state() === 'DRAFT');
   readonly canCreateNext = computed(() => this.state() === 'PUBLISHED');
+  /** The version does not exist (404): deleted by someone else, or an old link. */
+  readonly missing = computed(() => !this.detail.value() && isNotFound(this.detail.error()));
   readonly confirmOpen = computed(() => this.pending() !== null);
   readonly removing = computed(() => {
     const pending = this.pending();
@@ -168,20 +171,8 @@ export class GoldenSetVersionPageComponent extends GoldenSetVersionView {
       },
       error: (failure: unknown) => {
         this.busy.set(false);
-        this.problem.set(this.describe(failure, conflictKey));
+        this.problem.set(describeGoldenSetFailure(failure, this.i18n, conflictKey));
       },
     });
-  }
-
-  /** A 409 is the action's own conflict; a 403 is a missing role; anything else is generic. */
-  private describe(failure: unknown, conflictKey: string): string {
-    const status = failureAnswer(failure)?.status;
-    return this.i18n.t(
-      status === 409
-        ? conflictKey
-        : status === 403
-          ? 'admin.goldenSetCases.errors.forbidden'
-          : 'admin.goldenSetCases.errors.generic',
-    );
   }
 }

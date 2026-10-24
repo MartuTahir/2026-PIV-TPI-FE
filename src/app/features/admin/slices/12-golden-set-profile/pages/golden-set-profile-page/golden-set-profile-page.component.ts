@@ -135,18 +135,44 @@ export class GoldenSetProfilePageComponent {
       !failed && (settled || (previous?.value ?? false)),
   });
 
+  /**
+   * Every rubric template version by id, published or not: the saved profile may point to one a
+   * newer version replaced, and it is still named instead of shown as an id.
+   */
+  private readonly rubricNames = computed(
+    () =>
+      new Map(
+        (this.templates.value()?.items ?? []).map(item => [
+          item.id,
+          this.i18n.t('admin.calibration.profile.form.versionOf', {
+            name: item.name,
+            version: item.version,
+          }),
+        ]),
+      ),
+  );
+
+  /** Every institutional golden set version by id, with how many cases it carries. */
+  private readonly goldenSetNames = computed(
+    () =>
+      new Map(
+        (this.goldenSets.value()?.items ?? []).map(item => [
+          item.id,
+          this.i18n.t('admin.calibration.profile.form.goldenSetOf', {
+            name: item.name,
+            version: item.version,
+            count: item.cases?.length ?? 0,
+          }),
+        ]),
+      ),
+  );
+
   /** Published templates, newest version of each family first. */
   readonly rubricOptions = computed<GenericSelectOption[]>(() =>
     [...(this.templates.value()?.items ?? [])]
       .filter(item => item.state === 'PUBLISHED')
       .sort((a, b) => a.name.localeCompare(b.name) || b.version - a.version)
-      .map(item => ({
-        value: item.id,
-        label: this.i18n.t('admin.calibration.profile.form.versionOf', {
-          name: item.name,
-          version: item.version,
-        }),
-      })),
+      .map(item => ({ value: item.id, label: this.rubricNames().get(item.id) ?? item.id })),
   );
 
   /** Published institutional golden sets, with how many cases each one carries. */
@@ -154,14 +180,7 @@ export class GoldenSetProfilePageComponent {
     [...(this.goldenSets.value()?.items ?? [])]
       .filter(item => item.state === 'PUBLISHED')
       .sort((a, b) => a.name.localeCompare(b.name) || b.version - a.version)
-      .map(item => ({
-        value: item.id,
-        label: this.i18n.t('admin.calibration.profile.form.goldenSetOf', {
-          name: item.name,
-          version: item.version,
-          count: item.cases?.length ?? 0,
-        }),
-      })),
+      .map(item => ({ value: item.id, label: this.goldenSetNames().get(item.id) ?? item.id })),
   );
 
   /**
@@ -266,13 +285,16 @@ export class GoldenSetProfilePageComponent {
     return this.entries().find(entry => fields.has(entry.key))?.value ?? '';
   }
 
-  /** The name of the version an id points to, when one of the lists knows it; the id otherwise. */
+  /**
+   * The name of the version an id points to, published or replaced, when one of the lists knows
+   * it; the id otherwise.
+   */
   private nameOf(key: string, value: string): string {
-    const options = RUBRIC_FIELDS.has(key)
-      ? this.rubricOptions()
+    const names = RUBRIC_FIELDS.has(key)
+      ? this.rubricNames()
       : GOLDEN_SET_FIELDS.has(key)
-        ? this.goldenSetOptions()
-        : [];
-    return options.find(option => option.value === value)?.label ?? value;
+        ? this.goldenSetNames()
+        : null;
+    return names?.get(value) ?? value;
   }
 }

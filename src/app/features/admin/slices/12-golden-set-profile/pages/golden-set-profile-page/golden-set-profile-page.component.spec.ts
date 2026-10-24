@@ -507,6 +507,27 @@ describe('GoldenSetProfilePageComponent', () => {
       expect(component.rubricChoice()).toBe('rv-other');
     });
 
+    it('names a saved golden set a newer version replaced instead of showing its id', () => {
+      const replaced = {
+        id: 'gs-old',
+        family_id: 'f-g',
+        name: 'Golden set 2025',
+        version: 4,
+        state: 'SUPERSEDED',
+        cases: [{}, {}, {}],
+      };
+      const { fixture } = setup(
+        { value: { ...PROFILE, goldenSetVersionId: 'gs-old' } },
+        { goldenSets: { items: [...GOLDEN_SETS.items, replaced] } },
+      );
+      const component = fixture.componentInstance;
+
+      const text = host(fixture).textContent ?? '';
+      expect(text).toContain('Golden set 2025 · versión 4 · 3 casos');
+      expect(text).not.toContain('gs-old');
+      expect(component.goldenSetOptions().map(option => option.value)).not.toContain('gs-old');
+    });
+
     it('a saved version that is no longer published starts the pick on a published one', () => {
       const superseded = { ...PROFILE, goldenSetVersionId: 'gs-old' };
       const { fixture, configureMock } = setup({ value: superseded });

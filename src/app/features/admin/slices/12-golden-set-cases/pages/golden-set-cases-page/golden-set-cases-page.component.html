@@ -54,9 +54,14 @@
     />
   </div>
 
+  <!-- Always mounted, so the start of a load is announced; only its text comes and goes. -->
+  <p class="visually-hidden" role="status">
+    @if (goldenSets.isLoading() && total() === 0) {
+      {{ 'admin.goldenSetCases.loading' | t }}
+    }
+  </p>
   @if (goldenSets.isLoading() && total() === 0) {
     <div class="list" aria-busy="true">
-      <p class="visually-hidden" role="status">{{ 'admin.goldenSetCases.loading' | t }}</p>
       <generic-skeleton variant="card" />
       <generic-skeleton variant="card" />
     </div>
