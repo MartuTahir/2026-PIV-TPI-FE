@@ -144,13 +144,13 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
               @if (hasMultipleRoadmaps()) {
                 <generic-select
                   class="roadmap-select"
-                  [label]="'courseEditor.roadmapSelect.label' | t"
+                  [ariaLabel]="'courseEditor.roadmapSelect.label' | t"
                   [options]="roadmapOptions()"
                   [value]="selectedRoadmapId()"
                   (valueChange)="onRoadmapChange($event)"
                 />
               }
-              <generic-button variant="primary" size="sm" (click)="openCreateSection()">
+              <generic-button variant="primary" size="md" (click)="openCreateSection()">
                 {{ 'courses.general.newSection' | t }}
               </generic-button>
               <generic-dropdown
@@ -552,7 +552,7 @@ export class CohortGeneralPageComponent {
         title: unit.name,
         description: '',
         orderIndex: index,
-        isVisible: true,
+        isVisible: unit.visible !== false,
         isActive: true,
         activeActivityCount: unit.activities.length,
         settings: DEFAULT_SECTION_SETTINGS_RESPONSE,
@@ -1097,7 +1097,10 @@ export class CohortGeneralPageComponent {
   openSectionInRoadmap(section: SectionResponse): void {
     const cohortId = this.cohortId();
     if (!cohortId) return;
-    void this.router.navigate(['/roadmap/play', cohortId, section.id]);
+    const roadmapId = this.selectedRoadmapId();
+    const queryParams =
+      roadmapId && this.isNonPrimaryRoadmap() ? { roadmap: roadmapId } : undefined;
+    void this.router.navigate(['/roadmap/play', cohortId, section.id], { queryParams });
   }
 
   openSectionResources(section: SectionResponse): void {

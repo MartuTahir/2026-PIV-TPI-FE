@@ -17730,6 +17730,10 @@
     "unitsBadge": "{{ n }} unidades",
     "nodesBadge": "{{ n }} nodos",
     "prereqBadge": "{{ n }} prerrequisitos",
+    "roadmapSelect": {
+      "label": "Roadmap",
+      "primary": "principal"
+    },
     "syncErrorTitle": "No se actualizaron las unidades desde Materias",
     "retry": "Reintentar",
     "retiredTitle": "Unidades dadas de baja en Materias",

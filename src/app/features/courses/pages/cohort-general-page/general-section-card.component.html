@@ -139,7 +139,7 @@
             <svg class="section-chevron" viewBox="0 0 24 24" aria-hidden="true">
               <path d="m6 9 6 6 6-6" />
             </svg>
-            @if (!studentView() && !roadmapOnly()) {
+            @if (!studentView()) {
               <generic-badge [tone]="visibilityConfig(section()).tone" size="sm">
                 {{ visibilityConfig(section()).label | t }}
               </generic-badge>

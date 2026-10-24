@@ -333,6 +333,8 @@ export class WorldsPageComponent implements OnDestroy {
   private readonly cv3d = viewChild<ElementRef<HTMLCanvasElement>>('cv3d');
 
   protected readonly courseId: string;
+  protected readonly roadmapId: string | null;
+  protected readonly unitQuery: { roadmap: string } | undefined;
   /** Without WebGL the 3D archipelago cannot be drawn: the page shows a notice instead. */
   protected readonly webgl = supportsWebgl();
   /** Course name from Courses (the roadmap only knows the cohort id); empty until it arrives, `null` if Courses fails. */
@@ -399,11 +401,11 @@ export class WorldsPageComponent implements OnDestroy {
   });
 
   constructor() {
-    const id = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
+    const route = inject(ActivatedRoute).snapshot;
+    const id = route.paramMap.get('id') ?? '';
     this.courseId = id;
-    const cohortFacade = inject(CohortContextFacade, { optional: true });
-    const cachedCohort = cohortFacade?.cohort();
-    const cachedName = cachedCohort?.id === id ? cohortDisplayName(cachedCohort) : null;
+    this.roadmapId = route.queryParamMap.get('roadmap');
+    this.unitQuery = this.roadmapId ? { roadmap: this.roadmapId } : undefined;
     this.courseName = toSignal(
       cachedName !== null
         ? of(cachedName)
@@ -415,7 +417,7 @@ export class WorldsPageComponent implements OnDestroy {
             ),
       { initialValue: '' },
     );
-    this.store.open(id);
+    this.store.open(id, this.roadmapId);
     this.chosenId.set(this.startingIsland());
 
     // Listen to section updates emitted by the teacher in real time
@@ -577,7 +579,7 @@ export class WorldsPageComponent implements OnDestroy {
   }
 
   private reloadCourseHot(): void {
-    this.store.open(this.courseId);
+    this.store.open(this.courseId, this.roadmapId);
     const currentSections = this.course()?.sections ?? [];
 
     if (this.engineStarted) {
@@ -707,16 +709,16 @@ export class WorldsPageComponent implements OnDestroy {
     // Without the 3D engine there is no boat to sail: the dock card enters the island directly.
     if (this.engineStarted) {
       if (this.archipelago3d.isDockedIn(uid)) {
-        void this.router.navigate(['/roadmap/play', a.id, uid]);
+        void this.router.navigate(['/roadmap/play', a.id, uid], { queryParams: this.unitQuery });
       } else {
         this.docking.set(true);
         this.archipelago3d.sailYDock(uid, () => {
           this.docking.set(false);
-          void this.router.navigate(['/roadmap/play', a.id, uid]);
+          void this.router.navigate(['/roadmap/play', a.id, uid], { queryParams: this.unitQuery });
         });
       }
     } else {
-      void this.router.navigate(['/roadmap/play', a.id, uid]);
+      void this.router.navigate(['/roadmap/play', a.id, uid], { queryParams: this.unitQuery });
     }
   }
 

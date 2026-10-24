@@ -58,6 +58,7 @@ describe('WorldsComponent (island map)', () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
+    routeRoadmapId = null;
     vi.clearAllMocks();
   });
   afterEach(() => {
@@ -68,6 +69,7 @@ describe('WorldsComponent (island map)', () => {
 
   // Course id in the simulated route; a test can change it before the page is created.
   let routeCourseId = COURSE_SEED_ID;
+  let routeRoadmapId: string | null = null;
 
   interface CreateOptions {
     /** Whether the browser supports WebGL (the test environment has none by itself). */
@@ -109,6 +111,9 @@ describe('WorldsComponent (island map)', () => {
             snapshot: {
               paramMap: {
                 get: (k: string): string | null => (k === 'id' ? routeCourseId : null),
+              },
+              queryParamMap: {
+                get: (k: string): string | null => (k === 'roadmap' ? routeRoadmapId : null),
               },
             },
           },
@@ -618,6 +623,52 @@ describe('WorldsComponent (island map)', () => {
       expect(text(fixture)).toContain('Elegí tu comisión');
       expect(text(fixture)).not.toContain('No pudimos cargar el archipiélago');
       expect(groupSelect(fixture)).not.toBeNull();
+    });
+  });
+
+  describe('non-primary roadmap selection (T-62.5 / D-2)', () => {
+    it('opens store with roadmap id and preserves ?roadmap when navigating to a unit', async () => {
+      routeRoadmapId = 'r-practice';
+      const fixture = await create();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const router = TestBed.inject(Router);
+      const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const comp = fixture.componentInstance as unknown as WorldsInternals;
+      const callbacks = mock3d.init.mock.calls[0][2] as EngineCallbacks;
+
+      expect(comp.store.roadmapId()).toBe('r-practice');
+
+      const [open] = comp.store.sections();
+      callbacks.onSelect(open.id);
+      comp.enter();
+
+      expect(navigateSpy).toHaveBeenCalledWith(['/roadmap/play', COURSE_SEED_ID, open.id], {
+        queryParams: { roadmap: 'r-practice' },
+      });
+    });
+
+    it('defaults to primary roadmap (null) when query param is absent', async () => {
+      routeRoadmapId = null;
+      const fixture = await create();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const router = TestBed.inject(Router);
+      const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const comp = fixture.componentInstance as unknown as WorldsInternals;
+      const callbacks = mock3d.init.mock.calls[0][2] as EngineCallbacks;
+
+      expect(comp.store.roadmapId()).toBeNull();
+
+      const [open] = comp.store.sections();
+      callbacks.onSelect(open.id);
+      comp.enter();
+
+      expect(navigateSpy).toHaveBeenCalledWith(['/roadmap/play', COURSE_SEED_ID, open.id], {
+        queryParams: undefined,
+      });
     });
   });
 });

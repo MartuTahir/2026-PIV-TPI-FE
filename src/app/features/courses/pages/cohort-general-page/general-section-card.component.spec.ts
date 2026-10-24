@@ -567,12 +567,23 @@ describe('GeneralSectionCardComponent', () => {
       fixture.componentRef.setInput('canWrite', true);
     });
 
-    it('hides the visibility badge but keeps drag handle for writers', () => {
+    it('shows the visibility badge and keeps drag handle for writers', () => {
       fixture.detectChanges();
 
-      expect(host().querySelector('.section-heading generic-badge')).toBeNull();
+      const badge = host().querySelector('.section-heading generic-badge');
+      expect(badge).not.toBeNull();
+      expect(badge?.textContent?.trim()).toBe('Visible');
       expect(host().querySelector('.drag-handle')).not.toBeNull();
       expect(host().querySelector('.section-summary')?.classList.contains('can-drag')).toBe(true);
+    });
+
+    it('shows Oculta badge when section is hidden in roadmapOnly mode', () => {
+      fixture.componentRef.setInput('section', { ...SECTION, isVisible: false });
+      fixture.detectChanges();
+
+      const badge = host().querySelector('.section-heading generic-badge');
+      expect(badge).not.toBeNull();
+      expect(badge?.textContent?.trim()).toBe('Oculta');
     });
 
     it('limits section actions to edit, unit-rules, and delete', () => {
@@ -580,9 +591,13 @@ describe('GeneralSectionCardComponent', () => {
       expect(items.map(item => item.id)).toEqual(['edit', 'unit-rules', 'delete']);
     });
 
-    it('limits content actions to challenge only', () => {
+    it('offers resource and challenge with translated labels and no subsection in roadmapOnly mode', () => {
       const items = fixture.componentInstance.contentActionItems(true);
-      expect(items.map(item => item.id)).toEqual(['add-challenge']);
+      expect(items.map(item => item.id)).toEqual(['add-resource', 'add-challenge']);
+      expect(items.map(item => item.label)).toEqual(['Actividad o recurso', 'Desafío']);
+      for (const item of items) {
+        expect(item.label.startsWith('courses.')).toBe(false);
+      }
     });
 
     it('disables student completion toggle in roadmapOnly mode', () => {

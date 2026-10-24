@@ -3202,6 +3202,127 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       expect(openSpy).not.toHaveBeenCalled();
     });
   });
+
+  describe('non-primary roadmap selection (T-62.5 / D-2)', () => {
+    it('opens RoadmapStore with roadmapId from query param and computes unitQuery', async () => {
+      const mockWorld3d = {
+        init: vi.fn().mockResolvedValue(undefined),
+        setView: vi.fn(),
+        applyTheme: vi.fn(),
+        setEffectsEnabled: vi.fn(),
+        refreshVisibility: vi.fn(),
+        destroy: vi.fn(),
+        dispose: vi.fn(),
+      };
+
+      await TestBed.configureTestingModule({
+        imports: [HexWorldPageComponent],
+        providers: [
+          provideSpanishI18n(),
+          provideRouter([]),
+          { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
+          { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+          {
+            provide: AuthService,
+            useValue: {
+              currentUser: signal({ id: 'teacher-1', role: 'teacher' }),
+              roles: computed(() => 'teacher'),
+            },
+          },
+          {
+            provide: ActivatedRoute,
+            useValue: {
+              snapshot: {
+                queryParamMap: {
+                  get: (key: string): string | null => (key === 'roadmap' ? 'r-practice' : null),
+                },
+                paramMap: {
+                  get: (key: string): string | null =>
+                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+                },
+              },
+            },
+          },
+        ],
+      })
+        .overrideComponent(HexWorldPageComponent, {
+          set: {
+            providers: [{ provide: World3dService, useValue: mockWorld3d }],
+          },
+        })
+        .compileComponents();
+
+      const store = TestBed.inject(RoadmapStore);
+      const openSpy = vi.spyOn(store, 'open');
+
+      const fixture = TestBed.createComponent(HexWorldPageComponent);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      expect(openSpy).toHaveBeenCalledWith(COURSE_SEED_ID, 'r-practice');
+      expect(fixture.componentInstance.unitQuery()).toEqual({ roadmap: 'r-practice' });
+      expect(fixture.componentInstance.roadmapId()).toBe('r-practice');
+    });
+
+    it('defaults to primary roadmap (null) when ?roadmap is absent', async () => {
+      const mockWorld3d = {
+        init: vi.fn().mockResolvedValue(undefined),
+        setView: vi.fn(),
+        applyTheme: vi.fn(),
+        setEffectsEnabled: vi.fn(),
+        refreshVisibility: vi.fn(),
+        destroy: vi.fn(),
+        dispose: vi.fn(),
+      };
+
+      await TestBed.configureTestingModule({
+        imports: [HexWorldPageComponent],
+        providers: [
+          provideSpanishI18n(),
+          provideRouter([]),
+          { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
+          { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+          {
+            provide: AuthService,
+            useValue: {
+              currentUser: signal({ id: 'teacher-1', role: 'teacher' }),
+              roles: computed(() => 'teacher'),
+            },
+          },
+          {
+            provide: ActivatedRoute,
+            useValue: {
+              snapshot: {
+                queryParamMap: {
+                  get: (): string | null => null,
+                },
+                paramMap: {
+                  get: (key: string): string | null =>
+                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+                },
+              },
+            },
+          },
+        ],
+      })
+        .overrideComponent(HexWorldPageComponent, {
+          set: {
+            providers: [{ provide: World3dService, useValue: mockWorld3d }],
+          },
+        })
+        .compileComponents();
+
+      const fixture = TestBed.createComponent(HexWorldPageComponent);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      const comp = fixture.componentInstance;
+      expect(comp.roadmapId()).toBeNull();
+      expect(comp.unitQuery()).toBeUndefined();
+    });
+  });
 });
 
 describe('HexWorldPageComponent — unit lookup failures (audit ERR-303, ERR-304)', () => {

@@ -345,10 +345,11 @@ export class GeneralSectionCardComponent {
 
   contentActionItems(canAddSubsection: boolean): GenericMenuItem[] {
     this.i18n.lang();
-    if (this.roadmapOnly()) {
-      return [{ id: 'add-challenge', label: this.i18n.t('courses.contentActions.challenge') }];
-    }
-    return buildContentActionItems(canAddSubsection, key => this.i18n.t(key), true);
+    return buildContentActionItems(
+      canAddSubsection && !this.roadmapOnly(),
+      key => this.i18n.t(key),
+      true,
+    );
   }
 
   /**
