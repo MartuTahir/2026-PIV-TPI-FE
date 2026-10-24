@@ -12756,7 +12756,7 @@
       },
       "errors": {
         "emptyFile": "The file is empty.",
-        "fileType": "File type not allowed. You can upload PDF, Word, Excel, PowerPoint, CSV, TXT or images (PNG, JPG, WEBP).",
+        "fileType": "File type not allowed. You can upload PDF, Word, Excel, PowerPoint, CSV, TXT, Markdown (.md) or images (PNG, JPG, WEBP).",
         "fileTooLarge": "The file exceeds the {{ maxMb }} MB limit.",
         "urlRequired": "The URL is required.",
         "urlTooLong": "The URL can't be longer than {{ maxLength }} characters.",
@@ -12847,7 +12847,15 @@
       "summary": "Summary",
       "summaryHelp": "Short text shown in the section header.",
       "content": "Content",
+      "format": "Content format",
+      "formatOptions": {
+        "HTML": "HTML",
+        "MARKDOWN": "Markdown",
+        "PLAIN_TEXT": "Plain text"
+      },
       "descriptionHelp": "You can format text, create lists and tables, and insert links and code blocks.",
+      "markdownHelp": "You can write text using Markdown syntax (headings, lists, links, and code blocks).",
+      "plainTextHelp": "The text is shown exactly as you type it, with no formatting.",
       "presentation": "Presentation",
       "presentationHint": "Look and behavior of the block inside the course.",
       "design": "Layout",

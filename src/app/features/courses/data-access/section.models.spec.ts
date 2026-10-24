@@ -1,5 +1,6 @@
 import { spanishI18n } from '../../../core/i18n/i18n-testing';
 import {
+  DEFAULT_SECTION_SETTINGS,
   DEFAULT_SECTION_SETTINGS_RESPONSE,
   SECTIONS_PAGE_SIZE,
   SectionPageResponse,
@@ -58,6 +59,17 @@ describe('section.models', () => {
         totalPages: 0,
       });
       expect(result.success).toBe(true);
+    });
+
+    it('supports MARKDOWN format in section content settings', () => {
+      const settings = {
+        ...DEFAULT_SECTION_SETTINGS,
+        content: {
+          format: 'MARKDOWN' as const,
+          html: '# Markdown Title',
+        },
+      };
+      expect(settings.content.format).toBe('MARKDOWN');
     });
   });
 

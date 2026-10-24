@@ -12756,7 +12756,7 @@
       },
       "errors": {
         "emptyFile": "El archivo está vacío.",
-        "fileType": "Tipo de archivo no permitido. Podés subir PDF, Word, Excel, PowerPoint, CSV, TXT o imágenes (PNG, JPG, WEBP).",
+        "fileType": "Tipo de archivo no permitido. Podés subir PDF, Word, Excel, PowerPoint, CSV, TXT, Markdown (.md) o imágenes (PNG, JPG, WEBP).",
         "fileTooLarge": "El archivo supera el máximo de {{ maxMb }} MB.",
         "urlRequired": "La URL es obligatoria.",
         "urlTooLong": "La URL no puede superar los {{ maxLength }} caracteres.",
@@ -12847,7 +12847,15 @@
       "summary": "Resumen",
       "summaryHelp": "Texto breve que se muestra en el encabezado de la sección.",
       "content": "Contenido",
+      "format": "Formato de contenido",
+      "formatOptions": {
+        "HTML": "HTML",
+        "MARKDOWN": "Markdown",
+        "PLAIN_TEXT": "Texto plano"
+      },
       "descriptionHelp": "Podés aplicar formato, crear listas y tablas, e insertar enlaces y bloques de código.",
+      "markdownHelp": "Podés escribir texto con sintaxis Markdown (encabezados, listas, enlaces y bloques de código).",
+      "plainTextHelp": "El texto se muestra tal como lo escribís, sin formato.",
       "presentation": "Presentación",
       "presentationHint": "Aspecto y comportamiento del bloque dentro del curso.",
       "design": "Diseño",

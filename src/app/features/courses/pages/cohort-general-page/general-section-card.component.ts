@@ -26,6 +26,7 @@ import {
 import { NodeDraftStorage } from '../../../roadmap/data-access/node-draft/node-draft.storage';
 import { contentActionItems as buildContentActionItems } from '../../ui/section-content-actions/section-content-actions';
 import { RichContentComponent } from '../../ui/rich-content/rich-content.component';
+import { SectionMarkdownComponent } from '../../ui/section-markdown/section-markdown.component';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { type CourseSectionAncestor, RoadmapUnitSettingsComponent } from '../../../roadmap/embeds';
 import { GeneralSubsectionCardComponent } from './general-subsection-card.component';
@@ -51,6 +52,7 @@ export interface SectionCardAction {
     GenericDropdown,
     GenericIcon,
     RichContentComponent,
+    SectionMarkdownComponent,
     GeneralSubsectionCardComponent,
     RoadmapUnitSettingsComponent,
     SectionResourcesContainerComponent,
