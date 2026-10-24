@@ -199,11 +199,36 @@
   order: 3;
 }
 
+/* The whole step is the button that opens the detail (K-01): it resets the kit control box. */
 .podium-card {
   display: flex;
   flex-direction: column;
   align-items: stretch;
+  justify-content: flex-start;
+  gap: 0;
+  width: 100%;
+  height: auto;
   min-width: 0;
+  min-height: 0;
+  padding: 0;
+  white-space: normal;
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.podium-card:disabled {
+  cursor: default;
+}
+
+.podium-card:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
 }
 
 /* The character, alone above its step. */
@@ -216,11 +241,12 @@
   transition: transform 0.2s ease;
 }
 
-.podium-card:hover .podium-character {
+.podium-card:not(:disabled):hover .podium-character {
   transform: translateY(-4px);
 }
 
 .podium-name {
+  display: block;
   max-width: 100%;
   margin: auto 0 0;
   padding-top: var(--space-3);
@@ -335,6 +361,7 @@
 }
 
 .podium-empty {
+  display: block;
   margin: auto 0 0;
   text-align: center;
   color: var(--tpi-text-secondary);
@@ -372,205 +399,186 @@
 .leaderboard-stream {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
   width: 100%;
 }
 
+/* Cards in a market-like grid: as many columns as fit, one on a phone (K-01). */
 .zone-rows-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: var(--space-3);
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-.leaderboard-row {
+.rank-card-item {
   display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
+  min-width: 0;
+  list-style: none;
+}
+
+/* A kit quiet button whose whole box is the card: it resets the control height and padding. */
+.rank-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  padding: var(--space-3);
+  white-space: normal;
   border: 1px solid var(--tpi-border);
+  border-left: 4px solid color-mix(in srgb, var(--tpi-border) 80%, var(--tpi-text-secondary));
   border-radius: var(--radius-card);
   background: var(--tpi-surface);
-  min-height: 3.75rem;
+  color: var(--tpi-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
   transition:
     transform 0.15s ease,
     box-shadow 0.15s ease,
     border-color 0.15s ease;
 }
 
-.leaderboard-row:hover {
-  transform: translateX(4px);
+.rank-card:active {
+  transform: none;
+}
+
+.rank-card:hover {
+  transform: translateY(-2px);
   box-shadow: var(--shadow-card);
   border-color: var(--tpi-primary);
 }
 
-/* RF-RNK-06: a row at risk of losing the regularity is highlighted in red. */
-.leaderboard-row.standing-risk {
-  border: 1px solid color-mix(in srgb, var(--tpi-danger) 45%, var(--tpi-border));
-  border-left: 4px solid var(--tpi-danger);
-  background: color-mix(in srgb, var(--tpi-danger) 12%, var(--tpi-surface));
+.rank-card:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
 }
 
-.leaderboard-row.standing-risk:hover {
-  border-color: var(--tpi-primary);
-  box-shadow: var(--shadow-card);
+/* RF-RNK-06: a card at risk of losing the regularity is highlighted in red. */
+.rank-card.standing-risk {
+  border-left-color: var(--tpi-danger);
+  background: color-mix(in srgb, var(--tpi-danger) 10%, var(--tpi-surface));
 }
 
 /* RF-RNK-05: a promotion candidate is highlighted in green. */
-.leaderboard-row.standing-promo {
-  border: 1px solid color-mix(in srgb, var(--tpi-success) 45%, var(--tpi-border));
-  border-left: 4px solid var(--tpi-success);
-  background: color-mix(in srgb, var(--tpi-success) 12%, var(--tpi-surface));
+.rank-card.standing-promo {
+  border-left-color: var(--tpi-success);
+  background: color-mix(in srgb, var(--tpi-success) 10%, var(--tpi-surface));
 }
 
-.leaderboard-row.standing-promo:hover {
+.rank-card.standing-regular {
+  border-left-color: color-mix(in srgb, var(--tpi-border) 80%, var(--tpi-text-secondary));
+}
+
+.rank-card.me {
   border-color: var(--tpi-primary);
-  box-shadow: var(--shadow-card);
-}
-
-.leaderboard-row.standing-regular {
-  border-left: 3px solid color-mix(in srgb, var(--tpi-border) 80%, var(--tpi-text-secondary));
-}
-
-.leaderboard-row.me {
-  border-color: var(--tpi-primary);
-  border-left: 4px solid var(--tpi-primary);
   background: color-mix(in srgb, var(--tpi-primary) 8%, var(--tpi-surface));
 }
 
-.row-rank {
-  flex-shrink: 0;
-  width: 2.75rem;
-  text-align: center;
+/* How the course is split, with the tone of each zone. */
+.standing-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
-.row-who {
+.rank-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+}
+
+.rank-card-who {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  flex: 1 1 12rem;
   min-width: 0;
 }
 
-.row-identity {
+.rank-card-identity {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: var(--space-1);
   min-width: 0;
 }
 
-.row-name-line {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  flex-wrap: wrap;
-}
-
-/* An anonymous row of the student view is plain text, with the same look as the name button. */
-.row-name-btn,
-.row-name-text {
-  padding: 0;
+.rank-card-name {
+  max-width: 100%;
   font-size: var(--fs-body);
-  font-weight: 600;
-  color: var(--tpi-text);
-  text-align: left;
-  text-decoration: none;
+  font-weight: 700;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.row-filenumber {
+.rank-card-file {
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
 }
 
-.row-status {
-  flex-shrink: 0;
+.rank-card-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid color-mix(in srgb, var(--tpi-border) 50%, transparent);
 }
 
-.row-metrics {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  margin-left: auto;
-  flex-shrink: 0;
-}
-
-.metric-pill {
+.rank-metric {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  font-size: var(--fs-small);
+  min-width: 0;
 }
 
-.metric-label {
+.rank-metric-label {
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
 }
 
-.metric-val {
+.rank-metric-value {
   font-size: var(--fs-body);
   font-weight: 600;
   color: var(--tpi-text);
   font-variant-numeric: tabular-nums;
 }
 
-.row-xp {
+.rank-card-score {
   display: flex;
   align-items: baseline;
-  gap: var(--space-1);
-  min-width: 4.5rem;
   justify-content: flex-end;
+  gap: var(--space-1);
+  margin-top: auto;
 }
 
-/* The XP of the podium and of a card take the focus to show their help (the kit tooltip). */
-.podium-xp-pill:focus-visible,
-.row-xp:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring-color);
-  outline-offset: var(--focus-ring-offset);
-}
-
-.row-xp-val {
-  font-size: var(--fs-ui);
+.rank-score-value {
+  font-size: var(--fs-h3);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--tpi-text);
 }
 
-.row-xp-label {
+.rank-score-label {
   font-size: var(--fs-small);
   font-weight: 600;
   color: var(--tpi-text-secondary);
 }
 
-.row-actions {
-  flex-shrink: 0;
-}
-
 @media (width <= 44rem) {
-  .leaderboard-row {
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    padding: var(--space-3);
-  }
-
-  .row-metrics {
-    width: 100%;
-    justify-content: space-between;
-    margin-left: 0;
-    padding-top: var(--space-2);
-    border-top: 1px solid color-mix(in srgb, var(--tpi-border) 50%, transparent);
-  }
-
-  .row-actions {
-    display: none;
+  .zone-rows-list {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -745,6 +753,12 @@ tr.me td {
 /* RF-RNK-04: the P90 and P10 cutoffs, a labelled dashed rule between two rows. */
 .cut {
   list-style: none;
+}
+
+/* A cutoff or a gap between places keeps the full width, inside the cards grid too. */
+.zone-rows-list > .rank-gap,
+.zone-rows-list > .cut {
+  grid-column: 1 / -1;
 }
 
 .cut-p90 {

@@ -2,11 +2,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   computed,
   effect,
   inject,
   linkedSignal,
   signal,
+  viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -17,10 +19,11 @@ import {
   GenericButtonStyle,
   GenericCoinDelta,
   GenericEmptyState,
+  GenericIcon,
   GenericItemIcon,
   GenericSectionCard,
+  GenericPageLoading,
   GenericSkeleton,
-  GenericSpinner,
   GenericSubtitle,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -95,6 +98,26 @@ const LOGGED_AS_ERROR: ReadonlySet<AccountingLoadErrorKind> = new Set([
   'client-error',
 ]);
 
+/** Set in this browser once the hint to the second row of the wallet was shown. */
+const MORE_BELOW_SEEN_KEY = 'tpi-accounting-more-below-seen';
+
+/** Whether this browser already showed the hint to the second row of the wallet. */
+function moreBelowSeen(): boolean {
+  try {
+    return localStorage.getItem(MORE_BELOW_SEEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markMoreBelowSeen(): void {
+  try {
+    localStorage.setItem(MORE_BELOW_SEEN_KEY, '1');
+  } catch {
+    /* storage blocked: the hint may show again on the next visit */
+  }
+}
+
 /** Section of Economía a route of this page shows. */
 type AccountingView = 'wallet' | 'movements' | 'inventory';
 
@@ -120,12 +143,13 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
     GenericButtonStyle,
     GenericCoinDelta,
     GenericEmptyState,
+    GenericIcon,
     GenericItemIcon,
     GenericSectionCard,
     AccountingLoadErrorComponent,
     CourseSwitcherComponent,
+    GenericPageLoading,
     GenericSkeleton,
-    GenericSpinner,
     GenericSubtitle,
     GenericTitle,
     EconomyInventoryComponent,
@@ -210,6 +234,62 @@ export class AccountingPageComponent {
     // The effects run after construction, once the errors below are defined.
     effect(() => this.logLoadError('courses', this.coursesError()));
     effect(() => this.logLoadError('course', this.courseError()));
+
+    // The second row of the wallet is still below the screen until the top of its first card
+    // comes in (a little over the bottom edge, where the hint sits). Once the student reaches it,
+    // the hint is done for good.
+    effect(onCleanup => {
+      const row = this.lowerRow()?.nativeElement;
+      if (!row || typeof IntersectionObserver === 'undefined') {
+        this.lowerRowBelow.set(false);
+        // Leaving the wallet after the hint was shown: it does not come back on the way back.
+        this.moreBelowPending.set(!moreBelowSeen());
+        return;
+      }
+      const observer = new IntersectionObserver(
+        ([entry]) => {
+          this.lowerRowBelow.set(!entry.isIntersecting && entry.boundingClientRect.top > 0);
+          if (entry.isIntersecting) this.moreBelowPending.set(false);
+        },
+        { rootMargin: '0px 0px -64px 0px' },
+      );
+      observer.observe(row);
+      onCleanup(() => observer.disconnect());
+    });
+    effect(() => {
+      if (this.showMoreBelow()) markMoreBelowSeen();
+    });
+  }
+
+  /** First card of the second row of the wallet (the latest movements). */
+  private readonly lowerRow = viewChild<string, ElementRef<HTMLElement>>('lowerRow', {
+    read: ElementRef,
+  });
+  /** True while the second row of the wallet is below the screen. */
+  private readonly lowerRowBelow = signal(false);
+  /** False once the hint has done its job: shown in an earlier visit, or the row was reached. */
+  private readonly moreBelowPending = signal(!moreBelowSeen());
+  /** The hint to the second row: only on the first visit, until the student gets there. */
+  protected readonly showMoreBelow = computed(
+    () => this.moreBelowPending() && this.lowerRowBelow(),
+  );
+
+  /**
+   * Ends the hint once the focus goes into the cards: whoever tabs through them reaches the second
+   * row on their own, and the hint held at the bottom could cover what has the focus.
+   */
+  protected endMoreBelow(): void {
+    this.moreBelowPending.set(false);
+  }
+
+  /** Scrolls to the second row of the wallet and moves the focus there, as the hint goes away. */
+  protected showLowerRow(): void {
+    const row = this.lowerRow()?.nativeElement;
+    if (!row) return;
+    const reduce =
+      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    row.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    row.focus({ preventScroll: true });
   }
   /**
    * Period of the full list. The wallet reads its latest movements and auctions from the same

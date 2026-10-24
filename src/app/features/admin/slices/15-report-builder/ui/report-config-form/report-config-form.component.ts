@@ -4,6 +4,7 @@ import {
   computed,
   input,
   linkedSignal,
+  inject,
   output,
   signal,
 } from '@angular/core';
@@ -39,14 +40,19 @@ import {
   sortTemplates,
 } from '../../data-access/report-builder.models';
 import {
-  REPORT_CONFIG_ERROR_MESSAGES,
+  REPORT_CONFIG_ERROR_KEYS,
   ReportConfigError,
   validateReportConfig,
 } from '../../data-access/report-config.validation';
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
-import { TPipe } from '../../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
-import { defaultPeriodStartIsoDate, todayIsoDate } from '../../../../utils/date-range.util';
+import {
+  MAX_PERIOD_DAYS,
+  MIN_PERIOD_DAYS,
+  defaultPeriodStartIsoDate,
+  todayIsoDate,
+} from '../../../../utils/date-range.util';
 
 /** Message shown when a non-ADMIN leaves the course empty (only ADMIN reads the whole platform). */
 export const COURSE_REQUIRED_MESSAGE = 'Indicá el curso del reporte.';
@@ -58,7 +64,6 @@ export const FUTURE_DATE_MESSAGE = 'No podés elegir una fecha futura.';
 export const START_AFTER_END_MESSAGE = 'La fecha de inicio no puede ser posterior a la de fin.';
 
 /** Message shown on the end field when the period is longer than the backend accepts. */
-const PERIOD_TOO_LONG_FIELD_MESSAGE = 'El período supera el máximo permitido.';
 
 /** Sections of the definition; only the active one is shown, to keep the form short. */
 export type FilterTab = 'metrics' | 'groupBy' | 'risk';
@@ -196,6 +201,8 @@ export class ReportConfigFormComponent {
 
   /** Emitted when the user retries loading the templates. */
   readonly templatesReloadRequested = output<void>();
+
+  private readonly i18n = inject(I18nPort);
 
   readonly courseId = linkedSignal(() => this.preset()?.courseId ?? '');
   readonly selectedMetrics = linkedSignal<ReportMetric[]>(() => [
@@ -356,9 +363,18 @@ export class ReportConfigFormComponent {
 
   /** Every rule the current definition breaks, as messages for the user. */
   readonly errors = computed<string[]>(() => {
-    const messages = this.configErrors().map(error => REPORT_CONFIG_ERROR_MESSAGES[error]);
+    this.i18n.lang();
+    const messages = this.configErrors().map(error => {
+      if (error === 'PERIOD_TOO_SHORT') {
+        return this.i18n.t(REPORT_CONFIG_ERROR_KEYS[error], { min: MIN_PERIOD_DAYS });
+      }
+      if (error === 'PERIOD_TOO_LONG') {
+        return this.i18n.t(REPORT_CONFIG_ERROR_KEYS[error], { max: MAX_PERIOD_DAYS });
+      }
+      return this.i18n.t(REPORT_CONFIG_ERROR_KEYS[error]);
+    });
     if (this.requiresCourse() && this.config().courseId === null) {
-      messages.unshift(COURSE_REQUIRED_MESSAGE);
+      messages.unshift(this.i18n.t('admin.reportBuilder.validation.courseRequired'));
     }
     return messages;
   });
@@ -377,10 +393,15 @@ export class ReportConfigFormComponent {
 
   /** Message of the end field for the length of the period; empty when it is fine. */
   readonly periodLengthError = computed(() => {
+    this.i18n.lang();
     if (this.periodTooShort()) {
-      return REPORT_CONFIG_ERROR_MESSAGES.PERIOD_TOO_SHORT;
+      return this.i18n.t(REPORT_CONFIG_ERROR_KEYS.PERIOD_TOO_SHORT, {
+        min: MIN_PERIOD_DAYS,
+      });
     }
-    return this.periodTooLong() ? PERIOD_TOO_LONG_FIELD_MESSAGE : '';
+    return this.periodTooLong()
+      ? this.i18n.t(REPORT_CONFIG_ERROR_KEYS.PERIOD_TOO_LONG, { max: MAX_PERIOD_DAYS })
+      : '';
   });
 
   /** Live error of the start field: a future day, or a start later than the end. */
@@ -389,9 +410,15 @@ export class ReportConfigFormComponent {
   );
 
   /** Live error of the end field: a future day, or an end earlier than the start. */
-  readonly toError = computed(() =>
-    this.fieldError(this.to(), this.from(), REPORT_CONFIG_ERROR_MESSAGES.PERIOD_REVERSED, true),
-  );
+  readonly toError = computed(() => {
+    this.i18n.lang();
+    return this.fieldError(
+      this.to(),
+      this.from(),
+      this.i18n.t(REPORT_CONFIG_ERROR_KEYS.PERIOD_REVERSED),
+      true,
+    );
+  });
 
   /** True once the grouping error is on screen, to tie it to the "group by" choices. */
   readonly riskLevelRequired = computed(

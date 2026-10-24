@@ -119,10 +119,13 @@
   }
 
   @if (errorMessage(); as error) {
-    <div class="error-container" role="alert">
-      <generic-callout tone="danger" [title]="'studentAttempts.errors.title' | t">
-        <p>{{ error }}</p>
-      </generic-callout>
+    <div class="error-container">
+      <app-error-state
+        [title]="'studentAttempts.errors.title' | t"
+        [description]="error"
+        [retryLabel]="'common.actions.retry' | t"
+        (retry)="retryLoad()"
+      />
     </div>
   } @else if (isLoadingAssignedCourses()) {
     <!-- Assigned courses are loading: table stays clean without flashing attempt skeletons -->

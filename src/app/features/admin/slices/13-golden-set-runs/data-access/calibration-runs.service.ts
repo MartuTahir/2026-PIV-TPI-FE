@@ -11,6 +11,9 @@ import { toRunDetail } from './calibration-run.models';
 /** Endpoint of the institutional calibration runs of llm-service (T07). */
 export const CALIBRATION_RUNS_ENDPOINT = `${GOLDEN_SET_API_BASE}/runs`;
 
+/** Evaluator model candidates of llm-service (T07): the models a run can calibrate. */
+export const EVALUATOR_MODELS_ENDPOINT = '/llm/admin/evaluator-models';
+
 /**
  * Data-access service of the golden set runs slice (S13, HU06).
  *
@@ -67,5 +70,73 @@ export class CalibrationRunsService {
         context: this.requestContext(),
       })
       .pipe(map(toRunDetail));
+  }
+
+  /**
+   * Reactive query of the evaluator candidates (the models with a card): one of them is the
+   * calibration target a run judges. Raw, in the wire casing.
+   *
+   * @returns the raw list answer; undefined while it loads.
+   */
+  candidatesResource(): HttpResourceRef<unknown> {
+    return this.httpService.resource<unknown>(() => ({
+      url: EVALUATOR_MODELS_ENDPOINT,
+      context: this.requestContext(),
+    }));
+  }
+
+  /**
+   * Reactive query of the evaluator in use: the model that grades every course without its own.
+   *
+   * @returns the raw deployment, null when there is none; undefined while it loads.
+   */
+  activeEvaluatorResource(): HttpResourceRef<unknown> {
+    return this.httpService.resource<unknown>(() => ({
+      url: `${EVALUATOR_MODELS_ENDPOINT}/active`,
+      context: this.requestContext(),
+    }));
+  }
+
+  /**
+   * Reactive query of the candidate the next run calibrates.
+   *
+   * @returns the raw deployment, null when none is selected; undefined while it loads.
+   */
+  calibrationTargetResource(): HttpResourceRef<unknown> {
+    return this.httpService.resource<unknown>(() => ({
+      url: `${EVALUATOR_MODELS_ENDPOINT}/calibration-target`,
+      context: this.requestContext(),
+    }));
+  }
+
+  /**
+   * Makes a candidate the one the next run calibrates. llm-service only takes a candidate with
+   * a card and not archived (409 otherwise), which is what a passed run can activate.
+   *
+   * @param deploymentId the candidate.
+   * @returns the candidate, as T07 reports it.
+   */
+  selectForCalibration(deploymentId: string): Observable<unknown> {
+    return this.httpService.post<unknown, void>(
+      `${EVALUATOR_MODELS_ENDPOINT}/${encodeURIComponent(deploymentId)}/select-for-calibration`,
+      undefined,
+      { context: this.requestContext() },
+    );
+  }
+
+  /**
+   * Sends a test prompt to a candidate. A reply counts as its chat verification, the one
+   * llm-service asks for before activating a model by hand.
+   *
+   * @param deploymentId the candidate.
+   * @param message what to ask it.
+   * @returns the reply (`text`, `input_tokens`, `output_tokens`).
+   */
+  chat(deploymentId: string, message: string): Observable<unknown> {
+    return this.httpService.post<unknown>(
+      `${EVALUATOR_MODELS_ENDPOINT}/${encodeURIComponent(deploymentId)}/chat`,
+      { message },
+      { context: this.requestContext() },
+    );
   }
 }

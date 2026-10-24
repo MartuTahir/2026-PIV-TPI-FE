@@ -128,6 +128,11 @@ export interface BackendSectionResponse {
   subsections?: BackendSectionResponse[] | null;
   /** Unit that holds this subsection (HU-58); null or absent on a unit. */
   parentSectionId?: string | null;
+  /**
+   * Courses section this unit or zone mirrors (`course_section_id` on the wire), when the backend
+   * sends the anchor. Optional: absent today, so the front falls back to the section name.
+   */
+  courseSectionId?: string | null;
 }
 
 /**
@@ -247,6 +252,8 @@ export interface BackendPrerequisiteModeRequest {
 /** A node required by a rule tree (`element_id` on the wire). */
 export interface BackendRuleLeaf {
   elementId: string;
+  /** `element_type` on the wire: NODE or SECTION; absent means the owner's type. */
+  elementType?: 'NODE' | 'SECTION';
 }
 
 /** Operands combined with `AND` / `OR`; operands may be groups. */

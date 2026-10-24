@@ -57,11 +57,12 @@ export interface CalibrationTranslator {
 }
 
 /** Operation that failed, which the fallback names when the status says nothing more specific. */
-export type CalibrationErrorContext = 'load' | 'start';
+export type CalibrationErrorContext = 'load' | 'start' | 'save';
 
 const CALIBRATION_ERROR_KEYS: Record<CalibrationErrorContext, string> = {
   load: 'admin.calibration.errors.loadFailed',
   start: 'admin.calibration.runs.startFailed',
+  save: 'admin.calibration.errors.saveFailed',
 };
 
 /**

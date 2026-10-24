@@ -40,10 +40,10 @@ export const OWNER_MICROSERVICE_KEYS: readonly LocalizedOption[] = [
   { value: 'T01_USERS', labelKey: 'admin.backoffice.parameters.create.services.t01' },
   { value: 'T02_COURSES', labelKey: 'admin.backoffice.parameters.create.services.t02' },
   { value: 'T03_CHALLENGES', labelKey: 'admin.backoffice.parameters.create.services.t03' },
-  { value: 'T05_PRACTICALS', labelKey: 'admin.backoffice.parameters.create.services.t05' },
+  { value: 'T05_PRACTICES', labelKey: 'admin.backoffice.parameters.create.services.t05' },
   { value: 'T07_LLM', labelKey: 'admin.backoffice.parameters.create.services.t07' },
   { value: 'T08_BANK', labelKey: 'admin.backoffice.parameters.create.services.t08' },
-  { value: 'T09_MARKETPLACE', labelKey: 'admin.backoffice.parameters.create.services.t09' },
+  { value: 'T09_MARKET', labelKey: 'admin.backoffice.parameters.create.services.t09' },
   { value: 'T10_ROADMAP', labelKey: 'admin.backoffice.parameters.create.services.t10' },
   { value: 'T12_BACKOFFICE', labelKey: 'admin.backoffice.parameters.create.services.t12' },
 ];
