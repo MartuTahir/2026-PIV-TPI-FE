@@ -597,5 +597,9 @@
   <generic-empty-state
     [title]="'profile.error.title' | t"
     [description]="'profile.error.description' | t"
-  />
+  >
+    <generic-button action variant="secondary" size="sm" (click)="retryMe()">
+      {{ 'profile.error.retry' | t }}
+    </generic-button>
+  </generic-empty-state>
 }

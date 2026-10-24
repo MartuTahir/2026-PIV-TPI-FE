@@ -58,6 +58,7 @@
   },
   "errors": {
     "unexpected": "Ocurrió un error inesperado. Volvé a intentarlo en unos segundos.",
+    "connection": "No pudimos comunicarnos con el servidor. Revisá tu conexión a internet y volvé a intentar en unos segundos.",
     "notFound": {
       "title": "No encontramos la página que buscás",
       "description": "Verificá el enlace o volvé al inicio.",
@@ -3813,8 +3814,12 @@
       "cancel": "Cancelar"
     },
     "error": {
-      "title": "No pudimos cargar tu perfil",
-      "description": "Probá recargando la página en unos segundos.",
+      "title": "No pudimos cargar tu información de perfil",
+      "description": "Puede ser un problema momentáneo. Volvé a intentar en unos segundos.",
+      "retry": "Reintentar",
+      "unavailableTitle": "No pudimos comunicarnos con el servidor para consultar este perfil",
+      "unavailableDescription": "No significa que la cuenta no exista. Verificá tu conexión y reintentá.",
+      "partialTitle": "No pudimos cargar toda la información de este perfil. Reintentá para completarla.",
       "notFoundTitle": "No encontramos este perfil.",
       "notFoundDescription": "Puede que la cuenta ya no exista o que no tengas permiso para verla."
     },
