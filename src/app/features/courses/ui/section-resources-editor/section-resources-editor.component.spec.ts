@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { CONTENT_FILE_ACCEPT } from '../../data-access/course-content.models';
 import { SectionResourcesEditorComponent } from './section-resources-editor.component';
 
 describe('SectionResourcesEditorComponent', () => {
@@ -28,7 +29,10 @@ describe('SectionResourcesEditorComponent', () => {
     expect(host.querySelector('[role="dialog"]')).not.toBeNull();
     const importButton = host.querySelector('generic-import-button');
     expect(importButton).not.toBeNull();
-    expect(importButton?.getAttribute('accept')).toContain('.md,.markdown');
+    expect(importButton?.querySelector('input[type="file"]')?.getAttribute('accept')).toBe(
+      CONTENT_FILE_ACCEPT,
+    );
+    expect(CONTENT_FILE_ACCEPT).toContain('.md,.markdown');
     expect(host.querySelector('generic-button[footer]')).not.toBeNull();
   });
 
