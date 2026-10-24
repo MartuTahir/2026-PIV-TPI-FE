@@ -58,6 +58,8 @@ describe('LlmFunctionsPanelComponent', () => {
       practical_grader: fakeResource({ modelDeploymentId: 'd1' }),
       generator: fakeResource({ modelDeploymentId: 'd1' }),
       authoring: fakeResource({ modelDeploymentId: 'd3' }),
+      open_answer_grader: fakeResource({ modelDeploymentId: 'd2' }),
+      agent: fakeResource({ modelDeploymentId: 'd1', inheritedFrom: 'TUTOR' }),
       embedding: fakeResource(undefined),
       chatModerationChain: fakeResource(undefined),
       active: fakeResource({ id: 'd3', modelId: 'claude-haiku-5-5', credentialName: 'Anthropic' }),
@@ -94,6 +96,7 @@ describe('LlmFunctionsPanelComponent', () => {
       dropEvaluatorCandidate: vi.fn(() => of(undefined)),
       saveForCourse: vi.fn(() => of({})),
       resetForCourse: vi.fn(() => of({})),
+      inheritAgentFromTutor: vi.fn(() => of(undefined)),
     };
     toast = { success: vi.fn(), error: vi.fn() };
     TestBed.configureTestingModule({
@@ -150,7 +153,7 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.savedDrafts().EMBEDDING.principal).toBeNull();
     expect(panel.overridesOf('TUTOR')).toBe(1);
     expect(panel.evaluatorState().activeLabel).toBe('claude-haiku-5-5 · Anthropic');
-    expect(host.querySelectorAll('app-llm-function-card').length).toBe(7);
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(9);
     expect(host.querySelectorAll('app-chat-moderation-card').length).toBe(1);
   });
 
@@ -197,13 +200,92 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(next?.textContent).toContain('Corrector prácticos');
     expect(panel.functions().map(fn => fn.key)).toEqual([
       'TUTOR',
+      'AGENT',
       'MODERATOR',
       'EVALUATOR',
+      'OPEN_ANSWER_GRADER',
       'GENERATOR',
       'AUTHORING',
       'PRACTICAL_GRADER',
       'EMBEDDING',
     ]);
+  });
+
+  it('theOpenAnswerGraderHasItsOwnModel_savedAsASingleModel', () => {
+    const host = render();
+
+    expect(panel.savedDrafts().OPEN_ANSWER_GRADER.principal).toBe(
+      'p1|meta-llama/llama-guard-4-12b',
+    );
+    expect(host.textContent).toContain('Corrector abiertas');
+
+    panel.save('OPEN_ANSWER_GRADER', { principal: 'p2|claude-haiku-5-5', backups: [] });
+
+    expect(models['saveSingle']).toHaveBeenCalledWith(
+      'OPEN_ANSWER_GRADER',
+      expect.any(String),
+      expect.any(String),
+    );
+    expect(resources['open_answer_grader'].reload).toHaveBeenCalled();
+  });
+
+  it('anLlmServiceWithoutTheOpenAnswerGrader_hidesItsCardWithoutBreakingTheScreen', () => {
+    const host = render();
+    resources['open_answer_grader'].error.set(problem(400));
+    resources['open_answer_grader'].value.set(undefined);
+    fixture.detectChanges();
+
+    expect(panel.functions().map(fn => fn.key)).not.toContain('OPEN_ANSWER_GRADER');
+    expect(host.textContent).not.toContain('Corrector abiertas');
+    expect(host.textContent).not.toContain('No se pudieron cargar los modelos');
+  });
+
+  describe('theAgent', () => {
+    it('withoutAModelOfItsOwn_usesTheTutorsAndSavesNothing', () => {
+      const host = render();
+
+      expect(panel.agentInheritedFrom()).toBe('TUTOR');
+      expect(panel.agentHasOwnModel()).toBe(false);
+      expect(panel.savedDrafts().AGENT).toEqual({ principal: null, backups: [] });
+      expect(host.textContent).toContain('Agente');
+      expect(host.textContent).toContain('Usa el modelo del Tutor');
+    });
+
+    it('withAModelOfItsOwn_canGoBackToTheTutorsOne', () => {
+      render();
+      resources['agent'].value.set({ modelDeploymentId: 'd2', inheritedFrom: null });
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(panel.agentHasOwnModel()).toBe(true);
+      expect(panel.savedDrafts().AGENT.principal).toBe('p1|meta-llama/llama-guard-4-12b');
+
+      panel.reset('AGENT');
+
+      expect(models['inheritAgentFromTutor']).toHaveBeenCalled();
+      expect(resources['agent'].reload).toHaveBeenCalled();
+      expect(toast.success).toHaveBeenCalledWith('El agente vuelve a usar el modelo del tutor.');
+    });
+
+    it('savesItsOwnModelAsASingleModel', () => {
+      render();
+
+      panel.save('AGENT', { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] });
+
+      expect(models['saveSingle']).toHaveBeenCalledWith('AGENT', 'd2', expect.any(String));
+      expect(resources['agent'].reload).toHaveBeenCalled();
+    });
+
+    it('anInheritanceThatCannotBeUndone_showsTheProblemAndKeepsTheModel', () => {
+      render();
+      resources['agent'].value.set({ modelDeploymentId: 'd2', inheritedFrom: null });
+      models['inheritAgentFromTutor'].mockReturnValue(throwError(() => problem(500)));
+
+      panel.reset('AGENT');
+
+      expect(toast.error).toHaveBeenCalled();
+      expect(panel.busy().AGENT).toBe(false);
+    });
   });
 
   it('thePracticalGeneratorHasItsOwnModel_savedAsASingleModel', () => {
@@ -332,7 +414,7 @@ describe('LlmFunctionsPanelComponent', () => {
     fixture.detectChanges();
 
     expect(panel.savedDrafts().GENERATOR).toEqual({ principal: null, backups: [] });
-    expect(host.querySelectorAll('app-llm-function-card').length).toBe(7);
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(9);
     expect(host.textContent).not.toContain('No se pudieron cargar los modelos');
   });
 
@@ -373,7 +455,7 @@ describe('LlmFunctionsPanelComponent', () => {
 
     expect(host.textContent).toContain('Moderador del chat');
     expect(host.querySelectorAll('app-chat-moderation-card').length).toBe(1);
-    expect(host.querySelectorAll('app-llm-function-card').length).toBe(7);
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(9);
   });
 
   it('aCourseHidesThePlatformOnlyCards', () => {

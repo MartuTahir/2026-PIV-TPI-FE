@@ -48,6 +48,8 @@ const FUNCTION_HELP_KEY_MAP: Record<LlmFunction, keyof typeof LLM_MODELS_HELP_TO
   PRACTICAL_GRADER: 'practicalGrader',
   GENERATOR: 'generator',
   AUTHORING: 'authoring',
+  OPEN_ANSWER_GRADER: 'openAnswerGrader',
+  AGENT: 'agent',
   EMBEDDING: 'embedding',
 };
 
@@ -115,6 +117,10 @@ export class LlmFunctionCardComponent {
   readonly overrides = input(0);
   readonly evaluator = input<EvaluatorState | null>(null);
   readonly course = input<CourseFunctionState | null>(null);
+  /** Platform Agent: `TUTOR` while it has no model of its own and uses the Tutor's. */
+  readonly inheritsFrom = input<'TUTOR' | null>(null);
+  /** Platform Agent with a model of its own: it can go back to the Tutor's. */
+  readonly canInherit = input(false);
 
   readonly saveRequested = output<FunctionDraft>();
   readonly testRequested = output<string>();

@@ -86,6 +86,8 @@
               {{ info.provider }}
             </generic-badge>
             <span class="mono model-name" [title]="info.model">{{ info.model }}</span>
+          } @else if (inheritsFrom()) {
+            <span class="muted">{{ 'admin.llm.functions.inheritsTutor' | t }}</span>
           } @else {
             <span class="muted-empty">{{ 'admin.llm.functions.noModelAssigned' | t }}</span>
           }
@@ -157,7 +159,9 @@
                   ? course()?.source === 'COURSE'
                     ? ('admin.llm.functions.customized' | t)
                     : ('admin.llm.functions.usesGlobal' | t)
-                  : ('admin.llm.functions.inUse' | t)
+                  : inheritsFrom()
+                    ? ('admin.llm.functions.inheritsTutor' | t)
+                    : ('admin.llm.functions.inUse' | t)
               }}
             </span>
           </div>
@@ -433,14 +437,16 @@
 
   <div footer class="drawer-actions">
     @if (dirty()) {
-      @if (course()?.source === 'COURSE') {
+      @if (course()?.source === 'COURSE' || canInherit()) {
         <generic-button
           variant="ghost"
           size="sm"
           [disabled]="busy() || saving()"
           (click)="resetRequested.emit()"
         >
-          {{ 'admin.llm.functions.reset' | t }}
+          {{
+            (canInherit() ? 'admin.llm.functions.inheritTutor' : 'admin.llm.functions.reset') | t
+          }}
         </generic-button>
       }
       <generic-button
@@ -460,14 +466,16 @@
         {{ saveLabel() }}
       </generic-button>
     } @else {
-      @if (course()?.source === 'COURSE') {
+      @if (course()?.source === 'COURSE' || canInherit()) {
         <generic-button
           variant="ghost"
           size="sm"
           [disabled]="busy() || saving()"
           (click)="resetRequested.emit()"
         >
-          {{ 'admin.llm.functions.reset' | t }}
+          {{
+            (canInherit() ? 'admin.llm.functions.inheritTutor' : 'admin.llm.functions.reset') | t
+          }}
         </generic-button>
       }
       <generic-button

@@ -242,6 +242,46 @@ describe('LlmFunctionCardComponent', () => {
     expect(resets).toBe(1);
   });
 
+  it('platformAgentWithoutAModelOfItsOwn_saysItUsesTheTutorsAndOffersNoWayBack', () => {
+    const host = render('AGENT', { inheritsFrom: 'TUTOR' });
+
+    expect(text(host)).toContain('Agente');
+    expect(text(host)).toContain('Usa el modelo del Tutor');
+    expect(text(host)).not.toContain('Sin modelo asignado');
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+    expect(text(host)).not.toContain('Volver a usar el del Tutor');
+  });
+
+  it('platformAgentWithAModelOfItsOwn_canGoBackToTheTutorsOne', () => {
+    const host = render('AGENT', {
+      saved: { principal: 'p2|claude-haiku-5-5', backups: [] },
+      canInherit: true,
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+    let resets = 0;
+    card.resetRequested.subscribe(() => resets++);
+
+    const back = Array.from(host.querySelectorAll('generic-button')).find(button =>
+      button.textContent?.includes('Volver a usar el del Tutor'),
+    );
+    (back as HTMLElement)?.click();
+
+    expect(resets).toBe(1);
+    expect(text(host)).not.toContain('Volver a la configuración global');
+  });
+
+  it('theOpenAnswerGraderIsAChatFunctionWithItsOwnNameAndHelp', () => {
+    const host = render('OPEN_ANSWER_GRADER', {
+      saved: { principal: 'p2|claude-haiku-5-5', backups: [] },
+    });
+
+    expect(text(host)).toContain('Corrector abiertas');
+    expect(text(host)).toContain('claude-haiku-5-5');
+    expect(card.helpTopic().id).toBe('openAnswerGrader');
+  });
+
   it('showsTheTestOfEachSlot', () => {
     const host = render('MODERATOR', {
       saved: { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] },

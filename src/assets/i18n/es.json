@@ -9354,6 +9354,14 @@
           "name": "Generador teóricos",
           "description": "Genera borradores de preguntas teóricas con el material del curso. Se configura solo para toda la plataforma."
         },
+        "AGENT": {
+          "name": "Agente",
+          "description": "Responde cuando mencionan @agente en los chats y foros del curso. Sin un modelo propio usa el del tutor."
+        },
+        "OPEN_ANSWER_GRADER": {
+          "name": "Corrector abiertas",
+          "description": "Corrige las preguntas abiertas con la rúbrica del docente. Tiene su propio modelo; si no se le asigna uno, usa el del evaluador."
+        },
         "AUTHORING": {
           "name": "Generador prácticos",
           "description": "Propone cambios en los archivos de un desafío práctico. El docente revisa la propuesta antes de usarla."
@@ -9369,6 +9377,8 @@
         "pendingCalibrationBody": "Mientras tanto se sigue usando el evaluador anterior.",
         "overrides": "Cursos que la personalizan: {{ count }}",
         "configure": "Configurar",
+        "inheritsTutor": "Usa el modelo del Tutor",
+        "inheritTutor": "Volver a usar el del Tutor",
         "noModelAssigned": "Sin modelo asignado",
         "noBackupAssigned": "Sin respaldo",
         "principal": "Principal",
@@ -9420,6 +9430,7 @@
           "candidateSaved": "Candidato guardado",
           "candidateBody": "Calibralo para que empiece a evaluar.",
           "coursePendingBody": "Queda pendiente de la calibración del curso.",
+          "agentInherited": "El agente vuelve a usar el modelo del tutor.",
           "candidateDropped": "Candidato descartado",
           "reset": "{{ name }} vuelve a la configuración global",
           "courseConfigurationFailed": "No pudimos configurar el modelo en este curso. Comprobá que las credenciales sigan vigentes.",

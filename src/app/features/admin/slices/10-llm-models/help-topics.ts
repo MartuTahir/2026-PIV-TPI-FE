@@ -12,6 +12,8 @@ export const LLM_MODELS_HELP_TOPICS: Readonly<
     | 'practicalGrader'
     | 'generator'
     | 'authoring'
+    | 'openAnswerGrader'
+    | 'agent'
     | 'embedding'
     | 'chatModeration',
     HelpTopic
@@ -41,6 +43,16 @@ export const LLM_MODELS_HELP_TOPICS: Readonly<
     id: 'generator',
     titleKey: 'admin.llm.functions.GENERATOR.name',
     stepKeys: ['admin.llm.functions.GENERATOR.description'],
+  },
+  agent: {
+    id: 'agent',
+    titleKey: 'admin.llm.functions.AGENT.name',
+    stepKeys: ['admin.llm.functions.AGENT.description'],
+  },
+  openAnswerGrader: {
+    id: 'openAnswerGrader',
+    titleKey: 'admin.llm.functions.OPEN_ANSWER_GRADER.name',
+    stepKeys: ['admin.llm.functions.OPEN_ANSWER_GRADER.description'],
   },
   authoring: {
     id: 'authoring',

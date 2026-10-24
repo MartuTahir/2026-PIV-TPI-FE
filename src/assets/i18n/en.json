@@ -9354,6 +9354,14 @@
           "name": "Theory generator",
           "description": "Drafts theory questions from the course material. It is set for the whole platform only."
         },
+        "AGENT": {
+          "name": "Agent",
+          "description": "Answers when someone mentions @agente in the course chats and forums. Without a model of its own it uses the tutor's."
+        },
+        "OPEN_ANSWER_GRADER": {
+          "name": "Open-answer grader",
+          "description": "Grades open questions with the teacher's rubric. It has its own model; without one it uses the evaluator's."
+        },
         "AUTHORING": {
           "name": "Practical generator",
           "description": "Proposes changes to the files of a practical challenge. The teacher reviews the proposal before using it."
@@ -9369,6 +9377,8 @@
         "pendingCalibrationBody": "Until then, the previous evaluator keeps being used.",
         "overrides": "Courses that customize it: {{ count }}",
         "configure": "Configure",
+        "inheritsTutor": "Uses the Tutor's model",
+        "inheritTutor": "Go back to the Tutor's",
         "noModelAssigned": "No model assigned",
         "noBackupAssigned": "No backup",
         "principal": "Principal",
@@ -9420,6 +9430,7 @@
           "candidateSaved": "Candidate saved",
           "candidateBody": "Calibrate it so it starts grading.",
           "coursePendingBody": "It is pending the course calibration.",
+          "agentInherited": "The agent uses the tutor's model again.",
           "candidateDropped": "Candidate dropped",
           "reset": "{{ name }} is back to the platform settings",
           "courseConfigurationFailed": "We couldn't configure the model for this course. Check that the credentials are still valid.",
