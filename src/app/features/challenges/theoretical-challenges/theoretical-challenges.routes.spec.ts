@@ -102,11 +102,11 @@ describe('theoretical challenge authorization', () => {
     expect(root?.redirectTo).toBe('corrections');
   });
 
-  it('keeps the AI generator routes unmounted while it is hidden (HU85, HU86/HU87)', () => {
+  it('mounts the AI generator routes now that it is offered (HU85, HU86/HU87, HU120)', () => {
     const paths = ROUTES.map(route => route.path);
 
-    expect(paths).not.toContain('generator');
-    expect(paths).not.toContain('generator/:cohortId/requests/:requestId');
+    expect(paths).toContain('generator');
+    expect(paths).toContain('generator/:cohortId/requests/:requestId');
   });
 
   it('keeps the shortcut to a new quiz behind the professor guard of the authoring route', () => {
