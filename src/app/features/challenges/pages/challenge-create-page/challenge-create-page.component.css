@@ -3245,6 +3245,16 @@
   display: none;
 }
 
+/* The kit tooltip of the description toolbar takes the same dark bubble as the field hints. */
+.create-page .rt-bar generic-tooltip .bubble {
+  border: 1px solid var(--tpi-border-strong);
+  background: var(--tpi-surface-3);
+  color: var(--tpi-text);
+  font-size: var(--cc-fs-12-5px);
+  font-weight: 400;
+  box-shadow: none;
+}
+
 .create-page .when-row {
   display: grid;
   grid-template-columns: 1fr 104px;
