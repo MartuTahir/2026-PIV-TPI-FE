@@ -14289,6 +14289,7 @@
       "personal": {
         "title": "Tu key en este curso",
         "add": "Cargar una key",
+        "fallbackTitle": "Si tu key falla, el curso sigue con:",
         "noKeys": "Todavía no cargaste una key personal. Cargala en la pestaña Proveedores. Queda en tu cuenta y vale para todos tus cursos, pero se usa solo donde la actives.",
         "noModels": "Tus keys todavía no ofrecen modelos de chat.",
         "model": "Modelo de tu key",

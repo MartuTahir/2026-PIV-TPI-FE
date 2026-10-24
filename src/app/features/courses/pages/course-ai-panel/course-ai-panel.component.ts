@@ -150,6 +150,27 @@ export class CourseAiPanelComponent {
   readonly deploymentsFailed = computed(() => !!this.deployments.error());
   readonly keysFailed = computed(() => !!this.cards.error());
 
+  /** What the course runs for the tutor when the personal key fails: principal, then backups. */
+  readonly tutorFallback = computed<string[]>(() => {
+    const assignment = this.assignments.value().find(item => item.function === 'TUTOR');
+    if (!assignment?.principalModelDeploymentId) {
+      return [];
+    }
+    const ids = [
+      assignment.principalModelDeploymentId,
+      ...[...assignment.backups]
+        .sort((a, b) => a.priority - b.priority)
+        .map(backup => backup.modelDeploymentId),
+    ];
+    const deployments = this.deployments.value();
+    return ids.flatMap(id => {
+      const deployment = deployments.find(item => item.id === id);
+      return deployment
+        ? [`${deployment.credentialName ?? deployment.provider} · ${deployment.modelId}`]
+        : [];
+    });
+  });
+
   readonly rows = computed<PersonalKeyRow[]>(() =>
     USES.map(use => this.rowOf(use, this.activations.value())),
   );

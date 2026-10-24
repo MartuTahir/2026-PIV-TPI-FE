@@ -18,6 +18,7 @@
     [keysFailed]="keysFailed()"
     (retryKeys)="retryKeys()"
     [busy]="busyOf(use)"
+    [fallback]="use === 'tutor' ? tutorFallback() : []"
     (pick)="pick(use, $event)"
     (activate)="activate(use)"
     (deactivate)="deactivate(use)"

@@ -97,4 +97,20 @@ describe('PersonalKeyUseComponent', () => {
     expect(host.textContent).toContain('Tu key falló el');
     expect(buttons(host)).toContain('Volver a la IA de la plataforma');
   });
+
+  it('listsTheModelsTheCourseRunsWhenTheKeyFails_inOrder', () => {
+    const host = render({ fallback: ['Groq A · gpt-oss-120b', 'Claude · haiku'] });
+
+    expect(host.textContent).toContain('Si tu key falla, el curso sigue con:');
+    expect(Array.from(host.querySelectorAll('.chain li')).map(item => item.textContent)).toEqual([
+      'Groq A · gpt-oss-120b',
+      'Claude · haiku',
+    ]);
+  });
+
+  it('showsNoChainWhenThereIsNoFallback', () => {
+    const host = render({});
+
+    expect(host.querySelector('.chain')).toBeNull();
+  });
 });

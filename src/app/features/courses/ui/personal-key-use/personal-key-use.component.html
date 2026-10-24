@@ -11,6 +11,17 @@
     </generic-callout>
   }
 
+  @if (fallback().length > 0) {
+    <div class="fallback">
+      <p class="hint">{{ 'courses.aiSettings.personal.fallbackTitle' | t }}</p>
+      <ol class="chain">
+        @for (model of fallback(); track $index) {
+          <li>{{ model }}</li>
+        }
+      </ol>
+    </div>
+  }
+
   @if (keysFailed()) {
     <generic-callout
       role="alert"

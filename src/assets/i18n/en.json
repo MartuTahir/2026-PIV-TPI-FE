@@ -14289,6 +14289,7 @@
       "personal": {
         "title": "Your key in this course",
         "add": "Add a key",
+        "fallbackTitle": "If your key fails, the course continues with:",
         "noKeys": "You have not added a personal key yet. Add it in the Providers tab. It stays in your account and works for all your courses, but it is used only where you turn it on.",
         "noModels": "Your keys do not offer chat models yet.",
         "model": "Model of your key",

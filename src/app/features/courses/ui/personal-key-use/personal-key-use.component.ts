@@ -33,6 +33,8 @@ export class PersonalKeyUseComponent {
   /** True when the personal keys could not be loaded. */
   readonly keysFailed = input(false);
   readonly busy = input(false);
+  /** Models the course runs when this key fails, in order (principal first); empty hides it. */
+  readonly fallback = input<readonly string[]>([]);
 
   readonly pick = output<string>();
   readonly activate = output<void>();
