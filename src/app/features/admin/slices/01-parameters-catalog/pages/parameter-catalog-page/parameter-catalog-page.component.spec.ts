@@ -319,7 +319,8 @@ describe('ParameterCatalogPageComponent', () => {
     expect(row?.querySelector('.param-desc')).toBeNull();
   });
 
-  it('should mark a parameter outside the PAR and SYS keys with the text Dinámico', async () => {
+  it('rows_customParameterKey_rendersDynamicBadge', async () => {
+    // GIVEN
     await createFixture({
       value: [
         ...apiParameters,
@@ -334,9 +335,11 @@ describe('ParameterCatalogPageComponent', () => {
       ],
     });
 
+    // WHEN
     const chipOf = (key: string): string | undefined =>
       rowOf(key)?.querySelector('.param-title generic-badge')?.textContent?.trim();
 
+    // THEN
     expect(chipOf('t10.unit.characters_limit')).toBe('Dinámico');
     expect(chipOf('PAR-01')).toBeUndefined();
     expect(chipOf('SYS-01')).toBeUndefined();

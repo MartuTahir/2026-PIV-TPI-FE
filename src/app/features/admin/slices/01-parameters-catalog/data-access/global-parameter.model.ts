@@ -25,8 +25,15 @@ export interface GlobalParameter {
  * a `SYS-` key (those prefixes are reserved). Backoffice does not send this flag yet, so the
  * screen deduces it from the key.
  */
-export function isDynamicParameterKey(key: string): boolean {
-  return !key.startsWith('PAR-') && !key.startsWith('SYS-');
+export function isDynamicParameterKey(key: string | null | undefined): boolean {
+  if (typeof key !== 'string') {
+    return false;
+  }
+  const trimmed = key.trim();
+  if (trimmed.length === 0) {
+    return false;
+  }
+  return !trimmed.startsWith('PAR-') && !trimmed.startsWith('SYS-');
 }
 
 /**

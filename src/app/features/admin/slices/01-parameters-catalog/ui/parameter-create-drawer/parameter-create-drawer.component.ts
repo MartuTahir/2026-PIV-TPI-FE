@@ -559,7 +559,7 @@ export class ParameterCreateDrawerComponent {
       rules['max_length'] = Number(max);
     }
     if (this.pattern().trim() !== '') {
-      rules['pattern'] = this.pattern();
+      rules['pattern'] = this.pattern().trim();
     }
     if (this.allowBlank()) {
       rules['allow_blank'] = true;

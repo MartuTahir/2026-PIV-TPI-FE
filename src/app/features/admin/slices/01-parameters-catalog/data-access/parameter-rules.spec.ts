@@ -8,54 +8,142 @@ import {
 } from './parameter-rules';
 
 describe('isNonNegativeInteger', () => {
-  it('accepts digits only, zero included', () => {
-    expect(isNonNegativeInteger('0')).toBe(true);
-    expect(isNonNegativeInteger('12')).toBe(true);
+  it('isNonNegativeInteger_validDigits_returnsTrue', () => {
+    // GIVEN
+    const zero = '0';
+    const positive = '12';
+
+    // WHEN / THEN
+    expect(isNonNegativeInteger(zero)).toBe(true);
+    expect(isNonNegativeInteger(positive)).toBe(true);
   });
 
-  it('refuses negatives, decimals, signs, spaces and empty text', () => {
-    for (const raw of ['-1', '1.5', '+3', ' 4', '1e3', '']) {
+  it('isNonNegativeInteger_invalidFormat_returnsFalse', () => {
+    // GIVEN
+    const invalidInputs = ['-1', '1.5', '+3', ' 4', '1e3', ''];
+
+    // WHEN / THEN
+    for (const raw of invalidInputs) {
       expect(isNonNegativeInteger(raw), raw).toBe(false);
     }
+  });
+
+  it('isNonNegativeInteger_nullOrUndefined_returnsFalseDefensively', () => {
+    // GIVEN
+    const nullInput = null;
+    const undefinedInput = undefined;
+
+    // WHEN / THEN
+    expect(isNonNegativeInteger(nullInput)).toBe(false);
+    expect(isNonNegativeInteger(undefinedInput)).toBe(false);
   });
 });
 
 describe('isValidRegex', () => {
-  it('accepts a well formed expression', () => {
-    expect(isValidRegex('[A-Z]{3}-[0-9]+')).toBe(true);
+  it('isValidRegex_validPattern_returnsTrue', () => {
+    // GIVEN
+    const pattern = '[A-Z]{3}-[0-9]+';
+
+    // WHEN
+    const isValid = isValidRegex(pattern);
+
+    // THEN
+    expect(isValid).toBe(true);
   });
 
-  it('refuses an expression that does not compile', () => {
-    expect(isValidRegex('[A-Z')).toBe(false);
-    expect(isValidRegex('(abc')).toBe(false);
+  it('isValidRegex_uncompilableExpression_returnsFalse', () => {
+    // GIVEN
+    const unclosedBracket = '[A-Z';
+    const unclosedParen = '(abc';
+
+    // WHEN / THEN
+    expect(isValidRegex(unclosedBracket)).toBe(false);
+    expect(isValidRegex(unclosedParen)).toBe(false);
+  });
+
+  it('isValidRegex_emptyOrNullOrUndefined_returnsFalseDefensively', () => {
+    // GIVEN
+    const emptyPattern = '   ';
+    const nullPattern = null;
+
+    // WHEN / THEN
+    expect(isValidRegex(emptyPattern)).toBe(false);
+    expect(isValidRegex(nullPattern)).toBe(false);
   });
 });
 
 describe('matchesWholePattern', () => {
-  it('requires the whole text to match, as Java matches does', () => {
-    expect(matchesWholePattern('ABC-12', '[A-Z]{3}-[0-9]+')).toBe(true);
-    expect(matchesWholePattern('xABC-12', '[A-Z]{3}-[0-9]+')).toBe(false);
-    expect(matchesWholePattern('ABC-12x', '[A-Z]{3}-[0-9]+')).toBe(false);
+  it('matchesWholePattern_completeMatch_returnsTrue', () => {
+    // GIVEN
+    const value = 'ABC-12';
+    const pattern = '[A-Z]{3}-[0-9]+';
+
+    // WHEN
+    const matches = matchesWholePattern(value, pattern);
+
+    // THEN
+    expect(matches).toBe(true);
   });
 
-  it('keeps alternatives inside the whole match', () => {
-    expect(matchesWholePattern('b', 'a|b')).toBe(true);
-    expect(matchesWholePattern('ab', 'a|b')).toBe(false);
+  it('matchesWholePattern_partialMatch_returnsFalse', () => {
+    // GIVEN
+    const prefixExtra = 'xABC-12';
+    const suffixExtra = 'ABC-12x';
+    const pattern = '[A-Z]{3}-[0-9]+';
+
+    // WHEN / THEN
+    expect(matchesWholePattern(prefixExtra, pattern)).toBe(false);
+    expect(matchesWholePattern(suffixExtra, pattern)).toBe(false);
   });
 
-  it('does not match when the pattern is not valid', () => {
-    expect(matchesWholePattern('abc', '[a-')).toBe(false);
+  it('matchesWholePattern_alternativesInsideWholeMatch_matchesProperly', () => {
+    // GIVEN
+    const pattern = 'a|b';
+
+    // WHEN / THEN
+    expect(matchesWholePattern('b', pattern)).toBe(true);
+    expect(matchesWholePattern('ab', pattern)).toBe(false);
+  });
+
+  it('matchesWholePattern_invalidPatternOrEmpty_returnsFalse', () => {
+    // GIVEN
+    const invalidPattern = '[a-';
+
+    // WHEN / THEN
+    expect(matchesWholePattern('abc', invalidPattern)).toBe(false);
+    expect(matchesWholePattern('abc', '')).toBe(false);
+    expect(matchesWholePattern(null, 'abc')).toBe(false);
   });
 });
 
 describe('jsonListLength', () => {
-  it('counts the elements of a list', () => {
-    expect(jsonListLength('[]')).toBe(0);
-    expect(jsonListLength('["a", "b", "c"]')).toBe(3);
+  it('jsonListLength_validArrayJson_returnsElementCount', () => {
+    // GIVEN
+    const emptyList = '[]';
+    const threeItems = '["a", "b", "c"]';
+
+    // WHEN / THEN
+    expect(jsonListLength(emptyList)).toBe(0);
+    expect(jsonListLength(threeItems)).toBe(3);
   });
 
-  it('returns null when the text is not a list', () => {
-    expect(jsonListLength('{"a": 1}')).toBeNull();
-    expect(jsonListLength('not json')).toBeNull();
+  it('jsonListLength_nonArrayOrMalformedJson_returnsNull', () => {
+    // GIVEN
+    const jsonObject = '{"a": 1}';
+    const malformed = 'not json';
+
+    // WHEN / THEN
+    expect(jsonListLength(jsonObject)).toBeNull();
+    expect(jsonListLength(malformed)).toBeNull();
+  });
+
+  it('jsonListLength_nullOrUndefinedOrEmpty_returnsNullDefensively', () => {
+    // GIVEN
+    const empty = '';
+    const nullInput = null;
+
+    // WHEN / THEN
+    expect(jsonListLength(empty)).toBeNull();
+    expect(jsonListLength(nullInput)).toBeNull();
   });
 });

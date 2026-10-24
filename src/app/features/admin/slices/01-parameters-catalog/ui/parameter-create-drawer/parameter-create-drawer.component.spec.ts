@@ -187,16 +187,9 @@ describe('ParameterCreateDrawerComponent', () => {
     expect(component.jsonRulesError()).toBe('');
   });
 
-  it('offers the microservice keys the Backoffice seeds, not the old ones', () => {
-    // WHEN
-    const values = component.ownerMicroserviceOptions().map(option => option.value);
-
-    // THEN
-    expect(values).toContain('T05_PRACTICES');
-    expect(values).toContain('T09_MARKET');
-    expect(values).not.toContain('T05_PRACTICALS');
-    expect(values).not.toContain('T09_MARKETPLACE');
-    expect(values).toEqual([
+  it('ownerMicroserviceOptions_availableServices_matchesBackendSeeds', () => {
+    // GIVEN
+    const expectedServices = [
       'T01_USERS',
       'T02_COURSES',
       'T03_CHALLENGES',
@@ -206,25 +199,38 @@ describe('ParameterCreateDrawerComponent', () => {
       'T09_MARKET',
       'T10_ROADMAP',
       'T12_BACKOFFICE',
-    ]);
+    ];
+
+    // WHEN
+    const values = component.ownerMicroserviceOptions().map(option => option.value);
+
+    // THEN
+    expect(values).toContain('T05_PRACTICES');
+    expect(values).toContain('T09_MARKET');
+    expect(values).not.toContain('T05_PRACTICALS');
+    expect(values).not.toContain('T09_MARKETPLACE');
+    expect(values).toEqual(expectedServices);
   });
 
   describe('STRING rules', () => {
     beforeEach(() => {
+      // GIVEN
       component.valueType.set('STRING');
       fixture.detectChanges();
     });
 
-    it('shows length, pattern and blank fields instead of the no-rules hint', () => {
-      // THEN
+    it('render_stringTypeSelected_displaysStringRulesInputs', () => {
+      // GIVEN / WHEN
       const group = element.querySelector('fieldset.rules-fieldset');
+
+      // THEN
       expect(group?.querySelectorAll('generic-input').length).toBe(3);
       expect(group?.querySelector('generic-checkbox')).toBeTruthy();
       expect(group?.querySelector('.rules-hint')).toBeNull();
     });
 
-    it('refuses a length that is not a whole number of at least 0', () => {
-      // WHEN
+    it('minLengthAndMaxLength_negativeOrDecimalValues_displaysErrorAndRefusesSubmission', () => {
+      // GIVEN / WHEN
       component.minLength.set('-1');
       component.maxLength.set('2.5');
 
@@ -234,8 +240,8 @@ describe('ParameterCreateDrawerComponent', () => {
       expect(component.isValid()).toBe(false);
     });
 
-    it('refuses a minimum length greater than the maximum', () => {
-      // WHEN
+    it('lengthRangeError_minimumGreaterThanMaximum_displaysRangeError', () => {
+      // GIVEN / WHEN
       component.minLength.set('10');
       component.maxLength.set('5');
 
@@ -244,11 +250,13 @@ describe('ParameterCreateDrawerComponent', () => {
 
       // WHEN
       component.maxLength.set('10');
+
+      // THEN
       expect(component.lengthRangeError()).toBe('');
     });
 
-    it('refuses a pattern that is not a regular expression', () => {
-      // WHEN
+    it('patternError_malformedRegularExpression_displaysPatternError', () => {
+      // GIVEN / WHEN
       component.pattern.set('[A-Z');
 
       // THEN
@@ -256,10 +264,12 @@ describe('ParameterCreateDrawerComponent', () => {
 
       // WHEN
       component.pattern.set('[A-Z]{3}');
+
+      // THEN
       expect(component.patternError()).toBe('');
     });
 
-    it('checks the default text against the length and the pattern', () => {
+    it('defaultValueError_defaultValueViolatesStringConstraints_displaysSpecificErrors', () => {
       // GIVEN
       component.minLength.set('3');
       component.maxLength.set('5');
@@ -276,7 +286,7 @@ describe('ParameterCreateDrawerComponent', () => {
       expect(component.defaultValueError()).toBe('');
     });
 
-    it('sends the rules in snake_case and only the ones that were filled in', () => {
+    it('onSubmit_validStringRules_emitsSnakeCaseRulesPayload', () => {
       // GIVEN
       const createdSpy = vi.fn();
       component.created.subscribe(createdSpy);
@@ -307,7 +317,7 @@ describe('ParameterCreateDrawerComponent', () => {
       });
     });
 
-    it('sends no rules when none was filled in, and leaves allow_blank out when unchecked', () => {
+    it('onSubmit_emptyStringRules_omitsBlankValidationRules', () => {
       // GIVEN
       const createdSpy = vi.fn();
       component.created.subscribe(createdSpy);
@@ -334,7 +344,7 @@ describe('ParameterCreateDrawerComponent', () => {
       );
     });
 
-    it('does not emit when a rule is invalid', () => {
+    it('onSubmit_invalidStringRule_doesNotEmitAndMarksTouched', () => {
       // GIVEN
       const createdSpy = vi.fn();
       component.created.subscribe(createdSpy);
@@ -355,19 +365,22 @@ describe('ParameterCreateDrawerComponent', () => {
 
   describe('ARRAY rules', () => {
     beforeEach(() => {
+      // GIVEN
       component.valueType.set('ARRAY');
       fixture.detectChanges();
     });
 
-    it('shows the minimum and maximum of items, not the free JSON rules', () => {
-      // THEN
+    it('render_arrayTypeSelected_displaysMinAndMaxItemsInputs', () => {
+      // GIVEN / WHEN
       const group = element.querySelector('fieldset.rules-fieldset');
+
+      // THEN
       expect(group?.querySelectorAll('generic-input').length).toBe(2);
       expect(group?.querySelector('generic-textarea')).toBeNull();
     });
 
-    it('refuses counts that are not whole numbers of at least 0', () => {
-      // WHEN
+    it('minItemsAndMaxItems_negativeOrNonIntegerValues_displaysError', () => {
+      // GIVEN / WHEN
       component.minItems.set('-2');
       component.maxItems.set('x');
 
@@ -376,8 +389,8 @@ describe('ParameterCreateDrawerComponent', () => {
       expect(component.maxItemsError()).toContain('entero');
     });
 
-    it('refuses a minimum of items greater than the maximum', () => {
-      // WHEN
+    it('itemsRangeError_minItemsGreaterThanMaxItems_displaysRangeError', () => {
+      // GIVEN / WHEN
       component.minItems.set('4');
       component.maxItems.set('2');
 
@@ -386,7 +399,7 @@ describe('ParameterCreateDrawerComponent', () => {
       expect(component.isValid()).toBe(false);
     });
 
-    it('checks the number of items of the default list', () => {
+    it('defaultValueError_defaultValueViolatesArrayBounds_displaysError', () => {
       // GIVEN
       component.minItems.set('2');
       component.maxItems.set('3');
@@ -400,7 +413,7 @@ describe('ParameterCreateDrawerComponent', () => {
       expect(component.defaultValueError()).toBe('');
     });
 
-    it('sends min_items and max_items in snake_case', () => {
+    it('onSubmit_validArrayRules_emitsSnakeCaseRulesPayload', () => {
       // GIVEN
       const createdSpy = vi.fn();
       component.created.subscribe(createdSpy);
@@ -422,9 +435,11 @@ describe('ParameterCreateDrawerComponent', () => {
     });
   });
 
-  it('keeps the free JSON rules for an OBJECT', () => {
+  it('render_objectTypeSelected_preservesFreeJsonRules', () => {
     // GIVEN
     component.valueType.set('OBJECT');
+
+    // WHEN
     fixture.detectChanges();
 
     // THEN
@@ -432,7 +447,7 @@ describe('ParameterCreateDrawerComponent', () => {
     expect(group?.querySelector('generic-textarea')).toBeTruthy();
   });
 
-  it('clears the new rule fields when the form is reset', () => {
+  it('onCancel_activeRuleFields_clearsAllRuleSignals', () => {
     // GIVEN
     component.minLength.set('1');
     component.maxLength.set('9');

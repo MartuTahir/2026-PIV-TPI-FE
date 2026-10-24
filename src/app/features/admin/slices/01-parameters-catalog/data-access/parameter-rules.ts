@@ -1,10 +1,16 @@
 /** True for a whole number greater than or equal to 0 written with digits only. */
-export function isNonNegativeInteger(raw: string): boolean {
+export function isNonNegativeInteger(raw: string | null | undefined): boolean {
+  if (typeof raw !== 'string') {
+    return false;
+  }
   return /^\d+$/.test(raw);
 }
 
 /** True when the text compiles as a regular expression. */
-export function isValidRegex(pattern: string): boolean {
+export function isValidRegex(pattern: string | null | undefined): boolean {
+  if (typeof pattern !== 'string' || pattern.trim() === '') {
+    return false;
+  }
   try {
     new RegExp(pattern);
     return true;
@@ -17,7 +23,13 @@ export function isValidRegex(pattern: string): boolean {
  * True when the whole value matches the pattern. Backoffice applies `pattern` with Java's
  * `matches`, which has to match the entire text, not only a part of it.
  */
-export function matchesWholePattern(value: string, pattern: string): boolean {
+export function matchesWholePattern(
+  value: string | null | undefined,
+  pattern: string | null | undefined,
+): boolean {
+  if (typeof value !== 'string' || typeof pattern !== 'string' || pattern.trim() === '') {
+    return false;
+  }
   try {
     return new RegExp(`^(?:${pattern})$`).test(value);
   } catch {
@@ -26,7 +38,10 @@ export function matchesWholePattern(value: string, pattern: string): boolean {
 }
 
 /** Number of elements of a JSON list written as text, or null when it is not a list. */
-export function jsonListLength(raw: string): number | null {
+export function jsonListLength(raw: string | null | undefined): number | null {
+  if (typeof raw !== 'string' || raw.trim() === '') {
+    return null;
+  }
   try {
     const parsed: unknown = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed.length : null;
