@@ -5,12 +5,12 @@ import {
   DestroyRef,
   ElementRef,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
   signal,
   viewChild,
-  afterNextRender,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -27,9 +27,6 @@ import {
   GenericRadioOption,
   GenericSearchField,
   GenericSkeleton,
-  GenericFitPage,
-  GenericPageCapacity,
-  GenericDisclosure,
 } from '@2026-p4-fe/ui';
 import type { ItemKind } from '@2026-p4-fe/ui';
 
@@ -111,8 +108,6 @@ interface OrderRow {
     GenericRadioGroup,
     GenericSearchField,
     GenericSkeleton,
-    GenericFitPage,
-    GenericDisclosure,
     CancelOrderComponent,
     MarketHeaderComponent,
     OrderStatusComponent,
@@ -132,48 +127,15 @@ interface OrderRow {
         />
       } @else {
         <div class="body">
-          @if (narrow()) {
-            <generic-disclosure
-              class="mobile-filters"
-              [title]="'marketplace.orders.statusLabel' | t"
-            >
-              <aside class="side" [attr.aria-label]="'marketplace.orders.statusLabel' | t">
-                <generic-radio-group
-                  name="orders-status"
-                  [label]="'marketplace.orders.statusLabel' | t"
-                  [options]="statusOptions()"
-                  [value]="status()"
-                  (valueChange)="setStatus($event)"
-                />
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  [disabled]="!hasFilters()"
-                  (click)="clearFilters()"
-                >
-                  {{ 'marketplace.catalog.clear' | t }}
-                </generic-button>
-              </aside>
-            </generic-disclosure>
-          } @else {
-            <aside class="side" [attr.aria-label]="'marketplace.orders.statusLabel' | t">
-              <generic-radio-group
-                name="orders-status"
-                [label]="'marketplace.orders.statusLabel' | t"
-                [options]="statusOptions()"
-                [value]="status()"
-                (valueChange)="setStatus($event)"
-              />
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [disabled]="!hasFilters()"
-                (click)="clearFilters()"
-              >
-                {{ 'marketplace.catalog.clear' | t }}
-              </generic-button>
-            </aside>
-          }
+          <aside class="side" [attr.aria-label]="'marketplace.orders.statusLabel' | t">
+            <generic-radio-group
+              name="orders-status"
+              [label]="'marketplace.orders.statusLabel' | t"
+              [options]="statusOptions()"
+              [value]="status()"
+              (valueChange)="setStatus($event)"
+            />
+          </aside>
 
           <section class="results" aria-labelledby="orders-count">
             <generic-card class="toolbar-card" padding="sm">
@@ -214,19 +176,7 @@ interface OrderRow {
             }
 
             <!-- Measured: the rows that fit, then the pager pinned to the foot. -->
-            <div
-              #area
-              class="area"
-              aria-live="polite"
-              [attr.aria-busy]="history.isLoading()"
-              genericFitPage
-              [itemWidth]="300"
-              [itemHeight]="rowHeight"
-              [gap]="gap"
-              [footerHeight]="pagerSpace"
-              [maxColumns]="1"
-              (capacityChange)="onFitCapacityChange($event)"
-            >
+            <div #area class="area" aria-live="polite" [attr.aria-busy]="history.isLoading()">
               @if (history.isLoading()) {
                 <div class="rows" aria-hidden="true">
                   @for (placeholder of loadingPlaceholders; track placeholder) {
@@ -307,11 +257,7 @@ interface OrderRow {
                   <generic-empty-state
                     [title]="'marketplace.orders.noResults' | t"
                     [description]="'marketplace.orders.noResultsHint' | t"
-                  >
-                    <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
-                      {{ 'marketplace.catalog.clear' | t }}
-                    </generic-button>
-                  </generic-empty-state>
+                  />
                 }
                 @if (shown().length > pageSize()) {
                   <generic-pagination
@@ -353,23 +299,7 @@ export class StudentOrdersPageComponent {
   private readonly context = inject(CourseMarketContextService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly area = viewChild<ElementRef<HTMLElement>>('area');
-  protected readonly rowHeight = ROW_HEIGHT;
-  protected readonly gap = GAP;
-  protected readonly pagerSpace = PAGER_SPACE;
-  readonly narrow = signal(false);
-  private readonly fitCapacity = signal<GenericPageCapacity | null>(null);
-
-  onFitCapacityChange(cap: GenericPageCapacity): void {
-    this.fitCapacity.set(cap);
-  }
-
-  readonly hasFilters = computed(() => this.query().trim() !== '' || this.status() !== 'ALL');
-
-  clearFilters(): void {
-    this.query.set('');
-    this.status.set('ALL');
-    this.page.set(0);
-  }
+  private readonly areaHeight = signal(0);
 
   readonly courseId = input.required<string>();
   readonly showHistory = this.context.canSeeOwnInventory;
@@ -433,8 +363,10 @@ export class StudentOrdersPageComponent {
   });
 
   readonly pageSize = computed(() => {
-    const cap = this.fitCapacity();
-    return cap?.pageSize && cap.pageSize > 0 ? cap.pageSize : FALLBACK_PAGE_SIZE;
+    const height = this.areaHeight();
+    return height > 0
+      ? Math.max(1, Math.floor((height - PAGER_SPACE + GAP) / (ROW_HEIGHT + GAP)))
+      : FALLBACK_PAGE_SIZE;
   });
   readonly currentPage = computed(() =>
     Math.min(this.page(), Math.max(0, Math.ceil(this.shown().length / this.pageSize()) - 1)),
@@ -488,15 +420,16 @@ export class StudentOrdersPageComponent {
   );
 
   constructor() {
-    const canMeasure = (): boolean =>
-      typeof ResizeObserver !== 'undefined' && typeof globalThis.matchMedia !== 'undefined';
-    afterNextRender(() => {
-      if (!canMeasure()) return;
-      const query = globalThis.matchMedia(MARKET_FIXED_VIEWPORT_QUERY);
-      this.narrow.set(!query.matches);
-      const onMedia = (event: MediaQueryListEvent): void => this.narrow.set(!event.matches);
-      query.addEventListener('change', onMedia);
-      this.destroyRef.onDestroy(() => query.removeEventListener('change', onMedia));
+    effect(onCleanup => {
+      const element = this.area()?.nativeElement;
+      if (!element || typeof ResizeObserver === 'undefined') return;
+      const observer = new ResizeObserver(([entry]) =>
+        this.areaHeight.set(
+          matchMedia(MARKET_FIXED_VIEWPORT_QUERY).matches ? entry.contentRect.height : 0,
+        ),
+      );
+      observer.observe(element);
+      onCleanup(() => observer.disconnect());
     });
   }
 

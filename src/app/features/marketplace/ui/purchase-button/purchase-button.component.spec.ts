@@ -40,12 +40,11 @@ describe('PurchaseButtonComponent', () => {
     expect(purchaseCount).toBe(1);
   });
 
-  it('disables the button and shows the busy text while the order is PROCESSING', () => {
+  it('disables the button and shows the spinner while the order is PROCESSING', () => {
     setInput('processing', true);
 
     expect(host.querySelector('button')?.disabled).toBe(true);
-    expect(host.querySelector('generic-spinner')).toBeNull();
-    expect(host.querySelector('button')?.textContent).toContain('Comprando…');
+    expect(host.querySelector('generic-spinner')).not.toBeNull();
   });
 
   it('announces the processing state to screen readers', () => {
@@ -55,19 +54,18 @@ describe('PurchaseButtonComponent', () => {
     expect(liveRegion?.textContent).toContain('Procesando la compra');
   });
 
-  it('announces the processing state only once', () => {
+  it('announces the processing state only once (the spinner is hidden from assistive tech)', () => {
     setInput('processing', true);
 
     const announcers = announcingElements();
     expect(announcers.length).toBe(1);
     expect(announcers[0]?.getAttribute('aria-live')).toBe('polite');
+    expect(host.querySelector('generic-spinner')?.closest('[aria-hidden="true"]')).not.toBeNull();
   });
 
-  it('turns the label into the busy text while processing and back afterwards', () => {
+  it('keeps an accessible name on the button while processing', () => {
     setInput('processing', true);
-    expect(host.querySelector('button')?.textContent).toContain('Comprando…');
 
-    setInput('processing', false);
     expect(host.querySelector('button')?.textContent).toContain('Comprar');
   });
 

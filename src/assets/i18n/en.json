@@ -4420,7 +4420,6 @@
       "notAvailable": "Not available",
       "pause": "Pause",
       "activate": "Activate",
-      "buying": "Buying…",
       "pausing": "Pausing…",
       "activating": "Activating…",
       "edit": "Edit",
@@ -4435,6 +4434,8 @@
       "stockUnlimited": "Unlimited stock",
       "stockAvailableOf": "{{ available }} of {{ total }} available",
       "stockAvailable": "{{ available }} available",
+      "available": "Available",
+      "discountPercent": "{{ percent }}% OFF",
       "dealLabel": "Deal",
       "dealWasTerm": "Previous price",
       "dealEndsIn": "Ends in {{ hours }} h",
@@ -4777,8 +4778,7 @@
           "name": "Name"
         },
         "sortTrigger": "Sort: {{ sort }}",
-        "affordableHint": "Only what you can pay with your {{ n }} coins",
-        "sortLabel": "Sort by"
+        "affordableHint": "Only what you can pay with your {{ n }} coins"
       }
     },
     "manage": {

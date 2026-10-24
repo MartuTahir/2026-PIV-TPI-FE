@@ -4,6 +4,7 @@ import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Route, Router, provideRouter } from '@angular/router';
+import { vi } from 'vitest';
 
 import { GenericDropdown, GenericTooltip } from '@2026-p4-fe/ui';
 
@@ -65,7 +66,41 @@ describe('CourseMarketHeaderComponent', () => {
       .items()
       .map(item => item.label);
 
-    expect(labels.slice(-3)).toEqual(['Programación IV', 'Metas colaborativas', 'Meta']);
+    expect(labels).toEqual(['Cursos', 'Programación IV', 'Mercado', 'Metas colaborativas', 'Meta']);
+  });
+
+  it('shows the course hierarchy in every market section', async () => {
+    await render('Curso uno');
+    const breadcrumb = TestBed.inject(BreadcrumbService);
+    expect(breadcrumb.items().map(item => item.label)).toEqual([
+      'Cursos',
+      'Curso uno',
+      'Mercado',
+      'Vitrina',
+    ]);
+
+    for (const section of fixture.componentInstance.sections) {
+      await TestBed.inject(Router).navigateByUrl(`/marketplace/course/c-1/${section.path}`);
+      expect(
+        breadcrumb
+          .items()
+          .slice(0, 3)
+          .map(item => item.label),
+      ).toEqual(['Cursos', 'Curso uno', 'Mercado']);
+    }
+  });
+
+  it('links ancestors to the course list, course and market showcase', async () => {
+    await render('Curso uno', {}, '/marketplace/course/c-1/catalog');
+    const breadcrumb = TestBed.inject(BreadcrumbService);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+    const items = breadcrumb.items();
+    items.forEach(item => breadcrumb.go(item));
+    expect(navigate.mock.calls.map(call => call[0])).toEqual([
+      '/courses',
+      '/courses/c-1',
+      '/marketplace/course/c-1',
+    ]);
   });
 
   it('uses the course selector with the real course name', async () => {
@@ -192,8 +227,6 @@ describe('CourseMarketHeaderComponent', () => {
         'Subastas',
         'Metas colaborativas',
         'Cofres',
-        'Mi inventario',
-        'Mis compras',
       ]);
       expect(tabs().map(a => a.getAttribute('href'))).toEqual([
         '/marketplace/course/c-1',
@@ -201,8 +234,6 @@ describe('CourseMarketHeaderComponent', () => {
         '/marketplace/course/c-1/auctions',
         '/marketplace/course/c-1/goals',
         '/marketplace/course/c-1/chests',
-        '/marketplace/course/c-1/inventory',
-        '/marketplace/course/c-1/orders',
       ]);
       expect(tabs().every(a => a.classList.contains('tpi-tab'))).toBe(true);
       expect(nav()?.classList.contains('tpi-tabs')).toBe(true);
@@ -217,8 +248,6 @@ describe('CourseMarketHeaderComponent', () => {
         'page',
         null,
         null,
-        null,
-        null,
       ]);
     });
 
@@ -227,8 +256,6 @@ describe('CourseMarketHeaderComponent', () => {
 
       expect(tabs().map(a => a.getAttribute('aria-current'))).toEqual([
         'page',
-        null,
-        null,
         null,
         null,
         null,

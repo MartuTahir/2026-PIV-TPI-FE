@@ -4420,7 +4420,6 @@
       "notAvailable": "No disponible",
       "pause": "Pausar",
       "activate": "Activar",
-      "buying": "Comprando…",
       "pausing": "Pausando…",
       "activating": "Activando…",
       "edit": "Editar",
@@ -4435,6 +4434,8 @@
       "stockUnlimited": "Stock ilimitado",
       "stockAvailableOf": "{{ available }} de {{ total }} disponibles",
       "stockAvailable": "{{ available }} disponibles",
+      "available": "Disponible",
+      "discountPercent": "{{ percent }}% OFF",
       "dealLabel": "Oferta",
       "dealWasTerm": "Precio anterior",
       "dealEndsIn": "Termina en {{ hours }} h",
@@ -4777,8 +4778,7 @@
           "name": "Nombre"
         },
         "sortTrigger": "Ordenar: {{ sort }}",
-        "affordableHint": "Solo lo que podés pagar con tus {{ n }} monedas",
-        "sortLabel": "Ordenar por"
+        "affordableHint": "Solo lo que podés pagar con tus {{ n }} monedas"
       }
     },
     "manage": {
