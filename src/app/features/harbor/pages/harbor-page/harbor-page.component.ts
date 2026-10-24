@@ -122,7 +122,7 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
               [config]="cfg"
               (configChange)="onConfigChange($event)"
               (categoryFocus)="onCategoryFocus($event)"
-              (ready)="finishAvatarEditing()"
+              (ready)="closeAvatarEditor()"
               (closed)="closeAvatarEditor()"
             />
           }
@@ -398,10 +398,6 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
     this.setSidebarWidth();
     this.harbor3d.endAvatarEditor();
     this.avatars.flush();
-  }
-
-  protected finishAvatarEditing(): void {
-    this.closeAvatarEditor();
   }
 
   protected onConfigChange(newConfig: AvatarModularConfig): void {
