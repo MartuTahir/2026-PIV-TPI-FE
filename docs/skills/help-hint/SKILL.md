@@ -174,8 +174,9 @@ pop opens above or below it or the window is narrower than 560 px; then the help
 without it. The mascot belongs to the arcade appearance: in sober there is none. With
 `prefers-reduced-motion` the pet stands still.
 
-- The pet is asked for once per user (`GET /roadmap/students/me/pet`), as soon as the first help of
-  the page is drawn (its "i"), so the pet is ready when the help opens. Opening a help only looks
+- The pet is asked for once per user (`GET /roadmap/students/me/pet`, an
+  `HttpGenericService.resource()`), as soon as the first help of the page is drawn (its "i"), so the
+  pet is ready when the help opens. Until Roadmap answers there is no mascot. Opening a help only looks
   again at what the dock saved, it never asks again. Professors and admins never ask and never get
   a mascot, whatever a student left saved in the same browser.
 - Roadmap's answer is the pet, also when it says "none". The pet saved by the Harbor dock only counts
@@ -184,8 +185,11 @@ without it. The mascot belongs to the arcade appearance: in sober there is none.
 - The pop keeps the room for the mascot only when it opens beside the button and there is room on
   at least one side; opening above or below it, it sits next to the button as usual.
 - The 3D canvas only covers the mascot's spot and the way to the "i", not the whole window, and it
-  is released when the app goes away.
-- Specs of screens with a help need nothing extra. A spec that signs in a student and uses
+  is released when the app goes away. If the browser takes the WebGL context away, the mascot goes
+  and the help keeps working; the next help starts again with a new canvas.
+- A click on the mascot makes it jump and stops there: what is under it is not activated.
+- Specs of screens with a help need nothing extra: the source tolerates the partial doubles of the
+  session and HTTP services that many specs use. A spec that signs in a student and uses
   `provideHttpClientTesting()` will see that request: provide a fake `HELP_MASCOT_SOURCE`
   (`{ mascot: signal(null), load: () => undefined }`) instead of answering it.
 - The code lives in `src/app/core/ui/help-hint/mascot/`; how each pet moves is in
