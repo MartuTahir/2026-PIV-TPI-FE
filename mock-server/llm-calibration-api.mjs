@@ -547,7 +547,8 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
     '/api/llm/admin/golden-sets/:versionId/cases',
     route((req, res) => {
       const version = findPlatformSet(req.params.versionId);
-      if (version?.state !== 'DRAFT')
+      if (!version) return problem(res, 404, 'not_found', 'El Golden Set institucional no existe');
+      if (version.state !== 'DRAFT')
         return problem(
           res,
           409,
@@ -587,8 +588,10 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
     '/api/llm/admin/golden-sets/:versionId/cases/:caseId',
     route((req, res) => {
       const version = findPlatformSet(req.params.versionId);
-      const item = version?.cases.find(entry => entry.id === req.params.caseId);
-      if (version?.state !== 'DRAFT' || !item)
+      if (!version) return problem(res, 404, 'not_found', 'El Golden Set institucional no existe');
+      const item = version.cases.find(entry => entry.id === req.params.caseId);
+      if (!item) return problem(res, 404, 'not_found', 'El caso no existe');
+      if (version.state !== 'DRAFT')
         return problem(
           res,
           409,
@@ -621,8 +624,10 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
     '/api/llm/admin/golden-sets/:versionId/cases/:caseId',
     route((req, res) => {
       const version = findPlatformSet(req.params.versionId);
-      const index = version?.cases.findIndex(entry => entry.id === req.params.caseId) ?? -1;
-      if (version?.state !== 'DRAFT' || index < 0)
+      if (!version) return problem(res, 404, 'not_found', 'El Golden Set institucional no existe');
+      const index = version.cases.findIndex(entry => entry.id === req.params.caseId);
+      if (index < 0) return problem(res, 404, 'not_found', 'El caso no existe');
+      if (version.state !== 'DRAFT')
         return problem(
           res,
           409,
@@ -656,7 +661,8 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
     '/api/llm/admin/golden-sets/:versionId/next-version',
     route((req, res) => {
       const source = findPlatformSet(req.params.versionId);
-      if (source?.state !== 'PUBLISHED')
+      if (!source) return problem(res, 404, 'not_found', 'El Golden Set institucional no existe');
+      if (source.state !== 'PUBLISHED')
         return problem(
           res,
           409,
