@@ -11,6 +11,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericDataItem,
@@ -19,9 +20,11 @@ import {
   GenericEmptyState,
   GenericSkeleton,
   GenericTable,
+  GenericTableAction,
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
+  GenericTextarea,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -32,7 +35,9 @@ import { describeCalibrationError } from '../../../../data-access/calibration-fa
 import {
   CalibrationRun,
   DimensionError,
+  EvaluatorCandidate,
   readDimensionErrors,
+  readEvaluatorPromotion,
   readRunDate,
   readRunId,
   readRunMae,
@@ -40,6 +45,8 @@ import {
   readRunText,
   readRunVerdict,
   toCalibrationRuns,
+  toEvaluatorCandidate,
+  toEvaluatorCandidates,
 } from '../../data-access/calibration-run.models';
 import { CalibrationRunsService } from '../../data-access/calibration-runs.service';
 import { CalibrationVerdictBadgeComponent } from '../../ui/calibration-verdict-badge/calibration-verdict-badge.component';
@@ -68,6 +75,7 @@ export const NOT_PASSED_CODE = 'PAR14_NOT_MET';
 @Component({
   selector: 'app-golden-set-runs-page',
   imports: [
+    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericDataList,
@@ -76,6 +84,7 @@ export const NOT_PASSED_CODE = 'PAR14_NOT_MET';
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
+    GenericTextarea,
     GenericTitle,
     CalibrationVerdictBadgeComponent,
     HelpHintComponent,
@@ -99,6 +108,53 @@ export class GoldenSetRunsPageComponent {
 
   /** Reactive query of the calibration runs (raw free object). */
   readonly runs = this.service.runsResource();
+
+  /** The models a run can calibrate, the one in use and the one chosen for the next run. */
+  readonly candidates = this.service.candidatesResource();
+  readonly active = this.service.activeEvaluatorResource();
+  readonly target = this.service.calibrationTargetResource();
+
+  readonly candidateList = computed<EvaluatorCandidate[]>(() =>
+    toEvaluatorCandidates(this.candidates.value()),
+  );
+  readonly activeModel = computed(() => toEvaluatorCandidate(this.active.value()));
+  readonly targetModel = computed(() => toEvaluatorCandidate(this.target.value()));
+
+  /** Columns of the candidates table; the ⋮ menu of each row chooses or tests the model. */
+  readonly candidateColumns = computed<GenericTableColumn[]>(() => [
+    { key: 'model', header: this.candidateColumn('model') },
+    { key: 'credential', header: this.candidateColumn('credential') },
+    { key: 'slot', header: this.candidateColumn('slot'), align: 'right' },
+    { key: 'chat', header: this.candidateColumn('chat') },
+  ]);
+
+  readonly candidateRows = computed<GenericTableRow[]>(() =>
+    this.candidateList().map(item => ({
+      id: item.id,
+      model: this.modelName(item),
+      modelId: item.model_id ?? item.id,
+      credential: item.credential_name ?? '',
+      slot: item.candidate_slot ?? '',
+      chatVerified: !!item.chat_verified_at,
+      isTarget: item.id === this.targetModel()?.id,
+    })),
+  );
+
+  readonly candidateActions = computed<GenericTableAction[]>(() => {
+    this.i18n.lang();
+    return [
+      { id: 'select', label: this.i18n.t('admin.calibration.runs.candidates.select') },
+      { id: 'chat', label: this.i18n.t('admin.calibration.runs.candidates.testChat') },
+    ];
+  });
+
+  /** The candidate the test chat drawer is open for; null closes it. */
+  readonly chatFor = signal<EvaluatorCandidate | null>(null);
+  readonly chatMessage = signal('');
+  readonly chatAnswer = signal<{ text: string; input: number; output: number } | null>(null);
+  readonly chatBusy = signal(false);
+  readonly chatError = signal(false);
+  readonly selecting = signal(false);
 
   /** Columns of the runs table. */
   readonly runColumns = computed<GenericTableColumn[]>(() => [
@@ -165,7 +221,19 @@ export class GoldenSetRunsPageComponent {
     }
     const maxError = readRunNumber(run, 'maxIndividualError', 'max_individual_error');
     const finished = readRunText(run, 'finishedAt', 'finished_at');
+    const promotion = readEvaluatorPromotion(run);
+    const promotionFact: GenericDataItem[] = promotion
+      ? [
+          {
+            label: this.i18n.t('admin.calibration.runs.promotion.label'),
+            value: this.i18n.t(`admin.calibration.runs.promotion.${promotion.state}`, {
+              reason: promotion.reason_code ?? '',
+            }),
+          },
+        ]
+      : [];
     return [
+      ...promotionFact,
       { label: this.fact('mae'), value: this.maeOf(run) },
       {
         label: this.fact('maxError'),
@@ -204,6 +272,103 @@ export class GoldenSetRunsPageComponent {
           this.errorTone.set(notice.expected ? 'warning' : 'danger');
         },
       });
+  }
+
+  /**
+   * A row action of the candidates table: choose the model for the next run, or test its chat.
+   *
+   * @param row the candidate's row.
+   * @param action the picked entry.
+   */
+  onCandidateAction(row: GenericTableRow, action: GenericTableAction): void {
+    const candidate = this.candidateList().find(item => item.id === row['id']);
+    if (!candidate) {
+      return;
+    }
+    if (action.id === 'select') {
+      this.select(candidate);
+    } else if (action.id === 'chat') {
+      this.openChat(candidate);
+    }
+  }
+
+  /** Makes the candidate the one the next run calibrates. */
+  select(candidate: EvaluatorCandidate): void {
+    if (this.selecting()) {
+      return;
+    }
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+    this.selecting.set(true);
+    this.service
+      .selectForCalibration(candidate.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.selecting.set(false);
+          this.target.reload();
+          this.candidates.reload();
+          this.successMessage.set(this.i18n.t('admin.calibration.runs.candidates.selected'));
+        },
+        error: () => {
+          this.selecting.set(false);
+          this.errorMessage.set(this.i18n.t('admin.calibration.runs.candidates.selectError'));
+        },
+      });
+  }
+
+  openChat(candidate: EvaluatorCandidate): void {
+    this.chatMessage.set('');
+    this.chatAnswer.set(null);
+    this.chatError.set(false);
+    this.chatFor.set(candidate);
+  }
+
+  closeChat(): void {
+    this.chatFor.set(null);
+  }
+
+  /** Sends the test message; a reply verifies the candidate's chat, so the list refreshes. */
+  sendChat(): void {
+    const candidate = this.chatFor();
+    const message = this.chatMessage().trim();
+    if (!candidate || !message || this.chatBusy()) {
+      return;
+    }
+    this.chatBusy.set(true);
+    this.chatError.set(false);
+    this.chatAnswer.set(null);
+    this.service
+      .chat(candidate.id, message)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: answer => {
+          this.chatBusy.set(false);
+          const record =
+            answer !== null && typeof answer === 'object'
+              ? (answer as Record<string, unknown>)
+              : {};
+          this.chatAnswer.set({
+            text: typeof record['text'] === 'string' ? record['text'] : '',
+            input: typeof record['input_tokens'] === 'number' ? record['input_tokens'] : 0,
+            output: typeof record['output_tokens'] === 'number' ? record['output_tokens'] : 0,
+          });
+          this.candidates.reload();
+        },
+        error: () => {
+          this.chatBusy.set(false);
+          this.chatError.set(true);
+        },
+      });
+  }
+
+  /** @param candidate a model @returns "key · model" as the admin recognizes it */
+  modelName(candidate: EvaluatorCandidate | null): string {
+    if (!candidate) {
+      return this.i18n.t('admin.calibration.runs.candidates.none');
+    }
+    const model = candidate.model_id ?? candidate.id;
+    return candidate.credential_name ? `${candidate.credential_name} · ${model}` : model;
   }
 
   /**
@@ -405,5 +570,9 @@ export class GoldenSetRunsPageComponent {
    */
   private messageOf(error: unknown): string {
     return describeCalibrationError(error, this.i18n, 'load').message;
+  }
+
+  private candidateColumn(key: string): string {
+    return this.i18n.t(`admin.calibration.runs.candidates.columns.${key}`);
   }
 }

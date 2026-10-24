@@ -3,13 +3,7 @@ import { Routes } from '@angular/router';
 import { I18nPort } from '../../core/i18n';
 import { permissionGuard } from '../../core/guards/permission.guard';
 
-import type { AdminRoutePlaceholderComponent } from './slices/08-resilience-error-api/ui/admin-route-placeholder.component';
 import { unsavedSettingsGuard } from './slices/18-system-settings/data-access/unsaved-settings.guard';
-
-const loadPlaceholder = (): Promise<typeof AdminRoutePlaceholderComponent> =>
-  import('./slices/08-resilience-error-api/ui/admin-route-placeholder.component').then(
-    m => m.AdminRoutePlaceholderComponent,
-  );
 
 // Final stub list agreed by the team: each owner only swaps the `loadComponent` of their own line.
 export const ADMIN_ROUTES: Routes = [
@@ -94,12 +88,34 @@ export const ADMIN_ROUTES: Routes = [
             m => m.LlmModelsPageComponent,
           ),
       },
-      // Placeholder, ADMIN-only; golden set test cases will live in 12-golden-set-cases
+      // 12-golden-set-cases (ADMIN-only): the institutional golden set, llm-service
+      // /api/llm/admin/golden-sets. Under golden-set so the "Calibración" tab stays selected.
       {
         path: 'llm/golden-set/cases',
         canMatch: [permissionGuard('editGlobalConfig')],
-        loadComponent: loadPlaceholder,
-        data: { sectionTitle: 'Casos del golden set' },
+        loadComponent: () =>
+          import('./slices/12-golden-set-cases/pages/golden-set-cases-page/golden-set-cases-page.component').then(
+            m => m.GoldenSetCasesPageComponent,
+          ),
+        data: { sectionTitle: 'Golden set institucional' },
+      },
+      {
+        path: 'llm/golden-set/cases/:versionId',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/12-golden-set-cases/pages/golden-set-version-page/golden-set-version-page.component').then(
+            m => m.GoldenSetVersionPageComponent,
+          ),
+        data: { sectionTitle: 'Versión del golden set institucional' },
+      },
+      {
+        path: 'llm/golden-set/cases/:versionId/cases/:caseId',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/12-golden-set-cases/pages/golden-set-case-page/golden-set-case-page.component').then(
+            m => m.GoldenSetCasePageComponent,
+          ),
+        data: { sectionTitle: 'Caso del golden set institucional' },
       },
       // 12-golden-set-profile (ADMIN-only, read only; T07 owns the institutional profile)
       {

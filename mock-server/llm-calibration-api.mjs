@@ -494,6 +494,193 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
     );
   }
 
+  // ---- Institutional golden set (OpenAPI 4.19.0): platform scope, no course owner ------------
+  // The published base every course copies starts here; the admin versions it from the Backoffice.
+  const platform = { goldenSets: [{ ...structuredClone(BASE), created_at: now() }] };
+  const findPlatformSet = id => platform.goldenSets.find(item => item.id === id);
+  const institutionalScores = scores =>
+    validScores(scores) && Object.keys(scores ?? {}).every(key => DIMENSIONS.includes(key));
+  app.get(
+    '/api/llm/admin/golden-sets',
+    route((req, res) => send(res, 200, { items: platform.goldenSets.map(summary) })),
+  );
+  app.post(
+    '/api/llm/admin/golden-sets',
+    route((req, res) => {
+      const name = String(req.body?.name ?? '').trim();
+      if (!name) return problem(res, 422, 'validation', 'El Golden Set debe tener un nombre');
+      const version = {
+        id: randomUUID(),
+        family_id: randomUUID(),
+        name,
+        version: 1,
+        state: 'DRAFT',
+        based_on_version_id: null,
+        cases: [],
+        created_at: now(),
+      };
+      platform.goldenSets.push(version);
+      return send(res, 201, summary(version));
+    }),
+  );
+  app.get(
+    '/api/llm/admin/golden-sets/:versionId',
+    route((req, res) => {
+      const version = findPlatformSet(req.params.versionId);
+      return version
+        ? send(res, 200, detail(version))
+        : problem(res, 404, 'not_found', 'El Golden Set institucional no existe');
+    }),
+  );
+  app.delete(
+    '/api/llm/admin/golden-sets/:versionId',
+    route((req, res) => {
+      const version = findPlatformSet(req.params.versionId);
+      if (version?.state !== 'DRAFT')
+        return problem(res, 409, 'conflict', 'No se puede eliminar: el Golden Set fue publicado');
+      platform.goldenSets = platform.goldenSets.filter(item => item !== version);
+      return send(res, 204);
+    }),
+  );
+  app.post(
+    '/api/llm/admin/golden-sets/:versionId/cases',
+    route((req, res) => {
+      const version = findPlatformSet(req.params.versionId);
+      if (version?.state !== 'DRAFT')
+        return problem(
+          res,
+          409,
+          'conflict',
+          'El caso sólo puede crearse en un borrador institucional',
+        );
+      if (version.cases.length >= 5)
+        return problem(res, 409, 'conflict', 'Un Golden Set admite como máximo cinco casos');
+      if (!institutionalScores(req.body?.reference_scores))
+        return problem(
+          res,
+          400,
+          'validation',
+          'Los puntajes son las cinco dimensiones, de 0 a 100',
+        );
+      const item = {
+        id: randomUUID(),
+        order: version.cases.length,
+        transcript: req.body.transcript ?? [],
+        reference_scores: req.body.reference_scores,
+        challengeContext: req.body.challengeContext ?? null,
+        metadata: req.body.metadata ?? {},
+        author: 'mock-admin',
+        review_state: 'DRAFT',
+        score_justifications: req.body.score_justifications ?? {},
+      };
+      version.cases.push(item);
+      return send(res, 201, {
+        id: item.id,
+        order: item.order,
+        author: item.author,
+        review_state: item.review_state,
+      });
+    }),
+  );
+  app.patch(
+    '/api/llm/admin/golden-sets/:versionId/cases/:caseId',
+    route((req, res) => {
+      const version = findPlatformSet(req.params.versionId);
+      const item = version?.cases.find(entry => entry.id === req.params.caseId);
+      if (version?.state !== 'DRAFT' || !item)
+        return problem(
+          res,
+          409,
+          'conflict',
+          'El caso sólo puede editarse en un borrador institucional',
+        );
+      if (!institutionalScores(req.body?.reference_scores))
+        return problem(
+          res,
+          400,
+          'validation',
+          'Los puntajes son las cinco dimensiones, de 0 a 100',
+        );
+      Object.assign(item, {
+        transcript: req.body.transcript ?? [],
+        reference_scores: req.body.reference_scores,
+        challengeContext: req.body.challengeContext ?? null,
+        metadata: req.body.metadata ?? {},
+        score_justifications: req.body.score_justifications ?? {},
+      });
+      return send(res, 200, {
+        id: item.id,
+        order: item.order,
+        author: item.author,
+        review_state: item.review_state,
+      });
+    }),
+  );
+  app.delete(
+    '/api/llm/admin/golden-sets/:versionId/cases/:caseId',
+    route((req, res) => {
+      const version = findPlatformSet(req.params.versionId);
+      const index = version?.cases.findIndex(entry => entry.id === req.params.caseId) ?? -1;
+      if (version?.state !== 'DRAFT' || index < 0)
+        return problem(
+          res,
+          409,
+          'conflict',
+          'El caso sólo puede quitarse de un borrador institucional',
+        );
+      version.cases.splice(index, 1);
+      version.cases.forEach((entry, order) => (entry.order = order));
+      return send(res, 204);
+    }),
+  );
+  app.post(
+    '/api/llm/admin/golden-sets/:versionId/publish',
+    route((req, res) => {
+      const version = findPlatformSet(req.params.versionId);
+      if (!version) return problem(res, 404, 'not_found', 'El Golden Set institucional no existe');
+      if (version.cases.length < 3 || version.cases.length > 5)
+        return problem(
+          res,
+          409,
+          'conflict',
+          'Para publicar el Golden Set necesitás entre tres y cinco casos',
+        );
+      if (version.state !== 'DRAFT')
+        return problem(res, 409, 'conflict', 'El Golden Set institucional ya no es un borrador');
+      version.state = 'PUBLISHED';
+      return send(res, 200);
+    }),
+  );
+  app.post(
+    '/api/llm/admin/golden-sets/:versionId/next-version',
+    route((req, res) => {
+      const source = findPlatformSet(req.params.versionId);
+      if (source?.state !== 'PUBLISHED')
+        return problem(
+          res,
+          409,
+          'conflict',
+          'Solo una versión institucional publicada puede originar otra',
+        );
+      const next = {
+        ...structuredClone(source),
+        id: randomUUID(),
+        version:
+          Math.max(
+            ...platform.goldenSets
+              .filter(v => v.family_id === source.family_id)
+              .map(v => v.version),
+          ) + 1,
+        state: 'DRAFT',
+        based_on_version_id: source.id,
+        created_at: now(),
+      };
+      next.cases.forEach(entry => (entry.id = randomUUID()));
+      platform.goldenSets.push(next);
+      return send(res, 201, summary(next));
+    }),
+  );
+
   app.get(
     '/api/llm/courses/:courseId/golden-sets',
     route((req, res, state) => send(res, 200, { items: state.goldenSets.map(summary) })),

@@ -8,6 +8,11 @@ import { GenericCallout } from '@2026-p4-fe/ui';
 import { I18nPort } from '../../../../../../core/i18n';
 import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing';
 
+import { Subject } from 'rxjs';
+import { vi } from 'vitest';
+
+import { InstitutionalGoldenSetsService } from '../../../12-golden-set-cases/data-access/institutional-golden-sets.service';
+import { RubricTemplatesService } from '../../../21-rubric-templates/data-access/rubric-templates.service';
 import { CalibrationProfileService } from '../../data-access/calibration-profile.service';
 import { GoldenSetProfilePageComponent } from './golden-set-profile-page.component';
 
@@ -48,13 +53,65 @@ const PROFILE = {
   extra: { kept: true },
 };
 
+/** The published versions the admin can pick, as the two lists answer them. */
+const TEMPLATES = {
+  items: [
+    {
+      id: PROFILE.rubricVersionId,
+      family_id: 'f-r',
+      name: 'Rúbrica institucional',
+      version: 2,
+      state: 'PUBLISHED',
+    },
+    {
+      id: 'rubric-draft',
+      family_id: 'f-r',
+      name: 'Rúbrica institucional',
+      version: 3,
+      state: 'DRAFT',
+    },
+  ],
+};
+const GOLDEN_SETS = {
+  items: [
+    {
+      id: PROFILE.goldenSetVersionId,
+      family_id: 'f-g',
+      name: 'Golden set 2026',
+      version: 1,
+      state: 'PUBLISHED',
+      cases: [{}, {}, {}],
+    },
+    {
+      id: 'gs-2',
+      family_id: 'f-g',
+      name: 'Golden set 2026',
+      version: 2,
+      state: 'PUBLISHED',
+      cases: [{}, {}, {}, {}],
+    },
+  ],
+};
+
 interface SetupResult {
   fixture: ComponentFixture<GoldenSetProfilePageComponent>;
   profileResource: FakeResource;
+  configureMock: ReturnType<typeof vi.fn>;
+  configureSubject: Subject<void>;
 }
 
-function setup(state: ResourceState = { value: PROFILE }): SetupResult {
+/** A list resource as `safe()` of course-calibration shapes it. */
+function stubList(value: unknown): object {
+  return { value: () => value, isLoading: () => false, error: () => undefined, reload: () => true };
+}
+
+function setup(
+  state: ResourceState = { value: PROFILE },
+  lists: { templates?: unknown; goldenSets?: unknown } = {},
+): SetupResult {
   const profileResource = stubResource(state);
+  const configureSubject = new Subject<void>();
+  const configureMock = vi.fn(() => configureSubject.asObservable());
 
   TestBed.configureTestingModule({
     imports: [GoldenSetProfilePageComponent],
@@ -66,14 +123,23 @@ function setup(state: ResourceState = { value: PROFILE }): SetupResult {
         useValue: {
           profileResource: (): HttpResourceRef<unknown> =>
             profileResource as unknown as HttpResourceRef<unknown>,
+          configure: configureMock,
         },
+      },
+      {
+        provide: RubricTemplatesService,
+        useValue: { templatesResource: (): object => stubList(lists.templates ?? TEMPLATES) },
+      },
+      {
+        provide: InstitutionalGoldenSetsService,
+        useValue: { goldenSetsResource: (): object => stubList(lists.goldenSets ?? GOLDEN_SETS) },
       },
     ],
   });
 
   const fixture = TestBed.createComponent(GoldenSetProfilePageComponent);
   fixture.detectChanges();
-  return { fixture, profileResource };
+  return { fixture, profileResource, configureMock, configureSubject };
 }
 
 function host(fixture: ComponentFixture<GoldenSetProfilePageComponent>): HTMLElement {
@@ -94,7 +160,7 @@ function retryButton(
 }
 
 describe('GoldenSetProfilePageComponent', () => {
-  it('lists the profile as definitions: the golden set and the rubric first, then the rest', () => {
+  it('lists the profile as definitions, naming the golden set and the rubric, then the rest', () => {
     const { fixture } = setup();
 
     const terms = Array.from(host(fixture).querySelectorAll('dt')).map(dt =>
@@ -111,8 +177,8 @@ describe('GoldenSetProfilePageComponent', () => {
       'extra.kept',
     ]);
     expect(details).toEqual([
-      '9b1e2c3a-0000-4000-8000-000000000020',
-      '9b1e2c3a-0000-4000-8000-000000000010',
+      'Golden set 2026 · versión 1 · 3 casos',
+      'Rúbrica institucional · versión 2',
       '2026-10-04T12:00:00Z',
       'true',
     ]);
@@ -369,5 +435,49 @@ describe('GoldenSetProfilePageComponent', () => {
     const link = host(fixture).querySelector('a[href="/admin/llm/golden-set/rubric-templates"]');
 
     expect(link).not.toBeNull();
+  });
+
+  describe('picking the pair', () => {
+    it('starts on the saved profile and names the versions instead of showing their ids', () => {
+      const { fixture } = setup();
+      const component = fixture.componentInstance;
+
+      expect(component.rubricChoice()).toBe(PROFILE.rubricVersionId);
+      expect(component.goldenSetChoice()).toBe(PROFILE.goldenSetVersionId);
+      expect(component.rubricOptions().map(option => option.value)).toEqual([
+        PROFILE.rubricVersionId,
+      ]);
+      expect(component.dirty()).toBe(false);
+      const text = host(fixture).textContent ?? '';
+      expect(text).toContain('Rúbrica institucional · versión 2');
+      expect(text).toContain('Golden set 2026 · versión 1 · 3 casos');
+      expect(text).not.toContain(PROFILE.rubricVersionId);
+    });
+
+    it('saves the picked pair as llm-service expects it and reloads the profile', () => {
+      const { fixture, configureMock, configureSubject, profileResource } = setup();
+      const component = fixture.componentInstance;
+
+      component.goldenSetChoice.set('gs-2');
+      expect(component.dirty()).toBe(true);
+      component.save();
+      configureSubject.next();
+      configureSubject.complete();
+      fixture.detectChanges();
+
+      expect(configureMock).toHaveBeenCalledWith({
+        goldenSetVersionId: 'gs-2',
+        rubricVersionId: PROFILE.rubricVersionId,
+      });
+      expect(profileResource.reloadCalls).toBe(1);
+      expect(component.saved()).toBe(true);
+    });
+
+    it('explains that nothing can be picked while a list has no published version', () => {
+      const { fixture } = setup({ value: PROFILE }, { goldenSets: { items: [] } });
+
+      expect(fixture.componentInstance.canPick()).toBe(false);
+      expect(host(fixture).querySelector('form.profile-form')).toBeNull();
+    });
   });
 });

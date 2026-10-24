@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  linkedSignal,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
 import {
@@ -10,6 +19,8 @@ import {
   GenericDataList,
   GenericEmptyState,
   GenericPageLoading,
+  GenericSelect,
+  GenericSelectOption,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -20,6 +31,8 @@ import {
   describeCalibrationError,
   isMissingProfile,
 } from '../../../../data-access/calibration-facade';
+import { InstitutionalGoldenSetsService } from '../../../12-golden-set-cases/data-access/institutional-golden-sets.service';
+import { RubricTemplatesService } from '../../../21-rubric-templates/data-access/rubric-templates.service';
 import {
   ProfileEntry,
   profileLabelKeyOf,
@@ -28,10 +41,16 @@ import {
 import { CalibrationProfileService } from '../../data-access/calibration-profile.service';
 import { GOLDEN_SET_PROFILE_HELP_TOPICS } from '../../help-topics';
 
+/** Profile fields that hold a version id the page can name. */
+const GOLDEN_SET_FIELDS = new Set(['goldenSetVersionId', 'golden_set_version_id']);
+const RUBRIC_FIELDS = new Set(['rubricVersionId', 'rubric_version_id']);
+
 /**
- * Institutional calibration profile page (S12, HU06): the ADMIN reads the golden set
- * and the rubric of the base calibration, the one every platform model passes before
- * it can evaluate (ADR-018). Read only; llm-service owns the profile.
+ * Institutional calibration profile page (S12, HU06): the ADMIN reads the golden set and the
+ * rubric of the base calibration, the one every platform model passes before it can evaluate
+ * (ADR-018), and picks them among the published rubric templates and the published institutional
+ * golden sets (OpenAPI 4.19.0). llm-service owns the profile; the next calibration uses the saved
+ * pair.
  */
 @Component({
   selector: 'app-golden-set-profile-page',
@@ -44,6 +63,7 @@ import { GOLDEN_SET_PROFILE_HELP_TOPICS } from '../../help-topics';
     GenericDataList,
     GenericEmptyState,
     GenericPageLoading,
+    GenericSelect,
     GenericTitle,
     HelpHintComponent,
     RouterLink,
@@ -55,7 +75,10 @@ import { GOLDEN_SET_PROFILE_HELP_TOPICS } from '../../help-topics';
 })
 export class GoldenSetProfilePageComponent {
   private readonly service = inject(CalibrationProfileService);
+  private readonly templatesService = inject(RubricTemplatesService);
+  private readonly goldenSetsService = inject(InstitutionalGoldenSetsService);
   private readonly i18n = inject(I18nPort);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** Help of the heading of the page. */
   protected readonly help = GOLDEN_SET_PROFILE_HELP_TOPICS;
@@ -63,15 +86,22 @@ export class GoldenSetProfilePageComponent {
   /** Reactive query of the profile (raw free object; undefined while loading). */
   readonly profile = this.service.profileResource();
 
+  /** Every rubric template and every institutional golden set; only the published ones are picked. */
+  readonly templates = this.templatesService.templatesResource();
+  readonly goldenSets = this.goldenSetsService.goldenSetsResource();
+
   /** Lines of the profile to show; empty while there is no profile. */
   readonly entries = computed<ProfileEntry[]>(() =>
     this.profile.error() ? [] : toProfileEntries(this.profile.value()),
   );
 
-  /** The profile lines as label–value pairs, with each field named in the active language. */
+  /** The profile lines as label–value pairs; a version id shows its name when the page knows it. */
   readonly profileItems = computed<GenericDataItem[]>(() => {
     this.i18n.lang();
-    return this.entries().map(entry => ({ label: this.labelOf(entry.key), value: entry.value }));
+    return this.entries().map(entry => ({
+      label: this.labelOf(entry.key),
+      value: this.nameOf(entry.key, entry.value),
+    }));
   });
 
   /** What to tell the ADMIN when the profile query failed; null while it did not. */
@@ -82,11 +112,84 @@ export class GoldenSetProfilePageComponent {
       : null;
   });
 
+  /** Published templates, newest version of each family first. */
+  readonly rubricOptions = computed<GenericSelectOption[]>(() =>
+    [...(this.templates.value()?.items ?? [])]
+      .filter(item => item.state === 'PUBLISHED')
+      .sort((a, b) => a.name.localeCompare(b.name) || b.version - a.version)
+      .map(item => ({
+        value: item.id,
+        label: this.i18n.t('admin.calibration.profile.form.versionOf', {
+          name: item.name,
+          version: item.version,
+        }),
+      })),
+  );
+
+  /** Published institutional golden sets, with how many cases each one carries. */
+  readonly goldenSetOptions = computed<GenericSelectOption[]>(() =>
+    [...(this.goldenSets.value()?.items ?? [])]
+      .filter(item => item.state === 'PUBLISHED')
+      .sort((a, b) => a.name.localeCompare(b.name) || b.version - a.version)
+      .map(item => ({
+        value: item.id,
+        label: this.i18n.t('admin.calibration.profile.form.goldenSetOf', {
+          name: item.name,
+          version: item.version,
+          count: item.cases?.length ?? 0,
+        }),
+      })),
+  );
+
+  /** The picks start on the saved profile and follow it until the admin changes them. */
+  readonly rubricChoice = linkedSignal(() => this.currentId(RUBRIC_FIELDS));
+  readonly goldenSetChoice = linkedSignal(() => this.currentId(GOLDEN_SET_FIELDS));
+
+  readonly saving = signal(false);
+  readonly saved = signal(false);
+  readonly saveError = signal<string | null>(null);
+
+  /** Both lists answered and at least one published version exists in each. */
+  readonly canPick = computed(
+    () => this.rubricOptions().length > 0 && this.goldenSetOptions().length > 0,
+  );
+  readonly dirty = computed(
+    () =>
+      this.rubricChoice() !== this.currentId(RUBRIC_FIELDS) ||
+      this.goldenSetChoice() !== this.currentId(GOLDEN_SET_FIELDS),
+  );
+
   /**
    * Reloads the profile after a failure.
    */
   reload(): void {
     this.profile.reload();
+  }
+
+  /** Saves the picked pair; the next institutional calibration uses it. */
+  save(): void {
+    const rubricVersionId = this.rubricChoice();
+    const goldenSetVersionId = this.goldenSetChoice();
+    if (!rubricVersionId || !goldenSetVersionId || this.saving()) {
+      return;
+    }
+    this.saving.set(true);
+    this.saved.set(false);
+    this.saveError.set(null);
+    this.service
+      .configure({ goldenSetVersionId, rubricVersionId })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.saving.set(false);
+          this.saved.set(true);
+          this.profile.reload();
+        },
+        error: (error: unknown) => {
+          this.saving.set(false);
+          this.saveError.set(describeCalibrationError(error, this.i18n, 'save').message);
+        },
+      });
   }
 
   /**
@@ -98,5 +201,20 @@ export class GoldenSetProfilePageComponent {
   labelOf(key: string): string {
     const labelKey = profileLabelKeyOf(key);
     return labelKey ? this.i18n.t(labelKey) : key;
+  }
+
+  /** @param fields the spellings of a profile field @returns the id the saved profile holds */
+  private currentId(fields: ReadonlySet<string>): string {
+    return this.entries().find(entry => fields.has(entry.key))?.value ?? '';
+  }
+
+  /** The name of the version an id points to, when one of the lists knows it; the id otherwise. */
+  private nameOf(key: string, value: string): string {
+    const options = RUBRIC_FIELDS.has(key)
+      ? this.rubricOptions()
+      : GOLDEN_SET_FIELDS.has(key)
+        ? this.goldenSetOptions()
+        : [];
+    return options.find(option => option.value === value)?.label ?? value;
   }
 }
