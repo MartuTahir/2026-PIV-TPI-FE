@@ -181,6 +181,8 @@ export class SectionResourceListComponent {
   readonly completionDescription = input('');
   readonly completionChecked = input(false);
   readonly completionDisabled = input(false);
+  /** Extra detail line for each resource (e.g. roadmap obligatoriedad and requirements). */
+  readonly extraDetails = input<ReadonlyMap<string, string> | null>(null);
   /** A file, or a YouTube or Vimeo video, to show in the viewer page. */
   readonly openFileRequested = output<CourseContent>();
   readonly completionRequested = output<void>();
@@ -197,7 +199,9 @@ export class SectionResourceListComponent {
   }
 
   protected resourceDetails(content: CourseContent): string {
-    return contentDetails(this.i18n, content);
+    const base = contentDetails(this.i18n, content);
+    const extra = this.extraDetails()?.get(content.id);
+    return extra ? `${base} · ${extra}` : base;
   }
 }
 
