@@ -1231,20 +1231,21 @@
       },
       "summary": {
         "title": "Summary",
-        "description": "Explore recorded activity and signals for this attempt. Signals guide review; they are not teacher decisions."
+        "description": "Explore recorded activity and signals for this attempt. Signals guide review; they are not teacher decisions.",
+        "tab": "Explore process"
       },
       "challenge": {
-        "title": "Challenge info",
-        "description": "Compare the requested work with the saved submission. The available instructions and grading criteria explain their version scope."
+        "title": "Challenge and submission",
+        "description": "Compare the requested work with the saved submission. The available instructions and grading criteria explain their version scope.",
+        "tab": "Challenge and submission"
       },
       "marks": {
-        "title": "Review marks",
-        "description": "Inspect signals, the complete capture timeline and table, then record a decision with rationale and citations. Events without signals remain available."
+        "title": "My review marks",
+        "description": "Observations linked to the evidence. Check the automatic signals and record a decision with its rationale and citations.",
+        "tab": "My marks"
       },
       "signalSummary": "Automatic signals for this attempt: {{ count }}",
-      "signalScope": "Signals indicate where to look; they do not prove misconduct. Teacher marks are inspected and managed separately in Review marks.",
-      "openMarks": "Review signals, captures and marks",
-      "openChallenge": "Inspect challenge and submission",
+      "signalScope": "Signals show where to look; they do not prove misconduct. Teacher marks are viewed and managed separately in My marks.",
       "activity": "Explore recorded activity",
       "activityHint": "Period charts for files, runs, tutor and capture continuity",
       "captureScope": "The timeline and table represent the same authorized records. Filters narrow what you see without deleting captures. Open a record to inspect its content and cite it in a mark.",
@@ -1260,7 +1261,7 @@
           "error": "A technical problem occurred during evaluation; this does not mean the student's answer was incorrect.",
           "unknown": "The service reported a correction state that cannot yet be interpreted."
         },
-        "summaryUnavailable": "No technical result is available yet. Check its status and retry in Challenge info.",
+        "summaryUnavailable": "No technical result is available yet. In Challenge and submission you can check its status and retry loading it.",
         "gradeScope": "This is the submission's technical result. The counted academic grade is available in the course grade breakdown.",
         "requested": "Requested work",
         "currentStatement": "Currently available instructions",
@@ -1421,7 +1422,6 @@
       "compositionIntro": "What was recorded during the selected period.",
       "compositionDescription": "Doughnut chart showing event proportions by type, ordered and colored by group, with no visible labels. Hovering reveals the name, count and percentage. Each type has an equivalent button with its data and help.",
       "records": "records",
-      "timeline": "Explore the timeline",
       "selectHelp": "One color per group. Expand a group to see its types and select one to view its events.",
       "groupSummary": "{{ count }} event types · {{ percent }} of all events",
       "groupSummaryOne": "1 event type · {{ percent }} of all events",
@@ -1468,7 +1468,10 @@
         "ENV_REPORTED": "Environment reports",
         "GIT_PUSH_ACCEPTED": "Accepted code pushes",
         "ATTEMPT_FROZEN": "Attempt closures"
-      }
+      },
+      "overviewLabel": "The session at a glance",
+      "compositionIntroAttempt": "What was recorded during the attempt.",
+      "compactNote": "It counts records, not working time."
     },
     "dashboard": {
       "help": "Select a chart item to inspect its events in the table. All panels share the same UTC period.",
@@ -1681,7 +1684,8 @@
         "factMany": "{{ count }} cited facts",
         "confirm": "Affirm",
         "appeal": "Mark as appealed",
-        "discard": "Discard"
+        "discard": "Discard",
+        "viewEvidence": "See the evidence"
       },
       "motive": {
         "EXTERNAL_COPY": "Copy from outside the environment",
@@ -1700,6 +1704,19 @@
         "CONFIRMED": "Affirmed",
         "DISMISSED": "Discarded",
         "APPEALED": "Appealed"
+      },
+      "quickMark": {
+        "title": "Add a review mark",
+        "label": "Teacher observation",
+        "placeholder": "Describe what you noticed in this evidence…",
+        "hint": "Between 20 and 2000 characters. This event is cited.",
+        "tooShort": "Write at least {{ min }} characters so the observation reads without opening the evidence.",
+        "scope": "It is saved as an open observation that only teachers see. The student sees nothing until you confirm it in My marks.",
+        "save": "Save mark",
+        "saved": "Mark saved",
+        "savedDetail": "You will find it in My marks.",
+        "failedTitle": "The mark could not be saved",
+        "failedDetail": "Your text is still here. Try again in a few seconds."
       }
     },
     "catalog": {
@@ -1982,7 +1999,7 @@
     "summary": {
       "ariaLabel": "Evidence summary",
       "eyebrow": "Attempt evidence",
-      "title": "Session evidence",
+      "title": "Solving process",
       "attempt": "Attempt",
       "studentUnavailable": "Student name unavailable",
       "deviceUnavailable": "Device not reported",
@@ -2021,7 +2038,8 @@
       "capturers": {
         "title": "Capture components",
         "empty": "This attempt has no registered capture components."
-      }
+      },
+      "ongoing": "in progress"
     },
     "confidence": {
       "shortLabels": {
@@ -2138,7 +2156,41 @@
         "loading": "Loading more events",
         "loadMore": "Load more events",
         "end": "There are no more events to show."
-      }
+      },
+      "search": {
+        "label": "Search the trail",
+        "placeholder": "Search an event, file or command…",
+        "clear": "Clear the search"
+      },
+      "categories": {
+        "label": "Filter by event type",
+        "all": "All",
+        "files": "Files",
+        "ai": "AI tutor",
+        "terminal": "Terminal",
+        "other": "Other",
+        "legend": "Colors by event type"
+      },
+      "chronological": "Chronological order",
+      "gap": {
+        "kind": "Evidence continuity",
+        "unexplainedTitle": "Interval without evidence",
+        "reconciledTitle": "Signal break",
+        "sequenceWindow": "Events {{ from }} to {{ to }}"
+      },
+      "inspector": {
+        "label": "Evidence of the selected event",
+        "emptyTitle": "Pick a moment of the trail",
+        "emptyDescription": "Select an event in the list or a point on the timeline to see its evidence.",
+        "position": "{{ position }} of {{ total }} in the sequence",
+        "previous": "Previous",
+        "next": "Next event",
+        "addMark": "Add a mark",
+        "unavailable": "This record keeps no content to show. Its type, time and source are enough to place it in the sequence.",
+        "openHint": "The content of this event loads only when you ask for it."
+      },
+      "signalsNote": "Signals guide the review; they do not prove misconduct.",
+      "timeZone": "Local time · {{ zone }}"
     },
     "detail": {
       "unclassifiedContent": "A content view is not yet available for this record type. Uninterpreted technical fields are not displayed.",
@@ -2247,7 +2299,8 @@
             "model": "Model",
             "tokens": "Tokens",
             "guardAction": "Guard action"
-          }
+          },
+          "tutorName": "AI tutor"
         },
         "push": {
           "ref": "Ref",
@@ -2319,6 +2372,50 @@
           "autoPeriodic": "Periodic auto push",
           "submit": "Submission push"
         }
+      }
+    },
+    "attempts": {
+      "navLabel": "The student's attempts at this challenge"
+    },
+    "process": {
+      "stats": {
+        "label": "Attempt summary",
+        "duration": {
+          "label": "Session duration",
+          "hours": "{{ hours }} h {{ minutes }} min",
+          "minutes": "{{ minutes }} min {{ seconds }} s",
+          "seconds": "{{ seconds }} s",
+          "sessionsOne": "1 recorded session",
+          "sessionsMany": "{{ count }} recorded sessions",
+          "ongoing": "A session is still in progress"
+        },
+        "captures": {
+          "label": "Captured activity",
+          "of": "records",
+          "hint": "{{ count }} with signals"
+        },
+        "files": {
+          "label": "File changes",
+          "snapshotsOne": "1 snapshot available",
+          "snapshotsMany": "{{ count }} snapshots available",
+          "counting": "Counting the records…"
+        },
+        "signals": {
+          "label": "Worth a look in context",
+          "flagsOne": "1 signal to review",
+          "flagsMany": "{{ count }} signals to review",
+          "gapsOne": "One interval without evidence",
+          "gapsMany": "{{ count }} intervals without evidence",
+          "none": "No signals",
+          "noneHint": "Nothing was flagged automatically.",
+          "goToEvent": "Go to the event in the sequence",
+          "goToGap": "Go to the interval in the sequence"
+        }
+      },
+      "trail": {
+        "title": "The student's trail",
+        "description": "Follow the sequence and select an event to see its evidence.",
+        "scope": "Whole attempt · {{ date }}"
       }
     }
   },

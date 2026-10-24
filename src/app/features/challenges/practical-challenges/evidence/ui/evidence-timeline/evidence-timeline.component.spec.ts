@@ -30,6 +30,18 @@ const item = (overrides: Partial<TimelineItem> = {}): TimelineItem => ({
   ...overrides,
 });
 
+/** A preview that names nothing and counts nothing; tests set only what they read. */
+const preview: NonNullable<TimelineItem['preview']> = {
+  subject: null,
+  detail: null,
+  addedLines: null,
+  removedLines: null,
+  lines: null,
+  characters: null,
+  bytes: null,
+  applied: null,
+};
+
 /** One gap, a time-anchored silence by default. */
 const gap = (overrides: Partial<EvidenceGap> = {}): EvidenceGap => ({
   kind: 'HEARTBEAT_GAP',
@@ -134,7 +146,6 @@ describe('EvidenceTimelineComponent', () => {
       item({ eventId: 'ai', type: 'AI_RESPONSE' }),
       item({ eventId: 'quality', type: 'BATCH_REJECTED' }),
     ]);
-    expect(component.groupOptions().length).toBe(5);
     for (const [group, id] of [
       ['workspace', 'file'],
       ['connection', 'session'],
@@ -151,30 +162,61 @@ describe('EvidenceTimelineComponent', () => {
     expect(component.eventDots().length).toBe(5);
   });
 
-  it('explains each current event icon above the chronology rather than showing confidence keys', () => {
+  it('names each row by its trail filter with a tile, never by confidence keys', async () => {
     render([
-      item({ eventId: 'connection', type: 'SESSION_STARTED' }),
-      item({ eventId: 'workspace', type: 'FILE_CHANGED' }),
-      item({ eventId: 'execution', type: 'RUN_STARTED' }),
-      item({ eventId: 'ai', type: 'AI_REQUEST' }),
-      item({ eventId: 'quality', type: 'BATCH_REJECTED' }),
+      item({ eventId: 'file', type: 'FILE_CHANGED' }),
+      item({ eventId: 'tutor', type: 'AI_REQUEST', serverTs: '2026-01-01T00:01:00Z' }),
+      item({ eventId: 'command', type: 'PTY_COMMAND', serverTs: '2026-01-01T00:02:00Z' }),
+      item({ eventId: 'paste', type: 'EDITOR_PASTE', serverTs: '2026-01-01T00:03:00Z' }),
     ]);
-    const legend = (fixture.nativeElement as HTMLElement).querySelector('.timeline__legend');
-    expect(legend?.tagName).toBe('UL');
-    expect(legend?.getAttribute('aria-label')).toBe(
-      'Significado de los íconos de la línea de tiempo',
+    await renderRows(4);
+    const root = fixture.nativeElement as HTMLElement;
+    const tiles = Array.from(root.querySelectorAll('.timeline__symbol')).map(tile =>
+      tile.getAttribute('data-category'),
     );
-    const legendIcons = fixture.debugElement
-      .query(By.css('.timeline__legend'))
-      .queryAll(By.directive(GenericIcon))
+    expect(tiles).toEqual(['files', 'ai', 'terminal', 'other']);
+    const icons = fixture.debugElement
+      .queryAll(By.css('.timeline__symbol generic-icon'))
       .map(icon => (icon.componentInstance as GenericIcon).name());
-    for (const entry of component.iconLegend()) {
-      expect(legendIcons).toContain(entry.icon);
-      expect(legend?.textContent).toContain(entry.name);
-    }
-    expect(legend?.textContent).toContain('Eventos cercanos (×N)');
-    expect(legend?.querySelector('.timeline__legend-mark')).toBeNull();
-    expect(legend?.textContent).not.toContain('Comprobado por el servidor');
+    expect(icons).toEqual(['folder', 'bot', 'scroll', 'edit']);
+    expect(root.querySelector('.timeline__row')?.textContent).not.toContain(
+      'Comprobado por el servidor',
+    );
+  });
+
+  it('keys the identity colors with a named legend and gives each marker its kind', () => {
+    render([
+      item({ eventId: 'file', type: 'FILE_CHANGED' }),
+      item({ eventId: 'tutor', type: 'AI_REQUEST', serverTs: '2026-01-01T01:00:00Z' }),
+    ]);
+    const root = fixture.nativeElement as HTMLElement;
+    const legend = root.querySelector('.timeline__legend');
+    expect(legend?.getAttribute('aria-label')).toBe('Colores por tipo de evento');
+    expect(
+      Array.from(legend?.querySelectorAll('li') ?? []).map(entry => [
+        entry.querySelector('.timeline__swatch')?.getAttribute('data-category'),
+        entry.textContent?.trim(),
+      ]),
+    ).toEqual([
+      ['files', 'Archivos'],
+      ['ai', 'Tutor IA'],
+      ['terminal', 'Terminal'],
+      ['other', 'Otros'],
+    ]);
+    expect(
+      Array.from(root.querySelectorAll('.timeline__dot')).map(dot =>
+        dot.getAttribute('data-category'),
+      ),
+    ).toEqual(['files', 'ai']);
+  });
+
+  it('leaves a marker of mixed kinds without a single identity color', () => {
+    render([
+      item({ eventId: 'file', type: 'FILE_CHANGED' }),
+      item({ eventId: 'tutor', type: 'AI_REQUEST', serverTs: '2026-01-01T00:00:01Z' }),
+    ]);
+    expect(component.chartMarkers()[0].count).toBe(2);
+    expect(component.chartMarkers()[0].category).toBe('');
   });
 
   it('uses the clustered-events icon instead of implying all nearby events belong to the first group', () => {
@@ -205,95 +247,119 @@ describe('EvidenceTimelineComponent', () => {
     expect(next).toHaveBeenCalled();
   });
 
-  it('reveals only the selected group types and never shows a confidence select', () => {
+  it('offers a search and the trail filters, never a confidence select', () => {
     render([item()]);
-    fixture.componentRef.setInput('availableTypes', ['FILE_CHANGED', 'RUN_STARTED']);
-    fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
     const filters = root.querySelector('.timeline__filters');
-    expect(filters?.querySelectorAll('generic-popover').length).toBe(1);
-    expect(filters?.querySelector('.timeline__filter-label')?.textContent).toContain('Grupo');
-    expect(filters?.querySelector('generic-icon[name="chevron"]')).not.toBeNull();
-    expect(root.querySelector('.timeline__filters')).toBe(filters);
-    fixture.componentRef.setInput('groupSelections', ['execution']);
-    fixture.detectChanges();
-    expect(filters?.querySelectorAll('generic-popover').length).toBe(2);
-    expect(filters?.querySelectorAll('.timeline__filter-trigger').length).toBe(2);
-    expect(component.typeOptions().some(option => option.value === 'RUN_STARTED')).toBe(true);
-    expect(component.typeOptions().some(option => option.value === 'FILE_CHANGED')).toBe(false);
+    expect(filters?.getAttribute('role')).toBe('search');
+    expect(filters?.querySelector('generic-search-field')).not.toBeNull();
+    expect(component.categoryOptions().map(option => option.label)).toEqual([
+      'Todos',
+      'Archivos',
+      'Tutor IA',
+      'Terminal',
+      'Otros',
+    ]);
+    expect(filters?.querySelector('generic-popover')).toBeNull();
     expect(root.querySelector('generic-select[label="Confianza"]')).toBeNull();
-    fixture.componentRef.setInput('groupSelections', []);
-    fixture.detectChanges();
-    expect(filters?.querySelectorAll('generic-popover').length).toBe(1);
   });
 
-  it('offers only recorded types and retains range-wide options when a filtered page is empty', () => {
-    render([item()]);
-    fixture.componentRef.setInput('availableTypes', [
-      'FILE_CHANGED',
-      'RUN_FINISHED',
-      'FUTURE_EVENT',
+  it('narrows the loaded rows by free text without asking the server again', () => {
+    render([
+      item({ eventId: 'service', preview: { ...preview, subject: 'src/ProductoService.java' } }),
+      item({ eventId: 'test', preview: { ...preview, subject: 'src/ProductoServiceTest.java' } }),
+      item({ eventId: 'command', type: 'PTY_COMMAND' }),
     ]);
+    const emitted: unknown[] = [];
+    component.filtersChanged.subscribe(value => emitted.push(value));
+
+    component.query.set('servicetest');
     fixture.detectChanges();
-    expect(component.groupOptions().map(option => option.value)).toEqual([
-      'workspace',
-      'execution',
-      'quality',
+    expect(component.rows().map(row => (row.kind === 'item' ? row.item.eventId : ''))).toEqual([
+      'test',
     ]);
-    expect(component.typeOptions().map(option => option.value)).toEqual([
-      'FILE_CHANGED',
-      'RUN_FINISHED',
-      'FUTURE_EVENT',
-    ]);
-    fixture.componentRef.setInput('groupSelections', ['workspace', 'execution']);
-    fixture.componentRef.setInput('items', []);
+    expect(component.loadedMessage()).toContain('1 visibles de 3');
+
+    component.clearFilters();
     fixture.detectChanges();
-    expect(component.typeOptions().map(option => option.value)).toEqual([
-      'FILE_CHANGED',
-      'RUN_FINISHED',
-    ]);
-    expect(component.typeOptions().some(option => option.value === 'SESSION_REVOKED')).toBe(false);
-    expect(component.groupOptions().length).toBe(3);
+    expect(component.rows().length).toBe(3);
+    expect(emitted).toEqual([]);
   });
 
-  it('clears the server type when returning to all groups or selecting an incompatible group', () => {
+  it('selects every type of a trail filter, recorded or not, so an empty filter shows nothing', () => {
     render([item()]);
-    component.onGroupChange('workspace');
-    fixture.componentRef.setInput('typeFilter', 'FILE_CHANGED');
+    fixture.componentRef.setInput('availableTypes', ['FILE_CHANGED', 'FUTURE_EVENT']);
+    fixture.detectChanges();
+    expect(component.categoryTypes('files')).toEqual(['FILE_CHANGED', 'FILE_SNAPSHOT']);
+    expect(component.categoryTypes('ai')).toContain('AI_RESPONSE');
+    expect(component.categoryTypes('terminal')).toContain('GIT_PUSH_ACCEPTED');
+    expect(component.categoryTypes('other')).toContain('FUTURE_EVENT');
+    expect(component.categoryTypes('other')).toContain('EDITOR_PASTE');
+    expect(component.categoryTypes('other')).not.toContain('FILE_CHANGED');
+  });
+
+  it('emits the types of the chosen trail filter and clears them for all events', () => {
+    render([item()]);
+    fixture.componentRef.setInput('confidenceFilter', 'ATTESTED');
     fixture.detectChanges();
     const emitted: unknown[] = [];
     component.filtersChanged.subscribe(value => emitted.push(value));
-    component.onGroupChange('');
-    component.onGroupChange('execution');
+
+    component.onCategory(['files']);
+    fixture.componentRef.setInput('typeSelections', ['FILE_CHANGED', 'FILE_SNAPSHOT']);
+    fixture.detectChanges();
+    expect(component.category()).toBe('files');
+    component.onCategory(['all']);
+    fixture.componentRef.setInput('typeSelections', []);
+    fixture.detectChanges();
+
     expect(emitted).toEqual([
-      { type: null, types: [], groups: [], confidence: null },
-      { type: null, types: [], groups: ['execution'], confidence: null },
+      {
+        type: null,
+        types: ['FILE_CHANGED', 'FILE_SNAPSHOT'],
+        groups: [],
+        confidence: 'ATTESTED',
+      },
+      { type: null, types: [], groups: [], confidence: 'ATTESTED' },
     ]);
+    expect(component.category()).toBe('all');
   });
 
-  it('offers contextual event help outside the row selection button', async () => {
+  it('shows no trail filter as active when a chart or a signal narrows the list', () => {
     render([item()]);
-    const root = fixture.nativeElement as HTMLElement;
-    const viewport = fixture.debugElement.query(By.directive(CdkVirtualScrollViewport))
-      .componentInstance as CdkVirtualScrollViewport;
-    Object.defineProperty(viewport.elementRef.nativeElement, 'clientHeight', { value: 500 });
-    viewport.checkViewportSize();
-    viewport.setRenderedRange({ start: 0, end: 1 });
-    await Promise.resolve();
-    await fixture.whenStable();
+    fixture.componentRef.setInput('typeSelections', ['RUN_FINISHED']);
     fixture.detectChanges();
+    component.showExternalSelection();
+    expect(component.category()).toBe('');
+    fixture.componentRef.setInput('typeSelections', []);
+    fixture.detectChanges();
+    expect(component.category()).toBe('all');
+  });
+
+  it('keeps the event help and the mark action in the inspector, outside the row button', async () => {
+    const fact = item({ payloadAvailable: true });
+    render([fact]);
+    fixture.componentRef.setInput('selectedItem', fact);
+    fixture.componentRef.setInput('detailState', 'loading');
+    fixture.detectChanges();
+    await renderRows();
+    const root = fixture.nativeElement as HTMLElement;
     const help = root.querySelector('app-evidence-event-help');
     expect(help).not.toBeNull();
     expect(help?.closest('.timeline__row-hit')).toBeNull();
-    expect(
-      help?.closest('.timeline__actions')?.querySelector('app-evidence-entry-detail-action'),
-    ).not.toBeNull();
-    expect(root.querySelector('.timeline__summary')?.textContent).toBe(
+    expect(help?.closest('.timeline__detail-actions')?.textContent).toContain('Agregar marca');
+    expect(root.querySelector('.timeline__summary')?.textContent?.trim()).toBe(
       'Cambio de archivo capturado',
     );
     expect(root.querySelector('.timeline__summary')?.textContent).not.toContain('Origen');
-    expect(root.querySelector('.timeline__labels app-confidence-label')).not.toBeNull();
+    expect(root.querySelector('.timeline__detail-meta app-confidence-label')).not.toBeNull();
     expect(root.querySelector('button button')).toBeNull();
+    const marks: TimelineItem[] = [];
+    component.markRequested.subscribe(value => marks.push(value));
+    root
+      .querySelector<HTMLButtonElement>('.timeline__detail-actions generic-button button')!
+      .click();
+    expect(marks).toEqual([fact]);
   });
 
   it('groups nearby chronology markers without dropping events from the list', () => {
@@ -365,10 +431,10 @@ describe('EvidenceTimelineComponent', () => {
       callbacks.forEach(callback =>
         callback([{ contentRect: { width } } as ResizeObserverEntry], {} as ResizeObserver),
       );
-    resize(320);
-    expect(component.rowHeight()).toBe(176);
+    resize(260);
+    expect(component.rowHeight()).toBe(88);
     resize(1200);
-    expect(component.rowHeight()).toBe(96);
+    expect(component.rowHeight()).toBe(76);
     fixture.destroy();
     expect(unobserve).toHaveBeenCalled();
     expect(disconnect).toHaveBeenCalled();
@@ -477,31 +543,6 @@ describe('EvidenceTimelineComponent', () => {
     fixture.detectChanges();
 
     expect(component.loadedMessage()).toContain('Cargando más eventos');
-  });
-
-  it('emits a filter change carrying both filters', () => {
-    render([]);
-    fixture.componentRef.setInput('groupSelections', ['workspace']);
-    fixture.detectChanges();
-    const emitted: unknown[] = [];
-    component.filtersChanged.subscribe(value => emitted.push(value));
-    component.toggleType('FILE_CHANGED', true);
-
-    expect(emitted).toEqual([
-      { type: 'FILE_CHANGED', types: ['FILE_CHANGED'], groups: ['workspace'], confidence: null },
-    ]);
-  });
-
-  it('clears a filter when the empty option is chosen', () => {
-    render([]);
-    fixture.componentRef.setInput('groupSelections', ['workspace']);
-    fixture.componentRef.setInput('typeSelections', ['FILE_CHANGED']);
-    fixture.detectChanges();
-    const emitted: unknown[] = [];
-    component.filtersChanged.subscribe(value => emitted.push(value));
-    component.clearTypes();
-
-    expect(emitted).toEqual([{ type: null, types: [], groups: ['workspace'], confidence: null }]);
   });
 
   it('tracks a row by its event id, never by index (DSH-010)', () => {
@@ -643,25 +684,6 @@ describe('EvidenceTimelineComponent', () => {
     expect(seq).toBe('Hueco de secuencia (del 5 al 9), Sin explicación registrada');
   });
 
-  it('carries the active confidence filter when the type changes', () => {
-    render([]);
-    fixture.componentRef.setInput('groupSelections', ['workspace']);
-    fixture.componentRef.setInput('confidenceFilter', 'ATTESTED');
-    fixture.detectChanges();
-    const emitted: unknown[] = [];
-    component.filtersChanged.subscribe(value => emitted.push(value));
-    component.toggleType('PTY_COMMAND', true);
-
-    expect(emitted).toEqual([
-      {
-        type: 'PTY_COMMAND',
-        types: ['PTY_COMMAND'],
-        groups: ['workspace'],
-        confidence: 'ATTESTED',
-      },
-    ]);
-  });
-
   it('requests the next page when the visible window nears the end', () => {
     render([item(), item({ eventId: 'evt-2' })]);
     fixture.componentRef.setInput('hasMore', true);
@@ -768,6 +790,69 @@ describe('EvidenceTimelineComponent', () => {
     component.selectRow(0, item({ eventId: 'evt-a' }));
 
     expect(selected).toBe(1);
+  });
+
+  it('shows a signal fact in the inspector without reading its content', () => {
+    const fact = item({ eventId: 'evt-b', payloadAvailable: true });
+    render([item({ eventId: 'evt-a' }), fact]);
+    const requested: TimelineItem[] = [];
+    let picked = 0;
+    component.detailRequested.subscribe(value => requested.push(value));
+    component.rowSelected.subscribe(() => (picked += 1));
+
+    fixture.componentRef.setInput('highlightEventId', 'evt-b');
+    fixture.detectChanges();
+
+    expect(component.inspectedItem()).toEqual(fact);
+    expect(component.inspectedIndex()).toBe(1);
+    expect(requested).toEqual([]);
+    expect(picked).toBe(0);
+    expect(text()).toContain('Ver detalle');
+  });
+
+  it('walks the sequence from the inspector, gaps included', () => {
+    const first = item({ eventId: 'evt-a', serverTs: '2026-01-01T00:05:00Z' });
+    const last = item({
+      eventId: 'evt-b',
+      serverTs: '2026-01-01T00:20:00Z',
+      payloadAvailable: true,
+    });
+    render([first, last]);
+    fixture.componentRef.setInput('gaps', [gap()]);
+    fixture.detectChanges();
+    const requested: string[] = [];
+    component.detailRequested.subscribe(value => requested.push(value.eventId));
+
+    component.selectRow(0, first);
+    component.step(1);
+    fixture.detectChanges();
+    expect(component.inspectedGap()).toEqual(gap());
+    expect(text()).toContain('Intervalo sin evidencia');
+    expect(text()).toContain('2 de 3 en la secuencia');
+
+    component.step(1);
+    expect(requested).toEqual(['evt-b']);
+    fixture.componentRef.setInput('selectedItem', last);
+    fixture.detectChanges();
+    expect(component.inspectedIndex()).toBe(2);
+    component.step(1);
+    expect(component.inspectedIndex()).toBe(2);
+  });
+
+  it('reveals a gap the container points at once its row is loaded', () => {
+    render([]);
+    let picked = 0;
+    component.rowSelected.subscribe(() => (picked += 1));
+    component.revealGap(gap());
+    fixture.detectChanges();
+    expect(component.inspectedGap()).toBeNull();
+
+    fixture.componentRef.setInput('items', [item({ serverTs: '2026-01-01T00:20:00Z' })]);
+    fixture.componentRef.setInput('gaps', [gap()]);
+    fixture.detectChanges();
+
+    expect(component.inspectedGap()).toEqual(gap());
+    expect(picked).toBe(0);
   });
 
   it('reports a dot picked on the chart, so the signal mark can be dropped', () => {
