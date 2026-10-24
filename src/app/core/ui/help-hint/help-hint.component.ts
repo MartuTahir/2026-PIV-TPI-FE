@@ -18,6 +18,7 @@ import {
 import {
   AppearanceService,
   GenericButton,
+  GenericIcon,
   GenericPopover,
   GenericStatusIcon,
   GenericTitle,
@@ -54,7 +55,7 @@ const MIN_WIDTH_FOR_MASCOT = 560;
 @Component({
   selector: 'app-help-hint',
   standalone: true,
-  imports: [GenericButton, GenericPopover, GenericStatusIcon, GenericTitle, TPipe],
+  imports: [GenericButton, GenericIcon, GenericPopover, GenericStatusIcon, GenericTitle, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './help-hint.component.html',
   styleUrl: './help-hint.component.css',
@@ -235,13 +236,14 @@ export class HelpHintComponent {
     inject(DestroyRef).onDestroy(() => this.takeMascotDown());
   }
 
-  /** Forward; on the last step it closes ("Entendido"). */
+  /** Forward; on the last step it closes (the Enter key; the right arrow is disabled there). */
   protected next(): void {
     if (this.closing) return;
     if (this.isLast()) {
       this.requestClose();
       return;
     }
+    if (this.index() === this.total() - 2) this.handFocusTo('previous');
     this.index.update(value => value + 1);
     this.react();
   }
@@ -249,18 +251,21 @@ export class HelpHintComponent {
   /** Back, never past the first step. */
   protected previous(): void {
     if (this.closing || this.isFirst()) return;
-    // "Anterior" is not drawn on the first step. If it has the focus, hand it to "Siguiente" before
-    // it goes: otherwise the focus falls to <body> and the keyboard stops working in the pop.
-    if (this.index() === 1) this.focusPrimaryIfPreviousHasIt();
+    if (this.index() === 1) this.handFocusTo('next');
     this.index.update(value => value - 1);
     this.react();
   }
 
-  /** Moves the focus to the main button of the pop, only if "Anterior" (about to go) has it. */
-  private focusPrimaryIfPreviousHasIt(): void {
+  /**
+   * An arrow is disabled on the first or last step. If it has the focus, hand it to the other
+   * arrow before it goes: otherwise the focus falls to <body> and the keyboard stops working in the pop.
+   */
+  private handFocusTo(target: 'previous' | 'next'): void {
     const buttons = this.panelElement()?.querySelectorAll<HTMLButtonElement>('.nav button');
     if (!buttons || buttons.length < 2) return;
-    if (this.document.activeElement === buttons[0]) buttons[buttons.length - 1].focus();
+    const [previous, next] = [buttons[0], buttons[1]];
+    if (target === 'previous' && this.document.activeElement === next) previous.focus();
+    if (target === 'next' && this.document.activeElement === previous) next.focus();
   }
 
   /** Always starts from the first step the next time it opens, and the mascot goes back. */
@@ -282,7 +287,7 @@ export class HelpHintComponent {
    * shortcut on a focused element is never taken. It lets go as soon as the help closes.
    *
    * TODO(ui-kit#140): replace this by the exit animation of `GenericPopover` when it has one.
-   * Until then only Escape, the click outside, "Cerrar" and "Entendido" fade out; the other ways
+   * Until then only Escape, the click outside and the close cross fade out; the other ways
    * of closing (Tab out, the "i" button, scroll) are closed at once by the library.
    */
   protected requestClose(): void {

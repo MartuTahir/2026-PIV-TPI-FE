@@ -104,6 +104,12 @@ describe('HelpHintComponent', () => {
     return Array.from(panel()?.querySelectorAll<HTMLButtonElement>('button') ?? []).map(labelOf);
   }
 
+  function arrow(label: string): HTMLButtonElement {
+    return Array.from(panel()!.querySelectorAll<HTMLButtonElement>('.nav button')).find(
+      candidate => labelOf(candidate) === label,
+    )!;
+  }
+
   async function settle(): Promise<void> {
     fixture.detectChanges();
     await fixture.whenStable();
@@ -146,7 +152,7 @@ describe('HelpHintComponent', () => {
     expect(trigger()!.getAttribute('aria-expanded')).toBe('true');
   });
 
-  it('announces the step to screen readers and shows no "Anterior" on the first one', async () => {
+  it('announces the step to screen readers and has "Anterior" disabled on the first one', async () => {
     create();
 
     await open();
@@ -154,7 +160,44 @@ describe('HelpHintComponent', () => {
     expect(panel()!.querySelector('.tpi-sr-only')?.textContent?.trim()).toBe('Paso 1 de 3');
     expect(panel()!.querySelector('.live')?.getAttribute('aria-live')).toBe('polite');
     expect(panel()!.querySelector('.live')?.getAttribute('aria-atomic')).toBe('true');
-    expect(buttonLabels()).toEqual(['Cerrar la ayuda', 'Siguiente']);
+    expect(buttonLabels()).toEqual(['Cerrar la ayuda', 'Anterior', 'Siguiente']);
+    expect(arrow('Anterior').disabled).toBe(true);
+    expect(arrow('Siguiente').disabled).toBe(false);
+  });
+
+  it('closes with a small cross and moves with two arrows, none of them with text', async () => {
+    create();
+
+    await open();
+
+    for (const button of Array.from(panel()!.querySelectorAll('button'))) {
+      expect(button.textContent?.trim()).toBe('');
+      expect(button.querySelector('svg')).not.toBeNull();
+    }
+    expect(panel()!.querySelector('.head button')?.getAttribute('aria-label')).toBe(
+      'Cerrar la ayuda',
+    );
+  });
+
+  it('closes with the cross', async () => {
+    create();
+    await open();
+
+    await clickButton('Cerrar la ayuda');
+
+    expect(panel()).toBeNull();
+  });
+
+  it('keeps the focus inside the pop when it reaches the last step with the right arrow', async () => {
+    create();
+    await open();
+    await clickButton('Siguiente');
+    arrow('Siguiente').focus();
+
+    await clickButton('Siguiente');
+
+    expect(arrow('Siguiente').disabled).toBe(true);
+    expect(labelOf(document.activeElement as HTMLButtonElement)).toBe('Anterior');
   });
 
   it('announces the number of the step together with its text, number first', async () => {
@@ -232,13 +275,14 @@ describe('HelpHintComponent', () => {
     expect(stepText()).toBe('Segundo paso.');
   });
 
-  it('offers "Entendido" on the last step and closes with Enter', async () => {
+  it('disables the right arrow on the last step and closes with Enter', async () => {
     create();
     await open();
     await press('Enter');
     await press('Enter');
 
-    expect(buttonLabels()).toContain('Entendido');
+    expect(arrow('Siguiente').disabled).toBe(true);
+    expect(arrow('Anterior').disabled).toBe(false);
 
     await press('Enter');
 
@@ -475,14 +519,16 @@ describe('HelpHintComponent', () => {
     expect(panel()).toBeNull();
   });
 
-  it('works with a single step: no previous button and "Entendido" from the start', async () => {
+  it('works with a single step: both arrows disabled from the start', async () => {
     create({ topic: XP });
 
     await open();
 
     expect(stepText()).toBe('Un solo paso.');
     expect(panel()!.querySelectorAll('.dot').length).toBe(1);
-    expect(buttonLabels()).toEqual(['Cerrar la ayuda', 'Entendido']);
+    expect(buttonLabels()).toEqual(['Cerrar la ayuda', 'Anterior', 'Siguiente']);
+    expect(arrow('Anterior').disabled).toBe(true);
+    expect(arrow('Siguiente').disabled).toBe(true);
   });
 
   describe('mascot', () => {
