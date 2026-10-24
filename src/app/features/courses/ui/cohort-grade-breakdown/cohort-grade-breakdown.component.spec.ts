@@ -125,16 +125,33 @@ const breakdown: CourseGradeBreakdown = {
 describe('CohortGradeBreakdownComponent', () => {
   let fixture: ComponentFixture<CohortGradeBreakdownComponent>;
   const scrollIntoView = vi.fn();
+  let originalScrollIntoView: PropertyDescriptor | undefined;
 
   beforeEach(async () => {
     scrollIntoView.mockClear();
     // jsdom has no scrolling; the component asks the browser to bring the card into view.
-    Element.prototype.scrollIntoView = scrollIntoView;
+    originalScrollIntoView = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'scrollIntoView',
+    );
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      writable: true,
+      value: scrollIntoView,
+    });
     await TestBed.configureTestingModule({
       imports: [CohortGradeBreakdownComponent],
       providers: [provideSpanishI18n(), provideRouter([])],
     }).compileComponents();
     fixture = TestBed.createComponent(CohortGradeBreakdownComponent);
+  });
+
+  afterEach(() => {
+    if (originalScrollIntoView) {
+      Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', originalScrollIntoView);
+    } else {
+      Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+    }
   });
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;

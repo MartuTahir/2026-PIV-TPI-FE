@@ -37,6 +37,7 @@ import {
   UpdatePostRequest,
   VoteRequest,
   VoteResponse,
+  TagResponse,
   VoteValue,
 } from './community.models';
 
@@ -211,6 +212,21 @@ export class CommunityService {
    * @param body Payload with title, markdown content, tags, postType, and optional challengeId.
    * @returns Newly created post.
    */
+  /**
+   * Suggests popular tags in the cohort matching an optional prefix, ordered by usage.
+   * Calls GET /api/community/cohorts/{cohortId}/tags?q={query}.
+   */
+  getTags(cohortId: string, query?: string): Observable<TagResponse[]> {
+    let params = new HttpParams();
+    if (query?.trim()) {
+      params = params.set('q', query.trim());
+    }
+    return this.http.get<TagResponse[]>(`${COMMUNITY_BASE}/cohorts/${cohortId}/tags`, {
+      params,
+      ...INLINE_FAILURE,
+    });
+  }
+
   createPost(forumId: string, body: CreatePostRequest): Observable<PostResponse> {
     return this.http.post<PostResponse, CreatePostRequest>(
       `${COMMUNITY_BASE}/forums/${forumId}/posts`,
