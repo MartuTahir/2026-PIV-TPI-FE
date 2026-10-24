@@ -10491,17 +10491,20 @@
   "cohort": {
     "invitations": {
       "title": "Invitations",
-      "subtitle": "Track roster invitations: who has received one, who has registered, and who has not enrolled yet.",
       "exporting": "Exporting...",
       "export": "Export undelivered",
       "exportFileName": "undelivered-invitations",
-      "sendToNotInvited": "Invite those not yet invited",
-      "refresh": "Refresh",
+      "sendToNotInvited": "Send pending",
+      "refresh": "Refresh statuses",
       "summary": {
         "label": "Invitation summary",
-        "people": "people in the cohort roster",
-        "expired": "{{ count }} expired links without enrollment.",
-        "unfinished": "{{ count }} have not finished after {{ days }} days."
+        "stats": {
+          "total": "people",
+          "enrolled": "enrolled",
+          "invited": "invited",
+          "expired": "expired",
+          "unfinished": "pending {{ days }}+ days"
+        }
       },
       "search": "Search",
       "searchPlaceholder": "Student number or institutional email",
@@ -10529,15 +10532,12 @@
       },
       "goToRoster": "Go to roster",
       "columns": {
-        "studentNumber": "Student number",
-        "name": "Name",
-        "email": "Institutional email",
         "sent": "Sent",
         "status": "Status",
-        "kind": "Type",
         "reason": "Reason",
         "attempts": "Attempts",
-        "actions": "Actions"
+        "actions": "Actions",
+        "participant": "Participant"
       },
       "resendFor": "Resend invitation to {{ email }}",
       "resend": "Resend",
@@ -10584,7 +10584,14 @@
         "exportFailedTitle": "Could not export",
         "exportFailed": "We couldn't generate the undelivered CSV."
       },
-      "searchClear": "Clear search"
+      "searchClear": "Clear search",
+      "moreActions": "More actions",
+      "filtersButton": "Filters",
+      "filtersButtonActive": "Filters ({{ count }} active)",
+      "filtersTitle": "Invitation filters",
+      "filtersDone": "Done",
+      "clearFilters": "Clear filters",
+      "rowActionsAria": "Actions for {{ email }}"
     },
     "settings": {
       "invitations": {
@@ -12646,12 +12653,12 @@
       "participantsTab": "Participants",
       "invitationsTab": "Invitations",
       "title": "Participants",
-      "subtitle": "Manage the course's students and teaching staff.",
+      "subtitle": "Manage the course's students and teachers.",
       "toolbarAria": "Search and filters",
       "searchLabel": "Search by name or email",
       "searchPlaceholder": "Search by name or email...",
-      "uploadAria": "Add students to the roster",
-      "upload": "Add students",
+      "uploadAria": "Import participants to the roster",
+      "upload": "Import",
       "exportAria": "Export participants to a CSV file",
       "exportModal": {
         "title": "Export participants",
@@ -12674,7 +12681,7 @@
         }
       },
       "exporting": "Exporting...",
-      "export": "Export CSV",
+      "export": "Export",
       "sortAria": "Open sorting options",
       "sortBy": "Sort by",
       "filterAria": "Open filtering options",
@@ -12750,16 +12757,25 @@
       "reactivateConfirmText": "Are you sure you want to reactivate this student in the course? They will regain access to course activities.",
       "confirmReactivate": "Confirm reactivation",
       "cancelReactivate": "Cancel",
-      "retryReload": "Retry"
+      "retryReload": "Retry",
+      "manageCode": "Manage",
+      "customizeCode": "Customize code",
+      "regenerateCode": "Regenerate code",
+      "regenerateTitle": "Regenerate the invitation code?",
+      "regenerateMessage": "The current code stops working: whoever has it will no longer be able to join the course with it.",
+      "regenerateConfirm": "Regenerate code",
+      "filtersButton": "Filters",
+      "filtersButtonActive": "Filters ({{ count }} active)",
+      "filtersTitle": "Participant filters",
+      "filtersDone": "Done"
     },
     "participantsTable": {
       "aria": "Participants roster",
-      "name": "Full Name",
-      "email": "Email",
+      "name": "Participant",
       "role": "Role",
       "group": "Group",
       "status": "Status",
-      "lastConnection": "Last Connection",
+      "lastConnection": "Last activity",
       "actions": "Actions",
       "selectRoleAria": "Select role of {{ name }}",
       "manageGroupsAria": "Manage groups of {{ name }}",
@@ -12781,7 +12797,8 @@
         "GESTOR": "Manager"
       },
       "reactivate": "Reactivate participant",
-      "reactivateAria": "Reactivate {{ name }}"
+      "reactivateAria": "Reactivate {{ name }}",
+      "rowActionsAria": "Actions for {{ name }}"
     },
     "roster": {
       "title": "Course roster",
@@ -13848,7 +13865,16 @@
         "cards": "Cards",
         "cardsTitle": "Show as cards",
         "list": "List",
-        "listTitle": "Show as list"
+        "listTitle": "Show as list",
+        "filtersButton": "Filters",
+        "filtersButtonActive": "Filters ({{ count }} active)",
+        "filtersTitle": "Grade filters",
+        "filtersDone": "Done",
+        "moreActions": "More actions",
+        "activeFilters": "Active filters",
+        "removeFilter": "Remove filter {{ filter }}",
+        "clearAll": "Clear all",
+        "submissionsOf": "View submissions: {{ challenge }}"
       },
       "table": {
         "caption": "Student grades per challenge",
@@ -13964,7 +13990,9 @@
       },
       "csv": {
         "studentNumber": "File number"
-      }
+      },
+      "description": "Review results, submissions and status of the course students.",
+      "policyHelp": "How the final grade is computed"
     },
     "calibration": {
       "reason": {

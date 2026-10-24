@@ -10491,17 +10491,20 @@
   "cohort": {
     "invitations": {
       "title": "Invitaciones",
-      "subtitle": "Seguimiento de las invitaciones al padrón: quién ya la recibió, quién se registró y quién quedó sin matricularse.",
       "exporting": "Exportando...",
       "export": "Exportar no entregadas",
       "exportFileName": "invitaciones-no-entregadas",
-      "sendToNotInvited": "Enviar a no invitados",
-      "refresh": "Actualizar",
+      "sendToNotInvited": "Enviar pendientes",
+      "refresh": "Actualizar estados",
       "summary": {
         "label": "Resumen de invitaciones",
-        "people": "personas en el padrón del curso",
-        "expired": "{{ count }} links vencidos sin matricular.",
-        "unfinished": "{{ count }} sin completar después de {{ days }} días."
+        "stats": {
+          "total": "personas",
+          "enrolled": "matriculadas",
+          "invited": "invitadas",
+          "expired": "vencidas",
+          "unfinished": "pendientes +{{ days }} días"
+        }
       },
       "search": "Buscar",
       "searchPlaceholder": "Legajo o email institucional",
@@ -10529,15 +10532,12 @@
       },
       "goToRoster": "Ir al padrón",
       "columns": {
-        "studentNumber": "Legajo",
-        "name": "Nombre",
-        "email": "Email institucional",
         "sent": "Enviado",
         "status": "Estado",
-        "kind": "Clase",
         "reason": "Motivo",
         "attempts": "Intentos",
-        "actions": "Acciones"
+        "actions": "Acciones",
+        "participant": "Participante"
       },
       "resendFor": "Reenviar invitación a {{ email }}",
       "resend": "Reenviar",
@@ -10584,7 +10584,14 @@
         "exportFailedTitle": "No se pudo exportar",
         "exportFailed": "No pudimos generar el CSV de no entregadas."
       },
-      "searchClear": "Limpiar búsqueda"
+      "searchClear": "Limpiar búsqueda",
+      "moreActions": "Más acciones",
+      "filtersButton": "Filtros",
+      "filtersButtonActive": "Filtros ({{ count }} activos)",
+      "filtersTitle": "Filtros de invitaciones",
+      "filtersDone": "Listo",
+      "clearFilters": "Limpiar filtros",
+      "rowActionsAria": "Acciones de {{ email }}"
     },
     "settings": {
       "invitations": {
@@ -12646,12 +12653,12 @@
       "participantsTab": "Participantes",
       "invitationsTab": "Invitaciones",
       "title": "Participantes",
-      "subtitle": "Gestioná alumnos y equipo docente del curso.",
+      "subtitle": "Gestioná alumnos y docentes del curso.",
       "toolbarAria": "Búsqueda y filtros",
       "searchLabel": "Buscar por nombre o email",
       "searchPlaceholder": "Buscar por nombre o correo...",
-      "uploadAria": "Cargar alumnos al padrón",
-      "upload": "Cargar alumnos",
+      "uploadAria": "Importar participantes al padrón",
+      "upload": "Importar",
       "exportAria": "Exportar participantes a archivo CSV",
       "exportModal": {
         "title": "Exportar participantes",
@@ -12674,7 +12681,7 @@
         }
       },
       "exporting": "Exportando...",
-      "export": "Exportar CSV",
+      "export": "Exportar",
       "sortAria": "Abrir opciones de ordenamiento",
       "sortBy": "Ordenar por",
       "filterAria": "Abrir opciones de filtrado",
@@ -12750,16 +12757,25 @@
       "reactivateConfirmText": "¿Estás seguro de que querés volver a activar a este alumno en el curso? Volverá a tener acceso a la cursada.",
       "confirmReactivate": "Confirmar reactivación",
       "cancelReactivate": "Cancelar",
-      "retryReload": "Reintentar"
+      "retryReload": "Reintentar",
+      "manageCode": "Administrar",
+      "customizeCode": "Personalizar código",
+      "regenerateCode": "Regenerar código",
+      "regenerateTitle": "¿Regenerar el código de invitación?",
+      "regenerateMessage": "El código actual deja de funcionar: quienes lo tengan ya no van a poder usarlo para entrar al curso.",
+      "regenerateConfirm": "Regenerar código",
+      "filtersButton": "Filtros",
+      "filtersButtonActive": "Filtros ({{ count }} activos)",
+      "filtersTitle": "Filtros de participantes",
+      "filtersDone": "Listo"
     },
     "participantsTable": {
       "aria": "Nómina de participantes",
-      "name": "Nombre Completo",
-      "email": "Email",
+      "name": "Participante",
       "role": "Rol",
       "group": "Grupo",
       "status": "Estado",
-      "lastConnection": "Última Conexión",
+      "lastConnection": "Última actividad",
       "actions": "Acciones",
       "selectRoleAria": "Seleccionar rol de {{ name }}",
       "manageGroupsAria": "Administrar grupos de {{ name }}",
@@ -12781,7 +12797,8 @@
         "GESTOR": "Gestor"
       },
       "reactivate": "Volver a activar participante",
-      "reactivateAria": "Volver a activar a {{ name }}"
+      "reactivateAria": "Volver a activar a {{ name }}",
+      "rowActionsAria": "Acciones de {{ name }}"
     },
     "roster": {
       "title": "Padrón del curso",
@@ -13848,7 +13865,16 @@
         "cards": "Tarjetas",
         "cardsTitle": "Ver como tarjetas",
         "list": "Lista",
-        "listTitle": "Ver como lista"
+        "listTitle": "Ver como lista",
+        "filtersButton": "Filtros",
+        "filtersButtonActive": "Filtros ({{ count }} activos)",
+        "filtersTitle": "Filtros de calificaciones",
+        "filtersDone": "Listo",
+        "moreActions": "Más acciones",
+        "activeFilters": "Filtros activos",
+        "removeFilter": "Quitar filtro {{ filter }}",
+        "clearAll": "Limpiar todo",
+        "submissionsOf": "Ver entregas: {{ challenge }}"
       },
       "table": {
         "caption": "Calificaciones de los alumnos por desafío",
@@ -13964,7 +13990,9 @@
       },
       "csv": {
         "studentNumber": "Legajo"
-      }
+      },
+      "description": "Consultá resultados, entregas y estado de los alumnos del curso.",
+      "policyHelp": "Cómo se calcula la nota final"
     },
     "calibration": {
       "reason": {

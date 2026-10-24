@@ -177,7 +177,11 @@ describe('CohortGradesPageComponent', () => {
     const host = await render();
 
     expect(text(host.querySelector('.tab-header-description'))).toBe(
-      'Calculadas por el Motor de Desafíos. Nota final: promedio de los desafíos obligatorios; aprueba con más de 60.',
+      'Consultá resultados, entregas y estado de los alumnos del curso.',
+    );
+    // The grading policy moved to the ⓘ next to the title.
+    expect(fixture.componentInstance.policy()).toBe(
+      'Nota final: promedio de los desafíos obligatorios; aprueba con más de 60.',
     );
     expect(host.querySelector('app-cohort-grades-table')).not.toBeNull();
     expect(host.querySelector('app-cohort-grades-cards')).toBeNull();
