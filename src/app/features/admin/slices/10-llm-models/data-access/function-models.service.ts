@@ -42,8 +42,8 @@ const idempotent = (key: string): { headers: HttpHeaders } => ({
   headers: new HttpHeaders({ 'Idempotency-Key': key }),
 });
 
-/** AUTHORING has a principal only: llm-service takes no backups for it. */
-const hasBackups = (fn: LlmFunction): boolean => fn !== 'AUTHORING';
+/** Only the Tutor and the Evaluator chain backups; the other functions have a principal only. */
+const hasBackups = (fn: LlmFunction): boolean => fn === 'TUTOR' || fn === 'EVALUATOR';
 
 const coursePath = (courseId: string): string => `/llm/courses/${encodeURIComponent(courseId)}`;
 

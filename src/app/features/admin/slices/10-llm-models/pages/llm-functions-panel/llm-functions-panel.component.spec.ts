@@ -259,7 +259,11 @@ describe('LlmFunctionsPanelComponent', () => {
         assignments: [assignment('AUTHORING'), assignment('PRACTICAL_GRADER')],
       });
 
-      expect(models['singleResource']).toHaveBeenCalledWith('AUTHORING', expect.any(Function));
+      // The global read must stay off in a course: a teacher gets 403 on it.
+      for (const fn of ['AUTHORING', 'PRACTICAL_GRADER']) {
+        const call = models['singleResource'].mock.calls.find(args => args[0] === fn);
+        expect((call?.[1] as () => boolean)()).toBe(false);
+      }
       expect(panel.functions().map(fn => fn.key)).toEqual(
         expect.arrayContaining(['AUTHORING', 'PRACTICAL_GRADER']),
       );
@@ -269,6 +273,23 @@ describe('LlmFunctionsPanelComponent', () => {
 
     it('aFunctionTheCourseAssignmentsLackIsHidden_evenIfTheGlobalReadSucceeds', () => {
       render(COURSE, [GROQ_CARD], { assignments: [assignment('TUTOR')] });
+
+      const keys = panel.functions().map(fn => fn.key);
+      expect(keys).not.toContain('AUTHORING');
+      expect(keys).not.toContain('PRACTICAL_GRADER');
+    });
+
+    it('anAssignmentWithoutBackups_doesNotBreakThePanel', () => {
+      const { backups: _omitted, ...bare } = assignment('AUTHORING');
+      render(COURSE, [GROQ_CARD], {
+        assignments: [{ ...bare, source: 'COURSE' } as CourseAssignment],
+      });
+
+      expect(panel.savedDrafts().AUTHORING.backups).toEqual([]);
+    });
+
+    it('inTheMineScope_theGlobalOnlyCardsStayHidden', () => {
+      render({ kind: 'mine' });
 
       const keys = panel.functions().map(fn => fn.key);
       expect(keys).not.toContain('AUTHORING');

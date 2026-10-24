@@ -116,17 +116,7 @@ export class LlmFunctionsPanelComponent {
    * in a course they must come in the course assignments (a teacher cannot read the global ones).
    */
   readonly functions = computed<readonly FunctionSpec[]>(() =>
-    (this.isCourse() ? COURSE_FUNCTIONS : FUNCTIONS).filter(fn => {
-      if (fn.key === 'PRACTICAL_GRADER') {
-        return this.isCourse()
-          ? !!this.assignmentOf(fn.key)
-          : readable(this.practicalGrader, isGraderUnassigned);
-      }
-      if (fn.key === 'AUTHORING') {
-        return this.isCourse() ? !!this.assignmentOf(fn.key) : readable(this.authoring);
-      }
-      return true;
-    }),
+    (this.isCourse() ? COURSE_FUNCTIONS : FUNCTIONS).filter(fn => this.visible(fn.key)),
   );
   /** The chat moderator shares a row with the practical grader, or goes before Embeddings. */
   readonly chatModerationBefore = computed<LlmFunction>(() =>
@@ -239,6 +229,22 @@ export class LlmFunctionsPanelComponent {
     return drafts;
   });
 
+  /** Whether the function's card shows in this scope (see `functions`). */
+  private visible(fn: LlmFunction): boolean {
+    if (fn !== 'PRACTICAL_GRADER' && fn !== 'AUTHORING') {
+      return true;
+    }
+    if (this.isCourse()) {
+      return !!this.assignmentOf(fn);
+    }
+    if (!this.isGlobal()) {
+      return false;
+    }
+    return fn === 'AUTHORING'
+      ? readable(this.authoring)
+      : readable(this.practicalGrader, isGraderUnassigned);
+  }
+
   private savedOf(fn: LlmFunction): FunctionDraft {
     if (this.isCourse()) {
       const assignment = this.assignmentOf(fn);
@@ -247,7 +253,7 @@ export class LlmFunctionsPanelComponent {
       }
       return {
         principal: this.refOf(assignment.principalModelDeploymentId),
-        backups: assignment.backups.map(backup => this.refOf(backup.modelDeploymentId)),
+        backups: (assignment.backups ?? []).map(backup => this.refOf(backup.modelDeploymentId)),
       };
     }
     switch (fn) {
