@@ -366,7 +366,7 @@ export class AlertsPageComponent {
       },
       error: () => {
         this.isNotifying.set(false);
-        this.feedbackError.set('Error al enviar la notificación a los alumnos afectados.');
+        this.feedbackError.set(this.i18n.t('admin.alerts.list.notifyFailed'));
       },
     });
   }

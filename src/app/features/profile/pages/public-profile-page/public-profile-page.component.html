@@ -88,10 +88,7 @@
       </generic-card>
 
       @if (!p.email) {
-        <p class="hint">
-          Este es el perfil público: solo se comparten nombre, apellido, GitHub y avatar entre
-          servicios.
-        </p>
+        <p class="hint">{{ 'profile.publicProfile.hint' | t }}</p>
       } @else {
         <div class="admin-fields">
           <generic-card padding="md" class="profile-card">
