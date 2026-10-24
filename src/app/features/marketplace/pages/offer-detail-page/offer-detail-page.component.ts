@@ -18,7 +18,7 @@ import { OfferDetailComponent } from '../../ui/offer-detail/offer-detail.compone
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
-import { DevGodModePanelComponent } from '../dev-god-mode-panel/dev-god-mode-panel.component';
+import { livesCapOf } from '../../data-access/lives-cap';
 
 /** Why the offer cannot be shown. */
 type OfferFailure = 'unavailable' | 'forbidden' | 'failed';
@@ -42,7 +42,6 @@ type OfferFailure = 'unavailable' | 'forbidden' | 'failed';
     GenericButtonStyle,
     GenericEmptyState,
     MarketHeaderComponent,
-    DevGodModePanelComponent,
     TPipe,
   ],
   template: `
@@ -106,7 +105,6 @@ type OfferFailure = 'unavailable' | 'forbidden' | 'failed';
         }
       }
     }
-    <app-dev-god-mode-panel [courseId]="courseId()" />
   `,
   styleUrl: './offer-detail-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -167,32 +165,12 @@ export class OfferDetailPageComponent {
     this.failure() === undefined ? this.offerResource.value() : undefined,
   );
 
-  protected readonly accountState = computed(() => this.header.accountOf(this.courseId()));
-
-  protected readonly maxLivesReached = computed(() => {
-    const offer = this.offer();
-    if (offer?.itemType !== 'LIFE') return false;
-    const account = this.accountState();
-    return !!account && account.currentLives >= account.maxLives;
-  });
-
-  protected readonly partialLives = computed(() => {
-    const offer = this.offer();
-    if (offer?.itemType !== 'LIFE') return null;
-    const account = this.accountState();
-    if (!account) return null;
-    const { currentLives, maxLives } = account;
-    if (currentLives >= maxLives) return null;
-    const livesGranted = offer.configuration?.livesGranted ?? 1;
-    if (currentLives + livesGranted > maxLives) {
-      return maxLives - currentLives;
-    }
-    return null;
-  });
-
-  constructor() {
-    // Ensure the shared account of this course is opened even if header is not yet rendered
-  }
+  /** How a LIFE offer fits the student's lives cap, read from the account the header opens. */
+  private readonly livesCap = computed(() =>
+    livesCapOf(this.offer(), this.header.accountOf(this.courseId())),
+  );
+  protected readonly maxLivesReached = computed(() => this.livesCap().maxReached);
+  protected readonly partialLives = computed(() => this.livesCap().partial);
 
   protected retry(): void {
     this.offerResource.reload();

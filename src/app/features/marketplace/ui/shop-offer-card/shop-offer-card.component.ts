@@ -4,7 +4,6 @@ import { RouterLink } from '@angular/router';
 import {
   GenericBadge,
   GenericButton,
-  GenericCard,
   GenericButtonStyle,
   GenericIcon,
   GenericItemIcon,
@@ -16,8 +15,8 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
 
 /**
  * Offer of the student's shop. The compact card (cards view) is a dense tile: a wide art column,
- * two-line name, two-line effect, a notes line (close deadline or limited stock, coins missing),
- * then a price and buy action aligned on the same row. The cards keep enough width for long
+ * two-line name, two-line effect, optional notes (discount, limited stock, coins missing),
+ * then a price above the expiry and buy action. The cards keep enough width for long
  * amounts without changing their typography. The `list` view draws one row with fixed columns.
  * Presentational: the purchase itself is the page's.
  */
@@ -27,27 +26,26 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
     RouterLink,
     GenericBadge,
     GenericButton,
-    GenericCard,
     GenericButtonStyle,
     GenericIcon,
     GenericItemIcon,
     TPipe,
   ],
   template: `
-    <generic-card
-      [class]="'tpi-offer-card card tone-' + offer().tone"
+    <article
+      [class]="'tpi-card tpi-studs tpi-offer-card card tone-' + offer().tone"
       [class.is-deal]="discount()"
       [class.is-row]="view() === 'list'"
       [class.is-compact]="isCompact()"
     >
-      <!-- The object leads the card; a discount is a label on its corner. -->
+      <!-- Full-height category art keeps the original pixel sprite. -->
       <div class="tpi-offer-art art">
         <generic-item-icon
           [kind]="offer().kind"
           [tier]="offer().tier"
-          [size]="isCompact() ? 64 : 44"
+          [size]="view() === 'list' ? 56 : isCompact() ? 76 : 44"
         />
-        @if (discount()) {
+        @if (discount() && view() !== 'list') {
           <generic-badge class="art-deal" size="md" tone="danger">-{{ percent() }}%</generic-badge>
         }
       </div>
@@ -56,10 +54,14 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
           <span class="tpi-sr-only">{{ offer().typeLabel }}</span>
         } @else {
           <div class="tpi-offer-meta">
-            <generic-badge size="md" appearance="soft" [tone]="offer().tone">
+            <generic-badge
+              [size]="view() === 'list' ? 'sm' : 'md'"
+              appearance="soft"
+              [tone]="offer().tone"
+            >
               {{ offer().typeLabel }}
             </generic-badge>
-            @if (discount()) {
+            @if (discount() && view() !== 'list') {
               <generic-badge size="md" tone="gold">
                 {{ 'marketplace.shop.dealLabel' | t }}
               </generic-badge>
@@ -78,6 +80,77 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
         </h3>
         <p class="tpi-offer-effect" [title]="offer().effect">{{ offer().effect }}</p>
 
+        @if (
+          isCompact() &&
+          (discount() ||
+            maxLivesReached() ||
+            partialLives() ||
+            offer().stock.text ||
+            urgentDeal() ||
+            missing() > 0)
+        ) {
+          <div class="card-notes">
+            @if (discount()) {
+              <generic-badge class="card-deal" size="sm" tone="danger">
+                -{{ percent() }}%
+              </generic-badge>
+            }
+            @if (maxLivesReached()) {
+              <p class="info">{{ 'marketplace.shop.maxLivesReached' | t }}</p>
+            } @else if (partialLives(); as count) {
+              <p class="info">
+                {{
+                  (count === 1
+                    ? 'marketplace.shop.partialLivesNoticeOne'
+                    : 'marketplace.shop.partialLivesNoticeMany'
+                  ) | t: { count }
+                }}
+              </p>
+            } @else if (offer().stock.text) {
+              <p class="info">{{ offer().stock.text }}</p>
+            }
+            @if (urgentDeal(); as deal) {
+              <p class="info ends">
+                <generic-icon name="clock" [size]="16" />
+                {{ 'marketplace.shop.dealEndsIn' | t: { hours: deal.endsInHours } }}
+              </p>
+            }
+            @if (missing() > 0) {
+              <p class="info lack-short">
+                {{ lackText().verb }}
+                <b class="tpi-num">{{ missingText() }}</b>
+                {{ lackText().unit }}
+              </p>
+            }
+          </div>
+        }
+        @if (view() === 'list' && (!blocked() || offer().stock.text || urgentDeal())) {
+          <div class="row-status">
+            @if (!blocked() && discount()) {
+              <generic-badge size="sm" tone="success">
+                {{ 'marketplace.shop.discountPercent' | t: { percent: percent() } }}
+              </generic-badge>
+            } @else if (!blocked() && missing() === 0) {
+              <generic-badge size="sm" tone="success">
+                {{ 'marketplace.shop.available' | t }}
+              </generic-badge>
+            }
+            @if (offer().stock.text) {
+              <p class="info">{{ offer().stock.text }}</p>
+            }
+            @if (urgentDeal(); as deal) {
+              <p class="info row-deadline">
+                <generic-icon name="clock" [size]="16" />
+                {{ 'marketplace.shop.dealEndsIn' | t: { hours: deal.endsInHours } }}
+              </p>
+            }
+            @if (missing() > 0) {
+              <generic-badge class="row-lack" size="sm" appearance="soft" tone="danger">
+                {{ lackText().verb }} {{ missingText() }} {{ lackText().unit }}
+              </generic-badge>
+            }
+          </div>
+        }
         <div class="bottom">
           <!-- With a discount: old price struck through, then the new price. -->
           <dl class="prices">
@@ -100,7 +173,7 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
 
           <!-- Always takes its line, so a card without it keeps the button where the others have it.
                The compact card says it in the notes instead. -->
-          @if (!isCompact()) {
+          @if (!isCompact() && view() !== 'list') {
             <p class="info lack">
               @if (missing() > 0) {
                 {{ lackText().verb }}
@@ -110,39 +183,46 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
             </p>
           }
 
-          <!-- Notes above price and action: a close deadline, else limited stock (unlimited has no
+          @if ((isCompact() || view() === 'list') && offer().publicationExpiry) {
+            <p class="info expiry">
+              <generic-icon name="calendar" [size]="16" />
+              {{ offer().publicationExpiry }}
+            </p>
+          }
+          @if (!isCompact() && view() !== 'list') {
+            <!-- Notes above price and action: a close deadline, else limited stock (unlimited has no
                text), else the publication expiry; plus, in the compact card, the coins missing. -->
-          <div class="notes">
-            @if (maxLivesReached()) {
-              <p class="info">{{ 'marketplace.shop.maxLivesReached' | t }}</p>
-            } @else if (partialLives(); as count) {
-              <p class="info">
-                {{
-                  (count === 1
-                    ? 'marketplace.shop.partialLivesNoticeOne'
-                    : 'marketplace.shop.partialLivesNoticeMany'
-                  ) | t: { count }
-                }}
-              </p>
-            } @else if (urgentDeal(); as deal) {
-              <p class="info ends">
-                <generic-icon name="clock" [size]="16" />
-                {{ 'marketplace.shop.dealEndsIn' | t: { hours: deal.endsInHours } }}
-              </p>
-            } @else if (offer().stock.text && !soldOut()) {
-              <p class="info">{{ offer().stock.text }}</p>
-            } @else if (offer().publicationExpiry) {
-              <p class="info">{{ offer().publicationExpiry }}</p>
-            }
-            @if (isCompact() && missing() > 0) {
-              <p class="info lack-short">
-                {{ lackText().verb }}
-                <b class="tpi-num">{{ missingText() }}</b>
-                {{ lackText().unit }}
-              </p>
-            }
-          </div>
-
+            <div class="notes">
+              @if (maxLivesReached()) {
+                <p class="info">{{ 'marketplace.shop.maxLivesReached' | t }}</p>
+              } @else if (partialLives(); as count) {
+                <p class="info">
+                  {{
+                    (count === 1
+                      ? 'marketplace.shop.partialLivesNoticeOne'
+                      : 'marketplace.shop.partialLivesNoticeMany'
+                    ) | t: { count }
+                  }}
+                </p>
+              } @else if (urgentDeal(); as deal) {
+                <p class="info ends">
+                  <generic-icon name="clock" [size]="16" />
+                  {{ 'marketplace.shop.dealEndsIn' | t: { hours: deal.endsInHours } }}
+                </p>
+              } @else if (offer().stock.text && !soldOut()) {
+                <p class="info">{{ offer().stock.text }}</p>
+              } @else if (offer().publicationExpiry) {
+                <p class="info">{{ offer().publicationExpiry }}</p>
+              }
+              @if (isCompact() && missing() > 0) {
+                <p class="info lack-short">
+                  {{ lackText().verb }}
+                  <b class="tpi-num">{{ missingText() }}</b>
+                  {{ lackText().unit }}
+                </p>
+              }
+            </div>
+          }
           <div class="tpi-offer-cta">
             <generic-button
               variant="primary"
@@ -155,7 +235,7 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
           </div>
         </div>
       </div>
-    </generic-card>
+    </article>
   `,
   styleUrl: './shop-offer-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -48,21 +48,17 @@ interface OfferDetailRow {
         </header>
 
         @if (maxLivesReached()) {
-          <div role="status">
-            <generic-callout tone="warning" [title]="'marketplace.shop.maxLivesReached' | t" />
-          </div>
+          <generic-callout tone="warning" [title]="'marketplace.shop.maxLivesReached' | t" />
         } @else if (partialLives(); as count) {
-          <div role="status">
-            <generic-callout
-              tone="info"
-              [title]="
-                (count === 1
-                  ? 'marketplace.shop.partialLivesNoticeOne'
-                  : 'marketplace.shop.partialLivesNoticeMany'
-                ) | t: { count }
-              "
-            />
-          </div>
+          <generic-callout
+            tone="info"
+            [title]="
+              (count === 1
+                ? 'marketplace.shop.partialLivesNoticeOne'
+                : 'marketplace.shop.partialLivesNoticeMany'
+              ) | t: { count }
+            "
+          />
         }
 
         @if (description(); as text) {

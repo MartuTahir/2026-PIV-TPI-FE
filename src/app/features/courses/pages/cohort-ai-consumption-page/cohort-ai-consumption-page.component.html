@@ -1,9 +1,10 @@
 @if (aiEnabled()) {
   <section class="preview" aria-labelledby="title">
-    <header>
-      <generic-title id="title" [level]="2">{{ t('title') }}</generic-title>
-      <p class="muted">{{ t('description') }}</p>
-    </header>
+    <app-course-tab-header
+      headingId="title"
+      [heading]="t('title')"
+      [description]="t('description')"
+    />
     <section aria-labelledby="overview" [attr.aria-busy]="budget.isLoading()">
       <h2 id="overview">{{ t('overview') }}</h2>
       @if (budget.error(); as error) {

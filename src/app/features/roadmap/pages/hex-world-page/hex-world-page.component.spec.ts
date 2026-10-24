@@ -161,6 +161,48 @@ describe('PlayComponent', () => {
     sessionStorage.clear();
   });
 
+  it('allows a challenge while its content chests remain unread', async () => {
+    const fixture = await mountWorldForFeedback();
+    const comp = fixture.componentInstance;
+    const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+    const layout = comp.currentLayout()!;
+    const unrelatedAttachment = layout.attachments[0];
+    if (!unrelatedAttachment)
+      throw new Error('the unit seed should include an unread content chest');
+    comp.currentLayout.set({
+      ...layout,
+      attachments: layout.attachments.map(attachment =>
+        attachment.attachmentId === unrelatedAttachment.attachmentId
+          ? { ...attachment, moduleId: tower.moduleId }
+          : attachment,
+      ),
+    });
+    const unreadAttachments = comp
+      .currentLayout()!
+      .attachments.filter(attachment => attachment.moduleId === tower.moduleId);
+    expect(unreadAttachments.length).toBeGreaterThan(0);
+    vi.spyOn(comp, 'activityOf').mockReturnValue({
+      id: tower.moduleId,
+      type: 'theoretical-challenge',
+      challengeId: 'challenge-1',
+    } as never);
+    const open = vi
+      .spyOn(TestBed.inject(ChallengeAttemptService), 'open')
+      .mockImplementation(() => undefined);
+
+    comp.openChallenge(tower);
+
+    expect(open).toHaveBeenCalledOnce();
+  });
+
+  it('marks an unread content objective as reachable', async () => {
+    const fixture = await mountWorldForFeedback();
+    const objective = fixture.componentInstance.nextObjective();
+
+    expect(objective).not.toBeNull();
+    expect(objective?.status).toBe('ready');
+  });
+
   async function mountStudentWorld(init: () => Promise<void>): Promise<{
     fixture: ComponentFixture<HexWorldPageComponent>;
     init: MockInstance;
@@ -226,6 +268,30 @@ describe('PlayComponent', () => {
     expect(comp.missing()).toBe(false);
     expect(comp.title()).toContain('Fundamentos');
     expect(init).toHaveBeenCalled();
+  });
+
+  it('announces a failed reading-progress query and retries the read without restarting the world', async () => {
+    const { fixture, init } = await mountStudentWorld(() => Promise.resolve());
+    const port = TestBed.inject(RoadmapDataPort);
+    const read = vi
+      .spyOn(port, 'getSectionReadingProgress')
+      .mockReturnValueOnce(throwError(() => new Error('PRIVATE')));
+    fixture.componentInstance.retryReadingProgress();
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+    expect(html(fixture).textContent).toContain('No pudimos consultar tu progreso de lectura');
+    expect(html(fixture).textContent).not.toContain('PRIVATE');
+    const callout = Array.from(html(fixture).querySelectorAll('generic-callout')).find(el =>
+      el.textContent?.includes('No pudimos consultar tu progreso de lectura'),
+    );
+    callout?.querySelector<HTMLButtonElement>('button')?.click();
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(html(fixture).textContent).not.toContain('No pudimos consultar tu progreso de lectura');
+    expect(init).toHaveBeenCalledTimes(1);
   });
 
   it('shows a spinner, announced as a status, while the world loads', async () => {
@@ -600,6 +666,68 @@ describe('PlayComponent', () => {
     expect(mockWorld3d.destroy).toHaveBeenCalledTimes(1);
     expect(mockWorld3d.init).toHaveBeenCalledTimes(2);
     expect(fixture.componentInstance.currentBiome()).toBe('lava');
+  });
+
+  it('retries a failed world build in place without reloading the document', async () => {
+    const mockWorld3d = {
+      init: vi
+        .fn()
+        .mockRejectedValueOnce(new Error('WebGL context lost'))
+        .mockResolvedValue(undefined),
+      setView: vi.fn(),
+      applyTheme: vi.fn(),
+      setEffectsEnabled: vi.fn(),
+      refreshVisibility: vi.fn(),
+      destroy: vi.fn(),
+      dispose: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [HexWorldPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
+        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
+          },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: { get: (): string | null => null },
+              paramMap: {
+                get: (key: string): string | null =>
+                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+              },
+            },
+          },
+        },
+      ],
+    })
+      .overrideComponent(HexWorldPageComponent, {
+        set: { providers: [{ provide: World3dService, useValue: mockWorld3d }] },
+      })
+      .compileComponents();
+
+    const fixture = TestBed.createComponent(HexWorldPageComponent);
+    fixture.detectChanges();
+    await settle();
+    expect(fixture.componentInstance.error()).not.toBe('');
+
+    fixture.componentInstance.retryWorld();
+    await settle();
+
+    expect(mockWorld3d.destroy).toHaveBeenCalledTimes(1);
+    expect(mockWorld3d.init).toHaveBeenCalledTimes(2);
+    expect(fixture.componentInstance.error()).toBe('');
   });
 
   it('uses the name and look the course gave its guide, in every biome (T-69.2)', async () => {
@@ -1531,7 +1659,7 @@ describe('PlayComponent', () => {
       open.mockRestore();
     });
 
-    it('shows the unit completion count and percentage in the progress control', async () => {
+    it('shows how many nodes of the whole unit are done, and the percentage', async () => {
       const fixture = await openSection('u1');
       fixture.detectChanges();
       const progress = (fixture.nativeElement as HTMLElement).querySelector('.hud-unit-progress');
@@ -1540,6 +1668,9 @@ describe('PlayComponent', () => {
         new RegExp(`0/${roadmapSeed().sections[0].activities.length}`),
       );
       expect(progress?.textContent).toContain('0%');
+      // The bar carries no visible label: the count above it already says what it measures.
+      expect(progress?.textContent).not.toContain('Progreso de la unidad');
+      expect(progress?.querySelector('generic-progress')?.getAttribute('aria-hidden')).toBe('true');
     });
   });
 
@@ -1655,7 +1786,7 @@ describe('PlayComponent', () => {
       expect(locked.length).toBeGreaterThan(0);
       for (const item of locked) {
         expect(item.textContent).toContain('Bloqueado');
-        expect(item.textContent).toContain('Motivo: ');
+        expect(item.textContent).toMatch(/Completá primero: |Completá el nodo bloqueante/);
       }
     });
 
@@ -1762,7 +1893,7 @@ describe('PlayComponent', () => {
       expect(goToNode).toHaveBeenCalledWith('u1-a3');
     });
 
-    it('says the node is under the fog when the character cannot walk there yet', async () => {
+    it('keeps an unseen prerequisite unnamed when a node is still under the fog', async () => {
       const fixture = await openSection('u1');
       const info = vi.spyOn(TestBed.inject(ToastService), 'info');
       goToNode.mockReturnValueOnce('fogged');
@@ -1771,7 +1902,8 @@ describe('PlayComponent', () => {
       fixture.detectChanges();
       await settle();
 
-      expect(info).toHaveBeenCalledWith(expect.stringContaining('bajo la niebla'));
+      expect(info).toHaveBeenCalledWith(expect.stringContaining('desafío anterior'));
+      expect(info).not.toHaveBeenCalledWith(expect.stringContaining('Práctica guiada'));
     });
 
     it('says the node has no place in the map instead of doing nothing', async () => {
@@ -1841,9 +1973,13 @@ describe('PlayComponent', () => {
 
       expect(panelOf(fixture)).toBeNull();
 
-      const toggle = html(fixture).querySelector<HTMLButtonElement>('.hud-unit-progress')!;
+      const progress = html(fixture).querySelector('.hud-unit-progress')!;
+      const toggle = progress.querySelector<HTMLButtonElement>('generic-button button')!;
+      // The count is the kit's link button, with no fill of its own; the bar sits below it.
+      expect(toggle.classList.contains('tpi-linkbtn')).toBe(true);
       expect(toggle.textContent).toMatch(/\d+\/\d+ completados/);
-      expect(toggle.textContent).toContain('%');
+      expect(toggle.contains(progress.querySelector('generic-progress'))).toBe(false);
+      expect(progress.textContent).toContain('%');
       expect(toggle.getAttribute('aria-expanded')).toBe('false');
       toggle.click();
       fixture.detectChanges();
@@ -2176,7 +2312,7 @@ describe('PlayComponent', () => {
     });
   });
 
-  describe('streak HUD in the world (HU-73, T-73.3)', () => {
+  describe('unit bar of the world', () => {
     /**
      * In-memory roadmap whose `getProgress` always fails, like the real backend when Accounting
      * is down (student.not-enrolled 403 / 503). The world still loads (roadmap and level come from
@@ -2190,9 +2326,8 @@ describe('PlayComponent', () => {
     }
 
     /**
-     * Mounts the world for a session whose id matches the fixture with a seeded streak, so the
-     * store's own progress carries `currentStreak`/`maxStreak` and the HUD has something to show.
-     * `seedProgress('stu-01')` is the only student with a non-zero streak (3 current, 5 best).
+     * Mounts the world for a session of the given role and id. `seedProgress('stu-01')` is the
+     * student with a seeded streak, so a test can check the bar leaves it out even when it exists.
      */
     async function openWorldAs(
       role: string,
@@ -2240,54 +2375,49 @@ describe('PlayComponent', () => {
       return fixture;
     }
 
-    function flameOf(fixture: ComponentFixture<HexWorldPageComponent>): Element | null {
-      return (fixture.nativeElement as HTMLElement).querySelector(
-        'app-streak generic-streak-flame',
-      );
+    function hudOf(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement {
+      return (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.hex-hud')!;
     }
 
-    it('shows the real streak of the logged-in student on the world HUD', async () => {
+    it('keeps level and streak out of the unit bar: they live on the worlds screen', async () => {
       const fixture = await openWorldAs('student', 'stu-01');
+      const hud = hudOf(fixture);
 
-      const flame = flameOf(fixture);
-      expect(flame).toBeTruthy();
-      expect(flame?.classList.contains('inactive')).toBe(false);
-      expect(flame?.textContent).toContain('3');
-      expect(
-        (fixture.nativeElement as HTMLElement).querySelector('app-streak .streak-max')?.textContent,
-      ).toBe('5');
+      expect(hud).toBeTruthy();
+      expect(hud.querySelector('app-level-hud')).toBeNull();
+      expect(hud.querySelector('app-streak')).toBeNull();
     });
 
-    it('keeps the flame inactive when the student has no streak yet', async () => {
-      // Any student other than `stu-01` seeds a zero streak, so the HUD renders but stays dim.
-      const fixture = await openWorldAs('student', 'stu-02');
+    it('opens the backpack from an icon button of the kit, named for screen readers', async () => {
+      const fixture = await openWorldAs('student', 'stu-01');
+      const toggle = hudOf(fixture).querySelector<HTMLButtonElement>(
+        'button[aria-controls="inventory-panel"]',
+      )!;
 
-      const flame = flameOf(fixture);
-      expect(flame).toBeTruthy();
-      expect(flame?.classList.contains('inactive')).toBe(true);
-      expect(
-        (fixture.nativeElement as HTMLElement).querySelector('app-streak .streak-max'),
-      ).toBeNull();
+      expect(toggle).toBeTruthy();
+      expect(toggle.querySelector('generic-icon')).toBeTruthy();
+      expect(toggle.getAttribute('aria-label')).toBeTruthy();
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+
+      toggle.click();
+      fixture.detectChanges();
+
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(html(fixture).querySelector('#inventory-panel')).toBeTruthy();
     });
 
-    it('does not show the streak to a teacher, whose progress is not the student’s', async () => {
+    it('shows no backpack to a teacher, who has no inventory of their own', async () => {
       const fixture = await openWorldAs('teacher', 'stu-01');
 
-      expect(flameOf(fixture)).toBeNull();
+      expect(hudOf(fixture).querySelector('button[aria-controls="inventory-panel"]')).toBeNull();
     });
 
-    it('keeps the HUD alive at zero when the progress request fails, instead of breaking the world', async () => {
+    it('keeps the bar alive when the progress request fails, instead of breaking the world', async () => {
       const fixture = await openWorldAs('student', 'stu-01', ProgressFailingRoadmap);
 
-      // The world still rendered (no empty/error state took over) and the streak HUD is there,
-      // dimmed and without a best, exactly like when the student simply has no streak yet.
-      expect(html(fixture).querySelector('.hud-progress')).toBeTruthy();
-      const flame = flameOf(fixture);
-      expect(flame).toBeTruthy();
-      expect(flame?.classList.contains('inactive')).toBe(true);
-      expect(
-        (fixture.nativeElement as HTMLElement).querySelector('app-streak .streak-max'),
-      ).toBeNull();
+      // The world still rendered (no empty/error state took over) with its settings menu.
+      expect(hudOf(fixture)).toBeTruthy();
+      expect(hudOf(fixture).querySelector('generic-dropdown')).toBeTruthy();
     });
   });
 });
@@ -2530,7 +2660,7 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
 
       const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a2')!;
 
-      comp.openChallenge(tower, true);
+      comp.openChallenge(tower);
 
       const raw = sessionStorage.getItem(`educa_return_pos:${COURSE_SEED_ID}:u1`);
       expect(raw).not.toBeNull();
@@ -2885,7 +3015,6 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
           attemptsLeft: 2,
         }),
       );
-      vi.spyOn(comp, 'canChallenge').mockReturnValue(true);
       const open = vi
         .spyOn(TestBed.inject(ChallengeAttemptService), 'open')
         .mockImplementation(() => undefined);

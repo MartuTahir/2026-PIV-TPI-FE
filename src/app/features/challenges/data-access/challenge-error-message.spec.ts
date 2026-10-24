@@ -88,10 +88,10 @@ describe('challengeErrorMessage', () => {
     expect(challengeErrorMessage(error, 'fallback')).toBe(ERROR_MESSAGES['challenge-not-found']);
   });
 
-  it('lets a field validation detail through: it names the offending field (UUID-011)', () => {
-    const error = apiErrorWithSlug('validation', 'El campo title es obligatorio');
+  it('keeps a field validation detail out and uses the screen text (ERR-335)', () => {
+    const error = apiErrorWithSlug('validation', 'title: must not be blank');
 
-    expect(challengeErrorMessage(error, 'fallback')).toBe('El campo title es obligatorio');
+    expect(challengeErrorMessage(error, 'fallback')).toBe('fallback');
   });
 
   it('never renders the message of a raw response body (UUID-011)', () => {

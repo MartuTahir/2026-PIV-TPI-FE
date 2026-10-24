@@ -164,7 +164,7 @@ describe('OfferDetailComponent', () => {
 
     const callout = host.querySelector('generic-callout[tone="warning"]');
     expect(callout).not.toBeNull();
-    expect(callout?.getAttribute('title')).toBe('Ya tenés el máximo de vidas de este curso');
+    expect(callout?.textContent).toContain('Ya tenés el máximo de vidas de este curso');
   });
 
   it('shows partial lives info callout when partialLives is set', () => {
@@ -173,13 +173,13 @@ describe('OfferDetailComponent', () => {
 
     const callout1 = host.querySelector('generic-callout[tone="info"]');
     expect(callout1).not.toBeNull();
-    expect(callout1?.getAttribute('title')).toBe('Solo vas a recibir 1 vida');
+    expect(callout1?.textContent).toContain('Solo vas a recibir 1 vida');
 
     fixture.componentRef.setInput('partialLives', 2);
     fixture.detectChanges();
 
     const callout2 = host.querySelector('generic-callout[tone="info"]');
-    expect(callout2?.getAttribute('title')).toBe('Solo vas a recibir 2 vidas');
+    expect(callout2?.textContent).toContain('Solo vas a recibir 2 vidas');
   });
 
   it('does not leave a static title attribute on any element, which browsers show as a tooltip', () => {

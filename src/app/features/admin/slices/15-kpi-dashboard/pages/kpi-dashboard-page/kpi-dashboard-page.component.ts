@@ -155,11 +155,11 @@ export class KpiDashboardPageComponent {
   readonly periodError = computed<string | null>(() => {
     this.i18n.lang();
     if (!this.fromDate() || !this.toDate()) {
-      return this.i18n.t(REPORT_CONFIG_ERROR_KEYS.PERIOD_MISSING);
+      return this.i18n.t('admin.kpiDashboard.period.missing');
     }
     if (this.toDate() < this.fromDate()) {
       // ISO dates (yyyy-MM-dd) order lexicographically like the calendar.
-      return this.i18n.t(REPORT_CONFIG_ERROR_KEYS.PERIOD_REVERSED);
+      return this.i18n.t('admin.kpiDashboard.period.reversed');
     }
     if (this.periodDays() < MIN_PERIOD_DAYS) {
       return this.i18n.t(REPORT_CONFIG_ERROR_KEYS.PERIOD_TOO_SHORT, {

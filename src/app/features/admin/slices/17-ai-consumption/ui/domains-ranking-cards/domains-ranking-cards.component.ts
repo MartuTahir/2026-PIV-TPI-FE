@@ -5,7 +5,7 @@ import { GenericBadge, GenericButton, GenericCard, ViewMode } from '@2026-p4-fe/
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
 import { ConsumptionFilters, DomainConsumption } from '../../data-access/ai-consumption.models';
-import { domainLabelKey } from '../../data-access/ai-domain-labels';
+import { domainLabel } from '../../data-access/ai-domain-labels';
 import { formatPercent, formatUsd } from '../../data-access/decimal-usd';
 
 /**
@@ -84,7 +84,7 @@ export class DomainsRankingCardsComponent {
 
     return this.items().map(item => ({
       domain: item.domain,
-      label: this.i18n.t(domainLabelKey(item.domain)),
+      label: domainLabel(item.domain, this.i18n),
       callsFormatted: numberFormatter.format(item.calls),
       tokensFormatted: `${numberFormatter.format(item.tokensIn)} / ${numberFormatter.format(item.tokensOut)}`,
       costFormatted: formatUsd(item.costUsd, locale),

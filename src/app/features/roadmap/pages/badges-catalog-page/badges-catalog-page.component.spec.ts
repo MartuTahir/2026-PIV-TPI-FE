@@ -796,6 +796,22 @@ describe('BadgesCatalogPageComponent', () => {
       );
     });
 
+    it.each([
+      [401, 'session'],
+      [429, 'limited'],
+    ])('explains status %s when removing a badge', async (status, key) => {
+      const comp = await open([TEACHER_BADGE]);
+      badgesDataMock.remove.mockReturnValue(
+        throwError(() => new BadgesApiError('remove', Number(status), 'unknown', 'PRIVATE')),
+      );
+      comp.askRemove(TEACHER_BADGE);
+      comp.confirmRemove();
+      harness.detectChanges();
+      expect(comp.removeErrorKey()).toBe('badges.catalog.errors.' + key);
+      expect(harness.routeNativeElement!.textContent).not.toContain('PRIVATE');
+      expect(comp.deleting()).toBe(false);
+    });
+
     it('shows the generic remove message on an unexpected failure', async () => {
       const comp = await open([TEACHER_BADGE]);
       badgesDataMock.remove.mockReturnValue(throwError(() => new Error('boom')));

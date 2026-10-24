@@ -342,6 +342,7 @@ describe('OfferDetailPageComponent', () => {
         totalLivesLost: 0,
         isActive: true,
       });
+      fixture.componentRef.setInput('courseId', LIFE_STOREFRONT_OFFER.courseId);
       render();
 
       const detailEl = host.querySelector('app-offer-detail');
@@ -361,6 +362,7 @@ describe('OfferDetailPageComponent', () => {
         totalLivesLost: 0,
         isActive: true,
       });
+      fixture.componentRef.setInput('courseId', LIFE_STOREFRONT_OFFER.courseId);
       render();
 
       const detailEl = host.querySelector('app-offer-detail');

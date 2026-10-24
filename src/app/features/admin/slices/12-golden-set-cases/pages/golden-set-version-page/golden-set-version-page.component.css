@@ -1,0 +1,81 @@
+:host {
+  display: block;
+}
+
+.page {
+  display: grid;
+  gap: var(--page-gap);
+}
+
+.header,
+.loading,
+.feedback {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.title-row,
+.case-head,
+.case-actions,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.title-row h1,
+.case-head h2,
+.rule p,
+.excerpt {
+  margin: 0;
+}
+
+.case-head h2 {
+  font-size: var(--fs-ui);
+}
+
+.intro,
+.excerpt,
+.limit {
+  color: var(--tpi-text-secondary);
+}
+
+.rule {
+  display: grid;
+  gap: var(--space-1);
+  font-weight: 600;
+  color: var(--tpi-warning);
+}
+
+.rule-ok {
+  color: var(--tpi-success);
+}
+
+/* Check or alert icon next to the count, so the rule state does not rely on its color. */
+.rule-count {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.cases {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.case {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+}
+
+.actions {
+  justify-content: flex-end;
+}
