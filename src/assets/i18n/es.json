@@ -7825,7 +7825,9 @@
         "rag": "RAG",
         "moderation": "Moderador",
         "generator": "Generador de desafíos teóricos",
+        "authoring": "Copiloto de autoría",
         "openAnswerGrader": "Corrector de desafíos teóricos",
+        "practicalGrader": "Corrector de desafíos prácticos",
         "platform": "Plataforma",
         "unattributed": "Sin funcionalidad informada"
       },

@@ -7825,7 +7825,9 @@
         "rag": "RAG",
         "moderation": "Moderator",
         "generator": "Theoretical challenge generator",
+        "authoring": "Authoring copilot",
         "openAnswerGrader": "Theoretical challenge grader",
+        "practicalGrader": "Practical challenge grader",
         "platform": "Platform",
         "unattributed": "No feature reported"
       },

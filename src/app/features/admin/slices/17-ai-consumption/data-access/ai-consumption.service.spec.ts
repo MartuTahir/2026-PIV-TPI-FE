@@ -193,6 +193,33 @@ describe('AiConsumptionService', () => {
       );
     });
 
+    it('allDomainDetailsResource_asksT07ForTheTwelveDomainsItRecords', () => {
+      // GIVEN / WHEN
+      start(() =>
+        service.allDomainDetailsResource(() => ({
+          from: '2026-10-16',
+          to: '2026-10-23',
+          includeNonAi: false,
+        })),
+      );
+
+      // THEN: authoring and practical_grader calls would be left out of every total otherwise
+      expect(detailRequests().map(request => request.request.url.split('/').at(-1))).toEqual([
+        'tutor',
+        'agent',
+        'personalized_challenge',
+        'evaluator',
+        'rag',
+        'moderation',
+        'generator',
+        'authoring',
+        'open_answer_grader',
+        'practical_grader',
+        'platform',
+        'unattributed',
+      ]);
+    });
+
     it('allDomainDetailsResource_noFilters_holdsTheRequests', () => {
       // GIVEN / WHEN
       start(() => service.allDomainDetailsResource(() => undefined));

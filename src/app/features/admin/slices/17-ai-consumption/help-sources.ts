@@ -85,9 +85,8 @@ const SYSTEMS_OWNER = 'defined by Bruno Gianoli (Group 06, Backoffice), 2026-10-
 /** Code of the llm-service at the commit the "Systems" definitions were read. */
 const SYSTEMS_LLM = 'tpi-llm@cd1a9a6a:app/src/main/java/ar/edu/utn/frc/tup/piv/llm';
 
-/** Branch of the "Systems" tab, where the screen the definitions describe lives. */
-const SYSTEMS_SLICE =
-  '2026-PIV-TPI-FE@feature/tema-12-s3-21-systems-tab:src/app/features/admin/slices/17-ai-consumption';
+/** Commit of the "Systems" tab, where the screen the definitions describe lives. */
+const SYSTEMS_SLICE = '2026-PIV-TPI-FE@357c69334:src/app/features/admin/slices/17-ai-consumption';
 
 /**
  * Evidence behind the text of each help. Only the spec and the documentation read this file, so
