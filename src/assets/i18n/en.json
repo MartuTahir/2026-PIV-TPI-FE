@@ -9373,6 +9373,7 @@
           "isTarget": "Chosen",
           "select": "Choose for calibration",
           "selected": "Candidate chosen: the next run calibrates it.",
+          "selecting": "Choosing {{ model }}…",
           "selectError": "The candidate could not be chosen. It needs a card and must not be archived.",
           "testChat": "Test chat",
           "rowActionsAria": "Actions of {{ model }}",
@@ -9394,7 +9395,8 @@
           "label": "Evaluator",
           "PROMOTED": "It became active and assigned as the platform evaluator",
           "FAILED": "It could not be activated or assigned ({{ reason }}): the evaluator did not change",
-          "NONE": "It passed without a promotion trace (before this was recorded)"
+          "NONE": "It passed without a promotion trace (before this was recorded)",
+          "UNKNOWN": "State without its own text: {{ state }}"
         }
       },
       "verdict": {

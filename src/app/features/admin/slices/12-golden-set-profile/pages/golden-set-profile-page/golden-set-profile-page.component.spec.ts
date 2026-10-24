@@ -492,6 +492,21 @@ describe('GoldenSetProfilePageComponent', () => {
       expect(component.saved()).toBe(true);
     });
 
+    it('a pick changed after a save hides the "saved" notice', () => {
+      const { fixture, configureSubject } = setup();
+      const component = fixture.componentInstance;
+
+      component.pickGoldenSet('gs-2');
+      component.save();
+      configureSubject.next();
+      configureSubject.complete();
+      expect(component.saved()).toBe(true);
+
+      component.pickRubric('rv-other');
+      expect(component.saved()).toBe(false);
+      expect(component.rubricChoice()).toBe('rv-other');
+    });
+
     it('a saved version that is no longer published starts the pick on a published one', () => {
       const superseded = { ...PROFILE, goldenSetVersionId: 'gs-old' };
       const { fixture, configureMock } = setup({ value: superseded });

@@ -606,5 +606,48 @@ describe('GoldenSetRunsPageComponent', () => {
       const promotion = component.facts()[0];
       expect(promotion.value).toContain('LLM_CANDIDATE_NOT_ACTIVATABLE');
     });
+
+    it('names a promotion state it has no text for instead of showing a dictionary key', () => {
+      const { component } = setup();
+
+      component.selectedRun.set({
+        id: 'run-1',
+        state: 'PASSED',
+        evaluator_promotion: { state: 'SKIPPED' },
+      });
+
+      const promotion = component.facts()[0];
+      expect(promotion.value).toContain('SKIPPED');
+      expect(promotion.value).not.toContain('admin.calibration');
+    });
+
+    it('a reload of the candidates keeps the table on screen', () => {
+      const { fixture, component, candidatesResource } = setup();
+
+      candidatesResource.isLoading = (): boolean => true;
+      component.selectedRun.set(null);
+      fixture.componentRef.changeDetectorRef.markForCheck();
+      fixture.detectChanges();
+
+      expect(host(fixture).querySelector('.candidates-table')).not.toBeNull();
+    });
+
+    it('while a candidate is being chosen, "choose" is hidden and the choice is announced', () => {
+      const answers = new Subject<unknown>();
+      const { fixture, component, selectMock } = setup();
+      selectMock.mockReturnValue(answers.asObservable());
+      const choose = (): boolean | undefined =>
+        component.candidateActions().find(action => action.id === 'select')?.hidden;
+
+      component.onCandidateAction(component.candidateRows()[0], { id: 'select', label: '' });
+      fixture.detectChanges();
+
+      expect(choose()).toBe(true);
+      expect(host(fixture).textContent).toContain('Groq A · llama-3');
+      answers.next({});
+      answers.complete();
+      expect(component.selecting()).toBeNull();
+      expect(choose()).toBe(false);
+    });
   });
 });

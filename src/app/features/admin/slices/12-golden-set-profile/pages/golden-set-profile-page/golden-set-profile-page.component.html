@@ -70,7 +70,7 @@
               [hint]="'admin.calibration.profile.form.rubricHint' | t"
               [options]="rubricOptions()"
               [value]="rubricChoice()"
-              (valueChange)="rubricChoice.set($event)"
+              (valueChange)="pickRubric($event)"
             />
             <generic-select
               variant="native"
@@ -78,7 +78,7 @@
               [hint]="'admin.calibration.profile.form.goldenSetHint' | t"
               [options]="goldenSetOptions()"
               [value]="goldenSetChoice()"
-              (valueChange)="goldenSetChoice.set($event)"
+              (valueChange)="pickGoldenSet($event)"
             />
             <div class="form-actions">
               <generic-button type="submit" variant="primary" [disabled]="saving() || !dirty()">

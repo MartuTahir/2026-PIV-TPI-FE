@@ -9373,6 +9373,7 @@
           "isTarget": "Elegido",
           "select": "Elegir para calibrar",
           "selected": "Candidato elegido: la próxima corrida lo calibra.",
+          "selecting": "Eligiendo {{ model }}…",
           "selectError": "No se pudo elegir el candidato. Tiene que tener tarjeta y no estar archivado.",
           "testChat": "Probar chat",
           "rowActionsAria": "Acciones de {{ model }}",
@@ -9394,7 +9395,8 @@
           "label": "Evaluador",
           "PROMOTED": "Quedó activo y asignado como evaluador de la plataforma",
           "FAILED": "No se pudo activar o asignar ({{ reason }}): el evaluador no cambió",
-          "NONE": "Aprobó sin dejar rastro de la promoción (anterior a este registro)"
+          "NONE": "Aprobó sin dejar rastro de la promoción (anterior a este registro)",
+          "UNKNOWN": "Estado sin texto propio: {{ state }}"
         }
       },
       "verdict": {

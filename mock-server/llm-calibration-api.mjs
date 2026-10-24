@@ -653,6 +653,10 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
         );
       if (version.state !== 'DRAFT')
         return problem(res, 409, 'conflict', 'El Golden Set institucional ya no es un borrador');
+      // Like a course version: the family keeps one published version, the older one is replaced.
+      platform.goldenSets
+        .filter(item => item.family_id === version.family_id && item.state === 'PUBLISHED')
+        .forEach(item => (item.state = 'SUPERSEDED'));
       version.state = 'PUBLISHED';
       return send(res, 200);
     }),

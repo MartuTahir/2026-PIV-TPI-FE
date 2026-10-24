@@ -208,6 +208,18 @@ export class GoldenSetProfilePageComponent {
     this.goldenSets.reload();
   }
 
+  /** @param id the rubric picked; a change after a save hides the "saved" notice */
+  pickRubric(id: string): void {
+    this.rubricChoice.set(id);
+    this.saved.set(false);
+  }
+
+  /** @param id the golden set picked; a change after a save hides the "saved" notice */
+  pickGoldenSet(id: string): void {
+    this.goldenSetChoice.set(id);
+    this.saved.set(false);
+  }
+
   /** Saves the picked pair; the next institutional calibration uses it. */
   save(): void {
     if (this.saving() || !this.profileKnown()) {

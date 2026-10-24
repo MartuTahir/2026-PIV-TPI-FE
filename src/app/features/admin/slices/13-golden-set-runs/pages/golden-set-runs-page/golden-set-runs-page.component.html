@@ -63,7 +63,13 @@
         </div>
       </dl>
     }
-    @if (candidates.isLoading()) {
+    <p class="hint" role="status">
+      @if (selecting(); as candidate) {
+        {{ 'admin.calibration.runs.candidates.selecting' | t: { model: modelName(candidate) } }}
+      }
+    </p>
+    <!-- Only the first load shows a skeleton: a reload keeps the table, its page and its focus. -->
+    @if (candidates.isLoading() && !candidates.value()) {
       <generic-skeleton variant="text" [lines]="2" aria-hidden="true" />
     } @else if (candidates.error()) {
       <generic-callout tone="danger" [title]="'admin.calibration.runs.candidates.loadError' | t">

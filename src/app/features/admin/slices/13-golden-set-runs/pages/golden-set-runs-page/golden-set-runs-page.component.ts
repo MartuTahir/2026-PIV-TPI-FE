@@ -66,6 +66,9 @@ const SCORE_FORMAT = '1.0-2';
  */
 export const NOT_PASSED_CODE = 'PAR14_NOT_MET';
 
+/** Promotion states with their own text; any other one is shown as it came, never as a key. */
+const PROMOTION_STATES: ReadonlySet<string> = new Set(['PROMOTED', 'FAILED', 'NONE']);
+
 /**
  * Golden set runs page (S13, HU06): the ADMIN starts an institutional (base)
  * calibration of the evaluator candidate and sees the runs and their
@@ -147,10 +150,15 @@ export class GoldenSetRunsPageComponent {
     })),
   );
 
+  /** While a choice is in flight "choose" is hidden, so a second click is never silently lost. */
   readonly candidateActions = computed<GenericTableAction[]>(() => {
     this.i18n.lang();
     return [
-      { id: 'select', label: this.i18n.t('admin.calibration.runs.candidates.select') },
+      {
+        id: 'select',
+        label: this.i18n.t('admin.calibration.runs.candidates.select'),
+        hidden: this.selecting() !== null,
+      },
       { id: 'chat', label: this.i18n.t('admin.calibration.runs.candidates.testChat') },
     ];
   });
@@ -161,7 +169,8 @@ export class GoldenSetRunsPageComponent {
   readonly chatAnswer = signal<{ text: string; input: number; output: number } | null>(null);
   readonly chatBusy = signal(false);
   readonly chatError = signal(false);
-  readonly selecting = signal(false);
+  /** The candidate being chosen for the next run; null when no choice is in flight. */
+  readonly selecting = signal<EvaluatorCandidate | null>(null);
   /** The test message in flight; dropped when its drawer closes so no other drawer shows it. */
   private chatRequest: Subscription | null = null;
 
@@ -235,9 +244,12 @@ export class GoldenSetRunsPageComponent {
       ? [
           {
             label: this.i18n.t('admin.calibration.runs.promotion.label'),
-            value: this.i18n.t(`admin.calibration.runs.promotion.${promotion.state}`, {
-              reason: promotion.reason_code ?? '',
-            }),
+            value: this.i18n.t(
+              `admin.calibration.runs.promotion.${
+                PROMOTION_STATES.has(promotion.state) ? promotion.state : 'UNKNOWN'
+              }`,
+              { reason: promotion.reason_code ?? '', state: promotion.state },
+            ),
           },
         ]
       : [];
@@ -308,19 +320,19 @@ export class GoldenSetRunsPageComponent {
     }
     this.errorMessage.set(null);
     this.successMessage.set(null);
-    this.selecting.set(true);
+    this.selecting.set(candidate);
     this.service
       .selectForCalibration(candidate.id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
-          this.selecting.set(false);
+          this.selecting.set(null);
           this.target.reload();
           this.candidates.reload();
           this.successMessage.set(this.i18n.t('admin.calibration.runs.candidates.selected'));
         },
         error: () => {
-          this.selecting.set(false);
+          this.selecting.set(null);
           this.errorMessage.set(this.i18n.t('admin.calibration.runs.candidates.selectError'));
         },
       });
