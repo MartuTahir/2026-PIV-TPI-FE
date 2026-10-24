@@ -311,7 +311,10 @@ export class AdminDashboardHomeComponent {
   });
 
   readonly highRiskStudents = computed(() => this.riskCounts()?.high ?? null);
-  readonly studentsInCourse = computed(() => {
+  /** All students returned by the panel, including those without a computed risk. */
+  readonly studentsInCourse = computed(() => this.lastPanel()?.students.length ?? 0);
+  /** The classified population represented by the risk chart and its percentages. */
+  readonly studentsWithRisk = computed(() => {
     const counts = this.riskCounts();
     return counts ? counts.high + counts.medium + counts.low : 0;
   });
@@ -405,7 +408,7 @@ export class AdminDashboardHomeComponent {
       count === 1
         ? 'admin.backoffice.home.riskChart.captionOne'
         : 'admin.backoffice.home.riskChart.captionMany',
-      { course: this.selectedCourseName(), count },
+      { course: this.selectedCourseName(), count, calculated: this.studentsWithRisk() },
     );
   });
 
@@ -419,7 +422,7 @@ export class AdminDashboardHomeComponent {
     if (!counts) {
       return [];
     }
-    const total = this.studentsInCourse();
+    const total = this.studentsWithRisk();
     return RISK_ROWS.map(({ key, level, tone, color }) => {
       const value = counts[key];
       const share = total > 0 ? Math.round((value / total) * 100) : 0;

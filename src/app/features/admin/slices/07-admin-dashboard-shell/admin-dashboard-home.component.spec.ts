@@ -10,6 +10,7 @@ import { vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Capability, PermissionsService } from '../../../../core/services/permissions.service';
 
+import type { StudentActivitySummary } from '../../data-access/reports.models';
 import { CoursePickerComponent } from '../../ui/course-picker/course-picker.component';
 import {
   AdminDashboardHomeComponent,
@@ -67,7 +68,23 @@ const kpi = (courseId: string | null, pct: number | null, insufficient = false):
 
 const panel = (courseId: string, red: number, yellow: number, green: number): unknown => ({
   courseId,
-  students: [],
+  students: [
+    ...Array.from({ length: red }, () => 'RED'),
+    ...Array.from({ length: yellow }, () => 'YELLOW'),
+    ...Array.from({ length: green }, () => 'GREEN'),
+  ].map((riskLevel, index) => ({
+    courseId,
+    studentId: `student-${index}`,
+    lastActivityAt: null,
+    attempts: 0,
+    passed: 0,
+    failed: 0,
+    livesExhausted: 0,
+    riskLevel,
+    riskFactors: null,
+    riskComputedAt: null,
+    previousRiskLevel: null,
+  })),
   riskDistribution: { RED: red, YELLOW: yellow, GREEN: green },
   courseApprovalRate: null,
   freshness: null,
@@ -402,9 +419,13 @@ describe('AdminDashboardHomeComponent', () => {
       );
       expect(section()?.querySelector('generic-chart')).toBeNull();
       expect(levels.length).toBe(3);
-      expect(levels[0]).toMatch(/Riesgo alto.*6.*\/ 120.*5 % del curso/);
-      expect(levels[1]).toMatch(/Riesgo medio.*12.*\/ 120.*10 % del curso/);
-      expect(levels[2]).toMatch(/Riesgo bajo.*102.*\/ 120.*85 % del curso/);
+      expect(levels[0]).toMatch(/Riesgo alto.*6.*\/ 120.*5 % de los alumnos con riesgo calculado/);
+      expect(levels[1]).toMatch(
+        /Riesgo medio.*12.*\/ 120.*10 % de los alumnos con riesgo calculado/,
+      );
+      expect(levels[2]).toMatch(
+        /Riesgo bajo.*102.*\/ 120.*85 % de los alumnos con riesgo calculado/,
+      );
 
       pick('Gráfico');
 
@@ -437,7 +458,7 @@ describe('AdminDashboardHomeComponent', () => {
       await settle();
 
       expect(host().querySelector('#risk-title')?.closest('section')?.textContent).toContain(
-        '120 alumnos, según sus días sin actividad y los desafíos que reprobaron',
+        '120 alumnos, 120 con riesgo calculado; según sus días sin actividad y los desafíos que reprobaron',
       );
     });
 
@@ -468,10 +489,10 @@ describe('AdminDashboardHomeComponent', () => {
     describe('with the students of the course', () => {
       const computedAt = new Date(Date.now() - 2 * 60 * 60_000).toISOString();
       const student = (
-        riskLevel: string,
-        previousRiskLevel: string | null,
+        riskLevel: StudentActivitySummary['riskLevel'],
+        previousRiskLevel: StudentActivitySummary['previousRiskLevel'],
         riskFactors: string | null,
-      ): unknown => ({
+      ): StudentActivitySummary => ({
         courseId: 'C-1',
         studentId: `S-${Math.random()}`,
         lastActivityAt: null,
@@ -481,14 +502,26 @@ describe('AdminDashboardHomeComponent', () => {
         livesExhausted: 0,
         riskLevel,
         riskFactors,
-        riskComputedAt: computedAt,
+        riskComputedAt: riskLevel === null ? null : computedAt,
         previousRiskLevel,
       });
-      const withStudents = (students: unknown[], courseApprovalRate: number | null): Responses => ({
+      const withStudents = (
+        students: StudentActivitySummary[],
+        courseApprovalRate: number | null,
+      ): Responses => ({
         ...HEALTHY,
         [panelOf('C-1')]: {
           ...(panel('C-1', 2, 1, 1) as object),
           students,
+          riskDistribution: students.reduce(
+            (counts, { riskLevel }) => {
+              if (riskLevel !== null) {
+                counts[riskLevel] += 1;
+              }
+              return counts;
+            },
+            { RED: 0, YELLOW: 0, GREEN: 0 },
+          ),
           courseApprovalRate,
         },
       });
@@ -497,6 +530,39 @@ describe('AdminDashboardHomeComponent', () => {
           /\s+/g,
           ' ',
         );
+
+      it('separates students without a computed risk from the classified population', async () => {
+        create('all');
+        await settle(withStudents([student('RED', null, null), student(null, null, null)], null));
+
+        expect(riskText()).toContain('2 alumnos, 1 con riesgo calculado');
+        expect(statTexts()[1]).toContain('de 2');
+        expect(fixture.componentInstance.riskSlices().map(slice => slice.value)).toEqual([1, 0, 0]);
+        expect(riskText()).toContain('Alumnos con riesgo calculado');
+
+        showRiskLevels();
+
+        const levels = Array.from(host().querySelectorAll('a.risk-level generic-stat'), stat =>
+          (stat.textContent ?? '').replace(/\s+/g, ' ').trim(),
+        );
+        expect(levels[0]).toMatch(
+          /Riesgo alto.*1.*\/ 1.*100 % de los alumnos con riesgo calculado/,
+        );
+        expect(levels[2]).toMatch(/Riesgo bajo.*0.*\/ 1.*0 % de los alumnos con riesgo calculado/);
+        expect(riskText()).not.toContain('100 % del curso');
+      });
+
+      it('keeps the total students when nobody has a computed risk', async () => {
+        create('all');
+        await settle(withStudents([student(null, null, null), student(null, null, null)], null));
+
+        expect(riskText()).toContain('2 alumnos, 0 con riesgo calculado');
+        expect(riskText()).toContain('Sin alumnos con riesgo calculado');
+        expect(statTexts()[1]).toContain('de 2');
+        const section = host().querySelector('#risk-title')?.closest('section');
+        expect(section?.querySelector('generic-chart')).toBeNull();
+        expect(section?.querySelector('a.risk-level')).toBeNull();
+      });
 
       it('tells the approval of the course and when its risk was computed', async () => {
         create('all');
