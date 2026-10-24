@@ -17,7 +17,7 @@ import {
 import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
+import { ActivatedRoute, Router, UrlTree } from '@angular/router';
 
 import { catchError, firstValueFrom, of, throwError } from 'rxjs';
 
@@ -216,7 +216,6 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
     AuthoringContextMenuComponent,
     AuthoringOpenFilesComponent,
     AuthoringWorktreeComponent,
-    RouterLink,
     TPipe,
     MonacoEditorComponent,
     RefactoringBaselinePanelComponent,
@@ -234,16 +233,17 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
         <header class="challenge-header">
           <div class="challenge-top">
             <div class="challenge-heading">
-              <a
-                genericButton
-                variant="ghost"
-                size="sm"
-                [routerLink]="backTarget()"
-                [state]="backState()"
-              >
-                <i class="codicon codicon-arrow-left" aria-hidden="true"></i>
-                {{ backLabelKey() | t }}
-              </a>
+              @if (activeTab() === 'calibration') {
+                <generic-button
+                  data-testid="calibration-exit"
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="headerSaving()"
+                  (click)="cancelHeader()"
+                >
+                  {{ 'practicalAuthoringV2.unsavedLeave.confirm' | t }}
+                </generic-button>
+              }
               <generic-title [level]="1">{{ challengeTitle() }}</generic-title>
             </div>
             <div class="challenge-actions" [hidden]="activeTab() === 'calibration'">
@@ -454,12 +454,13 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                 @if (activeTab() !== 'execution') {
                   <div class="action-group action-group-save" data-testid="action-group-save">
                     <generic-button
+                      data-testid="exit-without-saving"
                       variant="ghost"
                       size="md"
-                      [disabled]="!headerDirty() || headerSaving()"
+                      [disabled]="headerSaving()"
                       (click)="cancelHeader()"
                     >
-                      {{ 'practicalAuthoringV2.cancel' | t }}
+                      {{ 'practicalAuthoringV2.unsavedLeave.confirm' | t }}
                     </generic-button>
                     <generic-tooltip
                       position="left"
@@ -1122,11 +1123,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     const returnUrl = this.authoringContext().returnUrl;
     return returnUrl ? this.router.parseUrl(returnUrl) : ['/challenges'];
   });
-  readonly backLabelKey = computed(() =>
-    this.authoringContext().returnUrl
-      ? 'challengeForm.backToCourse'
-      : 'practicalAuthoringV2.backToChallenges',
-  );
   private readonly creationForm = viewChild<ElementRef<HTMLElement>>('creationForm');
   private readonly explorer = viewChild<ElementRef<HTMLElement>>('explorer');
   private readonly editorLayout = viewChild<ElementRef<HTMLElement>>('editorLayout');
@@ -1147,7 +1143,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly rubricDirty = computed(() => this.rubricTab()?.isDirty() ?? false);
   /** The URL a held-back departure was heading to. */
   readonly pendingLeave = signal<{ url: string } | null>(null);
-  /** What the header Cancel is about to discard while its confirmation is open. */
+  /** What the header exit is about to discard while its confirmation is open. */
   readonly discardTarget = signal<'files' | 'rubric' | 'both' | null>(null);
   /**
    * Set while the page itself moves on (a confirmed departure or one of its own redirects), so
@@ -2581,27 +2577,47 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
 
   /**
-   * The header Cancel drops every unsaved change of the files (and their local draft) and of the
-   * rubric, so it only asks for confirmation; nothing is discarded until it is accepted.
+   * Leaves the editor: a clean page goes straight to the context's destination; unsaved files or
+   * rubric changes ask first, and nothing is discarded until the confirmation is accepted.
    */
   cancelHeader(): void {
-    if (!this.headerDirty() || this.headerSaving()) return;
+    if (this.headerSaving()) return;
+    if (!this.headerDirty()) {
+      this.leaveToBackTarget();
+      return;
+    }
     const files = this.isDirty();
     const rubric = this.rubricDirty();
     this.discardTarget.set(files && rubric ? 'both' : rubric ? 'rubric' : 'files');
   }
 
-  /** Discards what the confirmation named: the rubric edits, the file changes or both. */
+  /** Discards what the confirmation named and then leaves through the contextual destination. */
   confirmDiscard(): void {
     const target = this.discardTarget();
+    if (!target || this.headerSaving()) return;
     this.discardTarget.set(null);
     if (target === 'rubric' || target === 'both') this.rubricTab()?.discardChanges();
     if (target === 'files' || target === 'both') this.cancelChanges();
+    this.leaveToBackTarget();
   }
 
-  /** Keeps every unsaved change; focus goes back to the Cancel button. */
+  /** Keeps every unsaved change; focus goes back to the exit button. */
   cancelDiscard(): void {
     this.discardTarget.set(null);
+  }
+
+  /**
+   * Leaves with the same destination and history state the header back link used, without the
+   * leave guard asking again after the page already confirmed the departure.
+   */
+  private leaveToBackTarget(): void {
+    const target = this.backTarget();
+    const state = this.backState();
+    void this.runUnguarded(() =>
+      target instanceof UrlTree
+        ? this.router.navigateByUrl(target, { state })
+        : this.router.navigate(target, { state }),
+    );
   }
 
   /**

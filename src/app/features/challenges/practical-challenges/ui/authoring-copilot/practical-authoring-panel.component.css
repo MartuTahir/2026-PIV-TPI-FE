@@ -110,7 +110,7 @@ generic-card.panel section {
 }
 
 .instruction generic-button {
-  justify-self: start;
+  justify-self: end;
 }
 
 @media (width <= 40rem) {

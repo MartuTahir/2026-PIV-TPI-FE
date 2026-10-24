@@ -978,22 +978,50 @@ describe('TemplateAuthoringV2PageComponent', () => {
     ]);
   });
 
-  it('uses matching back destinations and labels for course and standalone entries', async () => {
+  it('exits a clean standalone editor to the challenges list without a back link', async () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([{ path: 'Main.java', content: 'class Main {}' }]);
     await fixture.whenStable();
-    const back = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
-      '.challenge-heading a',
+    const host = fixture.nativeElement as HTMLElement;
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const exit = host.querySelector<HTMLButtonElement>('[data-testid="exit-without-saving"]')!;
+
+    expect(host.querySelector('.challenge-heading a')).toBeNull();
+    expect(exit.disabled).toBe(false);
+    expect(exit.textContent?.trim()).toBe('Salir sin guardar');
+
+    exit.click();
+    fixture.detectChanges();
+
+    expect(navigate).toHaveBeenCalledWith(['/challenges'], { state: undefined });
+  });
+
+  it('exits a clean course editor through its return URL with the node hand-back state', async () => {
+    params.next(
+      convertToParamMap({
+        origin: 'course',
+        courseCohortId: COHORT_ID,
+        sectionId: SECTION_ID,
+        returnUrl: RETURN_URL,
+        nodeUnitId: 'unit-7',
+      }),
     );
-
-    expect(back?.getAttribute('href')).toBe('/challenges');
-    expect(back?.textContent?.trim()).toBe('Regresar');
-
-    params.next(convertToParamMap({ returnUrl: '/courses/12/sections/34?tab=alumnos' }));
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
     await fixture.whenStable();
+    const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
 
-    expect(back?.getAttribute('href')).toBe('/courses/12/sections/34?tab=alumnos');
-    expect(back?.textContent?.trim()).toBe('Volver al curso');
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('[data-testid="exit-without-saving"]')!
+      .click();
+    fixture.detectChanges();
+
+    expect(navigateByUrl).toHaveBeenCalledTimes(1);
+    const [target, extras] = navigateByUrl.mock.calls[0];
+    expect(target.toString()).toBe(RETURN_URL);
+    expect(extras).toEqual({
+      state: { createdChallengeForNode: { nodeUnitId: 'unit-7', challengeId: 'challenge-1' } },
+    });
   });
 
   it('selects the provided Main.java path or the first sorted file without changing its identity', () => {
@@ -2675,14 +2703,18 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(page.selectedPath()).toBe('Main.java');
   });
 
-  it('asks before the header Cancel discards the file changes and the local draft', () => {
+  it('asks before the header exit discards the file changes and then leaves once', async () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([{ path: 'Main.java', content: 'main' }]);
     const page = fixture.componentInstance;
     const host = fixture.nativeElement as HTMLElement;
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
     page.cancelHeader();
+    await fixture.whenStable();
     expect(page.discardTarget()).toBeNull();
+    expect(navigate).toHaveBeenCalledWith(['/challenges'], { state: undefined });
+    navigate.mockClear();
 
     page.editContent('main edited');
     page.cancelHeader();
@@ -2698,25 +2730,51 @@ describe('TemplateAuthoringV2PageComponent', () => {
     page.cancelDiscard();
     expect(page.discardTarget()).toBeNull();
     expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: 'main edited' }]);
+    expect(navigate).not.toHaveBeenCalled();
 
     page.cancelHeader();
     page.confirmDiscard();
+    await fixture.whenStable();
 
     expect(page.discardTarget()).toBeNull();
     expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: 'main' }]);
     expect(readAuthoringDraft(TestBed.inject(DRAFT_STORAGE), 'challenge-1')).toBeNull();
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith(['/challenges'], { state: undefined });
+    expect(api.syncTemplate).not.toHaveBeenCalled();
   });
 
-  it('does not offer to discard while a save is in flight', () => {
+  it('keeps the header exit disabled while a save is in flight', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([{ path: 'Main.java', content: 'main' }]);
     const page = fixture.componentInstance;
+    const host = fixture.nativeElement as HTMLElement;
     page.editContent('main edited');
     page.saving.set(true);
+    fixture.detectChanges();
+
+    const exit = host.querySelector<HTMLButtonElement>('[data-testid="exit-without-saving"]')!;
+    expect(exit.disabled).toBe(true);
 
     page.cancelHeader();
 
     expect(page.discardTarget()).toBeNull();
+  });
+
+  it('does not discard or leave when a save starts while the exit confirmation is open', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'main' }]);
+    const page = fixture.componentInstance;
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    page.editContent('main edited');
+    page.cancelHeader();
+    page.saving.set(true);
+
+    page.confirmDiscard();
+
+    expect(page.discardTarget()).toBe('files');
+    expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: 'main edited' }]);
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('opens the creation menu on right click and positions it inside the viewport', () => {
@@ -2853,18 +2911,18 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(actions.hidden).toBe(true);
     });
 
-    it('starts unchanged with the header disabled on every tab', () => {
+    it('starts unchanged with exit enabled and save disabled on every tab', () => {
       const host = openRubric();
 
       expect(statusText(host)).toContain('Sin cambios');
       expect(host.querySelector('.status-dirty')).toBeNull();
-      expect(headerButtons(host).map(button => button.disabled)).toEqual([true, true]);
+      expect(headerButtons(host).map(button => button.disabled)).toEqual([false, true]);
 
       for (const tab of ['content', 'rubric']) {
         fixture.componentInstance.selectTab(tab);
         fixture.detectChanges();
         expect(statusText(host)).toContain('Sin cambios');
-        expect(headerButtons(host).map(button => button.disabled)).toEqual([true, true]);
+        expect(headerButtons(host).map(button => button.disabled)).toEqual([false, true]);
       }
     });
 
@@ -2948,6 +3006,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     it('cancels from the header and restores the saved rubric once confirmed', () => {
       const host = openRubric();
       makeDirty();
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
       headerButtons(host)[0].click();
       fixture.detectChanges();
@@ -2957,6 +3016,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.discardTarget()).toBeNull();
       expect(editor().pendingChanges() > 0).toBe(false);
       expect(host.querySelector('.challenge-actions .status-dirty')).toBeNull();
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledWith(['/challenges'], { state: undefined });
     });
 
     it('keeps the content actions on the content tab', () => {
@@ -3271,11 +3332,12 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(toast.error).toHaveBeenCalledTimes(1);
       });
 
-      it('discards both from the header Cancel once confirmed', () => {
+      it('discards both from the header exit once confirmed and leaves once', () => {
         const host = openRubric();
         makeDirty();
         fixture.componentInstance.selectTab('content');
         editFile();
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
         headerButtons(host)[0].click();
         fixture.detectChanges();
@@ -3291,6 +3353,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(fixture.componentInstance.isDirty()).toBe(false);
         expect(fixture.componentInstance.rubricDirty()).toBe(false);
         expect(statusText(host)).toContain('Sin cambios');
+        expect(navigate).toHaveBeenCalledTimes(1);
+        expect(navigate).toHaveBeenCalledWith(['/challenges'], { state: undefined });
       });
     });
 
@@ -3550,6 +3614,14 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(instance.courseId()).toBe(COHORT_ID);
     expect(instance.challengeId()).toBe('challenge-1');
     expect(host.querySelector<HTMLElement>('.challenge-actions')!.hidden).toBe(true);
+
+    const exit = host.querySelector<HTMLButtonElement>('[data-testid="calibration-exit"]')!;
+    expect(exit).not.toBeNull();
+    expect(exit.disabled).toBe(false);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    exit.click();
+    fixture.detectChanges();
+    expect(navigate).toHaveBeenCalledWith(['/challenges'], { state: undefined });
   });
 
   describe('LLM evaluator permission of the rubric tab', () => {
