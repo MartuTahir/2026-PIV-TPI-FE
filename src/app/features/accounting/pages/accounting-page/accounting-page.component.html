@@ -3,11 +3,21 @@
     <!-- The course picker sits on the row of the title; the subtitle goes below both. In the full
          list of movements the way back takes the place of the title and its subtitle on purpose:
          both keep their room unseen, so the header measures the same in every view and nothing
-         moves when switching. The h1 stays for screen readers. -->
+         moves when switching. The h1 stays for screen readers, which read the name of the list. -->
     <div class="title-row">
       <div class="title-slot">
         <generic-title [level]="1" [class.unseen]="isMovements()">
-          {{ (isInventory() ? 'accounting.page.inventory' : 'accounting.page.wallet') | t }}
+          @if (isMovements()) {
+            <span aria-hidden="true">{{ 'accounting.page.wallet' | t }}</span>
+            <span class="tpi-sr-only">
+              {{
+                (scope() === 'auctions' ? 'accounting.page.auctions' : 'accounting.page.movements')
+                  | t
+              }}
+            </span>
+          } @else {
+            {{ (isInventory() ? 'accounting.page.inventory' : 'accounting.page.wallet') | t }}
+          }
         </generic-title>
         <!-- Drawn in every view, unseen and out of reach outside the movements, so the slot is
              the same width everywhere and the course picker wraps at the same point. -->

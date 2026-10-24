@@ -50,9 +50,13 @@
   block-size: 0;
 }
 
-/* Kept in place and for screen readers, only not painted, so the header does not change size. */
+/*
+ * Kept in place and for screen readers, only not painted, so the header does not change size. Not
+ * selectable either, so a drag over the back link does not pick up the hidden text.
+ */
 .unseen {
   opacity: 0;
+  user-select: none;
 }
 
 /* Room kept and nothing else: not seen, not focused, not read. */
