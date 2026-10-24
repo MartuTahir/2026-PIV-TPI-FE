@@ -99,6 +99,32 @@ describe('QuestionTypeCountsComponent (HU120)', () => {
     ).toContain('Respuesta corta');
   });
 
+  it('removing the last type takes the focus to "Agregar tipo"', async () => {
+    render({ ...EMPTY_TYPE_PERCENT, multipleChoice: 3 });
+
+    field('Opción múltiple').removed.emit();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(document.activeElement).toBe(host().querySelector('.actions generic-dropdown button'));
+  });
+
+  it('turns "Agregar tipo" off while the request is being sent', () => {
+    fixture.componentRef.setInput('disabled', true);
+    render();
+
+    expect(
+      dropdown()
+        ?.items()
+        .every(item => item.disabled),
+    ).toBe(true);
+
+    dropdown()!.itemSelect.emit({ id: 'CLOZE', label: 'Respuestas anidadas (Cloze)' });
+    fixture.detectChanges();
+
+    expect(counts().cloze).toBe(0);
+  });
+
   it('a type keeps its row at 0 until it is removed', () => {
     render();
 

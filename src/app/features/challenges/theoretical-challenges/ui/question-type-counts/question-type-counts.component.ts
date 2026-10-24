@@ -135,12 +135,15 @@ export class QuestionTypeCountsComponent {
     },
   });
 
-  protected readonly addable = computed<GenericMenuItem[]>(() =>
-    GENERATED_QUESTION_TYPES.filter(type => !this.shown().includes(type)).map(type => ({
+  /** The types left to add; off while the request is being sent, like the rest of the form. */
+  protected readonly addable = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    return GENERATED_QUESTION_TYPES.filter(type => !this.shown().includes(type)).map(type => ({
       id: type,
       label: this.i18n.t(this.typeLabels[type]),
-    })),
-  );
+      disabled: this.disabled(),
+    }));
+  });
 
   protected readonly total = computed(() => totalQuestionsOf({ typeCount: this.counts() }));
 
@@ -170,6 +173,9 @@ export class QuestionTypeCountsComponent {
 
   /** A new type starts with one question, and its field takes the focus. */
   protected add(item: GenericMenuItem): void {
+    if (this.disabled()) {
+      return;
+    }
     const type = item.id as GeneratedQuestionType;
     this.shown.update(types =>
       GENERATED_QUESTION_TYPES.filter(t => t === type || types.includes(t)),
@@ -197,7 +203,7 @@ export class QuestionTypeCountsComponent {
         const host = this.host.nativeElement;
         const target = type
           ? host.querySelector<HTMLElement>(`[data-type="${type}"] input`)
-          : host.querySelector<HTMLElement>('.footer button');
+          : host.querySelector<HTMLElement>('.actions button');
         target?.focus();
       },
       { injector: this.injector },

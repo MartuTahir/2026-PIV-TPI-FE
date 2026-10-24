@@ -22,8 +22,8 @@ export const localRoleGuard =
 
 /**
  * The AI generator (HU85) and the review of its drafts (HU86/HU87) are mounted only
- * when `GENERATOR_ENABLED`, until they work in production. Their pages and services stay
- * in the code, so they are only left out of the routes, not deleted.
+ * when `GENERATOR_ENABLED` (on since HU120). Turned off, their pages and services stay in
+ * the code: they are only left out of the routes, not deleted.
  */
 export const GENERATOR_ROUTES: Routes = [
   // The generator hangs from the bank and the draft review from the generator: the group names the

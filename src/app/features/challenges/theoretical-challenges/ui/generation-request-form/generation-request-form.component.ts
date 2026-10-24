@@ -340,6 +340,7 @@ export class GenerationRequestFormComponent {
 
   /** What is chosen, said in the folded material: how many and their names. */
   protected readonly materialSummary = computed(() => {
+    this.i18n.lang();
     const chosen = chosenMaterial(this.material(), this.value().documents);
     if (chosen.length === 0) {
       return this.i18n.t('theoretical.generator.form.chosenEmpty');
@@ -364,14 +365,15 @@ export class GenerationRequestFormComponent {
   protected readonly assigned = computed(() => assignedDifficultyOf(this.value().difficultyCount));
 
   /** The folded difficulty says each level, "Fácil 3 · Media 5 · Difícil 2". */
-  protected readonly difficultySummary = computed(() =>
-    this.difficulties
+  protected readonly difficultySummary = computed(() => {
+    this.i18n.lang();
+    return this.difficulties
       .map(
         difficulty =>
           `${this.i18n.t(this.difficultyLabels[difficulty])} ${this.difficultyCount(difficulty) || 0}`,
       )
-      .join(' · '),
-  );
+      .join(' · ');
+  });
 
   /** What the difficulties were last set to, by the professor or by a loaded request. */
   private lastRescaled: DifficultyCount | undefined;
