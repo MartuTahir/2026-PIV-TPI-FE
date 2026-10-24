@@ -1,0 +1,91 @@
+<div class="dcombo">
+  <input
+    #dateInput
+    class="dc-in"
+    type="text"
+    inputmode="numeric"
+    maxlength="10"
+    role="combobox"
+    autocomplete="off"
+    [value]="visibleValue()"
+    [disabled]="disabled()"
+    [attr.aria-label]="ariaLabel()"
+    [attr.aria-expanded]="expanded()"
+    aria-haspopup="dialog"
+    [attr.aria-controls]="calendarId"
+    [attr.aria-invalid]="invalid() || locallyInvalid() ? 'true' : null"
+    [class.invalid]="invalid() || locallyInvalid()"
+    placeholder="dd/mm/aaaa"
+    (input)="onTextInput($event)"
+    (change)="onTextChange()"
+    (keydown)="onTextKeydown($event)"
+  />
+  <button
+    type="button"
+    class="dc-btn"
+    tabindex="-1"
+    [disabled]="disabled()"
+    [attr.aria-label]="openCalendarLabel"
+    [attr.aria-expanded]="expanded()"
+    [attr.aria-controls]="calendarId"
+    (click)="toggleCalendar(dateInput)"
+  >
+    ▦
+  </button>
+  <div
+    [id]="calendarId"
+    class="cal"
+    role="dialog"
+    [attr.aria-label]="calendarLabel"
+    [hidden]="!expanded()"
+    (keydown)="onCalendarKeydown($event, dateInput)"
+  >
+    <div class="cal-h">
+      <button
+        type="button"
+        class="cal-nav"
+        tabindex="-1"
+        [attr.aria-label]="previousMonthLabel"
+        (click)="shiftMonth(-1)"
+      >
+        ‹
+      </button>
+      <b aria-live="polite">{{ monthLabel }}</b>
+      <button
+        type="button"
+        class="cal-nav"
+        tabindex="-1"
+        [attr.aria-label]="nextMonthLabel"
+        (click)="shiftMonth(1)"
+      >
+        ›
+      </button>
+    </div>
+    <div class="cal-w">
+      @for (weekday of weekdays; track $index) {
+        <i>{{ weekday }}</i>
+      }
+    </div>
+    <div class="cal-g">
+      @for (day of days(); track day?.iso ?? $index) {
+        @if (day) {
+          <button
+            type="button"
+            [attr.data-d]="day.iso"
+            [attr.tabindex]="day.focused ? 0 : -1"
+            [disabled]="day.disabled || disabled()"
+            [class.sel]="day.selected"
+            [class.today]="day.today"
+            [attr.aria-label]="day.label"
+            [attr.aria-pressed]="day.selected"
+            (click)="selectDay(day, dateInput)"
+          >
+            {{ day.day }}
+          </button>
+        } @else {
+          <span></span>
+        }
+      }
+    </div>
+  </div>
+</div>
