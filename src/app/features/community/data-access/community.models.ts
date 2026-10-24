@@ -113,6 +113,14 @@ export interface PostTag {
   slug: string;
 }
 
+/** Cohort-scoped autocomplete suggestion returned by GET /cohorts/{cohortId}/tags. */
+export interface TagResponse {
+  id: string;
+  name: string;
+  normalizedName: string;
+  usageCount: number;
+}
+
 /** Body of `POST /forums/{forumId}/posts` (HU-C2.2, HU-C7.1). */
 export interface CreatePostRequest {
   title: string;

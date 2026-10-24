@@ -207,10 +207,14 @@ describe('SearchableSelectComponent', () => {
   it('arrowDown_scrollsTheActiveOptionIntoView', () => {
     // GIVEN
     const scrolled: string[] = [];
-    const original = Element.prototype.scrollIntoView;
-    Element.prototype.scrollIntoView = function (this: Element): void {
-      scrolled.push(this.id);
-    };
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      writable: true,
+      value: function (this: HTMLElement): void {
+        scrolled.push(this.id);
+      },
+    });
     try {
       input().click();
       fixture.detectChanges();
@@ -222,7 +226,11 @@ describe('SearchableSelectComponent', () => {
       expect(scrolled.at(-1)).toBe(fixture.componentInstance.activeOptionId() ?? undefined);
       expect(scrolled.at(-1)).toMatch(/-option-1$/);
     } finally {
-      Element.prototype.scrollIntoView = original;
+      if (original) {
+        Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', original);
+      } else {
+        Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+      }
     }
   });
 

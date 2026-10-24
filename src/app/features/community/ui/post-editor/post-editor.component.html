@@ -231,65 +231,24 @@
       (removeRequested)="attachmentUploadRemoved.emit($event)"
     />
 
-    <!-- ui-kit#198: compose kit controls until editable canonical tag selection is available. -->
+    <!-- Interactive chip-based tag input with autocomplete (F-19) -->
     <div class="field-group tags-field-wrapper">
-      <generic-input
+      <app-community-tag-input
         #tagsField
         [label]="'community.postEditor.tagsLabel' | t"
         [placeholder]="'community.postEditor.tagsPlaceholder' | t"
         [hint]="'community.postEditor.tagsHint' | t"
-        [value]="tagsInput()"
-        (valueChange)="edit('tags', $event)"
-        [error]="fieldError('tags')"
         [required]="true"
         [disabled]="isFormDisabled()"
+        [error]="fieldError('tags')"
+        [tags]="tags()"
+        (tagsChange)="onTagsChange($event)"
+        [suggestions]="tagSuggestions()"
+        [suggestionsLoading]="suggestionsLoading()"
+        [suggestionsFailed]="suggestionsFailed()"
+        (queryChange)="onTagQueryChange($event)"
+        (retrySuggestions)="retrySuggestions.emit()"
       />
-      @if (parsedTags().length > 0) {
-        <div class="tag-badges" aria-live="polite">
-          @for (tag of parsedTags(); track tag) {
-            <generic-badge [tone]="tagTone(tag)">{{ tag }}</generic-badge>
-          }
-        </div>
-      }
-      <div class="tag-suggestions" aria-live="polite" [attr.aria-busy]="suggestionsLoading()">
-        @if (suggestionsLoading()) {
-          <p class="suggestions-hint">{{ 'community.questionEditor.tagsLoading' | t }}</p>
-        } @else if (suggestionsFailed()) {
-          <generic-callout tone="warning" [live]="false">
-            {{ 'community.questionEditor.tagsFailure' | t }}
-            <button
-              genericButton
-              variant="ghost"
-              size="sm"
-              type="button"
-              [disabled]="isFormDisabled()"
-              (click)="retrySuggestions.emit()"
-            >
-              {{ 'community.questionEditor.retry' | t }}
-            </button>
-          </generic-callout>
-        } @else if (tagSuggestions().length && canSuggest()) {
-          <p class="suggestions-hint">{{ 'community.questionEditor.suggestions' | t }}</p>
-          <ul class="suggestions-list">
-            @for (tag of tagSuggestions(); track tag.id) {
-              <li>
-                <button
-                  genericButton
-                  variant="ghost"
-                  size="sm"
-                  type="button"
-                  [disabled]="isFormDisabled()"
-                  (click)="chooseTag(tag)"
-                >
-                  {{ tag.name }}
-                </button>
-              </li>
-            }
-          </ul>
-        } @else {
-          <p class="suggestions-hint">{{ 'community.questionEditor.newTags' | t }}</p>
-        }
-      </div>
     </div>
 
     <!-- Form Actions -->

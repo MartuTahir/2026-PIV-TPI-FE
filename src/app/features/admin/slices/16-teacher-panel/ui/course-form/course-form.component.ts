@@ -19,6 +19,7 @@ import { CoursePickerComponent } from '../../../../ui/course-picker/course-picke
     <app-course-picker
       [label]="'admin.teacherPanel.courseForm.course' | t"
       [allowEmptyOptions]="true"
+      [extraIds]="extraCourseIds()"
       [hint]="'admin.teacherPanel.courseForm.pickedHint' | t"
       [value]="courseId() ?? ''"
       (valueChange)="pick($event)"
@@ -30,6 +31,9 @@ import { CoursePickerComponent } from '../../../../ui/course-picker/course-picke
 export class TeacherPanelCourseFormComponent {
   /** Course on screen; the field shows it and follows it when the route changes. */
   readonly courseId = input<string | undefined>(undefined);
+
+  /** Courses the Backoffice overview already knows by id, used while the T02 catalog is unavailable. */
+  readonly extraCourseIds = input<readonly string[]>([]);
 
   /** Emits the id of the course the user asked for. */
   readonly courseSelected = output<string>();

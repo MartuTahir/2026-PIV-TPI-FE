@@ -99,18 +99,6 @@
   gap: var(--space-2);
 }
 
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  align-items: end;
-}
-
-.filter {
-  flex: 1 1 14rem;
-  min-width: 0;
-}
-
 .group-card {
   display: grid;
   gap: var(--space-2);

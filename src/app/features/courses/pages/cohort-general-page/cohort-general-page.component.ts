@@ -22,6 +22,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericDropdown,
   GenericEmptyState,
   GenericIcon,
   GenericMenuItem,
@@ -93,6 +94,7 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericDropdown,
     GenericEmptyState,
     GenericIcon,
     GenericSpinner,
@@ -130,16 +132,12 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
               <generic-button variant="primary" size="sm" (click)="openCreateSection()">
                 {{ 'courses.general.newSection' | t }}
               </generic-button>
-              <!-- One yellow Roadmap button (M-09): the editor behind it holds the map, the
-                   character, the course maps and the badges. -->
-              <a
-                genericButton
-                variant="gold"
-                size="sm"
-                [routerLink]="['/roadmap/teacher/course', cohortId() ?? '']"
-              >
-                {{ 'courses.general.roadmapShort' | t }}
-              </a>
+              <generic-dropdown
+                [label]="'courses.general.moreActions' | t"
+                align="right"
+                [items]="workspaceItems()"
+                (itemSelect)="onWorkspaceAction($event)"
+              />
             </ng-container>
           }
         </app-course-tab-header>
@@ -230,6 +228,21 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
       }
     </section>
 
+    @if (canWrite()) {
+      <aside class="assistant-fab-container">
+        <generic-button
+          variant="primary"
+          size="md"
+          class="assistant-fab"
+          [attr.aria-label]="'courseBuilder.wizard' | t"
+          (click)="openAssistant()"
+        >
+          <generic-icon name="bot" [size]="18" />
+          <span>{{ 'courseBuilder.wizard' | t }}</span>
+        </generic-button>
+      </aside>
+    }
+
     @if (isCreateSectionOpen()) {
       <app-section-form-modal
         mode="create"
@@ -318,6 +331,16 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
       place-items: center;
       padding: 3rem;
     }
+    .assistant-fab-container {
+      position: fixed;
+      bottom: 2rem;
+      right: 2rem;
+      z-index: 100;
+    }
+    .assistant-fab {
+      box-shadow: 0 4px 16px color-mix(in srgb, var(--tpi-text) 25%, transparent);
+      border-radius: 9999px;
+    }
     .sr-only {
       position: absolute;
       width: 1px;
@@ -328,6 +351,12 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
       clip: rect(0, 0, 0, 0);
       white-space: nowrap;
       border: 0;
+    }
+    @media (max-width: 640px) {
+      .assistant-fab-container {
+        bottom: 1rem;
+        right: 1rem;
+      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -410,6 +439,14 @@ export class CohortGeneralPageComponent {
     return this.i18n.t('courses.general.contentSummary', { units, activities });
   });
 
+  /** Secondary actions grouped under "More actions" so the primary CTA stays alone. */
+  readonly workspaceItems = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    return [
+      { id: 'roadmap-map', label: this.i18n.t('courses.general.roadmapMap') },
+      { id: 'roadmap-badges', label: this.i18n.t('courses.general.roadmapBadges') },
+    ];
+  });
   private readonly subsectionsByParent = computed(() => {
     const grouped = new Map<string, SectionResponse[]>();
     for (const section of this.allSections()) {
@@ -566,11 +603,6 @@ export class CohortGeneralPageComponent {
       this.openSectionView(section);
       return;
     }
-    // The guided assistant, now opened from "+ Add content" instead of a floating button (E-12).
-    if (item.id === 'add-node-wizard') {
-      this.openAssistant();
-      return;
-    }
     if (item.id === 'add-resource') {
       this.openSectionResources(section);
       return;
@@ -670,7 +702,19 @@ export class CohortGeneralPageComponent {
     this.isCreateSectionOpen.set(true);
   }
 
-  /** Opens the subsection form under `parent`; only up to the fifth level. */
+  /** Runs a "More actions" entry: the roadmap map or the badge catalog of the cohort. */
+  onWorkspaceAction(item: GenericMenuItem): void {
+    const cohortId = this.cohortId();
+    if (!cohortId) return;
+    if (item.id === 'roadmap-map') {
+      void this.router.navigate(['/roadmap/teacher/course', cohortId]);
+      return;
+    }
+    if (item.id === 'roadmap-badges') {
+      void this.router.navigate(['/roadmap/badges', cohortId]);
+    }
+  }
+
   openCreateSubsection(parent: SectionResponse): void {
     if (!this.canWrite() || this.getSectionDepth(parent) >= 5) return;
     this.sectionCreateError.set('');
@@ -707,8 +751,6 @@ export class CohortGeneralPageComponent {
       result.position,
       () => this.closeAssistant(),
       () => this.assistantSaving.set(false),
-      // The prerequisites chosen in the wizard replace the unit's linear rule (E-01).
-      result.rule,
     );
   }
 
@@ -882,7 +924,7 @@ export class CohortGeneralPageComponent {
 
     const currentSections = [...this.sections()];
     moveItemInArray(currentSections, event.previousIndex, event.currentIndex);
-    const orderedIds = this.orderedSectionIds(currentSections);
+    const orderedIds = currentSections.map(s => s.id);
 
     this.isReordering.set(true);
     this.reorderError.set('');
@@ -906,19 +948,5 @@ export class CohortGeneralPageComponent {
   private reloadSections(): void {
     this.sectionsResource.reload();
     this.roadmapStore.syncSections({ quiet: true });
-  }
-
-  /**
-   * Ids of the whole section tree in the new order: the backend takes every section of the cohort,
-   * subsections included, and rejects the request when one is missing. The dropped root goes where
-   * the teacher put it and each root keeps its own descendants right below it.
-   */
-  private orderedSectionIds(roots: readonly SectionResponse[]): string[] {
-    const byParent = this.subsectionsByParent();
-    const collect = (section: SectionResponse): string[] => [
-      section.id,
-      ...(byParent.get(section.id) ?? []).flatMap(collect),
-    ];
-    return roots.flatMap(collect);
   }
 }

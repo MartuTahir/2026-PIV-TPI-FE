@@ -443,7 +443,8 @@ describe('PostEditorComponent', () => {
   });
 
   it('offers canonical tag suggestions while retaining completed tags and focus', () => {
-    component.tagsInput.set('spring, ja');
+    component.tagsInput.set('spring');
+    component.onTagsChange(['spring']);
     fixture.componentRef.setInput('tagSuggestions', [
       {
         id: 'tag-java',
@@ -453,13 +454,20 @@ describe('PostEditorComponent', () => {
       },
     ]);
     fixture.detectChanges();
+
     const host = fixture.nativeElement as HTMLElement;
-    const suggestion = Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find(
-      button => button.textContent?.trim() === 'java',
-    );
-    expect(suggestion).toBeDefined();
-    suggestion!.click();
+    const input = host.querySelector<HTMLInputElement>('.tags-field-wrapper input')!;
+    input.value = 'ja';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
+
+    const suggestion = Array.from(
+      host.querySelectorAll<HTMLElement>('.suggestion-item, button'),
+    ).find(item => item.textContent?.includes('java'));
+    expect(suggestion).toBeDefined();
+    suggestion!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+
     expect(component.parsedTags()).toEqual(['spring', 'java']);
     expect(host.querySelector('.tags-field-wrapper input')).toBe(document.activeElement);
   });
@@ -480,8 +488,10 @@ describe('PostEditorComponent', () => {
     expect(queries.at(-1)).toBe('angular-c++');
     expect(dirty.at(-1)).toBe(true);
     expect(changed).toEqual(['tags']);
-    expect(component.tagsInput()).toBe('java, ÁNGULAR C++');
+    expect(tags.value.trim()).toBe('ÁNGULAR C++');
 
+    const removeBtn = host.querySelector<HTMLButtonElement>('.chip-remove');
+    removeBtn?.click();
     tags.value = '';
     tags.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();

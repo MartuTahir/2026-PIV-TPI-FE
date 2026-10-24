@@ -118,13 +118,6 @@
   font-weight: 700;
 }
 
-/* Above the stretched button too, so their exact-value titles show on hover. */
-.last-event,
-.dead-letters {
-  position: relative;
-  z-index: 2;
-}
-
 .last-event {
   justify-self: start;
   font-size: var(--fs-ui);
@@ -148,12 +141,6 @@
 .counters .has-dead-letters,
 .counters .has-dead-letters b {
   color: var(--tpi-danger);
-}
-
-.open-hint {
-  justify-self: end;
-  font-size: var(--fs-ui);
-  color: var(--tpi-primary);
 }
 
 .threshold-note {

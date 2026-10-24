@@ -181,7 +181,6 @@
       [aiEnabled]="aiEnabled()"
       [materials]="store.materialChoicesOf(e.sectionId)"
       [challengePool]="challengePoolStore.catalog()"
-      [challengeDefaults]="challengeDefaults()"
       [isNew]="e.isNew"
       [canCreateChallenge]="canAuthorChallenges()"
       [hideNodeType]="
@@ -191,8 +190,7 @@
       [initialRuleIds]="e.nodeId ? savedPrerequisitesOf(e.nodeId) : []"
       [initialRuleMode]="e.nodeId ? savedModeOf(e.nodeId) : 'AND'"
       [rulesCombined]="!!e.nodeId && !!savedRuleOf(e.nodeId)"
-      [ruleLink]="e.nodeId ? requirementLink(e.nodeId) : undefined"
-      [challengeDefaults]="challengeDefaults()"
+      [retriesFromMotor]="retriesFromMotor()"
       [canAddResource]="canLeaveToCreate()"
       [pendingLink]="e.pendingLink ?? null"
       (cancelled)="cancelEditing()"
@@ -210,7 +208,6 @@
   @if (wizardSectionId(); as sectionId) {
     <app-node-creation-wizard
       [sections]="store.sections()"
-      [connections]="store.connections()"
       [initialSectionId]="sectionId"
       [challengePool]="challengePoolStore.catalog()"
       [materialsOf]="materialsOf"

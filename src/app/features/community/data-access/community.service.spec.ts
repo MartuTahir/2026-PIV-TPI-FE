@@ -24,6 +24,7 @@ import {
   Forum,
   PostComment,
   PostDetail,
+  TagResponse,
   ThreadAnswer,
   VoteResponse,
 } from './community.models';
@@ -211,6 +212,27 @@ describe('CommunityService', () => {
       },
       expect.any(Object),
     );
+  });
+
+  it('suggests tags with GET on the cohort tags collection with optional query', () => {
+    const mockTags: TagResponse[] = [
+      { id: 't-1', name: 'java', normalizedName: 'java', usageCount: 5 },
+      { id: 't-2', name: 'spring', normalizedName: 'spring', usageCount: 3 },
+    ];
+    httpMock.get.mockReturnValue(of(mockTags));
+
+    let result: TagResponse[] | undefined;
+    service.getTags(mockCohortId, 'ja').subscribe(tags => (result = tags));
+
+    expect(result).toEqual(mockTags);
+    expect(httpMock.get).toHaveBeenCalledTimes(1);
+    const [url, options] = httpMock.get.mock.calls[0] as [
+      string,
+      { params: HttpParams; context: HttpContext },
+    ];
+    expect(url).toBe(`/community/cohorts/${mockCohortId}/tags`);
+    expect(options.params.get('q')).toBe('ja');
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('creates a forum with POST on the cohort forums collection', () => {
