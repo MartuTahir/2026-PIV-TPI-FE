@@ -100,6 +100,8 @@ export class CohortProfessorHeaderComponent {
   readonly openGroups = output<void>();
   /** Asks the host to navigate to the course parameters screen. */
   readonly openParameters = output<void>();
+  /** Asks the host to navigate to the question bank of the course (HU111). */
+  readonly openQuestionBank = output<void>();
   /** Asks the host to open the course in Adventure Mode (the 3D roadmap). */
   readonly openRoadmap = output<void>();
 
@@ -181,6 +183,8 @@ export class CohortProfessorHeaderComponent {
       items.push({ id: 'settings', label: this.i18n.t('courses.nav.settings') });
       items.push({ id: 'groups', label: this.i18n.t('courses.nav.groups') });
       items.push({ id: 'parameters', label: this.i18n.t('courses.nav.parameters') });
+      // The bank is a tool of the course, not content: it lives in this menu, not in the tabs.
+      items.push({ id: 'question-bank', label: this.i18n.t('courses.nav.questionBank') });
     }
     return items;
   });
@@ -206,6 +210,10 @@ export class CohortProfessorHeaderComponent {
     }
     if (item.id === 'parameters') {
       this.openParameters.emit();
+      return;
+    }
+    if (item.id === 'question-bank') {
+      this.openQuestionBank.emit();
     }
   }
 

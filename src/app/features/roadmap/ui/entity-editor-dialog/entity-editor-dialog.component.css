@@ -26,7 +26,7 @@
 /* The window is a pair the teacher reads together: always two columns, one on a narrow screen. */
 .window-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
   align-items: start;
 }
@@ -37,24 +37,8 @@
  */
 .window-grid > * {
   display: block;
-  width: 100%;
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-/*
- * Each date field lays its date and time out in a wrapping row; both stay inside their column
- * instead of widening it, so filling "until" never squeezes "from" into a single line (E-04).
- * TODO(ui-kit#223): drop the ::ng-deep rule once GenericDateTimeField shrinks its own parts.
- */
-.window-grid ::ng-deep .parts {
-  min-width: 0;
-  max-width: 100%;
-}
-
-.window-grid ::ng-deep .parts > input.tpi-control {
-  min-width: 7rem;
-  max-width: 100%;
 }
 
 .window-grid > generic-select,
@@ -68,13 +52,6 @@
   .window-grid {
     grid-template-columns: 1fr;
   }
-}
-
-/* A hint of the whole panel: full width and wrapping, also at 200% zoom (E-07). */
-.window-hint {
-  max-width: 100%;
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 
 .editor-panel {
@@ -98,64 +75,6 @@
   font-size: var(--fs-micro);
   font-weight: 400;
   opacity: 0.7;
-}
-
-/* A help button that carries an explanation the panel used to print inline (E-09). */
-.field-help-row {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: calc(var(--space-1) * -1);
-}
-
-.item-offers {
-  display: grid;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-/* Icon of the item and its checkbox share the row; the checkbox wraps first on a narrow panel. */
-.item-offer {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.item-offer-icon {
-  flex: none;
-  margin-top: calc(var(--space-1) / 2);
-  color: var(--tpi-primary);
-}
-
-.item-offer > generic-checkbox {
-  min-width: 0;
-}
-
-/*
- * Lives policy takes the width of the panel (E-06): the kit control is an inline group whose inner
- * row does not grow, so the host and that row are stretched and both buttons share the width.
- * TODO(ui-kit#223): drop the ::ng-deep rules once GenericSegmented has a `fill` input.
- */
-.lives-wide {
-  display: block;
-  width: 100%;
-  min-width: 0;
-}
-
-.lives-wide ::ng-deep .tpi-seg {
-  display: flex;
-  width: 100%;
-  min-width: 0;
-}
-
-.lives-wide ::ng-deep .tpi-seg button {
-  flex: 1 1 0;
-  min-width: 0;
-  height: auto;
-  min-height: 2rem;
-  padding-block: var(--space-1);
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 
 .create-challenge {

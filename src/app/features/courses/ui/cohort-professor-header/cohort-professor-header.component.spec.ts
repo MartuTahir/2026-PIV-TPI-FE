@@ -53,6 +53,18 @@ describe('CohortProfessorHeaderComponent', () => {
     expect(compiled().querySelector('h1 app-help-hint')).toBeNull();
   });
 
+  it('explains the student course status without Draft details when isStudent is true', () => {
+    fixture.componentRef.setInput('isStudent', true);
+    fixture.detectChanges();
+
+    const labels = [...compiled().querySelectorAll('.titles-row app-help-hint button')].map(
+      button => button.getAttribute('aria-label'),
+    );
+
+    expect(labels).toEqual(['Ayuda: Estado de tu cursada']);
+    expect(compiled().querySelector('h1 app-help-hint')).toBeNull();
+  });
+
   it('renders status badge and role badge', () => {
     expect(compiled().textContent).toContain('Activo');
     expect(compiled().textContent).toContain('Profesor');
@@ -195,6 +207,7 @@ describe('CohortProfessorHeaderComponent', () => {
         'settings',
         'groups',
         'parameters',
+        'question-bank',
       ]);
       expect(compiled().textContent).toContain('Administrar curso');
     });
@@ -208,6 +221,7 @@ describe('CohortProfessorHeaderComponent', () => {
         'settings',
         'groups',
         'parameters',
+        'question-bank',
       ]);
     });
 
@@ -219,6 +233,7 @@ describe('CohortProfessorHeaderComponent', () => {
         'settings',
         'groups',
         'parameters',
+        'question-bank',
       ]);
       expect(compiled().textContent).toContain('Administrar curso');
     });
@@ -228,20 +243,24 @@ describe('CohortProfessorHeaderComponent', () => {
       let settings = false;
       let groups = false;
       let parameters = false;
+      let questionBank = false;
       component.assignProfessors.subscribe(() => (assigned = true));
       component.openSettings.subscribe(() => (settings = true));
       component.openGroups.subscribe(() => (groups = true));
       component.openParameters.subscribe(() => (parameters = true));
+      component.openQuestionBank.subscribe(() => (questionBank = true));
 
       component.onAdminAction({ id: 'assign-professors', label: '' });
       component.onAdminAction({ id: 'settings', label: '' });
       component.onAdminAction({ id: 'groups', label: '' });
       component.onAdminAction({ id: 'parameters', label: '' });
+      component.onAdminAction({ id: 'question-bank', label: '' });
 
       expect(assigned).toBe(true);
       expect(settings).toBe(true);
       expect(groups).toBe(true);
       expect(parameters).toBe(true);
+      expect(questionBank).toBe(true);
     });
   });
 });

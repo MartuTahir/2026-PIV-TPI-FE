@@ -3,8 +3,17 @@
  * camelCase: the case-converter interceptor maps the snake_case body.
  */
 
+import { UserVote } from './community.models';
+
 /** Feed tabs, in the order the screen shows them. `recent` is the backend default. */
-export const FEED_TABS = ['popular', 'recent', 'unanswered', 'featured', 'resolutions'] as const;
+export const FEED_TABS = [
+  'popular',
+  'recent',
+  'answered',
+  'unanswered',
+  'featured',
+  'resolutions',
+] as const;
 
 export type FeedTab = (typeof FEED_TABS)[number];
 
@@ -46,6 +55,10 @@ export interface FeedPost {
   isFeatured: boolean;
   hasAcceptedAnswer: boolean;
   createdAt: string;
+  /** The viewer's vote (backend #139); missing until the backend sends it, read as no vote. */
+  myVote?: UserVote;
+  /** Plain-text start of the body, at most 200 characters (backend #140); missing or null: none. */
+  excerpt?: string | null;
 }
 
 /** One page of the feed. `page` is zero based and `total` counts every match, not only the page. */

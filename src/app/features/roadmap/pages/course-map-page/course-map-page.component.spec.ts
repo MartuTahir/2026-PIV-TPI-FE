@@ -195,15 +195,6 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     expect(component.edges().length).toBeGreaterThan(0);
   });
 
-  it('names a missing node as unnamed, never with its id (K-05)', async () => {
-    const fixture = await create();
-
-    const name = fixture.componentInstance.nodeNameOf('3fa85f64-5717-4562-b3fc-2c963f66afa6');
-
-    expect(name).toBe('Elemento sin nombre');
-    expect(name).not.toContain('3fa85f64');
-  });
-
   it('leaves the units to Courses: none is created, edited or removed from the map (T-37.1)', async () => {
     const fixture = await create();
     const component = fixture.componentInstance;

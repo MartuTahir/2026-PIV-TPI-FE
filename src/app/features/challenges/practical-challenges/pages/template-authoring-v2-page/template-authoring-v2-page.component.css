@@ -97,6 +97,16 @@
   overflow-wrap: anywhere;
 }
 
+.refactoring-validation {
+  display: block;
+  flex: none;
+}
+
+.refactoring-validation-body {
+  max-height: 40dvh;
+  overflow: auto;
+}
+
 .action-group-save {
   flex-wrap: wrap;
   flex-shrink: 1;

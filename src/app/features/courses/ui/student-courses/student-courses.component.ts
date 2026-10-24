@@ -25,6 +25,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { loadOpensAdventure, saveOpensAdventure } from '../../data-access/card-mode-preference';
 import { getCourseAccessTimestamps } from '../../data-access/course-access.util';
 import {
@@ -56,13 +58,17 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
     GenericText,
     GenericTitle,
     GenericSegmented,
+    HelpHintComponent,
     StudentCourseCardComponent,
     TPipe,
   ],
   template: `
     <div class="page-head">
       <div>
-        <generic-title [level]="1">{{ 'courses.list.title' | t }}</generic-title>
+        <div class="title-row">
+          <generic-title [level]="1">{{ 'courses.list.title' | t }}</generic-title>
+          <app-help-hint [topic]="help.studentCourses" />
+        </div>
         <generic-text [muted]="true">{{ 'courses.student.subtitles.' + tab() | t }}</generic-text>
       </div>
     </div>
@@ -153,6 +159,13 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
       margin: 1rem 0 1.25rem;
     }
 
+    .title-row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      min-width: 0;
+    }
+
     .tabs-nav {
       margin-bottom: 1rem;
     }
@@ -210,6 +223,7 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StudentCoursesComponent {
+  protected readonly help = COURSES_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
 
