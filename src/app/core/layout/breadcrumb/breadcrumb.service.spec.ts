@@ -190,6 +190,8 @@ describe('BreadcrumbService', () => {
           useValue: {
             roles: (): Role[] => [role],
             hasAnyRole: (allowed: readonly Role[]): boolean => allowed.includes(role),
+            // An organization session: platform sessions (null) get the platform menu instead.
+            organizationId: (): string | null => 'org-1',
           },
         },
       ],

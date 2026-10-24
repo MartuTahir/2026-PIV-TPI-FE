@@ -22,6 +22,7 @@ interface TokenStoreStub {
   roles: () => Role[];
   isAdmin: () => boolean;
   hasAnyRole: (allowed: Role[]) => boolean;
+  organizationId: () => string | null;
 }
 
 function stubStore(roles: Role[]): TokenStoreStub {
@@ -30,6 +31,8 @@ function stubStore(roles: Role[]): TokenStoreStub {
     roles: () => roles,
     isAdmin: () => roles.includes('ADMIN'),
     hasAnyRole: (allowed: Role[]) => roles.some(role => allowed.includes(role)),
+    // An organization session: a platform one (null) is denied every organization capability.
+    organizationId: () => 'org-1',
   };
 }
 

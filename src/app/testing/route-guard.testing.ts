@@ -10,9 +10,11 @@ export interface FakeTokenStore {
   readonly authenticated: WritableSignal<boolean>;
   isAuthenticated(): boolean;
   hasAnyRole(allowed: Role[]): boolean;
+  /** An organization session: platform sessions (null) are denied every organization capability. */
+  organizationId(): string | null;
 }
 
-/** Test helper: builds a token store with no role and no session. */
+/** Test helper: builds a token store with no role and no session, inside an organization. */
 export function fakeTokenStore(): FakeTokenStore {
   const role = signal<Role | undefined>(undefined);
   const authenticated = signal(false);
@@ -24,6 +26,7 @@ export function fakeTokenStore(): FakeTokenStore {
       const current = role();
       return current !== undefined && allowed.includes(current);
     },
+    organizationId: (): string | null => 'org-1',
   };
 }
 
