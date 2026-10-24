@@ -101,6 +101,14 @@ describe('PracticalAuthoringPanelComponent', () => {
     return Array.from(host().querySelectorAll<HTMLInputElement>('generic-checkbox input'));
   }
 
+  function instructionField(): HTMLTextAreaElement {
+    const field = host().querySelector<HTMLTextAreaElement>(
+      '[data-testid="copilot-instruction"] textarea',
+    );
+    if (!field) throw new Error('No native instruction textarea');
+    return field;
+  }
+
   it('opens from the activator and shows why it is disabled', () => {
     setup('idle', { enabled: false });
     fixture.componentRef.setInput('open', false);
@@ -150,6 +158,48 @@ describe('PracticalAuthoringPanelComponent', () => {
     control('copilot-generate').click();
 
     expect(instructions).toEqual(['agregá validación']);
+  });
+
+  it('disables the native instruction and generate, and emits nothing, while disabled', () => {
+    setup('idle', { enabled: false });
+    const generated: string[] = [];
+    fixture.componentInstance.generate.subscribe(value => generated.push(value));
+    fixture.componentInstance.instruction.set('agregá validación');
+    fixture.detectChanges();
+
+    expect(instructionField().disabled).toBe(true);
+    expect(control('copilot-generate').disabled).toBe(true);
+
+    host()
+      .querySelector('form')
+      ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+
+    expect(generated).toEqual([]);
+  });
+
+  it('re-enables the instruction when the copilot is enabled and not busy', () => {
+    setup('idle', { enabled: true });
+    expect(instructionField().disabled).toBe(false);
+    expect(control('copilot-generate').disabled).toBe(true);
+
+    fixture.componentInstance.instruction.set('agregá validación');
+    fixture.detectChanges();
+    expect(control('copilot-generate').disabled).toBe(false);
+
+    fixture.componentRef.setInput('enabled', false);
+    fixture.detectChanges();
+    expect(instructionField().disabled).toBe(true);
+    expect(control('copilot-generate').disabled).toBe(true);
+
+    fixture.componentRef.setInput('enabled', true);
+    fixture.componentRef.setInput('phase', 'starting');
+    fixture.detectChanges();
+    expect(host().querySelector('[data-testid="copilot-instruction"]')).toBeNull();
+    expect(host().querySelector('[data-testid="copilot-generate"]')).toBeNull();
+
+    fixture.componentRef.setInput('phase', 'idle');
+    fixture.detectChanges();
+    expect(instructionField().disabled).toBe(false);
   });
 
   it('starts with every proposed file selected and accepts the chosen subset', () => {

@@ -244,6 +244,7 @@
 }
 
 .copilot-panel app-practical-authoring-panel {
+  flex: 1 1 auto;
   min-height: 0;
 }
 

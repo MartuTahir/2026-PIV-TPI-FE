@@ -231,7 +231,7 @@
               [placeholder]="'practicalAuthoringCopilot.instruction.placeholder' | t"
               [required]="true"
               [rows]="4"
-              [disabled]="busy()"
+              [disabled]="!enabled() || busy()"
               [value]="instruction()"
               (valueChange)="instruction.set($event)"
             />
