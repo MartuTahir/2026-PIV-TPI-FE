@@ -245,8 +245,8 @@ describe('CohortGeneralPageComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('Contenido del curso');
     expect(compiled.textContent).toContain('Nueva sección');
-    expect(compiled.querySelector('.content-header')).toBeTruthy();
-    expect(compiled.querySelector('.content-header-actions generic-button')).toBeTruthy();
+    expect(compiled.querySelector('app-course-tab-header')).toBeTruthy();
+    expect(compiled.querySelector('.tab-header-actions generic-button')).toBeTruthy();
   });
 
   describe('archived cohort write guards (US-06, CA6)', () => {
@@ -310,8 +310,8 @@ describe('CohortGeneralPageComponent', () => {
 
   it('explains the section visibility to the teaching staff next to the content heading', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    const labels = [...compiled.querySelectorAll('.title-row app-help-hint button')].map(button =>
-      button.getAttribute('aria-label'),
+    const labels = [...compiled.querySelectorAll('.tab-header-title-row app-help-hint button')].map(
+      button => button.getAttribute('aria-label'),
     );
 
     expect(labels).toEqual(['Ayuda: Visibilidad de las secciones']);
@@ -328,7 +328,9 @@ describe('CohortGeneralPageComponent', () => {
     });
     fixture.detectChanges();
     const labels = [
-      ...(fixture.nativeElement as HTMLElement).querySelectorAll('.title-row app-help-hint button'),
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll(
+        '.tab-header-title-row app-help-hint button',
+      ),
     ].map(button => button.getAttribute('aria-label'));
 
     expect(labels).toEqual(['Ayuda: Secciones bloqueadas']);

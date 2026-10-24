@@ -9,11 +9,13 @@ import type {
 } from '../data-access/roadmap/roadmap.models';
 import {
   isEditableActivity,
+  prerequisiteModeOf,
   sectionPath,
   unitWithZoneNodes,
   withSubsections,
 } from '../data-access/roadmap/roadmap.models';
-import { combinedRuleOf, ruleLeaves } from './rule-tree';
+import { combinedRuleOf, flatRule, ruleLeaves } from './rule-tree';
+import { missingRuleOf } from './missing-rule';
 
 /**
  * Nodes above `nodeId` in its own unit. Only they can be its prerequisites: node rules live inside
@@ -247,11 +249,10 @@ function completedNodeIds(progress: Progress): Set<string> {
 /**
  * The first gate that keeps the student from entering a node, or null when it can be entered.
  * Mirrors the order of the backend's gate: archived course, node switched off by the teacher, no
- * lives (challenges only), a prerequisite still pending, the section's mandatory content not read.
+ * lives (challenges only), or a prerequisite still pending.
  */
 function nodeGateReason(
   roadmap: Roadmap,
-  section: Section,
   activity: Activity,
   progress: Progress,
   completed: ReadonlySet<string>,
@@ -261,14 +262,16 @@ function nodeGateReason(
   if (roadmap.archived) return 'course_archived';
   if (activity.available === false) return 'node_unavailable';
   if (isChallenge && progress.currentLives <= 0) return 'no_lives';
-  if (prerequisitesOf(nodeConnectionsOf(roadmap), activity.id).some(id => !completed.has(id))) {
+  const rule =
+    activity.rule ??
+    flatRule(
+      prerequisiteModeOf(activity),
+      prerequisitesOf(nodeConnectionsOf(roadmap), activity.id),
+    );
+  if (missingRuleOf(rule, id => completed.has(id), progress.xpTotal) !== null) {
     return 'prerequisite_pending';
   }
-  const evaluated = isChallenge || activity.type === 'boss';
-  const unreadContent = section.activities.some(
-    other => other.type === 'theory' && other.isMandatory && !completed.has(other.id),
-  );
-  return evaluated && unreadContent ? 'content_not_read' : null;
+  return null;
 }
 
 /**
@@ -277,12 +280,11 @@ function nodeGateReason(
  */
 export function blockReasonOf(
   roadmap: Roadmap,
-  section: Section,
   activity: Activity,
   progress: Progress,
 ): NodeBlockReason {
   return (
-    nodeGateReason(roadmap, section, activity, progress, completedNodeIds(progress)) ??
+    nodeGateReason(roadmap, activity, progress, completedNodeIds(progress)) ??
     'prerequisite_pending'
   );
 }
@@ -393,8 +395,8 @@ export function unitLockOf(
 
 /**
  * Reasons that stop the student from attempting a node but not from entering its unit: without lives
- * they can still read and look around, and the mandatory material is read inside the unit. A unit
- * whose nodes are only locked by these is open, or it could never be unlocked from within.
+ * they can still read and look around, and a legacy reading lock still lets them walk in. A unit
+ * whose nodes are only locked for these is open.
  */
 const IN_UNIT_REASONS: ReadonlySet<NodeBlockReason> = new Set(['no_lives', 'content_not_read']);
 
@@ -475,7 +477,7 @@ export function sectionLockState(
       reasons.push('prerequisite_pending');
       continue;
     }
-    const gate = nodeGateReason(roadmap, section, activity, progress, completed);
+    const gate = nodeGateReason(roadmap, activity, progress, completed);
     if (gate === null || IN_UNIT_REASONS.has(gate)) return { locked: false, reason: 'unknown' };
     reasons.push(gate);
   }

@@ -428,10 +428,10 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
             <p class="hint">{{ 'courses.settings.aiDesc' | t }}</p>
             <generic-switch
               [label]="'courses.settings.aiSwitch' | t"
-              [disabled]="locked() || (aiTurnOnBlocked() && !aiSwitch())"
+              [disabled]="locked()"
               [(checked)]="aiSwitch"
             />
-            @if ((aiSwitch() || aiTurnOnBlocked()) && aiCalibrationHint()) {
+            @if (aiSwitch() && aiCalibrationHint()) {
               <p class="hint">{{ aiCalibrationHint() }}</p>
             }
             <ng-content select="[settingsAi]" />
@@ -538,15 +538,12 @@ export class CohortSettingsFormComponent {
   readonly submitting = input(false);
   /** External groups (Telegram, Discord) that are already linked. */
   readonly connectedGroups = input(0);
-  /** Whether the cohort uses AI, as saved. */
+  /** Whether the cohort uses AI or has a pending AI request, as saved. */
   readonly aiEnabled = input(true);
+  /** The saved preference is waiting for an active calibration. */
+  readonly aiRequested = input(false);
   /** Reminder shown while AI is turned on and the calibration is not approved yet. */
   readonly aiCalibrationHint = input('');
-  /**
-   * Whether AI cannot be turned on: an active cohort needs an approved calibration first.
-   * Turning it off is always allowed.
-   */
-  readonly aiTurnOnBlocked = input(false);
   /** Message of the last failed save, shown in the save bar. */
   readonly saveError = input('');
   /** Whether the last save succeeded, shown in the save bar until something changes. */
@@ -905,7 +902,11 @@ export class CohortSettingsFormComponent {
       integrations: withPending('integrations', this.integrationsSummary()),
       ai: withPending('ai', [
         this.i18n.t(
-          this.aiSwitch() ? 'courses.settings.sections.ai.on' : 'courses.settings.sections.ai.off',
+          this.aiSwitch()
+            ? this.aiRequested()
+              ? 'courses.settings.sections.ai.pending'
+              : 'courses.settings.sections.ai.on'
+            : 'courses.settings.sections.ai.off',
         ),
       ]),
       advanced: withPending('advanced', [

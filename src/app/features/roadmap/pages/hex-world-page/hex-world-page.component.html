@@ -359,6 +359,8 @@
               [unitName]="title()"
               [unitLockReason]="unitLockText()"
               [nextNodeId]="nextObjective()?.nodeId ?? null"
+              [fogged]="foggedNodeInfo()"
+              [prerequisiteIds]="prerequisiteIdsByNode()"
               (picked)="pickNode($event)"
               (highlighted)="hoveredNode.set($event)"
             />
@@ -706,7 +708,7 @@
                 {{ 'hexWorld.repeat' | t }}
               </generic-button>
             }
-          } @else if (canChallenge(nearTower()!.moduleId)) {
+          } @else {
             <generic-button
               variant="primary"
               size="sm"
@@ -716,27 +718,6 @@
             >
               {{ 'hexWorld.challengeBtn' | t }}
             </generic-button>
-          } @else {
-            <generic-button class="hud-btn" size="sm" [disabled]="true">
-              {{ 'hexWorld.challengeLockedBtn' | t }}
-            </generic-button>
-            @if (towerHint(); as hint) {
-              <p class="hud-hint">{{ hint }}</p>
-              <generic-button variant="link" size="sm" (click)="showHolder()">
-                {{ 'hexWorld.whereIs' | t }}
-              </generic-button>
-            } @else {
-              <p class="hud-hint">
-                {{
-                  'hexWorld.readChests'
-                    | t
-                      : {
-                          done: attachmentsRead(nearTower()!.moduleId).done,
-                          total: attachmentsRead(nearTower()!.moduleId).total,
-                        }
-                }}
-              </p>
-            }
           }
         } @else {
           <p class="hud-ok">{{ 'hexWorld.towerPassed' | t }}</p>
@@ -757,7 +738,7 @@
                   variant="gold"
                   size="sm"
                   class="hud-btn"
-                  (click)="openChallenge(nearTower()!, true)"
+                  (click)="openChallenge(nearTower()!)"
                 >
                   {{ 'hexWorld.repeat' | t }}
                 </generic-button>
@@ -795,7 +776,7 @@
                   variant="gold"
                   size="sm"
                   class="hud-btn"
-                  (click)="openChallenge(nearTower()!, true)"
+                  (click)="openChallenge(nearTower()!)"
                 >
                   {{ 'hexWorld.repeat' | t }}
                 </generic-button>
@@ -810,7 +791,7 @@
                 variant="gold"
                 size="sm"
                 class="hud-btn"
-                (click)="openChallenge(nearTower()!, true)"
+                (click)="openChallenge(nearTower()!)"
               >
                 {{ 'hexWorld.repeat' | t }}
               </generic-button>
@@ -873,7 +854,7 @@
         <generic-callout tone="danger" [title]="'hexWorld.worldErrorTitle' | t">
           {{ error() }}
         </generic-callout>
-        <generic-button variant="ghost" size="sm" (click)="reload()">
+        <generic-button variant="ghost" size="sm" (click)="retryWorld()">
           {{ 'hexWorld.retry' | t }}
         </generic-button>
       </div>

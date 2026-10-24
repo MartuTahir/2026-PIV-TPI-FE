@@ -39,6 +39,7 @@ describe('AI_CONSUMPTION_HELP_TOPICS', () => {
       'monthMetrics',
       'monthSummary',
       'providersBalance',
+      'systems',
     ]);
   });
 

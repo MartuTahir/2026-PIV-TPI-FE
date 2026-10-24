@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   computed,
   effect,
   inject,
@@ -15,12 +14,10 @@ import { EditorComponent, TINYMCE_SCRIPT_SRC } from '@tinymce/tinymce-angular';
 import { finalize } from 'rxjs';
 
 import {
-  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericCard,
   GenericConfirmModal,
-  GenericEmptyState,
   GenericFileModal,
   GenericIcon,
   GenericInput,
@@ -50,15 +47,10 @@ import {
   htmlPageFragment,
   isHtmlPage,
   removalCount,
-  renderHtmlPage,
   sanitizeHtmlPage,
 } from '../../data-access/html-page';
 import { errorDetail, errorStatus } from '../../data-access/http-error.utils';
 import { SectionsService } from '../../data-access/sections.service';
-import { HtmlPageFrameComponent } from '../../ui/html-page-frame/html-page-frame.component';
-
-/** Pause after the last keystroke before the preview follows, so typing stays smooth. */
-const PREVIEW_DELAY_MS = 400;
 
 /**
  * "Código HTML" of a section: the professor writes or loads an HTML page with the same editor as
@@ -74,12 +66,10 @@ const PREVIEW_DELAY_MS = 400;
     BackLinkComponent,
     EditorComponent,
     FormsModule,
-    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericCard,
     GenericConfirmModal,
-    GenericEmptyState,
     GenericFileModal,
     GenericIcon,
     GenericInput,
@@ -87,7 +77,6 @@ const PREVIEW_DELAY_MS = 400;
     GenericSegmented,
     GenericSpinner,
     GenericTitle,
-    HtmlPageFrameComponent,
     MonacoEditorComponent,
     TPipe,
   ],
@@ -184,8 +173,6 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
   );
   /** What the editor holds: the body of the page, as HTML. */
   readonly html = signal('');
-  /** The HTML the preview shows: it follows {@link html} after a short pause. */
-  readonly previewHtml = signal('');
   readonly saving = signal(false);
   readonly saveError = signal('');
   /** The title error shows once the professor tried to save. */
@@ -212,16 +199,6 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
     Math.max(1, Math.ceil(htmlPageBytes(this.sanitized().html) / 1024)),
   );
 
-  readonly previewDocument = computed(() =>
-    renderHtmlPage(
-      this.previewHtml(),
-      this.title().trim() || this.i18n.t('courses.htmlPage.untitled'),
-    ),
-  );
-  readonly previewEmpty = computed(
-    () => !sanitizeHtmlPage(this.previewHtml()).html.replace(/<[^>]*>|&nbsp;|\s/g, ''),
-  );
-
   readonly canSave = computed(
     () =>
       this.canWrite() &&
@@ -234,7 +211,7 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
 
   /**
    * Editor events that hand its HTML over. Besides typing, pasting (`ExecCommand`), the «Código
-   * fuente» dialog (`SetContent`) and every new undo step, so the preview follows all of them.
+   * fuente» dialog (`SetContent`) and every new undo step, so the form follows all of them.
    */
   protected readonly modelEvents = 'change input undo redo keyup ExecCommand SetContent AddUndo';
 
@@ -312,16 +289,7 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
       this.original.set({ title: content.title, html });
       this.title.set(content.title);
       this.html.set(html);
-      this.previewHtml.set(html);
     });
-
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    effect(() => {
-      const html = this.html();
-      clearTimeout(timer);
-      timer = setTimeout(() => this.previewHtml.set(html), PREVIEW_DELAY_MS);
-    });
-    inject(DestroyRef).onDestroy(() => clearTimeout(timer));
   }
 
   setMode(value: string): void {
@@ -353,7 +321,6 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
     }
     const text = await file.text();
     this.html.set(htmlPageFragment(text));
-    this.previewHtml.set(this.html());
     if (!this.title().trim()) {
       const named = new DOMParser().parseFromString(text, 'text/html').title.trim();
       this.title.set(

@@ -236,6 +236,7 @@
       "USERS_TOTP_SETUP_REQUIRED": "You first need to start setting up the authenticator app. Start the process again.",
       "USERS_TOTP_SETUP_CONFLICT": "Another change to your authenticator app happened at the same time. Refresh the page and try again.",
       "USERS_INVALID_PASSWORD": "The password is incorrect. Check it and try again.",
+      "USERS_TRUSTED_DEVICE_NOT_FOUND": "That device is no longer in your trusted list. Refresh the page to see the current list.",
       "USERS_TERMS_VERSION_OUTDATED": "The terms changed while you were reading them. Reload the page, read the current version and accept it.",
       "USERS_CANNOT_DEACTIVATE_SELF": "You can't deactivate your own account. Ask someone else with permissions to do it.",
       "USERS_CANNOT_CHANGE_OWN_ROLE": "You can't change your own role. Ask an administrator to do it.",
@@ -380,7 +381,8 @@
       "MISSING_FINAL_ACADEMIC_STATUS": "Some students have no final academic status. Set it for everyone before archiving.",
       "PENDING_BLOCKING_QUIZZES": "Some students haven't submitted a quiz marked as blocking yet.",
       "OPEN_CHALLENGE_ATTEMPTS": "Some challenges still have open or ungraded attempts. Wait until they are closed and graded before archiving.",
-      "PENDING_LLM_EVALUATIONS": "The evaluator still has attempts without a published grade. Wait until they are graded before archiving."
+      "PENDING_LLM_EVALUATIONS": "The evaluator still has attempts without a published grade. Wait until they are graded before archiving.",
+      "NOTIFICATIONS_EXTERNAL_INVITATION_NOT_FOUND": "That invitation is no longer available: the teacher paused or changed the group. Refresh the list."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -450,9 +452,49 @@
       "provider-account-taken": "That provider is already used by another account.",
       "provider-not-linked": "You do not have an account linked with that provider.",
       "provider-unavailable": "The provider is not responding. Try again later.",
+      "whitelist-request-expired": "This request expired before it was resolved, so it can no longer be processed. If it is still needed, a new one has to be created.",
+      "secondary-email-taken": "That backup email already belongs to another account. Use a different one.",
+      "institutional-email": "The backup email must be a personal one, not an institutional one. Enter a different one.",
+      "secondary-already-verified": "That backup email is already verified; there is no need to do it again.",
+      "secondary-not-found": "Your account has no backup email. Add one from your profile.",
+      "pending-mismatch": "That isn't the email we sent the code to. Enter the same one you used when requesting it.",
+      "secondary-not-verified": "Your backup email isn't verified yet. Verify it with the code we sent you.",
+      "replacement-required": "You already have a backup email. Confirm that you want to replace it and save again.",
+      "google-unlink-required": "Saving this email unlinks your Google account. Accept the notice and save again to continue.",
+      "google-already-linked": "Your account already has Google linked. Unlink it before linking another account.",
+      "google-subject-taken": "That Google account is already linked to another user. Use a different Google account.",
+      "invalid-google-credential": "We couldn't validate your Google account. Try again; if it keeps happening, reload the page.",
+      "google-not-linked": "That Google account isn't linked to any account. Sign in with your email and link it from your profile.",
+      "google-email-unusable": "The email Google reports can't be used here. Use a different Google account or sign in with your email.",
+      "google-unavailable": "Signing in with Google is not available right now. Sign in with your email and password.",
+      "provider-invalid-identity": "The provider returned data we couldn't use. Try again in a few minutes.",
+      "invalid-avatar": "We couldn't use that photo. Choose an image in a supported format and a smaller size.",
+      "avatar-not-uploaded": "The photo wasn't uploaded. Choose it again and try again.",
+      "storage-unavailable": "File storage is not available right now. Try again in a few minutes.",
+      "invalid-password": "The password is incorrect. Check it and try again.",
+      "totp-already-active": "The authenticator app is already active on your account. Turn it off before setting up another one.",
+      "totp-not-active": "The authenticator app isn't active on your account, so there is nothing to change. Refresh the page.",
+      "totp-setup-required": "You first need to start setting up the authenticator app. Start the process again.",
+      "totp-setup-conflict": "Another change to your authenticator app happened at the same time. Refresh the page and try again.",
+      "trusted-device-not-found": "That device is no longer in your trusted list. Refresh the page to see the current list.",
       "community-read-only": "This community is archived and is in read-only mode.",
       "not-found": "We could not find what you were looking for.",
       "bad-request": "We could not process the request. Check the data and try again."
+    },
+    "validation": {
+      "retry": "Check the data you entered and try again.",
+      "byCode": {
+        "VALIDATION_REQUIRED": "A required value is missing.",
+        "VALIDATION_TOO_SHORT": "A value is shorter than allowed.",
+        "VALIDATION_TOO_LONG": "A value is longer than allowed.",
+        "VALIDATION_OUT_OF_RANGE": "A value is outside the allowed range.",
+        "VALIDATION_INVALID_FORMAT": "A value does not have the expected format.",
+        "VALIDATION_INVALID_VALUE": "A value is not accepted.",
+        "VALIDATION_DUPLICATE": "A value is repeated.",
+        "USERS_PASSWORD_TOO_COMMON": "The password is too common: choose one that is harder to guess.",
+        "USERS_PASSWORD_MISMATCH": "The passwords do not match.",
+        "USERS_CONTAINS_HTML": "The text cannot include HTML code."
+      }
     }
   },
   "core": {
@@ -923,8 +965,7 @@
           "finalLabel": "Solution grade (0 to 100)",
           "finalHint": "This is the grade before penalties (for example, late submission). Up to two decimals. Leave it empty to publish without changing the grade.",
           "reasonLabel": "Reason for the grade",
-          "held": "The grade is saved for this attempt, but it is not sent to Motor yet and the student does not see it.",
-          "line": "Grade in force: {{ quality }} (revision {{ revision }}) · not sent to Motor yet",
+          "line": "Grade in force: {{ quality }} (revision {{ revision }})",
           "adjustAction": "Adjust grade",
           "adjustTitle": "Adjust the grade",
           "confirm": "Confirm grade",
@@ -1023,6 +1064,7 @@
       "retry": "Continue to content",
       "destinationRequired": "Select an available cohort and the practical challenge options before continuing. If the cohort comes from the course, wait for it to load or retry the lookup.",
       "bugFixingHint": "The starter code must carry the bug: when you save the content, the platform runs the hidden tests against that code, and the ones that fail are what the student must fix.",
+      "sqlHint": "It is solved in the browser: the server runs and grades the student script against the data you load. You load it on the next screen.",
       "contextUnavailable": "We could not verify this course's cohort. Retry the lookup or return to the course; no other cohort will be assigned automatically.",
       "prepareFailed": "The challenge was created, but we could not prepare its content. Use Continue to content to retry without creating another challenge.",
       "openFailed": "The challenge was created, but we could not open its content. Use Continue to content to retry."
@@ -3321,6 +3363,7 @@
     },
     "secondaryEmail": {
       "title": "Backup email",
+      "refreshFailed": "We could not refresh the links of your account. Reload the page if you see outdated data.",
       "add": "Add email",
       "replace": "Replace",
       "remove": "Remove",
@@ -3376,11 +3419,12 @@
     },
     "student": {
       "title": "My active courses",
+      "retry": "Retry",
       "lead": "Your active courses this term. Open any of them to see your units and challenges.",
       "loading": "Loading your courses…",
       "empty": "You are not enrolled in any active course yet.",
       "errorTitle": "We couldn't load your courses",
-      "errorDescription": "Try again in a few seconds.",
+      "errorDescription": "Check your connection and tap Retry.",
       "enter": "Open",
       "enterCourse": "Open {{ course }}",
       "columns": {
@@ -3390,11 +3434,12 @@
     },
     "students": {
       "title": "Enabled students",
+      "retry": "Retry",
       "lead": "Only the students on this list can enter the course.",
       "loading": "Loading your courses…",
       "loadingRoster": "Loading students…",
       "errorTitle": "We could not load the students",
-      "errorDescription": "Try again in a few seconds.",
+      "errorDescription": "Check your connection and tap Retry.",
       "noCourses": "You have no courses assigned yet",
       "noCoursesHint": "Once a course is assigned to you, its students will show up here.",
       "searchLabel": "Search student",
@@ -3466,6 +3511,8 @@
     },
     "linkedProviders": {
       "title": "Linked providers",
+      "retry": "Retry",
+      "loadError": "We could not load your linked providers. Tap Retry.",
       "empty": "Nothing linked yet.",
       "link": "Link",
       "fallbackProvider": "the provider",
@@ -3526,11 +3573,12 @@
       "errors": {
         "invalid": "The preference couldn't be saved. Check the option and try again.",
         "load": "We couldn't load notification preferences.",
-        "save": "We couldn't save notification preferences. Try again."
+        "save": "We could not save your notification preferences. Check your connection and try again in a few moments."
       }
     },
     "sessions": {
       "back": "Back to profile",
+      "closeErrorGone": "That session was already closed. We refreshed the list.",
       "title": "Active sessions",
       "lead": "Review where your account is signed in and close any session you do not recognize.",
       "loading": "Loading active sessions",
@@ -3560,7 +3608,7 @@
       "closedOneDescription": "The selected device no longer has access.",
       "closedAllDescription": "All sessions except the current one were closed.",
       "closeErrorTitle": "We couldn't close the session",
-      "closeErrorDescription": "Try again in a few seconds.",
+      "closeErrorDescription": "Check your connection and try again in a few moments.",
       "device": "Device",
       "actions": "Actions",
       "othersTitle": "Other sessions",
@@ -3568,6 +3616,8 @@
     },
     "terms": {
       "title": "Terms and conditions",
+      "refreshFailed": "We could not sync your account status. Reload the page to see the changes.",
+      "noticeNotSaved": "We could not record that you read the terms. The notice will show again the next time you sign in.",
       "lead": "Academic code of conduct and use of the virtual campus.",
       "pending": "You haven't accepted them yet.",
       "read": "Read terms",
@@ -3647,7 +3697,7 @@
         "invalid": "The file is not a valid image. Try another one.",
         "conflict": "Your banner changed in another session. Reload the profile and try again.",
         "unavailable": "We could not save the banner right now. Try again later.",
-        "failed": "We could not upload the banner. Try again.",
+        "failed": "We could not upload the cover image. Check your connection or try another image.",
         "removeFailed": "We couldn't remove the banner right now. Try again in a few minutes."
       },
       "removeConfirmTitle": "Remove your banner?",
@@ -3686,7 +3736,7 @@
       "less": "Show less",
       "errors": {
         "invalid": "Check the text: it cannot contain HTML tags or exceed 250 characters.",
-        "failed": "We could not save your description. Try again."
+        "failed": "We could not save your description. Check your connection and try again in a few moments."
       }
     },
     "activity": {
@@ -3698,6 +3748,7 @@
     },
     "accessHistory": {
       "title": "Access history",
+      "pageGone": "The page you asked for no longer exists. We are showing the most recent records.",
       "summary": "Who signed in to your account, when and from where.",
       "lead": "The sign-ins to your account, newest first. If you see one you don't recognise, change your password.",
       "retention": "We keep your history for {{ days }} days; older sign-ins are deleted.",
@@ -3808,6 +3859,7 @@
     },
     "trustedDevices": {
       "title": "Trusted devices",
+      "refreshFailed": "We could not refresh the list of trusted devices. What you see may be out of date.",
       "lead": "On these browsers we don't ask for the verification code when you sign in. We always ask for your password.",
       "maxHint": "Up to {{ max }} devices.",
       "disabledByAdmin": "This feature is turned off by the administrator: devices can't be remembered.",
@@ -3905,7 +3957,7 @@
         "notActive": "The app is not turned on.",
         "setupRequired": "You have to start the setup first.",
         "setupConflict": "Something changed at the same time. Try again.",
-        "unknown": "We could not complete the action. Try again."
+        "unknown": "We could not update two-step verification. Check the code and your connection and try again."
       }
     },
     "help": {
@@ -3961,7 +4013,8 @@
       "intro": "Your personal API keys. Only you see them. They are used only in the courses where you turn them on, for what you generate and for your students’ tutor."
     },
     "publicProfile": {
-      "hint": "This is the public profile: it only shows name, last name, GitHub username and photo."
+      "hint": "This is the public profile: it only shows name, last name, GitHub username and photo.",
+      "adminDataFailed": "We could not load all the data of this user. Some may be missing; reload the page to try again."
     }
   },
   "levelHud": {
@@ -7721,6 +7774,12 @@
           "step2": "They are cumulative totals, not for the month you choose. Consumed leaves out the courses with AI turned off.",
           "step3": "If consumption exceeds what was funded, the remaining amount goes negative; if the funded total is zero, it reads \"No funds provided\"."
         },
+        "systems": {
+          "title": "Systems",
+          "step1": "Systems gathers the technical metrics of the AI in the period: tokens by provider and by model, and the latency of each domain. It shows no students, teachers or courses.",
+          "step2": "Tokens add up the input and output tokens of each model across every domain. From and To are whole days in UTC; by default, from 7 days ago to today. Courses with AI turned off are not counted.",
+          "step3": "p50 is the median time of the calls of a domain and p95 the time that 95 % of them did not exceed, in milliseconds. Domains without calls are not shown."
+        },
         "balanceByProvider": {
           "title": "Balance by provider",
           "step1": "The balance is kept per key: what was loaded minus the cost of the tokens it used. Each provider adds up its global and course keys, and % Consumed is Consumed over Funded. Spent in period is what each key spent between the chosen dates (the current month by default), summed per provider; it does not change the balance.",
@@ -7728,8 +7787,8 @@
           "step3": "Amounts are estimated from the tokens and a price table, so they may differ from what the provider charges. Courses with AI turned off are left out."
         },
         "domainUsage": {
-          "title": "Usage by domain",
-          "step1": "The domain is the function that used AI, such as the tutor or the evaluator. Platform is the use with no course, such as the calibration.",
+          "title": "Usage by feature",
+          "step1": "A feature is the part of the platform that used AI, such as the tutor or the evaluator. Platform is the use with no course, such as the calibration.",
           "step2": "From and To are whole days in UTC; by default, from 7 days ago to today. Courses with AI turned off are not counted.",
           "step3": "Errors are the calls that did not end well; Error rate, Errors ÷ Calls. Costs are estimated and may differ from what the provider charges."
         }
@@ -7766,9 +7825,11 @@
         "rag": "RAG",
         "moderation": "Moderator",
         "generator": "Theoretical challenge generator",
+        "authoring": "Authoring copilot",
         "openAnswerGrader": "Theoretical challenge grader",
+        "practicalGrader": "Practical challenge grader",
         "platform": "Platform",
-        "unattributed": "No domain reported"
+        "unattributed": "No feature reported"
       },
       "summary": {
         "title": "Month summary",
@@ -7816,14 +7877,14 @@
       },
       "timeseries": {
         "title": "Cost over time",
-        "subtitle": "AI cost per day, week or month, in total or by domain.",
-        "domainScope": "Domain: {{ domain }}",
-        "allDomains": "All domains",
+        "subtitle": "AI cost per day, week or month, in total or by feature.",
+        "domainScope": "Feature: {{ domain }}",
+        "allDomains": "All features",
         "resultsLabel": "Results",
         "refreshing": "Updating with the new filters…",
         "fixRange": "Fix the date range to see the consumption over time.",
         "empty": "No consumption in the range",
-        "emptyHint": "Try another date range or another domain.",
+        "emptyHint": "Try another date range or another feature.",
         "chartNote": "Amounts rounded to the cent. Open “See detail” on a period to see its exact figures.",
         "view": {
           "label": "View as",
@@ -7911,12 +7972,12 @@
         "filters": {
           "label": "Consumption filters",
           "granularity": "Group by",
-          "domain": "Domain",
+          "domain": "Feature",
           "from": "From",
           "to": "To",
           "rangeHint": "Date in UTC. Range of up to 12 months.",
-          "domainSearch": "Search domain…",
-          "domainNoResults": "No domain matches"
+          "domainSearch": "Search feature…",
+          "domainNoResults": "No feature matches"
         },
         "range": {
           "missing": "Fill in both dates.",
@@ -7933,9 +7994,9 @@
         }
       },
       "domainsRanking": {
-        "title": "Usage by domain",
-        "tableCaption": "Domain usage ranking",
-        "domain": "Domain",
+        "title": "Usage by feature",
+        "tableCaption": "Feature usage ranking",
+        "domain": "Feature",
         "calls": "Calls",
         "tokens": "Tokens (In / Out)",
         "cost": "Cost (USD)",
@@ -7943,32 +8004,33 @@
         "errors": "Errors",
         "errorRate": "Error rate",
         "shareChart": "Cost share",
-        "shareChartCaption": "Percentage cost distribution by domain",
-        "shareList": "Accessible share breakdown",
+        "shareList": "Cost and share by feature",
+        "shareChartCaption": "Percentage cost distribution by feature",
+        "otherDomains": "Other",
         "viewCards": "Cards",
         "viewList": "List",
         "viewMode": "View mode",
         "filterFrom": "From",
         "filterTo": "To",
         "filtersAria": "Consumption filters",
-        "searchPlaceholder": "Search domain...",
+        "searchPlaceholder": "Search feature...",
         "actions": "Actions",
         "viewDetail": "View detail",
-        "viewDetailAria": "View details for domain {{ domain }}",
+        "viewDetailAria": "View details for feature {{ domain }}",
         "emptyTitle": "No usage recorded",
-        "emptyDescription": "No LLM calls were recorded in any domain for the selected period.",
-        "emptyCostDescription": "No cost recorded in this period for the registered domains."
+        "emptyDescription": "No LLM calls were recorded in any feature for the selected period.",
+        "emptyCostDescription": "No cost recorded in this period for the registered features."
       },
       "domainDetail": {
-        "title": "Domain detail",
+        "title": "Feature detail",
         "subtitle": "Usage metrics and breakdown of consumed models.",
         "close": "Close",
-        "backToRanking": "Back to domains",
+        "backToRanking": "Back to features",
         "backNavAria": "Return navigation",
-        "notFoundTitle": "Domain not found",
-        "notFoundDescription": "The requested domain does not exist in the institutional catalog.",
+        "notFoundTitle": "Feature not found",
+        "notFoundDescription": "The requested feature does not exist in the institutional catalog.",
         "periodEmptyTitle": "No usage in this period",
-        "periodEmptyDescription": "This domain had no recorded calls for the selected dates.",
+        "periodEmptyDescription": "This feature had no recorded calls for the selected dates.",
         "metricsTitle": "General metrics",
         "totalCost": "Total cost",
         "totalCalls": "Total calls",
@@ -7982,11 +8044,11 @@
         "modelsCaption": "Calls and cost breakdown by model",
         "provider": "Provider",
         "model": "Model",
-        "noModels": "No models recorded for this domain in this period."
+        "noModels": "No models recorded for this feature in this period."
       },
       "users": {
         "disabledTitle": "Per-user view disabled",
-        "disabledDescription": "The service keeps it off until the privacy decision on per-user usage is approved. Meanwhile, the aggregated usage is in Summary, Domains and Timeseries.",
+        "disabledDescription": "The service keeps it off until the privacy decision on per-user usage is approved. Meanwhile, the aggregated usage is in Summary, Features and Timeseries.",
         "tableCaption": "Usage by course user",
         "title": "Users and course total",
         "subtitle": "How much each user consumes and how much every course has assigned in the period.",
@@ -8192,6 +8254,33 @@
           "TOP_UP": "Top-up of {{ amount }} · {{ date }}"
         }
       },
+      "systems": {
+        "title": "Systems",
+        "filtersAria": "Period of the metrics",
+        "filterFrom": "From",
+        "filterTo": "To",
+        "partialTitle": "Some domains are missing",
+        "partialBody": "The detail of {{ domains }} could not be loaded. The figures of this tab leave them out.",
+        "retry": "Retry",
+        "emptyTitle": "No usage in this period",
+        "emptyDescription": "No domain had AI calls on the chosen dates.",
+        "providersTitle": "Tokens by provider",
+        "providersChart": "Tokens (input + output) by provider",
+        "providersCaption": "Calls and tokens of each provider",
+        "provider": "Provider",
+        "calls": "Calls",
+        "tokensIn": "Input tokens",
+        "tokensOut": "Output tokens",
+        "tokensTotal": "Total tokens",
+        "latencyTitle": "Latency by domain (p50 / p95)",
+        "latencyP50Chart": "p50 by domain, in milliseconds",
+        "latencyP95Chart": "p95 by domain, in milliseconds",
+        "latencyCaption": "Calls and p50 and p95 latency of each domain with calls",
+        "domain": "Domain",
+        "p50": "p50 (ms)",
+        "p95": "p95 (ms)",
+        "chartSummary": "{{ count }} values, highest {{ max }}"
+      },
       "keyFunds": {
         "topUpTitle": "Add funds — {{ key }}",
         "correctTitle": "Correct balance — {{ key }}",
@@ -8347,9 +8436,10 @@
         "calibration": "Calibration",
         "aiSummary": "Summary",
         "aiProviders": "Balance per provider",
-        "aiDomains": "Domains",
+        "aiDomains": "Features",
         "aiTimeseries": "Cost trend",
         "aiUsers": "Users and courses",
+        "aiSystems": "Systems",
         "alerts": "Alerts and thresholds",
         "ingestion": "Data monitor",
         "teacherPanel": "Teacher panel",
@@ -8428,7 +8518,8 @@
           "caption": "Global parameters catalog",
           "retry": "Retry",
           "rowActionsAria": "Actions for {{ key }}",
-          "title": "Global parameters"
+          "title": "Global parameters",
+          "dynamicBadge": "Dynamic"
         },
         "create": {
           "button": "Create parameter",
@@ -8508,8 +8599,30 @@
             "jsonRulesInvalid": "Rules JSON format must be a valid object.",
             "numericRangeOrder": "Minimum value cannot be greater than maximum value.",
             "numericMinInvalid": "Minimum value is not a valid number.",
-            "numericMaxInvalid": "Maximum value is not a valid number."
-          }
+            "numericMaxInvalid": "Maximum value is not a valid number.",
+            "nonNegativeInteger": "Enter a whole number greater than or equal to 0.",
+            "lengthRangeOrder": "The minimum length cannot be greater than the maximum.",
+            "itemsRangeOrder": "The minimum number of items cannot be greater than the maximum.",
+            "patternInvalid": "The pattern is not a valid regular expression.",
+            "defaultValueTooShort": "The initial value is shorter than the minimum length.",
+            "defaultValueTooLong": "The initial value is longer than the maximum length.",
+            "defaultValuePatternMismatch": "The initial value does not match the pattern.",
+            "defaultValueTooFewItems": "The initial list has fewer items than the minimum.",
+            "defaultValueTooManyItems": "The initial list has more items than the maximum."
+          },
+          "minLengthLabel": "Minimum length",
+          "minLengthPlaceholder": "E.g. 1",
+          "maxLengthLabel": "Maximum length",
+          "maxLengthPlaceholder": "E.g. 50",
+          "patternLabel": "Pattern (regular expression)",
+          "patternHint": "The whole text has to match the pattern.",
+          "patternPlaceholder": "E.g. [A-Z]{3}-[0-9]+",
+          "allowBlankLabel": "Allow empty text",
+          "allowBlankHint": "If you leave it unchecked, the value cannot be empty or only spaces.",
+          "minItemsLabel": "Minimum number of items",
+          "minItemsPlaceholder": "E.g. 1",
+          "maxItemsLabel": "Maximum number of items",
+          "maxItemsPlaceholder": "E.g. 10"
         },
         "help": {
           "catalog": {
@@ -8521,7 +8634,7 @@
           "validationRules": {
             "title": "Validation constraints",
             "step1": "They are optional limits the value must meet before it can be saved.",
-            "step2": "Numbers take a minimum and a maximum; objects and lists take rules in JSON format; the other types take none."
+            "step2": "For numbers you set a minimum and a maximum; for texts, the length and a pattern; for lists, the number of items; for objects, rules in JSON format; yes/no values take no restrictions."
           },
           "difficultiesAndLevels": {
             "title": "Difficulties and levels",
@@ -10438,17 +10551,20 @@
   "cohort": {
     "invitations": {
       "title": "Invitations",
-      "subtitle": "Track roster invitations: who has received one, who has registered, and who has not enrolled yet.",
       "exporting": "Exporting...",
       "export": "Export undelivered",
       "exportFileName": "undelivered-invitations",
-      "sendToNotInvited": "Invite those not yet invited",
-      "refresh": "Refresh",
+      "sendToNotInvited": "Send pending",
+      "refresh": "Refresh statuses",
       "summary": {
         "label": "Invitation summary",
-        "people": "people in the cohort roster",
-        "expired": "{{ count }} expired links without enrollment.",
-        "unfinished": "{{ count }} have not finished after {{ days }} days."
+        "stats": {
+          "total": "people",
+          "enrolled": "enrolled",
+          "invited": "invited",
+          "expired": "expired",
+          "unfinished": "pending {{ days }}+ days"
+        }
       },
       "search": "Search",
       "searchPlaceholder": "Student number or institutional email",
@@ -10476,15 +10592,12 @@
       },
       "goToRoster": "Go to roster",
       "columns": {
-        "studentNumber": "Student number",
-        "name": "Name",
-        "email": "Institutional email",
         "sent": "Sent",
         "status": "Status",
-        "kind": "Type",
         "reason": "Reason",
         "attempts": "Attempts",
-        "actions": "Actions"
+        "actions": "Actions",
+        "participant": "Participant"
       },
       "resendFor": "Resend invitation to {{ email }}",
       "resend": "Resend",
@@ -10531,7 +10644,14 @@
         "exportFailedTitle": "Could not export",
         "exportFailed": "We couldn't generate the undelivered CSV."
       },
-      "searchClear": "Clear search"
+      "searchClear": "Clear search",
+      "moreActions": "More actions",
+      "filtersButton": "Filters",
+      "filtersButtonActive": "Filters ({{ count }} active)",
+      "filtersTitle": "Invitation filters",
+      "filtersDone": "Done",
+      "clearFilters": "Clear filters",
+      "rowActionsAria": "Actions for {{ email }}"
     },
     "settings": {
       "invitations": {
@@ -11052,8 +11172,8 @@
   },
   "courses": {
     "parameters": {
-      "title": "Course parameters",
-      "subtitle": "Current course values and personalized settings.",
+      "title": "Parameters",
+      "subtitle": "Review and change the course parameters.",
       "revision": "Revision {{ revision }}",
       "loading": "Loading parameters...",
       "errorTitle": "We couldn't load the parameters",
@@ -11894,8 +12014,8 @@
       "PENDING_LLM_EVALUATIONS_COUNT_SINCE": "The evaluator still has {{ count }} attempt(s) without a published grade, the oldest since {{ date }}. Wait until they are graded before archiving."
     },
     "settings": {
-      "title": "Course settings",
-      "intro": "Pick a section to view or change its settings. When closed, each one shows a summary of what it holds.",
+      "title": "Settings",
+      "intro": "Manage the general options of the course.",
       "status": {
         "ACTIVE": "Active",
         "ARCHIVED": "Archived",
@@ -11912,7 +12032,7 @@
       "archivedBody": "The course is now archived and read-only.",
       "archiveErrorTitle": "Couldn't archive the course",
       "deleteErrorTitle": "Couldn't remove the course",
-      "clone": "Clone this course",
+      "clone": "Clone course",
       "delete": "Remove this course",
       "activationCopy": "Activating the course generates the invitation code and makes it available for the start of classes, {{ ai }}.",
       "activationWithAi": "with AI usage enabled",
@@ -12030,7 +12150,8 @@
         "ai": {
           "title": "Artificial intelligence",
           "on": "AI: enabled",
-          "off": "AI: disabled"
+          "off": "AI: disabled",
+          "pending": "AI request pending"
         },
         "advanced": {
           "title": "Advanced settings",
@@ -12051,7 +12172,9 @@
         "message": "You have unsaved changes in the settings. If you leave now, they will be lost.",
         "confirm": "Leave without saving",
         "cancel": "Keep editing"
-      }
+      },
+      "aiRequested": "AI request recorded. AI turns on by itself once the calibration is active.",
+      "aiRequestOnSave": "Without an approved calibration, saving records the AI request and AI turns on once the calibration is active."
     },
     "settingsForm": {
       "identification": "Identification",
@@ -12505,7 +12628,7 @@
       "emptyDescription": "When you publish a file, link or video, it will appear here.",
       "open": "Open",
       "htmlType": "HTML code",
-      "htmlHint": "Write or paste a web page and check the preview before publishing it. Students see the page, never the code.",
+      "htmlHint": "Write or paste a web page before publishing it. Students see the page, never the code.",
       "writeHtml": "Write HTML code"
     },
     "restrictionEditor": {
@@ -12598,15 +12721,14 @@
       "viewTabsAria": "Participants and invitations views",
       "invitationSectionAria": "Course invitation code",
       "participantsTab": "Participants",
-      "participantsTabCount": "Participants ({{ count }})",
       "invitationsTab": "Invitations",
-      "title": "Course Participants",
-      "subtitle": "See the unified roster of students and teaching staff, filter by role or group, and import or export rosters.",
+      "title": "Participants",
+      "subtitle": "Manage the course's students and teachers.",
       "toolbarAria": "Search and filters",
       "searchLabel": "Search by name or email",
       "searchPlaceholder": "Search by name or email...",
-      "uploadAria": "Add students to the roster",
-      "upload": "Add students",
+      "uploadAria": "Import participants to the roster",
+      "upload": "Import",
       "exportAria": "Export participants to a CSV file",
       "exportModal": {
         "title": "Export participants",
@@ -12629,7 +12751,7 @@
         }
       },
       "exporting": "Exporting...",
-      "export": "Export CSV",
+      "export": "Export",
       "sortAria": "Open sorting options",
       "sortBy": "Sort by",
       "filterAria": "Open filtering options",
@@ -12705,16 +12827,25 @@
       "reactivateConfirmText": "Are you sure you want to reactivate this student in the course? They will regain access to course activities.",
       "confirmReactivate": "Confirm reactivation",
       "cancelReactivate": "Cancel",
-      "retryReload": "Retry"
+      "retryReload": "Retry",
+      "manageCode": "Manage",
+      "customizeCode": "Customize code",
+      "regenerateCode": "Regenerate code",
+      "regenerateTitle": "Regenerate the invitation code?",
+      "regenerateMessage": "The current code stops working: whoever has it will no longer be able to join the course with it.",
+      "regenerateConfirm": "Regenerate code",
+      "filtersButton": "Filters",
+      "filtersButtonActive": "Filters ({{ count }} active)",
+      "filtersTitle": "Participant filters",
+      "filtersDone": "Done"
     },
     "participantsTable": {
       "aria": "Participants roster",
-      "name": "Full Name",
-      "email": "Email",
+      "name": "Participant",
       "role": "Role",
       "group": "Group",
       "status": "Status",
-      "lastConnection": "Last Connection",
+      "lastConnection": "Last activity",
       "actions": "Actions",
       "selectRoleAria": "Select role of {{ name }}",
       "manageGroupsAria": "Manage groups of {{ name }}",
@@ -12736,7 +12867,8 @@
         "GESTOR": "Manager"
       },
       "reactivate": "Reactivate participant",
-      "reactivateAria": "Reactivate {{ name }}"
+      "reactivateAria": "Reactivate {{ name }}",
+      "rowActionsAria": "Actions for {{ name }}"
     },
     "roster": {
       "title": "Course roster",
@@ -12884,9 +13016,8 @@
       }
     },
     "groups": {
-      "eyebrow": "Course organization",
       "title": "Groups",
-      "subtitle": "Create groups and manage which students take part in each one.",
+      "subtitle": "Create groups and manage their members.",
       "create": "Create group",
       "loading": "Loading groups...",
       "loadErrorTitle": "Couldn't load the groups",
@@ -12924,7 +13055,16 @@
       "deleteError": "Couldn't delete the group.",
       "deleteConfirmTitle": "Delete group?",
       "deleteConfirmBody": "The group “{{ name }}” will be deleted and its members will leave it; their other groups do not change.",
-      "deleteConfirmAction": "Delete group"
+      "deleteConfirmAction": "Delete group",
+      "navigatorTitle": "Groups",
+      "filterLabel": "Search group",
+      "filterPlaceholder": "Search group...",
+      "filterClear": "Clear group search",
+      "filterEmpty": "No group matches the search.",
+      "memberCount": "{{ count }} members",
+      "memberCountOne": "1 member",
+      "moreActions": "More actions for {{ name }}",
+      "layoutAria": "Groups and members"
     },
     "groupCreate": {
       "subtitle": "Choose a name to organize students within this course.",
@@ -12939,7 +13079,7 @@
       "eyebrow": "Manage members",
       "membersOnPage": "{{ count }} members on this page",
       "search": "Search students",
-      "searchPlaceholder": "First name, last name or email",
+      "searchPlaceholder": "Search by first name, last name or email...",
       "searchAction": "Search",
       "clear": "Clear",
       "members": "Group members",
@@ -12962,7 +13102,11 @@
       "moveModalSubtitle": "Select the target group for the {{ count }} selected students.",
       "targetGroupLabel": "Target group",
       "confirmMove": "Move to this group",
-      "noGroup": "No group"
+      "noGroup": "No group",
+      "memberCount": "{{ count }} members",
+      "memberCountOne": "1 member",
+      "addNoCount": "← Add",
+      "removeNoCount": "Remove →"
     },
     "professorAssignment": {
       "title": "Assign professor",
@@ -13060,7 +13204,7 @@
         "take": "Take attendance",
         "history": "History and alerts",
         "ranking": "Ranking",
-        "settings": "Attendance settings"
+        "settings": "Settings"
       },
       "studentNav": {
         "mine": "My attendance"
@@ -13444,7 +13588,8 @@
         "expired": "The code expired",
         "expiredBody": "Scan the QR on the projector again.",
         "errorTitle": "We could not register your attendance"
-      }
+      },
+      "description": "Record and review the course attendance."
     },
     "harbor": {
       "title": "Archipelago harbor",
@@ -13803,7 +13948,16 @@
         "cards": "Cards",
         "cardsTitle": "Show as cards",
         "list": "List",
-        "listTitle": "Show as list"
+        "listTitle": "Show as list",
+        "filtersButton": "Filters",
+        "filtersButtonActive": "Filters ({{ count }} active)",
+        "filtersTitle": "Grade filters",
+        "filtersDone": "Done",
+        "moreActions": "More actions",
+        "activeFilters": "Active filters",
+        "removeFilter": "Remove filter {{ filter }}",
+        "clearAll": "Clear all",
+        "submissionsOf": "View submissions: {{ challenge }}"
       },
       "table": {
         "caption": "Student grades per challenge",
@@ -13919,7 +14073,9 @@
       },
       "csv": {
         "studentNumber": "File number"
-      }
+      },
+      "description": "Review results, submissions and status of the course students.",
+      "policyHelp": "How the final grade is computed"
     },
     "calibration": {
       "reason": {
@@ -14979,8 +15135,8 @@
       "historicalAllocations": "Includes {{ count }} historical allocations for students outside the current roster. They still count toward the budget and are shown for reference only.",
       "idempotencyConflict": "The operation is still in progress or its key was used with different data. Check its result before retrying.",
       "conflict": "The operation conflicts with the current state. Refresh the data and check the result before retrying.",
-      "title": "AI usage and budget",
-      "description": "Review course usage and manage your students' budgets.",
+      "title": "Artificial intelligence",
+      "description": "Manage the course's AI usage and budget.",
       "overview": "Course budget",
       "total": "Total budget (USD)",
       "spent": "Estimated usage (USD)",
@@ -15090,7 +15246,6 @@
       "readOnlyTitle": "Read only",
       "readOnlyBody": "You are not allowed to add content to this course.",
       "pageTitle": "Page title",
-      "untitled": "Untitled page",
       "titleRequired": "Write a title for the page.",
       "titleTooLong": "The title can have up to {{ max }} characters.",
       "loadFile": "Load .html file",
@@ -15098,11 +15253,6 @@
       "editor": "Editor",
       "editorHint": "To paste HTML use the «Source code» button.",
       "size": "{{ size }} KB of {{ max }} KB",
-      "preview": "Preview",
-      "previewHint": "This is how your students will see it.",
-      "previewLabel": "Page preview",
-      "previewEmptyTitle": "Nothing to show yet",
-      "previewEmptyBody": "Type in the editor or load an .html file.",
       "removedTitle": "We removed parts that cannot be used",
       "removedBody": "For security, the page cannot run code. This will not be saved:",
       "removed": {
@@ -15150,7 +15300,6 @@
       "backShort": "Back",
       "lead": "Write or paste the code of the page. Your students only see the finished page, never the code.",
       "pageTitlePlaceholder": "For example: Introduction to the unit",
-      "previewLive": "Live",
       "readyNote": "Ready to save in the unit.",
       "pendingNote": "To save, write a title and the content of the page.",
       "picker": {
@@ -16398,8 +16547,7 @@
       "libraryEmptyGuards": "You have not read any annex yet. Talk to the guardians of each challenge: whatever they give you, I will keep here for you.",
       "libraryPending": "I have {{ count }} of the unit for you.",
       "libraryAgainOne": "You have {{ count }} saved: which one do you want to see again?",
-      "libraryAgainMany": "You have {{ count }} saved: which one do you want to see again?",
-      "towerHint": "First talk to {{ name }} {{ emoji }}: they have the annexes of this challenge."
+      "libraryAgainMany": "You have {{ count }} saved: which one do you want to see again?"
     }
   },
   "hexWorld": {
@@ -16485,9 +16633,6 @@
     "backTo": "← Back to {{ name }}",
     "challengeBtn": "Challenge ⚔️",
     "viewDetail": "View detail",
-    "challengeLockedBtn": "🔒 Challenge ⚔️",
-    "whereIs": "Where are they? 👀",
-    "readChests": "📦 Read the chests {{ done }}/{{ total }} first",
     "towerPassed": "Tower passed ✅",
     "repeat": "Repeat",
     "failedScore": "Not passed · score {{ score }}",
@@ -16528,15 +16673,12 @@
     "noMandatory": "no mandatory readings",
     "readCount": "{{ read }} of {{ total }}",
     "toast": {
-      "fogBlockedBy": "🌫️ It is still under the fog: first complete «{{ title }}».",
-      "fogPrevious": "🌫️ It is still under the fog: complete the previous challenge.",
+      "fogBlockedBy": "Locked: complete “{{ title }}” first to unlock this node.",
+      "fogPrevious": "Locked: complete the previous challenge first to unlock this node.",
       "effectsOn": "✨ Effects on",
       "effectsOff": "⏸️ Effects off",
       "newStretch": "🌫️ New stretch cleared!",
       "librarianSaved": "📚 {{ name }} saved it in the Library",
-      "towerUnlocked": "⚔️ Tower unlocked!",
-      "talkFirst": "👋 Talk to {{ name }} first",
-      "readChests": "🔒 Read the chests {{ done }}/{{ total }} first",
       "practiceCorrect": "✅ Correct! (practice)",
       "towerPassed": "✅ Tower passed!",
       "unitDone": "🏆 Unit completed!",
@@ -16689,7 +16831,16 @@
     "next": "Next step",
     "goChallenge": "Go to the challenge",
     "goContent": "Go to the content",
-    "goAria": "{{ label }}: {{ title }}"
+    "goAria": "{{ label }}: {{ title }}",
+    "fogBy": "Locked: complete “{{ name }}” first to reach this node.",
+    "fogPlain": "Locked: complete the previous challenge first to reach this node.",
+    "completeFirst": "Complete these first: {{ names }}.",
+    "hiddenOne": "Complete the blocked prerequisite that is not visible.",
+    "hiddenMany": "Complete the {{ count }} blocked prerequisites that are not visible.",
+    "hiddenAlsoOne": "One more blocked prerequisite is not visible.",
+    "hiddenAlsoMany": "{{ count }} more blocked prerequisites are not visible.",
+    "missingXp": "You need {{ xp }} more XP.",
+    "goTo": "Go to {{ name }}"
   },
   "nodeWizard": {
     "title": "Node assistant",
@@ -17079,7 +17230,6 @@
     "unitsBadge": "{{ n }} units",
     "nodesBadge": "{{ n }} nodes",
     "prereqBadge": "{{ n }} prerequisites",
-    "syncing": "Updating the units from Subjects…",
     "syncErrorTitle": "The units were not updated from Subjects",
     "retry": "Retry",
     "retiredTitle": "Units retired in Subjects",
@@ -18248,7 +18398,8 @@
     "cards": {
       "label": "Questions of the bank",
       "edited": "Edited on {{ date }}"
-    }
+    },
+    "subtitle": "Create and manage the available questions."
   },
   "theoryQuestion": {
     "true": "True",
@@ -19055,6 +19206,56 @@
     "rangeTag": "Bug {{ range }}",
     "startTag": "Start"
   },
+  "sqlAuthoring": {
+    "title": "SQL query: answer and data",
+    "intro": "The server runs and grades the student script against this data, in the SQL Server (T-SQL) dialect.",
+    "kind": "Exercise kind",
+    "kindHint": "What the student does: read data, change it or define tables.",
+    "kinds": {
+      "QUERY": "Query (SELECT)",
+      "DML": "Data change (INSERT, UPDATE, DELETE)",
+      "DDL": "Definition (CREATE TABLE…)"
+    },
+    "scoring": "Scoring",
+    "scoringHint": "One dataset is graded at a time.",
+    "scoringModes": {
+      "ALL_OR_NOTHING": "All or nothing: every dataset must match",
+      "PROPORTIONAL": "Proportional: share of datasets that match"
+    },
+    "schema": "Schema (tables)",
+    "schemaHint": "Only CREATE TABLE, CREATE INDEX and ALTER TABLE. The student sees it next to the editor.",
+    "datasetsTitle": "Datasets",
+    "datasetsHint": "The first one is shown to the student when trying a script. The others stay hidden so hard-coded values cannot pass. Up to 5.",
+    "visibleDataset": "Visible dataset identifier",
+    "hiddenDataset": "Hidden dataset identifier",
+    "seed": "Data of \"{{ id }}\" (INSERT)",
+    "addDataset": "Add hidden dataset",
+    "removeDataset": "Remove dataset",
+    "reference": "Reference solution",
+    "referenceHint": "The script that solves the exercise. The platform runs it on every dataset and compares.",
+    "verifyQuery": "Verification query",
+    "verifyQueryHint": "A SELECT of the final state of the tables: what the solution and the student script leave is compared.",
+    "compareTitle": "Result comparison",
+    "ordered": "Row order matters",
+    "orderedHint": "When off, rows are compared as a set.",
+    "columnNames": "Column names",
+    "columnNameModes": {
+      "MATCH": "Must match",
+      "IGNORE": "Ignored"
+    },
+    "tolerance": "Numeric tolerance",
+    "toleranceHint": "Largest accepted difference between numbers. 0 asks for an exact match.",
+    "starter": "Editor starter text (optional)",
+    "starterHint": "What the student sees on opening the challenge, for example a comment and a SELECT.",
+    "problems": {
+      "schema": "Write the schema of the tables.",
+      "reference": "Write the reference solution.",
+      "verifyQuery": "This kind of exercise needs the verification query.",
+      "datasetCount": "There must be between 1 and 5 datasets.",
+      "datasetId": "Dataset identifiers are unique and only hold letters, digits, hyphen and underscore.",
+      "tolerance": "The numeric tolerance is a number greater than or equal to 0."
+    }
+  },
   "inlineAuthoring": {
     "codeTitle": "Code the student reads",
     "codeHintBugs": "Write the code with its bugs. Then mark each bug in the same editor: click the number of its first line and then the last one; for a one-line bug, click it twice. With the keyboard: select the lines and press Alt+M.",
@@ -19496,12 +19697,10 @@
     "filters": {
       "label": "Notification filters",
       "category": "Category",
-      "allCategories": "All categories",
-      "categoriesLegend": "Categories",
-      "categoryWithUnread": "{{ name }} ({{ count }})",
+      "allCategories": "All",
       "unreadOnly": "Unread only",
       "search": "Search notifications",
-      "searchPlaceholder": "Search by text or date (e.g. 10/15)",
+      "searchPlaceholder": "Search your notifications…",
       "clearSearch": "Clear search",
       "from": "From",
       "to": "To",
@@ -19509,9 +19708,9 @@
       "invalidRange": "The \"From\" date cannot be after the \"To\" date."
     },
     "title": "Notifications",
+    "eyebrow": "Activity center",
     "markAllRead": "Mark all as read",
     "loading": "Loading notifications",
-    "loadMore": "Load more",
     "unread": "Unread",
     "untitled": "Notification",
     "empty": {
@@ -19531,22 +19730,24 @@
       "trigger": "Notification center",
       "triggerWithUnread": "Notification center, {{ count }} unread",
       "panelLabel": "Recent notifications",
-      "seeAll": "See all",
-      "preferences": "Preferences"
+      "seeAll": "See everything in full screen",
+      "newCount": "{{ count }} new",
+      "close": "Close notifications",
+      "channels": "Channel settings"
     },
     "page": {
-      "lead": "Notice history of your account.",
-      "searchRegion": "Search and filter notifications",
+      "lead": "Stay on top of everything happening in your learning.",
       "results": "{{ count }} notifications",
       "listHeading": "Notification list",
       "errorDescription": "Check your connection and try again.",
       "retry": "Retry",
       "noun": "notifications",
-      "view": {
-        "label": "History view",
-        "cards": "Cards",
-        "list": "List"
-      }
+      "tabs": {
+        "history": "History",
+        "channels": "Channel settings",
+        "invitations": "Invitations"
+      },
+      "unreadInDay": "{{ count }} unread"
     },
     "card": {
       "new": "New",
@@ -19556,9 +19757,52 @@
       "retentionAlert": "RETENTION ALERT",
       "finalExpiration": "URGENT - EXPIRATION",
       "manageRetention": "Manage retention",
-      "viewDetail": "View detail",
       "desktopTitle": "Administration notice",
-      "desktopBody": "This action needs a desktop screen to run purge or retention processes."
+      "desktopBody": "This action needs a desktop screen to run purge or retention processes.",
+      "menu": "Notification actions",
+      "markRead": "Mark as read",
+      "open": "Open"
+    },
+    "channels": {
+      "telegramName": "Institutional bot",
+      "discordName": "Personal webhook",
+      "configure": "Configure",
+      "matrixTitle": "Preferences by category",
+      "matrixDescription": "Choose where you want to get each kind of notification. The web bell always gets them.",
+      "dataProtected": "Your data is protected",
+      "telegramShort": "Telegram",
+      "discordShort": "Discord",
+      "linkToChoose": "Link a channel to choose which categories it gets.",
+      "unsaved": "You have unsaved changes",
+      "discard": "Discard",
+      "loadError": "Your channels could not be loaded."
+    },
+    "invitations": {
+      "lead": "Invitations to the Telegram groups and Discord servers of your courses. Each group is accepted or declined on its own.",
+      "telegramTitle": "Telegram group of {{ course }}",
+      "discordTitle": "Discord server of {{ course }}",
+      "telegramHelp": "Accepting opens Telegram and sends your join request; the teacher approves it in the group.",
+      "discordHelp": "Accepting opens Discord and takes you into the course server.",
+      "accept": "Accept",
+      "decline": "Decline",
+      "unnamedCourse": "Your course",
+      "empty": {
+        "title": "You have no pending invitations",
+        "description": "When a teacher shares a course group, the invitation will show up here."
+      },
+      "loadError": "Your invitations could not be loaded.",
+      "answerError": "Your answer could not be saved. Try again.",
+      "manager": {
+        "lead": "Pick a course and set up its Telegram group and Discord server. When you save a new link, we let the students of the course know.",
+        "coursesLabel": "Courses you teach",
+        "paused": "Paused",
+        "refresh": "Refresh status",
+        "loadError": "Your courses could not be loaded.",
+        "empty": {
+          "title": "You teach no active courses",
+          "description": "Once a course is assigned to you, you can invite its students from here."
+        }
+      }
     },
     "personalPreferences": {
       "title": "Personal Notification Channels (1:1)",
@@ -19607,6 +19851,14 @@
           "CHAT": "Messages and Community",
           "MARKET": "Market and Bazaar",
           "SYSTEM": "System and Administrative"
+        },
+        "categoryHints": {
+          "GRADES": "Results and feedback",
+          "CHALLENGES": "New challenges and deadlines",
+          "ALERTS": "Important notices from your courses",
+          "CHAT": "Direct messages and groups",
+          "MARKET": "Offers and item trades",
+          "SYSTEM": "Streaks, reminders and platform notices"
         }
       },
       "save": "Save preferences",
@@ -21662,6 +21914,11 @@
       "chartView": "Chart",
       "tableView": "Accessible table",
       "toggleViewLabel": "Select data visualization",
+      "chartViewTitle": "View the data as a chart",
+      "tableViewTitle": "View the same data as an accessible table",
+      "chartSummary": "{{ count }} values, maximum {{ max }}",
+      "labelColumn": "Category",
+      "valueColumn": "Value",
       "actions": {
         "exportCsv": "Download CSV",
         "refresh": "Refresh data",
@@ -21691,7 +21948,7 @@
         },
         "grade": {
           "title": "Average Grade",
-          "passingThreshold": "Passing grade: 6.0"
+          "passingThreshold": "Passing grade: {{ grade }}"
         },
         "ranking": {
           "title": "Ranking Position",
@@ -21711,7 +21968,7 @@
         },
         "gradeBreakdown": {
           "title": "Grade Breakdown by Challenge Type",
-          "caption": "Percentage distribution of grades between theoretical and practical quizzes",
+          "caption": "Chart showing the student's average grade by challenge type",
           "typeCol": "Challenge Type",
           "gradeCol": "Average Grade"
         }
@@ -21753,13 +22010,13 @@
         },
         "weeklyActivity": {
           "title": "Weekly Cohort Activity",
-          "caption": "Student connections and activity chart across teaching weeks",
+          "caption": "Chart showing the number of active students in the course by teaching week",
           "weekCol": "Week",
           "activeStudentsCol": "Active Students"
         },
         "riskBreakdown": {
           "title": "Proportion of Students at Risk",
-          "caption": "Donut chart showing academic risk distribution across the cohort",
+          "caption": "Donut chart showing the academic risk distribution across the course",
           "levelCol": "Risk Level",
           "studentsCol": "Students",
           "pctCol": "Percentage"
@@ -21813,9 +22070,8 @@
       }
     },
     "a11y": {
-      "chartDescriptionNotice": "Interactive chart. For screen reader users or tabular view, use the alternative visualization control.",
+      "chartDescriptionNotice": "The same data is also available as an accessible table: use the view selector.",
       "tableSummary": "Table containing the identical numeric figures displayed in the chart",
-      "srOnlyChartTitle": "Chart title for screen readers",
       "valueAxisLabel": "Value axis",
       "categoryAxisLabel": "Categories"
     }

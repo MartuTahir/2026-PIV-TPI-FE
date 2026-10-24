@@ -178,7 +178,7 @@ export const ADMIN_ROUTES: Routes = [
           import('./slices/17-ai-consumption/pages/domain-detail-page/domain-detail-page.component').then(
             m => m.DomainDetailPageComponent,
           ),
-        data: { sectionTitle: 'Detalle del dominio' },
+        data: { sectionTitle: 'Detalle de la funcionalidad' },
       },
       {
         path: 'ai-consumption/domains',
@@ -187,7 +187,7 @@ export const ADMIN_ROUTES: Routes = [
           import('./slices/17-ai-consumption/pages/domains-ranking-page/domains-ranking-page.component').then(
             m => m.DomainsRankingPageComponent,
           ),
-        data: { sectionTitle: 'Dominios' },
+        data: { sectionTitle: 'Funcionalidades' },
       },
       {
         path: 'ai-consumption/timeseries',
@@ -206,6 +206,15 @@ export const ADMIN_ROUTES: Routes = [
             m => m.AiConsumptionUsersPageComponent,
           ),
         data: { sectionTitle: 'Usuarios y cursos' },
+      },
+      {
+        path: 'ai-consumption/systems',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/17-ai-consumption/pages/ai-consumption-systems-page/ai-consumption-systems-page.component').then(
+            m => m.AiConsumptionSystemsPageComponent,
+          ),
+        data: { sectionTitle: 'Sistemas' },
       },
       // 06-ingestion-monitor (ADMIN-only, as /backoffice/reports/health and /ingestion). The events
       // of one source have their own path, so the breadcrumb is the way back to the overview.

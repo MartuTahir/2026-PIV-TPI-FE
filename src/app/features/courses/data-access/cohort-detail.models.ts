@@ -19,6 +19,10 @@ export interface CourseCohortDetail {
   settings?: Record<string, unknown>;
   aiEnabled?: boolean;
   calibrationStatus?: CalibrationStatus;
+  /** Moment the teacher asked for AI while there was no active calibration; AI stays off. */
+  aiRequestedAt?: string | null;
+  /** `calibrate` when the update recorded an AI request that needs a calibration (202). */
+  nextStep?: string | null;
   shortDescription?: string;
   longDescription?: string;
   courseBaseShortDescription?: string;

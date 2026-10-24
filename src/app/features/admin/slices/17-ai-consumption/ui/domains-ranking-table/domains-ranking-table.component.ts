@@ -13,7 +13,7 @@ import {
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
 import { ConsumptionFilters, DomainConsumption } from '../../data-access/ai-consumption.models';
-import { domainLabelKey } from '../../data-access/ai-domain-labels';
+import { domainLabel } from '../../data-access/ai-domain-labels';
 import { formatPercent, formatUsd } from '../../data-access/decimal-usd';
 
 /** Display row contract for the GenericTable in the domains ranking view. */
@@ -160,7 +160,7 @@ export class DomainsRankingTableComponent {
     const numberFormatter = new Intl.NumberFormat(locale);
 
     return this.items().map(item => {
-      const label = this.i18n.t(domainLabelKey(item.domain));
+      const label = domainLabel(item.domain, this.i18n);
       return {
         domain: label,
         domainCode: item.domain,
