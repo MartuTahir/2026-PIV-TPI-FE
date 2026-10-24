@@ -159,7 +159,7 @@ describe('BackofficeShellComponent', () => {
         'Saldo por proveedor',
         'Dominios',
         'Evolución del costo',
-        'Usuarios y cursos',
+        'Consumo por curso',
       ]);
       expect(host.querySelectorAll('generic-nav-tabs').length).toBe(1);
     });

@@ -7739,6 +7739,11 @@
           "step2": "“Add funds” adds an amount to the key; “Correct balance” sets what it has now and usage counts from then. Usage without a key has no balance and is shown apart.",
           "step3": "Amounts are estimated from the tokens and a price table, so they may differ from what the provider charges. Courses with AI turned off are left out."
         },
+        "courseUsage": {
+          "title": "Usage by course",
+          "step1": "How much each course and each professor consumes in the period.",
+          "step2": "Costs are calculated from the tokens and the price table, so they may differ from the provider's invoice."
+        },
         "domainUsage": {
           "title": "Usage by domain",
           "step1": "The domain is the function that used AI, such as the tutor or the evaluator. Platform is the use with no course, such as the calibration.",
@@ -7999,11 +8004,10 @@
       "users": {
         "disabledTitle": "Per-user view disabled",
         "disabledDescription": "The service keeps it off until the privacy decision on per-user usage is approved. Meanwhile, the aggregated usage is in Summary, Domains and Timeseries.",
-        "tableCaption": "Usage by course user",
-        "title": "Users and course total",
-        "subtitle": "How much each user consumes and how much every course has assigned in the period.",
+        "coursesCaption": "AI usage by course",
+        "title": "Usage by course",
         "tabLabel": "Choose which role to see",
-        "studentsTab": "Students",
+        "coursesTab": "Courses",
         "professorsTab": "Professors",
         "courseFilter": {
           "label": "Course",
@@ -8021,29 +8025,9 @@
           "calls": "Calls",
           "tokens": "Tokens"
         },
-        "userNameless": "Unnamed user",
         "courseUnnamed": "Unnamed course",
-        "noApplicable": "Not applicable",
-        "pools": {
-          "title": "Course pools",
-          "total": "Total",
-          "allocated": "Allocated",
-          "available": "Available",
-          "courseColumn": "Course",
-          "actions": "Actions",
-          "noun": "courses",
-          "empty": "There are no course pools to show.",
-          "setBudget": "Set total",
-          "setBudgetLabel": "Set the total of course {{ course }}",
-          "view": {
-            "label": "Show the pools as",
-            "cards": "Cards",
-            "list": "Table"
-          }
-        },
         "pager": {
-          "noun": "users",
-          "summary": "Users {{ from }}–{{ to }} of {{ total }}",
+          "coursesNoun": "courses",
           "previous": "Previous page",
           "next": "Next page",
           "page": "Page {{ number }} of {{ totalPages }}",
@@ -8084,33 +8068,8 @@
             "emptyDescription": "This professor no longer shows in the consumption for the chosen course."
           }
         },
-        "setBudget": "Set course total",
-        "saving": "Saving…",
-        "saved": "Course total updated.",
-        "saveFailed": "Could not set the course total.",
         "auditErrorTitle": "Could not read the consumption",
-        "auditErrorHint": "The service could not audit the query, so it returned no data. Try again.",
-        "budget": {
-          "title": "Set course total",
-          "subtitle": "The total the course may spend; allocated and available are recomputed only.",
-          "courseLabel": "Course",
-          "totalLabel": "Course total (US$)",
-          "totalPlaceholder": "e.g. 50.0000",
-          "totalHelp": "It is the current total, not an increment. The server defines the minimum.",
-          "reasonLabel": "Reason",
-          "reasonPlaceholder": "Tell us why you change the total",
-          "minimumUsd": "The minimum accepted is {{ minimum }}.",
-          "cancel": "Cancel",
-          "sending": "Saving…",
-          "save": "Save total",
-          "invalidAmount": "The amount must be a positive number with up to 4 decimals.",
-          "reasonRequired": "Tell us why you change the total.",
-          "maximumUsd": "The total cannot exceed {{ maximum }}.",
-          "confirmTitle": "Confirm the new total",
-          "confirmMessage": "You are about to set the total of {{ course }} to {{ total }}. This changes what the course can spend on AI.",
-          "confirm": "Confirm total"
-        },
-        "setBudgetEmpty": "No course to edit"
+        "auditErrorHint": "The service could not audit the query, so it returned no data. Try again."
       },
       "providers": {
         "tableCaption": "Balance by provider",
@@ -8361,7 +8320,7 @@
         "aiProviders": "Balance per provider",
         "aiDomains": "Domains",
         "aiTimeseries": "Cost trend",
-        "aiUsers": "Users and courses",
+        "aiUsers": "Usage by course",
         "alerts": "Alerts and thresholds",
         "ingestion": "Data monitor",
         "teacherPanel": "Teacher panel",

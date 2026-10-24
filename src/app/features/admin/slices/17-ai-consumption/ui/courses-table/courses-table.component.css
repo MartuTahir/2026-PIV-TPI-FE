@@ -2,11 +2,11 @@
   display: block;
 }
 
-.user-name {
+.course-name {
   font-weight: 600;
 }
 
-.user-name.unnamed {
+.course-name.unnamed {
   color: var(--tpi-text-secondary);
   font-weight: 400;
 }
@@ -14,8 +14,4 @@
 .amount {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-.no-applicable {
-  color: var(--tpi-text-secondary);
 }
