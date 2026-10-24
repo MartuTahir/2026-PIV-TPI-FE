@@ -264,6 +264,67 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.savedDrafts().AUTHORING).toEqual({ principal: null, backups: [] });
   });
 
+  describe('inACourse', () => {
+    const assignment = (fn: CourseAssignment['function']): CourseAssignment => ({
+      function: fn,
+      source: 'GLOBAL',
+      principalModelDeploymentId: 'd1',
+      backups: [],
+      activationState: 'ACTIVE',
+    });
+
+    it('authoringAndThePracticalGraderComeFromTheCourseAssignments_notFromTheGlobalRead', () => {
+      const host = render(COURSE, [GROQ_CARD], {
+        assignments: [assignment('AUTHORING'), assignment('PRACTICAL_GRADER')],
+      });
+
+      // The global read must stay off in a course: a teacher gets 403 on it.
+      for (const fn of ['AUTHORING', 'PRACTICAL_GRADER']) {
+        const call = models['singleResource'].mock.calls.find(args => args[0] === fn);
+        expect((call?.[1] as () => boolean)()).toBe(false);
+      }
+      expect(panel.functions().map(fn => fn.key)).toEqual(
+        expect.arrayContaining(['AUTHORING', 'PRACTICAL_GRADER']),
+      );
+      expect(host.textContent).toContain('Generador prácticos');
+      expect(host.textContent).toContain('Corrector prácticos');
+    });
+
+    it('aFunctionTheCourseAssignmentsLackIsHidden_evenIfTheGlobalReadSucceeds', () => {
+      render(COURSE, [GROQ_CARD], { assignments: [assignment('TUTOR')] });
+
+      const keys = panel.functions().map(fn => fn.key);
+      expect(keys).not.toContain('AUTHORING');
+      expect(keys).not.toContain('PRACTICAL_GRADER');
+    });
+
+    it('anAssignmentWithoutBackups_doesNotBreakThePanel', () => {
+      const { backups: _omitted, ...bare } = assignment('AUTHORING');
+      render(COURSE, [GROQ_CARD], {
+        assignments: [{ ...bare, source: 'COURSE' } as CourseAssignment],
+      });
+
+      expect(panel.savedDrafts().AUTHORING.backups).toEqual([]);
+    });
+
+    it('inTheMineScope_theGlobalOnlyCardsStayHidden', () => {
+      render({ kind: 'mine' });
+
+      const keys = panel.functions().map(fn => fn.key);
+      expect(keys).not.toContain('AUTHORING');
+      expect(keys).not.toContain('PRACTICAL_GRADER');
+    });
+
+    it('savingAuthoring_goesThroughTheCourseEndpointWithoutBackups', () => {
+      render(COURSE, [GROQ_CARD], { assignments: [assignment('AUTHORING')] });
+
+      panel.save('AUTHORING', { principal: 'p1|llama-3.3-70b-versatile', backups: [] });
+
+      expect(models['saveForCourse']).toHaveBeenCalledWith('c1', 'AUTHORING', 'd1', []);
+      expect(models['saveSingle']).not.toHaveBeenCalled();
+    });
+  });
+
   it('aFunctionWithoutModelShowsItEmpty_withoutBreakingTheScreen', () => {
     const host = render();
     resources['generator'].error.set(problem(409));
@@ -319,7 +380,7 @@ describe('LlmFunctionsPanelComponent', () => {
     const host = render(COURSE);
 
     expect(panel.functions().map(fn => fn.key)).not.toContain('GENERATOR');
-    expect(host.querySelectorAll('app-llm-function-card').length).toBe(6);
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(4);
     expect(host.querySelectorAll('app-chat-moderation-card').length).toBe(0);
   });
 
