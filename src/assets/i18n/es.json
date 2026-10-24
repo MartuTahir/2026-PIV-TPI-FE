@@ -3580,36 +3580,6 @@
         "period": "Cursada"
       }
     },
-    "students": {
-      "title": "Alumnos habilitados",
-      "retry": "Reintentar",
-      "lead": "Solo los alumnos de esta lista pueden entrar al curso.",
-      "loading": "Cargando tus cursos…",
-      "loadingRoster": "Cargando alumnos…",
-      "errorTitle": "No pudimos traer los alumnos",
-      "errorDescription": "Revisá tu conexión y tocá Reintentar.",
-      "noCourses": "Todavía no tenés cursos asignados",
-      "noCoursesHint": "Cuando te asignen un curso, vas a ver acá a sus alumnos.",
-      "searchLabel": "Buscar alumno",
-      "searchPlaceholder": "Buscar por legajo o email",
-      "course": "Curso",
-      "view": "Vista de alumnos",
-      "cards": "Cards",
-      "grid": "Grilla",
-      "empty": "Todavía no hay alumnos habilitados en este curso.",
-      "emptySearch": "Ningún alumno coincide con la búsqueda.",
-      "noun": "alumnos",
-      "showing": "Mostrando",
-      "of": "de",
-      "pageSizeOption": "{{ size }} por página",
-      "pageSizeButton": "Mostrar {{ size }}",
-      "columns": {
-        "student": "Alumno",
-        "email": "Email",
-        "legajo": "Legajo"
-      },
-      "perPage": "Por página"
-    },
     "professor": {
       "title": "Accesos para tu equipo",
       "lead": "Pedí que habiliten el mail de colegas o ayudantes de cátedra antes de que se registren.",
