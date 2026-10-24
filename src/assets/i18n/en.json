@@ -8622,9 +8622,15 @@
           "medium": "Medium risk",
           "low": "Low risk",
           "link": "View teacher panel",
+          "view": {
+            "label": "Risk view",
+            "chart": "Chart",
+            "levels": "By level"
+          },
           "captionOne": "{{ course }} · 1 student, by days without activity and failed challenges",
           "captionMany": "{{ course }} · {{ count }} students, by days without activity and failed challenges",
           "levelLink": "{{ level }}: view {{ count }} in the teacher panel",
+          "share": "{{ share }} % of the course",
           "emptyTitle": "No courses with data",
           "emptyDescription": "Choose a course to see its students’ risk.",
           "noStudentsTitle": "No students with a computed risk",

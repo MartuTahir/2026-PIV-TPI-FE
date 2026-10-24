@@ -85,7 +85,9 @@ h3 {
    the bottom pair grows to fill it, so every panel edge lines up whatever each one holds. */
 .grid {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+
+  /* The right column is as wide as the risk donut needs, so it fills its card with no empty sides. */
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   gap: 1rem;
 }
 
@@ -146,7 +148,26 @@ h3 {
   list-style: none;
 }
 
-/* A risk bar is a link: the whole row opens its students, the arrow says it goes somewhere. */
+/* The switch between the donut and the cards, above the view it picks. */
+.risk-view {
+  margin-bottom: var(--space-3);
+}
+
+/* The donut fills the width of its card: the column is sized for it, so no space is left at its sides. */
+.risk-donut {
+  display: block;
+}
+
+.risk-levels {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A risk card is a link: the whole row opens its students, the arrow says it goes somewhere. */
 .risk-level {
   display: flex;
   align-items: center;
@@ -156,7 +177,7 @@ h3 {
   text-decoration: none;
 }
 
-.risk-level > generic-progress {
+.risk-level > generic-stat {
   flex: 1 1 auto;
   min-width: 0;
 }

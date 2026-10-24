@@ -14,9 +14,13 @@ import {
   GenericButton,
   GenericCallout,
   GenericCard,
+  GenericChart,
+  type GenericChartPoint,
   GenericEmptyState,
   GenericIcon,
   GenericProgress,
+  GenericSegmented,
+  type GenericSegmentedOption,
   GenericSkeleton,
   GenericStat,
 } from '@2026-p4-fe/ui';
@@ -65,19 +69,38 @@ interface MeterRow {
   tone: 'primary' | 'gold' | 'success' | 'danger';
 }
 
-/** One risk level of the course: a bar that is also the link to its students. */
+/** One risk level of the course: a slice of the donut and a card that links to its students. */
 interface RiskRow extends MeterRow {
   key: 'high' | 'medium' | 'low';
   level: RiskLevel;
+  /** Color of its slice, the same as the tone of its card. */
+  color: string;
+  /** "5 % del curso": the share of the course in this level, said in words. */
+  hint: string;
   /** Accessible name of the link: how many students it lists, not only the level. */
   linkLabel: string;
 }
 
-/** Risk levels, most urgent first, with the kit tone of their bar. */
-const RISK_ROWS: readonly Pick<RiskRow, 'key' | 'level' | 'tone'>[] = [
-  { key: 'high', level: 'RED', tone: 'danger' },
-  { key: 'medium', level: 'YELLOW', tone: 'gold' },
-  { key: 'low', level: 'GREEN', tone: 'success' },
+/** How the risk block draws the course: the donut, or one card per level that links to its students. */
+export type RiskView = 'chart' | 'levels';
+
+/** Where the chosen view of the risk block is remembered (`list-views` §1). */
+export const RISK_VIEW_KEY = 'tpi.view.admin.overview.risk';
+
+/** The view the risk block was left in; the donut by default. */
+function savedRiskView(): RiskView {
+  try {
+    return localStorage.getItem(RISK_VIEW_KEY) === 'levels' ? 'levels' : 'chart';
+  } catch {
+    return 'chart';
+  }
+}
+
+/** Risk levels, most urgent first, with the kit tone of their card and the color of their slice. */
+const RISK_ROWS: readonly Pick<RiskRow, 'key' | 'level' | 'tone' | 'color'>[] = [
+  { key: 'high', level: 'RED', tone: 'danger', color: 'var(--tpi-danger)' },
+  { key: 'medium', level: 'YELLOW', tone: 'gold', color: 'var(--tpi-warning)' },
+  { key: 'low', level: 'GREEN', tone: 'success', color: 'var(--tpi-success)' },
 ];
 
 /**
@@ -147,9 +170,11 @@ const EMPTY_AUDIT_FILTERS = { resource: '', actorId: '', eventType: '', from: ''
     GenericButton,
     GenericCallout,
     GenericCard,
+    GenericChart,
     GenericEmptyState,
     GenericIcon,
     GenericProgress,
+    GenericSegmented,
     CoursePickerComponent,
     GenericSkeleton,
     GenericStat,
@@ -385,7 +410,7 @@ export class AdminDashboardHomeComponent {
   });
 
   /**
-   * One bar per risk level of the course, most urgent first: its name and its count are text,
+   * One card per risk level of the course, most urgent first: its name, count and share are text,
    * color only adds to them. Each one opens the teacher panel filtered by that level.
    */
   readonly riskRows = computed<RiskRow[]>(() => {
@@ -394,24 +419,54 @@ export class AdminDashboardHomeComponent {
     if (!counts) {
       return [];
     }
-    return RISK_ROWS.map(({ key, level, tone }) => {
+    const total = this.studentsInCourse();
+    return RISK_ROWS.map(({ key, level, tone, color }) => {
+      const value = counts[key];
+      const share = total > 0 ? Math.round((value / total) * 100) : 0;
       const label = this.i18n.t(`admin.backoffice.home.riskChart.${key}`);
       return {
         key,
         level,
         tone,
+        color,
         label,
-        value: counts[key],
+        value,
+        hint: this.i18n.t('admin.backoffice.home.riskChart.share', { share }),
         linkLabel: this.i18n.t('admin.backoffice.home.riskChart.levelLink', {
-          count: counts[key],
+          count: value,
           level: label,
         }),
       };
     });
   });
 
-  /** Students of the course, the whole a risk bar is measured against (never 0, to keep the bar valid). */
-  readonly riskMax = computed(() => Math.max(this.studentsInCourse(), 1));
+  /** The same levels as slices of the donut, in the color of their card. */
+  readonly riskSlices = computed<GenericChartPoint[]>(() =>
+    this.riskRows().map(({ label, value, color }) => ({ label, value, color })),
+  );
+
+  /** Which view of the risk the block shows: one at a time, the donut unless the admin picked the cards. */
+  readonly riskView = signal<RiskView>(savedRiskView());
+
+  /** The two views of the risk block, as the options of its switch. */
+  readonly riskViewOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'chart', label: this.i18n.t('admin.backoffice.home.riskChart.view.chart') },
+      { value: 'levels', label: this.i18n.t('admin.backoffice.home.riskChart.view.levels') },
+    ];
+  });
+
+  /** Shows the view the admin picked and remembers it for the next visit. */
+  setRiskView(view: string): void {
+    const picked: RiskView = view === 'levels' ? 'levels' : 'chart';
+    this.riskView.set(picked);
+    try {
+      localStorage.setItem(RISK_VIEW_KEY, picked);
+    } catch {
+      // The preference is a convenience: without storage the donut is shown.
+    }
+  }
 
   /** Approval rate of the course and when its risk was last computed, whichever of them is known. */
   readonly riskFacts = computed(() => {

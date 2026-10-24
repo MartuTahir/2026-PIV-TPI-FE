@@ -8622,9 +8622,15 @@
           "medium": "Riesgo medio",
           "low": "Riesgo bajo",
           "link": "Ver panel docente",
+          "view": {
+            "label": "Vista del riesgo",
+            "chart": "Gráfico",
+            "levels": "Por nivel"
+          },
           "captionOne": "{{ course }} · 1 alumno, según sus días sin actividad y los desafíos que reprobó",
           "captionMany": "{{ course }} · {{ count }} alumnos, según sus días sin actividad y los desafíos que reprobaron",
           "levelLink": "{{ level }}: ver {{ count }} en el panel docente",
+          "share": "{{ share }} % del curso",
           "emptyTitle": "Sin cursos con datos",
           "emptyDescription": "Elegí un curso para ver el riesgo de sus alumnos.",
           "noStudentsTitle": "Sin alumnos con riesgo calculado",

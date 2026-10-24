@@ -180,29 +180,41 @@
                       [description]="'admin.backoffice.home.riskChart.noStudentsDescription' | t"
                     />
                   } @else {
-                    <!-- Each bar is a link to the students of its level in the teacher panel. -->
-                    <ul class="meters">
-                      @for (row of riskRows(); track row.key) {
-                        <li>
-                          <a
-                            class="risk-level"
-                            [routerLink]="riskRoute()"
-                            [queryParams]="{ risk: row.level }"
-                            [attr.aria-label]="row.linkLabel"
-                          >
-                            <generic-progress
-                              size="sm"
-                              [label]="row.label"
-                              [tone]="row.tone"
-                              [value]="row.value"
-                              [max]="riskMax()"
-                              [showValue]="true"
-                            />
-                            <generic-icon name="arrow-right" />
-                          </a>
-                        </li>
-                      }
-                    </ul>
+                    <!-- One view at a time: the donut by default, or a card per level that links to it. -->
+                    <generic-segmented
+                      class="risk-view"
+                      size="sm"
+                      [label]="'admin.backoffice.home.riskChart.view.label' | t"
+                      [options]="riskViewOptions()"
+                      [value]="riskView()"
+                      (valueChange)="setRiskView($event)"
+                    />
+                    @if (riskView() === 'chart') {
+                      <generic-chart class="risk-donut" type="donut" [data]="riskSlices()" />
+                    } @else {
+                      <ul class="risk-levels">
+                        @for (row of riskRows(); track row.key) {
+                          <li>
+                            <a
+                              class="risk-level"
+                              [routerLink]="riskRoute()"
+                              [queryParams]="{ risk: row.level }"
+                              [attr.aria-label]="row.linkLabel"
+                            >
+                              <!-- No bar: the stat draws it gold whatever its tone (kit bug). -->
+                              <generic-stat
+                                [label]="row.label"
+                                [value]="row.value"
+                                [of]="'/ ' + studentsInCourse()"
+                                [tone]="row.tone"
+                                [hint]="row.hint"
+                              />
+                              <generic-icon name="arrow-right" />
+                            </a>
+                          </li>
+                        }
+                      </ul>
+                    }
 
                     @if (riskTrend(); as trend) {
                       <p class="risk-trend">

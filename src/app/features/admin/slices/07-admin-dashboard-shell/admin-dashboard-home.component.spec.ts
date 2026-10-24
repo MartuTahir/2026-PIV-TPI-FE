@@ -11,7 +11,11 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Capability, PermissionsService } from '../../../../core/services/permissions.service';
 
 import { CoursePickerComponent } from '../../ui/course-picker/course-picker.component';
-import { AdminDashboardHomeComponent, HOME_REFRESH_MS } from './admin-dashboard-home.component';
+import {
+  AdminDashboardHomeComponent,
+  HOME_REFRESH_MS,
+  RISK_VIEW_KEY,
+} from './admin-dashboard-home.component';
 import { BackofficeStatusService } from './data-access/backoffice-status.service';
 import { ManagerHomeComponent } from '../../../dashboard/ui/manager-home/manager-home.component';
 
@@ -162,7 +166,18 @@ describe('AdminDashboardHomeComponent', () => {
       (stat.textContent ?? '').replace(/\s+/g, ' ').trim(),
     );
 
-  afterEach(() => TestBed.resetTestingModule());
+  /** Opens the risk block in its view of one card per level, as the admin does with its switch. */
+  function showRiskLevels(): void {
+    fixture.componentInstance.setRiskView('levels');
+    fixture.detectChanges();
+  }
+
+  beforeEach(() => localStorage.removeItem(RISK_VIEW_KEY));
+
+  afterEach(() => {
+    localStorage.removeItem(RISK_VIEW_KEY);
+    TestBed.resetTestingModule();
+  });
 
   describe('for an ADMIN', () => {
     it('shows the four readings of the platform, each one linking to its module', async () => {
@@ -355,17 +370,66 @@ describe('AdminDashboardHomeComponent', () => {
       expect(text()).not.toContain('PARAMETER_CONFIRMED');
     });
 
-    it('measures the risk of the course in three bars named and counted in text, not only in color', async () => {
+    it('draws the risk of the course in a donut by default, without the cards beside it', async () => {
       create('all');
       await settle();
 
-      const bars = Array.from(host().querySelectorAll('a.risk-level generic-progress'), bar =>
-        (bar.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      const section = host().querySelector('#risk-title')?.closest('section');
+      expect(section?.querySelector('generic-chart')).not.toBeNull();
+      expect(section?.querySelector('a.risk-level')).toBeNull();
+      expect(fixture.componentInstance.riskSlices().map(slice => slice.value)).toEqual([
+        6, 12, 102,
+      ]);
+    });
+
+    it('switches to one card per level, with its count and share in text, and back to the donut', async () => {
+      create('all');
+      await settle();
+      const section = (): Element | null | undefined =>
+        host().querySelector('#risk-title')?.closest('section');
+      const pick = (label: string): void => {
+        Array.from(section()?.querySelectorAll<HTMLButtonElement>('generic-segmented button') ?? [])
+          .find(button => button.textContent?.trim() === label)
+          ?.click();
+        fixture.detectChanges();
+      };
+
+      pick('Por nivel');
+
+      const levels = Array.from(
+        section()?.querySelectorAll('a.risk-level generic-stat') ?? [],
+        stat => (stat.textContent ?? '').replace(/\s+/g, ' ').trim(),
       );
-      expect(bars.length).toBe(3);
-      expect(bars[0]).toMatch(/Riesgo alto.*6\/120/);
-      expect(bars[1]).toMatch(/Riesgo medio.*12\/120/);
-      expect(bars[2]).toMatch(/Riesgo bajo.*102\/120/);
+      expect(section()?.querySelector('generic-chart')).toBeNull();
+      expect(levels.length).toBe(3);
+      expect(levels[0]).toMatch(/Riesgo alto.*6.*\/ 120.*5 % del curso/);
+      expect(levels[1]).toMatch(/Riesgo medio.*12.*\/ 120.*10 % del curso/);
+      expect(levels[2]).toMatch(/Riesgo bajo.*102.*\/ 120.*85 % del curso/);
+
+      pick('Gráfico');
+
+      expect(section()?.querySelector('generic-chart')).not.toBeNull();
+      expect(section()?.querySelector('a.risk-level')).toBeNull();
+    });
+
+    it('opens the risk block in the view the admin left it in', async () => {
+      localStorage.setItem(RISK_VIEW_KEY, 'levels');
+      create('all');
+      await settle();
+
+      expect(host().querySelectorAll('a.risk-level').length).toBe(3);
+      expect(
+        host().querySelector('#risk-title')?.closest('section')?.querySelector('generic-chart'),
+      ).toBeNull();
+    });
+
+    it('remembers the view the admin picks for the next visit', async () => {
+      create('all');
+      await settle();
+
+      showRiskLevels();
+
+      expect(localStorage.getItem(RISK_VIEW_KEY)).toBe('levels');
     });
 
     it('says which course the risk is about, how many students it counts and what it weighs', async () => {
@@ -380,6 +444,7 @@ describe('AdminDashboardHomeComponent', () => {
     it('opens the teacher panel filtered by the level that was touched', async () => {
       create('all');
       await settle();
+      showRiskLevels();
 
       const links = Array.from(host().querySelectorAll('a.risk-level'));
       expect(links.map(link => link.getAttribute('href'))).toEqual([
@@ -390,13 +455,14 @@ describe('AdminDashboardHomeComponent', () => {
       expect(links[0].getAttribute('aria-label')).toBe('Riesgo alto: ver 6 en el panel docente');
     });
 
-    it('says the course has no risk computed yet instead of drawing three empty bars', async () => {
+    it('says the course has no risk computed yet instead of drawing an empty donut', async () => {
       create('all');
       await settle({ ...HEALTHY, [panelOf('C-1')]: panel('C-1', 0, 0, 0) });
 
       const risk = host().querySelector('#risk-title')?.closest('section');
       expect(risk?.textContent).toContain('Sin alumnos con riesgo calculado');
-      expect(risk?.querySelector('generic-progress')).toBeNull();
+      expect(risk?.querySelector('generic-chart')).toBeNull();
+      expect(risk?.querySelector('a.risk-level')).toBeNull();
     });
 
     describe('with the students of the course', () => {
@@ -536,7 +602,9 @@ describe('AdminDashboardHomeComponent', () => {
       expect(failed?.textContent).toContain('No se pudieron cargar estos datos.');
       // the rest of the screen still reads
       expect(statTexts()[0]).toContain('3');
-      expect(host().querySelector('a.risk-level')).not.toBeNull();
+      expect(
+        host().querySelector('#risk-title')?.closest('section')?.querySelector('generic-chart'),
+      ).not.toBeNull();
 
       failed?.querySelector<HTMLElement>('generic-button')?.click();
       fixture.detectChanges();
@@ -703,7 +771,7 @@ describe('AdminDashboardHomeComponent', () => {
       expect(fixture.componentInstance.selectedCourse()).toBeNull();
       expect(text()).toContain('Elegí un curso');
       expect(
-        host().querySelector('#risk-title')?.closest('section')?.querySelector('generic-progress'),
+        host().querySelector('#risk-title')?.closest('section')?.querySelector('generic-chart'),
       ).toBeNull();
     });
   });
