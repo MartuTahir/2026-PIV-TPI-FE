@@ -1591,10 +1591,15 @@ describe('ChallengeListPageComponent', () => {
     expect(trigger?.getAttribute('aria-controls')).toBe('challenge-side-panel');
     expect(element.querySelector('#challenge-side-panel')).not.toBeNull();
 
-    fixture.componentInstance.closeDrawer(true);
-    await new Promise<void>(resolve => {
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    const frames = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => {
+      callback(0);
+      return 0;
     });
+    try {
+      fixture.componentInstance.closeDrawer(true);
+    } finally {
+      frames.mockRestore();
+    }
     expect(document.activeElement).toBe(trigger);
   });
 });

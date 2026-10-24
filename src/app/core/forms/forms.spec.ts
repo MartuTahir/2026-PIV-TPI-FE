@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { errorOf, focusFirstInvalid } from './index';
 
@@ -68,7 +68,7 @@ describe('focusFirstInvalid', () => {
     root.remove();
   });
 
-  it('focuses the first aria-invalid element via fallback when called without injector', async () => {
+  it('focuses the first aria-invalid element via fallback when called without injector', () => {
     const host = document.createElement('div');
     host.innerHTML = `
       <input id="ok" />
@@ -76,8 +76,15 @@ describe('focusFirstInvalid', () => {
       <input id="second" aria-invalid="true" />`;
     document.body.appendChild(host);
 
-    focusFirstInvalid(host);
-    await new Promise(resolve => setTimeout(resolve, 50));
+    const frames = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => {
+      callback(0);
+      return 0;
+    });
+    try {
+      focusFirstInvalid(host);
+    } finally {
+      frames.mockRestore();
+    }
 
     expect(document.activeElement?.id).toBe('first');
     host.remove();
