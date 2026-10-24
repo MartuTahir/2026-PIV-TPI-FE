@@ -26,7 +26,6 @@ import {
 import { AuthService } from '../../../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { ToastService } from '../../../../../../core/services/toast.service';
-import { redactTechnicalIds } from '../../../../utils/redact-technical-ids.util';
 import {
   DiscoveredModel,
   LlmScope,
@@ -122,15 +121,11 @@ export class LlmFunctionsPanelComponent {
   readonly isCourse = computed(() => this.scope().kind === 'course');
   /**
    * A course only shows the functions it may override; the theory generator is platform only. The
-   * practical grader and generator show only while llm-service can read them.
+   * practical grader and authoring show only while llm-service knows them: globally they are read,
+   * in a course they must come in the course assignments (a teacher cannot read the global ones).
    */
   readonly functions = computed<readonly FunctionSpec[]>(() =>
-    (this.isCourse() ? COURSE_FUNCTIONS : FUNCTIONS).filter(fn => {
-      if (fn.key === 'PRACTICAL_GRADER') {
-        return readable(this.practicalGrader, isGraderUnassigned);
-      }
-      return fn.key !== 'AUTHORING' || readable(this.authoring);
-    }),
+    (this.isCourse() ? COURSE_FUNCTIONS : FUNCTIONS).filter(fn => this.visible(fn.key)),
   );
   /** The chat moderator shares a row with the practical grader, or goes before Embeddings. */
   readonly chatModerationBefore = computed<LlmFunction>(() =>
@@ -144,16 +139,14 @@ export class LlmFunctionsPanelComponent {
   readonly tutor = this.models.tutorResource(this.isGlobal);
   readonly moderator = this.models.singleResource('MODERATOR', this.isGlobal);
   /**
-   * The practical grader and generator are read in a course too: an llm-service that cannot read
-   * them (does not know AUTHORING) hides their card instead of failing the screen, so they stay out
-   * of `singles`. The grader's 503 means "no model" (see `isGraderUnassigned`).
+   * The practical grader and authoring are read only globally; an llm-service that cannot read
+   * them hides their card instead of failing the screen, so they stay out of `singles`. The
+   * grader's 503 means "no model" (see `isGraderUnassigned`). In a course both come from the
+   * course assignments.
    */
-  readonly practicalGrader = this.models.singleResource(
-    'PRACTICAL_GRADER',
-    () => this.scope().kind !== 'mine',
-  );
+  readonly practicalGrader = this.models.singleResource('PRACTICAL_GRADER', this.isGlobal);
   readonly generator = this.models.singleResource('GENERATOR', this.isGlobal);
-  readonly authoring = this.models.singleResource('AUTHORING', () => this.scope().kind !== 'mine');
+  readonly authoring = this.models.singleResource('AUTHORING', this.isGlobal);
   readonly embedding = this.models.singleResource('EMBEDDING', this.isGlobal);
   private readonly singles = (): readonly HttpResourceRef<SingleAssignment | undefined>[] => [
     this.moderator,
@@ -262,6 +255,22 @@ export class LlmFunctionsPanelComponent {
     return drafts;
   });
 
+  /** Whether the function's card shows in this scope (see `functions`). */
+  private visible(fn: LlmFunction): boolean {
+    if (fn !== 'PRACTICAL_GRADER' && fn !== 'AUTHORING') {
+      return true;
+    }
+    if (this.isCourse()) {
+      return !!this.assignmentOf(fn);
+    }
+    if (!this.isGlobal()) {
+      return false;
+    }
+    return fn === 'AUTHORING'
+      ? readable(this.authoring)
+      : readable(this.practicalGrader, isGraderUnassigned);
+  }
+
   private savedOf(fn: LlmFunction): FunctionDraft {
     if (this.isCourse()) {
       const assignment = this.assignmentOf(fn);
@@ -270,7 +279,7 @@ export class LlmFunctionsPanelComponent {
       }
       return {
         principal: this.refOf(assignment.principalModelDeploymentId),
-        backups: assignment.backups.map(backup => this.refOf(backup.modelDeploymentId)),
+        backups: (assignment.backups ?? []).map(backup => this.refOf(backup.modelDeploymentId)),
       };
     }
     switch (fn) {
@@ -364,7 +373,7 @@ export class LlmFunctionsPanelComponent {
     }
     this.tests.update(current => ({ ...current, [ref]: { status: 'running' } }));
     this.providers
-      .testExisting(this.keys(), choice.credentialId)
+      .testExisting(this.keys(), choice.credentialId, { quiet: true })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: result => {
@@ -410,7 +419,12 @@ export class LlmFunctionsPanelComponent {
         },
         error: (failure: unknown) => {
           this.setBusy(fn, false);
-          this.toastProblem(toProviderProblem(failure));
+          this.toastProblem(
+            toProviderProblem(failure),
+            this.isCourse()
+              ? 'admin.llm.functions.toast.courseConfigurationFailed'
+              : 'admin.llm.functions.toast.assignmentFailed',
+          );
           this.cards.reload();
         },
       });
@@ -672,18 +686,18 @@ export class LlmFunctionsPanelComponent {
     return this.i18n.t('admin.llm.functions.toast.savedBody');
   }
 
-  private toastProblem(problem: ProviderProblem): void {
+  private toastProblem(problem: ProviderProblem, fallbackKey?: string): void {
+    const fallback =
+      fallbackKey ??
+      (problem.status === 0 || problem.status >= 500
+        ? 'admin.llm.common.unavailable'
+        : 'admin.llm.common.unexpected');
     const detail =
       problem.error === 'model_limit'
         ? this.i18n.t('admin.llm.functions.limitBody')
         : problem.status === 429
           ? this.i18n.t('admin.llm.common.rateLimited')
-          : (problem.detail ? redactTechnicalIds(problem.detail) : '') ||
-            this.i18n.t(
-              problem.status === 0 || problem.status >= 500
-                ? 'admin.llm.common.unavailable'
-                : 'admin.llm.common.unexpected',
-            );
+          : this.i18n.t(fallback);
     this.toast.error(this.i18n.t('admin.llm.common.failedTitle'), detail);
   }
 }

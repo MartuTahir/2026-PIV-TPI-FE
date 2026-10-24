@@ -272,7 +272,7 @@ describe('AccountingPageComponent', () => {
         startDate,
         endDate,
       });
-      const { harness } = await open(`/accounting?course=${first.courseId}`, {
+      const { harness, host } = await open(`/accounting?course=${first.courseId}`, {
         courses: [
           twin(first, '2026-10-14', '2026-11-14'),
           twin(second, '2026-10-13', '2026-12-11'),
@@ -285,6 +285,7 @@ describe('AccountingPageComponent', () => {
       expect(picker.items().map(item => item.label)).toEqual([
         'Gestión de Desarrollo de Software · 13/10 – 11/12',
       ]);
+      expect(crumb(host)).toContain('Gestión de Desarrollo de Software · 14/10 – 14/11');
     });
 
     it('shows the only course as text, without a menu to open', async () => {

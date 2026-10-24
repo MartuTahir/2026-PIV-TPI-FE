@@ -270,7 +270,15 @@
           </div>
         }
         @case ('error') {
-          <generic-callout tone="danger" [title]="'courseRoadmaps.clone.coursesError' | t">
+          <generic-callout
+            tone="danger"
+            [title]="
+              (cloneSessionFailed()
+                ? 'courseRoadmaps.clone.coursesErrorSession'
+                : 'courseRoadmaps.clone.coursesError'
+              ) | t
+            "
+          >
             <generic-button variant="ghost" size="sm" (click)="loadCloneCourses()">
               {{ 'courseRoadmaps.retry' | t }}
             </generic-button>

@@ -10,12 +10,14 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { switchMap } from 'rxjs';
 
 import {
   GenericButton,
+  GenericCallout,
   GenericEmptyState,
   GenericPagination,
   GenericSkeleton,
@@ -51,6 +53,7 @@ import {
 import { LlmProviderDetailDrawerComponent } from '../../ui/llm-provider-detail-drawer/llm-provider-detail-drawer.component';
 import { LlmRemoveProviderModalComponent } from '../../ui/llm-remove-provider-modal/llm-remove-provider-modal.component';
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
+import { KeyFundsDrawerComponent } from '../../../17-ai-consumption/ui/key-funds-drawer/key-funds-drawer.component';
 
 /**
  * Open overlay: the read-only detail, a drawer (add, edit, rotate) or the remove confirmation.
@@ -125,10 +128,12 @@ const ONNX_PROTOCOL = 'onnx-local';
   imports: [
     AnnouncePaginationDirective,
     GenericButton,
+    GenericCallout,
     GenericEmptyState,
     GenericPagination,
     GenericSkeleton,
     GenericViewToggle,
+    KeyFundsDrawerComponent,
     LlmProviderCardComponent,
     LlmProviderDetailDrawerComponent,
     LlmProviderDrawerComponent,
@@ -152,6 +157,7 @@ export class LlmProvidersPanelComponent {
   readonly changed = output<void>();
 
   readonly cards = this.service.cardsResource(() => this.scope());
+  private readonly keyFunds = viewChild.required(KeyFundsDrawerComponent);
   readonly protocols = this.service.protocolsResource(() => this.scope());
   readonly status = this.service.statusResource(() => this.scope());
 
@@ -295,6 +301,18 @@ export class LlmProvidersPanelComponent {
       case 'test':
         this.testExisting(card);
         return;
+      case 'topUp':
+      case 'correctFunds':
+        this.keyFunds().openFor(
+          {
+            scope: this.scope(),
+            credentialId: card.id,
+            displayName: card.displayName,
+            funds: card.funds ?? null,
+          },
+          action === 'topUp' ? 'TOP_UP' : 'SET',
+        );
+        return;
       case 'remove':
         this.openOverlay({
           kind: 'remove',
@@ -305,6 +323,12 @@ export class LlmProvidersPanelComponent {
       default:
         this.openOverlay({ kind: action, card });
     }
+  }
+
+  /** A balance was loaded: the cards show it, and whoever shows the same keys refreshes. */
+  onFundsUpdated(): void {
+    this.cards.reload();
+    this.changed.emit();
   }
 
   closeOverlay(): void {
@@ -459,7 +483,7 @@ export class LlmProvidersPanelComponent {
   private testExisting(card: ProviderCard): void {
     this.tests.update(current => ({ ...current, [card.id]: { status: 'running' } }));
     this.service
-      .testExisting(this.scope(), card.id)
+      .testExisting(this.scope(), card.id, { quiet: true })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: result =>
@@ -544,9 +568,7 @@ export class LlmProvidersPanelComponent {
           }
         : {
             title: this.i18n.t('admin.llm.providers.errors.rejectedTitle'),
-            body: this.i18n.t('admin.llm.providers.errors.rejectedBody', {
-              detail: problem.detail ?? '',
-            }),
+            body: this.i18n.t('admin.llm.providers.errors.rejectedBody'),
           };
     }
     return { title: this.i18n.t('admin.llm.common.failedTitle'), body: this.generic(problem) };
@@ -565,14 +587,17 @@ export class LlmProvidersPanelComponent {
       : this.i18n.t('admin.llm.providers.errors.unreachableShort');
   }
 
-  /** What the user reads for any other failure: the back's own text, or a plain one by status. */
+  /** Safe, localized fallback for failures that do not have a recognized client-side explanation. */
   private generic(problem: ProviderProblem): string {
     if (problem.status === 429) {
       return this.i18n.t('admin.llm.common.rateLimited');
     }
     if (problem.status === 0 || problem.status >= 500) {
-      return problem.detail ?? this.i18n.t('admin.llm.common.unavailable');
+      return this.i18n.t('admin.llm.providers.errors.serviceUnavailable');
     }
-    return problem.detail ?? this.i18n.t('admin.llm.common.unexpected');
+    if (problem.status === 404) {
+      return this.i18n.t('admin.llm.providers.errors.providerNotFound');
+    }
+    return this.i18n.t('admin.llm.common.unexpected');
   }
 }
