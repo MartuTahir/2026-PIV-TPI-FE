@@ -18,7 +18,7 @@ import {
 import { DOCUMENT } from '@angular/common';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { Subscription, firstValueFrom } from 'rxjs';
+import { type Observable, Subscription, catchError, firstValueFrom, of } from 'rxjs';
 import type { Section as WorldSection } from '../../domain/world-gen/world-types';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import { VisitService } from '../../data-access/roadmap/visit.service';
@@ -33,6 +33,7 @@ import {
   type NodeDetail,
   type Roadmap,
   type Section,
+  type SectionReadingProgress,
   type UnlockedNodeDetail,
   sectionPath,
   unitWithZoneNodes,
@@ -42,6 +43,7 @@ import {
 } from '../../data-access/roadmap/roadmap.models';
 import type { PortalState } from '../../engine/zone-portal';
 import { RoadmapStore, groupChoicesOf } from '../../data-access/roadmap/roadmap.store';
+import { UnlockBaselineStore } from '../../data-access/roadmap/unlock-baseline.store';
 import { ThemeService } from '../../data-access/theme/theme.service';
 import {
   consumeReturnPosition,
@@ -69,6 +71,12 @@ import {
   unitLockOf,
   unitLockReasonKey,
 } from '../../domain/unlock-rules';
+import { unitOverviewsOf } from '../../domain/unit-overview';
+import {
+  UnlockCelebrationRunner,
+  type UnlockSnapshot,
+  type UnlockTarget,
+} from '../../domain/unlock-celebration';
 import {
   ATTACHMENT_EMOJI,
   genSectionWorld,
@@ -136,6 +144,7 @@ import { Icon3dComponent } from '../../ui/icon-3d/icon-3d.component';
 import { LevelHudComponent } from '../../ui/level-hud/level-hud.component';
 import { isDone, UnitNodeListComponent } from '../../ui/unit-node-list/unit-node-list.component';
 import { StreakComponent } from '../../ui/streak/streak.component';
+import { UnlockBannerComponent } from '../../ui/unlock-banner/unlock-banner.component';
 import {
   isUnitLocked,
   loadUnitContent,
@@ -208,6 +217,7 @@ const CAMERA_KEYS: Record<string, View> = {
     Icon3dComponent,
     InventoryHudComponent,
     StreakComponent,
+    UnlockBannerComponent,
   ],
   providers: [World3dService],
   templateUrl: './hex-world-page.component.html',
@@ -224,6 +234,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected retryLevel(): void {
     this.store.retryLevel();
   }
+  protected readonly progressFailed = this.store.progressFailed;
+  protected retryProgress(): void {
+    this.store.refreshProgress();
+  }
   /**
    * Current streak of consecutive days with activity (HU-73, T-73.3), read from the same progress
    * payload the world already loads. 0 while the progress is not available, so the flame stays
@@ -238,6 +252,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private syncChannel = inject(SyncChannelService);
+  /** Last unlock state of this world, so coming back to the unit still celebrates what opened. */
+  private readonly unlockBaselines = inject(UnlockBaselineStore);
   private world3d = inject(World3dService);
   private audio = inject(AudioService);
   private avatarModular = inject(AvatarModularService);
@@ -268,6 +284,32 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private readonly worldReady = signal(false);
   /** Route + biome the drawn world was built from; a change to it triggers a rebuild. */
   private appliedWorldKey = '';
+
+  /** Sign of the unlock celebration on screen, over its node when the 3D knows the screen point. */
+  protected readonly celebrationBanner = signal<{
+    kind: 'unit' | 'node';
+    name: string;
+    unitName: string | null;
+    x: number | null;
+    y: number | null;
+  } | null>(null);
+  /** Pending finish of the celebration on screen; null when none is playing (or it was cancelled). */
+  private celebrationDone: (() => void) | null = null;
+  private celebrationTimer: ReturnType<typeof setTimeout> | null = null;
+  /**
+   * Unlocks of the nodes of this unit, played one by one: the runner owns the baseline (nothing on
+   * load), the context filter (roadmap, commission and open unit) and the queue; the page only says
+   * how to play one celebration in this world.
+   */
+  private readonly celebrations = new UnlockCelebrationRunner<UnlockTarget>({
+    play: (target, done): boolean => this.playCelebration(target, done),
+    cancel: (): void => {
+      this.world3d.cancelUnlockCelebration();
+      this.celebrationBanner.set(null);
+    },
+    readBaseline: (context): UnlockSnapshot | null => this.unlockBaselines.read('node', context),
+    writeBaseline: (snapshot): void => this.unlockBaselines.write('node', snapshot),
+  });
   readonly near = signal<AttachmentMarker | null>(null);
   readonly nearTower = signal<ModulePlaced | null>(null);
   readonly nearMarket = signal<ModulePlaced | null>(null);
@@ -729,7 +771,83 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     }
     return this.i18n.t(unitLockReasonKey(state.reason));
   });
+
+  /**
+   * This unit in the explicit order of the course (`Section.order`), with its state, the reason it
+   * is closed and what to do next. Null without progress (a teacher preview) or for a unit that is
+   * not in the roadmap.
+   */
+  protected readonly unitOrderEntry = computed(() => {
+    const roadmap = this.store.roadmap();
+    const progress = this.store.progress();
+    if (!roadmap || !progress) return null;
+    return (
+      unitOverviewsOf(roadmap.sections, roadmap, progress).find(
+        unit => unit.id === this.activeUnitId(),
+      ) ?? null
+    );
+  });
+
+  /**
+   * What the page of a locked unit says: why it is closed, where it sits in the order (edited in
+   * the course list) and what the student has to do next. Empty when the unit is not locked.
+   */
+  protected readonly unitLockDescription = computed((): string => {
+    this.i18n.lang();
+    const reason = this.unitRulesLock();
+    if (!reason) return '';
+    const parts = [reason];
+    const entry = this.unitOrderEntry();
+    if (entry) {
+      parts.push(
+        this.i18n.t('worldsPage.unitOrder.positionOf', {
+          position: entry.position,
+          total: this.store.sections().length,
+        }),
+      );
+      if (entry.nextStep) parts.push(this.i18n.t(entry.nextStep.key, entry.nextStep.params));
+    }
+    parts.push(this.i18n.t('worldsPage.unitOrder.whereEdited'));
+    return parts.join(' ');
+  });
+
+  /** What to do next when the unit's own contents are all locked, or null when there is nothing. */
+  protected readonly unitLockedNextStep = computed((): string | null => {
+    this.i18n.lang();
+    const next = this.unitOrderEntry()?.nextStep;
+    return next ? this.i18n.t(next.key, next.params) : null;
+  });
+
   protected readonly readingSummary = computed(() => readingSummaryOf(this.unitNodes()));
+
+  /** Mandatory reading of this unit (HU: reading progress), for the HUD pill. */
+  protected readonly readingProgress = rxResource({
+    params: () => {
+      const studentId = this.auth.currentUser()?.id;
+      return this.aid() && this.activeUnitId()
+        ? { courseCohortId: this.aid(), sectionId: this.activeUnitId(), studentId }
+        : undefined;
+    },
+    stream: ({ params }): Observable<SectionReadingProgress | undefined> => {
+      if (!params.studentId) {
+        this.toastService.error(this.i18n.t('hexWorld.sessionRequired'));
+        return of(undefined);
+      }
+      return this.port
+        .getSectionReadingProgress(params.studentId, params.courseCohortId, params.sectionId)
+        .pipe(catchError(() => of(undefined)));
+    },
+  });
+
+  /** Reading pill text: how many mandatory readings are done, or that there are none. */
+  protected readonly readingProgressLabel = computed(() => {
+    this.i18n.lang();
+    const p = this.readingProgress.value();
+    if (!p) return null;
+    return p.mandatoryTotal === 0
+      ? this.i18n.t('hexWorld.noMandatory')
+      : this.i18n.t('hexWorld.readCount', { read: p.readCount, total: p.mandatoryTotal });
+  });
 
   /** Unit completion includes every read content and completed challenge. */
   protected readonly unitProgress = computed(() => {
@@ -880,7 +998,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    * and the node list, not the towers.
    */
   private readonly onVisibility = (): void => {
-    if (document.visibilityState !== 'visible' || !this.aid()) return;
+    if (document.visibilityState !== 'visible') {
+      this.celebrations.suspend();
+      return;
+    }
+    // Back on screen: play what unlocked meanwhile before re-reading, so the celebration is not
+    // swallowed by the reload that follows.
+    this.celebrations.resume();
+    if (!this.aid()) return;
     this.store.reload();
     this.unitContent.reload();
   };
@@ -891,6 +1016,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       isBusy: () => this.countedAttemptPollBusy,
     });
     document.addEventListener('visibilitychange', this.onVisibility);
+    if (document.visibilityState !== 'visible') this.celebrations.suspend();
     // A renewal ends when the reload brings a new detail of the SAME node (or fails); `reload()`
     // only schedules the request, so a still-resolved status with the old detail is not the end.
     // If the student moves to another node first, the renewal is dropped without opening anything.
@@ -944,6 +1070,31 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.checkNewClearSegment();
     });
 
+    // Unlock celebration of a node: only a node of the open unit that was locked once this world
+    // was drawn and opened later, in this same roadmap and commission. A node unlocked while the
+    // page loads is part of the baseline; another unit or another group never animates.
+    effect(() => {
+      const entries = this.unitEntries();
+      const progress = this.store.progress();
+      const groupId = this.store.selectedGroupId();
+      const roadmapId = this.store.roadmapId() ?? this.store.courseCohortId();
+      const unitId = this.activeUnitId();
+      const unitName = this.title();
+      const layout = this.currentLayout();
+      // The ring and the camera trip need the drawn world; the baseline starts with it.
+      if (!layout || !this.worldReady() || !progress || !unitId || !roadmapId) return;
+      // Only a settled roadmap: while it reloads the nodes (and their lock state) are not final.
+      if (this.store.roadmapStatus() !== 'ready') return;
+      const states = entries.map(entry => ({ id: entry.id, locked: entry.status === 'locked' }));
+      untracked(() => {
+        this.celebrations.update({ roadmapId, groupId, unitId }, states, id => {
+          const entry = entries.find(candidate => candidate.id === id);
+          const name = this.activityOf(id)?.name ?? entry?.title ?? '';
+          return name ? { id, kind: 'node' as const, name, unitName: unitName || null } : null;
+        });
+      });
+    });
+
     // A route param or `?biome=` preview change (component input binding) rebuilds the world, so
     // the island follows the new section/biome and the avatar keeps updating after the rebuild.
     effect(() => {
@@ -972,6 +1123,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   /** Tears the current world down and builds it again from the route inputs (param/biome change). */
   private rebuildWorld(): void {
+    // The ring and the camera trip belong to the world that is going away.
+    this.cancelCelebrations();
     this.world3d.destroy();
     // Going through a portal rebuilds the world: the portal just crossed is not near anymore
     this.nearPortal.set(null);
@@ -1135,6 +1288,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       return;
     // Enter on a link or a button belongs to that control (a node of the unit list), not to the market.
     const onControl = tag === 'A' || tag === 'BUTTON';
+    // The unlock sign sits above every panel: Escape drops it (and the rest of the queue) first.
+    if (e.key === 'Escape' && this.cancelCelebrations()) {
+      e.preventDefault();
+      return;
+    }
     // While talking the dialogue box owns the keyboard: only Esc (leave) is handled here.
     if (this.talk()) {
       if (e.key === 'Escape') this.closeTalk();
@@ -1563,6 +1721,86 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   private showToast(msg: string): void {
     this.toastService.info(msg);
+  }
+
+  /**
+   * Plays one unlock of the open unit: the engine takes the camera to the node and pulses the gold
+   * ring, and the sign shows when the camera arrives. A node with no place in this world (a
+   * milestone) has nothing to point at: the runner moves on.
+   */
+  private playCelebration(target: UnlockTarget, done: () => void): boolean {
+    this.celebrationDone = done;
+    const finish = (): void => {
+      // Cancelled (Escape, another unit): the runner already moved on, there is nothing to close.
+      if (!this.celebrationDone) return;
+      this.celebrationDone = null;
+      if (this.celebrationTimer) clearTimeout(this.celebrationTimer);
+      this.celebrationTimer = null;
+      this.celebrationBanner.set(null);
+      done();
+    };
+    const started = this.world3d.celebrateUnlockNode(target.id, {
+      onArrive: () => this.showCelebration(target),
+      onDone: finish,
+    });
+    if (started) return true;
+    this.celebrationDone = null;
+    return false;
+  }
+
+  /** Shows the sign, anchored over its node when the camera can say where it is on screen. */
+  private showCelebration(target: UnlockTarget): void {
+    const anchor = this.world3d.unlockBannerAnchor();
+    this.celebrationBanner.set({
+      kind: target.kind,
+      name: target.name,
+      unitName: target.unitName,
+      x: anchor ? this.clampBannerX(anchor.x) : null,
+      // The sign grows upwards from its anchor: keep it inside the stage at the top.
+      y: anchor ? Math.max(120, anchor.y) : null,
+    });
+  }
+
+  /** Keeps the anchored sign inside the screen on narrow windows. */
+  private clampBannerX(x: number): number {
+    if (typeof window === 'undefined') return x;
+    const width = window.innerWidth || 0;
+    if (width <= 0) return x;
+    return Math.min(Math.max(x, 140), width - 140);
+  }
+
+  /** Closes the sign on screen; the rest of the queue keeps playing (Escape drops it). */
+  protected closeCelebration(): void {
+    const finish = this.celebrationDone;
+    if (!finish) return;
+    // The engine owns the ring and the trip: stopping it calls `finish` through its onDone.
+    this.world3d.cancelUnlockCelebration();
+    if (this.celebrationDone) finish();
+  }
+
+  /** Escape drops the celebration on screen and every one still queued. Returns whether it did. */
+  private cancelCelebrations(): boolean {
+    if (!this.celebrations.isBusy) return false;
+    // First forget the pending finish, so the engine's own callback does not move the queue.
+    this.celebrationDone = null;
+    if (this.celebrationTimer) clearTimeout(this.celebrationTimer);
+    this.celebrationTimer = null;
+    this.celebrationBanner.set(null);
+    this.celebrations.cancel();
+    return true;
+  }
+
+  @HostListener('window:resize')
+  protected onUnlockResize(): void {
+    // The sign is anchored over its node: follow the new framing instead of leaving it elsewhere.
+    const banner = this.celebrationBanner();
+    if (!banner) return;
+    const anchor = this.world3d.unlockBannerAnchor();
+    this.celebrationBanner.set({
+      ...banner,
+      x: anchor ? this.clampBannerX(anchor.x) : null,
+      y: anchor ? Math.max(120, anchor.y) : null,
+    });
   }
 
   private checkNewClearSegment(): void {
@@ -2110,6 +2348,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     document.removeEventListener('visibilitychange', this.onVisibility);
     clearTimeout(this.departureTimer);
+    this.celebrationDone = null;
+    if (this.celebrationTimer) clearTimeout(this.celebrationTimer);
     this.syncSub?.unsubscribe();
     this.world3d.destroy();
   }

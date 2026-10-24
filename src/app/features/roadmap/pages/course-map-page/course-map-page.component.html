@@ -912,7 +912,7 @@
       [initialAvailableFrom]="d.availableFrom"
       [initialAvailableUntil]="d.availableUntil"
       [initialAllowedRetries]="d.allowedRetries"
-      [initialTimeLimitMinutes]="d.timeLimitMinutes"
+      [initialTimeLimitMinutes]="d.timeLimitMinutes ?? undefined"
       [initialLivesPolicy]="d.livesPolicy ?? 'STANDARD'"
       [initialUsesAi]="d.usesAi ?? false"
       [aiEnabled]="aiEnabled()"
@@ -994,13 +994,19 @@
   <!-- Not found only once the backend said so: while it loads, the same loading as the worlds. -->
   <generic-page-loading [title]="'courseMap.loading' | t" [level]="2" />
 } @else if (store.roadmapStatus() === 'error') {
-  <generic-empty-state [title]="'courseMap.loadError' | t">
+  <generic-empty-state
+    [title]="'courseMap.loadError' | t"
+    [description]="'courseMap.loadErrorHint' | t"
+  >
     <generic-button action variant="ghost" size="sm" (click)="store.reload()">
       {{ 'courseMap.retry' | t }}
     </generic-button>
   </generic-empty-state>
 } @else {
-  <generic-empty-state [title]="'courseMap.notFound' | t">
+  <generic-empty-state
+    [title]="'courseMap.notFound' | t"
+    [description]="'courseMap.notFoundHint' | t"
+  >
     <a
       genericButton
       action

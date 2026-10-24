@@ -15,7 +15,7 @@
     }
     @case ('error') {
       <generic-callout tone="danger" [title]="'teacherHome.errorTitle' | t">
-        <p>{{ 'teacherHome.errorBody' | t }}</p>
+        <p>{{ (sessionFailed() ? 'teacherHome.errorSession' : 'teacherHome.errorBody') | t }}</p>
         <generic-button action variant="ghost" size="sm" (click)="load()">
           {{ 'teacherHome.retry' | t }}
         </generic-button>

@@ -7,6 +7,7 @@ import {
   isEditableActivity,
   withSubsections,
 } from './roadmap.models';
+import { blocksOnlyTheAttempt } from '../../domain/unlock-rules';
 import type {
   NodeBlockReason,
   NodeDetail,
@@ -80,13 +81,21 @@ export function loadUnitContent(
 }
 
 /**
- * A unit is locked for the student when it has nodes and every one of them only reveals it exists:
- * no node to enter. It reads the merged entries, so it covers every node type — units without
- * content nodes included, which the old content-only check missed. The entry lock derived from the
- * unit's own rules lives in `sectionLockState`.
+ * A unit is locked for the student when it has nodes and none of them can be started: every one
+ * only reveals it exists. It reads the merged entries, so it covers every node type — units without
+ * content nodes included, which the old content-only check missed.
+ *
+ * A single startable node opens the whole unit: another node still locked by its own prerequisite
+ * is not a reason to keep the student out. A lock that only blocks the attempt — no lives, or the
+ * unit's mandatory reading still pending — is not a reason either, because the student can walk in
+ * and read or look around. The entry lock derived from the unit's own rules lives in
+ * `sectionLockState`.
  */
 export function isUnitLocked(entries: readonly UnitNodeEntry[]): boolean {
-  return entries.length > 0 && entries.every(entry => entry.status === 'locked');
+  return (
+    entries.length > 0 &&
+    !entries.some(entry => entry.status !== 'locked' || blocksOnlyTheAttempt(entry.blockReason))
+  );
 }
 
 /** Read vs visible content nodes, for the summary line above the list. */
@@ -175,10 +184,14 @@ export function unitNodeEntriesOf(
       const nodeProgress = progressById.get(activity.id);
       const detail = detailById.get(activity.id);
       const base = { id: activity.id, type: activity.type, isMandatory: activity.isMandatory };
+      // What the student already completed is never locked again: the detail may still say so while
+      // it reloads, and one stale node must not hide a way into the unit.
+      const completed = nodeProgress?.status === 'completed';
       const locked =
-        activity.type === 'theory'
+        !completed &&
+        (activity.type === 'theory'
           ? detail?.status === 'locked' || nodeProgress?.status === 'locked'
-          : (nodeProgress?.status ?? 'locked') === 'locked' || detail?.status === 'locked';
+          : (nodeProgress?.status ?? 'locked') === 'locked' || detail?.status === 'locked');
       if (locked) {
         return {
           ...base,

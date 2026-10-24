@@ -29,7 +29,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
   ],
   template: `
     <section class="offers" aria-labelledby="sales-offers-title">
-      <h2 id="sales-offers-title">{{ 'salesSummary.offers.title' | t }}</h2>
+      <h4 id="sales-offers-title">{{ 'salesSummary.offers.title' | t }}</h4>
       <generic-search-field
         class="search"
         [label]="'salesSummary.offers.search.label' | t"
@@ -38,6 +38,8 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
         [value]="search()"
         (valueChange)="searchChange.emit($event)"
       />
+      <!-- GenericTable has no live region: the count tells how many offers the search left. -->
+      <p class="tpi-sr-only" role="status">{{ countLabel() }}</p>
       <generic-table
         [caption]="'salesSummary.offers.title' | t"
         [columns]="columns()"
@@ -54,12 +56,13 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
           [pageSize]="pageSize()"
           [pageSizeOptions]="noPageSizeChoices"
           [noun]="'salesSummary.offers.pager.noun' | t"
-          [navLabel]="'salesSummary.offers.pager.nav' | t"
-          [showingLabel]="'salesSummary.offers.pager.showing' | t"
-          [ofLabel]="'salesSummary.offers.pager.of' | t"
-          [previousLabel]="'salesSummary.offers.pager.previous' | t"
-          [nextLabel]="'salesSummary.offers.pager.next' | t"
-          [pageLabel]="'salesSummary.offers.pager.page' | t"
+          [navLabel]="'common.pagination.nav' | t"
+          [showingLabel]="'common.pagination.showing' | t"
+          [ofLabel]="'common.pagination.of' | t"
+          [previousLabel]="'common.pagination.previous' | t"
+          [nextLabel]="'common.pagination.next' | t"
+          [pageLabel]="'common.pagination.page' | t"
+          [pageSizeLabel]="'common.pagination.pageSize' | t"
           (pageChange)="pageChange.emit($event)"
         />
       }
@@ -89,6 +92,14 @@ export class SalesOffersTableComponent {
     return this.i18n.t(
       this.search().trim() ? 'salesSummary.offers.noMatch' : 'salesSummary.offers.empty',
     );
+  });
+
+  readonly countLabel = computed(() => {
+    this.i18n.lang();
+    const count = this.total();
+    return count === 1
+      ? this.i18n.t('salesSummary.offers.countOne')
+      : this.i18n.t('salesSummary.offers.countMany', { count });
   });
 
   readonly noPageSizeChoices: number[] = [];

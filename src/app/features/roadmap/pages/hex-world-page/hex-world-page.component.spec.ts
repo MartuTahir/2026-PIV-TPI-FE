@@ -69,6 +69,9 @@ function worldStub(): Record<string, ReturnType<typeof vi.fn>> {
     finishReading: vi.fn(),
     destroy: vi.fn(),
     dispose: vi.fn(),
+    celebrateUnlockNode: vi.fn().mockReturnValue(false),
+    cancelUnlockCelebration: vi.fn(),
+    unlockBannerAnchor: vi.fn().mockReturnValue(null),
   };
 }
 
@@ -170,6 +173,9 @@ describe('PlayComponent', () => {
       refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
 
     await TestBed.configureTestingModule({
@@ -237,7 +243,7 @@ describe('PlayComponent', () => {
     );
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('Volvé a intentarlo en unos instantes.');
+    expect(text).toContain('escenario 3D');
     expect(text).not.toContain('WebGL');
     expect(text).toContain('Reintentar');
   });
@@ -250,6 +256,9 @@ describe('PlayComponent', () => {
       refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
     const opening = signal(false);
 
@@ -426,6 +435,9 @@ describe('PlayComponent', () => {
       refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
 
     await TestBed.configureTestingModule({
@@ -479,6 +491,9 @@ describe('PlayComponent', () => {
       refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
 
     await TestBed.configureTestingModule({
@@ -535,6 +550,9 @@ describe('PlayComponent', () => {
       refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
 
     await TestBed.configureTestingModule({
@@ -599,6 +617,9 @@ describe('PlayComponent', () => {
       startReading: vi.fn(),
       finishReading: vi.fn(),
       startCelebration: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
     const look = { ...DEFAULT_MENTOR_LOOK, hair: 'bald' as const };
     const mentors = { mentorOf: vi.fn().mockResolvedValue({ name: 'Marta', look }) };
@@ -676,6 +697,9 @@ describe('PlayComponent', () => {
       startReading: vi.fn(),
       finishReading: vi.fn(),
       startCelebration: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
 
     await TestBed.configureTestingModule({
@@ -764,6 +788,9 @@ describe('PlayComponent', () => {
       refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
 
     await TestBed.configureTestingModule({
@@ -819,6 +846,9 @@ describe('PlayComponent', () => {
       refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
     let courseId = '';
     let sectionId = '';
@@ -882,6 +912,9 @@ describe('PlayComponent', () => {
       refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
 
     await TestBed.configureTestingModule({
@@ -937,6 +970,9 @@ describe('PlayComponent', () => {
       refreshVisibility: vi.fn(),
       destroy: vi.fn(),
       dispose: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
 
     await TestBed.configureTestingModule({
@@ -997,6 +1033,9 @@ describe('PlayComponent', () => {
       dispose: vi.fn(),
       toggleView: vi.fn().mockReturnValue('first'),
       setView: vi.fn().mockImplementation((v: unknown) => v),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
 
     await TestBed.configureTestingModule({
@@ -1488,7 +1527,7 @@ describe('PlayComponent', () => {
       fixture.detectChanges();
 
       expect(open).not.toHaveBeenCalled();
-      expect(html.textContent).toContain('No pudimos abrir el material, intentá de nuevo');
+      expect(html.textContent).toContain('No pudimos abrir el material.');
       open.mockRestore();
     });
 

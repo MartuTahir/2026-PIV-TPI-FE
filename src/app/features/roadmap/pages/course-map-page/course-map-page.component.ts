@@ -259,6 +259,10 @@ interface Dlg extends Pick<
   iconKey?: IconKey;
   contentId?: string;
   difficulty?: Difficulty;
+  availableFrom?: string;
+  availableUntil?: string;
+  allowedRetries?: number;
+  timeLimitMinutes?: number | null;
   itemEffects?: ItemEffect[];
   /** Whether the node uses the platform AI (backend `uses_ai`); absent means off. */
   usesAi?: boolean;
@@ -506,22 +510,33 @@ export class CourseMapPageComponent {
 
   // Reloads can change names, availability, positions or relation metadata without changing ids.
   // A new snapshot must therefore invalidate the graph even when its structure is unchanged.
-  private readonly graphRevision = computed(() => ({
-    snapshot: this.store.roadmap(),
-    tick: this.graphTick(),
-  }));
+  private readonly graphRevision = computed(() =>
+    JSON.stringify({ snapshot: this.store.roadmap(), tick: this.graphTick() }),
+  );
 
   /**
    * What the graph read depends on. The structural revision is part of it because every edit
    * reloads the roadmap: the map then re-reads the graph instead of keeping a node the teacher
    * just changed.
    */
-  private readonly graphRequest = computed(() => ({
-    courseCohortId: this.store.roadmap() ? this.store.courseCohortId() : null,
-    roadmapId: this.store.roadmapId(),
-    groupId: this.store.selectedGroupId(),
-    revision: this.graphRevision(),
-  }));
+  // Keep the content revision stable for identical snapshots while re-reading each fresh snapshot.
+  private readonly graphRequest = computed(
+    () => ({
+      courseCohortId: this.store.roadmap() ? this.store.courseCohortId() : null,
+      roadmapId: this.store.roadmapId(),
+      groupId: this.store.selectedGroupId(),
+      revision: this.graphRevision(),
+      snapshot: this.store.roadmap(),
+    }),
+    {
+      equal: (previous, current) =>
+        previous.courseCohortId === current.courseCohortId &&
+        previous.roadmapId === current.roadmapId &&
+        previous.groupId === current.groupId &&
+        previous.revision === current.revision &&
+        previous.snapshot === current.snapshot,
+    },
+  );
 
   /**
    * `GET /roadmaps/{id}/graph` (or `/courses/{courseId}/graph`), already resolved for the caller's
@@ -537,7 +552,8 @@ export class CourseMapPageComponent {
           previous.courseCohortId === current.courseCohortId &&
           previous.roadmapId === current.roadmapId &&
           previous.groupId === current.groupId &&
-          previous.revision === current.revision,
+          previous.revision === current.revision &&
+          previous.snapshot === current.snapshot,
       ),
       switchMap(request => {
         if (!request.courseCohortId) return of(null);
@@ -559,7 +575,6 @@ export class CourseMapPageComponent {
     ),
     { initialValue: null },
   );
-
   /** Units to draw, in the order the backend sends them; the roadmap is the fallback. */
   private unitDrafts(): UnitDraft[] {
     const view = this.graphView();
@@ -2252,11 +2267,12 @@ function nodeDetail(i18n: I18nPort, a: Activity): string {
   return parts.join(' — ');
 }
 
-/** Whether both lists say the same about the allowed effects; absent and empty are different. */
+/** Whether both lists allow the same item effects; absent and empty both mean no listed effects. */
 function sameEffects(
   next: readonly ItemEffect[] | undefined,
   current: readonly ItemEffect[] | undefined,
 ): boolean {
-  if ((next === undefined) !== (current === undefined)) return false;
-  return [...(next ?? [])].sort().join(',') === [...(current ?? [])].sort().join(',');
+  const nextSet = new Set(next ?? []);
+  const currentSet = new Set(current ?? []);
+  return nextSet.size === currentSet.size && [...nextSet].every(effect => currentSet.has(effect));
 }

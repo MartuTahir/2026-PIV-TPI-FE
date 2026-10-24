@@ -68,3 +68,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.name-note {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}

@@ -55,7 +55,7 @@ import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/dom
     DomainsRankingTableComponent,
   ],
   template: `
-    <section class="domains-ranking-page page" aria-labelledby="domains-page-title">
+    <section class="domains-ranking-page" aria-labelledby="domains-page-title">
       <header class="page-header">
         <div>
           <div class="title-row">

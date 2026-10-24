@@ -187,6 +187,7 @@ describe('ReportExportTracker', () => {
       expect(tracker.jobs()[0].errorMessage).toBe(
         'El export sigue en proceso. Volvé a generarlo en unos minutos.',
       );
+      expect(tracker.jobNotices().get('job-1')).toBe('stillRunning');
     });
 
     it('translates a failed follow-up status check without leaking the backend text', () => {
@@ -245,6 +246,7 @@ describe('ReportExportTracker', () => {
         'El enlace de descarga venció. Volvé a generar el archivo.',
       );
       expect(tracker.error()).toBeNull();
+      expect(tracker.jobNotices().get('job-1')).toBe('expired');
       expect(saveBlob).not.toHaveBeenCalled();
     });
 
@@ -333,7 +335,7 @@ describe('ReportExportTracker', () => {
 
       expect(toast.error).toHaveBeenCalledWith(
         'No se pudo generar el CSV',
-        'No pudimos generar el archivo. Probá de nuevo en unos segundos.',
+        'La exportación del reporte no pudo completarse. Por favor, solicitá una nueva descarga.',
       );
       expect(tracker.readyJob()).toBeNull();
     });
