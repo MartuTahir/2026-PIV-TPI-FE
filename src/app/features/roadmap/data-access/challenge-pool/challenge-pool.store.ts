@@ -3,6 +3,7 @@ import { computed, inject, Injectable } from '@angular/core';
 
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import type { ApiResponse } from '../../../../core/models/api-response.model';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { RoadmapStore } from '../roadmap/roadmap.store';
 import type { BackendChallengePoolItem } from './backend-challenge-pool.dto';
 import { backendChallengePoolToItems } from './challenge-pool-mapper';
@@ -26,10 +27,16 @@ type PoolResource = HttpResourceRef<ChallengePoolItem[] | undefined>;
 export class ChallengePoolStore {
   private readonly http = inject(HttpGenericService);
   private readonly roadmapStore = inject(RoadmapStore);
+  private readonly permissions = inject(PermissionsService);
 
-  /** Course to read, once its roadmap is open: nothing is fetched for the seed course id. */
+  /**
+   * Course to read, once its roadmap is open: nothing is fetched for the seed course id. The pool
+   * is staff-only (the backend answers a student 403), so a student never asks for it.
+   */
   private readonly courseCohortId = computed(() =>
-    this.roadmapStore.roadmap() ? this.roadmapStore.courseCohortId() : '',
+    this.roadmapStore.roadmap() && this.permissions.can('readChallengePool')
+      ? this.roadmapStore.courseCohortId()
+      : '',
   );
 
   private readonly practical = this.poolOf('PRACTICAL');

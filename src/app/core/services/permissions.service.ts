@@ -29,6 +29,11 @@ const RULES = {
    * the theoretical and practical payload services reject them, so the flow could not finish.
    */
   authorChallenges: ['PROFESSOR'],
+  /**
+   * The Motor challenge pool a roadmap node picks from (roadmap `challenge-pool`, staff-only:
+   * `roadmap.challenge.read` plus course ownership). Students never ask for it.
+   */
+  readChallengePool: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /** Correcting attempts stays with the professor even when staff may author challenges. */
   correctAttempts: ['PROFESSOR'],
   /** The catalogue management entry of a course in the market hub (picker and manage screens). */
@@ -180,6 +185,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageWhitelist: ['users.whitelist.read', 'users.whitelist-requests.read'],
   resolveWhitelistRequests: ['users.whitelist-requests.resolve'],
   authorChallenges: ['practical-challenge.challenge.write'],
+  readChallengePool: ['roadmap.challenge.read'],
   createSubject: ['course.course-base.write'],
   editUsers: ['users.users.write'],
   manageUserRoles: ['users.roles.write'],
