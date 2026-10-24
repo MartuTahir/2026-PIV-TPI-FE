@@ -871,8 +871,14 @@ describe('ChallengeCreatePageComponent', () => {
       dueDate: '2099-12-31T23:59',
       // The opening starts on today, at 00:00 when no time is chosen.
       opensAt: `${component.today}T00:00`,
-      // A new challenge gives 50 coins unless the professor changes it.
-      settings: { ...CHALLENGE_SETTINGS_DEFAULTS, coins: 50 },
+      // A new challenge gives 50 coins unless the professor changes it, and allows items with
+      // every effect: the engine refuses items without any.
+      settings: {
+        ...CHALLENGE_SETTINGS_DEFAULTS,
+        coins: 50,
+        itemsAllowed: true,
+        allowedItemEffects: ['SHIELD', 'BOOST_XP', 'BOOST_COINS'],
+      },
     });
     expect(navigate).toHaveBeenCalledWith(
       ['/challenges', 'practical', 'edit', mockCreatedChallenge.id],
@@ -1011,6 +1017,36 @@ describe('ChallengeCreatePageComponent', () => {
       );
       expect(component.titleError()).toBe('');
       expect(component.deadlineError()).toBe('');
+    });
+
+    it('shows a refusal of the items on their switch until the settings change', async () => {
+      fillRequired();
+      serviceStub.failure = refusal('settings.items_allowed');
+      component.onSubmit();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const message =
+        'El servidor no aceptó el uso de items sin efectos permitidos. Desactivá y volvé a activar el uso de items para permitir todos los efectos.';
+      expect(component.refusedSettingsFields()).toEqual(['itemsAllowed']);
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(message);
+
+      component.settings.update(current => ({ ...current, coins: 10 }));
+      expect(component.refusedSettingsFields()).toEqual([]);
+    });
+
+    it('blocks a submit that allows items without any effect', () => {
+      fillRequired();
+      component.settings.update(current => ({
+        ...current,
+        itemsAllowed: true,
+        allowedItemEffects: [],
+      }));
+      fixture.detectChanges();
+
+      component.onSubmit();
+
+      expect(serviceStub.callCount).toBe(0);
     });
 
     it('keeps the general message when the engine names no field it can mark', () => {

@@ -2631,7 +2631,9 @@
       "xpMultiplier": "Enter a value between 0 and {{ maximum }}, with up to {{ decimals }} decimals.",
       "xpPoints": "Enter between 0 and {{ maximum }} points.",
       "effectsInvalid": "The effect \"{{ value }}\" is not valid.",
-      "effectsTooMany": "Up to {{ maximum }} effects are allowed."
+      "effectsTooMany": "Up to {{ maximum }} effects are allowed.",
+      "effectsRequired": "Items need at least one allowed effect. Turn item use off and on again to allow every effect.",
+      "effectsRefused": "The server did not accept item use without allowed effects. Turn item use off and on again to allow every effect."
     },
     "grading": {
       "maxScoreMinimum": "It has to be at least the approval threshold ({{ threshold }}).",

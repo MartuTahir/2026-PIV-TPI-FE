@@ -20,6 +20,7 @@ import {
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
 import { FieldHelpComponent } from '../field-help/field-help.component';
 import {
+  CHALLENGE_ITEM_EFFECTS,
   CHALLENGE_SETTINGS_DEFAULTS,
   ChallengeGradingMode,
   ChallengeScoreRounding,
@@ -55,6 +56,19 @@ const exceedsXpDecimals = (value: number): boolean =>
 const asText = (value: unknown): string =>
   typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 
+/**
+ * Every effect, by its alias. The form offers no list of effects: allowing items allows all of
+ * them, since the engine refuses items without any effect.
+ */
+const ALL_ITEM_EFFECTS: string[] = CHALLENGE_ITEM_EFFECTS.map(effect => effect.alias);
+
+/** Settings fields whose engine refusal is shown on the items switch. */
+const ITEM_FIELDS: ReadonlySet<string> = new Set([
+  'itemsAllowed',
+  'allowedItemEffects',
+  'maxItemsPerAttempt',
+]);
+
 /** Label of the option holding `value`, or an empty text when none does. */
 const optionLabel = (list: GenericSelectOption[], value: string | null): string =>
   list.find(option => String(option.value) === String(value))?.label ?? '';
@@ -78,6 +92,11 @@ export class ChallengeSettingsFormComponent {
   readonly disabled = input(false);
   /** Values of the basic fields that some options below depend on. */
   readonly context = input<SettingsContext>(EMPTY_SETTINGS_CONTEXT);
+  /**
+   * Settings fields (camelCase, without the `settings.` prefix) the engine refused on the last
+   * save, while they still hold the refused values. The parent owns when they stop applying.
+   */
+  readonly refusedFields = input<readonly string[]>([]);
 
   /** Retries 0 means one attempt: there is no wait, penalty or choice of attempt to configure. */
   readonly singleAttempt = computed(() => allowsSingleAttempt(this.context()));
@@ -181,7 +200,22 @@ export class ChallengeSettingsFormComponent {
           : t('challengeSettings.validation.xpPoints', { maximum: maxPoints });
     }
 
+    // The engine refuses items without any allowed effect.
+    if (settings.itemsAllowed && settings.allowedItemEffects.length === 0) {
+      errors['allowedItemEffects'] = t('challengeSettings.validation.effectsRequired');
+    }
+
     return errors;
+  });
+
+  /** Why the items cannot be saved, shown on their switch: the form's check, then the engine's. */
+  readonly itemsError = computed(() => {
+    this.i18n.lang();
+    const own = this.errors()['allowedItemEffects'];
+    if (own) return own;
+    return this.refusedFields().some(field => ITEM_FIELDS.has(field))
+      ? this.i18n.t('challengeSettings.validation.effectsRefused')
+      : '';
   });
 
   /** Whether any setting would be rejected on save. */
@@ -280,8 +314,13 @@ export class ChallengeSettingsFormComponent {
     this.settings.update(current => {
       switch (field) {
         case 'itemsAllowed':
+          // The engine refuses items without effects: allowing them allows every effect.
           return value
-            ? { ...current, itemsAllowed: value }
+            ? {
+                ...current,
+                itemsAllowed: value,
+                allowedItemEffects: [...ALL_ITEM_EFFECTS],
+              }
             : { ...current, itemsAllowed: value, allowedItemEffects: [], maxItemsPerAttempt: null };
       }
     });

@@ -61,6 +61,7 @@ import { LeaveConfirmable } from '../../data-access/unsaved-changes.guard';
 import { FieldHelpComponent } from '../../ui/field-help/field-help.component';
 import {
   ChallengeSettings,
+  CHALLENGE_ITEM_EFFECTS,
   CHALLENGE_SETTINGS_DEFAULTS,
   allowsSingleAttempt,
   changedSettings,
@@ -99,8 +100,16 @@ import {
   readChallengeAuthoringContext,
 } from '../../utils/challenge-authoring-context.util';
 
-/** Settings a new challenge starts with: the engine standard, but 50 coins for passing it. */
-const CREATE_SETTINGS: ChallengeSettings = { ...CHALLENGE_SETTINGS_DEFAULTS, coins: 50 };
+/**
+ * Settings a new challenge starts with: the engine standard, but 50 coins for passing it. Items
+ * are allowed by default, and the engine refuses that without effects, so every effect is on.
+ */
+const CREATE_SETTINGS: ChallengeSettings = {
+  ...CHALLENGE_SETTINGS_DEFAULTS,
+  coins: 50,
+  itemsAllowed: true,
+  allowedItemEffects: CHALLENGE_ITEM_EFFECTS.map(effect => effect.alias),
+};
 
 /** Routed creation form with optional settings kept separate from the basic definition. */
 @Component({
@@ -405,6 +414,16 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly errorMessage = signal('');
   /** Values the engine refused on the last submit; each field shows it until it changes. */
   readonly refused = signal<RefusedValues>({});
+  /** Settings fields the engine refused, with the settings they were refused for. */
+  private readonly refusedSettings = signal<{
+    fields: string[];
+    settings: ChallengeSettings;
+  } | null>(null);
+  /** Settings fields the form marks as refused, until the settings change. */
+  readonly refusedSettingsFields = computed(() => {
+    const refused = this.refusedSettings();
+    return refused?.settings === this.settings() ? refused.fields : [];
+  });
 
   /** Score scale of the form: the threshold has to stay inside it. */
   readonly maximumThreshold = computed(() => this.settings().maxScore);
@@ -805,6 +824,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.hasSubmitted.set(true);
     this.errorMessage.set('');
     this.refused.set({});
+    this.refusedSettings.set(null);
 
     if (!this.isFormValid()) {
       this.focusFirstInvalidField();
@@ -857,6 +877,14 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
           const refusal = challengeRefusal(err);
           const keys = refusalMessageKeys(refusal);
           this.refused.set(refusedValues(refusal, sent));
+          this.refusedSettings.set({
+            fields: refusal?.settingsFields ?? [],
+            settings: this.settings(),
+          });
+          this.refusedSettings.set({
+            fields: refusal?.settingsFields ?? [],
+            settings: this.settings(),
+          });
           this.errorMessage.set(
             keys.length
               ? keys.map(key => this.i18n.t(key)).join(' ')
@@ -1013,6 +1041,10 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         const refusal = challengeRefusal(err);
         const keys = refusalMessageKeys(refusal);
         this.refused.set(refusedValues(refusal, sent));
+        this.refusedSettings.set({
+          fields: refusal?.settingsFields ?? [],
+          settings: this.settings(),
+        });
         this.errorMessage.set(
           keys.length
             ? keys.map(key => this.i18n.t(key)).join(' ')
@@ -1130,6 +1162,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.hasSubmitted.set(false);
     this.errorMessage.set('');
     this.refused.set({});
+    this.refusedSettings.set(null);
     this.title.set('');
     this.description.set('');
     this.type.set(this.initialType());
