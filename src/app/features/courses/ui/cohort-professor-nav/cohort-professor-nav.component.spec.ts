@@ -45,6 +45,29 @@ describe('CohortProfessorNavComponent', () => {
     expect(hrefs).not.toContain('/courses/test-cohort-123/settings');
     expect(hrefs).not.toContain('/courses/test-cohort-123/groups');
     expect(hrefs).not.toContain('/courses/test-cohort-123/parameters');
+
+    expect(compiled.textContent).toContain('Asistencias');
+    expect(compiled.textContent).toContain('Calificaciones');
+    expect(compiled.textContent).toContain('Banco de preguntas');
+    expect(compiled.textContent).toContain('IA');
+    expect(compiled.textContent).not.toContain('Chat');
+    expect(compiled.textContent).not.toContain('Invitaciones');
+    expect(compiled.textContent).not.toContain('Padrón de Alumnos');
+  });
+
+  it('shows the course name and separator only in sticky mode', () => {
+    fixture.componentRef.setInput('courseName', 'Arquitectura de Sistemas Operativos');
+    fixture.componentRef.setInput('isSticky', false);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.nav-course-identity')).toBeNull();
+
+    fixture.componentRef.setInput('isSticky', true);
+    fixture.detectChanges();
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.nav-course-name')?.textContent?.trim()).toBe(
+      'Arquitectura de Sistemas Operativos',
+    );
+    expect(compiled.querySelector('.nav-separator')?.textContent?.trim()).toBe('|');
   });
 
   it('keeps the navigation accessible and hides AI when disabled', () => {
@@ -88,5 +111,15 @@ describe('CohortProfessorNavComponent', () => {
     );
     expect(activeLinks.length).toBe(1);
     expect(activeLinks[0].textContent).toContain('Participantes');
+  });
+
+  it('marks General as the only active tab on the general page', async () => {
+    await router.navigateByUrl('/courses/test-cohort-123/general');
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const activeLinks = compiled.querySelectorAll('a.nav-link.active');
+    expect(activeLinks.length).toBe(1);
+    expect(activeLinks[0].textContent).toContain('General');
   });
 });

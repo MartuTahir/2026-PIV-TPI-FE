@@ -316,13 +316,6 @@ export class CohortLayoutPageComponent {
     void this.router.navigate(['/courses']);
   }
 
-  goToInvitations(cohortId: string): void {
-    if (!cohortId) return;
-    void this.router.navigate(['/courses', cohortId, 'participants'], {
-      queryParams: { tab: 'invitations' },
-    });
-  }
-
   goToCourseSection(cohortId: string, section: 'settings' | 'groups' | 'parameters'): void {
     if (!cohortId) return;
     void this.router.navigate(['/courses', cohortId, section]);

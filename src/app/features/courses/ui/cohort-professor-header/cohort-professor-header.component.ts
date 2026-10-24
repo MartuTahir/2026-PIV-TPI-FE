@@ -96,8 +96,6 @@ export class CohortProfessorHeaderComponent {
   readonly assignProfessors = output<void>();
   /** Asks the host to open the marketplace storefront manager. */
   readonly manageVitrina = output<void>();
-  /** Asks the host to jump to the invitations tab under Participants. */
-  readonly manageInvitations = output<void>();
   /** Asks the host to navigate to the course settings screen. */
   readonly openSettings = output<void>();
   /** Asks the host to navigate to the course groups screen. */

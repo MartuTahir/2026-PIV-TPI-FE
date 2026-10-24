@@ -228,27 +228,23 @@ describe('CohortProfessorHeaderComponent', () => {
     it('emits the matching output when an entry is picked', () => {
       let assigned = false;
       let vitrina = false;
-      let invitations = false;
       let settings = false;
       let groups = false;
       let parameters = false;
       component.assignProfessors.subscribe(() => (assigned = true));
       component.manageVitrina.subscribe(() => (vitrina = true));
-      component.manageInvitations.subscribe(() => (invitations = true));
       component.openSettings.subscribe(() => (settings = true));
       component.openGroups.subscribe(() => (groups = true));
       component.openParameters.subscribe(() => (parameters = true));
 
       component.onAdminAction({ id: 'assign-professors', label: '' });
       component.onAdminAction({ id: 'manage-vitrina', label: '' });
-      component.onAdminAction({ id: 'invitations', label: '' });
       component.onAdminAction({ id: 'settings', label: '' });
       component.onAdminAction({ id: 'groups', label: '' });
       component.onAdminAction({ id: 'parameters', label: '' });
 
       expect(assigned).toBe(true);
       expect(vitrina).toBe(true);
-      expect(invitations).toBe(true);
       expect(settings).toBe(true);
       expect(groups).toBe(true);
       expect(parameters).toBe(true);
