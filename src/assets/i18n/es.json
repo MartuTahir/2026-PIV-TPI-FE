@@ -1023,6 +1023,7 @@
       "retry": "Continuar al contenido",
       "destinationRequired": "Seleccioná una comisión disponible y las opciones del práctico antes de continuar. Si la comisión viene del curso, esperá a que termine de cargar o reintentá la consulta.",
       "bugFixingHint": "El código inicial tiene que traer el bug: al guardar el contenido, la plataforma corre los tests ocultos contra ese código y los que fallan son los que el alumno tiene que arreglar.",
+      "sqlHint": "Se resuelve en el navegador: el servidor corre y corrige el script del alumno contra los datos que cargues. Los cargás en la pantalla siguiente.",
       "contextUnavailable": "No pudimos verificar la comisión de este curso. Reintentá la consulta o volvé al curso; no se asignará otra comisión automáticamente.",
       "prepareFailed": "El desafío ya se creó, pero no pudimos preparar su contenido. Usá Continuar al contenido para reintentar sin crear otro desafío.",
       "openFailed": "El desafío ya se creó, pero no pudimos abrir su contenido. Usá Continuar al contenido para reintentar."
@@ -19058,6 +19059,56 @@
     "lineStart": "Línea {{ line }}, inicio del rango",
     "rangeTag": "Bug {{ range }}",
     "startTag": "Inicio"
+  },
+  "sqlAuthoring": {
+    "title": "Consulta SQL: respuesta y datos",
+    "intro": "El servidor corre y corrige el script del alumno contra estos datos. Se corrige en dialecto SQL Server (T-SQL).",
+    "kind": "Tipo de ejercicio",
+    "kindHint": "Qué le pedís al alumno: leer datos, modificarlos o definir tablas.",
+    "kinds": {
+      "QUERY": "Consulta (SELECT)",
+      "DML": "Datos (INSERT, UPDATE, DELETE)",
+      "DDL": "Definición (CREATE TABLE…)"
+    },
+    "scoring": "Cómo se puntúa",
+    "scoringHint": "Se evalúa un conjunto de datos por vez.",
+    "scoringModes": {
+      "ALL_OR_NOTHING": "Todo o nada: acierta todos los conjuntos",
+      "PROPORTIONAL": "Proporcional: según los conjuntos acertados"
+    },
+    "schema": "Esquema (tablas)",
+    "schemaHint": "Solo CREATE TABLE, CREATE INDEX y ALTER TABLE. El alumno lo ve junto al editor.",
+    "datasetsTitle": "Conjuntos de datos",
+    "datasetsHint": "El primero lo ve el alumno al probar su script. Los demás quedan ocultos y sirven para que no pueda acertar con valores fijos. Hasta 5.",
+    "visibleDataset": "Identificador del conjunto visible",
+    "hiddenDataset": "Identificador del conjunto oculto",
+    "seed": "Datos de «{{ id }}» (INSERT)",
+    "addDataset": "Agregar conjunto oculto",
+    "removeDataset": "Quitar conjunto",
+    "reference": "Solución de referencia",
+    "referenceHint": "El script que resuelve el ejercicio. La plataforma lo corre en cada conjunto y compara.",
+    "verifyQuery": "Consulta de verificación",
+    "verifyQueryHint": "Un SELECT del estado final de las tablas: se compara lo que dejan la solución y el script del alumno.",
+    "compareTitle": "Comparación del resultado",
+    "ordered": "El orden de las filas importa",
+    "orderedHint": "Si está apagado, se comparan como conjunto.",
+    "columnNames": "Nombres de columnas",
+    "columnNameModes": {
+      "MATCH": "Deben coincidir",
+      "IGNORE": "Se ignoran"
+    },
+    "tolerance": "Tolerancia numérica",
+    "toleranceHint": "Diferencia máxima aceptada entre números. 0 pide igualdad exacta.",
+    "starter": "Texto inicial del editor (opcional)",
+    "starterHint": "Lo que el alumno ve al abrir el desafío, por ejemplo un comentario y un SELECT.",
+    "problems": {
+      "schema": "Escribí el esquema de las tablas.",
+      "reference": "Escribí la solución de referencia.",
+      "verifyQuery": "Este tipo de ejercicio necesita la consulta de verificación.",
+      "datasetCount": "Tiene que haber entre 1 y 5 conjuntos de datos.",
+      "datasetId": "Los identificadores de los conjuntos son únicos y solo llevan letras, números, guion y guion bajo.",
+      "tolerance": "La tolerancia numérica es un número mayor o igual a 0."
+    }
   },
   "inlineAuthoring": {
     "codeTitle": "Código que lee el alumno",

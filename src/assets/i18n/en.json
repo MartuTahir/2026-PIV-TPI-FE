@@ -1023,6 +1023,7 @@
       "retry": "Continue to content",
       "destinationRequired": "Select an available cohort and the practical challenge options before continuing. If the cohort comes from the course, wait for it to load or retry the lookup.",
       "bugFixingHint": "The starter code must carry the bug: when you save the content, the platform runs the hidden tests against that code, and the ones that fail are what the student must fix.",
+      "sqlHint": "It is solved in the browser: the server runs and grades the student script against the data you load. You load it on the next screen.",
       "contextUnavailable": "We could not verify this course's cohort. Retry the lookup or return to the course; no other cohort will be assigned automatically.",
       "prepareFailed": "The challenge was created, but we could not prepare its content. Use Continue to content to retry without creating another challenge.",
       "openFailed": "The challenge was created, but we could not open its content. Use Continue to content to retry."
@@ -19058,6 +19059,56 @@
     "lineStart": "Line {{ line }}, start of the range",
     "rangeTag": "Bug {{ range }}",
     "startTag": "Start"
+  },
+  "sqlAuthoring": {
+    "title": "SQL query: answer and data",
+    "intro": "The server runs and grades the student script against this data, in the SQL Server (T-SQL) dialect.",
+    "kind": "Exercise kind",
+    "kindHint": "What the student does: read data, change it or define tables.",
+    "kinds": {
+      "QUERY": "Query (SELECT)",
+      "DML": "Data change (INSERT, UPDATE, DELETE)",
+      "DDL": "Definition (CREATE TABLE…)"
+    },
+    "scoring": "Scoring",
+    "scoringHint": "One dataset is graded at a time.",
+    "scoringModes": {
+      "ALL_OR_NOTHING": "All or nothing: every dataset must match",
+      "PROPORTIONAL": "Proportional: share of datasets that match"
+    },
+    "schema": "Schema (tables)",
+    "schemaHint": "Only CREATE TABLE, CREATE INDEX and ALTER TABLE. The student sees it next to the editor.",
+    "datasetsTitle": "Datasets",
+    "datasetsHint": "The first one is shown to the student when trying a script. The others stay hidden so hard-coded values cannot pass. Up to 5.",
+    "visibleDataset": "Visible dataset identifier",
+    "hiddenDataset": "Hidden dataset identifier",
+    "seed": "Data of \"{{ id }}\" (INSERT)",
+    "addDataset": "Add hidden dataset",
+    "removeDataset": "Remove dataset",
+    "reference": "Reference solution",
+    "referenceHint": "The script that solves the exercise. The platform runs it on every dataset and compares.",
+    "verifyQuery": "Verification query",
+    "verifyQueryHint": "A SELECT of the final state of the tables: what the solution and the student script leave is compared.",
+    "compareTitle": "Result comparison",
+    "ordered": "Row order matters",
+    "orderedHint": "When off, rows are compared as a set.",
+    "columnNames": "Column names",
+    "columnNameModes": {
+      "MATCH": "Must match",
+      "IGNORE": "Ignored"
+    },
+    "tolerance": "Numeric tolerance",
+    "toleranceHint": "Largest accepted difference between numbers. 0 asks for an exact match.",
+    "starter": "Editor starter text (optional)",
+    "starterHint": "What the student sees on opening the challenge, for example a comment and a SELECT.",
+    "problems": {
+      "schema": "Write the schema of the tables.",
+      "reference": "Write the reference solution.",
+      "verifyQuery": "This kind of exercise needs the verification query.",
+      "datasetCount": "There must be between 1 and 5 datasets.",
+      "datasetId": "Dataset identifiers are unique and only hold letters, digits, hyphen and underscore.",
+      "tolerance": "The numeric tolerance is a number greater than or equal to 0."
+    }
   },
   "inlineAuthoring": {
     "codeTitle": "Code the student reads",
