@@ -51,6 +51,8 @@
 }
 
 .challenge-top {
+  position: relative;
+  inset-block-start: var(--space-1);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
