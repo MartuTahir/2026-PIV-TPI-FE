@@ -2830,6 +2830,7 @@
   },
   "badges": {
     "catalog": {
+      "loadErrorTitle": "Could not load the catalog",
       "loadErrorDescription": "An error occurred while loading course badges.",
       "retry": "Retry",
       "emptyTitle": "No badges created yet",

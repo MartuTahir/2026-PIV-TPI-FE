@@ -2830,6 +2830,7 @@
   },
   "badges": {
     "catalog": {
+      "loadErrorTitle": "No se pudo cargar el catálogo",
       "loadErrorDescription": "Ocurrió un error al cargar las insignias del curso.",
       "retry": "Reintentar",
       "emptyTitle": "Todavía no hay insignias creadas",
