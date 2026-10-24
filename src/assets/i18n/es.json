@@ -4583,6 +4583,10 @@
       "courseClosed": "Curso cerrado",
       "soldOut": "Agotada",
       "notAvailable": "No disponible",
+      "maxLivesBlocked": "Máximo de vidas",
+      "maxLivesReached": "Ya tenés el máximo de vidas de este curso",
+      "partialLivesNoticeOne": "Solo vas a recibir 1 vida",
+      "partialLivesNoticeMany": "Solo vas a recibir {{ count }} vidas",
       "pause": "Pausar",
       "activate": "Activar",
       "pausing": "Pausando…",
@@ -7440,6 +7444,16 @@
           "step2": "Por defecto, el período va de 7 a 180 días contando inicio y fin, sin fechas futuras, y arranca con los últimos 30. Los días se cuentan en hora de Córdoba.",
           "step3": "Agrupar por divide las filas por semana, desafío, nivel de riesgo o curso. Una plantilla guarda la definición y solo la ve quien la creó."
         }
+      },
+      "validation": {
+        "noMetrics": "Elegí al menos una métrica.",
+        "riskLevelRequired": "La métrica «Distribución de riesgo» necesita agrupar por «Nivel de riesgo».",
+        "periodMissing": "Completá la fecha de inicio y la de fin del período.",
+        "periodReversed": "La fecha de fin no puede ser anterior a la de inicio.",
+        "periodFuture": "El período no puede incluir fechas futuras.",
+        "periodTooShort": "El período debe cubrir al menos {{ min }} días, contando el de inicio y el de fin.",
+        "periodTooLong": "El período no puede superar los {{ max }} días, contando el de inicio y el de fin.",
+        "courseRequired": "Indicá el curso del reporte."
       }
     },
     "reportExport": {
@@ -7524,7 +7538,9 @@
       },
       "period": {
         "from": "Desde",
-        "to": "Hasta"
+        "to": "Hasta",
+        "missing": "Debe ingresar las fechas Desde y Hasta.",
+        "reversed": "La fecha Desde no puede ser posterior a la fecha Hasta."
       },
       "courseFilter": "Curso",
       "loading": "Cargando KPIs…",

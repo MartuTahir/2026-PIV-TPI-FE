@@ -4583,6 +4583,10 @@
       "courseClosed": "Course closed",
       "soldOut": "Sold out",
       "notAvailable": "Not available",
+      "maxLivesBlocked": "Max lives reached",
+      "maxLivesReached": "You already have the maximum lives for this course",
+      "partialLivesNoticeOne": "You will only receive 1 life",
+      "partialLivesNoticeMany": "You will only receive {{ count }} lives",
       "pause": "Pause",
       "activate": "Activate",
       "pausing": "Pausing…",
@@ -7440,6 +7444,16 @@
           "step2": "By default, the period goes from 7 to 180 days counting the first and the last, with no future dates, and starts with the last 30. Days are counted in Córdoba time.",
           "step3": "Group by splits the rows by week, challenge, risk level or course. A template saves the definition and only its creator sees it."
         }
+      },
+      "validation": {
+        "noMetrics": "Choose at least one metric.",
+        "riskLevelRequired": "The metric \"Risk distribution\" requires grouping by \"Risk level\".",
+        "periodMissing": "Fill in the start and end dates of the period.",
+        "periodReversed": "The end date cannot be earlier than the start date.",
+        "periodFuture": "The period cannot include future dates.",
+        "periodTooShort": "The period must cover at least {{ min }} days, including the start and end dates.",
+        "periodTooLong": "The period cannot exceed {{ max }} days, including the start and end dates.",
+        "courseRequired": "Enter the course of the report."
       }
     },
     "reportExport": {
@@ -7524,7 +7538,9 @@
       },
       "period": {
         "from": "From",
-        "to": "To"
+        "to": "To",
+        "missing": "You must enter the From and To dates.",
+        "reversed": "The From date cannot be later than the To date."
       },
       "courseFilter": "Course",
       "loading": "Loading KPIs…",
