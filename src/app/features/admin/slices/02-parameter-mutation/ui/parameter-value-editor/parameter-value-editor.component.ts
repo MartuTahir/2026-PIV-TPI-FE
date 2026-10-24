@@ -94,7 +94,7 @@ const DELETE_REASON_KEYS: Readonly<Record<DeleteBlockReason, string>> = {
                 [value]="field.value ?? ''"
                 [disabled]="locked() || draft().isFixedField(field.key)"
                 [attr.aria-invalid]="draft().valueError() ? true : null"
-                [attr.aria-describedby]="draft().valueError() ? idPrefix() + 'value-error' : null"
+                [attr.aria-describedby]="fieldDescribedBy(field.key)"
                 (input)="onObjectPropertyChange(field.key, $event)"
               />
               @if (draft().unitLabel()) {
@@ -277,6 +277,21 @@ export class ParameterValueEditorComponent {
     }
     return null;
   });
+
+  /**
+   * Ids of the messages that describe the number field of an entry: the note that tells why it is
+   * locked and the problem of the value, so a screen reader announces both when it reaches it.
+   */
+  fieldDescribedBy(key: string): string | null {
+    const ids: string[] = [];
+    if (this.draft().isFixedField(key)) {
+      ids.push(`${this.idPrefix()}delete-reason`);
+    }
+    if (this.draft().valueError()) {
+      ids.push(`${this.idPrefix()}value-error`);
+    }
+    return ids.length > 0 ? ids.join(' ') : null;
+  }
 
   /** Translation key of the sentence for a reason. */
   deleteReasonKey(reason: DeleteBlockReason): string {

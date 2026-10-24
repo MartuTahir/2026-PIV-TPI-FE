@@ -140,6 +140,31 @@ describe('ParameterValueEditorComponent', () => {
     expect(host.querySelectorAll('.delete-reason').length).toBe(1);
     expect(reasonNote()).toContain('arranca en 0 XP');
     expect(deleteButton('level_1').getAttribute('aria-describedby')).toBe('delete-reason');
+    // The locked field is described by the same note, so it is announced when the field is reached.
+    expect(input('#field-level_1').getAttribute('aria-describedby')).toBe('delete-reason');
+    expect(input('#field-level_2').getAttribute('aria-describedby')).toBeNull();
+  });
+
+  it('describes the locked level 1 by the note and by the error of the value, in that order', async () => {
+    await render({ key: 'PAR-09', value: { level_1: 0, level_2: 0 } });
+    showErrors.set(true);
+    fixture.detectChanges();
+
+    expect(input('#field-level_1').getAttribute('aria-describedby')).toBe(
+      'delete-reason value-error',
+    );
+    expect(input('#field-level_2').getAttribute('aria-describedby')).toBe('value-error');
+  });
+
+  it('prefixes the description ids of a locked field like the rest of its ids', async () => {
+    await render({ key: 'PAR-09', value: levelCurve(3) });
+    fixture.componentRef.setInput('idPrefix', 'course-');
+    fixture.detectChanges();
+
+    expect(input('#course-field-level_1').getAttribute('aria-describedby')).toBe(
+      'course-delete-reason',
+    );
+    expect(host.querySelector('#course-delete-reason')).not.toBeNull();
   });
 
   it('lets a stored level 1 that is not 0 be edited, so it can be fixed', async () => {
