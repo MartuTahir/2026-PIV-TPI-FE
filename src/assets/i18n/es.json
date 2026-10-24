@@ -6844,6 +6844,16 @@
         "timeout": "El generador tardó demasiado en responder. Revisá tus pedidos antes de reintentar.",
         "generic": "El generador no pudo responder. Probá de nuevo en unos minutos."
       },
+      "violations": {
+        "totalQuestions": "La cantidad de preguntas pedida no está entre las permitidas. Ajustá el número e intentá de nuevo.",
+        "typePercent": "El reparto por tipo de pregunta tiene que sumar 100 %. Ajustá los porcentajes.",
+        "difficultyPercent": "El reparto por dificultad tiene que sumar 100 %. Ajustá los porcentajes.",
+        "documents": "Los documentos elegidos no están disponibles o el pedido no los admite. Revisá la selección.",
+        "pages": "El rango de páginas de un documento no es válido: revisá las páginas de inicio y fin.",
+        "focusTopic": "El tema de foco no se puede usar: revisá su largo y que no traiga instrucciones incrustadas.",
+        "instructions": "Las indicaciones no se pueden usar: revisá su largo y que no traigan instrucciones incrustadas.",
+        "generic": "Revisá las instrucciones y los parámetros de generación ingresados."
+      },
       "title": "Generar preguntas con IA",
       "subtitle": "El generador de LLM escribe preguntas teóricas a partir del material del curso. Después las revisás una por una y solo las que apruebes pasan a tu banco.",
       "cohortsLoading": "Cargando tus cursos…",
@@ -18797,7 +18807,7 @@
       },
       "discarding": "Dando de baja...",
       "notFound": "La pregunta no existe o no es tuya.",
-      "loadFailed": "No se pudo cargar la pregunta",
+      "loadFailed": "No pudimos cargar los datos de la pregunta. Verificá el identificador o probá de nuevo.",
       "updated": "Pregunta guardada como v{{ number }}",
       "discardFailed": "No se pudo dar de baja la pregunta",
       "copyOf": "Copia de una pregunta existente: cambiá lo que necesites antes de crearla.",
@@ -18806,7 +18816,8 @@
       "editSubtitle": "Versión {{ number }} de {{ total }}. El tipo no se puede cambiar.",
       "close": "Cerrar el editor",
       "typesNoun": "tipos",
-      "backToBank": "Volver al banco"
+      "backToBank": "Volver al banco",
+      "recalculationLost": "Esta modificación requiere recalcular los puntajes de intentos previos. Confirmá la acción para continuar."
     },
     "impact": {
       "title": "Confirmar el recálculo",
@@ -18859,8 +18870,8 @@
       "created": "Se creó la categoría {{ name }}",
       "renamed": "La categoría ahora se llama {{ name }}",
       "deleted": "Se borró la categoría {{ name }}. Sus preguntas siguen en el banco.",
-      "deleteFailed": "No se pudo borrar la categoría. Probá de nuevo.",
-      "saveFailed": "No se pudo guardar la categoría. Probá de nuevo.",
+      "deleteFailed": "No se pudo eliminar la categoría. Verificá que no esté siendo utilizada o probá de nuevo.",
+      "saveFailed": "El nombre ingresado no es válido o ya existe en este curso.",
       "deleteConfirm": {
         "title": "¿Borrar la categoría {{ name }}?",
         "message": "Sus preguntas no se borran ni cambian: las que solo estaban en esta categoría pasan a «Sin categoría». No se puede deshacer.",
@@ -18884,7 +18895,8 @@
       "searchClear": "Borrar búsqueda",
       "noMatch": "Sin resultados para «{{ q }}»",
       "editorTitle": "Categorías",
-      "savedNoVersion": "Se guardaron las categorías. La pregunta sigue en la versión {{ number }}."
+      "savedNoVersion": "Se guardaron las categorías. La pregunta sigue en la versión {{ number }}.",
+      "assignFailedDetail": "No se pudieron actualizar las categorías de la pregunta. Revisá la selección e intentá de nuevo."
     },
     "questionsNoun": "preguntas",
     "clearSearchLabel": "Borrar la búsqueda",
