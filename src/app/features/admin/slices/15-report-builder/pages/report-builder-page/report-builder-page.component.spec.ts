@@ -420,9 +420,14 @@ describe('ReportBuilderPageComponent', () => {
     );
 
     // THEN
-    expect(component.runError()).toBe('No pudimos generar el reporte. Intentá de nuevo.');
+    expect(component.runError()).toBe(
+      'Verificá que el rango de fechas cumpla con las normas del sistema.',
+    );
     expect(text()).not.toContain('SECRET: database schema or date validation internals');
-    expect(text()).toContain('No pudimos generar el reporte. Intentá de nuevo.');
+    expect(text()).toContain(
+      'No se pudo generar el reporte: Verificá que el rango de fechas cumpla con las normas del sistema.',
+    );
+    expect(text()).not.toContain('No pudimos generar el reporte');
   });
 
   it('runError_withoutErrorApiBody_usesTheLocalizedNetworkMessage', async () => {
@@ -463,7 +468,8 @@ describe('ReportBuilderPageComponent', () => {
     );
 
     // THEN
-    expect(component.runError()).toBe("We couldn't generate the report. Try again.");
+    expect(component.runError()).toBe('Try again.');
+    expect(text()).toContain('The report could not be generated: Try again.');
     expect(text()).not.toContain('SECRET: worker stack trace');
   });
 
@@ -480,13 +486,15 @@ describe('ReportBuilderPageComponent', () => {
     service.run.error.set(new HttpErrorResponse({ status: 400 }));
     fixture.detectChanges();
 
-    expect(component.runError()).toBe('No pudimos generar el reporte. Intentá de nuevo.');
+    expect(component.runError()).toBe(
+      'Verificá que el rango de fechas cumpla con las normas del sistema.',
+    );
 
     await TestBed.inject(I18nPort).setLang('en');
     fixture.detectChanges();
 
-    expect(component.runError()).toBe("We couldn't generate the report. Try again.");
-    expect(text()).toContain("We couldn't generate the report. Try again.");
+    expect(component.runError()).toBe('Check that the date range complies with the system rules.');
+    expect(text()).toContain('Check that the date range complies with the system rules.');
   });
 
   const TEMPLATE: ReportTemplate = {
@@ -585,12 +593,13 @@ describe('ReportBuilderPageComponent', () => {
     // THEN
     expect(component.saving()).toBe(false);
     expect(component.saveError()).toBe(
-      'No pudimos guardar la plantilla de reporte. Verificá que el rango de fechas cumpla con las normas del sistema.',
+      'Verificá que el rango de fechas cumpla con las normas del sistema.',
     );
     expect(text()).not.toContain('SECRET: duplicate key violation');
     expect(text()).toContain(
-      'No pudimos guardar la plantilla de reporte. Verificá que el rango de fechas cumpla con las normas del sistema.',
+      'No se pudo guardar la plantilla: Verificá que el rango de fechas cumpla con las normas del sistema.',
     );
+    expect(text()).not.toContain('No pudimos guardar la plantilla');
     expect(service.templates.reloads).toBe(0);
   });
 
@@ -614,21 +623,17 @@ describe('ReportBuilderPageComponent', () => {
     service.saveResult.error(new HttpErrorResponse({ status: 400 }));
 
     expect(component.saveError()).toBe(
-      'No pudimos guardar la plantilla de reporte. Verificá que el rango de fechas cumpla con las normas del sistema.',
+      'Verificá que el rango de fechas cumpla con las normas del sistema.',
     );
 
     await TestBed.inject(I18nPort).setLang('en');
     fixture.detectChanges();
 
-    expect(component.saveError()).toBe(
-      "We couldn't save the report template. Check that the date range complies with the system rules.",
-    );
-    expect(text()).toContain(
-      "We couldn't save the report template. Check that the date range complies with the system rules.",
-    );
+    expect(component.saveError()).toBe('Check that the date range complies with the system rules.');
+    expect(text()).toContain('Check that the date range complies with the system rules.');
   });
 
-  it('onTemplateSaveRequested_backendRejects_usesTheEnglishSafeFallback', async () => {
+  it('onTemplateSaveRequested_serverError_usesTheEnglishFallbackWithoutDateAdvice', async () => {
     // GIVEN
     await render(true);
     await TestBed.inject(I18nPort).setLang('en');
@@ -640,10 +645,9 @@ describe('ReportBuilderPageComponent', () => {
     );
 
     // THEN
-    expect(component.saveError()).toBe(
-      "We couldn't save the report template. Check that the date range complies with the system rules.",
-    );
+    expect(component.saveError()).toBe('Try again.');
     expect(text()).not.toContain('SECRET: sql details');
+    expect(text()).not.toContain('date range');
   });
 
   it('runStatus_eachState_announcesItForScreenReaders', async () => {
@@ -720,7 +724,9 @@ describe('ReportBuilderPageComponent with real resources', () => {
       TestBed.tick();
       fixture.detectChanges();
     }).not.toThrow();
-    expect(text()).toContain('No pudimos generar el reporte. Intentá de nuevo.');
+    expect(text()).toContain(
+      'No se pudo generar el reporte: Verificá que el rango de fechas cumpla con las normas del sistema.',
+    );
     expect(text()).not.toContain('The period is longer than allowed');
     expect((fixture.nativeElement as HTMLElement).querySelector('app-report-results')).toBeNull();
   });
@@ -766,7 +772,9 @@ describe('ReportBuilderPageComponent with real resources', () => {
     fixture.detectChanges();
 
     // THEN
-    expect(text()).toContain('No pudimos generar el reporte. Intentá de nuevo.');
+    expect(text()).toContain(
+      'No se pudo generar el reporte: Verificá que el rango de fechas cumpla con las normas del sistema.',
+    );
     expect(text()).not.toContain('The period covers 181 days and the maximum is 180');
     expect((fixture.nativeElement as HTMLElement).querySelector('app-report-results')).toBeNull();
   });

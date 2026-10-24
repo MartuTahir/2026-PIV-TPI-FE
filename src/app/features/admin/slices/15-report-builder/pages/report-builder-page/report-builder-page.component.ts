@@ -46,10 +46,16 @@ import { REPORT_BUILDER_HELP_TOPICS } from '../../help-topics';
 import { ReportConfigFormComponent } from '../../ui/report-config-form/report-config-form.component';
 import { ReportResultsComponent } from '../../ui/report-results/report-results.component';
 
+/**
+ * Message of each status the page words itself; any other failure uses the operation's fallback.
+ * A 400 or 422 is the backend rejecting the period (e.g. longer than it allows).
+ */
 const SAFE_STATUS_MESSAGE_KEYS: Readonly<Record<number, string>> = {
   0: 'admin.reportBuilder.page.connectionFailed',
+  400: 'admin.reportBuilder.page.rangeRejected',
   403: 'admin.reportBuilder.page.permissionDenied',
   404: 'admin.reportBuilder.page.notFound',
+  422: 'admin.reportBuilder.page.rangeRejected',
 };
 
 /**
