@@ -85,6 +85,10 @@ export class LoginPageComponent {
     return reason ? (REASON_KEYS[reason] ?? null) : null;
   });
 
+  protected goToForgot(event: MouseEvent): void {
+    this.stage?.turnLink(event, () => void this.router.navigateByUrl('/forgot-password'));
+  }
+
   submit(): void {
     if (this.loading()) return;
     // The typed value is never rewritten: the backend counts every attempt before it checks the

@@ -3419,7 +3419,7 @@
     },
     "passwordReset": {
       "email": "Institutional email",
-      "noPrimaryAccess": "I don't have access to my primary email, send it to the backup",
+      "noPrimaryAccess": "No access to your email? Send it to the backup",
       "sendSecondary": "Send to the backup address",
       "sentTo": "We sent the link to {{ email }}.",
       "noAlternate": "There is no verified backup address. Contact support.",
@@ -4499,8 +4499,6 @@
       "randomOrder": "Random order",
       "randomOrderOnHint": "Each attempt gets its own order, which is saved.",
       "randomOrderOffHint": "Everyone sees the order you set.",
-      "randomOrderStateOn": "ON",
-      "randomOrderStateOff": "OFF",
       "randomOrderReview": "Question order",
       "randomOrderOn": "Random, one per attempt",
       "randomOrderOff": "The one you set",
@@ -4813,7 +4811,6 @@
         "template": "Choose a base template to continue.",
         "nameRequired": "The name is required.",
         "nameTooLong": "The name can have up to {{ max }} characters.",
-        "descriptionRequired": "The description is required.",
         "descriptionTooLong": "The description can have up to 500 characters.",
         "priceRequired": "The price is required.",
         "priceRange": "Enter a whole number between 1 and 999,999 coins, with up to 6 digits and no periods, commas or spaces.",
@@ -6487,14 +6484,11 @@
         "label": "Quiz questions",
         "title": "Questions",
         "progress": "{{ answered }} of {{ total }} answered",
-        "legendCurrent": "Current",
-        "legendAnswered": "Answered",
-        "legendPending": "Not answered",
         "current": "Question {{ position }}, the one on screen",
         "answered": "Question {{ position }}, answered",
         "pending": "Question {{ position }}, not answered",
         "fixed": "Question {{ position }}, answer fixed",
-        "sequentialHint": "You move in order with “Continue”."
+        "sequentialHint": "You move in order with “Next”."
       },
       "errors": {
         "forwardOnly": "This quiz is forward only: an answer that is already fixed cannot be changed or cleared.",
@@ -6508,7 +6502,6 @@
       "header": {
         "title": "Theoretical challenge",
         "subtitle": "Answer the questions.",
-        "forwardOnly": "This quiz is forward only: each answer is fixed once you move on to the next one.",
         "backToRoadmap": "Back to roadmap"
       },
       "modeChoice": {
@@ -6523,12 +6516,12 @@
         "classic": "Classic",
         "arcade": "Arcade",
         "help": "What changes between Classic and Arcade?",
-        "helpText": "Classic shows the questions on screen, one at a time or in lines. Arcade turns them into a game walkway. Your answers, what is saved and the grade are the same in both: you can switch whenever you want."
+        "helpText": "Classic shows the questions on screen, one at a time. Arcade turns them into a game walkway. Your answers, what is saved and the grade are the same in both: you can switch whenever you want."
       },
       "stepper": {
         "progress": "Question {{ current }} of {{ total }}",
-        "back": "Back",
-        "next": "Continue",
+        "back": "Previous",
+        "next": "Next",
         "submit": "Submit"
       },
       "confirm": {
@@ -6623,20 +6616,6 @@
       },
       "walkway": {
         "outcomeLabel": "Question {{ number }}: {{ outcome }}"
-      },
-      "side": {
-        "foldShort": "Hide",
-        "unfoldShort": "Show",
-        "label": "Questions",
-        "fold": "Hide the questions",
-        "unfold": "Show the questions"
-      },
-      "layout": {
-        "label": "How to see the questions",
-        "cards": "Card",
-        "cardsTitle": "See one question at a time",
-        "list": "Lines",
-        "listTitle": "See every question, one under the other"
       },
       "engineWait": {
         "timeoutTitle": "The result has not arrived yet",
@@ -6863,6 +6842,16 @@
         "unavailable": "The generator is unavailable. Try again in a few minutes.",
         "timeout": "The generator took too long to respond. Check your requests before retrying.",
         "generic": "The generator could not respond. Try again in a few minutes."
+      },
+      "violations": {
+        "totalQuestions": "The requested number of questions is out of the allowed range. Adjust it and try again.",
+        "typePercent": "The question type split has to add up to 100 %. Adjust the percentages.",
+        "difficultyPercent": "The difficulty split has to add up to 100 %. Adjust the percentages.",
+        "documents": "The chosen documents are not available or not accepted by the request. Review the selection.",
+        "pages": "A document page range is not valid: review the first and last pages.",
+        "focusTopic": "The focus topic cannot be used: review its length and make sure it carries no embedded instructions.",
+        "instructions": "The instructions cannot be used: review their length and make sure they carry no embedded instructions.",
+        "generic": "Review the instructions and the generation parameters you entered."
       },
       "title": "Generate questions with AI",
       "subtitle": "The AI generator writes theoretical questions from the course material. Review them individually; only approved questions enter your bank.",
@@ -9422,23 +9411,31 @@
           "description": "Checks messages before they reach the tutor."
         },
         "EVALUATOR": {
-          "name": "Evaluator",
+          "name": "Tutor evaluator",
           "description": "Grades attempts against the rubric and open answers. A new model must pass calibration before it becomes active."
         },
         "PRACTICAL_GRADER": {
-          "name": "Practical grader",
+          "name": "Practical evaluator",
           "description": "Grades the students' practical challenges. It has its own model, apart from the tutor evaluator, and does not go through this service's calibration."
         },
         "GENERATOR": {
           "name": "Theory generator",
           "description": "Drafts theory questions from the course material. It is set for the whole platform only."
         },
+        "AGENT": {
+          "name": "Agent",
+          "description": "Answers when someone mentions @agente in the course chats and forums. Without a model of its own it uses the tutor's."
+        },
+        "OPEN_ANSWER_GRADER": {
+          "name": "Theory evaluator",
+          "description": "Grades open questions with the teacher's rubric. It has its own model; without one it uses the evaluator's."
+        },
         "AUTHORING": {
           "name": "Practical generator",
           "description": "Proposes changes to the files of a practical challenge. The teacher reviews the proposal before using it."
         },
         "EMBEDDING": {
-          "name": "Embeddings",
+          "name": "RAG",
           "description": "Vectorizes the course documents so the tutor can find them (RAG)."
         },
         "active": "Active",
@@ -9448,6 +9445,9 @@
         "pendingCalibrationBody": "Until then, the previous evaluator keeps being used.",
         "overrides": "Courses that customize it: {{ count }}",
         "configure": "Configure",
+        "inheritsTutor": "Uses the Tutor's model",
+        "inheritTutor": "Go back to the Tutor's",
+        "inheritedUnknown": "The Tutor's model is not in the list",
         "noModelAssigned": "No model assigned",
         "noBackupAssigned": "No backup",
         "principal": "Principal",
@@ -9485,6 +9485,9 @@
         "reset": "Back to the platform settings",
         "originPlatform": "Platform",
         "originCourse": "This course",
+        "readOnlyNote": "The platform administration sets this model. For now it cannot be changed from the course.",
+        "readOnlyNoteWithKey": "The platform administration sets the platform model. If you want, you can use your own key in this course.",
+        "keyAction": "Use my key",
         "platformTest": "Tested by the administration",
         "notOffered": "The provider no longer offers this model",
         "notApplied": "Changes do not apply until you save.",
@@ -9499,6 +9502,7 @@
           "candidateSaved": "Candidate saved",
           "candidateBody": "Calibrate it so it starts grading.",
           "coursePendingBody": "It is pending the course calibration.",
+          "agentInherited": "The agent uses the tutor's model again.",
           "candidateDropped": "Candidate dropped",
           "reset": "{{ name }} is back to the platform settings",
           "courseConfigurationFailed": "We couldn't configure the model for this course. Check that the credentials are still valid.",
@@ -14300,11 +14304,8 @@
       "loading": "Loading the course…",
       "personal": {
         "title": "Your key in this course",
-        "lede": "Your key is used only for what you generate and, if you turn it on, for your students’ tutor. The material chat and the evaluator keep using the platform AI. What you spend with your key does not count against the course budget.",
-        "manage": "Manage my keys",
         "add": "Add a key",
-        "noKeysTitle": "You have not added a personal key yet",
-        "noKeysBody": "It stays in your account and works for all your courses, but it is used only where you turn it on.",
+        "noKeys": "You have not added a personal key yet. Add it in the Providers tab. It stays in your account and works for all your courses, but it is used only where you turn it on.",
         "noModels": "Your keys do not offer chat models yet.",
         "model": "Model of your key",
         "modelPlaceholder": "Pick a model",
@@ -14317,16 +14318,13 @@
         "mineActive": "Uses your key: {{ key }} · {{ model }}",
         "otherActive": "Uses the personal key of another teacher of the course.",
         "unavailable": "Your key or its model is no longer available: the platform AI is used.",
-        "statusPlatform": "Platform",
-        "statusMine": "Your key",
-        "statusOther": "Another teacher",
         "uses": {
           "generator": {
-            "title": "What you generate",
+            "title": "Theory generator",
             "body": "Questions and drafts you request in this course. If your key fails, the request fails with the reason and the platform AI is not used."
           },
           "tutor": {
-            "title": "Your students’ tutor",
+            "title": "Tutor",
             "body": "Every student of the course uses it. There is one per course: if another teacher turns on their key, it replaces yours. If your key fails, your students go on with the platform tutor."
           }
         },
@@ -14339,14 +14337,19 @@
         "keyAdded": "Your key is saved in your account",
         "loadError": "Your key in this course could not be loaded."
       },
+      "tabs": {
+        "providers": "LLM providers",
+        "models": "LLM models"
+      },
       "functions": {
         "title": "Course models",
-        "lede": "Which model each AI function uses in this course. Only the administration changes them.",
-        "platform": "Platform",
-        "course": "Picked for this course",
-        "pending": "Waiting for the course calibration",
+        "lede": "Which model each AI function uses in this course. Only the administration changes them. In Tutor and Theory generator you can use your own key, and what you spend with it does not count against the course budget.",
+        "setByAdmin": "Set by the administration",
+        "personalMine": "With your personal key",
+        "personalOther": "With another teacher's personal key",
         "personalTutor": "Personal key of a teacher; if it fails, the platform goes on",
         "unknownModel": "Platform model",
+        "deploymentsError": "The models of each function could not be loaded. They are shown without the model name.",
         "loadError": "The course functions could not be loaded."
       }
     },
@@ -18817,7 +18820,7 @@
       },
       "discarding": "Retiring...",
       "notFound": "The question does not exist or is not yours.",
-      "loadFailed": "The question could not be loaded",
+      "loadFailed": "We could not load the question data. Check the identifier or try again.",
       "updated": "Question saved as v{{ number }}",
       "discardFailed": "The question could not be retired",
       "copyOf": "Copy of an existing question: change what you need before creating it.",
@@ -18826,7 +18829,8 @@
       "editSubtitle": "Version {{ number }} of {{ total }}. The type cannot be changed.",
       "close": "Close the editor",
       "typesNoun": "types",
-      "backToBank": "Back to the bank"
+      "backToBank": "Back to the bank",
+      "recalculationLost": "This change requires recalculating the scores of previous attempts. Confirm the action to continue."
     },
     "impact": {
       "title": "Confirm the recalculation",
@@ -18879,8 +18883,8 @@
       "created": "The category {{ name }} was created",
       "renamed": "The category is now called {{ name }}",
       "deleted": "The category {{ name }} was deleted. Its questions stay in the bank.",
-      "deleteFailed": "The category could not be deleted. Try again.",
-      "saveFailed": "The category could not be saved. Try again.",
+      "deleteFailed": "The category could not be deleted. Check that it is not in use or try again.",
+      "saveFailed": "The name you entered is not valid or it already exists in this course.",
       "deleteConfirm": {
         "title": "Delete the category {{ name }}?",
         "message": "Its questions are neither deleted nor changed: the ones only in this category become “Uncategorized”. This cannot be undone.",
@@ -18904,7 +18908,8 @@
       "searchClear": "Clear search",
       "noMatch": "No results for “{{ q }}”",
       "editorTitle": "Categories",
-      "savedNoVersion": "The categories were saved. The question stays in version {{ number }}."
+      "savedNoVersion": "The categories were saved. The question stays in version {{ number }}.",
+      "assignFailedDetail": "The question categories could not be updated. Review the selection and try again."
     },
     "questionsNoun": "questions",
     "clearSearchLabel": "Clear the search",
@@ -19037,7 +19042,7 @@
   "presentationMode": {
     "legend": "Play mode",
     "classicLabel": "Classic",
-    "classicDescription": "All the questions on a single page.",
+    "classicDescription": "The questions one at a time, on a simple screen.",
     "arcadeLabel": "Arcade",
     "arcadeDescription": "A 2D walkway: your pet walks and the characters ask you the questions.",
     "sampleQuestion": "{{ n }}. Which protocol is connection-oriented?"
@@ -19942,7 +19947,8 @@
       "title": "Where is the bug?",
       "hint": "Pick the first line of the bug and then the last one. For a one-line bug, pick it twice. Mark each bug separately.",
       "codeLabel": "Challenge code",
-      "pending": "A range starts at line {{ line }}: pick the last line of the bug.",
+      "pendingTitle": "Unfinished selection",
+      "pending": "You started marking a bug at line {{ line }} but did not finish the selection: pick the last line of the bug (for a one-line bug, pick the same line again).",
       "cancelPending": "Cancel",
       "marked": "Marked bugs",
       "none": "No bug is marked yet.",
@@ -19980,6 +19986,8 @@
       "failedTitle": "The submission failed",
       "failedBody": "Try again in a few seconds.",
       "alreadySubmitted": "This attempt was already submitted.",
+      "done": "Your answer was submitted.",
+      "pendingSelection": "A bug marked from line {{ line }} is unfinished: it will not be submitted.",
       "saveFailed": "Your latest answer could not be saved. Your edits are kept: submit again to retry."
     },
     "save": {
@@ -21283,18 +21291,46 @@
       "opensInNewTab": "(opens in a new tab)"
     },
     "title": "Community",
-    "backToCohort": "Back to cohort",
+    "composer": {
+      "prompt": "What do you want to share?"
+    },
+    "about": {
+      "title": "About the community",
+      "stats": {
+        "posts": "Posts",
+        "unanswered": "Unanswered questions",
+        "active": "Active participants (7 days)",
+        "median": "First response (median)",
+        "noMedian": "No answers yet",
+        "loading": "Loading community activity…",
+        "error": "We could not load the community activity."
+      },
+      "duration": {
+        "seconds": "{{ count }} s",
+        "minutes": "{{ count }} min",
+        "hours": "{{ count }} h",
+        "days": "{{ count }} d"
+      },
+      "rules": {
+        "title": "Forum purpose and rules",
+        "soon": "Coming soon",
+        "placeholder": "This is where you will see what this forum is for and the rules that keep it friendly."
+      }
+    },
     "askQuestion": "Ask question",
     "readOnlyTitle": "Archived community",
     "readOnlyBody": "You can browse past questions and discussions, but new posts and replies are not allowed.",
     "feedPlaceholder": "Posts for this forum will be available soon.",
     "feed": {
       "tabs": {
+        "all": "All",
         "popular": "Popular",
         "recent": "Recent",
+        "answered": "Answered",
         "unanswered": "Unanswered",
         "featured": "Featured",
-        "resolutions": "Resolutions"
+        "resolutions": "Resolutions",
+        "sort": "Sort by"
       },
       "status": {
         "resolved": "Solved",
@@ -21307,8 +21343,13 @@
         "tags": "Tags",
         "filterByTag": "Filter by the tag {{ tag }}",
         "moreTags": "{{ count }} more tags",
-        "votes": "votes",
-        "answers": "answers"
+        "answersCount": "{{ count }} answers",
+        "answersCountOne": "1 answer",
+        "feature": "Feature",
+        "unfeature": "Unfeature",
+        "share": "Share",
+        "shareCopied": "Post link copied.",
+        "shareFailed": "The link could not be copied. Copy it from the address bar."
       },
       "search": {
         "label": "Search the forum",
@@ -21319,11 +21360,6 @@
       "activeTag": "Tag:",
       "clearTag": "Remove",
       "clearTagLabel": "Remove the filter by the tag {{ tag }}",
-      "view": {
-        "group": "Forum view",
-        "cards": "Cards",
-        "list": "List"
-      },
       "summary": "Showing {{ from }}–{{ to }} of {{ total }} questions",
       "loading": "Loading the questions…",
       "noun": "questions",
@@ -21396,10 +21432,6 @@
     "emptyForums": {
       "title": "No forums available",
       "description": "No official forums have been created in this community yet."
-    },
-    "forumSelector": {
-      "ariaLabel": "Official community forums",
-      "newForum": "New forum"
     },
     "accessDenied": {
       "title": "You do not have access to this community",
@@ -21874,7 +21906,7 @@
           "increase": "Raise the order number: the forum moves later"
         },
         "preview": {
-          "title": "How the selector will look",
+          "title": "How the forum list will look",
           "position": "Position {{ position }} of {{ total }}",
           "thisForum": "This forum",
           "archived": "Archived",
@@ -21907,9 +21939,6 @@
           }
         }
       },
-      "selector": {
-        "archivedTab": "{{ title }} (archived)"
-      },
       "actions": {
         "create": "New forum",
         "menuLabel": "Actions for forum {{ title }}",
@@ -21918,7 +21947,7 @@
         "restore": "Restore",
         "readOnlyHint": "This community is archived, so forums cannot be created or changed."
       },
-      "sectionLabel": "Community forums",
+      "listTitle": "Forums",
       "archivedBadge": "Archived",
       "archivedNotice": "This forum is archived: you can read what is there, but no new questions can be asked.",
       "emptyManageDescription": "There are no forums in this community yet. Create the first one with \"New forum\".",
@@ -21932,7 +21961,7 @@
         "createTitle": "New forum",
         "createSubtitle": "Forums group the questions of the cohort.",
         "editTitle": "Edit forum",
-        "editSubtitle": "Change the title, the description or the place it takes in the selector.",
+        "editSubtitle": "Change the title, the description or the place it takes in the forum list.",
         "close": "Close without saving"
       },
       "archiveConfirm": {
@@ -21943,16 +21972,19 @@
       }
     },
     "thread": {
-      "back": "Back to community",
       "answersCount": "Answers ({{ count }})",
       "viewsCount": "{{ count }} views",
       "answersTitle": "Answers",
       "yourAnswerTitle": "Your answer",
+      "joinConversation": "Join the conversation",
       "answerPlaceholder": "Write your answer here...",
       "submitAnswer": "Post answer",
       "submitting": "Posting...",
       "answerRequired": "Answer cannot be empty",
-      "noAnswers": "No answers yet. Be the first to answer!",
+      "emptyAnswers": {
+        "title": "No answers yet",
+        "description": "When someone in the cohort answers, the answer will show up here."
+      },
       "acceptedBadge": "Accepted answer",
       "teacherValidatedBadge": "Teacher validated",
       "acceptAsSolution": "Accept answer",
@@ -21983,7 +22015,17 @@
         "deleteCancel": "Cancel",
         "deleteSuccess": "Attachment successfully deleted.",
         "deleteError": "Could not delete the attachment. Please try again later.",
-        "downloadError": "Could not retrieve the download link. Please try again later."
+        "downloadError": "Could not retrieve the download link. Please try again later.",
+        "preview": {
+          "open": "View {{ filename }} larger",
+          "close": "Close preview",
+          "previous": "Previous image",
+          "next": "Next image",
+          "position": "Image {{ current }} of {{ total }}",
+          "loading": "Loading preview",
+          "error": "Could not show {{ filename }}. Try downloading it.",
+          "thumbnailError": "No preview"
+        }
       },
       "errors": {
         "submitFailed": "Could not post your answer. Please try again later.",
@@ -22084,7 +22126,9 @@
           "deleting": "Deleting...",
           "success": "Comment deleted."
         }
-      }
+      },
+      "filterByTag": "See questions tagged {{ tag }}",
+      "forumArchivedNotice": "This forum is archived: it is read only. You cannot answer, comment, vote or edit."
     },
     "votes": {
       "upvote": "Upvote",
@@ -22200,8 +22244,112 @@
       },
       "newTags": "You can create a new tag by typing it in the field."
     },
+    "questionDrawer": {
+      "title": "Ask a question",
+      "subtitle": "Share your question or challenge resolution with your cohort.",
+      "close": "Close the editor"
+    },
     "author": {
       "unknown": "Unknown author"
+    },
+    "explore": {
+      "title": "Explore"
+    },
+    "hero": {
+      "search": {
+        "landmark": "Search the community",
+        "filters": {
+          "title": "Filters",
+          "forum": "Forum",
+          "tag": "Tag",
+          "tagAria": "Filter by tag",
+          "allTags": "All tags",
+          "noTags": "No tags match",
+          "tagPlaceholder": "Search tag",
+          "status": "Status"
+        },
+        "status": {
+          "all": "All",
+          "featured": "Featured",
+          "answered": "Answered",
+          "unanswered": "Unanswered",
+          "resolutions": "Resolutions"
+        },
+        "suggestions": {
+          "tags": "Most used tags",
+          "tagAria": "Filter by the tag {{ tag }}",
+          "recent": "Recent searches",
+          "recentAria": "Search again for {{ term }}",
+          "clearRecent": "Clear recent"
+        },
+        "active": {
+          "title": "Active filters",
+          "remove": "Remove the filter {{ filter }}",
+          "clear": "Clear filters",
+          "q": "Search: {{ value }}",
+          "tag": "Tag: {{ value }}",
+          "status": "Status: {{ value }}",
+          "none": "No active filters",
+          "count": "Active filters: {{ count }}"
+        }
+      }
+    },
+    "discovery": {
+      "loading": "Loading…",
+      "seeAll": "See all",
+      "seeAllLabel": "See all in {{ section }}",
+      "error": {
+        "title": "We could not load this section.",
+        "retry": "Retry"
+      },
+      "trending": {
+        "title": "Trending topics",
+        "description": "Tags ordered by the total number of times they were used.",
+        "usage": "{{ count }} uses",
+        "tagAria": "Filter by the tag {{ tag }}, used {{ count }} times",
+        "empty": "No tags are in use yet.",
+        "error": "We could not load the trending topics."
+      },
+      "news": {
+        "title": "News",
+        "emptyTitle": "No news yet",
+        "emptyDescription": "When someone posts a question in this forum, you will see it here."
+      },
+      "mostRated": {
+        "title": "Most rated",
+        "emptyTitle": "No rated questions yet",
+        "emptyDescription": "The questions with the most votes in this forum show up here."
+      }
+    },
+    "side": {
+      "tags": {
+        "title": "Popular tags"
+      },
+      "unanswered": {
+        "title": "Help a classmate"
+      },
+      "featured": {
+        "title": "Featured"
+      }
+    },
+    "management": {
+      "title": "Management",
+      "moderation": "Moderation",
+      "moderators": "Moderators"
+    },
+    "tagExplorer": {
+      "viewAll": "View all ({{ count }})",
+      "subtitle": "{{ count }} tags, sorted by usage.",
+      "close": "Close the tag list",
+      "search": {
+        "label": "Search tags",
+        "placeholder": "Search tags…",
+        "clear": "Clear the search"
+      },
+      "empty": {
+        "title": "No tag matches",
+        "description": "Try another text."
+      }
     }
   },
   "homeSummary": {

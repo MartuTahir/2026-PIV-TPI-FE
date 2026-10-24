@@ -1658,7 +1658,7 @@ describe('RoadmapStore', () => {
       return { section, first, second, third };
     }
 
-    it('unlinks the prerequisites left pointing forward, with a single reload', () => {
+    it('unlinks forward prerequisites without reloading stale order', () => {
       const { section, first, second, third } = openUnit();
       const flat = vi.spyOn(port, 'updateRules');
       const reload = vi.spyOn(store, 'reload');
@@ -1668,9 +1668,98 @@ describe('RoadmapStore', () => {
 
       expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, second.id, 'AND', []);
       expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, third.id, 'AND', [second.id]);
-      expect(reload).toHaveBeenCalledTimes(1);
+      expect(reload).not.toHaveBeenCalled();
       expect(ok).toHaveBeenCalledOnce();
       expect(store.connections().some(c => c.nodeOriginId === first.id)).toBe(false);
+    });
+
+    it('shows the new activity order immediately while the server request is pending', () => {
+      const { section, first, second, third } = openUnit();
+      const request = new Subject<void>();
+      vi.spyOn(port, 'reorderActivity').mockReturnValue(request);
+
+      store.moveActivityTo(section.id, first.id, third.id, false);
+
+      expect(store.sectionById(section.id)?.activities.map(activity => activity.id)).toEqual([
+        second.id,
+        third.id,
+        first.id,
+        ...section.activities.slice(3).map(activity => activity.id),
+      ]);
+      request.complete();
+    });
+
+    it('moves a node down by exactly one position before the server responds', () => {
+      const { section, first, second, third } = openUnit();
+      const request = new Subject<void>();
+      vi.spyOn(port, 'reorderActivity').mockReturnValue(request);
+
+      store.moveActivity(section.id, first.id, 'down');
+
+      expect(store.sectionById(section.id)?.activities.map(activity => activity.id)).toEqual([
+        second.id,
+        first.id,
+        third.id,
+        ...section.activities.slice(3).map(activity => activity.id),
+      ]);
+      request.complete();
+    });
+
+    it('restores the original activity order when the reorder request fails', () => {
+      const { section, first, second, third } = openUnit();
+      const request = new Subject<void>();
+      vi.spyOn(port, 'reorderActivity').mockReturnValue(request);
+
+      store.moveActivityTo(section.id, first.id, third.id, false);
+      expect(store.sectionById(section.id)?.activities.map(activity => activity.id)).toEqual([
+        second.id,
+        third.id,
+        first.id,
+        ...section.activities.slice(3).map(activity => activity.id),
+      ]);
+
+      request.error(new Error('down'));
+
+      expect(store.sectionById(section.id)?.activities.map(activity => activity.id)).toEqual([
+        first.id,
+        second.id,
+        third.id,
+        ...section.activities.slice(3).map(activity => activity.id),
+      ]);
+    });
+
+    it('serializes consecutive moves without restoring rules removed by an earlier move', () => {
+      const { section, first, second, third } = openUnit();
+      const firstRequest = new Subject<void>();
+      const secondRequest = new Subject<void>();
+      const reorder = vi
+        .spyOn(port, 'reorderActivity')
+        .mockReturnValueOnce(firstRequest)
+        .mockReturnValueOnce(secondRequest);
+      const saveRules = vi.spyOn(port, 'updateRules');
+      const reload = vi.spyOn(store, 'reload');
+
+      store.moveActivityTo(section.id, first.id, third.id, false);
+      store.moveActivityTo(section.id, third.id, second.id, true);
+
+      expect(reorder).toHaveBeenCalledTimes(1);
+      expect(
+        store
+          .sectionById(section.id)
+          ?.activities.slice(0, 3)
+          .map(node => node.id),
+      ).toEqual([third.id, second.id, first.id]);
+      firstRequest.next();
+      firstRequest.complete();
+      expect(reorder).toHaveBeenCalledTimes(2);
+      secondRequest.next();
+      secondRequest.complete();
+
+      expect(saveRules).toHaveBeenLastCalledWith(COURSE_SEED_ID, third.id, 'AND', []);
+      expect(store.connections().some(connection => connection.nodeOriginId === first.id)).toBe(
+        false,
+      );
+      expect(reload).not.toHaveBeenCalled();
     });
 
     it('prunes a rule with groups through the tree', () => {

@@ -384,6 +384,32 @@ describe('ComposeQuizPageComponent', () => {
     });
   });
 
+  describe('bank paging', () => {
+    it('keeps the first question on screen when the list fits another number of rows', async () => {
+      fixture.componentRef.setInput('challengeId', challengeId);
+      page.bankOpen.set(true);
+      fixture.detectChanges();
+      TestBed.tick();
+      flushBank([firstQuestion], 0, 100);
+      await fixture.whenStable();
+      // The panel has measured its list already: the rows it fits are the starting size.
+      const rows = page.bankPageSize();
+      page.goToBankPage(3);
+      TestBed.tick();
+      flushBank([secondQuestion], 3, 100);
+      await fixture.whenStable();
+
+      // The first question of page 3 is the item 3 * rows; at twice the rows it opens page 1.
+      page.onBankFit(2 * rows);
+      TestBed.tick();
+      const request = http.expectOne(candidate => candidate.url === bankEndpoint);
+      expect(request.request.params.get('page')).toBe('1');
+      expect(request.request.params.get('size')).toBe(String(2 * rows));
+      request.flush({ content: [thirdQuestion], page: 1, size: 2 * rows, total_elements: 100 });
+      TestBed.tick();
+    });
+  });
+
   describe('adding questions', () => {
     it('adds a bank question once and marks it as added', async () => {
       await start();
@@ -703,6 +729,26 @@ describe('ComposeQuizPageComponent', () => {
 
       page.chooseNewType('TRUE_FALSE');
       expect(editorForm().statement()).toBe('Java compila a bytecode.');
+    });
+
+    it('HU122: hides the wrapper of the type left out of sight, and shows the one being written', async () => {
+      await start();
+      page.openNewQuestion();
+      page.chooseNewType('TRUE_FALSE');
+      page.chooseNewType('SHORT_ANSWER');
+
+      // Each form sits in its own wrapper: the [hidden] lives there, not on the form (its
+      // :host display rules would win over the attribute).
+      const wrapperOf = (type: string): HTMLElement => {
+        fixture.detectChanges();
+        const form = fixture.debugElement
+          .queryAll(By.directive(TheoryItemFormComponent))
+          .find(debug => (debug.componentInstance as TheoryItemFormComponent).type() === type)!;
+        return (form.nativeElement as HTMLElement).parentElement!;
+      };
+
+      expect(wrapperOf('TRUE_FALSE').hasAttribute('hidden')).toBe(true);
+      expect(wrapperOf('SHORT_ANSWER').hasAttribute('hidden')).toBe(false);
     });
 
     it('HU122: starts every new question without a type and without the drafts of the last one', async () => {
@@ -1699,8 +1745,8 @@ describe('ComposeQuizPageComponent', () => {
 
       expect(page.randomOrder()).toBe(true);
       const field = element.querySelector('app-quiz-score-footer .random-order-field');
-      expect(field?.textContent).toContain('Cada intento ve su propio orden');
-      expect(field?.querySelector('generic-badge')?.textContent?.trim()).toBe('ON');
+      expect(field?.getAttribute('title')).toContain('Cada intento ve su propio orden');
+      expect(field?.querySelector('generic-badge')).toBeNull();
     });
   });
 });
