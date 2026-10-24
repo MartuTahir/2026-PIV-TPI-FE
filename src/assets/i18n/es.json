@@ -11058,8 +11058,8 @@
   },
   "courses": {
     "parameters": {
-      "title": "Parámetros del curso",
-      "subtitle": "Valores actuales del curso y ajustes personalizados.",
+      "title": "Parámetros",
+      "subtitle": "Consultá y modificá los parámetros del curso.",
       "revision": "Revisión {{ revision }}",
       "loading": "Cargando parámetros...",
       "errorTitle": "No pudimos cargar los parámetros",
@@ -11900,8 +11900,8 @@
       "PENDING_LLM_EVALUATIONS_COUNT_SINCE": "El evaluador todavía tiene {{ count }} intento(s) sin nota publicada, el más antiguo desde el {{ date }}. Esperá a que se califiquen antes de archivar."
     },
     "settings": {
-      "title": "Configuración del curso",
-      "intro": "Elegí una sección para ver o cambiar su configuración. Cerrada, cada una muestra un resumen de lo que tiene cargado.",
+      "title": "Configuración",
+      "intro": "Administrá las opciones generales del curso.",
       "status": {
         "ACTIVE": "Activo",
         "ARCHIVED": "Archivado",
@@ -11918,7 +11918,7 @@
       "archivedBody": "El curso quedó archivado y en solo lectura.",
       "archiveErrorTitle": "No se pudo archivar el curso",
       "deleteErrorTitle": "No se pudo dar de baja el curso",
-      "clone": "Clonar este curso",
+      "clone": "Clonar curso",
       "delete": "Dar de baja este curso",
       "activationCopy": "Al activar el curso se generará el código de invitación y quedará disponible para el inicio de la cursada, {{ ai }}.",
       "activationWithAi": "con el uso de IA habilitado",
@@ -12604,10 +12604,9 @@
       "viewTabsAria": "Vistas de participantes e invitaciones",
       "invitationSectionAria": "Código de invitación del curso",
       "participantsTab": "Participantes",
-      "participantsTabCount": "Participantes ({{ count }})",
       "invitationsTab": "Invitaciones",
-      "title": "Participantes del curso",
-      "subtitle": "Consulta la nómina unificada de alumnos y equipo docente, filtra por rol o grupo, e importa o exporta padrones.",
+      "title": "Participantes",
+      "subtitle": "Gestioná alumnos y equipo docente del curso.",
       "toolbarAria": "Búsqueda y filtros",
       "searchLabel": "Buscar por nombre o email",
       "searchPlaceholder": "Buscar por nombre o correo...",
@@ -12890,9 +12889,8 @@
       }
     },
     "groups": {
-      "eyebrow": "Organización del curso",
       "title": "Grupos",
-      "subtitle": "Creá grupos y administrá qué estudiantes participan en cada uno.",
+      "subtitle": "Creá grupos y administrá sus integrantes.",
       "create": "Crear grupo",
       "loading": "Cargando grupos...",
       "loadErrorTitle": "No se pudieron cargar los grupos",
@@ -13066,7 +13064,7 @@
         "take": "Tomar asistencia",
         "history": "Historial y alertas",
         "ranking": "Ranking",
-        "settings": "Configuración de asistencias"
+        "settings": "Configuración"
       },
       "studentNav": {
         "mine": "Mi asistencia"
@@ -13450,7 +13448,8 @@
         "expired": "El código venció",
         "expiredBody": "Volvé a escanear el QR del proyector.",
         "errorTitle": "No pudimos registrar tu asistencia"
-      }
+      },
+      "description": "Registrá y consultá la asistencia del curso."
     },
     "harbor": {
       "title": "Muelle del archipiélago",
@@ -14985,8 +14984,8 @@
       "historicalAllocations": "Se incluyen {{ count }} asignaciones históricas de alumnos que no figuran en el padrón actual. Siguen contando en el presupuesto y se muestran solo para consulta.",
       "idempotencyConflict": "La operación sigue en curso o su clave se utilizó con otros datos. Revisá el resultado antes de reintentar.",
       "conflict": "La operación entró en conflicto con el estado actual. Actualizá los datos y revisá el resultado antes de reintentar.",
-      "title": "Consumo y presupuesto de IA",
-      "description": "Revisá el gasto del curso y administrá el presupuesto de tus alumnos.",
+      "title": "Inteligencia artificial",
+      "description": "Gestioná el consumo y presupuesto de IA del curso.",
       "overview": "Presupuesto del curso",
       "total": "Presupuesto total (USD)",
       "spent": "Consumido estimado (USD)",
@@ -18249,7 +18248,8 @@
     "cards": {
       "label": "Preguntas del banco",
       "edited": "Editada el {{ date }}"
-    }
+    },
+    "subtitle": "Creá y administrá las preguntas disponibles."
   },
   "theoryQuestion": {
     "true": "Verdadero",

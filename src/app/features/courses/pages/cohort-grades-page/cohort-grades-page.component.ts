@@ -50,6 +50,7 @@ import { BreakdownLoadState } from '../../ui/cohort-grade-breakdown/cohort-grade
 import { CohortGradesCardsComponent } from '../../ui/cohort-grades-cards/cohort-grades-cards.component';
 import { CohortGradesTableComponent } from '../../ui/cohort-grades-table/cohort-grades-table.component';
 import { CohortGradesToolbarComponent } from '../../ui/cohort-grades-toolbar/cohort-grades-toolbar.component';
+import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 const PAGE_SIZE = 10;
@@ -82,6 +83,7 @@ type GradebookView = 'loading' | 'error' | 'noChallenges' | 'noStudents' | 'filt
   standalone: true,
   imports: [
     AnnouncePaginationDirective,
+    CourseTabHeaderComponent,
     GenericButton,
     GenericEmptyState,
     GenericPagination,

@@ -11058,8 +11058,8 @@
   },
   "courses": {
     "parameters": {
-      "title": "Course parameters",
-      "subtitle": "Current course values and personalized settings.",
+      "title": "Parameters",
+      "subtitle": "Review and change the course parameters.",
       "revision": "Revision {{ revision }}",
       "loading": "Loading parameters...",
       "errorTitle": "We couldn't load the parameters",
@@ -11900,8 +11900,8 @@
       "PENDING_LLM_EVALUATIONS_COUNT_SINCE": "The evaluator still has {{ count }} attempt(s) without a published grade, the oldest since {{ date }}. Wait until they are graded before archiving."
     },
     "settings": {
-      "title": "Course settings",
-      "intro": "Pick a section to view or change its settings. When closed, each one shows a summary of what it holds.",
+      "title": "Settings",
+      "intro": "Manage the general options of the course.",
       "status": {
         "ACTIVE": "Active",
         "ARCHIVED": "Archived",
@@ -11918,7 +11918,7 @@
       "archivedBody": "The course is now archived and read-only.",
       "archiveErrorTitle": "Couldn't archive the course",
       "deleteErrorTitle": "Couldn't remove the course",
-      "clone": "Clone this course",
+      "clone": "Clone course",
       "delete": "Remove this course",
       "activationCopy": "Activating the course generates the invitation code and makes it available for the start of classes, {{ ai }}.",
       "activationWithAi": "with AI usage enabled",
@@ -12604,10 +12604,9 @@
       "viewTabsAria": "Participants and invitations views",
       "invitationSectionAria": "Course invitation code",
       "participantsTab": "Participants",
-      "participantsTabCount": "Participants ({{ count }})",
       "invitationsTab": "Invitations",
-      "title": "Course Participants",
-      "subtitle": "See the unified roster of students and teaching staff, filter by role or group, and import or export rosters.",
+      "title": "Participants",
+      "subtitle": "Manage the course's students and teaching staff.",
       "toolbarAria": "Search and filters",
       "searchLabel": "Search by name or email",
       "searchPlaceholder": "Search by name or email...",
@@ -12890,9 +12889,8 @@
       }
     },
     "groups": {
-      "eyebrow": "Course organization",
       "title": "Groups",
-      "subtitle": "Create groups and manage which students take part in each one.",
+      "subtitle": "Create groups and manage their members.",
       "create": "Create group",
       "loading": "Loading groups...",
       "loadErrorTitle": "Couldn't load the groups",
@@ -13066,7 +13064,7 @@
         "take": "Take attendance",
         "history": "History and alerts",
         "ranking": "Ranking",
-        "settings": "Attendance settings"
+        "settings": "Settings"
       },
       "studentNav": {
         "mine": "My attendance"
@@ -13450,7 +13448,8 @@
         "expired": "The code expired",
         "expiredBody": "Scan the QR on the projector again.",
         "errorTitle": "We could not register your attendance"
-      }
+      },
+      "description": "Record and review the course attendance."
     },
     "harbor": {
       "title": "Archipelago harbor",
@@ -14985,8 +14984,8 @@
       "historicalAllocations": "Includes {{ count }} historical allocations for students outside the current roster. They still count toward the budget and are shown for reference only.",
       "idempotencyConflict": "The operation is still in progress or its key was used with different data. Check its result before retrying.",
       "conflict": "The operation conflicts with the current state. Refresh the data and check the result before retrying.",
-      "title": "AI usage and budget",
-      "description": "Review course usage and manage your students' budgets.",
+      "title": "Artificial intelligence",
+      "description": "Manage the course's AI usage and budget.",
       "overview": "Course budget",
       "total": "Total budget (USD)",
       "spent": "Estimated usage (USD)",
@@ -18249,7 +18248,8 @@
     "cards": {
       "label": "Questions of the bank",
       "edited": "Edited on {{ date }}"
-    }
+    },
+    "subtitle": "Create and manage the available questions."
   },
   "theoryQuestion": {
     "true": "True",

@@ -10,6 +10,8 @@ import {
   GenericCallout,
   GenericIcon,
   GenericConfirmModal,
+  GenericDropdown,
+  type GenericMenuItem,
   GenericModal,
   GenericSpinner,
   GenericStatusIcon,
@@ -24,6 +26,7 @@ import {
   toLocalIsoDate,
 } from '../../data-access/cohort-archive.models';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import {
   UpdateCohortConfigurationRequest,
@@ -166,6 +169,8 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
     GenericCallout,
     GenericIcon,
     GenericConfirmModal,
+    GenericDropdown,
+    CourseTabHeaderComponent,
     GenericModal,
     GenericSpinner,
     GenericStatusIcon,
@@ -173,47 +178,45 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
   ],
   template: `
     <section class="settings-page" aria-labelledby="settings-title">
-      <header class="page-header">
-        <div>
-          <div class="title-row">
-            <h2 id="settings-title">{{ 'courses.settings.title' | t }}</h2>
-            <generic-badge [tone]="statusTone()" appearance="soft" size="sm">
-              {{ statusLabel() | t }}
-            </generic-badge>
-          </div>
-          <p class="intro">{{ 'courses.settings.intro' | t }}</p>
-        </div>
-        <div class="header-actions">
-          <div class="header-buttons">
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [disabled]="isCloning()"
-              (click)="openCloneModal()"
-            >
-              {{ 'courses.settings.clone' | t }}
-            </generic-button>
-            @if (isDraft()) {
-              <generic-button
-                variant="success"
-                size="sm"
-                [disabled]="activationDisabled()"
-                [attr.aria-label]="'courses.settings.activate' | t"
-                (click)="openConfirmation()"
-              >
-                {{ 'courses.settings.activate' | t }}
-              </generic-button>
-            }
-          </div>
+      <app-course-tab-header
+        headingId="settings-title"
+        [heading]="'courses.settings.title' | t"
+        [description]="'courses.settings.intro' | t"
+      >
+        <!-- An active course is the normal case: the status only shows when it is a draft or
+             archived, which changes what can be done here. -->
+        @if (!isActive()) {
+          <generic-badge titleExtra [tone]="statusTone()" appearance="soft" size="sm">
+            {{ statusLabel() | t }}
+          </generic-badge>
+        }
+        <ng-container ngProjectAs="[actions]">
           @if (isDraft()) {
-            @if (!canActivate()) {
-              <span class="action-hint">{{ 'courses.settings.activateNoPermission' | t }}</span>
-            } @else if (hasUnsavedChanges()) {
-              <span class="action-hint">{{ 'courses.settings.activateUnsaved' | t }}</span>
-            }
+            <generic-button
+              variant="success"
+              size="sm"
+              [disabled]="activationDisabled()"
+              (click)="openConfirmation()"
+            >
+              {{ 'courses.settings.activate' | t }}
+            </generic-button>
           }
-        </div>
-      </header>
+          <!-- Rare actions, such as cloning, wait in "Más acciones". -->
+          <generic-dropdown
+            [label]="'courses.general.moreActions' | t"
+            align="right"
+            [items]="headerMenuItems()"
+            (itemSelect)="onHeaderAction($event)"
+          />
+        </ng-container>
+        @if (isDraft()) {
+          @if (!canActivate()) {
+            <p class="action-hint">{{ 'courses.settings.activateNoPermission' | t }}</p>
+          } @else if (hasUnsavedChanges()) {
+            <p class="action-hint">{{ 'courses.settings.activateUnsaved' | t }}</p>
+          }
+        }
+      </app-course-tab-header>
 
       @if (readOnlyReason()) {
         <generic-callout tone="info" [title]="'courses.settings.readOnlyTitle' | t">
@@ -614,6 +617,19 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   );
 
   readonly isDraft = computed(() => this.cohort()?.status === 'DRAFT');
+  readonly isActive = computed(() => this.cohort()?.status === 'ACTIVE');
+
+  /** Entries of the header's "Más acciones" menu. */
+  readonly headerMenuItems = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    return [
+      { id: 'clone', label: this.i18n.t('courses.settings.clone'), disabled: this.isCloning() },
+    ];
+  });
+
+  onHeaderAction(item: GenericMenuItem): void {
+    if (item.id === 'clone') this.openCloneModal();
+  }
   /** i18n key of the status badge label. */
   readonly statusLabel = computed(() => {
     const status = this.cohort()?.status;

@@ -168,7 +168,7 @@ describe('CohortSettingsPageComponent', () => {
   });
 
   it('shows the editable form prefilled with the cohort configuration', () => {
-    expect(text()).toContain('Configuración del curso');
+    expect(text()).toContain('Administrá las opciones generales del curso.');
     expect(component.readOnlyReason()).toBe('');
     expect(component.settings().displayName).toBe('Comisión 1');
     expect(
@@ -179,7 +179,9 @@ describe('CohortSettingsPageComponent', () => {
   it('shows the activate button only while the cohort is a draft', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const activateButton = (): Element | null =>
-      compiled.querySelector('generic-button[aria-label="Activar curso"]');
+      [...compiled.querySelectorAll('generic-button')].find(b =>
+        b.textContent?.includes('Activar curso'),
+      ) ?? null;
 
     expect(activateButton()).toBeNull();
 
@@ -207,7 +209,7 @@ describe('CohortSettingsPageComponent', () => {
     expect(component.hasUnsavedChanges()).toBe(true);
     expect(component.activationDisabled()).toBe(true);
     expect(
-      (fixture.nativeElement as HTMLElement).querySelector('.header-actions')?.textContent,
+      (fixture.nativeElement as HTMLElement).querySelector('app-course-tab-header')?.textContent,
     ).toContain('Guardá o descartá los cambios antes de activar el curso.');
 
     form.discard();
@@ -294,13 +296,14 @@ describe('CohortSettingsPageComponent', () => {
     );
   });
 
-  it('keeps clone and activate in the header, outside the configuration sections', () => {
+  it('keeps activate in the header and clone under its "Más acciones" menu', () => {
     facade.setCohort({ ...cohort, status: 'DRAFT' });
     fixture.detectChanges();
-    const header = (fixture.nativeElement as HTMLElement).querySelector('.page-header')!;
+    const header = (fixture.nativeElement as HTMLElement).querySelector('app-course-tab-header')!;
 
-    expect(header.textContent).toContain('Clonar este curso');
     expect(header.textContent).toContain('Activar curso');
+    expect(header.textContent).toContain('Más acciones');
+    expect(component.headerMenuItems().map(item => item.label)).toEqual(['Clonar curso']);
   });
 
   it('projects integrations, AI and the destructive actions into their sections', () => {
@@ -464,8 +467,8 @@ describe('CohortSettingsPageComponent', () => {
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    const button = compiled.querySelector<HTMLElement>(
-      'generic-button[aria-label="Activar curso"]',
+    const button = [...compiled.querySelectorAll<HTMLElement>('generic-button')].find(b =>
+      b.textContent?.includes('Activar curso'),
     )!;
 
     expect(component.activationDisabled()).toBe(false);
@@ -898,22 +901,24 @@ describe('CohortSettingsPageComponent', () => {
   });
 
   describe('header', () => {
-    it('shows the status badge next to the title', () => {
-      const row = (fixture.nativeElement as HTMLElement).querySelector('.title-row')!;
+    it('hides the status badge of an active course and shows it for a draft', () => {
+      const badge = (): Element | null =>
+        (fixture.nativeElement as HTMLElement).querySelector('.tab-header-title-row generic-badge');
 
-      expect(row.querySelector('h2')?.textContent).toContain('Configuración del curso');
-      expect(row.querySelector('generic-badge')?.textContent).toContain('Activo');
+      expect(badge()).toBeNull();
+
+      facade.setCohort({ ...cohort, status: 'DRAFT' });
+      fixture.detectChanges();
+
+      expect(badge()?.textContent).toContain('Borrador');
     });
 
-    it('offers cloning as a bordered secondary button, not a filled one', () => {
-      const clone = [
-        ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
-          '.header-buttons button',
-        ),
-      ].find(button => button.textContent?.includes('Clonar este curso'))!;
+    it('opens the clone form from the "Más acciones" menu', () => {
+      const open = vi.spyOn(component, 'openCloneModal').mockImplementation(() => undefined);
 
-      expect(clone.className).toContain('ghost');
-      expect(clone.className).not.toContain('secondary');
+      component.onHeaderAction({ id: 'clone', label: 'Clonar curso' });
+
+      expect(open).toHaveBeenCalled();
     });
   });
 
