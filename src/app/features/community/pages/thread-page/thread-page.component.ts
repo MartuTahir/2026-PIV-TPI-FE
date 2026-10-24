@@ -63,7 +63,11 @@ import {
   isImageAttachment,
 } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
-import { acceptsAnswers, availableStatusActions } from '../../data-access/post-moderation';
+import {
+  acceptsAnswers,
+  availableStatusActions,
+  moderationErrorKey,
+} from '../../data-access/post-moderation';
 import { VoteState, applyVote, voteErrorKey } from '../../data-access/post-votes';
 import { CommunityStore } from '../../data-access/community.store';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
@@ -1044,7 +1048,7 @@ export class ThreadPageComponent implements OnInit {
           const base = isDuplicate
             ? 'community.duplicate.errors.'
             : 'community.postModeration.errors.';
-          this.moderationErrorKey.set(this.resolveModerationErrorKey(err, base));
+          this.moderationErrorKey.set(moderationErrorKey(err, base));
           if (err instanceof ApiError && err.problem.status === 409) {
             this.refreshPostState(post.id);
           }
@@ -1080,21 +1084,6 @@ export class ThreadPageComponent implements OnInit {
           ),
         error: () => this.toastService.error(this.i18n.t('community.errorState.description')),
       });
-  }
-
-  /** Maps a failed moderation call to an i18n key under the `base` of the action. */
-  private resolveModerationErrorKey(error: unknown, base: string): string {
-    if (!(error instanceof ApiError)) return `${base}generic`;
-    const slug = (error.problem.type ?? '').split('/').pop() ?? '';
-    const status = error.problem.status;
-    if (slug === 'community-read-only') return `${base}readOnly`;
-    if (slug === 'conflict' || status === 409) return `${base}conflict`;
-    if (slug === 'access-denied' || status === 403) return `${base}forbidden`;
-    if (status === 404) return `${base}notFound`;
-    if (slug === 'validation' || slug === 'validation-failed' || status === 422 || status === 400) {
-      return `${base}invalid`;
-    }
-    return `${base}generic`;
   }
 
   /** Opens the comment composer of a target, or closes it when it is already open. */

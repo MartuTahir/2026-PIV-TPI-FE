@@ -33,7 +33,6 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { ApiError } from '../../../../core/models/problem-details.model';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -44,6 +43,7 @@ import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { FeedCard, toFeedReturnParams } from '../../data-access/feed-view';
 import { toForumMutationError } from '../../data-access/forum-errors';
+import { moderationErrorKey } from '../../data-access/post-moderation';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
 import { CommunityFeedComponent } from '../../ui/community-feed/community-feed.component';
 import { CommunityForumActionsComponent } from '../../ui/community-forum-actions/community-forum-actions.component';
@@ -226,7 +226,7 @@ export class CommunityPageComponent {
         },
         error: (err: unknown) => {
           this.isFeaturing.set(false);
-          this.featureErrorKey.set(featureErrorKey(err));
+          this.featureErrorKey.set(moderationErrorKey(err, 'community.postModeration.errors.'));
         },
       });
   }
@@ -448,20 +448,4 @@ export class CommunityPageComponent {
   ): void {
     this.toast.show(this.i18n.t(key, params), { tone });
   }
-}
-
-/**
- * The texts of `community.postModeration.errors` the feature modal shows.
- * ponytail: a subset of the thread's private mapping; move both to `data-access/post-moderation.ts`.
- */
-function featureErrorKey(error: unknown): string {
-  const base = 'community.postModeration.errors.';
-  if (!(error instanceof ApiError)) return `${base}generic`;
-  const slug = (error.problem.type ?? '').split('/').pop() ?? '';
-  const status = error.problem.status;
-  if (slug === 'community-read-only') return `${base}readOnly`;
-  if (slug === 'conflict' || status === 409) return `${base}conflict`;
-  if (slug === 'access-denied' || status === 403) return `${base}forbidden`;
-  if (status === 404) return `${base}notFound`;
-  return `${base}generic`;
 }

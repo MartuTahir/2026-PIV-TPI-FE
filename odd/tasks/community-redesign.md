@@ -171,7 +171,12 @@ diff. `npm run verify` by a teammate before merge (this machine lacks RAM).
   4b3dd5612. RED: compile failures (no card/feed `vote`, `featureRequested`, `canVote`, `canFeature`,
   `currentUserId`, `voting`); GREEN: card + feed + page specs 4 files, 133 tests; community folder +
   `dictionaries.spec.ts`: 56 files, 1069 tests passed. Stretched-link and layout CSS stay a TDD exception (jsdom
-  has no layout).
+  has no layout). Commit T6: 576f58398.
+- 2026-10-24 R0 (run C, refactor before T7): the thread's private `resolveModerationErrorKey` moved to
+  `data-access/post-moderation.ts` as `moderationErrorKey(error, base)`; thread-page and community-page use it and
+  the page's `ponytail:` subset is gone. Only visible change: a 400/422 on «Destacar» from the feed now shows
+  `community.postModeration.errors.invalid` (as the thread already did) instead of `generic`. RED: compile failure
+  (`moderationErrorKey` not exported); GREEN: post-moderation + thread + page specs 3 files, 201 tests.
 
 ## Next step
 
