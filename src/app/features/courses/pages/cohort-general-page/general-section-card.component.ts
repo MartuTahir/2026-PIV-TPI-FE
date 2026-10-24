@@ -1,3 +1,4 @@
+import { CdkDragHandle } from '@angular/cdk/drag-drop';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -50,6 +51,7 @@ export interface SectionCardAction {
   selector: 'app-general-section-card',
   standalone: true,
   imports: [
+    CdkDragHandle,
     GenericBadge,
     GenericDropdown,
     GenericIcon,
@@ -281,6 +283,12 @@ export class GeneralSectionCardComponent {
         this.wasDragged = true;
       }
     }
+  }
+
+  onSummaryPointerUp(): void {
+    // CDK emits pointerup before the browser's synthesized click. Keep the movement
+    // flag until that click is handled, then clear the gesture state there.
+    this.pointerDownTime = 0;
   }
 
   onSummaryClick(event: MouseEvent): void {

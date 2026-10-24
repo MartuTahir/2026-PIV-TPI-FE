@@ -487,6 +487,22 @@ describe('GeneralSectionCardComponent', () => {
     expect(preventDefaultSpy).toHaveBeenCalled();
   });
 
+  it('clears the pointer hold after release while retaining drag suppression through click', () => {
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.onSummaryPointerDown(
+      new PointerEvent('pointerdown', { clientX: 100, clientY: 100, button: 0 }),
+    );
+    component.onSummaryPointerMove(new PointerEvent('pointermove', { clientX: 110, clientY: 110 }));
+    component.onSummaryPointerUp();
+
+    const event = new MouseEvent('click', { cancelable: true });
+    const preventDefaultSpy = vi.spyOn(event, 'preventDefault');
+    component.onSummaryClick(event);
+
+    expect(preventDefaultSpy).toHaveBeenCalled();
+  });
+
   it('prevents summary toggle when isDragging input is true', () => {
     fixture.componentRef.setInput('isDragging', true);
     fixture.detectChanges();
