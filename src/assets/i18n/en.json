@@ -19267,9 +19267,6 @@
       "style": "Style",
       "customCriteria": "Custom criteria"
     },
-    "weights": {
-      "legend": "Relative weight per area"
-    },
     "threshold": {
       "label": "Correctness threshold"
     },
@@ -22517,9 +22514,6 @@
       "add": "Add criterion",
       "remove": "Remove criterion",
       "empty": "There are no criteria yet. Add at least one."
-    },
-    "weights": {
-      "total": "Total weight: {{ total }}% of {{ expected }}%"
     },
     "sections": {
       "title": "Private instructions",

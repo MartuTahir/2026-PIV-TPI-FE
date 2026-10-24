@@ -42,6 +42,7 @@ import { registerLlmKeysMock } from './llm-keys-api.mjs';
 import { registerLlmCalibrationMock } from './llm-calibration-api.mjs';
 import { registerPracticalLaunchMock } from './practical-launch-api.mjs';
 import { registerPracticalAuthoringMock } from './practical-authoring-api.mjs';
+import { registerPracticalRubricMock } from './practical-rubric-api.mjs';
 import { registerSqlAttemptMock } from './sql-attempt-api.mjs';
 import { resolveMockPort } from './mock-port.mjs';
 import { registerTrustedDevicesMock } from './trusted-devices-api.mjs';
@@ -763,6 +764,8 @@ registerLlmCalibrationMock(app, { requireSession });
 if (process.env.PRACTICAL_AUTHORING_MOCK === '1') {
   registerPracticalAuthoringMock(app, { requireSession });
 }
+// Always on (routes only): rubric tab preview, see mock-server/practical-rubric-api.mjs and PROXY.md.
+registerPracticalRubricMock(app, { requireSession });
 
 app.listen(PORT, () => {
   console.log(`🔐 Dummy users mock server running at http://localhost:${PORT}`);

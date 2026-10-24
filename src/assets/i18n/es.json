@@ -19267,9 +19267,6 @@
       "style": "Estilo",
       "customCriteria": "Criterios personalizados"
     },
-    "weights": {
-      "legend": "Peso relativo por área"
-    },
     "threshold": {
       "label": "Umbral de corrección"
     },
@@ -22517,9 +22514,6 @@
       "add": "Agregar criterio",
       "remove": "Quitar criterio",
       "empty": "Todavía no hay criterios. Agregá al menos uno."
-    },
-    "weights": {
-      "total": "Peso total: {{ total }} % de {{ expected }} %"
     },
     "sections": {
       "title": "Instrucciones privadas",

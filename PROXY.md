@@ -119,6 +119,21 @@ El mismo `npm run mock:auth` + `npm run dev:ai-mock` sirve la **calibración del
 - **Escenarios** (`LLM_CALIBRATION_MOCK_SCENARIO=<valor> npm run mock:auth`): `fail` (la tercera corrida de cada grupo queda fuera de tolerancia, y la del desafío también), `no-model` (iniciar da 409 `CALIBRATION_MODEL_NOT_SELECTED`), `estimate-fail` (la estimación del contexto da 503 y el inicio sigue habilitado).
 - Los errores traen `code` como el servicio real; los datos viven en memoria hasta reiniciar el mock y respetan el `Idempotency-Key` (misma clave, misma respuesta).
 
+## 🧩 Rúbrica del desafío práctico: mock de la pestaña "Plan de evaluación"
+
+Para ver la pestaña **Rúbrica** del editor de desafíos prácticos sin backend, el `mock-server` sirve la rúbrica interna (documento, catálogo de criterios, niveles y validación en vivo), la lectura del curso que decide si hay IA y la rúbrica LLM (evaluador, rúbrica y plantilla). Todo en memoria, con datos de Java; se reinicia al apagar el mock (`mock-server/practical-rubric-api.mjs`).
+
+```bash
+PRACTICAL_AUTHORING_MOCK=1 npm run mock:auth   # login + desafío demo + rúbrica en :8001
+npm run dev:sql                                # front con proxy.conf.practical-mock.cjs (/api -> :8001)
+```
+
+1. Entrá a `http://localhost:4200` como `profesor@utn.edu.ar` / `profesor123` (código 2FA `000000`).
+2. Abrí `/challenges/practical/edit/demo-ready?origin=course&courseCohortId=11111111-1111-4111-8111-111111111111` y elegí la pestaña **Rúbrica**.
+3. Con IA habilitada (por defecto) aparece "¿Quién corrige?" arriba del plan. Para ver el editor sin esa opción: `PRACTICAL_RUBRIC_AI=off PRACTICAL_AUTHORING_MOCK=1 npm run mock:auth`.
+
+Qué probar: elegir un nivel, mover pesos, abrir los criterios de estilo, prender criterios y poner un parámetro fuera de rango (por ejemplo 999 sentencias) para ver la marca "Revisar". En LLM, revisá y guardá la rúbrica: el mock solo acepta el evaluador LLM cuando ya hay una rúbrica guardada.
+
 ## 🧪 Probar contra una variante de un backend
 
 Una **variante** es tu propia versión de un micro, levantada al lado de la estable. Sin header ni cookie, todo va a la estable.
