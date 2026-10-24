@@ -217,11 +217,45 @@ describe('TeacherPanelStudentDetailComponent', () => {
     expect(trend?.textContent).not.toContain('pasó a');
   });
 
-  it('should explain with a help hint when the student has no lives policy assigned', () => {
-    show(student({ lives: null, maxLives: null, livesSource: null, livesExhausted: 0 }));
+  describe('lives indicator', () => {
+    const partialLives: readonly [string, Partial<StudentRowView>][] = [
+      ['no balance and no maximum', { lives: null, maxLives: null }],
+      ['a balance but no maximum', { lives: 2, maxLives: null }],
+      ['a maximum but no balance', { lives: null, maxLives: 3 }],
+    ];
 
-    expect(text()).toContain('Sin política de vidas asignada');
-    expect(dialog()?.querySelector('.no-lives-indicator app-help-hint')).not.toBeNull();
+    for (const [label, lives] of partialLives) {
+      it(`should say the balance was not reported, never that there is no policy, with ${label}`, () => {
+        show(student({ ...lives, livesSource: null, livesExhausted: 0 }));
+
+        expect(text()).toContain('Saldo de vidas no informado');
+        expect(text()).not.toContain('política');
+        expect(dialog()?.querySelector('.lives-unavailable')).not.toBeNull();
+        expect(dialog()?.querySelector('.lives-loss-indicator')).toBeNull();
+      });
+
+      it(`should keep the times the lives ran out as a danger badge with ${label}`, () => {
+        show(
+          student({
+            ...lives,
+            livesSource: null,
+            livesExhausted: 2,
+            livesExhaustedText: '2 veces',
+          }),
+        );
+
+        const badge = dialog()?.querySelector('.lives-loss-indicator generic-badge');
+        expect(badge?.textContent).toContain('Se quedó sin vidas 2 veces.');
+        expect(text()).not.toContain('Saldo de vidas no informado');
+      });
+    }
+
+    it('should draw a badge with the heart when the balance and the maximum are known', () => {
+      show(student({ lives: 3, maxLives: 3, livesExhausted: 0, livesExhaustedText: '0 veces' }));
+
+      expect(dialog()?.querySelector('.lives-loss-indicator generic-badge')).not.toBeNull();
+      expect(dialog()?.querySelector('.lives-unavailable')).toBeNull();
+    });
   });
 
   it('should list the reasons of the status one by one', () => {

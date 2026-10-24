@@ -83,13 +83,11 @@
             </generic-badge>
           </div>
         } @else {
-          <div class="no-lives-indicator">
-            <span class="muted">{{ 'admin.teacherPanel.detail.noLivesAssigned' | t }}</span>
-            <app-help-hint
-              [title]="'admin.teacherPanel.detail.noLivesHintTitle' | t"
-              [steps]="['admin.teacherPanel.detail.noLivesHintStep' | t]"
-            />
-          </div>
+          <!-- A missing balance or maximum only means the panel did not report it: the lives of a
+               cohort always resolve (its own PAR-12, the global one or the factory default). -->
+          <p class="muted lives-unavailable">
+            {{ 'admin.teacherPanel.detail.livesUnavailable' | t }}
+          </p>
         }
       </section>
 
