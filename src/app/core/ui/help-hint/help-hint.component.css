@@ -28,6 +28,11 @@
   padding-right: var(--space-5);
 }
 
+/* With one step there is no footer: the text gets the same margin below as above. */
+.hint.single {
+  padding-bottom: var(--space-4);
+}
+
 .close {
   position: absolute;
   top: var(--space-2);

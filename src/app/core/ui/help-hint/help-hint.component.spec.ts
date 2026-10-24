@@ -519,16 +519,23 @@ describe('HelpHintComponent', () => {
     expect(panel()).toBeNull();
   });
 
-  it('works with a single step: both arrows disabled from the start', async () => {
+  it('works with a single step: no arrows nor dots, only the cross', async () => {
     create({ topic: XP });
 
     await open();
 
     expect(stepText()).toBe('Un solo paso.');
-    expect(panel()!.querySelectorAll('.dot').length).toBe(1);
-    expect(buttonLabels()).toEqual(['Cerrar la ayuda', 'Anterior', 'Siguiente']);
-    expect(arrow('Anterior').disabled).toBe(true);
-    expect(arrow('Siguiente').disabled).toBe(true);
+    expect(panel()!.querySelector('.foot')).toBeNull();
+    expect(buttonLabels()).toEqual(['Cerrar la ayuda']);
+  });
+
+  it('closes a single step help with Enter', async () => {
+    create({ topic: XP });
+    await open();
+
+    await press('Enter');
+
+    expect(panel()).toBeNull();
   });
 
   describe('mascot', () => {
