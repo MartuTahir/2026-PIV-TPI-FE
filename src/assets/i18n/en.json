@@ -58,6 +58,11 @@
   },
   "errors": {
     "unexpected": "Something went wrong. Please try again in a moment.",
+    "notFound": {
+      "title": "We could not find the page you are looking for",
+      "description": "Check the link or go back to the start.",
+      "action": "Back to start"
+    },
     "byCode": {
       "NOTIFICATIONS_MAIL_NOT_FOUND": "We couldn't find a mail delivery recorded for that event. Check that the event is correct.",
       "NOTIFICATIONS_USER_NOTIFICATION_NOT_FOUND": "That notification is no longer available. You may have removed it from another device; refresh the list.",
@@ -2824,7 +2829,6 @@
   },
   "badges": {
     "catalog": {
-      "loadErrorTitle": "Could not load the catalog",
       "loadErrorDescription": "An error occurred while loading course badges.",
       "retry": "Retry",
       "emptyTitle": "No badges created yet",
@@ -2981,6 +2985,13 @@
     }
   },
   "auth": {
+    "session": {
+      "alreadySignedIn": "You are already signed in to the platform.",
+      "expired": "Your session is no longer valid. Please sign in again to continue.",
+      "restoreFailed": "We could not restore your session. Check your internet connection and reload the page.",
+      "renewFailed": "We could not renew your session. Check your internet connection.",
+      "logoutNotConfirmed": "We could not revoke the session on the server, but we signed you out on this device."
+    },
     "passwordStrength": {
       "label": "Password strength",
       "veryWeak": "Very weak",
@@ -3276,11 +3287,9 @@
       "title": "Sign in with Google",
       "link": "Link Google",
       "linked": "Linked",
-      "linkedHint": "You can sign in with Continue with Google. That address is also your backup email.",
       "unlink": "Unlink",
       "unlinkTitle": "Unlink Google",
       "unlinkText": "You will no longer be able to sign in with Google. The backup email stays as it is.",
-      "codeSent": "We sent a code to your institutional email. Enter it to finish linking.",
       "codeLabel": "Code",
       "confirm": "Confirm",
       "cancel": "Cancel",
@@ -3307,10 +3316,9 @@
       "add": "Add email",
       "replace": "Replace",
       "remove": "Remove",
-      "resend": "Resend verification",
+      "resend": "Resend",
       "pending": "Pending",
       "verified": "Verified",
-      "verifiedHint": "At sign-in you can ask for the code and the password reset there if you cannot reach the institutional mailbox.",
       "modalTitle": "Backup email",
       "emailLabel": "Personal email",
       "codeLabel": "Code",
@@ -3323,10 +3331,8 @@
       "savedFromGoogle": "We saved the email. It is already verified with your Google account.",
       "sentNoticeTitle": "Check your email",
       "sentNoticeText": "We sent a verification link to {{ email }}.",
-      "sentNoticeClose": "Got it",
       "resent": "We resent the verification.",
       "removed": "We removed the backup email.",
-      "fromGoogle": "This address comes from your Google account.",
       "unlinkNoticeTitle": "This unlinks Google",
       "unlinkNoticeText": "If you save this email, your Google account is unlinked and you will not be able to sign in with it. You can link it again later.",
       "unlinkNoticeAccept": "Unlink and continue",
@@ -3339,7 +3345,7 @@
         "mismatch": "The email does not match the one you requested",
         "invalidCode": "The code is not valid",
         "tooManyAttempts": "Wait a few seconds and try again",
-        "unknown": "We couldn't complete the action"
+        "unknown": "We couldn't process the request for your backup email. Check your connection or try again later."
       }
     },
     "identity": {
@@ -3458,7 +3464,7 @@
       "unavailable": "{{ provider }} is not available right now.",
       "alreadyLinked": "You already have a {{ provider }} account linked to this account.",
       "accountTaken": "This {{ provider }} is already used by another account.",
-      "genericError": "We couldn't complete the action. Try again.",
+      "genericError": "We couldn't complete the action with {{ provider }}. Try again later.",
       "unlinkTitle": "Unlink provider",
       "unlinkText": "Are you sure you want to unlink {{ provider }}?",
       "unlink": "Unlink"
@@ -3522,7 +3528,7 @@
       "loading": "Loading active sessions",
       "closeOthers": "Close all other sessions",
       "loadErrorTitle": "We couldn't load your sessions",
-      "loadErrorDescription": "Try again to see the devices with access to your account.",
+      "loadErrorDescription": "It may be a connection or service problem. Check your network and try again to see the devices with access to your account.",
       "retry": "Try again",
       "emptyTitle": "No active sessions",
       "emptyDescription": "Your account has no sessions available to display.",
@@ -3591,7 +3597,7 @@
       "revokeConfirmTitle": "Withdraw your acceptance?",
       "revokeConfirmText": "We'll sign you out right away. Next time you sign in you'll have to accept the current terms again.",
       "revokeCancel": "Cancel",
-      "revokeFailed": "We couldn't withdraw your acceptance. Try again in a few seconds."
+      "revokeFailed": "We couldn't confirm whether the withdrawal of your acceptance was recorded. Reload the page or sign in again to check its state before trying again."
     },
     "signOut": {
       "title": "Sign out",
@@ -3634,7 +3640,7 @@
         "conflict": "Your banner changed in another session. Reload the profile and try again.",
         "unavailable": "We could not save the banner right now. Try again later.",
         "failed": "We could not upload the banner. Try again.",
-        "removeFailed": "We could not remove the banner. Try again."
+        "removeFailed": "We couldn't remove the banner right now. Try again in a few minutes."
       },
       "removeConfirmTitle": "Remove your banner?",
       "removeConfirmText": "Your profile cover image will be deleted. You can upload another one whenever you want."
@@ -3650,8 +3656,8 @@
         "size": "The image is larger than 5 MB. Choose a smaller one.",
         "invalid": "The file is not a valid image. Try another one.",
         "unavailable": "We could not save the photo right now. Try again later.",
-        "failed": "We could not upload the photo. Try again.",
-        "removeFailed": "We could not remove the photo. Try again."
+        "failed": "We couldn't upload the photo. Try again; if it keeps failing, check your connection.",
+        "removeFailed": "We couldn't remove the photo. Try again; if it keeps failing, check your connection."
       },
       "add": "Add photo",
       "hint": "JPG, PNG or WebP · up to 5 MB",
@@ -3691,7 +3697,7 @@
       "loading": "Loading history…",
       "retry": "Try again",
       "errorTitle": "We couldn't load the history",
-      "errorDescription": "Try again in a few seconds.",
+      "errorDescription": "It may be a connection problem. Check your network and try again.",
       "empty": "No sign-ins recorded yet.",
       "unknownPlace": "Unknown location",
       "unknownDate": "Unknown date",
@@ -3789,7 +3795,7 @@
         "github": "Enter a GitHub profile (github.com/username).",
         "instagram": "Enter an Instagram profile (instagram.com/username).",
         "invalid": "Check the data: a field is not valid.",
-        "failed": "We could not save the changes. Try again."
+        "failed": "It may be a connection or service problem. Check the fields and try again in a few minutes."
       }
     },
     "trustedDevices": {
@@ -3834,8 +3840,8 @@
       "revokedAll": "Devices revoked",
       "errors": {
         "notFound": "That device was no longer in the list. We refreshed the data.",
-        "renameFailed": "We couldn't save the name. Try again.",
-        "unknown": "We couldn't revoke the device. Try again."
+        "renameFailed": "We couldn't save the device name. Check your connection and try again.",
+        "unknown": "We couldn't revoke the device. It may still have access to your account; try again."
       }
     },
     "totp": {
@@ -3843,13 +3849,11 @@
       "loading": "Loading…",
       "on": "On",
       "off": "Off",
-      "onHint": "When you sign in we ask for the 6-digit code from your app instead of mailing it.",
       "codesLeft": "Recovery codes available: {{ count }}.",
-      "lowTitle": "You are running low on recovery codes",
-      "lowText": "Generate new codes before you run out.",
       "enable": "Turn on",
       "disable": "Turn off",
-      "regenerate": "Generate new codes",
+      "regenerate": "New codes",
+      "lowBadge": "Few codes left",
       "drawerTitle": "Authenticator app",
       "close": "Close",
       "cancel": "Cancel",
@@ -3869,7 +3873,7 @@
       "keyAdded": "I added it",
       "backToKey": "Show the key again",
       "loadErrorTitle": "We could not load this section",
-      "loadErrorText": "We could not read the state of the authenticator app. Try again in a few seconds.",
+      "loadErrorText": "We could not read the status. Try again in a few seconds.",
       "retry": "Try again",
       "useRecovery": "I don't have my phone: use a recovery code",
       "useApp": "Use the code from my app",
@@ -3906,19 +3910,20 @@
       "google": {
         "title": "Google account",
         "step1": "Link your Google account to sign in without a password.",
-        "step2": "To link it you confirm a code we send to your institutional email."
+        "step2": "When you link it we send a code to your institutional email: enter it on the card and confirm to finish.",
+        "step3": "Once linked you can sign in with Continue with Google. That email also becomes your secondary email."
       },
       "secondaryEmail": {
         "title": "Secondary email",
         "step1": "Add a personal email as a backup.",
-        "step2": "It is an alternative email where you can also receive platform notices.",
-        "step3": "You have to verify it with a code before it counts."
+        "step2": "It is an alternative email where you can also receive platform notices. If you link Google, its email becomes your secondary email.",
+        "step3": "We send you a link or a code to verify it; it stays Pending until you use it. Once verified, at sign-in you can ask for the code and the password reset there if you cannot reach the institutional mailbox."
       },
       "totp": {
         "title": "Two-step verification",
         "step1": "Use an app such as Google Authenticator to get your sign-in code without relying on e-mail.",
-        "step2": "It asks for a code from your authenticator app besides the password when you sign in.",
-        "step3": "Keep the recovery codes: they work if you lose access to the app."
+        "step2": "It asks for a code from your authenticator app besides the password when you sign in, instead of mailing it.",
+        "step3": "Keep the recovery codes: they work if you lose access to the app. If you are running low, generate new ones before you run out."
       },
       "sessions": {
         "title": "Active sessions",
@@ -3946,6 +3951,9 @@
     "aiKeys": {
       "title": "My AI keys",
       "intro": "Your personal API keys. Only you see them. They are used only in the courses where you turn them on, for what you generate and for your students’ tutor."
+    },
+    "publicProfile": {
+      "hint": "This is the public profile: it only shows name, last name, GitHub username and photo."
     }
   },
   "levelHud": {
@@ -6082,7 +6090,22 @@
         "trueFalse": "Indicate whether the statement is true or false.",
         "singleWord": "The answer must be one word without spaces.",
         "answerLength": "The answer accepts up to {{ max }} characters.",
-        "essay": "The guide answer must contain between {{ min }} and {{ max }} characters."
+        "essay": "The guide answer must contain between {{ min }} and {{ max }} characters.",
+        "pairCount": "There must be between {{ min }} and {{ max }} pairs.",
+        "pairBlank": "Complete both sides of every pair.",
+        "pairDistinct": "The items on each side must be different.",
+        "itemCount": "There must be between {{ min }} and {{ max }} items to order.",
+        "itemBlank": "Complete every item.",
+        "itemDistinct": "The items must be different.",
+        "itemLength": "Each item accepts up to {{ max }} characters.",
+        "text": "The text must contain between {{ min }} and {{ max }} characters.",
+        "gapCount": "The text must have between {{ min }} and {{ max }} gaps marked with ___.",
+        "markers": "The text has {{ markers }} gaps marked with ___ and {{ count }} are defined.",
+        "gap": "Gap {{ number }}: {{ message }}",
+        "gapOptions": "It must have between {{ min }} and {{ max }} complete options.",
+        "expectedValue": "The expected value must be a number.",
+        "tolerance": "The margin must be a number greater than or equal to 0.",
+        "points": "The points must be a number greater than 0, with up to 2 decimals."
       },
       "conflicts": {
         "requestNotReady": "The request is not ready for review yet.",
@@ -6306,7 +6329,7 @@
         "quantity": "Number of questions",
         "quantityLabel": "Questions to generate",
         "typeSplit": "Split across the types the AI generates (%)",
-        "typeSplitHint": "The AI generates these {{ count }} question types. The other bank types (for example, ordering or matching) are not generated: you create them by hand in the question bank.",
+        "typeSplitHint": "The AI generates these {{ count }} question types. The other bank types (calculated, drag-and-drop and random matching) are not generated: you create them by hand in the question bank.",
         "difficultySplit": "Split by difficulty (%)",
         "optional": "Optional instructions",
         "focus": "Focus topic",
@@ -6328,7 +6351,12 @@
         "MULTIPLE_CHOICE": "Multiple choice",
         "TRUE_FALSE": "True / False",
         "SHORT_ANSWER": "Short answer",
-        "OPEN_ANSWER": "Open answer"
+        "OPEN_ANSWER": "Open answer",
+        "MATCHING": "Matching",
+        "ORDERING": "Ordering",
+        "MISSING_WORD": "Missing word",
+        "NUMERIC": "Numeric",
+        "CLOZE": "Nested answers (Cloze)"
       },
       "difficulty": {
         "EASY": "Easy",
@@ -6380,7 +6408,48 @@
       "optionFallback": "Option {{ number }}",
       "highlight": "Review this question",
       "sourceTitle": "Source material excerpt",
-      "sourceSummary": "{{ name }}, page {{ page }}"
+      "sourceSummary": "{{ name }}, page {{ page }}",
+      "pairsLabel": "Correct pairs:",
+      "pair": "{{ left }} → {{ right }}",
+      "pairLeft": "Item {{ number }}",
+      "pairRight": "Match for item {{ number }}",
+      "addPair": "Add pair",
+      "removePair": "Remove",
+      "removePairLabel": "Remove pair {{ number }}",
+      "orderLabel": "Correct order:",
+      "position": "Position {{ number }}",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "moveUpLabel": "Move up the item in position {{ number }}",
+      "moveDownLabel": "Move down the item in position {{ number }}",
+      "removeItem": "Remove",
+      "removeItemLabel": "Remove the item in position {{ number }}",
+      "addItem": "Add item",
+      "moved": "Item moved to position {{ number }}.",
+      "text": "Text with gaps",
+      "textHint": "Mark each gap with ___ (three underscores).",
+      "textLabel": "Text:",
+      "gap": "Gap {{ number }}",
+      "gapOption": "Option {{ option }} of gap {{ number }}",
+      "gapCorrect": "Correct option of gap {{ number }}",
+      "addOption": "Add option",
+      "removeOption": "Remove the last option",
+      "removeOptionLabel": "Remove the last option of gap {{ number }}",
+      "expectedValue": "Expected value",
+      "tolerance": "Margin (±)",
+      "expectedValueLabel": "Expected value:",
+      "toleranceLabel": "Margin: ± {{ value }}",
+      "exact": "Exact value, no margin",
+      "blankType": "Type of blank {{ number }}",
+      "points": "Points of blank {{ number }}",
+      "blankSummary": "{{ type }} · Points: {{ points }}",
+      "total": "Total points: {{ total }}",
+      "blankOption": "Option {{ option }} of blank {{ number }}",
+      "blankCorrect": "Correct option of blank {{ number }}",
+      "blankWord": "Expected answer of blank {{ number }} (one word)",
+      "blankValue": "Expected value of blank {{ number }}",
+      "blankTolerance": "Margin (±) of blank {{ number }}",
+      "pairTitle": "Pair {{ number }}"
     }
   },
   "teachingDestination": {
@@ -8368,6 +8437,7 @@
         "back": "Back",
         "cancel": "Cancel",
         "close": "Close",
+        "exit": "Exit",
         "failedTitle": "The operation could not be completed",
         "pagination": {
           "nav": "Pagination",
@@ -8613,8 +8683,11 @@
         "pendingCalibration": "Pending course calibration",
         "pendingCalibrationBody": "Until then, the previous evaluator keeps being used.",
         "overrides": "Courses that customize it: {{ count }}",
+        "configure": "Configure",
+        "noModelAssigned": "No model assigned",
+        "noBackupAssigned": "No backup",
         "principal": "Principal",
-        "backup": "Backup {{ n }}",
+        "backup": "Backup {{ n }} (optional)",
         "model": "Model",
         "changeTo": "Change to",
         "pickModel": "Pick a model…",
@@ -8624,6 +8697,9 @@
         "test": "Test",
         "testSlot": "Test {{ slot }}",
         "removeBackup": "Remove backup {{ n }}",
+        "remove": "Remove",
+        "pipelineTitle": "Execution chain",
+        "failoverStep": "if fails or quota exhausted",
         "addBackup": "Add backup",
         "maxBackups": "(2 at most)",
         "fallbackHint": "If the principal fails or does not answer in time, the next one is used.",
@@ -8636,7 +8712,7 @@
         "none": "none",
         "candidate": "Candidate:",
         "candidateRole": "candidate",
-        "candidateBody": "The model in use keeps grading until the candidate passes calibration.",
+        "candidateBody": "This model will replace the active evaluator once it passes calibration. Meanwhile, the active evaluator continues grading challenges.",
         "goToCalibration": "Go to Calibration",
         "dropCandidate": "Drop candidate",
         "usesGlobal": "Uses the platform settings ·",
@@ -8663,7 +8739,11 @@
           "reset": "{{ name }} is back to the platform settings"
         },
         "assignedByMe": "Assigned by you on {{ date }}",
-        "assignedByOther": "Assigned by another teacher on {{ date }}"
+        "assignedByOther": "Assigned by another teacher on {{ date }}",
+        "primaryModel": "Primary model",
+        "noBackups": "No backups",
+        "backupCountOne": "1 backup",
+        "backupCountMany": "{{ count }} backups"
       }
     },
     "calibration": {
@@ -10957,7 +11037,7 @@
       "subtitle": "Define the information shared by future courses.",
       "errorTitle": "Couldn't create the course",
       "shortName": "Short name / Code (optional)",
-      "shortNamePlaceholder": "E.g.: TPI-2026, PROG4",
+      "shortNamePlaceholder": "E.g.: PIV",
       "name": "Full name *",
       "namePlaceholder": "E.g.: Programming IV",
       "shortDescription": "Short description (optional)",
@@ -11019,7 +11099,7 @@
       "originEmpty": "No courses found.",
       "originItemPeriod": "{{ name }} ({{ start }} to {{ end }})",
       "newName": "Name of the new course *",
-      "newNamePlaceholder": "E.g. PROGRAMACION-IV-{{ year }}",
+      "newNamePlaceholder": "E.g. PROGRAMACION",
       "gitOrg": "GitHub organization (optional)",
       "gitOrgPlaceholder": "E.g. organization-{{ year }}",
       "cloneQuestion": "What do you want to copy from the source course?",
@@ -11047,17 +11127,17 @@
       "subjectPlaceholder": "Type to search or pick a subject...",
       "subjectToggle": "Show subject options",
       "subjectEmpty": "No matching subjects found.",
-      "createSubject": "+ New subject",
+      "createSubject": "Add subject",
       "courseName": "Course name (optional)",
-      "courseNamePlaceholder": "E.g. PROGRAMACION-IV-{{ year }}",
+      "courseNamePlaceholder": "E.g. PROGRAMACION",
       "description": "Short description (optional)",
       "descriptionPlaceholder": "For example: course details, requirements or modality.",
       "color": "Color",
       "aiLabel": "AI usage",
       "aiSwitch": "Use AI in this course",
       "aiBlocked": "AI can't be enabled because the subject has no approved calibration.",
-      "visibleToStudents": "Visible to students",
-      "visibleToStudentsHint": "When off, only teachers see it.",
+      "visibility": "Visibility",
+      "visibilityStudents": "Students",
       "tags": "Tags (comma separated, optional)",
       "tagsPlaceholder": "E.g. night-shift, react, utn",
       "staffLabel": "Assigned Teaching Staff",
@@ -11532,7 +11612,7 @@
       "identification": "Identification",
       "displayName": "Course name",
       "displayNameHint": "If you leave it empty, the subject name is shown{{ suffix }}.",
-      "displayNamePlaceholder": "E.g. PROGRAMACION-IV-2026",
+      "displayNamePlaceholder": "E.g. PROGRAMACION",
       "displayNameCount": "{{ used }} of {{ max }} characters",
       "visibility": "Who can see the course",
       "shortDescription": "Short description",
@@ -11736,7 +11816,7 @@
       "sectionActions": "Actions for section {{ title }}",
       "menu": {
         "view": "View",
-        "settings": "⚙ Settings",
+        "settings": "Settings",
         "unitRules": "Unit rules",
         "hide": "Hide",
         "show": "Show",
@@ -11931,6 +12011,9 @@
       "saveErrorTitle": "Couldn't save the section",
       "identification": "Identification",
       "identificationHint": "Main information shown in the course content.",
+      "summary": "Summary",
+      "summaryHelp": "Short text shown in the section header.",
+      "content": "Content",
       "descriptionHelp": "You can format text, create lists and tables, and insert links and code blocks.",
       "presentation": "Presentation",
       "presentationHint": "Look and behavior of the block inside the course.",
@@ -15879,6 +15962,15 @@
     }
   },
   "hexWorld": {
+    "zoneLinks": "Zones of this island",
+    "zoneLinkBack": "Back to {{ name }}",
+    "zoneLinkDone": "{{ name }} (complete)",
+    "zoneLinkLocked": "{{ name }} (locked)",
+    "portalBack": "Back to the unit",
+    "portalBackHint": "Takes you back to the unit's island [Enter]",
+    "portalEnter": "Enter the zone",
+    "portalLocked": "Portal closed",
+    "portalHint": "Takes you to this zone's island [Enter]",
     "sessionRequired": "Sign in to record your reading.",
     "notFound": "World not found",
     "loadFailed": "Could not load the world",
@@ -16265,6 +16357,14 @@
     "positionEnd": "Last in the unit (after “{{ name }}”)"
   },
   "courseMap": {
+    "zoneRules": "Rules",
+    "zoneRulesOf": "Rules of the zone {{ name }}",
+    "newZone": "+ Zone",
+    "newZoneOf": "New zone of {{ name }}",
+    "zoneName": "Zone name",
+    "zoneNameHint": "Between {{ min }} and {{ max }} characters",
+    "createZone": "Create zone",
+    "cancelZone": "Cancel",
     "courseOverviewSub": "Course structure and curriculum graph",
     "contextRoadmap": "Roadmap",
     "contextCommission": "Commission",
@@ -16763,6 +16863,9 @@
     "editHtmlAria": "Edit the HTML code of «{{ name }}»"
   },
   "islandCard": {
+    "zoneOf": "🌀 Zone of {{ name }}",
+    "zoneOne": "🌀 {{ n }} zone",
+    "zoneMany": "🌀 {{ n }} zones",
     "complete": "✅ Completed",
     "completeShort": "✅ Complete",
     "noDescription": "No description",
@@ -16822,6 +16925,8 @@
     }
   },
   "roadmapStore": {
+    "zoneAdded": "Zone “{{ name }}” created",
+    "zoneAddFailed": "The zone could not be created",
     "sessionRequired": "Sign in to record your progress.",
     "syncArchived": "The subject is archived: its units are no longer synced with Subjects.",
     "syncNothing": "There is nothing to sync: syncing with Subjects is not enabled, or the subject has no units in Subjects yet.",
@@ -18356,6 +18461,9 @@
       "previous": "Previous page",
       "next": "Next page",
       "page": "Page"
+    },
+    "clipboard": {
+      "copyFailed": "We couldn't copy to the clipboard. Check your browser permissions or copy the text manually."
     }
   },
   "groupProgress": {
@@ -19478,6 +19586,8 @@
         "GITHUB_ACTIONS": "GitHub Actions"
       },
       "locked": "There are already student submissions: the target cannot change.",
+      "lockedLabel": "Target locked",
+      "errorTitle": "The target could not be assigned",
       "saveFailed": "The target could not be saved. Try again.",
       "unavailable": "The chosen target is no longer available. Pick another one and try again."
     }
@@ -19601,8 +19711,8 @@
     "panel": "Mini profile of {{ name }}",
     "viewProfile": "View profile",
     "loading": "Loading the profile",
-    "missing": "This person is no longer available.",
-    "error": "We could not load the profile.",
+    "missing": "We couldn't find this profile. The account may no longer be available.",
+    "error": "We couldn't load the profile. It may be a connection problem; try again.",
     "retry": "Try again",
     "localTime": "it is {{ time }} there",
     "socials": "{{ name }}'s links",

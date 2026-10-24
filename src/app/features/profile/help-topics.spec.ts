@@ -57,6 +57,7 @@ describe('PROFILE_HELP_TOPICS', () => {
     expect(PROFILE_HELP_TOPICS.google.stepKeys).toEqual([
       'profile.help.google.step1',
       'profile.help.google.step2',
+      'profile.help.google.step3',
     ]);
     expect(lookup(es, 'profile.help.google.step1')).toBe(
       'Vinculá tu cuenta de Google para entrar sin contraseña.',

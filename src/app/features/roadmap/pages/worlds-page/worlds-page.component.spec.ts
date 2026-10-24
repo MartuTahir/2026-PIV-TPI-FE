@@ -47,7 +47,6 @@ describe('WorldsComponent (island map)', () => {
     updateSections: vi.fn(),
     resize: vi.fn(),
     destroy: vi.fn(),
-    setAtmosphere: vi.fn(),
   };
 
   beforeEach(() => {
@@ -170,7 +169,10 @@ describe('WorldsComponent (island map)', () => {
     expect(left?.querySelector('a.worlds-back')).toBeTruthy();
     expect(left?.querySelector('.worlds-title')).toBeTruthy();
     expect(right?.querySelector('app-level-hud')).toBeTruthy();
-    expect(right?.querySelector('.worlds-atmosphere')).toBeTruthy();
+    expect(right?.querySelector('.worlds-atmosphere')).toBeNull();
+    expect(right?.textContent).not.toContain('Día');
+    expect(right?.textContent).not.toContain('Ocaso');
+    expect(right?.textContent).not.toContain('Noche');
     expect(hud.querySelector('[role="tablist"]')).toBeNull();
     expect(hud.textContent).not.toContain('Mi personaje');
     expect(hud.textContent).not.toContain('Carta Náutica');
@@ -394,6 +396,57 @@ describe('WorldsComponent (island map)', () => {
     expect(comp.complete(section.id)).toBe(true);
   });
 
+  it('a unit with a pending zone is not complete, though the zone challenge is on its own island (HU-58)', async () => {
+    class WithZone extends InMemoryRoadmapAdapter {
+      override getRoadmap(courseId: string): Observable<Roadmap> {
+        return super.getRoadmap(courseId).pipe(
+          map(roadmap => ({
+            ...roadmap,
+            sections: roadmap.sections.map((section, index) =>
+              index === 0
+                ? {
+                    ...section,
+                    subsections: [
+                      {
+                        id: 'zone-1',
+                        name: 'Bosque de práctica',
+                        xpThreshold: 0,
+                        order: 1,
+                        parentSectionId: section.id,
+                        activities: [
+                          {
+                            id: 'zone-challenge',
+                            name: 'Desafío del bosque',
+                            type: 'theoretical-challenge' as const,
+                            isMandatory: true,
+                            allowedRetries: 1,
+                            positionX: 0,
+                            positionY: 0,
+                          },
+                        ],
+                      },
+                    ],
+                  }
+                : section,
+            ),
+          })),
+        );
+      }
+    }
+    const fixture = await create({ port: WithZone });
+    const comp = fixture.componentInstance as unknown as WorldsInternals;
+    const section = comp.store.sections()[0];
+    const chests = section.activities.filter(a => a.type === 'theory').map(a => a.id);
+    const towers = section.activities.filter(a => a.type !== 'theory').map(a => a.id);
+    const key = `educa.visited.${COURSE_SEED_ID}`;
+
+    localStorage.setItem(key, JSON.stringify({ v: chests, p: towers }));
+    expect(comp.complete(section.id)).toBe(false);
+
+    localStorage.setItem(key, JSON.stringify({ v: chests, p: [...towers, 'zone-challenge'] }));
+    expect(comp.complete(section.id)).toBe(true);
+  });
+
   it('an island without challenges is complete once its chests are read: it has no tower to pass', async () => {
     class ContentOnly extends InMemoryRoadmapAdapter {
       override getRoadmap(courseId: string): Observable<Roadmap> {
@@ -457,35 +510,6 @@ describe('WorldsComponent (island map)', () => {
     comp.store.markContentRead(chestId);
     TestBed.tick();
     expect(mock3d.updateSections).toHaveBeenCalledTimes(1);
-  });
-
-  it('allows switching atmosphere lighting presets from the floating HUD', async () => {
-    const fixture = await create();
-    TestBed.tick();
-    const sunsetBtn = fixture.debugElement
-      .queryAll(By.css('.worlds-atmosphere button'))
-      .find(el => (el.nativeElement as HTMLElement).textContent?.includes('Ocaso'));
-    expect(sunsetBtn).toBeTruthy();
-    (sunsetBtn?.nativeElement as HTMLButtonElement | undefined)?.click();
-    fixture.detectChanges();
-    expect(mock3d.setAtmosphere).toHaveBeenCalledWith('sunset');
-
-    const nightBtn = fixture.debugElement
-      .queryAll(By.css('.worlds-atmosphere button'))
-      .find(el => (el.nativeElement as HTMLElement).textContent?.includes('Noche'));
-    expect(nightBtn).toBeTruthy();
-    (nightBtn?.nativeElement as HTMLButtonElement | undefined)?.click();
-    fixture.detectChanges();
-    expect(mock3d.setAtmosphere).toHaveBeenCalledWith('night');
-  });
-
-  it('does not render manual zoom button, keeping the archipelago at optimal zoom framing', async () => {
-    const fixture = await create();
-    TestBed.tick();
-    const zoomBtn = fixture.debugElement
-      .queryAll(By.css('.worlds-atmosphere button'))
-      .find(el => (el.nativeElement as HTMLElement).textContent?.includes('100%'));
-    expect(zoomBtn).toBeFalsy();
   });
 
   describe('group of the student (HU-44, T-33.1)', () => {

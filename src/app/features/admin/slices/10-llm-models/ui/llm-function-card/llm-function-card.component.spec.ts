@@ -51,7 +51,8 @@ describe('LlmFunctionCardComponent', () => {
     });
 
     expect(text(host)).toContain('Tutor');
-    expect(text(host)).toContain('Responde a los alumnos en el chat del curso.');
+    expect(card.helpTopic().titleKey).toBe('admin.llm.functions.TUTOR.name');
+    expect(card.helpTopic().stepKeys).toEqual(['admin.llm.functions.TUTOR.description']);
     expect(card.options().map(option => option.label)).toContain('Groq · llama-3.3-70b-versatile');
     expect(card.options().some(option => option.label.includes('all-MiniLM'))).toBe(false);
     expect(card.status().text).toBe('Activo');
@@ -76,6 +77,7 @@ describe('LlmFunctionCardComponent', () => {
     const host = render('EMBEDDING', { saved: { principal: null, backups: [] } });
 
     expect(card.options().map(option => option.value)).toEqual(['p4|all-MiniLM-L6-v2']);
+    card.drawerOpen.set(true);
     card.pick(0, 'p4|all-MiniLM-L6-v2');
     fixture.detectChanges();
 
@@ -97,6 +99,7 @@ describe('LlmFunctionCardComponent', () => {
     const host = render('TUTOR', {
       saved: { principal: 'p1|llama-3.3-70b-versatile', backups: [] },
     });
+    card.drawerOpen.set(true);
     const saved: FunctionDraft[] = [];
     card.saveRequested.subscribe(draft => saved.push(draft));
 
@@ -155,10 +158,12 @@ describe('LlmFunctionCardComponent', () => {
         candidateLabel: 'gpt-4.1 · OpenAI',
       },
     });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
     const dropped: string[] = [];
     card.dropCandidate.subscribe(id => dropped.push(id));
 
-    expect(text(host)).toContain('En uso:claude-sonnet-5-5 · Anthropic');
+    expect(text(host)).toContain('En uso: claude-sonnet-5-5 · Anthropic');
     expect(text(host)).toContain('Candidato: gpt-4.1 · OpenAI');
     expect(card.showSelectors()).toBe(false);
     expect(card.status().text).toBe('Candidato pendiente');
@@ -174,8 +179,10 @@ describe('LlmFunctionCardComponent', () => {
     const host = render('EVALUATOR', {
       evaluator: { activeLabel: '', candidateId: null, candidateLabel: null },
     });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
 
-    expect(text(host)).toContain('En uso:ninguno');
+    expect(text(host)).toContain('En uso: ninguno');
   });
 
   it('platformEvaluatorWithoutCandidateSavesAsCandidate', () => {
@@ -188,6 +195,8 @@ describe('LlmFunctionCardComponent', () => {
 
   it('showsHowManyCoursesOverrideIt', () => {
     const host = render('TUTOR', { overrides: 2 });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
     expect(text(host)).toContain('Cursos que la personalizan: 2');
   });
 
@@ -196,8 +205,11 @@ describe('LlmFunctionCardComponent', () => {
       scopeKind: 'course',
       course: { source: 'GLOBAL', pending: false, currentLabel: 'Groq · llama-guard' },
     });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
 
-    expect(text(host)).toContain('Usa la configuración global ·Groq · llama-guard');
+    expect(text(host)).toContain('Usa la configuración global');
+    expect(text(host)).toContain('Groq · llama-guard');
     expect(card.showSelectors()).toBe(false);
 
     card.personalize();
@@ -215,15 +227,18 @@ describe('LlmFunctionCardComponent', () => {
       saved: { principal: 'p2|claude-haiku-5-5', backups: [] },
       course: { source: 'COURSE', pending: true, currentLabel: 'Anthropic · claude-haiku-5-5' },
     });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
     let resets = 0;
     card.resetRequested.subscribe(() => resets++);
 
-    expect(text(host)).toContain('Personalizado ·Anthropic · claude-haiku-5-5');
+    expect(text(host)).toContain('Personalizado');
+    expect(text(host)).toContain('Anthropic · claude-haiku-5-5');
     expect(text(host)).toContain('Pendiente de calibración del curso');
-    const reset = Array.from(host.querySelectorAll('button')).find(button =>
+    const reset = Array.from(host.querySelectorAll('generic-button')).find(button =>
       button.textContent?.includes('Volver a la configuración global'),
     );
-    reset?.click();
+    (reset as HTMLElement)?.click();
     expect(resets).toBe(1);
   });
 
@@ -232,6 +247,8 @@ describe('LlmFunctionCardComponent', () => {
       saved: { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] },
       tests: { 'p1|meta-llama/llama-guard-4-12b': { status: 'ok', latencyMs: 210 } },
     });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
     expect(text(host)).toContain('OK · 210 ms');
   });
 

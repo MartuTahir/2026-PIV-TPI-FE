@@ -15,7 +15,13 @@ import { HttpResourceRef } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { concatMap, from, map, Observable, of, switchMap, toArray } from 'rxjs';
 
-import { GenericButton, GenericEmptyState, GenericSkeleton } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericEmptyState,
+  GenericPopover,
+  GenericSkeleton,
+  GenericStatusIcon,
+} from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
@@ -85,6 +91,8 @@ function readable(
     GenericButton,
     GenericEmptyState,
     GenericSkeleton,
+    GenericPopover,
+    GenericStatusIcon,
     LlmFunctionCardComponent,
     TPipe,
   ],
@@ -93,6 +101,8 @@ function readable(
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LlmFunctionsPanelComponent {
+  readonly introHelpOpen = signal(false);
+
   private readonly providers = inject(LlmProvidersService);
   private readonly models = inject(FunctionModelsService);
   private readonly toast = inject(ToastService);
@@ -206,7 +216,17 @@ export class LlmFunctionsPanelComponent {
     const active = this.activeEvaluator.value();
     const candidate = this.evaluatorCandidate.value();
     const isCandidate = !!candidate && candidate.id !== active?.id;
+    const activeRef = active
+      ? (this.refOf(active.id) ??
+        this.choices().find(
+          c => c.credentialId === active.credentialId && c.modelId === active.modelId,
+        )?.ref ??
+        null)
+      : null;
     return {
+      activeModel: active?.modelId ?? null,
+      activeProvider: active?.credentialName ?? null,
+      activeRef,
       activeLabel: active ? `${active.modelId} · ${active.credentialName}` : null,
       candidateId: isCandidate ? candidate.id : null,
       candidateLabel: isCandidate ? `${candidate.modelId} · ${candidate.credentialName}` : null,
@@ -227,10 +247,17 @@ export class LlmFunctionsPanelComponent {
    * What is saved today for every function, as selector values. A computed, so each card gets the
    * same object between change detection passes and its draft is not reset under the user.
    */
+  private readonly localSavedDrafts = signal<Partial<Record<LlmFunction, FunctionDraft>>>({});
+
+  /**
+   * What is saved today for every function, as selector values. A computed, so each card gets the
+   * same object between change detection passes and its draft is not reset under the user.
+   */
   readonly savedDrafts = computed<Record<LlmFunction, FunctionDraft>>(() => {
     const drafts = {} as Record<LlmFunction, FunctionDraft>;
+    const local = this.localSavedDrafts();
     for (const fn of FUNCTIONS) {
-      drafts[fn.key] = this.savedOf(fn.key);
+      drafts[fn.key] = local[fn.key] ?? this.savedOf(fn.key);
     }
     return drafts;
   });
@@ -302,6 +329,9 @@ export class LlmFunctionsPanelComponent {
     return {
       source: assignment?.source ?? 'GLOBAL',
       pending: assignment?.activationState === 'PENDING_CALIBRATION',
+      currentModel: choice?.modelId ?? null,
+      currentProvider: choice?.providerName ?? null,
+      currentRef: choice?.ref ?? null,
       currentLabel: choice ? `${choice.providerName} · ${choice.modelId}` : '',
       assignedLabel: assignment?.source === 'COURSE' ? this.assignedLabelOf(assignment) : '',
     };
@@ -373,6 +403,7 @@ export class LlmFunctionsPanelComponent {
       )
       .subscribe({
         next: () => {
+          this.localSavedDrafts.update(current => ({ ...current, [fn]: draft }));
           this.setBusy(fn, false);
           this.toast.success(this.savedTitle(fn), this.savedBody(fn));
           this.reload(fn);
@@ -485,7 +516,14 @@ export class LlmFunctionsPanelComponent {
   }
 
   /** What is assigned to the chat moderation as selector values; empty before any assignment. */
+  private readonly localChatModerationSaved = signal<FunctionDraft | null>(null);
+
+  /** What is assigned to the chat moderation as selector values; empty before any assignment. */
   readonly chatModerationSaved = computed<FunctionDraft>(() => {
+    const local = this.localChatModerationSaved();
+    if (local) {
+      return local;
+    }
     const chain = this.chatModerationChain.error() ? undefined : this.chatModerationChain.value();
     return chain
       ? {
@@ -512,6 +550,7 @@ export class LlmFunctionsPanelComponent {
       )
       .subscribe({
         next: () => {
+          this.localChatModerationSaved.set(draft);
           this.chatModerationBusy.set(false);
           this.toast.success(
             this.i18n.t('admin.llm.chatModeration.toast.saved'),

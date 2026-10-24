@@ -21,7 +21,8 @@ import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import type { Biome, Section } from '../../domain/world-gen/world-types';
 import { VisitService } from '../../data-access/roadmap/visit.service';
-import { isContentStretch, worldSectionOf } from '../../domain/world-gen/from-nodes';
+import { zonesComplete, zonesOf } from '../../data-access/roadmap/roadmap.models';
+import { archipelagoSectionsOf, isContentStretch } from '../../domain/world-gen/from-nodes';
 import {
   sectionLockState,
   unitLockMessage,
@@ -32,11 +33,7 @@ import { IslandDockCardComponent } from '../../ui/island-card/island-dock-card.c
 import { IslandHoverCardComponent } from '../../ui/island-card/island-hover-card.component';
 import { LevelHudComponent } from '../../ui/level-hud/level-hud.component';
 import { StreakComponent } from '../../ui/streak/streak.component';
-import {
-  Archipelago3dService,
-  type ArchipelagoSection,
-  type ArchipelagoAtmosphere,
-} from '../../engine/archipelago-3d.service';
+import { Archipelago3dService, type ArchipelagoSection } from '../../engine/archipelago-3d.service';
 import { ArchipelagoDockService } from '../../data-access/session/archipelago-dock.service';
 
 import {
@@ -46,8 +43,6 @@ import {
   GenericIcon,
   GenericIconButton,
   GenericPageLoading,
-  GenericSegmented,
-  type GenericSegmentedOption,
   GenericSelect,
   GenericTooltip,
   type GenericSelectOption,
@@ -85,7 +80,6 @@ function supportsWebgl(): boolean {
     GenericIcon,
     GenericIconButton,
     GenericPageLoading,
-    GenericSegmented,
     GenericSelect,
     GenericTooltip,
     TPipe,
@@ -135,20 +129,6 @@ function supportsWebgl(): boolean {
               @if (store.progress()) {
                 <app-streak class="worlds-streak" [current]="streak()" [max]="maxStreak()" />
               }
-            </div>
-            <span class="worlds-divider" aria-hidden="true"></span>
-            <div
-              class="worlds-atmosphere"
-              role="toolbar"
-              [attr.aria-label]="'worldsPage.controlsAria' | t"
-            >
-              <generic-segmented
-                size="sm"
-                [label]="'worldsPage.atmosphereAria' | t"
-                [options]="atmosphereOptions()"
-                [value]="atmosphere()"
-                (valueChange)="onAtmosphereChange($event)"
-              />
             </div>
           </div>
         </header>
@@ -264,7 +244,8 @@ export class WorldsPageComponent implements OnDestroy {
       ? {
           id: roadmap.courseCohortId,
           name: roadmap.name,
-          sections: roadmap.sections.map(section => worldSectionOf(section)),
+          // Each unit, then a small island per zone next to it, reached through a portal (HU-58)
+          sections: archipelagoSectionsOf(roadmap.sections),
         }
       : null;
   });
@@ -282,7 +263,6 @@ export class WorldsPageComponent implements OnDestroy {
   protected readonly webgl = supportsWebgl();
   /** Course name from Courses (the roadmap only knows the cohort id); empty until it arrives. */
   protected readonly courseName: Signal<string>;
-  protected readonly atmosphere = signal<ArchipelagoAtmosphere>('day');
   protected readonly docking = signal(false);
   protected readonly toast = signal<string | null>(null);
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
@@ -528,28 +508,6 @@ export class WorldsPageComponent implements OnDestroy {
     return this.lockMessage(sectionId) !== null;
   }
 
-  protected readonly atmosphereOptions = computed<GenericSegmentedOption[]>(() => {
-    this.i18n.lang();
-    return [
-      { value: 'day', label: this.i18n.t('worldsPage.day') },
-      { value: 'sunset', label: this.i18n.t('worldsPage.sunset') },
-      { value: 'night', label: this.i18n.t('worldsPage.night') },
-    ];
-  });
-
-  protected onAtmosphereChange(value: string): void {
-    if (value === 'day' || value === 'sunset' || value === 'night') {
-      this.setAtmosphere(value);
-    }
-  }
-
-  protected setAtmosphere(mode: ArchipelagoAtmosphere): void {
-    this.atmosphere.set(mode);
-    if (this.engineStarted) {
-      this.archipelago3d.setAtmosphere(mode);
-    }
-  }
-
   private section(id: string): Section | undefined {
     return this.course()?.sections.find(x => x.id === id);
   }
@@ -586,6 +544,7 @@ export class WorldsPageComponent implements OnDestroy {
       visited: this.visitedOf(u.id),
       complete: this.complete(u.id),
       locked: this.isLocked(u.id),
+      ...(u.parentId ? { parentId: u.parentId } : {}),
     }));
   }
 
@@ -618,7 +577,8 @@ export class WorldsPageComponent implements OnDestroy {
   /**
    * Same rule as inside the island (hex-world-page `allComplete`): every chest read and every
    * tower passed. Counting only the chests marked an island complete after its readings, with its
-   * challenges still pending.
+   * challenges still pending. Its zones count too (HU-58): their challenges are on their own
+   * islands, but a unit with a pending zone is not complete.
    */
   protected complete(sectionId: string): boolean {
     const a = this.course();
@@ -626,12 +586,18 @@ export class WorldsPageComponent implements OnDestroy {
       this.section(sectionId)
         ?.modules.map(m => m.id)
         .filter(id => !isContentStretch(id)) ?? [];
+    const nodes = this.store.sectionById(sectionId);
+    const hasZones = !!nodes && zonesOf(nodes).length > 0;
     // A unit without challenges completes by reading its chests: it has none to pass.
-    if (!a || (towers.length === 0 && this.attachmentsOf(sectionId) === 0)) return false;
+    if (!a || (towers.length === 0 && this.attachmentsOf(sectionId) === 0 && !hasZones)) {
+      return false;
+    }
     const passed = new Set([...this.visits.passed(a.id), ...this.store.completedNodeIds()]);
+    const done = new Set([...passed, ...this.visits.list(a.id)]);
     return (
       this.visitedOf(sectionId) >= this.attachmentsOf(sectionId) &&
-      towers.every(id => passed.has(id))
+      towers.every(id => passed.has(id)) &&
+      (!nodes || zonesComplete(nodes, done))
     );
   }
 }
