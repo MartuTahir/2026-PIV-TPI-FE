@@ -65,8 +65,17 @@ const TYPE_ICON: Record<NodeType, GenericIconName> = {
 };
 
 /**
- * Where a row takes the character and how it reads. Its title is the link, so the keyboard can
- * reach it and the action stays explicit.
+ * A node of the unit that sits under the fog of its stretch, with the node to complete first when
+ * it is known: the page works it out from the world, the list only writes it.
+ */
+export interface FoggedNode {
+  blockerId?: string;
+  blockerName?: string;
+}
+
+/**
+ * Where a row takes the character and how it reads. The whole card is a link to its node or, when
+ * blocked, to the visible prerequisite that explains how to continue.
  */
 interface RowAction {
   targetId: string;
@@ -91,6 +100,10 @@ interface NodeRow {
   selected: boolean;
   /** The one the student should do next. */
   next: boolean;
+  /** What a locked node still waits for, written line by line; empty when it cannot be told. */
+  notes: string[];
+  /** Written note for a node under the fog; empty when it is not. */
+  fog: string;
   /** The rule marked with what the student did, when the backend says what is left (T-59.3). */
   missingRule?: { explained: ExplainedGroup; missing: MissingRule };
   action?: RowAction;
@@ -109,11 +122,16 @@ export function isDone(node: UnitNodeEntry): boolean {
   return node.status === 'completed';
 }
 
+/** Every node a rule still waits for, in its elements and in its nested groups. */
+function missingIdsOf(missing: MissingRule): string[] {
+  return [...missing.missingElements, ...missing.missingGroups.flatMap(missingIdsOf)];
+}
+
 /**
  * Every node of a unit with its status and, when locked, why (HU-05 T-05.4, HU-14 T-14.2): the
- * student's entry point to each node of the unit's world. Each row has a button that takes the
- * character to that node (its chest, its tower or, on the moon, the character that has it), and
- * so does a tap on the row. A locked node never reveals its title (HU-05 CA2) but always says why
+ * student's entry point to each node of the unit's world. Each card links to that node (its chest,
+ * its tower or, on the moon, the character that has it), and a locked card links to its visible
+ * prerequisite when available. A locked node never reveals its title (HU-05 CA2) but always says why
  * it is locked and, when it can, which node to complete first (that one is visible, so it may be
  * named). Status and reason are always written, never only a color or an icon.
  *
@@ -245,7 +263,17 @@ export function isDone(node: UnitNodeEntry): boolean {
                       [missing]="rule.missing"
                       [names]="visibleNames()"
                     />
+                  } @else {
+                    @for (note of row.notes; track note) {
+                      <p class="node-pending">{{ note }}</p>
+                    }
                   }
+                }
+                @if (row.fog) {
+                  <p class="node-fog">
+                    <span aria-hidden="true">🌫️</span>
+                    {{ row.fog }}
+                  </p>
                 }
                 @if (row.action; as action) {
                   @if (action.button) {
@@ -275,7 +303,6 @@ export function isDone(node: UnitNodeEntry): boolean {
 })
 export class UnitNodeListComponent {
   private readonly i18n = inject(I18nPort);
-
   readonly nodes = input.required<readonly UnitNodeEntry[]>();
   readonly courseCohortId = input.required<string>();
   readonly sectionId = input.required<string>();
@@ -293,8 +320,15 @@ export class UnitNodeListComponent {
    * missing. A node locked by a previous unit shows it instead of the generic reason.
    */
   readonly unitLockReason = input<string | null>(null);
-  /** The node the student should do next, if any: it goes first and gets the main button. */
+  /** The node the student should do next, if any: it goes first and is highlighted. */
   readonly nextNodeId = input<string | null>(null);
+  /** Nodes whose stretch is still under the fog, by id, with what to complete first when known. */
+  readonly fogged = input<ReadonlyMap<string, FoggedNode>>(new Map());
+  /**
+   * Prerequisites of each node of the unit, by id. Used to say which nodes are missing when the
+   * backend does not tell (an older one sends no `missing`).
+   */
+  readonly prerequisiteIds = input<ReadonlyMap<string, readonly string[]>>(new Map());
   /**
    * Fires on every tap of a node, also when its `?node=` is already in the URL: tapping the same
    * node again does not change the URL, so the page would not notice it otherwise.
@@ -334,14 +368,21 @@ export class UnitNodeListComponent {
   protected readonly rows = computed((): NodeRow[] => {
     this.i18n.lang();
     const entries = this.nodes();
+    const byId = new Map(entries.map(node => [node.id, node] as const));
     const lockedPerType = new Map<string, number>();
     return entries.map((node): NodeRow => {
+      const isFogged = node.status !== 'locked' && !isDone(node) && this.fogged().has(node.id);
+      if (isFogged) {
+        const position = (lockedPerType.get(node.type) ?? 0) + 1;
+        lockedPerType.set(node.type, position);
+        return this.openRow(node, byId, position);
+      }
       if (node.status === 'locked') {
         const position = (lockedPerType.get(node.type) ?? 0) + 1;
         lockedPerType.set(node.type, position);
-        return this.lockedRow(node, position);
+        return this.lockedRow(node, position, byId);
       }
-      return this.openRow(node);
+      return this.openRow(node, byId);
     });
   });
 
@@ -372,8 +413,30 @@ export class UnitNodeListComponent {
   });
 
   /** A locked node: no title (HU-05 CA2), why it is locked and, if it can, what to do first. */
-  private lockedRow(node: UnitNodeEntry, position: number): NodeRow {
+  private lockedRow(
+    node: UnitNodeEntry,
+    position: number,
+    byId: ReadonlyMap<string, UnitNodeEntry>,
+  ): NodeRow {
+    const names = this.visibleNames();
+    const pendingIds = this.pendingIdsOf(node, byId);
+    const pendingNames = pendingIds.flatMap(id => {
+      const name = names.get(id);
+      return name ? [`«${name}»`] : [];
+    });
+    const notes = this.lockNotesOf(node, pendingNames, pendingIds.length - pendingNames.length);
     const missingRule = this.missingRuleOf(node);
+    // The reason is the generic "a previous node is missing": the notes say it better
+    const reason =
+      node.blockReason === 'prerequisite_pending' && (notes.length > 0 || missingRule)
+        ? ''
+        : this.lockReasonOf(node);
+    // The first one the student can do right now, in this unit: the card links there.
+    const target = pendingIds.find(id => {
+      const entry = byId.get(id);
+      return !!entry && entry.status !== 'locked' && !!names.get(id);
+    });
+    const targetName = target ? names.get(target) : undefined;
     return {
       id: node.id,
       group: 'locked',
@@ -383,29 +446,73 @@ export class UnitNodeListComponent {
         position,
       }),
       meta: '',
-      reason: this.lockReasonOf(node),
+      reason,
       typeIcon: TYPE_ICON[node.type],
       statusLabel: this.i18n.t('unitNodeList.locked'),
       statusTone: 'gold',
       statusIcon: 'lock',
       selected: false,
       next: false,
+      notes,
+      fog: '',
       missingRule,
+      action: target && targetName ? this.goToAction(target, targetName) : undefined,
     };
   }
 
-  /** A node the student can see: its title, kind, status and the button that takes them there. */
-  private openRow(node: UnitNodeEntry): NodeRow {
+  /**
+   * What a node locked by prerequisites waits for, in words: the nodes it can name, how many it
+   * cannot (they are not shown to the student, so they stay unnamed, HU-05 CA2) and the XP it lacks.
+   */
+  private lockNotesOf(node: UnitNodeEntry, named: readonly string[], unnamed: number): string[] {
+    if (node.blockReason !== 'prerequisite_pending') return [];
+    const notes: string[] = [];
+    if (named.length > 0) {
+      notes.push(this.i18n.t('unitNodeList.completeFirst', { names: named.join(', ') }));
+    }
+    if (unnamed > 0) {
+      const key =
+        named.length > 0
+          ? unnamed === 1
+            ? 'unitNodeList.hiddenAlsoOne'
+            : 'unitNodeList.hiddenAlsoMany'
+          : unnamed === 1
+            ? 'unitNodeList.hiddenOne'
+            : 'unitNodeList.hiddenMany';
+      notes.push(this.i18n.t(key, { count: unnamed }));
+    }
+    const xp = node.missing?.missingXp ?? 0;
+    if (xp > 0) notes.push(this.i18n.t('unitNodeList.missingXp', { xp }));
+    return notes;
+  }
+
+  /** A node the student can see: its title, kind, status and card destination. */
+  private openRow(
+    node: UnitNodeEntry,
+    byId: ReadonlyMap<string, UnitNodeEntry>,
+    lockedPosition?: number,
+  ): NodeRow {
     const done = isDone(node);
     const status = this.statusOf(node);
+    const fogged = done ? undefined : this.fogged().get(node.id);
+    const blockerTarget =
+      fogged?.blockerId && fogged.blockerName
+        ? this.goToAction(fogged.blockerId, fogged.blockerName)
+        : undefined;
     const label = this.i18n.t(
       node.type === 'theory' ? 'unitNodeList.goContent' : 'unitNodeList.goChallenge',
     );
     return {
       id: node.id,
-      group: done ? 'done' : 'open',
+      group: done ? 'done' : fogged ? 'locked' : 'open',
       locked: false,
-      title: node.title ?? '',
+      title:
+        fogged && lockedPosition
+          ? this.i18n.t('unitNodeList.lockedTitle', {
+              type: this.i18n.t(NODE_TYPE_LABEL[node.type]),
+              position: lockedPosition,
+            })
+          : (node.title ?? ''),
       meta: this.i18n.t('unitNodeList.meta', {
         type: this.i18n.t(NODE_TYPE_LABEL[node.type]),
         requirement: this.i18n.t(
@@ -414,17 +521,33 @@ export class UnitNodeListComponent {
       }),
       reason: '',
       typeIcon: TYPE_ICON[node.type],
-      statusLabel: status.label,
-      statusTone: status.tone,
-      statusIcon: status.icon,
+      statusLabel: fogged ? this.i18n.t('unitNodeList.locked') : status.label,
+      statusTone: fogged ? 'gold' : status.tone,
+      statusIcon: fogged ? 'lock' : status.icon,
       selected: node.id === this.selectedNodeId(),
-      next: !done && node.id === this.nextNodeId(),
-      action: {
+      next: !done && !fogged && node.id === this.nextNodeId(),
+      notes: [],
+      fog: fogged
+        ? fogged.blockerName
+          ? this.i18n.t('unitNodeList.fogBy', { name: fogged.blockerName })
+          : this.i18n.t('unitNodeList.fogPlain')
+        : '',
+      action: blockerTarget ?? {
         targetId: node.id,
         label,
         ariaLabel: this.i18n.t('unitNodeList.goAria', { label, title: node.title ?? '' }),
         button: false,
       },
+    };
+  }
+
+  private goToAction(targetId: string, name: string): RowAction {
+    const label = this.i18n.t('unitNodeList.goTo', { name });
+    return {
+      targetId,
+      label,
+      ariaLabel: this.i18n.t('unitNodeList.goAria', { label, title: name }),
+      button: true,
     };
   }
 
@@ -441,6 +564,19 @@ export class UnitNodeListComponent {
       return this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason], { date, time });
     }
     return this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason ?? 'unknown']);
+  }
+
+  /**
+   * Nodes a locked one still waits for: what the backend says is left, or, on an older backend
+   * that says nothing, the prerequisites of its rule that are not done yet in this unit.
+   */
+  private pendingIdsOf(node: UnitNodeEntry, byId: ReadonlyMap<string, UnitNodeEntry>): string[] {
+    if (node.blockReason !== 'prerequisite_pending') return [];
+    if (node.missing) return missingIdsOf(node.missing);
+    return (this.prerequisiteIds().get(node.id) ?? []).filter(id => {
+      const entry = byId.get(id);
+      return !!entry && !isDone(entry);
+    });
   }
 
   /** The rule of a node waiting for its prerequisites marked with what is done, if it can be told. */

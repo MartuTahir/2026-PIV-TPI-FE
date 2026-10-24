@@ -90,8 +90,10 @@ import {
   type PendingLink,
 } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
 import {
-  type DependencyLink,
-  dependencyPath,
+  type DependencyLayout,
+  type DependencyTarget,
+  dependencyLayout,
+  EMPTY_DEPENDENCY_LAYOUT,
   NodeDependencyLinksComponent,
   type RowBox,
 } from '../../ui/node-dependency-links/node-dependency-links.component';
@@ -107,6 +109,7 @@ import {
   RulesWizardComponent,
 } from '../../ui/rules-wizard/rules-wizard.component';
 import type { SectionResource } from './section-resource';
+import { DragAutoScrollService } from './drag-auto-scroll.service';
 
 interface Editing extends Pick<
   EditorResult,
@@ -232,6 +235,7 @@ export type ResourceTarget = 'file' | 'html';
     GenericTitle,
     TPipe,
   ],
+  providers: [DragAutoScrollService],
   // Row events are delegated here: a list item takes no handlers of its own (it is not focusable).
   // `mouseover` is added by hand in the constructor (see `onPointerOver`).
   host: {
@@ -343,6 +347,7 @@ export class RoadmapSectionNodesComponent {
   private readonly viewContainer = inject(ViewContainerRef);
   private readonly document = inject(DOCUMENT);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly dragAutoScroll = inject(DragAutoScrollService);
   private readonly appRef = inject(ApplicationRef);
   private readonly injector = inject(Injector);
   private readonly router = inject(Router);
@@ -374,12 +379,14 @@ export class RoadmapSectionNodesComponent {
       this.rows();
       untracked(() => {
         // Links of the node in focus before are wrong for the new one: none until measured.
-        if (this.dependencyLinks().length) this.dependencyLinks.set([]);
+        if (this.dependencyLayout().links.length)
+          this.dependencyLayout.set(EMPTY_DEPENDENCY_LAYOUT);
         afterNextRender(() => this.measureLinks(), { injector: this.injector });
       });
     });
     afterNextRender(() => this.observeListSize());
     const hostElement = this.host.nativeElement;
+    this.dragAutoScroll.listen(hostElement);
     hostElement.addEventListener('mouseover', this.onPointerOver);
     inject(DestroyRef).onDestroy(() => {
       hostElement.removeEventListener('mouseover', this.onPointerOver);
@@ -414,6 +421,15 @@ export class RoadmapSectionNodesComponent {
 
   titleOf(row: NodeRow): string {
     return row.kind === 'node' ? row.node.name : row.resource.title;
+  }
+
+  prerequisiteLabel(prerequisite: Prerequisite): string {
+    return prerequisite.otherUnit
+      ? this.i18n.t('roadmapNodes.dependency.inUnit', {
+          name: prerequisite.name,
+          unit: prerequisite.otherUnit,
+        })
+      : prerequisite.name;
   }
 
   iconOf(row: NodeRow): GenericIconName {
@@ -729,7 +745,14 @@ export class RoadmapSectionNodesComponent {
     return nodeId ? this.dependenciesOf(nodeId, this.dependencyIndex()) : null;
   });
 
-  /** What each node of the list requires, in words, for screen readers (the panel is visual). */
+  readonly dependencySummary = computed(() => {
+    const focus = this.dependencyFocus();
+    if (!focus?.prerequisites.length) return '';
+    const names = focus.prerequisites.map(prerequisite => this.prerequisiteLabel(prerequisite));
+    return `${this.i18n.t('roadmapNodes.dependency.title')}: ${names.join(', ')}`;
+  });
+
+  /** What each node of the list requires, in words, for screen readers (the summary is visual). */
   readonly dependencyTexts = computed(() => {
     const texts = new Map<string, string>();
     const index = this.dependencyIndex();
@@ -821,8 +844,8 @@ export class RoadmapSectionNodesComponent {
     };
   }
 
-  /** Links from the prerequisites in this list to the node in focus, in list coordinates. */
-  readonly dependencyLinks = signal<readonly DependencyLink[]>([]);
+  /** Links from the focused node to its prerequisites in this list, in list coordinates. */
+  readonly dependencyLayout = signal<DependencyLayout>(EMPTY_DEPENDENCY_LAYOUT);
   private readonly nodeList = viewChild<ElementRef<HTMLElement>>('nodeList');
   private readonly rowItems = viewChildren<ElementRef<HTMLElement>>('rowItem');
   private resizeObserver: ResizeObserver | null = null;
@@ -832,7 +855,7 @@ export class RoadmapSectionNodesComponent {
     const focus = this.dependencyFocus();
     const list = this.nodeList()?.nativeElement;
     if (!focus || !list) {
-      if (this.dependencyLinks().length) this.dependencyLinks.set([]);
+      if (this.dependencyLayout().links.length) this.dependencyLayout.set(EMPTY_DEPENDENCY_LAYOUT);
       return;
     }
     const origin = list.getBoundingClientRect();
@@ -848,21 +871,21 @@ export class RoadmapSectionNodesComponent {
       });
     }
     const target = boxes.get(focus.nodeId);
-    const links: DependencyLink[] = [];
+    const targets: DependencyTarget[] = [];
     if (target) {
       const local = focus.prerequisites.filter(p => p.otherUnit === null && boxes.has(p.id));
-      local.forEach((p, index) => {
+      local.forEach(p => {
         const from = boxes.get(p.id);
         if (from) {
-          links.push({
+          targets.push({
             id: p.id,
             mode: p.mode,
-            d: dependencyPath(from, target, index, local.length),
+            box: from,
           });
         }
       });
     }
-    this.dependencyLinks.set(links);
+    this.dependencyLayout.set(target ? dependencyLayout(target, targets) : EMPTY_DEPENDENCY_LAYOUT);
   }
 
   /** Measures the links again when the list changes size while a node is in focus. */
@@ -1184,11 +1207,10 @@ export class RoadmapSectionNodesComponent {
         ...(this.store.courseCohortId() ? { courseCohortId: this.store.courseCohortId() } : {}),
         ...(this.courseSectionId() ? { sectionId: this.courseSectionId() } : {}),
         nodeUnitId: sectionId,
-        // A new node has no modality yet: the authoring form lets the author pick it. An existing
-        // node already has one, so the form starts locked to it.
-        ...(e?.isNew
-          ? {}
-          : { type: r.nodeType === 'practical-challenge' ? 'PRACTICAL' : 'THEORETICAL' }),
+        // Existing challenge nodes keep their modality; new nodes choose it in the authoring form.
+        ...(!e?.isNew
+          ? { type: r.nodeType === 'practical-challenge' ? 'PRACTICAL' : 'THEORETICAL' }
+          : {}),
         returnUrl,
       },
     });

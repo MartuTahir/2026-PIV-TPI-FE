@@ -157,9 +157,10 @@ describe('BackofficeShellComponent', () => {
       expect(tabButtons(host).map(tabName)).toEqual([
         'Resumen',
         'Saldo por proveedor',
-        'Dominios',
+        'Funcionalidades',
         'Evolución del costo',
-        'Usuarios y cursos',
+        'Consumo por curso',
+        'Sistemas',
       ]);
       expect(host.querySelectorAll('generic-nav-tabs').length).toBe(1);
     });
@@ -430,16 +431,16 @@ describe('BackofficeShellComponent', () => {
       expect(trail(shell)).toBe('Consumo de IA / Resumen');
     });
 
-    it('names the domain of the AI usage detail under Dominios, with its translated name', async () => {
+    it('names the domain of the AI usage detail under Funcionalidades, with its translated name', async () => {
       const { shell } = await openAt('/admin/ai-consumption/domains/open_answer_grader');
 
-      expect(trail(shell)).toBe('Consumo de IA / Dominios / Corrector de desafíos teóricos');
+      expect(trail(shell)).toBe('Consumo de IA / Funcionalidades / Corrector de desafíos teóricos');
     });
 
     it('shows a domain code it cannot name as it came, instead of an empty crumb', async () => {
       const { shell } = await openAt('/admin/ai-consumption/domains/unknown_domain');
 
-      expect(trail(shell)).toBe('Consumo de IA / Dominios / unknown_domain');
+      expect(trail(shell)).toBe('Consumo de IA / Funcionalidades / unknown_domain');
     });
 
     it('goes back to the section when its crumb is clicked', async () => {

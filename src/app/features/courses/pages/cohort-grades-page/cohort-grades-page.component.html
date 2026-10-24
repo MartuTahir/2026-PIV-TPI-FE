@@ -1,8 +1,23 @@
 <section class="grades" aria-labelledby="grades-heading">
-  <header class="page-header">
-    <h2 class="page-title" id="grades-heading">{{ 'courses.grades.heading' | t }}</h2>
-    <p class="page-subtitle">{{ 'courses.grades.intro' | t }} {{ policy() }}</p>
-  </header>
+  <app-course-tab-header
+    headingId="grades-heading"
+    [heading]="'courses.grades.heading' | t"
+    [description]="'courses.grades.description' | t"
+  >
+    <!-- How the final grade is computed is reference, not the description: it opens from ⓘ. -->
+    <generic-popover
+      titleExtra
+      [triggerLabel]="'courses.grades.policyHelp' | t"
+      placement="bottom"
+      alignment="start"
+      [width]="320"
+    >
+      <span popoverTrigger class="policy-trigger">
+        <generic-status-icon tone="info" [size]="16" />
+      </span>
+      <p class="policy-text">{{ 'courses.grades.intro' | t }} {{ policy() ?? '' }}</p>
+    </generic-popover>
+  </app-course-tab-header>
 
   <p class="visually-hidden" aria-live="polite">{{ liveStatus() }}</p>
 
