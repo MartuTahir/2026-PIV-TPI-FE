@@ -259,7 +259,13 @@ describe('levelProgress', () => {
   });
 
   it('levelProgress_whenTotalXpExceedsNextLevel_clampsToFullBar', () => {
-    expect(levelProgress({ ...level, totalXp: 250 })?.percent).toBe(100);
+    for (const totalXp of [200, 250, 350]) {
+      const mapped = levelProgress({ ...level, totalXp });
+      expect(mapped?.percent).toBe(100);
+      expect(mapped?.currentXp).toBe(100);
+      expect(mapped?.levelXp).toBe(100);
+      expect(mapped?.totalXp).toBe(totalXp);
+    }
   });
 
   it('levelProgress_whenTotalXpIsBelowTheLevelStart_clampsToZero', () => {

@@ -156,12 +156,13 @@ export function levelProgress(level: StudentLevel | null | undefined): LevelProg
     return null;
   }
   // Roadmap sends where the current and the next level start: the bar shows the XP within the level.
-  const currentXp = Math.max(level.totalXp - level.currentLevelXp, 0);
+  const levelXp = levelSpan(level) ?? 0;
+  const currentXp = Math.min(levelXp, Math.max(level.totalXp - level.currentLevelXp, 0));
   return {
     level: level.level,
     totalXp: level.totalXp,
     currentXp,
-    levelXp: levelSpan(level) ?? 0,
+    levelXp,
     xpToNextLevel: level.xpToNextLevel,
     maxLevel: level.maxLevel,
     percent: levelPercent(level),
