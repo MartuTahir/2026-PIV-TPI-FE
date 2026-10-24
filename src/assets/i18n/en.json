@@ -8014,8 +8014,8 @@
           "clear": "Clear course",
           "hint": "Leave it empty to see every course."
         },
-        "emptyTitle": "No user consumption",
-        "emptyDescription": "No user registered AI consumption with this view and these filters.",
+        "emptyTitle": "No consumption recorded",
+        "emptyDescription": "No AI consumption was recorded with this view and these filters.",
         "columns": {
           "user": "User",
           "course": "Course",

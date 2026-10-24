@@ -40,6 +40,7 @@ const UNREADABLE_AMOUNT = '—';
       [searchable]="false"
       [pageSize]="pageSize()"
       [caption]="'admin.aiConsumption.users.coursesCaption' | t"
+      rowKey="key"
       (sortChange)="onSortChange($event.key, $event.direction)"
     >
       <ng-template genericTableCell="course" let-row>

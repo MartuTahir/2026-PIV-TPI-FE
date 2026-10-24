@@ -8014,8 +8014,8 @@
           "clear": "Quitar curso",
           "hint": "Dejalo vacío para ver todos los cursos."
         },
-        "emptyTitle": "No hay consumo de usuarios",
-        "emptyDescription": "Ningún usuario registró consumo de IA con esta vista y estos filtros.",
+        "emptyTitle": "No hay consumo registrado",
+        "emptyDescription": "No se registró consumo de IA con esta vista y estos filtros.",
         "columns": {
           "user": "Usuario",
           "course": "Curso",

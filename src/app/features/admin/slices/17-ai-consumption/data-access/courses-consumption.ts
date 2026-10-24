@@ -33,18 +33,19 @@ export function coursesConsumptionOf(rows: readonly UserConsumption[]): CourseCo
   }
   return [...byCourse].map(([courseCohortId, own]) => ({
     courseCohortId,
-    allocatedUsd: sumUsd(own.map(row => row.allocatedUsd)),
-    consumedUsd: sumUsd(own.map(row => row.consumedUsd)),
-    remainingUsd: sumUsd(own.map(row => row.remainingUsd)),
-    calls: own.reduce((total, row) => total + row.calls, 0),
-    tokens: own.reduce((total, row) => total + row.tokens, 0),
+    allocatedUsd: sumUsd(own.map(row => row.allocatedUsd ?? '')),
+    consumedUsd: sumUsd(own.map(row => row.consumedUsd ?? '')),
+    remainingUsd: sumUsd(own.map(row => row.remainingUsd ?? '')),
+    calls: own.reduce((total, row) => total + (row.calls ?? 0), 0),
+    tokens: own.reduce((total, row) => total + (row.tokens ?? 0), 0),
   }));
 }
 
 /**
  * Sorts every course row, not only the page on screen, by the column the admin picked. Money is
- * compared exactly and an amount that could not be read goes last; the course as the Spanish text on
- * screen. The sort is stable: courses that tie keep the order of the service.
+ * compared exactly and an amount that could not be read goes last in both ascending and descending
+ * order; the course as the Spanish text on screen. The sort is stable: courses that tie keep the
+ * order of the service.
  *
  * @param rows course rows, in the order of the service.
  * @param sort column and direction; null keeps the order of the service.
@@ -61,30 +62,39 @@ export function sortCourses(
   }
   const sign = sort.direction === 'asc' ? 1 : -1;
   const compare = comparatorOf(sort.key, courseLabel);
-  return [...rows].sort((a, b) => compare(a, b) * sign);
+  return [...rows].sort((a, b) => compare(a, b, sign));
 }
 
 function comparatorOf(
   key: UsersSort['key'],
   courseLabel: (row: CourseConsumption) => string,
-): (a: CourseConsumption, b: CourseConsumption) => number {
+): (a: CourseConsumption, b: CourseConsumption, sign: number) => number {
   switch (key) {
     case 'allocated':
-      return (a, b) => compareAmounts(a.allocatedUsd, b.allocatedUsd);
+      return (a, b, sign) => compareAmounts(a.allocatedUsd, b.allocatedUsd, sign);
     case 'consumed':
-      return (a, b) => compareAmounts(a.consumedUsd, b.consumedUsd);
+      return (a, b, sign) => compareAmounts(a.consumedUsd, b.consumedUsd, sign);
     case 'remaining':
-      return (a, b) => compareAmounts(a.remainingUsd, b.remainingUsd);
+      return (a, b, sign) => compareAmounts(a.remainingUsd, b.remainingUsd, sign);
     case 'calls':
-      return (a, b) => a.calls - b.calls;
+      return (a, b, sign) => (a.calls - b.calls) * sign;
     case 'tokens':
-      return (a, b) => a.tokens - b.tokens;
+      return (a, b, sign) => (a.tokens - b.tokens) * sign;
     default:
-      return (a, b) => courseLabel(a).localeCompare(courseLabel(b), 'es');
+      return (a, b, sign) => courseLabel(a).localeCompare(courseLabel(b), 'es') * sign;
   }
 }
 
-/** `compareUsd` reads an empty text as an amount it cannot read, so a null sum goes last too. */
-function compareAmounts(a: DecimalUsd | null, b: DecimalUsd | null): number {
-  return compareUsd(a ?? '', b ?? '');
+/** An amount that could not be read goes last in both ascending and descending order. */
+function compareAmounts(a: DecimalUsd | null, b: DecimalUsd | null, sign: number): number {
+  if (a === null && b === null) {
+    return 0;
+  }
+  if (a === null) {
+    return 1;
+  }
+  if (b === null) {
+    return -1;
+  }
+  return compareUsd(a, b) * sign;
 }

@@ -121,17 +121,15 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
       "
       (retry)="reload()"
     >
-      <p class="tpi-sr-only" aria-live="polite">
-        @if (result()) {
-          {{
-            'admin.aiConsumption.users.pager.page'
-              | t: { number: page() + 1, totalPages: totalPages() }
-          }}
-        }
-      </p>
-
       @if (result()) {
-        <div #listTop class="list" tabindex="-1">
+        <div
+          #listTop
+          class="list"
+          role="tabpanel"
+          tabindex="-1"
+          [id]="roleTabsPrefix + '-panel-' + role()"
+          [attr.aria-labelledby]="roleTabsPrefix + '-tab-' + role()"
+        >
           @if (role() === 'PROFESSOR') {
             <app-professors-table
               [professors]="pageItems()"
@@ -227,10 +225,14 @@ export class AiConsumptionUsersPageComponent {
    */
   private readonly usersResource = this.service.allUsersResource(() => this.query());
 
-  /** Every row of the role; undefined while nothing answered (the state component waits). */
-  readonly result = computed<UsersConsumption | undefined>(() =>
-    this.usersResource.hasValue() ? this.usersResource.value() : undefined,
-  );
+  /** Every row of the role; undefined while nothing answered or while switching tabs. */
+  readonly result = computed<UsersConsumption | undefined>(() => {
+    if (!this.usersResource.hasValue()) {
+      return undefined;
+    }
+    const data = this.usersResource.value();
+    return data?.role === this.role() ? data : undefined;
+  });
 
   /** Every professor row in the order the admin picked (the service order by default). */
   readonly sortedItems = computed<UserConsumption[]>(() => {

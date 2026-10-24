@@ -52,6 +52,19 @@ describe('coursesConsumptionOf', () => {
     expect(only.consumedUsd).toBeNull();
     expect(only.remainingUsd).toBe('66.5000');
   });
+
+  it('coursesConsumptionOf_nullAmount_leavesThatSumUnknownWithoutThrowing', () => {
+    // GIVEN: untyped null amount from the wire
+    const rows = [
+      { ...MOCK_STUDENT, courseCohortId: 'a', allocatedUsd: null as unknown as string },
+    ];
+
+    // WHEN
+    const [only] = coursesConsumptionOf(rows);
+
+    // THEN
+    expect(only.allocatedUsd).toBeNull();
+  });
 });
 
 describe('sortCourses', () => {
@@ -73,6 +86,18 @@ describe('sortCourses', () => {
     expect(sortCourses(rows, { key: 'consumed', direction: 'asc' }, label).map(label)).toEqual([
       'a',
       'b',
+      'x',
+    ]);
+  });
+
+  it('sortCourses_consumedDescending_putsAnUnknownSumLast', () => {
+    // GIVEN
+    const rows = [course('x', null), course('b', '2.0000'), course('a', '1.0000')];
+
+    // WHEN / THEN
+    expect(sortCourses(rows, { key: 'consumed', direction: 'desc' }, label).map(label)).toEqual([
+      'b',
+      'a',
       'x',
     ]);
   });
