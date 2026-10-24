@@ -11460,7 +11460,7 @@
       "HYBRID": "Híbrida"
     },
     "baseForm": {
-      "title": "Crear curso base",
+      "title": "Crear curso",
       "subtitle": "Definí la información común para los futuros cursos.",
       "errorTitle": "No se pudo crear el curso",
       "shortName": "Nombre corto / Sigla (opcional)",
@@ -11468,11 +11468,11 @@
       "name": "Nombre completo *",
       "namePlaceholder": "Ej.: Programación IV",
       "shortDescription": "Descripción corta (opcional)",
-      "shortDescriptionPlaceholder": "Resumen para tarjetas y listados (máx. 255 caracteres)",
+      "shortDescriptionPlaceholder": "Resumen para tarjetas y listados",
       "longDescription": "Descripción larga / detallada (opcional)",
       "longDescriptionPlaceholder": "Objetivos, temario, metodología y requisitos...",
       "creating": "Creando...",
-      "submit": "Crear curso base",
+      "submit": "Crear curso",
       "errors": {
         "shortNameLength": "El nombre corto puede tener hasta 50 caracteres.",
         "nameRequired": "El nombre es obligatorio.",

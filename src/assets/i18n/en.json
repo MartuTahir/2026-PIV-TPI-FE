@@ -11460,7 +11460,7 @@
       "HYBRID": "Hybrid"
     },
     "baseForm": {
-      "title": "Create base course",
+      "title": "Create course",
       "subtitle": "Define the information shared by future courses.",
       "errorTitle": "Couldn't create the course",
       "shortName": "Short name / Code (optional)",
@@ -11468,11 +11468,11 @@
       "name": "Full name *",
       "namePlaceholder": "E.g.: Programming IV",
       "shortDescription": "Short description (optional)",
-      "shortDescriptionPlaceholder": "Summary for cards and lists (max. 255 characters)",
+      "shortDescriptionPlaceholder": "Summary for cards and lists",
       "longDescription": "Long / detailed description (optional)",
       "longDescriptionPlaceholder": "Goals, syllabus, methodology and requirements...",
       "creating": "Creating...",
-      "submit": "Create base course",
+      "submit": "Create course",
       "errors": {
         "shortNameLength": "The short name can have up to 50 characters.",
         "nameRequired": "The name is required.",
