@@ -227,6 +227,46 @@ describe('RequirementsCanvasComponent', () => {
     expect(picked).toEqual([{ id: 'a', name: 'A', selected: true }]);
   });
 
+  it('adds with Ctrl+click without unmarking what was already picked', () => {
+    const component = open(NODE_UNITS, ['a']);
+    const picked: RequirementPick[] = [];
+    component.toggled.subscribe(value => picked.push(value));
+
+    buttons()[4].dispatchEvent(new MouseEvent('click', { ctrlKey: true, bubbles: true }));
+
+    expect(picked).toEqual([{ id: 'u2', name: 'Unidad 2', selected: true, additive: true }]);
+
+    // Ctrl+click on something already marked asks for nothing: the gesture only adds.
+    picked.length = 0;
+    buttons()[1].dispatchEvent(new MouseEvent('click', { ctrlKey: true, bubbles: true }));
+
+    expect(picked).toEqual([]);
+  });
+
+  it('explains a unit that holds the owner and refuses the click', () => {
+    open([
+      {
+        id: 'parent',
+        name: 'Unidad contenedora',
+        order: 0,
+        eligible: false,
+        self: false,
+        ancestor: true,
+        nodeNames: [],
+        items: [],
+      },
+    ]);
+    const picked: RequirementPick[] = [];
+    fixture.componentInstance.toggled.subscribe(value => picked.push(value));
+
+    expect(buttons()[0].getAttribute('aria-disabled')).toBe('true');
+    expect(buttons()[0].textContent).toContain('Es un elemento que contiene a este');
+
+    buttons()[0].click();
+
+    expect(picked).toEqual([]);
+  });
+
   it('moves the focus with the arrow keys along the buttons', () => {
     open(NODE_UNITS);
     const canvas = host().querySelector<HTMLElement>('.canvas')!;

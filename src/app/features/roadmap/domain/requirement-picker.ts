@@ -6,7 +6,11 @@ import type {
   RuleNode,
   Section,
 } from '../data-access/roadmap/roadmap.models';
-import { isEditableActivity, withSubsections } from '../data-access/roadmap/roadmap.models';
+import {
+  isEditableActivity,
+  sectionPath,
+  withSubsections,
+} from '../data-access/roadmap/roadmap.models';
 import { isRuleGroup, isValidMinXp, needsRuleTree, parseMinXp, ruleLeafRefs } from './rule-tree';
 
 /**
@@ -41,16 +45,22 @@ export interface RequirementUnit {
   readonly id: string;
   readonly name: string;
   readonly order: number;
-  /** The unit may be named by the rule: it is not the owner unit. */
+  /** The unit may be named by the rule: it is not the owner, nor above or below it. */
   readonly eligible: boolean;
   /** The unit of the owner: drawn to place the teacher, never selectable as a prerequisite. */
   readonly self: boolean;
+  /** A unit that holds the owner: naming it would require something that already contains it. */
+  readonly ancestor?: boolean;
+  /** A unit or zone inside the owner: naming it would require something the owner contains. */
+  readonly descendant?: boolean;
   /** Requiring it would close a cycle between nodes and units. */
   readonly cycle?: boolean;
   /** Names of the unit's nodes, only to draw them inside the shape. */
   readonly nodeNames: readonly string[];
   /** What the rule can require inside this unit: its nodes. */
   readonly items: readonly RequirementItem[];
+  /** Ids from the top-level unit down to this one, itself included: used by the filters. */
+  readonly pathIds?: readonly string[];
 }
 
 /** What the canvas draws for one owner, or `null` when the owner is not in the roadmap. */
@@ -63,9 +73,11 @@ export interface RequirementCanvas {
 
 /**
  * Why the canvas refuses to mark a target: it is the owner itself, it belongs to the owner unit, it
- * is an optional node or it would close a cycle. `undefined` means the rule may name it.
+ * holds the owner or lives inside it, it is an optional node or it would close a cycle. `undefined`
+ * means the rule may name it.
  */
-export type RequirementBlockReason = 'self' | 'ownUnit' | 'optional' | 'cycle';
+export type RequirementBlockReason =
+  'self' | 'ownUnit' | 'ancestor' | 'descendant' | 'optional' | 'cycle';
 
 /** What the canvas needs to know of a target to decide whether the rule may name it. */
 export interface RequirementTarget {
@@ -76,6 +88,10 @@ export interface RequirementTarget {
   /** It is an optional node, or a node inside the unit being configured. */
   readonly optional?: boolean;
   readonly ownUnit?: boolean;
+  /** It holds the owner: a node cannot require its unit, nor a unit the one that contains it. */
+  readonly ancestor?: boolean;
+  /** It lives inside the owner: a unit cannot require a node or a zone of its own. */
+  readonly descendant?: boolean;
   /** It already leads to the owner, so requiring it would leave both closed. */
   readonly cycle?: boolean;
 }
@@ -89,6 +105,8 @@ export function requirementBlockReason(
 ): RequirementBlockReason | undefined {
   if (target.self) return 'self';
   if (target.ownUnit) return 'ownUnit';
+  if (target.ancestor) return 'ancestor';
+  if (target.descendant) return 'descendant';
   if (target.optional || !target.eligible) return 'optional';
   if (target.cycle) return 'cycle';
   return undefined;
@@ -163,57 +181,86 @@ export function isRequirementSelectable(target: RequirementTarget): boolean {
 
 /**
  * Builds the canvas of a node or a unit. Both see the whole roadmap: a node may require its own
- * unit's other nodes, and any unit or node of any other unit, before or after. The owner itself,
- * the owner unit and optional nodes are offered but never selectable, with the reason in words.
+ * unit's other nodes, and any unit or node of any other unit, before or after. What is refused is
+ * the owner itself, whatever holds it, whatever it holds, and optional nodes; they are offered but
+ * never selectable, with the reason in words.
  */
 export function requirementCanvasOf(
   sections: readonly Section[],
   owner: RequirementOwner,
   ownerId: string,
 ): RequirementCanvas | null {
-  sections = withSubsections(sections);
-  const itemsOf = (section: Section, ownerUnit: boolean): RequirementItem[] =>
+  const tree = sections;
+  const flat = withSubsections(tree);
+  const pathOf = (sectionId: string): string[] => {
+    const path = sectionPath(tree, sectionId).map(step => step.id);
+    // A section the tree does not nest (a flat snapshot) still filters as itself.
+    return path.length > 0 ? path : [sectionId];
+  };
+  const itemsOf = (section: Section, insideOwner: boolean): RequirementItem[] =>
     section.activities.filter(isEditableActivity).map((node, position) => ({
       id: node.id,
       name: node.name,
-      eligible: !ownerUnit && node.isMandatory,
+      eligible: !insideOwner && node.isMandatory,
       self: owner === 'node' && node.id === ownerId,
       optional: !node.isMandatory,
-      ownUnit: owner === 'section' && ownerUnit,
+      ownUnit: owner === 'section' && insideOwner,
       index: position,
     }));
   if (owner === 'section') {
-    const index = sections.findIndex(section => section.id === ownerId);
+    const index = flat.findIndex(section => section.id === ownerId);
     if (index < 0) return null;
+    const ownerPath = pathOf(ownerId);
     return {
-      ownerName: sections[index].name,
-      units: sections.map((section, order) => ({
-        id: section.id,
-        name: section.name,
-        order,
-        eligible: order !== index,
-        self: order === index,
-        nodeNames: section.activities.filter(isEditableActivity).map(node => node.name),
-        items: itemsOf(section, order === index),
-      })),
+      ownerName: flat[index].name,
+      units: flat.map((section, order) => {
+        const path = pathOf(section.id);
+        const self = section.id === ownerId;
+        // The owner cannot require what holds it (an ancestor) nor what it holds (a descendant),
+        // in either direction: it would wait for itself.
+        const ancestor = !self && ownerPath.includes(section.id);
+        const descendant = !self && path.includes(ownerId);
+        const insideOwner = self || descendant;
+        return {
+          id: section.id,
+          name: section.name,
+          order,
+          eligible: !insideOwner && !ancestor,
+          self,
+          ancestor,
+          descendant,
+          nodeNames: section.activities.filter(isEditableActivity).map(node => node.name),
+          items: itemsOf(section, insideOwner),
+          pathIds: path,
+        };
+      }),
     };
   }
-  for (const section of sections) {
+  for (const section of flat) {
     const nodes = section.activities.filter(isEditableActivity);
     const index = nodes.findIndex(node => node.id === ownerId);
     if (index < 0) continue;
+    const ownerUnitId = section.id;
+    const ownerPath = pathOf(ownerUnitId);
     return {
       ownerName: nodes[index].name,
-      ownerUnitId: section.id,
-      units: sections.map((unit, order) => ({
-        id: unit.id,
-        name: unit.name,
-        order,
-        eligible: unit.id !== section.id,
-        self: unit.id === section.id,
-        nodeNames: unit.activities.filter(isEditableActivity).map(node => node.name),
-        items: itemsOf(unit, false),
-      })),
+      ownerUnitId,
+      units: flat.map((unit, order) => {
+        const self = unit.id === ownerUnitId;
+        // A node cannot require its unit, nor a unit that contains it: that would include itself.
+        const ancestor = !self && ownerPath.includes(unit.id);
+        return {
+          id: unit.id,
+          name: unit.name,
+          order,
+          eligible: !self && !ancestor,
+          self,
+          ancestor,
+          nodeNames: unit.activities.filter(isEditableActivity).map(node => node.name),
+          items: itemsOf(unit, false),
+          pathIds: pathOf(unit.id),
+        };
+      }),
     };
   }
   return null;
@@ -636,4 +683,20 @@ export function requirementSummary(
  */
 export function isInternalUrl(value: string | null | undefined): value is string {
   return !!value && value.startsWith('/') && !value.startsWith('//');
+}
+
+/**
+ * Path of the requirements picker of a node or a unit, carrying the screen it must come back to.
+ * `returnUrl` is encoded, so the picker reads it whole and never navigates off the app.
+ */
+export function requirementPickerPath(
+  courseCohortId: string,
+  owner: RequirementOwner,
+  ownerId: string,
+  returnUrl: string,
+): string {
+  return (
+    `/roadmap/teacher/course/${courseCohortId}/requirements` +
+    `?owner=${owner}&id=${ownerId}&returnUrl=${encodeURIComponent(returnUrl)}`
+  );
 }

@@ -78,6 +78,7 @@ import {
   type RuleCandidate,
   unitRuleCandidates,
 } from '../../domain/unlock-rules';
+import { requirementPickerPath } from '../../domain/requirement-picker';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
 import {
@@ -1528,6 +1529,12 @@ export class RoadmapSectionNodesComponent {
   /** What the rule of a node can require: the nodes above it in its unit. */
   nodeCandidates(nodeId: string): RuleCandidate[] {
     return nodeRuleCandidates(this.store.sections(), this.store.connections(), nodeId);
+  }
+
+  /** Where «Agregar regla» of a node goes: the requirements picker, back to this screen. */
+  requirementLink(nodeId: string): string | undefined {
+    const course = this.store.courseCohortId();
+    return course ? requirementPickerPath(course, 'node', nodeId, this.router.url) : undefined;
   }
 
   savedPrerequisitesOf(nodeId: string): string[] {

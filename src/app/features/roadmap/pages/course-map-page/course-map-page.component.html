@@ -676,7 +676,7 @@
               class="wide"
               [routerLink]="requirementsLink('node', s.id)"
             >
-              {{ 'requirementsPicker.open' | t }}
+              {{ 'requirementsPicker.addRule' | t }}
             </a>
             <generic-select
               class="wide"
@@ -698,7 +698,7 @@
               class="wide"
               [routerLink]="requirementsLink('section', s.id)"
             >
-              {{ 'requirementsPicker.open' | t }}
+              {{ 'requirementsPicker.addRule' | t }}
             </a>
             <generic-button variant="gold" size="sm" class="wide" (click)="openNewNode(s.id)">
               {{ 'courseMap.newNodeHere' | t }}
@@ -821,6 +821,15 @@
           >
             {{ 'courseMap.zoneRules' | t }}
           </generic-button>
+          <a
+            genericButton
+            variant="ghost"
+            size="sm"
+            [attr.aria-label]="'requirementsPicker.addRuleFor' | t: { name: sub.name }"
+            [routerLink]="requirementsLink('section', sub.id)"
+          >
+            {{ 'requirementsPicker.addRule' | t }}
+          </a>
           @if (depth < zoneMaxDepth) {
             <generic-button
               variant="ghost"
@@ -920,6 +929,11 @@
       [itemOffers]="itemOffers()"
       [materials]="store.materialChoicesOf(d.sectionId)"
       [challengePool]="challengePoolStore.catalog()"
+      [ruleCandidates]="d.nodeId ? nodeCandidates(d.nodeId) : []"
+      [initialRuleIds]="d.nodeId ? savedPrerequisitesOf(d.nodeId) : []"
+      [initialRuleMode]="d.nodeId ? savedModeOf(d.nodeId) : 'AND'"
+      [rulesCombined]="!!d.nodeId && !!savedRuleOf(d.nodeId)"
+      [ruleLink]="d.nodeId ? requirementsLink('node', d.nodeId) : undefined"
       (retryMaterials)="store.loadMaterials()"
       (retryChallengePool)="challengePoolStore.reload()"
       (cancelled)="dlg.set(null)"
