@@ -3367,7 +3367,7 @@
     },
     "passwordReset": {
       "email": "Institutional email",
-      "noPrimaryAccess": "Send it to my backup email",
+      "noPrimaryAccess": "No access to your email? Send it to the backup",
       "sendSecondary": "Send to the backup address",
       "sentTo": "We sent the link to {{ email }}.",
       "noAlternate": "There is no verified backup address. Contact support.",
