@@ -31,7 +31,7 @@ export interface NotificationTrigger {
 }
 
 /**
- * Request payload for creating a new notification trigger (POST /api/admin/notification-triggers).
+ * Request payload for creating a new notification trigger (POST /api/notifications/admin/notification-triggers).
  */
 export interface CreateNotificationTriggerRequest {
   triggerId: string;
@@ -43,7 +43,7 @@ export interface CreateNotificationTriggerRequest {
 }
 
 /**
- * Request payload for updating an existing notification trigger (PATCH /api/admin/notification-triggers/{trigger_id}).
+ * Request payload for updating an existing notification trigger (PATCH /api/notifications/admin/notification-triggers/{trigger_id}).
  */
 export interface UpdateNotificationTriggerRequest {
   triggerName?: string;
