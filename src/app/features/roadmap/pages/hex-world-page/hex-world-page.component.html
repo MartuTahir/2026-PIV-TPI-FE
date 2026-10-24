@@ -108,6 +108,13 @@
         } @else {
           <app-level-hud class="hud-level" [level]="level()" />
         }
+        @if (progressFailed()) {
+          <generic-callout tone="warning" [title]="'roadmapStore.progressLoadFailed' | t">
+            <generic-button variant="secondary" size="sm" (click)="retryProgress()">
+              {{ 'hexWorld.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        }
         @if (isStudentSession()) {
           <app-streak class="hud-streak" [current]="streak()" [max]="maxStreak()" />
         }

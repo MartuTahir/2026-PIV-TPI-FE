@@ -198,6 +198,24 @@ describe('FunctionModelsService', () => {
     });
     put.flush({});
 
+    service.saveForCourse('c 1', 'TUTOR', 'd1', []).subscribe();
+    const putEmpty = http.expectOne('/api/llm/courses/c%201/model-assignments/tutor');
+    expect(putEmpty.request.body).toEqual({ principal_model_deployment_id: 'd1', backups: [] });
+    putEmpty.flush({});
+
+    service.saveForCourse('c 1', 'AUTHORING', 'd2', []).subscribe();
+    const putAuthoring = http.expectOne('/api/llm/courses/c%201/model-assignments/authoring');
+    expect(putAuthoring.request.method).toBe('PUT');
+    expect(putAuthoring.request.body).toEqual({
+      principal_model_deployment_id: 'd2',
+    });
+    putAuthoring.flush({});
+
+    service.saveForCourse('c 1', 'MODERATOR', 'd2', []).subscribe();
+    const putModerator = http.expectOne('/api/llm/courses/c%201/model-assignments/moderator');
+    expect(putModerator.request.body).toEqual({ principal_model_deployment_id: 'd2' });
+    putModerator.flush({});
+
     service.resetForCourse('c 1', 'MODERATOR').subscribe();
     const reset = http.expectOne('/api/llm/courses/c%201/model-assignments/moderator');
     expect(reset.request.method).toBe('DELETE');

@@ -285,7 +285,7 @@ describe('PlayComponent', () => {
     );
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('Volvé a intentarlo en unos instantes.');
+    expect(text).toContain('escenario 3D');
     expect(text).not.toContain('WebGL');
     expect(text).toContain('Reintentar');
   });
@@ -1569,7 +1569,7 @@ describe('PlayComponent', () => {
       fixture.detectChanges();
 
       expect(open).not.toHaveBeenCalled();
-      expect(html.textContent).toContain('No pudimos abrir el material, intentá de nuevo');
+      expect(html.textContent).toContain('No pudimos abrir el material.');
       open.mockRestore();
     });
 

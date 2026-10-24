@@ -538,8 +538,8 @@ describe('EditOfferPageComponent · redesigned editor shell', () => {
     fixture.detectChanges();
   });
 
-  it('heads the page with the title and the subtitle, and no back link: the breadcrumb is the way up', () => {
-    expect(host().querySelector('a.back')).toBeNull();
+  it('heads the page with a way back to Tienda, the title and the subtitle', () => {
+    expect(host().querySelector('app-back-link')?.textContent).toContain('Volver a Tienda');
     expect(host().querySelector('h1')?.textContent).toBe('Editar oferta');
     expect(text()).toContain('Los cambios se ven en la tienda de Cohorte 2026 apenas guardás.');
   });
