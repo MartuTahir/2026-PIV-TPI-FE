@@ -304,6 +304,9 @@ describe('LinkedProvidersComponent', () => {
 describe('LinkedProvidersComponent when the list cannot be read', () => {
   it('says so and retries, instead of showing every provider as not linked', () => {
     let fail = true;
+    const list = vi.fn((_options?: { quiet?: boolean }): Observable<GitProviderLinkView[]> =>
+      fail ? throwError(() => new Error('down')) : of([]),
+    );
     TestBed.configureTestingModule({
       imports: [LinkedProvidersComponent],
       providers: [
@@ -311,8 +314,7 @@ describe('LinkedProvidersComponent when the list cannot be read', () => {
         {
           provide: GitLinkService,
           useValue: {
-            list: (): Observable<GitProviderLinkView[]> =>
-              fail ? throwError(() => new Error('down')) : of([]),
+            list,
             takeNotice: (): null => null,
           },
         },
@@ -325,6 +327,8 @@ describe('LinkedProvidersComponent when the list cannot be read', () => {
 
     expect(host.textContent).toContain('No pudimos consultar tus proveedores vinculados');
     expect(host.querySelector('.provider-list')).toBeNull();
+    // The card explains the failure, so the interceptor must not toast it too.
+    expect(list).toHaveBeenCalledWith({ quiet: true });
 
     fail = false;
     host.querySelector<HTMLElement>('generic-button')?.click();

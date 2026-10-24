@@ -122,7 +122,7 @@ export class PublicProfilePageComponent {
         const miniReq = this.miniProfiles.get(ref).pipe(catchError(() => of(null)));
         const adminReq =
           this.adminUsersService && !this.viewerIsStudent()
-            ? this.adminUsersService.listUsers().pipe(
+            ? this.adminUsersService.listUsers({ quiet: true }).pipe(
                 catchError((error: unknown) => {
                   // 401/403/404: this viewer is not an administrator, which is expected.
                   const status = error instanceof ApiError ? error.problem.status : 0;

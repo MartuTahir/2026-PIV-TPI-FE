@@ -166,7 +166,7 @@ export class LinkedProvidersComponent {
   }
 
   private reload(holdEntry = false): void {
-    this.gitLinks.list().subscribe({
+    this.gitLinks.list({ quiet: true }).subscribe({
       next: links => {
         this.loadFailed.set(false);
         this.links.set(links);

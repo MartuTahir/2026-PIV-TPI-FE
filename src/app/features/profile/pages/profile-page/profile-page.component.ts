@@ -720,7 +720,7 @@ export class ProfilePageComponent {
     const current = this.currentUnseen();
     if (!current || this.currentNoticeMarking()) return;
     this.currentNoticeMarking.set(true);
-    this.termsService.dismissTermsNotice(current.versionCode).subscribe({
+    this.termsService.dismissTermsNotice(current.versionCode, { quiet: true }).subscribe({
       next: () => {
         this.currentNoticeMarking.set(false);
         this.me.update(me => (me ? { ...me, termsLastSeenVersion: current.versionCode } : me));
@@ -853,7 +853,7 @@ export class ProfilePageComponent {
   /** Reloads `/me` after accepting ahead of time, so `termsVersion` reflects it right away. */
   private refreshMe(): void {
     this.profileService
-      .me()
+      .me({ quiet: true })
       .pipe(catchError(() => of(null)))
       .subscribe(me => {
         if (me) this.me.set(me);

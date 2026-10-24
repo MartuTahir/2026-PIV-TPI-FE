@@ -25,7 +25,7 @@ export class AccountLinksState {
   /** Reads the profile again. A read still in flight is dropped for the newer one. */
   reload(): void {
     this.pending?.unsubscribe();
-    this.pending = this.profile.me().subscribe({
+    this.pending = this.profile.me({ quiet: true }).subscribe({
       next: me => {
         this.secondaryEmail.set(me.secondaryEmail ?? null);
         this.secondaryVerified.set(Boolean(me.secondaryEmailVerified));
