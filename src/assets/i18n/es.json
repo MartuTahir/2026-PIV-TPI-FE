@@ -259,7 +259,8 @@
       "MISSING_FINAL_ACADEMIC_STATUS": "Hay alumnos sin situación académica final. Cargala para todos antes de archivar.",
       "PENDING_BLOCKING_QUIZZES": "Hay alumnos que todavía no entregaron un cuestionario marcado como bloqueante.",
       "OPEN_CHALLENGE_ATTEMPTS": "Hay desafíos con intentos abiertos o sin calificar. Esperá a que se cierren y se califiquen antes de archivar.",
-      "PENDING_LLM_EVALUATIONS": "El evaluador todavía tiene intentos sin nota publicada. Esperá a que se califiquen antes de archivar."
+      "PENDING_LLM_EVALUATIONS": "El evaluador todavía tiene intentos sin nota publicada. Esperá a que se califiquen antes de archivar.",
+      "NOTIFICATIONS_EXTERNAL_INVITATION_NOT_FOUND": "Esa invitación ya no está disponible: el docente pausó o cambió el grupo. Actualizá la lista."
     },
     "byStatus": {
       "400": "No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.",
@@ -18392,12 +18393,10 @@
     "filters": {
       "label": "Filtros de notificaciones",
       "category": "Categoría",
-      "allCategories": "Todas las categorías",
-      "categoriesLegend": "Categorías",
-      "categoryWithUnread": "{{ name }} ({{ count }})",
+      "allCategories": "Todas",
       "unreadOnly": "Solo no leídas",
       "search": "Buscar notificaciones",
-      "searchPlaceholder": "Buscar por texto o fecha (ej. 15/10)",
+      "searchPlaceholder": "Buscar en tus notificaciones…",
       "clearSearch": "Borrar búsqueda",
       "from": "Desde",
       "to": "Hasta",
@@ -18405,9 +18404,9 @@
       "invalidRange": "La fecha \"Desde\" no puede ser posterior a \"Hasta\"."
     },
     "title": "Notificaciones",
-    "markAllRead": "Marcar todas como leídas",
+    "eyebrow": "Centro de actividad",
+    "markAllRead": "Marcar todo como leído",
     "loading": "Cargando notificaciones",
-    "loadMore": "Cargar más",
     "unread": "No leída",
     "untitled": "Notificación",
     "empty": {
@@ -18427,22 +18426,24 @@
       "trigger": "Centro de notificaciones",
       "triggerWithUnread": "Centro de notificaciones, {{ count }} sin leer",
       "panelLabel": "Notificaciones recientes",
-      "seeAll": "Ver todas",
-      "preferences": "Preferencias"
+      "seeAll": "Ver todo en pantalla completa",
+      "newCount": "{{ count }} nuevas",
+      "close": "Cerrar notificaciones",
+      "channels": "Configuración de canales"
     },
     "page": {
-      "lead": "Historial de avisos de tu cuenta.",
-      "searchRegion": "Buscar y filtrar notificaciones",
+      "lead": "Mantenete al día con todo lo que pasa en tu aprendizaje.",
       "results": "{{ count }} notificaciones",
       "listHeading": "Lista de notificaciones",
       "errorDescription": "Revisá tu conexión e intentá de nuevo.",
       "retry": "Reintentar",
       "noun": "notificaciones",
-      "view": {
-        "label": "Vista del historial",
-        "cards": "Tarjetas",
-        "list": "Lista"
-      }
+      "tabs": {
+        "history": "Historial",
+        "channels": "Configuración de canales",
+        "invitations": "Invitaciones"
+      },
+      "unreadInDay": "{{ count }} sin leer"
     },
     "card": {
       "new": "Nueva",
@@ -18452,9 +18453,52 @@
       "retentionAlert": "ALERTA CONSERVACIÓN",
       "finalExpiration": "URGENTE - VENCIMIENTO",
       "manageRetention": "Gestionar conservación",
-      "viewDetail": "Ver detalle",
       "desktopTitle": "Aviso de administración",
-      "desktopBody": "Esta acción requiere resolución de pantalla de escritorio para ejecutar procesos de purga o conservación."
+      "desktopBody": "Esta acción requiere resolución de pantalla de escritorio para ejecutar procesos de purga o conservación.",
+      "menu": "Acciones de la notificación",
+      "markRead": "Marcar como leída",
+      "open": "Abrir"
+    },
+    "channels": {
+      "telegramName": "Bot institucional",
+      "discordName": "Webhook personal",
+      "configure": "Configurar",
+      "matrixTitle": "Preferencias por categoría",
+      "matrixDescription": "Elegí dónde querés recibir cada tipo de notificación. La campanita web las recibe siempre.",
+      "dataProtected": "Tus datos están protegidos",
+      "telegramShort": "Telegram",
+      "discordShort": "Discord",
+      "linkToChoose": "Vinculá un canal para elegir qué categorías recibe.",
+      "unsaved": "Tenés cambios sin guardar",
+      "discard": "Descartar",
+      "loadError": "No se pudieron cargar tus canales."
+    },
+    "invitations": {
+      "lead": "Invitaciones a los grupos de Telegram y Discord de tus cursos. Cada grupo se acepta o se rechaza por separado.",
+      "telegramTitle": "Grupo de Telegram de {{ course }}",
+      "discordTitle": "Servidor de Discord de {{ course }}",
+      "telegramHelp": "Al aceptar se abre Telegram y se envía tu solicitud de ingreso; el docente la aprueba en el grupo.",
+      "discordHelp": "Al aceptar se abre Discord y entrás al servidor del curso.",
+      "accept": "Aceptar",
+      "decline": "Rechazar",
+      "unnamedCourse": "Tu curso",
+      "empty": {
+        "title": "No tenés invitaciones pendientes",
+        "description": "Cuando un docente comparta el grupo de un curso, la invitación va a aparecer acá."
+      },
+      "loadError": "No se pudieron cargar tus invitaciones.",
+      "answerError": "No se pudo registrar tu respuesta. Probá de nuevo.",
+      "manager": {
+        "lead": "Elegí un curso y configurá su grupo de Telegram y su servidor de Discord. Cuando guardás un enlace nuevo, les avisamos a los alumnos del curso.",
+        "coursesLabel": "Cursos a tu cargo",
+        "paused": "Pausado",
+        "refresh": "Actualizar estado",
+        "loadError": "No se pudieron cargar tus cursos.",
+        "empty": {
+          "title": "No tenés cursos activos a cargo",
+          "description": "Cuando tengas un curso asignado, vas a poder invitar a sus alumnos desde acá."
+        }
+      }
     },
     "personalPreferences": {
       "title": "Canales de Notificación Personales (1:1)",
@@ -18503,6 +18547,14 @@
           "CHAT": "Mensajes y Comunidad",
           "MARKET": "Mercado y Bazar",
           "SYSTEM": "Sistema y Administrativo"
+        },
+        "categoryHints": {
+          "GRADES": "Resultados y devoluciones",
+          "CHALLENGES": "Nuevos retos y vencimientos",
+          "ALERTS": "Avisos importantes de tus cursos",
+          "CHAT": "Mensajes directos y grupos",
+          "MARKET": "Ofertas e intercambio de ítems",
+          "SYSTEM": "Rachas, recordatorios y avisos de la plataforma"
         }
       },
       "save": "Guardar preferencias",

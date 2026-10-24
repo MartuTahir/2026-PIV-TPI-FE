@@ -45,7 +45,6 @@ import { CohortArchiveCardComponent } from '../../ui/cohort-archive-card/cohort-
 import { LeaveConfirmable } from '../../../challenges/data-access/unsaved-changes.guard';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { CourseAlertRulesComponent } from '../../../notifications/ui/course-alert-rules/course-alert-rules.component';
-import { ExternalGroupsPanelComponent } from '../../../notifications/ui/external-groups-panel/external-groups-panel.component';
 import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
 import {
   CourseCohortFormModalComponent,
@@ -159,7 +158,6 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
     CohortArchiveCardComponent,
     CourseAlertRulesComponent,
     CourseCohortFormModalComponent,
-    ExternalGroupsPanelComponent,
     OverlayFocusDirective,
     RouterLink,
     CohortSettingsFormComponent,
@@ -288,11 +286,6 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
           [saveSuccess]="saveSuccess()"
           (saved)="save($event)"
         >
-          <app-external-groups-panel
-            settingsIntegrations
-            [courseId]="current.id"
-            [canConfigure]="readOnlyReason() === ''"
-          />
           <app-course-alert-rules
             settingsIntegrations
             [courseId]="current.id"
