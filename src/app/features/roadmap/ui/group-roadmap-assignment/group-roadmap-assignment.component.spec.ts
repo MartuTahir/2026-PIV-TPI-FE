@@ -76,7 +76,7 @@ describe('GroupRoadmapAssignmentComponent', () => {
     fixture.componentRef.setInput('group', newGroup);
     fixture.componentRef.setInput('previousGroups', oldGroups);
     fixture.detectChanges();
-    return { component: fixture.componentInstance, service, calls };
+    return { component: fixture.componentInstance, fixture, service, calls };
   };
 
   it('does not call assignment when sharing a roadmap visible to all', async () => {
@@ -119,6 +119,18 @@ describe('GroupRoadmapAssignmentComponent', () => {
     await component.save();
     expect(service.clone).toHaveBeenCalledWith('r1', 'c1', 'Roadmap Group 3', 'OWN');
     expect(calls).toEqual(['settings', 'clone', 'update', 'assign:new-r:g3', 'assign:r1:g1,g2']);
+  });
+
+  it('places F9 name and actions in the same responsive form row', async () => {
+    const { component, fixture } = await setup([allRoadmap]);
+    component.mode.set('new');
+    fixture.detectChanges();
+
+    const row = (fixture.nativeElement as HTMLElement).querySelector('.name-actions');
+    if (!row) throw new Error('the name actions row should be rendered');
+    expect(row?.querySelector('generic-input')).toBeTruthy();
+    expect(row?.querySelector('.form-actions')).toBeTruthy();
+    expect(getComputedStyle(row).display).toBe('grid');
   });
 
   it('cancels without making calls', async () => {

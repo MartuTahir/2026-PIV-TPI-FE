@@ -45,6 +45,7 @@ type AssignmentMode = 'share' | 'new' | 'clone';
     OverlayFocusDirective,
     TPipe,
   ],
+  styleUrl: './group-roadmap-assignment.component.css',
   template: `
     <generic-modal [(open)]="open" [title]="'courseRoadmaps.groupAssignment.title' | t" size="md">
       @if (roadmaps.hasValue()) {
@@ -71,11 +72,26 @@ type AssignmentMode = 'share' | 'new' | 'clone';
               (valueChange)="selectedId.set($event)"
             />
           }
-          <generic-input
-            [label]="'courseRoadmaps.groupAssignment.name' | t"
-            [value]="name()"
-            (valueChange)="name.set($event)"
-          />
+          <div class="name-actions">
+            <generic-input
+              [label]="'courseRoadmaps.groupAssignment.name' | t"
+              [value]="name()"
+              (valueChange)="name.set($event)"
+            />
+            <div class="form-actions">
+              <generic-button variant="secondary" [disabled]="busy()" (click)="cancel()">
+                {{ 'courseRoadmaps.cancel' | t }}
+              </generic-button>
+              <generic-button variant="primary" [disabled]="busy()" (click)="save()">
+                {{
+                  (busy()
+                    ? 'courseRoadmaps.groupAssignment.saving'
+                    : 'courseRoadmaps.groupAssignment.confirm'
+                  ) | t
+                }}
+              </generic-button>
+            </div>
+          </div>
           <generic-callout
             tone="warning"
             [title]="'courseRoadmaps.groupAssignment.unassignedWarning' | t"
@@ -93,21 +109,23 @@ type AssignmentMode = 'share' | 'new' | 'clone';
           </generic-callout>
         }
       }
-      <ng-container footer>
-        <div>
-          <generic-button variant="secondary" [disabled]="busy()" (click)="cancel()">
-            {{ 'courseRoadmaps.cancel' | t }}
-          </generic-button>
-          <generic-button variant="primary" [disabled]="busy()" (click)="save()">
-            {{
-              (busy()
-                ? 'courseRoadmaps.groupAssignment.saving'
-                : 'courseRoadmaps.groupAssignment.confirm'
-              ) | t
-            }}
-          </generic-button>
-        </div>
-      </ng-container>
+      @if (mode() === 'share') {
+        <ng-container footer>
+          <div class="form-actions">
+            <generic-button variant="secondary" [disabled]="busy()" (click)="cancel()">
+              {{ 'courseRoadmaps.cancel' | t }}
+            </generic-button>
+            <generic-button variant="primary" [disabled]="busy()" (click)="save()">
+              {{
+                (busy()
+                  ? 'courseRoadmaps.groupAssignment.saving'
+                  : 'courseRoadmaps.groupAssignment.confirm'
+                ) | t
+              }}
+            </generic-button>
+          </div>
+        </ng-container>
+      }
     </generic-modal>
   `,
 })
