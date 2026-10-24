@@ -6,6 +6,7 @@ import { BehaviorSubject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../core/models/problem-details.model';
 
 import { MyAttemptsPage } from '../../data-access/my-attempts.models';
 import { MyAttemptsService } from '../../data-access/my-attempts.service';
@@ -259,7 +260,18 @@ describe('MyAttemptsPageComponent', () => {
 
   describe('error handling states', () => {
     it('shows auth error state with relogin button on 403 or access-denied ApiError', () => {
-      error.set({ problem: { status: 403 }, slug: 'access-denied' });
+      const apiErr = new ApiError(
+        {
+          status: 403,
+          type: 'https://example.com/access-denied',
+          title: '',
+          detail: '',
+          instance: '',
+          requestId: '',
+        },
+        'access-denied',
+      );
+      error.set(new Error('Http failure', { cause: apiErr }));
       fixture.detectChanges();
 
       expect(fixture.componentInstance.isAuthError()).toBe(true);
@@ -269,7 +281,18 @@ describe('MyAttemptsPageComponent', () => {
     });
 
     it('shows generic retry state on non-auth error (500)', () => {
-      error.set({ problem: { status: 500 } });
+      const apiErr = new ApiError(
+        {
+          status: 500,
+          type: 'https://example.com/server-error',
+          title: '',
+          detail: '',
+          instance: '',
+          requestId: '',
+        },
+        null,
+      );
+      error.set(new Error('Http failure', { cause: apiErr }));
       fixture.detectChanges();
 
       expect(fixture.componentInstance.isAuthError()).toBe(false);
