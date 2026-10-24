@@ -19022,6 +19022,33 @@
         "coursesUnavailable": "No pudimos verificar el curso. Probá de nuevo en unos minutos.",
         "network": "No hay conexión con el servidor. Revisá tu conexión y volvé a intentar.",
         "unexpected": "Ocurrió un error inesperado al importar. Volvé a intentar."
+      },
+      "result": {
+        "title": "Resultado",
+        "doneTitle": "Importación terminada",
+        "partialTitle": "Importación terminada, con filas para revisar",
+        "summary": "Se importaron {{ added }} de {{ processed }} preguntas. {{ duplicates }} ya estaban en tu banco y {{ rejected }} no se importaron.",
+        "processed": "Leídas",
+        "added": "Creadas",
+        "duplicates": "Ya estaban",
+        "rejected": "Con errores",
+        "duplicatesTitle": "Ya estaban en tu banco",
+        "duplicatesBody": "Estas filas no crearon una pregunta nueva: la pregunta ya estaba en tu banco.",
+        "duplicatesCaption": "Filas cuya pregunta ya estaba en el banco, con la pregunta y un botón para verla",
+        "errorsTitle": "No se importaron",
+        "errorsBody": "Corregí estas filas en tu planilla y volvé a subir el archivo: las preguntas que ya se importaron no se repiten.",
+        "errorsCaption": "Filas que no se importaron, con la columna y el motivo de cada error",
+        "row": "Fila",
+        "column": "Columna",
+        "reason": "Motivo",
+        "question": "Pregunta",
+        "questionNumber": "Pregunta #{{ id }}",
+        "open": "Ver pregunta",
+        "actions": "Acciones",
+        "wholeRow": "Toda la fila",
+        "unknownReason": "La fila no se pudo importar.",
+        "another": "Importar otro archivo",
+        "backToBank": "Volver al banco"
       }
     }
   },

@@ -19022,6 +19022,33 @@
         "coursesUnavailable": "We could not check the course. Try again in a few minutes.",
         "network": "There is no connection to the server. Check your connection and try again.",
         "unexpected": "Something unexpected went wrong while importing. Try again."
+      },
+      "result": {
+        "title": "Result",
+        "doneTitle": "Import finished",
+        "partialTitle": "Import finished, with rows to review",
+        "summary": "{{ added }} of {{ processed }} questions were imported. {{ duplicates }} were already in your bank and {{ rejected }} were not imported.",
+        "processed": "Read",
+        "added": "Created",
+        "duplicates": "Already there",
+        "rejected": "With errors",
+        "duplicatesTitle": "Already in your bank",
+        "duplicatesBody": "These rows did not create a new question: the question was already in your bank.",
+        "duplicatesCaption": "Rows whose question was already in the bank, with the question and a button to view it",
+        "errorsTitle": "Not imported",
+        "errorsBody": "Fix these rows in your spreadsheet and upload the file again: the questions already imported are not repeated.",
+        "errorsCaption": "Rows that were not imported, with the column and the reason of each error",
+        "row": "Row",
+        "column": "Column",
+        "reason": "Reason",
+        "question": "Question",
+        "questionNumber": "Question #{{ id }}",
+        "open": "View question",
+        "actions": "Actions",
+        "wholeRow": "Whole row",
+        "unknownReason": "The row could not be imported.",
+        "another": "Import another file",
+        "backToBank": "Back to the bank"
       }
     }
   },
