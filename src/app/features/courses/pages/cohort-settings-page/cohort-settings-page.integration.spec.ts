@@ -8,7 +8,6 @@ import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { unsavedChangesGuard } from '../../../challenges/data-access/unsaved-changes.guard';
-import { CourseAlertsService } from '../../../notifications/data-access/services/course-alerts.service';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortFacade } from '../../data-access/cohort.facade';
@@ -159,17 +158,6 @@ describe('CohortSettingsPageComponent (integration)', () => {
             }),
             save: vi.fn(() => of(undefined)),
             createBindCode: vi.fn(() => of({ deepLink: '', expiresAt: '' })),
-          },
-        },
-        {
-          provide: CourseAlertsService,
-          useValue: {
-            createRulesResource: () => ({
-              value: () => [],
-              isLoading: () => false,
-              error: () => null,
-              reload: vi.fn(),
-            }),
           },
         },
       ],
