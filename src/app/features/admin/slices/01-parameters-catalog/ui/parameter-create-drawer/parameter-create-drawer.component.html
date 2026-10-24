@@ -146,7 +146,67 @@
           @if (touched() && numericRangeError()) {
             <p class="rules-range-error" role="alert">{{ numericRangeError() }}</p>
           }
-        } @else if (isJsonStructureType()) {
+        } @else if (isStringType()) {
+          <div class="numeric-rules-grid">
+            <generic-input
+              [label]="'admin.backoffice.parameters.create.minLengthLabel' | t"
+              type="number"
+              [placeholder]="'admin.backoffice.parameters.create.minLengthPlaceholder' | t"
+              [error]="touched() ? minLengthError() : ''"
+              [disabled]="submitting()"
+              [(value)]="minLength"
+            />
+            <generic-input
+              [label]="'admin.backoffice.parameters.create.maxLengthLabel' | t"
+              type="number"
+              [placeholder]="'admin.backoffice.parameters.create.maxLengthPlaceholder' | t"
+              [error]="touched() ? maxLengthError() : ''"
+              [disabled]="submitting()"
+              [(value)]="maxLength"
+            />
+            <generic-input
+              class="field-span-2"
+              [label]="'admin.backoffice.parameters.create.patternLabel' | t"
+              [hint]="'admin.backoffice.parameters.create.patternHint' | t"
+              [placeholder]="'admin.backoffice.parameters.create.patternPlaceholder' | t"
+              [error]="touched() ? patternError() : ''"
+              [disabled]="submitting()"
+              [(value)]="pattern"
+            />
+            <generic-checkbox
+              class="field-span-2"
+              [label]="'admin.backoffice.parameters.create.allowBlankLabel' | t"
+              [description]="'admin.backoffice.parameters.create.allowBlankHint' | t"
+              [disabled]="submitting()"
+              [(checked)]="allowBlank"
+            />
+          </div>
+          @if (touched() && lengthRangeError()) {
+            <p class="rules-range-error" role="alert">{{ lengthRangeError() }}</p>
+          }
+        } @else if (isArrayType()) {
+          <div class="numeric-rules-grid">
+            <generic-input
+              [label]="'admin.backoffice.parameters.create.minItemsLabel' | t"
+              type="number"
+              [placeholder]="'admin.backoffice.parameters.create.minItemsPlaceholder' | t"
+              [error]="touched() ? minItemsError() : ''"
+              [disabled]="submitting()"
+              [(value)]="minItems"
+            />
+            <generic-input
+              [label]="'admin.backoffice.parameters.create.maxItemsLabel' | t"
+              type="number"
+              [placeholder]="'admin.backoffice.parameters.create.maxItemsPlaceholder' | t"
+              [error]="touched() ? maxItemsError() : ''"
+              [disabled]="submitting()"
+              [(value)]="maxItems"
+            />
+          </div>
+          @if (touched() && itemsRangeError()) {
+            <p class="rules-range-error" role="alert">{{ itemsRangeError() }}</p>
+          }
+        } @else if (isObjectType()) {
           <generic-textarea
             [label]="'admin.backoffice.parameters.create.jsonRulesLabel' | t"
             [hint]="'admin.backoffice.parameters.create.jsonRulesHint' | t"

@@ -91,9 +91,11 @@
   min-width: 0;
 }
 
+/* The name leads the card: heavier than the protocol, destination and usage lines under it. */
 .name {
   margin: 0;
   font-size: var(--fs-h3);
+  font-weight: 600;
 }
 
 .meta,

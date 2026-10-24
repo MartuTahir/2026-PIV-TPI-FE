@@ -6,12 +6,6 @@
   display: none;
 }
 
-.sync-status {
-  display: flex;
-  justify-content: center;
-  margin: var(--space-2) 0 0;
-}
-
 .sync-error,
 .retired-units {
   display: block;
