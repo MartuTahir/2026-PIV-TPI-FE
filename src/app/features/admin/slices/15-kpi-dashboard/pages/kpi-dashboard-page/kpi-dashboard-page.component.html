@@ -68,6 +68,9 @@
         </div>
       </generic-callout>
     } @else if (activeTab() === 'courses') {
+      <generic-title [level]="2" class="tpi-sr-only">
+        {{ 'admin.kpiDashboard.tabs.courses' | t }}
+      </generic-title>
       @if (courseKpis().length > 0) {
         <ul class="course-cards">
           @for (entry of courseKpis(); track entry.courseId) {

@@ -6,12 +6,16 @@ import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { finalize, of } from 'rxjs';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericEmptyState,
   GenericIcon,
   GenericConfirmModal,
+  GenericDropdown,
+  type GenericMenuItem,
   GenericModal,
+  GenericPopover,
   GenericSearchField,
   GenericSelect,
   GenericSelectOption,
@@ -120,6 +124,7 @@ function safeResourceContent<T>(
   selector: 'app-cohort-participants-page',
   standalone: true,
   imports: [
+    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
@@ -127,7 +132,9 @@ function safeResourceContent<T>(
     GenericTabs,
     CourseTabHeaderComponent,
     GenericConfirmModal,
+    GenericDropdown,
     GenericModal,
+    GenericPopover,
     GenericSearchField,
     GenericSelect,
     GenericSkeleton,
@@ -1096,13 +1103,60 @@ export class CohortParticipantsPageComponent {
   readonly viewTabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
     return [
-      { id: 'participants', label: this.i18n.t('courses.participants.participantsTab') },
+      {
+        id: 'participants',
+        label: this.i18n.t('courses.participants.participantsTab'),
+        count: this.totalElements(),
+      },
       { id: 'invitations', label: this.i18n.t('courses.participants.invitationsTab') },
     ];
   });
 
   onViewTabChange(id: string): void {
     if (id === 'participants' || id === 'invitations') this.selectViewTab(id);
+  }
+
+  /** Whether the confirmation to regenerate the invitation code is open. */
+  readonly regenerateConfirmOpen = signal(false);
+  /** Whether the filters panel is open. */
+  readonly filtersOpen = signal(false);
+
+  /** "Administrar" menu of the invitation code: rare actions, regenerating marked as risky. */
+  readonly codeMenuItems = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    const busy = this.isRegeneratingCode() || this.isSavingCode();
+    return [
+      { id: 'customize', label: this.i18n.t('courses.participants.customizeCode'), disabled: busy },
+      {
+        id: 'regenerate',
+        label: this.i18n.t(
+          this.isRegeneratingCode()
+            ? 'courses.header.regenerating'
+            : 'courses.participants.regenerateCode',
+        ),
+        disabled: busy,
+        danger: true,
+      },
+    ];
+  });
+
+  /** Accessible name of the filters button, with how many filters are on. */
+  readonly filtersButtonLabel = computed(() => {
+    this.i18n.lang();
+    const count = this.activeFiltersCount();
+    return count > 0
+      ? this.i18n.t('courses.participants.filtersButtonActive', { count })
+      : this.i18n.t('courses.participants.filtersButton');
+  });
+
+  onCodeAction(item: GenericMenuItem): void {
+    if (item.id === 'customize') this.openCodeModal();
+    if (item.id === 'regenerate') this.regenerateConfirmOpen.set(true);
+  }
+
+  confirmRegenerateCode(): void {
+    this.regenerateConfirmOpen.set(false);
+    this.regenerateInvitationCode();
   }
 
   regenerateInvitationCode(): void {

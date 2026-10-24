@@ -9,6 +9,26 @@
   gap: var(--page-gap);
 }
 
+.page-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
+}
+
+.page-title {
+  margin: 0;
+  font-size: var(--fs-h1);
+  font-weight: 700;
+  color: var(--tpi-text);
+}
+
 .skeletons {
   display: flex;
   flex-direction: column;
@@ -36,6 +56,29 @@
 .pagination {
   display: block;
   width: 100%;
+}
+
+/* Drawer nav: roster walkthrough toolbar pinned at the top under the drawer head. */
+.drawer-nav {
+  position: sticky;
+  top: -20px;
+  z-index: 2;
+  margin: -20px -22px 0;
+  padding: var(--space-2) var(--space-4);
+  background: var(--tpi-surface);
+  border-bottom: 1px solid var(--tpi-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.drawer-counter {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
 }
 
 .visually-hidden {

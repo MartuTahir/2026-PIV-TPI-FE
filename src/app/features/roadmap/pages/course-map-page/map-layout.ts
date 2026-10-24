@@ -11,24 +11,24 @@
 import type { RuleGroup } from '../../data-access/roadmap/roadmap.models';
 import { formatRule, isRuleGroup, type RuleWords } from '../../domain/rule-tree';
 
-/** Radius of the small circle that carries the type glyph. */
-export const NODE_RADIUS = 24;
+/** Radius of the circle that carries the type glyph; big enough to read its title from afar (M-02). */
+export const NODE_RADIUS = 46;
 /** Width of the slot a node occupies: the circle plus the two title lines under it. */
-export const NODE_SLOT_WIDTH = 104;
+export const NODE_SLOT_WIDTH = 168;
 /** Height of the slot: the badges above the circle and the title below it. */
-export const NODE_SLOT_HEIGHT = 108;
+export const NODE_SLOT_HEIGHT = 150;
 /** Empty space the separation pass keeps between two slots of the same unit. */
-export const NODE_MIN_GAP = 12;
+export const NODE_MIN_GAP = 20;
 /** Distance the edge keeps from the circle it leaves or reaches, so the arrow head stays clear. */
 export const EDGE_ANCHOR_GAP = 3;
 /** Smallest circle a unit may draw, so an empty unit still has room for its title. */
-export const MIN_UNIT_RADIUS = 120;
+export const MIN_UNIT_RADIUS = 160;
 /** Empty space between two unit circles. */
-export const UNIT_GAP = 52;
+export const UNIT_GAP = 72;
 /** Radius of a collapsed unit: only its badge and title are drawn. */
-export const COLLAPSED_UNIT_RADIUS = 58;
+export const COLLAPSED_UNIT_RADIUS = 70;
 /** Separation between two parallel edges of the same pair of nodes. */
-export const PARALLEL_EDGE_GAP = 14;
+export const PARALLEL_EDGE_GAP = 16;
 
 /** Two nodes of one unit where the first has to be done before the second. */
 export interface NodePair {
@@ -68,8 +68,8 @@ export interface ForceLayoutOptions {
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 const DEFAULT_ITERATIONS = 260;
 /** Distance under which two nodes of a unit start repelling each other. */
-const REPULSION_RADIUS = 200;
-const REPULSION_STRENGTH = 3200;
+const REPULSION_RADIUS = 290;
+const REPULSION_STRENGTH = 5200;
 /** Rest length of the spring of a prerequisite. */
 const SPRING_REST = NODE_SLOT_WIDTH * 0.95;
 const SPRING_STRENGTH = 0.035;
@@ -78,7 +78,7 @@ const DIRECTION_BIAS = 0.055;
 /** Pull towards the centre of the unit, so the circle stays round instead of a sprawl. */
 const GRAVITY = 0.012;
 const DAMPING = 0.55;
-const MAX_STEP = 32;
+const MAX_STEP = 40;
 
 /** Deterministic 32-bit generator (mulberry32): the map never jumps between reloads. */
 export function seededRandom(seed: number): () => number {
@@ -133,7 +133,7 @@ export function layoutForceNodes(
   const random = seededRandom(options.seed ?? 1);
   const local = new Map<string, Point>();
   moving.forEach((id, index) => {
-    const radius = 42 * Math.sqrt(index + 1) + random() * 12;
+    const radius = 56 * Math.sqrt(index + 1) + random() * 14;
     const angle = index * GOLDEN_ANGLE + random() * 0.35;
     local.set(id, { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius });
   });
@@ -261,8 +261,8 @@ function separateSlots(ids: readonly string[], points: Map<string, Point>): void
  * @param spread greatest distance from the centre of the layout to a node.
  */
 export function unitRadiusOf(nodeCount: number, spread: number): number {
-  const byCount = Math.sqrt(Math.max(nodeCount, 1)) * 54;
-  const bySpread = spread + NODE_SLOT_WIDTH / 2 + 16;
+  const byCount = Math.sqrt(Math.max(nodeCount, 1)) * 68;
+  const bySpread = spread + NODE_SLOT_WIDTH / 2 + 24;
   return Math.max(MIN_UNIT_RADIUS, byCount, bySpread);
 }
 

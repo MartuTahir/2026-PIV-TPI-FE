@@ -15,6 +15,8 @@ import {
   SectionResponse,
 } from '../../data-access/section.models';
 import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
+import { COURSE_SEED_ID } from '../../../roadmap/data-access/mocks/seed';
+import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { GeneralSectionCardComponent, SectionCardAction } from './general-section-card.component';
 
 const SECTION: SectionResponse = {
@@ -87,6 +89,22 @@ describe('GeneralSectionCardComponent', () => {
 
     expect(card?.classList).toContain('tpi-card');
     expect(card?.classList).toContain('tpi-studs');
+  });
+
+  it('keeps the biome picker in the summary, next to the title', () => {
+    TestBed.inject(RoadmapStore).open(COURSE_SEED_ID);
+    fixture.componentRef.setInput('section', { ...SECTION, title: 'Fundamentos' });
+    fixture.componentRef.setInput('canWrite', true);
+    fixture.detectChanges();
+
+    const summary = host().querySelector('summary.section-summary');
+
+    expect(
+      summary?.querySelector('app-roadmap-unit-settings[part="biome"] generic-select'),
+    ).not.toBeNull();
+    expect(
+      host().querySelector('.section-expanded app-roadmap-unit-settings[part="biome"]'),
+    ).toBeNull();
   });
 
   it('frames a locked unit of the student view with the same kit card', () => {
@@ -284,11 +302,13 @@ describe('GeneralSectionCardComponent', () => {
     expect(component.contentActionItems(false)).toEqual([
       { id: 'add-resource', label: 'Actividad o recurso' },
       { id: 'add-challenge', label: 'Desafío' },
+      { id: 'add-node-wizard', label: 'Nodo guiado (asistente)' },
     ]);
     expect(component.contentActionItems(true).map(item => item.id)).toEqual([
       'add-resource',
       'add-challenge',
       'add-subsection',
+      'add-node-wizard',
     ]);
   });
 
@@ -364,6 +384,65 @@ describe('GeneralSectionCardComponent', () => {
     expect(host().querySelector('.section-content p')?.textContent).toBe('Texto destacado');
     expect(host().querySelector('.section-content ul li')?.textContent).toBe('Primer punto');
     expect(host().querySelector('.section-content')?.textContent).not.toContain('<p>');
+  });
+
+  it('renders sanitized MARKDOWN format in the expanded section body', () => {
+    fixture.componentRef.setInput('section', {
+      ...SECTION,
+      settings: {
+        ...SECTION.settings,
+        content: {
+          ...SECTION.settings.content,
+          format: 'MARKDOWN',
+          html: '### Subtítulo\nTexto con **negrita**\n<script>alert("malicioso")</script>',
+        },
+      },
+    });
+    fixture.componentInstance.sectionExpanded.set(true);
+    fixture.detectChanges();
+
+    expect(host().querySelector('.section-markdown')).not.toBeNull();
+    expect(host().querySelector('.section-markdown script')).toBeNull();
+    expect(host().textContent).toContain('Subtítulo');
+    expect(host().textContent).toContain('Texto con negrita');
+    expect(host().querySelector('strong')?.textContent).toBe('negrita');
+  });
+
+  it('places a # of the Markdown body one level under the section title', () => {
+    fixture.componentRef.setInput('section', {
+      ...SECTION,
+      settings: {
+        ...SECTION.settings,
+        content: { ...SECTION.settings.content, format: 'MARKDOWN', html: '# Tema' },
+      },
+    });
+    fixture.componentInstance.sectionExpanded.set(true);
+    fixture.detectChanges();
+
+    expect(host().querySelector('.section-markdown h4')?.textContent).toBe('Tema');
+    expect(host().querySelector('.section-markdown h3')).toBeNull();
+  });
+
+  it('renders PLAIN_TEXT format as plain text', () => {
+    fixture.componentRef.setInput('section', {
+      ...SECTION,
+      settings: {
+        ...SECTION.settings,
+        content: {
+          ...SECTION.settings.content,
+          format: 'PLAIN_TEXT',
+          html: 'Texto plano sin procesar: **no negrita**',
+        },
+      },
+    });
+    fixture.componentInstance.sectionExpanded.set(true);
+    fixture.detectChanges();
+
+    expect(host().querySelector('.section-content.plain-text')?.textContent).toContain(
+      'Texto plano sin procesar: **no negrita**',
+    );
+    expect(host().querySelector('.section-markdown')).toBeNull();
+    expect(host().querySelector('strong')).toBeNull();
   });
 
   it('emits the picked entry together with the section it belongs to', () => {

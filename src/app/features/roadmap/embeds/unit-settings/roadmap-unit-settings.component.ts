@@ -96,7 +96,7 @@ export class RoadmapUnitSettingsComponent {
       );
       return describeRuleTree(
         unit.rule,
-        id => unitNames.get(id) ?? id,
+        id => unitNames.get(id) ?? this.i18n.t('common.unnamedElement'),
         (key, params) => this.i18n.t(key, params),
         'unit',
       );

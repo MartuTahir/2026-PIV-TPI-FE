@@ -25,7 +25,8 @@
 
 .name {
   margin: 0;
-  font-size: var(--fs-lead);
+  font-size: var(--fs-ui);
+  font-weight: 600;
   color: var(--tpi-text);
 }
 
@@ -61,8 +62,21 @@
 
 .final {
   font-size: var(--fs-lead);
-  font-weight: 600;
+  font-weight: 700;
   color: var(--tpi-text);
+}
+
+.final.passed {
+  color: var(--tpi-success);
+}
+
+.final.failed {
+  color: var(--tpi-danger);
+}
+
+.status-text {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
 }
 
 .open {
@@ -70,14 +84,4 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-}
-
-/* The open card takes the whole row, so the breakdown has room to read. */
-.expanded {
-  grid-column: 1 / -1;
-}
-
-.detail {
-  padding-block-start: var(--space-3);
-  border-block-start: 1px solid var(--tpi-border);
 }

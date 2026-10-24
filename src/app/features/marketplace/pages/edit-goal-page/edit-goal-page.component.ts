@@ -41,6 +41,8 @@ import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { GoalFormComponent } from '../../ui/goal-form/goal-form.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 
+import { injectManageMarketLink } from '../../data-access/manage-market-link';
+
 /**
  * Container page for editing an existing collective goal (with D12 restricted edit support).
  * US-9480, Taiga #9545.
@@ -69,7 +71,7 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
         <div class="head-block">
           <header>
             <app-back-link
-              [to]="['/marketplace/manage', courseId(), 'goals']"
+              [to]="link(courseId(), 'goals')"
               [label]="'marketplace.professor.goals.backToSection' | t"
             />
             <generic-title [level]="1">
@@ -183,6 +185,8 @@ export class EditGoalPageComponent implements LeaveConfirmable {
   private readonly permissions = inject(PermissionsService);
   private readonly toast = inject(ToastService);
   private readonly context = inject(CourseMarketContextService);
+
+  protected readonly link = injectManageMarketLink();
 
   readonly courseId = input.required<string>();
 
@@ -305,7 +309,7 @@ export class EditGoalPageComponent implements LeaveConfirmable {
   }
 
   goBack(): void {
-    void this.router.navigate(['/marketplace/manage', this.courseId(), 'goals']);
+    void this.router.navigate(this.link(this.courseId(), 'goals'));
   }
 
   onSubmit(event: { request: GoalUpdateRequest; asDraft?: boolean }): void {
@@ -343,7 +347,7 @@ export class EditGoalPageComponent implements LeaveConfirmable {
               : 'marketplace.goals.manage.toasts.saved',
           ),
         );
-        this.leave.leaveAfterSave(['/marketplace/manage', courseId, 'goals']);
+        this.leave.leaveAfterSave(this.link(courseId, 'goals'));
       },
       error: (err: unknown) => {
         this.isSubmitting.set(false);
