@@ -1,6 +1,14 @@
-import { HttpClient, HttpContext } from '@angular/common/http';
-import { Injectable, effect, inject, signal } from '@angular/core';
-import { isObservable } from 'rxjs';
+import { HttpClient, HttpContext, HttpResourceRef } from '@angular/common/http';
+import {
+  Injectable,
+  Injector,
+  computed,
+  effect,
+  inject,
+  runInInjectionContext,
+  signal,
+  untracked,
+} from '@angular/core';
 
 import { HttpGenericService } from '../../../http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../interceptors/auth.interceptor';
@@ -121,103 +129,104 @@ export function readLocalStudentPet(): HelpMascot | null | undefined {
  *
  * - Only a student has a mascot: a professor or an admin never gets one, whatever a student left
  *   saved in the same browser.
- * - Roadmap answers once per user, as soon as the first help of the page is drawn, and its answer is
+ * - Roadmap is asked once per user, as soon as the first help of the page is drawn, and its answer is
  *   the truth: also when it says "no pet", the pet another student left in `localStorage` is not shown.
+ *   While it has not answered there is no mascot.
  * - The pet saved by the Harbor dock only counts when it changes after that answer (the student
  *   picked another one in the dock), or when Roadmap cannot be reached.
  *
- * Guards root service injections behind optional `HttpClient` so unit tests that render
- * `<app-help-hint>` without HTTP or auth providers work with zero extra setup. The session is read
- * from `TokenStoreService` only: `AuthService` is not created here, so a screen whose spec never
- * builds it (or replaces the token store with a partial double) is not affected by the help.
+ * The question is an `HttpGenericService.resource()` created on the first help of a student, so it
+ * does not exist (and nothing is asked) for a professor or in a page without help. Root service
+ * injections are optional: the specs of many screens replace the session or the HTTP services with
+ * partial doubles, and a mascot, which is decoration, must never break a screen. Those specs need
+ * nothing extra. The session is read from `TokenStoreService` only: `AuthService` is not created here.
  */
 @Injectable({ providedIn: 'root' })
 export class HelpMascotSourceService implements HelpMascotSource {
+  private readonly injector = inject(Injector);
   private readonly httpClient = inject(HttpClient, { optional: true });
   private readonly http = this.httpClient ? inject(HttpGenericService, { optional: true }) : null;
   private readonly tokenStore = this.httpClient
     ? inject(TokenStoreService, { optional: true })
     : null;
 
-  private readonly _mascot = signal<HelpMascot | null>(null);
-  readonly mascot = this._mascot.asReadonly();
-
-  /** The user Roadmap has answered for (or failed to), so it is asked once. */
-  private loadedKey: string | null = null;
-  private inFlight = false;
-  /** What the dock had saved the last time the help looked, to notice that it changed. */
+  /** The question to Roadmap; `null` until a student's first help is drawn (or if it cannot be asked). */
+  private readonly answer = signal<HttpResourceRef<ApiResponse<StudentPetDto> | undefined> | null>(
+    null,
+  );
+  /** The pet a student picked in the dock after Roadmap answered, for that user. */
+  private readonly dock = signal<{ userKey: string; pet: HelpMascot | null } | null>(null);
+  /** The pet of the dock when there is nobody to ask. */
+  private readonly dockOnly = signal<HelpMascot | null>(null);
+  /** What the dock had saved when Roadmap answered (or the last time the help looked). */
   private seenLocal = '';
 
-  constructor() {
-    effect(() => {
-      const userId = this.currentUserKey();
-      if (this.loadedKey !== null && this.loadedKey !== userId) {
-        this.loadedKey = null;
-        this.inFlight = false;
-        this.seenLocal = '';
-        this._mascot.set(null);
-      }
-    });
-  }
+  readonly mascot = computed<HelpMascot | null>(() => {
+    if (!this.isStudent()) return null;
+    const dock = this.dock();
+    if (dock?.userKey === this.currentUserKey()) return dock.pet;
+    const answer = this.answer();
+    if (!answer) return this.dockOnly();
+    switch (answer.status()) {
+      case 'resolved':
+        return normalizeStudentPet(answer.value()?.data);
+      case 'error':
+        // Roadmap cannot be reached: the pet of the dock is the best there is.
+        return readLocalPet().pet ?? null;
+      default:
+        // Not answered yet, or asking again for another user: no mascot meanwhile.
+        return null;
+    }
+  });
 
   /**
    * Prepares the student's pet:
-   * 1. Asks `GET /api/roadmap/students/me/pet` once per user and takes its answer as the pet.
+   * 1. Asks Roadmap once per user (the first time a student's help calls this).
    * 2. Afterwards, follows a pet the student picks in the Harbor dock (`localStorage`).
    */
   load(): void {
-    if (!this.isStudent()) {
-      this._mascot.set(null);
-      return;
-    }
+    if (!this.isStudent()) return;
     const local = readLocalPet();
 
-    if (!this.http || typeof this.http.get !== 'function') {
+    const answer = this.answer() ?? this.startAsking();
+    if (!answer) {
       // Nobody to ask: the pet of the dock is all there is.
-      this._mascot.set(local.pet ?? null);
+      this.dockOnly.set(local.pet ?? null);
       return;
     }
 
-    const key = this.currentUserKey();
-    if (this.loadedKey === key) {
-      if (local.signature !== this.seenLocal) {
-        this.seenLocal = local.signature;
-        if (local.pet !== undefined) this._mascot.set(local.pet);
-      }
-      return;
+    const status = answer.status();
+    if ((status === 'resolved' || status === 'error') && local.signature !== this.seenLocal) {
+      this.seenLocal = local.signature;
+      if (local.pet !== undefined)
+        this.dock.set({ userKey: this.currentUserKey(), pet: local.pet });
     }
-    if (this.inFlight) return;
+  }
 
-    const context = new HttpContext().set(SKIP_ERROR_TOAST, true);
-    const request = this.http.get<ApiResponse<StudentPetDto>>(STUDENT_PET_ENDPOINT, { context });
-    // A test double of the HTTP service may answer nothing: then there is simply no mascot.
-    if (!isObservable(request)) {
-      this.loadedKey = key;
-      return;
-    }
-    this.inFlight = true;
-    request.subscribe({
-      next: response => {
-        this.inFlight = false;
-        if (this.currentUserKey() !== key || !this.isStudent()) {
-          this._mascot.set(null);
-          return;
+  private startAsking(): HttpResourceRef<ApiResponse<StudentPetDto> | undefined> | null {
+    const http = this.http;
+    if (!http || typeof http.resource !== 'function') return null;
+    const answer = runInInjectionContext(this.injector, () => {
+      const pet = http.resource<ApiResponse<StudentPetDto>>(() => {
+        if (!this.isStudent()) return undefined;
+        // Another user is another question.
+        this.currentUserKey();
+        return {
+          url: STUDENT_PET_ENDPOINT,
+          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        };
+      });
+      // What the dock had saved at the moment Roadmap answered: a later change is the student's.
+      effect(() => {
+        const status = pet.status();
+        if (status === 'resolved' || status === 'error') {
+          untracked(() => (this.seenLocal = readLocalPet().signature));
         }
-        this.loadedKey = key;
-        this.seenLocal = readLocalPet().signature;
-        // Roadmap's answer is the truth, also when it says the student has no pet.
-        this._mascot.set(normalizeStudentPet(response?.data));
-      },
-      error: () => {
-        this.inFlight = false;
-        // Not retried on every help of the page: the next session (or user) asks again. Meanwhile
-        // the pet of the dock is the best there is.
-        this.loadedKey = key;
-        const saved = readLocalPet();
-        this.seenLocal = saved.signature;
-        this._mascot.set(saved.pet ?? null);
-      },
+      });
+      return pet;
     });
+    this.answer.set(answer);
+    return answer;
   }
 
   private isStudent(): boolean {
