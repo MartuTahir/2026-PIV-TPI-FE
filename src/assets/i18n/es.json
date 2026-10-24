@@ -7520,7 +7520,8 @@
         "errors": "Errores",
         "errorRate": "Tasa de error",
         "shareChart": "Participación en el costo",
-        "shareChartCaption": "Distribución porcentual del costo por dominio",
+        "shareChartCaption": "Distribución porcentual del costo por función",
+        "otherDomains": "Otras",
         "viewCards": "Tarjetas",
         "viewList": "Lista",
         "viewMode": "Modo de vista",
@@ -7533,7 +7534,7 @@
         "viewDetailAria": "Ver detalle del dominio {{ domain }}",
         "emptyTitle": "No hay consumo registrado",
         "emptyDescription": "No se registraron llamadas a LLM en ningún dominio para el período seleccionado.",
-        "emptyCostDescription": "Sin costo en el período para los dominios registrados."
+        "emptyCostDescription": "Sin costo en el período para las funciones registradas."
       },
       "domainDetail": {
         "title": "Detalle del dominio",

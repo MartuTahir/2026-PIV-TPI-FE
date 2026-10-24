@@ -91,10 +91,10 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
               [costUsd]="current.month.costUsd"
               [ceilingUsd]="current.month.ceilingUsd"
             />
+            <app-funds-balance [balance]="current.balance" />
             @if (domainItems(); as items) {
               <app-domain-cost-share-chart [items]="items" />
             }
-            <app-funds-balance [balance]="current.balance" />
           </div>
         }
       </app-consumption-state>
@@ -128,7 +128,9 @@ export class AiConsumptionSummaryComponent {
   /** Cost per domain of the same month, for the share chart; a failure only leaves the chart out. */
   protected readonly domains = this.service.domainsResource(() => this.filters());
   protected readonly domainItems = computed(() =>
-    this.domains.hasValue() ? this.domains.value()?.items : undefined,
+    this.domains.hasValue() && this.domains.value()?.items.length
+      ? this.domains.value()?.items
+      : undefined,
   );
 
   /** The months the admin can pick, in the language of the user. */

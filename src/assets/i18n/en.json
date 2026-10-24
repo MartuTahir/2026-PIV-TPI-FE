@@ -7520,7 +7520,8 @@
         "errors": "Errors",
         "errorRate": "Error rate",
         "shareChart": "Cost share",
-        "shareChartCaption": "Percentage cost distribution by domain",
+        "shareChartCaption": "Percentage cost distribution by function",
+        "otherDomains": "Other",
         "viewCards": "Cards",
         "viewList": "List",
         "viewMode": "View mode",
@@ -7533,7 +7534,7 @@
         "viewDetailAria": "View details for domain {{ domain }}",
         "emptyTitle": "No usage recorded",
         "emptyDescription": "No LLM calls were recorded in any domain for the selected period.",
-        "emptyCostDescription": "No cost recorded in this period for the registered domains."
+        "emptyCostDescription": "No cost recorded in this period for the registered functions."
       },
       "domainDetail": {
         "title": "Domain detail",
