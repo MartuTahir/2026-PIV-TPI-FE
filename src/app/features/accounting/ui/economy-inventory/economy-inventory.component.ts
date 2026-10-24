@@ -18,17 +18,10 @@ import { CdkConnectedOverlay } from '@angular/cdk/overlay';
 import type { ConnectedOverlayPositionChange, ConnectedPosition } from '@angular/cdk/overlay';
 
 import {
-  GenericBadge,
   GenericButton,
-  GenericCheckbox,
   GenericEmptyState,
   GenericIcon,
-  GenericItemIcon,
-  GenericItemSlot,
   GenericPagination,
-  GenericPopover,
-  GenericRadioGroup,
-  GenericSearchField,
   GenericSectionCard,
 } from '@2026-p4-fe/ui';
 import type { GenericRadioOption, ItemSlotState } from '@2026-p4-fe/ui';
@@ -70,16 +63,22 @@ import {
 } from '../../data-access/inventory-filters';
 import type { InventoryFilters, InventorySort } from '../../data-access/inventory-filters';
 import { tileScope } from '../../data-access/item-art';
-import { AccountingBackpackComponent } from '../accounting-backpack/accounting-backpack.component';
+import { spareUnits } from '../../data-access/item-use';
 import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-item-slot.component';
-import { ItemViewer3dComponent } from '../item-viewer-3d/item-viewer-3d.component';
+import { InventoryFiltersComponent } from '../inventory-filters/inventory-filters.component';
+import type { FilterMenu } from '../inventory-filters/inventory-filters.component';
+import { InventoryItemPopupComponent } from '../inventory-item-popup/inventory-item-popup.component';
+import { InventorySuitcaseComponent } from '../inventory-suitcase/inventory-suitcase.component';
+import type {
+  SuitcaseDragData,
+  SuitcaseRow,
+} from '../inventory-suitcase/inventory-suitcase.component';
 import type { StashMove } from '../item-viewer-3d/item-viewer-3d.component';
 import type { ItemModelBuilder } from '../item-viewer-3d/item-viewer-3d.component';
 import { buildBackpackModel } from '../accounting-backpack/backpack-model';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
-import { MascotComponent } from '../../../../core/ui/mascot/mascot.component';
 import type { MascotMood } from '../../../../core/ui/mascot/mascot.component';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
@@ -113,27 +112,10 @@ interface StockEntry {
 }
 
 /** What the student is dragging: a free unit of the stock or the unit of a slot. */
-type DragData =
-  | { from: 'pool'; itemId: string; scope: ItemScope }
-  | { from: 'slot'; instanceId: string; scope: ItemScope };
+type DragData = SuitcaseDragData;
 
 /** What the student picked to read about it and equip or remove it. */
 type Picked = { from: 'pool'; itemId: string } | { from: 'slot'; instanceId: string };
-
-/** One checkbox of a filter menu, with the free units it matches. */
-interface FilterMenuOption {
-  value: string;
-  label: string;
-}
-
-/** A filter of the available items: a group of checkboxes of the filters menu. */
-interface FilterMenu {
-  id: 'scopes' | 'kinds';
-  label: string;
-  /** Checkbox that clears the filter, e.g. "Todos los tipos". */
-  anyLabel: string;
-  options: FilterMenuOption[];
-}
 
 /**
  * Inventory screen of one course. On the left, the backpack: a row per kind of challenge with
@@ -155,24 +137,17 @@ interface FilterMenu {
     CdkDrag,
     CdkDropList,
     CdkDropListGroup,
-    GenericBadge,
     GenericButton,
-    GenericCheckbox,
     GenericEmptyState,
     GenericIcon,
-    GenericItemIcon,
-    GenericItemSlot,
     GenericPagination,
-    GenericPopover,
-    GenericRadioGroup,
-    GenericSearchField,
     GenericSectionCard,
-    AccountingBackpackComponent,
     AccountingItemSlotComponent,
-    ItemViewer3dComponent,
+    InventoryFiltersComponent,
+    InventoryItemPopupComponent,
+    InventorySuitcaseComponent,
     HelpHintComponent,
     HelpHintBesideTitleDirective,
-    MascotComponent,
   ],
   templateUrl: './economy-inventory.component.html',
   styleUrl: './economy-inventory.component.css',
@@ -336,22 +311,51 @@ export class EconomyInventoryComponent {
     return this.i18n.t('accounting.inventory.slotsUsed', {
       count: this.placedCount(),
       total: this.capacity,
+      perRow: SLOTS_PER_ROW,
     });
   });
 
-  /** Rows of the backpack with the item of each slot. */
-  protected readonly rows = computed(() => {
+  /** Units of the backpack no challenge would use, as it stands now: another of their effect goes first. */
+  private readonly spare = computed(() => spareUnits(this.layout(), this.unitItems()));
+
+  /** The picked unit of a slot is a spare, so its popup says why. */
+  protected readonly pickedIsSpare = computed(() => {
+    const picked = this.picked();
+    return picked?.from === 'slot' && this.spare().has(picked.instanceId);
+  });
+
+  /** Rows of the backpack with what each slot holds and how it looks. */
+  protected readonly suitcaseRows = computed((): SuitcaseRow[] => {
     const layout = this.layout();
     const items = this.unitItems();
+    const spare = this.spare();
     return BAG_ROWS.map(row => ({
       row,
       section: this.sectionOfScope(row),
       filled: layout[row].some(id => id !== null),
-      cells: layout[row].map(id => ({
-        id,
-        item: id === null ? null : (items.get(id) ?? null),
-      })),
+      cells: layout[row].map((id, index) => {
+        const item = id === null ? null : (items.get(id) ?? null);
+        const isSpare = id !== null && spare.has(id);
+        const label = this.slotLabel(row, item, index);
+        return {
+          id,
+          item,
+          label: isSpare ? this.i18n.t('accounting.inventory.spareSlot', { slot: label }) : label,
+          state: this.slotState(row, index),
+          chosen: this.isTarget(row, index),
+          picked: id !== null && this.isPicked({ from: 'slot', instanceId: id }),
+          spare: isSpare,
+        };
+      }),
     }));
+  });
+
+  /** What the suitcase says under its slots: why nothing was equipped, or the chosen slot. */
+  protected readonly suitcaseStatus = computed(() => {
+    const notice = this.notice();
+    if (notice) return notice;
+    const target = this.targetInfo();
+    return target ? this.i18n.t('accounting.inventory.targetHint', { scope: target.scope }) : null;
   });
 
   /** Every scope with a group; the unknown one only when some item has it. */
@@ -723,24 +727,6 @@ export class EconomyInventoryComponent {
 
   protected setFilters(change: Partial<InventoryFilters>): void {
     this.filters.update(filters => ({ ...filters, ...change }));
-  }
-
-  protected isFiltered(menu: FilterMenu['id'], value: string): boolean {
-    return this.filters()[menu].includes(value);
-  }
-
-  /** A checkbox of a filter menu: adds or takes out its value, keeping the menu order. */
-  protected toggleFilter(menu: FilterMenu, value: string, checked: boolean): void {
-    const current = this.filters()[menu.id];
-    const next = menu.options
-      .map(option => option.value)
-      .filter(known => (known === value ? checked : current.includes(known)));
-    this.setFilters({ [menu.id]: next });
-  }
-
-  /** The "Todos" checkbox of a filter menu: the filter stops narrowing the list. */
-  protected clearFilter(menu: FilterMenu['id']): void {
-    this.setFilters({ [menu]: [] });
   }
 
   protected clearFilters(): void {
