@@ -3419,7 +3419,7 @@
     },
     "passwordReset": {
       "email": "Correo institucional",
-      "noPrimaryAccess": "No tengo acceso a mi mail principal, enviar al secundario",
+      "noPrimaryAccess": "¿Sin acceso a tu correo? Enviar al secundario",
       "sendSecondary": "Enviar al secundario",
       "sentTo": "Te enviamos el enlace a {{ email }}.",
       "noAlternate": "No hay un correo alternativo verificado. Comunicate con el soporte.",

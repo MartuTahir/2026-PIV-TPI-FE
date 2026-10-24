@@ -9,7 +9,16 @@
 }
 
 .or {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
   margin: 0;
-  text-align: center;
   color: var(--tpi-text-secondary);
+}
+
+.or::before,
+.or::after {
+  content: '';
+  flex: 1;
+  border-top: var(--border-width) solid var(--tpi-border);
 }
