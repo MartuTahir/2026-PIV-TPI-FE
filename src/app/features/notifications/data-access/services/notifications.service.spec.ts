@@ -314,6 +314,47 @@ describe('NotificationsService', () => {
     );
   });
 
+  it('tells a repeated failure of marking read once, until one works again', () => {
+    http.pages.set(0, page(0, [notification('a'), notification('b')], false));
+    service.fetchNotifications(0, 10);
+    http.failPatch = true;
+
+    service.markAsRead('a');
+    service.markAsRead('b');
+
+    expect(toast.warning).toHaveBeenCalledTimes(1);
+
+    http.failPatch = false;
+    service.markAsRead('a');
+    http.failPatch = true;
+    service.markAsRead('b');
+
+    expect(toast.warning).toHaveBeenCalledTimes(2);
+  });
+
+  it('counts marking one and marking all as the same kind of failure', () => {
+    http.pages.set(0, page(0, [notification('a')], false));
+    service.fetchNotifications(0, 10);
+    http.failPatch = true;
+    http.failPost = true;
+
+    service.markAsRead('a');
+    service.markAllAsRead();
+
+    expect(toast.warning).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not let a silent failure use up the notice of an explicit one', () => {
+    http.pages.set(0, page(0, [notification('a')], false));
+    service.fetchNotifications(0, 10);
+    http.failPatch = true;
+
+    service.markAsRead('a', { silent: true });
+    service.markAsRead('a');
+
+    expect(toast.warning).toHaveBeenCalledTimes(1);
+  });
+
   it('tells it when marking every notification read never reached the server', () => {
     http.pages.set(0, page(0, [notification('a')], false));
     service.fetchNotifications(0, 10);

@@ -89,6 +89,8 @@ export class NotificationsService {
   /** A failed background read is told once, until a read works again. */
   private unreadCountWarned = false;
   private categoriesWarned = false;
+  /** Same for marking read, one or all: repeated failures of either are told once. */
+  private markReadWarned = false;
   private readonly createEventSource = inject(NOTIFICATION_EVENT_SOURCE_FACTORY);
   private readonly soundEngine = inject(NotificationSoundEngineService, { optional: true });
   private readonly channel =
@@ -222,13 +224,16 @@ export class NotificationsService {
     }
 
     this.http.patch<unknown>(`${NOTIFICATIONS_API}/${id}/read`, {}, this.quietOptions).subscribe({
-      next: () => this.publish({ type: 'NOTIFICATION_READ', notificationId: id }),
+      next: () => {
+        this.markReadWarned = false;
+        this.publish({ type: 'NOTIFICATION_READ', notificationId: id });
+      },
       error: (error: unknown) => {
         this.restoreFeeds(snapshots);
         this.unreadCountState.set(snapshotCount);
         this.categoriesState.set(snapshotCategories);
         // A read the app made by itself (an open chat) is not worth telling the person about.
-        if (!options.silent) this.reportFailure(error, 'notifications.errors.markRead');
+        if (!options.silent) this.reportMarkReadFailure(error, 'notifications.errors.markRead');
       },
     });
   }
@@ -242,12 +247,15 @@ export class NotificationsService {
     this.unreadCountState.set(0);
 
     this.http.post<unknown>(`${NOTIFICATIONS_API}/read-all`, {}, this.quietOptions).subscribe({
-      next: () => this.publish({ type: 'ALL_NOTIFICATIONS_READ' }),
+      next: () => {
+        this.markReadWarned = false;
+        this.publish({ type: 'ALL_NOTIFICATIONS_READ' });
+      },
       error: (error: unknown) => {
         this.restoreFeeds(snapshots);
         this.unreadCountState.set(snapshotCount);
         this.categoriesState.set(snapshotCategories);
-        this.reportFailure(error, 'notifications.errors.markAllRead');
+        this.reportMarkReadFailure(error, 'notifications.errors.markAllRead');
       },
     });
   }
@@ -479,6 +487,13 @@ export class NotificationsService {
 
   private publish(message: NotificationBroadcastMessage): void {
     this.channel?.postMessage(message);
+  }
+
+  /** Tells a failed mark-read once, until one works again, like the background reads. */
+  private reportMarkReadFailure(error: unknown, key: string): void {
+    if (this.markReadWarned) return;
+    this.markReadWarned = true;
+    this.reportFailure(error, key);
   }
 
   /**
