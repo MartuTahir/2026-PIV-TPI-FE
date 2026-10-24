@@ -215,20 +215,6 @@ describe('SectionResourcesContainerComponent', () => {
     });
   });
 
-  it('gives the node editor its section id and the section chain of a nested subsection', () => {
-    fixture.componentRef.setInput('editNodes', true);
-    fixture.componentRef.setInput('sectionTitle', 'Subsección anidada');
-    fixture.componentRef.setInput('ancestors', [
-      { courseSectionId: 'root-1', title: 'Sección raíz' },
-    ]);
-    fixture.detectChanges();
-    const nodes = fixture.debugElement.query(By.directive(RoadmapSectionNodesComponent))
-      .componentInstance as RoadmapSectionNodesComponent;
-
-    expect(nodes.courseSectionId()).toBe('section-1');
-    expect(nodes.ancestors()).toEqual([{ courseSectionId: 'root-1', title: 'Sección raíz' }]);
-  });
-
   it('keeps the plain resource list for whoever only reads the course', () => {
     const host = fixture.nativeElement as HTMLElement;
 

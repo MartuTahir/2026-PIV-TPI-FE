@@ -13,20 +13,12 @@ const KIND_TO_TONE: Record<ToastKind, GenericToastTone> = {
   error: 'danger',
 };
 
-/**
- * Toasts shown at once (K-04). A run of clicks never covers the screen: the oldest message
- * goes away to make room for the new one.
- */
 const MAX_VISIBLE_TOASTS = 2;
 
 /**
  * Centralized application toast service.
- * Delegates to the institutional UI Kit `ToastService` (@2026-p4-fe/ui)
+ * Delegates directly to the institutional UI Kit `ToastService` (@2026-p4-fe/ui)
  * while preserving the application-level API (kind, title, detail).
- *
- * It also keeps one click from turning into a wall of toasts: a message that is already on
- * screen is not shown again (its id comes back), and at most {@link MAX_VISIBLE_TOASTS}
- * messages stay visible.
  */
 @Injectable({ providedIn: 'root' })
 export class ToastService {

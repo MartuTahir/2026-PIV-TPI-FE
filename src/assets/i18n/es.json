@@ -825,7 +825,58 @@
       "PRACTICAL_FEEDBACK_PERFORMANCE": "Rendimiento: puntaje {{ score }} con un tiempo promedio de {{ averageMs }} ms. Revisá si hay bucles o cálculos repetidos que se puedan evitar.",
       "PRACTICAL_FEEDBACK_BUG_FIXED": "Arreglaste el bug: ahora pasan los {{ required }} tests que fallaban con el código original.",
       "PRACTICAL_FEEDBACK_BUG_NOT_FIXED": "Todavía no arreglaste el bug: de los {{ required }} tests que fallaban con el código original, pasan {{ fixed }}.",
-      "PRACTICAL_FEEDBACK_BUG_FIX_REGRESSIONS": "{{ count }} test(s) que pasaban con el código original ahora fallan: revisá que el arreglo no rompa lo que ya funcionaba."
+      "PRACTICAL_FEEDBACK_BUG_FIX_REGRESSIONS": "{{ count }} test(s) que pasaban con el código original ahora fallan: revisá que el arreglo no rompa lo que ya funcionaba.",
+      "PRACTICAL_FEEDBACK_REFACTORING_BEHAVIOR_PRESERVED": "Comportamiento preservado: pasan {{ passed }} de {{ total }} tests de regresión ocultos.",
+      "PRACTICAL_FEEDBACK_REFACTORING_BEHAVIOR_BROKEN": "Comportamiento no preservado: solo pasan {{ passed }} de {{ total }} tests de regresión ocultos.",
+      "PRACTICAL_FEEDBACK_REFACTORING_MAINTAINABILITY_IMPROVED": "La mantenibilidad cumple la política (mejora mínima de complejidad {{ minImprovement }} %).",
+      "PRACTICAL_FEEDBACK_REFACTORING_MAINTAINABILITY_NOT_IMPROVED": "La mantenibilidad no cumple la política (mejora mínima de complejidad {{ minImprovement }} %)."
+    },
+    "refactoring": {
+      "title": "Corrección de refactoring",
+      "scope": "Comportamiento y mantenibilidad de la solución, comparados con la línea base congelada del desafío.",
+      "behavior": {
+        "title": "Comportamiento",
+        "preserved": "Preservado",
+        "broken": "No preservado",
+        "unknown": "Sin evaluar",
+        "tests": "{{ passed }} de {{ total }} tests de regresión ocultos.",
+        "unavailable": "La corrección no informó el comportamiento."
+      },
+      "maintainability": {
+        "title": "Mantenibilidad",
+        "improved": "Cumple la política",
+        "notImproved": "No cumple la política",
+        "unknown": "Sin evaluar",
+        "unavailable": "La corrección no informó la mantenibilidad."
+      },
+      "metrics": {
+        "title": "Métricas de mantenibilidad",
+        "baseline": "Línea base",
+        "submitted": "Entregado",
+        "delta": "Diferencia y umbrales",
+        "complexityScore": "Complejidad (0-100)",
+        "styleScore": "Estilo (0-100)",
+        "cyclomaticComplexity": "Complejidad ciclomática",
+        "maxNestingDepth": "Profundidad de anidamiento",
+        "complexityImprovement": "Mejora de complejidad",
+        "styleRegression": "Regresión de estilo",
+        "minimum": "mínimo {{ value }} %",
+        "maximum": "máximo {{ value }} %",
+        "met": "cumple",
+        "notMet": "no cumple",
+        "unavailable": "—",
+        "empty": "No hay métricas de mantenibilidad disponibles para esta corrección."
+      },
+      "audit": {
+        "title": "Datos de auditoría",
+        "policyVersion": "Versión de la política",
+        "testsSha": "Commit de los tests"
+      },
+      "error": {
+        "title": "No pudimos cargar la corrección de refactoring",
+        "body": "La nota y el resto de la revisión siguen disponibles. Probá de nuevo."
+      },
+      "noEvidence": "Esta corrección no incluye la comparación de refactoring."
     },
     "aiEvaluation": {
       "title": "Evaluación del uso de IA",
@@ -1087,6 +1138,7 @@
       "retry": "Continuar al contenido",
       "destinationRequired": "Seleccioná una comisión disponible y las opciones del práctico antes de continuar. Si la comisión viene del curso, esperá a que termine de cargar o reintentá la consulta.",
       "bugFixingHint": "El código inicial tiene que traer el bug: al guardar el contenido, la plataforma corre los tests ocultos contra ese código y los que fallan son los que el alumno tiene que arreglar.",
+      "refactoringHint": "El código inicial tiene que funcionar: al guardar el contenido, la plataforma corre los tests ocultos contra ese código, congela sus métricas y el alumno debe mejorar la mantenibilidad sin cambiar el comportamiento.",
       "sqlHint": "Se resuelve en el navegador: el servidor corre y corrige el script del alumno contra los datos que cargues. Los cargás en la pantalla siguiente.",
       "contextUnavailable": "No pudimos verificar la comisión de este curso. Reintentá la consulta o volvé al curso; no se asignará otra comisión automáticamente.",
       "prepareFailed": "El desafío ya se creó, pero no pudimos preparar su contenido. Usá Continuar al contenido para reintentar sin crear otro desafío.",
@@ -3579,36 +3631,6 @@
         "course": "Curso",
         "period": "Cursada"
       }
-    },
-    "students": {
-      "title": "Alumnos habilitados",
-      "retry": "Reintentar",
-      "lead": "Solo los alumnos de esta lista pueden entrar al curso.",
-      "loading": "Cargando tus cursos…",
-      "loadingRoster": "Cargando alumnos…",
-      "errorTitle": "No pudimos traer los alumnos",
-      "errorDescription": "Revisá tu conexión y tocá Reintentar.",
-      "noCourses": "Todavía no tenés cursos asignados",
-      "noCoursesHint": "Cuando te asignen un curso, vas a ver acá a sus alumnos.",
-      "searchLabel": "Buscar alumno",
-      "searchPlaceholder": "Buscar por legajo o email",
-      "course": "Curso",
-      "view": "Vista de alumnos",
-      "cards": "Cards",
-      "grid": "Grilla",
-      "empty": "Todavía no hay alumnos habilitados en este curso.",
-      "emptySearch": "Ningún alumno coincide con la búsqueda.",
-      "noun": "alumnos",
-      "showing": "Mostrando",
-      "of": "de",
-      "pageSizeOption": "{{ size }} por página",
-      "pageSizeButton": "Mostrar {{ size }}",
-      "columns": {
-        "student": "Alumno",
-        "email": "Email",
-        "legajo": "Legajo"
-      },
-      "perPage": "Por página"
     },
     "professor": {
       "title": "Accesos para tu equipo",
@@ -10681,12 +10703,6 @@
         "description": "Probá cambiando el término de búsqueda o el filtro de estado.",
         "clear": "Limpiar filtros"
       },
-      "summary": {
-        "label": "Resumen del curso por zona",
-        "promo": "promocionados",
-        "regular": "regulares",
-        "free": "libres"
-      },
       "topThree": {
         "title": "Podio de honor",
         "place": "{{ position }}.º puesto · {{ medal }}",
@@ -11059,8 +11075,6 @@
       "noCoursesDescription": "Cuando te matricules en un curso vas a ver acá su economía.",
       "movements": "Movimientos",
       "auctions": "Subastas",
-      "movementsSubtitle": "Todos los movimientos de vidas y monedas del curso, con su detalle.",
-      "auctionsSubtitle": "Las subastas que ganaste en el curso y las monedas que pagaste por cada una.",
       "backToWallet": "Volver al inventario"
     },
     "recent": {
@@ -11349,9 +11363,9 @@
       },
       "lives": {
         "title": "Vidas",
-        "step1": "Las vidas son las oportunidades que te quedan para jugar desafíos en este curso. El máximo depende de la configuración del curso.",
-        "step2": "Al empezar un desafío con una vida en juego, esa vida queda reservada hasta que termine: si aprobás vuelve, y si desaprobás la perdés, salvo que un escudo la proteja.",
-        "step3": "Sin vidas no podés empezar desafíos que pongan una vida en juego: recuperalas con un desafío de recuperación o con un ítem de vida del Mercado."
+        "step1": "Las vidas son las oportunidades que te quedan para jugar desafíos en este curso. El máximo depende de la configuración de la plataforma.",
+        "step2": "Al empezar un desafío con una vida en juego, esa vida queda reservada hasta que termine.",
+        "step3": "Si aprobás, la vida vuelve. Si desaprobás, la perdés, salvo que un escudo la proteja."
       },
       "movements": {
         "title": "Movimientos",
@@ -11766,7 +11780,6 @@
       "save": "Guardar",
       "saving": "Guardando...",
       "backendDown": "Revisá que el backend esté activo.",
-      "unnamedElement": "Elemento sin nombre",
       "home": "Inicio",
       "breadcrumb": "Miga de pan",
       "yes": "Sí",
@@ -11778,11 +11791,6 @@
       "ARCHIVED": "Archivado"
     },
     "list": {
-      "welcome": {
-        "unitName": "Bienvenida",
-        "nodeName": "¡Bienvenido!",
-        "text": "¡Bienvenido al curso! Empezá por acá: en esta unidad vas a encontrar cómo se organiza el recorrido y qué se espera de vos."
-      },
       "student": {
         "loading": "Cargando tus cursos...",
         "errorTitle": "Error al cargar tus cursos",
@@ -12677,8 +12685,7 @@
       "add": "+ Añadir contenido",
       "resource": "Actividad o recurso",
       "challenge": "Desafío",
-      "subsection": "Subsección",
-      "wizard": "Nodo guiado (asistente)"
+      "subsection": "Subsección"
     },
     "sectionErrors": {
       "forbidden": "No tenés permisos para modificar esta sección.",
@@ -12735,7 +12742,8 @@
       "loadOrderError": "No pudimos cargar el orden de las secciones. Recargá la página para ver el listado actualizado.",
       "saveOrderError": "No se pudo guardar el orden. Se restauró el anterior.",
       "saveOrderSuccess": "Se actualizó el orden de las unidades.",
-      "roadmapShort": "Roadmap",
+      "roadmapMap": "Ver mapa del roadmap",
+      "roadmapBadges": "Insignias del curso",
       "staffActions": "Acciones de gestión",
       "manageMarketplace": "Gestionar vitrina",
       "dragHint": "Arrastrá una unidad para cambiar su orden en el curso."
@@ -17163,11 +17171,17 @@
     "unitLockedTitle": "Esta unidad todavía está bloqueada",
     "backToArchipelago": "Volver al archipiélago",
     "pageHeading": "Unidad del roadmap",
+    "cameraModesShort": {
+      "third": "3ª",
+      "first": "1ª",
+      "free": "Libre"
+    },
     "cameraModes": {
       "third": "3ª Persona",
       "first": "1ª Persona",
       "free": "Libre"
     },
+    "cameraLabel": "Cámara",
     "castleBackWorlds": "Volver al Archipiélago",
     "castleBackCourses": "Volver a Mis Cursos"
   },
@@ -17310,14 +17324,13 @@
   },
   "nodeWizard": {
     "title": "Asistente de nodo",
-    "subtitle": "Unidad, tipo, detalle, prerrequisitos y revisión antes de guardar",
+    "subtitle": "Unidad, tipo, detalle y revisión antes de guardar",
     "step": {
       "kind": "1. Qué crear",
       "section": "2. Unidad",
       "type": "3. Tipo",
       "detail": "4. Detalle",
-      "rules": "5. Prerrequisitos",
-      "review": "6. Revisión",
+      "review": "5. Revisión",
       "sectionForm": "2. Unidad"
     },
     "kindQuestion": "¿Qué querés crear?",
@@ -17396,18 +17409,6 @@
     "rewardBody": "Este desafío otorga {{ xp }} XP al superarlo.",
     "backType": "← Tipo",
     "nextReview": "Siguiente: revisión →",
-    "nextRules": "Siguiente: prerrequisitos →",
-    "backRules": "← Prerrequisitos",
-    "rulesTitle": "Prerrequisitos del nodo",
-    "rulesQuestion": "¿Qué tiene que completar el alumno antes de entrar a este nodo?",
-    "rulesNone": "Sin prerrequisitos: se abre al entrar a la unidad",
-    "rulesNoneTitle": "No hay nada que exigir",
-    "rulesNoneBody": "El roadmap todavía no tiene otros nodos, unidades ni subsecciones para usar como prerrequisito.",
-    "rulesBlocked": "No puede ser prerrequisito: es opcional o cerraría un ciclo.",
-    "rulesHelpWhat": "Podés exigir cualquier otro nodo, unidad o subsección del curso, esté antes o después en el recorrido.",
-    "rulesHelpBlocked": "Un nodo opcional no puede ser prerrequisito, y tampoco se puede armar un ciclo entre nodos.",
-    "rulesHelpContainer": "La unidad que contiene al nodo, sus contenedores y las subsecciones que están dentro no se ofrecen: el nodo quedaría encerrado.",
-    "reviewRules": "Prerrequisitos",
     "reviewTitle": "Revisá antes de guardar",
     "reviewSection": "Unidad",
     "reviewType": "Tipo",
@@ -17507,18 +17508,6 @@
     "newNode": "Nuevo nodo",
     "editNode": "Editar nodo",
     "unitInCourses": "Las unidades se gestionan en Materias: desde acá solo se editan sus nodos.",
-    "factNodes": "Nodos",
-    "factDone": "Completados",
-    "factZones": "Subsecciones",
-    "factVisibility": "Visibilidad",
-    "visibleShort": "Visible para los estudiantes",
-    "hiddenUnitShort": "Oculta para los estudiantes",
-    "unitNodesTitle": "Nodos de la unidad ({{ n }})",
-    "unitNodesAria": "Nodos de {{ name }}",
-    "unitNodesEmpty": "Esta unidad todavía no tiene nodos.",
-    "nodeStateDone": "Completado",
-    "nodeStateLocked": "Bloqueado",
-    "nodeStateAvailable": "Disponible",
     "legendUnits": "Unidad → nodo (contención)",
     "legendPrereq": "Prerequisito entre nodos",
     "legendNode": "Nodo",
@@ -17547,7 +17536,6 @@
     "edgeSource": "Origen",
     "edgeTarget": "Destino",
     "edgeType": "Tipo de relación",
-    "edgeTypeChange": "Cambiar el tipo de relación",
     "edgeLabel": "Etiqueta",
     "connectTypeSelected": "Tipo de relación: {{ type }}",
     "legendRelationTypes": "Tipos de relación",
@@ -17576,8 +17564,6 @@
     "newNodeInSubsectionOf": "Agregar un desafío a la subsección {{ name }}"
   },
   "entityEditor": {
-    "scopeTitle": "Alcance de estos cambios",
-    "scopeBody": "Estos cambios se aplican solo a este nodo en este curso. No modifican la configuración general del desafío en el catálogo.",
     "challengeList": {
       "difficulty": "Dificultad",
       "allDifficulties": "Todas",
@@ -17600,14 +17586,6 @@
     },
     "createChallenge": "Crear un desafío nuevo",
     "createChallengeHint": "¿No está en la lista? Crealo con lo que ya elegiste acá; al guardarlo se asigna solo a este nodo.",
-    "challengeSource": "Origen del desafío",
-    "challengeTabs": {
-      "existing": "Desafío existente",
-      "new": "Desafío nuevo"
-    },
-    "newChallengeTitle": "El desafío nuevo se crea en el Motor",
-    "newChallengeBody": "El formulario de autoría pertenece al Motor: desde acá te llevamos a él con lo que ya elegiste y, al guardarlo, vuelve asignado a este nodo. Este panel no edita el desafío.",
-    "newChallengeSteps": "Al volver, el desafío queda elegido en este nodo y la configuración de abajo muestra sus valores para que los ajustes solo para este nodo.",
     "difficultyFromChallenge": "La dificultad la define el desafío elegido: {{ label }}. Al superarlo da {{ xp }} XP.",
     "difficultyPending": "La dificultad la define el desafío que elijas.",
     "difficulty": "Dificultad",
@@ -17659,13 +17637,7 @@
       "consume": "Consume vida",
       "recovery": "Recuperación de vida"
     },
-    "livesHint": "Común: la vida en juego se pierde al fallar. Recuperación: se gana una vida al aprobar.",
-    "livesHelp": {
-      "title": "Política de vidas",
-      "step1": "Común (exige vidas): al empezar el intento una vida queda en juego; si el alumno aprueba vuelve, y si no, la pierde.",
-      "step2": "Recuperación de vida: al aprobar, el desafío devuelve una vida hasta el máximo del curso; al fallar no descuenta.",
-      "step3": "Sin vidas, el alumno no puede empezar desafíos que pongan una vida en juego: las recupera con desafíos de recuperación o con un ítem de vida del Mercado."
-    },
+    "livesHint": "Consume vida: cada intento gasta una vida del alumno. Recuperación de vida: el desafío devuelve vidas en vez de gastarlas.",
     "usesAi": "Usa IA",
     "usesAiHint": "La IA del curso acompaña al alumno en este nodo. Se guarda por nodo, no por desafío.",
     "usesAiDisabledHint": "El curso tiene la IA deshabilitada: activala en la configuración de la cohorte para poder usarla en el nodo.",
@@ -17673,6 +17645,7 @@
     "challengeArchivedTitle": "Este desafío fue dado de baja y ya no está disponible",
     "challengeArchivedBody": "Los alumnos ya no lo pueden hacer. Elegí otro desafío y marcá «Disponible» para que el nodo vuelva a estar habilitado.",
     "reenableHint": "Marcá «Disponible» para que los alumnos vuelvan a ver el nodo con el desafío nuevo.",
+    "retries": "Vacío = usa el del desafío ({{ n }})",
     "cancel": "Cancelar",
     "save": "Guardar",
     "noMaterial": "Sin material",
@@ -17746,10 +17719,9 @@
     "nodeMany": "{{ n }} nodos",
     "understood": "Entendido",
     "editInCourse": "↗ Editar los nodos en la materia",
-    "tabMap": "Mapa",
-    "tabGuide": "Personaje",
-    "tabRoadmaps": "Mapas del curso",
-    "tabBadges": "Insignias",
+    "tabNodes": "Vista de nodos",
+    "tabGuide": "Personaje guía",
+    "tabRoadmaps": "Roadmaps",
     "otherRoadmap": {
       "title": "Estás editando un roadmap que no es el principal",
       "body": "Los cambios de unidades y nodos van a este roadmap. Las unidades no se sincronizan con Materias: eso solo pasa en el principal.",
@@ -18130,6 +18102,11 @@
     "sectionRemoved": "Unidad eliminada",
     "sectionRemoveFailed": "No se pudo eliminar la unidad. Actualizá el roadmap y revisá sus nodos y dependencias antes de reintentar.",
     "orderSaved": "Orden guardado",
+    "orderSavedUnlinked": {
+      "one": "Orden guardado. Se quitó 1 restricción que quedaba hacia adelante.",
+      "many": "Orden guardado. Se quitaron {{ count }} restricciones que quedaban hacia adelante."
+    },
+    "unlinkAfterMoveFailed": "El nuevo orden se guardó, pero algunas reglas todavía exigen nodos que ahora están después. En el editor de la unidad, abrí Reglas de los nodos movidos y quitá esos prerrequisitos.",
     "nameLength": "El nombre tiene que tener entre {{ min }} y {{ max }} caracteres.",
     "sectionMoveFailed": "No se pudo reordenar la unidad. Actualizá el roadmap y volvé a moverla.",
     "nodeAdded": "Contenido agregado",
@@ -18220,9 +18197,9 @@
       "onlyXp": "Se abre con {{ xp }} XP como mínimo",
       "withXp": "{{ rule }} · XP mínimo: {{ xp }}",
       "misplaced": "Ya no va antes de esta unidad: destildala para sacarla de la regla.",
-      "allPrevious": "Elegir todos los disponibles",
-      "allPreviousOne": "Se marcó la unidad disponible y se eligió «todas»: se abre al completarla.",
-      "allPreviousDone": "Se marcaron las {{ n }} unidades disponibles y se eligió «todas»: se abre al completarlas todas.",
+      "allPrevious": "Elegir todas las anteriores",
+      "allPreviousOne": "Se marcó la unidad anterior y se eligió «todas»: se abre al completarla.",
+      "allPreviousDone": "Se marcaron las {{ n }} unidades anteriores y se eligió «todas»: se abre al completarlas todas.",
       "xpLabel": "XP mínimo (opcional)",
       "xpHint": "Dejalo vacío si no pedís un mínimo. Es un número entero, 0 o más.",
       "xpInvalid": "Escribí un número entero de 0 o más, sin signo ni decimales.",
@@ -18256,20 +18233,10 @@
   "requirementsPicker": {
     "headingNode": "Prerrequisitos del nodo «{{ name }}»",
     "headingUnit": "Prerrequisitos de la unidad «{{ name }}»",
-    "subtitleNode": "Elegí los nodos o unidades que el alumno tiene que completar. Puede ser cualquiera del curso, anterior o posterior; no puede ser el propio nodo ni un nodo opcional.",
-    "subtitleUnit": "Elegí los nodos o unidades que el alumno tiene que completar. Puede ser cualquiera del curso, anterior o posterior; no puede ser la propia unidad.",
+    "subtitleNode": "Elegí los nodos que el alumno tiene que completar antes. Solo los que vienen antes en la unidad pueden ser prerrequisito.",
+    "subtitleUnit": "Elegí las unidades que el alumno tiene que completar antes. Solo las unidades anteriores pueden ser prerrequisito.",
     "back": "Volver",
-    "addRule": "Agregar regla",
-    "addRuleFor": "Agregar regla a «{{ name }}»",
-    "filterSection": "Filtrar por sección",
-    "filterSectionAll": "Todas las secciones",
-    "filterSubsection": "Filtrar por subsección",
-    "filterSubsectionAll": "Todas las subsecciones",
-    "filterEmpty": "No hay elementos con esos filtros. Probá con otra sección.",
-    "multiHint": "Con Ctrl (o ⌘ en Mac) y clic sumás elementos sin quitar los que ya marcaste.",
-    "relation": "Relación de los marcados: {{ relation }}",
-    "relationAll": "todos (Y)",
-    "relationAny": "cualquiera (O)",
+    "open": "Elegir prerrequisitos",
     "loading": "Cargando el mapa del curso…",
     "loadErrorTitle": "No se pudo abrir el curso",
     "loadErrorBody": "Volvé a intentar en unos segundos. Si sigue fallando, revisá tu sesión.",
@@ -18277,13 +18244,13 @@
     "notFoundTitle": "No se encontró el elemento",
     "notFoundBody": "El nodo o la unidad ya no está en el curso. Volvé al editor.",
     "canvasTitle": "Mapa simplificado",
-    "canvasHintNode": "Unidades y nodos del curso. Marcá cualquier nodo o unidad, anterior o posterior; los opcionales no pueden bloquear a otro elemento.",
-    "canvasHintUnit": "Unidades y nodos del curso. Marcá cualquier elemento, anterior o posterior; los nodos opcionales no pueden bloquear a otro elemento.",
-    "noneTitle": "No hay otros elementos",
-    "noneBody": "Este es el único elemento del curso: todavía no puede pedir prerrequisitos.",
+    "canvasHintNode": "Unidades y nodos del curso. Marcá los nodos que vienen antes; los que vienen después no se pueden elegir.",
+    "canvasHintUnit": "Unidades del curso en orden. Marcá las que el alumno tiene que completar antes.",
+    "noneTitle": "No hay nada antes",
+    "noneBody": "Este elemento no tiene otros antes: no puede pedir prerrequisitos.",
     "sideTitle": "Regla de prerrequisitos",
     "droppedTitle": "Se quitaron prerrequisitos guardados",
-    "droppedBody": "{{ n }} elementos de la regla guardada ya no existen o ya no pueden ser prerrequisito. No se van a guardar.",
+    "droppedBody": "{{ n }} elementos de la regla guardada ya no vienen antes del elemento o ya no existen. No se van a guardar.",
     "picked": "Marcados ({{ n }})",
     "pickedEmpty": "Todavía no marcaste ninguno.",
     "remove": "Quitar",
@@ -18317,15 +18284,8 @@
     "canvas": {
       "label": "Elementos que pueden ser prerrequisito",
       "self": "Es este mismo: no puede ser prerrequisito",
-      "selfUnit": "Es esta unidad: no puede ser su propio prerrequisito",
-      "optional": "Es opcional: puede tener reglas, pero no puede bloquear a otro elemento",
-      "optionalUnit": "Es opcional: no puede ser prerrequisito",
-      "ownUnit": "Pertenece a esta unidad: no puede ser su propio prerrequisito",
-      "ancestor": "Es un elemento que contiene a este: no puede ser su prerrequisito",
-      "descendant": "Está dentro de este elemento: no puede ser su prerrequisito",
-      "cycle": "Ya depende de este elemento: marcarlo cerraría un ciclo",
-      "cycleUnit": "Ya depende de este elemento: marcarla cerraría un ciclo",
-      "blocked": "«{{ name }}» no puede ser prerrequisito de este elemento.",
+      "later": "Va después: no puede ser prerrequisito",
+      "blocked": "«{{ name }}» va después del elemento: no puede ser prerrequisito.",
       "focus": "Foco en «{{ name }}»."
     },
     "announce": {
@@ -18334,8 +18294,7 @@
       "grouped": "Grupo {{ n }} creado con {{ count }} elementos.",
       "groupRemoved": "Grupo {{ n }} quitado; sus elementos quedan en la regla.",
       "groupMarked": "Grupo {{ n }} marcado para agrupar.",
-      "groupUnmarked": "Grupo {{ n }} desmarcado.",
-      "filtered": "{{ n }} elementos visibles con el filtro."
+      "groupUnmarked": "Grupo {{ n }} desmarcado."
     }
   },
   "inventoryRm": {
@@ -19438,6 +19397,88 @@
       "previewRequestFailed": "No se pudo pedir la prueba del borrador. Volvé a intentar.",
       "previewRejected": "El borrador fue rechazado. Revisá las rutas y los límites de los archivos; esta prueba usa los tests privados guardados."
     },
+    "refactoringBaseline": {
+      "panelTitle": "Validación del código inicial",
+      "savedStatus": "Validación guardada: {{ status }}",
+      "previewStatus": "Borrador: {{ status }}",
+      "preview": "Probar el borrador",
+      "previewRunning": "Probando el borrador…",
+      "previewHint": "Probar el borrador corre los tests y calcula las métricas con el código del editor sin guardar: no cambia la línea base ni habilita los intentos.",
+      "retryStored": "Reintentar validación guardada",
+      "status": {
+        "NOT_RUN": "Sin ejecutar",
+        "UNAVAILABLE": "Estado no disponible",
+        "PENDING": "En ejecución",
+        "READY": "Válida",
+        "INVALID": "Inválida",
+        "FAILED": "Falló la ejecución"
+      },
+      "draftStatus": {
+        "NOT_RUN": "Sin ejecutar",
+        "UNAVAILABLE": "Estado no disponible",
+        "PENDING": "En ejecución",
+        "READY": "Válido",
+        "INVALID": "Inválido",
+        "FAILED": "Falló la ejecución"
+      },
+      "title": {
+        "READY": "El código inicial es válido",
+        "INVALID": "El código inicial no es válido",
+        "FAILED": "No se pudo validar el código inicial",
+        "LOAD_FAILED": "No se pudo leer el estado de la línea base"
+      },
+      "body": {
+        "READY": "{{ passing }} test/s de regresión pasan y las métricas quedaron congeladas como línea base. Los intentos ya están habilitados.",
+        "INVALID": "El código inicial no pasa todos los tests de regresión o no se pudieron calcular sus métricas. Revisá que compile y que cada test pase sin omitirse. El desafío todavía no habilita intentos.",
+        "FAILED": "No se pudo ejecutar la validación del código inicial. Revisá que compile y volvé a correrla.",
+        "LOAD_FAILED": "No se pudo obtener el resultado. Usá «Reintentar validación guardada» para solicitar una nueva corrida."
+      },
+      "rerunFailed": "No se pudo pedir una nueva validación del código inicial. Volvé a intentar.",
+      "previewFinished": "Vista previa del borrador finalizada",
+      "previewFailedTitle": "No se pudo probar el borrador",
+      "previewSummary": "{{ passing }} test/s pasan y {{ failing }} fallan con el código actual del editor.",
+      "previewFailed": "No se pudo ejecutar la vista previa del borrador.",
+      "previewInvalidTitle": "El borrador no pasó la validación",
+      "previewInvalid": "El borrador no pasa todos los tests de regresión o no se pudieron calcular sus métricas. Revisá los tests que fallan y volvé a probarlo.",
+      "previewLoadFailed": "No se pudo leer el resultado de la prueba del borrador. Volvé a probarlo.",
+      "previewRequestFailed": "No se pudo pedir la prueba del borrador. Volvé a intentar.",
+      "previewRejected": "El borrador fue rechazado. Revisá las rutas y los límites de los archivos; esta prueba usa los tests privados guardados.",
+      "previewLimits": {
+        "files": "El borrador debe tener entre 1 y 100 archivos (sin contar los tests) para probarlo.",
+        "size": "El código del borrador supera los 512 KB que admite la prueba.",
+        "java": "El borrador necesita al menos un archivo .java para probarlo."
+      },
+      "missingTitle": "Faltan archivos requeridos",
+      "missingBody": "El desafío todavía no está completo. Agregá o corregí estos archivos antes de guardar:",
+      "staleTitle": "La prueba del borrador quedó desactualizada",
+      "staleBody": "El borrador cambió después de la última prueba. Volvé a probarlo para ver sus métricas y tests actuales.",
+      "staleBadge": "Prueba desactualizada",
+      "metricsTitle": "Métricas de mantenibilidad",
+      "baselineMetrics": "Línea base",
+      "draftMetrics": "Borrador",
+      "deltaMetrics": "Diferencia y umbrales",
+      "metricsEmpty": "Todavía no hay métricas: guardá la plantilla para calcular la línea base o probá el borrador.",
+      "testsBaselineTitle": "Tests de la validación guardada",
+      "testsPreviewTitle": "Tests del borrador",
+      "testsFailing": "Fallan",
+      "testsPassing": "Pasan",
+      "testsNone": "Ninguno.",
+      "metrics": {
+        "complexityScore": "Complejidad (0-100)",
+        "styleScore": "Estilo (0-100)",
+        "cyclomaticComplexity": "Complejidad ciclomática",
+        "maxNestingDepth": "Profundidad de anidamiento",
+        "complexityIssueCount": "Hallazgos de complejidad",
+        "styleIssueCount": "Hallazgos de estilo",
+        "complexityImprovement": "Mejora de complejidad",
+        "styleRegression": "Regresión de estilo",
+        "minimum": "mínimo {{ value }} %",
+        "maximum": "máximo {{ value }} %",
+        "met": "cumple",
+        "notMet": "no cumple",
+        "unavailable": "—"
+      }
+    },
     "fromTemplateShort": "Desde template",
     "collapseExplorerShort": "Ocultar explorador",
     "expandExplorerShort": "Mostrar explorador",
@@ -19529,7 +19570,8 @@
       "java": "Clase Java",
       "public-test": "Test público",
       "private-test": "Test privado",
-      "readme": "README Markdown"
+      "readme": "README Markdown",
+      "refactoringPolicy": "Política de refactoring"
     },
     "fileName": "Nombre del archivo",
     "folderName": "Ruta de la carpeta",
@@ -19632,7 +19674,6 @@
     }
   },
   "common": {
-    "unnamedElement": "Elemento sin nombre",
     "actions": {
       "cancel": "Cancelar",
       "save": "Guardar",
