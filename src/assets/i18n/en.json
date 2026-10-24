@@ -11020,7 +11020,7 @@
       "subjectPlaceholder": "Type to search or pick a subject...",
       "subjectToggle": "Show subject options",
       "subjectEmpty": "No matching subjects found.",
-      "createSubject": "+ New subject",
+      "createSubject": "Add subject",
       "courseName": "Course name (optional)",
       "courseNamePlaceholder": "E.g. PROGRAMACION",
       "description": "Short description (optional)",

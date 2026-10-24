@@ -11020,7 +11020,7 @@
       "subjectPlaceholder": "Escribí para buscar o seleccioná una materia...",
       "subjectToggle": "Desplegar opciones de materia",
       "subjectEmpty": "No se encontraron materias coincidentes.",
-      "createSubject": "+ Nueva materia",
+      "createSubject": "Agregar materia",
       "courseName": "Nombre del curso (opcional)",
       "courseNamePlaceholder": "Ej. PROGRAMACION",
       "description": "Descripción corta (opcional)",

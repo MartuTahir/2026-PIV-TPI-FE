@@ -378,43 +378,42 @@ function cohortYear(startDate: string): number {
             } @else {
               <!-- Searchable Dropdown de Materia -->
               <div class="search-box">
-                <div class="subject-label-row">
-                  <label class="field-label" for="course-search-input">
-                    {{ 'courses.cohortForm.subjectLabel' | t }}
-                  </label>
+                <label class="field-label" for="course-search-input">
+                  {{ 'courses.cohortForm.subjectLabel' | t }}
+                </label>
+                <div class="subject-input-row">
+                  <div class="search-inner">
+                    <input
+                      id="course-search-input"
+                      class="arcade-search-input"
+                      type="text"
+                      [placeholder]="'courses.cohortForm.subjectPlaceholder' | t"
+                      autocomplete="off"
+                      [disabled]="submitting()"
+                      [value]="courseBaseSearch()"
+                      (input)="onCourseSearchInput($event)"
+                      (focus)="isCourseDropdownOpen.set(true)"
+                    />
+                    <button
+                      type="button"
+                      class="dropdown-arrow"
+                      [attr.aria-label]="'courses.cohortForm.subjectToggle' | t"
+                      [disabled]="submitting()"
+                      (click)="toggleCourseDropdown()"
+                    >
+                      ▼
+                    </button>
+                  </div>
                   @if (canCreateCourseBase()) {
                     <generic-button
                       type="button"
-                      variant="link"
-                      size="sm"
+                      variant="secondary"
                       [disabled]="submitting()"
                       (click)="requestCreateCourseBase()"
                     >
                       {{ 'courses.cohortForm.createSubject' | t }}
                     </generic-button>
                   }
-                </div>
-                <div class="search-inner">
-                  <input
-                    id="course-search-input"
-                    class="arcade-search-input"
-                    type="text"
-                    [placeholder]="'courses.cohortForm.subjectPlaceholder' | t"
-                    autocomplete="off"
-                    [disabled]="submitting()"
-                    [value]="courseBaseSearch()"
-                    (input)="onCourseSearchInput($event)"
-                    (focus)="isCourseDropdownOpen.set(true)"
-                  />
-                  <button
-                    type="button"
-                    class="dropdown-arrow"
-                    [attr.aria-label]="'courses.cohortForm.subjectToggle' | t"
-                    [disabled]="submitting()"
-                    (click)="toggleCourseDropdown()"
-                  >
-                    ▼
-                  </button>
                 </div>
 
                 @if (courseBaseIdError()) {
@@ -1176,11 +1175,14 @@ function cohortYear(startDate: string): number {
       display: flex;
       align-items: center;
     }
-    .subject-label-row {
+    .subject-input-row {
       display: flex;
       align-items: center;
-      justify-content: space-between;
       gap: 0.5rem;
+    }
+    .subject-input-row .search-inner {
+      flex: 1;
+      min-width: 0;
     }
     .arcade-search-input {
       width: 100%;
