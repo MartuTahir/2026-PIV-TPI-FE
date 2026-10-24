@@ -19,11 +19,12 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { FormLeave } from '../../data-access/form-leave';
-import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { CatalogManageService, mapOffer } from '../../data-access/catalog-manage.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { GoalProfessorView, GoalUpdateRequest } from '../../data-access/course-goals-manage.models';
@@ -54,6 +55,7 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
     GenericEmptyState,
     GenericSkeleton,
     GenericTitle,
+    BackLinkComponent,
     CourseClosedNoticeComponent,
     GoalFormComponent,
     ManageForbiddenStateComponent,
@@ -66,6 +68,10 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
       <section class="editor-page">
         <div class="head-block">
           <header>
+            <app-back-link
+              [to]="['/marketplace/manage', courseId(), 'goals']"
+              [label]="'marketplace.professor.goals.backToSection' | t"
+            />
             <generic-title [level]="1">
               {{ 'marketplace.goals.manage.editTitle' | t }}
             </generic-title>

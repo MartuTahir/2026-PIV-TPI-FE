@@ -286,6 +286,7 @@ describe('CohortGradeBreakdownComponent', () => {
   it('brings the deep-linked challenge into view once its card exists', () => {
     fixture.componentRef.setInput('expandedChallengeId', 'c1');
     setReady();
+    TestBed.flushEffects();
     // The effect schedules the scroll for the render that just drew the cards.
     fixture.detectChanges();
 

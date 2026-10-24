@@ -30,7 +30,7 @@ describe('GradeAdjustmentFormComponent', () => {
   it('shows no error while the section is empty', () => {
     expect(component().qualityError()).toBe('');
     expect(component().reasonError()).toBe('');
-    expect(text()).toContain('practicalReview.code.review.grade.held');
+    expect(text()).not.toContain('practicalReview.code.review.grade.held');
   });
 
   it('shows the grade in force, or that there is none', () => {

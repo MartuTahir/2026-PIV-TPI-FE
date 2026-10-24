@@ -37,28 +37,55 @@ describe('ApiError message', () => {
     expect(new ApiError(p, problemTypeSlug(p)).message).toBe(message);
   });
 
-  it('falls back to the backend detail for slugs outside the list', () => {
-    const p = problem('validation', 'El campo email es obligatorio');
-    expect(new ApiError(p, problemTypeSlug(p)).message).toBe('El campo email es obligatorio');
+  it('never shows the field names of a validation detail (ERR-335)', () => {
+    const p = problem('validation', 'email: must be a well-formed email address');
+    const error = new ApiError(p, problemTypeSlug(p));
+    expect(error.message).toBe(GENERIC_ERROR_MESSAGE);
+    expect(error.hidesServerDetail).toBe(true);
   });
 
   it('hides the detail and the title of an error with neither a code nor an agreed type', () => {
     const p = problem('some-unknown-type', 'Raw backend detail');
-    expect(new ApiError(p, problemTypeSlug(p)).message).toBe(
-      'Ocurrió un error inesperado. Volvé a intentarlo en unos segundos.',
-    );
+    const error = new ApiError(p, problemTypeSlug(p));
+    expect(error.message).toBe(GENERIC_ERROR_MESSAGE);
+    expect(error.hidesServerDetail).toBe(true);
   });
 
-  // Known gap, documented in AGENTS.md: until the dictionary is loaded an error with a code falls
-  // back to its detail rather than to a raw key. It is not a text meant to reach the person.
-  it('keeps the detail of an error with a code only while no dictionary can translate it', () => {
+  it('hides the detail of an error with a code while no dictionary can translate it (ERR-333)', () => {
     const p = toProblemDetails({
       status: 409,
       code: 'SOME_NEW_CODE',
       params: {},
-      detail: 'Sin stock',
+      title: 'Conflict',
+      detail: 'Offer 34 is out of stock',
     });
-    expect(new ApiError(p!, problemSlug(p)).message).toBe('Sin stock');
+    expect(new ApiError(p!, problemSlug(p)).message).toBe(GENERIC_ERROR_MESSAGE);
+  });
+
+  it.each([
+    ['an agreed type', problem('access-denied')],
+    ['a type without agreed text', problem('some-unknown-type')],
+    ['field validation', problem('validation', 'email: must be a well-formed email address')],
+  ])('never shows the instance route for %s (ERR-334)', (_label, p) => {
+    const withInstance = { ...p, instance: '/api/v1/users/me' };
+    const error = new ApiError(withInstance, problemTypeSlug(withInstance));
+    expect(error.message).not.toContain('/api/');
+  });
+});
+
+describe('agreed messages', () => {
+  // `ERROR_MESSAGES` covers every slug but `validation`, so a slug without text does not compile;
+  // these are the users types that had none before (ERR-332).
+  it.each([
+    'invalid-password',
+    'totp-setup-required',
+    'secondary-email-taken',
+    'google-unlink-required',
+    'storage-unavailable',
+    'trusted-device-not-found',
+  ] as const)('has a text for the users type "%s"', slug => {
+    const p = problem(slug, 'Raw backend detail');
+    expect(new ApiError(p, problemTypeSlug(p)).message).toBe(ERROR_MESSAGES[slug]);
   });
 });
 
@@ -241,6 +268,9 @@ describe('resolveErrorMessage', () => {
     'errors.byCode.NOTIFICATIONS_CHAT_RATE_LIMITED': 'Wait {{ retryAfterSeconds }} seconds',
     'errors.byCode.NOTIFICATIONS_CHAT_NOT_A_MEMBER': 'You are not a member of this chat',
     'errors.byType.access-denied': 'No permission',
+    'errors.validation.retry': 'Check and retry.',
+    'errors.validation.byCode.VALIDATION_REQUIRED': 'A value is missing.',
+    'errors.validation.byCode.VALIDATION_TOO_LONG': 'A value is too long.',
     'errors.byStatus.403': 'Forbidden text',
     'errors.byStatus.5xx': 'Server text',
   };
@@ -250,11 +280,13 @@ describe('resolveErrorMessage', () => {
     code: string,
     status: number,
     params: Record<string, unknown> = {},
+    errors: unknown[] = [],
   ): ProblemDetails {
     const body = toProblemDetails({
       status,
       code,
       params,
+      errors,
       detail: 'The caller is not a member of the channel.',
     });
     if (!body) throw new Error('not a problem body');
@@ -294,10 +326,25 @@ describe('resolveErrorMessage', () => {
     expect(resolveErrorMessage(i18n, p, problemSlug(p))).toBe('Unexpected');
   });
 
-  it('keeps the detail of field validation, which names the field', () => {
-    const p = contract('VALIDATION_ERROR', 400);
-    expect(resolveErrorMessage(i18n, p, problemSlug(p))).toBeUndefined();
-    expect(new ApiError(p, problemSlug(p), undefined).message).toBe(p.detail);
+  it('builds field validation from the codes of errors[], once per code (ERR-335)', () => {
+    const p = contract('VALIDATION_ERROR', 400, {}, [
+      { field: 'email', code: 'VALIDATION_REQUIRED', params: {} },
+      { field: 'full_name', code: 'VALIDATION_REQUIRED', params: {} },
+      { field: 'bio', code: 'VALIDATION_TOO_LONG', params: { max: 5 } },
+    ]);
+    const message = resolveErrorMessage(i18n, p, problemSlug(p));
+    expect(message).toBe('A value is missing. A value is too long. Check and retry.');
+    expect(message).not.toContain('email');
+    expect(message).not.toContain(p.detail);
+  });
+
+  it('gives field validation without known field codes the text of its status', () => {
+    const p = contract('VALIDATION_ERROR', 400, {}, [
+      { field: 'email', code: 'VALIDATION_SOMETHING_NEW', params: {} },
+    ]);
+    expect(resolveErrorMessage(i18n, p, problemSlug(p))).toBe('Unexpected');
+    const empty = contract('VALIDATION_UNKNOWN_RULE', 400);
+    expect(resolveErrorMessage(i18n, empty, problemSlug(empty))).toBe('Unexpected');
   });
 
   it('gives a body without a code the text of its status, never its detail', () => {
@@ -394,6 +441,18 @@ describe('error code dictionary', () => {
         'NOTIFICATIONS_CHAT_NOT_A_MEMBER',
         'NOTIFICATIONS_CHAT_CHANNEL_ACCESS_DENIED',
       ]),
+    );
+  });
+
+  it('has the field codes of validation in both languages', () => {
+    const fieldCodes = (dict: unknown): string[] =>
+      Object.keys(
+        (dict as { errors: { validation: { byCode: Record<string, string> } } }).errors.validation
+          .byCode,
+      ).sort();
+    expect(fieldCodes(en)).toEqual(fieldCodes(es));
+    expect(fieldCodes(es)).toEqual(
+      expect.arrayContaining(['VALIDATION_REQUIRED', 'VALIDATION_INVALID_FORMAT']),
     );
   });
 
