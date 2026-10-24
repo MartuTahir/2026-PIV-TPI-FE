@@ -26,6 +26,16 @@ export interface CohortGitConfigResponse {
 }
 
 /**
+ * Response of POST /api/course/course-cohorts/{courseCohortId}/git/installations/github/start.
+ * The browser navigates to `redirectUrl` to let the user choose and install the GitHub App.
+ */
+export interface CohortGitInstallationStartResponse {
+  flowId: string;
+  redirectUrl: string;
+  expiresAt: string;
+}
+
+/**
  * Helper to determine whether a Git configuration response represents an active/configured integration.
  */
 export function isCohortGitConfigured(config: CohortGitConfigResponse | null | undefined): boolean {
