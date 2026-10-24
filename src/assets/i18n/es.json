@@ -3506,7 +3506,7 @@
         "invalidCode": "El código no es válido",
         "tooManyAttempts": "Esperá unos segundos y volvé a intentar",
         "notLinked": "Google no está vinculado",
-        "unknown": "No pudimos completar la acción"
+        "unknown": "No pudimos completar la acción con tu cuenta de Google. Revisá tu conexión y probá de nuevo en unos instantes."
       }
     },
     "secondaryEmail": {

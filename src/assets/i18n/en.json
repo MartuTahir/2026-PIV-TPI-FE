@@ -3506,7 +3506,7 @@
         "invalidCode": "The code is not valid",
         "tooManyAttempts": "Wait a few seconds and try again",
         "notLinked": "Google is not linked",
-        "unknown": "We could not complete the action"
+        "unknown": "We couldn't complete the action with your Google account. Check your connection and try again in a moment."
       }
     },
     "secondaryEmail": {
