@@ -15156,7 +15156,7 @@
         },
         "challengeNumber": "Challenge {{ n }}",
         "openRun": "View run",
-        "openRunFor": "View the run of {{ challenge }}"
+        "openRunFor": "View the run: {{ challenge }}"
       },
       "pending": {
         "heading": "Pending evaluations",
@@ -15180,8 +15180,7 @@
           "minutes": "{{ n }} min",
           "hours": "{{ n }} h",
           "days": "{{ n }} days"
-        },
-        "attemptNumber": "Attempt {{ n }}"
+        }
       },
       "import": {
         "open": "Import cases",

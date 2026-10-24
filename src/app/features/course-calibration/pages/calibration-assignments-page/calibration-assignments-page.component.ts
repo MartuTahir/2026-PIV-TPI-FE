@@ -98,22 +98,25 @@ export class CalibrationAssignmentsPageComponent {
   });
 
   /**
-   * One row per challenge. The backend sends only ids, so a challenge is named by its place in the
-   * list and its run by a link: never a piece of an id. TODO(G-CHALLENGE): show the challenge title
-   * once the assignments endpoint sends it.
+   * One row per challenge. The backend sends only ids, so the challenge cell holds its place in the
+   * list (the column header says what it counts) and the run is a link: never a piece of an id.
+   * TODO(G-CHALLENGE): show the challenge title once the assignments endpoint sends it.
    */
   readonly assignmentRows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
     return this.assignmentItems().map((item, index) => {
-      const challenge = this.i18n.t('courses.calibration.assignments.challengeNumber', {
+      // The link names its challenge for assistive technology; a title replaces the number later.
+      const challengeName = this.i18n.t('courses.calibration.assignments.challengeNumber', {
         n: index + 1,
       });
       return {
         id: `${item.challenge_id}:${item.calibration_run_id}`,
-        challenge,
+        challenge: index + 1,
         run_id: item.calibration_run_id,
         run: this.i18n.t('courses.calibration.assignments.openRun'),
-        run_label: this.i18n.t('courses.calibration.assignments.openRunFor', { challenge }),
+        run_label: this.i18n.t('courses.calibration.assignments.openRunFor', {
+          challenge: challengeName,
+        }),
         locked: item.locked_at ? this.date(item.locked_at) : '',
       };
     });
@@ -132,13 +135,12 @@ export class CalibrationAssignmentsPageComponent {
     ];
   });
 
-  /** Each waiting attempt is named by its place in the list: the backend sends only its id. */
+  /** Each waiting attempt holds its place in the list: the backend sends only its id. */
   readonly pendingRows = computed<GenericTableRow[]>(() => {
-    this.i18n.lang();
     const now = this.now();
     return this.pendingItems().map((item, index) => ({
       id: item.id,
-      attempt: this.i18n.t('courses.calibration.pending.attemptNumber', { n: index + 1 }),
+      attempt: index + 1,
       state: item.state,
       reason: item.reason ?? '—',
       queued: this.date(item.queued_at),

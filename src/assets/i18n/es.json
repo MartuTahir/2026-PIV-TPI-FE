@@ -15156,7 +15156,7 @@
         },
         "challengeNumber": "Desafío {{ n }}",
         "openRun": "Ver corrida",
-        "openRunFor": "Ver la corrida del {{ challenge }}"
+        "openRunFor": "Ver la corrida: {{ challenge }}"
       },
       "pending": {
         "heading": "Evaluaciones pendientes",
@@ -15180,8 +15180,7 @@
           "minutes": "{{ n }} min",
           "hours": "{{ n }} h",
           "days": "{{ n }} días"
-        },
-        "attemptNumber": "Intento {{ n }}"
+        }
       },
       "import": {
         "open": "Importar casos",

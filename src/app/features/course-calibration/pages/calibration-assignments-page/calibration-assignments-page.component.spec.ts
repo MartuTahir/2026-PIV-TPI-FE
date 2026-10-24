@@ -82,10 +82,8 @@ describe('CalibrationAssignmentsPageComponent', () => {
       [],
     );
 
-    expect(page.assignmentRows().map(row => row['challenge'])).toEqual([
-      'courses.calibration.assignments.challengeNumber',
-      'courses.calibration.assignments.challengeNumber',
-    ]);
+    // The column header says "Desafío": the cell only holds the place, like "Caso" and "Intento".
+    expect(page.assignmentRows().map(row => row['challenge'])).toEqual([1, 2]);
     expect(page.assignmentRows()[0]['run']).toBe('courses.calibration.assignments.openRun');
     expect(element.textContent).not.toContain('challenge-1111');
     expect(element.textContent).not.toContain('challenge-2222');
@@ -96,14 +94,16 @@ describe('CalibrationAssignmentsPageComponent', () => {
     expect(links[0].getAttribute('aria-label')).not.toContain('run-aaaa');
   });
 
-  it('says the challenge and the attempt in Spanish with their place', () => {
+  it('words the link of a run so it reads with a number now and with a title later', () => {
     const i18n = spanishI18n();
 
     expect(i18n.t('courses.calibration.assignments.challengeNumber', { n: 2 })).toBe('Desafío 2');
     expect(i18n.t('courses.calibration.assignments.openRunFor', { challenge: 'Desafío 2' })).toBe(
-      'Ver la corrida del Desafío 2',
+      'Ver la corrida: Desafío 2',
     );
-    expect(i18n.t('courses.calibration.pending.attemptNumber', { n: 3 })).toBe('Intento 3');
+    expect(i18n.t('courses.calibration.assignments.openRunFor', { challenge: 'Variables' })).toBe(
+      'Ver la corrida: Variables',
+    );
   });
 
   it('lists the attempts waiting for a calibration with how long they wait', () => {
@@ -118,7 +118,7 @@ describe('CalibrationAssignmentsPageComponent', () => {
     expect(page.pendingRows()[0]['wait']).toBe('courses.calibration.pending.wait.hours');
     expect(page.pendingRows()[1]['reason']).toBe('—');
     // An attempt is named by its place, never by a piece of its id.
-    expect(page.pendingRows()[0]['attempt']).toBe('courses.calibration.pending.attemptNumber');
+    expect(page.pendingRows().map(row => row['attempt'])).toEqual([1, 2]);
     expect(JSON.stringify(page.pendingRows())).not.toContain('attempt-');
     expect(page.longestWaitMs()).toBeGreaterThan(120 * 60_000);
     expect(element.textContent).toContain('courses.calibration.assignments.emptyTitle');

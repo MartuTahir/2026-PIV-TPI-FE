@@ -549,7 +549,6 @@ describe('CalibrationRunsTabComponent', () => {
 
     const rows = component.metricRows(run.id);
     expect(rows.map(row => row['case'])).toEqual([1, 1, 2]);
-    expect(JSON.stringify(rows.map(row => row['case']))).not.toContain('3fa85f64');
   });
 
   it('loadsTheMetricsOfARunOnlyOnceWhenItsDisclosureOpens', () => {
