@@ -19,31 +19,6 @@
   overflow: hidden;
 }
 
-/* Large screens: the editor keeps a readable width and stays centred. */
-@media (width >= 120rem) {
-  .question-editor-container {
-    left: 50%;
-    width: 100%;
-    max-width: 120rem;
-    transform: translateX(-50%);
-  }
-}
-
-/* Phones: tighter gutters, and the actions take the full width. */
-@media (width <= 40rem) {
-  .question-editor-container {
-    padding: 0.75rem 1rem;
-  }
-
-  .form-actions-footer {
-    flex-wrap: wrap;
-  }
-
-  .form-actions-footer generic-button {
-    flex: 1 1 auto;
-  }
-}
-
 /* Header: a single line */
 .editor-header {
   flex: none;
