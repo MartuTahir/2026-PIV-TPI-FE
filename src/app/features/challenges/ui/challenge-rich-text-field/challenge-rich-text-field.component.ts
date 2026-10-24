@@ -1,15 +1,23 @@
-import { GenericButtonStyle, GenericTooltip } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericIcon,
+  GenericInput,
+  GenericTextarea,
+  GenericTooltip,
+} from '@2026-p4-fe/ui';
 import {
   AfterViewInit,
   afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
+  computed,
   ElementRef,
   effect,
   inject,
   input,
   model,
   signal,
+  ViewEncapsulation,
 } from '@angular/core';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
@@ -33,15 +41,17 @@ const WRAP_TAGS: Record<'bold' | 'italic' | 'code', [string, string]> = {
 };
 
 /**
- * The challenge title (a plain input, as the backend expects it) and its description, written as
- * HTML source in a code box. The preview renders it as the challenges screens will show it. The
- * stored description is the sanitized HTML. Manual mode swaps the code box for plain text.
+ * The challenge title (GenericInput) and its description, written as HTML source in a
+ * GenericTextarea code box. The preview renders it as the challenges screens will show it. The
+ * stored description is the sanitized HTML. Manual mode swaps the code box for plain text via GenericTextarea.
  */
 @Component({
   selector: 'app-challenge-rich-text-field',
   standalone: true,
-  imports: [GenericButtonStyle, GenericTooltip, TPipe],
+  imports: [GenericButton, GenericIcon, GenericInput, GenericTextarea, GenericTooltip, TPipe],
   templateUrl: './challenge-rich-text-field.component.html',
+  styleUrl: './challenge-rich-text-field.component.css',
+  encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'field nochg full rt-field', '[attr.aria-disabled]': 'disabled() || readOnly()' },
 })
@@ -58,6 +68,7 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
   /** The page shown in the preview: title plus description, rendered in a sandboxed iframe. */
   readonly previewDoc = signal('');
   readonly descriptionMax = DESCRIPTION_HTML_MAX_LENGTH;
+  readonly normalizedDescription = computed(() => normalizeDescription(this.description()));
 
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly i18n = inject(I18nPort);
@@ -70,7 +81,11 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
     const title = this.title();
     const description = this.description();
     const mode = this.mode();
+    const ro = this.readOnly();
     if (!this.initialized) return;
+    this.source().readOnly = ro;
+    this.titleInput().readOnly = ro;
+    this.manualDescription().readOnly = ro;
     this.updatePreview(title, description);
     if (this.ownOutput?.[0] === title && this.ownOutput[1] === description) return;
     this.titleInput().value = title;
@@ -92,6 +107,7 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
   });
 
   ngAfterViewInit(): void {
+    this.setupElementIds();
     this.titleInput().value = this.title();
     this.source().value = normalizeDescription(this.description());
     this.updatePreview(this.title(), this.description());
@@ -120,17 +136,19 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
     }
     this.mode.set(mode);
     this.showCount();
+    this.setupElementIds();
   }
 
-  onTitleInput(): void {
-    const value = this.titleInput().value;
+  onTitleInput(val?: string): void {
+    const value = val ?? this.titleInput().value;
     this.ownOutput = [value, this.description()];
     this.title.set(value);
     this.updatePreview(value, this.description());
   }
 
-  onManualInput(): void {
-    const html = legacyPlainToHtml(this.manualDescription().value);
+  onManualInput(val?: string): void {
+    const raw = val ?? this.manualDescription().value;
+    const html = legacyPlainToHtml(raw);
     this.ownOutput = [this.title(), html];
     this.description.set(html);
     this.updatePreview(this.title(), html);
@@ -138,8 +156,9 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
   }
 
   /** The code box changed: the description is its sanitized HTML. */
-  onEditorInput(): void {
-    const html = sanitizeDescriptionHtml(this.source().value);
+  onEditorInput(val?: string): void {
+    const raw = val ?? this.source().value;
+    const html = sanitizeDescriptionHtml(raw);
     const description = htmlToPlain(html) ? html : '';
     this.ownOutput = [this.title(), description];
     this.description.set(description);
@@ -275,23 +294,84 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
   }
   closePreview(): void {
     this.previewOpen.set(false);
-    this.element.nativeElement.querySelector<HTMLButtonElement>('.rt-preview-toggle')?.focus();
+    this.element.nativeElement
+      .querySelector<HTMLButtonElement>('.rt-preview-toggle button, .rt-preview-toggle')
+      ?.focus();
+  }
+
+  private setupElementIds(): void {
+    const titleInput = this.element.nativeElement.querySelector<HTMLInputElement>(
+      '.rt-title generic-input input, .rt-title input',
+    );
+    if (titleInput) {
+      titleInput.id = 'tm';
+      titleInput.setAttribute('name', 'title');
+      titleInput.addEventListener('input', () => this.onTitleInput(titleInput.value));
+    }
+    const titleLabel = this.element.nativeElement.querySelector<HTMLLabelElement>(
+      '.rt-title generic-input label, .rt-title label',
+    );
+    if (titleLabel) {
+      titleLabel.classList.add('lbl');
+      titleLabel.setAttribute('for', 'tm');
+      titleLabel.innerHTML = `${this.i18n.t('challengeCreate.richText.titleLabel')} <span class="req">*</span>`;
+    }
+
+    const sourceArea = this.element.nativeElement.querySelector<HTMLTextAreaElement>(
+      '.rt-doc generic-textarea textarea, .rt-doc textarea',
+    );
+    if (sourceArea) {
+      sourceArea.id = 'rtEditor';
+      sourceArea.setAttribute('name', 'description');
+      sourceArea.addEventListener('input', () => this.onEditorInput(sourceArea.value));
+      sourceArea.addEventListener('paste', (e: ClipboardEvent) => this.onPaste(e));
+    }
+
+    const manualArea = this.element.nativeElement.querySelector<HTMLTextAreaElement>(
+      '.rt-manual generic-textarea textarea, .rt-manual textarea',
+    );
+    if (manualArea) {
+      manualArea.id = 'dm';
+      manualArea.setAttribute('name', 'description');
+      manualArea.addEventListener('input', () => this.onManualInput(manualArea.value));
+      manualArea.addEventListener('focus', () => this.onManualInput(manualArea.value));
+    }
+    const manualLabel = this.element.nativeElement.querySelector<HTMLLabelElement>(
+      '.rt-manual generic-textarea label, .rt-manual label',
+    );
+    if (manualLabel) {
+      manualLabel.classList.add('lbl');
+      manualLabel.setAttribute('for', 'dm');
+      manualLabel.innerHTML = `${this.i18n.t('challengeCreate.richText.descriptionLabel')} <span class="opt">${this.i18n.t('challengeCreate.richText.optional')}</span>`;
+    }
   }
 
   private source(): HTMLTextAreaElement {
-    return this.element.nativeElement.querySelector<HTMLTextAreaElement>('#rtEditor')!;
+    return (
+      this.element.nativeElement.querySelector<HTMLTextAreaElement>('#rtEditor') ??
+      this.element.nativeElement.querySelector<HTMLTextAreaElement>('.rt-doc textarea')!
+    );
   }
   private titleInput(): HTMLInputElement {
-    return this.element.nativeElement.querySelector<HTMLInputElement>('#tm')!;
+    return (
+      this.element.nativeElement.querySelector<HTMLInputElement>('#tm') ??
+      this.element.nativeElement.querySelector<HTMLInputElement>('.rt-title input')!
+    );
   }
   private manualDescription(): HTMLTextAreaElement {
-    return this.element.nativeElement.querySelector<HTMLTextAreaElement>('#dm')!;
+    return (
+      this.element.nativeElement.querySelector<HTMLTextAreaElement>('#dm') ??
+      this.element.nativeElement.querySelector<HTMLTextAreaElement>('.rt-manual textarea')!
+    );
   }
   private linkBox(): HTMLElement {
     return this.element.nativeElement.querySelector<HTMLElement>('.rt-link')!;
   }
   private linkInput(): HTMLInputElement {
-    return this.linkBox().querySelector<HTMLInputElement>('input')!;
+    return (
+      this.linkBox().querySelector<HTMLInputElement>('generic-input input') ??
+      this.linkBox().querySelector<HTMLInputElement>('input')!
+    );
   }
 
   /** Wraps the selection in a tag; with nothing selected, leaves the caret between the tags. */

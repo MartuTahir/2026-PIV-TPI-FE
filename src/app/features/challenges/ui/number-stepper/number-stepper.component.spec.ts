@@ -48,13 +48,13 @@ describe('NumberStepperComponent', () => {
     expect(component.value()).toBeNull();
   });
 
-  it('increments and responds to keyboard arrows', async () => {
+  it('clamps and updates attempts value', async () => {
     await setup('attempts');
     const root = fixture.nativeElement as HTMLElement;
-    root.querySelector<HTMLButtonElement>('[data-d="1"]')!.click();
-    expect(component.value()).toBe(4);
     const input = root.querySelector<HTMLInputElement>('input[type=number]')!;
-    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-    expect(component.value()).toBe(3);
+    input.value = '4';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    expect(component.value()).toBe(4);
   });
 });

@@ -1,25 +1,16 @@
-<div class="field nochg full rt-title">
-  <label for="tm" class="lbl">
-    {{ 'challengeCreate.richText.titleLabel' | t }}
-    <span class="req">*</span>
-  </label>
-  <input
-    id="tm"
-    type="text"
-    name="title"
-    maxlength="100"
-    autocomplete="off"
-    [placeholder]="'challengeCreate.richText.titlePlaceholder' | t"
-    [disabled]="disabled() || readOnly()"
-    [readOnly]="readOnly()"
-    [attr.aria-invalid]="titleError() ? 'true' : null"
-    [attr.aria-describedby]="titleError() ? 'challenge-title-error' : null"
-    (input)="onTitleInput()"
-  />
-  @if (titleError()) {
-    <div class="err" id="challenge-title-error" role="alert">{{ titleError() }}</div>
-  }
-</div>
+<generic-input
+  class="field nochg full rt-title"
+  [label]="'challengeCreate.richText.titleLabel' | t"
+  [placeholder]="'challengeCreate.richText.titlePlaceholder' | t"
+  [disabled]="disabled() || readOnly()"
+  [maxlength]="100"
+  autocomplete="off"
+  name="title"
+  [error]="titleError()"
+  [value]="title()"
+  (valueChange)="onTitleInput($event)"
+/>
+
 <div class="rt-top" [hidden]="mode() === 'manual'">
   <span class="lbl" id="tdLbl">
     {{ 'challengeCreate.richText.descriptionLabel' | t }}
@@ -35,74 +26,88 @@
     (keydown)="onToolbarKeydown($event)"
   >
     <generic-tooltip [text]="'challengeCreate.richText.boldTitle' | t" position="top">
-      <button
+      <!-- TODO(ui-kit#K6): faltan iconos de formato (bold) en el kit -->
+      <generic-button
         type="button"
+        variant="ghost"
+        size="sm"
+        iconOnly
         data-cmd="bold"
         tabindex="-1"
-        aria-pressed="false"
-        [attr.aria-label]="'challengeCreate.richText.boldTitle' | t"
+        [ariaLabel]="'challengeCreate.richText.boldTitle' | t"
         [disabled]="disabled() || readOnly()"
         (mousedown)="$event.preventDefault()"
         (click)="runCommand('bold')"
       >
         <b>B</b>
-      </button>
+      </generic-button>
     </generic-tooltip>
     <generic-tooltip [text]="'challengeCreate.richText.italicTitle' | t" position="top">
-      <button
+      <!-- TODO(ui-kit#K6): faltan iconos de formato (italic) en el kit -->
+      <generic-button
         type="button"
+        variant="ghost"
+        size="sm"
+        iconOnly
         data-cmd="italic"
         tabindex="-1"
-        aria-pressed="false"
-        [attr.aria-label]="'challengeCreate.richText.italicTitle' | t"
+        [ariaLabel]="'challengeCreate.richText.italicTitle' | t"
         [disabled]="disabled() || readOnly()"
         (mousedown)="$event.preventDefault()"
         (click)="runCommand('italic')"
       >
         <i>I</i>
-      </button>
+      </generic-button>
     </generic-tooltip>
     <generic-tooltip [text]="'challengeCreate.richText.codeTitle' | t" position="top">
-      <button
+      <!-- TODO(ui-kit#K6): faltan iconos de formato (code) en el kit -->
+      <generic-button
         type="button"
+        variant="ghost"
+        size="sm"
+        iconOnly
         data-cmd="code"
         tabindex="-1"
-        aria-pressed="false"
-        [attr.aria-label]="'challengeCreate.richText.codeTitle' | t"
+        [ariaLabel]="'challengeCreate.richText.codeTitle' | t"
         [disabled]="disabled() || readOnly()"
         (mousedown)="$event.preventDefault()"
         (click)="runCommand('code')"
       >
         <code>&lt;/&gt;</code>
-      </button>
+      </generic-button>
     </generic-tooltip>
     <generic-tooltip [text]="'challengeCreate.richText.linkTitle' | t" position="top">
-      <button
+      <generic-button
         type="button"
+        variant="ghost"
+        size="sm"
+        iconOnly
         data-cmd="link"
         tabindex="-1"
-        aria-pressed="false"
-        [attr.aria-label]="'challengeCreate.richText.linkTitle' | t"
+        [ariaLabel]="'challengeCreate.richText.linkTitle' | t"
         [disabled]="disabled() || readOnly()"
         (mousedown)="$event.preventDefault()"
         (click)="runCommand('link')"
       >
-        🔗
-      </button>
+        <generic-icon name="link" [size]="14" />
+      </generic-button>
     </generic-tooltip>
     <generic-tooltip [text]="'challengeCreate.richText.listTitle' | t" position="top">
-      <button
+      <!-- TODO(ui-kit#K6): faltan iconos de formato (list) en el kit -->
+      <generic-button
         type="button"
+        variant="ghost"
+        size="sm"
+        iconOnly
         data-cmd="list"
         tabindex="-1"
-        aria-pressed="false"
-        [attr.aria-label]="'challengeCreate.richText.listTitle' | t"
+        [ariaLabel]="'challengeCreate.richText.listTitle' | t"
         [disabled]="disabled() || readOnly()"
         (mousedown)="$event.preventDefault()"
         (click)="runCommand('list')"
       >
         •≡
-      </button>
+      </generic-button>
     </generic-tooltip>
     <generic-tooltip
       [text]="
@@ -113,35 +118,38 @@
       "
       position="top"
     >
-      <button
+      <generic-button
         type="button"
+        variant="ghost"
+        size="sm"
+        iconOnly
         class="rt-preview-toggle"
-        [attr.aria-label]="
+        tabindex="-1"
+        [ariaLabel]="
           (previewOpen()
             ? 'challengeCreate.richText.hidePreview'
             : 'challengeCreate.richText.showPreview'
           ) | t
         "
-        [attr.aria-expanded]="previewOpen()"
-        aria-controls="challenge-preview-panel"
+        [ariaExpanded]="previewOpen()"
+        ariaControls="challenge-preview-panel"
         (click)="togglePreview()"
       >
-        ◧
-      </button>
+        <generic-icon name="eye" [size]="14" />
+      </generic-button>
     </generic-tooltip>
   </div>
 </div>
 <div class="rt-link" hidden>
-  <input
+  <generic-input
     type="text"
     inputmode="url"
     [placeholder]="'challengeCreate.richText.urlPlaceholder' | t"
-    [attr.aria-label]="'challengeCreate.richText.urlLabel' | t"
+    [ariaLabel]="'challengeCreate.richText.urlLabel' | t"
     [disabled]="disabled() || readOnly()"
     (keydown)="onLinkKeydown($event)"
   />
-  <button
-    genericButton
+  <generic-button
     variant="secondary"
     type="button"
     class="btn"
@@ -149,27 +157,22 @@
     (click)="addLink()"
   >
     {{ 'challengeCreate.richText.addLink' | t }}
-  </button>
+  </generic-button>
   <span class="rt-link-err" hidden>{{ 'challengeCreate.richText.invalidUrl' | t }}</span>
 </div>
+<!-- TODO(ui-kit#K10): no existe un editor HTML en el kit; se utiliza GenericTextarea adaptado como editor de código HTML -->
 <div class="rt-doc" role="group" aria-labelledby="tdLbl" [hidden]="mode() === 'manual'">
-  <textarea
-    id="rtEditor"
+  <generic-textarea
     class="rt rt-source"
-    name="description"
-    spellcheck="false"
-    autocomplete="off"
-    autocapitalize="off"
     [placeholder]="'challengeCreate.richText.sourcePlaceholder' | t"
-    [attr.aria-label]="'challengeCreate.richText.descriptionLabel' | t"
-    [disabled]="disabled()"
-    [readOnly]="readOnly()"
-    [attr.aria-invalid]="descriptionError() ? 'true' : null"
-    [attr.aria-describedby]="descriptionError() ? 'challenge-editor-errors' : null"
+    [disabled]="disabled() || readOnly()"
+    [error]="descriptionError()"
+    [value]="normalizedDescription()"
+    (valueChange)="onEditorInput($event)"
     (input)="onEditorInput()"
     (keydown)="onKeydown($event)"
     (paste)="onPaste($event)"
-  ></textarea>
+  />
 </div>
 @if (descriptionError() && mode() === 'rich') {
   <div id="challenge-editor-errors" class="err" role="alert">{{ descriptionError() }}</div>
@@ -177,29 +180,25 @@
 <div class="hint" role="tooltip" [hidden]="mode() === 'manual'">
   {{ 'challengeCreate.richText.hint' | t }}
 </div>
-<div class="field nochg full rt-manual" [hidden]="mode() !== 'manual'">
-  <label for="dm" class="lbl">
-    {{ 'challengeCreate.richText.descriptionLabel' | t }}
-    <span class="opt">{{ 'challengeCreate.richText.optional' | t }}</span>
-  </label>
-  <textarea
-    id="dm"
-    name="description"
-    [attr.maxlength]="descriptionMax"
-    [placeholder]="'challengeCreate.richText.manualDescriptionPlaceholder' | t"
-    [disabled]="disabled() || readOnly()"
-    [readOnly]="readOnly()"
-    [attr.aria-invalid]="descriptionError() ? 'true' : null"
-    [attr.aria-describedby]="descriptionError() ? 'challenge-description-manual-error' : null"
-    (input)="onManualInput()"
-    (focus)="onManualInput()"
-  ></textarea>
-  @if (descriptionError()) {
-    <div class="err" id="challenge-description-manual-error" role="alert">
-      {{ descriptionError() }}
-    </div>
-  }
-  <div class="hint" role="tooltip">{{ 'challengeCreate.richText.manualDescriptionHint' | t }}</div>
+<generic-textarea
+  class="field nochg full rt-manual"
+  [hidden]="mode() !== 'manual'"
+  [label]="
+    ('challengeCreate.richText.descriptionLabel' | t) +
+    ' ' +
+    ('challengeCreate.richText.optional' | t)
+  "
+  [maxLength]="descriptionMax"
+  [placeholder]="'challengeCreate.richText.manualDescriptionPlaceholder' | t"
+  [disabled]="disabled() || readOnly()"
+  [error]="descriptionError()"
+  [rows]="1"
+  (valueChange)="onManualInput($event)"
+  (input)="onManualInput()"
+  (focus)="onManualInput()"
+/>
+<div class="hint" role="tooltip" [hidden]="mode() !== 'manual'">
+  {{ 'challengeCreate.richText.manualDescriptionHint' | t }}
 </div>
 @if (previewOpen()) {
   <aside
@@ -211,13 +210,15 @@
   >
     <div class="rt-preview-head">
       <strong>{{ 'challengeCreate.richText.preview' | t }}</strong>
-      <button
-        type="button"
-        [attr.aria-label]="'challengeCreate.richText.hidePreview' | t"
+      <generic-button
+        variant="ghost"
+        size="sm"
+        iconOnly
+        [ariaLabel]="'challengeCreate.richText.hidePreview' | t"
         (click)="closePreview()"
       >
-        ×
-      </button>
+        <generic-icon name="close" [size]="14" />
+      </generic-button>
     </div>
     <iframe
       class="rt-preview-frame"

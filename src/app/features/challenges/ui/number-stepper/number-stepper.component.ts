@@ -1,11 +1,13 @@
 import { ChangeDetectionStrategy, Component, input, model } from '@angular/core';
 
+import { GenericInput } from '@2026-p4-fe/ui';
+
 import { TPipe } from '../../../../core/i18n';
 
 @Component({
   selector: 'app-number-stepper',
   standalone: true,
-  imports: [TPipe],
+  imports: [GenericInput, TPipe],
   templateUrl: './number-stepper.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

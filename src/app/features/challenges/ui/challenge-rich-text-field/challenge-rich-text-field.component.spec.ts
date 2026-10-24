@@ -122,7 +122,7 @@ describe('ChallengeRichTextFieldComponent', () => {
     fixture.componentRef.setInput('descriptionError', 'Es demasiado larga.');
     fixture.detectChanges();
     expect(titleInput().getAttribute('aria-invalid')).toBe('true');
-    expect(host.querySelector('#challenge-title-error')?.textContent).toContain(
+    expect(host.querySelector('.rt-title .tpi-err, #challenge-title-error')?.textContent).toContain(
       'Escribí un título',
     );
     expect(host.querySelector('#challenge-editor-errors')?.textContent).toContain(
@@ -189,7 +189,10 @@ describe('ChallengeRichTextFieldComponent', () => {
     it('is not available while the field is read only', () => {
       fixture.componentRef.setInput('readOnly', true);
       fixture.detectChanges();
-      expect(host.querySelector<HTMLButtonElement>('[data-cmd=bold]')!.disabled).toBe(true);
+      expect(
+        host.querySelector<HTMLButtonElement>('[data-cmd=bold] button, button[data-cmd=bold]')!
+          .disabled,
+      ).toBe(true);
       expect(box.readOnly).toBe(true);
     });
   });
