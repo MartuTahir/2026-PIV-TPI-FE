@@ -2,9 +2,14 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
+  Signal,
+  afterNextRender,
   computed,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
@@ -56,7 +61,9 @@ export const OPEN_EXISTING_ACTION = 'open';
  *
  * Accessibility: the picker is the kit's `GenericImportButton` (a native, focusable control), the
  * file is sent with a labelled button instead of on drop, and every message lives in an
- * `aria-live` region that is always in the page, so screen readers announce it.
+ * `aria-live` region that is always in the page, so screen readers announce it. When the button
+ * that has the focus leaves the page (import, remove, import another), the focus moves to the
+ * heading of what comes next instead of falling back to the top of the page.
  */
 @Component({
   selector: 'app-question-import-page',
@@ -80,7 +87,14 @@ export class QuestionImportPageComponent {
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly cohortId = routeCohortId();
+
+  /** Heading of the file step: the focus goes back to it when the staged file leaves the page. */
+  private readonly fileHeading = viewChild<ElementRef<HTMLElement>>('fileHeading');
+
+  /** Heading of the result: the focus lands on it when the import finishes. */
+  private readonly resultHeading = viewChild<ElementRef<HTMLElement>>('resultHeading');
 
   protected readonly accept = QUESTION_IMPORT_ACCEPT;
   protected readonly templateUrl = QUESTION_IMPORT_TEMPLATE_URL;
@@ -189,10 +203,11 @@ export class QuestionImportPageComponent {
     }
   }
 
-  /** Drops the picked file without sending it. */
+  /** Drops the picked file without sending it; the "remove" button leaves, so the focus moves. */
   clearSelection(): void {
     this.selectedFile.set(undefined);
     this.fileProblem.set(undefined);
+    this.focusAfterRender(this.fileHeading);
   }
 
   /** Sends the picked file to the bank of the course. */
@@ -213,7 +228,10 @@ export class QuestionImportPageComponent {
       .subscribe({
         next: result => {
           this.result.set(result);
+          // The "import" button leaves with the staged file: the focus goes to the result
+          // instead of falling back to the top of the page (WCAG 2.4.3).
           this.selectedFile.set(undefined);
+          this.focusAfterRender(this.resultHeading);
           if (result.addedCount > 0) {
             // The bank lists the new questions when the professor goes back to it.
             this.bank.reload();
@@ -223,11 +241,19 @@ export class QuestionImportPageComponent {
       });
   }
 
-  /** Clears the result to import another file. */
+  /** Clears the result to import another file; the focus goes back to the file step. */
   importAnother(): void {
     this.result.set(undefined);
     this.failure.set(undefined);
     this.clearSelection();
+  }
+
+  /**
+   * Moves the focus once the change is on screen: the target heading may not exist yet.
+   * @param target the heading that takes the focus
+   */
+  private focusAfterRender(target: Signal<ElementRef<HTMLElement> | undefined>): void {
+    afterNextRender(() => target()?.nativeElement.focus(), { injector: this.injector });
   }
 
   /** Goes back to the bank of the course. */

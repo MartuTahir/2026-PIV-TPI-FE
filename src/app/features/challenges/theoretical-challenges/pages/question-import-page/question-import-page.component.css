@@ -84,6 +84,16 @@
   gap: var(--space-2);
 }
 
+/* The headings take the focus back by script only; the ring stays for keyboard users. */
+.step-title:focus {
+  outline: none;
+}
+
+.step-title:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
 .result {
   display: flex;
   flex-direction: column;

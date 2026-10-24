@@ -290,4 +290,31 @@ describe('QuestionImportPageComponent (HU108)', () => {
     expect(region?.getAttribute('aria-live')).toBe('polite');
     expect(getComputedStyle(region!).display).not.toBe('none');
   });
+
+  it('moves the focus to the result when the import button leaves the page', async () => {
+    importFile.mockReturnValue(of(result()));
+    const page = render();
+    page.onFilesSelected([csv()]);
+    refresh();
+
+    page.submit();
+    refresh();
+    await fixture.whenStable();
+
+    expect(document.activeElement?.id).toBe('import-result-title');
+  });
+
+  it('moves the focus back to the file step after importing another file or removing it', async () => {
+    importFile.mockReturnValue(of(result()));
+    const page = render();
+    page.onFilesSelected([csv()]);
+    page.submit();
+    refresh();
+
+    page.importAnother();
+    refresh();
+    await fixture.whenStable();
+
+    expect(document.activeElement?.id).toBe('import-file-title');
+  });
 });

@@ -27,7 +27,8 @@
       </li>
 
       <li class="step">
-        <h2 id="import-file-title" class="step-title">
+        <!-- Takes the focus back when the button that had it leaves the page. -->
+        <h2 #fileHeading id="import-file-title" class="step-title" tabindex="-1">
           {{ 'theoryBankUi.import.file.title' | t }}
         </h2>
         <generic-import-button
@@ -92,7 +93,8 @@
 
   @if (result(); as done) {
     <section class="result" aria-labelledby="import-result-title">
-      <h2 id="import-result-title" class="step-title">
+      <!-- The import button leaves the page with the result: the focus lands here. -->
+      <h2 #resultHeading id="import-result-title" class="step-title" tabindex="-1">
         {{ 'theoryBankUi.import.result.title' | t }}
       </h2>
 
