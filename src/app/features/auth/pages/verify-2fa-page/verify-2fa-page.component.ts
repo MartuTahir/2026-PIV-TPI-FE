@@ -2,10 +2,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
   OnDestroy,
   OnInit,
   signal,
+  viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -69,6 +71,9 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
   private readonly i18n = inject(I18nPort);
   private readonly stage = inject(AuthStageController, { optional: true });
   private readonly toast = inject(ToastService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** The code field on screen: only one of the two (code or recovery) is rendered at a time. */
+  private readonly codeInput = viewChild(GenericInput);
 
   protected readonly maskedEmail = signal(this.loginFlowState.pending()?.maskedEmail ?? '');
   protected readonly alternateAvailable = signal(
@@ -216,6 +221,7 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
   updateCode(value: string): void {
     const sanitizedCode = value.replace(/\D/g, '').slice(0, 6);
     this.code.set(sanitizedCode);
+    this.showInControl(sanitizedCode, value);
     if (sanitizedCode.length === 6) {
       this.submit();
     }
@@ -223,7 +229,21 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
 
   /** Keeps what the person typed, without spaces and in capitals, as the codes are printed. */
   updateRecovery(value: string): void {
-    this.recoveryCode.set(tidyRecoveryCode(value));
+    const tidy = tidyRecoveryCode(value);
+    this.recoveryCode.set(tidy);
+    this.showInControl(tidy, value);
+  }
+
+  /**
+   * Writes the cleaned text back into the native control. The `[value]` binding alone misses it
+   * when the cleaned text equals the previous one (a letter typed after six digits), so the
+   * rejected character would stay on screen.
+   */
+  private showInControl(clean: string, typed: string): void {
+    if (clean === typed) return;
+    this.codeInput()?.value.set(clean);
+    const control = this.host.nativeElement.querySelector('input');
+    if (control) control.value = clean;
   }
 
   /** Switches between the code of the app and a recovery code, and drops the last error. */
