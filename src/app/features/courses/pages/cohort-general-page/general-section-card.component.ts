@@ -16,6 +16,8 @@ import { GenericBadge, GenericDropdown, GenericIcon, GenericMenuItem } from '@20
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { COURSES_HELP_TOPICS } from '../../help-topics';
 
 import {
   SectionBlockedBy,
@@ -26,7 +28,9 @@ import {
 import { NodeDraftStorage } from '../../../roadmap/data-access/node-draft/node-draft.storage';
 import { contentActionItems as buildContentActionItems } from '../../ui/section-content-actions/section-content-actions';
 import { RichContentComponent } from '../../ui/rich-content/rich-content.component';
+import { SectionMarkdownComponent } from '../../ui/section-markdown/section-markdown.component';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
+import { RoadmapUnitSettingsComponent } from '../../../roadmap/embeds';
 import { GeneralSubsectionCardComponent } from './general-subsection-card.component';
 import { SectionResourcesContainerComponent } from './section-resources-container.component';
 
@@ -49,8 +53,11 @@ export interface SectionCardAction {
     GenericBadge,
     GenericDropdown,
     GenericIcon,
+    HelpHintComponent,
     RichContentComponent,
+    SectionMarkdownComponent,
     GeneralSubsectionCardComponent,
+    RoadmapUnitSettingsComponent,
     SectionResourcesContainerComponent,
     TPipe,
     VisionColorPipe,
@@ -60,6 +67,7 @@ export interface SectionCardAction {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GeneralSectionCardComponent {
+  protected readonly help = COURSES_HELP_TOPICS;
   readonly section = input.required<SectionResponse>();
   /** Zero-based position among the root sections, shown as "01", "02"... */
   readonly position = input.required<number>();

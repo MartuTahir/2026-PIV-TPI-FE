@@ -152,4 +152,79 @@ describe('practical-challenge wire contract (snake_case)', () => {
       timestamp: '2026-01-01T00:00:00Z',
     });
   });
+
+  it('sends the refactoring preview in snake_case and reads its metrics as camelCase', async () => {
+    authoring.select('challenge-1');
+    const pending = firstValueFrom(
+      authoring.rerunRefactoringBaseline([{ path: 'Main.java', content: 'class Main {}' }]),
+    );
+
+    const request = http.expectOne(
+      '/api/practical-challenge/challenges/challenge-1/refactoring-baseline/previews',
+    );
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({
+      files: [{ path: 'Main.java', content: 'class Main {}' }],
+    });
+    request.flush({
+      preview_id: 'preview-1',
+      status: 'PENDING',
+      metrics: {
+        complexity_score: 52.5,
+        style_score: 70,
+        cyclomatic_complexity: 10,
+        max_nesting_depth: 3,
+        complexity_issue_count: 2,
+        style_issue_count: 1,
+      },
+      baseline_metrics: {
+        complexity_score: 45,
+        style_score: 70,
+        cyclomatic_complexity: 12,
+        max_nesting_depth: 3,
+        complexity_issue_count: 4,
+        style_issue_count: 1,
+      },
+      complexity_improvement_pct: 16.67,
+      style_regression_pct: 0,
+      min_complexity_improvement_pct: 10,
+      max_style_regression_pct: 0,
+      failing_tests: [],
+      passing_tests: ['ar.edu.utn.MainTest#works'],
+      reason: null,
+      requested_at: '2026-01-01T00:00:00Z',
+      completed_at: null,
+    });
+
+    const answer = await pending;
+    expect(answer).toEqual({
+      previewId: 'preview-1',
+      status: 'PENDING',
+      metrics: {
+        complexityScore: 52.5,
+        styleScore: 70,
+        cyclomaticComplexity: 10,
+        maxNestingDepth: 3,
+        complexityIssueCount: 2,
+        styleIssueCount: 1,
+      },
+      baselineMetrics: {
+        complexityScore: 45,
+        styleScore: 70,
+        cyclomaticComplexity: 12,
+        maxNestingDepth: 3,
+        complexityIssueCount: 4,
+        styleIssueCount: 1,
+      },
+      complexityImprovementPct: 16.67,
+      styleRegressionPct: 0,
+      minComplexityImprovementPct: 10,
+      maxStyleRegressionPct: 0,
+      failingTests: [],
+      passingTests: ['ar.edu.utn.MainTest#works'],
+      reason: null,
+      requestedAt: '2026-01-01T00:00:00Z',
+      completedAt: null,
+    });
+  });
 });

@@ -22,8 +22,6 @@ import {
 
 /** Width of the canvas against its height: the whole body and the pet beside it. */
 const ASPECT = 0.85;
-/** Turn of the character per second while it idles on its step. */
-const TURN_SPEED = 0.35;
 
 /**
  * The student's own 3D character, with its pet, as "My character" draws it, standing on its step
@@ -105,7 +103,8 @@ export class RankingOwnCharacterComponent {
     if (this.destroyed || !this.renderer) return;
 
     const { group, groundPet } = this.build;
-    group.rotation.y = 0.3;
+    // Keep the avatar's base idle pose facing directly toward the viewer.
+    group.rotation.y = 0;
     this.scene.add(group);
     if (groundPet) this.scene.add(groundPet);
     this.frameBody(groundPet ? [group, groundPet] : [group]);
@@ -113,14 +112,13 @@ export class RankingOwnCharacterComponent {
     this.ready.set(true);
 
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    // The idle turn and the pet run outside Angular: they never change the template.
+    // Pet and cosmetic animations run outside Angular: they never change the template.
     this.zone.runOutsideAngular(() => {
       let last = performance.now();
       const loop = (now: number): void => {
         if (!this.renderer || !this.build) return;
         const dt = Math.min(0.1, (now - last) / 1000);
         last = now;
-        this.build.group.rotation.y += TURN_SPEED * dt;
         this.build.tick(now / 1000, dt);
         this.renderer.render(this.scene, this.camera);
         this.frame = requestAnimationFrame(loop);

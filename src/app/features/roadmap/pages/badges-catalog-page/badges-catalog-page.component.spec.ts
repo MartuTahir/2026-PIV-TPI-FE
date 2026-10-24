@@ -416,7 +416,7 @@ describe('BadgesCatalogPageComponent', () => {
     harness.detectChanges();
 
     const text = harness.routeNativeElement!.querySelector('[role="alert"]')?.textContent;
-    expect(text).toContain('Algo falló al crear la insignia.');
+    expect(text).toContain('No pudimos crear la insignia.');
     expect(text).not.toContain('Http failure');
   });
   describe('editing a badge of the course (HU-20, T-30.1)', () => {
@@ -597,9 +597,7 @@ describe('BadgesCatalogPageComponent', () => {
 
       expect(comp.saving()).toBe(false);
       expect(comp.showForm()).toBe(true);
-      expect(harness.routeNativeElement!.textContent).toContain(
-        'Algo falló al guardar la insignia',
-      );
+      expect(harness.routeNativeElement!.textContent).toContain('No pudimos guardar la insignia');
     });
 
     it('does not close or mark the form of another badge when an earlier save answers', async () => {
@@ -796,6 +794,22 @@ describe('BadgesCatalogPageComponent', () => {
       expect(harness.routeNativeElement!.textContent).toContain(
         'No tenés permisos de edición en este curso.',
       );
+    });
+
+    it.each([
+      [401, 'session'],
+      [429, 'limited'],
+    ])('explains status %s when removing a badge', async (status, key) => {
+      const comp = await open([TEACHER_BADGE]);
+      badgesDataMock.remove.mockReturnValue(
+        throwError(() => new BadgesApiError('remove', Number(status), 'unknown', 'PRIVATE')),
+      );
+      comp.askRemove(TEACHER_BADGE);
+      comp.confirmRemove();
+      harness.detectChanges();
+      expect(comp.removeErrorKey()).toBe('badges.catalog.errors.' + key);
+      expect(harness.routeNativeElement!.textContent).not.toContain('PRIVATE');
+      expect(comp.deleting()).toBe(false);
     });
 
     it('shows the generic remove message on an unexpected failure', async () => {

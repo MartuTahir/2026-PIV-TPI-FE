@@ -1,8 +1,10 @@
 import { Injectable, inject } from '@angular/core';
+import { HttpContext, type HttpResourceRef } from '@angular/common/http';
 
 import { catchError, map, type Observable, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { I18nPort } from '../../../../core/i18n/i18n.port';
 import type { ApiResponse } from '../../../../core/models/api-response.model';
 import type { RoadmapGraphView } from '../roadmap/generic-graph.models';
@@ -27,6 +29,43 @@ const ROADMAP_API_PREFIX = '/roadmap';
 export class RoadmapGraphViewService {
   private readonly http = inject(HttpGenericService);
   private readonly i18n = inject(I18nPort);
+
+  /** Signal-native graph query; the request callback is reevaluated whenever its inputs change. */
+  graphResource(
+    request: () => {
+      courseCohortId: string | null;
+      roadmapId: string | null;
+      groupId: string | null;
+      revision: string;
+    },
+  ): HttpResourceRef<RoadmapGraphView | undefined> {
+    return this.http.resource<RoadmapGraphView>(
+      () => {
+        const current = request();
+        if (!current.courseCohortId) return undefined;
+        const graphId = current.roadmapId ?? current.courseCohortId;
+        const path = current.roadmapId
+          ? `/roadmaps/${encodeURIComponent(graphId)}/graph`
+          : `/courses/${encodeURIComponent(graphId)}/graph`;
+        return {
+          url: `${ROADMAP_API_PREFIX}${path}`,
+          params: current.groupId ? { group_id: current.groupId } : undefined,
+          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        };
+      },
+      {
+        parse: (raw: unknown) => {
+          try {
+            const response = raw as ApiResponse<BackendGraphView>;
+            return backendGraphViewToRoadmapGraphView(response.data, key => this.i18n.t(key));
+          } catch (error: unknown) {
+            throw toRoadmapApiError('readGraphView', error);
+          }
+        },
+        debugName: 'roadmapGraphView',
+      },
+    );
+  }
 
   /** Graph of one roadmap. `groupId` is optional when the student belongs to a single commission. */
   readRoadmapGraph(roadmapId: string, groupId?: string | null): Observable<RoadmapGraphView> {

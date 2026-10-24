@@ -26,12 +26,11 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import {
-  ALERT_INDICATOR_UNITS,
   AffectedStudentItem,
   Alert,
   AlertNotificationRequest,
 } from '../../data-access/alerts.models';
-import { indicatorName, unitText } from '../../data-access/alert-labels';
+import { indicatorName, valueWithUnit } from '../../data-access/alert-labels';
 import {
   RiskLevel,
   StudentActivitySummary,
@@ -97,7 +96,7 @@ export class AlertNotifyModalComponent {
    * @param courseId id of the course of the alert.
    */
   courseLabel(courseId: string): string {
-    return this.courseNames().get(courseId) ?? this.i18n.t('admin.courseCatalog.unnamed');
+    return this.courseNames().get(courseId) ?? this.i18n.t('admin.alerts.list.unnamedCourse');
   }
 
   /** Emitted with the notification payload when the user confirms. */
@@ -144,12 +143,13 @@ export class AlertNotifyModalComponent {
 
   /** Formatted indicator metric value with unit. */
   readonly metricValue = computed<string>(() => {
+    // t() does not read the language: reading it here re-words the unit on a switch.
+    this.i18n.lang();
     const currentAlert = this.alert();
     if (!currentAlert) {
       return '';
     }
-    const unit = unitText(this.i18n, ALERT_INDICATOR_UNITS[currentAlert.indicator] ?? '');
-    return unit ? `${currentAlert.currentValue} ${unit}` : `${currentAlert.currentValue}`;
+    return valueWithUnit(this.i18n, currentAlert.indicator, currentAlert.currentValue);
   });
 
   /**
@@ -183,9 +183,10 @@ export class AlertNotifyModalComponent {
         riskLabel = this.i18n.t('admin.alerts.notifyModal.risk.medium');
       } else if (student.failed > 0) {
         riskTone = 'gold';
-        riskLabel = this.i18n.t('admin.alerts.notifyModal.risk.failures', {
-          count: student.failed,
-        });
+        riskLabel = this.i18n.t(
+          `admin.alerts.notifyModal.risk.${student.failed === 1 ? 'failuresOne' : 'failuresMany'}`,
+          { count: student.failed },
+        );
       }
 
       return {

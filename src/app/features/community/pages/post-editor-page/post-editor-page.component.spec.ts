@@ -535,6 +535,53 @@ describe('PostEditorPageComponent', () => {
     });
   });
 
+  describe('embedded in a drawer', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('embedded', true);
+      fixture.detectChanges();
+    });
+
+    it('has no back link and no heading of its own: the drawer has them', () => {
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.querySelector('app-back-link')).toBeNull();
+      expect(host.querySelector('app-post-editor .form-header')).toBeNull();
+    });
+
+    it('asks the host to close on cancel instead of navigating', () => {
+      const closeRequested = vi.fn();
+      component.closeRequested.subscribe(closeRequested);
+
+      component.onCancel();
+
+      expect(closeRequested).toHaveBeenCalledTimes(1);
+      expect(routerMock.navigate).not.toHaveBeenCalled();
+    });
+
+    it('tells the host when the post is published, then opens it as on the page', () => {
+      const published = vi.fn();
+      component.published.subscribe(published);
+
+      component.onSubmit({
+        forumId: 'f-1',
+        postType: 'QUESTION',
+        challengeId: null,
+        title: '¿Cómo implementar DFS en Java?',
+        contentMarkdown: 'Tengo una duda con el algoritmo...',
+        tags: ['java'],
+      });
+
+      expect(published).toHaveBeenCalledTimes(1);
+      expect(routerMock.navigate).toHaveBeenCalledWith([
+        '/courses',
+        'cohort-100',
+        'community',
+        'posts',
+        'post-1',
+      ]);
+    });
+  });
+
   it('shows a back link to the community above the editor', () => {
     const backLink = (fixture.nativeElement as HTMLElement).querySelector('app-back-link');
 

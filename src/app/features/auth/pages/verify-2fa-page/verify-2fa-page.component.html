@@ -28,6 +28,8 @@
       <generic-input
         type="text"
         autocomplete="off"
+        [appCodeField]="recoveryChar"
+        [maxlength]="recoveryMaxLength"
         [label]="'auth.verify.totp.recoveryCode' | t"
         [hint]="'auth.verify.totp.recoveryHint' | t"
         [required]="true"
@@ -36,12 +38,9 @@
         (valueChange)="updateRecovery($event)"
       />
     } @else {
-      <generic-input
-        type="tel"
-        autocomplete="one-time-code"
+      <generic-otp-input
+        [length]="codeLength"
         [label]="(usesApp() ? 'auth.verify.totp.code' : 'auth.verify.code') | t"
-        [hint]="(usesApp() ? 'auth.verify.totp.codeHint' : 'auth.verify.codeHint') | t"
-        [required]="true"
         [value]="code()"
         [disabled]="loading() || secondsLeft() === 0"
         (valueChange)="updateCode($event)"
@@ -82,12 +81,14 @@
       <generic-callout tone="danger">{{ message }}</generic-callout>
     }
 
-    <generic-button type="submit" variant="primary" [block]="true" [disabled]="!canSubmit()">
-      {{ (loading() ? 'auth.verify.submitting' : 'auth.verify.submit') | t }}
-    </generic-button>
-    <generic-button type="button" variant="ghost" [block]="true" (click)="backToLogin()">
-      {{ 'auth.verify.back' | t }}
-    </generic-button>
+    <div class="actions">
+      <generic-button type="button" variant="ghost" (click)="backToLogin()">
+        {{ 'auth.verify.back' | t }}
+      </generic-button>
+      <generic-button type="submit" variant="primary" [block]="true" [disabled]="!canSubmit()">
+        {{ (loading() ? 'auth.verify.submitting' : 'auth.verify.submit') | t }}
+      </generic-button>
+    </div>
 
     @if (usesApp()) {
       <generic-button

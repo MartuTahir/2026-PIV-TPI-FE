@@ -94,8 +94,10 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
           [isArchived]="isArchived()"
           [roleLabel]="roleLabel()"
           (assignProfessors)="openAssignModal()"
-          (manageVitrina)="openMarketplace(currentCohort.id)"
-          (manageInvitations)="goToInvitations(currentCohort.id)"
+          (openSettings)="goToCourseSection(currentCohort.id, 'settings')"
+          (openGroups)="goToCourseSection(currentCohort.id, 'groups')"
+          (openParameters)="goToCourseSection(currentCohort.id, 'parameters')"
+          (openQuestionBank)="goToCourseSection(currentCohort.id, 'question-bank')"
           (openRoadmap)="openRoadmap(currentCohort.id)"
         />
 
@@ -107,6 +109,7 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
           [canWrite]="canWrite()"
           [isStudent]="isStudent()"
           [aiEnabled]="currentCohort.aiEnabled === true"
+          [isArchived]="isArchived()"
         />
 
         <main class="cohort-main-body" id="cohort-main-content" tabindex="-1">
@@ -314,23 +317,18 @@ export class CohortLayoutPageComponent {
     void this.router.navigate(['/courses']);
   }
 
-  goToInvitations(cohortId: string): void {
+  goToCourseSection(
+    cohortId: string,
+    section: 'settings' | 'groups' | 'parameters' | 'question-bank',
+  ): void {
     if (!cohortId) return;
-    void this.router.navigate(['/courses', cohortId, 'participants'], {
-      queryParams: { tab: 'invitations' },
-    });
+    void this.router.navigate(['/courses', cohortId, section]);
   }
 
   /** Opens the course in Adventure Mode (the 3D roadmap) without going back to the list. */
   openRoadmap(cohortId: string): void {
     if (!cohortId) return;
     void this.router.navigate(['/roadmap/play', cohortId]);
-  }
-
-  openMarketplace(cohortId: string): void {
-    if (cohortId && !this.isArchived()) {
-      void this.router.navigate(['/marketplace/manage', cohortId]);
-    }
   }
 
   openAssignModal(): void {

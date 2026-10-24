@@ -2,7 +2,16 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { firstValueFrom, of, Subject, switchMap, throwError } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from 'vitest';
 import { RoadmapStore, groupChoicesOf } from './roadmap.store';
 import { RoadmapDataPort } from './roadmap-data.port';
 import { InMemoryRoadmapAdapter } from './in-memory-roadmap.adapter';
@@ -98,6 +107,20 @@ describe('RoadmapStore', () => {
     expect(store.sections().length).toBeGreaterThan(0);
   });
 
+  it('keeps the current roadmap visible while reopening the same course refreshes it', () => {
+    store.open(COURSE_SEED_ID);
+    const previous = store.roadmap();
+    const refresh = new Subject<Roadmap>();
+    vi.spyOn(port, 'getRoadmap').mockReturnValue(refresh);
+
+    store.open(COURSE_SEED_ID);
+
+    expect(store.roadmap()).toBe(previous);
+    expect(store.sections().length).toBeGreaterThan(0);
+    refresh.next({ ...previous!, name: 'Refreshed roadmap' });
+    expect(store.roadmap()?.name).toBe('Refreshed roadmap');
+  });
+
   it('persists selected item effects after creating a challenge node', () => {
     store.open(COURSE_SEED_ID);
     const sectionId = store.sections()[0].id;
@@ -128,6 +151,89 @@ describe('RoadmapStore', () => {
     expect(seed?.sections).toBe(store.sections().length);
     expect(seed?.nodes).toBe(store.sections().reduce((n, s) => n + s.activities.length, 0));
     expect(other).toMatchObject({ sections: 1, nodes: 0 });
+  });
+
+  it('loadCourses() flags a course whose roadmap cannot be read instead of faking 0 units', async () => {
+    store.open(COURSE_SEED_ID);
+    const feedback = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+    const real = port.getRoadmap.bind(port);
+    vi.spyOn(port, 'getRoadmap').mockImplementation((id, ...rest) =>
+      id === OTHER_COURSE
+        ? throwError(() => Object.assign(new Error('boom'), { status: 500 }))
+        : real(id, ...rest),
+    );
+    await firstValueFrom(port.addSection(OTHER_COURSE, { name: 'Intro', xpThreshold: 0 }));
+
+    store.loadCourses();
+
+    expect(store.courses().find(c => c.courseCohortId === OTHER_COURSE)?.loadFailed).toBe(true);
+    expect(store.courses().find(c => c.courseCohortId === COURSE_SEED_ID)?.loadFailed).toBeFalsy();
+    expect(feedback).toHaveBeenCalledWith(
+      expect.stringContaining('No pudimos cargar la estructura'),
+    );
+  });
+
+  it('loadCourses() keeps a course without a roadmap yet (404) as really empty, with no warning', async () => {
+    store.open(COURSE_SEED_ID);
+    const feedback = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+    const real = port.getRoadmap.bind(port);
+    vi.spyOn(port, 'getRoadmap').mockImplementation((id, ...rest) =>
+      id === OTHER_COURSE
+        ? throwError(() => Object.assign(new Error('missing'), { status: 404 }))
+        : real(id, ...rest),
+    );
+    await firstValueFrom(port.addSection(OTHER_COURSE, { name: 'Intro', xpThreshold: 0 }));
+
+    store.loadCourses();
+
+    expect(store.courses().find(c => c.courseCohortId === OTHER_COURSE)).toMatchObject({
+      sections: 0,
+      nodes: 0,
+    });
+    expect(feedback).not.toHaveBeenCalled();
+  });
+
+  describe('failed operations tell the teacher what happened and what to do (audit ERR-241)', () => {
+    function failRemoval(error: object): MockInstance<SaveFeedbackService['error']> {
+      store.open(COURSE_SEED_ID);
+      const section = store.sections()[0];
+      vi.spyOn(port, 'removeActivity').mockReturnValue(
+        throwError(() => Object.assign(new Error('failed'), error)),
+      );
+      const feedback = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+      store.removeActivity(section.id, section.activities[0].id);
+      return feedback;
+    }
+
+    it('explains a business rejection', () => {
+      const feedback = failRemoval({ status: 409, backendCode: 'ROADMAP_NODE_HAS_PROGRESS' });
+
+      expect(feedback).toHaveBeenCalledWith(
+        expect.stringContaining('hay estudiantes con progreso'),
+      );
+    });
+
+    it('explains a permission denial', () => {
+      const feedback = failRemoval({ status: 403 });
+
+      expect(feedback).toHaveBeenCalledWith(
+        expect.stringContaining('consultalo con un docente o un administrador'),
+      );
+    });
+
+    it('asks to check the connection on a network failure', () => {
+      const feedback = failRemoval({ status: 0 });
+
+      expect(feedback).toHaveBeenCalledWith(expect.stringContaining('Revisá tu conexión'));
+    });
+
+    it('keeps the actionable operation message for an unmapped rejection', () => {
+      const feedback = failRemoval({ status: 422 });
+
+      expect(feedback).toHaveBeenCalledWith(
+        expect.stringContaining('No se pudo eliminar el contenido. Actualizá el roadmap'),
+      );
+    });
   });
 
   it('createCourse() creates the course, reloads the list and returns it', () => {
@@ -579,6 +685,32 @@ describe('RoadmapStore', () => {
       expect(state.message).not.toContain('inconsistente');
     });
 
+    // 404 is left out: `syncNothing` still names Materias (tracked by a different audit row)
+    it.each([400, 403, 409, 500, 503])(
+      'never names the backend services in the message of a failed sync (%i)',
+      status => {
+        store.open(COURSE_SEED_ID);
+        failWith(status);
+
+        store.syncSections();
+
+        const state = store.sectionSync();
+        if (state.status !== 'error') throw new Error('expected an error state');
+        expect(state.message).not.toMatch(/Materias|Motor|backend/i);
+      },
+    );
+
+    it('tells the teacher to wait and try again when the course contents do not answer (503)', () => {
+      store.open(COURSE_SEED_ID);
+      failWith(503);
+
+      store.syncSections();
+
+      const state = store.sectionSync();
+      if (state.status !== 'error') throw new Error('expected an error state');
+      expect(state.message).toContain('Intentá de nuevo más tarde');
+    });
+
     it('logs the backend trace id of a rejected sync, to correlate it with support', () => {
       store.open(COURSE_SEED_ID);
       const logger = TestBed.inject(LoggerService);
@@ -961,6 +1093,39 @@ describe('RoadmapStore', () => {
     expect(store.level()?.totalXp).toBe(600);
   });
 
+  describe('failed progress read', () => {
+    const asStudent = (): void => {
+      TestBed.inject(AuthService).currentUser.set({
+        id: 'stu-demo',
+        email: '',
+        firstName: '',
+        lastName: '',
+        role: 'student',
+      });
+    };
+
+    it('exposes a server failure so the HUD can offer a retry', () => {
+      vi.spyOn(port, 'getProgress').mockReturnValue(throwError(() => ({ status: 503 })));
+      asStudent();
+
+      store.open(OTHER_COURSE);
+      TestBed.tick();
+
+      expect(store.progress()).toBeUndefined();
+      expect(store.progressFailed()).toBe(true);
+    });
+
+    it('stays quiet when the student has no progress yet or is not enrolled', () => {
+      vi.spyOn(port, 'getProgress').mockReturnValue(throwError(() => ({ status: 403 })));
+      asStudent();
+
+      store.open(OTHER_COURSE);
+      TestBed.tick();
+
+      expect(store.progressFailed()).toBe(false);
+    });
+  });
+
   it('completedNodeIds() keeps only the nodes the backend reports as completed', () => {
     vi.spyOn(port, 'getProgress').mockReturnValue(
       of({
@@ -1009,6 +1174,39 @@ describe('RoadmapStore', () => {
       expect(store.roadmapStatus()).toBe('group-required');
       expect(store.availableGroups()).toEqual(GROUPS);
       expect(store.roadmap()).toBeNull();
+    });
+
+    it('does not request progress without a group while the roadmap is still resolving', () => {
+      const roadmapResponse = new Subject<Roadmap>();
+      const getRoadmap = vi.spyOn(port, 'getRoadmap').mockReturnValue(roadmapResponse);
+      const getProgress = vi.spyOn(port, 'getProgress');
+      vi.spyOn(port, 'getMyLevel').mockReturnValue(
+        of({
+          level: 1,
+          totalXp: 0,
+          currentLevelXp: 0,
+          nextLevelXp: 100,
+          xpToNextLevel: 100,
+          maxLevel: false,
+        }),
+      );
+      TestBed.inject(AuthService).currentUser.set({
+        id: 'student-pending-group',
+        email: '',
+        firstName: '',
+        lastName: '',
+        role: 'student',
+      });
+
+      store.open(OTHER_COURSE);
+      TestBed.tick();
+      expect(getRoadmap).toHaveBeenCalledWith(OTHER_COURSE, undefined, { quiet: true });
+      expect(getProgress).not.toHaveBeenCalled();
+
+      roadmapResponse.error({ status: 400, availableGroups: GROUPS });
+      TestBed.tick();
+      expect(store.roadmapStatus()).toBe('group-required');
+      expect(getProgress).not.toHaveBeenCalled();
     });
 
     it('reads the roadmap and the progress of the group the student picks, with the same XP', () => {

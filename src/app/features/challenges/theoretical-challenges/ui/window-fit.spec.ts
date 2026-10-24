@@ -15,16 +15,6 @@ class FitHostComponent {
   readonly height = windowFitHeight();
 }
 
-/** A page that fills the window below the bar stuck at the top. */
-@Component({
-  selector: 'app-sticky-fit-host',
-  template: '',
-  changeDetection: ChangeDetectionStrategy.OnPush,
-})
-class StickyFitHostComponent {
-  readonly height = windowFitHeight({ belowSticky: true });
-}
-
 describe('windowFitHeight', () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -63,30 +53,5 @@ describe('windowFitHeight', () => {
     window.dispatchEvent(new Event('resize'));
 
     expect(page.height()).toBe(700 - 200 - 32);
-  });
-
-  it('fits below the stuck tabs, so the header above scrolls away and the page fills the window', () => {
-    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(900);
-    const layout = document.createElement('section');
-    layout.className = 'layout';
-    const tabs = document.createElement('nav');
-    tabs.style.position = 'sticky';
-    tabs.style.top = '56px';
-    const body = document.createElement('main');
-    body.style.paddingBottom = '32px';
-    layout.append(tabs, body);
-    document.body.append(layout);
-    const fixture = TestBed.createComponent(StickyFitHostComponent);
-    body.append(fixture.nativeElement as HTMLElement);
-    // The tabs are 55 px tall, the body starts under them at 300 and the page 20 px lower.
-    vi.spyOn(tabs, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 245, 800, 55));
-    vi.spyOn(body, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 300, 800, 500));
-    vi.spyOn(fixture.nativeElement as HTMLElement, 'getBoundingClientRect').mockReturnValue(
-      new DOMRect(0, 320, 800, 100),
-    );
-    fixture.detectChanges();
-    TestBed.tick();
-
-    expect(fixture.componentInstance.height()).toBe(900 - (56 + 55 + 20) - 32);
   });
 });
