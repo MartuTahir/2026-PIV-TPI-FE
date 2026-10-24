@@ -12921,7 +12921,7 @@
     "page": {
       "title": "Economy",
       "walletSubtitle": "Your lives, coins, XP and items in each course, with the detail of every movement.",
-      "inventorySubtitle": "Your items in each course: equipped, in use by a challenge in progress and available.",
+      "inventorySubtitle": "Your items in each course: available and equipped to use in challenges.",
       "wallet": "Inventory",
       "inventory": "Equipment",
       "loadingCourses": "Loading your courses...",
@@ -12991,19 +12991,19 @@
     "scopes": {
       "ALL": {
         "label": "All challenges",
-        "description": "Work in any challenge"
+        "description": "They work in any challenge, even in exams."
       },
       "PRACTICAL_ONLY": {
         "label": "Practical",
-        "description": "Only in practical challenges"
+        "description": "Practical challenges, even in exams."
       },
       "THEORETICAL_ONLY": {
         "label": "Theoretical",
-        "description": "Only in theoretical challenges"
+        "description": "Theoretical challenges, even in exams."
       },
       "NO_EXAMS": {
-        "label": "Accessories",
-        "description": "Not used in any challenge yet"
+        "label": "Exercises only",
+        "description": "Practical and theoretical exercises, but NOT in exams."
       },
       "OTHER": {
         "label": "Other scope",
@@ -13039,7 +13039,6 @@
       "emptySlot": "No items equipped in {{ scope }}",
       "slotsUsed": "{{ count }} slots used",
       "slotsUsedOne": "1 slot used",
-      "rowHint": "{{ scope }} items or general items",
       "slotWith": "{{ item }} in {{ scope }}",
       "remove": "Remove",
       "equip": "Equip",
@@ -13232,9 +13231,9 @@
       },
       "items": {
         "title": "Items",
-        "step1": "The status tells you what situation each item is in: Available, Equipped or In use by a challenge.",
-        "step2": "Only equipped items go into your challenges. Equipping or removing them is free as long as they are not in use.",
-        "step3": "Uses are the number of times an item can be spent. When they run out, it disappears from your inventory."
+        "step1": "Items give you advantages in challenges, such as absorbing a failure or earning more coins.",
+        "step2": "Each item can be available, equipped or in use by a challenge.",
+        "step3": "Only equipped items go into your challenges. Equipping or removing them is free as long as they are not in use."
       },
       "available": {
         "title": "Available items",

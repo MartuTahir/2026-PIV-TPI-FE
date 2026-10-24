@@ -145,17 +145,21 @@ describe('EconomyInventoryComponent', () => {
     expect(host.querySelector('.suitcase .meta')?.textContent?.trim()).toBe('1 ranura ocupada');
   });
 
-  it('says each row takes the items of its kind and the ones for any challenge', () => {
-    expect(rows()[0].textContent).toContain('Ítems de Prácticos o generales');
-  });
-
-  it('has three rows of three slots: Prácticos, Teóricos and Accesorios', () => {
+  it('has three rows of three slots: Prácticos, Teóricos and Solo ejercicios', () => {
     expect(rows().map(row => row.querySelector('generic-badge')?.textContent?.trim())).toEqual([
       'Prácticos',
       'Teóricos',
-      'Accesorios',
+      'Solo ejercicios',
     ]);
     expect(rows().map(row => row.querySelectorAll('.drop').length)).toEqual([3, 3, 3]);
+  });
+
+  it('explains under each row badge where its items work', () => {
+    expect(rows().map(row => row.querySelector('.comp-label small')?.textContent?.trim())).toEqual([
+      'Desafíos prácticos, incluso en exámenes.',
+      'Desafíos teóricos, incluso en exámenes.',
+      'Ejercicios prácticos y teóricos, pero NO en exámenes.',
+    ]);
   });
 
   it('puts each equipped unit in a slot of a row it fits', () => {
@@ -375,6 +379,17 @@ describe('EconomyInventoryComponent', () => {
     expect(popupText()).toContain('3 de 3 usos');
   });
 
+  it('tells in the popup where the items of the picked scope work', () => {
+    click(poolTile('Cofre sorpresa'));
+
+    expect(popupText()).toContain('Solo ejercicios ·');
+    expect(popupText()).toContain('Ejercicios prácticos y teóricos, pero NO en exámenes.');
+
+    click(poolTile('Libro de Signals'));
+
+    expect(popupText()).toContain('Desafíos teóricos, incluso en exámenes.');
+  });
+
   it('describes the picked item by its type when Accounting sends no description', () => {
     show({ ...course, unlockedItems: [item('Escudo', { kind: 'SHIELD' })] });
 
@@ -558,16 +573,17 @@ describe('EconomyInventoryComponent', () => {
     expect(poolNames().length).toBe(5);
   });
 
-  it('filters by scope from a menu of checkboxes that count the free units, without Accesorios', () => {
+  it('filters by scope from a menu of checkboxes that count the free units', () => {
     expect(trigger()?.textContent).toContain('Sin filtros · Nombre');
     const scopes = openMenu(0);
-    expect(scopes.slice(0, 4)).toEqual([
+    expect(scopes.slice(0, 5)).toEqual([
       'Todos los alcances',
       'Todos los desafíos (2)',
       'Prácticos (3)',
       'Teóricos (1)',
+      'Solo ejercicios (1)',
     ]);
-    expect(scopes[4]).toContain('Solo los que entran en la mochila ahora');
+    expect(scopes[5]).toContain('Solo los que entran en la mochila ahora');
     expect(poolNames()).toContain('Cofre sorpresa');
 
     check('Prácticos');
@@ -579,6 +595,15 @@ describe('EconomyInventoryComponent', () => {
     check('Todos los alcances');
 
     expect(poolNames().length).toBe(5);
+  });
+
+  it('keeps only the exercises-only items when "Solo ejercicios" is checked', () => {
+    openMenu(0);
+
+    check('Solo ejercicios');
+
+    expect(poolNames()).toEqual(['Cofre sorpresa']);
+    expect(trigger()?.textContent).toContain('1 filtros');
   });
 
   it('adds another scope to "Todos los desafíos" instead of locking the rest out', () => {

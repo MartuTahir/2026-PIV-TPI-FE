@@ -24,9 +24,6 @@ export const OTHER_KIND = 'OTHER';
 /** Types offered as filter chips: every known one, then the rest together. */
 export const FILTER_KINDS: readonly string[] = [...ITEM_KINDS, OTHER_KIND];
 
-/** Scopes left out of the filter chips; their items are still listed. */
-export const UNFILTERED_SCOPES: readonly ItemScope[] = ['NO_EXAMS'];
-
 function isKnownKind(kind: string | undefined): kind is ItemKind {
   return ITEM_KINDS.some(known => known === kind);
 }
@@ -35,8 +32,8 @@ function isKnownKind(kind: string | undefined): kind is ItemKind {
 export const INVENTORY_SORTS = ['name', 'units', 'usesLeft', 'scope'] as const;
 export type InventorySort = (typeof INVENTORY_SORTS)[number];
 
-/** Order of the challenge types: practical, then theoretical, then accessories and the general
- * items together (they share one colour), then any unknown scope. */
+/** Order of the challenge types: practical, then theoretical, then the exercises-only and the
+ * general items together (they share one colour), then any unknown scope. */
 const SCOPE_ORDER: Readonly<Record<ItemScope, number>> = {
   PRACTICAL_ONLY: 0,
   THEORETICAL_ONLY: 1,
@@ -122,7 +119,7 @@ function usesLeft(item: AccountingItem): number {
  * @param entries entries to order
  * @param sort `name` (A to Z), `units` (most free units first), `usesLeft` (fewest uses left
  *   first, to spend the items already started) or `scope` (practical, theoretical, then
- *   accessories and general items)
+ *   exercises-only and general items)
  * @param locale locale that orders the names; the default language when omitted
  * @returns a new ordered list
  */

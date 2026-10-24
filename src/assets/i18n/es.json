@@ -12921,7 +12921,7 @@
     "page": {
       "title": "Economía",
       "walletSubtitle": "Tus vidas, monedas, XP e ítems en cada curso, con el detalle de cada movimiento.",
-      "inventorySubtitle": "Tus ítems de cada curso: los equipados, los que usa un desafío en curso y los disponibles.",
+      "inventorySubtitle": "Tus ítems de cada curso: los disponibles y los equipados para usar en los desafíos.",
       "wallet": "Inventario",
       "inventory": "Equipamiento",
       "loadingCourses": "Cargando tus cursos...",
@@ -12991,19 +12991,19 @@
     "scopes": {
       "ALL": {
         "label": "Todos los desafíos",
-        "description": "Sirven en cualquier desafío"
+        "description": "Sirven en cualquier desafío, incluso en exámenes."
       },
       "PRACTICAL_ONLY": {
         "label": "Prácticos",
-        "description": "Solo en desafíos prácticos"
+        "description": "Desafíos prácticos, incluso en exámenes."
       },
       "THEORETICAL_ONLY": {
         "label": "Teóricos",
-        "description": "Solo en desafíos teóricos"
+        "description": "Desafíos teóricos, incluso en exámenes."
       },
       "NO_EXAMS": {
-        "label": "Accesorios",
-        "description": "Todavía no se usan en ningún desafío"
+        "label": "Solo ejercicios",
+        "description": "Ejercicios prácticos y teóricos, pero NO en exámenes."
       },
       "OTHER": {
         "label": "Otro alcance",
@@ -13039,7 +13039,6 @@
       "emptySlot": "Sin ítems equipados en {{ scope }}",
       "slotsUsed": "{{ count }} ranuras ocupadas",
       "slotsUsedOne": "1 ranura ocupada",
-      "rowHint": "Ítems de {{ scope }} o generales",
       "slotWith": "{{ item }} en {{ scope }}",
       "remove": "Quitar",
       "equip": "Equipar",
@@ -13232,9 +13231,9 @@
       },
       "items": {
         "title": "Ítems",
-        "step1": "El estado dice en qué situación está cada ítem: Disponible, Equipado o En uso en un desafío.",
-        "step2": "Solo los equipados entran a tus desafíos. Equipar o quitar es libre mientras no estén en uso.",
-        "step3": "Los usos son las veces que se puede gastar un ítem. Cuando se acaban, desaparece de tu inventario."
+        "step1": "Los ítems te dan ventajas en los desafíos, como absorber un fallo o ganar más monedas.",
+        "step2": "Cada ítem puede estar disponible, equipado o en uso en un desafío.",
+        "step3": "Solo los equipados entran a tus desafíos. Equipar o quitar es libre mientras no estén en uso."
       },
       "available": {
         "title": "Ítems disponibles",
@@ -13244,7 +13243,7 @@
       },
       "equip": {
         "title": "Cómo equipar",
-        "step1": "Arrastrá un ítem a una ranura libre de su fila, o tocalo y usá Equipar.",
+        "step1": "Arrastrá un ítem a una ranura libre de su fila o tocalo y usá Equipar.",
         "step2": "También podés elegir una ranura libre y hacer doble clic en un ítem para equiparlo ahí.",
         "step3": "Para sacarlo, hacé doble clic en él, arrastralo de vuelta a la lista de ítems o usá Quitar."
       },

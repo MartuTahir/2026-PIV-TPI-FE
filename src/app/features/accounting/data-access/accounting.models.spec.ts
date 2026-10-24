@@ -18,7 +18,7 @@ describe('ITEM_SCOPE_SECTIONS', () => {
     expect(theory?.appearance).toBe('solid');
   });
 
-  it('gives every category a distinct tone + appearance, except accessories, which share the general gold', () => {
+  it('gives every category a distinct tone + appearance, except exercises-only, which shares the general gold', () => {
     const look = (scope: string): string => {
       const section = sections.find(candidate => candidate.scope === scope);
       return `${section?.tone}/${section?.appearance}`;

@@ -31,7 +31,13 @@ export const ACCOUNTING_HELP_SOURCES: Readonly<
     'tpi-accounting@a95634c9:CLAUDE.md (reglas del dinero)',
     OWNER,
   ],
-  items: [`${MODEL} (L238, L265-269, L688, L1204)`, ITEM_LISTS, OWNER],
+  items: [
+    `${MODEL} (L238, L265-269, L688, L1204)`,
+    ITEM_LISTS,
+    OWNER,
+    '2026-PIV-TPI-FE:src/assets/i18n/es.json (accounting.inventory.kindDescriptions)',
+    'defined by Flor Colombetti (412289-COLOMBETTI, Accounting), 2026-10-24',
+  ],
   available: [
     '2026-PIV-TPI-FE:src/app/features/accounting/data-access/item-art.ts (tileScope)',
     '2026-PIV-TPI-FE:src/app/features/accounting/data-access/equip-layout.ts (canEquipIn)',

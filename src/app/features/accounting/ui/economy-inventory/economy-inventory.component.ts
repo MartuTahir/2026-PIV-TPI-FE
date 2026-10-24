@@ -61,7 +61,6 @@ import {
   FILTER_KINDS,
   INVENTORY_SORTS,
   NO_INVENTORY_FILTERS,
-  UNFILTERED_SCOPES,
   countFreeBy,
   filterInventory,
   hasInventoryFilters,
@@ -502,12 +501,10 @@ export class EconomyInventoryComponent {
     const filters = this.filters();
     const scopeCounts = countFreeBy(this.available(), item => item.scope);
     const kindCounts = countFreeBy(this.available(), kindOf);
-    const scopes = this.sections()
-      .filter(section => !UNFILTERED_SCOPES.includes(section.scope))
-      .map(section => ({
-        value: section.scope,
-        label: this.optionLabel(this.i18n.t(section.labelKey), scopeCounts.get(section.scope)),
-      }));
+    const scopes = this.sections().map(section => ({
+      value: section.scope,
+      label: this.optionLabel(this.i18n.t(section.labelKey), scopeCounts.get(section.scope)),
+    }));
     const kinds = FILTER_KINDS.filter(
       kind => kindCounts.has(kind) || filters.kinds.includes(kind),
     ).map(kind => ({

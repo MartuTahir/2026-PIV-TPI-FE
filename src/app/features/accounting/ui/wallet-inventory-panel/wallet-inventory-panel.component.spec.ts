@@ -64,7 +64,7 @@ describe('WalletInventoryPanelComponent', () => {
       b.textContent?.trim(),
     );
 
-    expect(badges).toEqual(['Prácticos', 'Teóricos', 'Accesorios']);
+    expect(badges).toEqual(['Prácticos', 'Teóricos', 'Solo ejercicios']);
     // Angular Avanzado: 3 equipped units fill 3 of the 9 slots.
     expect(host.querySelectorAll('.compartment .tpi-slot.tpi-filled').length).toBe(3);
     expect(host.querySelectorAll('.compartment .tpi-slot:not(.tpi-filled)').length).toBe(6);

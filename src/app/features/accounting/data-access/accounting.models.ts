@@ -22,11 +22,6 @@ export interface ItemScopeSection {
   tone: ArcadeTone;
   appearance: BadgeAppearance;
   descriptionKey: string;
-  /**
-   * `true` when Accounting does not apply this scope to any challenge yet, so an item of it
-   * is never used even if equipped.
-   */
-  unsupported?: boolean;
 }
 
 /**
@@ -64,7 +59,6 @@ export const ITEM_SCOPE_SECTIONS: readonly ItemScopeSection[] = [
     tone: 'gold',
     appearance: 'solid',
     descriptionKey: 'accounting.scopes.NO_EXAMS.description',
-    unsupported: true,
   },
   {
     scope: 'OTHER',

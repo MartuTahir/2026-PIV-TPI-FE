@@ -13039,7 +13039,6 @@
       "emptySlot": "Sem itens equipados em {{ scope }}",
       "slotsUsed": "{{ count }} slots ocupados",
       "slotsUsedOne": "1 slot ocupado",
-      "rowHint": "Itens de {{ scope }} ou gerais",
       "slotWith": "{{ item }} em {{ scope }}",
       "remove": "Remover",
       "equip": "Equipar",

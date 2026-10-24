@@ -24,7 +24,7 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 
 /**
  * Glance at what the student has equipped in one course, for the wallet view: the backpack
- * with its practical, theoretical and accessory rows (free slots included, as the inventory
+ * with its practical, theoretical and exercises-only rows (free slots included, as the inventory
  * draws them) and how many a challenge in progress reserved. The available items and the detail
  * of each one live in the inventory tab.
  */
@@ -74,9 +74,7 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
                   >
                     {{ row.section.labelKey | t }}
                   </generic-badge>
-                  <small>
-                    {{ 'accounting.inventory.rowHint' | t: { scope: (row.section.labelKey | t) } }}
-                  </small>
+                  <small>{{ row.section.descriptionKey | t }}</small>
                 </div>
                 <!-- ui-kit#250: generic-item-slot is always a button (a "+" when free, a remove
                      button when filled) and generic-item-tile a pressable tile; this glance only
