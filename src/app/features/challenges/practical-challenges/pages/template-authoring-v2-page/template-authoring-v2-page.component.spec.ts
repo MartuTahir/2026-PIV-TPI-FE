@@ -792,6 +792,18 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.componentRef.setInput('challengeId', 'challenge-1');
       fixture.detectChanges();
     };
+    const COMPLETE_DRAFT = [
+      { path: 'src/main/java/com/acme/tests/Main.java', content: 'class Main {}' },
+      {
+        path: 'src/test/java/ar/edu/utn/visible/VisibleTest.java',
+        content: 'class VisibleTest {}',
+      },
+      {
+        path: 'tests/src/test/java/ar/edu/utn/hidden/HiddenTest.java',
+        content: 'class HiddenTest {}',
+      },
+      { path: 'tests/grading.yml', content: 'version: 1' },
+    ];
     const runOf = (run: Record<string, unknown>): Record<string, unknown> => ({
       baselineId: 'run-1',
       failingTests: [],
@@ -963,7 +975,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
       expect(rerunButton()?.textContent?.trim()).toBe('Probar el borrador');
       expect(rerunButton()?.getAttribute('aria-describedby')).toBe('bug-fix-preview-hint');
-      expect(text('#bug-fix-preview-hint')).toContain('no habilita los intentos');
+      expect(text('#bug-fix-preview-hint')).toContain('No habilita los intentos');
       expect(page().querySelector('[data-testid="bug-fix-preview-status"]')).toBeNull();
     });
 
@@ -1089,26 +1101,13 @@ describe('TemplateAuthoringV2PageComponent', () => {
       }
     });
 
-    it('keeps production packages named tests but excludes private and visible test trees', () => {
+    it('sends the complete draft, keeping production packages named tests', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
-      const source = { path: 'src/main/java/com/acme/tests/Main.java', content: 'class Main {}' };
-      const helper = {
-        path: 'src/main/java/com/acme/tests/Helper.java',
-        content: 'class Helper {}',
-      };
-      renderBugFixing([
-        source,
-        helper,
-        { path: 'tests/src/test/java/HiddenTest.java', content: 'class HiddenTest {}' },
-        { path: 'tests\\grading.yml', content: 'hidden' },
-        { path: 'src/test/java/ar/edu/utn/visible/VisibleTest.java', content: 'visible' },
-        { path: 'src\\test\\java\\VisibleTest.java', content: 'visible' },
-        { path: 'template/src/test/java/VisibleTest.java', content: 'visible' },
-      ]);
+      renderBugFixing(COMPLETE_DRAFT);
 
       fixture.componentInstance.rerunBugFixBaseline();
 
-      expect(api.rerunBugFixBaseline).toHaveBeenCalledWith([source, helper]);
+      expect(api.rerunBugFixBaseline).toHaveBeenCalledWith(COMPLETE_DRAFT);
     });
 
     it('expires an old saved run, stops polling, and allows retrying the saved validation', () => {
@@ -1194,15 +1193,15 @@ describe('TemplateAuthoringV2PageComponent', () => {
     it('tests the draft from the header without the hidden tests', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       givenRun({ status: 'READY', failingTests: ['CalcTest#divides'] });
-      renderBugFixing();
+      renderBugFixing(COMPLETE_DRAFT);
       fixture.componentInstance.editContent('class Main { int changed; }');
 
       rerunButton()?.click();
 
       expect(api.rerunBugFixBaseline).toHaveBeenCalledTimes(1);
-      expect(api.rerunBugFixBaseline).toHaveBeenCalledWith([
-        { path: 'Main.java', content: 'class Main { int changed; }' },
-      ]);
+      const sent = api.rerunBugFixBaseline.mock.calls[0][0];
+      expect(sent.map(file => file.path)).toEqual(COMPLETE_DRAFT.map(file => file.path));
+      expect(sent.find(file => file.path === 'tests/grading.yml')?.content).toBe('version: 1');
       expect(fixture.componentInstance.rerunningBaseline()).toBe(false);
     });
 
@@ -1215,14 +1214,14 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
       expect(api.rerunBugFixBaseline).not.toHaveBeenCalled();
       expect(toast.error).toHaveBeenCalledWith(
-        'El borrador necesita al menos un archivo .java para probarlo.',
+        'El borrador necesita al menos un archivo .java de producción para probarlo.',
       );
     });
 
     it('tells the professor when a draft test could not be requested', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       api.rerunBugFixBaseline.mockReturnValueOnce(throwError(() => new Error('down')));
-      renderBugFixing();
+      renderBugFixing(COMPLETE_DRAFT);
 
       fixture.componentInstance.rerunBugFixBaseline();
 
@@ -1232,17 +1231,49 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.rerunningBaseline()).toBe(false);
     });
 
+    it('lists private and visible results apart and marks them outdated after an edit', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.bugFixPreview.hasValue = (): boolean => true;
+      api.bugFixPreview.value = (): unknown => ({
+        previewId: 'preview-1',
+        status: 'READY',
+        testSource: 'draft',
+        failingTests: ['HiddenTest#fails', 'VisibleTest#fails'],
+        passingTests: ['HiddenTest#passes'],
+        visibleTests: { failing: ['VisibleTest#fails'], passing: [] },
+        privateTests: { failing: ['HiddenTest#fails'], passing: ['HiddenTest#passes'] },
+        reason: null,
+      });
+      renderBugFixing(COMPLETE_DRAFT);
+      fixture.componentInstance.rerunBugFixBaseline();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.bugFixPreviewOutdated()).toBe(false);
+      expect(text('[data-testid="bug-fix-preview-private-failing"]')).toContain('HiddenTest#fails');
+      expect(text('[data-testid="bug-fix-preview-visible-failing"]')).toContain(
+        'VisibleTest#fails',
+      );
+      expect(page().querySelector('[data-testid="bug-fix-preview-outdated"]')).toBeNull();
+
+      fixture.componentInstance.editContent('class Main { int changed; }');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.bugFixPreviewOutdated()).toBe(true);
+      expect(text('[data-testid="bug-fix-preview-status"]')).toContain('Desactualizado');
+      expect(page().querySelector('[data-testid="bug-fix-preview-outdated"]')).not.toBeNull();
+    });
+
     it('explains a rejected preview instead of suggesting an unchanged retry', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       api.rerunBugFixBaseline.mockReturnValueOnce(
         throwError(() => new ChallengeAuthoringWriteError(400, 'Invalid source paths')),
       );
-      renderBugFixing();
+      renderBugFixing(COMPLETE_DRAFT);
 
       fixture.componentInstance.rerunBugFixBaseline();
 
       expect(toast.error).toHaveBeenCalledWith(
-        'El borrador fue rechazado. Revisá las rutas y los límites de los archivos; esta prueba usa los tests privados guardados.',
+        'El borrador fue rechazado. Revisá que tenga código, un test privado y tests/grading.yml, y las rutas y los límites de los archivos. No se guardó nada.',
       );
       expect(fixture.componentInstance.rerunningBaseline()).toBe(false);
     });

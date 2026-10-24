@@ -294,7 +294,10 @@ describe('ChallengeAuthoringService', () => {
       expect(lastPost?.path).toBe(
         '/practical-challenge/challenges/challenge-1/bug-fix-baseline/previews',
       );
-      expect(lastPost?.body).toEqual({ files: [{ path: 'Main.java', content: 'class Main {}' }] });
+      expect(lastPost?.body).toEqual({
+        files: [{ path: 'Main.java', content: 'class Main {}' }],
+        testSource: 'draft',
+      });
       expect(run.status).toBe('PENDING');
       const previewRequest = resourceCallbacks.at(-1)?.();
       expect(

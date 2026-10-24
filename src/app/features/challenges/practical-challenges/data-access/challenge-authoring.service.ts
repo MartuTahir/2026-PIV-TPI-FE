@@ -9,6 +9,7 @@ import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor
 import {
   BugFixBaseline,
   BugFixPreview,
+  BugFixPreviewTestSource,
   ChallengeContentStatus,
   ChallengeProvisioningHint,
   ChallengeProvisioningStatusResponse,
@@ -270,7 +271,19 @@ export class ChallengeAuthoringService {
     );
   }
 
-  rerunBugFixBaseline(files: readonly WorkspaceFileDto[]): Observable<BugFixPreview> {
+  /**
+   * Runs the tests against the editor files without saving them. With `draft` (the default) the
+   * files are the complete authoring snapshot (sources, visible tests, private tests and
+   * `tests/grading.yml`) and nothing is read from the saved tests; with `saved` they are the
+   * sources only and the saved private tests run. It never changes the saved validation.
+   * @param files the files of the snapshot
+   * @param testSource where the executed tests come from
+   * @returns the preview, still pending
+   */
+  rerunBugFixBaseline(
+    files: readonly WorkspaceFileDto[],
+    testSource: BugFixPreviewTestSource = 'draft',
+  ): Observable<BugFixPreview> {
     const id = this.challengeId();
     if (!id) {
       return throwError(() => new Error('No challenge selected: call select() first'));
@@ -278,6 +291,7 @@ export class ChallengeAuthoringService {
     this.bugFixPreviewId.set(undefined);
     return this.writeJson<BugFixPreview>('POST', `${bugFixBaselineEndpoint(id)}/previews`, {
       files,
+      testSource,
     }).pipe(
       tap(preview => {
         this.bugFixPreviewId.set(preview.previewId);

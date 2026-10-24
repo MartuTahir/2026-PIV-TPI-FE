@@ -7,6 +7,12 @@ export const BUG_FIX_BASELINE_POLL_MS = 4000;
 /** Stop waiting after five minutes and let the professor retry a missing or stuck run. */
 export const BUG_FIX_BASELINE_TIMEOUT_MS = 5 * 60 * 1000;
 
+/** Where the grading configuration of a draft sits, inside the private tests wrapper. */
+export const BUG_FIX_GRADING_PATH = 'tests/grading.yml';
+
+/** Source root of the private Java tests, inside the wrapper. */
+const PRIVATE_JAVA_ROOT = 'tests/src/test/java/';
+
 /** Most files a draft preview may send, as the backend accepts them. */
 export const BUG_FIX_PREVIEW_MAX_FILES = 100;
 
@@ -77,11 +83,23 @@ function statusView(status: BugFixBaseline['status']): BugFixRunStatusView {
   }
 }
 
+/** Normalizes a repository path the way the backend reads it. */
+const normalizePath = (path: string): string => path.replaceAll('\\', '/');
+
+/** Whether a draft path belongs to the private tests wrapper. */
+const isPrivatePath = (path: string): boolean =>
+  normalizePath(path).toLowerCase().startsWith('tests/');
+
+/** Whether a draft path is a test source outside the wrapper: the Maven test tree. */
+const isVisibleTestPath = (path: string): boolean =>
+  `/${normalizePath(path).toLowerCase()}`.includes('/src/test/');
+
 /**
- * Checks a draft preview against the limits the backend enforces, so the professor is told what
- * to change instead of a generic failure: between 1 and 100 files, at most 512 KiB of source and
- * at least one Java file.
- * @param files the draft files the preview would send
+ * Checks a draft preview against what the backend needs, so the professor is told what to change
+ * instead of a generic failure: between 1 and 100 files, at most 512 KiB, at least one production
+ * Java file, one private test under `tests/src/test/java/` and a non-blank `tests/grading.yml`.
+ * Production packages that merely contain a `tests` directory count as production code.
+ * @param files the complete draft files the preview would send
  * @returns the dictionary key of the problem, or null when the backend accepts the files
  */
 export function bugFixPreviewProblem(files: readonly WorkspaceFileDto[]): string | null {
@@ -91,7 +109,39 @@ export function bugFixPreviewProblem(files: readonly WorkspaceFileDto[]): string
   const encoder = new TextEncoder();
   const bytes = files.reduce((total, file) => total + encoder.encode(file.content).length, 0);
   if (bytes > BUG_FIX_PREVIEW_MAX_BYTES) return `${KEY}.previewLimits.size`;
-  return files.some(file => file.path.endsWith('.java')) ? null : `${KEY}.previewLimits.java`;
+  const production = files.some(
+    file =>
+      normalizePath(file.path).endsWith('.java') &&
+      !isPrivatePath(file.path) &&
+      !isVisibleTestPath(file.path),
+  );
+  if (!production) return `${KEY}.previewLimits.java`;
+  const privateTest = files.some(
+    file =>
+      normalizePath(file.path).startsWith(PRIVATE_JAVA_ROOT) &&
+      normalizePath(file.path).endsWith('.java'),
+  );
+  if (!privateTest) return `${KEY}.previewLimits.privateTests`;
+  const grading = files.some(
+    file =>
+      normalizePath(file.path).toLowerCase() === BUG_FIX_GRADING_PATH && file.content.trim() !== '',
+  );
+  return grading ? null : `${KEY}.previewLimits.grading`;
+}
+
+/**
+ * A stable fingerprint of the files a preview was requested with: the same files in any order and
+ * with either path separator give the same key, any edit gives another. Comparing it with the
+ * current editor files tells whether a result still refers to what the editor holds.
+ * @param files the files of a snapshot
+ * @returns the fingerprint
+ */
+export function bugFixSnapshotKey(files: readonly WorkspaceFileDto[]): string {
+  return JSON.stringify(
+    files
+      .map(file => [normalizePath(file.path), file.content] as const)
+      .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0)),
+  );
 }
 
 /** A toast that tells how the run of the tests against the original code ended. */
@@ -152,7 +202,9 @@ export function bugFixPreviewNotice(preview: BugFixPreview | null): BugFixBaseli
         key,
         kind: 'warning',
         titleKey: `${KEY}.previewInvalidTitle`,
-        detailKey: `${KEY}.previewInvalid`,
+        detailKey: onlyVisibleFail(preview)
+          ? `${KEY}.previewInvalidVisibleOnly`
+          : `${KEY}.previewInvalid`,
         params: {},
       };
     default:
@@ -164,6 +216,11 @@ export function bugFixPreviewNotice(preview: BugFixPreview | null): BugFixBaseli
         params: {},
       };
   }
+}
+
+/** Whether a preview failed only in tests visible to students, which prove nothing about the bug. */
+function onlyVisibleFail(preview: BugFixPreview): boolean {
+  return (preview.visibleTests?.failing.length ?? 0) > 0 && !preview.privateTests?.failing.length;
 }
 
 function notice(

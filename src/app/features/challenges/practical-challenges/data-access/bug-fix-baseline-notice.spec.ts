@@ -7,6 +7,7 @@ import {
   bugFixPreviewProblem,
   bugFixPreviewStatus,
   bugFixRunStatus,
+  bugFixSnapshotKey,
 } from './bug-fix-baseline-notice';
 
 const run = (
@@ -158,9 +159,31 @@ describe('bugFixPreviewProblem', () => {
     path,
     content,
   });
+  const COMPLETE = [
+    file('src/main/java/ar/edu/utn/Main.java'),
+    file('src/test/java/ar/edu/utn/visible/MainVisibleTest.java'),
+    file('tests/src/test/java/ar/edu/utn/hidden/MainHiddenTest.java'),
+    file('tests/grading.yml', 'version: 1'),
+  ];
 
-  it('accepts Java sources within the backend limits', () => {
-    expect(bugFixPreviewProblem([file('src/A.java'), file('README.md')])).toBeNull();
+  it('accepts a complete draft within the backend limits', () => {
+    expect(bugFixPreviewProblem(COMPLETE)).toBeNull();
+  });
+
+  it('treats a production package named tests as production code', () => {
+    expect(
+      bugFixPreviewProblem([file('src/main/java/com/acme/tests/Main.java'), ...COMPLETE.slice(2)]),
+    ).toBeNull();
+  });
+
+  it('reads backslash separators like the backend', () => {
+    expect(
+      bugFixPreviewProblem([
+        file('src\\main\\java\\Main.java'),
+        file('tests\\src\\test\\java\\HiddenTest.java'),
+        file('tests\\grading.yml', 'version: 1'),
+      ]),
+    ).toBeNull();
   });
 
   it('rejects no files or more than 100', () => {
@@ -178,9 +201,73 @@ describe('bugFixPreviewProblem', () => {
     );
   });
 
-  it('rejects a draft without Java files', () => {
-    expect(bugFixPreviewProblem([file('README.md')])).toBe(
+  it('rejects a draft without production Java files', () => {
+    expect(bugFixPreviewProblem([file('README.md'), ...COMPLETE.slice(1)].slice(0, 1))).toBe(
       'practicalAuthoringV2.bugFixBaseline.previewLimits.java',
     );
+    expect(bugFixPreviewProblem(COMPLETE.slice(1))).toBe(
+      'practicalAuthoringV2.bugFixBaseline.previewLimits.java',
+    );
+  });
+
+  it('asks for a private test and a non-empty grading configuration', () => {
+    expect(bugFixPreviewProblem([COMPLETE[0], COMPLETE[1], COMPLETE[3]])).toBe(
+      'practicalAuthoringV2.bugFixBaseline.previewLimits.privateTests',
+    );
+    expect(bugFixPreviewProblem([COMPLETE[0], COMPLETE[2]])).toBe(
+      'practicalAuthoringV2.bugFixBaseline.previewLimits.grading',
+    );
+    expect(bugFixPreviewProblem([COMPLETE[0], COMPLETE[2], file('tests/grading.yml', '  ')])).toBe(
+      'practicalAuthoringV2.bugFixBaseline.previewLimits.grading',
+    );
+  });
+});
+
+describe('bugFixSnapshotKey', () => {
+  const a = { path: 'src/A.java', content: 'class A {}' };
+  const b = { path: 'tests/grading.yml', content: 'version: 1' };
+
+  it('ignores order and path separators but sees every edit', () => {
+    const key = bugFixSnapshotKey([a, b]);
+
+    expect(bugFixSnapshotKey([b, a])).toBe(key);
+    expect(bugFixSnapshotKey([a, { ...b, path: 'tests\\grading.yml' }])).toBe(key);
+    expect(bugFixSnapshotKey([a, { ...b, content: 'version: 2' }])).not.toBe(key);
+    expect(bugFixSnapshotKey([a])).not.toBe(key);
+  });
+});
+
+describe('bugFixPreviewNotice with visible and private tests', () => {
+  const preview = (overrides: Partial<BugFixPreview>): BugFixPreview => ({
+    previewId: 'p-1',
+    status: 'INVALID',
+    failingTests: [],
+    passingTests: [],
+    reason: null,
+    requestedAt: '2026-10-01T12:00:00Z',
+    completedAt: '2026-10-01T12:00:05Z',
+    ...overrides,
+  });
+
+  it('says that only visible tests fail when no private test detects the bug', () => {
+    const notice = bugFixPreviewNotice(
+      preview({
+        visibleTests: { failing: ['VisibleTest#a'], passing: [] },
+        privateTests: { failing: [], passing: ['HiddenTest#b'] },
+      }),
+    );
+
+    expect(notice?.detailKey).toBe('practicalAuthoringV2.bugFixBaseline.previewInvalidVisibleOnly');
+  });
+
+  it('keeps the generic message when every test passes', () => {
+    expect(
+      bugFixPreviewNotice(
+        preview({
+          visibleTests: { failing: [], passing: ['VisibleTest#a'] },
+          privateTests: { failing: [], passing: ['HiddenTest#b'] },
+        }),
+      )?.detailKey,
+    ).toBe('practicalAuthoringV2.bugFixBaseline.previewInvalid');
   });
 });

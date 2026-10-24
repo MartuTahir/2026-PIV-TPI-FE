@@ -13946,6 +13946,7 @@
         "modelNotSelected": "Todavía no hay un modelo para el Evaluador. Elegilo en IA del curso o pedíselo a un administrador.",
         "goldenSetIncomplete": "El Golden Set necesita al menos 3 casos con nota del docente en todas las dimensiones de la rúbrica.",
         "previewInvalid": "El estado de la calibración cambió. Revisá la nueva lista y confirmá de nuevo.",
+        "previewInvalidVisibleOnly": "Solo fallan tests visibles, así que ningún test privado detecta el bug en el borrador: agregá o corregí un test privado.",
         "activationConflict": "Otra persona activó una calibración recién. Revisá la nueva lista y confirmá de nuevo.",
         "runNotPassed": "Esta calibración no está aprobada, así que no se puede activar.",
         "recalibrationRequired": "Cambió la configuración del curso desde que se calibró. Iniciá una calibración nueva."
@@ -18107,6 +18108,7 @@
       "status": {
         "NOT_RUN": "Sin ejecutar",
         "UNAVAILABLE": "Estado no disponible",
+        "OUTDATED": "Desactualizado",
         "PENDING": "En ejecución",
         "READY": "Válido",
         "INVALID": "Inválido",
@@ -18134,19 +18136,25 @@
       "previewStatus": "Borrador: {{ status }}",
       "preview": "Probar el borrador",
       "previewRunning": "Probando el borrador…",
-      "previewHint": "Probar el borrador corre los tests con el código del editor sin guardar y no habilita los intentos: solo los habilita la validación guardada.",
+      "previewHint": "Probar el borrador corre los tests del borrador completo del editor (código, tests visibles, tests privados y configuración de calificación) sin guardarlo. No habilita los intentos ni cambia la validación guardada: solo la habilita la validación guardada.",
       "previewInvalidTitle": "Ningún test detecta el bug en el borrador",
       "previewInvalid": "Todos los tests pasan con el código del editor: revisá que tenga el bug o agregá un test que lo detecte.",
       "previewLoadFailed": "No se pudo leer el resultado de la prueba del borrador. Volvé a probarlo.",
       "previewLimits": {
-        "files": "El borrador debe tener entre 1 y 100 archivos (sin contar los tests) para probarlo.",
-        "size": "El código del borrador supera los 512 KB que admite la prueba.",
-        "java": "El borrador necesita al menos un archivo .java para probarlo."
+        "files": "El borrador debe tener entre 1 y 100 archivos para probarlo.",
+        "size": "El borrador supera los 512 KB que admite la prueba.",
+        "java": "El borrador necesita al menos un archivo .java de producción para probarlo.",
+        "privateTests": "El borrador necesita al menos un test privado en tests/src/test/java/ para probarlo.",
+        "grading": "El borrador necesita un tests/grading.yml con contenido para probarlo."
       },
       "testsTitle": "Tests de la validación guardada",
       "testsNone": "Ninguno.",
       "previewRequestFailed": "No se pudo pedir la prueba del borrador. Volvé a intentar.",
-      "previewRejected": "El borrador fue rechazado. Revisá las rutas y los límites de los archivos; esta prueba usa los tests privados guardados."
+      "previewRejected": "El borrador fue rechazado. Revisá que tenga código, un test privado y tests/grading.yml, y las rutas y los límites de los archivos. No se guardó nada.",
+      "previewResultsTitle": "Resultados de la prueba del borrador",
+      "previewPrivateTitle": "Tests privados (muestran si se detecta el bug)",
+      "previewVisibleTitle": "Tests visibles (lo que ven los estudiantes)",
+      "previewOutdated": "El editor cambió después de esta prueba: volvé a probar el borrador. Estos resultados no describen el código actual."
     },
     "fromTemplateShort": "Desde template",
     "collapseExplorerShort": "Ocultar explorador",

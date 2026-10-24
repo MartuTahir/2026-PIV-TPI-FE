@@ -83,11 +83,30 @@ export interface BugFixBaseline {
   readonly completedAt: string | null;
 }
 
+/** Where the tests of a preview come from: the saved private tests, or the submitted draft. */
+export type BugFixPreviewTestSource = 'saved' | 'draft';
+
+/** Failed and passed tests of one visibility in a preview. */
+export interface BugFixTestOutcome {
+  readonly failing: readonly string[];
+  readonly passing: readonly string[];
+}
+
+/**
+ * Result of a draft preview (`POST|GET /challenges/{id}/bug-fix-baseline/previews`). Wire keys are
+ * snake_case; the case-converter interceptor maps them. `visibleTests` and `privateTests` split the
+ * executed tests: only a failing private test shows that the bug is detected. `snapshotDigest`
+ * identifies the exact files the result refers to.
+ */
 export interface BugFixPreview {
   readonly previewId: string;
   readonly status: BugFixBaselineStatus;
+  readonly testSource?: BugFixPreviewTestSource;
+  readonly snapshotDigest?: string | null;
   readonly failingTests: readonly string[];
   readonly passingTests: readonly string[];
+  readonly visibleTests?: BugFixTestOutcome;
+  readonly privateTests?: BugFixTestOutcome;
   readonly reason: string | null;
   readonly requestedAt: string;
   readonly completedAt: string | null;

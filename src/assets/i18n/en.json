@@ -13946,6 +13946,7 @@
         "modelNotSelected": "There is no model for the Evaluator yet. Choose it in Course AI or ask an administrator.",
         "goldenSetIncomplete": "The Golden Set needs at least 3 cases with a teacher score in every rubric dimension.",
         "previewInvalid": "The calibration state changed. Review the new list and confirm again.",
+        "previewInvalidVisibleOnly": "Only visible tests fail, so no private test detects the bug in the draft: add or fix a private test.",
         "activationConflict": "Someone else just activated a calibration. Review the new list and confirm again.",
         "runNotPassed": "This calibration has not passed, so it cannot be activated.",
         "recalibrationRequired": "The course configuration changed since it was calibrated. Start a new calibration."
@@ -18107,6 +18108,7 @@
       "status": {
         "NOT_RUN": "Not run",
         "UNAVAILABLE": "Status unavailable",
+        "OUTDATED": "Outdated",
         "PENDING": "Running",
         "READY": "Valid",
         "INVALID": "Invalid",
@@ -18134,19 +18136,25 @@
       "previewStatus": "Draft: {{ status }}",
       "preview": "Test the draft",
       "previewRunning": "Testing the draft…",
-      "previewHint": "Testing the draft runs the tests against the unsaved editor code and does not open attempts: only the saved validation does.",
+      "previewHint": "Testing the draft runs the tests of the complete editor draft (code, visible tests, private tests and grading configuration) without saving it. It does not open attempts or change the saved validation: only the saved validation does.",
       "previewInvalidTitle": "No test detects the bug in the draft",
       "previewInvalid": "Every test passes with the editor code: check that it has the bug or add a test that detects it.",
       "previewLoadFailed": "The result of the draft test could not be read. Test it again.",
       "previewLimits": {
-        "files": "The draft must have between 1 and 100 files (tests excluded) to be tested.",
-        "size": "The draft code exceeds the 512 KB the test accepts.",
-        "java": "The draft needs at least one .java file to be tested."
+        "files": "The draft must have between 1 and 100 files to be tested.",
+        "size": "The draft exceeds the 512 KB the test accepts.",
+        "java": "The draft needs at least one production .java file to be tested.",
+        "privateTests": "The draft needs at least one private test under tests/src/test/java/ to be tested.",
+        "grading": "The draft needs a non-empty tests/grading.yml to be tested."
       },
       "testsTitle": "Tests of the saved validation",
       "testsNone": "None.",
       "previewRequestFailed": "The draft test could not be requested. Try again.",
-      "previewRejected": "The draft was rejected. Check the file paths and limits; this preview uses the saved private tests."
+      "previewRejected": "The draft was rejected. Check that it has code, a private test and tests/grading.yml, and the file paths and limits. Nothing was saved.",
+      "previewResultsTitle": "Draft test results",
+      "previewPrivateTitle": "Private tests (they show whether the bug is detected)",
+      "previewVisibleTitle": "Visible tests (what students see)",
+      "previewOutdated": "The editor changed after this test: test the draft again. These results do not describe the current code."
     },
     "fromTemplateShort": "From template",
     "collapseExplorerShort": "Hide explorer",
