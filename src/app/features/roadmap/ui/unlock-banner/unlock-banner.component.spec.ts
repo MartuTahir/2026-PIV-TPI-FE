@@ -21,9 +21,12 @@ describe('UnlockBannerComponent', () => {
     const fixture = TestBed.createComponent(UnlockBannerComponent);
     fixture.componentRef.setInput('kind', values.kind ?? 'node');
     fixture.componentRef.setInput('name', values.name ?? 'Lectura 1');
-    fixture.componentRef.setInput('unitName', values.unitName ?? 'Unidad 2');
-    fixture.componentRef.setInput('x', values.x ?? 120);
-    fixture.componentRef.setInput('y', values.y ?? 240);
+    fixture.componentRef.setInput(
+      'unitName',
+      values.unitName === undefined ? 'Unidad 2' : values.unitName,
+    );
+    fixture.componentRef.setInput('x', values.x === undefined ? 120 : values.x);
+    fixture.componentRef.setInput('y', values.y === undefined ? 240 : values.y);
     fixture.detectChanges();
     return { fixture, el: fixture.nativeElement as HTMLElement };
   }
