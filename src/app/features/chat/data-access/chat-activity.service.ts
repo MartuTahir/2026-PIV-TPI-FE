@@ -2,6 +2,7 @@ import { DestroyRef, Injectable, computed, effect, inject, untracked } from '@an
 import type { Subscription } from 'rxjs';
 
 import { ChatPanelDataService } from './chat-panel-data.service';
+import { ChatSoundService } from './chat-sound.service';
 import { ChatStompService } from './chat-stomp.service';
 
 /** Private queue where the server tells the person a message entered one of their channels. */
@@ -33,6 +34,7 @@ export interface ChatActivity {
 export class ChatActivityService {
   private readonly stomp = inject(ChatStompService);
   private readonly data = inject(ChatPanelDataService);
+  private readonly sound = inject(ChatSoundService, { optional: true });
 
   private subscription: Subscription | null = null;
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
@@ -57,7 +59,18 @@ export class ChatActivityService {
     this.stomp.connect();
     this.subscription = this.stomp
       .subscribe<ChatActivity>(CHAT_ACTIVITY_DESTINATION)
-      .subscribe(() => this.refreshSoon());
+      .subscribe(activity => {
+        this.refreshSoon();
+        if (activity) {
+          const isGroup = this.data.isGroupChannel?.(activity.channelId) ?? false;
+          this.sound?.onIncomingMessage(
+            activity.channelId,
+            activity.authorId,
+            activity.messageId,
+            isGroup,
+          );
+        }
+      });
   }
 
   /** Stops listening, drops a pending read and closes the connection. */
