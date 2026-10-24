@@ -1,6 +1,7 @@
 import { HttpClient, HttpContext, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { OrganizationContextService } from '../organization/organization-context.service';
@@ -68,6 +69,19 @@ describe('organizationScopeInterceptor', () => {
     );
 
     expect(error).not.toHaveBeenCalled();
+  });
+
+  it('never drops a static asset such as an i18n dictionary when the scope changes', async () => {
+    // The dictionary loads in an app initializer through firstValueFrom: a dropped response
+    // completes empty, rejects with EmptyError and aborts the boot.
+    const dictionary = firstValueFrom(http.get('assets/i18n/es.json'));
+    const request = controller.expectOne('assets/i18n/es.json');
+
+    userRevision += 1;
+    organizationRevision += 1;
+    request.flush({ hello: 'Hola' });
+
+    await expect(dictionary).resolves.toEqual({ hello: 'Hola' });
   });
 
   it('allows silent /me restoration before the organization route is known', () => {
