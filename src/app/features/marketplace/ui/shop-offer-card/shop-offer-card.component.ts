@@ -113,7 +113,18 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
           <!-- Notes above price and action: a close deadline, else limited stock (unlimited has no
                text), else the publication expiry; plus, in the compact card, the coins missing. -->
           <div class="notes">
-            @if (urgentDeal(); as deal) {
+            @if (maxLivesReached()) {
+              <p class="info">{{ 'marketplace.shop.maxLivesReached' | t }}</p>
+            } @else if (partialLives(); as count) {
+              <p class="info">
+                {{
+                  (count === 1
+                    ? 'marketplace.shop.partialLivesNoticeOne'
+                    : 'marketplace.shop.partialLivesNoticeMany'
+                  ) | t: { count }
+                }}
+              </p>
+            } @else if (urgentDeal(); as deal) {
               <p class="info ends">
                 <generic-icon name="clock" [size]="16" />
                 {{ 'marketplace.shop.dealEndsIn' | t: { hours: deal.endsInHours } }}
@@ -173,6 +184,10 @@ export class ShopOfferCardComponent {
   readonly unavailable = input(false);
   /** The course is archived, so nothing can be bought. */
   readonly courseClosed = input(false);
+  /** Student already reached maximum lives in this course (for LIFE offers). */
+  readonly maxLivesReached = input(false);
+  /** Partial credit warning: lives that will actually be credited. */
+  readonly partialLives = input<number | null>(null);
   /** Route of the offer's detail page; without it the name is plain text. */
   readonly detailLink = input<readonly (string | number)[] | null>(null);
   readonly buy = output();
@@ -182,6 +197,7 @@ export class ShopOfferCardComponent {
   protected readonly blocked = computed(() => {
     if (this.courseClosed()) return 'courseClosed';
     if (this.soldOut()) return 'soldOut';
+    if (this.maxLivesReached()) return 'maxLivesBlocked';
     return this.unavailable() ? 'notAvailable' : null;
   });
   /** Coins missing only count while the offer could be bought. */

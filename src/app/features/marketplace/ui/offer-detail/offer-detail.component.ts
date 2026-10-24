@@ -1,8 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import { GenericBadge, GenericCard, GenericItemIcon, ItemKind, Tone } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericCard,
+  GenericCallout,
+  GenericItemIcon,
+  ItemKind,
+  Tone,
+} from '@2026-p4-fe/ui';
 
-import { I18nPort } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { StorefrontOffer, formatPublicationExpiry } from '../../data-access/offer-detail.models';
 import {
   describeItemType,
@@ -28,7 +35,7 @@ interface OfferDetailRow {
 @Component({
   selector: 'app-offer-detail',
   standalone: true,
-  imports: [GenericBadge, GenericCard, GenericItemIcon],
+  imports: [GenericBadge, GenericCard, GenericCallout, GenericItemIcon, TPipe],
   template: `
     <generic-card>
       <article class="offer-detail">
@@ -39,6 +46,24 @@ interface OfferDetailRow {
             <generic-badge [tone]="itemTone()">{{ badgeText() }}</generic-badge>
           </div>
         </header>
+
+        @if (maxLivesReached()) {
+          <div role="status">
+            <generic-callout tone="warning" [title]="'marketplace.shop.maxLivesReached' | t" />
+          </div>
+        } @else if (partialLives(); as count) {
+          <div role="status">
+            <generic-callout
+              tone="info"
+              [title]="
+                (count === 1
+                  ? 'marketplace.shop.partialLivesNoticeOne'
+                  : 'marketplace.shop.partialLivesNoticeMany'
+                ) | t: { count }
+              "
+            />
+          </div>
+        }
 
         @if (description(); as text) {
           <p class="description">{{ text }}</p>
@@ -61,6 +86,12 @@ export class OfferDetailComponent {
 
   /** Offer to show. */
   readonly offer = input.required<StorefrontOffer>();
+
+  /** Student already reached maximum lives in this course (for LIFE offers). */
+  readonly maxLivesReached = input(false);
+
+  /** Partial credit warning: lives that will actually be credited. */
+  readonly partialLives = input<number | null>(null);
 
   protected readonly itemTypeLabel = computed(() => {
     this.i18n.lang();

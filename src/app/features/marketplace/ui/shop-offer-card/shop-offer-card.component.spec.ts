@@ -136,6 +136,7 @@ describe('ShopOfferCardComponent', () => {
       ['soldOut', 'Agotada'],
       ['unavailable', 'No disponible'],
       ['courseClosed', 'Curso cerrado'],
+      ['maxLivesReached', 'Máximo de vidas'],
     ])('is a disabled "%s" label that never buys, whatever the coins say', (input, label) => {
       const bought = vi.fn();
       const root = render({ compact: true, lack: 50, [input]: true });
@@ -151,6 +152,16 @@ describe('ShopOfferCardComponent', () => {
   });
 
   describe('notes', () => {
+    it('shows max lives notice when maxLivesReached is true', () => {
+      const root = render({ compact: true, maxLivesReached: true });
+      expect(notes(root)).toBe('Ya tenés el máximo de vidas de este curso');
+    });
+
+    it('shows partial lives notice when partialLives is set', () => {
+      expect(notes(render({ compact: true, partialLives: 1 }))).toBe('Solo vas a recibir 1 vida');
+      expect(notes(render({ compact: true, partialLives: 2 }))).toBe('Solo vas a recibir 2 vidas');
+    });
+
     it('shows the stock when it is limited', () => {
       expect(notes(render({ compact: true }))).toBe('4 disponibles');
     });

@@ -1,3 +1,4 @@
+import { BackendAccountState } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
 import { provideMarketHeaderTesting } from '../../../../testing/market-header.testing';
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
@@ -131,6 +132,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
   const mockError = signal<unknown>(undefined);
   const reloadSpy = vi.fn();
   const wallet = signal<CourseWallet | null | undefined>(undefined);
+  const accountState = signal<BackendAccountState | undefined>(undefined);
 
   const fakeResource = {
     value: mockValue.asReadonly(),
@@ -201,13 +203,18 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     mockIsLoading.set(false);
     mockError.set(undefined);
     wallet.set(undefined);
+    accountState.set(undefined);
     reloadAccount.mockClear();
     reloadSpy.mockReset();
 
     await TestBed.configureTestingModule({
       imports: [CatalogPageComponent],
       providers: [
-        provideMarketHeaderTesting(wallet, reloadAccount),
+        provideMarketHeaderTesting(wallet, reloadAccount, {
+          value: accountState,
+          isLoading: signal(false),
+          error: signal(undefined),
+        }),
         provideSpanishI18n(),
         provideRouter([]),
         {
@@ -221,7 +228,11 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       .overrideComponent(CatalogPageComponent, {
         set: {
           providers: [
-            provideMarketHeaderTesting(wallet, reloadAccount),
+            provideMarketHeaderTesting(wallet, reloadAccount, {
+              value: accountState,
+              isLoading: signal(false),
+              error: signal(undefined),
+            }),
             provideSpanishI18n(),
             { provide: OrderTrackingService, useValue: trackingStub },
           ],
@@ -1124,6 +1135,84 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     expect(element().textContent).toContain('Elegí un curso para abrir su vitrina');
     const cta = element().querySelector('a[routerLink="/marketplace"]');
     expect(cta?.textContent).toContain('Elegir curso');
+  });
+  describe('life purchase limits (issue #180)', () => {
+    const LIFE_OFFER: MarketplaceOffer = {
+      ...OFFER,
+      id: 99,
+      itemType: 'LIFE',
+      coinPrice: 50,
+      configuration: { charges: 1, applicableChallenges: 'ALL', livesGranted: 2 },
+    };
+
+    it('blocks purchase and reports max lives reached when currentLives >= maxLives', () => {
+      mockValue.set([LIFE_OFFER]);
+      accountState.set({
+        availableBalance: 500,
+        totalBalance: 500,
+        reservedBalance: 0,
+        currentLives: 5,
+        maxLives: 5,
+        reservedLives: 0,
+        totalLivesLost: 0,
+        isActive: true,
+      });
+      fixture.detectChanges();
+
+      expect(component.isMaxLivesOffer(LIFE_OFFER)).toBe(true);
+      expect(component.partialLivesOf(LIFE_OFFER)).toBeNull();
+      expect(component.purchaseViewFor(LIFE_OFFER).disabled).toBe(true);
+
+      component.openPurchaseDialog(LIFE_OFFER);
+      expect(component.isConfirmOpen()).toBe(false);
+    });
+
+    it('computes partial lives notice when currentLives + livesGranted > maxLives', () => {
+      mockValue.set([LIFE_OFFER]);
+      accountState.set({
+        availableBalance: 500,
+        totalBalance: 500,
+        reservedBalance: 0,
+        currentLives: 4,
+        maxLives: 5,
+        reservedLives: 0,
+        totalLivesLost: 0,
+        isActive: true,
+      });
+      fixture.detectChanges();
+
+      expect(component.isMaxLivesOffer(LIFE_OFFER)).toBe(false);
+      expect(component.partialLivesOf(LIFE_OFFER)).toBe(1);
+      expect(component.purchaseViewFor(LIFE_OFFER).disabled).toBe(false);
+    });
+
+    it('does not block purchase if account query is missing or failed', () => {
+      mockValue.set([LIFE_OFFER]);
+      accountState.set(undefined);
+      fixture.detectChanges();
+
+      expect(component.isMaxLivesOffer(LIFE_OFFER)).toBe(false);
+      expect(component.partialLivesOf(LIFE_OFFER)).toBeNull();
+      expect(component.purchaseViewFor(LIFE_OFFER).disabled).toBe(false);
+    });
+
+    it('does not affect non-life offers even when student has max lives', () => {
+      mockValue.set([OFFER]);
+      accountState.set({
+        availableBalance: 500,
+        totalBalance: 500,
+        reservedBalance: 0,
+        currentLives: 5,
+        maxLives: 5,
+        reservedLives: 0,
+        totalLivesLost: 0,
+        isActive: true,
+      });
+      fixture.detectChanges();
+
+      expect(component.isMaxLivesOffer(OFFER)).toBe(false);
+      expect(component.partialLivesOf(OFFER)).toBeNull();
+    });
   });
 });
 
