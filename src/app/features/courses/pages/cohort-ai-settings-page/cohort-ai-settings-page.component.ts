@@ -3,10 +3,12 @@ import {
   Component,
   computed,
   inject,
-  signal,
+  linkedSignal,
   viewChild,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
+import { map } from 'rxjs';
 
 import { GenericSkeleton, GenericTabs, type GenericTabItem } from '@2026-p4-fe/ui';
 
@@ -54,9 +56,14 @@ export class CohortAiSettingsPageComponent {
   private readonly i18n = inject(I18nPort);
 
   /** The open tab; `?tab=providers|models` opens it from a link and survives a refresh. */
-  readonly activeTab = signal<CourseAiTab>(
-    this.route.snapshot.queryParamMap.get('tab') === 'providers' ? 'providers' : 'models',
+  private readonly queryTab = toSignal(
+    this.route.queryParamMap.pipe(
+      map((params): CourseAiTab => (params.get('tab') === 'providers' ? 'providers' : 'models')),
+    ),
+    { initialValue: 'models' },
   );
+  /** Follows the URL when it changes under the page (back button); a click sets it right away. */
+  readonly activeTab = linkedSignal<CourseAiTab>(() => this.queryTab());
   readonly tabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
     return [

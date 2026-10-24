@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -108,6 +108,21 @@ describe('CohortAiSettingsPageComponent', () => {
     expect(fixture.componentInstance.activeTab()).toBe('models');
     expect(host.querySelector<HTMLElement>('#course-ai-panel-models')?.hidden).toBe(false);
     expect(host.querySelector<HTMLElement>('#course-ai-panel-providers')?.hidden).toBe(true);
+  });
+
+  it('theOpenTabFollowsTheUrlWhenItChangesUnderThePage', async () => {
+    render();
+    cohort.set({ id: 'c1' });
+    TestBed.tick();
+    fixture.detectChanges();
+
+    await TestBed.inject(Router).navigate([], { queryParams: { tab: 'providers' } });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.activeTab()).toBe('providers');
+
+    await TestBed.inject(Router).navigate([], { queryParams: { tab: 'models' } });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.activeTab()).toBe('models');
   });
 
   it('choosingTheProvidersTabShowsItsPanel_andKeepsBothPanelsMounted', () => {

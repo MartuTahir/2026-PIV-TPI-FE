@@ -25,6 +25,12 @@ import {
   LlmFunctionCardComponent,
 } from '../../../admin/slices/10-llm-models/ui/llm-function-card/llm-function-card.component';
 
+/** The functions whose card carries the controls of a personal key. */
+const PERSONAL_USE_OF: Readonly<Partial<Record<LlmFunction, 'tutor' | 'generator'>>> = {
+  TUTOR: 'tutor',
+  GENERATOR: 'generator',
+};
+
 /** Functions a course may not have: the platform only assigns them when it runs them there. */
 const OPTIONAL_FUNCTIONS: readonly LlmFunction[] = [
   'PRACTICAL_GRADER',
@@ -128,7 +134,7 @@ export class CourseAiModelsComponent {
 
   /** The personal key that answers a function in this course, if there is one. */
   private personalKeyOf(fn: LlmFunction): PersonalKeyActivation | null {
-    const use = fn === 'TUTOR' ? 'tutor' : fn === 'GENERATOR' ? 'generator' : null;
+    const use = PERSONAL_USE_OF[fn];
     if (!use) {
       return null;
     }

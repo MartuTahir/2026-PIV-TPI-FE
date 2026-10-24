@@ -407,6 +407,25 @@ describe('CourseAiPanelComponent', () => {
     expect(host.textContent).toContain('Usar mi key');
   });
 
+  it('aUseWithoutControlsYetDoesNotBreakTheRows', () => {
+    render(
+      [MY_KEY],
+      [
+        {
+          function: 'agent',
+          ownerUserId: 'u1',
+          mine: true,
+          status: 'ACTIVE',
+          updatedAt: '2026-10-21T10:00:00Z',
+        },
+      ],
+    );
+
+    expect(panel.rows().map(row => row.use)).toEqual(['generator', 'tutor']);
+    expect(panel.rowFor('tutor').state).toBe('platform');
+    expect(panel.rowFor('agent').state).toBe('platform');
+  });
+
   it('keepsTheCardsWhenOnlyThePersonalKeysFailToLoad', () => {
     render([MY_KEY], []);
     activations.error.set({ status: 500 });
