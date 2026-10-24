@@ -18,6 +18,7 @@ const card = (overrides: Partial<FeedCard> = {}): FeedCard => ({
   tags: [],
   extraTagCount: 0,
   authorName: 'Ana María López',
+  avatarUrl: null,
   createdAt: '2026-10-17T12:00:00Z',
   createdAgo: 'hace 2 horas',
   score: 3,
@@ -242,6 +243,15 @@ describe('CommunityPostCardComponent', () => {
     expect(avatar && name && avatar.compareDocumentPosition(name)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
+  });
+
+  it('shows the author photo when there is one, and the initials otherwise', () => {
+    const withPhoto = render(card({ avatarUrl: 'https://cdn.test/u1.png' }));
+
+    expect(withPhoto.querySelector('.byline generic-avatar img')?.getAttribute('src')).toBe(
+      'https://cdn.test/u1.png',
+    );
+    expect(render(card()).querySelector('.byline generic-avatar img')).toBeNull();
   });
 
   it('builds the bottom row from separate parts: author, time, votes and answers', () => {

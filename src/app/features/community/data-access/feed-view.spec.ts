@@ -119,6 +119,19 @@ describe('toFeedCard', () => {
     expect(card.extraTagCount).toBe(2);
   });
 
+  it('carries the author photo so the card can show it, or null when there is none', () => {
+    const withPhoto = post({
+      author: {
+        userId: 'u1',
+        displayName: 'Ana María López',
+        avatarUrl: 'https://cdn.test/u1.png',
+      },
+    });
+
+    expect(toFeedCard(withPhoto, now, 'es-AR').avatarUrl).toBe('https://cdn.test/u1.png');
+    expect(toFeedCard(post(), now, 'es-AR').avatarUrl).toBeNull();
+  });
+
   it('keeps the author, the counts and the marks as separate parts', () => {
     const card = toFeedCard(
       post({ score: -2, answersCount: 5, isFeatured: true, status: 'HIDDEN' }),

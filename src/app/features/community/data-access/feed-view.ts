@@ -30,6 +30,8 @@ export interface FeedCard {
   tags: string[];
   extraTagCount: number;
   authorName: string;
+  /** Presigned photo URL from users-service, or null: the avatar falls back to initials. */
+  avatarUrl: string | null;
   /** ISO instant, for the `<time datetime>` attribute. */
   createdAt: string;
   /** "hace 2 horas", in the active language. */
@@ -100,6 +102,7 @@ export function toFeedCard(post: FeedPost, now: Date, locale: string): FeedCard 
     tags: post.tags.slice(0, MAX_CARD_TAGS).map(tag => tag.name),
     extraTagCount: Math.max(post.tags.length - MAX_CARD_TAGS, 0),
     authorName: post.author.displayName,
+    avatarUrl: post.author.avatarUrl,
     createdAt: post.createdAt,
     createdAgo: relativeTime(post.createdAt, now, locale),
     score: post.score,

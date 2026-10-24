@@ -18,6 +18,7 @@ const card = (id: string, overrides: Partial<FeedCard> = {}): FeedCard => ({
   tags: ['java'],
   extraTagCount: 0,
   authorName: 'Ana',
+  avatarUrl: null,
   createdAt: '2026-10-17T12:00:00Z',
   createdAgo: 'hace 2 horas',
   score: 0,

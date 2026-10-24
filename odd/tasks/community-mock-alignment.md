@@ -53,6 +53,7 @@ the front (see "Decisions").
 - [x] T6 — Feed card: whole card opens the thread, F-20 (route: delegated writer)
 - [x] T7 — Question editor in a right drawer from the feed (route: delegated writer; trigger: 3+ non-trivial files)
 - [x] T8 — Feed card titles are not underlined (user, 2026-10-23; route: inline, one CSS rule)
+- [x] T9 — Feed card shows the author photo (route: inline, mechanical; `avatarUrl` already sent by the backend)
 
 ## Acceptance criteria
 
@@ -155,7 +156,13 @@ to be called 1 times, but got 0 times`; "has no back link…": `expected <app-ba
 - T8 done inline: `.title-link` uses `text-decoration: none` (the hover colour change stays as the link cue,
   and the whole card is the link since T6). CSS-only TDD exception; `check:fast` OK.
 
+- T9 done inline: `FeedCard.avatarUrl` carries `post.author.avatarUrl` (`feed-view.ts`) and the card passes it to
+  `app-community-author`; without a photo the avatar keeps the initials. RED: compile error (no `avatarUrl` on
+  `FeedCard`), then `community-post-card.component.spec.ts` "shows the author photo when there is one…":
+  `expected undefined to be 'https://cdn.test/u1.png'`. GREEN: community suite 54 files, 1018 tests passed.
+- The drawer re-open workaround is tagged `TODO(ui-kit#218)` (UI kit issue opened 2026-10-24).
+
 ## Next step
 
-Visual check in the browser, rebase on `origin/develop` and PR (user's decision). Parked: livelier community
-redesign (Engram `community/redesign-livelier-arcade`).
+Merge `origin/develop`, push the branch; a teammate runs `npm run verify:push` (this machine has not enough RAM
+for `verify`). PR is the user's decision.
