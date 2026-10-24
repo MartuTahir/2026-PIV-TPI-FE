@@ -1416,7 +1416,7 @@ describe('ChallengeContentPageComponent', () => {
       type: ChallengeType.BugHunting,
       scoringMode: 'ALL_OR_NOTHING',
       answerMode: 'OPTIONS',
-      bugs: [{ id: 'bug-1', lines: { from: 2, to: 3 }, description: 'Wrong line' }],
+      bugs: [{ id: 'bug-1', lines: { from: 2, to: 3 } }],
       blanks: [],
     });
     fixture.componentInstance.saveContent();
@@ -1428,7 +1428,7 @@ describe('ChallengeContentPageComponent', () => {
       'README.md',
     ]);
     expect((JSON.parse(files[1].content) as { bugs: unknown[] }).bugs).toEqual([
-      { id: 'bug-1', lines: { from: 2, to: 3 }, description: 'Wrong line' },
+      { id: 'bug-1', lines: { from: 2, to: 3 } },
     ]);
     expect(files[2].content).toContain('# Suma');
   });
@@ -1464,7 +1464,7 @@ describe('ChallengeContentPageComponent', () => {
       type: ChallengeType.BugHunting,
       scoringMode: 'ALL_OR_NOTHING',
       answerMode: 'OPTIONS',
-      bugs: [{ id: 'bug-1', lines: { from: 2, to: 3 }, description: 'Wrong line' }],
+      bugs: [{ id: 'bug-1', lines: { from: 2, to: 3 } }],
       blanks: [],
     });
     fixture.componentInstance.saveContent();
@@ -1686,8 +1686,8 @@ describe('ChallengeContentPageComponent', () => {
           ? { blanks: [{ id: 'a', options: ['x', 'y'], correct: 'x', accepted: [] }] }
           : {
               bugs: [
-                { id: 'a', lines: { from: 1, to: 2 }, description: 'First' },
-                { id: 'b', lines: { from: 2, to: 2 }, description: 'Second' },
+                { id: 'a', lines: { from: 1, to: 2 } },
+                { id: 'b', lines: { from: 2, to: 2 } },
               ],
             }),
       });
@@ -1716,7 +1716,7 @@ describe('ChallengeContentPageComponent', () => {
       page.onInlineSource('a');
       page.onInlineKey({
         ...page.inlineKey(),
-        bugs: [{ id: 'a', lines: { from: 1, to: 1 }, description: 'Bug' }],
+        bugs: [{ id: 'a', lines: { from: 1, to: 1 } }],
       });
       page.onStatementChange('Updated statement');
       page.saveContent();

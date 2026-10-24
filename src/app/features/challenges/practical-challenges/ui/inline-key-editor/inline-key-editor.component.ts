@@ -117,14 +117,11 @@ import {
           <ol class="items">
             @for (bug of keyDraft().bugs; track bug.id; let index = $index) {
               <li class="items-row">
-                <generic-input
-                  [label]="
-                    'inlineAuthoring.bugDescription'
-                      | t: { n: index + 1, lines: rangeText(bug.lines) }
-                  "
-                  [value]="bug.description"
-                  (valueChange)="describeBug(index, $event)"
-                />
+                <span>
+                  {{
+                    'inlineAuthoring.bugLines' | t: { n: index + 1, lines: rangeText(bug.lines) }
+                  }}
+                </span>
                 <button
                   type="button"
                   genericIconButton
@@ -413,32 +410,9 @@ export class InlineKeyEditorComponent {
    */
   private addBug(added: LineSpan): void {
     const kept = addRange(this.bugRanges(), added);
-    const bugs = kept.map(range => ({
-      id: '',
-      lines: range,
-      description: this.keyDraft()
-        .bugs.filter(bug => bug.lines.from <= range.to && range.from <= bug.lines.to)
-        .map(bug => bug.description)
-        .filter(description => description.trim() !== '')
-        .join('\n\n'),
-    }));
     this.keyChange.emit({
       ...this.keyDraft(),
-      bugs: bugs.map((bug, index) => ({ ...bug, id: `bug-${index + 1}` })),
-    });
-  }
-
-  /**
-   * Sets the description of a bug.
-   * @param index position of the bug
-   * @param description its description
-   */
-  describeBug(index: number, description: string): void {
-    this.keyChange.emit({
-      ...this.keyDraft(),
-      bugs: this.keyDraft().bugs.map((bug, position) =>
-        position === index ? { ...bug, description } : bug,
-      ),
+      bugs: kept.map((range, index) => ({ id: `bug-${index + 1}`, lines: range })),
     });
   }
 

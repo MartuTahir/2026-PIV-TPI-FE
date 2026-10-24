@@ -19753,7 +19753,7 @@
     "wrongOption": "Incorrecta {{ n }}",
     "bugsTitle": "Bugs",
     "noBugs": "Todavía no marcaste ningún bug.",
-    "bugDescription": "Bug {{ n }} (líneas {{ lines }}): descripción",
+    "bugLines": "Bug {{ n }} (líneas {{ lines }})",
     "remove": "Quitar",
     "removeNamed": "Quitar {{ name }}",
     "answerMode": "Cómo responde el alumno",
