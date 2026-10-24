@@ -234,8 +234,10 @@ describe('HarborPageComponent', () => {
 
 describe('HarborPageComponent with ?editor=true', () => {
   it('deep-links straight into avatar edit mode', async () => {
-    const { harbor3d } = await createPage('true');
+    const { harbor3d, fixture, root } = await createPage('true');
     expect(harbor3d.startAvatarEditor).toHaveBeenCalledOnce();
+    expect(fixture.componentInstance.editorMode()).toBe(true);
+    expect(root.querySelector('app-harbor-avatar-hud')).not.toBeNull();
   });
 });
 
@@ -265,7 +267,10 @@ describe('HarborPageComponent avatar HUD', () => {
     expect(harbor3d.focusCamera).toHaveBeenCalledWith('pet');
 
     hud.closed.emit();
+    fixture.detectChanges();
     expect(harbor3d.endAvatarEditor).toHaveBeenCalledOnce();
     expect(fixture.componentInstance.editorMode()).toBe(false);
+    expect(root.querySelector('app-harbor-avatar-hud')).toBeNull();
+    expect(root.querySelector('.harbor-scene')).not.toBeNull();
   });
 });
