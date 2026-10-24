@@ -25,10 +25,26 @@
   background: var(--tpi-surface);
 }
 
+.challenge-list li.node-resolved {
+  border-color: color-mix(in srgb, var(--tpi-success) 42%, var(--tpi-border));
+}
+
+.challenge-list li.node-available {
+  border-color: color-mix(in srgb, var(--tpi-primary) 42%, var(--tpi-border));
+}
+
 .node-icon {
   display: grid;
   place-items: center;
   color: var(--tpi-primary);
+}
+
+.node-resolved .node-icon {
+  color: var(--tpi-success);
+}
+
+.node-blocked .node-icon {
+  color: var(--tpi-text-secondary);
 }
 
 .node-copy {
@@ -37,6 +53,7 @@
   gap: 0.15rem;
 }
 
+/* The title opens the challenge, but it keeps the look of the row: no underline, no color change. */
 .node-title-link,
 .node-title {
   display: inline-flex;
@@ -48,22 +65,85 @@
   white-space: nowrap;
 }
 
-.node-title {
-  cursor: default;
+.node-title-link ::ng-deep .tpi-linkbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--tpi-primary);
+  text-decoration: none;
+  cursor: pointer;
 }
 
-/* The title opens the challenge, but it keeps the look of the row: no underline, no color change. */
-.node-title-link,
 .node-title-link:hover,
 .node-title-link:active,
 .node-title-link:focus,
-.node-title-link ::ng-deep .tpi-linkbtn,
 .node-title-link ::ng-deep .tpi-linkbtn:hover,
 .node-title-link ::ng-deep .tpi-linkbtn:active,
 .node-title-link ::ng-deep .tpi-linkbtn:focus {
   color: var(--tpi-primary);
   text-decoration: none;
-  cursor: pointer;
+}
+
+.node-state-heading {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.node-state-icon {
+  flex: none;
+}
+
+.node-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.node-state-label {
+  flex: none;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+}
+
+.node-title {
+  cursor: default;
+}
+
+.node-resolved .node-state-heading {
+  color: var(--tpi-success);
+}
+
+.node-resolved .node-title,
+.node-resolved .node-state-label {
+  color: var(--tpi-success);
+}
+
+.node-state-heading-blocked {
+  color: var(--tpi-text-secondary);
+}
+
+.node-blocked .node-title-link,
+.node-state-heading-blocked .node-name {
+  color: var(--tpi-text-secondary);
+}
+
+.node-available .node-state-label,
+.node-title-link-available {
+  color: var(--tpi-primary);
+}
+
+.node-open-lock-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
 }
 
 .node-details {
@@ -74,6 +154,46 @@
 .node-passed {
   color: var(--tpi-success);
   font-size: var(--fs-micro);
+}
+
+.dependency-list {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+
+.dependency-label {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+}
+
+.dependency-chip {
+  display: inline-flex;
+  max-width: min(100%, 22rem);
+  min-width: 0;
+  gap: var(--space-1);
+  overflow: hidden;
+}
+
+.dependency-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dependency-status-icon {
+  flex: none;
+}
+
+.dependency-chip.tpi-btn-ghost {
+  background: var(--bg-surface-alt);
+  color: var(--text-secondary);
+}
+
+.dependency-more {
+  flex: none;
 }
 
 .node-actions {

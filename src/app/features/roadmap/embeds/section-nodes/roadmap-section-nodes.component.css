@@ -72,10 +72,6 @@ li.drop-after {
   position: relative;
 }
 
-.node-list > ul {
-  margin-inline-start: var(--space-5);
-}
-
 li.dep-focus {
   z-index: 1;
   outline: 2px solid var(--tpi-primary);
@@ -90,16 +86,21 @@ li.dep-dimmed {
   opacity: 0.55;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  li {
-    transition: opacity var(--duration-fast) var(--ease-out);
-  }
+.dependency-list {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
 }
 
-.dependency-summary {
+.dependency-label {
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
-  white-space: normal;
+}
+
+.dependency-chip {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 li.empty {

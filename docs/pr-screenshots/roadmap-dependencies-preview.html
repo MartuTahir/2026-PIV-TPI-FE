@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="es" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Vista previa · dependencias del roadmap</title>
+    <link rel="stylesheet" href="../../node_modules/@2026-p4-fe/ui/theme/tokens.css" />
+    <link rel="stylesheet" href="../../node_modules/@2026-p4-fe/ui/theme.css" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 42px 28px 80px;
+        background: var(--tpi-bg);
+        color: var(--tpi-text);
+        font-family: var(--font-body);
+      }
+      main {
+        max-width: 980px;
+        margin: auto;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-family: var(--font-display);
+        font-size: var(--fs-title-1);
+      }
+      .intro {
+        margin: 0 0 34px;
+        color: var(--tpi-text-secondary);
+      }
+      h2 {
+        margin: 0 0 14px;
+        font-family: var(--font-display);
+        font-size: var(--fs-title-2);
+      }
+      .preview-section {
+        margin-bottom: 42px;
+      }
+      .node-list {
+        display: grid;
+        gap: var(--space-2);
+        list-style: none;
+        padding: 0;
+        margin: 0;
+      }
+      .node {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: var(--space-3);
+        padding: calc(var(--space-2) + var(--space-1) / 2) var(--space-3);
+        border: 1px solid var(--tpi-border);
+        border-radius: var(--radius-control);
+        background: var(--tpi-surface);
+        scroll-margin: 40px;
+      }
+      .node:focus {
+        outline: 2px solid var(--tpi-primary);
+        outline-offset: 3px;
+      }
+      .icon {
+        color: var(--tpi-primary);
+        font-size: var(--fs-title-2);
+      }
+      .copy {
+        display: grid;
+        min-width: 0;
+        gap: var(--space-1);
+      }
+      .name {
+        color: var(--tpi-primary);
+        font-weight: 700;
+      }
+      .type {
+        color: var(--tpi-text-secondary);
+        font-size: var(--fs-micro);
+      }
+      .actions {
+        display: flex;
+        gap: var(--space-2);
+        align-items: center;
+      }
+      .action {
+        padding: 7px 10px;
+        border: 1px solid var(--tpi-border);
+        border-radius: var(--radius-control);
+        background: var(--tpi-surface);
+        color: var(--tpi-text);
+        font: inherit;
+        font-size: var(--fs-small);
+      }
+      .action.danger {
+        color: var(--tpi-danger);
+        border-color: var(--tpi-danger);
+      }
+      .dependency-list {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: var(--space-1);
+        margin-top: var(--space-1);
+      }
+      .dependency-label,
+      .status {
+        color: var(--tpi-text-secondary);
+        font-size: var(--fs-small);
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-1);
+        max-width: 100%;
+        padding: 5px 9px;
+        border: 1px solid var(--tpi-border);
+        border-radius: var(--radius-control);
+        background: var(--tpi-surface);
+        color: var(--tpi-text);
+        font: inherit;
+        font-size: var(--fs-small);
+        text-decoration: none;
+        overflow-wrap: anywhere;
+      }
+      .chip:hover,
+      .chip:focus-visible {
+        border-color: var(--tpi-primary);
+        outline: 2px solid var(--tpi-primary);
+        outline-offset: 2px;
+      }
+      .chip.completed,
+      .chip.completed .status {
+        color: var(--tpi-success);
+        border-color: var(--tpi-success);
+      }
+      .chip.pending {
+        color: var(--tpi-text-secondary);
+      }
+      .student .node {
+        grid-template-columns: auto minmax(0, 1fr);
+      }
+      .student .status {
+        font-size: var(--fs-micro);
+      }
+      @media (max-width: 700px) {
+        body {
+          padding: 24px 16px;
+        }
+        .node {
+          grid-template-columns: auto minmax(0, 1fr);
+        }
+        .actions {
+          grid-column: 2;
+          flex-wrap: wrap;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Dependencias entre nodos</h1>
+      <p class="intro">
+        Vista previa local con datos ilustrativos · seleccioná un requisito para saltar a su nodo.
+      </p>
+      <section class="preview-section" aria-label="Vista del profesor">
+        <h2>Profesor</h2>
+        <ul class="node-list">
+          <li class="node" id="professor-target" tabindex="-1">
+            <span class="icon" aria-hidden="true">◇</span>
+            <span class="copy">
+              <span class="name">Java 21</span>
+              <span class="type">Contenido teórico</span>
+            </span>
+          </li>
+          <li class="node">
+            <span class="icon" aria-hidden="true">✦</span>
+            <span class="copy">
+              <span class="name">Desafío práctico: API REST</span>
+              <span class="type">Desafío práctico</span>
+              <span class="dependency-list">
+                <span class="dependency-label">Depende de (todos):</span>
+                <a class="chip" href="#professor-target">Java 21</a>
+                <a class="chip" href="#professor-demo">Demo LLM 4</a>
+                <a class="chip" href="#professor-testing">Testing</a>
+              </span>
+            </span>
+            <span class="actions">
+              <span class="action">Editar</span>
+              <span class="action danger">Eliminar</span>
+            </span>
+          </li>
+        </ul>
+      </section>
+      <section class="preview-section student" aria-label="Vista del alumno">
+        <h2>Alumno</h2>
+        <ul class="node-list">
+          <li class="node" id="student-target" tabindex="-1">
+            <span class="icon" aria-hidden="true">◇</span>
+            <span class="copy">
+              <span class="name">Java 21</span>
+              <span class="type">Contenido teórico · completado</span>
+            </span>
+          </li>
+          <li class="node">
+            <span class="icon" aria-hidden="true">✦</span>
+            <span class="copy">
+              <span class="name">Desafío práctico: API REST</span>
+              <span class="type">Desafío práctico</span>
+              <span class="dependency-list">
+                <span class="dependency-label">Depende de:</span>
+                <a class="chip completed" href="#student-target">
+                  Java 21
+                  <span class="status">Completado</span>
+                </a>
+                <a class="chip pending" href="#student-demo">
+                  Demo LLM 4
+                  <span class="status">Pendiente</span>
+                </a>
+                <a class="chip pending" href="#student-testing">
+                  Testing
+                  <span class="status">Pendiente</span>
+                </a>
+              </span>
+            </span>
+          </li>
+        </ul>
+      </section>
+      <section class="preview-section" aria-label="Destinos ilustrativos de los enlaces">
+        <h2>Destinos de los enlaces</h2>
+        <ul class="node-list">
+          <li class="node" id="professor-demo" tabindex="-1">
+            <span class="icon" aria-hidden="true">◇</span>
+            <span class="copy">
+              <span class="name">Demo LLM 4 · profesor</span>
+              <span class="type">Nodo de otra sección</span>
+            </span>
+          </li>
+          <li class="node" id="professor-testing" tabindex="-1">
+            <span class="icon" aria-hidden="true">◇</span>
+            <span class="copy">
+              <span class="name">Testing · profesor</span>
+              <span class="type">Nodo de otra sección</span>
+            </span>
+          </li>
+          <li class="node" id="student-demo" tabindex="-1">
+            <span class="icon" aria-hidden="true">◇</span>
+            <span class="copy">
+              <span class="name">Demo LLM 4 · alumno</span>
+              <span class="type">Pendiente</span>
+            </span>
+          </li>
+          <li class="node" id="student-testing" tabindex="-1">
+            <span class="icon" aria-hidden="true">◇</span>
+            <span class="copy">
+              <span class="name">Testing · alumno</span>
+              <span class="type">Pendiente</span>
+            </span>
+          </li>
+        </ul>
+      </section>
+    </main>
+  </body>
+</html>

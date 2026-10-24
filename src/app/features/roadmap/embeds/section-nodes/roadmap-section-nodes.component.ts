@@ -16,7 +16,6 @@ import {
   TemplateRef,
   untracked,
   viewChild,
-  viewChildren,
   ViewContainerRef,
 } from '@angular/core';
 import { DomPortalOutlet, TemplatePortal } from '@angular/cdk/portal';
@@ -89,14 +88,6 @@ import {
   type EditorResult,
   type PendingLink,
 } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
-import {
-  type DependencyLayout,
-  type DependencyTarget,
-  dependencyLayout,
-  EMPTY_DEPENDENCY_LAYOUT,
-  NodeDependencyLinksComponent,
-  type RowBox,
-} from '../../ui/node-dependency-links/node-dependency-links.component';
 import { DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
 import {
   NodeCreationWizardComponent,
@@ -223,7 +214,6 @@ export type ResourceTarget = 'file' | 'html';
   imports: [
     EntityEditorDialogComponent,
     NodeCreationWizardComponent,
-    NodeDependencyLinksComponent,
     OverlayFocusDirective,
     RulesWizardComponent,
     GenericBadge,
@@ -373,25 +363,12 @@ export class RoadmapSectionNodesComponent {
       this.rows();
       untracked(() => this.restoreFocus());
     });
-    // The links follow the rows: measured once they are drawn, and again when the list resizes.
-    effect(() => {
-      this.dependencyFocus();
-      this.rows();
-      untracked(() => {
-        // Links of the node in focus before are wrong for the new one: none until measured.
-        if (this.dependencyLayout().links.length)
-          this.dependencyLayout.set(EMPTY_DEPENDENCY_LAYOUT);
-        afterNextRender(() => this.measureLinks(), { injector: this.injector });
-      });
-    });
-    afterNextRender(() => this.observeListSize());
     const hostElement = this.host.nativeElement;
     this.dragAutoScroll.listen(hostElement);
     hostElement.addEventListener('mouseover', this.onPointerOver);
     inject(DestroyRef).onDestroy(() => {
       hostElement.removeEventListener('mouseover', this.onPointerOver);
       this.dialogOutlet?.dispose();
-      this.resizeObserver?.disconnect();
       clearTimeout(this.focusClearTimer);
     });
   }
@@ -468,7 +445,9 @@ export class RoadmapSectionNodesComponent {
   /** Whether the press that may start a drag began on the row's action buttons. */
   private pressedOnActions = false;
   onRowMouseDown(event: MouseEvent): void {
-    this.pressedOnActions = !!(event.target as HTMLElement | null)?.closest('.node-actions');
+    this.pressedOnActions = !!(event.target as HTMLElement | null)?.closest(
+      '.node-actions, .dependency-chip',
+    );
   }
 
   /** Accepts the drop (rejected by default) and marks which half of the row is under the pointer. */
@@ -745,12 +724,46 @@ export class RoadmapSectionNodesComponent {
     return nodeId ? this.dependenciesOf(nodeId, this.dependencyIndex()) : null;
   });
 
-  readonly dependencySummary = computed(() => {
-    const focus = this.dependencyFocus();
-    if (!focus?.prerequisites.length) return '';
-    const names = focus.prerequisites.map(prerequisite => this.prerequisiteLabel(prerequisite));
-    return `${this.i18n.t('roadmapNodes.dependency.title')}: ${names.join(', ')}`;
-  });
+  dependenciesFor(nodeId: string): Dependencies | null {
+    return this.dependenciesOf(nodeId, this.dependencyIndex());
+  }
+
+  /** Reveals the unit containing a prerequisite and focuses its row. */
+  goToPrerequisite(nodeId: string): void {
+    const entry = this.dependencyIndex().activities.get(nodeId);
+    if (!entry) return;
+    const unitNames = entry.sectionName.split(' › ');
+    const reveal = (depth: number): void => {
+      const target = this.document.getElementById(`roadmap-node-${nodeId}`);
+      if (target) {
+        target.scrollIntoView({
+          block: 'center',
+          behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+            ? 'auto'
+            : 'smooth',
+        });
+        target.querySelector<HTMLElement>('button, a')?.focus({ preventScroll: true });
+        return;
+      }
+      if (depth >= unitNames.length) {
+        const card = Array.from(
+          this.document.querySelectorAll<HTMLElement>('[data-section-title]'),
+        ).find(element => element.dataset['sectionTitle'] === unitNames.at(-1));
+        card?.scrollIntoView({ block: 'center' });
+        card?.focus({ preventScroll: true });
+        return;
+      }
+      const card = Array.from(
+        this.document.querySelectorAll<HTMLElement>('[data-section-title]'),
+      ).find(element => element.dataset['sectionTitle'] === unitNames[depth]);
+      const details = card?.querySelector<HTMLDetailsElement>(
+        ':scope > details.section-disclosure',
+      );
+      if (details && !details.open) details.querySelector<HTMLElement>('summary')?.click();
+      window.setTimeout(() => reveal(depth + 1), 0);
+    };
+    reveal(0);
+  }
 
   /** What each node of the list requires, in words, for screen readers (the summary is visual). */
   readonly dependencyTexts = computed(() => {
@@ -842,60 +855,6 @@ export class RoadmapSectionNodesComponent {
       modeKey,
       combined: !!combined,
     };
-  }
-
-  /** Links from the focused node to its prerequisites in this list, in list coordinates. */
-  readonly dependencyLayout = signal<DependencyLayout>(EMPTY_DEPENDENCY_LAYOUT);
-  private readonly nodeList = viewChild<ElementRef<HTMLElement>>('nodeList');
-  private readonly rowItems = viewChildren<ElementRef<HTMLElement>>('rowItem');
-  private resizeObserver: ResizeObserver | null = null;
-
-  /** Reads where the rows are drawn and lays the links over them. */
-  private measureLinks(): void {
-    const focus = this.dependencyFocus();
-    const list = this.nodeList()?.nativeElement;
-    if (!focus || !list) {
-      if (this.dependencyLayout().links.length) this.dependencyLayout.set(EMPTY_DEPENDENCY_LAYOUT);
-      return;
-    }
-    const origin = list.getBoundingClientRect();
-    const boxes = new Map<string, RowBox>();
-    for (const { nativeElement: item } of this.rowItems()) {
-      const key = item.dataset['rowKey'];
-      if (!key) continue;
-      const rect = item.getBoundingClientRect();
-      boxes.set(key, {
-        top: rect.top - origin.top,
-        left: rect.left - origin.left,
-        height: rect.height,
-      });
-    }
-    const target = boxes.get(focus.nodeId);
-    const targets: DependencyTarget[] = [];
-    if (target) {
-      const local = focus.prerequisites.filter(p => p.otherUnit === null && boxes.has(p.id));
-      local.forEach(p => {
-        const from = boxes.get(p.id);
-        if (from) {
-          targets.push({
-            id: p.id,
-            mode: p.mode,
-            box: from,
-          });
-        }
-      });
-    }
-    this.dependencyLayout.set(target ? dependencyLayout(target, targets) : EMPTY_DEPENDENCY_LAYOUT);
-  }
-
-  /** Measures the links again when the list changes size while a node is in focus. */
-  private observeListSize(): void {
-    const list = this.nodeList()?.nativeElement;
-    if (!list || typeof ResizeObserver === 'undefined') return;
-    this.resizeObserver = new ResizeObserver(() => {
-      if (this.focusedNodeId()) this.measureLinks();
-    });
-    this.resizeObserver.observe(list);
   }
 
   /** Polite announcement of the last keyboard move, read by screen readers. */

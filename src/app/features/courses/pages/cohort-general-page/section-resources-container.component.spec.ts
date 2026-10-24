@@ -248,6 +248,70 @@ describe('SectionResourcesContainerComponent', () => {
       fixture.detectChanges();
     }
 
+    it('shows prerequisite labels, status, and an expand control for overflow', () => {
+      const prerequisite = {
+        id: 'node-reading',
+        name: 'Lectura previa',
+        type: 'theory',
+      } as Activity;
+      const otherPrerequisites = Array.from(
+        { length: 4 },
+        (_, index) =>
+          ({
+            id: `node-reading-${index}`,
+            name: `Lectura ${index + 2}`,
+            type: 'theory',
+          }) as Activity,
+      );
+      const prerequisites = [prerequisite, ...otherPrerequisites];
+      const completed = signal(false);
+      const store = TestBed.inject(RoadmapStore);
+      vi.spyOn(store, 'unitOfCourseSection').mockReturnValue({
+        id: 'unit-1',
+        name: 'Unidad 1',
+        activities: [...prerequisites, passedNode],
+      } as never);
+      Object.defineProperty(store, 'sections', {
+        value: signal([
+          { id: 'unit-1', name: 'Unidad 1', activities: [...prerequisites, passedNode] },
+        ]),
+      });
+      Object.defineProperty(store, 'connections', {
+        value: signal(
+          prerequisites.map((node, index) => ({
+            id: `dependency-${index}`,
+            nodeOriginId: node.id,
+            nodeDestinationId: passedNode.id,
+          })),
+        ),
+      });
+      Object.defineProperty(store, 'completedNodeIds', {
+        value: computed(() => new Set(completed() ? [prerequisite.id] : [])),
+      });
+      fixture.componentRef.setInput('sectionTitle', 'Unidad 1');
+      fixture.detectChanges();
+
+      const chip = (fixture.nativeElement as HTMLElement).querySelector('.dependency-chip');
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('.dependency-label')?.textContent).toContain('Depende de');
+      expect(chip?.textContent).toContain('Lectura previa');
+      expect(chip?.textContent).not.toContain('Pendiente');
+      expect(chip?.querySelector('.dependency-status-icon')).not.toBeNull();
+      expect(chip?.classList).toContain('tpi-btn-ghost');
+      expect(chip?.getAttribute('aria-label')).toContain('Pendiente');
+      expect(host.querySelectorAll('.dependency-chip')).toHaveLength(4);
+      host.querySelector<HTMLButtonElement>('.dependency-more')?.click();
+      fixture.detectChanges();
+      expect(host.querySelectorAll('.dependency-chip')).toHaveLength(5);
+
+      completed.set(true);
+      fixture.detectChanges();
+      expect(chip?.textContent).not.toContain('Completado');
+      expect(chip?.querySelector('.dependency-status-icon')).not.toBeNull();
+      expect(chip?.classList).toContain('tpi-btn-success');
+      expect(chip?.getAttribute('aria-label')).toContain('Completado');
+    });
+
     it('shows a completed challenge as text, and requires an explicit repeat action', () => {
       prepareNode(true);
       const host = fixture.nativeElement as HTMLElement;

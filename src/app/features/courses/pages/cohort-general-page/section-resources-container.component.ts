@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -15,6 +16,7 @@ import { Router } from '@angular/router';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericConfirmModal,
   GenericIcon,
@@ -41,7 +43,12 @@ import {
 } from '../../../roadmap/embeds';
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
 import type { Activity } from '../../../roadmap/data-access/roadmap/roadmap.models';
+import {
+  isEditableActivity,
+  withSubsections,
+} from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
+import { prerequisitesOf } from '../../../roadmap/domain/unlock-rules';
 import { NODE_TYPE_LABEL } from '../../../roadmap/ui/labels';
 
 /**
@@ -53,6 +60,7 @@ import { NODE_TYPE_LABEL } from '../../../roadmap/ui/labels';
   standalone: true,
   imports: [
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericConfirmModal,
     GenericIcon,
@@ -69,6 +77,7 @@ export class SectionResourcesContainerComponent {
   private readonly sectionsService = inject(SectionsService, { optional: true });
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
+  private readonly document = inject(DOCUMENT);
   /** Cohort of the page: its AI switch decides whether a node may use the platform AI. */
   private readonly cohortFacade = inject(CohortContextFacade, { optional: true });
 
@@ -109,9 +118,136 @@ export class SectionResourcesContainerComponent {
 
   /** Completed roadmap nodes do not open a new attempt until the student chooses to repeat them. */
   readonly completedNodeIds = computed(() => this.store?.completedNodeIds() ?? new Set<string>());
+  readonly progressNodesById = computed(
+    () =>
+      new Map((this.store?.progress()?.nodes ?? []).map(progress => [progress.nodeId, progress])),
+  );
+
+  studentNodeState(node: Activity): 'resolved' | 'available' | 'blocked' {
+    if (this.completedNodeIds().has(node.id)) return 'resolved';
+    const progress = this.store?.progress();
+    const nodeProgress = this.progressNodesById().get(node.id);
+    if (
+      node.available === false ||
+      node.challengeUnavailable ||
+      nodeProgress?.status === 'locked' ||
+      (!!progress && !nodeProgress)
+    ) {
+      return 'blocked';
+    }
+    return 'available';
+  }
+
+  private readonly expandedPrerequisiteNodes = signal<ReadonlySet<string>>(new Set());
+
+  private prerequisiteVisibleLimit(nodeId: string, prerequisites: readonly Activity[]): number {
+    if (this.expandedPrerequisiteNodes().has(nodeId)) return prerequisites.length;
+    if (prerequisites.length > 1 && prerequisites.some(node => node.name.length > 32)) return 1;
+    const totalNameLength = prerequisites.reduce((total, node) => total + node.name.length, 0);
+    if (prerequisites.length <= 4 && totalNameLength <= 72) return prerequisites.length;
+    if (totalNameLength > 120) return Math.min(2, prerequisites.length);
+    if (totalNameLength > 72) return Math.min(3, prerequisites.length);
+    return Math.min(4, prerequisites.length);
+  }
+
+  isPrerequisiteVisible(
+    nodeId: string,
+    index: number,
+    prerequisites: readonly Activity[],
+  ): boolean {
+    return index < this.prerequisiteVisibleLimit(nodeId, prerequisites);
+  }
+
+  hasHiddenPrerequisites(nodeId: string, prerequisites: readonly Activity[]): boolean {
+    return (
+      this.expandedPrerequisiteNodes().has(nodeId) ||
+      this.prerequisiteVisibleLimit(nodeId, prerequisites) < prerequisites.length
+    );
+  }
+
+  hiddenPrerequisiteCount(nodeId: string, prerequisites: readonly Activity[]): number {
+    return prerequisites.length - this.prerequisiteVisibleLimit(nodeId, prerequisites);
+  }
+
+  arePrerequisitesExpanded(nodeId: string): boolean {
+    return this.expandedPrerequisiteNodes().has(nodeId);
+  }
+
+  togglePrerequisites(nodeId: string): void {
+    this.expandedPrerequisiteNodes.update(expanded => {
+      const next = new Set(expanded);
+      if (next.has(nodeId)) next.delete(nodeId);
+      else next.add(nodeId);
+      return next;
+    });
+  }
 
   isCompleted(node: Activity): boolean {
     return this.completedNodeIds().has(node.id);
+  }
+
+  /** Saved prerequisites, including nodes in another unit. */
+  readonly prerequisiteNodes = computed(() => {
+    const nodes = withSubsections(this.store?.sections() ?? []).flatMap(
+      section => section.activities,
+    );
+    const byId = new Map(nodes.filter(isEditableActivity).map(node => [node.id, node]));
+    const connections = this.store?.connections() ?? [];
+    return new Map(
+      this.challengeNodes().map(node => [
+        node.id,
+        prerequisitesOf(connections, node.id)
+          .map(id => byId.get(id))
+          .filter(
+            (prerequisite): prerequisite is NonNullable<typeof prerequisite> => !!prerequisite,
+          ),
+      ]),
+    );
+  });
+
+  /** Moves to the prerequisite's challenge, or to its course section when it is reading content. */
+  goToPrerequisite(nodeId: string): void {
+    const sections = withSubsections(this.store?.sections() ?? []);
+    const activity = sections
+      .flatMap(section => section.activities)
+      .find(node => node.id === nodeId);
+    const targetId = activity?.contentId
+      ? `course-resource-${activity.contentId}`
+      : `student-roadmap-node-${nodeId}`;
+    const target = this.document.getElementById(targetId);
+    if (target) {
+      target.scrollIntoView({
+        block: 'center',
+        behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+          ? 'auto'
+          : 'smooth',
+      });
+      target.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+      return;
+    }
+    const unit = sections.find(section => section.activities.some(node => node.id === nodeId));
+    if (!unit) return;
+    const card = Array.from(
+      this.document.querySelectorAll<HTMLElement>('[data-section-title]'),
+    ).find(element => element.dataset['sectionTitle'] === unit.name);
+    if (!card) return;
+    const details = card.querySelector<HTMLDetailsElement>(':scope > details.section-disclosure');
+    if (details && !details.open) details.querySelector<HTMLElement>('summary')?.click();
+    window.setTimeout(() => {
+      const node = this.document.getElementById(targetId);
+      const destination = node ?? card;
+      destination.scrollIntoView({
+        block: 'center',
+        behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+          ? 'auto'
+          : 'smooth',
+      });
+      (
+        node?.querySelector<HTMLElement>('button, a') ??
+        details?.querySelector<HTMLElement>('summary') ??
+        card
+      ).focus({ preventScroll: true });
+    }, 0);
   }
 
   /** Opens the student's attempt history without starting or resuming an attempt. */

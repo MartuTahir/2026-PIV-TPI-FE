@@ -22,7 +22,7 @@ import { CourseContent } from '../../data-access/course-content.models';
         <h4>{{ 'courses.resourceList.title' | t }}</h4>
         <ul>
           @for (content of contents(); track content.id; let isFirst = $first) {
-            <li>
+            <li [id]="'course-resource-' + content.id">
               <span class="resource-icon" aria-hidden="true">
                 <generic-icon [name]="iconName(content)" [size]="20" />
               </span>

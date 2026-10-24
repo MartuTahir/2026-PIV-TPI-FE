@@ -14,9 +14,7 @@
     <p class="nodes-hint">{{ 'roadmapNodes.notInRoadmap' | t }}</p>
   }
 
-  @let focus = dependencyFocus();
-  <!-- Positioning box of the dependency links drawn while a node is hovered or focused. -->
-  <div class="node-list" #nodeList>
+  <div class="node-list">
     <ul>
       @for (row of rows(); track rowKey(row)) {
         @let node = row.kind === 'node' ? row.node : null;
@@ -38,6 +36,7 @@
           (drop)="canWrite() && un && onRowDrop(un.id, row)"
           (dragend)="canWrite() && onRowDragEnd()"
           [attr.data-row-key]="rowKey(row)"
+          [attr.id]="node ? 'roadmap-node-' + node.id : null"
         >
           <span class="node-icon" aria-hidden="true">
             <generic-icon [name]="iconOf(row)" [size]="20" />
@@ -77,10 +76,34 @@
             @if (node) {
               <span class="node-type">{{ nodeTypeLabel[node.type] | t }}</span>
             }
-            @if (role === 'focus' && focus && focus.prerequisites.length > 0) {
-              <span class="dependency-summary" aria-hidden="true">
-                {{ dependencySummary() }}
-              </span>
+            @if (node && dependenciesFor(node.id); as dependencies) {
+              @if (dependencies.prerequisites.length) {
+                <span class="dependency-list">
+                  <span class="dependency-label">
+                    {{ 'roadmapNodes.dependency.title' | t }}
+                    @if (dependencies.modeKey; as modeKey) {
+                      ({{ modeKey | t }})
+                    }
+                    :
+                  </span>
+                  @for (prerequisite of dependencies.prerequisites; track prerequisite.id) {
+                    <button
+                      genericButton
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      class="dependency-chip"
+                      [attr.aria-label]="
+                        'roadmapNodes.dependency.goTo'
+                          | t: { name: prerequisiteLabel(prerequisite) }
+                      "
+                      (click)="goToPrerequisite(prerequisite.id)"
+                    >
+                      {{ prerequisiteLabel(prerequisite) }}
+                    </button>
+                  }
+                </span>
+              }
             }
             @if (node?.challengeUnavailable) {
               <generic-badge class="node-flag" tone="danger" size="sm">
@@ -143,9 +166,6 @@
         <li class="empty">{{ 'courseBuilder.noNodes' | t }}</li>
       }
     </ul>
-    @if (focus) {
-      <app-node-dependency-links [layout]="dependencyLayout()" />
-    }
   </div>
 </section>
 

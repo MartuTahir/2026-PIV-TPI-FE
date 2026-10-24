@@ -16871,8 +16871,18 @@
     "dragHint": "Drag a node to change its order in the unit, or use Move up and Move down in its actions menu (or Alt + ↑ / Alt + ↓ from the node).",
     "movedTo": "“{{ name }}” is now in position {{ position }} of {{ total }}.",
     "moveMenuAria": "Move the node {{ name }}",
+    "studentStatus": {
+      "resolved": "Resolved",
+      "available": "Available",
+      "blocked": "Blocked"
+    },
     "dependency": {
       "title": "Depends on",
+      "goTo": "Go to node {{ name }}",
+      "goToStatus": "Go to node {{ name }}. Status: {{ status }}",
+      "pending": "Pending",
+      "showMore": "Show {{ count }} more",
+      "showLess": "Show less",
       "modeAll": "all",
       "modeAny": "any one",
       "modeCombined": "combined rule",
