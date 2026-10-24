@@ -2217,6 +2217,7 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
         totalElements: 2,
         totalPages: 1,
       }),
+      status: signal('resolved'),
       isLoading: signal(false),
       error: signal(undefined),
       reload: (): boolean => false,
