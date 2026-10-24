@@ -4433,7 +4433,6 @@
       "notAvailable": "No disponible",
       "pause": "Pausar",
       "activate": "Activar",
-      "buying": "Comprando…",
       "pausing": "Pausando…",
       "activating": "Activando…",
       "edit": "Editar",
@@ -4448,6 +4447,8 @@
       "stockUnlimited": "Stock ilimitado",
       "stockAvailableOf": "{{ available }} de {{ total }} disponibles",
       "stockAvailable": "{{ available }} disponibles",
+      "available": "Disponible",
+      "discountPercent": "{{ percent }}% OFF",
       "dealLabel": "Oferta",
       "dealWasTerm": "Precio anterior",
       "dealEndsIn": "Termina en {{ hours }} h",
@@ -4769,7 +4770,6 @@
       "clear": "Limpiar filtros",
       "noun": "recompensas",
       "shopTitle": "Ofertas imperdibles",
-      "fullCatalog": "Ver el catálogo completo",
       "store": {
         "filters": "Filtros",
         "typeLabel": "Tipo",
@@ -4790,8 +4790,7 @@
           "name": "Nombre"
         },
         "sortTrigger": "Ordenar: {{ sort }}",
-        "affordableHint": "Solo lo que podés pagar con tus {{ n }} monedas",
-        "sortLabel": "Ordenar por"
+        "affordableHint": "Solo lo que podés pagar con tus {{ n }} monedas"
       }
     },
     "manage": {
@@ -5041,20 +5040,6 @@
       "templatePicker": {
         "aria": "Tipo de ítem"
       }
-    },
-    "devGodMode": {
-      "region": "Modo dios (solo desarrollo)",
-      "title": "Modo dios",
-      "close": "Cerrar",
-      "balance": "Saldo:",
-      "refresh": "Actualizar",
-      "amount": "Monto",
-      "amountPlaceholder": "Ej: 250",
-      "credit": "Sumar",
-      "setBalance": "Fijar saldo",
-      "loading": "Cargando…",
-      "unlimited": "Ilimitado",
-      "updateFailed": "No pudimos actualizar el saldo."
     },
     "resources": {
       "summary": "Resumen de recursos",
