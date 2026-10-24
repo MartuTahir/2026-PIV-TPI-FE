@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { httpStatusOf } from '../../../../../../core/models/problem-details.model';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -172,12 +172,7 @@ export class CalibrationLimitsPanelComponent {
         },
         error: (failure: unknown) => {
           this.busy.set(false);
-          const status =
-            failure instanceof HttpErrorResponse
-              ? failure.status
-              : typeof (failure as { status?: unknown })?.status === 'number'
-                ? (failure as { status: number }).status
-                : 0;
+          const status = httpStatusOf(failure) ?? 0;
           if (status === 400 || status === 422) {
             this.error.set(this.i18n.t('admin.calibrationGovernance.limits.errors.validation'));
           } else if (status === 0) {

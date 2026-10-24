@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { HttpErrorResponse } from '@angular/common/http';
 
 import en from '../../../assets/i18n/en.json';
 import es from '../../../assets/i18n/es.json';
@@ -13,6 +14,7 @@ import {
   errorCodeMessageKey,
   errorMessageKey,
   errorStatusMessageKey,
+  httpStatusOf,
   resolveErrorMessage,
   problemSlug,
   problemTypeSlug,
@@ -459,5 +461,35 @@ describe('error code dictionary', () => {
   it('has a text for every code the sandbox service emits', () => {
     expect(Object.keys(codes(es))).toEqual(expect.arrayContaining(SANDBOX_CODES));
     expect(Object.keys(codes(en))).toEqual(expect.arrayContaining(SANDBOX_CODES));
+  });
+});
+
+describe('httpStatusOf', () => {
+  it('extracts status from ApiError', () => {
+    const error = new ApiError(
+      { type: 'about:blank', title: 'Error', status: 403, detail: '' },
+      'access-denied',
+    );
+    expect(httpStatusOf(error)).toBe(403);
+  });
+
+  it('extracts status from HttpErrorResponse', () => {
+    const error = new HttpErrorResponse({ status: 500 });
+    expect(httpStatusOf(error)).toBe(500);
+  });
+
+  it('extracts status from wrapped resource error cause', () => {
+    const inner = new ApiError(
+      { type: 'about:blank', title: 'Error', status: 422, detail: '' },
+      'validation',
+    );
+    const resourceError = new Error('Resource failed', { cause: inner });
+    expect(httpStatusOf(resourceError)).toBe(422);
+  });
+
+  it('returns null for non-HTTP errors or undefined', () => {
+    expect(httpStatusOf(new Error('plain error'))).toBeNull();
+    expect(httpStatusOf(undefined)).toBeNull();
+    expect(httpStatusOf(null)).toBeNull();
   });
 });

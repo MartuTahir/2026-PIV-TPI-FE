@@ -5,6 +5,7 @@ import { describe, expect, it, Mock, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
 import { CalibrationGovernanceService } from '../../data-access/calibration-governance.service';
+import { ApiError } from '../../../../../../core/models/problem-details.model';
 import { CalibrationLimitsPanelComponent } from './calibration-limits-panel.component';
 
 describe('CalibrationLimitsPanelComponent', () => {
@@ -110,6 +111,21 @@ describe('CalibrationLimitsPanelComponent', () => {
   it('says to check entered values when validation fails (422)', () => {
     render();
     service.updateLimits.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 422 })));
+    fill({});
+
+    submit();
+
+    expect(panel.error()).toBe('admin.calibrationGovernance.limits.errors.validation');
+    expect(panel.busy()).toBe(false);
+  });
+
+  it('says to check entered values when validation fails with an ApiError (422)', () => {
+    render();
+    const apiError = new ApiError(
+      { type: 'about:blank', title: 'Validation', status: 422, detail: 'invalid' },
+      'validation',
+    );
+    service.updateLimits.mockReturnValue(throwError(() => apiError));
     fill({});
 
     submit();

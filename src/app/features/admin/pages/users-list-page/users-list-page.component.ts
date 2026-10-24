@@ -1,5 +1,6 @@
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
+import { httpResource } from '@angular/common/http';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -173,12 +174,7 @@ export class UsersListPageComponent {
   protected readonly errorMessage = computed(() => {
     const error: unknown = this.users.error();
     if (!error) return '';
-    const status =
-      error instanceof HttpErrorResponse
-        ? error.status
-        : typeof (error as { status?: unknown })?.status === 'number'
-          ? (error as { status: number }).status
-          : 0;
+    const status = httpStatusOf(error) ?? 0;
     if (status === 0) {
       return 'No pudimos conectar con el servidor. Revisá tu conexión a internet e intentá de nuevo.';
     }

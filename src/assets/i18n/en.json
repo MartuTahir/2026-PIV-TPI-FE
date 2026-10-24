@@ -498,7 +498,6 @@
         "USERS_CONTAINS_HTML": "The text cannot include HTML code."
       }
     }
-
   },
   "core": {
     "helpHint": {

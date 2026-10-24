@@ -8,7 +8,7 @@
     </generic-title>
     @if (snapshot(); as data) {
       <div class="context">
-        <span>{{ data.challenge.title ?? ('submissionTracking.unknownTitle' | t) }}</span>
+        <span>{{ data.challenge.title || ('submissionTracking.unknownTitle' | t) }}</span>
         <generic-badge tone="neutral" appearance="outline">
           {{ 'teacherCatalog.version' | t: { version: data.challenge.currentVersion ?? '—' } }}
         </generic-badge>

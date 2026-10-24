@@ -1,8 +1,7 @@
 import { Injectable, inject } from '@angular/core';
-import { catchError, Observable, throwError } from 'rxjs';
+import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
-import { ToastService } from '../../../core/services/toast.service';
 
 /**
  * Survey payload type for mutation requests.
@@ -19,7 +18,6 @@ export type SurveyResponsePayload = Record<string, unknown>;
 @Injectable({ providedIn: 'root' })
 export class SurveysService {
   private readonly httpService = inject(HttpGenericService);
-  private readonly toast = inject(ToastService);
 
   /**
    * Example reactive query using httpResource. Replace '/v1/surveys'
@@ -28,16 +26,9 @@ export class SurveysService {
   readonly items = this.httpService.resource<unknown[]>(() => '/v1/surveys');
 
   /**
-   * Imperative mutation with user feedback on error.
+   * Example imperative mutation.
    */
   exampleCreate(payload: SurveyResponsePayload): Observable<unknown> {
-    return this.httpService.post<unknown>('/v1/surveys', payload).pipe(
-      catchError((error: unknown) => {
-        this.toast.error(
-          'No se pudo registrar la respuesta de la encuesta. Verificá tu conexión e intentá enviar nuevamente.',
-        );
-        return throwError(() => (error instanceof Error ? error : new Error(String(error))));
-      }),
-    );
+    return this.httpService.post<unknown>('/v1/surveys', payload);
   }
 }

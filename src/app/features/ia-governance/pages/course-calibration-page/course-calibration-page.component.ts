@@ -8,7 +8,7 @@ import {
   untracked,
 } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { RouterLink } from '@angular/router';
 
 import {
@@ -327,11 +327,7 @@ export class CourseCalibrationPageComponent {
   /** HTTP status of the failure, when the resource failed with one. */
   private readonly errorStatus = computed(() => {
     const error: unknown = this.calibrationResource.error();
-    return error instanceof HttpErrorResponse
-      ? error.status
-      : typeof (error as { status?: unknown })?.status === 'number'
-        ? (error as { status: number }).status
-        : null;
+    return httpStatusOf(error);
   });
 
   /** User-facing message depending on server failure vs connection issue. */

@@ -7,7 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { Router } from '@angular/router';
 
 import {
@@ -392,11 +392,7 @@ export class GovernanceAlertsPageComponent {
 
   private readonly errorStatus = computed(() => {
     const error: unknown = this.alertsResource.error();
-    return error instanceof HttpErrorResponse
-      ? error.status
-      : typeof (error as { status?: unknown })?.status === 'number'
-        ? (error as { status: number }).status
-        : null;
+    return httpStatusOf(error);
   });
 
   readonly loadErrorMessage = computed(() => {

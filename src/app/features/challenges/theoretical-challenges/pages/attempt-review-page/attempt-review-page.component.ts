@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -61,12 +61,7 @@ export type ReviewLoadError =
  * @returns the i18n key: 404 unknown attempt, 403 somebody else's attempt, anything else generic
  */
 export const reviewErrorKey = (error: unknown): ReviewLoadError => {
-  const status =
-    error instanceof HttpErrorResponse
-      ? error.status
-      : typeof (error as { status?: unknown })?.status === 'number'
-        ? (error as { status: number }).status
-        : 0;
+  const status = httpStatusOf(error) ?? 0;
   return status === 404
     ? 'theoretical.attempt.review.notFound'
     : status === 403
