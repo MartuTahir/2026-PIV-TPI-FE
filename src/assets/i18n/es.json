@@ -924,8 +924,7 @@
           "finalLabel": "Nota de la solución (0 a 100)",
           "finalHint": "Es la nota antes de las penalizaciones (por ejemplo, entrega tardía). Hasta dos decimales. Dejalo vacío para publicar sin cambiar la nota.",
           "reasonLabel": "Motivo de la nota",
-          "held": "La nota queda guardada para este intento, pero todavía no se envía al Motor ni la ve el alumno.",
-          "line": "Nota vigente: {{ quality }} (revisión {{ revision }}) · todavía sin enviar al Motor",
+          "line": "Nota vigente: {{ quality }} (revisión {{ revision }})",
           "adjustAction": "Ajustar nota",
           "adjustTitle": "Ajustar la nota",
           "confirm": "Confirmar nota",
@@ -11058,8 +11057,8 @@
   },
   "courses": {
     "parameters": {
-      "title": "Parámetros del curso",
-      "subtitle": "Valores actuales del curso y ajustes personalizados.",
+      "title": "Parámetros",
+      "subtitle": "Consultá y modificá los parámetros del curso.",
       "revision": "Revisión {{ revision }}",
       "loading": "Cargando parámetros...",
       "errorTitle": "No pudimos cargar los parámetros",
@@ -11900,8 +11899,8 @@
       "PENDING_LLM_EVALUATIONS_COUNT_SINCE": "El evaluador todavía tiene {{ count }} intento(s) sin nota publicada, el más antiguo desde el {{ date }}. Esperá a que se califiquen antes de archivar."
     },
     "settings": {
-      "title": "Configuración del curso",
-      "intro": "Elegí una sección para ver o cambiar su configuración. Cerrada, cada una muestra un resumen de lo que tiene cargado.",
+      "title": "Configuración",
+      "intro": "Administrá las opciones generales del curso.",
       "status": {
         "ACTIVE": "Activo",
         "ARCHIVED": "Archivado",
@@ -11918,7 +11917,7 @@
       "archivedBody": "El curso quedó archivado y en solo lectura.",
       "archiveErrorTitle": "No se pudo archivar el curso",
       "deleteErrorTitle": "No se pudo dar de baja el curso",
-      "clone": "Clonar este curso",
+      "clone": "Clonar curso",
       "delete": "Dar de baja este curso",
       "activationCopy": "Al activar el curso se generará el código de invitación y quedará disponible para el inicio de la cursada, {{ ai }}.",
       "activationWithAi": "con el uso de IA habilitado",
@@ -12511,7 +12510,7 @@
       "emptyDescription": "Cuando publiques un archivo, enlace o video, aparecerá aquí.",
       "open": "Abrir",
       "htmlType": "Código HTML",
-      "htmlHint": "Escribí o pegá una página web y mirá la vista previa antes de publicarla. Los alumnos ven la página, nunca el código.",
+      "htmlHint": "Escribí o pegá una página web antes de publicarla. Los alumnos ven la página, nunca el código.",
       "writeHtml": "Escribir código HTML"
     },
     "restrictionEditor": {
@@ -12604,10 +12603,9 @@
       "viewTabsAria": "Vistas de participantes e invitaciones",
       "invitationSectionAria": "Código de invitación del curso",
       "participantsTab": "Participantes",
-      "participantsTabCount": "Participantes ({{ count }})",
       "invitationsTab": "Invitaciones",
-      "title": "Participantes del curso",
-      "subtitle": "Consulta la nómina unificada de alumnos y equipo docente, filtra por rol o grupo, e importa o exporta padrones.",
+      "title": "Participantes",
+      "subtitle": "Gestioná alumnos y equipo docente del curso.",
       "toolbarAria": "Búsqueda y filtros",
       "searchLabel": "Buscar por nombre o email",
       "searchPlaceholder": "Buscar por nombre o correo...",
@@ -12890,9 +12888,8 @@
       }
     },
     "groups": {
-      "eyebrow": "Organización del curso",
       "title": "Grupos",
-      "subtitle": "Creá grupos y administrá qué estudiantes participan en cada uno.",
+      "subtitle": "Creá grupos y administrá sus integrantes.",
       "create": "Crear grupo",
       "loading": "Cargando grupos...",
       "loadErrorTitle": "No se pudieron cargar los grupos",
@@ -13066,7 +13063,7 @@
         "take": "Tomar asistencia",
         "history": "Historial y alertas",
         "ranking": "Ranking",
-        "settings": "Configuración de asistencias"
+        "settings": "Configuración"
       },
       "studentNav": {
         "mine": "Mi asistencia"
@@ -13450,7 +13447,8 @@
         "expired": "El código venció",
         "expiredBody": "Volvé a escanear el QR del proyector.",
         "errorTitle": "No pudimos registrar tu asistencia"
-      }
+      },
+      "description": "Registrá y consultá la asistencia del curso."
     },
     "harbor": {
       "title": "Muelle del archipiélago",
@@ -14985,8 +14983,8 @@
       "historicalAllocations": "Se incluyen {{ count }} asignaciones históricas de alumnos que no figuran en el padrón actual. Siguen contando en el presupuesto y se muestran solo para consulta.",
       "idempotencyConflict": "La operación sigue en curso o su clave se utilizó con otros datos. Revisá el resultado antes de reintentar.",
       "conflict": "La operación entró en conflicto con el estado actual. Actualizá los datos y revisá el resultado antes de reintentar.",
-      "title": "Consumo y presupuesto de IA",
-      "description": "Revisá el gasto del curso y administrá el presupuesto de tus alumnos.",
+      "title": "Inteligencia artificial",
+      "description": "Gestioná el consumo y presupuesto de IA del curso.",
       "overview": "Presupuesto del curso",
       "total": "Presupuesto total (USD)",
       "spent": "Consumido estimado (USD)",
@@ -15096,7 +15094,6 @@
       "readOnlyTitle": "Solo lectura",
       "readOnlyBody": "No tenés permiso para agregar contenido en este curso.",
       "pageTitle": "Título de la página",
-      "untitled": "Página sin título",
       "titleRequired": "Escribí un título para la página.",
       "titleTooLong": "El título puede tener hasta {{ max }} caracteres.",
       "loadFile": "Cargar archivo .html",
@@ -15104,11 +15101,6 @@
       "editor": "Editor",
       "editorHint": "Para pegar HTML usá el botón «Código fuente».",
       "size": "{{ size }} KB de {{ max }} KB",
-      "preview": "Vista previa",
-      "previewHint": "Así la van a ver tus alumnos.",
-      "previewLabel": "Vista previa de la página",
-      "previewEmptyTitle": "Todavía no hay nada para mostrar",
-      "previewEmptyBody": "Escribí en el editor o cargá un archivo .html.",
       "removedTitle": "Quitamos partes que no se pueden usar",
       "removedBody": "Por seguridad, la página no puede ejecutar código. Esto no se va a guardar:",
       "removed": {
@@ -15156,7 +15148,6 @@
       "backShort": "Volver",
       "lead": "Escribí o pegá el código de la página. Tus alumnos ven solo la página terminada, nunca el código.",
       "pageTitlePlaceholder": "Por ejemplo: Introducción a la unidad",
-      "previewLive": "En vivo",
       "readyNote": "Lista para guardar en la unidad.",
       "pendingNote": "Para guardar, escribí un título y el contenido de la página.",
       "picker": {
@@ -18256,7 +18247,8 @@
     "cards": {
       "label": "Preguntas del banco",
       "edited": "Editada el {{ date }}"
-    }
+    },
+    "subtitle": "Creá y administrá las preguntas disponibles."
   },
   "theoryQuestion": {
     "true": "Verdadero",

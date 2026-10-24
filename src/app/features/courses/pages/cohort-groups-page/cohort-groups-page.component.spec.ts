@@ -107,8 +107,8 @@ describe('CohortGroupsPageComponent', () => {
 
   it('explains the groups next to the page title, not inside it', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    const labels = [...compiled.querySelectorAll('.title-row app-help-hint button')].map(button =>
-      button.getAttribute('aria-label'),
+    const labels = [...compiled.querySelectorAll('.tab-header-title-row app-help-hint button')].map(
+      button => button.getAttribute('aria-label'),
     );
 
     expect(labels).toEqual(['Ayuda: Grupos']);

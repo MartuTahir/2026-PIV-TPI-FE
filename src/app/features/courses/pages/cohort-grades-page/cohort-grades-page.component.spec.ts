@@ -176,7 +176,7 @@ describe('CohortGradesPageComponent', () => {
   it('opens as a list with the grading policy and the grid, without a pager for one page', async () => {
     const host = await render();
 
-    expect(text(host.querySelector('.page-subtitle'))).toBe(
+    expect(text(host.querySelector('.tab-header-description'))).toBe(
       'Calculadas por el Motor de Desafíos. Nota final: promedio de los desafíos obligatorios; aprueba con más de 60.',
     );
     expect(host.querySelector('app-cohort-grades-table')).not.toBeNull();
