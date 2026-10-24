@@ -36,7 +36,8 @@
     "verify": "npm run lint:all && npm run check:commits && npm run test:ui-review && npm run test:mock && npm run test:harness && npm run test",
     "verify:push": "npm run verify && node scripts/harness/report-status.mjs",
     "pre-push": "npm run verify",
-    "prepare": "husky"
+    "prepare": "husky",
+    "dev:community": "ng serve --port 4200 --proxy-config proxy.conf.community-local.cjs"
   },
   "dependencies": {
     "@2026-p4-fe/ui": "^0.10.0",
