@@ -41,8 +41,8 @@
 }
 
 .course-picker-control {
-  flex: 0 1 24rem;
-  min-width: 16rem;
+  flex: 0 1 16rem;
+  min-width: 0;
 }
 
 .course-heading {
