@@ -3196,3 +3196,179 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
     });
   });
 });
+
+describe('HexWorldPageComponent — unit lookup failures (audit ERR-303, ERR-304)', () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => localStorage.clear());
+
+  /** Opens a unit of `courseId` (empty: reached by `student/play/:sectionId`) after `arrange`. */
+  async function open(
+    courseId: string,
+    sectionId: string,
+    arrange: (port: RoadmapDataPort) => void,
+  ): Promise<{
+    comp: HexWorldPageComponent;
+    root: HTMLElement;
+    fixture: ComponentFixture<HexWorldPageComponent>;
+  }> {
+    await TestBed.configureTestingModule({
+      imports: [HexWorldPageComponent],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
+        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
+          },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: { get: (): string | null => null },
+              paramMap: {
+                get: (key: string): string | null =>
+                  key === 'id' ? courseId : key === 'sectionId' ? sectionId : null,
+              },
+            },
+          },
+        },
+      ],
+    })
+      .overrideComponent(HexWorldPageComponent, {
+        set: { providers: [{ provide: World3dService, useValue: worldStub() }] },
+      })
+      .compileComponents();
+    arrange(TestBed.inject(RoadmapDataPort));
+
+    const fixture = TestBed.createComponent(HexWorldPageComponent);
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+    return { comp: fixture.componentInstance, root: html(fixture), fixture };
+  }
+
+  it('says the lookup failed, not that the world is missing, when the roadmap read fails with a 500', async () => {
+    const { comp, root } = await open(COURSE_SEED_ID, 'u1', port => {
+      vi.spyOn(port, 'getRoadmap').mockReturnValue(
+        throwError(() => Object.assign(new Error('boom'), { status: 500 })),
+      );
+    });
+
+    expect(comp.lookupFailed()).toBe(true);
+    expect(comp.missing()).toBe(false);
+    expect(root.textContent).toContain('No pudimos consultar la información de la unidad');
+    expect(root.textContent).toContain('Reintentar');
+    expect(root.textContent).not.toContain('Mundo no encontrado');
+  });
+
+  it('also treats a network failure (status 0) as a failed lookup', async () => {
+    const { comp } = await open(COURSE_SEED_ID, 'u1', port => {
+      vi.spyOn(port, 'getRoadmap').mockReturnValue(
+        throwError(() => Object.assign(new Error('offline'), { status: 0 })),
+      );
+    });
+
+    expect(comp.lookupFailed()).toBe(true);
+    expect(comp.missing()).toBe(false);
+  });
+
+  it.each([408, 425, 429, 502])(
+    'treats a temporary %i as a failed lookup, not as a missing world or another unit',
+    async status => {
+      const { comp, root } = await open(COURSE_SEED_ID, 'u1', port => {
+        vi.spyOn(port, 'getRoadmap').mockReturnValue(
+          throwError(() => Object.assign(new Error('later'), { status })),
+        );
+      });
+
+      expect(comp.lookupFailed()).toBe(true);
+      expect(comp.missing()).toBe(false);
+      expect(root.textContent).not.toContain('Mundo no encontrado');
+    },
+  );
+
+  it("keeps «missing» for an explicit 403 (the unit is not the student's)", async () => {
+    const { comp } = await open(COURSE_SEED_ID, 'u1', port => {
+      vi.spyOn(port, 'getRoadmap').mockReturnValue(
+        throwError(() => Object.assign(new Error('forbidden'), { status: 403 })),
+      );
+    });
+
+    expect(comp.lookupFailed()).toBe(false);
+    expect(comp.missing()).toBe(true);
+  });
+
+  it('recovers through the retry control of the failed lookup state, and back-to-courses stays', async () => {
+    const { comp, root } = await open(COURSE_SEED_ID, 'u1', port => {
+      vi.spyOn(port, 'getRoadmap').mockReturnValue(
+        throwError(() => Object.assign(new Error('offline'), { status: 0 })),
+      );
+    });
+    const retryWorld = vi.spyOn(comp, 'retryWorld').mockImplementation(() => undefined);
+    const retry = Array.from(root.querySelectorAll<HTMLElement>('app-error-state button')).find(
+      button => button.textContent?.includes('Reintentar'),
+    );
+
+    expect(retry).toBeDefined();
+    retry?.click();
+
+    expect(retryWorld).toHaveBeenCalledTimes(1);
+    expect(root.querySelector('app-error-state a')?.textContent).toContain('Volver a Mis cursos');
+    expect(root.querySelector('[role="alert"]')).not.toBeNull();
+  });
+
+  it('keeps «not found» for a 404, which really means the course has no such roadmap', async () => {
+    const { comp } = await open(COURSE_SEED_ID, 'u1', port => {
+      vi.spyOn(port, 'getRoadmap').mockReturnValue(
+        throwError(() => Object.assign(new Error('missing'), { status: 404 })),
+      );
+    });
+
+    expect(comp.missing()).toBe(true);
+    expect(comp.lookupFailed()).toBe(false);
+  });
+
+  it('says the lookup failed when the course list cannot be read and the unit is not in the route course', async () => {
+    const { comp } = await open('', 'u1', port => {
+      vi.spyOn(port, 'listCourses').mockReturnValue(
+        throwError(() => Object.assign(new Error('boom'), { status: 503 })),
+      );
+    });
+
+    expect(comp.lookupFailed()).toBe(true);
+    expect(comp.missing()).toBe(false);
+  });
+
+  it('does not substitute another unit when the course list failed and the requested unit is absent', async () => {
+    const { comp } = await open(COURSE_SEED_ID, 'unknown-unit', port => {
+      vi.spyOn(port, 'listCourses').mockReturnValue(
+        throwError(() => Object.assign(new Error('offline'), { status: 0 })),
+      );
+    });
+
+    expect(comp.lookupFailed()).toBe(true);
+    expect(comp.missing()).toBe(false);
+    expect(comp.activeUnitId()).toBe('');
+  });
+
+  it('does not treat the deliberate courses.not-owned-by-roadmap answer as a failure', async () => {
+    const { comp } = await open('', 'u-does-not-exist', port => {
+      vi.spyOn(port, 'listCourses').mockReturnValue(
+        throwError(() =>
+          Object.assign(new Error('not owned'), {
+            status: 501,
+            code: 'courses.not-owned-by-roadmap',
+          }),
+        ),
+      );
+    });
+
+    expect(comp.lookupFailed()).toBe(false);
+    expect(comp.missing()).toBe(true);
+  });
+});

@@ -427,6 +427,24 @@ describe('HttpRoadmapAdapter', () => {
     expect((failure as RoadmapApiError).status).toBe(503);
   });
 
+  it('never copies the transport text of a non-problem failure into the error message', () => {
+    httpService.post = <T>(): Observable<T> =>
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 0,
+            url: 'http://internal-host/api/roadmap/courses/c-1/sections/sync',
+          }),
+      );
+    let failure: unknown;
+    adapter.syncSections('c-1').subscribe({ error: (err: unknown) => (failure = err) });
+
+    const message = (failure as RoadmapApiError).message;
+    expect(message).not.toContain('Http failure');
+    expect(message).not.toContain('internal-host');
+    expect(message).toContain('The roadmap request could not be completed');
+  });
+
   it('carries the backend trace_id of a rejected sync, to correlate it with support', () => {
     httpService.post = <T>(): Observable<T> =>
       throwError(

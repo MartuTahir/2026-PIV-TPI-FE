@@ -1550,8 +1550,9 @@ export class RoadmapStore {
   }
 
   /**
-   * Loads the courses with the size of their roadmap. A course whose roadmap cannot be read is
-   * still listed, with 0 sections, instead of hiding it.
+   * Loads the courses with the size of their roadmap. A course without a roadmap yet (404) is
+   * listed with 0 sections; one whose roadmap cannot be read is still listed, but flagged
+   * `loadFailed` (its size is unknown, not zero) and the teacher is told once.
    */
   loadCourses(): void {
     this.port
@@ -1562,7 +1563,12 @@ export class RoadmapStore {
         ),
       )
       .subscribe({
-        next: courses => this._courses.set(courses),
+        next: courses => {
+          this._courses.set(courses);
+          if (courses.some(course => course.loadFailed)) {
+            this.feedback.error(this.i18n.t('roadmapStore.courseStructureFailed'));
+          }
+        },
         error: err => {
           // D6: listCourses() del port siempre da courses.not-owned-by-roadmap a propósito
           // (listar cursos es de Cursos/Tema 02, no de Roadmap) — no es una falla real, no
@@ -1621,7 +1627,14 @@ export class RoadmapStore {
         ),
         firstBiome: roadmap.sections[0]?.biome,
       })),
-      catchError(() => of({ ...course, sections: 0, nodes: 0 })),
+      // A course without a roadmap yet is really empty; any other failure is not "0 units".
+      catchError((err: unknown) =>
+        of(
+          isNotFound(err)
+            ? { ...course, sections: 0, nodes: 0 }
+            : { ...course, sections: 0, nodes: 0, loadFailed: true },
+        ),
+      ),
     );
   }
 
