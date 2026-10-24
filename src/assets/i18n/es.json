@@ -2829,7 +2829,6 @@
   },
   "badges": {
     "catalog": {
-      "loadErrorTitle": "No se pudo cargar el catálogo",
       "loadErrorDescription": "Ocurrió un error al cargar las insignias del curso.",
       "retry": "Reintentar",
       "emptyTitle": "Todavía no hay insignias creadas",
@@ -3288,11 +3287,9 @@
       "title": "Entrar con Google",
       "link": "Vincular Google",
       "linked": "Vinculada",
-      "linkedHint": "Podés entrar con Continuar con Google. Ese correo también es tu correo secundario.",
       "unlink": "Desvincular",
       "unlinkTitle": "Desvincular Google",
       "unlinkText": "Dejás de poder entrar con Google. El correo secundario sigue como está.",
-      "codeSent": "Te mandamos un código al correo institucional. Ingresalo para terminar de vincular.",
       "codeLabel": "Código",
       "confirm": "Confirmar",
       "cancel": "Cancelar",
@@ -3319,10 +3316,9 @@
       "add": "Agregar correo",
       "replace": "Reemplazar",
       "remove": "Quitar",
-      "resend": "Reenviar verificación",
+      "resend": "Reenviar",
       "pending": "Pendiente",
       "verified": "Verificado",
-      "verifiedHint": "En el inicio de sesión se puede pedir ahí el código y el restablecimiento si no entra al institucional.",
       "modalTitle": "Correo secundario",
       "emailLabel": "Correo personal",
       "codeLabel": "Código",
@@ -3335,10 +3331,8 @@
       "savedFromGoogle": "Guardamos el correo. Quedó verificado con tu cuenta de Google.",
       "sentNoticeTitle": "Revisá tu correo",
       "sentNoticeText": "Enviamos un enlace de verificación a {{ email }}.",
-      "sentNoticeClose": "Entendido",
       "resent": "Reenviamos la verificación.",
       "removed": "Quitamos el correo secundario.",
-      "fromGoogle": "Este correo viene de tu cuenta de Google.",
       "unlinkNoticeTitle": "Esto desvincula Google",
       "unlinkNoticeText": "Si guardás este correo, tu cuenta de Google se desvincula y ya no vas a poder entrar con ella. Podés volver a vincularla después.",
       "unlinkNoticeAccept": "Desvincular y seguir",
@@ -3855,13 +3849,11 @@
       "loading": "Cargando…",
       "on": "Activada",
       "off": "Desactivada",
-      "onHint": "Al iniciar sesión te pedimos el código de 6 dígitos de tu app, en lugar de enviarlo por correo.",
       "codesLeft": "Códigos de recuperación disponibles: {{ count }}.",
-      "lowTitle": "Te quedan pocos códigos de recuperación",
-      "lowText": "Generá códigos nuevos antes de quedarte sin ninguno.",
       "enable": "Activar",
       "disable": "Desactivar",
-      "regenerate": "Generar códigos nuevos",
+      "regenerate": "Códigos nuevos",
+      "lowBadge": "Pocos códigos",
       "drawerTitle": "Aplicación de autenticación",
       "close": "Cerrar",
       "cancel": "Cancelar",
@@ -3881,7 +3873,7 @@
       "keyAdded": "Ya la agregué",
       "backToKey": "Volver a ver la clave",
       "loadErrorTitle": "No pudimos cargar esta sección",
-      "loadErrorText": "No pudimos leer el estado de la aplicación de autenticación. Probá de nuevo en unos segundos.",
+      "loadErrorText": "No pudimos leer el estado. Probá de nuevo en unos segundos.",
       "retry": "Reintentar",
       "useRecovery": "No tengo mi celular: usar un código de recuperación",
       "useApp": "Usar el código de mi app",
@@ -3918,19 +3910,20 @@
       "google": {
         "title": "Cuenta de Google",
         "step1": "Vinculá tu cuenta de Google para entrar sin contraseña.",
-        "step2": "Para vincularla confirmás un código que enviamos a tu mail institucional."
+        "step2": "Al vincularla te mandamos un código al correo institucional: ingresalo en la tarjeta y confirmá para terminar.",
+        "step3": "Una vez vinculada podés entrar con Continuar con Google. Ese correo también pasa a ser tu correo secundario."
       },
       "secondaryEmail": {
         "title": "Correo secundario",
         "step1": "Agregá un correo personal de respaldo.",
-        "step2": "Es un correo alternativo donde también podés recibir avisos de la plataforma.",
-        "step3": "Tenés que verificarlo con un código antes de que cuente."
+        "step2": "Es un correo alternativo donde también podés recibir avisos de la plataforma. Si vinculás Google, su correo pasa a ser tu correo secundario.",
+        "step3": "Te mandamos un enlace o un código para verificarlo; hasta que lo uses queda Pendiente. Ya verificado, en el inicio de sesión podés pedir ahí el código y el restablecimiento si no entrás al institucional."
       },
       "totp": {
         "title": "Verificación en dos pasos",
         "step1": "Usá una app como Google Authenticator para recibir el código de acceso sin depender del correo.",
-        "step2": "Pide un código de tu app de autenticación además de la contraseña al iniciar sesión.",
-        "step3": "Guardá los códigos de recuperación: sirven si perdés el acceso a la app."
+        "step2": "Pide un código de tu app además de la contraseña al iniciar sesión, en lugar de enviarlo por correo.",
+        "step3": "Guardá los códigos de recuperación: sirven si perdés el acceso a la app. Si te quedan pocos, generá códigos nuevos antes de quedarte sin ninguno."
       },
       "sessions": {
         "title": "Sesiones activas",
