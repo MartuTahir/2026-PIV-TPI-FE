@@ -94,6 +94,63 @@ export interface BugFixPreview {
 }
 
 /**
+ * State of the run of the hidden regression tests against the starter of a refactoring challenge.
+ * `READY` means every test passes and the metrics were computed, so attempts are allowed.
+ */
+export type RefactoringBaselineStatus = 'PENDING' | 'READY' | 'INVALID' | 'FAILED';
+
+/**
+ * Deterministic Java maintainability metrics of a source tree, as `RefactoringMetricsResponse`
+ * reports them. Scores are 0-100 (higher is better); the counts explain them.
+ */
+export interface RefactoringMetrics {
+  readonly complexityScore: number;
+  readonly styleScore: number;
+  readonly cyclomaticComplexity: number;
+  readonly maxNestingDepth: number;
+  readonly complexityIssueCount: number;
+  readonly styleIssueCount: number;
+}
+
+/**
+ * Last run of the hidden regression suite against the starter of a refactoring challenge
+ * (`GET /challenges/{id}/refactoring-baseline`). The frozen metrics are the baseline the student
+ * has to improve without breaking behavior.
+ */
+export interface RefactoringBaseline {
+  readonly baselineId: string;
+  readonly status: RefactoringBaselineStatus;
+  readonly templateCommitSha: string;
+  readonly testsCommitSha: string | null;
+  readonly failingTests: readonly string[];
+  readonly passingTests: readonly string[];
+  readonly metrics: RefactoringMetrics | null;
+  readonly reason: string | null;
+  readonly requestedAt: string;
+  readonly completedAt: string | null;
+}
+
+/**
+ * Preview of the professor's unsaved refactoring draft. It never changes the stored baseline or the
+ * attempt gate, and reports the draft metrics against the frozen baseline and policy thresholds.
+ */
+export interface RefactoringPreview {
+  readonly previewId: string;
+  readonly status: RefactoringBaselineStatus;
+  readonly metrics: RefactoringMetrics | null;
+  readonly baselineMetrics: RefactoringMetrics | null;
+  readonly complexityImprovementPct: number | null;
+  readonly styleRegressionPct: number | null;
+  readonly minComplexityImprovementPct: number | null;
+  readonly maxStyleRegressionPct: number | null;
+  readonly failingTests: readonly string[];
+  readonly passingTests: readonly string[];
+  readonly reason: string | null;
+  readonly requestedAt: string;
+  readonly completedAt: string | null;
+}
+
+/**
  * Lifecycle of the GitHub repository behind a challenge (contract C2). The
  * backend only reports it when asynchronous provisioning is enabled; a missing
  * value always means `READY`, so every consumer treats absence as READY.

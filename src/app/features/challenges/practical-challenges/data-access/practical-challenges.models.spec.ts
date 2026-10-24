@@ -17,11 +17,13 @@ import {
 } from './practical-challenges.models';
 
 describe('Practical challenge models', () => {
-  it('offers bug fixing only for Java in every creation flow', () => {
+  it('offers bug fixing and refactoring only for Java in every creation flow', () => {
     expect(creatableTypesFor('JAVA')).toEqual(CREATABLE_WORKSPACE_TYPES);
     for (const language of ['PYTHON', 'JAVASCRIPT', 'TYPESCRIPT', '']) {
       expect(creatableTypesFor(language)).toEqual([ChallengeType.AlgorithmsWithAutomaticTests]);
     }
+    expect(creatableTypesFor('JAVA')).toContain(ChallengeType.Refactoring);
+    expect(creatableTypesFor('PYTHON')).not.toContain(ChallengeType.Refactoring);
   });
   it('offers the SQL query to SQL alone, and nothing else to SQL', () => {
     expect(creatableTypesFor('SQL')).toEqual([ChallengeType.SqlQuery]);
@@ -51,9 +53,11 @@ describe('Practical challenge models', () => {
       expect(CREATABLE_WORKSPACE_TYPES).toEqual([
         ChallengeType.AlgorithmsWithAutomaticTests,
         ChallengeType.BugFixing,
+        ChallengeType.Refactoring,
       ]);
       expect(isCreatableWorkspaceType('BUG_FIXING')).toBe(true);
       expect(isCreatableWorkspaceType('ALGORITHMS_WITH_AUTOMATIC_TESTS')).toBe(true);
+      expect(isCreatableWorkspaceType('REFACTORING')).toBe(true);
     });
 
     it('accepts the SQL query the form creates, which is not a workspace modality', () => {
@@ -68,7 +72,7 @@ describe('Practical challenge models', () => {
 
     it('rejects the inline types, the types without a flow and missing values', () => {
       expect(isCreatableWorkspaceType('BUG_HUNTING')).toBe(false);
-      expect(isCreatableWorkspaceType('REFACTORING')).toBe(false);
+      expect(isCreatableWorkspaceType('TIMED_HACKATHON')).toBe(false);
       expect(isCreatableWorkspaceType(undefined)).toBe(false);
     });
   });
@@ -133,10 +137,11 @@ describe('Practical challenge models', () => {
     }
   });
 
-  it('offers bug fixing and the inline types only in Java', () => {
+  it('offers bug fixing, refactoring and the inline types only in Java', () => {
     expect(creatablePracticalTypes('JAVA')).toEqual([
       ChallengeType.AlgorithmsWithAutomaticTests,
       ChallengeType.BugFixing,
+      ChallengeType.Refactoring,
       ChallengeType.BugHunting,
       ChallengeType.CodeCompletion,
     ]);
@@ -147,7 +152,8 @@ describe('Practical challenge models', () => {
     expect(isCreatablePracticalType(ChallengeType.BugHunting, 'JAVASCRIPT')).toBe(false);
     expect(isCreatablePracticalType(ChallengeType.BugFixing, 'JAVA')).toBe(true);
     expect(isCreatablePracticalType(ChallengeType.BugFixing, 'JAVASCRIPT')).toBe(false);
-    expect(isCreatablePracticalType(ChallengeType.Refactoring, 'JAVA')).toBe(false);
+    expect(isCreatablePracticalType(ChallengeType.Refactoring, 'JAVA')).toBe(true);
+    expect(isCreatablePracticalType(ChallengeType.Refactoring, 'JAVASCRIPT')).toBe(false);
     expect(isCreatablePracticalType(undefined, 'JAVA')).toBe(false);
   });
 });
