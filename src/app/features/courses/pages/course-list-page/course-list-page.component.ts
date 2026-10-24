@@ -561,7 +561,14 @@ export class CourseListPageComponent {
             isTutorCurrentUser(tutor, currentUser) ? { ...tutor, isCurrentUser: true } : tutor,
           )
         : undefined;
-      return toStudentCourse(cohort, combinedStats, professors, undefined, currentUser);
+      return toStudentCourse(
+        cohort,
+        combinedStats,
+        professors,
+        undefined,
+        currentUser,
+        this.i18n.locale(),
+      );
     });
   });
 
