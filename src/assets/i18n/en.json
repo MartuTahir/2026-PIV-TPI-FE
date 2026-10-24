@@ -4577,7 +4577,6 @@
       "notAvailable": "Not available",
       "pause": "Pause",
       "activate": "Activate",
-      "buying": "Buying…",
       "pausing": "Pausing…",
       "activating": "Activating…",
       "edit": "Edit",
@@ -4592,6 +4591,8 @@
       "stockUnlimited": "Unlimited stock",
       "stockAvailableOf": "{{ available }} of {{ total }} available",
       "stockAvailable": "{{ available }} available",
+      "available": "Available",
+      "discountPercent": "{{ percent }}% OFF",
       "dealLabel": "Deal",
       "dealWasTerm": "Previous price",
       "dealEndsIn": "Ends in {{ hours }} h",
@@ -4913,7 +4914,6 @@
       "clear": "Clear filters",
       "noun": "rewards",
       "shopTitle": "Hot deals",
-      "fullCatalog": "View the full catalog",
       "store": {
         "filters": "Filters",
         "typeLabel": "Type",
@@ -4934,8 +4934,7 @@
           "name": "Name"
         },
         "sortTrigger": "Sort: {{ sort }}",
-        "affordableHint": "Only what you can pay with your {{ n }} coins",
-        "sortLabel": "Sort by"
+        "affordableHint": "Only what you can pay with your {{ n }} coins"
       }
     },
     "manage": {
@@ -5185,20 +5184,6 @@
       "templatePicker": {
         "aria": "Item type"
       }
-    },
-    "devGodMode": {
-      "region": "God mode (development only)",
-      "title": "God mode",
-      "close": "Close",
-      "balance": "Balance:",
-      "refresh": "Refresh",
-      "amount": "Amount",
-      "amountPlaceholder": "E.g. 250",
-      "credit": "Add",
-      "setBalance": "Set balance",
-      "loading": "Loading…",
-      "unlimited": "Unlimited",
-      "updateFailed": "We couldn't update the balance."
     },
     "resources": {
       "summary": "Resource summary",
@@ -5793,9 +5778,10 @@
         "auctions": "Auctions",
         "analysis": "Analysis",
         "filters": "Filters",
+        "filtersActive": "Filters ({{ count }} active)",
+        "filtersDone": "Done",
         "results": "Results"
       },
-      "filterOption": "{{ label }} ({{ count }})",
       "store": {
         "typeLabel": "Type",
         "statusLabel": "Status",
@@ -11926,7 +11912,6 @@
       "assignAria": "Assign professors to this course",
       "assign": "Assign professors",
       "vitrinaAria": "Manage the course rewards showcase",
-      "vitrina": "Manage showcase",
       "roadmapAria": "Open the course in Adventure Mode 3D Roadmap",
       "roadmap": "Adventure Mode (3D Roadmap)",
       "statusAria": "Course status: {{ status }}",
@@ -11981,6 +11966,7 @@
       "groups": "Groups",
       "settings": "Settings",
       "aiConsumption": "AI",
+      "market": "Market",
       "parameters": "Parameters"
     },
     "attempts": {
