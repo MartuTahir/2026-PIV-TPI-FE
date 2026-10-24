@@ -32,9 +32,14 @@
   display: block;
 }
 
-/* Individuales, Grupales and Solicitudes share the width, as in the design. */
+/*
+ * Individuales, Grupales and Solicitudes sit centred under the search, so no gap is left on the
+ * right. The kit control keeps its own width; it is not stretched from outside.
+ */
 .panel-tabs {
-  display: block;
+  display: flex;
+  justify-content: center;
+  min-width: 0;
 }
 
 /* "Nuevo grupo" sits above the group rows. */

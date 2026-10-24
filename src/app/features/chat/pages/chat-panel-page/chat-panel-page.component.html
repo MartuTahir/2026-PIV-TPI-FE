@@ -17,6 +17,7 @@
     @if (!isSearching() && tabOptions().length > 1) {
       <generic-segmented
         class="panel-tabs"
+        size="sm"
         [label]="'chat.panel.tabs.aria' | t"
         [options]="tabOptions()"
         [value]="state.tab()"
