@@ -1627,13 +1627,12 @@ export class CourseMapPageComponent {
     const empty = this.i18n.t('requirementsPicker.summaryEmpty');
     const rule = owner === 'section' ? this.unitRuleOf(id) : this.nodeRuleOf(id);
     if (!rule) return empty;
-    const known = new Set(
-      owner === 'section'
-        ? this.sections().map(section => section.id)
-        : this.allActivities()
-            .filter(isEditableActivity)
-            .map(node => node.id),
-    );
+    const known = new Set([
+      ...this.sections().map(section => section.id),
+      ...this.allActivities()
+        .filter(isEditableActivity)
+        .map(node => node.id),
+    ]);
     const { draft } = draftFromRule(rule, known);
     const text = requirementSummary(draft, elementId => this.elementNameOf(elementId), {
       and: this.i18n.t('rulesWizard.group.and'),
