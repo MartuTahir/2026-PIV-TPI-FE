@@ -55,10 +55,10 @@ El ranking (puerto de datos, adaptador en memoria, reglas, tablas y el gabinete)
 La racha se muestra en dos lugares, siempre con el mismo HUD `app-streak`
 (`ui/streak/streak.component.ts`), que recibe dos números por `input()`:
 
-- **HUD del mundo** (`hex-world-page`): junto al `app-level-hud` en `.hud-progress`, con la racha del
-  alumno logueado leída del propio `RoadmapStore.progress()` (`currentStreak`/`maxStreak`, la misma
-  carga del progreso, sin llamada extra). Es el hogar de la HU-73: reemplaza el `7` fijo de DT-13.
-  Solo aparece en sesión de alumno (`isStudentSession()`): el staff no tiene racha propia.
+- **Pantalla de mundos** (`worlds-page`): junto al `app-level-hud`, con la racha del alumno logueado
+  leída del propio `RoadmapStore.progress()` (`currentStreak`/`maxStreak`, la misma carga del
+  progreso, sin llamada extra). Es el hogar de la HU-73: reemplaza el `7` fijo de DT-13. El mundo de
+  una unidad (`hex-world-page`) no la repite: su barra solo muestra la unidad y su progreso.
 - **Detalle del ranking** (`RankingDetailComponent`, feature `ranking`): muestra la racha **solo en la fila
   propia** (`@if (isMe())`). Es la racha del alumno que mira la pantalla; el staff y las filas ajenas o
   anónimas no la ven, y en esos casos la página ni siquiera pide el progreso (ver «Privacidad (HU-73)» más

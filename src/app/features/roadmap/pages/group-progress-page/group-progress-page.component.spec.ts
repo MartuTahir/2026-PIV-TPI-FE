@@ -472,6 +472,26 @@ describe('GroupProgressPageComponent', () => {
     expect(text(fixture)).toContain('1 alumnos en 2W1');
   });
 
+  it('reloads the comparison from a failed row and restores its actual progress', async () => {
+    const { fixture, roadmap } = create({
+      cohort: (groupId, attempt) =>
+        groupId === G_2W2.id && attempt === 0
+          ? 'error'
+          : progressOf(groupId === G_2W1.id ? G_2W1 : G_2W2, []),
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const retry = root.querySelector<HTMLButtonElement>('button[aria-label*="Volver a consultar"]');
+    expect(retry).not.toBeNull();
+    retry?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(roadmap.reload).toHaveBeenCalledTimes(1);
+    expect(root.textContent).not.toContain('No pudimos cargar el avance');
+    expect(root.querySelectorAll('app-group-comparison-table tbody tr')).toHaveLength(2);
+  });
+
   it('keeps remaining groups visible when one group fails to load', async () => {
     const { fixture } = create({
       cohort: groupId =>

@@ -101,15 +101,16 @@ describe('StudentOrdersPageComponent', () => {
     expect(row.textContent).not.toContain('42');
     expect(row.querySelector('.price')?.textContent).toContain('120');
     expect(row.querySelector('app-order-status [aria-live="polite"]')).not.toBeNull();
-    expect(row.querySelector('generic-status-label')?.textContent).toContain('Confirmada');
+    expect(row.querySelector('.compact-label.tone-success')?.textContent).toContain('Confirmada');
+    expect(row.querySelector('.compact-status p')).toBeNull();
     expect(row.querySelector('.actions')?.children.length).toBe(0);
   });
 
   it('explains a purchase that did not go through and offers to buy it again', () => {
     show([order(7, { status: 'REJECTED_INSUFFICIENT_FUNDS' })]);
     const row = host.querySelector('li.row')!;
-    expect(row.querySelector('generic-status-label .tone-danger')).not.toBeNull();
-    expect(row.querySelector('generic-status-label')?.textContent).toContain('No te alcanzan');
+    expect(row.querySelector('.compact-label.tone-danger')).not.toBeNull();
+    expect(row.querySelector('.compact-status p')?.textContent).toContain('No te alcanzan');
     const link = row.querySelector('.actions a')!;
     expect(link.textContent).toContain('Volver a comprar');
     expect(link.getAttribute('href')).toBe('/marketplace/course/c-1/catalog');
@@ -118,7 +119,7 @@ describe('StudentOrdersPageComponent', () => {
   it('never offers to buy again a purchase that was charged without the item', () => {
     show([order(8, { settlementMark: 'SETTLED_UNCREDITED' })]);
     expect(host.querySelector('li.row .actions a')).toBeNull();
-    expect(host.querySelector('li.row generic-status-label .tone-danger')).not.toBeNull();
+    expect(host.querySelector('li.row .compact-label.tone-danger')).not.toBeNull();
   });
 
   it('filters by status and shows the count of each when every purchase is loaded', () => {
@@ -227,6 +228,57 @@ describe('StudentOrdersPageComponent', () => {
   it('hides the pager when everything fits in one page', () => {
     show([order(1), order(2)]);
     expect(host.querySelector('generic-pagination')).toBeNull();
+  });
+
+  describe('page size measured from the area', () => {
+    let resize: (height: number) => void;
+
+    beforeEach(() => {
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(callback: (entries: unknown[]) => void) {
+            resize = (height): void => callback([{ contentRect: { height } }]);
+          }
+          observe = vi.fn();
+          disconnect = vi.fn();
+        },
+      );
+      vi.stubGlobal('matchMedia', () => ({ matches: true }));
+      fixture = TestBed.createComponent(StudentOrdersPageComponent);
+      fixture.componentRef.setInput('courseId', 'c-1');
+      fixture.detectChanges();
+      host = fixture.nativeElement as HTMLElement;
+      show(Array.from({ length: 30 }, (_, i) => order(i + 1)));
+    });
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('fits as many rows as the measured height holds and follows later resizes', () => {
+      // (600 - 56 pager + 8) / (68 + 8) = 7 rows; (300 - 56 + 8) / 76 = 3 rows.
+      resize(600);
+      fixture.detectChanges();
+      expect(fixture.componentInstance.pageSize()).toBe(7);
+      expect(host.querySelectorAll('li.row').length).toBe(7);
+
+      resize(300);
+      fixture.detectChanges();
+      expect(fixture.componentInstance.pageSize()).toBe(3);
+      expect(host.querySelectorAll('li.row').length).toBe(3);
+    });
+
+    it('always keeps at least one row, however short the area is', () => {
+      resize(40);
+
+      expect(fixture.componentInstance.pageSize()).toBe(1);
+    });
+
+    it('goes back to the default page size when the window stops being a fixed viewport', () => {
+      vi.stubGlobal('matchMedia', () => ({ matches: false }));
+      resize(600);
+
+      expect(fixture.componentInstance.pageSize()).toBe(10);
+    });
   });
 
   it('points the empty history at the storefront', () => {

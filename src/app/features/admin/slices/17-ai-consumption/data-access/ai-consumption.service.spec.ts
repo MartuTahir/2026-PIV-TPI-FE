@@ -17,7 +17,7 @@ import {
   LlmScope,
   MINE_SCOPE,
 } from '../../09-llm-providers/data-access/llm-provider.models';
-import { AiDomain, ConsumptionFilters, TimeseriesQuery } from './ai-consumption.models';
+import { AI_DOMAINS, AiDomain, ConsumptionFilters, TimeseriesQuery } from './ai-consumption.models';
 import {
   AiConsumptionService,
   IDEMPOTENCY_KEY_HEADER,
@@ -152,6 +152,81 @@ describe('AiConsumptionService', () => {
     const one = expectGet('/timeseries');
     expect(one.request.params.get('granularity')).toBe('day');
     expect(one.request.params.get('domain')).toBe('rag');
+  });
+
+  describe('allDomainDetailsResource', () => {
+    const detailRequests = (): TestRequest[] =>
+      controller.match(candidate => candidate.url.startsWith(`${BASE}/domains/`));
+
+    it('allDomainDetailsResource_oneDomainFails_answersEveryDomainWithItsOwnOutcome', async () => {
+      // GIVEN
+      const details = start(() =>
+        service.allDomainDetailsResource(() => ({
+          from: '2026-10-16',
+          to: '2026-10-23',
+          includeNonAi: false,
+        })),
+      );
+      const requests = detailRequests();
+
+      // WHEN
+      for (const request of requests) {
+        if (request.request.url.endsWith('/rag')) {
+          request.flush({ status: 500 }, { status: 500, statusText: 'Server Error' });
+        } else {
+          request.flush({ domain: request.request.url.split('/').at(-1), calls: 0, models: [] });
+        }
+      }
+      await TestBed.inject(ApplicationRef).whenStable();
+
+      // THEN
+      expect(requests.map(request => request.request.url.split('/').at(-1))).toEqual([
+        ...AI_DOMAINS,
+      ]);
+      expect(requests[0].request.params.get('from')).toBe('2026-10-16');
+      expect(requests[0].request.params.get('include_non_ai')).toBe('false');
+      expect(requests.every(request => request.request.context.get(SKIP_ERROR_TOAST))).toBe(true);
+      const outcomes = details.value() ?? [];
+      expect(outcomes.length).toBe(AI_DOMAINS.length);
+      expect(outcomes.filter(outcome => 'error' in outcome).map(outcome => outcome.domain)).toEqual(
+        ['rag'],
+      );
+    });
+
+    it('allDomainDetailsResource_asksT07ForTheTwelveDomainsItRecords', () => {
+      // GIVEN / WHEN
+      start(() =>
+        service.allDomainDetailsResource(() => ({
+          from: '2026-10-16',
+          to: '2026-10-23',
+          includeNonAi: false,
+        })),
+      );
+
+      // THEN: authoring and practical_grader calls would be left out of every total otherwise
+      expect(detailRequests().map(request => request.request.url.split('/').at(-1))).toEqual([
+        'tutor',
+        'agent',
+        'personalized_challenge',
+        'evaluator',
+        'rag',
+        'moderation',
+        'generator',
+        'authoring',
+        'open_answer_grader',
+        'practical_grader',
+        'platform',
+        'unattributed',
+      ]);
+    });
+
+    it('allDomainDetailsResource_noFilters_holdsTheRequests', () => {
+      // GIVEN / WHEN
+      start(() => service.allDomainDetailsResource(() => undefined));
+
+      // THEN
+      expect(detailRequests().length).toBe(0);
+    });
   });
 
   describe('allUsersResource', () => {

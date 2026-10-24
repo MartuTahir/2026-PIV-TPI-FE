@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Provider, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 
 import { expect, vi } from 'vitest';
@@ -14,7 +15,7 @@ import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
 import { GoalSummary } from '../../data-access/course-goals-manage.models';
-import { marketHeaderDataDouble } from '../../data-access/market-header-data.testing';
+import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
 import { CourseGoalsManagePageComponent } from './course-goals-manage-page.component';
 
 const GOALS_BASE_URL = '/api/market/courses/C1/goals';
@@ -55,7 +56,6 @@ describe('CourseGoalsManagePageComponent', () => {
           readOnly: readOnlyProfessor,
           resolved: contextResolved,
         }),
-        marketHeaderDataDouble(),
       ],
     }).compileComponents();
 
@@ -98,17 +98,25 @@ describe('CourseGoalsManagePageComponent', () => {
     );
   }
 
-  function pickRadio(legend: string, label: string): void {
-    const group = Array.from(element().querySelectorAll('generic-radio-group')).find(
-      candidate => candidate.querySelector('legend')?.textContent?.trim() === legend,
+  /** The chips of the filter named `label`; the filters popover is opened to reach them. */
+  function filterChips(label: string): HTMLButtonElement[] {
+    const frame = fixture.debugElement.query(By.directive(ManageMarketFrameComponent));
+    (frame.componentInstance as ManageMarketFrameComponent).filtersOpen.set(true);
+    fixture.detectChanges();
+    const group = Array.from(
+      document.body.querySelectorAll<HTMLElement>('.filters-panel [role="group"]'),
+    ).find(candidate => candidate.getAttribute('aria-label') === label);
+    if (!group) throw new Error(`No ${label} filter`);
+    return Array.from(group.querySelectorAll<HTMLButtonElement>('button'));
+  }
+
+  /** Presses the chip whose label starts with `option` in the filter named `label`. */
+  function pickFilter(label: string, option: string): void {
+    const chip = filterChips(label).find(candidate =>
+      candidate.textContent?.trim().startsWith(option),
     );
-    const option = Array.from(group?.querySelectorAll('label.tpi-radio') ?? []).find(candidate =>
-      candidate.textContent?.trim().startsWith(label),
-    );
-    const input = option?.querySelector<HTMLInputElement>('input');
-    if (!input) throw new Error(`No ${label} option in ${legend}`);
-    input.checked = true;
-    input.dispatchEvent(new Event('change'));
+    if (!chip) throw new Error(`No ${option} option in ${label}`);
+    chip.click();
     fixture.detectChanges();
   }
 
@@ -229,7 +237,7 @@ describe('CourseGoalsManagePageComponent', () => {
     await settle();
   }
 
-  it('filters the goals by benefit and by title from the side filters and the search', async () => {
+  it('filters the goals by benefit and by title from the filters popover and the search', async () => {
     await renderAs('PROFESSOR');
     http
       .expectOne(r => r.url === GOALS_BASE_URL)
@@ -241,8 +249,12 @@ describe('CourseGoalsManagePageComponent', () => {
     const count = (): string | undefined =>
       element().querySelector('p.count[role="status"]')?.textContent?.trim();
 
-    pickRadio('Beneficio', 'Beneficio externo');
+    const filtersBadge = (): string | undefined =>
+      element().querySelector('.filters-trigger generic-badge')?.textContent?.trim();
+    expect(filtersBadge()).toBeUndefined();
+    pickFilter('Beneficio', 'Beneficio externo');
     await answerBiggestPage(sampleGoals);
+    expect(filtersBadge()).toBe('1');
     expect(text()).toContain('Borrador de meta');
     expect(text()).not.toContain('Meta de parcial');
     expect(count()).toBe('1 meta');
@@ -251,6 +263,8 @@ describe('CourseGoalsManagePageComponent', () => {
     fixture.componentInstance.benefitFilter.set('ALL');
     fixture.componentInstance.searchQuery.set('  PARCIAL ');
     fixture.detectChanges();
+    // The search is not one of the filters of the popover.
+    expect(filtersBadge()).toBeUndefined();
     expect(text()).toContain('Meta de parcial');
     expect(text()).not.toContain('Borrador de meta');
 
@@ -314,7 +328,7 @@ describe('CourseGoalsManagePageComponent', () => {
     http.expectNone(r => r.url === GOALS_BASE_URL);
   });
 
-  it('filters by status from the side filters on the server', async () => {
+  it('filters by status from the filters popover on the server', async () => {
     await renderAs('PROFESSOR');
     http
       .expectOne(r => r.url === GOALS_BASE_URL)
@@ -324,7 +338,7 @@ describe('CourseGoalsManagePageComponent', () => {
       });
     await settle();
 
-    pickRadio('Estado', 'Borradores');
+    pickFilter('Estado', 'Borradores');
     http
       .expectOne(r => r.url === GOALS_BASE_URL && r.params.get('status') === 'DRAFT')
       .flush({ content: [], page: { size: 12, number: 0, totalElements: 0, totalPages: 0 } });
