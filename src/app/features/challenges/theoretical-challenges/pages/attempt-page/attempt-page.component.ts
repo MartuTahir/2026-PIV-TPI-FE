@@ -202,6 +202,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     GenericConfirmModal,
     GenericIcon,
     GenericModal,
+    OverlayFocusDirective,
     GenericSegmented,
     GenericPageLoading,
     GenericTooltip,
