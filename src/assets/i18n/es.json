@@ -479,6 +479,21 @@
       "community-read-only": "Esta comunidad está archivada y se encuentra en modo solo lectura.",
       "not-found": "No encontramos lo que buscabas.",
       "bad-request": "No pudimos procesar la solicitud. Revisá los datos e intentá de nuevo."
+    },
+    "validation": {
+      "retry": "Revisá los datos ingresados y volvé a intentar.",
+      "byCode": {
+        "VALIDATION_REQUIRED": "Falta completar un dato obligatorio.",
+        "VALIDATION_TOO_SHORT": "Un dato es más corto de lo permitido.",
+        "VALIDATION_TOO_LONG": "Un dato supera el largo permitido.",
+        "VALIDATION_OUT_OF_RANGE": "Un valor está fuera del rango permitido.",
+        "VALIDATION_INVALID_FORMAT": "Un dato no tiene el formato esperado.",
+        "VALIDATION_INVALID_VALUE": "Un dato tiene un valor que no se acepta.",
+        "VALIDATION_DUPLICATE": "Hay un dato repetido.",
+        "USERS_PASSWORD_TOO_COMMON": "La contraseña es demasiado común: elegí una más difícil de adivinar.",
+        "USERS_PASSWORD_MISMATCH": "Las contraseñas no coinciden.",
+        "USERS_CONTAINS_HTML": "El texto no puede incluir código HTML."
+      }
     }
   },
   "core": {

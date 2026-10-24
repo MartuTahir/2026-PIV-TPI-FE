@@ -210,8 +210,9 @@ export function errorMessageKey(slug: ErrorTypeSlug): string {
 
 /**
  * Agreed user-facing message per error type (T-4223). Replaces the backend's
- * technical title/detail. `validation` is left out on purpose: its `detail`
- * names the offending field, which is more useful than a generic text.
+ * technical title/detail. Every slug but `validation` has one, so a new slug without a text does
+ * not compile. `validation` is left out on purpose: its text is built from the codes of `errors[]`
+ * (see `fieldValidationMessage`), and screens with a better text of their own keep using it.
  * The dictionaries translate each one under `errors.byType.<slug>`; this Spanish copy is
  * only the fallback for an `ApiError` built without the i18n layer.
  */
@@ -280,7 +281,6 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'provider-account-taken': 'Ese proveedor ya está usado por otra cuenta.',
   'provider-not-linked': 'No tenés una cuenta vinculada con ese proveedor.',
   'provider-unavailable': 'El proveedor no responde. Probá de nuevo más tarde.',
-  'community-read-only': 'Esta comunidad está archivada y se encuentra en modo solo lectura.',
   'whitelist-request-expired':
     'Esta solicitud venció antes de resolverse, así que ya no se puede procesar. Si todavía hace falta, hay que crear una nueva.',
   'secondary-email-taken': 'Ese email de respaldo ya pertenece a otra cuenta. Usá otro.',
@@ -327,6 +327,7 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
     'Se hizo otro cambio en tu app autenticadora al mismo tiempo. Actualizá la página y volvé a intentar.',
   'trusted-device-not-found':
     'Ese dispositivo ya no está en tu lista de confianza. Actualizá la página para ver la lista al día.',
+  'community-read-only': 'Esta comunidad está archivada y se encuentra en modo solo lectura.',
   'not-found': 'No encontramos lo que buscabas.',
   'bad-request': 'No pudimos procesar la solicitud. Revisá los datos e intentá de nuevo.',
 } satisfies Record<Exclude<ErrorTypeSlug, 'validation'>, string>;
@@ -368,28 +369,49 @@ function interpolableParams(params: ProblemDetails['params']): I18nParams {
   return result;
 }
 
-/**
- * Whether the `detail` of this error is meant to reach the user: field validation names the
- * offending field, which a generic text would lose.
- */
-function keepsServerDetail(problem: ProblemDetails, slug: ErrorTypeSlug | null): boolean {
+/** Whether an error is a field validation failure, whose `errors[]` say what is wrong. */
+function isFieldValidation(problem: ProblemDetails, slug: ErrorTypeSlug | null): boolean {
   return slug === 'validation' || (problem.code?.startsWith('VALIDATION_') ?? false);
+}
+
+/** i18n key holding the text of a field code of `errors[]` (`VALIDATION_REQUIRED`...). */
+export function fieldErrorMessageKey(code: string): string {
+  return `errors.validation.byCode.${code}`;
+}
+
+/**
+ * Text of a field validation failure built from the codes of its `errors[]`, never from the
+ * server `detail`: that one names DTO fields in English (`email: must be a well-formed email
+ * address`). Each distinct code gives one sentence, and the text ends saying what to do. Field
+ * names are left out: the form marks its own fields from `ApiError.errors`.
+ * Returns `undefined` when no code of the error has a text (then the text of the status is used).
+ */
+function fieldValidationMessage(
+  i18n: I18nPort,
+  errors: readonly ProblemFieldError[] | undefined,
+): string | undefined {
+  const sentences = new Set<string>();
+  for (const { code } of errors ?? []) {
+    const key = fieldErrorMessageKey(code);
+    if (code && i18n.has(key)) sentences.add(i18n.t(key));
+  }
+  if (sentences.size === 0 || !i18n.has('errors.validation.retry')) return undefined;
+  return [...sentences, i18n.t('errors.validation.retry')].join(' ');
 }
 
 /**
  * The user-facing text of an error, in the language the user picked, without ever showing the
- * backend's own `detail` (it is not translated and may name internals) once the service sends a
- * `code`. Order:
+ * backend's own `detail` (it is not translated and may name internals). Order:
  * 1. `errors.byCode.<code>` — one entry per code, interpolating the contract `params`;
- * 2. `errors.byType.<slug>` — the agreed text of a legacy type;
- * 3. `errors.byStatus.<status>` — a text for the HTTP status;
- * 4. `errors.unexpected`.
+ * 2. field validation only: `errors.validation.byCode.<code>` of each item of `errors[]`;
+ * 3. `errors.byType.<slug>` — the agreed text of a legacy type;
+ * 4. `errors.byStatus.<status>` — a text for the HTTP status;
+ * 5. `errors.unexpected`.
  *
  * A body without `code` (a service that has not migrated) and without an agreed type gets the
  * same text by status: its `detail` is just as untranslated and may name internals.
  *
- * Returns `undefined` when the i18n layer is missing or loading, and for the errors that keep the
- * server detail (field validation) — `ApiError` then decides the text.
+ * Returns `undefined` when the i18n layer is missing or loading — `ApiError` then decides the text.
  */
 export function resolveErrorMessage(
   i18n: I18nPort | null,
@@ -402,9 +424,12 @@ export function resolveErrorMessage(
     const key = errorCodeMessageKey(code);
     if (i18n.has(key)) return i18n.t(key, interpolableParams(problem.params));
   }
+  if (isFieldValidation(problem, slug)) {
+    const fields = fieldValidationMessage(i18n, problem.errors);
+    if (fields) return fields;
+  }
   const agreed = translatedAgreedMessage(i18n, slug);
   if (agreed) return agreed;
-  if (keepsServerDetail(problem, slug)) return undefined;
   // Dictionary still loading: keep the previous behaviour rather than showing a raw key.
   if (!i18n.has('errors.unexpected')) return undefined;
   const statusKey = errorStatusMessageKey(problem.status);
@@ -412,19 +437,19 @@ export function resolveErrorMessage(
 }
 
 /**
- * Used when nothing can tell the person more and no dictionary is loaded yet: the backend text of an
- * unmigrated error is not shown. It mirrors `errors.unexpected` of `es.json`, like `ERROR_MESSAGES`
- * mirrors `errors.byType`; the spec keeps both equal.
+ * Used when nothing can tell the person more and no dictionary is loaded yet: the backend text is
+ * never shown, with or without a `code`. It mirrors `errors.unexpected` of `es.json`, like
+ * `ERROR_MESSAGES` mirrors `errors.byType`; the spec keeps both equal.
  */
 export const GENERIC_ERROR_MESSAGE =
   'Ocurrió un error inesperado. Volvé a intentarlo en unos segundos.';
 
 /**
- * Whether the backend's own text must stay out of the message: an error with neither a `code` nor
- * an agreed type has an untranslated `detail` that may name internals. Field validation keeps it.
+ * Whether the message stands in for a backend text that was left out: an error with neither a
+ * `code` nor an agreed type gets the text of its status. Screens with a better text use theirs.
  */
 function hidesServerDetail(problem: ProblemDetails, slug: ErrorTypeSlug | null): boolean {
-  return !problem.code && !hasAgreedMessage(slug) && !keepsServerDetail(problem, slug);
+  return !problem.code && !hasAgreedMessage(slug);
 }
 
 /** Error thrown/propagated by the auth interceptor, wrapping the parsed ProblemDetails. */
@@ -436,19 +461,17 @@ export class ApiError extends Error {
   /** True when `message` stands in for a backend text that was left out: callers may use their own. */
   public readonly hidesServerDetail: boolean;
 
-  /** `message`: the agreed message already translated; the Spanish one when left out. */
+  /**
+   * `message`: the text already translated (see `resolveErrorMessage`). When left out, the
+   * agreed Spanish one of the type, or `GENERIC_ERROR_MESSAGE`: never the backend `detail` or
+   * `title`, which are untranslated and may name fields, routes or internals.
+   */
   constructor(
     public readonly problem: ProblemDetails,
     public readonly slug: ErrorTypeSlug | null,
     message?: string,
   ) {
-    super(
-      message ??
-        (slug ? ERROR_MESSAGES[slug] : undefined) ??
-        (hidesServerDetail(problem, slug)
-          ? GENERIC_ERROR_MESSAGE
-          : problem.detail || problem.title),
-    );
+    super(message ?? (slug ? ERROR_MESSAGES[slug] : undefined) ?? GENERIC_ERROR_MESSAGE);
     this.hidesServerDetail = hidesServerDetail(problem, slug);
     this.code = problem.code ?? null;
     this.params = problem.params ?? {};
