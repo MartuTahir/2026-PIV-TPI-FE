@@ -277,7 +277,10 @@ export class ChallengesService {
     opening?: ChallengeOpeningMode,
   ): Observable<Challenge> {
     const payload: UpdateChallengeStatusRequest = opening ? { status, opening } : { status };
-    return this.httpService.patch<Challenge>(`${this.endpoint}/${id}/estado`, payload);
+    // Archiving and publishing show their failure inline, so the global toast stays quiet.
+    return this.httpService.patch<Challenge>(`${this.endpoint}/${id}/estado`, payload, {
+      context: inlineErrors(),
+    });
   }
 
   /**

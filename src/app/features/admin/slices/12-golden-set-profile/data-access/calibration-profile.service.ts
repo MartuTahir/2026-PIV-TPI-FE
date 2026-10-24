@@ -2,6 +2,7 @@ import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
 import { HttpGenericService } from '../../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { GOLDEN_SET_API_BASE, keepWireCase } from '../../../data-access/calibration-facade';
 
 /** Endpoint of the institutional calibration profile of llm-service (T07). */
@@ -28,7 +29,7 @@ export class CalibrationProfileService {
   profileResource(): HttpResourceRef<unknown> {
     return this.httpService.resource<unknown>(() => ({
       url: CALIBRATION_PROFILE_ENDPOINT,
-      context: keepWireCase(),
+      context: keepWireCase().set(SKIP_ERROR_TOAST, true),
     }));
   }
 }

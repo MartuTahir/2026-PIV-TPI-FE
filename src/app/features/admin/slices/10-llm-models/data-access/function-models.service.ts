@@ -28,7 +28,7 @@ export const EVALUATOR_MODELS_BASE = '/llm/admin/evaluator-models';
 /** Functions with a single platform model, without backups or calibration. */
 type SingleFunction = 'MODERATOR' | 'PRACTICAL_GRADER' | 'GENERATOR' | 'AUTHORING' | 'EMBEDDING';
 
-/** The screen explains these read failures in place, so they raise no global toast. */
+/** The screen presents safe errors for these requests, so they raise no global toast. */
 const quiet = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
 
 /** A list response of llm-service: `{ items: [...] }`. */
@@ -38,8 +38,9 @@ interface Page<T> {
 
 const itemsOf = <T>(raw: unknown): readonly T[] => (raw as Page<T> | null)?.items ?? [];
 
-const idempotent = (key: string): { headers: HttpHeaders } => ({
+const idempotent = (key: string): { headers: HttpHeaders; context: HttpContext } => ({
   headers: new HttpHeaders({ 'Idempotency-Key': key }),
+  context: quiet(),
 });
 
 const coursePath = (courseId: string): string => `/llm/courses/${encodeURIComponent(courseId)}`;
@@ -215,6 +216,7 @@ export class FunctionModelsService {
     return this.http.post<EvaluatorDeployment>(
       `${EVALUATOR_MODELS_BASE}/${encodeURIComponent(deploymentId)}/select-for-calibration`,
       {},
+      { context: quiet() },
     );
   }
 
@@ -225,7 +227,9 @@ export class FunctionModelsService {
    * @returns completes when archived
    */
   dropEvaluatorCandidate(deploymentId: string): Observable<void> {
-    return this.http.delete<void>(`${EVALUATOR_MODELS_BASE}/${encodeURIComponent(deploymentId)}`);
+    return this.http.delete<void>(`${EVALUATOR_MODELS_BASE}/${encodeURIComponent(deploymentId)}`, {
+      context: quiet(),
+    });
   }
 
   /**
@@ -238,7 +242,7 @@ export class FunctionModelsService {
     return this.http.resource<readonly CourseAssignment[]>(
       () => {
         const id = courseId();
-        return id ? `${coursePath(id)}/model-assignments` : undefined;
+        return id ? { url: `${coursePath(id)}/model-assignments`, context: quiet() } : undefined;
       },
       { defaultValue: [], parse: itemsOf<CourseAssignment> },
     ) as HttpResourceRef<readonly CourseAssignment[]>;
@@ -284,6 +288,7 @@ export class FunctionModelsService {
           priority: index + 1,
         })),
       },
+      { context: quiet() },
     );
   }
 
@@ -345,9 +350,11 @@ export class FunctionModelsService {
     use: PersonalKeyUse,
     modelDeploymentId: string,
   ): Observable<PersonalKeyActivation> {
-    return this.http.put<PersonalKeyActivation>(`${coursePath(courseId)}/personal-keys/${use}`, {
-      modelDeploymentId,
-    });
+    return this.http.put<PersonalKeyActivation>(
+      `${coursePath(courseId)}/personal-keys/${use}`,
+      { modelDeploymentId },
+      { context: quiet() },
+    );
   }
 
   /**
@@ -358,7 +365,9 @@ export class FunctionModelsService {
    * @returns completes when nothing is activated any more
    */
   deactivatePersonalKey(courseId: string, use: PersonalKeyUse): Observable<unknown> {
-    return this.http.delete<unknown>(`${coursePath(courseId)}/personal-keys/${use}`);
+    return this.http.delete<unknown>(`${coursePath(courseId)}/personal-keys/${use}`, {
+      context: quiet(),
+    });
   }
 
   /**
@@ -371,6 +380,7 @@ export class FunctionModelsService {
   resetForCourse(courseId: string, fn: LlmFunction): Observable<CourseAssignment> {
     return this.http.delete<CourseAssignment>(
       `${coursePath(courseId)}/model-assignments/${fn.toLowerCase()}`,
+      { context: quiet() },
     );
   }
 }
