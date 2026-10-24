@@ -7,6 +7,7 @@ import { GenericCallout } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../../../core/i18n';
 import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 
 import { CalibrationProfileService } from '../../data-access/calibration-profile.service';
 import { GoldenSetProfilePageComponent } from './golden-set-profile-page.component';
@@ -53,7 +54,7 @@ interface SetupResult {
   profileResource: FakeResource;
 }
 
-function setup(state: ResourceState = { value: PROFILE }): SetupResult {
+function setup(state: ResourceState = { value: PROFILE }, isAdmin = true): SetupResult {
   const profileResource = stubResource(state);
 
   TestBed.configureTestingModule({
@@ -61,6 +62,7 @@ function setup(state: ResourceState = { value: PROFILE }): SetupResult {
     providers: [
       provideRouter([]),
       provideSwitchableI18n(),
+      { provide: PermissionsService, useValue: { can: (): boolean => isAdmin } },
       {
         provide: CalibrationProfileService,
         useValue: {
@@ -345,6 +347,16 @@ describe('GoldenSetProfilePageComponent', () => {
     expect(host(fixture).querySelector('generic-card generic-data-list')).not.toBeNull();
     expect(host(fixture).querySelector('generic-page-loading')?.textContent?.trim()).toBe('');
     expect(host(fixture).querySelector('generic-empty-state')).toBeNull();
+  });
+
+  it('hides the governance and the templates from a reader who is not ADMIN', () => {
+    const { fixture } = setup({ value: PROFILE }, false);
+
+    expect(host(fixture).querySelector('a[href="/admin/llm/golden-set/runs"]')).not.toBeNull();
+    expect(host(fixture).querySelector('a[href="/admin/llm/golden-set/governance"]')).toBeNull();
+    expect(
+      host(fixture).querySelector('a[href="/admin/llm/golden-set/rubric-templates"]'),
+    ).toBeNull();
   });
 
   it('links to the institutional rubric templates', () => {

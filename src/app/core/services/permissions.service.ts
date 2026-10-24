@@ -74,6 +74,13 @@ const RULES = {
   viewAiConsumption: ['ADMIN'],
   viewAiCalibration: ['ADMIN'],
   viewAiRubricTemplates: ['ADMIN'],
+  /**
+   * The calibration governance (audit trail, drafts, verification policy). llm-service asks the
+   * human ADMIN role there (`requireHumanAdmin`), not `llm.calibrations.read` as profile and runs
+   * do, so the PROFESSOR and GESTOR packs that hold that code would only get 403s. The rubric
+   * templates are the same (`requireHumanAdminOrTemplateManager`): both stay on the role.
+   */
+  governAiCalibration: ['ADMIN'],
   /** Publishing/scheduling terms-of-service versions; GESTOR has no access at all (DEC-T07). */
   manageTerms: ['ADMIN'],
   /** The AI-governance console; the permission snapshot determines who currently receives alerts. */
@@ -226,7 +233,6 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   viewAiModels: ['llm.catalog.read', 'llm.catalog.write'],
   viewAiConsumption: ['llm.consumption.read', 'llm.consumption.write'],
   viewAiCalibration: ['llm.calibrations.read'],
-  viewAiRubricTemplates: ['llm.rubric.read'],
 };
 
 /** Permissions that each open a Backoffice screen; holding any one of them opens `/admin`. */

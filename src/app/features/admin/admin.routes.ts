@@ -125,7 +125,7 @@ export const ADMIN_ROUTES: Routes = [
       // 20-calibration-governance (ADMIN-only): audit trail, drafts and verification policy
       {
         path: 'llm/golden-set/governance',
-        canMatch: [permissionGuard('viewAiCalibration')],
+        canMatch: [permissionGuard('governAiCalibration')],
         loadComponent: () =>
           import('./slices/20-calibration-governance/pages/calibration-governance-page/calibration-governance-page.component').then(
             m => m.CalibrationGovernancePageComponent,

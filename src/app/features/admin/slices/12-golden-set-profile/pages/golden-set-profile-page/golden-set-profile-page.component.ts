@@ -14,6 +14,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import {
   CalibrationNotice,
@@ -56,6 +57,11 @@ import { GOLDEN_SET_PROFILE_HELP_TOPICS } from '../../help-topics';
 export class GoldenSetProfilePageComponent {
   private readonly service = inject(CalibrationProfileService);
   private readonly i18n = inject(I18nPort);
+  private readonly permissions = inject(PermissionsService);
+
+  /** Governance and templates ask the ADMIN role in llm-service, not the calibration read code. */
+  readonly canGovern = computed(() => this.permissions.can('governAiCalibration'));
+  readonly canManageTemplates = computed(() => this.permissions.can('viewAiRubricTemplates'));
 
   /** Help of the heading of the page. */
   protected readonly help = GOLDEN_SET_PROFILE_HELP_TOPICS;

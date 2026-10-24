@@ -355,6 +355,18 @@ describe('ADMIN_ROUTES', () => {
       });
     }
 
+    // llm-service asks the human ADMIN role on governance and templates, whatever the pack holds.
+    for (const path of ['llm/golden-set/governance', 'llm/golden-set/rubric-templates']) {
+      it(`sends a GESTOR holding the calibration codes away from "${path}"`, () => {
+        signInWithPermissions(['GESTOR'], ['llm.calibrations.read', 'llm.rubric.read']);
+
+        const [result] = runCanMatch(path);
+
+        expect(result).toBeInstanceOf(UrlTree);
+        expect((result as UrlTree).toString()).toBe('/dashboard');
+      });
+    }
+
     // The report builder backend serves ADMIN and PROFESSOR, but /admin does not let a PROFESSOR
     // in yet; meanwhile the guard keeps out the GESTOR, who would only get 403s.
     it('lets an ADMIN into "reports/builder"', () => {

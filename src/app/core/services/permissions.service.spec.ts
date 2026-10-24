@@ -119,6 +119,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'viewAiConsumption',
     'viewAiCalibration',
     'viewAiRubricTemplates',
+    'governAiCalibration',
     'manageTerms',
     'editCourseCatalog',
     'createSubject',
@@ -496,7 +497,6 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['viewAiModels', 'llm.catalog.read'],
     ['viewAiConsumption', 'llm.consumption.read'],
     ['viewAiCalibration', 'llm.calibrations.read'],
-    ['viewAiRubricTemplates', 'llm.rubric.read'],
     ['readParameters', 'backoffice.parameter.read'],
     ['manageParameters', 'backoffice.parameters.write'],
     ['manageSystemSettings', 'backoffice.settings.write'],
@@ -529,6 +529,17 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
       expect(permissionsFor('ADMIN', 'ready', []).can(capability)).toBe(false);
     });
   }
+
+  it('keeps the calibration governance and the rubric templates on the ADMIN role', () => {
+    const gestor = permissionsFor('GESTOR', 'ready', ['llm.calibrations.read', 'llm.rubric.read']);
+    expect(gestor.can('governAiCalibration')).toBe(false);
+    expect(gestor.can('viewAiRubricTemplates')).toBe(false);
+    expect(gestor.can('viewAiCalibration')).toBe(true);
+    TestBed.resetTestingModule();
+    const admin = permissionsFor('ADMIN', 'ready', []);
+    expect(admin.can('governAiCalibration')).toBe(true);
+    expect(admin.can('viewAiRubricTemplates')).toBe(true);
+  });
 
   it('keeps the role fallback of the AI monitoring while the snapshot is not ready', () => {
     expect(permissionsFor('ADMIN', 'error').can('viewAiConsumption')).toBe(true);
