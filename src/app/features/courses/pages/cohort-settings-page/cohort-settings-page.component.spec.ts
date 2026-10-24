@@ -736,6 +736,8 @@ describe('CohortSettingsPageComponent', () => {
         canWrite: true,
       });
       activationResponse = gatewayTimeout();
+      // The page reads the cohort when it opens: count only the reads the activation makes.
+      service.getCohortById.mockClear();
     });
 
     it('reads the cohort again and shows the success when it did become active', () => {
