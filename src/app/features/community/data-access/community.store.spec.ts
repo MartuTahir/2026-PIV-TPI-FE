@@ -98,7 +98,10 @@ describe('CommunityStore', () => {
   it('updates state and reacts to read-only status', () => {
     store.setCohortId(mockCohortId);
     store.setCommunity(mockCommunity);
-    store.setMe(mockMe);
+    store.setMe({
+      ...mockMe,
+      permissions: { ...mockMe.permissions, canCreateForums: true },
+    });
 
     expect(store.currentCohortId()).toBe(mockCohortId);
     expect(store.isReadOnly()).toBe(false);
@@ -113,7 +116,11 @@ describe('CommunityStore', () => {
 
     // When community is active but user is read-only
     store.setCommunity(mockCommunity);
-    store.setMe({ ...mockMe, isReadOnly: true });
+    store.setMe({
+      ...mockMe,
+      isReadOnly: true,
+      permissions: { ...mockMe.permissions, canCreateForums: true },
+    });
     expect(store.isReadOnly()).toBe(true);
     expect(store.canCreatePosts()).toBe(false);
     expect(store.canCreateForums()).toBe(false);
