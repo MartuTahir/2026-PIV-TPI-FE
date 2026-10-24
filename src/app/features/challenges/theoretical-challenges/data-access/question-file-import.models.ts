@@ -1,3 +1,7 @@
+import { HttpErrorResponse } from '@angular/common/http';
+
+import { ApiError } from '../../../../core/models/problem-details.model';
+
 /**
  * HU108: importing questions into the bank of a course from a file.
  *
@@ -136,4 +140,95 @@ export function importFileProblem(file: File): ImportFileProblem | undefined {
     return 'empty';
   }
   return file.size > QUESTION_IMPORT_MAX_BYTES ? 'size' : undefined;
+}
+
+/** Why the whole file was rejected: an i18n key and its parameters. */
+export interface ImportFailure {
+  /** Key under `theoryBankUi.import.failure`. */
+  key: string;
+  /** Values the text interpolates. */
+  params: Record<string, string>;
+}
+
+/** Each rule of a whole-file rejection and the text that explains it. */
+const FAILURE_KEY_OF_RULE: Readonly<Record<string, string>> = {
+  'item_import.file.empty': 'empty',
+  'item_import.format.unsupported': 'format',
+  'item_import.file.too_large': 'tooLarge',
+  'item_import.file.encoding': 'encoding',
+  'item_import.file.malformed': 'malformed',
+  'item_import.header.missing': 'headerMissing',
+  'item_import.header.unknown': 'headerUnknown',
+  'item_import.too_many_rows': 'tooManyRows',
+  'item.course.not_teacher': 'notTeacher',
+};
+
+const failure = (key: string, params: Record<string, string> = {}): ImportFailure => ({
+  key: `theoryBankUi.import.failure.${key}`,
+  params,
+});
+
+/** Bytes as the professor reads them: `1 MB`. */
+const megabytes = (bytes: string): string => `${Math.round(Number(bytes) / (1024 * 1024)) || 1} MB`;
+
+/**
+ * Splits `field: rule; name: value; name: value` into the rule and its details.
+ * @param message the backend message
+ * @returns the rule and the details, or undefined when the message has another shape
+ */
+function parseRuleMessage(
+  message: string,
+): { rule: string; details: Record<string, string> } | undefined {
+  const [head, ...rest] = message.split(';').map(part => part.trim());
+  const separator = head.indexOf(': ');
+  if (separator < 0) {
+    return undefined;
+  }
+  const details: Record<string, string> = {};
+  for (const part of rest) {
+    const colon = part.indexOf(': ');
+    if (colon > 0) {
+      details[part.slice(0, colon)] = part.slice(colon + 2);
+    }
+  }
+  return { rule: head.slice(separator + 2).trim(), details };
+}
+
+/**
+ * Explains why the backend rejected the whole file.
+ *
+ * The 413 comes from the edge nginx, not from the service: its body is HTML, so it never
+ * becomes an {@link ApiError}. The backend rules travel in the problem `detail` (the same text
+ * as `message`), shaped `file: item_import.<rule>; max: 200`.
+ * @param error what the upload failed with
+ * @returns the text key and its parameters
+ */
+export function importFailureOf(error: unknown): ImportFailure {
+  const status =
+    error instanceof ApiError
+      ? error.problem.status
+      : error instanceof HttpErrorResponse
+        ? error.status
+        : undefined;
+  if (status === 413) {
+    return failure('tooLarge', { max: megabytes(String(QUESTION_IMPORT_MAX_BYTES)) });
+  }
+  if (status === 0) {
+    return failure('network');
+  }
+  if (status === 503) {
+    return failure('coursesUnavailable');
+  }
+  const detail = error instanceof ApiError ? error.problem.detail : undefined;
+  const parsed = typeof detail === 'string' ? parseRuleMessage(detail) : undefined;
+  const key = parsed ? FAILURE_KEY_OF_RULE[parsed.rule] : undefined;
+  if (!parsed || !key) {
+    return failure(status === 403 ? 'notTeacher' : 'unexpected');
+  }
+  const { details } = parsed;
+  return failure(key, {
+    max: details['max_bytes'] ? megabytes(details['max_bytes']) : (details['max'] ?? ''),
+    columns: details['columns'] ?? '',
+    allowed: details['allowed'] ?? '',
+  });
 }
