@@ -3,7 +3,6 @@ import { Injectable, effect, inject, signal } from '@angular/core';
 import { isObservable } from 'rxjs';
 
 import { readModularConfig } from '../../../../features/harbor/data-access/avatar-config';
-import { AuthService } from '../../../auth/auth.service';
 import { HttpGenericService } from '../../../http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../interceptors/auth.interceptor';
 import { ApiResponse } from '../../../models/api-response.model';
@@ -72,7 +71,9 @@ export function readLocalStudentPet(): HelpMascot | null | undefined {
  * `GET /api/roadmap/students/me/pet`, once per user, when the first help of the page is shown.
  *
  * Guards root service injections behind optional `HttpClient` so unit tests that render
- * `<app-help-hint>` without HTTP or auth providers work with zero extra setup.
+ * `<app-help-hint>` without HTTP or auth providers work with zero extra setup. The session is read
+ * from `TokenStoreService` only: `AuthService` is not created here, so a screen whose spec never
+ * builds it (or replaces the token store with a partial double) is not affected by the help.
  */
 @Injectable({ providedIn: 'root' })
 export class HelpMascotSourceService implements HelpMascotSource {
@@ -81,7 +82,6 @@ export class HelpMascotSourceService implements HelpMascotSource {
   private readonly tokenStore = this.httpClient
     ? inject(TokenStoreService, { optional: true })
     : null;
-  private readonly auth = this.httpClient ? inject(AuthService, { optional: true }) : null;
 
   private readonly _mascot = signal<HelpMascot | null>(readLocalStudentPet() ?? null);
   readonly mascot = this._mascot.asReadonly();
@@ -157,16 +157,12 @@ export class HelpMascotSourceService implements HelpMascotSource {
 
   private isStudent(): boolean {
     const roles = readSignal(this.tokenStore?.roles);
-    if (Array.isArray(roles) && roles.includes('STUDENT')) return true;
-    const authRole = readSignal(this.auth?.roles);
-    return typeof authRole === 'string' && authRole.toLowerCase() === 'student';
+    return Array.isArray(roles) && roles.includes('STUDENT');
   }
 
   private currentUserKey(): string {
     const tokenUserId = readSignal(this.tokenStore?.userId);
-    if (typeof tokenUserId === 'string') return tokenUserId;
-    const user = readSignal(this.auth?.currentUser) as { id?: unknown } | null | undefined;
-    return typeof user?.id === 'string' ? user.id : 'student';
+    return typeof tokenUserId === 'string' ? tokenUserId : 'student';
   }
 }
 

@@ -140,7 +140,6 @@ describe('HelpMascotSourceService', () => {
         providers: [
           provideHttpClient(),
           provideHttpClientTesting(),
-          { provide: AuthService, useValue: {} },
           { provide: TokenStoreService, useValue: {} },
         ],
       });
@@ -151,6 +150,24 @@ describe('HelpMascotSourceService', () => {
       expect(service.mascot()).toBeNull();
     });
 
+    it('never creates the AuthService: a screen spec that does not build it is not affected', () => {
+      const createAuth = vi.fn(() => ({}));
+      TestBed.configureTestingModule({
+        providers: [
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          { provide: AuthService, useFactory: createAuth },
+          { provide: TokenStoreService, useValue: { roles: signal(['STUDENT']) } },
+        ],
+      });
+      const service = TestBed.inject(HelpMascotSourceService);
+
+      service.load();
+      TestBed.inject(HttpTestingController).match(r => r.url.endsWith(STUDENT_PET_ENDPOINT));
+
+      expect(createAuth).not.toHaveBeenCalled();
+    });
+
     it('shows no mascot when the HTTP double answers nothing', () => {
       const get = vi.fn();
       TestBed.configureTestingModule({
@@ -158,8 +175,8 @@ describe('HelpMascotSourceService', () => {
           provideHttpClient(),
           { provide: HttpGenericService, useValue: { get } },
           {
-            provide: AuthService,
-            useValue: { roles: signal('STUDENT'), currentUser: signal({ id: 'student-1' }) },
+            provide: TokenStoreService,
+            useValue: { roles: signal(['STUDENT']), userId: signal('student-1') },
           },
         ],
       });
@@ -177,7 +194,7 @@ describe('HelpMascotSourceService', () => {
         providers: [
           provideHttpClient(),
           { provide: HttpGenericService, useValue: {} },
-          { provide: AuthService, useValue: { roles: signal('STUDENT') } },
+          { provide: TokenStoreService, useValue: { roles: signal(['STUDENT']) } },
         ],
       });
       const service = TestBed.inject(HelpMascotSourceService);
@@ -194,17 +211,7 @@ describe('HelpMascotSourceService', () => {
 
     beforeEach(() => {
       TestBed.configureTestingModule({
-        providers: [
-          provideHttpClient(),
-          provideHttpClientTesting(),
-          {
-            provide: AuthService,
-            useValue: {
-              roles: signal<string | undefined>(undefined),
-              currentUser: signal(null),
-            },
-          },
-        ],
+        providers: [provideHttpClient(), provideHttpClientTesting()],
       });
       httpMock = TestBed.inject(HttpTestingController);
       tokenStore = TestBed.inject(TokenStoreService);
