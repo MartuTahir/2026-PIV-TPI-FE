@@ -7,9 +7,8 @@ import {
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
-
-import { GenericIconButton } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../core/i18n';
 
@@ -42,7 +41,6 @@ function normalize(text: string): string {
 @Component({
   selector: 'app-searchable-select',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GenericIconButton],
   host: {
     '(document:click)': 'onDocumentClick($event)',
   },
@@ -65,6 +63,7 @@ function normalize(text: string): string {
           <path d="m20 20-3.5-3.5" />
         </svg>
         <input
+          #inputRef
           [id]="id + '-input'"
           class="input"
           type="text"
@@ -84,12 +83,13 @@ function normalize(text: string): string {
           (input)="onType($any($event.target).value)"
           (keydown)="onKeydown($event)"
         />
+        <!-- Native button: Not GenericIconButton to avoid visual regression (nested border/bg). See PR #1240 review. -->
         <button
-          genericIconButton
-          size="sm"
           type="button"
+          class="chevron-btn"
           tabindex="-1"
-          [attr.aria-label]="toggleListLabel()"
+          aria-label="Desplegar opciones"
+          aria-haspopup="listbox"
           [attr.aria-expanded]="isOpen()"
           [attr.aria-controls]="id + '-list'"
           [disabled]="disabled()"
@@ -214,6 +214,21 @@ function normalize(text: string): string {
       color: var(--tpi-text-secondary, #94a3b8);
     }
 
+    .chevron-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      background: transparent;
+      border: 0;
+      cursor: pointer;
+      color: inherit;
+    }
+
+    .chevron-btn:disabled {
+      cursor: not-allowed;
+    }
+
     .chevron {
       transition: transform 0.2s ease;
     }
@@ -289,6 +304,7 @@ function normalize(text: string): string {
 export class SearchableSelectComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly i18n = inject(I18nPort);
+  private readonly inputRef = viewChild<ElementRef<HTMLInputElement>>('inputRef');
 
   readonly label = input.required<string>();
   readonly options = input<SearchableSelectOption[]>([]);
@@ -370,12 +386,20 @@ export class SearchableSelectComponent {
     if (this.disabled()) {
       return;
     }
-    if (this.isOpen()) {
+    const wasOpen = this.isOpen();
+    if (wasOpen) {
       this.close();
     } else {
       this.openList();
     }
-    this.host.nativeElement.querySelector<HTMLInputElement>('input')?.focus();
+    const input = this.inputRef()?.nativeElement;
+    if (input) {
+      input.focus();
+      // When closing from the toggle, select all text to prevent concatenation on immediate typing.
+      if (wasOpen && input.value) {
+        input.select();
+      }
+    }
   }
 
   close(): void {
