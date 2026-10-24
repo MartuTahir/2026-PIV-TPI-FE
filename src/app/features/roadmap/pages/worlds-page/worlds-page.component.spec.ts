@@ -16,6 +16,7 @@ import { Archipelago3dService, type ArchipelagoSection } from '../../engine/arch
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import { ArchipelagoDockService } from '../../data-access/session/archipelago-dock.service';
 import { CoursesService } from '../../../courses/data-access/courses.service';
+import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import type { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
 import type { Roadmap } from '../../data-access/roadmap/roadmap.models';
 
@@ -73,6 +74,7 @@ describe('WorldsComponent (island map)', () => {
     webgl?: boolean;
     /** What Courses answers for the cohort. */
     cohort?: () => Observable<Partial<CourseCohortDetail>>;
+    cachedCohort?: Partial<CourseCohortDetail> | null;
     /** Roadmap adapter; the in-memory one answers at once with the seed course. */
     port?: new () => InMemoryRoadmapAdapter;
     beforeCreate?: () => void;
@@ -82,6 +84,7 @@ describe('WorldsComponent (island map)', () => {
     webgl = true,
     cohort = (): Observable<Partial<CourseCohortDetail>> =>
       of({ courseBaseName: 'Programación IV', settings: {} }),
+    cachedCohort = null,
     port = InMemoryRoadmapAdapter,
     beforeCreate = (): void => undefined,
   }: CreateOptions = {}): Promise<ComponentFixture<WorldsPageComponent>> {
@@ -99,6 +102,7 @@ describe('WorldsComponent (island map)', () => {
         { provide: RoadmapDataPort, useClass: port },
         { provide: Archipelago3dService, useValue: mock3d },
         { provide: CoursesService, useValue: { getCohortById: cohort } },
+        { provide: CohortContextFacade, useValue: { cohort: signal(cachedCohort) } },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -155,6 +159,22 @@ describe('WorldsComponent (island map)', () => {
     const title = fixture.debugElement.query(By.css('.worlds-title')).nativeElement as HTMLElement;
 
     expect(title.textContent?.trim()).toBe('Archipiélago Programación IV');
+  });
+
+  it('uses the matching cached cohort name without requesting it again', async () => {
+    const lookup = vi.fn(() => of({ courseBaseName: 'Should not load', settings: {} }));
+    const fixture = await create({
+      cohort: lookup,
+      cachedCohort: {
+        id: COURSE_SEED_ID,
+        courseBaseName: 'Programación IV',
+        settings: { displayName: 'Curso en caché' },
+      },
+    });
+    const title = fixture.debugElement.query(By.css('.worlds-title')).nativeElement as HTMLElement;
+
+    expect(title.textContent?.trim()).toContain('Curso en caché');
+    expect(lookup).not.toHaveBeenCalled();
   });
 
   it('never shows the cohort id as the title when Courses does not answer', async () => {

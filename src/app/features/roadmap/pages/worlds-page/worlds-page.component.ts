@@ -16,6 +16,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription, catchError, map, of } from 'rxjs';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
+import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
@@ -404,13 +405,18 @@ export class WorldsPageComponent implements OnDestroy {
   constructor() {
     const id = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
     this.courseId = id;
+    const cohortFacade = inject(CohortContextFacade, { optional: true });
+    const cachedCohort = cohortFacade?.cohort();
+    const cachedName = cachedCohort?.id === id ? cohortDisplayName(cachedCohort) : null;
     this.courseName = toSignal(
-      inject(CoursesService)
-        .getCohortById(id)
-        .pipe(
-          map(cohort => cohortDisplayName(cohort)),
-          catchError(() => of(null)),
-        ),
+      cachedName !== null
+        ? of(cachedName)
+        : inject(CoursesService)
+            .getCohortById(id)
+            .pipe(
+              map(cohort => cohortDisplayName(cohort)),
+              catchError(() => of(null)),
+            ),
       { initialValue: '' },
     );
     this.store.open(id);
