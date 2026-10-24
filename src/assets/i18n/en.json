@@ -12111,9 +12111,7 @@
       "delete": "Delete",
       "nameRequired": "Enter a name for the link.",
       "urlRequired": "Enter a URL.",
-      "descriptionTooLong": "Description cannot exceed {{ max }} characters.",
-      "telegramGroup": "Official Telegram group",
-      "discordGroup": "Official Discord server"
+      "descriptionTooLong": "Description cannot exceed {{ max }} characters."
     },
     "colorPicker": {
       "palettes": "Recommended palettes",
@@ -12203,8 +12201,6 @@
       "roadmapBadges": "Course badges",
       "staffActions": "Management actions",
       "manageMarketplace": "Manage storefront",
-      "courseLinksAria": "Course links and channels",
-      "courseLinksTitle": "Links & Channels",
       "dragHint": "Drag a unit to change its order in the course."
     },
     "sectionCard": {

@@ -12111,9 +12111,7 @@
       "delete": "Eliminar",
       "nameRequired": "Ingresá un nombre para el enlace.",
       "urlRequired": "Ingresá una dirección URL.",
-      "descriptionTooLong": "La descripción no puede superar los {{ max }} caracteres.",
-      "telegramGroup": "Grupo oficial de Telegram",
-      "discordGroup": "Servidor oficial de Discord"
+      "descriptionTooLong": "La descripción no puede superar los {{ max }} caracteres."
     },
     "colorPicker": {
       "palettes": "Paletas recomendadas",
@@ -12203,8 +12201,6 @@
       "roadmapBadges": "Insignias del curso",
       "staffActions": "Acciones de gestión",
       "manageMarketplace": "Gestionar vitrina",
-      "courseLinksAria": "Enlaces y canales del curso",
-      "courseLinksTitle": "Enlaces y canales",
       "dragHint": "Arrastrá una unidad para cambiar su orden en el curso."
     },
     "sectionCard": {
