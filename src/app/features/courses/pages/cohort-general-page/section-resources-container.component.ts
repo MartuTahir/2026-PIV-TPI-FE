@@ -59,6 +59,9 @@ import {
   PrerequisiteChipsComponent,
 } from '../../../roadmap/ui/prerequisite-chips/prerequisite-chips.component';
 
+/** Focus key of a listed content that has no node in the roadmap. */
+const looseContentKey = (contentId: string): string => `content:${contentId}`;
+
 /** How long the destination of a prerequisite chip stays marked after the jump. */
 const JUMP_HIGHLIGHT_MS = 2500;
 
@@ -183,18 +186,28 @@ export class SectionResourcesContainerComponent {
   });
 
   /** Role of each listed content while a node is in focus, so «Recursos» marks what it needs. */
-  readonly resourceRoles = computed(
-    () =>
-      new Map<string, DependencyRole>(
-        this.readingNodes().map(node => [node.contentId ?? '', this.dependencyRoleOf(node.id)]),
-      ),
-  );
+  readonly resourceRoles = computed(() => {
+    const focused = this.focusedNodeId();
+    const nodeByContent = new Map(this.readingNodes().map(node => [node.contentId, node]));
+    return new Map<string, DependencyRole>(
+      this.contents().map(content => {
+        const node = nodeByContent.get(content.id);
+        if (node) return [content.id, this.dependencyRoleOf(node.id)];
+        // A content with no node has nothing to need, but it is marked like any other node.
+        if (!focused) return [content.id, null];
+        return [content.id, focused === looseContentKey(content.id) ? 'focus' : 'dimmed'];
+      }),
+    );
+  });
 
-  /** Focus coming from the resource list: the reading node behind that content, or none. */
+  /** Focus coming from the resource list: the node behind that content, or the content itself. */
   onResourceFocus(contentId: string | null): void {
+    if (contentId === null) {
+      this.clearFocus();
+      return;
+    }
     const node = this.readingNodes().find(item => item.contentId === contentId);
-    if (node) this.focusNode(node.id);
-    else this.clearFocus();
+    this.focusNode(node ? node.id : looseContentKey(contentId));
   }
 
   /** State and prerequisites of the reading node behind each listed content. */
