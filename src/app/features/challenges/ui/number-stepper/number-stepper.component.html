@@ -1,0 +1,106 @@
+@if (currentKind === 'attempts') {
+  <div class="spin">
+    <button
+      type="button"
+      data-d="-1"
+      [attr.aria-label]="'challengeCreate.ui.numberStepper.oneLess' | t"
+      [disabled]="disabled()"
+      (click)="adjust(-1)"
+    >
+      −
+    </button>
+    <input
+      type="number"
+      [id]="id()"
+      min="1"
+      max="99"
+      [value]="displayValue"
+      [attr.aria-label]="label() || (labelKey | t)"
+      aria-describedby="attemptsHint"
+      [disabled]="disabled()"
+      (input)="setValue($any($event.target).value)"
+      (keydown)="keydown($event)"
+    />
+    <button
+      type="button"
+      data-d="1"
+      [attr.aria-label]="'challengeCreate.ui.numberStepper.oneMore' | t"
+      [disabled]="disabled()"
+      (click)="adjust(1)"
+    >
+      +
+    </button>
+  </div>
+  <div class="hint" id="attemptsHint" role="tooltip">
+    {{ attemptsHint | t: attemptsHintParams }}
+  </div>
+} @else if (currentKind === 'time') {
+  <div class="spin" id="timeSpin">
+    <button
+      type="button"
+      data-t="-1"
+      [attr.aria-label]="'challengeCreate.ui.numberStepper.oneMinuteLess' | t"
+      [disabled]="disabled()"
+      (click)="adjust(-1)"
+    >
+      −
+    </button>
+    <input
+      type="number"
+      name="timeLimit"
+      [id]="id()"
+      min="1"
+      max="10080"
+      [value]="value() ?? ''"
+      [attr.placeholder]="placeholder() || (placeholderKey | t)"
+      [attr.aria-label]="'challengeCreate.ui.numberStepper.minutesPerAttempt' | t"
+      aria-describedby="timeHint"
+      [disabled]="disabled()"
+      (input)="setValue($any($event.target).value)"
+      (keydown)="keydown($event)"
+    />
+    <button
+      type="button"
+      data-t="1"
+      [attr.aria-label]="'challengeCreate.ui.numberStepper.oneMinuteMore' | t"
+      [disabled]="disabled()"
+      (click)="adjust(1)"
+    >
+      +
+    </button>
+  </div>
+  <div class="hint" id="timeHint" role="tooltip">{{ timeHintKey | t: timeHintParams }}</div>
+} @else {
+  <div class="seg num">
+    <button
+      type="button"
+      [attr.aria-label]="
+        'challengeCreate.ui.numberStepper.decrease' | t: { label: label() || (labelKey | t) }
+      "
+      [disabled]="disabled()"
+      (click)="adjust(-1)"
+    >
+      −
+    </button>
+    <input
+      type="number"
+      [id]="id()"
+      [value]="value() ?? ''"
+      [attr.aria-label]="label() || (labelKey | t)"
+      [disabled]="disabled()"
+      (input)="setValue($any($event.target).value)"
+      (keydown)="keydown($event)"
+    />
+    <span>{{ suffix() || label() }}</span>
+    <button
+      type="button"
+      [attr.aria-label]="
+        'challengeCreate.ui.numberStepper.increase' | t: { label: label() || (labelKey | t) }
+      "
+      [disabled]="disabled()"
+      (click)="adjust(1)"
+    >
+      +
+    </button>
+  </div>
+}
