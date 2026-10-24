@@ -13,7 +13,7 @@
     </a>
   </div>
 
-  <!-- Header with title and contextual help button -->
+  <!-- Header with title, contextual help button, and primary action -->
   <header class="header-row">
     <div class="title-with-help">
       <generic-title [level]="1" id="community-page-title">
@@ -40,8 +40,7 @@
   <!-- Archived / Read-Only Callout -->
   @if (isReadOnly()) {
     <div class="callout-section">
-      <generic-callout tone="warning">
-        <strong>{{ 'community.readOnlyTitle' | t }}:</strong>
+      <generic-callout tone="warning" [title]="'community.readOnlyTitle' | t">
         {{ 'community.readOnlyBody' | t }}
       </generic-callout>
     </div>

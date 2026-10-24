@@ -21130,7 +21130,7 @@
     "backToCohort": "Back to cohort",
     "askQuestion": "Ask question",
     "readOnlyTitle": "Archived community",
-    "readOnlyBody": "This community is in read-only mode. No new posts or replies are allowed.",
+    "readOnlyBody": "You can browse past questions and discussions, but new posts and replies are not allowed.",
     "feedPlaceholder": "Posts for this forum will be available soon.",
     "feed": {
       "tabs": {
