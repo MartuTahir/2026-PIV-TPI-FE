@@ -325,7 +325,7 @@ function defaultStart(now: Date): string {
                         [required]="true"
                         [min]="minStart().slice(0, 10)"
                         [hint]="t('startHint')"
-                        [error]="error('start')"
+                        [error]="startErrorOn() === 'date' ? error('start') : ''"
                         [placeholder]="'common.dateField.placeholder' | t"
                         [pickerLabel]="'common.dateField.picker' | t"
                         [previousMonthLabel]="'common.dateField.previousMonth' | t"
@@ -340,6 +340,7 @@ function defaultStart(now: Date): string {
                         [label]="t('startTime')"
                         [required]="true"
                         [minuteStep]="startMinuteStep"
+                        [error]="startErrorOn() === 'time' ? error('start') : ''"
                         [hourLabel]="t('hourLabel')"
                         [minuteLabel]="t('minuteLabel')"
                         [value]="startTime()"
@@ -575,6 +576,18 @@ export class AuctionFormComponent {
   protected readonly startTime = linkedSignal<string, string>({
     source: () => this.value().start,
     computation: (start, previous) => (start ? start.slice(11, 16) : (previous?.value ?? '')),
+  });
+
+  /**
+   * The field the opening error belongs to, so its message and `aria-invalid` sit on the control
+   * to fix: the half that is missing, else the time when the day is today (an hour already gone),
+   * else the day.
+   */
+  protected readonly startErrorOn = computed((): 'date' | 'time' | null => {
+    if (!this.errors().start) return null;
+    if (!this.startDate()) return 'date';
+    if (!this.startTime()) return 'time';
+    return this.startDate() === localDateTimeValue(new Date()).slice(0, 10) ? 'time' : 'date';
   });
 
   /** Keeps each half while the other one is incomplete; the opening exists once both are set. */

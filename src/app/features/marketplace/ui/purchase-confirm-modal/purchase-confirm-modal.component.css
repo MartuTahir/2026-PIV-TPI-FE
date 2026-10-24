@@ -9,8 +9,6 @@
  * Login staging: the mascot heads the dialog, larger than the item card under it, and the card
  * hides only the lower edge of the mascot (its hands rest on the card). The mascot draws at
  * 200x150, so 176px wide is 132px tall; the padding leaves the last 12px under the card.
- * TODO(ui-kit#pending): GenericModal has no slot above its panel, so the mascot cannot peek over
- * the dialog border itself.
  */
 .rig {
   position: relative;
