@@ -7774,6 +7774,12 @@
           "step2": "Son totales acumulados, no del mes que elijas. Consumido no incluye los cursos con la IA desactivada.",
           "step3": "Si el consumo supera lo aportado, el restante queda negativo; si lo aportado es cero, se lee \"Sin fondos aportados\"."
         },
+        "systems": {
+          "title": "Sistemas",
+          "step1": "Sistemas junta las métricas técnicas de la IA en el período: tokens por proveedor y por modelo, y la latencia de cada dominio. No muestra alumnos, docentes ni cursos.",
+          "step2": "Los tokens suman los de entrada y salida de cada modelo en todos los dominios. Desde y Hasta son días completos en UTC; por defecto, desde hace 7 días hasta hoy. No se cuentan los cursos con la IA desactivada.",
+          "step3": "p50 es la mediana del tiempo de las llamadas de un dominio y p95, el tiempo que no superó el 95 % de ellas, en milisegundos. Los dominios sin llamadas no aparecen."
+        },
         "balanceByProvider": {
           "title": "Saldo por proveedor",
           "step1": "El saldo se lleva por key: lo cargado menos el costo de los tokens que usó. Cada proveedor suma sus keys globales y de curso, y % Consumido es Consumido sobre Aportado. El gasto del período es lo que gastó cada key entre las fechas elegidas (por defecto, el mes en curso), sumado por proveedor; no cambia el saldo.",
@@ -7824,7 +7830,9 @@
         "rag": "RAG",
         "moderation": "Moderador",
         "generator": "Generador de desafíos teóricos",
+        "authoring": "Copiloto de autoría",
         "openAnswerGrader": "Corrector de desafíos teóricos",
+        "practicalGrader": "Corrector de desafíos prácticos",
         "platform": "Plataforma",
         "unattributed": "Sin funcionalidad informada"
       },
@@ -8205,6 +8213,33 @@
           "TOP_UP": "Recarga de {{ amount }} · {{ date }}"
         }
       },
+      "systems": {
+        "title": "Sistemas",
+        "filtersAria": "Período de las métricas",
+        "filterFrom": "Desde",
+        "filterTo": "Hasta",
+        "partialTitle": "Faltan dominios",
+        "partialBody": "No se pudo cargar el detalle de: {{ domains }}. Las cifras de esta pestaña no los incluyen.",
+        "retry": "Reintentar",
+        "emptyTitle": "Sin consumo en este período",
+        "emptyDescription": "Ningún dominio tuvo llamadas de IA en las fechas elegidas.",
+        "providersTitle": "Tokens por proveedor",
+        "providersChart": "Tokens (entrada + salida) por proveedor",
+        "providersCaption": "Llamadas y tokens de cada proveedor",
+        "provider": "Proveedor",
+        "calls": "Llamadas",
+        "tokensIn": "Tokens de entrada",
+        "tokensOut": "Tokens de salida",
+        "tokensTotal": "Tokens totales",
+        "latencyTitle": "Latencia por dominio (p50 / p95)",
+        "latencyP50Chart": "p50 por dominio, en milisegundos",
+        "latencyP95Chart": "p95 por dominio, en milisegundos",
+        "latencyCaption": "Llamadas y latencia p50 y p95 de cada dominio con llamadas",
+        "domain": "Dominio",
+        "p50": "p50 (ms)",
+        "p95": "p95 (ms)",
+        "chartSummary": "{{ count }} valores, máximo {{ max }}"
+      },
       "keyFunds": {
         "topUpTitle": "Agregar saldo — {{ key }}",
         "correctTitle": "Corregir saldo — {{ key }}",
@@ -8363,6 +8398,7 @@
         "aiDomains": "Funcionalidades",
         "aiTimeseries": "Evolución del costo",
         "aiUsers": "Consumo por curso",
+        "aiSystems": "Sistemas",
         "alerts": "Alertas y umbrales",
         "ingestion": "Monitor de datos",
         "teacherPanel": "Panel docente",
@@ -21830,6 +21866,11 @@
       "chartView": "Gráfico",
       "tableView": "Tabla accesible",
       "toggleViewLabel": "Seleccionar visualización de datos",
+      "chartViewTitle": "Ver los datos como gráfico",
+      "tableViewTitle": "Ver los mismos datos como tabla accesible",
+      "chartSummary": "{{ count }} valores, máximo {{ max }}",
+      "labelColumn": "Categoría",
+      "valueColumn": "Valor",
       "actions": {
         "exportCsv": "Descargar CSV",
         "refresh": "Actualizar datos",
@@ -21859,7 +21900,7 @@
         },
         "grade": {
           "title": "Nota promedio",
-          "passingThreshold": "Aprobación: 6.0"
+          "passingThreshold": "Aprobación: {{ grade }}"
         },
         "ranking": {
           "title": "Posición en ranking",
@@ -21879,7 +21920,7 @@
         },
         "gradeBreakdown": {
           "title": "Desglose de notas por tipo de desafío",
-          "caption": "Distribución porcentual de calificaciones entre cuestionarios teóricos y prácticos",
+          "caption": "Gráfico con la nota promedio del estudiante según el tipo de desafío",
           "typeCol": "Tipo de desafío",
           "gradeCol": "Nota promedio"
         }
@@ -21921,7 +21962,7 @@
         },
         "weeklyActivity": {
           "title": "Actividad semanal de la cohorte",
-          "caption": "Gráfico de actividad y conexiones de alumnos por semana lectiva",
+          "caption": "Gráfico con la cantidad de alumnos activos del curso por semana lectiva",
           "weekCol": "Semana",
           "activeStudentsCol": "Alumnos activos"
         },
@@ -21981,9 +22022,8 @@
       }
     },
     "a11y": {
-      "chartDescriptionNotice": "Gráfico interactivo. Para usuarios de lectores de pantalla o visualización en tabla, utilice el control de visualización alternativo.",
+      "chartDescriptionNotice": "Estos datos también están disponibles en una tabla accesible: usá el selector de vista.",
       "tableSummary": "Tabla que contiene los mismos valores numéricos presentados en el gráfico",
-      "srOnlyChartTitle": "Título del gráfico para lectores de pantalla",
       "valueAxisLabel": "Eje de valores",
       "categoryAxisLabel": "Categorías"
     }

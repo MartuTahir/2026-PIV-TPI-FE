@@ -10,7 +10,8 @@ import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
  * summary: the page heading and the three blocks under it. `balanceByProvider` is the one of the
  * providers screen and `domainUsage` the one of the domains screen; each closes with the note that
  * the amounts are estimated, which had a help of its own before. `courseUsage` is the one of the
- * courses and professors screen: what it shows and that its amounts are estimated.
+ * courses and professors screen: what it shows and that its amounts are estimated. `systems` is the
+ * one of the "Systems" tab: what it gathers, how the tokens add up and what p50 / p95 mean.
  */
 export const AI_CONSUMPTION_HELP_TOPICS: Readonly<
   Record<
@@ -20,7 +21,8 @@ export const AI_CONSUMPTION_HELP_TOPICS: Readonly<
     | 'monthSummary'
     | 'monthMetrics'
     | 'ceilingUsage'
-    | 'providersBalance',
+    | 'providersBalance'
+    | 'systems',
     HelpTopic
   >
 > = {
@@ -84,6 +86,15 @@ export const AI_CONSUMPTION_HELP_TOPICS: Readonly<
       'admin.aiConsumption.help.providersBalance.step1',
       'admin.aiConsumption.help.providersBalance.step2',
       'admin.aiConsumption.help.providersBalance.step3',
+    ],
+  },
+  systems: {
+    id: 'systems',
+    titleKey: 'admin.aiConsumption.help.systems.title',
+    stepKeys: [
+      'admin.aiConsumption.help.systems.step1',
+      'admin.aiConsumption.help.systems.step2',
+      'admin.aiConsumption.help.systems.step3',
     ],
   },
 };

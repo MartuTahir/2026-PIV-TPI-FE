@@ -7774,6 +7774,12 @@
           "step2": "They are cumulative totals, not for the month you choose. Consumed leaves out the courses with AI turned off.",
           "step3": "If consumption exceeds what was funded, the remaining amount goes negative; if the funded total is zero, it reads \"No funds provided\"."
         },
+        "systems": {
+          "title": "Systems",
+          "step1": "Systems gathers the technical metrics of the AI in the period: tokens by provider and by model, and the latency of each domain. It shows no students, teachers or courses.",
+          "step2": "Tokens add up the input and output tokens of each model across every domain. From and To are whole days in UTC; by default, from 7 days ago to today. Courses with AI turned off are not counted.",
+          "step3": "p50 is the median time of the calls of a domain and p95 the time that 95 % of them did not exceed, in milliseconds. Domains without calls are not shown."
+        },
         "balanceByProvider": {
           "title": "Balance by provider",
           "step1": "The balance is kept per key: what was loaded minus the cost of the tokens it used. Each provider adds up its global and course keys, and % Consumed is Consumed over Funded. Spent in period is what each key spent between the chosen dates (the current month by default), summed per provider; it does not change the balance.",
@@ -7824,7 +7830,9 @@
         "rag": "RAG",
         "moderation": "Moderator",
         "generator": "Theoretical challenge generator",
+        "authoring": "Authoring copilot",
         "openAnswerGrader": "Theoretical challenge grader",
+        "practicalGrader": "Practical challenge grader",
         "platform": "Platform",
         "unattributed": "No feature reported"
       },
@@ -8205,6 +8213,33 @@
           "TOP_UP": "Top-up of {{ amount }} · {{ date }}"
         }
       },
+      "systems": {
+        "title": "Systems",
+        "filtersAria": "Period of the metrics",
+        "filterFrom": "From",
+        "filterTo": "To",
+        "partialTitle": "Some domains are missing",
+        "partialBody": "The detail of {{ domains }} could not be loaded. The figures of this tab leave them out.",
+        "retry": "Retry",
+        "emptyTitle": "No usage in this period",
+        "emptyDescription": "No domain had AI calls on the chosen dates.",
+        "providersTitle": "Tokens by provider",
+        "providersChart": "Tokens (input + output) by provider",
+        "providersCaption": "Calls and tokens of each provider",
+        "provider": "Provider",
+        "calls": "Calls",
+        "tokensIn": "Input tokens",
+        "tokensOut": "Output tokens",
+        "tokensTotal": "Total tokens",
+        "latencyTitle": "Latency by domain (p50 / p95)",
+        "latencyP50Chart": "p50 by domain, in milliseconds",
+        "latencyP95Chart": "p95 by domain, in milliseconds",
+        "latencyCaption": "Calls and p50 and p95 latency of each domain with calls",
+        "domain": "Domain",
+        "p50": "p50 (ms)",
+        "p95": "p95 (ms)",
+        "chartSummary": "{{ count }} values, highest {{ max }}"
+      },
       "keyFunds": {
         "topUpTitle": "Add funds — {{ key }}",
         "correctTitle": "Correct balance — {{ key }}",
@@ -8363,6 +8398,7 @@
         "aiDomains": "Features",
         "aiTimeseries": "Cost trend",
         "aiUsers": "Usage by course",
+        "aiSystems": "Systems",
         "alerts": "Alerts and thresholds",
         "ingestion": "Data monitor",
         "teacherPanel": "Teacher panel",
@@ -21830,6 +21866,11 @@
       "chartView": "Chart",
       "tableView": "Accessible table",
       "toggleViewLabel": "Select data visualization",
+      "chartViewTitle": "View the data as a chart",
+      "tableViewTitle": "View the same data as an accessible table",
+      "chartSummary": "{{ count }} values, maximum {{ max }}",
+      "labelColumn": "Category",
+      "valueColumn": "Value",
       "actions": {
         "exportCsv": "Download CSV",
         "refresh": "Refresh data",
@@ -21859,7 +21900,7 @@
         },
         "grade": {
           "title": "Average Grade",
-          "passingThreshold": "Passing grade: 6.0"
+          "passingThreshold": "Passing grade: {{ grade }}"
         },
         "ranking": {
           "title": "Ranking Position",
@@ -21879,7 +21920,7 @@
         },
         "gradeBreakdown": {
           "title": "Grade Breakdown by Challenge Type",
-          "caption": "Percentage distribution of grades between theoretical and practical quizzes",
+          "caption": "Chart showing the student's average grade by challenge type",
           "typeCol": "Challenge Type",
           "gradeCol": "Average Grade"
         }
@@ -21921,13 +21962,13 @@
         },
         "weeklyActivity": {
           "title": "Weekly Cohort Activity",
-          "caption": "Student connections and activity chart across teaching weeks",
+          "caption": "Chart showing the number of active students in the course by teaching week",
           "weekCol": "Week",
           "activeStudentsCol": "Active Students"
         },
         "riskBreakdown": {
           "title": "Proportion of Students at Risk",
-          "caption": "Donut chart showing academic risk distribution across the cohort",
+          "caption": "Donut chart showing the academic risk distribution across the course",
           "levelCol": "Risk Level",
           "studentsCol": "Students",
           "pctCol": "Percentage"
@@ -21981,9 +22022,8 @@
       }
     },
     "a11y": {
-      "chartDescriptionNotice": "Interactive chart. For screen reader users or tabular view, use the alternative visualization control.",
+      "chartDescriptionNotice": "The same data is also available as an accessible table: use the view selector.",
       "tableSummary": "Table containing the identical numeric figures displayed in the chart",
-      "srOnlyChartTitle": "Chart title for screen readers",
       "valueAxisLabel": "Value axis",
       "categoryAxisLabel": "Categories"
     }
