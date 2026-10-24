@@ -3,7 +3,12 @@ import { of, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
 import { HttpGenericService } from '../../../../../../core/http';
-import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import {
+  provideEnglishI18n,
+  provideSpanishI18n,
+  provideSwitchableI18n,
+} from '../../../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../../../core/i18n';
 import {
   AffectedStudentItem,
   Alert,
@@ -268,5 +273,63 @@ describe('AlertNotifyModalComponent in English', () => {
 
     fixture.componentRef.setInput('alert', { ...alert, courseId: null });
     expect(component.modalSubtitle()).toBe('Scope: Global');
+  });
+});
+
+describe('AlertNotifyModalComponent language switch', () => {
+  it('re-words the value and its unit when the language changes with the modal open', async () => {
+    const httpSpy: Pick<HttpGenericService, 'get' | 'post'> = { get: vi.fn(), post: vi.fn() };
+    vi.mocked(httpSpy.get).mockReturnValue(
+      of({
+        courseId: 'CURS-2W2',
+        students: [
+          {
+            courseId: 'CURS-2W2',
+            studentId: 'stu-1',
+            lastActivityAt: null,
+            attempts: 2,
+            passed: 1,
+            failed: 1,
+            livesExhausted: 0,
+            riskLevel: null,
+            riskFactors: '',
+            riskComputedAt: '2026-10-15T09:00:00Z',
+            previousRiskLevel: null,
+          },
+        ],
+        riskDistribution: {},
+        courseApprovalRate: 50,
+        freshness: { asOf: null, stale: false, thresholdMinutes: 15, sources: [] },
+      }),
+    );
+    await TestBed.configureTestingModule({
+      imports: [AlertNotifyModalComponent],
+      providers: [provideSwitchableI18n(), { provide: HttpGenericService, useValue: httpSpy }],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(AlertNotifyModalComponent);
+    fixture.componentRef.setInput('alert', {
+      id: 'al-1',
+      thresholdId: 'th-1',
+      indicator: 'INACTIVITY_DAYS',
+      courseId: 'CURS-2W2',
+      currentValue: 12,
+      status: 'ACTIVE',
+      triggeredAt: '2026-10-15T10:00:00Z',
+      resolvedAt: null,
+      details: '',
+    } satisfies Alert);
+    fixture.componentRef.setInput('open', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const component = fixture.componentInstance;
+    expect(component.metricValue()).toBe('12 días');
+    expect(component.affectedStudentsList().map(student => student.riskLabel)).toEqual(['1 fallo']);
+
+    await TestBed.inject(I18nPort).setLang('en');
+
+    expect(component.metricValue()).toBe('12 days');
+    expect(component.affectedStudentsList().map(student => student.riskLabel)).toEqual([
+      '1 failure',
+    ]);
   });
 });

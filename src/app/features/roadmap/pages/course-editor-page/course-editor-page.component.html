@@ -6,10 +6,15 @@
       @if (courseName() === undefined) {
         <!-- The name comes from Courses: a placeholder until it arrives, never a fallback. -->
         <generic-spinner class="title-loading" size="sm" [label]="'common.states.loading' | t" />
+      } @else if (courseName() === null) {
+        {{ 'courseEditor.nameUnavailable' | t }}
       } @else {
         {{ courseName() || ('courseEditor.newCourse' | t) }}
       }
     </generic-title>
+    @if (courseName() === null) {
+      <p class="name-note" role="status">{{ 'courseEditor.nameUnavailableHint' | t }}</p>
+    }
     @if (store.roadmap()) {
       <div class="editor-counts">
         <generic-badge tone="primary">
