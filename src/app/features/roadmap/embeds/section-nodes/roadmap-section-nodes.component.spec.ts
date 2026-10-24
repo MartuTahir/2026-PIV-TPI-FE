@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { DECORATIVE_ICON_NAMES } from '@2026-p4-fe/ui';
-import { NEVER, Observable, Subject, map, of, throwError } from 'rxjs';
+import { Observable, Subject, map, of, switchMap, throwError } from 'rxjs';
 import { type MockInstance, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -566,11 +566,15 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     const root = fixture.nativeElement as HTMLElement;
     const movedNode = section.activities[3];
     const movedRow = root.querySelectorAll<HTMLElement>('li')[3];
-    const requests = [new Subject<void>(), new Subject<void>(), new Subject<void>()];
+    const requests = [
+      new Subject<void>(),
+      new Subject<void>(),
+      new Subject<void>(),
+      new Subject<void>(),
+    ];
     let requestIndex = 0;
     const port = TestBed.inject(RoadmapDataPort);
     vi.spyOn(port, 'reorderActivity').mockImplementation(() => requests[requestIndex++]);
-    vi.spyOn(port, 'getRoadmap').mockReturnValue(NEVER);
 
     movedRow.focus();
     movedRow.dispatchEvent(
@@ -582,14 +586,17 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
         new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true }),
       );
     }
+    fixture.detectChanges();
+    await fixture.whenStable();
 
     expect(requestIndex).toBe(1);
     expect(document.activeElement).toBe(movedRow);
     expect(nodeIds(section.id)).toEqual([
+      movedNode.id,
       section.activities[0].id,
       section.activities[1].id,
-      movedNode.id,
       section.activities[2].id,
+      ...section.activities.slice(4).map(node => node.id),
     ]);
 
     requests[0].next();
@@ -599,11 +606,18 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(requestIndex).toBe(2);
     expect(document.activeElement).toBe(movedRow);
     expect(nodeIds(section.id)).toEqual([
-      section.activities[0].id,
       movedNode.id,
+      section.activities[0].id,
       section.activities[1].id,
       section.activities[2].id,
+      ...section.activities.slice(4).map(node => node.id),
     ]);
+
+    // The moved node is already at the top, so another up shortcut is ignored.
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true }),
+    );
+    expect(requestIndex).toBe(2);
 
     requests[1].next();
     requests[1].complete();
@@ -616,10 +630,125 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       section.activities[0].id,
       section.activities[1].id,
       section.activities[2].id,
+      ...section.activities.slice(4).map(node => node.id),
     ]);
 
     requests[2].next();
     requests[2].complete();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    // The network is idle now. If focus briefly fell to body after the second render, the next
+    // shortcut still belongs to the same node and must not need a click or page reload.
+    movedRow.blur();
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }),
+    );
+    expect(requestIndex).toBe(4);
+    expect(nodeIds(section.id).slice(0, 2)).toEqual([section.activities[0].id, movedNode.id]);
+    requests[3].next();
+    requests[3].complete();
+  });
+
+  it('keeps all DOM rows and the chosen neighbor across five shortcuts and stale refreshes', async () => {
+    const { fixture, section } = unitWhere(s => s.activities.length >= 4);
+    const root = fixture.nativeElement as HTMLElement;
+    const staleRoadmap = structuredClone(store().roadmap()!);
+    const expectedOrder = section.activities.map(node => node.id);
+    const movedId = expectedOrder[3];
+    const rowsById = new Map(
+      Array.from(root.querySelectorAll<HTMLElement>('li[data-row-key]')).map(element => [
+        element.dataset['rowKey'],
+        element,
+      ]),
+    );
+    const movedRow = rowsById.get(movedId)!;
+    const requests = Array.from({ length: 5 }, () => new Subject<void>());
+    const port = TestBed.inject(RoadmapDataPort);
+    let requestIndex = 0;
+    const reorder = vi
+      .spyOn(port, 'reorderActivity')
+      .mockImplementation(() => requests[requestIndex++]);
+    vi.spyOn(port, 'getRoadmap').mockReturnValue(of(staleRoadmap));
+    const expectRenderedOrder = (): void => {
+      const elements = Array.from(root.querySelectorAll<HTMLElement>('li[data-row-key]'));
+      expect(elements.map(element => element.dataset['rowKey'])).toEqual(expectedOrder);
+      for (const element of elements) {
+        expect(element).toBe(rowsById.get(element.dataset['rowKey']));
+      }
+      expect(document.activeElement).toBe(movedRow);
+    };
+
+    movedRow.focus();
+    for (const [index, direction] of ['up', 'up', 'up', 'down', 'down'].entries()) {
+      const from = expectedOrder.indexOf(movedId);
+      const to = from + (direction === 'up' ? -1 : 1);
+      const neighborId = expectedOrder[to];
+      expectedOrder.splice(from, 1);
+      expectedOrder.splice(to, 0, movedId);
+      movedRow.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: direction === 'up' ? 'ArrowUp' : 'ArrowDown',
+          altKey: true,
+          bubbles: true,
+        }),
+      );
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expectRenderedOrder();
+      expect(reorder).toHaveBeenLastCalledWith(
+        COURSE_SEED_ID,
+        section.id,
+        movedId,
+        neighborId,
+        direction === 'up',
+      );
+
+      requests[index].next();
+      requests[index].complete();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expectRenderedOrder();
+
+      // A response from before the movement must update data without undoing the visible order
+      // or changing which neighbor the next shortcut will use.
+      store().reload();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expectRenderedOrder();
+    }
+  });
+
+  it('recovers lost focus only for the last focused list when several sections are expanded', async () => {
+    const sections = store()
+      .sections()
+      .filter(section => section.activities.length >= 2);
+    const firstFixture = mount(sections[0].name);
+    const secondFixture = mount(sections[1].name);
+    const firstRow = (firstFixture.nativeElement as HTMLElement).querySelector<HTMLElement>('li')!;
+    const secondRow = (secondFixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      'li',
+    )!;
+    firstRow.focus();
+    secondRow.focus();
+    secondRow.blur();
+    const reorder = vi.spyOn(TestBed.inject(RoadmapDataPort), 'reorderActivity');
+
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }),
+    );
+    firstFixture.detectChanges();
+    secondFixture.detectChanges();
+    await secondFixture.whenStable();
+
+    expect(reorder).toHaveBeenCalledExactlyOnceWith(
+      COURSE_SEED_ID,
+      sections[1].id,
+      sections[1].activities[0].id,
+      sections[1].activities[1].id,
+      false,
+    );
+    expect(document.activeElement).toBe(secondRow);
   });
 
   it('ignores arrows without Alt, and never moves past the ends of the unit', () => {
@@ -728,6 +857,67 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
 
     const after = store().sectionById(section.id)?.activities ?? [];
     expect(after[0].id).toBe(dragging.node.id);
+  });
+
+  it('renders five consecutive native drops immediately and persists their final order', async () => {
+    const { fixture, section } = unitWhere(unit => unit.activities.length >= 4);
+    const component = fixture.componentInstance;
+    const root = fixture.nativeElement as HTMLElement;
+    const expected = section.activities.map(node => node.id);
+    const movedId = expected[3];
+    const rowElements = new Map(
+      Array.from(root.querySelectorAll<HTMLElement>('li[data-row-key]')).map(element => [
+        element.dataset['rowKey'],
+        element,
+      ]),
+    );
+    const movedRow = rowElements.get(movedId)!;
+    const port = TestBed.inject(RoadmapDataPort);
+    const persist = port.reorderActivity.bind(port);
+    const responses = Array.from({ length: 5 }, () => new Subject<void>());
+    let requestIndex = 0;
+    vi.spyOn(port, 'reorderActivity').mockImplementation((...args) =>
+      responses[requestIndex++].pipe(switchMap(() => persist(...args))),
+    );
+    const expectOrder = (): void => {
+      const elements = Array.from(root.querySelectorAll<HTMLElement>('li[data-row-key]'));
+      expect(elements.map(element => element.dataset['rowKey'])).toEqual(expected);
+      for (const element of elements) {
+        expect(element).toBe(rowElements.get(element.dataset['rowKey']));
+      }
+    };
+
+    for (const direction of ['up', 'up', 'up', 'down', 'down']) {
+      expect(movedRow.draggable).toBe(true);
+      const from = expected.indexOf(movedId);
+      const to = from + (direction === 'up' ? -1 : 1);
+      const target = rowElements.get(expected[to])!;
+      movedRow.dispatchEvent(new Event('dragstart', { bubbles: true, cancelable: true }));
+      component.dropBefore.set(direction === 'up');
+      const drop = new Event('drop', { bubbles: true, cancelable: true });
+      target.dispatchEvent(drop);
+      expect(drop.defaultPrevented).toBe(true);
+      expected.splice(from, 1);
+      expected.splice(to, 0, movedId);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expectOrder();
+      expect(requestIndex).toBe(1);
+    }
+
+    for (const response of responses) {
+      response.next();
+      response.complete();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expectOrder();
+    }
+    expect(requestIndex).toBe(5);
+    store().reload();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(nodeIds(section.id)).toEqual(expected);
+    expectOrder();
   });
 
   it('drops a material between two challenges, creating its reading node there', () => {

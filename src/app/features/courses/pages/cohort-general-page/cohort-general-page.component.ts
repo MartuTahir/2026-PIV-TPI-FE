@@ -8,11 +8,13 @@ import {
 } from '@angular/cdk/drag-drop';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   effect,
   inject,
+  Injector,
   signal,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
@@ -107,6 +109,7 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
     HelpHintComponent,
     TPipe,
   ],
+  host: { '(keydown)': 'onSectionKeydown($event)' },
   template: `
     <section class="general-page-container" [attr.aria-label]="'courses.general.aria' | t">
       @if (sectionSuccess()) {
@@ -203,6 +206,7 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
           @for (section of sections(); track section.id; let position = $index) {
             <div
               class="section-item"
+              [attr.data-section-id]="section.id"
               cdkDrag
               cdkDragLockAxis="y"
               [cdkDragDisabled]="!canWrite() || isReordering()"
@@ -335,6 +339,7 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortGeneralPageComponent {
+  private readonly injector = inject(Injector);
   private readonly router = inject(Router);
   private readonly logger = inject(LoggerService);
   private readonly facade = inject(CohortContextFacade);
@@ -460,10 +465,21 @@ export class CohortGeneralPageComponent {
   readonly isReordering = signal(false);
   readonly isDraggingSection = signal(false);
   readonly reorderError = signal('');
+  private pendingSectionOrder: {
+    cohortId: string;
+    rootIds: readonly string[];
+    orderedIds: string[];
+  } | null = null;
+  private confirmedSectionIds: readonly string[] | null = null;
+  private sectionReorderEpoch = 0;
 
   constructor() {
     effect(() => {
       this.cohortId();
+      this.sectionReorderEpoch++;
+      this.pendingSectionOrder = null;
+      this.confirmedSectionIds = null;
+      this.isReordering.set(false);
       this.lastLoadedSections.set([]);
       this.optimisticSectionIds.set(null);
     });
@@ -888,35 +904,77 @@ export class CohortGeneralPageComponent {
 
   onSectionDrop(event: CdkDragDrop<SectionResponse[]>): void {
     this.isDraggingSection.set(false);
+    if (this.isReordering()) return;
+    this.moveSection(event.previousIndex, event.currentIndex);
+  }
+
+  onSectionKeydown(event: KeyboardEvent): void {
+    if (event.defaultPrevented || !event.altKey || !this.canWrite()) return;
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    const summary = event.target instanceof HTMLElement ? event.target : null;
+    const item = summary?.closest<HTMLElement>('.section-item');
+    // The node shortcuts and other controls inside an expanded section belong to that control.
+    if (!summary || summary !== item?.querySelector('summary.section-summary')) return;
+    event.preventDefault();
+    const from = this.sections().findIndex(section => section.id === item?.dataset['sectionId']);
+    const to = from + (event.key === 'ArrowUp' ? -1 : 1);
+    if (from < 0 || to < 0 || to >= this.sections().length) return;
+    this.moveSection(from, to);
+    afterNextRender(() => summary.focus({ preventScroll: true }), { injector: this.injector });
+  }
+
+  private moveSection(from: number, to: number): void {
     const cohortId = this.cohortId();
-    if (!cohortId || !this.canWrite() || this.isReordering()) return;
-    if (event.previousIndex === event.currentIndex) return;
+    if (!cohortId || !this.canWrite()) return;
+    if (from === to || from < 0 || to < 0 || to >= this.sections().length) return;
 
     const currentSections = [...this.sections()];
-    moveItemInArray(currentSections, event.previousIndex, event.currentIndex);
+    moveItemInArray(currentSections, from, to);
     const orderedIds = this.orderedSectionIds(currentSections);
-    const previousRootIds = this.sections().map(section => section.id);
+    if (!this.isReordering()) {
+      this.confirmedSectionIds = this.sections().map(section => section.id);
+    }
 
     this.optimisticSectionIds.set(currentSections.map(section => section.id));
-    this.isReordering.set(true);
     this.reorderError.set('');
+    // Full-order requests can coalesce rapid keyboard moves while one write is in flight.
+    this.pendingSectionOrder = {
+      cohortId,
+      rootIds: currentSections.map(section => section.id),
+      orderedIds,
+    };
+    this.savePendingSectionOrder();
+  }
 
-    this.sectionsService
-      .reorderSections(cohortId, orderedIds)
-      .pipe(finalize(() => this.isReordering.set(false)))
-      .subscribe({
-        next: () => {
-          this.sectionStatus.set(this.i18n.t('courses.general.saveOrderSuccess'));
-          this.reloadSections();
-        },
-        error: (error: HttpErrorResponse) => {
-          this.optimisticSectionIds.set(previousRootIds);
-          this.reorderError.set(
-            requestErrorMessage(error, 'courses.general.saveOrderError', this.i18n),
-          );
-          this.sectionsResource.reload();
-        },
-      });
+  private savePendingSectionOrder(): void {
+    if (this.isReordering() || !this.pendingSectionOrder) return;
+    const order = this.pendingSectionOrder;
+    this.pendingSectionOrder = null;
+    const epoch = this.sectionReorderEpoch;
+    this.isReordering.set(true);
+    this.sectionsService.reorderSections(order.cohortId, order.orderedIds).subscribe({
+      next: () => {
+        if (epoch !== this.sectionReorderEpoch) return;
+        this.confirmedSectionIds = order.rootIds;
+        this.isReordering.set(false);
+        if (this.pendingSectionOrder) {
+          this.savePendingSectionOrder();
+          return;
+        }
+        this.sectionStatus.set(this.i18n.t('courses.general.saveOrderSuccess'));
+        this.reloadSections();
+      },
+      error: (error: HttpErrorResponse) => {
+        if (epoch !== this.sectionReorderEpoch) return;
+        this.pendingSectionOrder = null;
+        this.isReordering.set(false);
+        this.optimisticSectionIds.set(this.confirmedSectionIds);
+        this.reorderError.set(
+          requestErrorMessage(error, 'courses.general.saveOrderError', this.i18n),
+        );
+        this.sectionsResource.reload();
+      },
+    });
   }
 
   private reloadSections(): void {

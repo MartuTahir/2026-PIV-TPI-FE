@@ -1746,7 +1746,7 @@ describe('RoadmapStore', () => {
       return { section, first, second, third };
     }
 
-    it('keeps every rule when the order changes, with a single reload', () => {
+    it('keeps every rule when the order changes without reloading stale roadmap data', () => {
       const { section, first, second, third } = openUnit();
       const flat = vi.spyOn(port, 'updateRules');
       const tree = vi.spyOn(port, 'updateRuleTree');
@@ -1757,9 +1757,9 @@ describe('RoadmapStore', () => {
 
       expect(flat).not.toHaveBeenCalled();
       expect(tree).not.toHaveBeenCalled();
-      expect(reload).toHaveBeenCalledTimes(1);
+      expect(reload).not.toHaveBeenCalled();
       expect(ok).toHaveBeenCalledOnce();
-      // The node moved after its dependents, and every edge survived the reload: a rule may point
+      // The node moved after its dependents, and every edge survived the move: a rule may point
       // forward, so the order does not invalidate it.
       const origins = (id: string): string[] =>
         store
@@ -1781,6 +1781,7 @@ describe('RoadmapStore', () => {
         second.id,
         third.id,
         first.id,
+        ...section.activities.slice(3).map(activity => activity.id),
       ]);
       request.complete();
     });
@@ -1796,6 +1797,7 @@ describe('RoadmapStore', () => {
         second.id,
         first.id,
         third.id,
+        ...section.activities.slice(3).map(activity => activity.id),
       ]);
       request.complete();
     });
@@ -1810,6 +1812,7 @@ describe('RoadmapStore', () => {
         second.id,
         third.id,
         first.id,
+        ...section.activities.slice(3).map(activity => activity.id),
       ]);
 
       request.error(new Error('down'));
@@ -1818,6 +1821,7 @@ describe('RoadmapStore', () => {
         first.id,
         second.id,
         third.id,
+        ...section.activities.slice(3).map(activity => activity.id),
       ]);
     });
 

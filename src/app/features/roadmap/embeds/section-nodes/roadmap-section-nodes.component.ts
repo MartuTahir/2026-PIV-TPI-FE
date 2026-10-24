@@ -156,6 +156,11 @@ type NodeRow =
   | { readonly kind: 'node'; readonly node: EditableActivity; readonly resource?: SectionResource }
   | { readonly kind: 'resource'; readonly resource: SectionResource };
 
+interface NodeOrder {
+  readonly sectionId: string;
+  readonly ids: readonly string[];
+}
+
 /** A prerequisite of the node in focus, in course order, with the unit it lives in. */
 interface Prerequisite {
   readonly id: string;
@@ -253,6 +258,8 @@ export interface CourseSectionAncestor {
   host: {
     '(keydown)': 'onKeydown($event)',
     '(document:keydown)': 'onShortcutKeydown($event)',
+    '(document:focusin)': 'onDocumentFocusChange($event)',
+    '(document:pointerdown)': 'onDocumentFocusChange($event)',
     '(mouseleave)': 'onPointerLeave()',
     '(focusin)': 'onFocusIn($event)',
     '(focusout)': 'scheduleFocusClear()',
@@ -322,6 +329,9 @@ export class RoadmapSectionNodesComponent {
 
   /** Name of each node type, written under the node's name in its row. */
   protected readonly nodeTypeLabel = NODE_TYPE_LABEL;
+  /** Like the sections list, retain the chosen order across save responses and refreshes. */
+  private readonly optimisticNodeOrder = signal<NodeOrder | null>(null);
+  private confirmedNodeOrder: NodeOrder | null = null;
 
   /**
    * Nodes of the unit in their order, each with the resource it reads, followed by the resources
@@ -330,7 +340,17 @@ export class RoadmapSectionNodesComponent {
    */
   readonly rows = computed<NodeRow[]>(() => {
     const resources = this.resources();
-    const nodes = (this.unit()?.activities ?? []).filter(isEditableActivity);
+    const unit = this.unit();
+    const nodes = (unit?.activities ?? []).filter(isEditableActivity);
+    const optimisticOrder = this.optimisticNodeOrder();
+    if (optimisticOrder && optimisticOrder.sectionId === unit?.id) {
+      const indexById = new Map(optimisticOrder.ids.map((id, index) => [id, index]));
+      nodes.sort(
+        (a, b) =>
+          (indexById.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
+          (indexById.get(b.id) ?? Number.MAX_SAFE_INTEGER),
+      );
+    }
     const used = new Set<string>();
     const rows: NodeRow[] = nodes.map(node => {
       const resource = resources.find(r => readsResource(node, r));
@@ -459,8 +479,10 @@ export class RoadmapSectionNodesComponent {
   }
 
   /** Rows that are nodes, in order: the keyboard moves a node only among these. */
-  private nodeRows(): NodeRow[] {
-    return this.rows().filter(r => r.kind === 'node');
+  private nodeRows(): Extract<NodeRow, { kind: 'node' }>[] {
+    return this.rows().filter(
+      (row): row is Extract<NodeRow, { kind: 'node' }> => row.kind === 'node',
+    );
   }
 
   /** Position of a node row among the node rows (-1 when it is not a node). */
@@ -475,15 +497,20 @@ export class RoadmapSectionNodesComponent {
   readonly dropKey = signal<string | null>(null);
   readonly dropBefore = signal(true);
   readonly isDropping = signal(false);
+  readonly isCreatingNode = signal(false);
 
   onRowDragStart(event: DragEvent, row: NodeRow): void {
     this.focusedNodeId.set(null);
     // The row is draggable, so a press that starts on the action buttons (edit, remove) would begin a drag and swallow the click. Cancel that drag: the buttons keep working.
-    if (this.pressedOnActions || this.isDropping()) {
+    if (this.pressedOnActions || this.isCreatingNode()) {
       event.preventDefault();
       return;
     }
     this.dragRow.set(row);
+    if (event.dataTransfer) {
+      event.dataTransfer.setData('text/plain', this.rowKey(row));
+      event.dataTransfer.effectAllowed = 'move';
+    }
   }
 
   /** Whether the press that may start a drag began on the row's action buttons. */
@@ -497,6 +524,7 @@ export class RoadmapSectionNodesComponent {
     const dragged = this.dragRow();
     if (!dragged || this.rowKey(dragged) === this.rowKey(row)) return;
     event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
     const el = event.currentTarget as HTMLElement | null;
     if (el) {
       const rect = el.getBoundingClientRect();
@@ -515,17 +543,16 @@ export class RoadmapSectionNodesComponent {
    * order; a material without a node yet creates its reading node at that position, so a reading
    * can sit between two challenges instead of always landing at the end of the unit.
    */
-  onRowDrop(sectionId: string, target: NodeRow): void {
+  onRowDrop(sectionId: string, target: NodeRow, event?: DragEvent): void {
+    event?.preventDefault();
+    event?.stopPropagation();
     const dragged = this.dragRow();
     const before = this.dropBefore();
     this.onRowDragEnd();
     const unit = this.unit();
     if (!dragged || unit?.id !== sectionId) return;
     if (this.rowKey(dragged) === this.rowKey(target)) return;
-    if (this.isDropping()) return;
-
-    this.isDropping.set(true);
-    const reset = (): void => this.isDropping.set(false);
+    if (this.isCreatingNode()) return;
 
     // Node ids in order, to resolve where a material lands.
     const nodeIds: string[] = [];
@@ -534,20 +561,24 @@ export class RoadmapSectionNodesComponent {
     if (dragged.kind === 'node') {
       if (target.kind === 'node') {
         // Before/after the target node, by its own order (works with sort_order gaps).
-        this.store.moveActivityTo(sectionId, dragged.node.id, target.node.id, before, reset, reset);
+        this.moveNodeTo(sectionId, dragged.node.id, target.node.id, before);
       } else {
         // Dropped onto a material row: send it to the end of the unit.
         const last = nodeIds[nodeIds.length - 1];
         if (last) {
-          this.store.moveActivityTo(sectionId, dragged.node.id, last, false, reset, reset);
-        } else {
-          reset();
+          this.moveNodeTo(sectionId, dragged.node.id, last, false);
         }
       }
       return;
     }
 
     // A material without a node yet: create its reading node next to the target node.
+    this.isDropping.set(true);
+    this.isCreatingNode.set(true);
+    const reset = (): void => {
+      this.isCreatingNode.set(false);
+      this.isDropping.set(this.pendingNodeMoves > 0);
+    };
     if (target.kind === 'node') {
       const index = nodeIds.indexOf(target.node.id);
       const afterId = before ? nodeIds[index - 1] : target.node.id;
@@ -589,12 +620,19 @@ export class RoadmapSectionNodesComponent {
    * A document listener keeps rapid shortcuts working if a reorder briefly drops DOM focus.
    */
   onShortcutKeydown(event: KeyboardEvent): void {
+    if (event.defaultPrevented) return;
     if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
     if (!this.canWrite() || !this.unit()) return;
     const target = event.target instanceof Element ? event.target : null;
     if (target?.closest('.move-menu, [role="menu"]')) return;
     const activeRow = this.rowOf(this.document.activeElement);
-    const queuedRow = this.isDropping()
+    // Reordering can leave focus on <body> for a frame, including after the request has already
+    // completed. Keep using the last focused node during that gap instead of requiring a request
+    // to still be in flight; an actual focus target elsewhere never uses this fallback.
+    const focusWasDropped =
+      this.document.activeElement === this.document.body &&
+      (target === this.document.body || target === null);
+    const queuedRow = focusWasDropped
       ? this.nodeRows().find(
           (row): row is Extract<NodeRow, { kind: 'node' }> =>
             row.kind === 'node' && row.node.id === this.shortcutNodeId,
@@ -605,7 +643,7 @@ export class RoadmapSectionNodesComponent {
     event.preventDefault();
     this.shortcutNodeId = row.node.id;
     const focused =
-      target && this.host.nativeElement.contains(target)
+      target instanceof HTMLElement && this.host.nativeElement.contains(target)
         ? target
         : this.host.nativeElement.querySelector<HTMLElement>(
             `li[data-row-key="${CSS.escape(this.rowKey(row))}"]`,
@@ -662,66 +700,48 @@ export class RoadmapSectionNodesComponent {
     const unit = this.unit();
     if (!this.canWrite() || !unit || row.kind !== 'node') return;
     const focused = focusTarget();
-    if (this.isDropping()) {
-      if (focused) this.queuedMoves.push({ nodeId: row.node.id, direction, focused });
-      return;
-    }
     const position = this.nodePosition(row);
     const total = this.nodeRows().length;
     const target = direction === 'up' ? position - 1 : position + 1;
     if (position < 0 || target < 0 || target >= total) return;
     if (focused) {
-      this.pendingFocus = { element: focused, nodeId: row.node.id, position: target };
+      this.pendingFocus = { nodeId: row.node.id, position: target, element: focused };
     }
-    this.moveNode(
-      unit.id,
-      row.node.id,
-      direction,
-      () => {
-        this.moveAnnouncement.set(
-          this.i18n.t('roadmapNodes.movedTo', {
-            name: row.node.name,
-            position: target + 1,
-            total,
-          }),
-        );
-        this.processNextQueuedMove();
-      },
-      () => {
-        this.pendingFocus = null;
-        focused?.focus();
-        this.processNextQueuedMove();
-      },
+    const neighbor = this.nodeRows()[target];
+    this.moveNodeTo(unit.id, row.node.id, neighbor.node.id, direction === 'up', () => {
+      this.pendingFocus = null;
+      focused?.focus({ preventScroll: true });
+    });
+    this.moveAnnouncement.set(
+      this.i18n.t('roadmapNodes.movedTo', {
+        name: row.node.name,
+        position: target + 1,
+        total,
+      }),
     );
-    // The store updates the order optimistically before the HTTP response, so restore focus
-    // after that render instead of leaving it on the page until the save completes.
+    // The list changes immediately; restore focus after that render without waiting for a save.
     this.restoreFocus();
   }
 
-  private readonly queuedMoves: {
-    nodeId: string;
-    direction: 'up' | 'down';
-    focused: HTMLElement;
-  }[] = [];
   private shortcutNodeId: string | null = null;
 
-  /** Runs queued shortcuts one at a time against the latest optimistic order. */
-  private processNextQueuedMove(): void {
-    if (this.isDropping()) return;
-    while (this.queuedMoves.length > 0) {
-      const queued = this.queuedMoves.shift();
-      if (!queued) return;
-      const row = this.nodeRows().find(
-        (candidate): candidate is Extract<NodeRow, { kind: 'node' }> =>
-          candidate.kind === 'node' && candidate.node.id === queued.nodeId,
-      );
-      if (!row) continue;
-      const position = this.nodePosition(row);
-      const target = queued.direction === 'up' ? position - 1 : position + 1;
-      if (position < 0 || target < 0 || target >= this.nodeRows().length) continue;
-      this.moveRow(row, queued.direction, () => queued.focused);
-      return;
+  /** Only the last focused list may recover a shortcut when DOM reordering drops focus. */
+  onDocumentFocusChange(event: Event): void {
+    if (!(event.target instanceof Node) || !this.host.nativeElement.contains(event.target)) {
+      this.shortcutNodeId = null;
     }
+  }
+
+  private focusTargetForNode(nodeId: string): HTMLElement | null {
+    const row = this.nodeRows().find(
+      (candidate): candidate is Extract<NodeRow, { kind: 'node' }> =>
+        candidate.kind === 'node' && candidate.node.id === nodeId,
+    );
+    return row
+      ? this.host.nativeElement.querySelector<HTMLElement>(
+          `li[data-row-key="${CSS.escape(this.rowKey(row))}"]`,
+        )
+      : null;
   }
 
   /** Node whose prerequisites are shown (pointer over or focus inside its row); null at rest. */
@@ -981,12 +1001,12 @@ export class RoadmapSectionNodesComponent {
   readonly moveAnnouncement = signal('');
 
   /** Control to focus again once its node row shows at its new position after a keyboard move. */
-  private pendingFocus: { element: HTMLElement; nodeId: string; position: number } | null = null;
+  private pendingFocus: { nodeId: string; position: number; element: HTMLElement } | null = null;
 
   /**
    * Gives the focus back to the control once its row has been redrawn in its new place: moving a
-   * row in the DOM drops the focus of what is inside it. Runs again whenever the rows change,
-   * since the store reloads the order after confirming the move.
+   * row in the DOM drops the focus of what is inside it. Resolve the node by ID if its control
+   * was replaced, and prevent automatic scrolling from undoing the visible movement.
    */
   private restoreFocus(): void {
     const pending = this.pendingFocus;
@@ -998,37 +1018,62 @@ export class RoadmapSectionNodesComponent {
     this.pendingFocus = null;
     afterNextRender(
       () => {
-        const { element } = pending;
-        if (element.isConnected && this.document.activeElement !== element) element.focus();
+        const element = pending.element.isConnected
+          ? pending.element
+          : this.focusTargetForNode(pending.nodeId);
+        if (element && this.document.activeElement !== element) {
+          element.focus({ preventScroll: true });
+        }
       },
       { injector: this.injector },
     );
   }
 
-  private moveNode(
+  private moveNodeTo(
     sectionId: string,
     nodeId: string,
-    direction: 'up' | 'down',
-    onOk: () => void,
-    onError: () => void,
+    targetId: string,
+    before: boolean,
+    onError: () => void = (): void => undefined,
   ): void {
-    if (this.isDropping()) return;
+    const currentIds = this.nodeRows().map(row => row.node.id);
+    const from = currentIds.indexOf(nodeId);
+    if (from < 0 || !currentIds.includes(targetId) || nodeId === targetId) return;
+    const nextIds = [...currentIds];
+    nextIds.splice(from, 1);
+    const targetIndex = nextIds.indexOf(targetId);
+    nextIds.splice(before ? targetIndex : targetIndex + 1, 0, nodeId);
+    const nextOrder: NodeOrder = { sectionId, ids: nextIds };
+    if (this.pendingNodeMoves === 0 || this.confirmedNodeOrder?.sectionId !== sectionId) {
+      this.confirmedNodeOrder = { sectionId, ids: currentIds };
+    }
+    this.optimisticNodeOrder.set(nextOrder);
+    this.pendingNodeMoves++;
     this.isDropping.set(true);
-    const reset = (): void => this.isDropping.set(false);
-    this.store.moveActivity(
+    const reset = (): void => {
+      this.pendingNodeMoves = Math.max(0, this.pendingNodeMoves - 1);
+      this.isDropping.set(this.pendingNodeMoves > 0);
+    };
+    this.store.moveActivityTo(
       sectionId,
       nodeId,
-      direction,
+      targetId,
+      before,
       () => {
+        if (this.unit()?.id === sectionId) this.confirmedNodeOrder = nextOrder;
         reset();
-        onOk();
       },
       () => {
+        if (this.unit()?.id === sectionId) {
+          this.optimisticNodeOrder.set(this.confirmedNodeOrder);
+        }
         reset();
         onError();
       },
     );
   }
+
+  private pendingNodeMoves = 0;
 
   /** Second line of a row: what the resource is, then what the node asks of the student. */
   detailsOf(row: NodeRow): string {

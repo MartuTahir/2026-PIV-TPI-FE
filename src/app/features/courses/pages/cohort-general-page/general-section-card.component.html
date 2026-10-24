@@ -110,6 +110,9 @@
     >
       <summary
         class="section-summary"
+        [attr.aria-keyshortcuts]="
+          canWrite() && !section().parentSectionId ? 'Alt+ArrowUp Alt+ArrowDown' : null
+        "
         [class.can-drag]="canWrite()"
         [class.has-menu]="canWrite()"
         (pointerdown)="onSummaryPointerDown($event)"

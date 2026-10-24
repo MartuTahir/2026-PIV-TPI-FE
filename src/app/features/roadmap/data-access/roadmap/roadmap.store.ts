@@ -224,6 +224,21 @@ function isAiEndpointUnavailable(err: unknown): boolean {
 
 @Injectable({ providedIn: 'root' })
 export class RoadmapStore {
+  private readonly reorderQueues = new Map<
+    string,
+    {
+      active: boolean;
+      jobs: {
+        courseCohortId: string;
+        sectionId: string;
+        activityId: string;
+        targetActivityId: string;
+        before: boolean;
+        onOk: () => void;
+        onError: () => void;
+      }[];
+    }
+  >();
   private readonly port = inject(RoadmapDataPort);
   private readonly i18n = inject(I18nPort);
   private readonly feedback = inject(SaveFeedbackService);
@@ -1141,18 +1156,54 @@ export class RoadmapStore {
     };
     this.replaceRoadmapSection(reorderedSection);
 
+    const queue = this.reorderQueues.get(sectionId) ?? { active: false, jobs: [] };
+    queue.jobs.push({
+      courseCohortId,
+      sectionId,
+      activityId,
+      targetActivityId,
+      before,
+      onOk,
+      onError,
+    });
+    this.reorderQueues.set(sectionId, queue);
+    this.processNextReorder(sectionId);
+  }
+
+  private processNextReorder(sectionId: string): void {
+    const queue = this.reorderQueues.get(sectionId);
+    if (!queue || queue.active) return;
+    const job = queue.jobs[0];
+    if (!job) {
+      this.reorderQueues.delete(sectionId);
+      return;
+    }
+    queue.active = true;
     this.port
-      .reorderActivity(courseCohortId, sectionId, activityId, targetActivityId, before)
+      .reorderActivity(
+        job.courseCohortId,
+        job.sectionId,
+        job.activityId,
+        job.targetActivityId,
+        job.before,
+      )
       .subscribe({
         next: () => {
-          this.reload();
+          queue.jobs.shift();
+          queue.active = false;
           this.feedback.ok(this.i18n.t('roadmapStore.orderSaved'));
-          onOk();
+          job.onOk();
+          this.processNextReorder(sectionId);
         },
         error: err => {
-          this.replaceRoadmapSection(previousSection);
+          queue.jobs.shift();
+          const failedJobs = queue.jobs.splice(0);
+          queue.active = false;
+          this.reload();
           this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeMoveFailed')));
-          onError();
+          job.onError();
+          failedJobs.forEach(failed => failed.onError());
+          this.reorderQueues.delete(sectionId);
         },
       });
   }
