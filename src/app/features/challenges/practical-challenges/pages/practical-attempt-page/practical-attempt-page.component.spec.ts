@@ -2,7 +2,7 @@ import { Component, input } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -58,8 +58,12 @@ const bugHunting = (overrides: Partial<InlineAttemptViewWire> = {}): InlineAttem
 describe('PracticalAttemptPageComponent', () => {
   let fixture: ComponentFixture<PracticalAttemptPageComponent>;
   let http: HttpTestingController;
+  let navigate: ReturnType<typeof vi.spyOn>;
+  const toast = { error: vi.fn(), success: vi.fn(), info: vi.fn() };
 
   beforeEach(() => {
+    toast.success.mockClear();
+    toast.info.mockClear();
     TestBed.configureTestingModule({
       imports: [PracticalAttemptPageComponent],
       providers: [
@@ -68,7 +72,7 @@ describe('PracticalAttemptPageComponent', () => {
         provideSpanishI18n(),
         provideRouter([]),
         { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
-        { provide: ToastService, useValue: { error: vi.fn() } },
+        { provide: ToastService, useValue: toast },
       ],
     });
     TestBed.overrideComponent(PracticalAttemptPageComponent, {
@@ -76,6 +80,7 @@ describe('PracticalAttemptPageComponent', () => {
       add: { imports: [EntryStub, SqlStub] },
     });
     http = TestBed.inject(HttpTestingController);
+    navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fixture = TestBed.createComponent(PracticalAttemptPageComponent);
     fixture.componentRef.setInput('attemptId', ATTEMPT);
   });
@@ -217,7 +222,7 @@ describe('PracticalAttemptPageComponent', () => {
 
     lineButtons()[1].click();
     fixture.detectChanges();
-    expect(textOf(fixture)).toContain('Empezaste un rango en la línea 2');
+    expect(textOf(fixture)).toContain('Empezaste a marcar un bug en la línea 2');
     lineButtons()[2].click();
     fixture.detectChanges();
     expect(textOf(fixture)).toContain('Bug 1: líneas 2–3');
@@ -267,7 +272,7 @@ describe('PracticalAttemptPageComponent', () => {
     save.flush({ revision: 1, saved_at: '2026-10-14T12:00:00Z' });
   });
 
-  it('asks for confirmation, submits and shows the grade', async () => {
+  it('asks for confirmation, submits and goes back to the course without showing the grade', async () => {
     await load(bugHunting({ answer: { bug_ranges: [{ from: 2, to: 2 }] }, revision: 1 }));
 
     buttonWithText('Entregar').click();
@@ -283,28 +288,29 @@ describe('PracticalAttemptPageComponent', () => {
     });
     fixture.detectChanges();
 
-    expect(textOf(fixture)).toContain('Nota: 100 de 100');
-    expect(textOf(fixture)).toContain('Encontraste exactamente los bugs.');
-    expect(lineButtons().every(button => button.disabled)).toBe(true);
+    expect(navigate).toHaveBeenCalledWith(['/courses'], { replaceUrl: true });
+    expect(toast.success).toHaveBeenCalledWith('Entregaste tu respuesta.');
+    expect(textOf(fixture)).not.toContain('Nota:');
+    expect(textOf(fixture)).not.toContain('Encontraste exactamente los bugs.');
   });
 
-  it('labels a graded item the view does not know with a marker, never its id (UUID-016)', async () => {
-    await load(bugHunting({ answer: { bug_ranges: [{ from: 2, to: 2 }] }, revision: 1 }));
+  it('warns about a bug selection that was started but not finished', async () => {
+    await load(bugHunting());
 
+    expect(elementOf(fixture).querySelector('[data-testid="pending-selection"]')).toBeNull();
+    lineButtons()[1].click();
+    fixture.detectChanges();
+
+    const callout = elementOf(fixture).querySelector('[data-testid="pending-selection"]');
+    expect(callout?.textContent).toContain('Selección sin terminar');
+    expect(callout?.textContent).toContain('no terminaste la selección');
     buttonWithText('Entregar').click();
     fixture.detectChanges();
-    buttonWithText('Sí, entregar').click();
-    http.expectOne(`${BASE}/answer/submit`).flush({
-      attempt_id: ATTEMPT,
-      status: 'GRADED',
-      quality: 100,
-      submitted_at: '2026-10-14T12:00:00Z',
-      items: [{ item_id: 'ghost-blank-9', correct: true }],
-    });
-    fixture.detectChanges();
+    expect(textOf(fixture)).toContain('Tenés un bug sin terminar de marcar desde la línea 2');
 
-    expect(textOf(fixture)).toContain('Hueco ?: correcto');
-    expect(textOf(fixture)).not.toContain('ghost-blank-9');
+    buttonWithText('Cancelar').click();
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('[data-testid="pending-selection"]')).toBeNull();
   });
 
   it('reports a save made from another tab', async () => {
@@ -325,7 +331,7 @@ describe('PracticalAttemptPageComponent', () => {
     expect(textOf(fixture)).toContain('Hay una versión más nueva');
   });
 
-  it('loads the grade of an attempt that was already submitted', async () => {
+  it('goes back to the course when the attempt was already submitted', async () => {
     await load(bugHunting({ status: 'SUBMITTED', submitted_at: '2026-10-14T12:00:00Z' }));
 
     http.expectOne(`${BASE}/inline/result`).flush({
@@ -337,7 +343,9 @@ describe('PracticalAttemptPageComponent', () => {
     await settle();
     fixture.detectChanges();
 
-    expect(textOf(fixture)).toContain('Las líneas que marcaste no coinciden con los bugs.');
+    expect(navigate).toHaveBeenCalledWith(['/courses'], { replaceUrl: true });
+    expect(toast.info).toHaveBeenCalledWith('Este intento ya fue entregado.');
+    expect(textOf(fixture)).not.toContain('Las líneas que marcaste no coinciden con los bugs.');
   });
 
   it('answers the blanks of a code completion with the options of each one', async () => {
@@ -687,10 +695,10 @@ describe('PracticalAttemptPageComponent', () => {
     fixture.detectChanges();
     http.expectNone(`${BASE}/answer`);
     http.expectNone(`${BASE}/answer/submit`);
-    expect(textOf(fixture)).toContain('Nota: 100 de 100');
+    expect(navigate).toHaveBeenCalledWith(['/courses'], { replaceUrl: true });
   });
 
-  it('polls for the server deadline freeze and displays the grade without reloading the page', async () => {
+  it('polls for the server deadline freeze and goes back to the course once it is graded', async () => {
     await load(bugHunting());
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     fixture.componentInstance.onTimeUp();
@@ -706,7 +714,7 @@ describe('PracticalAttemptPageComponent', () => {
     http.expectOne(`${BASE}/inline/result`).flush(graded());
     await settle();
     fixture.detectChanges();
-    expect(textOf(fixture)).toContain('Nota: 100 de 100');
+    expect(navigate).toHaveBeenCalledWith(['/courses'], { replaceUrl: true });
     vi.advanceTimersByTime(RESULT_POLL_INTERVAL_MS);
     fixture.detectChanges();
     http.expectNone(`${BASE}/inline/result`);
@@ -725,7 +733,7 @@ describe('PracticalAttemptPageComponent', () => {
     http.expectOne(`${BASE}/inline/result`).flush(graded());
     await settle();
     fixture.detectChanges();
-    expect(textOf(fixture)).toContain('Nota: 100 de 100');
+    expect(navigate).toHaveBeenCalledWith(['/courses'], { replaceUrl: true });
   });
 
   it('stops automatic polling after an intermediate error and allows manual recovery', async () => {
@@ -750,7 +758,7 @@ describe('PracticalAttemptPageComponent', () => {
     http.expectOne(`${BASE}/inline/result`).flush(graded());
     await settle();
     fixture.detectChanges();
-    expect(textOf(fixture)).toContain('Nota: 100 de 100');
+    expect(navigate).toHaveBeenCalledWith(['/courses'], { replaceUrl: true });
     expect(fixture.componentInstance.resultUnavailable()).toBe(false);
     vi.advanceTimersByTime(RESULT_POLL_INTERVAL_MS);
     fixture.detectChanges();
@@ -781,7 +789,7 @@ describe('PracticalAttemptPageComponent', () => {
     http.expectOne(`${BASE}/inline/result`).flush(graded());
     await settle();
     fixture.detectChanges();
-    expect(textOf(fixture)).toContain('Nota: 100 de 100');
+    expect(navigate).toHaveBeenCalledWith(['/courses'], { replaceUrl: true });
   });
   it('reads the result immediately when an already-expired attempt opens', async () => {
     await load(bugHunting({ deadline: new Date(Date.now() - 1000).toISOString() }));
@@ -790,7 +798,7 @@ describe('PracticalAttemptPageComponent', () => {
     http.expectOne(`${BASE}/inline/result`).flush(graded());
     await settle();
     fixture.detectChanges();
-    expect(textOf(fixture)).toContain('Nota: 100 de 100');
+    expect(navigate).toHaveBeenCalledWith(['/courses'], { replaceUrl: true });
   });
 
   it('cancels an expired attempt poll timer when another attempt opens', async () => {
