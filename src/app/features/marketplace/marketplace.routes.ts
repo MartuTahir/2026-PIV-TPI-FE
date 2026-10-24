@@ -42,6 +42,83 @@ import { AuctionFormPageComponent } from './pages/auction-form-page/auction-form
 const canPickCatalogCohort: CanMatchFn = () =>
   inject(PermissionsService).can('manageCourseCatalog');
 
+/**
+ * The routes of one course's market management, under `manage/:courseId` and also embedded in
+ * the course shell (`/courses/:cohortId/market`), which supplies `courseId` as route data.
+ */
+export const MANAGE_COURSE_ROUTES: Routes = [
+  { path: '', pathMatch: 'full', component: CatalogManagePageComponent },
+  {
+    path: 'publish',
+    canDeactivate: [unsavedChangesGuard],
+    title: () => inject(I18nPort).t('marketplace.manage.publishTitle'),
+    component: PublishOfferPageComponent,
+  },
+  {
+    path: 'edit/:offerId',
+    canDeactivate: [unsavedChangesGuard],
+    title: () => inject(I18nPort).t('marketplace.manage.editTitle'),
+    component: EditOfferPageComponent,
+  },
+  {
+    path: 'sales',
+    title: () => inject(I18nPort).t('marketplace.professor.nav.analysis'),
+    component: SalesSummaryPageComponent,
+  },
+  {
+    path: 'auctions',
+    title: () => inject(I18nPort).t('marketplace.professor.nav.auctions'),
+    children: [
+      { path: '', pathMatch: 'full', component: AuctionsManagePageComponent },
+      {
+        path: 'new',
+        title: () => inject(I18nPort).t('marketplace.professor.auctions.form.createTitle'),
+        canDeactivate: [unsavedChangesGuard],
+        component: AuctionFormPageComponent,
+      },
+      {
+        path: ':auctionId',
+        title: () => inject(I18nPort).t('marketplace.professor.auctions.detail.titleFallback'),
+        children: [
+          { path: '', pathMatch: 'full', component: AuctionDetailManagePageComponent },
+          {
+            path: 'edit',
+            title: () => inject(I18nPort).t('marketplace.professor.auctions.form.editTitle'),
+            canDeactivate: [unsavedChangesGuard],
+            component: AuctionFormPageComponent,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    path: 'goals',
+    title: () => inject(I18nPort).t('marketplace.goals.manage.title'),
+    children: [
+      { path: '', pathMatch: 'full', component: CourseGoalsManagePageComponent },
+      {
+        path: 'publish',
+        canDeactivate: [unsavedChangesGuard],
+        title: () => inject(I18nPort).t('marketplace.goals.manage.createTitle'),
+        component: PublishGoalPageComponent,
+      },
+      {
+        path: ':goalId',
+        title: () => inject(I18nPort).t('marketplace.goals.manage.detail.titleFallback'),
+        children: [
+          { path: '', pathMatch: 'full', component: GoalDetailManagePageComponent },
+          {
+            path: 'edit',
+            canDeactivate: [unsavedChangesGuard],
+            title: () => inject(I18nPort).t('marketplace.goals.manage.editTitle'),
+            component: EditGoalPageComponent,
+          },
+        ],
+      },
+    ],
+  },
+];
+
 export const MARKETPLACE_ROUTES: Routes = [
   {
     path: '',
@@ -120,80 +197,7 @@ export const MARKETPLACE_ROUTES: Routes = [
       {
         path: ':courseId',
         title: () => inject(I18nPort).t('marketplace.manage.heading'),
-        children: [
-          { path: '', pathMatch: 'full', component: CatalogManagePageComponent },
-          {
-            path: 'publish',
-            canDeactivate: [unsavedChangesGuard],
-            title: () => inject(I18nPort).t('marketplace.manage.publishTitle'),
-            component: PublishOfferPageComponent,
-          },
-          {
-            path: 'edit/:offerId',
-            canDeactivate: [unsavedChangesGuard],
-            title: () => inject(I18nPort).t('marketplace.manage.editTitle'),
-            component: EditOfferPageComponent,
-          },
-          {
-            path: 'sales',
-            title: () => inject(I18nPort).t('marketplace.professor.nav.analysis'),
-            component: SalesSummaryPageComponent,
-          },
-          {
-            path: 'auctions',
-            title: () => inject(I18nPort).t('marketplace.professor.nav.auctions'),
-            children: [
-              { path: '', pathMatch: 'full', component: AuctionsManagePageComponent },
-              {
-                path: 'new',
-                title: () => inject(I18nPort).t('marketplace.professor.auctions.form.createTitle'),
-                canDeactivate: [unsavedChangesGuard],
-                component: AuctionFormPageComponent,
-              },
-              {
-                path: ':auctionId',
-                title: () =>
-                  inject(I18nPort).t('marketplace.professor.auctions.detail.titleFallback'),
-                children: [
-                  { path: '', pathMatch: 'full', component: AuctionDetailManagePageComponent },
-                  {
-                    path: 'edit',
-                    title: () =>
-                      inject(I18nPort).t('marketplace.professor.auctions.form.editTitle'),
-                    canDeactivate: [unsavedChangesGuard],
-                    component: AuctionFormPageComponent,
-                  },
-                ],
-              },
-            ],
-          },
-          {
-            path: 'goals',
-            title: () => inject(I18nPort).t('marketplace.goals.manage.title'),
-            children: [
-              { path: '', pathMatch: 'full', component: CourseGoalsManagePageComponent },
-              {
-                path: 'publish',
-                canDeactivate: [unsavedChangesGuard],
-                title: () => inject(I18nPort).t('marketplace.goals.manage.createTitle'),
-                component: PublishGoalPageComponent,
-              },
-              {
-                path: ':goalId',
-                title: () => inject(I18nPort).t('marketplace.goals.manage.detail.titleFallback'),
-                children: [
-                  { path: '', pathMatch: 'full', component: GoalDetailManagePageComponent },
-                  {
-                    path: 'edit',
-                    canDeactivate: [unsavedChangesGuard],
-                    title: () => inject(I18nPort).t('marketplace.goals.manage.editTitle'),
-                    component: EditGoalPageComponent,
-                  },
-                ],
-              },
-            ],
-          },
-        ],
+        children: MANAGE_COURSE_ROUTES,
       },
     ],
   },

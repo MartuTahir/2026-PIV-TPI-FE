@@ -1,10 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { elementOf, textOf } from '../../../../testing/dom.testing';
-import { CourseSwitcherComponent } from '../../../../shared/ui/course-switcher/course-switcher.component';
 import { ManageMarketHeaderComponent } from './manage-market-header.component';
 
 describe('ManageMarketHeaderComponent', () => {
@@ -12,7 +10,7 @@ describe('ManageMarketHeaderComponent', () => {
 
   async function render(
     section: 'store' | 'goals' | 'auctions' | 'analysis',
-    options: { courseName?: string | null; coursesLoading?: boolean } = {},
+    options: { courseName?: string | null } = {},
   ): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [ManageMarketHeaderComponent],
@@ -24,12 +22,7 @@ describe('ManageMarketHeaderComponent', () => {
       'courseName',
       options.courseName === undefined ? 'Programación II · Comisión 2' : options.courseName,
     );
-    fixture.componentRef.setInput('coursesLoading', options.coursesLoading ?? false);
     fixture.componentRef.setInput('section', section);
-    fixture.componentRef.setInput('courses', [
-      { id: 'C1', name: 'Programación II · Comisión 2' },
-      { id: 'C2', name: 'Programación III · Comisión 1' },
-    ]);
     fixture.detectChanges();
   }
 
@@ -65,31 +58,25 @@ describe('ManageMarketHeaderComponent', () => {
     expect(textOf(fixture)).toContain('Mercado del curso');
   });
 
-  it('emits the course the professor picks in the switcher', async () => {
-    await render('goals');
-    const picked: string[] = [];
-    fixture.componentInstance.courseChange.subscribe(id => picked.push(id));
-    const switcher = fixture.debugElement.query(By.directive(CourseSwitcherComponent))
-      .componentInstance as CourseSwitcherComponent;
-    switcher.courseChange.emit('C2');
-    expect(picked).toEqual(['C2']);
-  });
   function heading(): string | undefined {
     return elementOf(fixture).querySelector('h1')?.textContent?.trim();
   }
 
-  it('names the course from the course list while its own name loads', async () => {
+  it('falls back to a generic course name while its own name loads', async () => {
     await render('analysis', { courseName: null });
-    expect(heading()).toBe('Análisis · Programación II · Comisión 2');
+    expect(heading()).toBe('Análisis · Curso');
   });
 
-  it('keeps the switcher out until the courses load, so it does not jump', async () => {
-    await render('store', { coursesLoading: true });
-    expect(fixture.debugElement.query(By.directive(CourseSwitcherComponent))).toBeNull();
+  it('puts the title and the tabs on one row, with no course switcher', async () => {
+    await render('store');
+    const row = Array.from(elementOf(fixture).querySelector('header.head')?.children ?? []);
 
-    fixture.componentRef.setInput('coursesLoading', false);
-    fixture.detectChanges();
-    expect(fixture.debugElement.query(By.directive(CourseSwitcherComponent))).not.toBeNull();
+    expect(row.map(child => child.className.split(' ')[0] || child.tagName.toLowerCase())).toEqual([
+      'eyebrow',
+      'tabs',
+    ]);
+    expect(row[1].querySelector('nav')).not.toBeNull();
+    expect(elementOf(fixture).querySelector('app-course-switcher')).toBeNull();
   });
 
   it('encodes the course id once in the section links', async () => {

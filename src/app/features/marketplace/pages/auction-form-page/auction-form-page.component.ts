@@ -46,6 +46,8 @@ import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { OfferEditorHeadComponent } from '../../ui/offer-editor-head/offer-editor-head.component';
 
+import { injectManageMarketLink } from '../../data-access/manage-market-link';
+
 /**
  * Creates an auction (`manage/:courseId/auctions/new`) or edits a draft or a scheduled one
  * (`manage/:courseId/auctions/:auctionId/edit`). The last step decides how it starts: saved as a
@@ -163,6 +165,8 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
 
+  protected readonly link = injectManageMarketLink();
+
   readonly courseId = input.required<string>();
   /** Set on the edit route only. */
   readonly auctionId = input<string | undefined>(undefined);
@@ -196,11 +200,7 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
   private readonly created = signal<AuctionResponse | null>(null);
   readonly saveError = signal<string | null>(null);
 
-  protected readonly sectionLink = computed(() => [
-    '/marketplace/manage',
-    this.courseId(),
-    'auctions',
-  ]);
+  protected readonly sectionLink = computed(() => this.link(this.courseId(), 'auctions'));
 
   protected readonly subtitle = computed(() => {
     this.i18n.lang();

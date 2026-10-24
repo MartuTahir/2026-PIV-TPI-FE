@@ -198,4 +198,68 @@ describe('describeCalibrationError', () => {
     expect(messages.join(' ')).not.toContain('internal token');
     expect(messages.join(' ')).not.toContain('(500)');
   });
+
+  it('ERR-064: does not leak client javascript error.message to the user', () => {
+    const jsErrors = [
+      new TypeError('Cannot read properties of undefined (reading "id")'),
+      new RangeError('Maximum call stack size exceeded'),
+      new Error('Uncaught runtime exception'),
+    ];
+
+    for (const jsError of jsErrors) {
+      const loadNotice = describeCalibrationError(jsError, i18n, 'load');
+      const startNotice = describeCalibrationError(jsError, i18n, 'start');
+
+      expect(loadNotice).toEqual({
+        message: i18n.t('admin.calibration.errors.loadFailed'),
+        expected: false,
+      });
+      expect(startNotice).toEqual({
+        message: i18n.t('admin.calibration.runs.startFailed'),
+        expected: false,
+      });
+      expect(loadNotice.message).not.toContain(jsError.message);
+      expect(startNotice.message).not.toContain(jsError.message);
+    }
+  });
+
+  it('ERR-065: does not expose raw backend detail or numeric HTTP status codes', () => {
+    const rawDetails = [
+      'Connection refused: database host 10.0.0.1:5432',
+      'Table "golden_set" does not exist in schema "public"',
+      'Syntax error at line 42',
+    ];
+
+    for (const detail of rawDetails) {
+      const httpError = http(500, { detail, message: 'Internal Server Error' });
+      const loadNotice = describeCalibrationError(httpError, i18n, 'load');
+      const startNotice = describeCalibrationError(httpError, i18n, 'start');
+
+      expect(loadNotice.message).toBe(i18n.t('admin.calibration.errors.loadFailed'));
+      expect(startNotice.message).toBe(i18n.t('admin.calibration.runs.startFailed'));
+      expect(loadNotice.message).not.toContain('(500)');
+      expect(loadNotice.message).not.toContain('500');
+      expect(loadNotice.message).not.toContain(detail);
+      expect(startNotice.message).not.toContain('(500)');
+      expect(startNotice.message).not.toContain('500');
+      expect(startNotice.message).not.toContain(detail);
+
+      const apiError = new ApiError(
+        {
+          type: 'https://api.example/errors/internal',
+          title: 'Internal Server Error',
+          status: 500,
+          detail,
+          instance: '/llm/admin/institutional-calibration/runs',
+          requestId: 'req-err-065',
+        },
+        null,
+      );
+      const apiNotice = describeCalibrationError(apiError, i18n, 'load');
+      expect(apiNotice.message).toBe(i18n.t('admin.calibration.errors.loadFailed'));
+      expect(apiNotice.message).not.toContain('(500)');
+      expect(apiNotice.message).not.toContain('500');
+      expect(apiNotice.message).not.toContain(detail);
+    }
+  });
 });

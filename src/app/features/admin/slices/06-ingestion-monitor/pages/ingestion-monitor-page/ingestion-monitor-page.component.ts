@@ -78,6 +78,7 @@ function readFine(resource: {
           </generic-title>
           <app-help-hint [topic]="help.dataMonitor" />
         </div>
+        <p class="page-description">{{ 'admin.backoffice.ingestion.pageDescription' | t }}</p>
       </header>
 
       @if (refreshFailed()) {
