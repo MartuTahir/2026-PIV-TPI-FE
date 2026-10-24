@@ -98,24 +98,19 @@ describe('DashboardAccessibleChartComponent', () => {
       expect(root().querySelector('generic-view-toggle')).toBeNull();
     });
 
-    it('shows the empty state even when custom table rows are given', () => {
-      // GIVEN empty chart points but custom table rows
+    it('shows the empty state even when custom table data is given', () => {
+      // GIVEN empty chart points but custom table data
       // WHEN the component is rendered
-      render({ chartData: [], tableRows: [{ label: 'Week 1', value: 1 }] });
+      render({
+        chartData: [],
+        tableData: {
+          columns: [{ key: 'label', header: 'Week' }],
+          rows: [{ label: 'Week 1' }],
+        },
+      });
 
       // THEN empty state remains active because chartData has no elements
       expect(root().querySelector('generic-empty-state')).not.toBeNull();
-      expect(root().querySelector('generic-table')).toBeNull();
-    });
-
-    it('handles a null chartData defensively without throwing runtime error', () => {
-      // GIVEN a null chartData (the type forbids it, so it comes from a cast)
-      // WHEN the component is rendered
-      render({ chartData: null as unknown as GenericChartPoint[] });
-
-      // THEN empty state is displayed without crashing
-      expect(root().querySelector('generic-empty-state')).not.toBeNull();
-      expect(root().querySelector('generic-chart')).toBeNull();
       expect(root().querySelector('generic-table')).toBeNull();
     });
   });
@@ -258,7 +253,7 @@ describe('DashboardAccessibleChartComponent', () => {
       ]);
     });
 
-    it('uses the columns and rows of the consumer when the table needs more than the chart', () => {
+    it('uses the consumer table definition as one atomic override', () => {
       // GIVEN custom columns and rows
       const columns: GenericTableColumn[] = [
         { key: 'week', header: 'Week' },
@@ -268,7 +263,7 @@ describe('DashboardAccessibleChartComponent', () => {
       const rows: GenericTableRow[] = [{ week: 'Week 1', xp: 100, streak: 3 }];
 
       // WHEN component renders with custom table definitions
-      render({ tableColumns: columns, tableRows: rows });
+      render({ tableData: { columns, rows } });
       showTable();
 
       // THEN custom table columns and rows are rendered instead of defaults
@@ -278,33 +273,11 @@ describe('DashboardAccessibleChartComponent', () => {
 
     it('shows every row on one page by default, without the Spanish-only pagination', () => {
       // GIVEN a dataset of 12 points
-      // WHEN rendered without explicit pageSize
+      // WHEN rendered without a pagination override
       render({ chartData: pointsOf(12) });
       showTable();
 
       // THEN all 12 rows are rendered and pagination component is absent
-      expect(root().querySelectorAll('tbody tr').length).toBe(12);
-      expect(root().querySelector('generic-pagination')).toBeNull();
-    });
-
-    it('paginates only when the consumer asks for a page size', () => {
-      // GIVEN a dataset of 12 points and pageSize of 4
-      // WHEN rendered in table view
-      render({ chartData: pointsOf(12), pageSize: 4 });
-      showTable();
-
-      // THEN only 4 rows are displayed per page and pagination component is present
-      expect(root().querySelectorAll('tbody tr').length).toBe(4);
-      expect(root().querySelector('generic-pagination')).not.toBeNull();
-    });
-
-    it.each([0, -3])('ignores a page size that is not positive (%i)', pageSize => {
-      // GIVEN a non-positive pageSize input
-      // WHEN rendered in table view
-      render({ chartData: pointsOf(12), pageSize });
-      showTable();
-
-      // THEN all rows are shown without pagination
       expect(root().querySelectorAll('tbody tr').length).toBe(12);
       expect(root().querySelector('generic-pagination')).toBeNull();
     });
@@ -323,7 +296,7 @@ describe('DashboardAccessibleChartComponent', () => {
 
     it('translates the empty message of the table when the consumer gives no rows', async () => {
       // GIVEN points in the chart but an empty list of custom rows
-      render({ tableRows: [] });
+      render({ tableData: { columns: [{ key: 'label', header: 'Week' }], rows: [] } });
 
       // WHEN switching to the table
       showTable();

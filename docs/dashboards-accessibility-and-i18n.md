@@ -31,7 +31,7 @@ The table is derived from `chartData`; the labels follow the language because th
 ```typescript
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
-import { GenericChartPoint } from '@2026-p4-fe/ui';
+import { GenericChartPoint, GenericTableColumn, GenericTableRow } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
 import { DashboardAccessibleChartComponent } from '../../ui/dashboard-accessible-chart/dashboard-accessible-chart.component';
@@ -68,18 +68,17 @@ export class MyXpChartComponent {
 
 ### Inputs
 
-| Input                       | Required | Description                                                                                                       |
-| --------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
-| `chartType`                 | yes      | `'bar'`, `'line'` or `'donut'`.                                                                                   |
-| `caption`                   | yes      | Accessible name of the chart and the table: what the data is and for which period.                                |
-| `chartData`                 | yes      | `GenericChartPoint[]`. Also the source of the default table.                                                      |
-| `heading`, `headingLevel`   | no       | Heading of the block and its level (`1`, `2` or `3`, default `3`). Omit it when the page already names the chart. |
-| `valueFormat`               | no       | Formats the values of the chart and of the default table, so both show the same text.                             |
-| `height`                    | no       | Fixed chart height in px. The kit keeps its aspect ratio when omitted.                                            |
-| `tableColumns`, `tableRows` | no       | Only when the table needs more columns than label and value. Pass both together (see the example below).          |
-| `pageSize`                  | no       | Rows per page of the table. Without it every row is on one page (see the limitation below).                       |
+| Input                     | Required | Description                                                                                                       |
+| ------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
+| `chartType`               | yes      | `'bar'`, `'line'` or `'donut'`.                                                                                   |
+| `caption`                 | yes      | Accessible name of the chart and the table: what the data is and for which period.                                |
+| `chartData`               | yes      | `GenericChartPoint[]`. Also the source of the default table.                                                      |
+| `heading`, `headingLevel` | no       | Heading of the block and its level (`1`, `2` or `3`, default `3`). Omit it when the page already names the chart. |
+| `valueFormat`             | no       | Formats the values of the chart and of the default table, so both show the same text.                             |
+| `height`                  | no       | Fixed chart height in px. The kit keeps its aspect ratio when omitted.                                            |
+| `tableData`               | no       | Custom table columns and rows as one object, only when the table needs more than label and value.                 |
 
-When the table needs extra columns, pass the columns **and** the rows, and build the rows explicitly (a `GenericChartPoint` is not a `GenericTableRow`). The default rows use the keys `label` and `value`, so `tableRows` without `tableColumns` would render the default headers over empty cells:
+When the table needs extra columns, pass them together in `tableData` and build the rows explicitly (a `GenericChartPoint` is not a `GenericTableRow`). Keeping both in one input makes the custom table shape explicit as a single contract:
 
 ```typescript
 protected readonly columns = computed<GenericTableColumn[]>(() => [
@@ -91,6 +90,11 @@ protected readonly columns = computed<GenericTableColumn[]>(() => [
 protected readonly rows = computed<GenericTableRow[]>(() =>
   this.points().map(point => ({ week: point.label, xp: point.value, streak: 3 })),
 );
+
+protected readonly tableData = computed(() => ({
+  columns: this.columns(),
+  rows: this.rows(),
+}));
 ```
 
 ```html
@@ -98,12 +102,11 @@ protected readonly rows = computed<GenericTableRow[]>(() =>
   chartType="line"
   [caption]="caption()"
   [chartData]="points()"
-  [tableColumns]="columns()"
-  [tableRows]="rows()"
+  [tableData]="tableData()"
 />
 ```
 
-The `*Header()` fields come from `this.i18n.translate(...)`. If `tableRows` is empty while `chartData` has points, the table shows the translated `dashboards.common.empty` text instead of the kit default.
+The `*Header()` fields come from `this.i18n.translate(...)`. If `tableData.rows` is empty while `chartData` has points, the table shows the translated `dashboards.common.empty` text instead of the kit default.
 
 ### What it gives for free
 
@@ -114,8 +117,8 @@ The `*Header()` fields come from `this.i18n.translate(...)`. If `tableRows` is e
 
 ### Known limitations
 
-- **Pagination labels are Spanish-only in the kit.** `GenericTable` draws `generic-pagination` with the summary "Mostrando … de … filas" and the accessible names "Paginación de filas", "Página anterior", "Página siguiente" and "Página N", and does not let the wrapper translate them. That is why the table shows every row by default; a consumer that passes `pageSize` accepts those labels until the kit exposes them (a UI-kit issue is needed and is not opened yet, so the code carries no valid `ui-kit#N` tag).
-- **Other kit defaults in custom columns.** A `filterable` column adds a Spanish "todos" option and a `sortable` column sorts with the Spanish locale. The default table has neither; avoid them in `tableColumns` until the kit exposes the texts.
+- **Pagination labels are Spanish-only in the kit.** `GenericTable` does not expose localization inputs for the pagination summary or accessible names. The wrapper shows every row and does not expose a page-size override, avoiding untranslated controls.
+- **Other kit defaults in custom columns.** A `filterable` column adds a Spanish "todos" option and a `sortable` column sorts with the Spanish locale. The default table has neither; avoid them in `tableData.columns` until the kit exposes translated labels.
 - **`GenericTimeChart` is not wrapped.** For a time chart, put a `GenericTable` with the same data next to it and a `GenericViewToggle` yourself, following the same rules.
 
 ---
