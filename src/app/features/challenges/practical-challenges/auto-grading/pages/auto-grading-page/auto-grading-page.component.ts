@@ -187,6 +187,11 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     );
   });
   readonly yamlDrawerOpen = signal(false);
+  readonly selectedProfile = computed(
+    () => this.store.profiles().find(p => p.id === this.store.selectedProfileId()) ?? null,
+  );
+  readonly timeoutMax = computed(() => this.selectedProfile()?.limits.maxTimeoutSec ?? null);
+  readonly memoryMax = computed(() => this.selectedProfile()?.limits.maxMemoryMb ?? null);
   readonly selectedProfileName = computed(
     () =>
       this.store.profiles().find(p => p.id === this.store.selectedProfileId())?.displayName ?? null,

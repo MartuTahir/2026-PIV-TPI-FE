@@ -20679,6 +20679,10 @@
     "timeoutUnit": "{{ n }} s",
     "memory": "Límite de memoria",
     "memoryUnit": "{{ n }} MB",
+    "limitOther": "Otro",
+    "limitMaxTimeout": "El máximo del perfil es {{ n }} s.",
+    "limitMaxMemory": "El máximo del perfil es {{ n }} MB.",
+    "limitWholeNumber": "Escribí un número entero de 1 o más.",
     "validation": {
       "profileRequired": "Debe seleccionar un perfil",
       "badRequest": "La solicitud no es válida",

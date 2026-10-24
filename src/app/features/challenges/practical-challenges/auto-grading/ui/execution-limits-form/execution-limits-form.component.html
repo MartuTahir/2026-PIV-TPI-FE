@@ -32,36 +32,70 @@
   @if (timeoutSegmentOptions().length > 0) {
     <div class="execution-limits-form-field">
       <span class="execution-limits-form-label">{{ 'autoGrading.timeout' | t }}</span>
-      <generic-segmented
-        data-testid="timeout-segmented"
-        [formField]="executionForm.timeoutSec"
-        [label]="'autoGrading.timeout' | t"
-        [options]="timeoutSegmentOptions()"
-        (valueChange)="onTimeoutChange($event)"
-      />
-      @if (timeoutServerError(); as serverError) {
-        <p class="execution-limits-form-error" data-testid="timeout-server-error">
-          {{ serverError }}
-        </p>
-      }
+      <div class="limit-row">
+        <generic-segmented
+          data-testid="timeout-segmented"
+          [formField]="executionForm.timeoutSec"
+          [label]="'autoGrading.timeout' | t"
+          [options]="timeoutSegmentOptions()"
+          (valueChange)="onTimeoutChange($event)"
+        />
+        <generic-input
+          data-testid="timeout-custom"
+          type="text"
+          unit="s"
+          [label]="'autoGrading.limitOther' | t"
+          [disabled]="disabled()"
+          [value]="timeoutCustomValue()"
+          (valueChange)="onTimeoutCustomChange($event)"
+        />
+      </div>
+      <div class="limit-msg">
+        @if (timeoutCustomError(); as error) {
+          <p class="execution-limits-form-error" data-testid="timeout-custom-error">
+            {{ error }}
+          </p>
+        } @else if (timeoutServerError(); as serverError) {
+          <p class="execution-limits-form-error" data-testid="timeout-server-error">
+            {{ serverError }}
+          </p>
+        }
+      </div>
     </div>
   }
 
   @if (memorySegmentOptions().length > 0) {
     <div class="execution-limits-form-field">
       <span class="execution-limits-form-label">{{ 'autoGrading.memory' | t }}</span>
-      <generic-segmented
-        data-testid="memory-segmented"
-        [formField]="executionForm.memoryMb"
-        [label]="'autoGrading.memory' | t"
-        [options]="memorySegmentOptions()"
-        (valueChange)="onMemoryChange($event)"
-      />
-      @if (memoryServerError(); as serverError) {
-        <p class="execution-limits-form-error" data-testid="memory-server-error">
-          {{ serverError }}
-        </p>
-      }
+      <div class="limit-row">
+        <generic-segmented
+          data-testid="memory-segmented"
+          [formField]="executionForm.memoryMb"
+          [label]="'autoGrading.memory' | t"
+          [options]="memorySegmentOptions()"
+          (valueChange)="onMemoryChange($event)"
+        />
+        <generic-input
+          data-testid="memory-custom"
+          type="text"
+          unit="MB"
+          [label]="'autoGrading.limitOther' | t"
+          [disabled]="disabled()"
+          [value]="memoryCustomValue()"
+          (valueChange)="onMemoryCustomChange($event)"
+        />
+      </div>
+      <div class="limit-msg">
+        @if (memoryCustomError(); as error) {
+          <p class="execution-limits-form-error" data-testid="memory-custom-error">
+            {{ error }}
+          </p>
+        } @else if (memoryServerError(); as serverError) {
+          <p class="execution-limits-form-error" data-testid="memory-server-error">
+            {{ serverError }}
+          </p>
+        }
+      </div>
     </div>
   }
 
