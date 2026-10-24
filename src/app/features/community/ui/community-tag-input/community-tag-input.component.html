@@ -19,7 +19,9 @@
         @for (tag of tags(); track tag; let i = $index) {
           <span class="tag-chip" role="listitem">
             <span class="chip-text">#{{ tag }}</span>
+            <!-- ui-kit#198: chip remove action -->
             <button
+              genericIconButton
               type="button"
               class="chip-remove"
               [disabled]="disabled()"
@@ -34,6 +36,7 @@
     }
 
     @if (!isMaxReached()) {
+      <!-- ui-kit#198: specialized chip-input combobox not supported by GenericInput -->
       <input
         #inputRef
         type="text"
