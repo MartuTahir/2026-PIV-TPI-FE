@@ -5,7 +5,7 @@
   [gap]="gap()"
   [closeOnOutsideClick]="false"
   [closeOnFocusOut]="false"
-  [width]="300"
+  [width]="288"
   [(open)]="open"
   (closed)="onClosed()"
 >
@@ -17,7 +17,7 @@
   @if (open()) {
     <div #root class="hint">
       <div class="head">
-        <generic-title class="title" [level]="2">{{ titleText() }}</generic-title>
+        <generic-title class="title" [level]="3">{{ titleText() }}</generic-title>
         <generic-button
           class="close"
           variant="quiet"
