@@ -21056,7 +21056,7 @@
       "charts": {
         "xpHistory": {
           "title": "Evolución de XP en el tiempo",
-          "caption": "Gráfico de línea con la acumulación temporal de experiencia en la cohorte",
+          "caption": "Gráfico de línea con la evolución de XP del estudiante a lo largo del tiempo",
           "dateCol": "Fecha",
           "xpCol": "Puntos de XP"
         },

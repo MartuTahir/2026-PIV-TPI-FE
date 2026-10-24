@@ -13,7 +13,7 @@ El estándar de accesibilidad del proyecto (`docs/skills/accessibility/SKILL.md`
 
 1. **No transmitir información únicamente por color:** Los gráficos visuales (`GenericChart` y `GenericTimeChart`) usan colores de series y canvas/SVG que no son interpretables por lectores de pantalla ni por usuarios con visión reducida o daltonismo.
 2. **Alternativa textual y tabular obligatoria:** Todo gráfico requiere un texto descriptivo (`caption`) y una representación en tabla de datos accesible equivalente.
-3. **Cero controles nativos:** Prohibido el uso de `<button>`, `<table>`, etc. Se deben utilizar exclusivamente los componentes del kit `@2026-p4-fe/ui`.
+3. **Semántica nativa y componentes del kit:** Se deben preferir los componentes accesibles de `@2026-p4-fe/ui` cuando exista uno adecuado para el caso. Si el kit no ofrece un componente que resuelva la necesidad, se deben usar elementos HTML nativos con semántica correcta (por ejemplo, `<button>` para acciones y `<table>` para datos tabulares). WCAG no prohíbe los controles nativos.
 
 Para resolver esto sin que cada desarrollador deba reinventar la rueda, se creó el componente contenedor:
 `DashboardAccessibleChartComponent` (`src/app/features/dashboards/ui/dashboard-accessible-chart/`).
@@ -52,13 +52,15 @@ import { DashboardAccessibleChartComponent } from '../../ui/dashboard-accessible
 export class MyXpChartComponent {
   private readonly i18n = inject(I18nPort);
 
-  protected readonly chartTitle = computed(() =>
-    this.i18n.t('dashboards.myProgress.charts.xpHistory.title'),
-  );
+  protected readonly chartTitle = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('dashboards.myProgress.charts.xpHistory.title');
+  });
 
-  protected readonly chartCaption = computed(() =>
-    this.i18n.t('dashboards.myProgress.charts.xpHistory.caption'),
-  );
+  protected readonly chartCaption = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('dashboards.myProgress.charts.xpHistory.caption');
+  });
 
   protected readonly chartPoints = computed<GenericChartPoint[]>(() => [
     { label: 'Sem 1', value: 100 },
@@ -66,14 +68,17 @@ export class MyXpChartComponent {
     { label: 'Sem 3', value: 450 },
   ]);
 
-  protected readonly columns = computed<GenericTableColumn[]>(() => [
-    { key: 'label', header: this.i18n.t('dashboards.myProgress.charts.xpHistory.dateCol') },
-    {
-      key: 'value',
-      header: this.i18n.t('dashboards.myProgress.charts.xpHistory.xpCol'),
-      align: 'right',
-    },
-  ]);
+  protected readonly columns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    return [
+      { key: 'label', header: this.i18n.t('dashboards.myProgress.charts.xpHistory.dateCol') },
+      {
+        key: 'value',
+        header: this.i18n.t('dashboards.myProgress.charts.xpHistory.xpCol'),
+        align: 'right',
+      },
+    ];
+  });
 
   protected readonly rows = computed<GenericTableRow[]>(() => this.chartPoints());
 }

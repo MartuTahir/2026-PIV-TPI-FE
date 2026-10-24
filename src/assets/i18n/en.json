@@ -21056,7 +21056,7 @@
       "charts": {
         "xpHistory": {
           "title": "XP Progress Over Time",
-          "caption": "Line chart showing cohort experience accumulation over weeks",
+          "caption": "Line chart showing this student's XP earned over time",
           "dateCol": "Date",
           "xpCol": "XP Points"
         },

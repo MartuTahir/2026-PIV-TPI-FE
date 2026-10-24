@@ -155,7 +155,7 @@ export class DashboardAccessibleChartComponent {
   /** Optional chart container height in pixels. */
   readonly height = input<number>(260);
 
-  /** Optional page size for the accessible table (defaults to rows length or 10). */
+  /** Optional page size for the accessible table (defaults to at most 10 rows). */
   readonly pageSize = input<number>();
 
   private readonly i18n = inject(I18nPort);
@@ -172,22 +172,28 @@ export class DashboardAccessibleChartComponent {
   protected readonly effectivePageSize = computed<number>(() => {
     const custom = this.pageSize();
     if (custom && custom > 0) return custom;
-    return Math.max(this.tableRows().length, 10);
+    return Math.min(Math.max(this.tableRows().length, 1), 10);
   });
 
-  protected readonly toggleLabel = computed<string>(() =>
-    this.i18n.t('dashboards.common.toggleViewLabel'),
-  );
+  protected readonly toggleLabel = computed<string>(() => {
+    this.i18n.lang();
+    return this.i18n.t('dashboards.common.toggleViewLabel');
+  });
 
-  protected readonly chartLabel = computed<string>(() =>
-    this.i18n.t('dashboards.common.chartView'),
-  );
+  protected readonly chartLabel = computed<string>(() => {
+    this.i18n.lang();
+    return this.i18n.t('dashboards.common.chartView');
+  });
 
-  protected readonly tableLabel = computed<string>(() =>
-    this.i18n.t('dashboards.common.tableView'),
-  );
+  protected readonly tableLabel = computed<string>(() => {
+    this.i18n.lang();
+    return this.i18n.t('dashboards.common.tableView');
+  });
 
-  protected readonly emptyTitle = computed<string>(() => this.i18n.t('dashboards.common.empty'));
+  protected readonly emptyTitle = computed<string>(() => {
+    this.i18n.lang();
+    return this.i18n.t('dashboards.common.empty');
+  });
 
   protected setViewMode(mode: ViewMode): void {
     this.viewMode.set(mode);
