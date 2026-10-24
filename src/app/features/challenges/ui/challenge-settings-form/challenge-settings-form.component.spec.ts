@@ -347,7 +347,7 @@ describe('ChallengeSettingsFormComponent', () => {
       expect(names.length).toBe(7);
       expect(new Set(names).size).toBe(7);
       expect(names).toContain('Ayuda sobre: Límite de tiempo (minutos)');
-      expect(names).toContain('Ayuda sobre: Experiencia');
+      expect(names).toContain('Ayuda sobre: Experiencia base al aprobar');
     });
   });
 });
