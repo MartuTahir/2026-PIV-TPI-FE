@@ -3470,7 +3470,7 @@
       "unavailable": "{{ provider }} is not available right now.",
       "alreadyLinked": "You already have a {{ provider }} account linked to this account.",
       "accountTaken": "This {{ provider }} is already used by another account.",
-      "genericError": "We couldn't complete the action. Try again.",
+      "genericError": "We couldn't complete the action with {{ provider }}. Try again later.",
       "unlinkTitle": "Unlink provider",
       "unlinkText": "Are you sure you want to unlink {{ provider }}?",
       "unlink": "Unlink"
@@ -3534,7 +3534,7 @@
       "loading": "Loading active sessions",
       "closeOthers": "Close all other sessions",
       "loadErrorTitle": "We couldn't load your sessions",
-      "loadErrorDescription": "Try again to see the devices with access to your account.",
+      "loadErrorDescription": "It may be a connection or service problem. Check your network and try again to see the devices with access to your account.",
       "retry": "Try again",
       "emptyTitle": "No active sessions",
       "emptyDescription": "Your account has no sessions available to display.",
@@ -3603,7 +3603,7 @@
       "revokeConfirmTitle": "Withdraw your acceptance?",
       "revokeConfirmText": "We'll sign you out right away. Next time you sign in you'll have to accept the current terms again.",
       "revokeCancel": "Cancel",
-      "revokeFailed": "We couldn't withdraw your acceptance. Try again in a few seconds."
+      "revokeFailed": "We couldn't confirm whether the withdrawal of your acceptance was recorded. Reload the page or sign in again to check its state before trying again."
     },
     "signOut": {
       "title": "Sign out",
@@ -3662,8 +3662,8 @@
         "size": "The image is larger than 5 MB. Choose a smaller one.",
         "invalid": "The file is not a valid image. Try another one.",
         "unavailable": "We could not save the photo right now. Try again later.",
-        "failed": "We could not upload the photo. Try again.",
-        "removeFailed": "We could not remove the photo. Try again."
+        "failed": "We couldn't upload the photo. Try again; if it keeps failing, check your connection.",
+        "removeFailed": "We couldn't remove the photo. Try again; if it keeps failing, check your connection."
       },
       "add": "Add photo",
       "hint": "JPG, PNG or WebP · up to 5 MB",
@@ -18393,6 +18393,9 @@
       "previous": "Previous page",
       "next": "Next page",
       "page": "Page"
+    },
+    "clipboard": {
+      "copyFailed": "We couldn't copy to the clipboard. Check your browser permissions or copy the text manually."
     }
   },
   "groupProgress": {
@@ -19641,7 +19644,7 @@
     "viewProfile": "View profile",
     "loading": "Loading the profile",
     "missing": "We couldn't find this profile. The account may no longer be available.",
-    "error": "We could not load the profile.",
+    "error": "We couldn't load the profile. It may be a connection problem; try again.",
     "retry": "Try again",
     "localTime": "it is {{ time }} there",
     "socials": "{{ name }}'s links",
