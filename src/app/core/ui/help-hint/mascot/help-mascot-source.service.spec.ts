@@ -4,13 +4,22 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
-import { MODULAR_CONFIG_KEY } from '../../../../features/harbor/data-access/avatar-config';
+import {
+  GLOBAL_PET_ENDPOINT,
+  PET_KINDS,
+  petFromResponse,
+} from '../../../../features/challenges/theoretical-challenges/data-access/student-pet';
+import {
+  MODULAR_CONFIG_KEY,
+  readModularConfig,
+} from '../../../../features/harbor/data-access/avatar-config';
 import { AuthService } from '../../../auth/auth.service';
 import { HttpGenericService } from '../../../http/http-generic.service';
 import { MeResponse } from '../../../models/auth.model';
 import { TokenStoreService } from '../../../services/token-store.service';
 import {
   HelpMascotSourceService,
+  LOCAL_PET_STORAGE_KEY,
   STUDENT_PET_ENDPOINT,
   normalizeStudentPet,
   readLocalStudentPet,
@@ -111,27 +120,51 @@ describe('HelpMascotSourceService', () => {
     expect(service.mascot()).toBeNull();
   });
 
-  it('immediately reflects the locally equipped pet without waiting for HTTP', () => {
-    localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify({ pet: 'penguin' }));
-    TestBed.configureTestingModule({});
-    const service = TestBed.inject(HelpMascotSourceService);
+  describe('without a way to ask Roadmap', () => {
+    function configure(roles: readonly string[]): HelpMascotSourceService {
+      TestBed.configureTestingModule({
+        providers: [
+          provideHttpClient(),
+          { provide: HttpGenericService, useValue: {} },
+          { provide: TokenStoreService, useValue: { roles: signal(roles) } },
+        ],
+      });
+      return TestBed.inject(HelpMascotSourceService);
+    }
 
-    service.load();
+    it('reflects the pet saved by the dock for a student', () => {
+      localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify({ pet: 'penguin' }));
+      const service = configure(['STUDENT']);
 
-    expect(service.mascot()).toEqual({ kind: 'penguin' });
-  });
+      service.load();
 
-  it('updates the mascot immediately when the equipped pet changes in storage', () => {
-    localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify({ pet: 'ghost' }));
-    TestBed.configureTestingModule({});
-    const service = TestBed.inject(HelpMascotSourceService);
+      expect(service.mascot()).toEqual({ kind: 'penguin' });
+    });
 
-    service.load();
-    expect(service.mascot()).toEqual({ kind: 'ghost' });
+    it('updates the mascot when the pet saved by the dock changes', () => {
+      localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify({ pet: 'ghost' }));
+      const service = configure(['STUDENT']);
 
-    localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify({ pet: 'robot_v2' }));
-    service.load();
-    expect(service.mascot()).toEqual({ kind: 'robot_v2' });
+      service.load();
+      expect(service.mascot()).toEqual({ kind: 'ghost' });
+
+      localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify({ pet: 'robot_v2' }));
+      service.load();
+      expect(service.mascot()).toEqual({ kind: 'robot_v2' });
+    });
+
+    it('gives a professor or an admin no mascot, whatever a student left saved in the browser', () => {
+      localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify({ pet: 'penguin' }));
+
+      for (const role of ['PROFESSOR', 'ADMIN']) {
+        TestBed.resetTestingModule();
+        const service = configure([role]);
+
+        service.load();
+
+        expect(service.mascot()).toBeNull();
+      }
+    });
   });
 
   describe('never breaks a screen whose spec replaces the session services', () => {
@@ -313,6 +346,92 @@ describe('HelpMascotSourceService', () => {
       expect(service.mascot()).toBeNull();
     });
 
+    it('takes Roadmap as the truth when it says the student has no pet, whatever is saved here', () => {
+      localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify({ pet: 'ghost' }));
+      tokenStore.setFromMe(STUDENT_ME);
+
+      service.load();
+      httpMock
+        .expectOne(r => r.url.endsWith(STUDENT_PET_ENDPOINT))
+        .flush({ message: 'OK', data: { pet: 'NONE', color: null } });
+      service.load();
+      service.load();
+
+      expect(service.mascot()).toBeNull();
+    });
+
+    it('does not lend a student the pet another student left saved in the same browser', () => {
+      localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify({ pet: 'dragon' }));
+      tokenStore.setFromMe({ ...STUDENT_ME, id: 'student-2' });
+
+      service.load();
+      // While Roadmap has not answered there is no mascot, not the one of the other student.
+      expect(service.mascot()).toBeNull();
+      httpMock
+        .expectOne(r => r.url.endsWith(STUDENT_PET_ENDPOINT))
+        .flush({ message: 'OK', data: { pet: null, color: null } });
+      service.load();
+
+      expect(service.mascot()).toBeNull();
+    });
+
+    it('gives a professor no mascot and asks nothing, with a student pet saved in the browser', () => {
+      localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify({ pet: 'dragon' }));
+      tokenStore.setFromMe(PROFESSOR_ME);
+
+      service.load();
+
+      httpMock.expectNone(r => r.url.endsWith(STUDENT_PET_ENDPOINT));
+      expect(service.mascot()).toBeNull();
+    });
+
+    it('follows the pet the student picks in the dock after Roadmap answered, also "none"', () => {
+      localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify({ pet: 'fox' }));
+      tokenStore.setFromMe(STUDENT_ME);
+      service.load();
+      httpMock
+        .expectOne(r => r.url.endsWith(STUDENT_PET_ENDPOINT))
+        .flush({ message: 'OK', data: { pet: 'FOX', color: null } });
+      expect(service.mascot()).toEqual({ kind: 'fox' });
+
+      localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify({ pet: 'owl' }));
+      service.load();
+      expect(service.mascot()).toEqual({ kind: 'owl' });
+
+      localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify({ pet: 'none' }));
+      service.load();
+      expect(service.mascot()).toBeNull();
+
+      // Back to the pet it had at the start: that is a change too.
+      localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify({ pet: 'fox' }));
+      service.load();
+      expect(service.mascot()).toEqual({ kind: 'fox' });
+      httpMock.expectNone(r => r.url.endsWith(STUDENT_PET_ENDPOINT));
+    });
+
+    it('uses the pet saved by the dock when Roadmap cannot be reached', () => {
+      localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify({ pet: 'robot', robotVariant: 'B' }));
+      tokenStore.setFromMe(STUDENT_ME);
+
+      service.load();
+      httpMock
+        .expectOne(r => r.url.endsWith(STUDENT_PET_ENDPOINT))
+        .flush('Server Error', { status: 500, statusText: 'Internal Server Error' });
+
+      expect(service.mascot()).toEqual({ kind: 'robot', variant: 'B' });
+    });
+
+    it('shows the pet of Roadmap when nothing is saved in this browser', () => {
+      tokenStore.setFromMe(STUDENT_ME);
+
+      service.load();
+      httpMock
+        .expectOne(r => r.url.endsWith(STUDENT_PET_ENDPOINT))
+        .flush({ message: 'OK', data: { pet: 'FOX', color: null } });
+
+      expect(service.mascot()).toEqual({ kind: 'fox' });
+    });
+
     it('clears the cached mascot when the student signs out', () => {
       tokenStore.setFromMe(STUDENT_ME);
       service.load();
@@ -326,5 +445,72 @@ describe('HelpMascotSourceService', () => {
 
       expect(service.mascot()).toBeNull();
     });
+  });
+});
+
+describe('contract shared with the other places that know the pet', () => {
+  afterEach(() => localStorage.removeItem(MODULAR_CONFIG_KEY));
+
+  it('reads the pet from the same storage key as the Harbor dock', () => {
+    expect(LOCAL_PET_STORAGE_KEY).toBe(MODULAR_CONFIG_KEY);
+  });
+
+  it('asks the same endpoint as the pet of the challenges', () => {
+    expect(STUDENT_PET_ENDPOINT).toBe(GLOBAL_PET_ENDPOINT);
+  });
+
+  it('understands every pet of the challenges, with the same color, and the old UFO', () => {
+    for (const kind of PET_KINDS) {
+      for (const color of ['A', 'B', null]) {
+        const challenges = petFromResponse({ pet: kind, color });
+        const mascot = normalizeStudentPet({ pet: kind, color });
+
+        expect(mascot?.kind).toBe(challenges.kind.toLowerCase());
+        expect(mascot?.variant).toBe(challenges.color);
+      }
+    }
+    expect(normalizeStudentPet({ pet: 'UFO', color: null })).toEqual({ kind: 'ovni' });
+    expect(normalizeStudentPet({ pet: ' ufo ', color: null })).toEqual({ kind: 'ovni' });
+  });
+
+  it('reads a saved config like the Harbor config does', () => {
+    const payloads: Record<string, unknown>[] = [
+      { pet: 'fox' },
+      { pet: 'chicken', chickenVariant: 'B' },
+      { pet: 'chicken', chickenVariant: 'x' },
+      { pet: 'robot', robotVariant: 'B' },
+      { pet: 'robot_v2', robotVariant: 'B' },
+      { pet: 'none' },
+      { pet: 'frog' },
+      { pet: 'dragonfly' },
+      { pet: 'dog' },
+      { pet: '' },
+      {},
+    ];
+    for (const payload of payloads) {
+      localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify(payload));
+      const harbor = readModularConfig();
+      const harborPet = harbor && harbor.pet !== 'none' ? harbor.pet : null;
+
+      const mine = readLocalStudentPet();
+
+      expect(mine?.kind ?? null).toBe(harborPet);
+      if (harbor?.pet === 'chicken') expect(String(mine?.variant)).toBe(harbor.chickenVariant);
+      if (harbor?.pet === 'robot') expect(String(mine?.variant)).toBe(harbor.robotVariant);
+    }
+  });
+
+  it('reads storage that is corrupt or blocked as nothing saved', () => {
+    localStorage.setItem(MODULAR_CONFIG_KEY, '{not json');
+    expect(readLocalStudentPet()).toBeUndefined();
+
+    localStorage.setItem(MODULAR_CONFIG_KEY, 'null');
+    expect(readLocalStudentPet()).toBeUndefined();
+
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    expect(readLocalStudentPet()).toBeUndefined();
+    vi.restoreAllMocks();
   });
 });
