@@ -9,6 +9,7 @@ import {
   ComposeQuestionRequest,
   ComposedContent,
   ContentPage,
+  EditContentRequest,
   EditableContent,
   LevelKind,
   NavigationMode,
@@ -114,13 +115,14 @@ export class ContentCatalogService {
   /**
    * Replaces the quiz of a challenge (it recomposes: the new content has another id and the old one
    * is retired), only while no student has an attempt. A quiz that already has one answers 409
-   * `content.edit.has_attempts` and nothing changes.
+   * `content.edit.has_attempts` and nothing changes. The edits of its saved questions travel here too,
+   * so the backend applies them with the replace or not at all.
    * @param contentId the content being edited, the one `loadForEdit` returned
-   * @param request the whole quiz, with the same rules as composing it
+   * @param request the whole quiz, with the same rules as composing it, and the saved questions that changed
    * @returns the new content
    */
-  update(contentId: string, request: ComposeContentRequest): Observable<ComposedContent> {
-    return this.httpService.put<ComposedContent, ComposeContentRequest>(
+  update(contentId: string, request: EditContentRequest): Observable<ComposedContent> {
+    return this.httpService.put<ComposedContent, EditContentRequest>(
       `${CONTENTS_PATH}/${contentId}`,
       request,
       { context: inlineErrors() },

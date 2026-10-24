@@ -1795,20 +1795,53 @@ describe('ComposeQuizPageComponent', () => {
       expect(loadForEdit).toHaveBeenCalledTimes(2);
       expect(compose).not.toHaveBeenCalled();
       expect(update).toHaveBeenCalledWith('content-1', {
-        challengeId,
-        items: [
-          { itemVersionId: 71, order: 1, points: 60 },
-          { itemVersionId: 82, order: 2, points: 40 },
-        ],
-        presentationMode: 'ARCADE',
-        navigation: 'FORWARD_ONLY',
-        levelKind: 'TOWER',
-        shuffleQuestions: true,
-        gradeScale: 10,
-        quizMode: 'WIZARD',
-        courseCohortId,
+        content: {
+          challengeId,
+          items: [
+            { itemVersionId: 71, order: 1, points: 60 },
+            { itemVersionId: 82, order: 2, points: 40 },
+          ],
+          presentationMode: 'ARCADE',
+          navigation: 'FORWARD_ONLY',
+          levelKind: 'TOWER',
+          shuffleQuestions: true,
+          gradeScale: 10,
+          quizMode: 'WIZARD',
+          courseCohortId,
+        },
+        questionEdits: [],
       });
       expect(navigateByUrl).toHaveBeenCalledWith('/challenges');
+    });
+
+    it('sends the edit of a saved question with the replacement instead of writing it to the bank first', async () => {
+      loadForEdit.mockReturnValue(loaded(true));
+      getItem.mockReturnValue(of({ ...firstDetail, itemId: 7, itemVersionId: 71 }));
+      await startEditing();
+
+      page.editQuestion('bank-71');
+      editorForm().statement.set('¿Qué es un puerto TCP?');
+      page.confirmEditor();
+      page.save();
+
+      expect(updateItem).not.toHaveBeenCalled();
+      expect(update).toHaveBeenCalledWith(
+        'content-1',
+        expect.objectContaining({
+          content: expect.objectContaining({
+            items: [
+              { itemVersionId: 71, order: 1, points: 60 },
+              { itemVersionId: 82, order: 2, points: 40 },
+            ],
+          }) as unknown,
+          questionEdits: [
+            {
+              itemId: 7,
+              question: expect.objectContaining({ statement: '¿Qué es un puerto TCP?' }) as unknown,
+            },
+          ],
+        }),
+      );
     });
 
     it('writes nothing when a student started the quiz after it was opened', async () => {

@@ -604,31 +604,61 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
       expect(result?.content.questions[0]?.itemId).toBe(7);
     });
 
-    it('replaces the quiz with PUT /contents/{id}, sending the quiz mode and the scale back in snake_case', () => {
+    it('replaces the quiz with PUT /contents/{id}: the quiz, its modes and the saved question edits in snake_case', () => {
       TestBed.inject(ContentCatalogService)
         .update(CONTENT, {
-          challengeId: CHALLENGE,
-          items: [{ itemVersionId: 71, order: 1, points: 100 }],
-          presentationMode: 'CLASSIC',
-          navigation: 'FORWARD_ONLY',
-          levelKind: 'WALKWAY',
-          shuffleQuestions: true,
-          gradeScale: 10,
-          quizMode: 'WIZARD',
+          content: {
+            challengeId: CHALLENGE,
+            items: [{ itemVersionId: 71, order: 1, points: 100 }],
+            presentationMode: 'CLASSIC',
+            navigation: 'FORWARD_ONLY',
+            levelKind: 'WALKWAY',
+            shuffleQuestions: true,
+            gradeScale: 10,
+            quizMode: 'WIZARD',
+          },
+          questionEdits: [
+            {
+              itemId: 7,
+              question: {
+                statement: 'Que es un puerto TCP',
+                type: 'MULTIPLE_CHOICE',
+                payload: { options: ['a', 'b', 'c', 'd'] },
+                criterion: { correctIndex: 0 },
+                recalculationConfirmed: true,
+                reason: 'Errata',
+              },
+            },
+          ],
         })
         .subscribe();
 
       const request = controller.expectOne(`/api/theoretical-challenge/contents/${CONTENT}`);
       expect(request.request.method).toBe('PUT');
       expect(request.request.body).toEqual({
-        challenge_id: CHALLENGE,
-        items: [{ item_version_id: 71, order: 1, points: 100 }],
-        presentation_mode: 'CLASSIC',
-        navigation: 'FORWARD_ONLY',
-        level_kind: 'WALKWAY',
-        shuffle_questions: true,
-        grade_scale: 10,
-        quiz_mode: 'WIZARD',
+        content: {
+          challenge_id: CHALLENGE,
+          items: [{ item_version_id: 71, order: 1, points: 100 }],
+          presentation_mode: 'CLASSIC',
+          navigation: 'FORWARD_ONLY',
+          level_kind: 'WALKWAY',
+          shuffle_questions: true,
+          grade_scale: 10,
+          quiz_mode: 'WIZARD',
+        },
+        question_edits: [
+          {
+            item_id: 7,
+            question: {
+              statement: 'Que es un puerto TCP',
+              type: 'MULTIPLE_CHOICE',
+              payload: { options: ['a', 'b', 'c', 'd'] },
+              criterion: { correct_index: 0 },
+              recalculation_confirmed: true,
+              reason: 'Errata',
+            },
+          },
+        ],
       });
       request.flush({ content_id: 'new', total_points: 100, correction: 'IMMEDIATE' });
     });
@@ -637,9 +667,12 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
       let error: unknown;
       TestBed.inject(ContentCatalogService)
         .update(CONTENT, {
-          challengeId: CHALLENGE,
-          items: [{ itemVersionId: 71, order: 1, points: 100 }],
-          presentationMode: 'CLASSIC',
+          content: {
+            challengeId: CHALLENGE,
+            items: [{ itemVersionId: 71, order: 1, points: 100 }],
+            presentationMode: 'CLASSIC',
+          },
+          questionEdits: [],
         })
         .subscribe({ error: (e: unknown) => (error = e) });
 

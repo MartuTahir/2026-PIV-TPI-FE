@@ -1,5 +1,5 @@
 import { GradeScale } from './grade-scale';
-import { TheoryItemType } from './theory-bank.models';
+import { TheoryItemRequest, TheoryItemType } from './theory-bank.models';
 
 /**
  * How a content gets corrected (CI-73), decided by the backend when composing.
@@ -156,6 +156,25 @@ export interface TeacherContent {
   shuffleQuestions?: boolean;
   /** HU78: absent means `STANDARD`. */
   quizMode?: QuizMode;
+}
+
+/**
+ * The body that replaces the quiz of a challenge (`EditContentRequest`): the whole quiz, as when composing
+ * it, and the saved questions the professor changed. The backend applies both together, so a rejection
+ * changes nothing.
+ */
+export interface EditContentRequest {
+  content: ComposeContentRequest;
+  /** The saved questions that changed, each by its copy (`itemId` of the edit read). */
+  questionEdits: QuestionEdit[];
+}
+
+/** The new data of a saved question of the quiz being edited (`QuestionEdit`). */
+export interface QuestionEdit {
+  /** The copy of the question, as the edit read names it. */
+  itemId: number;
+  /** The same body as editing a bank question, with its recalculation confirmation and reason (HU51). */
+  question: TheoryItemRequest;
 }
 
 /**

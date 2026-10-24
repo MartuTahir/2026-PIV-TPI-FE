@@ -143,6 +143,19 @@ type BankWrite =
 /** An edit of a bank question: the only writes that ask for their impact first (HU51). */
 type BankUpdate = Extract<BankWrite, { kind: 'update' }>;
 
+/**
+ * The edits of the questions the quiz being edited already had: they belong to its copies, not to the bank.
+ * @param writes every bank write of the save
+ * @param edit the quiz as it was loaded
+ * @returns the edits that go with the replace of the quiz
+ */
+function savedCopyEdits(writes: readonly BankWrite[], edit: QuizEditSeed): BankUpdate[] {
+  const copies = new Set(edit.selections.map(selection => selection.item.itemId));
+  return writes.filter(
+    (write): write is BankUpdate => write.kind === 'update' && copies.has(write.itemId),
+  );
+}
+
 /** HU51: a composition save held until the professor confirms the recalculation of its bank edits. */
 interface PendingSave {
   id: string;
@@ -1320,17 +1333,25 @@ export class ComposeQuizPageComponent {
       writes,
       confirmedKeys,
     } = save;
+    const withConfirmation = (write: BankWrite): TheoryItemRequest =>
+      confirmedKeys.has(write.key)
+        ? { ...write.request, recalculationConfirmed: true, ...(reason ? { reason } : {}) }
+        : write.request;
     // Editing a saved quiz: it is asked about attempts again before writing anything, so a student who
     // started after the quiz was loaded stops the save before the bank is touched.
     const edit = this.editSeed;
     this.saveSubscription = this.editTarget(id, edit)
       .pipe(
-        switchMap(targetContentId =>
-          from(writes).pipe(
+        switchMap(targetContentId => {
+          // The saved questions of a quiz being replaced are its own copies, and a copy follows its latest
+          // version: editing one through the bank would change the current quiz before the replace is
+          // saved. Their edits go with the replace instead, which applies everything or nothing.
+          const copyEdits = edit && targetContentId ? savedCopyEdits(writes, edit) : [];
+          const withReplace = new Set<BankWrite>(copyEdits);
+          const bankWrites = writes.filter(write => !withReplace.has(write));
+          return from(bankWrites).pipe(
             concatMap(write => {
-              const request: TheoryItemRequest = confirmedKeys.has(write.key)
-                ? { ...write.request, recalculationConfirmed: true, ...(reason ? { reason } : {}) }
-                : write.request;
+              const request = withConfirmation(write);
               const api$ =
                 write.kind === 'create'
                   ? this.bankService.createItem(request, write.cohortId)
@@ -1345,18 +1366,21 @@ export class ComposeQuizPageComponent {
             toArray(),
             switchMap(savedItems => {
               const savedByKey = new Map(
-                writes.map((write, index) => [write.key, savedItems[index]]),
+                bankWrites.map((write, index) => [write.key, savedItems[index]]),
               );
               const items = this.composeRequest(selections, gradeScale, savedByKey);
               if (edit && targetContentId) {
-                return this.contentCatalog.update(
-                  targetContentId,
-                  this.editRequest(id, items, edit, {
+                return this.contentCatalog.update(targetContentId, {
+                  content: this.editRequest(id, items, edit, {
                     navigation,
                     randomOrder,
                     courseCohortId: context.courseCohortId,
                   }),
-                );
+                  questionEdits: copyEdits.map(write => ({
+                    itemId: write.itemId,
+                    question: withConfirmation(write),
+                  })),
+                });
               }
               return this.contentCatalog.compose(
                 id,
@@ -1369,8 +1393,8 @@ export class ComposeQuizPageComponent {
                 context.courseCohortId,
               );
             }),
-          ),
-        ),
+          );
+        }),
       )
       .subscribe({
         next: () => {
