@@ -13004,10 +13004,6 @@
       "NO_EXAMS": {
         "label": "Solo ejercicios",
         "description": "Ejercicios prácticos y teóricos, pero NO en exámenes."
-      },
-      "OTHER": {
-        "label": "Otro alcance",
-        "description": "Accounting informa un alcance que esta pantalla todavía no conoce"
       }
     },
     "itemStatus": {
@@ -13045,7 +13041,6 @@
       "freeUnits": "{{ count }} libres",
       "inBackpack": "En la mochila",
       "noFreeSlot": "No queda una ranura libre donde entre este ítem.",
-      "notEquippable": "Este ítem todavía no tiene una fila en la mochila.",
       "saving": "Guardando tu equipamiento...",
       "saveFailed": "No pudimos guardar tu equipamiento. Volvimos a cargar el que tenés.",
       "saveRejected": "Algunos ítems no se pudieron equipar.",
@@ -13059,10 +13054,8 @@
       "filters": {
         "title": "Ítems disponibles",
         "search": "Buscar ítems por nombre",
-        "scopes": "Filtrar por alcance",
-        "kinds": "Filtrar por tipo",
-        "fitsNow": "Solo los que entran en la mochila ahora",
-        "fitsNowHint": "Oculta los ítems que no tienen una ranura libre en su fila.",
+        "scopes": "Dónde sirve",
+        "kinds": "Tipo",
         "sort": {
           "name": "Nombre",
           "units": "Más unidades",
@@ -13074,28 +13067,23 @@
         "noMatchTitle": "Ningún ítem coincide con tus filtros",
         "noMatchDescription": "Probá con otra búsqueda o limpiá los filtros para ver todos tus ítems.",
         "noun": "ítems",
-        "anyScope": "Todos los alcances",
-        "anyKind": "Todos los tipos",
         "option": "{{ label }} ({{ count }})",
         "menu": "Filtros y orden",
-        "summary": "{{ filters }} · {{ sort }}",
-        "none": "Sin filtros",
-        "active": "{{ count }} filtros",
+        "trigger": "Filtros",
+        "triggerActive": "Filtros activos: {{ count }}",
         "sortLabel": "Ordenar por"
       },
       "detailTitle": "Ítem seleccionado",
       "detailClose": "Cerrar el ítem seleccionado",
       "kindDescriptions": {
         "SHIELD": "Absorbe fallos en desafíos.",
-        "LIFE": "Devuelve vidas perdidas.",
         "BOOST_XP": "Multiplica la XP que ganás por un tiempo.",
         "BOOST_COINS": "Multiplica las monedas que ganás."
       },
       "kinds": {
         "SHIELD": "Escudos",
-        "LIFE": "Vidas",
-        "BOOST_XP": "XP",
-        "BOOST_COINS": "Monedas",
+        "BOOST_XP": "Boost de XP",
+        "BOOST_COINS": "Boost de monedas",
         "STREAK_FREEZE": "Rachas",
         "LOOT_CHEST": "Cofres",
         "OTHER": "Otros"

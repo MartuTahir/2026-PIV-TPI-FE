@@ -9,10 +9,9 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 const SCOPES: FilterMenu = {
   id: 'scopes',
   label: 'Tipo de desafío',
-  anyLabel: 'Todos los desafíos',
   options: [
-    { value: 'PRACTICAL_ONLY', label: 'Prácticos (1)' },
-    { value: 'THEORETICAL_ONLY', label: 'Teóricos (2)' },
+    { value: 'PRACTICAL_ONLY', label: 'Prácticos (1)', dividerBefore: false },
+    { value: 'THEORETICAL_ONLY', label: 'Teóricos (2)', dividerBefore: true },
   ],
 };
 
@@ -27,8 +26,8 @@ describe('InventoryFiltersComponent', () => {
     fixture.detectChanges();
   };
   /**
-   * Opens the menu, if closed, and returns its checkbox inputs in order: "Todos", each option,
-   * then "only what fits now". The panel opens in an overlay, outside the component.
+   * Opens the menu, if closed, and returns its checkbox inputs in order, one per option. The
+   * panel opens in an overlay, outside the component.
    */
   const boxes = (): HTMLInputElement[] => {
     const trigger = host.querySelector<HTMLButtonElement>('.toolbar .tpi-popover-trigger');
@@ -51,7 +50,7 @@ describe('InventoryFiltersComponent', () => {
     fixture.componentRef.setInput('menus', [SCOPES]);
     fixture.componentRef.setInput('sortOptions', [{ value: 'name', label: 'Nombre' }]);
     fixture.componentRef.setInput('sort', 'name');
-    fixture.componentRef.setInput('summary', 'Sin filtros · Nombre');
+    fixture.componentRef.setInput('triggerLabel', 'Filtros');
     changes = [];
     fixture.componentInstance.filtersChange.subscribe(change => changes.push(change));
     show(NO_INVENTORY_FILTERS);
@@ -60,16 +59,38 @@ describe('InventoryFiltersComponent', () => {
   it('adds a checked option keeping the order of the menu', () => {
     show({ ...NO_INVENTORY_FILTERS, scopes: ['THEORETICAL_ONLY'] });
 
-    boxes()[1].click();
+    boxes()[0].click();
 
     expect(changes.at(-1)).toEqual({ scopes: ['PRACTICAL_ONLY', 'THEORETICAL_ONLY'] });
   });
 
-  it('clears the filter from its "Todos" checkbox', () => {
-    show({ ...NO_INVENTORY_FILTERS, scopes: ['THEORETICAL_ONLY'] });
+  it('takes out an option that was checked', () => {
+    show({ ...NO_INVENTORY_FILTERS, scopes: ['PRACTICAL_ONLY', 'THEORETICAL_ONLY'] });
 
     boxes()[0].click();
 
-    expect(changes.at(-1)).toEqual({ scopes: [] });
+    expect(changes.at(-1)).toEqual({ scopes: ['THEORETICAL_ONLY'] });
+  });
+
+  it('offers one checkbox per option, with no "Todos" box nor "fits now" box', () => {
+    expect(boxes().length).toBe(2);
+  });
+
+  it('splits only the option marked with a line, which is not announced', () => {
+    boxes();
+    const options = Array.from(
+      document.querySelectorAll<HTMLElement>('.filter-options generic-checkbox'),
+    );
+
+    expect(options.map(option => option.classList.contains('divided'))).toEqual([false, true]);
+  });
+
+  it('shows the count of checked options as a badge on the trigger, only when there are some', () => {
+    expect(host.querySelector('.filter-trigger generic-badge')).toBeNull();
+
+    fixture.componentRef.setInput('activeCount', 2);
+    fixture.detectChanges();
+
+    expect(host.querySelector('.filter-trigger generic-badge')?.textContent?.trim()).toBe('2');
   });
 });

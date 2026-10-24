@@ -47,28 +47,17 @@
 
 .filter-label {
   flex: none;
-  color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
 }
 
-.filter-value {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  min-inline-size: 0;
-  font-size: var(--fs-small);
+.filter-count {
+  flex: none;
 }
 
-.filter-value > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.filter-value generic-icon {
+/* The chevron goes to the end of the trigger, after the count when there is one. */
+.filter-trigger generic-icon {
   flex-shrink: 0;
+  margin-inline-start: auto;
   transform: rotate(90deg);
 }
 
@@ -95,6 +84,12 @@
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
   font-weight: 700;
+}
+
+/* A subtle line that splits the options of a group; only visual, nothing is announced. */
+.filter-options .divided {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
 }
 
 .filter-sort {

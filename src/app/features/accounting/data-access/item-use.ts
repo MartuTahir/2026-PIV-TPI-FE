@@ -79,7 +79,7 @@ export function spareUnits(
   const units: EquippedUnit[] = [];
   for (const id of layoutSelection(layout)) {
     const item = itemOf.get(id);
-    if (!item?.effect || item.scope === 'OTHER') continue;
+    if (!item?.effect) continue;
     units.push({
       id,
       effect: item.effect,

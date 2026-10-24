@@ -32,7 +32,8 @@
       [menus]="filterMenus()"
       [sortOptions]="sortOptions()"
       [sort]="sort()"
-      [summary]="filtersSummary()"
+      [triggerLabel]="filtersLabel()"
+      [activeCount]="activeFilters()"
       [hasFilters]="hasFilters()"
       (filtersChange)="setFilters($event)"
       (sortChange)="setSort($event)"
@@ -63,7 +64,7 @@
           cdkDrag
           [cdkDragData]="{ from: 'pool', itemId: entry.item.id, scope: entry.item.scope }"
           [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
-          [cdkDragDisabled]="saving() || !isEquippable(entry.item.scope)"
+          [cdkDragDisabled]="saving()"
           (cdkDragStarted)="dragStarted(entry.item.scope)"
           (cdkDragEnded)="dragEnded()"
         >

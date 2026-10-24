@@ -50,15 +50,10 @@ export function canEquipIn(scope: ItemScope, row: BagRow): boolean {
   return scope === 'ALL' || scope === row;
 }
 
-/** True when an item of `scope` has some row of the backpack. */
-export function isEquippable(scope: ItemScope): boolean {
-  return BAG_ROWS.some(row => canEquipIn(scope, row));
-}
-
 /**
  * True when units of these scopes fit the backpack at once: a row holds `SLOTS_PER_ROW` units, a
  * unit of a scope with a row goes only in it and a general one goes in any row with room, so the
- * backpack takes 9 units at most. A unit whose scope has no row (`OTHER`) fits nowhere. It only
+ * backpack takes 9 units at most. A unit whose scope has no row fits nowhere. It only
  * asks whether some arrangement exists: where the student put each unit does not matter.
  */
 export function fitsBackpack(scopes: readonly ItemScope[]): boolean {

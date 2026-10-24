@@ -13004,10 +13004,6 @@
       "NO_EXAMS": {
         "label": "Exercises only",
         "description": "Practical and theoretical exercises, but NOT in exams."
-      },
-      "OTHER": {
-        "label": "Other scope",
-        "description": "Accounting reports a scope this screen does not know yet"
       }
     },
     "itemStatus": {
@@ -13045,7 +13041,6 @@
       "freeUnits": "{{ count }} free",
       "inBackpack": "In the backpack",
       "noFreeSlot": "There is no free slot this item fits in.",
-      "notEquippable": "This item has no row in the backpack yet.",
       "saving": "Saving your equipment...",
       "saveFailed": "We could not save your equipment. We reloaded the one you have.",
       "saveRejected": "Some items could not be equipped.",
@@ -13059,10 +13054,8 @@
       "filters": {
         "title": "Available items",
         "search": "Search items by name",
-        "scopes": "Filter by scope",
-        "kinds": "Filter by type",
-        "fitsNow": "Only what fits the backpack now",
-        "fitsNowHint": "Hides the items with no free slot in their row.",
+        "scopes": "Where it works",
+        "kinds": "Type",
         "sort": {
           "name": "Name",
           "units": "Most units",
@@ -13074,28 +13067,23 @@
         "noMatchTitle": "No item matches your filters",
         "noMatchDescription": "Try another search or clear the filters to see all your items.",
         "noun": "items",
-        "anyScope": "All scopes",
-        "anyKind": "All types",
         "option": "{{ label }} ({{ count }})",
         "menu": "Filters and order",
-        "summary": "{{ filters }} · {{ sort }}",
-        "none": "No filters",
-        "active": "{{ count }} filters",
+        "trigger": "Filters",
+        "triggerActive": "Active filters: {{ count }}",
         "sortLabel": "Sort by"
       },
       "detailTitle": "Selected item",
       "detailClose": "Close the selected item",
       "kindDescriptions": {
         "SHIELD": "Absorbs failures in challenges.",
-        "LIFE": "Gives back lost lives.",
         "BOOST_XP": "Multiplies the XP you earn for a while.",
         "BOOST_COINS": "Multiplies the coins you earn."
       },
       "kinds": {
         "SHIELD": "Shields",
-        "LIFE": "Lives",
-        "BOOST_XP": "XP",
-        "BOOST_COINS": "Coins",
+        "BOOST_XP": "XP boost",
+        "BOOST_COINS": "Coins boost",
         "STREAK_FREEZE": "Streaks",
         "LOOT_CHEST": "Chests",
         "OTHER": "Other"

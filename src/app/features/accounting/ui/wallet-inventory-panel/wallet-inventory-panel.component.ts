@@ -12,12 +12,8 @@ import { loadRowPreferences } from '../../data-access/bag-row-preferences';
 import { countUnits } from '../../data-access/accounting-stock';
 import { BAG_ROWS, buildLayout, unitIds } from '../../data-access/equip-layout';
 import { tileScope } from '../../data-access/item-art';
-import { ITEM_SCOPE_SECTIONS } from '../../data-access/accounting.models';
-import type {
-  AccountingItem,
-  CourseAccounting,
-  ItemScopeSection,
-} from '../../data-access/accounting.models';
+import { sectionOfScope } from '../../data-access/accounting.models';
+import type { AccountingItem, CourseAccounting } from '../../data-access/accounting.models';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
@@ -159,7 +155,7 @@ export class WalletInventoryPanelComponent {
     }
     this.i18n.lang();
     return BAG_ROWS.map(row => {
-      const section = this.sectionOfScope(row);
+      const section = sectionOfScope(row);
       return {
         row,
         section,
@@ -175,12 +171,4 @@ export class WalletInventoryPanelComponent {
   });
   protected readonly equippedCount = computed(() => countUnits(this.course().equippedItems));
   protected readonly reservedCount = computed(() => countUnits(this.course().reservedItems));
-
-  /** How a scope is named; an unknown scope reads as the last, "other" one. */
-  private sectionOfScope(scope: string): ItemScopeSection {
-    return (
-      ITEM_SCOPE_SECTIONS.find(section => section.scope === scope) ??
-      ITEM_SCOPE_SECTIONS[ITEM_SCOPE_SECTIONS.length - 1]
-    );
-  }
 }
