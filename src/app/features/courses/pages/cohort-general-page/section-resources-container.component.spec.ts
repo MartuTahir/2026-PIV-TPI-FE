@@ -239,6 +239,8 @@ describe('SectionResourcesContainerComponent', () => {
       vi.spyOn(store, 'unitOfCourseSection').mockReturnValue({
         id: 'unit-1',
         name: 'Unidad 1',
+        xpThreshold: 0,
+        order: 1,
         activities: [passedNode],
       });
       Object.defineProperty(store, 'completedNodeIds', {
@@ -555,6 +557,8 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
     vi.spyOn(TestBed.inject(RoadmapStore), 'unitOfCourseSection').mockReturnValue({
       id: 'unit-1',
       name: 'Unidad 1',
+      xpThreshold: 0,
+      order: 1,
       activities: [node('a'), node('b')],
     });
 

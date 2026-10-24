@@ -932,6 +932,7 @@
       [challengePool]="challengePoolStore.catalog()"
       [materialsOf]="materialsOf"
       [aiEnabled]="aiEnabled()"
+      [courseCohortId]="store.courseCohortId() ?? ''"
       [saving]="assistantSaving()"
       (cancelled)="closeAssistant()"
       (retryChallengePool)="challengePoolStore.reload()"

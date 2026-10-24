@@ -56,6 +56,8 @@ import type { Biome } from '../../data-access/roadmap/biomes';
 import { type RuleCandidate } from '../../domain/unlock-rules';
 import { BIOME_LABEL } from '../labels';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { SectionContentUploaderComponent } from '../../../courses/ui/section-content-uploader/section-content-uploader.component';
+import { CourseContent } from '../../../courses/data-access/course-content.models';
 import {
   CREATABLE_NODE_TYPES,
   insertionNodesOf,
@@ -167,6 +169,7 @@ const NODE_NAME_MIN = 2;
     GenericStepper,
     GenericSwitch,
     GenericTextarea,
+    SectionContentUploaderComponent,
     TPipe,
   ],
   template: `
@@ -363,32 +366,67 @@ const NODE_NAME_MIN = 2;
             [(value)]="description"
           />
           @if (isTheory()) {
-            @switch (materials().status) {
-              @case ('loading') {
-                <generic-spinner size="sm" [label]="'entityEditor.materialsLoading' | t" />
-              }
-              @case ('error') {
-                <generic-callout tone="danger" [title]="'entityEditor.materialsErrorTitle' | t">
-                  {{ 'entityEditor.materialsErrorBody' | t }}
-                  <generic-button action variant="ghost" size="sm" (click)="retryMaterials.emit()">
-                    {{ 'entityEditor.retry' | t }}
-                  </generic-button>
-                </generic-callout>
-              }
-              @case ('unmatched') {
-                <generic-callout tone="warning" [title]="'entityEditor.unmatchedTitle' | t">
-                  {{ 'entityEditor.unmatchedBody' | t }}
-                </generic-callout>
-              }
-              @default {
-                <generic-select
-                  [label]="'entityEditor.material' | t"
-                  [placeholder]="'entityEditor.materialPlaceholder' | t"
-                  [options]="materialOptions()"
-                  [hint]="materialHint()"
-                  [error]="materialError()"
-                  [(value)]="contentId"
+            @if (canUploadDirectly()) {
+              <div class="theory-source-toggle">
+                <generic-segmented
+                  size="sm"
+                  [label]="'courses.resourcesEditor.type' | t"
+                  [options]="theorySourceOptions()"
+                  [value]="theorySource()"
+                  (valueChange)="onTheorySourceChange($event)"
                 />
+              </div>
+            }
+
+            @if (theorySource() === 'upload' && canUploadDirectly()) {
+              <div class="theory-uploader-panel">
+                @if (uploadedContent(); as uploaded) {
+                  <generic-callout
+                    tone="success"
+                    [title]="'nodeWizard.theoryUploadedSuccess' | t: { title: uploaded.title }"
+                  >
+                    <p>{{ uploaded.fileName || uploaded.title }}</p>
+                  </generic-callout>
+                }
+                <app-section-content-uploader
+                  [courseCohortId]="effectiveCourseCohortId()"
+                  [courseSectionId]="effectiveCourseSectionId()"
+                  (contentCreated)="onContentUploaded($event)"
+                />
+              </div>
+            } @else {
+              @switch (materials().status) {
+                @case ('loading') {
+                  <generic-spinner size="sm" [label]="'entityEditor.materialsLoading' | t" />
+                }
+                @case ('error') {
+                  <generic-callout tone="danger" [title]="'entityEditor.materialsErrorTitle' | t">
+                    {{ 'entityEditor.materialsErrorBody' | t }}
+                    <generic-button
+                      action
+                      variant="ghost"
+                      size="sm"
+                      (click)="retryMaterials.emit()"
+                    >
+                      {{ 'entityEditor.retry' | t }}
+                    </generic-button>
+                  </generic-callout>
+                }
+                @case ('unmatched') {
+                  <generic-callout tone="warning" [title]="'entityEditor.unmatchedTitle' | t">
+                    {{ 'entityEditor.unmatchedBody' | t }}
+                  </generic-callout>
+                }
+                @default {
+                  <generic-select
+                    [label]="'entityEditor.material' | t"
+                    [placeholder]="'entityEditor.materialPlaceholder' | t"
+                    [options]="materialOptions()"
+                    [hint]="materialHint()"
+                    [error]="materialError()"
+                    [(value)]="contentId"
+                  />
+                }
               }
             }
             <generic-checkbox
@@ -616,6 +654,10 @@ export class NodeCreationWizardComponent implements OnInit {
   protected readonly TYPE_LABEL = TYPE_LABEL;
   protected readonly DIFFICULTY_LABEL = DIFFICULTY_LABEL;
   protected readonly TYPE_DESCRIPTION = TYPE_DESCRIPTION;
+
+  /** Cohort and section IDs for uploading content directly from the wizard (HU-69, #582). */
+  readonly courseCohortId = input<string>('');
+  readonly courseSectionId = input<string>('');
 
   /** Units to choose the destination from. */
   readonly sections = input.required<Section[]>();
@@ -937,6 +979,35 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly isTheory = computed(() => this.nodeType() === 'theory');
   readonly isChallenge = computed(() => !this.isTheory());
 
+  readonly theorySource = signal<'existing' | 'upload'>('existing');
+  readonly uploadedContent = signal<CourseContent | null>(null);
+
+  readonly effectiveCourseCohortId = computed(() => this.courseCohortId());
+  readonly effectiveCourseSectionId = computed(() => this.courseSectionId() || this.sectionId());
+  readonly canUploadDirectly = computed(
+    () => !!this.effectiveCourseCohortId() && !!this.effectiveCourseSectionId(),
+  );
+
+  readonly theorySourceOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'existing', label: this.i18n.t('nodeWizard.theorySourceExisting') },
+      { value: 'upload', label: this.i18n.t('nodeWizard.theorySourceUpload') },
+    ];
+  });
+
+  onTheorySourceChange(value: string): void {
+    this.theorySource.set(value as 'existing' | 'upload');
+  }
+
+  onContentUploaded(content: CourseContent): void {
+    this.uploadedContent.set(content);
+    this.contentId.set(content.id);
+    if (!this.name().trim()) {
+      this.name.set(content.title);
+    }
+  }
+
   /** Files and links of the chosen unit, as read from Courses (a reading node links to one). */
   readonly materials = computed(() => this.materialsOf()(this.sectionId()));
 
@@ -950,7 +1021,10 @@ export class NodeCreationWizardComponent implements OnInit {
     }));
     const current = this.contentId();
     if (current && !options.some(option => option.value === current)) {
-      options.push({ value: current, label: this.i18n.t('entityEditor.materialMissing') });
+      options.push({
+        value: current,
+        label: this.uploadedContent()?.title ?? this.i18n.t('entityEditor.materialMissing'),
+      });
     }
     return options;
   });
@@ -970,6 +1044,7 @@ export class NodeCreationWizardComponent implements OnInit {
     this.i18n.lang();
     const current = this.contentId();
     if (!current) return this.i18n.t('entityEditor.noMaterial');
+    if (this.uploadedContent()?.id === current) return this.uploadedContent()!.title;
     return (
       this.materials().materials.find(m => m.contentId === current)?.title ??
       this.i18n.t('entityEditor.materialMissing')
@@ -987,7 +1062,9 @@ export class NodeCreationWizardComponent implements OnInit {
 
   /** A reading node needs its material: there are no nodes without content. */
   readonly hasMaterial = computed(
-    () => this.materials().status === 'ready' && this.contentId() !== '',
+    () =>
+      (this.materials().status === 'ready' && this.contentId() !== '') ||
+      (this.uploadedContent()?.id === this.contentId() && this.contentId() !== ''),
   );
 
   /** Says the material is missing once the unit's files are listed and none is chosen. */
