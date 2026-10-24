@@ -745,6 +745,23 @@ describe('CohortAiConsumptionPageComponent', () => {
     expect(page.describeError(wrapped)).toBe(page.t(expected));
   });
 
+  it('names what a 422 refused instead of a fixed message', () => {
+    const below = new HttpErrorResponse({
+      status: 422,
+      error: { error: 'invalid_amount', minimumUsd: '2.5000' },
+    });
+    expect(page.describeError(below)).toContain(page.money('2.5000'));
+    expect(page.describeError(below)).not.toBe(page.t('minimum'));
+
+    const invalid = new HttpErrorResponse({ status: 422, error: { error: 'invalid_amount' } });
+    expect(page.describeError(invalid)).toBe(
+      page.i18n.t('admin.aiConsumption.errors.invalidAmount'),
+    );
+
+    // Without a code the screen keeps its own explanation.
+    expect(page.describeError(new HttpErrorResponse({ status: 422 }))).toBe(page.t('minimum'));
+  });
+
   it.each([500, 501])(
     'enforces the documented bulk recipient limit for %s active students',
     count => {
