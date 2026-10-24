@@ -46,20 +46,17 @@
             </button>
           }
         </div>
-        @if (state.tab() === 'group') {
-          <button
-            genericButton
-            variant="ghost"
-            size="sm"
-            type="button"
-            class="panel-new-group-button panel-outlined"
-            [iconOnly]="true"
-            [attr.aria-label]="'chat.newGroup.action' | t"
-            (click)="openNewGroup()"
-          >
-            <generic-icon name="plus" [size]="16" />
-          </button>
-        }
+        <button
+          genericButton
+          variant="ghost"
+          type="button"
+          class="panel-new-group-button panel-outlined"
+          [iconOnly]="true"
+          [attr.aria-label]="'chat.newGroup.action' | t"
+          (click)="openNewGroup()"
+        >
+          <generic-icon name="plus" [size]="16" />
+        </button>
       </div>
     }
   </div>
@@ -207,20 +204,17 @@
                 </button>
               }
             </div>
-            @if (expandedTab() === 'group') {
-              <button
-                genericButton
-                variant="ghost"
-                size="sm"
-                type="button"
-                class="panel-new-group-button panel-outlined"
-                [iconOnly]="true"
-                [attr.aria-label]="'chat.newGroup.action' | t"
-                (click)="openNewGroup()"
-              >
-                <generic-icon name="plus" [size]="16" />
-              </button>
-            }
+            <button
+              genericButton
+              variant="ghost"
+              type="button"
+              class="panel-new-group-button panel-outlined"
+              [iconOnly]="true"
+              [attr.aria-label]="'chat.newGroup.action' | t"
+              (click)="openNewGroup()"
+            >
+              <generic-icon name="plus" [size]="16" />
+            </button>
           </div>
         }
       </div>

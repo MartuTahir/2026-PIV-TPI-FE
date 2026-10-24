@@ -61,8 +61,12 @@
   border: var(--border-width) solid var(--border-subtle);
 }
 
-/* Compact, so the three tabs and the + fit the small panel on one line. */
+/*
+ * Compact, so the three tabs and the + fit on one line. The tabs share the row, so they end where
+ * the search ends and the + sits right under the megaphone.
+ */
 .panel-tab {
+  flex: 1 1 auto;
   padding-inline: var(--space-2);
   font-size: var(--fs-small);
   white-space: nowrap;

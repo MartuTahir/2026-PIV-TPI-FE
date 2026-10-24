@@ -506,9 +506,11 @@ export class ChatPanelPageComponent {
     this.expanded.set(true);
   }
 
-  /** Opens the "Nuevo grupo" form from the group tab. */
+  /** Opens the "Nuevo grupo" form, on the group tab of whichever view is showing. */
   openNewGroup(): void {
     this.newGroupError.set(null);
+    this.state.selectTab('group');
+    this.expandedTab.set('group');
     this.newGroupOpen.set(true);
   }
 
