@@ -28,6 +28,11 @@ html {
   scrollbar-gutter: stable;
 }
 
+/* Full-screen pages (the roadmap worlds) never scroll: a kept gutter would be a bare strip there. */
+html:has([data-shell-mode='fullbleed'], [data-shell-fullbleed]) {
+  scrollbar-gutter: auto;
+}
+
 /* The virtual scroll content wrapper must fill the viewport: left to its
    shrink-to-fit width, a long unbreakable row content stretches every row and
    the viewport overflows sideways (evidence timeline rows). */

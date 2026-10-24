@@ -1,22 +1,22 @@
 <section class="page">
   <header class="page-header">
     <!-- The course picker sits on the row of the title; the subtitle goes below both. In the full
-         list of movements the way back takes the place of the title: the title and the subtitle
-         keep their room unseen, so the header measures the same in every view and nothing moves
-         when switching. The h1 stays for screen readers. -->
+         list of movements the way back takes the place of the title and its subtitle on purpose:
+         both keep their room unseen, so the header measures the same in every view and nothing
+         moves when switching. The h1 stays for screen readers. -->
     <div class="title-row">
       <div class="title-slot">
         <generic-title [level]="1" [class.unseen]="isMovements()">
           {{ (isInventory() ? 'accounting.page.inventory' : 'accounting.page.wallet') | t }}
         </generic-title>
-        @if (isMovements()) {
-          <app-back-link
-            class="back"
-            to="/accounting"
-            [queryParams]="movementsParams('all')"
-            [label]="'accounting.page.backToWallet' | t"
-          />
-        }
+        <!-- Drawn in every view, unseen and out of reach outside the movements, so the slot is
+             the same width everywhere and the course picker wraps at the same point. -->
+        <app-back-link
+          [class.reserved]="!isMovements()"
+          to="/accounting"
+          [queryParams]="movementsParams('all')"
+          [label]="'accounting.page.backToWallet' | t"
+        />
       </div>
       @if (!enrollments.isLoading() && !coursesError() && selected(); as current) {
         <app-course-switcher
