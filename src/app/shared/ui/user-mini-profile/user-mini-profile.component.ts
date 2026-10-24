@@ -120,6 +120,12 @@ export class UserMiniProfileComponent {
   protected readonly profile = signal<MiniProfile | null>(null);
   protected readonly bannerFailed = signal(false);
 
+  /** Where the full profile lives; the card link and the click on the name both go here. */
+  protected readonly profileCommands = computed(() => [
+    '/profile/public',
+    this.profile()?.publicRef ?? this.publicRef() ?? this.userId(),
+  ]);
+
   protected readonly fullName = computed(() => {
     const card = this.profile();
     const full = card ? `${card.firstNames} ${card.lastNames}`.trim() : '';
@@ -261,10 +267,6 @@ export class UserMiniProfileComponent {
 
   private hoverEnabled(): boolean {
     return this.openOnHover() && globalThis.matchMedia?.('(hover: hover)').matches !== false;
-  }
-
-  private profileCommands(): string[] {
-    return ['/profile/public', this.profile()?.publicRef ?? this.publicRef() ?? this.userId()];
   }
 
   private openProfileInNewTab(): void {

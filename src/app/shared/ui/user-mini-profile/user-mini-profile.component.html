@@ -91,12 +91,7 @@
                 }
               </ul>
             }
-            <a
-              genericButton
-              variant="secondary"
-              size="sm"
-              [routerLink]="['/profile/public', card.publicRef ?? card.id]"
-            >
+            <a genericButton variant="secondary" size="sm" [routerLink]="profileCommands()">
               {{ 'userMiniProfile.viewProfile' | t }}
             </a>
           </div>
