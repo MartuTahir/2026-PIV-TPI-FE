@@ -59,7 +59,7 @@ import type {
 } from '../../data-access/accounting-error';
 import type { CourseRef } from '../../data-access/accounting.models';
 import { CourseAccountingService } from '../../data-access/course-accounting.service';
-import { courseSwitcherNames } from '../../data-access/course-switcher-names';
+import { courseSwitcherNames } from './course-switcher-names';
 import {
   MovementItemService,
   matchPurchaseOrders,
@@ -226,7 +226,8 @@ export class AccountingPageComponent {
   });
   constructor() {
     inject(BreadcrumbService).bindPageCrumbs(() => {
-      const course = this.selected()?.courseName;
+      // The picker's name, so two cohorts of the same subject also read apart in the crumb.
+      const course = this.switcherName();
       return [{ label: this.section().label }, ...(course ? [{ label: course }] : [])];
     });
     // The screen never shows the request id: it goes to the logs, where support finds the case.

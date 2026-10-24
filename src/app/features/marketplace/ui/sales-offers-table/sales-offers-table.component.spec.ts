@@ -28,9 +28,9 @@ describe('SalesOffersTableComponent', () => {
   it('labels the section and the column headers', () => {
     const element = render([]);
 
-    expect(element.querySelector('h2')?.textContent).toContain('Ventas por oferta');
+    expect(element.querySelector('h4')?.textContent).toContain('Ventas por oferta');
     expect(element.querySelector('section')?.getAttribute('aria-labelledby')).toBe(
-      element.querySelector('h2')?.id,
+      element.querySelector('h4')?.id,
     );
     const headers = Array.from(element.querySelectorAll('th')).map(th => th.textContent?.trim());
     expect(headers).toEqual(['Oferta', 'Unidades vendidas', 'Monedas gastadas']);
@@ -117,5 +117,18 @@ describe('SalesOffersTableComponent', () => {
 
       expect(requested).toEqual([1]);
     });
+  });
+  it('announces how many offers match the search', () => {
+    const offerOf = (id: number): SalesSummaryOffer => ({
+      offerId: id,
+      offerName: `Oferta ${id}`,
+      unitsSold: 1,
+      coinsSpent: 10,
+    });
+    let element = render([offerOf(1)], 1);
+    expect(element.querySelector('[role="status"]')?.textContent?.trim()).toBe('1 oferta');
+
+    element = render([offerOf(1), offerOf(2)], 7);
+    expect(element.querySelector('[role="status"]')?.textContent?.trim()).toBe('7 ofertas');
   });
 });
