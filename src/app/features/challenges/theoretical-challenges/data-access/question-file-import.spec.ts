@@ -1,6 +1,10 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { describe, expect, it } from 'vitest';
+import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { firstValueFrom } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { ApiError } from '../../../../core/models/problem-details.model';
 
 import {
@@ -11,6 +15,10 @@ import {
   normalizeImportResult,
   rowReasonKey,
 } from './question-file-import.models';
+import {
+  QUESTION_IMPORT_FILE_FIELD,
+  QuestionFileImportService,
+} from './question-file-import.service';
 
 /** A file of the given name and size, without reading anything from disk. */
 const fileOf = (name: string, size = 10): File => new File(['x'.repeat(size)], name);
@@ -133,5 +141,75 @@ describe('HU108 - question file import rules', () => {
       'theoryBankUi.import.result.unknownReason',
     );
     expect(rowReasonKey('', has)).toBe('theoryBankUi.import.result.unknownReason');
+  });
+});
+
+/**
+ * The theoretical-challenge service speaks snake_case on the wire (`snake-case-wire-angular`).
+ * The real interceptor runs: the flushed body is the backend's `ItemFileImportResponse`.
+ */
+describe('HU108 - question file import wire contract', () => {
+  let controller: HttpTestingController;
+  let service: QuestionFileImportService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    controller = TestBed.inject(HttpTestingController);
+    service = TestBed.inject(QuestionFileImportService);
+  });
+
+  afterEach(() => controller.verify());
+
+  it('posts the file as multipart with the course as the cohortId query parameter', async () => {
+    const file = fileOf('preguntas.csv');
+    const pending = firstValueFrom(service.importFile('course-1', file));
+
+    const request = controller.expectOne(
+      req => req.url === '/api/theoretical-challenge/items/imports',
+    );
+    expect(request.request.method).toBe('POST');
+    expect(request.request.params.get('cohortId')).toBe('course-1');
+    const body = request.request.body as FormData;
+    expect(body).toBeInstanceOf(FormData);
+    expect((body.get(QUESTION_IMPORT_FILE_FIELD) as File).name).toBe('preguntas.csv');
+
+    request.flush({
+      processed_count: 3,
+      added_count: 1,
+      duplicate_count: 1,
+      rejected_count: 1,
+      added: [{ row_number: 2, item_id: 51 }],
+      duplicates: [{ row_number: 3, item_id: 40 }],
+      errors: [
+        {
+          row_number: 4,
+          field: 'correct_option',
+          code: 'VALIDATION_REQUIRED',
+          params: { rule: 'item.criterion.multiple_choice.correct_index_required' },
+        },
+      ],
+    });
+
+    expect(await pending).toEqual({
+      processedCount: 3,
+      addedCount: 1,
+      duplicateCount: 1,
+      rejectedCount: 1,
+      added: [{ rowNumber: 2, itemId: 51 }],
+      duplicates: [{ rowNumber: 3, itemId: 40 }],
+      errors: [
+        {
+          rowNumber: 4,
+          field: 'correct_option',
+          code: 'VALIDATION_REQUIRED',
+          rule: 'item.criterion.multiple_choice.correct_index_required',
+        },
+      ],
+    });
   });
 });
