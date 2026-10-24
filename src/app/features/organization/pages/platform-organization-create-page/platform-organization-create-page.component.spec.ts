@@ -294,7 +294,7 @@ describe('PlatformOrganizationCreatePageComponent', () => {
                 { field: 'slug', code: 'VALIDATION_INVALID_FORMAT', params: {} },
                 { field: 'initial_admin_email', code: 'VALIDATION_INVALID_FORMAT', params: {} },
               ],
-            } as never,
+            },
             null,
           ),
       ),
