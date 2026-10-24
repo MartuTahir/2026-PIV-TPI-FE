@@ -394,6 +394,55 @@ describe('SubmissionTrackingPageComponent', () => {
     const element = render().nativeElement as HTMLElement;
     expect(element.textContent).toContain('No tenés permiso');
   });
+  it('titles a load failure after the tracking, not a vague operation', () => {
+    error.set(new HttpErrorResponse({ status: 500 }));
+    response.set(undefined);
+    const element = render().nativeElement as HTMLElement;
+    expect(element.textContent).toContain('No pudimos cargar el seguimiento de entregas');
+    expect(element.textContent).not.toContain('No se pudo completar la operación');
+  });
+  it('shows the screen text for a generic failure, never the backend detail', () => {
+    error.set(problem(500, 'internal-error' as ErrorTypeSlug));
+    response.set(undefined);
+    const element = render().nativeElement as HTMLElement;
+    expect(element.textContent).toContain('No pudimos cargar los datos del seguimiento');
+    expect(element.textContent).not.toContain('Refused.');
+  });
+  it('keeps the screen 403 text over the generic access-denied type', () => {
+    error.set(problem(403, 'access-denied'));
+    response.set(undefined);
+    const element = render().nativeElement as HTMLElement;
+    expect(element.textContent).toContain('No tenés permiso para consultar uno de los datos');
+  });
+  it('shows the agreed text of a known error type', () => {
+    const unavailable = problem(503, 'service-unavailable');
+    error.set(new Error('Resource failed', { cause: unavailable }));
+    response.set(undefined);
+    const element = render().nativeElement as HTMLElement;
+    expect(element.textContent).toContain(unavailable.message);
+    expect(element.textContent).not.toContain('No pudimos cargar los datos del seguimiento');
+  });
+  it('prefers the dictionary text of a specific backend code', () => {
+    error.set(
+      new ApiError(
+        {
+          type: 'https://tpi.utn.frc/errors/access-denied',
+          title: 'Forbidden',
+          status: 403,
+          detail: 'Refused.',
+          instance: '/api/engine-challenge',
+          requestId: 'request-1',
+          code: 'NOTIFICATIONS_TRIGGER_NOT_FOUND',
+        },
+        'access-denied',
+      ),
+    );
+    response.set(undefined);
+    const element = render().nativeElement as HTMLElement;
+    expect(element.textContent).toContain('No encontramos ese disparador de notificaciones');
+    expect(element.textContent).not.toContain('No tenés permiso');
+    expect(element.textContent).not.toContain('Refused.');
+  });
 
   // Keyboard-only pass over the real annulment modal, per the accessibility
   // skill's DoD: open, focus inside, Tab/Shift+Tab cycles, Esc closes and

@@ -2698,6 +2698,7 @@
     "missingContext": "Abrí el seguimiento desde un desafío indicando su curso. No se seleccionará un curso automáticamente.",
     "loading": "Cargando entregas y alumnos…",
     "errorTitle": "No se pudo completar la operación",
+    "loadErrorTitle": "No pudimos cargar el seguimiento de entregas",
     "loadError": "No pudimos cargar los datos del seguimiento. Volvé a intentar.",
     "partialTitle": "Seguimiento incompleto",
     "partialRoster": "No pudimos cargar la nómina del curso: los nombres no están disponibles.",

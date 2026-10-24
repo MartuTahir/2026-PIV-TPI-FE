@@ -2698,6 +2698,7 @@
     "missingContext": "Open tracking from a challenge with its cohort. A cohort will not be selected automatically.",
     "loading": "Loading submissions and students…",
     "errorTitle": "The operation could not be completed",
+    "loadErrorTitle": "We could not load the submission tracking",
     "loadError": "We could not load the tracking data. Try again.",
     "partialTitle": "Incomplete tracking",
     "partialRoster": "We could not load the cohort roster: names are unavailable.",
