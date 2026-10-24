@@ -3188,7 +3188,7 @@ describe('ThreadPageComponent', () => {
       );
       communityService.validateAnswer.mockReturnValue(throwError(() => readOnlyError));
 
-      component.onToggleValidateAnswer(mockPost.answers[0]);
+      component.onToggleValidateAnswer({ ...mockPost.answers[0], isTeacherValidated: false });
 
       expect(toastService.error).toHaveBeenCalledWith(
         'La comunidad se encuentra en modo solo lectura.',
@@ -3228,7 +3228,7 @@ describe('ThreadPageComponent', () => {
 
       communityService.validateAnswer.mockReturnValue(throwError(() => new Error('Server 500')));
 
-      component.onToggleValidateAnswer(mockPost.answers[0]);
+      component.onToggleValidateAnswer({ ...mockPost.answers[0], isTeacherValidated: false });
 
       expect(toastService.error).toHaveBeenCalledWith(
         'No se pudo actualizar la validación docente.',
