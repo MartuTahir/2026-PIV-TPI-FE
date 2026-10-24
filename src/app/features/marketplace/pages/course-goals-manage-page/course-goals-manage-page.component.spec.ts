@@ -213,7 +213,23 @@ describe('CourseGoalsManagePageComponent', () => {
     );
   });
 
-  it('filters the loaded goals by benefit and by title from the side filters and the search', async () => {
+  /**
+   * Answers the request a filter change leaves pending. The server takes neither a benefit nor a
+   * title filter, so the list asks for its biggest page (100) from the first page and filters it.
+   */
+  async function answerBiggestPage(content: GoalSummary[]): Promise<void> {
+    const pending = http.match(r => r.url === GOALS_BASE_URL).filter(request => !request.cancelled);
+    expect(pending.length).toBe(1);
+    expect(pending[0].request.params.get('size')).toBe('100');
+    expect(pending[0].request.params.get('page')).toBe('0');
+    pending[0].flush({
+      content,
+      page: { size: 100, number: 0, totalElements: content.length, totalPages: 1 },
+    });
+    await settle();
+  }
+
+  it('filters the goals by benefit and by title from the side filters and the search', async () => {
     await renderAs('PROFESSOR');
     http
       .expectOne(r => r.url === GOALS_BASE_URL)
@@ -226,11 +242,13 @@ describe('CourseGoalsManagePageComponent', () => {
       element().querySelector('p.count[role="status"]')?.textContent?.trim();
 
     pickRadio('Beneficio', 'Beneficio externo');
+    await answerBiggestPage(sampleGoals);
     expect(text()).toContain('Borrador de meta');
     expect(text()).not.toContain('Meta de parcial');
     expect(count()).toBe('1 meta');
 
-    pickRadio('Beneficio', 'Todos');
+    // Still filtered, so the whole set stays loaded and nothing is asked again.
+    fixture.componentInstance.benefitFilter.set('ALL');
     fixture.componentInstance.searchQuery.set('  PARCIAL ');
     fixture.detectChanges();
     expect(text()).toContain('Meta de parcial');
@@ -242,7 +260,58 @@ describe('CourseGoalsManagePageComponent', () => {
     buttonNamed('Limpiar filtros')?.click();
     fixture.detectChanges();
     expect(fixture.componentInstance.searchQuery()).toBe('');
+    http
+      .expectOne(r => r.url === GOALS_BASE_URL && r.params.get('size') === '12')
+      .flush({
+        content: sampleGoals,
+        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
+      });
+    await settle();
     expect(text()).toContain('Meta de parcial');
+  });
+
+  it('counts and pages the filtered result, not the server total, while a filter is on', async () => {
+    await renderAs('PROFESSOR');
+    const many: GoalSummary[] = Array.from({ length: 30 }, (_, index) => ({
+      ...sampleGoals[0],
+      goalId: 100 + index,
+      title: `Meta ${index + 1}`,
+    }));
+    http
+      .expectOne(r => r.url === GOALS_BASE_URL)
+      .flush({
+        content: many.slice(0, 12),
+        page: { size: 12, number: 0, totalElements: 30, totalPages: 3 },
+      });
+    await settle();
+    const count = (): string | undefined =>
+      element().querySelector('p.count[role="status"]')?.textContent?.trim();
+    expect(count()).toBe('30 metas');
+
+    fixture.componentInstance.searchQuery.set('meta');
+    fixture.detectChanges();
+    await answerBiggestPage(many);
+    const page = fixture.componentInstance;
+    expect(count()).toBe('30 metas');
+    expect(page.displayedGoals().length).toBe(12);
+    expect(element().querySelector('generic-pagination')).not.toBeNull();
+
+    // The filtered result is paged here: no request, and the last page holds the rest.
+    page.onPageChange(2);
+    fixture.detectChanges();
+    expect(page.shownPage()).toBe(2);
+    expect(page.displayedGoals().map(goal => goal.title)).toEqual(
+      many.slice(24).map(goal => goal.title),
+    );
+
+    // A narrower search shrinks the count, drops the pager and goes back to the first page.
+    page.searchQuery.set('meta 13');
+    fixture.detectChanges();
+    expect(count()).toBe('1 meta');
+    expect(page.shownPage()).toBe(0);
+    expect(element().querySelector('generic-pagination')).toBeNull();
+    expect(text()).toContain('Meta 13');
+    http.expectNone(r => r.url === GOALS_BASE_URL);
   });
 
   it('filters by status from the side filters on the server', async () => {

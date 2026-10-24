@@ -37,6 +37,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { searchable } from '../../data-access/catalog-search';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { GoalStatus, GoalSummary } from '../../data-access/course-goals-manage.models';
 import { CourseGoalsManageService } from '../../data-access/course-goals-manage.service';
@@ -52,16 +53,9 @@ import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav
 /** Benefit filter values: `ALL` or a goal benefit type. */
 const BENEFIT_VALUES = ['ALL', 'ITEM', 'EXTERNAL'] as const;
 
-/** Lower-cased, trimmed and without accents, so "parcial" finds "Parcial". */
-function searchable(text: string | undefined): string {
-  return (text ?? '')
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .trim();
-}
-
 const PAGE_SIZE = 12;
+/** Largest page `GET /goals` serves (the backend caps `size` at 100). */
+const CLIENT_FILTER_SIZE = 100;
 const CLOCK_TICK_MS = 30_000;
 const VIEW_STORAGE_KEY = 'tpi.view.marketplace.goals';
 const STATUS_TABS: (GoalStatus | 'ALL')[] = [
@@ -78,9 +72,10 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
 /**
  * Metas colaborativas section of the professor market (US-9480, Taiga #9545): the market header,
  * status and benefit filters in the side column, and a toolbar with search, count, view and
- * "Nueva meta" over the goals as cards or rows. Status and paging run on the server; benefit and
- * title search filter the page in view, because `GET /goals` takes neither yet
- * (TODO(backend): `benefit_type` and `q` query params on GET /api/market/courses/{courseId}/goals).
+ * "Nueva meta" over the goals as cards or rows. Status and paging run on the server. `GET /goals`
+ * takes no benefit or title filter yet (TODO(backend): `benefit_type` and `q` query params on
+ * GET /api/market/courses/{courseId}/goals), so while one is active the list loads its biggest page,
+ * filters all of it and pages it here: the count and the pager follow the filtered result.
  */
 @Component({
   selector: 'app-course-goals-manage-page',
@@ -255,7 +250,7 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
               }
             }
 
-            @if (!loadingFirstTime() && !errorMessage() && totalElements() > pageSize) {
+            @if (!loadingFirstTime() && !errorMessage() && listTotal() > pageSize) {
               <div class="pager">
                 <generic-pagination
                   appAnnouncePagination
@@ -268,9 +263,9 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
                   [pageLabel]="'common.pagination.page' | t"
                   [pageSizeLabel]="'common.pagination.pageSize' | t"
                   [pageSizeOptions]="noPageSizeChoices"
-                  [total]="totalElements()"
+                  [total]="listTotal()"
                   [pageSize]="pageSize"
-                  [page]="page()"
+                  [page]="shownPage()"
                   (pageChange)="onPageChange($event)"
                 />
               </div>
@@ -381,11 +376,24 @@ export class CourseGoalsManagePageComponent {
     return s === 'ALL' ? undefined : (s as GoalStatus);
   });
 
+  /** `ALL` or a benefit type. */
+  readonly benefitFilter = signal<string>('ALL');
+  readonly searchQuery = signal('');
+
+  /**
+   * A benefit or title filter is active: the server cannot apply it, so the list asks for its
+   * biggest page and filters that. ponytail: covers the first 100 goals of the status; add the
+   * backend filters (TODO above) if a course ever holds more.
+   */
+  readonly clientFiltered = computed(
+    () => this.benefitFilter() !== 'ALL' || this.searchQuery().trim() !== '',
+  );
+
   readonly goalsResource = this.goalsService.list(
     () => (this.canEdit() ? this.courseId() : undefined),
     () => this.queryStatus(),
-    () => this.page(),
-    () => this.pageSize,
+    () => (this.clientFiltered() ? 0 : this.page()),
+    () => (this.clientFiltered() ? CLIENT_FILTER_SIZE : this.pageSize),
   );
 
   readonly goals = computed((): GoalSummary[] => {
@@ -416,14 +424,17 @@ export class CourseGoalsManagePageComponent {
     effect(() => {
       if (this.goalsResource.isLoading() || this.goalsResource.error()) return;
       const response = this.goalsResource.value();
-      if (!response || response.content.length > 0) return;
+      if (!response || response.content.length > 0 || untracked(() => this.clientFiltered())) {
+        return;
+      }
       const lastPage = Math.max(0, Math.ceil(response.page.totalElements / this.pageSize) - 1);
       if (untracked(() => this.page()) > lastPage) this.page.set(lastPage);
     });
   }
 
   onPageChange(page: number): void {
-    this.page.set(page);
+    if (this.clientFiltered()) this.filteredPage.set(page);
+    else this.page.set(page);
     // Keyboard users land on the new results instead of staying on the pager.
     this.results()?.nativeElement.focus();
   }
@@ -458,10 +469,6 @@ export class CourseGoalsManagePageComponent {
 
   readonly statusTabs = this.statusOptions;
 
-  /** `ALL` or a benefit type; filters the goals of the page in view. */
-  readonly benefitFilter = signal<string>('ALL');
-  readonly searchQuery = signal('');
-
   readonly benefitOptions = computed<GenericRadioOption[]>(() => {
     this.i18n.lang();
     return BENEFIT_VALUES.map(value => ({
@@ -476,15 +483,10 @@ export class CourseGoalsManagePageComponent {
     }));
   });
 
-  readonly hasFilters = computed(
-    () =>
-      this.selectedStatus() !== 'ALL' ||
-      this.benefitFilter() !== 'ALL' ||
-      this.searchQuery().trim() !== '',
-  );
+  readonly hasFilters = computed(() => this.selectedStatus() !== 'ALL' || this.clientFiltered());
 
-  /** The goals of the page in view that pass the benefit filter and the title search. */
-  readonly displayedGoals = computed((): GoalSummary[] => {
+  /** The loaded goals that pass the benefit filter and the title search. */
+  private readonly matching = computed((): GoalSummary[] => {
     const benefit = this.benefitFilter();
     const query = searchable(this.searchQuery());
     return this.goals().filter(
@@ -494,20 +496,42 @@ export class CourseGoalsManagePageComponent {
     );
   });
 
+  /** Page of the filtered result; it starts again whenever a filter or the course changes. */
+  private readonly filteredPage = linkedSignal({
+    source: () =>
+      `${this.courseId()}|${this.selectedStatus()}|${this.benefitFilter()}|${this.searchQuery()}`,
+    computation: () => 0,
+  });
+
+  /** Goals behind the count and the pager: the server total, or the filtered result. */
+  readonly listTotal = computed(() =>
+    this.clientFiltered() ? this.matching().length : this.totalElements(),
+  );
+
+  /** Page in view, kept inside the filtered result. */
+  readonly shownPage = computed(() => {
+    if (!this.clientFiltered()) return this.page();
+    const last = Math.max(0, Math.ceil(this.matching().length / PAGE_SIZE) - 1);
+    return Math.min(this.filteredPage(), last);
+  });
+
+  /** The goals in view: the server page, or the page of the filtered result. */
+  readonly displayedGoals = computed((): GoalSummary[] => {
+    if (!this.clientFiltered()) return this.goals();
+    const start = this.shownPage() * PAGE_SIZE;
+    return this.matching().slice(start, start + PAGE_SIZE);
+  });
+
   /** Only the status ran on the server: then the empty page means that status has no goals. */
   readonly filteredEmptyTitle = computed(() =>
-    this.benefitFilter() === 'ALL' && !this.searchQuery().trim()
+    !this.clientFiltered()
       ? 'marketplace.goals.manage.filteredEmptyTitle'
       : 'marketplace.professor.goals.noMatch',
   );
 
-  /** Total of the server query, or what the page filters leave when they are in use. */
   readonly countLabel = computed(() => {
     this.i18n.lang();
-    const count =
-      this.benefitFilter() === 'ALL' && !this.searchQuery().trim()
-        ? this.totalElements()
-        : this.displayedGoals().length;
+    const count = this.listTotal();
     return count === 1
       ? this.i18n.t('marketplace.professor.goals.countOne')
       : this.i18n.t('marketplace.professor.goals.countMany', { count });
@@ -664,7 +688,7 @@ export class CourseGoalsManagePageComponent {
         this.actionInFlight.set(null);
         this.closeModals();
         this.toast.success(this.i18n.t('marketplace.goals.manage.toasts.discarded'));
-        if (this.goals().length === 1 && this.page() > 0) {
+        if (!this.clientFiltered() && this.goals().length === 1 && this.page() > 0) {
           this.page.update(p => p - 1);
         }
         this.goalsResource.reload();
