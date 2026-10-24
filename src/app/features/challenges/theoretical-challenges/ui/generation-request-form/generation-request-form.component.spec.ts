@@ -10,6 +10,7 @@ import { GenericCheckbox, GenericInput, GenericTextarea } from '@2026-p4-fe/ui';
 
 import {
   DEFAULT_GENERATION_FORM,
+  EMPTY_TYPE_PERCENT,
   GenerationFormValue,
 } from '../../data-access/question-generator.rules';
 import {
@@ -92,8 +93,35 @@ describe('GenerationRequestFormComponent (HU85)', () => {
         'Reparto entre los tipos que genera la IA (%)',
       );
       expect(typeGroup().querySelector('#type-hint')?.textContent?.trim()).toBe(
-        'La IA genera estos 4 tipos de pregunta. Los demás tipos del banco (por ejemplo, ordenar o unir) no se generan: los creás a mano desde el banco de preguntas.',
+        'La IA genera estos 9 tipos de pregunta. Los demás tipos del banco (las calculadas, las de arrastrar y el emparejamiento aleatorio) no se generan: los creás a mano desde el banco de preguntas.',
       );
+    });
+
+    it('offers the nine generated types, with the names of the bank (T07, 2026-10-23)', () => {
+      const labels = fixture.debugElement
+        .queryAll(By.directive(GenericInput))
+        .filter(element => typeGroup().contains(element.nativeElement as Node))
+        .map(element => (element.componentInstance as GenericInput).label());
+
+      expect(labels).toEqual([
+        'Opción múltiple',
+        'Verdadero o falso',
+        'Respuesta corta',
+        'Respuesta abierta',
+        'Emparejamiento',
+        'Ordenamiento',
+        'Palabra faltante',
+        'Numérica',
+        'Respuestas anidadas (Cloze)',
+      ]);
+    });
+
+    it('edits the share of a new type', () => {
+      inputLabelled('Respuestas anidadas (Cloze)').value.set('10');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.value().typePercent.cloze).toBe(10);
+      expect(text()).toContain('Suma: 110 %');
     });
 
     it('describes the group with the help and the sum, and adds the error when there is one', () => {
@@ -109,7 +137,13 @@ describe('GenerationRequestFormComponent (HU85)', () => {
   describe('when the page loads a value into it (HU92 CA4, "Ajustar el pedido")', () => {
     const loaded: GenerationFormValue = {
       totalQuestions: 5,
-      typePercent: { multipleChoice: 40, trueFalse: 30, shortAnswer: 10, openAnswer: 20 },
+      typePercent: {
+        ...EMPTY_TYPE_PERCENT,
+        multipleChoice: 40,
+        trueFalse: 30,
+        shortAnswer: 10,
+        openAnswer: 20,
+      },
       difficultyPercent: { easy: 20, medium: 50, hard: 30 },
       documents: [
         { documentId: 'doc-1', pageFrom: 2, pageTo: 3 },
@@ -220,7 +254,7 @@ describe('GenerationRequestFormComponent in English (HU92)', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('#type-hint')?.textContent?.trim(),
     ).toBe(
-      'The AI generates these 4 question types. The other bank types (for example, ordering or matching) are not generated: you create them by hand in the question bank.',
+      'The AI generates these 9 question types. The other bank types (calculated, drag-and-drop and random matching) are not generated: you create them by hand in the question bank.',
     );
   });
 });

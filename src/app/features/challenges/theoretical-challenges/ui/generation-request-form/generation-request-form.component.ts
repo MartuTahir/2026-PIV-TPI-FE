@@ -284,6 +284,8 @@ const sumOf = (split: object): number =>
       .split {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr));
+        /* A long type name takes two lines: its field stays in line with the others. */
+        align-items: end;
         gap: 0.75rem;
       }
 
