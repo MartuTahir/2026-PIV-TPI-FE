@@ -87,6 +87,21 @@ describe('CohortProfessorNavComponent', () => {
     ).toBeNull();
   });
 
+  it('hides the tabs the member cannot open', () => {
+    fixture.componentRef.setInput('hiddenTabs', ['general', 'attendance', 'parameters']);
+    fixture.detectChanges();
+
+    const hrefs = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('a.nav-link'),
+    ).map(link => link.getAttribute('href'));
+
+    expect(hrefs).not.toContain('/courses/test-cohort-123/general');
+    expect(hrefs).not.toContain('/courses/test-cohort-123/attendance');
+    expect(hrefs).not.toContain('/courses/test-cohort-123/parameters');
+    expect(hrefs).toContain('/courses/test-cohort-123/participants');
+    expect(hrefs).toContain('/courses/test-cohort-123/settings');
+  });
+
   it('constructs correct routerLinks with cohortId including participants', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const links = compiled.querySelectorAll('a.nav-link');

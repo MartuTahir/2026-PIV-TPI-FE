@@ -101,6 +101,14 @@ const RULES = {
    * not included because the Sandbox endpoint answers 403 to an ADMIN (O1).
    */
   configureAutoGrading: ['PROFESSOR'],
+  /**
+   * Cohort tabs backed by Courses content, attendance and parameter permissions. Courses lets an
+   * ADMIN into any cohort of its organization as a read-only professor, but the ADMIN pack holds
+   * none of these codes (CRS-AUTHZ3), so those tabs would only show 403s.
+   */
+  readCourseContent: ['PROFESSOR', 'GESTOR', 'STUDENT'],
+  readCourseAttendance: ['PROFESSOR', 'GESTOR'],
+  configureCohortParameters: ['PROFESSOR', 'GESTOR'],
   /** The own cohorts (T02 `GET /course/course-cohorts/me` answers 403 to an ADMIN, tpi-course#75). */
   listOwnCohorts: ['GESTOR', 'PROFESSOR', 'STUDENT'],
   /** Attempts by student per course/challenge: visible only to professors and admins. */
@@ -199,6 +207,9 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   viewOwnAttempts: ['engine-challenge.my-attempt.read'],
   viewAttemptEvidence: ['practical-challenge.assessment-evidence.read'],
   configureAutoGrading: ['sandbox.grading-profile.read'],
+  readCourseContent: ['course.content.read'],
+  readCourseAttendance: ['course.attendance.read'],
+  configureCohortParameters: ['course.cohort.configure'],
   listOwnCohorts: ['course.cohort.read'],
   readCohortById: ['course.cohort.read'],
   pickTeacherPanelCourse: ['course.cohort.read'],

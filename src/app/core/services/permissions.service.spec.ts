@@ -46,6 +46,7 @@ function permissionsFor(
  */
 const EXPECTED: Record<Role, Capability[]> = {
   STUDENT: [
+    'readCourseContent',
     'viewOwnInventory',
     'viewOwnAttempts',
     'listOwnCohorts',
@@ -53,6 +54,9 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readCohortById',
   ],
   PROFESSOR: [
+    'readCourseContent',
+    'readCourseAttendance',
+    'configureCohortParameters',
     'requestWhitelist',
     'managePersonalAiKeys',
     'authorChallenges',
@@ -68,6 +72,9 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readCohortById',
   ],
   GESTOR: [
+    'readCourseContent',
+    'readCourseAttendance',
+    'configureCohortParameters',
     'readUsers',
     'managePersonalAiKeys',
     'manageUsers',
@@ -506,6 +513,9 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['viewOwnAttempts', 'engine-challenge.my-attempt.read'],
     ['viewAttemptEvidence', 'practical-challenge.assessment-evidence.read'],
     ['configureAutoGrading', 'sandbox.grading-profile.read'],
+    ['readCourseContent', 'course.content.read'],
+    ['readCourseAttendance', 'course.attendance.read'],
+    ['configureCohortParameters', 'course.cohort.configure'],
     ['listOwnCohorts', 'course.cohort.read'],
     ['readCohortById', 'course.cohort.read'],
     ['pickTeacherPanelCourse', 'course.cohort.read'],

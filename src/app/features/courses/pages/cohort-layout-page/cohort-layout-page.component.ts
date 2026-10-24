@@ -18,6 +18,7 @@ import { GenericButton, GenericCallout, GenericPageLoading } from '@2026-p4-fe/u
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -107,6 +108,7 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
           [canWrite]="canWrite()"
           [isStudent]="isStudent()"
           [aiEnabled]="currentCohort.aiEnabled === true"
+          [hiddenTabs]="hiddenTabs()"
         />
 
         <main class="cohort-main-body" id="cohort-main-content" tabindex="-1">
@@ -204,6 +206,7 @@ export class CohortLayoutPageComponent {
   readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
+  private readonly permissions = inject(PermissionsService);
 
   /** Cohort ID input bound from route parameter `:cohortId` or `:courseId`. */
   readonly cohortId = input<string>();
@@ -217,6 +220,15 @@ export class CohortLayoutPageComponent {
   readonly roleLabel = this.facade.roleLabel;
   readonly isReadOnly = this.facade.isReadOnly;
   readonly isArchived = this.facade.isArchived;
+
+  /** The same permissions the tab routes check (cohortCapabilityGuard), so no tab opens on a 403. */
+  readonly hiddenTabs = computed(() => {
+    const hidden: string[] = [];
+    if (!this.permissions.can('readCourseContent')) hidden.push('general');
+    if (!this.permissions.can('readCourseAttendance')) hidden.push('attendance');
+    if (!this.permissions.can('configureCohortParameters')) hidden.push('parameters');
+    return hidden;
+  });
 
   readonly courseDisplayName = computed(() => {
     const current = this.cohort();
