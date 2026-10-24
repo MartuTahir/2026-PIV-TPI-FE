@@ -135,4 +135,16 @@ export class HttpGenericService {
   delete<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     return this.http.delete<T>(this.resolveUrl(endpoint), options);
   }
+
+  /**
+   * DELETE request that carries a JSON body, e.g. the password and 2FA code that confirm the
+   * deletion of an account. Plain `delete` takes no body.
+   */
+  deleteWithBody<T, B = unknown>(
+    endpoint: string,
+    body: B,
+    options?: RequestOptions,
+  ): Observable<T> {
+    return this.http.request<T>('delete', this.resolveUrl(endpoint), { ...(options ?? {}), body });
+  }
 }

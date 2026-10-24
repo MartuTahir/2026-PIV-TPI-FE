@@ -217,6 +217,11 @@
               part="rule"
               [sectionTitle]="section().title"
               [canWrite]="canWrite()"
+              (click)="$event.preventDefault(); $event.stopPropagation()"
+              (keydown)="$event.stopPropagation()"
+              (keyup)="$event.preventDefault(); $event.stopPropagation()"
+              (pointerdown)="$event.stopPropagation()"
+              (mousedown)="$event.stopPropagation()"
             />
           }
         </div>

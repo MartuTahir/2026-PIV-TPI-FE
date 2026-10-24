@@ -92,7 +92,6 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
           [isStudent]="isStudent()"
           [isGestor]="isGestor()"
           [isArchived]="isArchived()"
-          [roleLabel]="roleLabel()"
           (assignProfessors)="openAssignModal()"
           (openSettings)="goToCourseSection(currentCohort.id, 'settings')"
           (openGroups)="goToCourseSection(currentCohort.id, 'groups')"
@@ -217,7 +216,6 @@ export class CohortLayoutPageComponent {
   readonly error = this.facade.error;
   readonly canWrite = this.facade.canWrite;
   readonly isStudent = this.facade.isStudent;
-  readonly roleLabel = this.facade.roleLabel;
   readonly isReadOnly = this.facade.isReadOnly;
   readonly isArchived = this.facade.isArchived;
 
