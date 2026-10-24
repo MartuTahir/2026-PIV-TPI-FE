@@ -12,7 +12,7 @@ import { GradingProfile } from '../auto-grading.models';
 
 import { validateCards } from './card-validation';
 import { slugify, uniqueSlug } from './slug';
-import { TestCard, TestCardDraft, TestCardVisibility } from './test-card.model';
+import { TestCard, TestCardDraft, TestCardScoring, TestCardVisibility } from './test-card.model';
 
 /**
  * Maximum number of test cards: each one is worth at least 1 of the 100 points.
@@ -246,6 +246,77 @@ export function withTestCards(selectedProfile: Signal<GradingProfile | null>) {
               return { ...next, id: uniqueSlug(slugify(patch.name), allTakenIds(uid)) };
             }
             return next;
+          });
+        },
+
+        /**
+         * Restores an exact snapshot of cards and retiredIds (used by undo).
+         * @param cards cards to restore
+         * @param retiredIds retired ids to restore
+         */
+        restoreSnapshot(cards: readonly TestCard[], retiredIds: readonly string[]): void {
+          patchState(store, {
+            cards: [...cards],
+            retiredIds: [...retiredIds],
+          });
+        },
+
+        /**
+         * Applies bulk changes (scoring and/or visibility) across matching cards.
+         * @param uids uids of cards to modify
+         * @param patch properties to update
+         */
+        bulkApply(
+          uids: readonly string[],
+          patch: { readonly scoring?: TestCardScoring; readonly visibility?: TestCardVisibility },
+        ): void {
+          const targetUids = new Set(uids);
+          patchState(store, {
+            cards: store.cards().map(card => {
+              if (!targetUids.has(card.uid)) {
+                return card;
+              }
+              return {
+                ...card,
+                ...(patch.scoring !== undefined ? { scoring: patch.scoring } : {}),
+                ...(patch.visibility !== undefined ? { visibility: patch.visibility } : {}),
+              };
+            }),
+          });
+        },
+
+        /**
+         * Appends multiple new cards up to the 100 card cap.
+         * @param drafts new card drafts to append
+         */
+        batchAddCards(drafts: readonly TestCardDraft[]): void {
+          const room = Math.max(0, MAX_TEST_CARDS - store.cards().length);
+          const accepted = drafts.slice(0, room);
+          const newCards: TestCard[] = accepted.map(draft => ({
+            ...draft,
+            uid: newUid(),
+          }));
+          patchState(store, {
+            cards: [...store.cards(), ...newCards],
+          });
+        },
+
+        /**
+         * Updates multiple cards by uid in a single state change.
+         * @param updates array of uid and patch pairs
+         */
+        batchUpdateCards(
+          updates: readonly { readonly uid: string; readonly patch: TestCardPatch }[],
+        ): void {
+          const patchMap = new Map(updates.map(u => [u.uid, u.patch]));
+          patchState(store, {
+            cards: store.cards().map(card => {
+              const p = patchMap.get(card.uid);
+              if (!p) {
+                return card;
+              }
+              return { ...card, ...p };
+            }),
           });
         },
       };
