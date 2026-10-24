@@ -2986,6 +2986,12 @@
     }
   },
   "auth": {
+    "gates": {
+      "accountPending": "Tu cuenta todavía no está activa. Hasta que se active no podés entrar a esa sección.",
+      "passwordChange": "Antes de continuar tenés que cambiar tu contraseña.",
+      "termsPending": "Hay nuevos términos y condiciones. Aceptalos para seguir navegando.",
+      "onboardingPending": "Completá el recorrido inicial para acceder a la plataforma."
+    },
     "session": {
       "alreadySignedIn": "Ya iniciaste sesión en la plataforma.",
       "expired": "Tu sesión ya no es válida. Iniciá sesión nuevamente para continuar.",

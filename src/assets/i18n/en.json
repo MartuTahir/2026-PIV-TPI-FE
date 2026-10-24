@@ -2986,6 +2986,12 @@
     }
   },
   "auth": {
+    "gates": {
+      "accountPending": "Your account is not active yet. You cannot open that section until it is.",
+      "passwordChange": "You need to change your password before you continue.",
+      "termsPending": "There are new terms and conditions. Accept them to keep browsing.",
+      "onboardingPending": "Finish the welcome tour to access the platform."
+    },
     "session": {
       "alreadySignedIn": "You are already signed in to the platform.",
       "expired": "Your session is no longer valid. Please sign in again to continue.",
