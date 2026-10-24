@@ -8482,7 +8482,8 @@
           "caption": "Catálogo de parámetros globales",
           "retry": "Reintentar",
           "rowActionsAria": "Acciones de {{ key }}",
-          "title": "Parámetros globales"
+          "title": "Parámetros globales",
+          "dynamicBadge": "Dinámico"
         },
         "create": {
           "button": "Crear parámetro",
@@ -8562,8 +8563,30 @@
             "jsonRulesInvalid": "El formato JSON de las reglas debe ser un objeto válido.",
             "numericRangeOrder": "El valor mínimo no puede ser mayor al valor máximo.",
             "numericMinInvalid": "El valor mínimo no es un número válido.",
-            "numericMaxInvalid": "El valor máximo no es un número válido."
-          }
+            "numericMaxInvalid": "El valor máximo no es un número válido.",
+            "nonNegativeInteger": "Ingresá un número entero mayor o igual a 0.",
+            "lengthRangeOrder": "El largo mínimo no puede ser mayor que el máximo.",
+            "itemsRangeOrder": "El mínimo de elementos no puede ser mayor que el máximo.",
+            "patternInvalid": "El patrón no es una expresión regular válida.",
+            "defaultValueTooShort": "El valor inicial es más corto que el largo mínimo.",
+            "defaultValueTooLong": "El valor inicial supera el largo máximo.",
+            "defaultValuePatternMismatch": "El valor inicial no coincide con el patrón.",
+            "defaultValueTooFewItems": "La lista inicial tiene menos elementos que el mínimo.",
+            "defaultValueTooManyItems": "La lista inicial supera el máximo de elementos."
+          },
+          "minLengthLabel": "Largo mínimo",
+          "minLengthPlaceholder": "Ej.: 1",
+          "maxLengthLabel": "Largo máximo",
+          "maxLengthPlaceholder": "Ej.: 50",
+          "patternLabel": "Patrón (expresión regular)",
+          "patternHint": "El texto completo tiene que coincidir con el patrón.",
+          "patternPlaceholder": "Ej.: [A-Z]{3}-[0-9]+",
+          "allowBlankLabel": "Permitir texto vacío",
+          "allowBlankHint": "Si no la marcás, el valor no puede quedar vacío ni tener solo espacios.",
+          "minItemsLabel": "Mínimo de elementos",
+          "minItemsPlaceholder": "Ej.: 1",
+          "maxItemsLabel": "Máximo de elementos",
+          "maxItemsPlaceholder": "Ej.: 10"
         },
         "help": {
           "catalog": {
@@ -8575,7 +8598,7 @@
           "validationRules": {
             "title": "Restricciones de validación",
             "step1": "Son límites opcionales que el valor tiene que cumplir para poder guardarse.",
-            "step2": "En los números se fija un mínimo y un máximo; en objetos y listas, reglas en formato JSON; los demás tipos no llevan restricciones."
+            "step2": "En los números se fija un mínimo y un máximo; en los textos, el largo y un patrón; en las listas, la cantidad de elementos; en los objetos, reglas en formato JSON; los sí/no no llevan restricciones."
           },
           "difficultiesAndLevels": {
             "title": "Dificultades y niveles",
