@@ -272,10 +272,17 @@ export function monacoLanguageForPath(path: string): string {
   return (
     language?.monacoId ??
     (
-      { json: 'json', xml: 'xml', md: 'markdown', yml: 'yaml', yaml: 'yaml' } as Record<
-        string,
-        string
-      >
+      {
+        ts: 'typescript',
+        html: 'html',
+        css: 'css',
+        scss: 'scss',
+        json: 'json',
+        xml: 'xml',
+        md: 'markdown',
+        yml: 'yaml',
+        yaml: 'yaml',
+      } as Record<string, string>
     )[extension] ??
     'plaintext'
   );
