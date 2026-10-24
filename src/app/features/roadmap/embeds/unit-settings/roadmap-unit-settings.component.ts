@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import {
-  GenericBadge,
   GenericIcon,
   GenericSelect,
   type GenericSelectOption,
@@ -28,7 +27,7 @@ export type UnitSettingsPart = 'biome' | 'rule';
 @Component({
   selector: 'app-roadmap-unit-settings',
   standalone: true,
-  imports: [GenericBadge, GenericIcon, GenericSelect, GenericTooltip, TPipe],
+  imports: [GenericIcon, GenericSelect, GenericTooltip, TPipe],
   templateUrl: './roadmap-unit-settings.component.html',
   styleUrl: './roadmap-unit-settings.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

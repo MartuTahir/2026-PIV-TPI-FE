@@ -552,14 +552,6 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(nodeIds(section.id)).not.toContain(node.id);
   });
 
-  it('marks a unit hidden in Courses, which keeps its nodes, and leaves a visible one unmarked', () => {
-    const [hidden, shown] = store().sections();
-    hidden.visible = false;
-
-    expect(headerText(mount(hidden.name))).toContain('Oculta para estudiantes');
-    expect(headerText(mount(shown.name))).not.toContain('Oculta para estudiantes');
-  });
-
   it('keeps the node when the removal is cancelled', () => {
     const { fixture, section, node } = firstNodeWhere(() => true);
     const component = fixture.componentInstance;
