@@ -147,14 +147,14 @@ generic-title[tabindex='-1'] {
   }
 }
 
-/* The kit rounds the dialog but not its head and foot, so the foot's tinted background showed square
+/* The kit rounds the modal (dialog or confirm panel) but not its head and foot, so the foot's tinted background showed square
    corners inside the rounded frame (most visible in the sober appearance). */
-dialog.tpi-modal > .tpi-modal-head:first-child {
+.tpi-modal-head:first-child {
   border-top-left-radius: calc(var(--radius-card) - var(--border-width));
   border-top-right-radius: calc(var(--radius-card) - var(--border-width));
 }
 
-dialog.tpi-modal > .tpi-modal-foot:last-child {
+.tpi-modal-foot:last-child {
   border-bottom-left-radius: calc(var(--radius-card) - var(--border-width));
   border-bottom-right-radius: calc(var(--radius-card) - var(--border-width));
 }
