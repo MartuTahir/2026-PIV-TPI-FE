@@ -212,8 +212,8 @@
   font: inherit;
   text-align: left;
   background: transparent;
-  border: 0;
-  border-bottom: 1px solid var(--border-subtle);
+  border: 1px solid transparent;
+  border-bottom-color: var(--border-subtle);
 }
 
 .challenge-option:last-child {
@@ -226,6 +226,7 @@
 }
 
 .challenge-option.selected {
+  border-color: var(--tpi-primary);
   box-shadow: inset 3px 0 0 var(--tpi-primary);
 }
 

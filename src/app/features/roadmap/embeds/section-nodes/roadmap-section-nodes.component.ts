@@ -33,10 +33,7 @@ import {
   type GenericIconName,
   type GenericMenuItem,
   GenericModal,
-  GenericSelect,
-  type GenericSelectOption,
   GenericTitle,
-  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -66,16 +63,14 @@ import type {
   Section,
 } from '../../data-access/roadmap/roadmap.models';
 import {
+  activitiesOf,
   isEditableActivity,
   prerequisiteModeOf,
+  sectionPath,
+  withSubsections,
   XP_BY_DIFFICULTY,
 } from '../../data-access/roadmap/roadmap.models';
-import {
-  combinedRuleOf,
-  describeRuleTree,
-  isNestedRule,
-  isRuleGroup,
-} from '../../domain/rule-tree';
+import { combinedRuleOf, describeRuleTree, isRuleGroup } from '../../domain/rule-tree';
 import {
   connectionsWithoutBoundary,
   nodeRuleCandidates,
@@ -94,14 +89,13 @@ import {
   type EditorResult,
   type PendingLink,
 } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
-import type { Biome } from '../../data-access/roadmap/biomes';
 import {
   type DependencyLink,
   dependencyPath,
   NodeDependencyLinksComponent,
   type RowBox,
 } from '../../ui/node-dependency-links/node-dependency-links.component';
-import { BIOME_LABEL, DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
+import { DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
 import {
   NodeCreationWizardComponent,
   type NodeWizardResult,
@@ -109,7 +103,6 @@ import {
 } from '../../ui/node-creation-wizard/node-creation-wizard.component';
 import {
   describeRule,
-  describeUnitRule,
   type RulesChoice,
   RulesWizardComponent,
 } from '../../ui/rules-wizard/rules-wizard.component';
@@ -138,6 +131,10 @@ interface Editing extends Pick<
   iconKey?: IconKey;
   contentId?: string;
   difficulty?: Difficulty;
+  availableFrom?: string;
+  availableUntil?: string;
+  allowedRetries?: number;
+  timeLimitMinutes?: number;
   /** Whether the node uses the platform AI (backend `uses_ai`); absent means off. */
   usesAi?: boolean;
   /** Coming back from creating the challenge or resource: the dialog links it once listed. */
@@ -232,9 +229,7 @@ export type ResourceTarget = 'file' | 'html';
     GenericDropdown,
     GenericIcon,
     GenericModal,
-    GenericSelect,
     GenericTitle,
-    GenericTooltip,
     TPipe,
   ],
   // Row events are delegated here: a list item takes no handlers of its own (it is not focusable).
@@ -300,34 +295,8 @@ export class RoadmapSectionNodesComponent {
   /** Roadmap unit of the section; undefined until the sync brings it, or if the name is ambiguous. */
   readonly unit = computed(() => this.store.unitOfCourseSection(this.sectionTitle()));
 
-  /** Biome of a unit that never chose one, as the worlds draw it. */
-  protected readonly defaultBiome: Biome = 'Forest';
-
   /** Name of each node type, written under the node's name in its row. */
   protected readonly nodeTypeLabel = NODE_TYPE_LABEL;
-
-  /** Every biome the roadmap draws, with its name. */
-  readonly biomeOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return (Object.keys(BIOME_LABEL) as Biome[]).map(biome => ({
-      value: biome,
-      label: this.i18n.t(BIOME_LABEL[biome].label),
-    }));
-  });
-
-  /**
-   * Changes only the biome of the unit (RF-CUR-04): the biome belongs to the roadmap, while the
-   * name and order come from Courses, so they travel as they are.
-   */
-  changeBiome(value: string): void {
-    const unit = this.unit();
-    if (!unit || !(value in BIOME_LABEL) || value === (unit.biome ?? this.defaultBiome)) return;
-    this.store.editSection(unit.id, {
-      name: unit.name,
-      xpThreshold: unit.xpThreshold,
-      biome: value as Biome,
-    });
-  }
 
   /**
    * Nodes of the unit in their order, each with the resource it reads, followed by the resources
@@ -727,12 +696,15 @@ export class RoadmapSectionNodesComponent {
   private readonly dependencyIndex = computed<DependencyIndex>(() => {
     const activities = new Map<string, ActivityEntry>();
     let order = 0;
-    for (const section of this.store.sections()) {
+    const sections = this.store.sections();
+    for (const section of withSubsections(sections)) {
       for (const activity of section.activities) {
         activities.set(activity.id, {
           activity,
           sectionId: section.id,
-          sectionName: section.name,
+          sectionName: sectionPath(sections, section.id)
+            .map(pathSection => pathSection.name)
+            .join(' › '),
           order: order++,
         });
       }
@@ -982,10 +954,7 @@ export class RoadmapSectionNodesComponent {
     const combined = combinedRuleOf(node);
     if (combined) {
       const names = new Map(
-        this.store
-          .sections()
-          .flatMap(s => s.activities)
-          .map(a => [a.id, a.name]),
+        activitiesOf(this.store.sections()).map(activity => [activity.id, activity.name]),
       );
       parts.push(
         describeRuleTree(
@@ -1037,9 +1006,7 @@ export class RoadmapSectionNodesComponent {
         nodeId,
       ),
     );
-    return this.store
-      .sections()
-      .flatMap(section => section.activities)
+    return activitiesOf(this.store.sections())
       .filter(activity => required.has(activity.id))
       .map(activity => activity.name);
   }
@@ -1347,7 +1314,7 @@ export class RoadmapSectionNodesComponent {
       availableFrom: node.availableFrom,
       availableUntil: node.availableUntil,
       allowedRetries: node.allowedRetries,
-      timeLimitMinutes: node.timeLimitMinutes,
+      timeLimitMinutes: node.timeLimitMinutes ?? undefined,
       allowedItemEffects: node.allowedItemEffects,
       usesAi: node.usesAi ?? false,
     });
@@ -1484,12 +1451,7 @@ export class RoadmapSectionNodesComponent {
 
   /** Name of a node of the roadmap, for the title of its rules. */
   nodeNameOf(nodeId: string): string {
-    return (
-      this.store
-        .sections()
-        .flatMap(section => section.activities)
-        .find(node => node.id === nodeId)?.name ?? ''
-    );
+    return activitiesOf(this.store.sections()).find(node => node.id === nodeId)?.name ?? '';
   }
 
   /** What the rule of a node can require: the nodes above it in its unit. */
@@ -1503,50 +1465,17 @@ export class RoadmapSectionNodesComponent {
 
   /** The saved rule of a node when it has groups; a flat rule is read from the edges instead. */
   savedRuleOf(nodeId: string): RuleGroup | undefined {
-    const node = this.store
-      .sections()
-      .flatMap(section => section.activities)
-      .find(candidate => candidate.id === nodeId);
+    const node = activitiesOf(this.store.sections()).find(candidate => candidate.id === nodeId);
     return node ? combinedRuleOf(node) : undefined;
   }
 
   savedModeOf(nodeId: string): PrerequisiteMode {
-    const node = this.store
-      .sections()
-      .flatMap(section => section.activities)
-      .find(candidate => candidate.id === nodeId);
+    const node = activitiesOf(this.store.sections()).find(candidate => candidate.id === nodeId);
     return node ? prerequisiteModeOf(node) : 'AND';
   }
 
   /** Whether the rules of the unit are open. */
   readonly unitRulesOpen = signal(false);
-
-  /** The rule of the unit in words: open, or which units it waits for. */
-  readonly unitRuleText = computed(() => {
-    this.i18n.lang();
-    const unit = this.unit();
-    if (!unit) return '';
-    if (unit.rule && isNestedRule(unit.rule)) {
-      const unitNames = new Map(this.store.sections().map(section => [section.id, section.name]));
-      return describeRuleTree(
-        unit.rule,
-        id => unitNames.get(id) ?? id,
-        (key, params) => this.i18n.t(key, params),
-        'unit',
-      );
-    }
-    const required = new Set(unit.prerequisiteSectionIds ?? []);
-    const names = this.store
-      .sections()
-      .filter(section => required.has(section.id))
-      .map(section => section.name);
-    return describeUnitRule(
-      names,
-      unit.prerequisiteMode ?? 'AND',
-      unit.rule?.minXp,
-      (key, params) => this.i18n.t(key, params),
-    );
-  });
 
   /** Opens the rules of the unit; a no-op when the section is not a roadmap unit yet. */
   openUnitRules(): void {

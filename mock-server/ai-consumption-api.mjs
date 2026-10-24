@@ -131,6 +131,18 @@ export function createAiConsumptionApi(dataset, { scenario = 'ok' } = {}) {
   }
   const today = parseDate(state.today);
   const idempotency = new Map();
+  // Since 4.17.0 the balance is kept per key: one global key per provider, which takes all of the
+  // provider's usage; the funds the dataset declared for the provider are that key's correction.
+  const keys = state.providers.map((provider, index) => ({
+    credential_id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+    provider_key: provider.provider_key,
+    display_name: `${provider.display_name} principal`,
+    scope: 'GLOBAL',
+    course_cohort_id: null,
+    movements: provider.last_funds_update
+      ? [{ kind: 'SET', amount_usd: provider.funded_usd, ...provider.last_funds_update }]
+      : [],
+  }));
 
   const usageFor = (from, to, includeNonAi) =>
     state.usage.filter(
@@ -174,21 +186,70 @@ export function createAiConsumptionApi(dataset, { scenario = 'ok' } = {}) {
     };
   };
 
-  const providerItem = (provider, includeNonAi) => {
+  const providerConsumed = (provider, includeNonAi) => {
     const monthRows = state.usage.filter(
       row => row.provider_key === provider.provider_key && (includeNonAi || !row.non_ai),
     );
-    const consumed =
-      toUnits(provider.consumed_before_month_usd) + sumUnits(monthRows, row => row.cost_usd);
+    return toUnits(provider.consumed_before_month_usd) + sumUnits(monthRows, row => row.cost_usd);
+  };
+
+  /** Balance of a key: the last correction plus the top-ups after it, minus its usage. */
+  const keyItem = (key, includeNonAi) => {
+    const lastSet = key.movements.map(movement => movement.kind).lastIndexOf('SET');
+    const counted = key.movements.slice(Math.max(lastSet, 0));
+    const funded = sumUnits(counted, movement => movement.amount_usd);
+    const provider = state.providers.find(item => item.provider_key === key.provider_key);
+    const consumed = provider ? providerConsumed(provider, includeNonAi) : 0n;
+    const last = key.movements.at(-1) ?? null;
+    return {
+      credential_id: key.credential_id,
+      provider_key: key.provider_key,
+      display_name: key.display_name,
+      scope: key.scope,
+      course_cohort_id: key.course_cohort_id,
+      funded_usd: fromUnits(funded),
+      consumed_usd: fromUnits(consumed),
+      remaining_usd: fromUnits(funded - consumed),
+      since: lastSet >= 0 ? key.movements[lastSet].at : null,
+      last_movement: last,
+      last_updated_at: last?.at ?? null,
+    };
+  };
+
+  /** What a provider's single key spent in the period of the filters. */
+  const periodSpent = (providerKey, filters) =>
+    fromUnits(
+      sumUnits(
+        usageFor(filters.from, filters.to, filters.includeNonAi).filter(
+          row => row.provider_key === providerKey,
+        ),
+        row => row.cost_usd,
+      ),
+    );
+
+  /** A provider is the sum of its keys. */
+  const providerItem = (provider, includeNonAi) => {
+    const items = keys
+      .filter(key => key.provider_key === provider.provider_key)
+      .map(key => keyItem(key, includeNonAi));
+    const funded = sumUnits(items, item => item.funded_usd);
+    const consumed = providerConsumed(provider, includeNonAi);
+    const last = items
+      .map(item => item.last_movement)
+      .filter(Boolean)
+      .sort((a, b) => a.at.localeCompare(b.at))
+      .at(-1);
     return {
       provider_key: provider.provider_key,
       display_name: provider.display_name,
-      funded_usd: provider.funded_usd,
+      funded_usd: fromUnits(funded),
       consumed_usd: fromUnits(consumed),
-      remaining_usd: fromUnits(toUnits(provider.funded_usd) - consumed),
+      remaining_usd: fromUnits(funded - consumed),
       live_status: 'DECLARED_ONLY',
       live_credit: null,
-      last_funds_update: provider.last_funds_update,
+      last_funds_update: last ? { by: last.by, at: last.at } : null,
+      keys: items.length,
+      without_key_usd: '0.0000',
     };
   };
 
@@ -265,10 +326,18 @@ export function createAiConsumptionApi(dataset, { scenario = 'ok' } = {}) {
       };
     },
 
-    /** GET /api/llm/admin/consumption/providers */
+    /** GET /api/llm/admin/consumption/providers, with what the keys spent in the period [4.17.0] */
     providers(query) {
-      const { includeNonAi } = readFilters({ include_non_ai: query.include_non_ai });
-      return { estimated: true, items: providersWithUsage(includeNonAi) };
+      const filters = readFilters(query);
+      return {
+        estimated: true,
+        period: period(filters),
+        items: providersWithUsage(filters.includeNonAi).map(item => ({
+          ...item,
+          period_spent_usd: periodSpent(item.provider_key, filters),
+          period_without_key_usd: '0.0000',
+        })),
+      };
     },
 
     /** PUT /api/llm/admin/consumption/providers/{provider_key}/funds */
@@ -284,6 +353,39 @@ export function createAiConsumptionApi(dataset, { scenario = 'ok' } = {}) {
         provider.funded_usd = fromUnits(toUnits(amount));
         provider.last_funds_update = { by: adminId, at: new Date().toISOString() };
         return providerItem(provider, false);
+      });
+    },
+
+    /** GET /api/llm/admin/consumption/credentials, with what each key spent in the period [4.17.0] */
+    credentials(query = {}) {
+      const filters = readFilters(query);
+      return {
+        period: period(filters),
+        items: keys.map(key => ({
+          ...keyItem(key, false),
+          period_spent_usd: periodSpent(key.provider_key, filters),
+        })),
+      };
+    },
+
+    /** PUT .../credentials/{id}/funds (SET) and POST .../credentials/{id}/funds/top-ups (TOP_UP) */
+    changeKeyFunds(credentialId, kind, body, idempotencyKey, adminId) {
+      if (!UUID_PATTERN.test(idempotencyKey ?? '')) throw invalidParameter('Idempotency-Key');
+      const amount = String(body?.amount_usd ?? '');
+      if (!AMOUNT_PATTERN.test(amount)) throw new LlmProblem(422, 'invalid_amount');
+      if (kind === 'TOP_UP' && toUnits(amount) === 0n) throw invalidParameter('amount_usd');
+      const reason = String(body?.reason ?? '').trim();
+      if (!reason || reason.length > MAX_REASON_LENGTH) throw invalidParameter('reason');
+      const key = keys.find(candidate => candidate.credential_id === credentialId);
+      if (!key) throw new LlmProblem(404, 'not_found');
+      return once(idempotencyKey, { credentialId, kind, amount, reason }, () => {
+        key.movements.push({
+          kind,
+          amount_usd: fromUnits(toUnits(amount)),
+          by: adminId,
+          at: new Date().toISOString(),
+        });
+        return keyItem(key, false);
       });
     },
 
@@ -499,20 +601,28 @@ export function registerAiConsumptionMock(app, { requireSession }) {
     );
   };
 
-  const handle = action => (req, res) => {
-    const user = requireSession(req, res);
-    if (!user) return;
-    try {
-      if (scenario === 'error503') {
-        throw new LlmProblem(503, 'dependency_unavailable', { retry_after: 10 });
+  const handle =
+    (action, status = 200) =>
+    (req, res) => {
+      const user = requireSession(req, res);
+      if (!user) return;
+      try {
+        if (scenario === 'error503') {
+          throw new LlmProblem(503, 'dependency_unavailable', { retry_after: 10 });
+        }
+        if (scenario === 'forbidden' || user.role !== 'ADMIN')
+          throw new LlmProblem(403, 'forbidden');
+        send(res, status, action(req, user));
+      } catch (error) {
+        if (error instanceof LlmProblem) sendProblem(req, res, error);
+        else throw error;
       }
-      if (scenario === 'forbidden' || user.role !== 'ADMIN') throw new LlmProblem(403, 'forbidden');
-      send(res, 200, action(req, user));
-    } catch (error) {
-      if (error instanceof LlmProblem) sendProblem(req, res, error);
-      else throw error;
-    }
-  };
+    };
+  // The keys of the cards live in the keys mock: a key that is not one of these goes on to it.
+  const ownKey = handler => (req, res, next) =>
+    api.credentials().items.some(item => item.credential_id === req.params.credentialId)
+      ? handler(req, res)
+      : next();
 
   const base = '/api/llm/admin/consumption';
   app.get(
@@ -527,6 +637,40 @@ export function registerAiConsumptionMock(app, { requireSession }) {
     `${base}/providers/:providerKey/funds`,
     handle((req, user) =>
       api.updateFunds(req.params.providerKey, req.body, req.get('Idempotency-Key'), user.id),
+    ),
+  );
+  app.get(
+    `${base}/credentials`,
+    handle(req => api.credentials(req.query)),
+  );
+  app.put(
+    `${base}/credentials/:credentialId/funds`,
+    ownKey(
+      handle((req, user) =>
+        api.changeKeyFunds(
+          req.params.credentialId,
+          'SET',
+          req.body,
+          req.get('Idempotency-Key'),
+          user.id,
+        ),
+      ),
+    ),
+  );
+  app.post(
+    `${base}/credentials/:credentialId/funds/top-ups`,
+    ownKey(
+      handle(
+        (req, user) =>
+          api.changeKeyFunds(
+            req.params.credentialId,
+            'TOP_UP',
+            req.body,
+            req.get('Idempotency-Key'),
+            user.id,
+          ),
+        201,
+      ),
     ),
   );
   app.get(

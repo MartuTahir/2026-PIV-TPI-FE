@@ -538,10 +538,10 @@ function cohortYear(startDate: string): number {
 
                 <div class="field-box" role="group" aria-labelledby="visible-to-students-label">
                   <span class="field-label" id="visible-to-students-label">
-                    {{ 'courses.cohortForm.visibleToStudents' | t }}
+                    {{ 'courses.cohortForm.visibility' | t }}
                   </span>
                   <generic-switch
-                    [label]="'courses.cohortForm.visibleToStudentsHint' | t"
+                    [label]="'courses.cohortForm.visibilityStudents' | t"
                     [disabled]="submitting()"
                     [checked]="visibility() === 'PUBLIC'"
                     (checkedChange)="onVisibleToStudentsChange($event)"

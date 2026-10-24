@@ -1,8 +1,9 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, Signal, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { TeacherPanelResponse } from '../../../data-access/reports.models';
 import {
   ALERT_THRESHOLDS_ENDPOINT,
@@ -112,6 +113,7 @@ export class AlertsService {
     return this.http.post<Alert, AlertNotificationRequest>(
       `${ALERTS_ENDPOINT}/${id}/notify`,
       request ?? {},
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
     );
   }
 
