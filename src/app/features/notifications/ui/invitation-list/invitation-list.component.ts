@@ -65,7 +65,7 @@ import { TelegramMarkComponent } from '../telegram-mark/telegram-mark.component'
                 <p class="invitation-eyebrow">{{ courseName(invitation) }}</p>
                 <h3 class="invitation-title">{{ title(invitation) }}</h3>
                 <p class="invitation-help">{{ help(invitation) }}</p>
-                @if (invitation.invitedAt; as invitedAt) {
+                @if (invitation.invited_at; as invitedAt) {
                   <time class="invitation-time" [attr.datetime]="invitedAt">
                     {{ when(invitedAt) }}
                     <span class="tpi-sr-only">{{ fullDate(invitedAt) }}</span>
@@ -216,7 +216,7 @@ export class InvitationListComponent {
   }
 
   protected courseName(invitation: ExternalInvitation): string {
-    const name = invitation.courseName?.trim();
+    const name = invitation.course_name?.trim();
     return name !== undefined && name.length > 0
       ? name
       : this.i18n.t('notifications.invitations.unnamedCourse');

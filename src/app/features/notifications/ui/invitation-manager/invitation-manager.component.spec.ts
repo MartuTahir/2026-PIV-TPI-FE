@@ -11,13 +11,13 @@ import { InvitationManagerComponent } from './invitation-manager.component';
 
 function course(id: string, name: string, telegram: string | null): ManagedCourse {
   return {
-    courseId: id,
-    courseName: name,
+    course_id: id,
+    course_name: name,
     groups: {
-      telegramJoinUrl: telegram,
-      discordJoinUrl: null,
-      telegramReady: telegram !== null,
-      discordReady: false,
+      telegram_join_url: telegram,
+      discord_join_url: null,
+      telegram_ready: telegram !== null,
+      discord_ready: false,
       status: 'ACTIVE',
     },
   };

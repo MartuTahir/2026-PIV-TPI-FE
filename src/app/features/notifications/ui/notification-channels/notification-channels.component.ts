@@ -85,13 +85,15 @@ export class NotificationChannelsComponent {
   readonly preferencesResource = this.preferencesService.createPreferencesResource();
   readonly preferences = computed(() => this.preferencesResource.value());
 
-  readonly isTelegramLinked = computed(() => this.preferences()?.telegramLinked ?? false);
-  readonly telegramChatIdMasked = computed(() => this.preferences()?.telegramChatIdMasked ?? null);
-  readonly isDiscordLinked = computed(() => this.preferences()?.discordLinked ?? false);
+  readonly isTelegramLinked = computed(() => this.preferences()?.telegram_linked ?? false);
+  readonly telegramChatIdMasked = computed(
+    () => this.preferences()?.telegram_chat_id_masked ?? null,
+  );
+  readonly isDiscordLinked = computed(() => this.preferences()?.discord_linked ?? false);
 
   /** Categories the backend offers for personal channels, in catalog order. */
   readonly categories = computed<readonly NotificationCategory[]>(() => {
-    const offered = this.preferences()?.availableCategories ?? [];
+    const offered = this.preferences()?.available_categories ?? [];
     return offered.length > 0 ? offered : ALL_NOTIFICATION_CATEGORIES;
   });
 
@@ -117,8 +119,8 @@ export class NotificationChannelsComponent {
     const saved = this.preferences();
     if (!saved) return false;
     return (
-      !sameSet(this.telegramCategories(), saved.telegramCategories ?? []) ||
-      !sameSet(this.discordCategories(), saved.discordCategories ?? [])
+      !sameSet(this.telegramCategories(), saved.telegram_categories ?? []) ||
+      !sameSet(this.discordCategories(), saved.discord_categories ?? [])
     );
   });
 
@@ -145,7 +147,7 @@ export class NotificationChannelsComponent {
     effect(() => {
       const data = this.preferencesResource.value();
       if (!data) return;
-      untracked(() => this.resetFrom(data.telegramCategories, data.discordCategories));
+      untracked(() => this.resetFrom(data.telegram_categories, data.discord_categories));
     });
   }
 
@@ -211,8 +213,8 @@ export class NotificationChannelsComponent {
     this.preferencesService.generateTelegramBindCode().subscribe({
       next: response => {
         this.isGeneratingTelegramCode.set(false);
-        this.telegramDeepLink.set(response.deepLink);
-        this.telegramExpiresAt.set(response.expiresAt);
+        this.telegramDeepLink.set(response.deep_link);
+        this.telegramExpiresAt.set(response.expires_at);
         this.toast.info(this.i18n.t('notifications.personalPreferences.telegramCodeGenerated'));
       },
       error: () => {
@@ -263,7 +265,7 @@ export class NotificationChannelsComponent {
   /** Puts back what is saved, dropping the local changes. */
   discardChanges(): void {
     const saved = this.preferences();
-    this.resetFrom(saved?.telegramCategories ?? [], saved?.discordCategories ?? []);
+    this.resetFrom(saved?.telegram_categories ?? [], saved?.discord_categories ?? []);
   }
 
   onLinkDiscord(): void {
@@ -277,7 +279,7 @@ export class NotificationChannelsComponent {
         this.isGeneratingDiscordOAuth.set(false);
         this.discordOAuth.set(response);
         this.discordReturnOpen.set(true);
-        window.open(response.authorizeUrl, '_blank', 'noopener,noreferrer');
+        window.open(response.authorize_url, '_blank', 'noopener,noreferrer');
       },
       error: () => {
         this.isGeneratingDiscordOAuth.set(false);
@@ -287,7 +289,7 @@ export class NotificationChannelsComponent {
   }
 
   reopenDiscordAuthorize(): void {
-    const url = this.discordOAuth()?.authorizeUrl;
+    const url = this.discordOAuth()?.authorize_url;
     if (url) {
       window.open(url, '_blank', 'noopener,noreferrer');
     }
@@ -298,7 +300,7 @@ export class NotificationChannelsComponent {
     if (!issued || this.confirmingDiscord()) {
       return;
     }
-    const fallbackState = extractStateFromAuthorizeUrl(issued.authorizeUrl);
+    const fallbackState = extractStateFromAuthorizeUrl(issued.authorize_url);
     const parsed = parseDiscordReturn(pasted, fallbackState);
     if (!parsed.state || !parsed.code) {
       this.discordReturnError.set('notifications.discordReturn.invalidUser');
@@ -331,8 +333,8 @@ export class NotificationChannelsComponent {
   onSavePreferences(): void {
     this.isSaving.set(true);
     const request: UpdatePersonalPreferencesRequest = {
-      telegramCategories: [...this.telegramCategories()],
-      discordCategories: [...this.discordCategories()],
+      telegram_categories: [...this.telegramCategories()],
+      discord_categories: [...this.discordCategories()],
     };
     this.preferencesService.updatePreferences(request).subscribe({
       next: () => {

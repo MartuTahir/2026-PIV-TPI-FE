@@ -87,17 +87,17 @@ export class ExternalGroupsPanelComponent {
 
   readonly groupStatus = computed(() => this.groupsResource.value()?.status ?? 'ACTIVE');
   readonly isCampaignClosed = computed(() => this.groupStatus() === 'CLOSED');
-  readonly closedAt = computed(() => this.groupsResource.value()?.closedAt ?? null);
+  readonly closedAt = computed(() => this.groupsResource.value()?.closed_at ?? null);
   readonly hasActiveChannels = computed(() => {
     const g = this.groupsResource.value();
-    return (g?.telegramReady ?? false) || (g?.discordReady ?? false);
+    return (g?.telegram_ready ?? false) || (g?.discord_ready ?? false);
   });
   readonly telegramJoinUrl = computed(() => joinUrl(this.groupsResource.value(), 'telegram'));
   readonly discordJoinUrl = computed(() => joinUrl(this.groupsResource.value(), 'discord'));
 
   constructor() {
     effect(() => {
-      const guildId = this.groupsResource.value()?.discordGuildId;
+      const guildId = this.groupsResource.value()?.discord_guild_id;
       const courseId = this.courseId();
       if (!guildId || !courseId || !this.canConfigure()) {
         return;
@@ -186,7 +186,7 @@ export class ExternalGroupsPanelComponent {
         this.invitingDiscord.set(false);
         this.discordInvite.set(result);
         this.discordReturnOpen.set(true);
-        openExternal(result.inviteUrl);
+        openExternal(result.invite_url);
       },
       error: () => {
         this.invitingDiscord.set(false);
@@ -196,7 +196,7 @@ export class ExternalGroupsPanelComponent {
   }
 
   reopenDiscordAuthorize(): void {
-    const url = this.discordInvite()?.inviteUrl;
+    const url = this.discordInvite()?.invite_url;
     if (url) {
       openExternal(url);
     }
@@ -208,16 +208,16 @@ export class ExternalGroupsPanelComponent {
     if (!courseId || !issued || this.confirmingDiscord()) {
       return;
     }
-    const fallbackState = extractStateFromAuthorizeUrl(issued.inviteUrl);
+    const fallbackState = extractStateFromAuthorizeUrl(issued.invite_url);
     const parsed = parseDiscordReturn(pasted, fallbackState);
-    if (!parsed.state || !parsed.guildId) {
+    if (!parsed.state || !parsed.guild_id) {
       this.discordReturnError.set('notifications.discordReturn.invalidBot');
       return;
     }
     this.confirmingDiscord.set(true);
     this.discordReturnError.set(null);
     this.groupsApi
-      .confirmDiscordInvite(courseId, { state: parsed.state, guildId: parsed.guildId })
+      .confirmDiscordInvite(courseId, { state: parsed.state, guild_id: parsed.guild_id })
       .subscribe({
         next: () => {
           this.confirmingDiscord.set(false);
@@ -322,9 +322,9 @@ function joinUrl(
     return null;
   }
   if (network === 'telegram') {
-    return view.telegramReady && view.telegramJoinUrl ? view.telegramJoinUrl : null;
+    return view.telegram_ready && view.telegram_join_url ? view.telegram_join_url : null;
   }
-  return view.discordReady && view.discordJoinUrl ? view.discordJoinUrl : null;
+  return view.discord_ready && view.discord_join_url ? view.discord_join_url : null;
 }
 
 function openExternal(url: string): void {

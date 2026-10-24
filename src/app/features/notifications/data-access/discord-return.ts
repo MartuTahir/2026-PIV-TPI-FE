@@ -1,7 +1,7 @@
 /** Query values Discord puts on the redirect after bot install or identify. */
 export interface DiscordReturnParams {
   readonly state: string | null;
-  readonly guildId: string | null;
+  readonly guild_id: string | null;
   readonly code: string | null;
 }
 
@@ -18,15 +18,15 @@ export function parseDiscordReturn(
 ): DiscordReturnParams {
   const trimmed = raw.trim();
   if (trimmed.length === 0) {
-    return { state: fallbackState, guildId: null, code: null };
+    return { state: fallbackState, guild_id: null, code: null };
   }
   if (SNOWFLAKE.test(trimmed)) {
-    return { state: fallbackState, guildId: trimmed, code: null };
+    return { state: fallbackState, guild_id: trimmed, code: null };
   }
   const params = queryParamsOf(trimmed);
   return {
     state: params.get('state') ?? fallbackState,
-    guildId: params.get('guild_id'),
+    guild_id: params.get('guild_id'),
     code: params.get('code'),
   };
 }

@@ -94,12 +94,12 @@ export class ExternalGroupsFormComponent {
         : null;
 
     this.saved.emit({
-      telegramInviteUrl: emptyToNull(this.telegramInviteUrl()),
-      telegramThreadId: telegramThreadNum,
-      discordInviteUrl: emptyToNull(this.discordInviteUrl()),
-      discordThreadId: emptyToNull(this.discordThreadId()),
-      discordThreadName: emptyToNull(this.discordThreadName()),
-      discordChannelId: emptyToNull(this.discordChannelId()),
+      telegram_invite_url: emptyToNull(this.telegramInviteUrl()),
+      telegram_thread_id: telegramThreadNum,
+      discord_invite_url: emptyToNull(this.discordInviteUrl()),
+      discord_thread_id: emptyToNull(this.discordThreadId()),
+      discord_thread_name: emptyToNull(this.discordThreadName()),
+      discord_channel_id: emptyToNull(this.discordChannelId()),
     });
   }
 }

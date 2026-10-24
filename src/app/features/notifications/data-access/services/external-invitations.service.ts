@@ -1,9 +1,10 @@
-import type { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, type HttpResourceRef } from '@angular/common/http';
 import { Injectable, type Signal, inject } from '@angular/core';
 
 import type { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
+import { SKIP_CASE_CONVERSION } from '../../../../core/interceptors/case-converter.interceptor';
 import type {
   ExternalInvitation,
   ExternalInvitationAccepted,
@@ -12,10 +13,13 @@ import type {
 } from '../models/external-invitations.model';
 
 const INVITATIONS_PATH = '/notifications/external-invitations';
+const INVITATIONS_REQUEST_OPTIONS = {
+  context: new HttpContext().set(SKIP_CASE_CONVERSION, true),
+};
 
 /**
  * Invitation centre: pending course-group invites for a student, and the courses whose
- * groups a professor manages.
+ * groups a professor manages. Bodies stay snake_case to match the Jackson wire.
  */
 @Injectable({ providedIn: 'root' })
 export class ExternalInvitationsService {
@@ -24,14 +28,18 @@ export class ExternalInvitationsService {
   /** Pending invitations of the caller; nothing is asked while `enabled` is false. */
   pending(enabled: Signal<boolean>): HttpResourceRef<readonly ExternalInvitation[] | undefined> {
     return this.http.resource<readonly ExternalInvitation[]>(() =>
-      enabled() ? INVITATIONS_PATH : undefined,
+      enabled()
+        ? { url: INVITATIONS_PATH, context: INVITATIONS_REQUEST_OPTIONS.context }
+        : undefined,
     );
   }
 
   /** Courses the caller teaches, with their groups; nothing is asked while `enabled` is false. */
   managedCourses(enabled: Signal<boolean>): HttpResourceRef<readonly ManagedCourse[] | undefined> {
     return this.http.resource<readonly ManagedCourse[]>(() =>
-      enabled() ? `${INVITATIONS_PATH}/courses` : undefined,
+      enabled()
+        ? { url: `${INVITATIONS_PATH}/courses`, context: INVITATIONS_REQUEST_OPTIONS.context }
+        : undefined,
     );
   }
 
@@ -43,6 +51,7 @@ export class ExternalInvitationsService {
     return this.http.post<ExternalInvitationAccepted, Record<string, never>>(
       `${INVITATIONS_PATH}/${encodeURIComponent(courseId)}/${channel.toLowerCase()}/accept`,
       {},
+      INVITATIONS_REQUEST_OPTIONS,
     );
   }
 
@@ -51,6 +60,7 @@ export class ExternalInvitationsService {
     return this.http.post<void, Record<string, never>>(
       `${INVITATIONS_PATH}/${encodeURIComponent(courseId)}/${channel.toLowerCase()}/decline`,
       {},
+      INVITATIONS_REQUEST_OPTIONS,
     );
   }
 }

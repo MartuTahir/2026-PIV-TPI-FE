@@ -18,24 +18,24 @@ import { PersonalPreferencesService } from '../../data-access/services/personal-
 import { NotificationChannelsComponent } from './notification-channels.component';
 
 const LINKED: UserExternalAccountView = {
-  userId: 'user-123',
-  telegramLinked: true,
-  telegramChatIdMasked: '123***789',
-  discordLinked: true,
-  availableCategories: ALL_NOTIFICATION_CATEGORIES,
-  telegramCategories: ['GRADES', 'CHALLENGES'],
-  discordCategories: ['ALERTS'],
-  linkedAt: '2026-10-01T10:00:00Z',
-  updatedAt: '2026-10-15T15:00:00Z',
+  user_id: 'user-123',
+  telegram_linked: true,
+  telegram_chat_id_masked: '123***789',
+  discord_linked: true,
+  available_categories: ALL_NOTIFICATION_CATEGORIES,
+  telegram_categories: ['GRADES', 'CHALLENGES'],
+  discord_categories: ['ALERTS'],
+  linked_at: '2026-10-01T10:00:00Z',
+  updated_at: '2026-10-15T15:00:00Z',
 };
 
 const UNLINKED: UserExternalAccountView = {
   ...LINKED,
-  telegramLinked: false,
-  telegramChatIdMasked: null,
-  discordLinked: false,
-  telegramCategories: [],
-  discordCategories: [],
+  telegram_linked: false,
+  telegram_chat_id_masked: null,
+  discord_linked: false,
+  telegram_categories: [],
+  discord_categories: [],
 };
 
 describe('NotificationChannelsComponent', () => {
@@ -54,11 +54,11 @@ describe('NotificationChannelsComponent', () => {
       },
     }),
     generateTelegramBindCode: (): Observable<TelegramBindCodeResponse> =>
-      of({ deepLink: 'https://t.me/tpi_bot?start=code', expiresAt: '2026-10-20T12:00:00Z' }),
+      of({ deep_link: 'https://t.me/tpi_bot?start=code', expires_at: '2026-10-20T12:00:00Z' }),
     issueDiscordOAuth: (): Observable<DiscordUserOAuthResponse> =>
       of({
-        authorizeUrl: 'https://discord.com/oauth2/authorize?state=u1',
-        expiresAt: '2026-10-20T12:00:00Z',
+        authorize_url: 'https://discord.com/oauth2/authorize?state=u1',
+        expires_at: '2026-10-20T12:00:00Z',
       }),
     confirmDiscordOAuth: vi.fn().mockReturnValue(of(LINKED)),
     updatePreferences: (
@@ -148,7 +148,7 @@ describe('NotificationChannelsComponent', () => {
 
     component.onSavePreferences();
 
-    expect(lastUpdate?.telegramCategories).toEqual(['GRADES', 'CHALLENGES', 'SYSTEM']);
+    expect(lastUpdate?.telegram_categories).toEqual(['GRADES', 'CHALLENGES', 'SYSTEM']);
     expect(Object.hasOwn(lastUpdate ?? {}, 'discordWebhookUrl')).toBe(false);
     expect(reloads).toBe(1);
   });

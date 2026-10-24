@@ -119,10 +119,10 @@
 
   @if (bind(); as result) {
     <p class="groups-code" role="status" aria-live="polite">
-      <a [href]="result.deepLink" target="_blank" rel="noopener noreferrer">
+      <a [href]="result.deep_link" target="_blank" rel="noopener noreferrer">
         {{ 'notifications.externalGroups.linkTelegramBot' | t }}
       </a>
-      <span>{{ 'notifications.externalGroups.expiresAt' | t: { date: result.expiresAt } }}</span>
+      <span>{{ 'notifications.externalGroups.expiresAt' | t: { date: result.expires_at } }}</span>
     </p>
   }
 </form>

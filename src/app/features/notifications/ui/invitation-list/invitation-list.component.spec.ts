@@ -5,11 +5,11 @@ import type { ExternalInvitation } from '../../data-access/models/external-invit
 import { InvitationListComponent } from './invitation-list.component';
 
 const TELEGRAM: ExternalInvitation = {
-  courseId: 'course-1',
-  courseName: 'Programación II',
+  course_id: 'course-1',
+  course_name: 'Programación II',
   channel: 'TELEGRAM',
-  inviteUrl: 'https://t.me/+curso',
-  invitedAt: '2026-10-24T11:56:00Z',
+  invite_url: 'https://t.me/+curso',
+  invited_at: '2026-10-24T11:56:00Z',
 };
 
 describe('InvitationListComponent', () => {
@@ -30,7 +30,7 @@ describe('InvitationListComponent', () => {
   it('shows one card per group with its course, its help and how long ago it came', () => {
     fixture.componentRef.setInput('invitations', [
       TELEGRAM,
-      { ...TELEGRAM, channel: 'DISCORD', inviteUrl: 'https://discord.gg/x', courseName: null },
+      { ...TELEGRAM, channel: 'DISCORD', invite_url: 'https://discord.gg/x', course_name: null },
     ]);
     fixture.componentRef.setInput('now', new Date('2026-10-24T12:00:00Z'));
     fixture.detectChanges();

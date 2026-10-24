@@ -282,7 +282,7 @@
 <app-discord-return-drawer
   [open]="discordReturnOpen()"
   [busy]="confirmingDiscord()"
-  [expiresAt]="discordOAuth()?.expiresAt ?? null"
+  [expiresAt]="discordOAuth()?.expires_at ?? null"
   [errorKey]="discordReturnError()"
   [titleKey]="'notifications.discordReturn.userTitle'"
   [helpKey]="'notifications.discordReturn.userHelp'"

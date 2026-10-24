@@ -553,10 +553,10 @@ describe('CohortSettingsPageComponent', () => {
       isLoading: signal(false),
       error: signal<unknown>(null),
       value: signal({
-        telegramReady: true,
-        telegramJoinUrl: 'https://t.me/+abc',
-        discordReady: true,
-        discordJoinUrl: 'https://discord.gg/abc',
+        telegram_ready: true,
+        telegram_join_url: 'https://t.me/+abc',
+        discord_ready: true,
+        discord_join_url: 'https://discord.gg/abc',
       }),
       reload: vi.fn(),
     });
