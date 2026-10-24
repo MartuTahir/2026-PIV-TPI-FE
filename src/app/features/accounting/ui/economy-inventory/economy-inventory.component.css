@@ -528,6 +528,25 @@
   }
 }
 
+/* Short windows: even at its smallest the stacked backpack leaves the page scrolling (about 108px
+   at 776px high), so it goes beside the slots in use, where it no longer adds their height, and
+   shrinks further. */
+@media (width >= 900px) and (height < 840px) {
+  .pack-head {
+    flex-direction: row;
+    gap: var(--space-3);
+  }
+
+  .pack-meta {
+    align-items: flex-start;
+  }
+
+  .pack-art {
+    flex: none;
+    width: clamp(8.5rem, calc(100dvh - 40.5rem), 11rem);
+  }
+}
+
 /* Narrower screens give the list a bit more room. */
 @media (width < 1400px) {
   .inventory {
