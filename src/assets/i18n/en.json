@@ -20828,12 +20828,9 @@
       "errorCount": "{{ n }} errors",
       "errorCountOne": "1 error",
       "typeUnavailable": "type not available",
-      "moved": "Test {{ n }} moved to position {{ m }} of {{ total }}",
       "actions": {
         "collapse": "Collapse {{ name }}",
         "expand": "Expand {{ name }}",
-        "moveUp": "Move {{ name }} up",
-        "moveDown": "Move {{ name }} down",
         "more": "More actions for {{ name }}",
         "duplicate": "Duplicate",
         "remove": "Remove"
@@ -22217,6 +22214,7 @@
       "OVERLAP": "It overlaps with test {{ otherSuiteIndex }}: the same JUnit test cannot count in two tests.",
       "METHODS_NEED_ONE_CLASS": "To choose methods, the test must have a single class.",
       "POINTS_SUM": "The points add up to {{ actual }} and must add up to {{ expected }}.",
+      "ID_RETIRED": "That id was used by a deleted test and cannot be reused.",
       "UNSPECIFIED": "The Sandbox rejected this value."
     },
     "visibility": {

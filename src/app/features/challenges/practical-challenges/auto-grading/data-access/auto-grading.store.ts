@@ -141,15 +141,13 @@ export function resolveProfileLimits(
   );
   const validMemories = validOptions(profile.limits.memoryOptionsMb, profile.limits.maxMemoryMb);
 
-  const timeoutSec =
-    isLimitWithinMax(currentTimeout, profile.limits.maxTimeoutSec)
-      ? currentTimeout
-      : defaultOrFirst(validTimeouts, profile.limits.defaultTimeoutSec);
+  const timeoutSec = isLimitWithinMax(currentTimeout, profile.limits.maxTimeoutSec)
+    ? currentTimeout
+    : defaultOrFirst(validTimeouts, profile.limits.defaultTimeoutSec);
 
-  const memoryMb =
-    isLimitWithinMax(currentMemory, profile.limits.maxMemoryMb)
-      ? currentMemory
-      : defaultOrFirst(validMemories, profile.limits.defaultMemoryMb);
+  const memoryMb = isLimitWithinMax(currentMemory, profile.limits.maxMemoryMb)
+    ? currentMemory
+    : defaultOrFirst(validMemories, profile.limits.defaultMemoryMb);
 
   return { timeoutSec, memoryMb };
 }
@@ -462,6 +460,7 @@ export const AutoGradingStore = signalStore(
         timeoutSec: store.timeoutSec(),
         memoryMb: store.memoryMb(),
         cards: store.cards(),
+        retiredIds: store.retiredIds(),
       }),
     ),
   })),
@@ -491,7 +490,7 @@ export const AutoGradingStore = signalStore(
       const profiles = outcome.status === 'loaded' ? outcome.profiles : store._selection().profiles;
       const next = resolveSelectionOnLoad(profiles, store._selection(), yaml);
       const suites = readGradingSuites(yaml);
-      store.loadCards(suites.cards);
+      store.loadCards(suites.cards, suites.retiredIds ?? []);
       patchState(store, {
         _selection: next,
         suitesUnsupported: suites.unsupported,
@@ -566,6 +565,8 @@ export const AutoGradingStore = signalStore(
       patchState(store, {
         _selection: initialSelectionState,
         cards: [],
+        retiredIds: [],
+        savedCardIds: [],
         suitesUnsupported: false,
         allTouched: false,
       });

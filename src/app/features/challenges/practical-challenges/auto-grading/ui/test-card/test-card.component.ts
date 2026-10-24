@@ -25,7 +25,7 @@ import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { CardErrors, countCardErrors } from '../../data-access/cards/card-validation';
-import { TestCardMove, TestCardPatch } from '../../data-access/cards/cards.store-slice';
+import { TestCardPatch } from '../../data-access/cards/cards.store-slice';
 import {
   METHODS_CARD_TYPE_ID,
   SCORING_MODES,
@@ -120,7 +120,6 @@ export class TestCardComponent {
   }
 
   readonly patch = output<TestCardPatch>();
-  readonly move = output<TestCardMove>();
   readonly duplicate = output<void>();
   readonly remove = output<void>();
   readonly toggleCollapsed = output<void>();
@@ -129,8 +128,6 @@ export class TestCardComponent {
 
   readonly bodyId = computed(() => `test-card-${this.card().uid}-body`);
   readonly titleId = computed(() => `test-card-${this.card().uid}-title`);
-  readonly moveUpId = computed(() => `test-card-${this.card().uid}-move-up`);
-  readonly moveDownId = computed(() => `test-card-${this.card().uid}-move-down`);
 
   readonly selectsMethods = computed(() => this.card().typeId === METHODS_CARD_TYPE_ID);
 

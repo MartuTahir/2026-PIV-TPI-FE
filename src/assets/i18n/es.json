@@ -20828,12 +20828,9 @@
       "errorCount": "{{ n }} errores",
       "errorCountOne": "1 error",
       "typeUnavailable": "tipo no disponible",
-      "moved": "Prueba {{ n }} movida a la posición {{ m }} de {{ total }}",
       "actions": {
         "collapse": "Contraer {{ name }}",
         "expand": "Expandir {{ name }}",
-        "moveUp": "Subir {{ name }}",
-        "moveDown": "Bajar {{ name }}",
         "more": "Más acciones de {{ name }}",
         "duplicate": "Duplicar",
         "remove": "Eliminar"
@@ -22217,6 +22214,7 @@
       "OVERLAP": "Se solapa con la prueba {{ otherSuiteIndex }}: un mismo test de JUnit no puede contar en dos pruebas.",
       "METHODS_NEED_ONE_CLASS": "Para elegir métodos, la prueba tiene que tener una sola clase.",
       "POINTS_SUM": "Los puntos suman {{ actual }} y tienen que sumar {{ expected }}.",
+      "ID_RETIRED": "Ese id lo usó una prueba eliminada y no se puede reutilizar.",
       "UNSPECIFIED": "El Sandbox rechazó este valor."
     },
     "visibility": {

@@ -37,15 +37,12 @@ const randomUid = (): string => crypto.randomUUID();
 export type TestCardPatch = Partial<Omit<TestCard, 'uid' | 'idEdited'>>;
 
 /**
- * Direction in which a card moves.
- */
-export type TestCardMove = 'up' | 'down';
-
-/**
  * State contract of the test cards slice.
  */
 export interface TestCardsState {
   readonly cards: TestCard[];
+  readonly retiredIds: string[];
+  readonly savedCardIds: string[];
 }
 
 /**
@@ -58,7 +55,7 @@ export interface TestCardsState {
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- NgRx infers the feature type
 export function withTestCards(selectedProfile: Signal<GradingProfile | null>) {
   return signalStoreFeature(
-    withState<TestCardsState>({ cards: [] }),
+    withState<TestCardsState>({ cards: [], retiredIds: [], savedCardIds: [] }),
     withComputed(store => ({
       canAddCard: computed(() => store.cards().length < MAX_TEST_CARDS),
       cardErrors: computed(() =>
@@ -76,6 +73,11 @@ export function withTestCards(selectedProfile: Signal<GradingProfile | null>) {
           .filter(card => card.uid !== uid)
           .map(card => card.id);
 
+      const allTakenIds = (uid: string | null): string[] => [
+        ...idsExcept(uid),
+        ...store.retiredIds(),
+      ];
+
       const updateOne = (uid: string, update: (card: TestCard) => TestCard): void => {
         patchState(store, {
           cards: store.cards().map(card => (card.uid === uid ? update(card) : card)),
@@ -86,9 +88,14 @@ export function withTestCards(selectedProfile: Signal<GradingProfile | null>) {
         /**
          * Replaces every card with the ones read from `grading.yml`, giving each a new uid.
          * @param drafts cards read from the file, in suite order
+         * @param retiredIds ids retired in earlier saves that cannot be reused
          */
-        loadCards(drafts: readonly TestCardDraft[]): void {
-          patchState(store, { cards: drafts.map(draft => ({ ...draft, uid: newUid() })) });
+        loadCards(drafts: readonly TestCardDraft[], retiredIds: readonly string[] = []): void {
+          patchState(store, {
+            cards: drafts.map(draft => ({ ...draft, uid: newUid() })),
+            retiredIds: [...retiredIds],
+            savedCardIds: drafts.map(draft => draft.id).filter(id => id.length > 0),
+          });
         },
 
         /**
@@ -104,7 +111,7 @@ export function withTestCards(selectedProfile: Signal<GradingProfile | null>) {
             uid: newUid(),
             typeId,
             name,
-            id: uniqueSlug(slugify(name), idsExcept(null)),
+            id: uniqueSlug(slugify(name), allTakenIds(null)),
             idEdited: false,
             points: null,
             scoring: 'proportional',
@@ -133,7 +140,7 @@ export function withTestCards(selectedProfile: Signal<GradingProfile | null>) {
             ...cards[index],
             uid: newUid(),
             name,
-            id: uniqueSlug(slugify(name), idsExcept(null)),
+            id: uniqueSlug(slugify(name), allTakenIds(null)),
             idEdited: false,
           };
           patchState(store, {
@@ -142,28 +149,54 @@ export function withTestCards(selectedProfile: Signal<GradingProfile | null>) {
         },
 
         /**
-         * Removes a card, without confirmation.
+         * Removes a card, without confirmation. When the card was present in the saved version,
+         * its id is added to `retiredIds` so it cannot be reused.
          * @param uid card to remove
          */
         removeCard(uid: string): void {
-          patchState(store, { cards: store.cards().filter(card => card.uid !== uid) });
+          const card = store.cards().find(c => c.uid === uid);
+          if (!card) {
+            return;
+          }
+          const isSaved = store
+            .savedCardIds()
+            .some(savedId => savedId.toLowerCase() === card.id.toLowerCase());
+          const alreadyRetired = store
+            .retiredIds()
+            .some(retiredId => retiredId.toLowerCase() === card.id.toLowerCase());
+          const nextRetired =
+            isSaved && !alreadyRetired && card.id.length > 0
+              ? [...store.retiredIds(), card.id]
+              : store.retiredIds();
+
+          patchState(store, {
+            cards: store.cards().filter(c => c.uid !== uid),
+            retiredIds: nextRetired,
+          });
         },
 
         /**
-         * Swaps a card with its neighbour; a no-op at the matching end.
-         * @param uid card to move
-         * @param direction `up` towards the first card, `down` towards the last
+         * Restores a previously removed card at its original position (or at the end if omitted),
+         * removing its id from `retiredIds`; refused at 100 cards.
+         * @param card card to restore
+         * @param index 0-based position where the card should be reinserted
          */
-        moveCard(uid: string, direction: TestCardMove): void {
-          const cards = store.cards();
-          const index = cards.findIndex(card => card.uid === uid);
-          const target = direction === 'up' ? index - 1 : index + 1;
-          if (index < 0 || target < 0 || target >= cards.length) {
+        restoreCard(card: TestCard, index?: number): void {
+          if (!store.canAddCard()) {
             return;
           }
-          const moved = [...cards];
-          [moved[index], moved[target]] = [moved[target], moved[index]];
-          patchState(store, { cards: moved });
+          const cards = store.cards();
+          const insertIndex =
+            index !== undefined ? Math.max(0, Math.min(index, cards.length)) : cards.length;
+          const nextCards = [...cards.slice(0, insertIndex), card, ...cards.slice(insertIndex)];
+          const nextRetired = store
+            .retiredIds()
+            .filter(id => id.toLowerCase() !== card.id.toLowerCase());
+
+          patchState(store, {
+            cards: nextCards,
+            retiredIds: nextRetired,
+          });
         },
 
         /**
@@ -210,7 +243,7 @@ export function withTestCards(selectedProfile: Signal<GradingProfile | null>) {
               return { ...next, idEdited: true };
             }
             if (patch.name !== undefined && !card.idEdited) {
-              return { ...next, id: uniqueSlug(slugify(patch.name), idsExcept(uid)) };
+              return { ...next, id: uniqueSlug(slugify(patch.name), allTakenIds(uid)) };
             }
             return next;
           });

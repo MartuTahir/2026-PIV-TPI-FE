@@ -1,4 +1,4 @@
-import { Document, isMap, isScalar, parseDocument, Scalar } from 'yaml';
+import { Document, isMap, isScalar, isSeq, parseDocument, Scalar } from 'yaml';
 
 export class GradingYamlParseError extends Error {
   constructor(message = 'Invalid YAML document') {
@@ -11,6 +11,7 @@ export interface GradingExecutionConfig {
   profile: string | null;
   timeoutSec: number | null;
   memoryMb: number | null;
+  retiredIds?: string[];
 }
 
 export interface PatchGradingExecutionChange {
@@ -98,7 +99,21 @@ export function readGradingExecution(text: string | null): GradingExecutionConfi
     memoryMb = parseInteger(limitsNode.get('memoryMb'));
   }
 
-  return { profile, timeoutSec, memoryMb };
+  const rawRetired = doc.get('retiredIds');
+  let retiredIds: string[] | undefined;
+  if (isSeq(rawRetired)) {
+    const val = rawRetired.toJSON();
+    if (Array.isArray(val) && val.every(item => typeof item === 'string')) {
+      retiredIds = val;
+    }
+  }
+
+  return {
+    profile,
+    timeoutSec,
+    memoryMb,
+    ...(retiredIds !== undefined ? { retiredIds } : {}),
+  };
 }
 
 export function patchGradingExecution(
