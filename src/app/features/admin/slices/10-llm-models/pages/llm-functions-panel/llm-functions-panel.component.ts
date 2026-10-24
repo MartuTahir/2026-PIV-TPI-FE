@@ -112,15 +112,18 @@ export class LlmFunctionsPanelComponent {
   readonly isCourse = computed(() => this.scope().kind === 'course');
   /**
    * A course only shows the functions it may override; the theory generator is platform only. The
-   * practical grader and generator show only while llm-service can read them.
+   * practical grader and authoring show only while llm-service knows them: globally they are read,
+   * in a course they must come in the course assignments (a teacher cannot read the global ones).
    */
   readonly functions = computed<readonly FunctionSpec[]>(() =>
     (this.isCourse() ? COURSE_FUNCTIONS : FUNCTIONS).filter(fn => {
       if (fn.key === 'PRACTICAL_GRADER') {
-        return readable(this.practicalGrader, isGraderUnassigned);
+        return this.isCourse()
+          ? !!this.assignmentOf(fn.key)
+          : readable(this.practicalGrader, isGraderUnassigned);
       }
       if (fn.key === 'AUTHORING') {
-        return this.isCourse() || readable(this.authoring);
+        return this.isCourse() ? !!this.assignmentOf(fn.key) : readable(this.authoring);
       }
       return true;
     }),
@@ -137,15 +140,12 @@ export class LlmFunctionsPanelComponent {
   readonly tutor = this.models.tutorResource(this.isGlobal);
   readonly moderator = this.models.singleResource('MODERATOR', this.isGlobal);
   /**
-   * The practical grader is read in a course too: an llm-service that cannot read it hides its
-   * card instead of failing the screen, so it stays out of `singles`. The grader's 503 means "no
-   * model" (see `isGraderUnassigned`). The generator and authoring are read only globally; in a
-   * course AUTHORING is always shown and comes from the course assignments.
+   * The practical grader and authoring are read only globally; an llm-service that cannot read
+   * them hides their card instead of failing the screen, so they stay out of `singles`. The
+   * grader's 503 means "no model" (see `isGraderUnassigned`). In a course both come from the
+   * course assignments.
    */
-  readonly practicalGrader = this.models.singleResource(
-    'PRACTICAL_GRADER',
-    () => this.scope().kind !== 'mine',
-  );
+  readonly practicalGrader = this.models.singleResource('PRACTICAL_GRADER', this.isGlobal);
   readonly generator = this.models.singleResource('GENERATOR', this.isGlobal);
   readonly authoring = this.models.singleResource('AUTHORING', this.isGlobal);
   readonly embedding = this.models.singleResource('EMBEDDING', this.isGlobal);
@@ -442,7 +442,7 @@ export class LlmFunctionsPanelComponent {
       this.courseDeployments.reload();
       return;
     }
-    for (const single of [...this.singles(), this.authoring, this.practicalGrader]) {
+    for (const single of this.singles()) {
       if (single.error()) {
         single.reload();
       }
