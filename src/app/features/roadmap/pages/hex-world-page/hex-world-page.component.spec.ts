@@ -1370,13 +1370,19 @@ describe('PlayComponent', () => {
 
     it('asks Roadmap for the reading progress of the unit a student plays', async () => {
       const reads = vi.fn();
-      await openSection('u1', countingReads(reads));
-      expect(reads).toHaveBeenCalled();
+      const fixture = await openSection('u1', countingReads(reads));
+      // The resource starts its stream on a later tick than the one that set the unit.
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(reads).toHaveBeenCalled();
+      });
     });
 
     it('does not ask Roadmap for a reading progress in a teacher preview, which only a student has', async () => {
       const reads = vi.fn();
-      await openSection('u1', countingReads(reads), 'teacher');
+      const fixture = await openSection('u1', countingReads(reads), 'teacher');
+      fixture.detectChanges();
+      await settle();
       expect(reads).not.toHaveBeenCalled();
     });
 

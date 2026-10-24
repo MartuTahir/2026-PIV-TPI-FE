@@ -952,6 +952,14 @@ describe('RoadmapStore', () => {
 
   it('level() stays empty when the backend refuses it (teacher, or student not enrolled)', () => {
     vi.spyOn(port, 'getMyLevel').mockReturnValue(throwError(() => ({ status: 403 })));
+    // Only a student asks for the level (`LevelController.myLevel` is `hasRole('STUDENT')`).
+    TestBed.inject(AuthService).currentUser.set({
+      id: 'stu-demo',
+      email: '',
+      firstName: '',
+      lastName: '',
+      role: 'student',
+    });
 
     store.open(OTHER_COURSE);
     TestBed.tick();
@@ -962,6 +970,14 @@ describe('RoadmapStore', () => {
 
   it('exposes a failed level read and retries it without reopening the course', () => {
     const read = vi.spyOn(port, 'getMyLevel').mockReturnValue(throwError(() => ({ status: 503 })));
+    // Only a student asks for the level (`LevelController.myLevel` is `hasRole('STUDENT')`).
+    TestBed.inject(AuthService).currentUser.set({
+      id: 'stu-demo',
+      email: '',
+      firstName: '',
+      lastName: '',
+      role: 'student',
+    });
     store.open(OTHER_COURSE);
     TestBed.tick();
     expect(store.levelFailed()).toBe(true);
