@@ -1,0 +1,132 @@
+import {
+  LlmCriterionDraft,
+  LlmRubricDraft,
+  LlmRubricIssue,
+  weightValue,
+} from './llm-grading-rubric.models';
+import { RUBRIC_AREAS, RubricArea } from './rubric-document.models';
+import { IssueLocation, RubricDraft } from './rubric-draft';
+import { normalizeRelativeWeights } from './rubric-weights';
+
+/** Who corrects an item of the plan. */
+export type PlanFamily = 'system' | 'ai';
+
+/** One row of the evaluation plan sidebar. */
+export interface PlanItem {
+  /** `area:<area>` | `llm:<criterionId>` | `instructions`. */
+  readonly key: string;
+  readonly family: PlanFamily;
+  /** Translation key for the system areas, the teacher's own text for an AI criterion. */
+  readonly label: string;
+  /** Percent of the final grade; null for the instructions row, which carries no weight. */
+  readonly share: number | null;
+  readonly applicable: boolean;
+  readonly hasIssues: boolean;
+  /** 0 to 4, picks the tint of the row (`[data-tone]`). */
+  readonly tone: number;
+}
+
+const AREA_PREFIX = 'area:';
+const TONES = 5;
+
+/** Scopes of an issue that belong to each area; the others (areas, global) belong to no row. */
+const AREA_SCOPES: Partial<Record<RubricArea, readonly IssueLocation['scope'][]>> = {
+  style: ['style'],
+  customCriteria: ['criteria', 'criterion', 'policy'],
+};
+
+/**
+ * Turns the draft of the internal rubric into the rows of the sidebar.
+ * @param draft what the professor is editing, with the weights still relative
+ * @param applicable areas the language can weigh
+ * @param issues where on the screen each validation issue belongs
+ * @returns one row per area, in presentation order, with the share the backend will store
+ */
+export function systemPlanItems(
+  draft: RubricDraft,
+  applicable: readonly RubricArea[],
+  issues: readonly IssueLocation[],
+): readonly PlanItem[] {
+  const split = normalizeRelativeWeights(draft.areas, RUBRIC_AREAS, applicable);
+  return RUBRIC_AREAS.map((area, tone) => ({
+    key: `${AREA_PREFIX}${area}`,
+    family: 'system',
+    label: `rubricAuthoring.dimensions.${area}`,
+    share: split?.[area] ?? 0,
+    applicable: applicable.includes(area),
+    hasIssues: issues.some(issue => AREA_SCOPES[area]?.includes(issue.scope) ?? false),
+    tone,
+  }));
+}
+
+/**
+ * Turns the draft of the LLM rubric into the rows of the sidebar.
+ * @param draft criteria and private sections as the form holds them
+ * @param issues validation issues of the draft
+ * @returns one row per criterion plus the fixed instructions row
+ */
+export function aiPlanItems(
+  draft: LlmRubricDraft,
+  issues: readonly LlmRubricIssue[],
+): readonly PlanItem[] {
+  const criteria = draft.criteria.map((criterion, index) => ({
+    key: `llm:${criterion.criterionId}`,
+    family: 'ai' as const,
+    label: criterion.label,
+    share: weightValue(criterion.weight),
+    applicable: true,
+    hasIssues: issues.some(
+      issue => (issue.field === 'criteria' || issue.field === 'weights') && issue.index === index,
+    ),
+    tone: index % TONES,
+  }));
+  return [
+    ...criteria,
+    {
+      key: 'instructions',
+      family: 'ai',
+      label: 'rubricAuthoring.plan.instructions',
+      share: null,
+      applicable: true,
+      hasIssues: issues.some(issue => issue.field === 'sections'),
+      tone: 0,
+    },
+  ];
+}
+
+/**
+ * @param key key of a plan item
+ * @returns the area it stands for, or null when it is not a system area
+ */
+export function areaOfItem(key: string): RubricArea | null {
+  const area = key.startsWith(AREA_PREFIX) ? key.slice(AREA_PREFIX.length) : null;
+  return RUBRIC_AREAS.find(candidate => candidate === area) ?? null;
+}
+
+/**
+ * Scales the weights proportionally so they add up to exactly 100, with two decimals. The cents
+ * left over after flooring go to the biggest fractional parts (largest remainder).
+ * @param criteria criteria as the form holds them
+ * @returns the same criteria with the adjusted weights; unchanged while every weight is 0
+ */
+export function adjustLlmWeights(criteria: readonly LlmCriterionDraft[]): LlmCriterionDraft[] {
+  const CENTS = 10_000;
+  const values = criteria.map(criterion => Math.max(0, weightValue(criterion.weight)));
+  const sum = values.reduce((total, value) => total + value, 0);
+  if (sum === 0) return [...criteria];
+
+  const parts = values.map((value, index) => {
+    const exact = (value * CENTS) / sum;
+    return { index, cents: Math.floor(exact), fraction: exact - Math.floor(exact) };
+  });
+  const missing = CENTS - parts.reduce((total, part) => total + part.cents, 0);
+  [...parts]
+    .sort((a, b) => b.fraction - a.fraction || a.index - b.index)
+    .slice(0, missing)
+    .forEach(part => part.cents++);
+
+  return criteria.map((criterion, index) => ({
+    ...criterion,
+    weight: String(parts[index].cents / 100),
+  }));
+}
