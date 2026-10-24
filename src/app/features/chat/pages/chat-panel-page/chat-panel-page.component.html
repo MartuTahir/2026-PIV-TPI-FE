@@ -31,6 +31,14 @@
         [title]="'chat.panel.empty.noCourses.title' | t"
         [description]="'chat.panel.empty.noCourses.description' | t"
       />
+    } @else if (newGroupOpen()) {
+      <app-chat-new-group
+        [people]="groupCandidates()"
+        [busy]="creatingGroup()"
+        [error]="newGroupError()"
+        (create)="createGroup($event)"
+        (cancelled)="closeNewGroup()"
+      />
     } @else if (isSearching()) {
       <app-chat-panel-search-results
         [results]="filteredSearch()"
@@ -54,6 +62,20 @@
         (declineInvitation)="declineInvitation($event)"
       />
     } @else {
+      @if (state.tab() === 'group' && !isAdmin()) {
+        <div class="panel-new-group">
+          <generic-button
+            variant="secondary"
+            size="sm"
+            type="button"
+            class="panel-new-group-button"
+            (click)="openNewGroup()"
+          >
+            <generic-icon name="plus" [size]="16" />
+            {{ 'chat.newGroup.action' | t }}
+          </generic-button>
+        </div>
+      }
       <app-chat-panel-list
         [tab]="state.tab()"
         [individualRows]="[]"
@@ -175,6 +197,8 @@
             } @else {
               @for (item of difusionHistory(); track item.id) {
                 <button
+                  genericButton
+                  variant="quiet"
                   type="button"
                   class="expanded-difusion-history-item"
                   [class.expanded-difusion-history-item-active]="
@@ -265,20 +289,13 @@
           <!-- Course filter + recipient list -->
           <div class="expanded-difusion-recipients-panel">
             <div class="expanded-difusion-filter-row">
-              <label class="expanded-difusion-filter-label" for="difusion-course-filter">
-                Filtrar por curso
-              </label>
-              <select
-                id="difusion-course-filter"
+              <generic-select
                 class="expanded-difusion-filter-select"
+                label="Filtrar por curso"
+                [options]="difusionCourseOptions()"
                 [value]="difusionCourseFilter()"
-                (change)="difusionCourseFilter.set($any($event.target).value)"
-              >
-                <option value="ALL">Todos los cursos</option>
-                @for (course of data.courses(); track course.id) {
-                  <option [value]="course.id">{{ course.name }}</option>
-                }
-              </select>
+                (valueChange)="difusionCourseFilter.set($event)"
+              />
               <button
                 genericButton
                 variant="quiet"
@@ -309,20 +326,19 @@
               }
               @for (person of difusionFilteredPeople(); track person.userId) {
                 <li class="expanded-difusion-recipient-item">
-                  <label class="expanded-difusion-recipient-label">
-                    <input
-                      type="checkbox"
+                  <div class="expanded-difusion-recipient-label">
+                    <generic-checkbox
                       class="expanded-difusion-recipient-checkbox"
+                      [label]="person.name"
                       [checked]="difusionSelectedRecipients().has(person.userId)"
-                      (change)="toggleDifusionRecipient(person.userId)"
+                      (checkedChange)="toggleDifusionRecipient(person.userId)"
                     />
-                    <span class="expanded-difusion-recipient-name">{{ person.name }}</span>
                     @if (difusionCourseFilter() === 'ALL') {
                       <span class="expanded-difusion-recipient-course">
                         {{ person.courseName }}
                       </span>
                     }
-                  </label>
+                  </div>
                 </li>
               }
             </ul>
@@ -330,23 +346,22 @@
 
           <!-- Message compose -->
           <div class="expanded-difusion-compose-area">
-            <input
-              type="text"
+            <generic-input
               class="expanded-difusion-name-input"
               placeholder="Nombre de la difusión (para el historial)..."
-              aria-label="Nombre de la difusión"
+              ariaLabel="Nombre de la difusión"
               [value]="difusionName()"
-              (input)="difusionName.set($any($event.target).value)"
+              (valueChange)="difusionName.set($event)"
             />
             <div class="expanded-difusion-input-row">
-              <textarea
+              <generic-textarea
                 class="expanded-difusion-textarea"
-                rows="3"
+                label="Mensaje de difusión"
                 placeholder="Escribí un mensaje de difusión..."
-                aria-label="Mensaje de difusión"
+                [rows]="3"
                 [value]="difusionDraft()"
-                (input)="difusionDraft.set($any($event.target).value)"
-              ></textarea>
+                (valueChange)="difusionDraft.set($event)"
+              />
               <button
                 genericIconButton
                 type="button"

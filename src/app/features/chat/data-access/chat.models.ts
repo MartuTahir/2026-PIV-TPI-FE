@@ -67,6 +67,23 @@ export interface MessageRequestOutcome {
   readonly channelId: string;
 }
 
+/** Most characters a friend group name may have. */
+export const FRIEND_GROUP_TITLE_MAX_LENGTH = 120;
+
+/**
+ * Most people a friend group may hold, the creator and the pending invitations included. The
+ * backend refuses more.
+ */
+export const FRIEND_GROUP_MAX_MEMBERS = 50;
+
+/** Body of `POST /api/notifications/chat/groups`: a name and the people to invite (HU-06). */
+export interface CreateFriendGroupRequest {
+  /** Name of the group; blank stores "Grupo". */
+  readonly title: string;
+  /** People to invite besides the caller; at least one. */
+  readonly memberIds: readonly string[];
+}
+
 /**
  * An invitation to a friend group waiting for the signed-in person
  * (`GET /api/notifications/chat/groups/invitations`, HU-06 T03).

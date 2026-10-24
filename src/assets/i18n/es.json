@@ -6440,6 +6440,16 @@
       "success": "Vaciaste el chat",
       "error": "No se pudo vaciar el chat. Intentá de nuevo."
     },
+    "peoplePicker": {
+      "search": "Buscar personas",
+      "legend": "Personas para invitar",
+      "selected": "{{ count }} seleccionados",
+      "selectedOfMax": "{{ count }} de {{ max }}",
+      "remove": "Quitar a {{ name }}",
+      "unavailable": "Ya está en el grupo",
+      "noMatches": "Sin coincidencias",
+      "empty": "No hay personas para invitar"
+    },
     "block": {
       "action": "Bloquear a esta persona",
       "confirmTitle": "¿Bloquear a {{ name }}?",
@@ -6480,6 +6490,38 @@
         "inbox": "Cuando alguien quiera escribirte o sumarte a un grupo, lo vas a ver acá.",
         "spam": "Acá llegan las solicitudes de personas con las que no compartís un curso."
       }
+    },
+    "newGroup": {
+      "action": "Nuevo grupo",
+      "title": "Nuevo grupo",
+      "nameLabel": "Nombre del grupo",
+      "namePlaceholder": "Ej.: Estudio de Programación",
+      "nameHint": "Opcional. Si lo dejás vacío se llama \"Grupo\".",
+      "create": "Crear e invitar ({{ count }})",
+      "cancel": "Cancelar",
+      "created": "Creaste {{ group }} e invitamos a {{ count }} personas",
+      "defaultTitle": "Grupo",
+      "errorTitle": "No se pudo crear el grupo",
+      "errors": {
+        "blocked": "No podés invitar a alguien con quien hay un bloqueo.",
+        "notFound": "Una de las personas elegidas ya no está disponible. Revisá la lista.",
+        "invalid": "Revisá el nombre y elegí entre 1 y 49 personas.",
+        "generic": "No se pudo crear el grupo. Intentá de nuevo."
+      }
+    },
+    "friendGroup": {
+      "invite": "Invitar personas",
+      "leave": "Salir del grupo",
+      "cancel": "Cancelar",
+      "send": "Invitar ({{ count }})",
+      "invited": "Invitamos a {{ count }} personas",
+      "inviteErrorTitle": "No se pudo invitar",
+      "inviteError": "No se pudo invitar a esas personas. Intentá de nuevo.",
+      "full": "El grupo no tiene lugar para tantas personas.",
+      "leaveTitle": "¿Salir de {{ group }}?",
+      "leaveBody": "Vas a dejar de ver los mensajes nuevos del grupo. Alguien del grupo puede volver a invitarte.",
+      "left": "Saliste de {{ group }}",
+      "leaveError": "No se pudo salir del grupo. Intentá de nuevo."
     },
     "mentions": {
       "listLabel": "Personas para mencionar",

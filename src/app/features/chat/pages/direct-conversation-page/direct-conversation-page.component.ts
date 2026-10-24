@@ -10,10 +10,14 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
+import { finalize } from 'rxjs';
+
+import { GenericButton, GenericCallout, GenericConfirmModal } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { I18nPort } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ChatChannelStateService } from '../../data-access/chat-channel-state.service';
 import { ReplyQuoteContext, quoteOf, referenceTo } from '../../data-access/chat-reply.logic';
@@ -30,7 +34,16 @@ import { DirectConversationViewComponent } from '../../ui/direct-conversation-vi
 import { ChatClearConfirmComponent } from '../../ui/chat-clear-confirm/chat-clear-confirm.component';
 import { ChatBlockConfirmComponent } from '../../ui/chat-block-confirm/chat-block-confirm.component';
 import { ChatBlockService } from '../../data-access/chat-block.service';
-import { BLOCKABLE_KINDS, ChatBlockState } from '../../data-access/chat.models';
+import {
+  BLOCKABLE_KINDS,
+  ChatBlockState,
+  FRIEND_GROUP_MAX_MEMBERS,
+} from '../../data-access/chat.models';
+import { ChatPanelStateService } from '../../data-access/chat-panel-state.service';
+import {
+  ChatPeoplePickerComponent,
+  PickablePerson,
+} from '../../ui/chat-people-picker/chat-people-picker.component';
 
 /** Private broker queue where the backend reports send failures (`<status> <CODE>`). */
 const CHANNEL_ERROR_DESTINATION = '/user/queue/errors';
@@ -54,6 +67,11 @@ const PRESENCE_OWNER = 'direct-conversation';
     ChatReportDockComponent,
     ChatClearConfirmComponent,
     ChatBlockConfirmComponent,
+    ChatPeoplePickerComponent,
+    GenericButton,
+    GenericCallout,
+    GenericConfirmModal,
+    TPipe,
   ],
   template: `
     <app-direct-conversation-view
@@ -72,6 +90,7 @@ const PRESENCE_OWNER = 'direct-conversation';
       [blockable]="blockable()"
       [blockState]="blockState()"
       [blockBusy]="blockBusy()"
+      [friendGroup]="isFriendGroup()"
       [replyingTo]="replyingTo()"
       (send)="send($event)"
       (reply)="startReply($event)"
@@ -82,9 +101,57 @@ const PRESENCE_OWNER = 'direct-conversation';
       (clearRequested)="confirmingClear.set(true)"
       (blockRequested)="confirmingBlock.set(true)"
       (unblockRequested)="unblockPeer()"
+      (inviteRequested)="openInvite()"
+      (leaveRequested)="confirmingLeave.set(true)"
     >
       <app-chat-report-dock #reports chatComposerTop />
+      @if (invitingOpen()) {
+        <div chatComposerTop class="group-invite">
+          <app-chat-people-picker
+            [people]="inviteCandidates()"
+            [(selected)]="inviteSelection"
+            [unavailable]="memberIds()"
+            [max]="inviteRoom()"
+            [disabled]="sendingInvites()"
+          />
+          @if (inviteError(); as message) {
+            <generic-callout tone="danger" [title]="'chat.friendGroup.inviteErrorTitle' | t">
+              <p class="group-invite-error">{{ message }}</p>
+            </generic-callout>
+          }
+          <div class="group-invite-actions">
+            <generic-button
+              variant="ghost"
+              size="sm"
+              type="button"
+              [disabled]="sendingInvites()"
+              (click)="closeInvite()"
+            >
+              {{ 'chat.friendGroup.cancel' | t }}
+            </generic-button>
+            <generic-button
+              size="sm"
+              type="button"
+              class="group-invite-send"
+              [disabled]="inviteSelection().size === 0 || sendingInvites()"
+              (click)="sendInvites()"
+            >
+              {{ 'chat.friendGroup.send' | t: { count: inviteSelection().size } }}
+            </generic-button>
+          </div>
+        </div>
+      }
     </app-direct-conversation-view>
+
+    <generic-confirm-modal
+      [(open)]="confirmingLeave"
+      [title]="'chat.friendGroup.leaveTitle' | t: { group: peerTitle() }"
+      [message]="'chat.friendGroup.leaveBody' | t"
+      [confirmLabel]="'chat.friendGroup.leave' | t"
+      [cancelLabel]="'chat.friendGroup.cancel' | t"
+      [destructive]="true"
+      (confirmed)="leaveGroup()"
+    />
 
     <app-chat-clear-confirm [(open)]="confirmingClear" (confirmed)="clearConversation()" />
     <app-chat-block-confirm
@@ -92,6 +159,27 @@ const PRESENCE_OWNER = 'direct-conversation';
       [name]="peerTitle()"
       (confirmed)="blockPeer()"
     />
+  `,
+  styles: `
+    /* Inviting more people sits above the composer, like the report form. */
+    .group-invite {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+      max-height: 60vh;
+      overflow: hidden auto;
+    }
+
+    .group-invite-error {
+      margin: 0;
+    }
+
+    .group-invite-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: var(--space-2);
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -107,6 +195,7 @@ export class DirectConversationPageComponent {
   private readonly toast = inject(ToastService);
   private readonly panelData = inject(ChatPanelDataService);
   private readonly blocks = inject(ChatBlockService);
+  private readonly panelState = inject(ChatPanelStateService);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
 
@@ -122,6 +211,52 @@ export class DirectConversationPageComponent {
   readonly roomId = computed((): string | undefined => this.conversationId() ?? this.routeId());
 
   readonly accessResource = this.chat.access(() => this.roomId());
+
+  /** Whether this room is a friend group (HU-06), which can invite more people and be left. */
+  readonly isFriendGroup = computed(
+    () =>
+      this.groupTitle() !== null ||
+      (!this.accessResource.error() && this.accessResource.value()?.kind === 'FRIEND_GROUP'),
+  );
+
+  /** True while the "invite people" picker is open. */
+  readonly invitingOpen = signal(false);
+  /** People chosen to invite. */
+  readonly inviteSelection = signal<ReadonlySet<string>>(new Set());
+  /** True while the invitations are being sent. */
+  readonly sendingInvites = signal(false);
+  /** Why the last invitations failed; null when nothing failed. */
+  readonly inviteError = signal<string | null>(null);
+  /** True while the "leave the group" confirmation is open. */
+  readonly confirmingLeave = signal(false);
+
+  /** Members of the room, who cannot be invited again. */
+  readonly memberIds = computed<ReadonlySet<string>>(
+    () =>
+      new Set(this.accessResource.error() ? [] : (this.accessResource.value()?.memberIds ?? [])),
+  );
+
+  /** How many more people fit in the group; the backend also counts the pending invitations. */
+  readonly inviteRoom = computed(() =>
+    Math.max(0, FRIEND_GROUP_MAX_MEMBERS - this.memberIds().size),
+  );
+
+  /** Students and professors of the caller's courses, the same people a new group offers. */
+  readonly inviteCandidates = computed<readonly PickablePerson[]>(() => {
+    const self = this.actorId();
+    return this.panelData
+      .allPeople()
+      .filter(
+        person =>
+          person.userId !== self && (person.role === 'STUDENT' || person.role === 'PROFESSOR'),
+      )
+      .map(person => ({
+        userId: person.userId,
+        name: person.name,
+        role: person.role,
+        courseTag: person.courseTag ?? null,
+      }));
+  });
   readonly historyResource = this.chat.history(() => this.roomId());
 
   readonly actorId = computed<string | null>(() => this.auth.currentUser()?.id ?? null);
@@ -402,6 +537,72 @@ export class DirectConversationPageComponent {
         next: () => this.toast.success(this.i18n.t('chat.block.unblocked')),
         error: () => this.toast.error(this.i18n.t('chat.block.unblockError')),
       });
+  }
+
+  /** Opens the picker to invite more people to the friend group. */
+  openInvite(): void {
+    this.inviteSelection.set(new Set());
+    this.inviteError.set(null);
+    this.invitingOpen.set(true);
+  }
+
+  closeInvite(): void {
+    this.invitingOpen.set(false);
+    this.inviteError.set(null);
+  }
+
+  /** Invites the people chosen. Each gets an invitation in the bell; members are skipped. */
+  sendInvites(): void {
+    const roomId = this.roomId();
+    const chosen = [...this.inviteSelection()];
+    if (!roomId || chosen.length === 0 || this.sendingInvites()) {
+      return;
+    }
+    this.sendingInvites.set(true);
+    this.inviteError.set(null);
+    this.chat
+      .inviteToFriendGroup(roomId, chosen)
+      .pipe(
+        finalize(() => this.sendingInvites.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: () => {
+          this.invitingOpen.set(false);
+          this.toast.success(this.i18n.t('chat.friendGroup.invited', { count: chosen.length }));
+        },
+        error: (error: unknown) => this.inviteError.set(this.groupErrorText(error)),
+      });
+  }
+
+  /** Leaves the friend group after the person confirmed it, and goes back to the list. */
+  leaveGroup(): void {
+    const roomId = this.roomId();
+    if (!roomId) {
+      return;
+    }
+    const group = this.peerTitle();
+    this.chat
+      .leaveFriendGroup(roomId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.chat.conversations.reload();
+          this.chat.rooms.reload();
+          this.toast.success(this.i18n.t('chat.friendGroup.left', { group }));
+          this.panelState.back();
+        },
+        error: () => this.toast.error(this.i18n.t('chat.friendGroup.leaveError')),
+      });
+  }
+
+  /** Why people could not be invited: a block, somebody no longer listed, or a full group. */
+  private groupErrorText(error: unknown): string {
+    const status = error instanceof HttpErrorResponse ? error.status : 0;
+    if (status === 403) return this.i18n.t('chat.newGroup.errors.blocked');
+    if (status === 404) return this.i18n.t('chat.newGroup.errors.notFound');
+    if (status === 400 || status === 422) return this.i18n.t('chat.friendGroup.full');
+    return this.i18n.t('chat.friendGroup.inviteError');
   }
 
   reload(): void {

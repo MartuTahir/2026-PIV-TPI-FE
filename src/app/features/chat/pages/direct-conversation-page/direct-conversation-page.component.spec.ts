@@ -1,5 +1,5 @@
 import '@angular/compiler';
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -60,7 +60,10 @@ class MockChatService {
     nextCursor: null,
   });
   readonly conversationRows = signal<readonly Conversation[]>([]);
-  readonly conversations = { value: this.conversationRows.asReadonly() };
+  readonly conversations = { value: this.conversationRows.asReadonly(), reload: vi.fn() };
+  readonly rooms = { reload: vi.fn() };
+  readonly inviteToFriendGroup = vi.fn((): Observable<Conversation> => of(room(false)));
+  readonly leaveFriendGroup = vi.fn((): Observable<void> => of(undefined));
   readonly mutedCalls: { channelId: string; muted: boolean }[] = [];
   readonly reload = vi.fn();
   readonly clearRoom = vi.fn((): Observable<void> => of(undefined));
@@ -154,6 +157,11 @@ class MockChatBlockService {
 
 class MockChatPanelDataService {
   readonly refreshUnread = vi.fn();
+  readonly allPeople = vi.fn(() => [
+    { userId: 'student-2', name: 'Bea', role: 'STUDENT', courseTag: 'PIV' },
+    { userId: 'student-9', name: 'Ciro', role: 'STUDENT', courseTag: 'PIV' },
+    { userId: 'admin-1', name: 'Ada', role: 'ADMIN', courseTag: null },
+  ]);
 }
 
 /** Presence the page reads, with no HTTP and no polling behind it. */
@@ -315,6 +323,55 @@ describe('DirectConversationPageComponent', () => {
       expect(
         (fixture.nativeElement as HTMLElement).querySelector('button.conversation__block'),
       ).toBeNull();
+    });
+
+    it('offers inviting more people, with the members unavailable and no admins or self', () => {
+      (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLButtonElement>('button.conversation__invite')
+        ?.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.invitingOpen()).toBe(true);
+      expect(fixture.componentInstance.inviteCandidates().map(person => person.userId)).toEqual([
+        'student-2',
+        'student-9',
+      ]);
+      expect([...fixture.componentInstance.memberIds()]).toContain('student-2');
+    });
+
+    it('invites the people chosen and closes the picker', () => {
+      fixture.componentInstance.openInvite();
+      fixture.componentInstance.inviteSelection.set(new Set(['student-9']));
+
+      fixture.componentInstance.sendInvites();
+
+      expect(chatService.inviteToFriendGroup).toHaveBeenCalledWith(ROOM_ID, ['student-9']);
+      expect(fixture.componentInstance.invitingOpen()).toBe(false);
+      expect(toast.success).toHaveBeenCalledWith('Invitamos a 1 personas');
+    });
+
+    it('keeps the picker open and says why when a block stops the invitation', () => {
+      chatService.inviteToFriendGroup.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 403 })),
+      );
+      fixture.componentInstance.openInvite();
+      fixture.componentInstance.inviteSelection.set(new Set(['student-9']));
+
+      fixture.componentInstance.sendInvites();
+
+      expect(fixture.componentInstance.invitingOpen()).toBe(true);
+      expect(fixture.componentInstance.inviteError()).toBe(
+        'No podés invitar a alguien con quien hay un bloqueo.',
+      );
+    });
+
+    it('leaves the group after confirming and reloads the rooms', () => {
+      fixture.componentInstance.leaveGroup();
+
+      expect(chatService.leaveFriendGroup).toHaveBeenCalledWith(ROOM_ID);
+      expect(chatService.conversations.reload).toHaveBeenCalled();
+      expect(chatService.rooms.reload).toHaveBeenCalled();
+      expect(toast.success).toHaveBeenCalledWith('Saliste de Estudio');
     });
   });
 

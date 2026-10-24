@@ -74,6 +74,13 @@ class HttpGenericServiceStub {
     this.putBody = body;
     return of(this.putResult as unknown as T);
   }
+
+  deleteEndpoint = '';
+
+  delete<T>(endpoint: string): Observable<T> {
+    this.deleteEndpoint = endpoint;
+    return of(undefined as T);
+  }
 }
 
 describe('ChatService', () => {
@@ -198,6 +205,22 @@ describe('ChatService', () => {
 
     service.declineMessageRequest('req-1').subscribe();
     expect(httpStub.postEndpoint).toBe('/notifications/chat/requests/req-1/decline');
+  });
+
+  it('creates a friend group with its name and the people to invite', () => {
+    service.createFriendGroup({ title: 'Estudio', memberIds: ['ana', 'bruno'] }).subscribe();
+
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/groups');
+    expect(httpStub.postBody).toEqual({ title: 'Estudio', memberIds: ['ana', 'bruno'] });
+  });
+
+  it('invites more people to a friend group and leaves it', () => {
+    service.inviteToFriendGroup('group-1', ['carla']).subscribe();
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/groups/group-1/members');
+    expect(httpStub.postBody).toEqual({ memberIds: ['carla'] });
+
+    service.leaveFriendGroup('group-1').subscribe();
+    expect(httpStub.deleteEndpoint).toBe('/notifications/chat/groups/group-1/members/me');
   });
 
   it('reads the pending group invitations quietly with GET /chat/groups/invitations', () => {

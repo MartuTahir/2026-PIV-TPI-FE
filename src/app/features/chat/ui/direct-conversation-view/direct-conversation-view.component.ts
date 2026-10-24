@@ -87,6 +87,30 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
               <generic-icon name="trash" [size]="18" />
             </button>
           }
+          @if (friendGroup()) {
+            <button
+              genericIconButton
+              size="sm"
+              type="button"
+              class="conversation__invite"
+              [attr.aria-label]="'chat.friendGroup.invite' | t"
+              [attr.title]="'chat.friendGroup.invite' | t"
+              (click)="inviteRequested.emit()"
+            >
+              <generic-icon name="users" [size]="18" />
+            </button>
+            <button
+              genericIconButton
+              size="sm"
+              type="button"
+              class="conversation__leave"
+              [attr.aria-label]="'chat.friendGroup.leave' | t"
+              [attr.title]="'chat.friendGroup.leave' | t"
+              (click)="leaveRequested.emit()"
+            >
+              <generic-icon name="logout" [size]="18" />
+            </button>
+          }
           @if (blockable() && blockState() !== 'BY_ME') {
             <button
               genericIconButton
@@ -391,6 +415,12 @@ export class DirectConversationViewComponent {
   readonly blockRequested = output<void>();
   /** The person asked to lift their block. */
   readonly unblockRequested = output<void>();
+  /** Whether this room is a friend group (HU-06): it offers inviting more people and leaving. */
+  readonly friendGroup = input(false);
+  /** The person asked to invite more people to the friend group. */
+  readonly inviteRequested = output<void>();
+  /** The person asked to leave the friend group. */
+  readonly leaveRequested = output<void>();
 
   readonly draft = signal('');
 

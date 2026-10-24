@@ -20,12 +20,19 @@ import { TemplatePortal } from '@angular/cdk/portal';
 import { DatePipe } from '@angular/common';
 
 import {
+  GenericButton,
   GenericButtonStyle,
+  GenericCheckbox,
   GenericEmptyState,
+  GenericIcon,
   GenericIconButton,
+  GenericInput,
   GenericSearchField,
   GenericSegmented,
   GenericSegmentedOption,
+  GenericSelect,
+  GenericSelectOption,
+  GenericTextarea,
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -34,6 +41,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
 import { resolvePendingTarget } from '../../data-access/chat-notification-target';
 import { ChatPanelDataService } from '../../data-access/chat-panel-data.service';
+import { ChatService } from '../../data-access/chat.service';
 import { PanelRow, tabUnread } from '../../data-access/chat-panel.logic';
 import {
   ChatPanelTab,
@@ -46,6 +54,7 @@ import { ChatPanelStateService } from '../../data-access/chat-panel-state.servic
 import { ChatGroupInvitationsService } from '../../data-access/chat-group-invitations.service';
 import { ChatMessageRequestsService } from '../../data-access/chat-message-requests.service';
 import {
+  CreateFriendGroupRequest,
   GroupInvitation,
   MessageRequest,
   MessageRequestFolder,
@@ -55,6 +64,8 @@ import { ChatPanelListComponent } from '../../ui/chat-panel-list/chat-panel-list
 import { ChatPanelSearchResultsComponent } from '../../ui/chat-panel-search-results/chat-panel-search-results.component';
 import { ChatPanelComponent } from '../../ui/chat-panel/chat-panel.component';
 import { ChatPanelRequestsComponent } from '../../ui/chat-panel-requests/chat-panel-requests.component';
+import { ChatNewGroupComponent } from '../../ui/chat-new-group/chat-new-group.component';
+import { PickablePerson } from '../../ui/chat-people-picker/chat-people-picker.component';
 import { CourseChannelPageComponent } from '../course-channel-page/course-channel-page.component';
 import { DirectConversationPageComponent } from '../direct-conversation-page/direct-conversation-page.component';
 
@@ -95,15 +106,22 @@ type ChatPanelListStatus = 'loading' | 'ready' | 'error';
     DatePipe,
     ChatPanelComponent,
     ChatPanelRequestsComponent,
+    ChatNewGroupComponent,
     ChatPanelListComponent,
     ChatPanelSearchResultsComponent,
     CourseChannelPageComponent,
     DirectConversationPageComponent,
+    GenericButton,
     GenericButtonStyle,
+    GenericCheckbox,
     GenericEmptyState,
+    GenericIcon,
     GenericIconButton,
+    GenericInput,
     GenericSearchField,
     GenericSegmented,
+    GenericSelect,
+    GenericTextarea,
     TPipe,
   ],
   // The hosted conversation views were drawn for a full page: tell them they live in the panel.
@@ -121,6 +139,7 @@ export class ChatPanelPageComponent {
   private readonly presence = inject(PresenceService);
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
+  private readonly chat = inject(ChatService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -137,6 +156,32 @@ export class ChatPanelPageComponent {
 
   /** People of every course the caller may write to, each tagged with its course. */
   readonly directoryPeople = computed<readonly PanelPersonRow[]>(() => this.data.allPeople());
+
+  /** Whether the "Nuevo grupo" form is on screen (HU-06). */
+  readonly newGroupOpen = signal(false);
+  /** True while the group is being created. */
+  readonly creatingGroup = signal(false);
+  /** Why the last attempt to create a group failed; null when nothing failed. */
+  readonly newGroupError = signal<string | null>(null);
+
+  /**
+   * People the caller may invite to a friend group: students and professors of their courses, never
+   * themselves. Admins belong to no course, so they are not offered.
+   */
+  readonly groupCandidates = computed<readonly PickablePerson[]>(() => {
+    const self = this.auth.currentUser()?.id ?? null;
+    return this.directoryPeople()
+      .filter(
+        person =>
+          person.userId !== self && (person.role === 'STUDENT' || person.role === 'PROFESSOR'),
+      )
+      .map(person => ({
+        userId: person.userId,
+        name: person.name,
+        role: person.role,
+        courseTag: person.courseTag ?? null,
+      }));
+  });
 
   /** Group rooms of every course, followed by the friend groups. */
   readonly groupRows = computed<readonly PanelRow[]>(() => this.data.allGroupRows());
@@ -450,6 +495,49 @@ export class ChatPanelPageComponent {
       });
   }
 
+  /** Opens the "Nuevo grupo" form from the group tab. */
+  openNewGroup(): void {
+    this.newGroupError.set(null);
+    this.newGroupOpen.set(true);
+  }
+
+  /** Leaves the form without creating anything. */
+  closeNewGroup(): void {
+    this.newGroupOpen.set(false);
+    this.newGroupError.set(null);
+  }
+
+  /**
+   * Creates the group and invites the people chosen (HU-06). On success the rooms are reloaded so the
+   * group is listed, and the group opens; a failure stays on the form with a clear reason.
+   */
+  createGroup(request: CreateFriendGroupRequest): void {
+    if (this.creatingGroup()) {
+      return;
+    }
+    this.creatingGroup.set(true);
+    this.newGroupError.set(null);
+    this.chat
+      .createFriendGroup(request)
+      .pipe(
+        finalize(() => this.creatingGroup.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: group => {
+          const title = request.title || this.i18n.t('chat.newGroup.defaultTitle');
+          this.chat.conversations.reload();
+          this.chat.rooms.reload();
+          this.newGroupOpen.set(false);
+          this.toast.success(
+            this.i18n.t('chat.newGroup.created', { group: title, count: request.memberIds.length }),
+          );
+          this.state.openTarget({ kind: 'friend', conversationId: group.id, title });
+        },
+        error: (error: unknown) => this.newGroupError.set(this.createGroupErrorText(error)),
+      });
+  }
+
   /** Joins the group of an invitation and shows the group tab, where it is now listed. */
   acceptInvitation(invitation: GroupInvitation): void {
     this.invitations
@@ -487,6 +575,11 @@ export class ChatPanelPageComponent {
   readonly difusionName = signal('');
   readonly difusionDraft = signal('');
   readonly difusionCourseFilter = signal<string>('ALL');
+  /** Options of the course filter: every course, or all of them at once. */
+  readonly difusionCourseOptions = computed<GenericSelectOption[]>(() => [
+    { value: 'ALL', label: 'Todos los cursos' },
+    ...this.data.courses().map(course => ({ value: course.id, label: course.name })),
+  ]);
   readonly difusionSelectedRecipients = signal<ReadonlySet<string>>(new Set());
   readonly difusionHistory = signal<readonly DifusionHistoryItem[]>([]);
   readonly difusionSelectedHistory = signal<DifusionHistoryItem | null>(null);
@@ -563,6 +656,15 @@ export class ChatPanelPageComponent {
     if ((valid as readonly string[]).includes(value)) {
       this.expandedTab.set(value as 'individual' | 'group' | 'requests' | 'difusion');
     }
+  }
+
+  /** Why a group could not be created: a block, somebody no longer listed, or a bad form. */
+  private createGroupErrorText(error: unknown): string {
+    const status = error instanceof HttpErrorResponse ? error.status : 0;
+    if (status === 403) return this.i18n.t('chat.newGroup.errors.blocked');
+    if (status === 404) return this.i18n.t('chat.newGroup.errors.notFound');
+    if (status === 400 || status === 422) return this.i18n.t('chat.newGroup.errors.invalid');
+    return this.i18n.t('chat.newGroup.errors.generic');
   }
 
   /** User-facing text of a failed open: a 403 means the room is not enabled yet. */

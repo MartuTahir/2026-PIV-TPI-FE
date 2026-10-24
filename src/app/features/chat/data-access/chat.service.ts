@@ -13,6 +13,7 @@ import {
   Conversation,
   ConversationOffer,
   CourseChannel,
+  CreateFriendGroupRequest,
   DirectoryRequest,
   GroupInvitation,
   MessageRequestFolder,
@@ -245,5 +246,26 @@ export class ChatService {
       `${CHAT_API}/groups/invitations/${invitationId}/decline`,
       {},
     );
+  }
+
+  /**
+   * Creates a friend group (`POST /api/notifications/chat/groups`, HU-06): the caller joins it
+   * and every person named gets an invitation. A blank title is stored as "Grupo".
+   */
+  createFriendGroup(request: CreateFriendGroupRequest): Observable<Conversation> {
+    return this.http.post<Conversation, CreateFriendGroupRequest>(`${CHAT_API}/groups`, request);
+  }
+
+  /** Invites more people to a friend group the caller belongs to. Members are skipped. */
+  inviteToFriendGroup(groupId: string, memberIds: readonly string[]): Observable<Conversation> {
+    return this.http.post<Conversation, { memberIds: readonly string[] }>(
+      `${CHAT_API}/groups/${groupId}/members`,
+      { memberIds },
+    );
+  }
+
+  /** The caller leaves a friend group. */
+  leaveFriendGroup(groupId: string): Observable<void> {
+    return this.http.delete<void>(`${CHAT_API}/groups/${groupId}/members/me`);
   }
 }

@@ -23,6 +23,7 @@ import {
 import { Conversation, GroupInvitation, MessageRequest } from '../../data-access/chat.models';
 import { ChatGroupInvitationsService } from '../../data-access/chat-group-invitations.service';
 import { ChatMessageRequestsService } from '../../data-access/chat-message-requests.service';
+import { ChatService } from '../../data-access/chat.service';
 import { PanelCourse, PanelRow } from '../../data-access/chat-panel.logic';
 import {
   ChatPanelTab,
@@ -80,6 +81,13 @@ const ANA_EXISTING: PanelSearchResult = { ...ANA, existingConversationId: 'conv-
 class DirectConversationPageStub {
   readonly conversationId = input<string | undefined>();
   readonly groupTitle = input<string | null>(null);
+}
+
+/** The calls the panel makes itself: creating a friend group. */
+class ChatServiceStub {
+  readonly conversations = { reload: vi.fn() };
+  readonly rooms = { reload: vi.fn() };
+  readonly createFriendGroup = vi.fn((): Observable<{ id: string }> => of({ id: 'fg-new' }));
 }
 
 /** Message requests, without HTTP. */
@@ -216,6 +224,7 @@ describe('ChatPanelPageComponent', () => {
   let toast: { error: ReturnType<typeof vi.fn>; success: ReturnType<typeof vi.fn> };
   let invitations: ChatGroupInvitationsServiceStub;
   let requests: ChatMessageRequestsServiceStub;
+  let chat: ChatServiceStub;
   const currentUser = signal({ id: 'self' });
 
   beforeEach(async () => {
@@ -223,6 +232,7 @@ describe('ChatPanelPageComponent', () => {
     toast = { error: vi.fn(), success: vi.fn() };
     invitations = new ChatGroupInvitationsServiceStub();
     requests = new ChatMessageRequestsServiceStub();
+    chat = new ChatServiceStub();
     currentUser.set({ id: 'self' });
     await TestBed.configureTestingModule({
       imports: [ChatPanelPageComponent],
@@ -234,6 +244,7 @@ describe('ChatPanelPageComponent', () => {
         { provide: AuthService, useValue: { currentUser } },
         { provide: ChatGroupInvitationsService, useValue: invitations },
         { provide: ChatMessageRequestsService, useValue: requests },
+        { provide: ChatService, useValue: chat },
       ],
     })
       .overrideComponent(ChatPanelPageComponent, {
@@ -885,6 +896,83 @@ describe('ChatPanelPageComponent', () => {
     expect(toast.error).toHaveBeenCalledWith('Esa conversación todavía no está habilitada.');
     expect(state.target()).toBeNull();
     expect(state.view()).toBe('list');
+  });
+
+  describe('new friend group (HU-06)', () => {
+    async function openGroupTab(): Promise<void> {
+      data.courses.set(COURSES);
+      data.status.set('ready');
+      state.open();
+      state.selectTab('group');
+      fixture.detectChanges();
+      await fixture.whenStable();
+    }
+
+    it('offers "Nuevo grupo" in the group tab and opens the form', async () => {
+      await openGroupTab();
+
+      element.querySelector<HTMLButtonElement>('.panel-new-group-button button')?.click();
+      fixture.detectChanges();
+
+      expect(element.querySelector('app-chat-new-group')).not.toBeNull();
+      expect(element.querySelector('app-chat-panel-list')).toBeNull();
+    });
+
+    it('offers the students and professors of the courses, never the caller', async () => {
+      await openGroupTab();
+
+      expect(fixture.componentInstance.groupCandidates().every(p => p.userId !== 'self')).toBe(
+        true,
+      );
+      expect(
+        fixture.componentInstance
+          .groupCandidates()
+          .every(p => p.role === 'STUDENT' || p.role === 'PROFESSOR'),
+      ).toBe(true);
+    });
+
+    it('creates the group, reloads the rooms and opens it', async () => {
+      await openGroupTab();
+      fixture.componentInstance.openNewGroup();
+
+      fixture.componentInstance.createGroup({ title: 'Estudio', memberIds: ['u-ana'] });
+
+      expect(chat.createFriendGroup).toHaveBeenCalledWith({
+        title: 'Estudio',
+        memberIds: ['u-ana'],
+      });
+      expect(chat.conversations.reload).toHaveBeenCalled();
+      expect(fixture.componentInstance.newGroupOpen()).toBe(false);
+      expect(state.target()).toEqual({
+        kind: 'friend',
+        conversationId: 'fg-new',
+        title: 'Estudio',
+      });
+      expect(toast.success).toHaveBeenCalledWith('Creaste Estudio e invitamos a 1 personas');
+    });
+
+    it('names a group left without a name "Grupo"', async () => {
+      await openGroupTab();
+
+      fixture.componentInstance.createGroup({ title: '', memberIds: ['u-ana'] });
+
+      expect(state.target()).toEqual({ kind: 'friend', conversationId: 'fg-new', title: 'Grupo' });
+    });
+
+    it('keeps the form and says why when a block stops the group', async () => {
+      chat.createFriendGroup.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 403 })),
+      );
+      await openGroupTab();
+      fixture.componentInstance.openNewGroup();
+
+      fixture.componentInstance.createGroup({ title: 'Estudio', memberIds: ['u-ana'] });
+
+      expect(fixture.componentInstance.newGroupOpen()).toBe(true);
+      expect(fixture.componentInstance.newGroupError()).toBe(
+        'No podés invitar a alguien con quien hay un bloqueo.',
+      );
+    });
   });
 
   describe('friend groups (HU-06)', () => {

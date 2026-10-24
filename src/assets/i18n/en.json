@@ -6440,6 +6440,16 @@
       "success": "You cleared the chat",
       "error": "The chat could not be cleared. Try again."
     },
+    "peoplePicker": {
+      "search": "Search people",
+      "legend": "People to invite",
+      "selected": "{{ count }} selected",
+      "selectedOfMax": "{{ count }} of {{ max }}",
+      "remove": "Remove {{ name }}",
+      "unavailable": "Already in the group",
+      "noMatches": "No matches",
+      "empty": "No people to invite"
+    },
     "block": {
       "action": "Block this person",
       "confirmTitle": "Block {{ name }}?",
@@ -6480,6 +6490,38 @@
         "inbox": "When someone wants to write to you or add you to a group, you will see it here.",
         "spam": "Requests from people who share no course with you land here."
       }
+    },
+    "newGroup": {
+      "action": "New group",
+      "title": "New group",
+      "nameLabel": "Group name",
+      "namePlaceholder": "E.g.: Programming study",
+      "nameHint": "Optional. Left empty, it is called \"Group\".",
+      "create": "Create and invite ({{ count }})",
+      "cancel": "Cancel",
+      "created": "You created {{ group }} and invited {{ count }} people",
+      "defaultTitle": "Group",
+      "errorTitle": "The group could not be created",
+      "errors": {
+        "blocked": "You can't invite someone you have a block with.",
+        "notFound": "One of the people you chose is no longer available. Check the list.",
+        "invalid": "Check the name and choose between 1 and 49 people.",
+        "generic": "The group could not be created. Try again."
+      }
+    },
+    "friendGroup": {
+      "invite": "Invite people",
+      "leave": "Leave the group",
+      "cancel": "Cancel",
+      "send": "Invite ({{ count }})",
+      "invited": "We invited {{ count }} people",
+      "inviteErrorTitle": "Could not invite",
+      "inviteError": "Those people could not be invited. Try again.",
+      "full": "The group has no room for that many people.",
+      "leaveTitle": "Leave {{ group }}?",
+      "leaveBody": "You will stop seeing the group's new messages. Someone in the group can invite you again.",
+      "left": "You left {{ group }}",
+      "leaveError": "You could not leave the group. Try again."
     },
     "mentions": {
       "listLabel": "People to mention",
