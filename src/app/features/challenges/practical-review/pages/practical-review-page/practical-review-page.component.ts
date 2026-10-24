@@ -389,7 +389,11 @@ export class PracticalReviewPageComponent {
   private readonly countedRef = computed(() => {
     const current = this.current();
     if (!current?.courseId || !current.nodeId) return undefined;
-    const ref = { courseId: current.courseId, nodeId: current.nodeId, challengeId: current.challengeId };
+    const ref = {
+      courseId: current.courseId,
+      nodeId: current.nodeId,
+      challengeId: current.challengeId,
+    };
     if (!this.isTeacher) return ref;
     return current.studentId ? { ...ref, studentId: current.studentId } : undefined;
   });

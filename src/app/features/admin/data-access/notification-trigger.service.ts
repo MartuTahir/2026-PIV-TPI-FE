@@ -38,7 +38,10 @@ export class NotificationTriggerService {
    * @returns Observable emitting the created NotificationTrigger.
    */
   createTrigger(payload: CreateNotificationTriggerRequest): Observable<NotificationTrigger> {
-    return this.httpService.post<NotificationTrigger>('/notifications/admin/notification-triggers', payload);
+    return this.httpService.post<NotificationTrigger>(
+      '/notifications/admin/notification-triggers',
+      payload,
+    );
   }
 
   /**

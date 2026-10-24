@@ -1616,7 +1616,7 @@ describe('PracticalReviewPageComponent', () => {
       await drain();
     });
 
-    it('reads the counted attempt of the reviewed student in teacher mode, never the teacher\'s own', async () => {
+    it("reads the counted attempt of the reviewed student in teacher mode, never the teacher's own", async () => {
       await openTeacher({ ...DELIVERED, node_id: 'n1' });
       http.expectNone(COUNTED('n1'));
       http

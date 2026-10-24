@@ -37,7 +37,11 @@ describe('cohortCapabilityGuard', () => {
   function run(id: string | null = 'c1'): ReturnType<ReturnType<typeof cohortCapabilityGuard>> {
     const cohortRoute = { paramMap: convertToParamMap(id ? { cohortId: id } : {}) };
     const route = {
-      pathFromRoot: [{ paramMap: convertToParamMap({}) }, cohortRoute, { paramMap: convertToParamMap({}) }],
+      pathFromRoot: [
+        { paramMap: convertToParamMap({}) },
+        cohortRoute,
+        { paramMap: convertToParamMap({}) },
+      ],
     } as unknown as ActivatedRouteSnapshot;
     return TestBed.runInInjectionContext(() =>
       cohortCapabilityGuard('readCourseContent', 'participants')(route, {} as RouterStateSnapshot),

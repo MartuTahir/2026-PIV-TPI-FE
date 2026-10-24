@@ -81,7 +81,9 @@ describe('MyAttemptsService', () => {
   });
 
   it('sends nothing while the caller has no query, such as a role without own attempts', () => {
-    TestBed.runInInjectionContext(() => TestBed.inject(MyAttemptsService).resource(() => undefined));
+    TestBed.runInInjectionContext(() =>
+      TestBed.inject(MyAttemptsService).resource(() => undefined),
+    );
     TestBed.tick();
     http.expectNone(req => req.url.includes('/engine-challenge/attempts/me'));
   });

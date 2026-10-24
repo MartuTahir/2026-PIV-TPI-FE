@@ -601,7 +601,9 @@ describe('PostEditorPageComponent', () => {
   });
 
   it('does not read own attempts for a role without them, such as a professor', () => {
-    permissionsMock.can.mockImplementation((capability: string) => capability !== 'viewOwnAttempts');
+    permissionsMock.can.mockImplementation(
+      (capability: string) => capability !== 'viewOwnAttempts',
+    );
     TestBed.createComponent(PostEditorPageComponent);
     expect(permissionsMock.can).toHaveBeenCalledWith('viewOwnAttempts');
     expect(lastAttemptsQuery).toBeUndefined();

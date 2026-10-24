@@ -409,7 +409,12 @@
             } @else if (aiEvaluationFailure()) {
               <generic-callout tone="warning" [title]="'practicalReview.aiEvaluation.failed' | t">
                 {{ 'practicalReview.aiEvaluation.failedBody' | t }}
-                <generic-button action variant="secondary" size="sm" (click)="aiEvaluation.reload()">
+                <generic-button
+                  action
+                  variant="secondary"
+                  size="sm"
+                  (click)="aiEvaluation.reload()"
+                >
                   {{ 'practicalReview.retry' | t }}
                 </generic-button>
               </generic-callout>

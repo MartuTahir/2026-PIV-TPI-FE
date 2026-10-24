@@ -271,7 +271,6 @@ export class NotificationCardComponent {
   /** Emits when the user navigates or activates the notification. */
   readonly actionSelected = output<UserNotificationItem>();
 
-
   /** Detects mobile screen size for WCAG responsive handling. */
   readonly isMobile = signal<boolean>(
     typeof window !== 'undefined' ? window.innerWidth < 768 : false,

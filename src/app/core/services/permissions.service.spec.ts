@@ -598,17 +598,17 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
       true,
     );
     TestBed.resetTestingModule();
-    expect(
-      permissionsFor('PROFESSOR', 'ready', ['backoffice.alerts.read']).can('viewAlerts'),
-    ).toBe(false);
+    expect(permissionsFor('PROFESSOR', 'ready', ['backoffice.alerts.read']).can('viewAlerts')).toBe(
+      false,
+    );
     TestBed.resetTestingModule();
     expect(permissionsFor('ADMIN', 'ready', []).can('viewAlerts')).toBe(false);
   });
 
   it('keeps the platform KPI board on the ADMIN role on top of backoffice.csat.read', () => {
-    expect(
-      permissionsFor('ADMIN', 'ready', ['backoffice.csat.read']).can('viewPlatformKpis'),
-    ).toBe(true);
+    expect(permissionsFor('ADMIN', 'ready', ['backoffice.csat.read']).can('viewPlatformKpis')).toBe(
+      true,
+    );
     TestBed.resetTestingModule();
     expect(
       permissionsFor('PROFESSOR', 'ready', ['backoffice.csat.read']).can('viewPlatformKpis'),
