@@ -193,7 +193,14 @@ export interface TinyMceEditorConfig {
                   (valueChange)="contentHtml.set($event)"
                   [rows]="12"
                 />
-                <p class="field-help">{{ 'courses.sectionEditor.markdownHelp' | t }}</p>
+                <p class="field-help">
+                  {{
+                    (contentFormat() === 'MARKDOWN'
+                      ? 'courses.sectionEditor.markdownHelp'
+                      : 'courses.sectionEditor.plainTextHelp'
+                    ) | t
+                  }}
+                </p>
               }
               <generic-switch
                 [label]="'courses.sectionForm.visible' | t"
@@ -425,7 +432,11 @@ export class SectionSettingsEditorComponent {
   });
   readonly formatOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return (['HTML', 'MARKDOWN'] as const).map(value => ({
+    // PLAIN_TEXT is not offered for new content, but a section that already has it must keep a
+    // matching option instead of handing the select a value it does not list.
+    const formats: SectionContentFormat[] = ['HTML', 'MARKDOWN'];
+    if (this.section().settings.content.format === 'PLAIN_TEXT') formats.push('PLAIN_TEXT');
+    return formats.map(value => ({
       value,
       label: this.i18n.t(`courses.sectionEditor.formatOptions.${value}`),
     }));
@@ -509,7 +520,7 @@ export class SectionSettingsEditorComponent {
   }
 
   setContentFormat(value: string): void {
-    if (value === 'HTML' || value === 'MARKDOWN') {
+    if (value === 'HTML' || value === 'MARKDOWN' || value === 'PLAIN_TEXT') {
       this.contentFormat.set(value);
     }
   }

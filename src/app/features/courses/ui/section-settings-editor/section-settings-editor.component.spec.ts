@@ -84,6 +84,34 @@ describe('SectionSettingsEditorComponent', () => {
     });
   });
 
+  it('keeps PLAIN_TEXT as an option only for a section that already has it', () => {
+    const plain: SectionResponse = {
+      ...section,
+      settings: {
+        ...DEFAULT_SECTION_SETTINGS_RESPONSE,
+        content: { format: 'PLAIN_TEXT', html: 'Texto sin formato' },
+      },
+    };
+    fixture.componentRef.setInput('section', plain);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    expect(component.contentFormat()).toBe('PLAIN_TEXT');
+    expect(component.formatOptions().map(opt => opt.value)).toEqual([
+      'HTML',
+      'MARKDOWN',
+      'PLAIN_TEXT',
+    ]);
+
+    const saved = vi.fn<(value: SectionEditorValue) => void>();
+    component.saved.subscribe(saved);
+    component.submit(new Event('submit') as SubmitEvent);
+    expect(saved.mock.calls[0][0].settings.content).toEqual({
+      format: 'PLAIN_TEXT',
+      html: 'Texto sin formato',
+    });
+  });
+
   it('shows settings, an enabled resource tab and future options', () => {
     const component = fixture.componentInstance;
 
