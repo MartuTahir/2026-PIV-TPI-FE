@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
 import { GenericDrawer, GenericPagination } from '@2026-p4-fe/ui';
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { TheoryItemType } from '../../data-access/theory-bank.models';
 import {
   QUESTION_TYPE_PAGE_SIZE,
@@ -16,7 +17,7 @@ import {
  */
 @Component({
   selector: 'app-question-workspace',
-  imports: [GenericDrawer, GenericPagination, QuestionTypePickerComponent],
+  imports: [GenericDrawer, GenericPagination, OverlayFocusDirective, QuestionTypePickerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <generic-drawer
