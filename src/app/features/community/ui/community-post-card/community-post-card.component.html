@@ -53,13 +53,13 @@
   }
 
   <div class="meta">
-    <p class="byline">
-      <generic-tooltip class="author-tip" [text]="card().authorName" position="top">
-        <span class="author">{{ card().authorName }}</span>
+    <div class="byline">
+      <generic-tooltip class="author-tip" [text]="author.displayName()" position="top">
+        <app-community-author #author class="author" [name]="card().authorName" />
       </generic-tooltip>
       <span class="separator" aria-hidden="true">·</span>
       <time [attr.datetime]="card().createdAt">{{ card().createdAgo }}</time>
-    </p>
+    </div>
     <p class="counts">
       <span class="count votes">
         <generic-icon name="arrow-up" [size]="16" />

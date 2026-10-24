@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericCard,
   GenericInput,
@@ -30,7 +31,9 @@ function passwordsMatch(group: {
   standalone: true,
   imports: [
     ReactiveFormsModule,
+    RouterLink,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericCard,
     GenericInput,
@@ -75,6 +78,8 @@ export class ResetPasswordPageComponent {
   protected readonly errorMessage = signal<string | null>(
     this.token ? null : this.i18n.t('auth.resetPassword.errors.invalidToken'),
   );
+  /** The link is missing, used or expired: the only way on is asking for a new one. */
+  protected readonly linkUnusable = signal(!this.token);
 
   protected updateNewPassword(value: string): void {
     this.newPassword.set(value);
@@ -105,6 +110,7 @@ export class ResetPasswordPageComponent {
         error: (error: unknown) => {
           this.loading.set(false);
           if (error instanceof ApiError && error.slug === 'invalid-code') {
+            this.linkUnusable.set(true);
             this.errorMessage.set(this.i18n.t('auth.resetPassword.errors.expiredLink'));
           } else if (error instanceof ApiError && error.slug === 'validation') {
             this.errorMessage.set(this.i18n.t('auth.resetPassword.errors.policy'));

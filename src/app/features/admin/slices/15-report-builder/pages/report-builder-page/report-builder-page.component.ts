@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -23,13 +22,12 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
-import { redactTechnicalIds } from '../../../../utils/redact-technical-ids.util';
-import { userErrorMessage } from '../../../../utils/user-error-message.util';
+import { backofficeErrorStatus, backofficeErrorText } from '../../../08-resilience-error-api';
 import {
   ReportConfig,
   ReportRunRequest,
@@ -47,11 +45,18 @@ import { REPORT_BUILDER_HELP_TOPICS } from '../../help-topics';
 import { ReportConfigFormComponent } from '../../ui/report-config-form/report-config-form.component';
 import { ReportResultsComponent } from '../../ui/report-results/report-results.component';
 
-/** Shown when the run fails and the backend sent no ErrorApi message. */
-export const RUN_FAILED_MESSAGE = 'No se pudo generar el reporte.';
-
-/** Shown when saving a template fails and the backend sent no ErrorApi message. */
-export const SAVE_FAILED_MESSAGE = 'No se pudo guardar la plantilla.';
+/**
+ * Message of each status the page words itself when the answer carries no Backoffice `code` with a
+ * text of its own; any other failure uses the operation's fallback. A 400 or 422 without a code is
+ * read as the backend rejecting the period (e.g. longer than it allows).
+ */
+const SAFE_STATUS_MESSAGE_KEYS: Readonly<Record<number, string>> = {
+  0: 'admin.reportBuilder.page.connectionFailed',
+  400: 'admin.reportBuilder.page.rangeRejected',
+  403: 'admin.reportBuilder.page.permissionDenied',
+  404: 'admin.reportBuilder.page.notFound',
+  422: 'admin.reportBuilder.page.rangeRejected',
+};
 
 /**
  * Smart page of the dynamic report builder (US-15 phase 2, 15-T8). It loads
@@ -83,6 +88,7 @@ export const SAVE_FAILED_MESSAGE = 'No se pudo guardar la plantilla.';
 })
 export class ReportBuilderPageComponent {
   private readonly reportBuilder = inject(ReportBuilderService);
+  private readonly i18n = inject(I18nPort);
   private readonly permissions = inject(PermissionsService);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly courses = inject(CourseLookupService);
@@ -137,10 +143,13 @@ export class ReportBuilderPageComponent {
     return '';
   });
 
-  /** Message of the last failed run: the backend ErrorApi message when there is one. */
+  /** Safe localized message of the last failed run; never the server's own text. */
   readonly runError = computed(() => {
     const error = this.runResource.error();
-    return error ? errorMessage(error, RUN_FAILED_MESSAGE) : null;
+    if (!error) {
+      return null;
+    }
+    return this.failureMessage(error, 'admin.reportBuilder.page.runFailed');
   });
 
   readonly templatesResource = this.reportBuilder.templatesResource();
@@ -157,7 +166,14 @@ export class ReportBuilderPageComponent {
 
   readonly saving = signal(false);
   readonly saveMessage = signal<string | null>(null);
-  readonly saveError = signal<string | null>(null);
+  /** What the last save failed with, kept so its message follows the language. */
+  private readonly saveFailure = signal<{ error: unknown } | null>(null);
+  readonly saveError = computed(() => {
+    const failure = this.saveFailure();
+    return failure
+      ? this.failureMessage(failure.error, 'admin.reportBuilder.page.saveFailed')
+      : null;
+  });
 
   constructor() {
     effect(() => {
@@ -194,7 +210,7 @@ export class ReportBuilderPageComponent {
   onTemplateSaveRequested(request: TemplateSaveRequest): void {
     this.saving.set(true);
     this.saveMessage.set(null);
-    this.saveError.set(null);
+    this.saveFailure.set(null);
     this.reportBuilder
       .saveTemplate(newTemplate(request))
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -206,29 +222,39 @@ export class ReportBuilderPageComponent {
         },
         error: (error: unknown) => {
           this.saving.set(false);
-          this.saveError.set(errorMessage(error, SAVE_FAILED_MESSAGE));
+          this.saveFailure.set({ error });
         },
       });
+  }
+
+  /**
+   * Why a run or a save failed, read after the callout's prefix ("No se pudo generar el reporte:").
+   * The text of the Backoffice `code` wins (`errors.byCode`, e.g. a period longer than allowed or
+   * a missing metric); without one, the page's own text for the status, then the operation's.
+   */
+  private failureMessage(error: unknown, fallbackKey: string): string {
+    // Keep the computed message reactive because `t()` itself returns a one-time translation.
+    this.i18n.lang();
+    const codeText = backofficeCodeText(error, this.i18n);
+    if (codeText !== null) {
+      return codeText;
+    }
+    const status = backofficeErrorStatus(error);
+    const messageKey = status === null ? undefined : SAFE_STATUS_MESSAGE_KEYS[status];
+    return this.i18n.t(messageKey ?? fallbackKey);
   }
 }
 
 /**
- * Message for a failed request. Only the reason of a rejected request (400 or 422, e.g. a period longer
- * than the backend allows) comes from the backend, and without the ids it may name; any other
- * failure says what its status means, falling back to the given generic message.
+ * The text of the Backoffice `code` of a failure (or of its first invalid field); null when the
+ * answer carries no code with a text of its own. `backofficeErrorText` falls back to the text of
+ * the status, so a message that differs from the one of the bare status came from the code.
  */
-function errorMessage(error: unknown, fallback: string): string {
-  if (error instanceof HttpErrorResponse && (error.status === 400 || error.status === 422)) {
-    const body: unknown = error.error;
-    if (typeof body === 'object' && body !== null && 'message' in body) {
-      const message = body.message;
-      if (typeof message === 'string') {
-        const reason = redactTechnicalIds(message);
-        if (reason !== '') {
-          return reason;
-        }
-      }
-    }
+function backofficeCodeText(error: unknown, i18n: I18nPort): string | null {
+  const status = backofficeErrorStatus(error);
+  if (status === null) {
+    return null;
   }
-  return userErrorMessage(error, fallback);
+  const message = backofficeErrorText(error, i18n).message;
+  return message === backofficeErrorText({ status }, i18n).message ? null : message;
 }

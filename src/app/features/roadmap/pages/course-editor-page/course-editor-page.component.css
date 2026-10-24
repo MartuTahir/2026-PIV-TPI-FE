@@ -14,10 +14,15 @@
   margin: 0;
 }
 
-.title-skeleton {
-  display: inline-block;
-  width: 16rem;
+.title-loading {
+  display: inline-flex;
   vertical-align: middle;
+}
+
+.guide-loading {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-6) 0;
 }
 
 .editor-counts {
@@ -62,4 +67,9 @@
   .editor-tabbar {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.name-note {
+  margin: 0;
+  color: var(--tpi-text-secondary);
 }

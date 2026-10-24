@@ -1,332 +1,326 @@
 <div class="participants-page">
-  <!-- Selector de Vistas Segmentadas -->
-  <div class="view-tabs" role="tablist" [attr.aria-label]="'courses.participants.viewTabsAria' | t">
-    <generic-button
-      [variant]="activeViewTab() === 'participants' ? 'primary' : 'ghost'"
-      size="sm"
-      role="tab"
-      [attr.aria-selected]="activeViewTab() === 'participants'"
-      (click)="selectViewTab('participants')"
-    >
-      <generic-icon name="user" [size]="14" [label]="'courses.participants.participantsTab' | t" />
-      {{ 'courses.participants.participantsTabCount' | t: { count: totalElements() } }}
-    </generic-button>
-    <generic-button
-      [variant]="activeViewTab() === 'invitations' ? 'secondary' : 'ghost'"
-      size="sm"
-      role="tab"
-      [attr.aria-selected]="activeViewTab() === 'invitations'"
-      (click)="selectViewTab('invitations')"
-    >
-      <generic-icon name="bell" [size]="14" [label]="'courses.participants.invitationsTab' | t" />
-      {{ 'courses.participants.invitationsTab' | t }}
-    </generic-button>
+  <!-- One header for both views; "Participantes" and "Invitaciones" switch the panel below it. -->
+  <app-course-tab-header
+    [heading]="'courses.participants.title' | t"
+    [description]="'courses.participants.subtitle' | t"
+    [count]="totalElements()"
+  >
+    <app-help-hint titleExtra [topic]="help.participants" />
+
+    <!-- The invitation code is context, not the title: it sits under the description. -->
+    @if (invitationCode() && !isStudent()) {
+      <section
+        class="invitation-section"
+        [attr.aria-label]="'courses.participants.invitationSectionAria' | t"
+      >
+        <div class="invitation-row">
+          <div class="title-row">
+            <h3 class="invitation-title">{{ 'courses.card.invitationLabel' | t }}</h3>
+            <app-help-hint [topic]="help.invitationCode" />
+          </div>
+          <app-invitation-code-chip [code]="invitationCode()" layout="inline" />
+          @if (canWrite()) {
+            <div class="invitation-actions">
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [disabled]="isRegeneratingCode() || isSavingCode()"
+                (click)="regenerateInvitationCode()"
+              >
+                {{
+                  (isRegeneratingCode()
+                    ? 'courses.header.regenerating'
+                    : 'courses.header.regenerate'
+                  ) | t
+                }}
+              </generic-button>
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [disabled]="isRegeneratingCode() || isSavingCode()"
+                (click)="openCodeModal()"
+              >
+                {{ 'courses.header.customize' | t }}
+              </generic-button>
+            </div>
+          }
+        </div>
+        @if (regenerateCodeError()) {
+          <p class="invitation-error" role="alert">{{ regenerateCodeError() }}</p>
+        }
+      </section>
+    }
+
+    <generic-tabs
+      idPrefix="participants-view"
+      [tabs]="viewTabs()"
+      [activeId]="activeViewTab()"
+      (activeIdChange)="onViewTabChange($event)"
+    />
+  </app-course-tab-header>
+
+  <div
+    role="tabpanel"
+    [id]="'participants-view-panel-' + activeViewTab()"
+    [attr.aria-labelledby]="'participants-view-tab-' + activeViewTab()"
+  >
+    @if (activeViewTab() === 'participants') {
+      <section class="toolbar-section" [attr.aria-label]="'courses.participants.toolbarAria' | t">
+        <div class="toolbar-primary-row">
+          <generic-search-field
+            class="search-box"
+            [label]="'courses.participants.searchLabel' | t"
+            [placeholder]="'courses.participants.searchPlaceholder' | t"
+            [value]="searchTerm()"
+            (valueChange)="onSearchChange($event)"
+          />
+
+          <div class="toolbar-actions">
+            <generic-button
+              variant="primary"
+              size="sm"
+              [attr.aria-label]="'courses.participants.uploadAria' | t"
+              (click)="openImportModal()"
+            >
+              <span class="filter-btn-content">
+                <generic-icon name="upload" [size]="14" label="" />
+                {{ 'courses.participants.upload' | t }}
+              </span>
+            </generic-button>
+
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="totalElements() === 0"
+              [attr.aria-label]="'courses.participants.exportAria' | t"
+              (click)="exportCsv()"
+            >
+              <span class="filter-btn-content">
+                <generic-icon name="folder" [size]="14" label="" />
+                {{ 'courses.participants.export' | t }}
+              </span>
+            </generic-button>
+          </div>
+        </div>
+
+        <div
+          class="toolbar-filters"
+          role="group"
+          [attr.aria-label]="'courses.participants.filter' | t"
+        >
+          <generic-select
+            [label]="'courses.participants.sortBy' | t"
+            [options]="sortSelectOptions()"
+            [value]="sortBy()"
+            (valueChange)="selectSort($event)"
+          />
+          <generic-select
+            [label]="'courses.participants.role' | t"
+            [options]="roleFilterOptions()"
+            [value]="roleFilter()"
+            (valueChange)="selectRole($event)"
+          />
+          <generic-select
+            [label]="'courses.participants.group' | t"
+            [options]="groupFilterOptions()"
+            [value]="groupFilter()"
+            (valueChange)="selectGroup($event)"
+          />
+          <generic-select
+            [label]="'courses.participants.status' | t"
+            [options]="statusFilterOptions()"
+            [value]="statusFilter()"
+            (valueChange)="selectStatus($event)"
+          />
+          @if (activeFiltersCount() > 0) {
+            <generic-button variant="ghost" size="sm" (click)="clearAllFilters()">
+              {{ 'courses.participants.clearFilters' | t }}
+            </generic-button>
+          }
+        </div>
+      </section>
+
+      @if (actionError()) {
+        <generic-callout tone="danger">
+          <div class="alert-row">
+            <span>{{ actionError() }}</span>
+            <generic-button variant="quiet" size="sm" (click)="dismissActionError()">
+              {{ 'common.actions.close' | t }}
+            </generic-button>
+          </div>
+        </generic-callout>
+      }
+
+      @let initialLoading = isLoading() && paginatedParticipants().length === 0;
+      <p class="tpi-sr-only" role="status">
+        {{ initialLoading ? ('courses.participants.loading' | t) : '' }}
+      </p>
+      @if (hasReloadError()) {
+        <generic-callout tone="danger">
+          <div class="alert-row">
+            <span>{{ 'courses.participants.errors.reloadWarning' | t }}</span>
+            <generic-button variant="quiet" size="sm" (click)="reloadParticipants()">
+              {{ 'courses.participants.retryReload' | t }}
+            </generic-button>
+          </div>
+        </generic-callout>
+      }
+
+      @if (initialLoading) {
+        <div class="loading-skeleton">
+          <generic-skeleton variant="title" aria-hidden="true" />
+          <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
+        </div>
+      } @else if (hasError() && paginatedParticipants().length === 0) {
+        <generic-empty-state role="status" [title]="errorTitle()" [description]="errorMessage()" />
+      } @else {
+        <app-cohort-participants-table
+          [participants]="paginatedParticipants()"
+          [availableGroups]="availableGroups()"
+          [currentUserId]="currentUserId()"
+          [currentUserRole]="currentUserRole()"
+          [page]="page()"
+          [pageSize]="pageSize()"
+          [totalPages]="totalPages()"
+          [total]="totalElements()"
+          [sortKey]="sortKey()"
+          [sortDir]="sortDir()"
+          [canEdit]="canWrite()"
+          [emptyTitle]="
+            hasActiveFilters()
+              ? 'courses.participants.noMatchesTitle'
+              : 'courses.participants.emptyTitle'
+          "
+          [emptyDescription]="
+            hasActiveFilters()
+              ? 'courses.participants.noMatchesDescription'
+              : 'courses.participants.emptyDescription'
+          "
+          (sortChange)="onSortChange($event)"
+          (pageChange)="onPageChange($event)"
+          (changeRole)="onDirectRoleChange($event)"
+          (toggleGroup)="onToggleParticipantGroup($event)"
+          (deactivate)="openStatusModal($event)"
+          (reactivate)="openReactivateModal($event)"
+        />
+      }
+
+      <!-- Modal de confirmación para dar de baja al participante -->
+      @if (statusModalParticipant()) {
+        <generic-modal
+          [open]="true"
+          [title]="'courses.participants.withdrawTitle' | t"
+          tone="danger"
+          size="md"
+          [dismissable]="!isSubmittingStatus()"
+          (closed)="closeStatusModal()"
+        >
+          <div class="status-modal-content">
+            <app-participant-summary
+              [name]="getDisplayName(statusModalParticipant()!)"
+              [email]="statusModalParticipant()!.email"
+              [studentNumber]="statusModalParticipant()!.studentNumber"
+            />
+
+            <generic-callout tone="danger" [title]="'courses.participants.irreversibleTitle' | t">
+              <p>{{ 'courses.participants.irreversibleBody' | t }}</p>
+            </generic-callout>
+
+            @if (statusModalError()) {
+              <generic-callout tone="danger" [title]="'courses.participants.errorTitle' | t">
+                <p>{{ statusModalError() }}</p>
+              </generic-callout>
+            }
+
+            <div class="reason-field-group">
+              <generic-textarea
+                [label]="'courses.participants.reason' | t"
+                [placeholder]="'courses.participants.reasonPlaceholder' | t"
+                [rows]="3"
+                [showCount]="true"
+                [maxLength]="500"
+                [disabled]="isSubmittingStatus()"
+                [value]="statusWithdrawReason()"
+                (valueChange)="onWithdrawReasonChange($event)"
+              />
+              @if (statusReasonTouched() && !statusWithdrawReason().trim()) {
+                <span role="alert" class="reason-error-msg">
+                  {{ 'courses.participants.reasonRequired' | t }}
+                </span>
+              }
+            </div>
+          </div>
+
+          <div class="modal-actions" footer>
+            <generic-button
+              type="button"
+              variant="ghost"
+              [disabled]="isSubmittingStatus()"
+              (click)="closeStatusModal()"
+            >
+              {{ 'courses.common.cancel' | t }}
+            </generic-button>
+            <generic-button
+              type="button"
+              variant="danger"
+              [disabled]="isSubmittingStatus()"
+              (click)="confirmStatusChange()"
+            >
+              {{
+                (isSubmittingStatus()
+                  ? 'courses.settings.deleting'
+                  : 'courses.participants.confirmWithdraw'
+                ) | t
+              }}
+            </generic-button>
+          </div>
+        </generic-modal>
+      }
+
+      <!-- Modal de confirmación para volver a activar al participante -->
+      @if (reactivateModalParticipant()) {
+        <generic-confirm-modal
+          [open]="true"
+          [title]="'courses.participants.reactivateTitle' | t"
+          [confirmLabel]="
+            (isSubmittingReactivation()
+              ? 'courses.settings.saving'
+              : 'courses.participants.confirmReactivate'
+            ) | t
+          "
+          [cancelLabel]="'courses.participants.cancelReactivate' | t"
+          (confirmed)="confirmReactivation()"
+          (cancelled)="closeReactivateModal()"
+        >
+          <div class="status-modal-content">
+            <app-participant-summary
+              [name]="getDisplayName(reactivateModalParticipant()!)"
+              [email]="reactivateModalParticipant()!.email"
+              [studentNumber]="reactivateModalParticipant()!.studentNumber"
+            />
+
+            <generic-callout tone="info" [title]="'courses.participants.reactivateTitle' | t">
+              <p>{{ 'courses.participants.reactivateConfirmText' | t }}</p>
+            </generic-callout>
+          </div>
+        </generic-confirm-modal>
+      }
+    }
+
+    @if (activeViewTab() === 'invitations') {
+      <app-cohort-invitations-page [cohortId]="effectiveCohortId()" />
+    }
   </div>
 
-  @if (activeViewTab() === 'participants') {
-    <header class="page-header">
-      <div class="title-group">
-        <div class="title-row">
-          <h2 class="page-title">{{ 'courses.participants.title' | t }}</h2>
-          <app-help-hint [topic]="help.participants" />
-        </div>
-        <p class="page-subtitle">{{ 'courses.participants.subtitle' | t }}</p>
-      </div>
-
-      @if (invitationCode() && !isStudent()) {
-        <section
-          class="invitation-section"
-          [attr.aria-label]="'courses.participants.invitationSectionAria' | t"
-        >
-          <div class="invitation-row">
-            <div class="title-row">
-              <h3 class="invitation-title">{{ 'courses.card.invitationLabel' | t }}</h3>
-              <app-help-hint [topic]="help.invitationCode" />
-            </div>
-            <app-invitation-code-chip [code]="invitationCode()" layout="inline" />
-            @if (canWrite()) {
-              <div class="invitation-actions">
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  [disabled]="isRegeneratingCode() || isSavingCode()"
-                  (click)="regenerateInvitationCode()"
-                >
-                  {{
-                    (isRegeneratingCode()
-                      ? 'courses.header.regenerating'
-                      : 'courses.header.regenerate'
-                    ) | t
-                  }}
-                </generic-button>
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  [disabled]="isRegeneratingCode() || isSavingCode()"
-                  (click)="openCodeModal()"
-                >
-                  {{ 'courses.header.customize' | t }}
-                </generic-button>
-              </div>
-            }
-          </div>
-          @if (regenerateCodeError()) {
-            <p class="invitation-error" role="alert">{{ regenerateCodeError() }}</p>
-          }
-        </section>
-      }
-    </header>
-
-    <section class="toolbar-section" [attr.aria-label]="'courses.participants.toolbarAria' | t">
-      <div class="toolbar-primary-row">
-        <generic-search-field
-          class="search-box"
-          [label]="'courses.participants.searchLabel' | t"
-          [placeholder]="'courses.participants.searchPlaceholder' | t"
-          [value]="searchTerm()"
-          (valueChange)="onSearchChange($event)"
-        />
-
-        <div class="toolbar-actions">
-          <generic-button
-            variant="primary"
-            size="sm"
-            [attr.aria-label]="'courses.participants.uploadAria' | t"
-            (click)="openImportModal()"
-          >
-            <span class="filter-btn-content">
-              <generic-icon name="upload" [size]="14" label="" />
-              {{ 'courses.participants.upload' | t }}
-            </span>
-          </generic-button>
-
-          <generic-button
-            variant="ghost"
-            size="sm"
-            [disabled]="isExporting()"
-            [attr.aria-label]="'courses.participants.exportAria' | t"
-            (click)="exportCsv()"
-          >
-            <span class="filter-btn-content">
-              <generic-icon name="folder" [size]="14" label="" />
-              {{
-                (isExporting() ? 'courses.participants.exporting' : 'courses.participants.export')
-                  | t
-              }}
-            </span>
-          </generic-button>
-        </div>
-      </div>
-
-      <div
-        class="toolbar-filters"
-        role="group"
-        [attr.aria-label]="'courses.participants.filter' | t"
-      >
-        <generic-select
-          [label]="'courses.participants.sortBy' | t"
-          [options]="sortSelectOptions()"
-          [value]="sortBy()"
-          (valueChange)="selectSort($event)"
-        />
-        <generic-select
-          [label]="'courses.participants.role' | t"
-          [options]="roleFilterOptions()"
-          [value]="roleFilter()"
-          (valueChange)="selectRole($event)"
-        />
-        <generic-select
-          [label]="'courses.participants.group' | t"
-          [options]="groupFilterOptions()"
-          [value]="groupFilter()"
-          (valueChange)="selectGroup($event)"
-        />
-        <generic-select
-          [label]="'courses.participants.status' | t"
-          [options]="statusFilterOptions()"
-          [value]="statusFilter()"
-          (valueChange)="selectStatus($event)"
-        />
-        @if (activeFiltersCount() > 0) {
-          <generic-button variant="ghost" size="sm" (click)="clearAllFilters()">
-            {{ 'courses.participants.clearFilters' | t }}
-          </generic-button>
-        }
-      </div>
-    </section>
-
-    @if (actionError()) {
-      <generic-callout tone="danger">
-        <div class="alert-row">
-          <span>{{ actionError() }}</span>
-          <generic-button variant="quiet" size="sm" (click)="dismissActionError()">
-            {{ 'common.actions.close' | t }}
-          </generic-button>
-        </div>
-      </generic-callout>
-    }
-
-    @let initialLoading = isLoading() && paginatedParticipants().length === 0;
-    <p class="tpi-sr-only" role="status">
-      {{ initialLoading ? ('courses.participants.loading' | t) : '' }}
-    </p>
-    @if (hasReloadError()) {
-      <generic-callout tone="danger">
-        <div class="alert-row">
-          <span>{{ 'courses.participants.errors.reloadWarning' | t }}</span>
-          <generic-button variant="quiet" size="sm" (click)="reloadParticipants()">
-            {{ 'courses.participants.retryReload' | t }}
-          </generic-button>
-        </div>
-      </generic-callout>
-    }
-
-    @if (initialLoading) {
-      <div class="loading-skeleton">
-        <generic-skeleton variant="title" aria-hidden="true" />
-        <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
-      </div>
-    } @else if (hasError() && paginatedParticipants().length === 0) {
-      <generic-empty-state role="status" [title]="errorTitle()" [description]="errorMessage()" />
-    } @else {
-      <app-cohort-participants-table
-        [participants]="paginatedParticipants()"
-        [availableGroups]="availableGroups()"
-        [currentUserId]="currentUserId()"
-        [currentUserRole]="currentUserRole()"
-        [page]="page()"
-        [pageSize]="pageSize()"
-        [totalPages]="totalPages()"
-        [total]="totalElements()"
-        [sortKey]="sortKey()"
-        [sortDir]="sortDir()"
-        [canEdit]="canWrite()"
-        [emptyTitle]="
-          hasActiveFilters()
-            ? 'courses.participants.noMatchesTitle'
-            : 'courses.participants.emptyTitle'
-        "
-        [emptyDescription]="
-          hasActiveFilters()
-            ? 'courses.participants.noMatchesDescription'
-            : 'courses.participants.emptyDescription'
-        "
-        (sortChange)="onSortChange($event)"
-        (pageChange)="onPageChange($event)"
-        (changeRole)="onDirectRoleChange($event)"
-        (toggleGroup)="onToggleParticipantGroup($event)"
-        (deactivate)="openStatusModal($event)"
-        (reactivate)="openReactivateModal($event)"
-      />
-    }
-
-    <!-- Modal de confirmación para dar de baja al participante -->
-    @if (statusModalParticipant()) {
-      <generic-modal
-        [open]="true"
-        [title]="'courses.participants.withdrawTitle' | t"
-        tone="danger"
-        size="md"
-        [dismissable]="!isSubmittingStatus()"
-        (closed)="closeStatusModal()"
-      >
-        <div class="status-modal-content">
-          <app-participant-summary
-            [name]="getDisplayName(statusModalParticipant()!)"
-            [email]="statusModalParticipant()!.email"
-            [studentNumber]="statusModalParticipant()!.studentNumber"
-          />
-
-          <generic-callout tone="danger" [title]="'courses.participants.irreversibleTitle' | t">
-            <p>{{ 'courses.participants.irreversibleBody' | t }}</p>
-          </generic-callout>
-
-          @if (statusModalError()) {
-            <generic-callout tone="danger" [title]="'courses.participants.errorTitle' | t">
-              <p>{{ statusModalError() }}</p>
-            </generic-callout>
-          }
-
-          <div class="reason-field-group">
-            <generic-textarea
-              [label]="'courses.participants.reason' | t"
-              [placeholder]="'courses.participants.reasonPlaceholder' | t"
-              [rows]="3"
-              [showCount]="true"
-              [maxLength]="500"
-              [disabled]="isSubmittingStatus()"
-              [value]="statusWithdrawReason()"
-              (valueChange)="onWithdrawReasonChange($event)"
-            />
-            @if (statusReasonTouched() && !statusWithdrawReason().trim()) {
-              <span role="alert" class="reason-error-msg">
-                {{ 'courses.participants.reasonRequired' | t }}
-              </span>
-            }
-          </div>
-        </div>
-
-        <div class="modal-actions" footer>
-          <generic-button
-            type="button"
-            variant="ghost"
-            [disabled]="isSubmittingStatus()"
-            (click)="closeStatusModal()"
-          >
-            {{ 'courses.common.cancel' | t }}
-          </generic-button>
-          <generic-button
-            type="button"
-            variant="danger"
-            [disabled]="isSubmittingStatus()"
-            (click)="confirmStatusChange()"
-          >
-            {{
-              (isSubmittingStatus()
-                ? 'courses.settings.deleting'
-                : 'courses.participants.confirmWithdraw'
-              ) | t
-            }}
-          </generic-button>
-        </div>
-      </generic-modal>
-    }
-
-    <!-- Modal de confirmación para volver a activar al participante -->
-    @if (reactivateModalParticipant()) {
-      <generic-confirm-modal
-        [open]="true"
-        [title]="'courses.participants.reactivateTitle' | t"
-        [confirmLabel]="
-          (isSubmittingReactivation()
-            ? 'courses.settings.saving'
-            : 'courses.participants.confirmReactivate'
-          ) | t
-        "
-        [cancelLabel]="'courses.participants.cancelReactivate' | t"
-        (confirmed)="confirmReactivation()"
-        (cancelled)="closeReactivateModal()"
-      >
-        <div class="status-modal-content">
-          <app-participant-summary
-            [name]="getDisplayName(reactivateModalParticipant()!)"
-            [email]="reactivateModalParticipant()!.email"
-            [studentNumber]="reactivateModalParticipant()!.studentNumber"
-          />
-
-          <generic-callout tone="info" [title]="'courses.participants.reactivateTitle' | t">
-            <p>{{ 'courses.participants.reactivateConfirmText' | t }}</p>
-          </generic-callout>
-        </div>
-      </generic-confirm-modal>
-    }
-  }
-
-  @if (activeViewTab() === 'invitations') {
-    <app-cohort-invitations-page [cohortId]="effectiveCohortId()" />
-  }
-
   <!-- Modal de Carga de Padrón (CSV + Manual) -->
+  @if (isExportModalOpen()) {
+    <app-participants-export-modal
+      [count]="totalElements()"
+      (exported)="exportParticipants($event)"
+      (cancelled)="closeExportModal()"
+    />
+  }
+
   @if (isImportModalOpen()) {
     <app-roster-upload-modal
       [cohortId]="effectiveCohortId()"

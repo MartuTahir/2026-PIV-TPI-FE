@@ -31,7 +31,11 @@ export const PROFILE_HELP_TOPICS: Readonly<
   google: {
     id: 'google',
     titleKey: 'profile.help.google.title',
-    stepKeys: ['profile.help.google.step1', 'profile.help.google.step2'],
+    stepKeys: [
+      'profile.help.google.step1',
+      'profile.help.google.step2',
+      'profile.help.google.step3',
+    ],
   },
   secondaryEmail: {
     id: 'secondaryEmail',

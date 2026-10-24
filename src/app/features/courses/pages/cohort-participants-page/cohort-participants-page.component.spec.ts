@@ -444,14 +444,18 @@ describe('CohortParticipantsPageComponent', () => {
 
   it('renders page header and subtitle', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.page-title')?.textContent).toContain('Participantes del curso');
+    expect(compiled.querySelector('app-course-tab-header generic-title')?.textContent).toContain(
+      'Participantes',
+    );
   });
 
   it('explains the participants and the invitation code next to their headings', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    const labels = [...compiled.querySelectorAll('.title-row app-help-hint button')].map(button =>
-      button.getAttribute('aria-label'),
-    );
+    const labels = [
+      ...compiled.querySelectorAll(
+        '.tab-header-title-row app-help-hint button, .title-row app-help-hint button',
+      ),
+    ].map(button => button.getAttribute('aria-label'));
 
     expect(labels).toEqual(['Ayuda: Participantes', 'Ayuda: Código de invitación']);
     expect(compiled.querySelector('h2 app-help-hint')).toBeNull();
@@ -503,11 +507,55 @@ describe('CohortParticipantsPageComponent', () => {
     });
   });
 
-  it('names the exported roster after the course, never its id', () => {
-    component.exportCsv();
+  describe('CSV export', () => {
+    it('opens the column picker instead of downloading the roster of emails', () => {
+      component.exportCsv();
+      fixture.detectChanges();
 
-    expect(coursesService.exportCalled).toBe(true);
-    expect(savedBlobs.map(saved => saved.filename)).toEqual(['participantes-programacion-iii.csv']);
+      expect(component.isExportModalOpen()).toBe(true);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-participants-export-modal'),
+      ).not.toBeNull();
+      expect(coursesService.exportCalled).toBe(false);
+      expect(savedBlobs).toEqual([]);
+    });
+
+    it('saves the participants it shows with the chosen columns, named after the course', async () => {
+      component.exportCsv();
+      component.exportParticipants(['fullName', 'email', 'role', 'groups', 'status']);
+
+      expect(savedBlobs.map(saved => saved.filename)).toEqual([
+        'participantes-programacion-iii.csv',
+      ]);
+      const lines = (await savedBlobs[0].blob.text()).replace('\uFEFF', '').split('\r\n');
+      expect(lines[0]).toBe('Nombre completo;Email;Rol;Grupos;Estado');
+      expect(lines).toContain('Román Riquelme;roman@utn.edu.ar;Estudiante;Grupo Alpha;Activo');
+      expect(lines).toContain('Mario Santos;santos@utn.edu.ar;Profesor;;Activo');
+      expect(component.isExportModalOpen()).toBe(false);
+      expect(coursesService.exportCalled).toBe(false);
+    });
+
+    it('exports only the participants of the current filters', async () => {
+      component.roleFilter.set('STUDENT');
+      component.exportParticipants(['fullName']);
+
+      const lines = (await savedBlobs[0].blob.text()).replace('\uFEFF', '').split('\r\n');
+      expect(lines.filter(Boolean)).toEqual(['Nombre completo', 'Román Riquelme']);
+    });
+
+    it('does not save a file without columns', () => {
+      component.exportParticipants([]);
+
+      expect(savedBlobs).toEqual([]);
+    });
+
+    it('closes the column picker without saving when it is cancelled', () => {
+      component.exportCsv();
+      component.closeExportModal();
+
+      expect(component.isExportModalOpen()).toBe(false);
+      expect(savedBlobs).toEqual([]);
+    });
   });
 
   it('displays students and professors from participants endpoint', () => {

@@ -77,7 +77,7 @@ interface Group {
 }
 
 const palette = (colors: readonly ColorSwatch[]): AvatarOption[] =>
-  colors.map(c => ({ value: c.hex, label: c.name }));
+  colors.map(c => ({ value: c.hex, label: c.name, swatch: c.swatch }));
 
 /** The editor is data-driven: each colour sits under the piece it paints. */
 const GROUPS: readonly Group[] = [
@@ -305,7 +305,10 @@ const GROUPS: readonly Group[] = [
                     @if (!extra.when || extra.when(config())) {
                       <div class="extra">
                         @if (isHex(current(extra.field))) {
-                          <span class="dot" [style.background]="current(extra.field)"></span>
+                          <span
+                            class="dot"
+                            [style.background]="swatchColor(extra, current(extra.field))"
+                          ></span>
                         }
                         <generic-select
                           class="row-select"
@@ -666,11 +669,20 @@ export class AvatarPanelComponent implements AfterViewInit, OnDestroy {
     return String(this.config()[field]);
   }
 
-  /** Options of an extra select, plus the current value when it is not in the palette. */
+  /** Whether a value is a colour (`#rrggbb`), which is what gets its own dot. */
   protected isHex(value: string): boolean {
     return value.startsWith('#');
   }
 
+  /**
+   * Colour of the dot next to an extra: the option's own swatch when it paints another colour
+   * ("original" hair is black, not the white sentinel it stores), else the stored value itself.
+   */
+  protected swatchColor(extra: RowExtra, value: string): string {
+    return extra.options.find(option => option.value === value)?.swatch ?? value;
+  }
+
+  /** Options of an extra select, plus the current value when it is not in the palette. */
   protected extraOptions(extra: RowExtra): readonly AvatarOption[] {
     const current = this.current(extra.field);
     return extra.options.some(o => o.value === current)

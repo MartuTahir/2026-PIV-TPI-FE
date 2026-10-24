@@ -67,6 +67,25 @@ describe('InventoryItemCardComponent', () => {
     expect(t).toContain('LEGACY_UNKNOWN');
   });
 
+  it.each([
+    ['AVAILABLE', 'tpi-badge tpi-badge-success tpi-sm', true],
+    ['EQUIPPED', 'tpi-badge tpi-badge-primary tpi-sm', true],
+    ['RESERVED', 'tpi-badge tpi-badge-gold tpi-sm', true],
+    ['CONSUMED', 'tpi-badge tpi-badge-outline tpi-sm', false],
+    ['LEGACY_UNKNOWN', 'tpi-badge tpi-badge-outline tpi-sm', false],
+  ] as const)('renders the %s badge with its family look', (status, classes, hasIcon) => {
+    const fixture = render(item({ status }));
+    const badge = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      'generic-badge .tpi-badge',
+    );
+    expect(
+      Array.from(badge?.classList ?? [])
+        .sort()
+        .join(' '),
+    ).toBe(classes);
+    expect(badge?.querySelector('generic-icon') !== null).toBe(hasIcon);
+  });
+
   it('renders no action button: the card is read-only', () => {
     const fixture = render(item({ status: 'AVAILABLE', remainingUses: 2 }));
     expect(buttons(fixture)).toHaveLength(0);

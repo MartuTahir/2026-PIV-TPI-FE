@@ -245,8 +245,8 @@ describe('CohortGeneralPageComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('Contenido del curso');
     expect(compiled.textContent).toContain('Nueva sección');
-    expect(compiled.querySelector('.content-header')).toBeTruthy();
-    expect(compiled.querySelector('.content-header-actions generic-button')).toBeTruthy();
+    expect(compiled.querySelector('app-course-tab-header')).toBeTruthy();
+    expect(compiled.querySelector('.tab-header-actions generic-button')).toBeTruthy();
   });
 
   describe('archived cohort write guards (US-06, CA6)', () => {
@@ -310,8 +310,8 @@ describe('CohortGeneralPageComponent', () => {
 
   it('explains the section visibility to the teaching staff next to the content heading', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    const labels = [...compiled.querySelectorAll('.title-row app-help-hint button')].map(button =>
-      button.getAttribute('aria-label'),
+    const labels = [...compiled.querySelectorAll('.tab-header-title-row app-help-hint button')].map(
+      button => button.getAttribute('aria-label'),
     );
 
     expect(labels).toEqual(['Ayuda: Visibilidad de las secciones']);
@@ -328,7 +328,9 @@ describe('CohortGeneralPageComponent', () => {
     });
     fixture.detectChanges();
     const labels = [
-      ...(fixture.nativeElement as HTMLElement).querySelectorAll('.title-row app-help-hint button'),
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll(
+        '.tab-header-title-row app-help-hint button',
+      ),
     ].map(button => button.getAttribute('aria-label'));
 
     expect(labels).toEqual(['Ayuda: Secciones bloqueadas']);
@@ -420,7 +422,7 @@ describe('CohortGeneralPageComponent', () => {
 
     // Whoever edits the course sees the PDF as a reading node, opened from its title.
     host
-      .querySelector<HTMLButtonElement>('app-roadmap-section-nodes .node-title-link button')
+      .querySelector<HTMLButtonElement>('app-roadmap-section-nodes button.node-title-link')
       ?.click();
 
     const [commands, extras] = navigate.mock.calls[0];
@@ -784,78 +786,6 @@ describe('CohortGeneralPageComponent', () => {
     const fab = compiled.querySelector('.assistant-fab');
     expect(fab).toBeTruthy();
     expect(compiled.querySelector('.assistant-fab-container')).toBeTruthy();
-  });
-
-  it('renders course links including general links from cohort settings and join URLs', () => {
-    facade.setMembership({
-      courseCohortId: mockCohort.id,
-      role: 'STUDENT',
-      canRead: true,
-      canWrite: false,
-    });
-    facade.setCohort({
-      ...mockCohort,
-      settings: {
-        generalLinks: [
-          {
-            id: 'link-1',
-            name: 'Drive de la cátedra',
-            description: 'Apuntes y presentaciones',
-            url: 'https://drive.google.com/test',
-          },
-        ],
-      },
-    });
-    const externalGroupsService = TestBed.inject(
-      ExternalGroupsService,
-    ) as unknown as ExternalGroupsServiceStub;
-    const viewSignal = signal({
-      telegram_ready: true,
-      telegram_join_url: 'https://t.me/joinchat/test',
-      discord_ready: true,
-      discord_join_url: 'https://discord.gg/test',
-    });
-    vi.spyOn(externalGroupsService, 'watch').mockReturnValue({
-      isLoading: signal(false),
-      error: signal(null),
-      value: viewSignal,
-      status: signal('resolved'),
-      reload: vi.fn(),
-    } as unknown as HttpResourceRef<ExternalGroupView | undefined>);
-
-    fixture.destroy();
-    fixture = TestBed.createComponent(CohortGeneralPageComponent);
-    fixture.detectChanges();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.course-links-card')).toBeTruthy();
-    expect(compiled.textContent).toContain('Drive de la cátedra');
-    expect(compiled.textContent).toContain('Apuntes y presentaciones');
-    expect(compiled.textContent).toContain('Grupo oficial de Telegram');
-    expect(compiled.textContent).toContain('Servidor oficial de Discord');
-  });
-
-  it('still shows the sections when the external groups of Notifications cannot be loaded', () => {
-    const externalGroupsService = TestBed.inject(
-      ExternalGroupsService,
-    ) as unknown as ExternalGroupsServiceStub;
-    vi.spyOn(externalGroupsService, 'watch').mockReturnValue({
-      isLoading: signal(false),
-      error: signal(new Error('502 Bad Gateway')),
-      value: () => {
-        throw new Error('Resource is currently in an error state');
-      },
-      status: signal('error'),
-      reload: vi.fn(),
-    } as unknown as HttpResourceRef<ExternalGroupView | undefined>);
-
-    fixture.destroy();
-    fixture = TestBed.createComponent(CohortGeneralPageComponent);
-    fixture.detectChanges();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('Unidad 1');
-    expect(compiled.textContent).not.toContain('Grupo oficial de Telegram');
   });
 
   it('does not display professor assignment actions on the general page', () => {

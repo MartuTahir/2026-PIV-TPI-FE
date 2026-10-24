@@ -10,20 +10,22 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
   GenericIcon,
   GenericItemIcon,
   GenericPagination,
+  GenericRadioGroup,
+  GenericRadioOption,
   GenericSearchField,
-  GenericSegmented,
-  GenericSegmentedOption,
+  GenericSelect,
+  GenericSelectOption,
   GenericSkeleton,
-  GenericTitle,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
@@ -31,8 +33,10 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
+import { searchable } from '../../data-access/catalog-search';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { CatalogManageService, mapOffer } from '../../data-access/catalog-manage.service';
 import { togglePayload } from '../../data-access/catalog-manage-update';
@@ -42,30 +46,32 @@ import { toCatalogOfferView } from '../../ui/catalog-offer/catalog-offer-view';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
 import { OfferPublicationState, publicationState } from '../../data-access/offer-publication';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
+import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav.component';
 
 const CLOCK_TICK_MS = 30_000;
 const PAGE_SIZE = 12;
 
 const NO_PAGE_SIZE_CHOICES: number[] = [];
 
-/** Lower-cased, trimmed and without accents, so "proteccion" finds "Protección". */
-function searchable(text: string | undefined): string {
-  return (text ?? '')
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .trim();
-}
-
 const CATEGORY_IDS = ['all', 'SHIELD', 'BOOST_XP', 'BOOST_COINS', 'LIFE'] as const;
 
 /** Status filter values: `ALL` or a publication state. */
 const STATUS_VALUES = ['ALL', 'ACTIVE', 'INACTIVE', 'EXPIRED'] as const;
 
+/** Orders of the store, as in the prototype; `recent` (newest first) is the default. */
+const SORT_VALUES = ['recent', 'sold', 'priceAsc', 'priceDesc', 'name'] as const;
+export type CatalogManageSort = (typeof SORT_VALUES)[number];
+
+function isSort(value: string): value is CatalogManageSort {
+  return (SORT_VALUES as readonly string[]).includes(value);
+}
+
 /**
- * Professor-facing catalog of one cohort: stats, type tabs, search and status
- * filters, and the offers as cards or rows, six per page. Each offer can be
- * paused or activated right from its card. `courseId` is bound from the route
+ * Tienda section of the professor market: the market header, type and status filters in the side
+ * column (each option with its count), and a toolbar with search, result count, order, view and
+ * "Publicar ítem" over the offers as cards or rows, twelve per page. Each offer can be paused or
+ * activated right from its card. The catalog totals live in Análisis. `courseId` is bound from the route
  * (see `marketplace.routes.ts`). A read-only professor or an archived cohort
  * gets the same catalog without publishing, editing or toggling.
  */
@@ -74,61 +80,45 @@ const STATUS_VALUES = ['ALL', 'ACTIVE', 'INACTIVE', 'EXPIRED'] as const;
   standalone: true,
   imports: [
     AnnouncePaginationDirective,
+    ErrorStateComponent,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
     GenericIcon,
     GenericItemIcon,
     GenericPagination,
+    GenericRadioGroup,
     GenericSearchField,
-    GenericSegmented,
+    GenericSelect,
     GenericSkeleton,
-    GenericTitle,
     GenericViewToggle,
+    RouterLink,
     TPipe,
     CatalogOfferComponent,
     CourseClosedNoticeComponent,
     ManageForbiddenStateComponent,
+    ManageMarketFrameComponent,
+    ManageMarketNavComponent,
   ],
   template: `
     @if (forbidden()) {
       <app-manage-forbidden-state />
     } @else {
-      <section class="catalog">
-        <div class="head-block">
-          <header class="page-head">
-            <div class="head-text">
-              <generic-title [level]="1">{{ heading() }}</generic-title>
-              <p class="subtitle">{{ subtitle() }}</p>
-            </div>
-            <div class="head-tools">
-              <generic-button variant="secondary" (click)="goToGoals()">
-                {{ 'marketplace.goals.manage.navButton' | t }}
-              </generic-button>
-              <generic-button variant="secondary" (click)="goToSales()">
-                {{ 'salesSummary.open' | t }}
-              </generic-button>
-              @if (!readOnly()) {
-                <generic-button variant="primary" (click)="goToPublish()">
-                  <!-- ui-kit#103: no plus icon -->
-                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M5 12h14" />
-                    <path d="M12 5v14" />
-                  </svg>
-                  {{ 'marketplace.manage.publish' | t }}
-                </generic-button>
-              }
-            </div>
-          </header>
-        </div>
+      <section class="page">
+        <app-manage-market-nav [courseId]="courseId()" section="store" />
 
         @if (courseClosed()) {
           <app-course-closed-notice audience="professor" />
+        } @else if (professorReadOnly()) {
+          <generic-callout tone="info" [live]="false">
+            <p>{{ 'marketplace.manage.readOnlySubtitle' | t }}</p>
+          </generic-callout>
         }
 
         @if (loadingFirstTime()) {
           <div aria-busy="true">
-            <div class="loading-cards" aria-hidden="true">
+            <div class="offers" aria-hidden="true">
               @for (placeholder of loadingPlaceholders; track placeholder) {
                 <generic-skeleton variant="card" />
               }
@@ -136,12 +126,12 @@ const STATUS_VALUES = ['ALL', 'ACTIVE', 'INACTIVE', 'EXPIRED'] as const;
           </div>
           <p class="tpi-sr-only" role="status">{{ 'marketplace.manage.loadingOffers' | t }}</p>
         } @else if (errorMessage(); as message) {
-          <generic-callout tone="danger" [title]="'marketplace.manage.loadFailedTitle' | t">
-            <p>{{ message }}</p>
-            <generic-button variant="ghost" size="sm" (click)="catalog.reload()">
-              {{ 'marketplace.manage.retry' | t }}
-            </generic-button>
-          </generic-callout>
+          <app-error-state
+            [title]="'marketplace.manage.loadFailedTitle' | t"
+            [description]="message"
+            [retryLabel]="'marketplace.manage.retry' | t"
+            (retry)="catalog.reload()"
+          />
         } @else if (offers().length === 0) {
           <generic-empty-state
             [title]="'marketplace.manage.emptyTitle' | t"
@@ -149,106 +139,122 @@ const STATUS_VALUES = ['ALL', 'ACTIVE', 'INACTIVE', 'EXPIRED'] as const;
           >
             <generic-item-icon icon kind="chest" [size]="56" />
             @if (!readOnly()) {
-              <generic-button action variant="secondary" size="sm" (click)="goToPublish()">
-                <!-- ui-kit#103: no plus icon -->
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M5 12h14" />
-                  <path d="M12 5v14" />
-                </svg>
+              <a action genericButton variant="primary" size="sm" [routerLink]="publishLink()">
                 {{ 'marketplace.manage.publishFirst' | t }}
-              </generic-button>
+              </a>
             }
           </generic-empty-state>
         } @else {
-          <!-- One kit stat strip with dividers, as in the mock: GenericStat frames each stat on its own. -->
-          <dl class="stats tpi-stat-strip">
-            <div>
-              <dt class="tpi-k">
-                <generic-icon name="bag" [size]="14" />
-                {{ 'marketplace.manage.statOffers' | t }}
-              </dt>
-              <dd class="tpi-v tpi-num">{{ offers().length }}</dd>
-            </div>
-            <div>
-              <dt class="tpi-k">
-                <generic-icon name="check" [size]="14" />
-                {{ 'marketplace.manage.statActive' | t }}
-              </dt>
-              <dd class="tpi-v tpi-num">{{ activeOffersCount() }}</dd>
-            </div>
-            <div>
-              <dt class="tpi-k">
-                <generic-icon name="users" [size]="14" />
-                {{ 'marketplace.manage.statSold' | t }}
-              </dt>
-              <dd class="tpi-v tpi-num">{{ totalUnitsSold() }}</dd>
-            </div>
-            <div>
-              <dt class="tpi-k">
-                <generic-icon name="coin" [size]="14" />
-                {{ 'marketplace.manage.statCoins' | t }}
-              </dt>
-              <dd class="tpi-v tpi-num tpi-coin">{{ coinsSpentLabel() }}</dd>
-            </div>
-          </dl>
-
-          <generic-segmented
-            [label]="'marketplace.manage.categoryLabel' | t"
-            [options]="categoryOptions()"
-            [(value)]="selectedCategory"
-          />
-
-          <div class="tools">
-            <generic-search-field
-              class="search"
-              [label]="'marketplace.manage.searchLabel' | t"
-              [placeholder]="'marketplace.manage.searchPlaceholder' | t"
-              [(value)]="searchQuery"
-            />
-            <generic-segmented
-              [label]="'marketplace.manage.statusLabel' | t"
-              [options]="statusOptions()"
-              [(value)]="statusFilter"
-            />
-            <generic-view-toggle
-              class="view-toggle"
-              [groupLabel]="'marketplace.manage.viewLabel' | t"
-              [(mode)]="view"
-            />
-          </div>
-
-          <p class="results-status visually-hidden" aria-live="polite">{{ resultsStatus() }}</p>
-
-          <div class="offers" [attr.data-view]="view()">
-            @for (offer of pageOffers(); track offer.id) {
-              <app-catalog-offer
-                [offer]="offer"
-                [view]="view()"
-                [readOnly]="readOnly()"
-                [busy]="toggling().has(offer.id)"
-                (toggleActive)="toggleOffer($event)"
-                (edit)="editOffer($event)"
+          <app-manage-market-frame
+            [filtersLabel]="'marketplace.professor.nav.filters' | t"
+            [resultsLabel]="'marketplace.professor.nav.results' | t"
+          >
+            <ng-container filters>
+              <generic-radio-group
+                name="store-type"
+                [label]="'marketplace.professor.store.typeLabel' | t"
+                [options]="typeOptions()"
+                [value]="selectedCategory()"
+                (valueChange)="selectedCategory.set($event ?? 'all')"
               />
-            } @empty {
-              <generic-empty-state [title]="'marketplace.manage.noMatch' | t">
+              <generic-radio-group
+                name="store-status"
+                [label]="'marketplace.professor.store.statusLabel' | t"
+                [options]="statusOptions()"
+                [value]="statusFilter()"
+                (valueChange)="statusFilter.set($event ?? 'ALL')"
+              />
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [disabled]="!hasFilters()"
+                (click)="clearFilters()"
+              >
+                {{ 'common.actions.clearFilters' | t }}
+              </generic-button>
+            </ng-container>
+
+            <ng-container toolbar>
+              <generic-search-field
+                class="search"
+                size="lg"
+                [label]="'marketplace.manage.searchLabel' | t"
+                [clearLabel]="'marketplace.manage.clearSearch' | t"
+                [placeholder]="'marketplace.manage.searchPlaceholder' | t"
+                [(value)]="searchQuery"
+              />
+              <p class="count" role="status">{{ resultsStatus() }}</p>
+              <generic-select
+                class="sort"
+                [ariaLabel]="'marketplace.professor.store.sortLabel' | t"
+                [options]="sortOptions()"
+                [value]="sort()"
+                (valueChange)="onSortChange($event)"
+              />
+              <generic-view-toggle
+                class="view-toggle"
+                size="control"
+                [groupLabel]="'marketplace.manage.viewLabel' | t"
+                [cardsLabel]="'marketplace.catalog.store.viewCards' | t"
+                [cardsTitle]="'marketplace.catalog.store.viewCardsTitle' | t"
+                [listLabel]="'marketplace.catalog.store.viewList' | t"
+                [listTitle]="'marketplace.catalog.store.viewListTitle' | t"
+                [(mode)]="view"
+              />
+              @if (!readOnly()) {
+                <a genericButton variant="primary" [routerLink]="publishLink()">
+                  <generic-icon name="plus" [size]="18" />
+                  {{ 'marketplace.professor.store.publish' | t }}
+                </a>
+              }
+            </ng-container>
+
+            @if (displayedOffers().length === 0) {
+              <generic-empty-state
+                [title]="'marketplace.manage.noMatch' | t"
+                [description]="'marketplace.professor.store.noMatchHint' | t"
+              >
                 <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
-                  {{ 'marketplace.manage.clear' | t }}
+                  {{ 'common.actions.clearFilters' | t }}
                 </generic-button>
               </generic-empty-state>
+            } @else {
+              <div class="offers" role="list" [attr.data-view]="view()">
+                @for (offer of pageOffers(); track offer.id) {
+                  <app-catalog-offer
+                    role="listitem"
+                    [offer]="offer"
+                    [view]="view()"
+                    [readOnly]="readOnly()"
+                    [busy]="toggling().has(offer.id)"
+                    (toggleActive)="toggleOffer($event)"
+                    (edit)="editOffer($event)"
+                  />
+                }
+              </div>
             }
-          </div>
 
-          @if (displayedOffers().length > pageSize) {
-            <generic-pagination
-              appAnnouncePagination
-              [noun]="'marketplace.manage.noun' | t"
-              [total]="displayedOffers().length"
-              [pageSize]="pageSize"
-              [pageSizeOptions]="noPageSizeChoices"
-              [page]="page()"
-              (pageChange)="requestedPage.set($event)"
-            />
-          }
+            @if (displayedOffers().length > pageSize) {
+              <div class="pager">
+                <generic-pagination
+                  appAnnouncePagination
+                  [noun]="'marketplace.manage.noun' | t"
+                  [total]="displayedOffers().length"
+                  [pageSize]="pageSize"
+                  [pageSizeOptions]="noPageSizeChoices"
+                  [page]="page()"
+                  [showingLabel]="'common.pagination.showing' | t"
+                  [ofLabel]="'common.pagination.of' | t"
+                  [navLabel]="'common.pagination.nav' | t"
+                  [previousLabel]="'common.pagination.previous' | t"
+                  [nextLabel]="'common.pagination.next' | t"
+                  [pageLabel]="'common.pagination.page' | t"
+                  [pageSizeLabel]="'common.pagination.pageSize' | t"
+                  (pageChange)="requestedPage.set($event)"
+                />
+              </div>
+            }
+          </app-manage-market-frame>
         }
       </section>
     }
@@ -274,32 +280,13 @@ export class CatalogManagePageComponent {
   private readonly canMutate = this.context.canMutate(() => this.courseId());
 
   /** The professor holds read-only access to this cohort. */
-  private readonly professorReadOnly = this.context.professorReadOnly(() => this.courseId());
+  protected readonly professorReadOnly = this.context.professorReadOnly(() => this.courseId());
 
   /**
    * Nobody publishes, edits or toggles here: an archived cohort, a read-only
    * professor, or a cohort context that has not resolved (yet).
    */
   readonly readOnly = computed(() => !this.canMutate());
-
-  private readonly courseName = this.context.courseName(() => this.courseId());
-
-  readonly heading = computed(() => {
-    this.i18n.lang();
-    return this.courseName() ?? this.i18n.t('marketplace.manage.heading');
-  });
-
-  readonly subtitle = computed(() => {
-    this.i18n.lang();
-    if (this.courseClosed()) {
-      return this.i18n.t('marketplace.manage.closedSubtitle');
-    }
-    return this.i18n.t(
-      this.professorReadOnly()
-        ? 'marketplace.manage.readOnlySubtitle'
-        : 'marketplace.manage.subtitle',
-    );
-  });
 
   readonly canEdit = computed(() => this.permissions.can('editCourseCatalog'));
 
@@ -350,11 +337,26 @@ export class CatalogManagePageComponent {
     return publicationState(offer, this.now());
   }
 
-  readonly categoryOptions = computed((): GenericSegmentedOption[] => {
+  /** Type filter, each option with how many offers of that type the catalog holds. */
+  readonly typeOptions = computed((): GenericRadioOption[] => {
     this.i18n.lang();
     return CATEGORY_IDS.map(value => ({
       value,
-      label: this.i18n.t(`marketplace.manage.category.${value}`),
+      label: this.i18n.t('marketplace.professor.filterOption', {
+        label: this.i18n.t(`marketplace.professor.store.type.${value}`),
+        count:
+          value === 'all'
+            ? this.offers().length
+            : this.offers().filter(offer => offer.itemType === value).length,
+      }),
+    }));
+  });
+
+  readonly sortOptions = computed((): GenericSelectOption[] => {
+    this.i18n.lang();
+    return SORT_VALUES.map(value => ({
+      value,
+      label: this.i18n.t(`marketplace.professor.store.sort.${value}`),
     }));
   });
   readonly noPageSizeChoices = NO_PAGE_SIZE_CHOICES;
@@ -368,26 +370,20 @@ export class CatalogManagePageComponent {
   /** `ALL` or a publication state; a plain string because the segmented control binds one. */
   readonly statusFilter = signal<string>('ALL');
   readonly view = signal<ViewMode>('cards');
+  readonly sort = signal<CatalogManageSort>('recent');
+
+  readonly hasFilters = computed(
+    () =>
+      this.selectedCategory() !== 'all' ||
+      this.statusFilter() !== 'ALL' ||
+      this.searchQuery().trim() !== '',
+  );
+
+  readonly publishLink = computed(() => ['/marketplace/manage', this.courseId(), 'publish']);
 
   /** Expired offers keep `active = true` in tpi-market, so they are not counted as active. */
   readonly activeOffersCount = computed(
     () => this.offers().filter(o => this.stateOf(o) === 'ACTIVE').length,
-  );
-
-  readonly totalUnitsSold = computed(() =>
-    this.offers().reduce((sum, offer) => sum + (offer.unitsSold || 0), 0),
-  );
-
-  /**
-   * Units sold at the offer's current price. An approximation: the backend does
-   * not send revenue, and a price edited after some sales skews it.
-   */
-  readonly coinsSpent = computed(() =>
-    this.offers().reduce((sum, offer) => sum + (offer.unitsSold || 0) * offer.coinPrice, 0),
-  );
-
-  readonly coinsSpentLabel = computed(() =>
-    new Intl.NumberFormat(this.i18n.locale()).format(this.coinsSpent()),
   );
 
   private readonly offersOfCategory = computed(() => {
@@ -398,34 +394,39 @@ export class CatalogManagePageComponent {
   });
 
   /** Status filter with how many offers of the chosen type each one holds. */
-  readonly statusOptions = computed<GenericSegmentedOption[]>(() => {
+  readonly statusOptions = computed<GenericRadioOption[]>(() => {
     this.i18n.lang();
     return STATUS_VALUES.map(value => ({
       value,
-      label: this.i18n.t(`marketplace.manage.status.${value}`),
-      count:
-        value === 'ALL'
-          ? this.offersOfCategory().length
-          : this.offersOfCategory().filter(offer => this.stateOf(offer) === value).length,
+      label: this.i18n.t('marketplace.professor.filterOption', {
+        label: this.i18n.t(`marketplace.manage.status.${value}`),
+        count:
+          value === 'ALL'
+            ? this.offersOfCategory().length
+            : this.offersOfCategory().filter(offer => this.stateOf(offer) === value).length,
+      }),
     }));
   });
 
   readonly displayedOffers = computed(() => {
     const status = this.statusFilter();
     const query = searchable(this.searchQuery());
-    return this.offersOfCategory().filter(
-      offer =>
-        (status === 'ALL' || this.stateOf(offer) === status) &&
-        (!query ||
-          [offer.customName, offer.customDescription, offer.effectSummary].some(field =>
-            searchable(field).includes(query),
-          )),
-    );
+    return this.offersOfCategory()
+      .filter(
+        offer =>
+          (status === 'ALL' || this.stateOf(offer) === status) &&
+          (!query ||
+            [offer.customName, offer.customDescription, offer.effectSummary].some(field =>
+              searchable(field).includes(query),
+            )),
+      )
+      .sort(this.comparator());
   });
 
-  /** Page the user asked for; the first one again whenever the type, the status or the search changes. */
+  /** Page the user asked for; the first one again whenever a filter, the search or the order changes. */
   readonly requestedPage = linkedSignal({
-    source: () => `${this.selectedCategory()}|${this.statusFilter()}|${this.searchQuery()}`,
+    source: () =>
+      `${this.selectedCategory()}|${this.statusFilter()}|${this.searchQuery()}|${this.sort()}`,
     computation: () => 0,
   });
 
@@ -447,9 +448,6 @@ export class CatalogManagePageComponent {
   readonly resultsStatus = computed(() => {
     this.i18n.lang();
     const count = this.displayedOffers().length;
-    if (count === 0) {
-      return this.i18n.t('marketplace.manage.noMatch');
-    }
     return count === 1
       ? this.i18n.t('marketplace.manage.countOne')
       : this.i18n.t('marketplace.manage.countMany', { count });
@@ -471,12 +469,10 @@ export class CatalogManagePageComponent {
     void this.router.navigate(['/marketplace/manage', this.courseId(), 'publish']);
   }
 
-  goToGoals(): void {
-    void this.router.navigate(['/marketplace/manage', this.courseId(), 'goals']);
-  }
-
-  goToSales(): void {
-    void this.router.navigate(['/marketplace/manage', this.courseId(), 'sales']);
+  onSortChange(value: string): void {
+    if (isSort(value)) {
+      this.sort.set(value);
+    }
   }
 
   editOffer(offerId: number): void {
@@ -522,6 +518,26 @@ export class CatalogManagePageComponent {
     this.selectedCategory.set('all');
     this.statusFilter.set('ALL');
     this.searchQuery.set('');
+  }
+
+  /** Order of the list; ties keep the newest offer first. */
+  private comparator(): (a: CourseCatalogManageOffer, b: CourseCatalogManageOffer) => number {
+    const newest = (a: CourseCatalogManageOffer, b: CourseCatalogManageOffer): number =>
+      b.id - a.id;
+    switch (this.sort()) {
+      case 'sold':
+        return (a, b) => (b.unitsSold || 0) - (a.unitsSold || 0) || newest(a, b);
+      case 'priceAsc':
+        return (a, b) => a.coinPrice - b.coinPrice || newest(a, b);
+      case 'priceDesc':
+        return (a, b) => b.coinPrice - a.coinPrice || newest(a, b);
+      case 'name':
+        return (a, b) =>
+          (a.customName ?? '').localeCompare(b.customName ?? '', this.i18n.locale()) ||
+          newest(a, b);
+      default:
+        return newest;
+    }
   }
 
   private setToggling(offerId: number, inFlight: boolean): void {

@@ -70,10 +70,10 @@ export class ForgotPasswordPageComponent {
           const seconds = error.problem.retryAfterSeconds ?? 900;
           const minutes = Math.ceil(seconds / 60);
           this.errorMessage.set(
-            `Ya pediste varios reintentos. Probá de nuevo en ${minutes} minutos.`,
+            this.i18n.t('auth.passwordReset.errors.tooManyAttempts', { minutes }),
           );
         } else {
-          this.errorMessage.set('No pudimos procesar el pedido. Probá de nuevo en un momento.');
+          this.errorMessage.set(this.i18n.t('auth.passwordReset.errors.generic'));
         }
       },
     });
