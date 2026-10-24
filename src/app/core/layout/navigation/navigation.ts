@@ -73,11 +73,6 @@ export interface RoleNavigation {
 
 const dashboard: NavItem = { path: '/dashboard', labelKey: 'navbar.items.dashboard', icon: 'home' };
 const courses: NavItem = { path: '/courses', labelKey: 'navbar.items.courses', icon: 'book' };
-const challenges: NavItem = {
-  path: '/challenges',
-  labelKey: 'navbar.items.challenges',
-  icon: 'swords',
-};
 const ranking: NavItem = { path: '/ranking', labelKey: 'navbar.items.ranking', icon: 'trophy' };
 /** Community chat: lives in the top bar, not in the rail, for the roles that have it. */
 export const CHAT_ITEM: NavItem = {
@@ -98,7 +93,7 @@ const marketplace: NavItem = {
 /**
  * Navigation of the Backoffice roles: the overview, then one rail item per group of sections the
  * role may open (it leads to the group's first section, the rest are tabs inside the screen).
- * Courses stay reachable below; students open challenge attempts from a course roadmap.
+ * Courses stay reachable below; challenges are opened from the roadmap of a course, not from the rail.
  *
  * @param can whether the session holds a capability; groups left without sections are left out.
  */
@@ -211,14 +206,7 @@ export function navigationForRole(
   }
   const granted = can('openBackoffice') ? backofficeGroupItems(can) : [];
   const base = NAVIGATION_BY_ROLE[role];
-  const primary =
-    role === 'PROFESSOR' && can('authorChallenges')
-      ? [...base.primary.slice(0, 2), challenges, ...base.primary.slice(2)]
-      : base.primary;
-  const secondary = granted.length > 0 ? [...base.secondary, ...granted] : base.secondary;
-  return primary === base.primary && secondary === base.secondary
-    ? base
-    : { ...base, primary, secondary };
+  return granted.length > 0 ? { ...base, secondary: [...base.secondary, ...granted] } : base;
 }
 
 /** Precedence used when a session carries more than one role. */
