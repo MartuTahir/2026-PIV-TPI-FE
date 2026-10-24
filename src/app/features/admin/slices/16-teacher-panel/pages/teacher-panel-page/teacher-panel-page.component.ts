@@ -161,8 +161,15 @@ export class TeacherPanelPageComponent {
   /** Course from the `reports/teacher/:courseId` route; absent on `reports/teacher`. */
   readonly courseId = input<string | undefined>(undefined);
 
-  /** Courses the overview already knows, so this picker can still offer them if T02 is unavailable. */
-  readonly knownCourseIds = computed(() => {
+  /**
+   * Courses the overview already knows (by its alerts and KPIs), offered only when the T02 catalog
+   * failed. With the catalog in, the list stays the catalog's: an alert or KPI of a course it does
+   * not list would only add an unnamed option.
+   */
+  readonly knownCourseIds = computed<readonly string[]>(() => {
+    if (this.catalog.state() !== 'error') {
+      return [];
+    }
     const ids = new Set<string>();
     for (const alert of this.backofficeStatus.alerts()) {
       if (alert.courseId && alert.courseId !== 'ALL') {

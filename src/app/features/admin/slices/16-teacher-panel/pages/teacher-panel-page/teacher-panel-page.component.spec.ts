@@ -1544,15 +1544,38 @@ describe('TeacherPanelPageComponent', () => {
       TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
     });
 
-    it('offersCoursesAlreadyKnownByTheAdminOverview_whenTheCohortCatalogIsUnavailable', () => {
+    it('knownCourseIds_catalogUnavailable_offersTheCoursesOfTheOverviewAlertsAndKpis', () => {
+      // GIVEN
       dashboardAlerts.set([dashboardAlert('COURSE-FROM-ALERT'), dashboardAlert('ALL')]);
       dashboardKpis.set([dashboardKpi('COURSE-FROM-KPI'), dashboardKpi(null)]);
-
       fixture.detectChanges();
 
+      // WHEN
+      http
+        .expectOne(req => req.url.startsWith(MY_COURSES_URL))
+        .flush({ message: 'down' }, { status: 503, statusText: 'x' });
+      fixture.detectChanges();
+
+      // THEN
       const picker = fixture.debugElement.query(By.directive(CoursePickerComponent))
         .componentInstance as CoursePickerComponent;
       expect(picker.extraIds()).toEqual(['COURSE-FROM-ALERT', 'COURSE-FROM-KPI']);
+    });
+
+    it('knownCourseIds_catalogAnswered_keepsTheListOfTheCatalog', () => {
+      // GIVEN
+      dashboardAlerts.set([dashboardAlert('COURSE-FROM-ALERT')]);
+      dashboardKpis.set([dashboardKpi('COURSE-FROM-KPI')]);
+      fixture.detectChanges();
+
+      // WHEN
+      answerMyCourses([cohort()]);
+      fixture.detectChanges();
+
+      // THEN: a course of an alert that the catalog does not list would only be one more unnamed option
+      const picker = fixture.debugElement.query(By.directive(CoursePickerComponent))
+        .componentInstance as CoursePickerComponent;
+      expect(picker.extraIds()).toEqual([]);
     });
 
     it('should ask for the courses of the user once, whatever the route', async () => {
