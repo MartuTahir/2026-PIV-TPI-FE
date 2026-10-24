@@ -117,3 +117,23 @@ export function normalizeImportResult(raw: RawQuestionImportResult | null): Ques
     })),
   };
 }
+
+/** Why a picked file is not sent. */
+export type ImportFileProblem = 'empty' | 'extension' | 'size';
+
+/**
+ * Checks a picked file before sending it. A file picked from the dialog already passed the
+ * `accept`, but the name is checked again because the dialog lets "All files" through.
+ * @param file the picked file
+ * @returns the problem, or undefined when it can be sent
+ */
+export function importFileProblem(file: File): ImportFileProblem | undefined {
+  const name = file.name.trim().toLowerCase();
+  if (!QUESTION_IMPORT_EXTENSIONS.some(extension => name.endsWith(extension))) {
+    return 'extension';
+  }
+  if (file.size === 0) {
+    return 'empty';
+  }
+  return file.size > QUESTION_IMPORT_MAX_BYTES ? 'size' : undefined;
+}
