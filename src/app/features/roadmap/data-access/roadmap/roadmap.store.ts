@@ -314,7 +314,12 @@ export class RoadmapStore {
     // The same group the roadmap is read with (the chosen one or the backend's).
     // Dispatched in parallel with getRoadmap without waiting for roadmap resolution unless a group is required.
     groupId: this.selectedGroupId(),
-    groupKnown: this._roadmapStatus() !== 'group-required',
+    // With no selected group, wait for the roadmap response: the server may require one and
+    // progress without it is an invalid request. A selected group is already safe to query while
+    // that group's roadmap reloads.
+    groupKnown:
+      !['idle', 'loading', 'group-required'].includes(this._roadmapStatus()) ||
+      this.selectedGroupId() !== null,
   }));
   private readonly _progressFailed = signal(false);
   /** The student's progress could not be read (not a missing enrollment): the HUD offers a retry. */
@@ -496,12 +501,14 @@ export class RoadmapStore {
       this._sectionSync.set({ status: 'idle' });
       this._retiredUnits.set([]);
     }
-    this._courseCohortId.set(courseCohortId);
-    this._roadmapId.set(roadmapId);
-    this.selection?.select(courseCohortId, roadmapId);
+    // Set the gate before publishing the new course id: progressQuery observes both signals and
+    // must never see a new course paired with the previous roadmap's `ready` status.
     if (!sameCourse || !this._roadmap()) {
       this._roadmapStatus.set('loading');
     }
+    this._courseCohortId.set(courseCohortId);
+    this._roadmapId.set(roadmapId);
+    this.selection?.select(courseCohortId, roadmapId);
     this.reload();
   }
 

@@ -3589,7 +3589,7 @@ export class Archipelago3dService {
       }
       if (!this.running || !this.scene || !rawScene) return;
 
-      const shipScene = rawScene.clone(true);
+      const shipScene = this.cloneShipScene(rawScene);
 
       // Scale and position to align the waterline with the ocean
       shipScene.scale.setScalar(0.28);
@@ -4393,6 +4393,20 @@ export class Archipelago3dService {
         mesh.material?.dispose();
       }
     });
+  }
+
+  /** Clones GPU-owned ship resources so disposing one scene cannot invalidate the static GLTF cache. */
+  private cloneShipScene(source: THREE.Group): THREE.Group {
+    const clone = source.clone(true);
+    clone.traverse(obj => {
+      if (!(obj as THREE.Mesh).isMesh) return;
+      const mesh = obj as THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>;
+      mesh.geometry = mesh.geometry.clone();
+      mesh.material = Array.isArray(mesh.material)
+        ? mesh.material.map(material => material.clone())
+        : mesh.material.clone();
+    });
+    return clone;
   }
 
   private async loadGltfSafe(primaryUrl: string, fallbackUrl?: string): Promise<GLTF> {

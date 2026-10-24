@@ -407,14 +407,16 @@ export class WorldsPageComponent implements OnDestroy {
     this.courseId = id;
     const cohortFacade = inject(CohortContextFacade, { optional: true });
     const cachedCohort = cohortFacade?.cohort();
-    const isCached = cachedCohort && cachedCohort.id === id;
+    const cachedName = cachedCohort?.id === id ? cohortDisplayName(cachedCohort) : null;
     this.courseName = toSignal(
-      inject(CoursesService)
-        .getCohortById(id)
-        .pipe(
-          map(cohort => cohortDisplayName(cohort)),
-          catchError(() => of(null)),
-        ),
+      cachedName !== null
+        ? of(cachedName)
+        : inject(CoursesService)
+            .getCohortById(id)
+            .pipe(
+              map(cohort => cohortDisplayName(cohort)),
+              catchError(() => of(null)),
+            ),
       { initialValue: '' },
     );
     this.store.open(id);
