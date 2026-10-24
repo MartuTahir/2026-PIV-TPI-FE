@@ -15228,7 +15228,10 @@
           "challenge": "Desafío",
           "run": "Corrida",
           "locked": "Estado"
-        }
+        },
+        "challengeNumber": "Desafío {{ n }}",
+        "openRun": "Ver corrida",
+        "openRunFor": "Ver la corrida: {{ challenge }}"
       },
       "pending": {
         "heading": "Evaluaciones pendientes",

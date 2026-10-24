@@ -15228,7 +15228,10 @@
           "challenge": "Challenge",
           "run": "Run",
           "locked": "State"
-        }
+        },
+        "challengeNumber": "Challenge {{ n }}",
+        "openRun": "View run",
+        "openRunFor": "View the run: {{ challenge }}"
       },
       "pending": {
         "heading": "Pending evaluations",
