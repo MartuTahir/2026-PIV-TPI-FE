@@ -6147,14 +6147,11 @@
       "approvePending": "Aprobar todas las pendientes",
       "approveSet": "Aprobar el conjunto",
       "openVersion": "Abrir una versión nueva",
-      "approvalHint": "Para aprobar el conjunto no puede quedar ninguna pendiente y tiene que haber al menos una aprobada.",
-      "approvedHint": "Esta versión está aprobada y ya no se puede cambiar. Para corregirla, abrí una versión nueva.",
       "actionError": "No se pudo completar la acción",
       "approveAnyway": "Aprobar igual",
       "importTitle": "Importar al banco",
       "importDone": "Importación terminada",
       "questions": "Preguntas",
-      "filter": "Mostrar preguntas",
       "filterEmpty": "No hay preguntas en este filtro",
       "filterHint": "Elegí otro filtro.",
       "filters": {
@@ -6170,7 +6167,9 @@
         "approvedCount": "Se aprobaron {{ count }} preguntas.",
         "approvedSet": "El conjunto quedó aprobado. Ya podés importarlo a tu banco.",
         "version": "Se abrió la versión {{ version }}.",
-        "imported": "Importación terminada: {{ created }} creadas, {{ existing }} ya estaban, {{ failed }} no se pudieron importar."
+        "imported": "Importación terminada: {{ created }} creadas, {{ existing }} ya estaban, {{ failed }} no se pudieron importar.",
+        "discardedCount": "Se descartaron {{ count }} preguntas.",
+        "restoredCount": "{{ count }} preguntas volvieron a pendiente."
       },
       "status": {
         "APPROVED": "aprobada",
@@ -6181,7 +6180,6 @@
       "counts": "{{ pending }} pendientes · {{ approved }} aprobadas · {{ discarded }} descartadas",
       "progressLabel": "Avance de la revisión",
       "progressText": "{{ reviewed }} de {{ total }} preguntas revisadas",
-      "importHint": "Se importan las {{ count }} preguntas aprobadas. Si una ya estaba importada, no se duplica.",
       "importButton": "Importar al banco",
       "confirm": {
         "cancel": "Cancelar",
@@ -6204,37 +6202,46 @@
           "title": "¿Importar {{ count }} preguntas a tu banco?",
           "message": "Las preguntas aprobadas se agregan a tu banco de preguntas. Las que ya estaban importadas no se duplican.",
           "confirm": "Importar {{ count }}"
+        },
+        "discardSelected": {
+          "title": "¿Descartar {{ count }} preguntas?",
+          "message": "Las preguntas quedan descartadas y no pasan al banco. Después podés volver a ponerlas en pendiente.",
+          "confirm": "Descartar"
         }
       },
       "importProgress": "Importando {{ current }} de {{ total }}…",
       "createdCount": "{{ count }} creadas en tu banco.",
       "existingCount": "{{ count }} ya estaban importadas. Si querés cambiarlas, editalas en tu banco.",
       "outsideCourseCount": "{{ count }} se importaron antes de que el banco fuera por curso: no aparecen en el banco de este curso.",
-      "categoriesNotAppliedCount": "A {{ count }} de las que ya estaban importadas no les pudimos agregar las categorías elegidas. Agregáselas desde el banco.",
       "goToBank": "Ver el banco del curso",
-      "categoriesTitle": "Categorías (opcional)",
-      "categoriesHint": "Las preguntas que importes quedan en las categorías que elijas. Si no elegís ninguna, quedan sin categoría.",
-      "categoriesLabel": "Categorías de las preguntas importadas",
       "importFailure": "Pregunta {{ position }}: {{ reason }}",
       "importing": "Importando…",
       "versionStatus": {
         "APPROVED": "Aprobada",
         "IN_REVIEW": "En revisión"
-      }
+      },
+      "selectAll": "Seleccionar todas",
+      "clearSelection": "Quitar la selección",
+      "selectedCount": "{{ count }} seleccionadas",
+      "approveSelected": "Aprobar seleccionadas ({{ count }})",
+      "discardSelected": "Descartar seleccionadas ({{ count }})",
+      "restoreSelected": "Volver a pendiente ({{ count }})",
+      "backToTop": "Volver arriba"
     },
     "generator": {
       "validation": {
-        "wholePercent": "Cada porcentaje por {{ field }} tiene que ser un número entero entre 0 y 100.",
-        "split": "El reparto por {{ field }} tiene que sumar 100 %. Ahora suma {{ total }} %.",
         "documentRequired": "Elegí al menos un documento del material del curso.",
         "documentLimit": "Podés elegir hasta {{ max }} documentos por pedido.",
         "documentDuplicate": "Elegiste el mismo documento más de una vez.",
         "documentMissing": "Uno de los documentos ya no está disponible. Volvé a elegir el material.",
         "pages": "En \"{{ name }}\", las páginas van de 1 a {{ count }}.",
         "pageOrder": "En \"{{ name }}\", la página inicial no puede ser mayor que la final.",
-        "questionCount": "Pedí entre {{ min }} y {{ max }} preguntas.",
+        "questionCount": "Pedí entre {{ min }} y {{ max }} preguntas en total.",
         "focus": "El tema de foco admite hasta {{ max }} caracteres.",
-        "instructions": "Las indicaciones admiten hasta {{ max }} caracteres."
+        "instructions": "Las indicaciones admiten hasta {{ max }} caracteres.",
+        "typeCount": "La cantidad de cada tipo tiene que ser un número entero, 0 o más.",
+        "difficultyWhole": "La cantidad de cada dificultad tiene que ser un número entero, 0 o más.",
+        "difficultyCount": "Repartí las {{ total }} preguntas entre las dificultades: ahora suman {{ assigned }}."
       },
       "failure": {
         "adjust": "Usá \"Ajustar el pedido\" para corregirlo.",
@@ -6267,10 +6274,6 @@
         "unavailable": "El generador no está disponible ahora. Probá de nuevo en unos minutos.",
         "timeout": "El generador tardó demasiado en responder. Revisá tus pedidos antes de reintentar.",
         "generic": "El generador no pudo responder. Probá de nuevo en unos minutos."
-      },
-      "fields": {
-        "type": "tipo",
-        "difficulty": "dificultad"
       },
       "title": "Generar preguntas con IA",
       "subtitle": "El generador de LLM escribe preguntas teóricas a partir del material del curso. Después las revisás una por una y solo las que apruebes pasan a tu banco.",
@@ -6333,26 +6336,42 @@
       },
       "form": {
         "material": "Material del curso",
-        "quantity": "Cantidad de preguntas",
-        "quantityLabel": "Preguntas a generar",
-        "typeSplit": "Reparto entre los tipos que genera la IA (%)",
         "typeSplitHint": "La IA genera estos {{ count }} tipos de pregunta. Los demás tipos del banco (las calculadas, las de arrastrar y el emparejamiento aleatorio) no se generan: los creás a mano desde el banco de preguntas.",
-        "difficultySplit": "Reparto por dificultad (%)",
+        "difficultySplit": "Dificultad",
         "optional": "Indicaciones opcionales",
         "focus": "Tema de foco",
         "instructions": "Indicaciones para el generador",
         "instructionsHint": "Opcional. No cambian la cantidad, los tipos ni la dificultad.",
         "rejected": "El generador rechazó el pedido",
-        "pageFrom": "Desde la página ({{ name }})",
-        "pageTo": "Hasta la página ({{ name }})",
-        "quantityHint": "Entre {{ min }} y {{ max }}.",
+        "quantityHint": "Entre {{ min }} y {{ max }} en total.",
         "focusHint": "Opcional. Hasta {{ max }} caracteres.",
         "materialHint": "Elegí de 1 a {{ max }} documentos. Si no indicás páginas, se usa el documento completo.",
-        "sum": "Suma: {{ total }} %",
         "sending": "Enviando pedido…",
         "generate": "Generar preguntas",
         "pages": "{{ count }} páginas",
-        "onePage": "1 página"
+        "onePage": "1 página",
+        "chosen": "Elegidos: {{ count }} de {{ max }}",
+        "chosenEmpty": "Todavía no elegiste documentos.",
+        "catalog": "Material disponible",
+        "searchLabel": "Buscar en el material",
+        "searchPlaceholder": "Buscar en {{ count }} documentos",
+        "clearSearch": "Borrar la búsqueda",
+        "searchResults": "Mostrando {{ shown }} de {{ total }}",
+        "searchEmpty": "Ningún documento coincide con «{{ query }}».",
+        "limitReached": "Llegaste al máximo de {{ max }} documentos. Quitá uno para elegir otro.",
+        "optionalSummary": "Tema de foco e indicaciones para el generador",
+        "pageFromShort": "Desde pág.",
+        "pageToShort": "Hasta pág.",
+        "questionsByType": "Preguntas por tipo",
+        "total": "Total: {{ count }} preguntas",
+        "addType": "Agregar tipo",
+        "removeType": "Quitar {{ type }}",
+        "typesEmpty": "Todavía no elegiste tipos de pregunta. Agregá al menos uno.",
+        "totalLabel": "Total de preguntas",
+        "totalOf": "{{ count }} de {{ max }}",
+        "assignedLabel": "Preguntas repartidas por dificultad",
+        "assigned": "Repartiste {{ count }} de {{ total }} preguntas.",
+        "spreadEvenly": "Repartir en partes iguales"
       },
       "types": {
         "MULTIPLE_CHOICE": "Opción múltiple",
@@ -6369,6 +6388,17 @@
         "EASY": "Fácil",
         "MEDIUM": "Media",
         "HARD": "Difícil"
+      },
+      "typeHints": {
+        "MULTIPLE_CHOICE": "Elegir una respuesta entre varias opciones.",
+        "TRUE_FALSE": "Decidir si una afirmación es verdadera o falsa.",
+        "SHORT_ANSWER": "Responder con una palabra o una frase corta.",
+        "OPEN_ANSWER": "Desarrollar la respuesta con sus palabras.",
+        "MATCHING": "Unir cada elemento con su par.",
+        "ORDERING": "Poner los pasos o elementos en orden.",
+        "MISSING_WORD": "Elegir la palabra que falta en cada hueco.",
+        "NUMERIC": "Responder con un número, con margen de error.",
+        "CLOZE": "Completar un texto con varios huecos."
       }
     },
     "draftQuestion": {
@@ -6414,8 +6444,6 @@
       "regenerate": "Regenerar ({{ count }} restantes)",
       "optionFallback": "Opción {{ number }}",
       "highlight": "Revisá esta pregunta",
-      "sourceTitle": "Fragmento del material",
-      "sourceSummary": "{{ name }}, página {{ page }}",
       "pairsLabel": "Pares correctos:",
       "pair": "{{ left }} → {{ right }}",
       "pairLeft": "Elemento {{ number }}",
@@ -6456,7 +6484,9 @@
       "blankWord": "Respuesta esperada del hueco {{ number }} (una palabra)",
       "blankValue": "Valor esperado del hueco {{ number }}",
       "blankTolerance": "Margen (±) del hueco {{ number }}",
-      "pairTitle": "Par {{ number }}"
+      "pairTitle": "Par {{ number }}",
+      "sourceLine": "Fuente: {{ name }}, pág. {{ page }}",
+      "select": "Seleccionar la pregunta {{ number }}"
     }
   },
   "teachingDestination": {
@@ -17502,6 +17532,17 @@
         "step1": "Las categorías agrupan tus preguntas por tema. Cada pregunta puede tener hasta 20.",
         "step2": "Antes de escribir te mostramos las 4 que más usás. Escribí para buscar entre todas, sin importar tildes ni mayúsculas.",
         "step3": "Si cambiás solo las categorías, la pregunta no pasa a una versión nueva."
+      },
+      "draftVersion": {
+        "title": "Versión",
+        "step1": "Una versión es el conjunto de preguntas que generó la IA para este pedido.",
+        "step2": "Para aprobarla no puede quedar ninguna pendiente y tiene que haber al menos una aprobada.",
+        "step3": "Una versión aprobada ya no cambia: para corregirla, abrí una versión nueva."
+      },
+      "draftImport": {
+        "title": "Importar al banco",
+        "step1": "Importar copia las preguntas aprobadas a tu banco del curso.",
+        "step2": "Si una pregunta ya estaba importada, no se duplica."
       }
     },
     "title": "Banco de preguntas",
