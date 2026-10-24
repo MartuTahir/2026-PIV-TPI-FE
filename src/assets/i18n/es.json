@@ -23339,7 +23339,7 @@
       "descriptionLabel": "Descripción",
       "titlePlaceholder": "Título del desafío",
       "descriptionPlaceholder": "Descripción (opcional): qué se practica, pasos, enlaces…",
-      "hint": "Primera línea: título. Debajo: descripción, opcional.",
+      "hint": "Se guarda como HTML. La vista previa muestra cómo se verá en Desafíos; se quitan scripts, <style> e imágenes.",
       "manualTitleHint": "Así lo ven los estudiantes.",
       "optional": "opcional",
       "manualDescriptionPlaceholder": "Breve descripción del desafío",
@@ -23347,7 +23347,8 @@
       "countTitle": "Caracteres guardados: las marcas de formato también cuentan",
       "preview": "Vista previa",
       "showPreview": "Mostrar vista previa",
-      "hidePreview": "Ocultar vista previa"
+      "hidePreview": "Ocultar vista previa",
+      "sourcePlaceholder": "Descripción (opcional). Escribí o pegá HTML: <p>, <ul>, <strong>, estilos en línea…"
     },
     "title": "Importar o exportar"
   }

@@ -1584,7 +1584,7 @@
 
 .create-page .rt-doc {
   position: relative;
-  height: 164px;
+  height: 300px;
   display: flex;
   flex-direction: column;
   background: var(--tpi-surface-2);
@@ -3621,30 +3621,11 @@
   min-height: 0;
 }
 
-.create-page .rt-document h1 {
-  margin: 0;
-  min-height: 28px;
-  line-height: 28px;
-  font-size: var(--cc-fs-17px);
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-}
-
-.create-page .rt-document.title-empty h1::before {
+/* One placeholder for the whole document, on its first (empty) line. */
+.create-page .rt-document.is-empty > :first-child::before {
   content: attr(data-ph);
   color: var(--tpi-text-muted);
   font-weight: 400;
-  pointer-events: none;
-}
-
-.create-page .rt-document > p:first-of-type {
-  margin-top: 4px;
-}
-
-.create-page .rt-document:not(.title-empty) > p:first-of-type.body-empty::before {
-  content: attr(data-ph);
-  color: var(--tpi-text-muted);
   pointer-events: none;
 }
 
@@ -3681,9 +3662,8 @@
   z-index: 50;
   left: calc(100% + 12px);
   top: 26px;
-  width: clamp(320px, 100%, 480px);
-  max-height: 400px;
-  overflow: auto;
+  width: clamp(420px, calc(100vw - 820px), 720px);
+  overflow: hidden;
   background: var(--tpi-surface);
   border: 1px solid var(--tpi-border);
   border-radius: 8px;
@@ -3706,51 +3686,13 @@
   font-size: var(--cc-fs-17px);
 }
 
-.create-page .rt-preview-content {
-  padding: 12px;
-  overflow-wrap: anywhere;
-  line-height: 1.5;
-}
-
-.create-page .rt-preview-content h1 {
-  margin: 0 0 12px;
-  font-size: var(--cc-fs-17px);
-}
-
-.create-page .rt-preview-content h2,
-.create-page .rt-preview-content h3 {
-  margin: 12px 0 6px;
-}
-
-.create-page .rt-preview-content p {
-  margin: 0 0 10px;
-}
-
-.create-page .rt-preview-content ul,
-.create-page .rt-preview-content ol {
-  padding-left: 24px;
-}
-
-.create-page .rt-preview-content pre,
-.create-page .rt-preview-content code {
-  font-family: var(--cc-font-mono);
-  background: var(--tpi-surface-2);
-}
-
-.create-page .rt-preview-content pre {
-  padding: 8px;
-  overflow-x: auto;
-}
-
-.create-page .rt-preview-content blockquote {
-  margin: 10px 0;
-  padding-left: 12px;
-  border-left: 2px solid var(--tpi-border-strong);
-}
-
-.create-page .rt-preview-content a {
-  color: var(--tpi-primary);
-  text-decoration: underline;
+.create-page .rt-preview-frame {
+  display: block;
+  width: 100%;
+  height: 560px;
+  border: 0;
+  border-radius: 0 0 10px 10px;
+  background: var(--tpi-surface);
 }
 
 .create-page .rt-preview-toggle:focus-visible,
@@ -3788,4 +3730,30 @@
 .create-page .btn-link,
 .create-page button.btn-link:hover {
   text-decoration: none;
+}
+
+/* The description is written as HTML source: a code box that fills the field. */
+.create-page .rt-source {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--tpi-text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  line-height: 1.55;
+  resize: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 2;
+}
+
+.create-page .rt-source::placeholder {
+  color: var(--tpi-text-muted);
+}
+
+.create-page .rt-source:focus-visible {
+  outline: none;
 }

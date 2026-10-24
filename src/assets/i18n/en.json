@@ -23339,7 +23339,7 @@
       "descriptionLabel": "Description",
       "titlePlaceholder": "Challenge title",
       "descriptionPlaceholder": "Description (optional): what is practiced, steps, links…",
-      "hint": "First line: title. Below: optional description.",
+      "hint": "Saved as HTML. The preview shows how it will look in Challenges; scripts, <style> and images are removed.",
       "manualTitleHint": "This is how students see it.",
       "optional": "optional",
       "manualDescriptionPlaceholder": "Brief challenge description",
@@ -23347,7 +23347,8 @@
       "countTitle": "Saved characters: formatting marks count too",
       "preview": "Preview",
       "showPreview": "Show preview",
-      "hidePreview": "Hide preview"
+      "hidePreview": "Hide preview",
+      "sourcePlaceholder": "Description (optional). Write or paste HTML: <p>, <ul>, <strong>, inline styles…"
     },
     "title": "Import or export"
   }

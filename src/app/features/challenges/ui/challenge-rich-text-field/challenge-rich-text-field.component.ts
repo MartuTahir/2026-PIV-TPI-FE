@@ -1,9 +1,9 @@
 import { GenericButtonStyle } from '@2026-p4-fe/ui';
 import {
   AfterViewInit,
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   ElementRef,
   effect,
   inject,
@@ -13,18 +13,30 @@ import {
 } from '@angular/core';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
-  buildDocument,
+  buildPreviewDocument,
   DESCRIPTION_HTML_MAX_LENGTH,
   htmlToPlain,
   legacyPlainToHtml,
+  looksLikeHtmlSource,
   normalizeDescription,
   safeChallengeUrl,
   sanitizeDescriptionHtml,
-  splitDocument,
 } from '../../utils/challenge-html.util';
 
 type FormatCommand = 'bold' | 'italic' | 'code' | 'link' | 'list';
 
+/** Tags inserted around the selection by the toolbar. */
+const WRAP_TAGS: Record<'bold' | 'italic' | 'code', [string, string]> = {
+  bold: ['<strong>', '</strong>'],
+  italic: ['<em>', '</em>'],
+  code: ['<code>', '</code>'],
+};
+
+/**
+ * The challenge title (a plain input, as the backend expects it) and its description, written as
+ * HTML source in a code box. The preview renders it as the challenges screens will show it. The
+ * stored description is the sanitized HTML. Manual mode swaps the code box for plain text.
+ */
 @Component({
   selector: 'app-challenge-rich-text-field',
   standalone: true,
@@ -43,17 +55,16 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
   readonly titleError = input('');
   readonly descriptionError = input('');
   readonly previewOpen = signal(false);
-  readonly previewHtml = signal('');
+  /** The page shown in the preview: title plus description, rendered in a sandboxed iframe. */
+  readonly previewDoc = signal('');
   readonly descriptionMax = DESCRIPTION_HTML_MAX_LENGTH;
 
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly destroyRef = inject(DestroyRef);
   private readonly i18n = inject(I18nPort);
   private initialized = false;
   private ownOutput: [string, string] | null = null;
   private snapshot: { html: string; plain: string } | null = null;
-  private savedLinkRange: Range | null = null;
-  private inTitle = true;
+  private linkSelection: { start: number; end: number } | null = null;
 
   private readonly sync = effect(() => {
     const title = this.title();
@@ -62,60 +73,48 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
     if (!this.initialized) return;
     this.updatePreview(title, description);
     if (this.ownOutput?.[0] === title && this.ownOutput[1] === description) return;
+    this.titleInput().value = title;
     if (mode === 'manual') {
-      this.manualTitle().value = title;
       this.manualDescription().value = htmlToPlain(normalizeDescription(description));
     } else {
-      this.editor().innerHTML = buildDocument(title, normalizeDescription(description));
-      this.ensureStructure();
+      this.source().value = normalizeDescription(description);
     }
     this.showCount();
   });
 
+  // The iframe is set through the DOM: Angular's template binding would strip the page's styles.
+  // The content is already sanitized and the iframe has no permissions (sandbox with no tokens).
+  private readonly showPreview = afterRenderEffect(() => {
+    const doc = this.previewDoc();
+    if (!this.previewOpen()) return;
+    const frame = this.element.nativeElement.querySelector<HTMLIFrameElement>('.rt-preview-frame');
+    if (frame && frame.srcdoc !== doc) frame.srcdoc = doc;
+  });
+
   ngAfterViewInit(): void {
-    this.editor().innerHTML = buildDocument(this.title(), normalizeDescription(this.description()));
-    this.ensureStructure();
+    this.titleInput().value = this.title();
+    this.source().value = normalizeDescription(this.description());
     this.updatePreview(this.title(), this.description());
     this.initialized = true;
     this.showCount();
-    this.syncToolbar();
     this.element.nativeElement
       .querySelector('#tdLbl')
-      ?.addEventListener('click', () => this.focusAt(this.heading(), false));
-    document.addEventListener('selectionchange', this.onSelectionChange);
-    this.destroyRef.onDestroy(() =>
-      document.removeEventListener('selectionchange', this.onSelectionChange),
-    );
-    this.element.nativeElement.addEventListener('click', event => {
-      if ((event.target as Element).closest('.rt-preview-content a')) event.preventDefault();
-    });
+      ?.addEventListener('click', () => this.source().focus());
   }
-
-  private readonly onSelectionChange = (): void => {
-    if (!this.initialized || this.mode() === 'manual') return;
-    const selection = window.getSelection();
-    if (!selection || !this.editor().contains(selection.anchorNode)) return;
-    this.inTitle =
-      this.heading().contains(selection.anchorNode) || selection.anchorNode === this.heading();
-    this.syncToolbar();
-    this.showCount();
-  };
 
   setMode(mode: 'rich' | 'manual'): void {
     if (mode === this.mode()) return;
     if (mode === 'manual') {
       const plain = htmlToPlain(this.description());
       this.snapshot = { html: this.description(), plain };
-      this.manualTitle().value = this.title();
       this.manualDescription().value = plain;
       this.formatHidden.set(this.description() !== legacyPlainToHtml(plain));
     } else {
       const plain = this.manualDescription().value;
       const html = this.snapshot?.plain === plain ? this.snapshot.html : legacyPlainToHtml(plain);
-      this.title.set(this.manualTitle().value);
       this.description.set(html);
       this.ownOutput = null;
-      this.editor().innerHTML = buildDocument(this.manualTitle().value, html);
+      this.source().value = normalizeDescription(html);
       this.snapshot = null;
       this.formatHidden.set(false);
     }
@@ -123,48 +122,29 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
     this.showCount();
   }
 
+  onTitleInput(): void {
+    const value = this.titleInput().value;
+    this.ownOutput = [value, this.description()];
+    this.title.set(value);
+    this.updatePreview(value, this.description());
+  }
+
   onManualInput(): void {
-    this.ownOutput = [this.manualTitle().value, legacyPlainToHtml(this.manualDescription().value)];
-    this.title.set(this.ownOutput[0]);
-    this.description.set(this.ownOutput[1]);
-    this.updatePreview(...this.ownOutput);
+    const html = legacyPlainToHtml(this.manualDescription().value);
+    this.ownOutput = [this.title(), html];
+    this.description.set(html);
+    this.updatePreview(this.title(), html);
     this.showCount();
   }
 
+  /** The code box changed: the description is its sanitized HTML. */
   onEditorInput(): void {
-    this.ensureStructure();
-    const values = splitDocument(this.editor().innerHTML);
-    if (values.title.length > 100) {
-      this.heading().textContent = values.title.slice(0, 100);
-      this.focusAt(this.heading(), true);
-      values.title = values.title.slice(0, 100);
-    }
-    this.ownOutput = [values.title, values.descriptionHtml];
-    this.title.set(values.title);
-    this.description.set(values.descriptionHtml);
-    this.updatePreview(...this.ownOutput);
+    const html = sanitizeDescriptionHtml(this.source().value);
+    const description = htmlToPlain(html) ? html : '';
+    this.ownOutput = [this.title(), description];
+    this.description.set(description);
+    this.updatePreview(this.title(), description);
     this.showCount();
-    this.syncToolbar();
-  }
-
-  onBeforeInput(event: InputEvent): void {
-    const inTitle = this.selectionInTitle();
-    if (inTitle && event.inputType === 'insertParagraph') {
-      event.preventDefault();
-      this.focusAt(this.firstBody(), false);
-      return;
-    }
-    if (
-      inTitle &&
-      event.inputType.startsWith('insert') &&
-      event.data &&
-      this.heading().textContent.length - this.selectedTextLength() + event.data.length > 100
-    ) {
-      event.preventDefault();
-      const remaining = 100 - this.heading().textContent.length + this.selectedTextLength();
-      if (remaining > 0) this.insertText(event.data.slice(0, remaining));
-      this.onEditorInput();
-    }
   }
 
   onKeydown(event: KeyboardEvent): void {
@@ -180,23 +160,7 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
         ?.focus();
       return;
     }
-    if (this.selectionInTitle() && event.key === 'Enter') {
-      event.preventDefault();
-      this.focusAt(this.firstBody(), false);
-      return;
-    }
-    if (!this.selectionInTitle() && event.key === 'Backspace' && this.atStartOfBody()) {
-      event.preventDefault();
-      this.focusAt(this.heading(), true);
-      return;
-    }
-    if (
-      !(event.ctrlKey || event.metaKey) ||
-      this.disabled() ||
-      this.readOnly() ||
-      this.selectionInTitle()
-    )
-      return;
+    if (!(event.ctrlKey || event.metaKey) || this.disabled() || this.readOnly()) return;
     const key = event.key.toLowerCase();
     const command: FormatCommand | undefined =
       key === 'b'
@@ -229,58 +193,49 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
       ]?.focus();
     } else if (event.key === 'Escape') {
       event.preventDefault();
-      this.editor().focus();
+      this.source().focus();
     }
   }
 
+  /**
+   * Content copied from a rendered page arrives as formatted HTML: it is pasted as HTML source, so
+   * the box keeps the formatting. Text that already is HTML source, or plain text, pastes as is.
+   */
   onPaste(event: ClipboardEvent): void {
-    event.preventDefault();
     const clipboard = event.clipboardData;
-    if (!clipboard) return;
-    if (this.selectionInTitle()) {
-      const text = (
-        clipboard.getData('text/plain') || htmlToPlain(clipboard.getData('text/html'))
-      ).replace(/\s+/g, ' ');
-      this.insertText(
-        text.slice(
-          0,
-          Math.max(0, 100 - this.heading().textContent.length + this.selectedTextLength()),
-        ),
-      );
-    } else {
-      const html = clipboard.getData('text/html');
-      this.insertHtml(
-        html ? sanitizeDescriptionHtml(html) : legacyPlainToHtml(clipboard.getData('text/plain')),
-      );
-    }
-    this.onEditorInput();
-  }
-
-  onDrop(event: DragEvent): void {
+    if (!clipboard || this.disabled() || this.readOnly()) return;
+    const html = clipboard.getData('text/html');
+    const plain = clipboard.getData('text/plain');
+    if (!html.trim() || looksLikeHtmlSource(plain)) return;
+    const formatted = sanitizeDescriptionHtml(html);
+    if (!formatted) return;
     event.preventDefault();
+    this.insertText(formatted);
   }
 
   runCommand(command: FormatCommand): void {
-    if (this.disabled() || this.readOnly() || this.selectionInTitle()) return;
+    if (this.disabled() || this.readOnly()) return;
+    const box = this.source();
+    const start = box.selectionStart;
+    const end = box.selectionEnd;
     if (command === 'link') {
-      const selection = window.getSelection();
-      this.savedLinkRange = selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
+      this.linkSelection = { start, end };
       this.linkBox().hidden = false;
       this.linkInput().focus();
       return;
     }
-    if (command === 'code') {
-      const range = window.getSelection()?.getRangeAt(0);
-      if (!range) return;
-      const code = document.createElement('code');
-      code.textContent = range.toString() || '\u200b';
-      range.deleteContents();
-      range.insertNode(code);
-      this.focusAt(code, true);
-    } else {
-      document.execCommand(command === 'list' ? 'insertUnorderedList' : command);
+    if (command === 'list') {
+      const lines = box.value
+        .slice(start, end)
+        .split('\n')
+        .map(line => line.trim())
+        .filter(Boolean);
+      const items = (lines.length ? lines : ['']).map(line => `<li>${line}</li>`).join('\n');
+      this.replaceSelection(`<ul>\n${items}\n</ul>`, start, end);
+      return;
     }
-    this.onEditorInput();
+    const [open, close] = WRAP_TAGS[command];
+    this.wrapSelection(open, close, start, end);
   }
 
   addLink(): void {
@@ -291,24 +246,16 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
       this.linkInput().focus();
       return;
     }
+    error.hidden = true;
     this.linkBox().hidden = true;
-    this.editor().focus();
-    if (this.savedLinkRange) {
-      const selection = window.getSelection();
-      selection?.removeAllRanges();
-      selection?.addRange(this.savedLinkRange);
-    }
-    const range = window.getSelection()?.rangeCount ? window.getSelection()!.getRangeAt(0) : null;
-    if (!range || this.selectionInTitle()) return;
-    const link = document.createElement('a');
-    link.href = url;
-    link.rel = 'noopener noreferrer';
-    link.target = '_blank';
-    link.textContent = range.toString() || url.replace(/^https:\/\//, '');
-    range.deleteContents();
-    range.insertNode(link);
-    this.focusAt(link, true);
-    this.onEditorInput();
+    const box = this.source();
+    const { start, end } = this.linkSelection ?? {
+      start: box.selectionStart,
+      end: box.selectionEnd,
+    };
+    const label = box.value.slice(start, end) || url.replace(/^https:\/\//, '');
+    this.replaceSelection(`<a href="${url}">${label}</a>`, start, end);
+    this.linkSelection = null;
   }
 
   onLinkKeydown(event: KeyboardEvent): void {
@@ -319,7 +266,7 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
     if (event.key === 'Escape') {
       event.preventDefault();
       this.linkBox().hidden = true;
-      this.editor().focus();
+      this.source().focus();
     }
   }
 
@@ -330,13 +277,11 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
     this.previewOpen.set(false);
     this.element.nativeElement.querySelector<HTMLButtonElement>('.rt-preview-toggle')?.focus();
   }
-  private editor(): HTMLElement {
-    return this.element.nativeElement.querySelector<HTMLElement>('#rtEditor')!;
+
+  private source(): HTMLTextAreaElement {
+    return this.element.nativeElement.querySelector<HTMLTextAreaElement>('#rtEditor')!;
   }
-  private heading(): HTMLElement {
-    return this.editor().querySelector<HTMLElement>(':scope > h1')!;
-  }
-  private manualTitle(): HTMLInputElement {
+  private titleInput(): HTMLInputElement {
     return this.element.nativeElement.querySelector<HTMLInputElement>('#tm')!;
   }
   private manualDescription(): HTMLTextAreaElement {
@@ -348,123 +293,42 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
   private linkInput(): HTMLInputElement {
     return this.linkBox().querySelector<HTMLInputElement>('input')!;
   }
-  private firstBody(): HTMLElement {
-    return this.editor().querySelector<HTMLElement>(':scope > :not(h1)')!;
-  }
 
-  private ensureStructure(): void {
-    const editor = this.editor();
-    let heading = editor.querySelector<HTMLElement>(':scope > h1');
-    if (!heading) {
-      heading = document.createElement('h1');
-      editor.prepend(heading);
-    }
-    if (editor.firstElementChild !== heading) editor.prepend(heading);
-    for (const extra of Array.from(editor.querySelectorAll('h1')).slice(1)) {
-      const p = document.createElement('p');
-      p.textContent = extra.textContent;
-      extra.replaceWith(p);
-    }
-    if (!editor.querySelector(':scope > :not(h1)')) editor.append(document.createElement('p'));
-    if (heading.textContent.length > 100) heading.textContent = heading.textContent.slice(0, 100);
-    heading.dataset['ph'] = this.i18n.t('challengeCreate.richText.titlePlaceholder');
-    editor.classList.toggle('title-empty', !heading.textContent);
-    this.firstBody().dataset['ph'] = this.i18n.t('challengeCreate.richText.descriptionPlaceholder');
-    this.firstBody().classList.toggle('body-empty', !this.firstBody().textContent?.trim());
-  }
-
-  private selectionInTitle(): boolean {
-    const selection = window.getSelection();
-    return (
-      !!selection?.anchorNode &&
-      (this.heading().contains(selection.anchorNode) || selection.anchorNode === this.heading())
+  /** Wraps the selection in a tag; with nothing selected, leaves the caret between the tags. */
+  private wrapSelection(open: string, close: string, start: number, end: number): void {
+    const selected = this.source().value.slice(start, end);
+    this.replaceSelection(
+      `${open}${selected}${close}`,
+      start,
+      end,
+      selected ? undefined : open.length,
     );
   }
-  private selectedTextLength(): number {
-    return window.getSelection()?.toString().length ?? 0;
+
+  /** Replaces a range of the code box; the caret goes after the text, or `caret` characters in. */
+  private replaceSelection(text: string, start: number, end: number, caret?: number): void {
+    const box = this.source();
+    box.focus();
+    box.setRangeText(text, start, end, 'end');
+    if (caret !== undefined) box.setSelectionRange(start + caret, start + caret);
+    this.onEditorInput();
   }
-  private atStartOfBody(): boolean {
-    const selection = window.getSelection();
-    if (
-      !selection?.rangeCount ||
-      !selection.isCollapsed ||
-      !this.firstBody().contains(selection.anchorNode)
-    )
-      return false;
-    const range = document.createRange();
-    range.selectNodeContents(this.firstBody());
-    range.setEnd(selection.anchorNode!, selection.anchorOffset);
-    return !range.toString();
-  }
-  private focusAt(element: HTMLElement, end: boolean): void {
-    this.editor().focus();
-    const range = document.createRange();
-    range.selectNodeContents(element);
-    range.collapse(!end);
-    const selection = window.getSelection();
-    selection?.removeAllRanges();
-    selection?.addRange(range);
-    this.onSelectionChange();
-  }
+
   private insertText(text: string): void {
-    const range = window.getSelection()?.rangeCount ? window.getSelection()!.getRangeAt(0) : null;
-    if (!range) return;
-    range.deleteContents();
-    const node = document.createTextNode(text);
-    range.insertNode(node);
-    range.setStartAfter(node);
-    range.collapse(true);
-    window.getSelection()?.removeAllRanges();
-    window.getSelection()?.addRange(range);
+    const box = this.source();
+    this.replaceSelection(text, box.selectionStart, box.selectionEnd);
   }
-  private insertHtml(html: string): void {
-    const range = window.getSelection()?.rangeCount ? window.getSelection()!.getRangeAt(0) : null;
-    if (!range) return;
-    const fragment = range.createContextualFragment(html);
-    const last = fragment.lastChild;
-    range.deleteContents();
-    range.insertNode(fragment);
-    if (last) {
-      range.setStartAfter(last);
-      range.collapse(true);
-      window.getSelection()?.removeAllRanges();
-      window.getSelection()?.addRange(range);
-    }
-  }
+
   private updatePreview(title: string, description: string): void {
-    this.previewHtml.set(buildDocument(title, normalizeDescription(description)));
+    this.previewDoc.set(buildPreviewDocument(title, normalizeDescription(description)));
   }
+
   private showCount(): void {
     const count = this.element.nativeElement.querySelector<HTMLElement>('.rt-count');
     if (!count) return;
-    const inTitle =
-      this.mode() === 'manual' ? document.activeElement === this.manualTitle() : this.inTitle;
-    const value = inTitle ? this.title().length : normalizeDescription(this.description()).length;
-    const max = inTitle ? 100 : DESCRIPTION_HTML_MAX_LENGTH;
-    count.textContent = `${this.i18n.t(inTitle ? 'challengeCreate.richText.titleLabel' : 'challengeCreate.richText.descriptionLabel')} ${value}/${max}`;
+    const value = normalizeDescription(this.description()).length;
+    count.textContent = `${this.i18n.t('challengeCreate.richText.descriptionLabel')} ${value}/${DESCRIPTION_HTML_MAX_LENGTH}`;
     count.title = this.i18n.t('challengeCreate.richText.countTitle');
-    count.classList.toggle('over', value > max);
-  }
-  private syncToolbar(): void {
-    this.element.nativeElement
-      .querySelectorAll<HTMLButtonElement>('.rt-bar [data-cmd]')
-      .forEach(button => {
-        button.disabled = this.inTitle || this.disabled() || this.readOnly();
-        const tag = (
-          { bold: 'b,strong', italic: 'i,em', code: 'code', link: 'a', list: 'li' } as Record<
-            string,
-            string
-          >
-        )[button.dataset['cmd'] ?? ''];
-        const anchor = window.getSelection()?.anchorNode;
-        button.setAttribute(
-          'aria-pressed',
-          String(
-            !!tag &&
-              anchor instanceof Node &&
-              !!(anchor instanceof Element ? anchor : anchor.parentElement)?.closest(tag),
-          ),
-        );
-      });
+    count.classList.toggle('over', value > DESCRIPTION_HTML_MAX_LENGTH);
   }
 }

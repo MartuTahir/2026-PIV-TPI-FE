@@ -395,8 +395,9 @@ describe('ChallengeCreatePageComponent', () => {
   it('exposes a single visible level-one heading below the top bar breadcrumb', () => {
     const root = fixture.nativeElement as HTMLElement;
     const headings = root.querySelectorAll('h1, [role="heading"][aria-level="1"]');
-    expect(headings.length).toBe(2);
-    expect(headings[1].closest('#rtEditor')).not.toBeNull();
+    // The empty editor has no heading of its own: its H1 only exists once the author marks a title.
+    expect(headings.length).toBe(1);
+    expect(headings[0].closest('#rtEditor')).toBeNull();
     expect(headings[0].textContent).toContain('Nuevo desafío práctico');
     expect(headings[0].classList.contains('visually-hidden')).toBe(false);
     expect(root.querySelector('[role="tablist"]')).toBeNull();
@@ -676,8 +677,8 @@ describe('ChallengeCreatePageComponent', () => {
     await fixture.whenStable();
     component.onSubmit();
     await fixture.whenStable();
-    const field = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
-      '[contenteditable="true"][name="description"]',
+    const field = (fixture.nativeElement as HTMLElement).querySelector<HTMLTextAreaElement>(
+      'textarea#rtEditor[name="description"]',
     );
     expect(document.activeElement).toBe(field);
     expect(serviceStub.callCount).toBe(0);
@@ -881,7 +882,7 @@ describe('ChallengeCreatePageComponent', () => {
 
     expect(component.titleError()).toBeTruthy();
     const root = fixture.nativeElement as HTMLElement;
-    const input = root.querySelector('#rtEditor');
+    const input = root.querySelector('#tm');
     expect(document.activeElement).toBe(input);
     expect(input?.getAttribute('aria-invalid')).toBe('true');
     const [errorId] = input?.getAttribute('aria-describedby')?.split(/\s+/) ?? [];
