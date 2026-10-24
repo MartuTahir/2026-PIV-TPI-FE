@@ -710,7 +710,9 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     const component = fixture.componentInstance;
 
     expect(text(fixture)).toContain('Unidad abierta desde el inicio');
-    expect(component.unitCandidates(second.id).map(c => c.id)).toEqual([first.id]);
+    expect(component.unitCandidates(second.id).map(c => c.id)).toEqual(
+      sections.filter(section => section.id !== second.id).map(section => section.id),
+    );
 
     component.openUnitRules();
     fixture.detectChanges();
