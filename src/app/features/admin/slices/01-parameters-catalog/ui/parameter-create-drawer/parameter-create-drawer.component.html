@@ -29,7 +29,7 @@
         [required]="true"
         [maxlength]="50"
         [error]="touched() ? keyError() : ''"
-        [disabled]="submitting()"
+        [disabled]="isCapabilityLocked() || submitting()"
         [(value)]="paramKey"
       />
 
@@ -42,7 +42,7 @@
         [required]="true"
         [maxlength]="100"
         [error]="touched() ? nameError() : ''"
-        [disabled]="submitting()"
+        [disabled]="isCapabilityLocked() || submitting()"
         [(value)]="name"
       />
 
@@ -56,12 +56,64 @@
         [(value)]="ownerMicroservice"
       />
 
+      <!-- Selector de capacidades declaradas / libre -->
+      <generic-select
+        class="field-span-2"
+        [label]="'admin.backoffice.parameters.create.capabilitySelectLabel' | t"
+        [hint]="'admin.backoffice.parameters.create.capabilitySelectHint' | t"
+        [options]="capabilityOptions()"
+        [disabled]="submitting()"
+        [(value)]="selectedCapabilityKey"
+      />
+
+      @if (capabilities().length === 0 && !capabilitiesResource.isLoading()) {
+        <p class="field-span-2 empty-caps-hint">
+          {{ 'admin.backoffice.parameters.create.emptyCapabilitiesHint' | t }}
+        </p>
+      }
+
+      @if (rejectedCapabilities().length > 0) {
+        <div class="field-span-2">
+          <generic-callout
+            tone="warning"
+            [title]="'admin.backoffice.parameters.create.rejectedCalloutTitle' | t"
+          >
+            <ul>
+              @for (rej of rejectedCapabilities(); track rej.param_key) {
+                <li>
+                  <strong>{{ rej.param_key }}</strong>
+                  : {{ rej.code }}
+                </li>
+              }
+            </ul>
+          </generic-callout>
+        </div>
+      }
+
+      @if (selectedCapability(); as cap) {
+        @if (cap.readiness === 'PLANNED') {
+          <div class="field-span-2">
+            <generic-callout
+              tone="warning"
+              [title]="'admin.backoffice.parameters.create.plannedCalloutTitle' | t"
+            >
+              <p>
+                {{
+                  'admin.backoffice.parameters.create.plannedCalloutMessage'
+                    | t: { micro: ownerMicroservice() }
+                }}
+              </p>
+            </generic-callout>
+          </div>
+        }
+      }
+
       <!-- Clasificación (parameter_type) -->
       <generic-select
         [label]="'admin.backoffice.parameters.create.paramTypeLabel' | t"
         [hint]="'admin.backoffice.parameters.create.paramTypeHint' | t"
         [options]="parameterTypeOptions()"
-        [disabled]="submitting()"
+        [disabled]="isCapabilityLocked() || submitting()"
         [(value)]="parameterType"
       />
 
@@ -70,7 +122,7 @@
         [label]="'admin.backoffice.parameters.create.valueTypeLabel' | t"
         [hint]="'admin.backoffice.parameters.create.valueTypeHint' | t"
         [options]="valueTypeOptions()"
-        [disabled]="submitting()"
+        [disabled]="isCapabilityLocked() || submitting()"
         [(value)]="valueType"
       />
 
@@ -106,7 +158,7 @@
         [label]="'admin.backoffice.parameters.create.descriptionLabel' | t"
         [hint]="'admin.backoffice.parameters.create.descriptionHint' | t"
         [placeholder]="'admin.backoffice.parameters.create.descriptionPlaceholder' | t"
-        [disabled]="submitting()"
+        [disabled]="isCapabilityLocked() || submitting()"
         [(value)]="description"
       />
 
@@ -212,7 +264,7 @@
             [hint]="'admin.backoffice.parameters.create.jsonRulesHint' | t"
             [placeholder]="'admin.backoffice.parameters.create.jsonRulesPlaceholder' | t"
             [error]="touched() ? jsonRulesError() : ''"
-            [disabled]="submitting()"
+            [disabled]="isCapabilityLocked() || submitting()"
             [(value)]="jsonRules"
           />
         } @else {

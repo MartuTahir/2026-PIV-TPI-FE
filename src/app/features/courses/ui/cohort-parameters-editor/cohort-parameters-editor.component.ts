@@ -40,7 +40,6 @@ import {
   CohortParametersPatchRequest,
   COURSE_PARAMETER_KEYS,
   COURSE_PARAMETER_METADATA,
-  CourseParameterKey,
   isCourseParameterKey,
 } from '../../data-access/cohort-parameters.models';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
@@ -239,12 +238,12 @@ export class CohortParametersEditorComponent {
   readonly readOnly = input(false);
   readonly saving = input(false);
   readonly saveRequested = output<CohortParametersPatchRequest>();
-  readonly restoreRequested = output<CourseParameterKey>();
+  readonly restoreRequested = output<string>();
   readonly retryRequested = output<void>();
 
   readonly keys = COURSE_PARAMETER_KEYS;
   readonly metadata = COURSE_PARAMETER_METADATA;
-  readonly selectedKey = signal<CourseParameterKey | null>(null);
+  readonly selectedKey = signal<string | null>(null);
   readonly saveError = signal('');
   private readonly showDraftErrors = signal(false);
   private readonly editSource = computed<ParameterValueSource>(() => {
@@ -288,34 +287,44 @@ export class CohortParametersEditorComponent {
   }
 
   rows(configuration: CohortParametersConfiguration): GenericTableRow[] {
-    return this.keys.flatMap(key => {
-      const parameter = configuration.parameters[key];
-      const metadata = this.metadata[key];
-      return parameter && metadata
-        ? [
-            {
-              key,
-              name: this.i18n.t(metadata.name),
-              description: this.i18n.t(metadata.description),
-              overridden: parameter.overridden,
-            },
-          ]
-        : [];
-    });
+    const entries = Object.entries(configuration.parameters);
+    return entries
+      .sort(([a], [b]) => {
+        const aIsPar = isCourseParameterKey(a);
+        const bIsPar = isCourseParameterKey(b);
+        if (aIsPar && bIsPar) {
+          return COURSE_PARAMETER_KEYS.indexOf(a) - COURSE_PARAMETER_KEYS.indexOf(b);
+        }
+        if (aIsPar) return -1;
+        if (bIsPar) return 1;
+        return a.localeCompare(b);
+      })
+      .map(([key, parameter]) => {
+        const isKnown = isCourseParameterKey(key);
+        const metadata = isKnown ? this.metadata[key] : undefined;
+        const name = metadata ? this.i18n.t(metadata.name) : (parameter.name ?? key);
+        const description = metadata
+          ? this.i18n.t(metadata.description)
+          : (parameter.description ?? '');
+        return {
+          key,
+          name,
+          description,
+          overridden: parameter.overridden,
+        };
+      });
   }
 
   valueOf(
     configuration: CohortParametersConfiguration,
     key: string | number | boolean | null,
   ): unknown {
-    return typeof key === 'string' && isCourseParameterKey(key)
-      ? configuration.parameters[key]?.value
-      : undefined;
+    return typeof key === 'string' ? configuration.parameters[key]?.value : undefined;
   }
 
   select(key: string | number | boolean | null): void {
     const parameterKey = String(key);
-    if (!isCourseParameterKey(parameterKey) || this.readOnly()) return;
+    if (!parameterKey || this.readOnly()) return;
     this.selectedKey.set(parameterKey);
     this.showDraftErrors.set(false);
     this.saveError.set('');
@@ -332,7 +341,7 @@ export class CohortParametersEditorComponent {
   ): void {
     if (action === 'edit') {
       const parameterKey = String(key);
-      if (!isCourseParameterKey(parameterKey) || this.readOnly()) return;
+      if (!parameterKey || this.readOnly()) return;
       this.rowActionOpener =
         trigger instanceof HTMLElement ? trigger.closest<HTMLElement>('button') : null;
       this.select(key);

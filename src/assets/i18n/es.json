@@ -8591,7 +8591,10 @@
           "retry": "Reintentar",
           "rowActionsAria": "Acciones de {{ key }}",
           "title": "Parámetros globales",
-          "dynamicBadge": "Dinámico"
+          "dynamicBadge": "Dinámico",
+          "noMicroBadge": "Sin respaldo del micro",
+          "plannedBadge": "Pendiente en {{ micro }}",
+          "driftBadge": "Difiere de lo que declaró"
         },
         "create": {
           "button": "Crear parámetro",
@@ -8694,7 +8697,15 @@
           "minItemsLabel": "Mínimo de elementos",
           "minItemsPlaceholder": "Ej.: 1",
           "maxItemsLabel": "Máximo de elementos",
-          "maxItemsPlaceholder": "Ej.: 10"
+          "maxItemsPlaceholder": "Ej.: 10",
+          "capabilitySelectLabel": "Capacidad del microservicio",
+          "capabilitySelectHint": "Elegí una capacidad declarada o cargá una definición libre",
+          "freeEntryOption": "Entrada manual libre",
+          "plannedSuffix": "Pendiente en microservicio",
+          "emptyCapabilitiesHint": "Este microservicio no tiene capacidades declaradas en el catálogo. Podés crear un parámetro libre.",
+          "rejectedCalloutTitle": "Parámetros rechazados por el microservicio",
+          "plannedCalloutTitle": "Capacidad planificada",
+          "plannedCalloutMessage": "Esta capacidad está declarada como PLANNED en {{ micro }}. Podés registrar el parámetro, pero el microservicio aún no lo tiene listo."
         },
         "help": {
           "catalog": {

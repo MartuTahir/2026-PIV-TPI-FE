@@ -276,7 +276,11 @@ export class ParameterCatalogPageComponent {
       key: param.key,
       name: param.name ?? param.key,
       description: param.description ?? '',
-      dynamic: isDynamicParameterKey(param.key),
+      dynamic: param.dynamic ?? isDynamicParameterKey(param.key),
+      origin: param.origin ?? null,
+      readiness: param.readiness ?? null,
+      drift: param.drift ?? false,
+      ownerMicroservice: param.ownerMicroservice ?? null,
     })),
   );
 

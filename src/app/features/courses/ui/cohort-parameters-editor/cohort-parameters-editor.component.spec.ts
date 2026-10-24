@@ -115,4 +115,110 @@ describe('CohortParametersEditorComponent', () => {
 
     expect(component.selectedKey()).toBeNull();
   });
+  it('displays dynamic parameters returned by Courses without breaking and allows editing them', () => {
+    const dynamicConfig: CohortParametersConfiguration = {
+      courseCohortId: 'cohort-1',
+      revision: 4,
+      parameters: {
+        't10.unit.characters_limit': {
+          value: 6,
+          globalVersion: 1,
+          mode: 'DEFAULT',
+          overridden: false,
+          basedOnGlobalVersion: null,
+          updatedBy: null,
+          updatedAt: null,
+          name: 'Límite de personajes por unidad',
+          description: 'Cantidad máxima de personajes',
+        },
+      },
+    };
+
+    const rows = component.rows(dynamicConfig);
+    expect(rows.length).toBe(1);
+    expect(rows[0]['key']).toBe('t10.unit.characters_limit');
+    expect(rows[0]['name']).toBe('Límite de personajes por unidad');
+    expect(rows[0]['description']).toBe('Cantidad máxima de personajes');
+
+    component.runRowAction('t10.unit.characters_limit', 'edit');
+    fixture.detectChanges();
+    expect(component.selectedKey()).toBe('t10.unit.characters_limit');
+  });
+
+  it('displays dynamic parameter without name/description gracefully using key as name', () => {
+    const dynamicConfig: CohortParametersConfiguration = {
+      courseCohortId: 'cohort-1',
+      revision: 4,
+      parameters: {
+        'custom.key.without.meta': {
+          value: 123,
+          globalVersion: 1,
+          mode: 'DEFAULT',
+          overridden: false,
+          basedOnGlobalVersion: null,
+          updatedBy: null,
+          updatedAt: null,
+        },
+      },
+    };
+
+    const rows = component.rows(dynamicConfig);
+    expect(rows.length).toBe(1);
+    expect(rows[0]['key']).toBe('custom.key.without.meta');
+    expect(rows[0]['name']).toBe('custom.key.without.meta');
+    expect(rows[0]['description']).toBe('');
+  });
+  it('displays dynamic parameters returned by Courses without breaking and allows editing them', () => {
+    const dynamicConfig: CohortParametersConfiguration = {
+      courseCohortId: 'cohort-1',
+      revision: 4,
+      parameters: {
+        't10.unit.characters_limit': {
+          value: 6,
+          globalVersion: 1,
+          mode: 'DEFAULT',
+          overridden: false,
+          basedOnGlobalVersion: null,
+          updatedBy: null,
+          updatedAt: null,
+          name: 'Límite de personajes por unidad',
+          description: 'Cantidad máxima de personajes',
+        },
+      },
+    };
+
+    const rows = component.rows(dynamicConfig);
+    expect(rows.length).toBe(1);
+    expect(rows[0]['key']).toBe('t10.unit.characters_limit');
+    expect(rows[0]['name']).toBe('Límite de personajes por unidad');
+    expect(rows[0]['description']).toBe('Cantidad máxima de personajes');
+
+    component.runRowAction('t10.unit.characters_limit', 'edit');
+    fixture.detectChanges();
+    expect(component.selectedKey()).toBe('t10.unit.characters_limit');
+  });
+
+  it('displays dynamic parameter without name/description gracefully using key as name', () => {
+    const dynamicConfig: CohortParametersConfiguration = {
+      courseCohortId: 'cohort-1',
+      revision: 4,
+      parameters: {
+        'custom.key.without.meta': {
+          value: 123,
+          globalVersion: 1,
+          mode: 'DEFAULT',
+          overridden: false,
+          basedOnGlobalVersion: null,
+          updatedBy: null,
+          updatedAt: null,
+        },
+      },
+    };
+
+    const rows = component.rows(dynamicConfig);
+    expect(rows.length).toBe(1);
+    expect(rows[0]['key']).toBe('custom.key.without.meta');
+    expect(rows[0]['name']).toBe('custom.key.without.meta');
+    expect(rows[0]['description']).toBe('');
+  });
 });

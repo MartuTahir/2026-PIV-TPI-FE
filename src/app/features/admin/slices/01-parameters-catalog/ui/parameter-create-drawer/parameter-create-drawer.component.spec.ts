@@ -1,19 +1,41 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ParameterCreateDrawerComponent } from './parameter-create-drawer.component';
+import { ParametersService } from '../../data-access/parameters.service';
+import { MicroserviceCapabilitiesResponse } from '../../data-access/parameter-definition-creation.models';
 
 describe('ParameterCreateDrawerComponent', () => {
   let fixture: ComponentFixture<ParameterCreateDrawerComponent>;
   let component: ParameterCreateDrawerComponent;
   let element: HTMLElement;
 
+  const mockCapabilities = signal<MicroserviceCapabilitiesResponse | undefined>(undefined);
+  const mockLoading = signal<boolean>(false);
+
+  const mockParametersService = {
+    capabilitiesResource: vi.fn(() => ({
+      value: mockCapabilities,
+      isLoading: mockLoading,
+      hasValue: (): boolean => mockCapabilities() !== undefined,
+      error: signal(undefined),
+      status: signal('idle'),
+      reload: vi.fn(),
+    })),
+  };
+
   beforeEach(() => {
     // GIVEN
+    mockCapabilities.set(undefined);
+    mockLoading.set(false);
     TestBed.configureTestingModule({
       imports: [ParameterCreateDrawerComponent],
-      providers: [provideSpanishI18n()],
+      providers: [
+        provideSpanishI18n(),
+        { provide: ParametersService, useValue: mockParametersService },
+      ],
     });
 
     fixture = TestBed.createComponent(ParameterCreateDrawerComponent);
@@ -641,5 +663,161 @@ describe('ParameterCreateDrawerComponent', () => {
     expect(component.name()).toBe('');
     expect(component.defaultValue()).toBe('');
     expect(component.touched()).toBe(false);
+  });
+
+  it('shows empty capabilities hint when microservice has no capabilities', () => {
+    mockCapabilities.set({
+      owner_microservice: 'T12_BACKOFFICE',
+      parameters: [],
+    });
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('no tiene capacidades declaradas');
+  });
+
+  it('renders rejected callout when microservice has rejected capabilities', () => {
+    mockCapabilities.set({
+      owner_microservice: 'T10_ROADMAP',
+      parameters: [],
+      rejected: [{ param_key: 't10.bad_key', code: 'INVALID_KEY' }],
+    });
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('t10.bad_key');
+    expect(element.textContent).toContain('INVALID_KEY');
+  });
+
+  it('locks fields and pre-fills values when a READY capability is selected', () => {
+    mockCapabilities.set({
+      owner_microservice: 'T10_ROADMAP',
+      parameters: [
+        {
+          param_key: 't10.unit.characters_limit',
+          name: 'Límite de personajes',
+          description: 'Cantidad máxima de personajes',
+          parameter_type: 'COURSE',
+          value_type: 'INTEGER',
+          default_value: 6,
+          validation_rules: { min: 1, max: 12 },
+          readiness: 'READY',
+          status: 'OFFERED',
+          drift: false,
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    component.selectedCapabilityKey.set('t10.unit.characters_limit');
+    fixture.detectChanges();
+
+    expect(component.paramKey()).toBe('t10.unit.characters_limit');
+    expect(component.name()).toBe('Límite de personajes');
+    expect(component.defaultValue()).toBe('6');
+    expect(component.minVal()).toBe('1');
+    expect(component.maxVal()).toBe('12');
+    expect(component.isCapabilityLocked()).toBe(true);
+  });
+
+  it('shows planned callout when a PLANNED capability is selected', () => {
+    mockCapabilities.set({
+      owner_microservice: 'T10_ROADMAP',
+      parameters: [
+        {
+          param_key: 't10.unit.characters_limit',
+          name: 'Límite de personajes',
+          parameter_type: 'COURSE',
+          value_type: 'INTEGER',
+          default_value: 6,
+          readiness: 'PLANNED',
+          status: 'OFFERED',
+          drift: false,
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    component.selectedCapabilityKey.set('t10.unit.characters_limit');
+    fixture.detectChanges();
+
+    expect(component.isCapabilityLocked()).toBe(true);
+    expect(element.textContent).toContain('Capacidad planificada');
+  });
+
+  it('shows empty capabilities hint when microservice has no capabilities', () => {
+    mockCapabilities.set({
+      owner_microservice: 'T12_BACKOFFICE',
+      parameters: [],
+    });
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('no tiene capacidades declaradas');
+  });
+
+  it('renders rejected callout when microservice has rejected capabilities', () => {
+    mockCapabilities.set({
+      owner_microservice: 'T10_ROADMAP',
+      parameters: [],
+      rejected: [{ param_key: 't10.bad_key', code: 'INVALID_KEY' }],
+    });
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('t10.bad_key');
+    expect(element.textContent).toContain('INVALID_KEY');
+  });
+
+  it('locks fields and pre-fills values when a READY capability is selected', () => {
+    mockCapabilities.set({
+      owner_microservice: 'T10_ROADMAP',
+      parameters: [
+        {
+          param_key: 't10.unit.characters_limit',
+          name: 'Límite de personajes',
+          description: 'Cantidad máxima de personajes',
+          parameter_type: 'COURSE',
+          value_type: 'INTEGER',
+          default_value: 6,
+          validation_rules: { min: 1, max: 12 },
+          readiness: 'READY',
+          status: 'OFFERED',
+          drift: false,
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    component.selectedCapabilityKey.set('t10.unit.characters_limit');
+    fixture.detectChanges();
+
+    expect(component.paramKey()).toBe('t10.unit.characters_limit');
+    expect(component.name()).toBe('Límite de personajes');
+    expect(component.defaultValue()).toBe('6');
+    expect(component.minVal()).toBe('1');
+    expect(component.maxVal()).toBe('12');
+    expect(component.isCapabilityLocked()).toBe(true);
+  });
+
+  it('shows planned callout when a PLANNED capability is selected', () => {
+    mockCapabilities.set({
+      owner_microservice: 'T10_ROADMAP',
+      parameters: [
+        {
+          param_key: 't10.unit.characters_limit',
+          name: 'Límite de personajes',
+          parameter_type: 'COURSE',
+          value_type: 'INTEGER',
+          default_value: 6,
+          readiness: 'PLANNED',
+          status: 'OFFERED',
+          drift: false,
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    component.selectedCapabilityKey.set('t10.unit.characters_limit');
+    fixture.detectChanges();
+
+    expect(component.isCapabilityLocked()).toBe(true);
+    expect(element.textContent).toContain('Capacidad planificada');
   });
 });

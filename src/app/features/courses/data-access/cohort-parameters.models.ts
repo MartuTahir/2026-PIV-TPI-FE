@@ -24,16 +24,21 @@ export interface CohortParameterState {
   basedOnGlobalVersion: number | null;
   updatedBy: string | null;
   updatedAt: string | null;
+  name?: string;
+  description?: string;
+  value_type?: string;
+  valueType?: string;
+  constraints?: Record<string, unknown> | null;
 }
 
 export interface CohortParametersConfiguration {
   courseCohortId: string;
   revision: number;
-  parameters: Partial<Record<CourseParameterKey, CohortParameterState>>;
+  parameters: Record<string, CohortParameterState>;
 }
 
 export interface CohortParametersPatchRequest {
-  parameters: Partial<Record<CourseParameterKey, unknown>>;
+  parameters: Record<string, unknown>;
 }
 
 /** Readable metadata used by the cohort editor; values always come from Courses. */

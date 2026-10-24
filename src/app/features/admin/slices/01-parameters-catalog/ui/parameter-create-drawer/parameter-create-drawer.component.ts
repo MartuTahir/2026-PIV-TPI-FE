@@ -29,6 +29,8 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
 import {
+  ParameterCapability,
+  ParameterRejection,
   OWNER_MICROSERVICE_KEYS,
   PARAMETER_TYPE_KEYS,
   ParameterClassification,
@@ -43,8 +45,28 @@ import {
   matchesWholePattern,
 } from '../../data-access/parameter-rules';
 import { PARAMETER_CATALOG_HELP_TOPICS } from '../../help-topics';
+import { ParametersService } from '../../data-access/parameters.service';
 
 const KEY_REGEX = /^[a-zA-Z0-9_.-]+$/;
+
+function stringifyRuleValue(value: unknown): string {
+  return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
+    ? String(value)
+    : '';
+}
+
+function stringifyDefaultValue(value: unknown): string {
+  if (typeof value === 'string') {
+    return value;
+  }
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    return String(value);
+  }
+  if (typeof value === 'object' && value !== null) {
+    return JSON.stringify(value, null, 2);
+  }
+  return '';
+}
 
 /**
  * Drawer form for creating a new dynamic parameter definition (HU18, S3-07).
@@ -74,6 +96,7 @@ const KEY_REGEX = /^[a-zA-Z0-9_.-]+$/;
 })
 export class ParameterCreateDrawerComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly parametersService = inject(ParametersService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** Help beside the validation rules (HC-05). */
@@ -86,6 +109,121 @@ export class ParameterCreateDrawerComponent {
 
   readonly created = output<ParameterDefinitionRequest>();
   readonly cancelled = output<void>();
+
+  // Capabilities declared by the microservice
+  readonly capabilitiesResource = this.parametersService.capabilitiesResource(() =>
+    this.ownerMicroservice(),
+  );
+
+  readonly selectedCapabilityKey = signal<string>('__manual__');
+
+  readonly capabilities = computed<ParameterCapability[]>(() => {
+    const res = this.capabilitiesResource.value();
+    return Array.isArray(res?.parameters) ? res.parameters : [];
+  });
+
+  readonly rejectedCapabilities = computed<ParameterRejection[]>(() => {
+    const res = this.capabilitiesResource.value();
+    return Array.isArray(res?.rejected) ? res.rejected : [];
+  });
+
+  readonly selectedCapability = computed<ParameterCapability | undefined>(() => {
+    const key = this.selectedCapabilityKey();
+    if (key === '__manual__') {
+      return undefined;
+    }
+    return this.capabilities().find(c => c.param_key === key);
+  });
+
+  readonly isCapabilityLocked = computed(() => this.selectedCapability() !== undefined);
+
+  readonly capabilityOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const caps = this.capabilities();
+    const options: GenericSelectOption[] = [
+      {
+        value: '__manual__',
+        label: this.i18n.t('admin.backoffice.parameters.create.freeEntryOption'),
+      },
+    ];
+    for (const cap of caps) {
+      const plannedSuffix =
+        cap.readiness === 'PLANNED'
+          ? ` (${this.i18n.t('admin.backoffice.parameters.create.plannedSuffix')})`
+          : '';
+      options.push({
+        value: cap.param_key,
+        label: `${cap.name} (${cap.param_key})${plannedSuffix}`,
+      });
+    }
+    return options;
+  });
+
+  private readonly onOwnerMicroserviceChanged = effect(() => {
+    this.ownerMicroservice();
+    untracked(() => {
+      this.selectedCapabilityKey.set('__manual__');
+    });
+  });
+
+  private readonly onCapabilitySelected = effect(() => {
+    const cap = this.selectedCapability();
+    untracked(() => {
+      if (!cap) {
+        return;
+      }
+      this.paramKey.set(cap.param_key);
+      this.name.set(cap.name);
+      this.description.set(cap.description ?? '');
+      this.parameterType.set(cap.parameter_type);
+      this.valueType.set(cap.value_type);
+
+      this.minVal.set('');
+      this.maxVal.set('');
+      this.minLength.set('');
+      this.maxLength.set('');
+      this.pattern.set('');
+      this.allowBlank.set(false);
+      this.minItems.set('');
+      this.maxItems.set('');
+      this.jsonRules.set('');
+
+      if (cap.validation_rules) {
+        if (cap.value_type === 'INTEGER' || cap.value_type === 'DECIMAL') {
+          if (cap.validation_rules['min'] !== undefined) {
+            this.minVal.set(stringifyRuleValue(cap.validation_rules['min']));
+          }
+          if (cap.validation_rules['max'] !== undefined) {
+            this.maxVal.set(stringifyRuleValue(cap.validation_rules['max']));
+          }
+        } else if (cap.value_type === 'STRING') {
+          if (cap.validation_rules['min_length'] !== undefined) {
+            this.minLength.set(stringifyRuleValue(cap.validation_rules['min_length']));
+          }
+          if (cap.validation_rules['max_length'] !== undefined) {
+            this.maxLength.set(stringifyRuleValue(cap.validation_rules['max_length']));
+          }
+          if (cap.validation_rules['pattern'] !== undefined) {
+            this.pattern.set(stringifyRuleValue(cap.validation_rules['pattern']));
+          }
+          if (cap.validation_rules['allow_blank'] !== undefined) {
+            this.allowBlank.set(Boolean(cap.validation_rules['allow_blank']));
+          }
+        } else if (cap.value_type === 'ARRAY') {
+          if (cap.validation_rules['min_items'] !== undefined) {
+            this.minItems.set(stringifyRuleValue(cap.validation_rules['min_items']));
+          }
+          if (cap.validation_rules['max_items'] !== undefined) {
+            this.maxItems.set(stringifyRuleValue(cap.validation_rules['max_items']));
+          }
+        } else if (cap.value_type === 'OBJECT') {
+          this.jsonRules.set(JSON.stringify(cap.validation_rules, null, 2));
+        }
+      }
+
+      this.defaultValue.set(stringifyDefaultValue(cap.default_value));
+    });
+  });
 
   // Options for selectors with dynamic reactive localization
   readonly ownerMicroserviceOptions = computed<GenericSelectOption[]>(() => {
@@ -530,6 +668,7 @@ export class ParameterCreateDrawerComponent {
   }
 
   private resetForm(): void {
+    this.selectedCapabilityKey.set('__manual__');
     this.paramKey.set('');
     this.name.set('');
     this.description.set('');

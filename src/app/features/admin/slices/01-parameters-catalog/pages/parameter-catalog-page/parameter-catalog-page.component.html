@@ -73,6 +73,24 @@
                 {{ 'admin.backoffice.parameters.catalog.dynamicBadge' | t }}
               </generic-badge>
             }
+            @if (row['origin'] === 'MANUAL') {
+              <generic-badge tone="neutral" size="sm">
+                {{ 'admin.backoffice.parameters.catalog.noMicroBadge' | t }}
+              </generic-badge>
+            }
+            @if (row['readiness'] === 'PLANNED') {
+              <generic-badge tone="gold" size="sm">
+                {{
+                  'admin.backoffice.parameters.catalog.plannedBadge'
+                    | t: { micro: row['ownerMicroservice'] || '' }
+                }}
+              </generic-badge>
+            }
+            @if (row['drift']) {
+              <generic-badge tone="danger" size="sm">
+                {{ 'admin.backoffice.parameters.catalog.driftBadge' | t }}
+              </generic-badge>
+            }
           </div>
           @if (row.description) {
             <p class="param-desc" [title]="row.description">{{ row.description }}</p>

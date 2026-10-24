@@ -1,5 +1,7 @@
 export type ParameterStatus = 'CONFIRMED' | 'CANDIDATE' | 'EXTERNAL' | 'SUSPENDED';
 export type ParameterCategory = 'ECONOMY' | 'EVALUATION' | 'SECURITY' | 'ACADEMIC' | 'OPERATIONS';
+export type ParameterOrigin = 'MICROSERVICE' | 'MANUAL';
+export type ParameterReadiness = 'READY' | 'PLANNED';
 
 /**
  * A global parameter as returned by `GET /api/backoffice/parameters`
@@ -18,6 +20,11 @@ export interface GlobalParameter {
   category?: ParameterCategory;
   updatedAt?: string;
   sourceTeam?: string;
+  dynamic?: boolean;
+  origin?: ParameterOrigin;
+  readiness?: ParameterReadiness;
+  drift?: boolean;
+  ownerMicroservice?: string;
 }
 
 /**

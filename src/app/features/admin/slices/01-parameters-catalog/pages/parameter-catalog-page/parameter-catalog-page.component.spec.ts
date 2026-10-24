@@ -26,6 +26,7 @@ import { ParametersService } from '../../data-access/parameters.service';
 import { ParameterHistoryEntry } from '../../../04-parameter-history/data-access/parameter-history.model';
 import { ParameterHistoryService } from '../../../04-parameter-history/data-access/parameter-history.service';
 import {
+  MicroserviceCapabilitiesResponse,
   ParameterDefinitionRequest,
   ParameterDefinitionResponse,
 } from '../../data-access/parameter-definition-creation.models';
@@ -143,6 +144,12 @@ describe('ParameterCatalogPageComponent', () => {
           useValue: {
             parametersResource: (): HttpResourceRef<GlobalParameter[] | undefined> =>
               resource as unknown as HttpResourceRef<GlobalParameter[] | undefined>,
+            capabilitiesResource: (): HttpResourceRef<
+              MicroserviceCapabilitiesResponse | undefined
+            > =>
+              stubResource<MicroserviceCapabilitiesResponse>({
+                value: { owner_microservice: '', parameters: [] },
+              }) as unknown as HttpResourceRef<MicroserviceCapabilitiesResponse | undefined>,
             createParameter: (
               payload: ParameterDefinitionRequest,
             ): Observable<ParameterDefinitionResponse> => {
