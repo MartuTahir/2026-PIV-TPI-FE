@@ -7597,7 +7597,7 @@
       "levelCurveHint": "La curva debe tener entre {{ min }} y {{ max }} niveles.",
       "sortedByValueHint": "Las dificultades se ordenan solas por el XP que dan: una nueva queda en su lugar al guardar.",
       "deleteBlocked": {
-        "baseDifficulty": "Dificultad base: los desafíos la usan para calcular el XP, por eso no se puede eliminar. Sí podés cambiar su XP.",
+        "baseDifficulty": "Las dificultades base (con el botón Eliminar deshabilitado) no se pueden eliminar porque los desafíos las usan para calcular el XP. Sí podés cambiar su XP.",
         "minLevels": "La curva necesita al menos un nivel, por eso no se puede eliminar el último."
       },
       "newOptionNameLabel": "Nombre de la opción nueva",

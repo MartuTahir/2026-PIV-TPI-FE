@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, ElementRef, inject, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  input,
+} from '@angular/core';
 
 import {
   GenericButtonStyle,
@@ -65,7 +72,7 @@ const DELETE_REASON_KEYS: Readonly<Record<DeleteBlockReason, string>> = {
                   type="button"
                   [attr.aria-label]="'admin.parameterEditor.removeAria' | t: { name: field.label }"
                   [attr.aria-describedby]="
-                    draft().deleteBlockReason(field.key) ? deleteReasonId(field.key) : null
+                    draft().deleteBlockReason(field.key) ? idPrefix() + 'delete-reason' : null
                   "
                   [disabled]="locked() || draft().deleteBlockReason(field.key) !== null"
                   (click)="draft().removeExistingField(field.key)"
@@ -74,11 +81,7 @@ const DELETE_REASON_KEYS: Readonly<Record<DeleteBlockReason, string>> = {
                 </button>
               }
             </div>
-            @if (draft().deleteBlockReason(field.key); as reason) {
-              <div class="delete-reason" [id]="deleteReasonId(field.key)">
-                {{ deleteReasonKey(reason) | t: { min: minLevelCount } }}
-              </div>
-            }
+
             <div class="input-with-unit">
               @if (draft().prefixLabel()) {
                 <span class="prefix-badge">{{ draft().prefixLabel() }}</span>
@@ -101,6 +104,13 @@ const DELETE_REASON_KEYS: Readonly<Record<DeleteBlockReason, string>> = {
           </div>
         }
       </div>
+
+      <!-- One note for the whole grid, not one per row, so every row keeps the same height. -->
+      @if (deleteReason(); as reason) {
+        <div class="delete-reason" [id]="idPrefix() + 'delete-reason'">
+          {{ deleteReasonKey(reason) | t }}
+        </div>
+      }
 
       @if (draft().isLevelCurve()) {
         <div class="field-hint level-curve-hint">
@@ -256,10 +266,17 @@ export class ParameterValueEditorComponent {
   readonly minLevelCount = MIN_LEVEL_CURVE_COUNT;
   readonly maxLevelCount = MAX_LEVEL_CURVE_COUNT;
 
-  /** Id of the sentence that tells why an entry cannot be deleted. */
-  deleteReasonId(key: string): string {
-    return `${this.idPrefix()}delete-reason-${key}`;
-  }
+  /** Why some entry of the grid cannot be deleted, or null when every one can. */
+  readonly deleteReason = computed<DeleteBlockReason | null>(() => {
+    const draft = this.draft();
+    for (const field of draft.objectFields()) {
+      const reason = draft.deleteBlockReason(field.key);
+      if (reason) {
+        return reason;
+      }
+    }
+    return null;
+  });
 
   /** Translation key of the sentence for a reason. */
   deleteReasonKey(reason: DeleteBlockReason): string {

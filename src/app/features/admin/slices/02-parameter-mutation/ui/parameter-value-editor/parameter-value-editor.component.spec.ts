@@ -108,14 +108,9 @@ describe('ParameterValueEditorComponent', () => {
     return button;
   }
 
-  function reasonOf(key: string): string {
-    return (
-      host
-        .querySelector(`#field-${key}`)
-        ?.closest('.field-group')
-        ?.querySelector('.delete-reason')
-        ?.textContent?.trim() ?? ''
-    );
+  /** The single note under the grid that tells why some entry cannot be deleted. */
+  function reasonNote(): string {
+    return host.querySelector('.delete-reason')?.textContent?.trim() ?? '';
   }
 
   it('reminds that the level curve has between one and ten levels', async () => {
@@ -128,7 +123,7 @@ describe('ParameterValueEditorComponent', () => {
     await render({ key: 'PAR-09', value: levelCurve(10) });
 
     expect(deleteButton('level_4').disabled).toBe(false);
-    expect(reasonOf('level_4')).toBe('');
+    expect(reasonNote()).toBe('');
     deleteButton('level_4').click();
     fixture.detectChanges();
 
@@ -140,26 +135,27 @@ describe('ParameterValueEditorComponent', () => {
     await render({ key: 'PAR-09', value: levelCurve(10) });
 
     expect(deleteButton('level_1').disabled).toBe(false);
-    expect(reasonOf('level_1')).toBe('');
+    expect(host.querySelector('.delete-reason')).toBeNull();
   });
 
   it('blocks the delete of the last level and says the curve needs one', async () => {
     await render({ key: 'PAR-09', value: levelCurve(1) });
 
     expect(deleteButton('level_1').disabled).toBe(true);
-    expect(reasonOf('level_1')).toContain('al menos un nivel');
+    expect(reasonNote()).toContain('al menos un nivel');
   });
 
   it('shows the delete of a base difficulty disabled and says why, and leaves a custom one free', async () => {
     await render({ key: 'PAR-01', value: { easy: 100, medium: 250, hard: 500, ultra: 900 } });
 
     expect(deleteButton('easy').disabled).toBe(true);
-    expect(reasonOf('easy')).toContain('Dificultad base');
+    expect(host.querySelectorAll('.delete-reason').length).toBe(1);
+    expect(reasonNote()).toContain('dificultades base');
     const reasonId = deleteButton('easy').getAttribute('aria-describedby');
-    expect(reasonId).toBe('delete-reason-easy');
-    expect(host.querySelector(`#${reasonId}`)?.textContent).toContain('Dificultad base');
+    expect(reasonId).toBe('delete-reason');
+    expect(host.querySelector(`#${reasonId}`)?.textContent).toContain('dificultades base');
     expect(deleteButton('ultra').disabled).toBe(false);
-    expect(reasonOf('ultra')).toBe('');
+    expect(deleteButton('ultra').getAttribute('aria-describedby')).toBeNull();
   });
 
   it('says that the difficulties sort themselves by XP', async () => {

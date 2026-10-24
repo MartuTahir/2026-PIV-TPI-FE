@@ -7597,7 +7597,7 @@
       "levelCurveHint": "The curve must have between {{ min }} and {{ max }} levels.",
       "sortedByValueHint": "Difficulties sort themselves by the XP they grant: a new one takes its place when you save.",
       "deleteBlocked": {
-        "baseDifficulty": "Base difficulty: challenges use it to work out the XP, so it cannot be deleted. You can still change its XP.",
+        "baseDifficulty": "The base difficulties (with the Delete button disabled) cannot be deleted because challenges use them to work out the XP. You can still change their XP.",
         "minLevels": "The curve needs at least one level, so the last one cannot be deleted."
       },
       "newOptionNameLabel": "Name of the new option",

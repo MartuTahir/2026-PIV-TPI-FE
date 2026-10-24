@@ -364,8 +364,8 @@ describe('ParameterEditModalComponent', () => {
 
       openParameter(difficulties);
       expect(disabledDeletes().length).toBe(3);
-      expect(host.querySelectorAll('.delete-reason').length).toBe(3);
-      expect(host.textContent).toContain('Dificultad base');
+      expect(host.querySelectorAll('.delete-reason').length).toBe(1);
+      expect(host.textContent).toContain('dificultades base');
 
       openParameter({
         key: 'PAR-02',
@@ -373,7 +373,7 @@ describe('ParameterEditModalComponent', () => {
         version: 1,
       });
       expect(disabledDeletes().length).toBe(3);
-      expect(host.querySelectorAll('.delete-reason').length).toBe(3);
+      expect(host.querySelectorAll('.delete-reason').length).toBe(1);
     });
 
     it('lists the difficulties from the lowest XP to the highest and places a saved one by its XP', () => {
