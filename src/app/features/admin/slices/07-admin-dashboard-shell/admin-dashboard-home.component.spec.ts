@@ -444,6 +444,58 @@ describe('AdminDashboardHomeComponent', () => {
       ).toBeNull();
     });
 
+    it('provides contextual help hints beside each section title', async () => {
+      create('all');
+      await settle();
+
+      const hints = host().querySelectorAll('.title-row app-help-hint');
+      expect(hints.length).toBe(5);
+      expect(
+        host()
+          .querySelector('#attention-title')
+          ?.closest('.title-row')
+          ?.querySelector('app-help-hint'),
+      ).not.toBeNull();
+      expect(
+        host()
+          .querySelector('#changes-title')
+          ?.closest('.title-row')
+          ?.querySelector('app-help-hint'),
+      ).not.toBeNull();
+      expect(
+        host().querySelector('#risk-title')?.closest('.title-row')?.querySelector('app-help-hint'),
+      ).not.toBeNull();
+      expect(
+        host().querySelector('#csat-title')?.closest('.title-row')?.querySelector('app-help-hint'),
+      ).not.toBeNull();
+      expect(
+        host().querySelector('#fresh-title')?.closest('.title-row')?.querySelector('app-help-hint'),
+      ).not.toBeNull();
+    });
+
+    it('uses genericButton on panel action links instead of plain links', async () => {
+      create('all');
+      await settle();
+
+      const auditLink = host()
+        .querySelector('#changes-title')
+        ?.closest('.panel-head')
+        ?.querySelector('a');
+      expect(auditLink?.hasAttribute('genericButton')).toBe(true);
+
+      const kpisLink = host()
+        .querySelector('#csat-title')
+        ?.closest('.panel-head')
+        ?.querySelector('a');
+      expect(kpisLink?.hasAttribute('genericButton')).toBe(true);
+
+      const riskLink = host()
+        .querySelector('#risk-title')
+        ?.closest('.panel-head')
+        ?.querySelector('a');
+      expect(riskLink?.hasAttribute('genericButton')).toBe(true);
+    });
+
     it('remembers the view the admin picks for the next visit', async () => {
       create('all');
       await settle();
@@ -457,9 +509,12 @@ describe('AdminDashboardHomeComponent', () => {
       create('all');
       await settle();
 
-      expect(host().querySelector('#risk-title')?.closest('section')?.textContent).toContain(
+      expect(fixture.componentInstance.riskCaption()).toContain(
         '120 alumnos, 120 con riesgo calculado; según sus días sin actividad y los desafíos que reprobaron',
       );
+      expect(
+        host().querySelector('#risk-title')?.closest('.title-row')?.querySelector('app-help-hint'),
+      ).not.toBeNull();
     });
 
     it('opens the teacher panel filtered by the level that was touched', async () => {
@@ -535,7 +590,9 @@ describe('AdminDashboardHomeComponent', () => {
         create('all');
         await settle(withStudents([student('RED', null, null), student(null, null, null)], null));
 
-        expect(riskText()).toContain('2 alumnos, 1 con riesgo calculado');
+        expect(fixture.componentInstance.riskCaption()).toContain(
+          '2 alumnos, 1 con riesgo calculado',
+        );
         expect(statTexts()[1]).toContain('de 2');
         expect(fixture.componentInstance.riskSlices().map(slice => slice.value)).toEqual([1, 0, 0]);
         expect(riskText()).toContain('Alumnos con riesgo calculado');
@@ -556,7 +613,9 @@ describe('AdminDashboardHomeComponent', () => {
         create('all');
         await settle(withStudents([student(null, null, null), student(null, null, null)], null));
 
-        expect(riskText()).toContain('2 alumnos, 0 con riesgo calculado');
+        expect(fixture.componentInstance.riskCaption()).toContain(
+          '2 alumnos, 0 con riesgo calculado',
+        );
         expect(riskText()).toContain('Sin alumnos con riesgo calculado');
         expect(statTexts()[1]).toContain('de 2');
         const section = host().querySelector('#risk-title')?.closest('section');
@@ -568,7 +627,9 @@ describe('AdminDashboardHomeComponent', () => {
         create('all');
         await settle(withStudents([student('GREEN', 'GREEN', null)], 72.4));
 
-        expect(riskText()).toContain('Aprobación del curso 72 % · Calculado hace 2 h');
+        expect(fixture.componentInstance.riskFacts()).toContain(
+          'Aprobación del curso 72 % · Calculado hace 2 h',
+        );
       });
 
       it('says how many students got worse and how many better since the previous computation', async () => {

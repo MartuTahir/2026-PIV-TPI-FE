@@ -8796,6 +8796,38 @@
         }
       },
       "home": {
+        "help": {
+          "academicRisk": {
+            "title": "Riesgo académico",
+            "step1": "Evaluación del rendimiento y la actividad de los alumnos del curso seleccionado.",
+            "step2": "Se agrupan en riesgo alto, medio o bajo según días de inactividad y desafíos no aprobados.",
+            "step3": "El botón lleva al panel docente para profundizar en la situación de cada estudiante."
+          },
+          "attentionQueue": {
+            "title": "Alertas para atender",
+            "step1": "Incidentes y eventos prioritarios que requieren la atención inmediata del administrador.",
+            "step2": "Cada tarjeta detalla el indicador desalineado, el curso afectado y el nivel de urgencia.",
+            "step3": "El botón al lado de la urgencia redirige de forma directa a la sección para resolverlo."
+          },
+          "recentChanges": {
+            "title": "Últimos cambios",
+            "step1": "Registro breve de las modificaciones más recientes efectuadas sobre el sistema.",
+            "step2": "Informa la fecha, hora y el tipo de acción o parámetro modificado.",
+            "step3": "El botón 'Ver auditoría' abre el historial completo con filtros y detalle de cambios."
+          },
+          "courseSatisfaction": {
+            "title": "Satisfacción por curso",
+            "step1": "Mide el porcentaje de respuestas positivas (4 y 5 estrellas) en encuestas de retroalimentación.",
+            "step2": "Permite monitorear la percepción estudiantil sobre el dictado y contenidos de cada curso.",
+            "step3": "El botón 'Ver encuestas' conduce al tablero detallado de indicadores CSAT y detractores."
+          },
+          "dataFreshness": {
+            "title": "Frescura de datos",
+            "step1": "Indica el tiempo transcurrido desde el último evento recibido de cada microservicio.",
+            "step2": "Las barras resaltan en dorado cuando una fuente supera el umbral esperado sin novedades.",
+            "step3": "Asegura la visibilidad en tiempo real del estado de sincronización de la plataforma."
+          }
+        },
         "title": "Resumen",
         "greeting": "¡Bienvenido, {{ name }}!",
         "lede": {
