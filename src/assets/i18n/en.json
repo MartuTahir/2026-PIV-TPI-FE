@@ -7305,7 +7305,7 @@
           "step3": "Amounts are estimated from the tokens and a price table, so they may differ from what the provider charges. Courses with AI turned off are left out."
         },
         "domainUsage": {
-          "title": "Usage by domain",
+          "title": "Usage by feature",
           "step1": "The domain is the function that used AI, such as the tutor or the evaluator. Platform is the use with no course, such as the calibration.",
           "step2": "From and To are whole days in UTC; by default, from 7 days ago to today. Courses with AI turned off are not counted.",
           "step3": "Errors are the calls that did not end well; Error rate, Errors ÷ Calls. Costs are estimated and may differ from what the provider charges."
@@ -7510,7 +7510,7 @@
         }
       },
       "domainsRanking": {
-        "title": "Usage by domain",
+        "title": "Usage by feature",
         "tableCaption": "Domain usage ranking",
         "domain": "Domain",
         "calls": "Calls",

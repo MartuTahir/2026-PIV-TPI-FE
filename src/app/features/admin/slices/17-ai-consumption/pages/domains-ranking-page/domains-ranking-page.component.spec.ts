@@ -113,9 +113,9 @@ describe('DomainsRankingPageComponent', () => {
     await harness.navigateByUrl('/admin/ai-consumption/domains', DomainsRankingPageComponent);
 
     const host = harness.routeNativeElement!;
-    expect(host.textContent).toContain('Consumo por dominio');
+    expect(host.textContent).toContain('Consumo por funcionalidad');
     const help = host.querySelector<HTMLButtonElement>('app-help-hint button[aria-haspopup]');
-    expect(help?.getAttribute('aria-label')).toBe('Ayuda: Consumo por dominio');
+    expect(help?.getAttribute('aria-label')).toBe('Ayuda: Consumo por funcionalidad');
     expect(help?.closest('h1, legend, label, [role="heading"]')).toBeNull();
     expect(host.querySelector('.page-subtitle')).toBeNull();
     expect(host.textContent).not.toContain('Atribución del gasto de IA');
