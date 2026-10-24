@@ -513,6 +513,31 @@ describe('GoldenSetProfilePageComponent', () => {
       });
     });
 
+    it('keeps the form closed while the profile loads, so nothing replaces it unseen', () => {
+      const { fixture, configureMock } = setup({ isLoading: true });
+
+      expect(fixture.componentInstance.profileKnown()).toBe(false);
+      expect(host(fixture).querySelector('form.profile-form')).toBeNull();
+      fixture.componentInstance.save();
+      expect(configureMock).not.toHaveBeenCalled();
+    });
+
+    it('keeps the form closed when the profile failed to load, and never saves over it', () => {
+      const { fixture, configureMock } = setup({ error: new HttpErrorResponse({ status: 500 }) });
+
+      expect(fixture.componentInstance.profileKnown()).toBe(false);
+      expect(host(fixture).querySelector('form.profile-form')).toBeNull();
+      fixture.componentInstance.save();
+      expect(configureMock).not.toHaveBeenCalled();
+    });
+
+    it('opens the form when llm-service says there is no profile yet', () => {
+      const { fixture } = setup({ error: new HttpErrorResponse({ status: 409 }) });
+
+      expect(fixture.componentInstance.profileKnown()).toBe(true);
+      expect(host(fixture).querySelector('form.profile-form')).not.toBeNull();
+    });
+
     it('says which pick is missing instead of saving nothing in silence', () => {
       const { fixture, configureMock } = setup();
       const component = fixture.componentInstance;

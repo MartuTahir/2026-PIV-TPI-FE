@@ -112,6 +112,14 @@ export class GoldenSetProfilePageComponent {
       : null;
   });
 
+  /**
+   * The saved profile is known: it loaded, or llm-service said there is none (404). Until then the
+   * form stays closed, so a save never replaces a profile the admin has not seen.
+   */
+  readonly profileKnown = computed(
+    () => (!this.profile.isLoading() || this.profile.hasValue()) && this.failure() === null,
+  );
+
   /** Published templates, newest version of each family first. */
   readonly rubricOptions = computed<GenericSelectOption[]>(() =>
     [...(this.templates.value()?.items ?? [])]
@@ -185,7 +193,7 @@ export class GoldenSetProfilePageComponent {
 
   /** Saves the picked pair; the next institutional calibration uses it. */
   save(): void {
-    if (this.saving()) {
+    if (this.saving() || !this.profileKnown()) {
       return;
     }
     const rubricVersionId = this.rubricChoice();
