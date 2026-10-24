@@ -27,7 +27,8 @@ import {
   type UnlockTarget,
 } from '../../domain/unlock-celebration';
 import { VisitService } from '../../data-access/roadmap/visit.service';
-import { isContentStretch, worldSectionOf } from '../../domain/world-gen/from-nodes';
+import { zonesComplete, zonesOf } from '../../data-access/roadmap/roadmap.models';
+import { archipelagoSectionsOf, isContentStretch } from '../../domain/world-gen/from-nodes';
 import {
   sectionLockState,
   unitLockMessage,
@@ -45,11 +46,7 @@ import { IslandHoverCardComponent } from '../../ui/island-card/island-hover-card
 import { LevelHudComponent } from '../../ui/level-hud/level-hud.component';
 import { StreakComponent } from '../../ui/streak/streak.component';
 import { UnlockBannerComponent } from '../../ui/unlock-banner/unlock-banner.component';
-import {
-  Archipelago3dService,
-  type ArchipelagoSection,
-  type ArchipelagoAtmosphere,
-} from '../../engine/archipelago-3d.service';
+import { Archipelago3dService, type ArchipelagoSection } from '../../engine/archipelago-3d.service';
 import { ArchipelagoDockService } from '../../data-access/session/archipelago-dock.service';
 
 import {
@@ -59,8 +56,6 @@ import {
   GenericIcon,
   GenericIconButton,
   GenericPageLoading,
-  GenericSegmented,
-  type GenericSegmentedOption,
   GenericSelect,
   GenericTooltip,
   type GenericSelectOption,
@@ -102,7 +97,6 @@ function supportsWebgl(): boolean {
     GenericIcon,
     GenericIconButton,
     GenericPageLoading,
-    GenericSegmented,
     GenericSelect,
     GenericTooltip,
     TPipe,
@@ -129,7 +123,11 @@ function supportsWebgl(): boolean {
               <h1 class="worlds-title">
                 <generic-icon class="worlds-map-icon" name="map" [size]="28" aria-hidden="true" />
                 <span class="worlds-title-label">
-                  {{ 'worldsPage.title' | t: { name: courseName() } }}
+                  {{
+                    courseName() === null
+                      ? ('worldsPage.titleUnknown' | t)
+                      : ('worldsPage.title' | t: { name: courseName() ?? '' })
+                  }}
                 </span>
               </h1>
             </div>
@@ -152,20 +150,6 @@ function supportsWebgl(): boolean {
               @if (store.progress()) {
                 <app-streak class="worlds-streak" [current]="streak()" [max]="maxStreak()" />
               }
-            </div>
-            <span class="worlds-divider" aria-hidden="true"></span>
-            <div
-              class="worlds-atmosphere"
-              role="toolbar"
-              [attr.aria-label]="'worldsPage.controlsAria' | t"
-            >
-              <generic-segmented
-                size="sm"
-                [label]="'worldsPage.atmosphereAria' | t"
-                [options]="atmosphereOptions()"
-                [value]="atmosphere()"
-                (valueChange)="onAtmosphereChange($event)"
-              />
             </div>
           </div>
         </header>
@@ -293,7 +277,10 @@ function supportsWebgl(): boolean {
         </a>
       </generic-empty-state>
     } @else if (store.roadmapStatus() === 'error') {
-      <generic-empty-state [title]="'worldsPage.loadError' | t">
+      <generic-empty-state
+        [title]="'worldsPage.loadError' | t"
+        [description]="'worldsPage.loadErrorHint' | t"
+      >
         <generic-button action variant="ghost" size="sm" (click)="store.reload()">
           {{ 'worldsPage.retry' | t }}
         </generic-button>
@@ -332,7 +319,8 @@ export class WorldsPageComponent implements OnDestroy {
       ? {
           id: roadmap.courseCohortId,
           name: roadmap.name,
-          sections: roadmap.sections.map(section => worldSectionOf(section)),
+          // Each unit, then a small island per zone next to it, reached through a portal (HU-58)
+          sections: archipelagoSectionsOf(roadmap.sections),
         }
       : null;
   });
@@ -350,9 +338,8 @@ export class WorldsPageComponent implements OnDestroy {
   protected readonly courseId: string;
   /** Without WebGL the 3D archipelago cannot be drawn: the page shows a notice instead. */
   protected readonly webgl = supportsWebgl();
-  /** Course name from Courses (the roadmap only knows the cohort id); empty until it arrives. */
-  protected readonly courseName: Signal<string>;
-  protected readonly atmosphere = signal<ArchipelagoAtmosphere>('day');
+  /** Course name from Courses (the roadmap only knows the cohort id); empty until it arrives, `null` if Courses fails. */
+  protected readonly courseName: Signal<string | null>;
   protected readonly docking = signal(false);
   protected readonly toast = signal<string | null>(null);
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
@@ -422,7 +409,7 @@ export class WorldsPageComponent implements OnDestroy {
         .getCohortById(id)
         .pipe(
           map(cohort => cohortDisplayName(cohort)),
-          catchError(() => of('')),
+          catchError(() => of(null)),
         ),
       { initialValue: '' },
     );
@@ -495,7 +482,8 @@ export class WorldsPageComponent implements OnDestroy {
             id,
             kind: 'unit' as const,
             name: section.name,
-            unitName: courseName || roadmap.name || null,
+            // A failed (null) or pending ('') course name falls back to the roadmap's.
+            unitName: (courseName ?? '') || roadmap.name || null,
           };
         });
       });
@@ -806,28 +794,6 @@ export class WorldsPageComponent implements OnDestroy {
     return parts.filter(Boolean).join('. ');
   }
 
-  protected readonly atmosphereOptions = computed<GenericSegmentedOption[]>(() => {
-    this.i18n.lang();
-    return [
-      { value: 'day', label: this.i18n.t('worldsPage.day') },
-      { value: 'sunset', label: this.i18n.t('worldsPage.sunset') },
-      { value: 'night', label: this.i18n.t('worldsPage.night') },
-    ];
-  });
-
-  protected onAtmosphereChange(value: string): void {
-    if (value === 'day' || value === 'sunset' || value === 'night') {
-      this.setAtmosphere(value);
-    }
-  }
-
-  protected setAtmosphere(mode: ArchipelagoAtmosphere): void {
-    this.atmosphere.set(mode);
-    if (this.engineStarted) {
-      this.archipelago3d.setAtmosphere(mode);
-    }
-  }
-
   private section(id: string): Section | undefined {
     return this.course()?.sections.find(x => x.id === id);
   }
@@ -856,9 +822,12 @@ export class WorldsPageComponent implements OnDestroy {
 
   /** Islands as the 3D engine draws them, with the student's current progress. */
   private sections3d(): ArchipelagoSection[] {
-    // The engine draws them in array order and numbers them with `order`, so the path follows the
-    // order the course list edits, not the order the backend happened to send them in.
-    return [...(this.course()?.sections ?? [])]
+    // The engine draws the units in array order and numbers them with `order`, so the path
+    // follows the order the course list edits, not the order the backend happened to send them
+    // in. The zones keep floating next to their unit (HU-58), after it.
+    const sections = this.course()?.sections ?? [];
+    const units = sections
+      .filter(section => !section.parentId)
       .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
       .map((u, index) => ({
         id: u.id,
@@ -870,6 +839,19 @@ export class WorldsPageComponent implements OnDestroy {
         locked: this.isLocked(u.id),
         order: u.order ?? index + 1,
       }));
+    const zones = sections
+      .filter(section => section.parentId)
+      .map(u => ({
+        id: u.id,
+        title: u.title,
+        biome: u.biome,
+        attachments: this.attachmentsOf(u.id),
+        visited: this.visitedOf(u.id),
+        complete: this.complete(u.id),
+        locked: this.isLocked(u.id),
+        ...(u.parentId ? { parentId: u.parentId } : {}),
+      }));
+    return [...units, ...zones];
   }
 
   /** Fingerprint of the islands as drawn: equal keys mean `updateSections` would change nothing. */
@@ -901,7 +883,8 @@ export class WorldsPageComponent implements OnDestroy {
   /**
    * Same rule as inside the island (hex-world-page `allComplete`): every chest read and every
    * tower passed. Counting only the chests marked an island complete after its readings, with its
-   * challenges still pending.
+   * challenges still pending. Its zones count too (HU-58): their challenges are on their own
+   * islands, but a unit with a pending zone is not complete.
    */
   protected complete(sectionId: string): boolean {
     const a = this.course();
@@ -909,12 +892,18 @@ export class WorldsPageComponent implements OnDestroy {
       this.section(sectionId)
         ?.modules.map(m => m.id)
         .filter(id => !isContentStretch(id)) ?? [];
+    const nodes = this.store.sectionById(sectionId);
+    const hasZones = !!nodes && zonesOf(nodes).length > 0;
     // A unit without challenges completes by reading its chests: it has none to pass.
-    if (!a || (towers.length === 0 && this.attachmentsOf(sectionId) === 0)) return false;
+    if (!a || (towers.length === 0 && this.attachmentsOf(sectionId) === 0 && !hasZones)) {
+      return false;
+    }
     const passed = new Set([...this.visits.passed(a.id), ...this.store.completedNodeIds()]);
+    const done = new Set([...passed, ...this.visits.list(a.id)]);
     return (
       this.visitedOf(sectionId) >= this.attachmentsOf(sectionId) &&
-      towers.every(id => passed.has(id))
+      towers.every(id => passed.has(id)) &&
+      (!nodes || zonesComplete(nodes, done))
     );
   }
 }

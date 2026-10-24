@@ -36,9 +36,11 @@ import {
   LIBRARY_ID,
   type ModulePlaced,
   type NpcSpot,
+  type PortalPlaced,
   type WorldLayout,
 } from '../domain/world-gen/world-gen';
 import { AvatarModularService } from './avatar-modular.service';
+import { buildPortal, portalLabel, type PortalState } from './zone-portal';
 import { fogAnchorsOf, fogNodeOf, fogPuffsOf } from '../domain/world-gen/fog-spots';
 import { worldBackgroundAsset } from './world-background-assets';
 import type { NpcKind } from '../domain/npc/npc-dialogue';
@@ -515,7 +517,6 @@ const EMBER_HEIGHT = 12;
 /** Cherry-blossom petals drifting around the Japan plum trees. */
 const PETAL_COUNT = 320;
 const PETAL_HEIGHT = 6;
-/** Puffs drawn over each blocked node: dense over a tower, lighter over a chest. */
 const FOG_PUFFS_DENSE = 8;
 const FOG_PUFFS_LIGHT = 3;
 /** Hard cap of fog sprites alive at once (a world with every node still blocked). */
@@ -527,6 +528,8 @@ export interface WorldCallbacks {
   onNearTower: (tower: ModulePlaced | null) => void;
   onNearMarket: (market: ModulePlaced | null) => void;
   onAtCastle: (atCastle: boolean) => void;
+  /** The student came close to, or left, the portal to a zone of the unit (HU-58); null = none. */
+  onNearPortal?: (portal: PortalPlaced | null) => void;
   /** The student entered/left the talking range of a character (space only); null = none. */
   onNearNpc?: (npc: NpcSpot | null) => void;
   /**
@@ -577,6 +580,10 @@ export class World3dService {
   private castleXZ = { x: 0, z: 0 };
   private groups = new Map<string, THREE.Object3D[]>();
   private fogWall: THREE.Sprite[] = [];
+  private readonly attachmentFogBounds = new Map<
+    string,
+    { x: number; z: number; height: number; radius: number }
+  >();
   private floaters: { s: THREE.Sprite; y: number; p: number }[] = [];
   private spinners: THREE.Object3D[] = [];
   // Challenge icon above each tower (HU-43, T-43.4): real 3D geometry (buildIconObject), not a
@@ -724,6 +731,12 @@ export class World3dService {
   private lastNearAttachmentId: string | null = null;
   private lastNearTowerId: string | null = null;
   private lastNearMarketId: string | null = null;
+  /** Portals to the unit's zones on this island (HU-58), by zone id. */
+  private readonly portals = new Map<
+    string,
+    { spot: PortalPlaced; group: THREE.Group; core: THREE.Mesh; state: PortalState }
+  >();
+  private lastNearPortalId: string | null = null;
   private lastAtCastle = false;
 
   // Navigation ring around character's legs/feet pointing to the next section/tower/annex
@@ -2197,6 +2210,7 @@ export class World3dService {
     initialTheme: EnvironmentTheme = 'tabletop',
   ): Promise<void> {
     this.layout = layout;
+    this.attachmentFogBounds.clear();
     this.callbacks = callbacks;
     this.isDestroyed = false;
     this.resetJapanState();
@@ -2563,6 +2577,7 @@ export class World3dService {
         prop.position.x += px;
         prop.position.z += pz;
         prop.rotation.y = x.rotY;
+        this.recordAttachmentFogBounds(x.attachmentId, prop);
         shadowed(prop);
         this.scene.add(prop);
         this.groupAdd(x.moduleId, prop);
@@ -2574,6 +2589,7 @@ export class World3dService {
       g.rotation.y = x.rotY;
       this.fitCyber(g, x.model);
       this.fitCemetery(g, x.model);
+      this.recordAttachmentFogBounds(x.attachmentId, g);
       shadowed(g);
       this.scene.add(g);
       g.traverse(o => {
@@ -2640,6 +2656,9 @@ export class World3dService {
       else if (d.model === ZOMBIE_CAMPFIRE || d.model === ZOMBIE_WRECK_FIRE)
         this.registerCampfire(g);
     }
+
+    // Portals to the unit's zones (HU-58), open until the page passes the student's progress
+    this.placePortals(layout);
 
     // In the tabletop role-playing board aesthetic over a store table, exterior sky clouds are omitted
     for (const _c of layout.clouds) {
@@ -3575,27 +3594,30 @@ export class World3dService {
   }
 
   /**
-   * Draws the fog over each blocked node: dense over a tower whose prerequisites are still pending,
-   * lighter over the chests that travel with it. A chest with its own rule is evaluated by its own
-   * node id (`fogNodeOf`), so its fog follows the node it waits for, not its tower.
+   * Draws the grey fog over each blocked challenge and content attachment, following each node's
+   * own prerequisite rule so an attachment can clear independently. A content attachment centers
+   * its fog on the rendered model and reaches its roof; the archipelago shares the puff recipe.
    */
   private layoutFog(): void {
     if (!this.layout || !this.callbacks) return;
     const anchors = fogAnchorsOf(this.layout, id => this.callbacks!.isOpenNode(id));
     // One puff per anchor, placed by the recipe the archipelago shares (fog-spots.fogPuffsOf).
     const clouds = anchors.flatMap(anchor => {
-      const [x, z] = this.ax(anchor.q, anchor.r, anchor.ox, anchor.oz);
+      const [anchorX, anchorZ] = this.ax(anchor.q, anchor.r, anchor.ox, anchor.oz);
+      const bounds = anchor.dense ? undefined : this.attachmentFogBounds.get(anchor.placementId);
+      const spread = anchor.dense ? 1.5 : Math.max(0.7, bounds?.radius ?? 0);
+      const roof = bounds?.height ?? 0;
       return fogPuffsOf({
-        x,
-        z,
+        x: bounds?.x ?? anchorX,
+        z: bounds?.z ?? anchorZ,
         dense: anchor.dense,
         count: anchor.dense ? FOG_PUFFS_DENSE : FOG_PUFFS_LIGHT,
         seed: anchor.q + anchor.r,
         phaseSeed: anchor.q,
-        spread: anchor.dense ? 1.5 : 0.7,
+        spread,
         baseY: anchor.dense ? 0.75 : 0.45,
-        heightStep: anchor.dense ? 0.35 : 0.25,
-        scale: anchor.dense ? 2.3 : 1.3,
+        heightStep: anchor.dense ? 0.35 : Math.max(0.25, Math.min(1.6, (roof - 0.45) / 2)),
+        scale: anchor.dense ? 2.3 : Math.max(1.3, spread * 1.4),
         scaleStep: anchor.dense ? 0.3 : 0.2,
       });
     });
@@ -3615,6 +3637,18 @@ export class World3dService {
       sprite.material.opacity = cloud.opacity;
       sprite.position.set(cloud.bx, cloud.by, cloud.bz);
       sprite.visible = true;
+    });
+  }
+
+  /** Centers a content node's fog on its rendered model and reaches its roof. */
+  private recordAttachmentFogBounds(nodeId: string, model: THREE.Object3D): void {
+    const box = new THREE.Box3().setFromObject(model);
+    if (box.isEmpty()) return;
+    this.attachmentFogBounds.set(nodeId, {
+      x: (box.min.x + box.max.x) / 2,
+      z: (box.min.z + box.max.z) / 2,
+      height: box.max.y - box.min.y,
+      radius: Math.max(box.max.x - box.min.x, box.max.z - box.min.z) * 0.6,
     });
   }
 
@@ -3956,6 +3990,25 @@ export class World3dService {
         this.lastNearMarketId = marketId;
         void this.setInStore(bestMarket !== null);
         this.ngZone.run(() => this.callbacks?.onNearMarket(bestMarket));
+      }
+
+      // Proximity to a zone's portal (HU-58); its core swirls meanwhile, unless the student asked
+      // for reduced motion
+      let bestPortal: PortalPlaced | null = null;
+      let pd = 2.6;
+      for (const portal of this.portals.values()) {
+        if (!this.reducedMotion) portal.core.rotation.z += 0.03;
+        const [px, pz] = this.ax(portal.spot.q, portal.spot.r);
+        const d = Math.hypot(char.position.x - px, char.position.z - pz);
+        if (d < pd) {
+          pd = d;
+          bestPortal = portal.spot;
+        }
+      }
+      const portalId = bestPortal?.zoneId ?? null;
+      if (portalId !== this.lastNearPortalId) {
+        this.lastNearPortalId = portalId;
+        this.ngZone.run(() => this.callbacks?.onNearPortal?.(bestPortal));
       }
 
       // Talking characters: walk/greet on their own; "near" is the closest visible one in range,
@@ -4541,6 +4594,53 @@ export class World3dService {
   private applyJapanVisibility(): void {
     if (this.japanCityGroup) this.japanCityGroup.visible = this.effectsOn && !this.inStore;
     if (this.japanApartmentGroup) this.japanApartmentGroup.visible = this.effectsOn && this.inStore;
+  }
+
+  /**
+   * Opens, locks or marks complete the portals of the island's zones (HU-58) with the student's
+   * progress. A portal whose state changes is rebuilt in place; a zone missing stays as it is.
+   * @param states state of each zone's portal, by zone id
+   */
+  setPortalStates(states: ReadonlyMap<string, PortalState>): void {
+    for (const [zoneId, portal] of this.portals) {
+      const state = states.get(zoneId);
+      if (!state || state === portal.state) continue;
+      this.scene.remove(portal.group);
+      this.disposeGroup(portal.group);
+      this.portals.set(zoneId, this.buildPortalAt(portal.spot, state));
+    }
+  }
+
+  /** The portals of the layout, after dropping the ones of a previous island. */
+  private placePortals(layout: WorldLayout): void {
+    for (const portal of this.portals.values()) {
+      this.scene.remove(portal.group);
+      this.disposeGroup(portal.group);
+    }
+    this.portals.clear();
+    this.lastNearPortalId = null;
+    for (const spot of layout.portals ?? []) {
+      this.portals.set(spot.zoneId, this.buildPortalAt(spot, 'open'));
+    }
+  }
+
+  private buildPortalAt(
+    spot: PortalPlaced,
+    state: PortalState,
+  ): { spot: PortalPlaced; group: THREE.Group; core: THREE.Mesh; state: PortalState } {
+    const { group, core } = buildPortal(state);
+    group.name = `zone-portal:${spot.zoneId}`;
+    const [x, z] = this.ax(spot.q, spot.r);
+    group.position.set(x, 0, z);
+    group.rotation.y = spot.rotY;
+    // The portal's size is made for the archipelago; on the island it stands about a tile tall
+    group.scale.setScalar(this.sx * 0.6);
+    // The way back to the unit reads as a return, not as one more zone
+    const label = portalLabel(spot.back ? `↩ ${spot.title}` : spot.title);
+    label.position.set(0, 2.25, 0);
+    group.add(label);
+    this.scene.add(group);
+    return { spot, group, core, state };
   }
 
   /** Scale a character's model is fitted to (`undefined`: the rig is already at its own size). */
@@ -6204,6 +6304,7 @@ export class World3dService {
     this.floaters = [];
     this.iconFloaters = [];
     this.fogWall = [];
+    this.attachmentFogBounds.clear();
     this.groups.clear();
     this.colliders = [];
     this.walk.clear();

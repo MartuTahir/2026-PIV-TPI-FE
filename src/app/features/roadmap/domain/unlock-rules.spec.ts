@@ -127,34 +127,34 @@ describe('blockReasonOf (HU-14)', () => {
   });
 
   it('reports an archived course first', () => {
-    expect(blockReasonOf(roadmap({ archived: true }), unit, quiz, progress([], 0))).toBe(
+    expect(blockReasonOf(roadmap({ archived: true }), quiz, progress([], 0))).toBe(
       'course_archived',
     );
   });
 
   it('reports a node the teacher switched off', () => {
-    expect(
-      blockReasonOf(roadmap(), unit, act('x', 'theory', { available: false }), progress()),
-    ).toBe('node_unavailable');
+    expect(blockReasonOf(roadmap(), act('x', 'theory', { available: false }), progress())).toBe(
+      'node_unavailable',
+    );
   });
 
   it('reports no lives only for challenges', () => {
     const rm = roadmap({ connections: [edge('c-1', 'q-1')] });
-    expect(blockReasonOf(rm, unit, quiz, progress(['c-1'], 0))).toBe('no_lives');
-    expect(blockReasonOf(rm, unit, content, progress([], 0))).toBe('prerequisite_pending');
+    expect(blockReasonOf(rm, quiz, progress(['c-1'], 0))).toBe('no_lives');
+    expect(blockReasonOf(rm, content, progress([], 0))).toBe('prerequisite_pending');
   });
 
   it('reports a pending prerequisite', () => {
     const rm = roadmap({ connections: [edge('c-1', 'q-1')] });
-    expect(blockReasonOf(rm, unit, quiz, progress())).toBe('prerequisite_pending');
+    expect(blockReasonOf(rm, quiz, progress())).toBe('prerequisite_pending');
   });
 
-  it('reports unread mandatory content for an evaluated node without pending prerequisites', () => {
-    expect(blockReasonOf(roadmap(), unit, quiz, progress())).toBe('content_not_read');
+  it('does not require mandatory unit content before a challenge', () => {
+    expect(blockReasonOf(roadmap(), quiz, progress())).toBe('prerequisite_pending');
   });
 
   it('falls back to a pending prerequisite when nothing else explains the lock', () => {
-    expect(blockReasonOf(roadmap(), unit, quiz, progress(['c-1']))).toBe('prerequisite_pending');
+    expect(blockReasonOf(roadmap(), quiz, progress(['c-1']))).toBe('prerequisite_pending');
   });
 });
 
@@ -574,15 +574,6 @@ describe('sectionLockState (front-derived unit lock)', () => {
     }));
 
     expect(sectionLockState(s, roadmap([s]), progress(nodes, 0)).locked).toBe(false);
-  });
-
-  it('does not lock a unit whose nodes only wait for its mandatory reading', () => {
-    const s = unit('u1', [act('q-1', 'practical-challenge')]);
-    const nodes: Progress['nodes'] = [
-      { nodeId: 'q-1', status: 'locked', blockReason: 'content_not_read' },
-    ];
-
-    expect(sectionLockState(s, roadmap([s]), progress(nodes)).locked).toBe(false);
   });
 
   it('does not lock a unit whose first node has no pending prerequisite', () => {

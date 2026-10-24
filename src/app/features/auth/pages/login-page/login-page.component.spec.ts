@@ -4,6 +4,7 @@ import { Observable, of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, MockInstance, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { SessionNoticeService } from '../../../../core/auth/session-notice.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { LoginFlowState } from '../../../../core/services/login-flow-state.service';
@@ -128,6 +129,14 @@ describe('LoginPageComponent', () => {
     create({ reason: 'session-superseded' });
 
     expect(host.textContent).toContain('Iniciaste sesión desde otro dispositivo');
+  });
+
+  it('explains a session lost at boot when the login is opened without a reason', () => {
+    create();
+    TestBed.inject(SessionNoticeService).lossReason.set('session-expired');
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Tu sesión ya no es válida');
   });
 
   it('ignores an unknown reason', () => {

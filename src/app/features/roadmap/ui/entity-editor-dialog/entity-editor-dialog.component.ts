@@ -1117,8 +1117,8 @@ export class EntityEditorDialogComponent {
       difficulty: this.isChallengeType() ? this.difficulty() : undefined,
       availableFrom: this.availableFromIso(),
       availableUntil: this.availableUntilIso(),
-      allowedRetries: countOf(this.allowedRetriesField()),
-      timeLimitMinutes: countOf(this.timeLimitField()),
+      allowedRetries: this.isChallengeType() ? countOf(this.allowedRetriesField()) : undefined,
+      timeLimitMinutes: this.isChallengeType() ? countOf(this.timeLimitField()) : undefined,
       allowedItemEffects: [...this.itemEffects()],
       // A course with the AI off never gets it on: the switch is locked off in that case.
       usesAi: this.aiAllowed() ? this.usesAi() : false,

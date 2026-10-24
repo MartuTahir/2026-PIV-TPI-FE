@@ -964,6 +964,39 @@ describe('RoadmapStore', () => {
     expect(store.level()?.totalXp).toBe(600);
   });
 
+  describe('failed progress read', () => {
+    const asStudent = (): void => {
+      TestBed.inject(AuthService).currentUser.set({
+        id: 'stu-demo',
+        email: '',
+        firstName: '',
+        lastName: '',
+        role: 'student',
+      });
+    };
+
+    it('exposes a server failure so the HUD can offer a retry', () => {
+      vi.spyOn(port, 'getProgress').mockReturnValue(throwError(() => ({ status: 503 })));
+      asStudent();
+
+      store.open(OTHER_COURSE);
+      TestBed.tick();
+
+      expect(store.progress()).toBeUndefined();
+      expect(store.progressFailed()).toBe(true);
+    });
+
+    it('stays quiet when the student has no progress yet or is not enrolled', () => {
+      vi.spyOn(port, 'getProgress').mockReturnValue(throwError(() => ({ status: 403 })));
+      asStudent();
+
+      store.open(OTHER_COURSE);
+      TestBed.tick();
+
+      expect(store.progressFailed()).toBe(false);
+    });
+  });
+
   it('completedNodeIds() keeps only the nodes the backend reports as completed', () => {
     vi.spyOn(port, 'getProgress').mockReturnValue(
       of({

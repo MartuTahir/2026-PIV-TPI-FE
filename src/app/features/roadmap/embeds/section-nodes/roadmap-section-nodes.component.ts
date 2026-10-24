@@ -33,10 +33,7 @@ import {
   type GenericIconName,
   type GenericMenuItem,
   GenericModal,
-  GenericSelect,
-  type GenericSelectOption,
   GenericTitle,
-  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -66,16 +63,14 @@ import type {
   Section,
 } from '../../data-access/roadmap/roadmap.models';
 import {
+  activitiesOf,
   isEditableActivity,
   prerequisiteModeOf,
+  sectionPath,
+  withSubsections,
   XP_BY_DIFFICULTY,
 } from '../../data-access/roadmap/roadmap.models';
-import {
-  combinedRuleOf,
-  describeRuleTree,
-  isNestedRule,
-  isRuleGroup,
-} from '../../domain/rule-tree';
+import { combinedRuleOf, describeRuleTree, isRuleGroup } from '../../domain/rule-tree';
 import {
   connectionsWithoutBoundary,
   nodeRuleCandidates,
@@ -94,14 +89,15 @@ import {
   type EditorResult,
   type PendingLink,
 } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
-import type { Biome } from '../../data-access/roadmap/biomes';
 import {
-  type DependencyLink,
-  dependencyPath,
+  type DependencyLayout,
+  type DependencyTarget,
+  dependencyLayout,
+  EMPTY_DEPENDENCY_LAYOUT,
   NodeDependencyLinksComponent,
   type RowBox,
 } from '../../ui/node-dependency-links/node-dependency-links.component';
-import { BIOME_LABEL, DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
+import { DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
 import {
   NodeCreationWizardComponent,
   type NodeWizardResult,
@@ -109,11 +105,11 @@ import {
 } from '../../ui/node-creation-wizard/node-creation-wizard.component';
 import {
   describeRule,
-  describeUnitRule,
   type RulesChoice,
   RulesWizardComponent,
 } from '../../ui/rules-wizard/rules-wizard.component';
 import type { SectionResource } from './section-resource';
+import { DragAutoScrollService } from './drag-auto-scroll.service';
 
 interface Editing extends Pick<
   EditorResult,
@@ -236,11 +232,10 @@ export type ResourceTarget = 'file' | 'html';
     GenericDropdown,
     GenericIcon,
     GenericModal,
-    GenericSelect,
     GenericTitle,
-    GenericTooltip,
     TPipe,
   ],
+  providers: [DragAutoScrollService],
   // Row events are delegated here: a list item takes no handlers of its own (it is not focusable).
   // `mouseover` is added by hand in the constructor (see `onPointerOver`).
   host: {
@@ -304,34 +299,8 @@ export class RoadmapSectionNodesComponent {
   /** Roadmap unit of the section; undefined until the sync brings it, or if the name is ambiguous. */
   readonly unit = computed(() => this.store.unitOfCourseSection(this.sectionTitle()));
 
-  /** Biome of a unit that never chose one, as the worlds draw it. */
-  protected readonly defaultBiome: Biome = 'Forest';
-
   /** Name of each node type, written under the node's name in its row. */
   protected readonly nodeTypeLabel = NODE_TYPE_LABEL;
-
-  /** Every biome the roadmap draws, with its name. */
-  readonly biomeOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return (Object.keys(BIOME_LABEL) as Biome[]).map(biome => ({
-      value: biome,
-      label: this.i18n.t(BIOME_LABEL[biome].label),
-    }));
-  });
-
-  /**
-   * Changes only the biome of the unit (RF-CUR-04): the biome belongs to the roadmap, while the
-   * name and order come from Courses, so they travel as they are.
-   */
-  changeBiome(value: string): void {
-    const unit = this.unit();
-    if (!unit || !(value in BIOME_LABEL) || value === (unit.biome ?? this.defaultBiome)) return;
-    this.store.editSection(unit.id, {
-      name: unit.name,
-      xpThreshold: unit.xpThreshold,
-      biome: value as Biome,
-    });
-  }
 
   /**
    * Nodes of the unit in their order, each with the resource it reads, followed by the resources
@@ -378,6 +347,7 @@ export class RoadmapSectionNodesComponent {
   private readonly viewContainer = inject(ViewContainerRef);
   private readonly document = inject(DOCUMENT);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly dragAutoScroll = inject(DragAutoScrollService);
   private readonly appRef = inject(ApplicationRef);
   private readonly injector = inject(Injector);
   private readonly router = inject(Router);
@@ -409,12 +379,14 @@ export class RoadmapSectionNodesComponent {
       this.rows();
       untracked(() => {
         // Links of the node in focus before are wrong for the new one: none until measured.
-        if (this.dependencyLinks().length) this.dependencyLinks.set([]);
+        if (this.dependencyLayout().links.length)
+          this.dependencyLayout.set(EMPTY_DEPENDENCY_LAYOUT);
         afterNextRender(() => this.measureLinks(), { injector: this.injector });
       });
     });
     afterNextRender(() => this.observeListSize());
     const hostElement = this.host.nativeElement;
+    this.dragAutoScroll.listen(hostElement);
     hostElement.addEventListener('mouseover', this.onPointerOver);
     inject(DestroyRef).onDestroy(() => {
       hostElement.removeEventListener('mouseover', this.onPointerOver);
@@ -449,6 +421,15 @@ export class RoadmapSectionNodesComponent {
 
   titleOf(row: NodeRow): string {
     return row.kind === 'node' ? row.node.name : row.resource.title;
+  }
+
+  prerequisiteLabel(prerequisite: Prerequisite): string {
+    return prerequisite.otherUnit
+      ? this.i18n.t('roadmapNodes.dependency.inUnit', {
+          name: prerequisite.name,
+          unit: prerequisite.otherUnit,
+        })
+      : prerequisite.name;
   }
 
   iconOf(row: NodeRow): GenericIconName {
@@ -731,12 +712,15 @@ export class RoadmapSectionNodesComponent {
   private readonly dependencyIndex = computed<DependencyIndex>(() => {
     const activities = new Map<string, ActivityEntry>();
     let order = 0;
-    for (const section of this.store.sections()) {
+    const sections = this.store.sections();
+    for (const section of withSubsections(sections)) {
       for (const activity of section.activities) {
         activities.set(activity.id, {
           activity,
           sectionId: section.id,
-          sectionName: section.name,
+          sectionName: sectionPath(sections, section.id)
+            .map(pathSection => pathSection.name)
+            .join(' › '),
           order: order++,
         });
       }
@@ -761,7 +745,14 @@ export class RoadmapSectionNodesComponent {
     return nodeId ? this.dependenciesOf(nodeId, this.dependencyIndex()) : null;
   });
 
-  /** What each node of the list requires, in words, for screen readers (the panel is visual). */
+  readonly dependencySummary = computed(() => {
+    const focus = this.dependencyFocus();
+    if (!focus?.prerequisites.length) return '';
+    const names = focus.prerequisites.map(prerequisite => this.prerequisiteLabel(prerequisite));
+    return `${this.i18n.t('roadmapNodes.dependency.title')}: ${names.join(', ')}`;
+  });
+
+  /** What each node of the list requires, in words, for screen readers (the summary is visual). */
   readonly dependencyTexts = computed(() => {
     const texts = new Map<string, string>();
     const index = this.dependencyIndex();
@@ -853,8 +844,8 @@ export class RoadmapSectionNodesComponent {
     };
   }
 
-  /** Links from the prerequisites in this list to the node in focus, in list coordinates. */
-  readonly dependencyLinks = signal<readonly DependencyLink[]>([]);
+  /** Links from the focused node to its prerequisites in this list, in list coordinates. */
+  readonly dependencyLayout = signal<DependencyLayout>(EMPTY_DEPENDENCY_LAYOUT);
   private readonly nodeList = viewChild<ElementRef<HTMLElement>>('nodeList');
   private readonly rowItems = viewChildren<ElementRef<HTMLElement>>('rowItem');
   private resizeObserver: ResizeObserver | null = null;
@@ -864,7 +855,7 @@ export class RoadmapSectionNodesComponent {
     const focus = this.dependencyFocus();
     const list = this.nodeList()?.nativeElement;
     if (!focus || !list) {
-      if (this.dependencyLinks().length) this.dependencyLinks.set([]);
+      if (this.dependencyLayout().links.length) this.dependencyLayout.set(EMPTY_DEPENDENCY_LAYOUT);
       return;
     }
     const origin = list.getBoundingClientRect();
@@ -880,21 +871,21 @@ export class RoadmapSectionNodesComponent {
       });
     }
     const target = boxes.get(focus.nodeId);
-    const links: DependencyLink[] = [];
+    const targets: DependencyTarget[] = [];
     if (target) {
       const local = focus.prerequisites.filter(p => p.otherUnit === null && boxes.has(p.id));
-      local.forEach((p, index) => {
+      local.forEach(p => {
         const from = boxes.get(p.id);
         if (from) {
-          links.push({
+          targets.push({
             id: p.id,
             mode: p.mode,
-            d: dependencyPath(from, target, index, local.length),
+            box: from,
           });
         }
       });
     }
-    this.dependencyLinks.set(links);
+    this.dependencyLayout.set(target ? dependencyLayout(target, targets) : EMPTY_DEPENDENCY_LAYOUT);
   }
 
   /** Measures the links again when the list changes size while a node is in focus. */
@@ -986,10 +977,7 @@ export class RoadmapSectionNodesComponent {
     const combined = combinedRuleOf(node);
     if (combined) {
       const names = new Map(
-        this.store
-          .sections()
-          .flatMap(s => s.activities)
-          .map(a => [a.id, a.name]),
+        activitiesOf(this.store.sections()).map(activity => [activity.id, activity.name]),
       );
       parts.push(
         describeRuleTree(
@@ -1041,9 +1029,7 @@ export class RoadmapSectionNodesComponent {
         nodeId,
       ),
     );
-    return this.store
-      .sections()
-      .flatMap(section => section.activities)
+    return activitiesOf(this.store.sections())
       .filter(activity => required.has(activity.id))
       .map(activity => activity.name);
   }
@@ -1221,11 +1207,10 @@ export class RoadmapSectionNodesComponent {
         ...(this.store.courseCohortId() ? { courseCohortId: this.store.courseCohortId() } : {}),
         ...(this.courseSectionId() ? { sectionId: this.courseSectionId() } : {}),
         nodeUnitId: sectionId,
-        // A new node has no modality yet: the authoring form lets the author pick it. An existing
-        // node already has one, so the form starts locked to it.
-        ...(e?.isNew
-          ? {}
-          : { type: r.nodeType === 'practical-challenge' ? 'PRACTICAL' : 'THEORETICAL' }),
+        // Existing challenge nodes keep their modality; new nodes choose it in the authoring form.
+        ...(!e?.isNew
+          ? { type: r.nodeType === 'practical-challenge' ? 'PRACTICAL' : 'THEORETICAL' }
+          : {}),
         returnUrl,
       },
     });
@@ -1351,7 +1336,7 @@ export class RoadmapSectionNodesComponent {
       availableFrom: node.availableFrom,
       availableUntil: node.availableUntil,
       allowedRetries: node.allowedRetries,
-      timeLimitMinutes: node.timeLimitMinutes,
+      timeLimitMinutes: node.timeLimitMinutes ?? undefined,
       allowedItemEffects: node.allowedItemEffects,
       usesAi: node.usesAi ?? false,
     });
@@ -1488,12 +1473,7 @@ export class RoadmapSectionNodesComponent {
 
   /** Name of a node of the roadmap, for the title of its rules. */
   nodeNameOf(nodeId: string): string {
-    return (
-      this.store
-        .sections()
-        .flatMap(section => section.activities)
-        .find(node => node.id === nodeId)?.name ?? ''
-    );
+    return activitiesOf(this.store.sections()).find(node => node.id === nodeId)?.name ?? '';
   }
 
   /** What the rule of a node can require: the nodes above it in its unit. */
@@ -1507,50 +1487,17 @@ export class RoadmapSectionNodesComponent {
 
   /** The saved rule of a node when it has groups; a flat rule is read from the edges instead. */
   savedRuleOf(nodeId: string): RuleGroup | undefined {
-    const node = this.store
-      .sections()
-      .flatMap(section => section.activities)
-      .find(candidate => candidate.id === nodeId);
+    const node = activitiesOf(this.store.sections()).find(candidate => candidate.id === nodeId);
     return node ? combinedRuleOf(node) : undefined;
   }
 
   savedModeOf(nodeId: string): PrerequisiteMode {
-    const node = this.store
-      .sections()
-      .flatMap(section => section.activities)
-      .find(candidate => candidate.id === nodeId);
+    const node = activitiesOf(this.store.sections()).find(candidate => candidate.id === nodeId);
     return node ? prerequisiteModeOf(node) : 'AND';
   }
 
   /** Whether the rules of the unit are open. */
   readonly unitRulesOpen = signal(false);
-
-  /** The rule of the unit in words: open, or which units it waits for. */
-  readonly unitRuleText = computed(() => {
-    this.i18n.lang();
-    const unit = this.unit();
-    if (!unit) return '';
-    if (unit.rule && isNestedRule(unit.rule)) {
-      const unitNames = new Map(this.store.sections().map(section => [section.id, section.name]));
-      return describeRuleTree(
-        unit.rule,
-        id => unitNames.get(id) ?? id,
-        (key, params) => this.i18n.t(key, params),
-        'unit',
-      );
-    }
-    const required = new Set(unit.prerequisiteSectionIds ?? []);
-    const names = this.store
-      .sections()
-      .filter(section => required.has(section.id))
-      .map(section => section.name);
-    return describeUnitRule(
-      names,
-      unit.prerequisiteMode ?? 'AND',
-      unit.rule?.minXp,
-      (key, params) => this.i18n.t(key, params),
-    );
-  });
 
   /** Opens the rules of the unit; a no-op when the section is not a roadmap unit yet. */
   openUnitRules(): void {

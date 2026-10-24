@@ -7,7 +7,15 @@ import type {
   Roadmap,
   Section,
 } from '../data-access/roadmap/roadmap.models';
-import { isEditableActivity } from '../data-access/roadmap/roadmap.models';
+import {
+  isEditableActivity,
+  prerequisiteModeOf,
+  sectionPath,
+  unitWithZoneNodes,
+  withSubsections,
+} from '../data-access/roadmap/roadmap.models';
+import { flatRule } from './rule-tree';
+import { missingRuleOf } from './missing-rule';
 
 /**
  * Nodes above `nodeId` in its own unit, in course order. It is not a rule anymore (any node can be
@@ -15,7 +23,7 @@ import { isEditableActivity } from '../data-access/roadmap/roadmap.models';
  * for the first node of a unit and for an unknown node.
  */
 export function nodesBefore(sections: Section[], nodeId: string): Activity[] {
-  for (const section of sections) {
+  for (const section of withSubsections(sections)) {
     const editable = section.activities.filter(isEditableActivity);
     const index = editable.findIndex(activity => activity.id === nodeId);
     if (index >= 0) return editable.slice(0, index);
@@ -25,7 +33,9 @@ export function nodesBefore(sections: Section[], nodeId: string): Activity[] {
 
 /** Unit that owns the node, or undefined when no unit has it. */
 export function unitOfNode(sections: Section[], nodeId: string): Section | undefined {
-  return sections.find(section => section.activities.some(activity => activity.id === nodeId));
+  return withSubsections(sections).find(section =>
+    section.activities.some(activity => activity.id === nodeId),
+  );
 }
 
 /** Something a rule can require: a node or a unit, with what to show under its name. */
@@ -53,7 +63,7 @@ export function nodeRuleCandidates(
   const editableConnections = connectionsWithoutBoundary(sections, connections);
   const saved = new Set(prerequisitesOf(editableConnections, nodeId));
   const cyclic = nodesThatWouldCloseCycle(editableConnections, nodeId);
-  return sections.flatMap(section =>
+  return withSubsections(sections).flatMap(section =>
     section.activities
       .filter(isEditableActivity)
       .filter(node => node.id !== nodeId)
@@ -76,7 +86,7 @@ export function connectionsWithoutBoundary(
   connections: readonly Connection[],
 ): Connection[] {
   const boundary = new Set(
-    sections.flatMap(section =>
+    withSubsections(sections).flatMap(section =>
       section.activities.filter(activity => !isEditableActivity(activity)).map(node => node.id),
     ),
   );
@@ -92,16 +102,26 @@ function nodeConnectionsOf(roadmap: Pick<Roadmap, 'sections' | 'connections'>): 
 }
 
 /**
- * What the rule of a unit can require: every other unit of the course, before or after it, plus
- * any unit saved before (so it can be taken out). Order is not a rule anymore.
+ * What the rule of a unit or of a zone can require: every other unit or zone of the course, before
+ * or after it, except the section that holds it and the zones inside it: one waiting for the other
+ * would lock both. A zone reads with its path, "Unit › Zone › Inner zone", so two zones with the
+ * same name in different places are told apart.
  */
 export function unitRuleCandidates(sections: Section[], sectionId: string): RuleCandidate[] {
-  if (!sections.some(section => section.id === sectionId)) return [];
-  return sections
-    .filter(section => section.id !== sectionId)
+  const all = withSubsections(sections);
+  const own = all.find(section => section.id === sectionId);
+  if (!own) return [];
+  const ancestors = new Set(sectionPath(sections, sectionId).map(section => section.id));
+  const inside = new Set(withSubsections(own.subsections ?? []).map(section => section.id));
+  return all
+    .filter(
+      section => section.id !== sectionId && !ancestors.has(section.id) && !inside.has(section.id),
+    )
     .map(section => ({
       id: section.id,
-      name: section.name,
+      name: sectionPath(sections, section.id)
+        .map(step => step.name)
+        .join(' › '),
       blocked: false,
       misplaced: false,
     }));
@@ -189,11 +209,10 @@ function completedNodeIds(progress: Progress): Set<string> {
 /**
  * The first gate that keeps the student from entering a node, or null when it can be entered.
  * Mirrors the order of the backend's gate: archived course, node switched off by the teacher, no
- * lives (challenges only), a prerequisite still pending, the section's mandatory content not read.
+ * lives (challenges only), or a prerequisite still pending.
  */
 function nodeGateReason(
   roadmap: Roadmap,
-  section: Section,
   activity: Activity,
   progress: Progress,
   completed: ReadonlySet<string>,
@@ -203,14 +222,16 @@ function nodeGateReason(
   if (roadmap.archived) return 'course_archived';
   if (activity.available === false) return 'node_unavailable';
   if (isChallenge && progress.currentLives <= 0) return 'no_lives';
-  if (prerequisitesOf(nodeConnectionsOf(roadmap), activity.id).some(id => !completed.has(id))) {
+  const rule =
+    activity.rule ??
+    flatRule(
+      prerequisiteModeOf(activity),
+      prerequisitesOf(nodeConnectionsOf(roadmap), activity.id),
+    );
+  if (missingRuleOf(rule, id => completed.has(id), progress.xpTotal) !== null) {
     return 'prerequisite_pending';
   }
-  const evaluated = isChallenge || activity.type === 'boss';
-  const unreadContent = section.activities.some(
-    other => other.type === 'theory' && other.isMandatory && !completed.has(other.id),
-  );
-  return evaluated && unreadContent ? 'content_not_read' : null;
+  return null;
 }
 
 /**
@@ -219,12 +240,11 @@ function nodeGateReason(
  */
 export function blockReasonOf(
   roadmap: Roadmap,
-  section: Section,
   activity: Activity,
   progress: Progress,
 ): NodeBlockReason {
   return (
-    nodeGateReason(roadmap, section, activity, progress, completedNodeIds(progress)) ??
+    nodeGateReason(roadmap, activity, progress, completedNodeIds(progress)) ??
     'prerequisite_pending'
   );
 }
@@ -249,11 +269,20 @@ function missingXpOf(section: Section, progress: Progress): number {
   return minXp === undefined ? 0 : Math.max(0, minXp - progress.xpTotal);
 }
 
-/** A unit is complete once every mandatory node is passed. */
+/**
+ * A unit is complete once every mandatory node is passed, the ones of its zones included (HU-58:
+ * a unit holds its zones). A zone is complete with its own nodes.
+ */
 export function unitComplete(unit: Section, completed: ReadonlySet<string>): boolean {
-  return unit.activities
-    .filter(activity => isEditableActivity(activity) && activity.isMandatory)
+  return unitWithZoneNodes(unit)
+    .activities.filter(activity => isEditableActivity(activity) && activity.isMandatory)
     .every(activity => completed.has(activity.id));
+}
+
+/** Units and zones of the roadmap once each (HU-58), whether `sections` already lists the zones or not. */
+function unitsAndZones(sections: readonly Section[]): Section[] {
+  const seen = new Set<string>();
+  return withSubsections(sections).filter(section => !seen.has(section.id) && seen.add(section.id));
 }
 
 /**
@@ -275,7 +304,8 @@ function pendingUnitPrerequisites(
     return missingXp > 0 ? { mode, pendingNames: [], missingXp } : null;
   }
   const completed = completedNodeIds(progress);
-  const required = sections.filter(candidate => requiredIds.includes(candidate.id));
+  // A unit can require a zone, and a zone a unit or another zone (T-58.3)
+  const required = unitsAndZones(sections).filter(candidate => requiredIds.includes(candidate.id));
   const met =
     required.length === requiredIds.length &&
     (mode === 'OR'
@@ -303,7 +333,8 @@ export function unitLockOf(
   progress: Progress | undefined,
   sectionId: string,
 ): UnitLock | null {
-  const section = sections.find(candidate => candidate.id === sectionId);
+  // The lock of a zone is asked like the one of a unit (HU-58)
+  const section = unitsAndZones(sections).find(candidate => candidate.id === sectionId);
   if (!section || !progress) return null;
   const derived = pendingUnitPrerequisites(section, sections, progress);
   if (derived) return derived;
@@ -324,8 +355,8 @@ export function unitLockOf(
 
 /**
  * Reasons that stop the student from attempting a node but not from entering its unit: without lives
- * they can still read and look around, and the mandatory material is read inside the unit. A unit
- * whose nodes are only locked by these is open, or it could never be unlocked from within.
+ * they can still read and look around, and a legacy reading lock still lets them walk in. A unit
+ * whose nodes are only locked for these is open.
  */
 const IN_UNIT_REASONS: ReadonlySet<NodeBlockReason> = new Set(['no_lives', 'content_not_read']);
 
@@ -406,7 +437,7 @@ export function sectionLockState(
       reasons.push('prerequisite_pending');
       continue;
     }
-    const gate = nodeGateReason(roadmap, section, activity, progress, completed);
+    const gate = nodeGateReason(roadmap, activity, progress, completed);
     if (gate === null || IN_UNIT_REASONS.has(gate)) return { locked: false, reason: 'unknown' };
     reasons.push(gate);
   }

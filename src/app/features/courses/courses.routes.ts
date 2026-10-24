@@ -384,7 +384,7 @@ export const COURSES_ROUTES: Routes = [
           description: 'courses.routes.aiConsumption.description',
         },
       },
-      // Course parameters, a nav tab next to Configuración; each parameter saves on its own.
+      // Course parameters remain a dedicated screen; each parameter saves on its own.
       {
         path: 'parameters',
         title: () => inject(I18nPort).t('courses.nav.parameters'),

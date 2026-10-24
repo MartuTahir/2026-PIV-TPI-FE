@@ -51,12 +51,10 @@
   flex: 0 0 auto;
 }
 
-/* Code and preview weigh the same: two equal columns, stacked when there is no room. */
+/* One editor across the page: its code or its visual editor. */
 .workspace {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(30rem, 100%), 1fr));
   gap: var(--space-4);
-  align-items: stretch;
 }
 
 .pane {
@@ -87,8 +85,7 @@
 }
 
 .code-editor,
-.editor-loading,
-.preview-empty {
+.editor-loading {
   display: block;
   height: 560px;
 }
@@ -99,8 +96,7 @@
   overflow: hidden;
 }
 
-.editor-loading,
-.preview-empty {
+.editor-loading {
   display: grid;
   place-items: center;
   border: 1px dashed var(--tpi-border);

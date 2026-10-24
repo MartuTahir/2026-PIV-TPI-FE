@@ -23,7 +23,6 @@ import {
   GenericDrawer,
   GenericInput,
   GenericPagination,
-  GenericTitle,
   GenericSkeleton,
   GenericStat,
   GenericTable,
@@ -36,6 +35,7 @@ import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.compo
 import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
 import { CourseAiTopUpRunStore } from '../../data-access/course-ai-top-up-run.store';
 import {
@@ -48,7 +48,7 @@ import {
 } from '../../data-access/course-ai-consumption.models';
 import { isParticipantActive } from '../../data-access/cohort-groups.models';
 import { getParticipantDisplayName } from '../../data-access/cohort-participant.models';
-import { domainLabelKey } from '../../../admin/slices/17-ai-consumption/data-access/ai-domain-labels';
+import { domainLabel } from '../../../admin/slices/17-ai-consumption/data-access/ai-domain-labels';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { IdempotencyKeyTracker } from '../../../admin/slices/17-ai-consumption/data-access/idempotency-key';
 import { formatUsd } from '../../../admin/slices/17-ai-consumption/data-access/decimal-usd';
@@ -78,6 +78,7 @@ const RANK_TO_AMOUNT = {
   selector: 'app-cohort-ai-consumption-page',
   standalone: true,
   imports: [
+    CourseTabHeaderComponent,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -85,7 +86,6 @@ const RANK_TO_AMOUNT = {
     GenericDrawer,
     GenericInput,
     GenericPagination,
-    GenericTitle,
     GenericSkeleton,
     GenericStat,
     GenericTable,
@@ -310,7 +310,7 @@ export class CohortAiConsumptionPageComponent {
     this.domains.error() || this.domains.isLoading()
       ? []
       : (this.domains.value()?.items ?? []).map(row => ({
-          domain: this.i18n.t(domainLabelKey(row.domain)),
+          domain: domainLabel(row.domain, this.i18n),
           calls: row.calls,
           cost: this.money(row.costUsd),
         })),

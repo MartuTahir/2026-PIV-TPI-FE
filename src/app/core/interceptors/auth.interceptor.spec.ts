@@ -8,7 +8,7 @@ import { AuthService } from '../auth/auth.service';
 import { provideFakeI18n } from '../i18n/i18n-testing';
 import { ToastService } from '../services/toast.service';
 import { TokenStoreService } from '../services/token-store.service';
-import { ApiError, ERROR_MESSAGES } from '../models/problem-details.model';
+import { ApiError, ERROR_MESSAGES, GENERIC_ERROR_MESSAGE } from '../models/problem-details.model';
 import { I18nPort } from '../i18n/i18n.port';
 import en from '../../../assets/i18n/en.json';
 import es from '../../../assets/i18n/es.json';
@@ -487,7 +487,7 @@ describe('authInterceptor', () => {
       expect(routerSpy.navigateByUrl).toHaveBeenCalledWith('/change-password');
     });
 
-    it('shows the backend detail in a toast for a code it has no text for while no dictionary is loaded', () => {
+    it('never toasts the backend detail of a code it has no text for while no dictionary is loaded', () => {
       const error = flushError(
         '/api/orders',
         {
@@ -500,7 +500,7 @@ describe('authInterceptor', () => {
         409,
       );
 
-      expect(toastSpy.error).toHaveBeenCalledWith('La oferta no tiene stock disponible.');
+      expect(toastSpy.error).toHaveBeenCalledWith(GENERIC_ERROR_MESSAGE);
       expect((error as ApiError).code).toBe('MARKET_OFFER_OUT_OF_STOCK');
       expect((error as ApiError).slug).toBeNull();
     });
@@ -775,5 +775,70 @@ describe('authInterceptor in the language the user picked', () => {
 
     expect(toastSpy.error).toHaveBeenCalledWith(text);
     expect((caught as ApiError).message).toBe(text);
+  });
+});
+
+describe('authInterceptor gate notices', () => {
+  const gates = [
+    ['pending-account', '/account-pending', 'auth.gates.accountPending'],
+    ['password-change-required', '/change-password', 'auth.gates.passwordChange'],
+    ['onboarding-pending', '/onboarding', 'auth.gates.onboardingPending'],
+    ['terms-pending', '/accept-terms', 'auth.gates.termsPending'],
+  ] as const;
+  let router: {
+    navigate: ReturnType<typeof vi.fn>;
+    navigateByUrl: ReturnType<typeof vi.fn>;
+    url: string;
+  };
+
+  beforeEach(() => {
+    router = { navigate: vi.fn(), navigateByUrl: vi.fn(), url: '/dashboard' };
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([authInterceptor])),
+        provideHttpClientTesting(),
+        { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
+        { provide: Router, useValue: router },
+        { provide: TokenStoreService, useValue: { patchClaims: vi.fn() } },
+        provideFakeI18n(Object.fromEntries(gates.map(([, , key]) => [key, `notice ${key}`]))),
+      ],
+    });
+  });
+
+  afterEach(() => TestBed.resetTestingModule());
+
+  function failWith(slug: string, times = 1): void {
+    for (let i = 0; i < times; i++) {
+      TestBed.inject(HttpClient)
+        .get('/api/data')
+        .subscribe({ error: () => undefined });
+    }
+    for (const req of TestBed.inject(HttpTestingController).match('/api/data')) {
+      req.flush(
+        { type: `https://api.example.com/errors/${slug}`, status: 403, title: 'Forbidden' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    }
+  }
+
+  it.each(gates)('explains the %s redirect to %s', (slug, path, key) => {
+    const info = vi.spyOn(TestBed.inject(ToastService), 'info');
+    failWith(slug);
+    expect(info).toHaveBeenCalledExactlyOnceWith(`notice ${key}`);
+    expect(info).toHaveBeenCalledBefore(router.navigateByUrl);
+    expect(router.navigateByUrl).toHaveBeenCalledWith(path);
+  });
+
+  it('shows the notice once when several requests hit the same gate at the same time', () => {
+    const info = vi.spyOn(TestBed.inject(ToastService), 'info');
+    failWith('terms-pending', 3);
+    expect(info).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays quiet when the person is already on the gate screen', () => {
+    router.url = '/accept-terms';
+    const info = vi.spyOn(TestBed.inject(ToastService), 'info');
+    failWith('terms-pending');
+    expect(info).not.toHaveBeenCalled();
   });
 });

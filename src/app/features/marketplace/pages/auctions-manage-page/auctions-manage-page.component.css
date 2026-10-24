@@ -1,0 +1,63 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--page-gap);
+}
+
+.search {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.count {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-ui);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.view-toggle {
+  padding-left: var(--space-3);
+  border-left: var(--border-width) solid var(--tpi-border);
+}
+
+.auctions-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.auctions-grid > li {
+  display: grid;
+  min-width: 0;
+}
+
+.pager {
+  display: flex;
+  justify-content: center;
+  padding-block: var(--space-2);
+}
+
+.schedule-body {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.schedule-body p {
+  margin: 0;
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}

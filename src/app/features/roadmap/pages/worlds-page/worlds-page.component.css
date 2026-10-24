@@ -75,20 +75,6 @@
   border-inline-start: 1px solid var(--tpi-border);
 }
 
-.worlds-divider {
-  flex: none;
-  width: 1px;
-  height: 1.75rem;
-  background: color-mix(in srgb, var(--tpi-text) 20%, transparent);
-}
-
-.worlds-atmosphere {
-  display: flex;
-  flex: 0 1 auto;
-  align-items: center;
-  min-width: 0;
-}
-
 .worlds-group {
   flex: 0 1 10rem;
   min-width: 8.5rem;
@@ -417,14 +403,6 @@
     flex: 1 1 auto;
     min-width: 0;
     max-width: none;
-  }
-
-  .worlds-divider {
-    display: none;
-  }
-
-  .worlds-atmosphere {
-    flex: 1 1 100%;
   }
 }
 

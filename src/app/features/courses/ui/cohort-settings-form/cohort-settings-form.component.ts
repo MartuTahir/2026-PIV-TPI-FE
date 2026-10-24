@@ -63,6 +63,7 @@ export type CohortSettingsSection =
   | 'appearance'
   | 'schedule'
   | 'enrollment'
+  | 'links'
   | 'integrations'
   | 'ai'
   | 'advanced'
@@ -74,6 +75,7 @@ const SECTION_ICONS: Readonly<Record<CohortSettingsSection, GenericIconName>> = 
   appearance: 'palette',
   schedule: 'calendar',
   enrollment: 'users',
+  links: 'chat',
   integrations: 'link',
   ai: 'bot',
   advanced: 'sliders',
@@ -91,7 +93,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
   shortDescription: 'general',
   longDescription: 'general',
   tags: 'general',
-  generalLinks: 'general',
+  generalLinks: 'links',
   color: 'appearance',
   modality: 'schedule',
   classroom: 'schedule',
@@ -223,12 +225,6 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
               />
               <p class="hint">{{ 'courses.settingsForm.tagsHint' | t }}</p>
             </div>
-
-            <fieldset class="subgroup">
-              <legend>{{ 'courses.settingsForm.generalLinks' | t }}</legend>
-              <p class="hint">{{ 'courses.settingsForm.generalLinksHint' | t }}</p>
-              <app-cohort-general-links [disabled]="locked()" [(links)]="generalLinks" />
-            </fieldset>
           </div>
         </app-cohort-settings-section>
 
@@ -377,6 +373,23 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
           </div>
         </app-cohort-settings-section>
 
+        <!-- Links and channels the course uses (Discord, Meet, Drive...): administered here and
+             only consumed on the General tab. Integrations keeps the technical connections. -->
+        <app-cohort-settings-section
+          data-section="links"
+          [state]="sectionState('links')"
+          [icon]="icons.links"
+          [title]="'courses.settings.sections.links.title' | t"
+          [summary]="summaries().links"
+          [open]="openSection() === 'links'"
+          (openChange)="toggleSection('links', $event)"
+        >
+          <div class="group">
+            <p class="hint">{{ 'courses.settings.sections.links.hint' | t }}</p>
+            <app-cohort-general-links [disabled]="locked()" [(links)]="generalLinks" />
+          </div>
+        </app-cohort-settings-section>
+
         <app-cohort-settings-section
           data-section="integrations"
           [state]="sectionState('integrations')"
@@ -415,10 +428,10 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
             <p class="hint">{{ 'courses.settings.aiDesc' | t }}</p>
             <generic-switch
               [label]="'courses.settings.aiSwitch' | t"
-              [disabled]="locked() || (aiTurnOnBlocked() && !aiSwitch())"
+              [disabled]="locked()"
               [(checked)]="aiSwitch"
             />
-            @if ((aiSwitch() || aiTurnOnBlocked()) && aiCalibrationHint()) {
+            @if (aiSwitch() && aiCalibrationHint()) {
               <p class="hint">{{ aiCalibrationHint() }}</p>
             }
             <ng-content select="[settingsAi]" />
@@ -525,15 +538,12 @@ export class CohortSettingsFormComponent {
   readonly submitting = input(false);
   /** External groups (Telegram, Discord) that are already linked. */
   readonly connectedGroups = input(0);
-  /** Whether the cohort uses AI, as saved. */
+  /** Whether the cohort uses AI or has a pending AI request, as saved. */
   readonly aiEnabled = input(true);
+  /** The saved preference is waiting for an active calibration. */
+  readonly aiRequested = input(false);
   /** Reminder shown while AI is turned on and the calibration is not approved yet. */
   readonly aiCalibrationHint = input('');
-  /**
-   * Whether AI cannot be turned on: an active cohort needs an approved calibration first.
-   * Turning it off is always allowed.
-   */
-  readonly aiTurnOnBlocked = input(false);
   /** Message of the last failed save, shown in the save bar. */
   readonly saveError = input('');
   /** Whether the last save succeeded, shown in the save bar until something changes. */
@@ -888,10 +898,15 @@ export class CohortSettingsFormComponent {
       appearance: withPending('appearance', this.appearanceSummary()),
       schedule: withPending('schedule', this.scheduleSummary()),
       enrollment: withPending('enrollment', this.enrollmentSummary()),
+      links: withPending('links', this.linksSummary()),
       integrations: withPending('integrations', this.integrationsSummary()),
       ai: withPending('ai', [
         this.i18n.t(
-          this.aiSwitch() ? 'courses.settings.sections.ai.on' : 'courses.settings.sections.ai.off',
+          this.aiSwitch()
+            ? this.aiRequested()
+              ? 'courses.settings.sections.ai.pending'
+              : 'courses.settings.sections.ai.on'
+            : 'courses.settings.sections.ai.off',
         ),
       ]),
       advanced: withPending('advanced', [
@@ -963,6 +978,19 @@ export class CohortSettingsFormComponent {
       max !== null && !Number.isNaN(max)
         ? this.i18n.t('courses.settings.sections.enrollment.maxSummary', { max })
         : '',
+    ];
+  }
+
+  private linksSummary(): string[] {
+    const count = this.generalLinks().filter(link => link.url.trim()).length;
+    if (count === 0) return [this.i18n.t('courses.settings.sections.links.none')];
+    return [
+      this.i18n.t(
+        count === 1
+          ? 'courses.settings.sections.links.one'
+          : 'courses.settings.sections.links.many',
+        { count },
+      ),
     ];
   }
 

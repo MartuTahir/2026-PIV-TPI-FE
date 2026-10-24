@@ -1,7 +1,12 @@
 import { forkJoin, map, of, switchMap, throwError, type Observable } from 'rxjs';
 
 import { RoadmapDataPort } from './roadmap-data.port';
-import { isBoundaryNode, isEditableActivity } from './roadmap.models';
+import {
+  activitiesOf,
+  isBoundaryNode,
+  isEditableActivity,
+  withSubsections,
+} from './roadmap.models';
 import { blocksOnlyTheAttempt } from '../../domain/unlock-rules';
 import type {
   NodeBlockReason,
@@ -59,7 +64,8 @@ export function loadUnitContent(
   // Read by the student's unit page, which explains a failure itself: no global toast.
   return port.getRoadmap(courseCohortId, groupId, { quiet: true }).pipe(
     switchMap(roadmap => {
-      const section = roadmap.sections.find(({ id }) => id === sectionId);
+      // A zone (HU-58) has its own island and its own contents, like a unit
+      const section = withSubsections(roadmap.sections).find(({ id }) => id === sectionId);
       if (!section) {
         return throwError(() => new UnitNotFoundError(sectionId));
       }
@@ -118,10 +124,7 @@ export interface UnitNodeEntry {
   blockReason?: NodeBlockReason;
   /** When status is locked due to date_restricted: formatted unlock timestamp / ISO date (T-49.12). */
   availableAt?: string;
-  /**
-   * Present when locked by `prerequisite_pending`: the node's whole rule and what is left of it, so
-   * the list can say what to complete (T-59.3). Absent on an older backend: the generic reason stays.
-   */
+  /** The full rule, when supplied by the roadmap, and the missing requirements from progress. */
   rule?: RuleGroup;
   missing?: MissingRule;
 }
@@ -137,7 +140,7 @@ export function visibleNodeNamesOf(
 ): Map<string, string> {
   const progressById = new Map((progress?.nodes ?? []).map(node => [node.nodeId, node]));
   const names = new Map<string, string>();
-  for (const activity of sections.flatMap(section => section.activities)) {
+  for (const activity of activitiesOf(sections)) {
     // A boundary is not a node a rule can name (HU-64): it is system bookkeeping.
     if (isBoundaryNode(activity)) continue;
     const row = progressById.get(activity.id);
@@ -193,9 +196,8 @@ export function unitNodeEntriesOf(
           blockReason:
             nodeProgress?.status === 'locked' ? (nodeProgress.blockReason ?? 'unknown') : 'unknown',
           availableAt: nodeProgress?.availableAt,
-          ...(activity.rule && nodeProgress?.missing
-            ? { rule: activity.rule, missing: nodeProgress.missing }
-            : {}),
+          ...(activity.rule ? { rule: activity.rule } : {}),
+          ...(nodeProgress?.missing ? { missing: nodeProgress.missing } : {}),
         };
       }
       return {

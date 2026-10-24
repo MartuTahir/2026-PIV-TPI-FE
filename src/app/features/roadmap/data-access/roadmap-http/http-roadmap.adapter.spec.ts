@@ -729,7 +729,7 @@ describe('HttpRoadmapAdapter', () => {
     ]) {
       expect(body[key]).toBeUndefined();
     }
-    expect(httpService.putEndpoints).toEqual([]);
+    expect(httpService.writeEndpoints).toEqual(['/roadmap/nodes/n-2']);
     expect(activityId).toBe('n-2');
     expect(livesPolicy).toBe('RECOVERY');
   });

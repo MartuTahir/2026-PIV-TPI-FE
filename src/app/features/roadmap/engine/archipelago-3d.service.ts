@@ -5,6 +5,11 @@ import { I18nPort } from '../../../core/i18n';
 import { LoggerService } from '../../../core/logger/logger.service';
 import type { Biome } from '../domain/world-gen/world-gen';
 import { fogPuffsOf } from '../domain/world-gen/fog-spots';
+import {
+  atmosphereBlendAt,
+  type AtmosphereBlend,
+  type AtmosphereMode,
+} from '../../../core/time-of-day/atmosphere-cycle';
 import { TabletopBuilder } from './tabletop-props';
 import {
   UNLOCK_PULSE_SECONDS,
@@ -15,6 +20,9 @@ import {
   projectToCanvas,
   type UnlockRing,
 } from './unlock-ring';
+import { ZONE_ISLAND_RADIUS, buildZoneIsland, zoneDock, zoneIslandSpots } from './zone-island';
+
+export type ArchipelagoAtmosphere = AtmosphereMode;
 
 /** Seconds without getting closer to the pier before the autopilot skips a waypoint. */
 const AUTOPILOT_STALL_SECONDS = 1.2;
@@ -23,7 +31,65 @@ const AUTOPILOT_MAX_SECONDS = 12;
 /** Radius of the green ring around an unlocked island (the island base is 4.8). */
 const UNLOCK_UNIT_RING_RADIUS = 5.4;
 
-export type ArchipelagoAtmosphere = 'day' | 'sunset' | 'night';
+interface AtmospherePalette {
+  readonly background: THREE.Color;
+  readonly fog: THREE.Color;
+  readonly ambient: THREE.Color;
+  readonly ambientIntensity: number;
+  readonly hemisphere: THREE.Color;
+  readonly ground: THREE.Color;
+  readonly hemisphereIntensity: number;
+  readonly key: THREE.Color;
+  readonly keyIntensity: number;
+  readonly fill: THREE.Color;
+  readonly fillIntensity: number;
+  readonly exposure: number;
+}
+
+const ATMOSPHERE_PALETTES: Record<ArchipelagoAtmosphere, AtmospherePalette> = {
+  day: {
+    background: new THREE.Color(0x1a120b),
+    fog: new THREE.Color(0x1a120b),
+    ambient: new THREE.Color(0xfff1e6),
+    ambientIntensity: 0.82,
+    hemisphere: new THREE.Color(0xffedd5),
+    ground: new THREE.Color(0x0c4a6e),
+    hemisphereIntensity: 0.55,
+    key: new THREE.Color(0xfffaed),
+    keyIntensity: 1.8,
+    fill: new THREE.Color(0xbae6fd),
+    fillIntensity: 0.5,
+    exposure: 1.25,
+  },
+  sunset: {
+    background: new THREE.Color(0x2a1215),
+    fog: new THREE.Color(0x2a1215),
+    ambient: new THREE.Color(0xfde68a),
+    ambientIntensity: 0.65,
+    hemisphere: new THREE.Color(0xfb923c),
+    ground: new THREE.Color(0x31102f),
+    hemisphereIntensity: 0.6,
+    key: new THREE.Color(0xf97316),
+    keyIntensity: 2.4,
+    fill: new THREE.Color(0xdb2777),
+    fillIntensity: 0.7,
+    exposure: 1.35,
+  },
+  night: {
+    background: new THREE.Color(0x090d16),
+    fog: new THREE.Color(0x090d16),
+    ambient: new THREE.Color(0x1e293b),
+    ambientIntensity: 0.35,
+    hemisphere: new THREE.Color(0x38bdf8),
+    ground: new THREE.Color(0x020617),
+    hemisphereIntensity: 0.3,
+    key: new THREE.Color(0x93c5fd),
+    keyIntensity: 0.75,
+    fill: new THREE.Color(0x3b82f6),
+    fillIntensity: 0.35,
+    exposure: 1.45,
+  },
+};
 
 export interface ArchipelagoSection {
   id: string;
@@ -35,6 +101,8 @@ export interface ArchipelagoSection {
   locked?: boolean;
   /** `Section.order`: the number the island shows over the route. Falls back to its place. */
   order?: number;
+  /** Unit of a zone (HU-58): drawn as a small island with a portal next to its unit's. */
+  parentId?: string;
 }
 
 export interface Island3dNode {
@@ -51,6 +119,8 @@ export interface Island3dNode {
   complete: boolean;
   locked?: boolean;
   selectionGroup?: THREE.Group;
+  /** Unit of a zone island (HU-58); absent on a unit's island. */
+  parentId?: string;
 }
 
 export interface ArchipelagoCallbacks {
@@ -260,6 +330,8 @@ export class Archipelago3dService {
 
   // Physical island colliders (prevent the boat from crossing land)
   private islandColliders: IslandCollider[] = [];
+  /** Swirling cores of the zones' portals (HU-58), turned every frame. */
+  private zonePortalCores: THREE.Mesh[] = [];
 
   // Marine and Aerial Fauna (Seagulls, Dolphins and a Whale with a water spout)
   private wildlifeGroup!: THREE.Group;
@@ -314,6 +386,12 @@ export class Archipelago3dService {
   private sceneGen = 0;
   private buildGen = 0;
   private reducedMotion = false;
+  private readonly atmosphereClock = new Date();
+  private readonly atmosphereBlend: AtmosphereBlend = {
+    from: 'day',
+    to: 'day',
+    progress: 0,
+  };
 
   // Atmosphere and Lighting
   public currentAtmosphere: ArchipelagoAtmosphere = 'day';
@@ -698,6 +776,7 @@ export class Archipelago3dService {
     this.islandGroups = [];
     this.islands = [];
     this.islandColliders = [];
+    this.zonePortalCores = [];
     this.windmills = [];
     this.volcanoLights = [];
     this.coastalFoamRings = [];
@@ -960,51 +1039,44 @@ export class Archipelago3dService {
     this.scene.add(this.dirFillLight);
   }
 
-  setAtmosphere(mode: ArchipelagoAtmosphere): void {
-    this.currentAtmosphere = mode;
-    if (!this.scene || !this.dirKeyLight) return;
+  private updateAtmosphereForLocalTime(): void {
+    if (!this.scene || !this.ambientLight || !this.renderer) return;
 
-    if (mode === 'day') {
-      this.scene.background = new THREE.Color(0x1a120b);
-      if (this.scene.fog) (this.scene.fog as THREE.FogExp2).color.setHex(0x1a120b);
-      this.ambientLight.color.setHex(0xfff1e6);
-      this.ambientLight.intensity = 0.82;
-      this.hemiLight.color.setHex(0xffedd5);
-      this.hemiLight.groundColor.setHex(0x0c4a6e);
-      this.hemiLight.intensity = 0.55;
-      this.dirKeyLight.color.setHex(0xfffaed);
-      this.dirKeyLight.intensity = 1.8;
-      this.dirFillLight.color.setHex(0xbae6fd);
-      this.dirFillLight.intensity = 0.5;
-      if (this.renderer) this.renderer.toneMappingExposure = 1.25;
-    } else if (mode === 'sunset') {
-      this.scene.background = new THREE.Color(0x2a1215);
-      if (this.scene.fog) (this.scene.fog as THREE.FogExp2).color.setHex(0x2a1215);
-      this.ambientLight.color.setHex(0xfde68a);
-      this.ambientLight.intensity = 0.65;
-      this.hemiLight.color.setHex(0xfb923c);
-      this.hemiLight.groundColor.setHex(0x31102f);
-      this.hemiLight.intensity = 0.6;
-      this.dirKeyLight.color.setHex(0xf97316);
-      this.dirKeyLight.intensity = 2.4;
-      this.dirFillLight.color.setHex(0xdb2777);
-      this.dirFillLight.intensity = 0.7;
-      if (this.renderer) this.renderer.toneMappingExposure = 1.35;
-    } else {
-      // Night: moonlit tavern with glowing candles, lamps and neon
-      this.scene.background = new THREE.Color(0x090d16);
-      if (this.scene.fog) (this.scene.fog as THREE.FogExp2).color.setHex(0x090d16);
-      this.ambientLight.color.setHex(0x1e293b);
-      this.ambientLight.intensity = 0.35;
-      this.hemiLight.color.setHex(0x38bdf8);
-      this.hemiLight.groundColor.setHex(0x020617);
-      this.hemiLight.intensity = 0.3;
-      this.dirKeyLight.color.setHex(0x93c5fd);
-      this.dirKeyLight.intensity = 0.75;
-      this.dirFillLight.color.setHex(0x3b82f6);
-      this.dirFillLight.intensity = 0.35;
-      if (this.renderer) this.renderer.toneMappingExposure = 1.45;
+    this.atmosphereClock.setTime(Date.now());
+    const blend = atmosphereBlendAt(this.atmosphereClock, this.reducedMotion, this.atmosphereBlend);
+    const from = ATMOSPHERE_PALETTES[blend.from];
+    const to = ATMOSPHERE_PALETTES[blend.to];
+    const progress = blend.progress;
+    this.currentAtmosphere = blend.to;
+
+    if (this.scene.background instanceof THREE.Color) {
+      this.scene.background.lerpColors(from.background, to.background, progress);
     }
+    if (this.scene.fog instanceof THREE.FogExp2) {
+      this.scene.fog.color.lerpColors(from.fog, to.fog, progress);
+    }
+    this.ambientLight.color.lerpColors(from.ambient, to.ambient, progress);
+    this.ambientLight.intensity = THREE.MathUtils.lerp(
+      from.ambientIntensity,
+      to.ambientIntensity,
+      progress,
+    );
+    this.hemiLight.color.lerpColors(from.hemisphere, to.hemisphere, progress);
+    this.hemiLight.groundColor.lerpColors(from.ground, to.ground, progress);
+    this.hemiLight.intensity = THREE.MathUtils.lerp(
+      from.hemisphereIntensity,
+      to.hemisphereIntensity,
+      progress,
+    );
+    this.dirKeyLight.color.lerpColors(from.key, to.key, progress);
+    this.dirKeyLight.intensity = THREE.MathUtils.lerp(from.keyIntensity, to.keyIntensity, progress);
+    this.dirFillLight.color.lerpColors(from.fill, to.fill, progress);
+    this.dirFillLight.intensity = THREE.MathUtils.lerp(
+      from.fillIntensity,
+      to.fillIntensity,
+      progress,
+    );
+    this.renderer.toneMappingExposure = THREE.MathUtils.lerp(from.exposure, to.exposure, progress);
   }
 
   // -------------------------------------------------------------
@@ -1387,7 +1459,9 @@ export class Archipelago3dService {
   // -------------------------------------------------------------
   // Construction of Mini-Islands formed by clusters of HEXAGONS
   // -------------------------------------------------------------
-  private buildHexClusterIslands(sections: ArchipelagoSection[]): void {
+  private buildHexClusterIslands(allSections: ArchipelagoSection[]): void {
+    // The units take the archipelago's places; their zones float next to them (HU-58)
+    const sections = allSections.filter(section => !section.parentId);
     const n = Math.max(1, sections.length);
     const defaultPositions: THREE.Vector3[] = [];
 
@@ -1497,8 +1571,50 @@ export class Archipelago3dService {
       });
     });
 
+    this.buildZoneIslands(allSections.filter(section => section.parentId));
+
     // Setup active quest beacon over docked island
     this.setupQuestBeacon();
+  }
+
+  /**
+   * The zones of each unit (HU-58): a small island per zone next to its unit's, with a portal that
+   * opens, locks or shines complete with the student's progress. They are selected and docked at
+   * like any island.
+   */
+  private buildZoneIslands(zones: ArchipelagoSection[]): void {
+    const units = [...this.islands];
+    for (const unit of units) {
+      const own = zones.filter(zone => zone.parentId === unit.id);
+      const spots = zoneIslandSpots(unit.x, unit.z, unit.radius, own.length);
+      own.forEach((zone, index) => {
+        const spot = spots[index];
+        const state = zone.complete ? 'complete' : zone.locked ? 'locked' : 'open';
+        const built = buildZoneIsland(spot, unit, zone.biome ?? unit.biome, state);
+        built.group.userData = { sectionId: zone.id, index: this.islands.length };
+        this.scene.add(built.group);
+        this.islandGroups.push(built.group);
+        this.zonePortalCores.push(built.core);
+        this.islandColliders.push({ x: spot.x, z: spot.z, r: ZONE_ISLAND_RADIUS * 0.9 });
+        const dock = zoneDock(spot);
+        this.islands.push({
+          id: zone.id,
+          title: zone.title,
+          biome: zone.biome ?? unit.biome,
+          x: spot.x,
+          z: spot.z,
+          radius: ZONE_ISLAND_RADIUS,
+          dockX: dock.x,
+          dockZ: dock.z,
+          dockHeading: dock.heading,
+          group: built.group,
+          complete: zone.complete,
+          locked: zone.locked,
+          selectionGroup: built.selection,
+          parentId: unit.id,
+        });
+      });
+    }
   }
 
   // -------------------------------------------------------------
@@ -3003,7 +3119,9 @@ export class Archipelago3dService {
   // 3D Glowing Nautical Treasure Routes with Lantern Buoys & Kraken
   // -------------------------------------------------------------
   private setupTreasureRoutes(): void {
-    if (this.islands.length < 2) return;
+    // The route joins the units in order; a zone is reached from its unit, not from the route
+    const units = this.islands.filter(island => !island.parentId);
+    if (units.length < 2) return;
 
     const dashMat = new THREE.MeshStandardMaterial({
       color: 0xf59e0b,
@@ -3013,9 +3131,9 @@ export class Archipelago3dService {
       metalness: 0.5,
     });
 
-    for (let i = 0; i < this.islands.length - 1; i++) {
-      const a = this.islands[i];
-      const b = this.islands[i + 1];
+    for (let i = 0; i < units.length - 1; i++) {
+      const a = units[i];
+      const b = units[i + 1];
 
       const start = new THREE.Vector3(a.dockX, 0.35, a.dockZ);
       const end = new THREE.Vector3(b.dockX, 0.35, b.dockZ);
@@ -3169,6 +3287,8 @@ export class Archipelago3dService {
    */
   private buildIslandOrderBadges(sections: ArchipelagoSection[]): void {
     sections.forEach((section, index) => {
+      // Zones are small islands reached through a portal: the route numbers the units only.
+      if (section.parentId) return;
       const island = this.islands[index];
       if (!island) return;
       const order = section.order ?? index + 1;
@@ -3519,6 +3639,9 @@ export class Archipelago3dService {
     const dt = Math.max(0, rawDt);
     const animDt = this.reducedMotion ? 0 : dt;
 
+    // The zones' portals swirl (HU-58); still with reduced motion
+    for (const core of this.zonePortalCores) core.rotation.z += animDt * 1.4;
+
     // 1. Crystalline Sea Wave Dynamics (Fluid physical movement and sun glints on crests)
     const pos = this.oceanGeom.attributes['position'] as THREE.BufferAttribute;
     const colAttr = this.oceanGeom.attributes['color'] as THREE.BufferAttribute;
@@ -3796,6 +3919,8 @@ export class Archipelago3dService {
     // 10. Unlock celebration ring (green pulse around a just-unlocked island)
     this.updateUnlockCelebration(dt);
 
+    // Keep the scene aligned with the local clock without allocating new Three.js colors per frame.
+    this.updateAtmosphereForLocalTime();
     this.renderer.render(this.scene, this.camera);
     this.animId = requestAnimationFrame(this.loop);
   };
