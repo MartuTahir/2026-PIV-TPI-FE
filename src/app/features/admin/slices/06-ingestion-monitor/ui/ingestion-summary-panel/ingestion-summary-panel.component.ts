@@ -148,8 +148,7 @@ export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
       </div>
 
       @if (viewMode() === 'cards') {
-        <!-- The card opens through its button, stretched over the whole card; the health light
-             stays above it as its own control, since a tooltip trigger cannot sit inside a button. -->
+        <!-- The source button is stretched over each card; the health light remains its own control. -->
         <ul class="source-grid">
           @for (card of cards(); track card.stats.sourceTeam) {
             <li
@@ -219,9 +218,6 @@ export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
                   <b>{{ card.stats.deadLettered }}</b>
                   {{ 'admin.backoffice.ingestion.withError' | t }}
                 </span>
-              </span>
-              <span class="open-hint" aria-hidden="true">
-                {{ 'admin.backoffice.ingestion.viewEvents' | t }} ({{ card.statusLabel }}) →
               </span>
             </li>
           }

@@ -17,6 +17,7 @@ import {
 } from '../../../data-access/attendance/attendance.models';
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
 import { AttendanceSettingsPageComponent } from './attendance-settings-page.component';
+import { isDisclosureOpen } from '../../../../../testing/disclosure.testing';
 
 const statuses: AttendanceStatus[] = [
   {
@@ -324,12 +325,7 @@ describe('AttendanceSettingsPageComponent', () => {
     expect(groups[0].textContent).toContain('Toma manual');
     expect(groups[1].textContent).toContain('Toma por QR');
     expect(groups[2].textContent).toContain('Alerta por faltas');
-    expect(
-      groups.every(
-        group =>
-          group.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded') === 'false',
-      ),
-    ).toBe(true);
+    expect(groups.every(group => !isDisclosureOpen(group))).toBe(true);
   });
 
   it('keeps the statuses under manual attendance and the QR time and alerts under QR', async () => {

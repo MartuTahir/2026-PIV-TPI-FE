@@ -36,7 +36,9 @@ export const THEORY_TYPE_HELP_TOPICS = Object.fromEntries(
  * `theoryBankUi.help.*` dictionaries. The evidence behind each text is in `help-sources.ts`, which
  * only the spec reads, so it does not travel in the bundle.
  */
-export const THEORY_HELP_TOPICS: Readonly<Record<'categories', HelpTopic>> = {
+export const THEORY_HELP_TOPICS: Readonly<
+  Record<'categories' | 'draftVersion' | 'draftImport', HelpTopic>
+> = {
   categories: {
     id: 'categories',
     titleKey: 'theoryBankUi.help.categories.title',
@@ -45,5 +47,19 @@ export const THEORY_HELP_TOPICS: Readonly<Record<'categories', HelpTopic>> = {
       'theoryBankUi.help.categories.step2',
       'theoryBankUi.help.categories.step3',
     ],
+  },
+  draftVersion: {
+    id: 'draftVersion',
+    titleKey: 'theoryBankUi.help.draftVersion.title',
+    stepKeys: [
+      'theoryBankUi.help.draftVersion.step1',
+      'theoryBankUi.help.draftVersion.step2',
+      'theoryBankUi.help.draftVersion.step3',
+    ],
+  },
+  draftImport: {
+    id: 'draftImport',
+    titleKey: 'theoryBankUi.help.draftImport.title',
+    stepKeys: ['theoryBankUi.help.draftImport.step1', 'theoryBankUi.help.draftImport.step2'],
   },
 };

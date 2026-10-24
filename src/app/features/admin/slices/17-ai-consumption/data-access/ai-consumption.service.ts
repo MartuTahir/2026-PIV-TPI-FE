@@ -16,6 +16,8 @@ import {
   ConsumptionSummary,
   ConsumptionTimeseries,
   CourseBudget,
+  CeilingRequest,
+  CeilingResponse,
   CourseBudgetRequest,
   CredentialFunds,
   CredentialsConsumption,
@@ -312,6 +314,20 @@ export class AiConsumptionService {
   setCourseBudget(courseCohortId: string, body: CourseBudgetRequest): Observable<CourseBudget> {
     return this.httpService.put<CourseBudget, CourseBudgetRequest>(
       `${AI_COURSES_API_BASE}/${encodeURIComponent(courseCohortId)}/ai-budget`,
+      body,
+      { context: quietContext() },
+    );
+  }
+
+  /**
+   * Sets the monthly ceiling [not in the llm-service contract yet; the mock serves it].
+   *
+   * @param body new ceiling and reason.
+   * @returns the ceiling in force after the update.
+   */
+  setMonthlyCeiling(body: CeilingRequest): Observable<CeilingResponse> {
+    return this.httpService.put<CeilingResponse, CeilingRequest>(
+      `${AI_CONSUMPTION_API_BASE}/ceiling`,
       body,
       { context: quietContext() },
     );

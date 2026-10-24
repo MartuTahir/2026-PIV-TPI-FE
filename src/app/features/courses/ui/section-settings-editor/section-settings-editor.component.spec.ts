@@ -175,12 +175,10 @@ describe('SectionSettingsEditorComponent', () => {
 
   it('renders a plain summary and the rich content editor', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    const groups = compiled.querySelectorAll<HTMLElement>('generic-disclosure');
+    const groups = disclosureStates(compiled);
 
     expect(groups.length).toBe(2);
-    expect(groups[0].querySelector('button[aria-expanded]')?.getAttribute('aria-expanded')).toBe(
-      'true',
-    );
+    expect(groups[0]).toBe(true);
     expect(compiled.textContent).toContain('Resumen');
     expect(compiled.querySelector('generic-textarea')).toBeTruthy();
     expect(compiled.querySelector('#section-content-editor')).toBeTruthy();
@@ -265,3 +263,4 @@ describe('SectionSettingsEditorComponent', () => {
   });
 });
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { disclosureStates } from '../../../../testing/disclosure.testing';

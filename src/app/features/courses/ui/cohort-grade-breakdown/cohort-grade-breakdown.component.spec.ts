@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { provideRouter } from '@angular/router';
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 try {
   TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
@@ -15,6 +15,7 @@ try {
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseGradeBreakdown, GradebookColumn } from '../../data-access/cohort-grades.models';
 import { CohortGradeBreakdownComponent } from './cohort-grade-breakdown.component';
+import { isDisclosureOpen } from '../../../../testing/disclosure.testing';
 
 const column = (challengeId: string): GradebookColumn => ({
   challengeId,
@@ -202,8 +203,7 @@ describe('CohortGradeBreakdownComponent', () => {
     expect(text(primary?.querySelector('.attempt-score-value') ?? null)).toBe('75,5 / 100');
     expect(primary?.querySelector('.attempt-score')?.classList.contains('passed')).toBe(true);
 
-    const toggle = loops?.querySelector('generic-disclosure button[aria-expanded]');
-    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    expect(isDisclosureOpen(loops?.querySelector('generic-disclosure'))).toBe(false);
     expect(text(loops?.querySelector('generic-disclosure') ?? null)).toContain(
       'Intentos anteriores (2)',
     );

@@ -16,6 +16,7 @@ import { telemetryFixture } from '../../data-access/evidence-telemetry.testing';
 import { EvidenceTelemetryChartsComponent } from '../../ui/evidence-telemetry-charts/evidence-telemetry-charts.component';
 import { EvidenceTimeChartStub } from '../../ui/evidence-telemetry-charts/evidence-time-chart.testing';
 import { EvidenceTelemetryComponent } from './evidence-telemetry.component';
+import { isDisclosureOpen } from '../../../../../../testing/disclosure.testing';
 
 const attemptId = '11111111-1111-4111-8111-111111111111';
 const secondAttemptId = '22222222-2222-4222-8222-222222222222';
@@ -204,7 +205,7 @@ describe('EvidenceTelemetryComponent authorization lifecycle', () => {
       });
     await settle();
     const list = root().querySelector('.telemetry-signals')!;
-    expect(list.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded')).toBe('true');
+    expect(isDisclosureOpen(list.querySelector('generic-disclosure'))).toBe(true);
     expect(list.textContent).toContain('problema de integridad');
     expect(list.textContent).toContain('Pegado');
     expect(list.querySelectorAll('app-evidence-linked-events li').length).toBe(1);

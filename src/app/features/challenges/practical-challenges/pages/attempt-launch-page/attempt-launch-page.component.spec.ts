@@ -40,6 +40,7 @@ import {
   AttemptLaunchPageComponent,
   SESSION_STATUS_POLL_MS,
 } from './attempt-launch-page.component';
+import { isDisclosureOpen } from '../../../../../testing/disclosure.testing';
 
 const ATTEMPT = '3e51e1e1-c2b8-4a7b-afd0-edfe1882b4a8';
 const IMAGE = `ghcr.io/2026-p4-be/tpi-desktop@sha256:${'0123456789abcdef'.repeat(4)}`;
@@ -972,10 +973,10 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
     it('folds the three help sections by default, each with a summary', () => {
       render();
 
-      const sections = elementOf(fixture).querySelectorAll('app-launch-help button[aria-expanded]');
+      const sections = elementOf(fixture).querySelectorAll('app-launch-help generic-disclosure');
       expect(sections).toHaveLength(3);
       for (const section of Array.from(sections)) {
-        expect(section.getAttribute('aria-expanded')).toBe('false');
+        expect(isDisclosureOpen(section)).toBe(false);
       }
       expect(textOf(fixture)).toContain('Windows 10/11 · Docker Desktop con WSL 2');
       expect(textOf(fixture)).toContain('se guarda 5 años');
@@ -1001,18 +1002,13 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
   describe('repository chip (workspace_status)', () => {
     const chip = (): HTMLElement | null => query('[data-testid="workspace-chip"]');
 
-    it('shows no chip and preserves visible content and actions when the backend omits the field', () => {
+    it('shows no chip and keeps the markup when the backend does not report the field', () => {
       statusResource.answer.set({ session: 'NONE' });
       render();
-      const visibleMarkup = (): { tag: string; text: string; expanded: string | null }[] =>
-        Array.from(
-          elementOf(fixture).querySelectorAll('h1, h2, h3, button, a, generic-disclosure'),
-        ).map(node => ({
-          tag: node.tagName,
-          text: node.textContent?.replace(/\s+/g, ' ').trim() ?? '',
-          expanded: node.getAttribute('aria-expanded'),
-        }));
-      const without = visibleMarkup();
+      // The kit numbers each disclosure it draws, so two renders differ in those ids only.
+      const markup = (): string =>
+        elementOf(fixture).innerHTML.replace(/generic-disclosure-[0-9]+/g, 'generic-disclosure-N');
+      const without = markup();
 
       expect(chip()).toBeNull();
       fixture.destroy();
@@ -1020,7 +1016,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       render();
 
       expect(chip()).toBeNull();
-      expect(visibleMarkup()).toEqual(without);
+      expect(markup()).toBe(without);
     });
 
     it.each([

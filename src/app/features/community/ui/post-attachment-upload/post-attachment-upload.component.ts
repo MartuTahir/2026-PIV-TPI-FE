@@ -22,6 +22,7 @@ import {
   COMMUNITY_ATTACHMENT_EXTENSIONS,
   COMMUNITY_ATTACHMENT_MAX_BYTES,
   COMMUNITY_ATTACHMENT_MAX_COUNT,
+  isCommunityAttachmentTypeSupported,
 } from '../../data-access/community-attachments';
 import { AttachmentUploadItem } from '../../data-access/community.models';
 
@@ -74,6 +75,7 @@ export class PostAttachmentUploadComponent {
 
   readonly pickerOpen = signal(false);
   readonly pickerFiles = signal<File[]>([]);
+  readonly rejectedPickerFileCount = signal(0);
   readonly acceptedExtensions = COMMUNITY_ATTACHMENT_EXTENSIONS.join(',');
   readonly maxFileSizeMb = Math.round(COMMUNITY_ATTACHMENT_MAX_BYTES / (1024 * 1024));
   readonly capacity = computed(() =>
@@ -89,16 +91,27 @@ export class PostAttachmentUploadComponent {
 
   /** Emits the confirmed picker selection and resets modal state for the next use. */
   confirmSelection(): void {
-    const files = this.pickerFiles();
+    const files = this.pickerFiles().filter(isCommunityAttachmentTypeSupported);
     if (files.length) this.filesSelected.emit(files);
     this.pickerFiles.set([]);
+    this.rejectedPickerFileCount.set(0);
     this.pickerOpen.set(false);
+  }
+
+  /** Keeps unsupported dropped or selected files out of the modal queue. */
+  onPickerFilesChange(files: File[]): void {
+    const acceptedFiles = files.filter(isCommunityAttachmentTypeSupported);
+    this.pickerFiles.set(acceptedFiles);
+    this.rejectedPickerFileCount.set(files.length - acceptedFiles.length);
   }
 
   /** Clears the UI kit modal queue when it is dismissed without confirmation. */
   onPickerOpenChange(open: boolean): void {
     this.pickerOpen.set(open);
-    if (!open) this.pickerFiles.set([]);
+    if (!open) {
+      this.pickerFiles.set([]);
+      this.rejectedPickerFileCount.set(0);
+    }
   }
 
   /** Returns a translated and accessible label for the current upload phase. */
