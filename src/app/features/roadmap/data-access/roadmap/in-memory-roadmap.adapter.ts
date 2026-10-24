@@ -164,7 +164,9 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     const siblings = parent ? (parent.subsections ?? []) : roadmap.sections;
     const order = siblings.length + 1;
     const section: Section = {
-      id: `${parent ? 'z' : 'u'}${order}-${Date.now().toString(36)}`,
+      // A zone carries the id of the section that holds it, like a node does: two zones with the
+      // same order in different sections, made in the same millisecond, never share an id
+      id: `${parent ? `${parent.id}-z` : 'u'}${order}-${Date.now().toString(36)}`,
       name: dto.name,
       xpThreshold: dto.xpThreshold,
       order,
@@ -201,7 +203,12 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
         section.activities.map(activity => activity.id),
       ),
     );
-    roadmap.sections = roadmap.sections.filter(u => u.id !== sectionId);
+    // A zone (HU-58) leaves the section that holds it, at any depth; a unit leaves the roadmap
+    const parent = removed?.parentSectionId
+      ? this.section(roadmap, removed.parentSectionId)
+      : undefined;
+    if (parent) parent.subsections = (parent.subsections ?? []).filter(z => z.id !== sectionId);
+    else roadmap.sections = roadmap.sections.filter(u => u.id !== sectionId);
     roadmap.connections = roadmap.connections.filter(
       c => !nodeIds.has(c.nodeOriginId) && !nodeIds.has(c.nodeDestinationId),
     );

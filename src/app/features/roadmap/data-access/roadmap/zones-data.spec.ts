@@ -85,4 +85,29 @@ describe('InMemoryRoadmapAdapter zones (HU-58)', () => {
       ),
     ).rejects.toThrow('nope');
   });
+
+  it('removes a zone inside a zone from its own zone, with its zones, nodes and connections', async () => {
+    const add = (name: string, parentSectionId?: string) =>
+      firstValueFrom(adapter.addSection(COURSE, { name, xpThreshold: 0, parentSectionId }));
+    const node = (sectionId: string, name: string) =>
+      firstValueFrom(
+        adapter.addActivity(COURSE, sectionId, { name, type: 'theory', isMandatory: true }),
+      );
+    const unit = await add('Unidad');
+    const forest = await add('Bosque', unit.id);
+    const clearing = await add('Claro', forest.id);
+    const pond = await add('Estanque', forest.id);
+    const cabin = await add('Cabaña', clearing.id);
+    const own = await node(unit.id, 'Intro');
+    const deep = await node(cabin.id, 'Lectura de la cabaña');
+    await firstValueFrom(adapter.addConnection(COURSE, own.id, deep.id));
+
+    await firstValueFrom(adapter.removeSection(COURSE, clearing.id));
+
+    const roadmap = await firstValueFrom(adapter.getRoadmap(COURSE));
+    expect(roadmap.sections.map(s => s.id)).toEqual([unit.id]);
+    expect(roadmap.sections[0].subsections?.map(z => z.id)).toEqual([forest.id]);
+    expect(roadmap.sections[0].subsections?.[0].subsections?.map(z => z.id)).toEqual([pond.id]);
+    expect(roadmap.connections).toEqual([]);
+  });
 });
