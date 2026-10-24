@@ -20,9 +20,32 @@ export interface ChatRoom {
   readonly name: string;
 }
 
-/** Room kinds stored by the notifications chat API. `DIRECT` is the global 1:1 chat. */
+/**
+ * Room kinds stored by the notifications chat API. `DIRECT` is the global 1:1 chat and
+ * `FRIEND_GROUP` a group the students made themselves, bound to no course (HU-06).
+ */
 export type ConversationKind =
-  'STUDENT_PAIR' | 'STUDENT_TEACHER' | 'STAFF' | 'ADMIN_DIRECT' | 'GROUP' | 'DIRECT';
+  | 'STUDENT_PAIR'
+  | 'STUDENT_TEACHER'
+  | 'STAFF'
+  | 'ADMIN_DIRECT'
+  | 'GROUP'
+  | 'DIRECT'
+  | 'FRIEND_GROUP';
+
+/**
+ * An invitation to a friend group waiting for the signed-in person
+ * (`GET /api/notifications/chat/groups/invitations`, HU-06 T03).
+ */
+export interface GroupInvitation {
+  readonly invitationId: string;
+  readonly channelId: string;
+  readonly groupTitle: string;
+  readonly inviterId: string;
+  /** Display name of the inviter; null when Users cannot name them. */
+  readonly inviterName: string | null;
+  readonly invitedAt: string;
+}
 
 /** Room kinds where a block applies (HU-13): the backend refuses sends there in both ways. */
 export const BLOCKABLE_KINDS: readonly ConversationKind[] = ['STUDENT_PAIR', 'DIRECT'];

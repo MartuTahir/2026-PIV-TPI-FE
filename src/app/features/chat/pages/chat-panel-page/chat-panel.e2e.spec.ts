@@ -23,10 +23,12 @@ import type { MyCohortSummary } from '../../../courses/data-access/course-cohort
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import type {
   ChannelMuteState,
+  ChatRoom,
   ChatUnreadBreakdown,
   Conversation,
   ConversationOffer,
   CourseChannel,
+  GroupInvitation,
   OpenConversationRequest,
 } from '../../data-access/chat.models';
 import { ChatService } from '../../data-access/chat.service';
@@ -120,6 +122,17 @@ class ChatServiceStub {
     isLoading: signal(false).asReadonly(),
     reload: (): void => undefined,
   };
+
+  readonly rooms = {
+    value: signal<readonly ChatRoom[]>([]).asReadonly(),
+    error: signal<Error | undefined>(undefined).asReadonly(),
+    isLoading: signal(false).asReadonly(),
+    reload: (): void => undefined,
+  };
+
+  groupInvitations(): Observable<GroupInvitation[]> {
+    return of([]);
+  }
 
   fetchCourseChannel(courseId: string): Observable<CourseChannel> {
     return of({

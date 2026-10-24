@@ -165,10 +165,13 @@ export class ChatPanelListComponent {
     return isPlaceholderPersonName(name);
   }
 
-  /** Row label: the group room name, the counterpart name, or the unknown-person fallback. */
+  /**
+   * Row label: a friend group's own name, the course group room label, the counterpart name, or
+   * the unknown-person fallback.
+   */
   displayName(row: PanelRow): string {
     if (row.isGroup) {
-      return this.groupRoomLabel();
+      return row.title ?? this.groupRoomLabel();
     }
     return row.title ?? this.unknownPersonLabel();
   }

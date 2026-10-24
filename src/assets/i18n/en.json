@@ -5766,6 +5766,16 @@
       "error": "This person could not be blocked. Try again.",
       "unblockError": "This person could not be unblocked. Try again."
     },
+    "invitations": {
+      "title": "Group invitations",
+      "invitedBy": "{{ name }} invited you to {{ group }}",
+      "someone": "Someone",
+      "accept": "Accept",
+      "decline": "Decline",
+      "accepted": "You joined {{ group }}",
+      "declined": "You declined the invitation",
+      "error": "The invitation could not be answered. Try again."
+    },
     "mentions": {
       "listLabel": "People to mention",
       "count": "{{ count }} people to mention. Use the arrow keys to choose and Enter to confirm.",

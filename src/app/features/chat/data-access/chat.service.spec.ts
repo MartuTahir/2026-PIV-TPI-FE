@@ -184,6 +184,23 @@ describe('ChatService', () => {
     expect(httpStub.putBody).toEqual({ muted: false });
   });
 
+  it('reads the pending group invitations quietly with GET /chat/groups/invitations', () => {
+    service.groupInvitations().subscribe();
+
+    expect(httpStub.getEndpoint).toBe('/notifications/chat/groups/invitations');
+    expect(httpStub.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('accepts and declines a group invitation with POST and an empty body', () => {
+    service.acceptGroupInvitation('inv-1').subscribe();
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/groups/invitations/inv-1/accept');
+    expect(httpStub.postBody).toEqual({});
+
+    service.declineGroupInvitation('inv-1').subscribe();
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/groups/invitations/inv-1/decline');
+    expect(httpStub.postBody).toEqual({});
+  });
+
   it('clears a room for the caller with POST /chat/rooms/{roomId}/clear and an empty body', () => {
     service.clearRoom('room-7').subscribe();
 

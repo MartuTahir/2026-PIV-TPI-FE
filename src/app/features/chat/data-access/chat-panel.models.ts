@@ -8,11 +8,13 @@ export type ChatPanelView = 'list' | 'conversation';
 
 /**
  * Conversation the floating chat panel is showing. A course room may carry the message a
- * mention notification points at, so the room opens on it (HU3/16).
+ * mention notification points at, so the room opens on it (HU3/16). A friend group (HU-06)
+ * carries its name, since the room answer does not.
  */
 export type ChatPanelTarget =
   | { readonly kind: 'direct'; readonly conversationId: string }
-  | { readonly kind: 'course'; readonly courseId: string; readonly messageId?: string };
+  | { readonly kind: 'course'; readonly courseId: string; readonly messageId?: string }
+  | { readonly kind: 'friend'; readonly conversationId: string; readonly title: string };
 
 /**
  * One person the panel can open a direct conversation with.

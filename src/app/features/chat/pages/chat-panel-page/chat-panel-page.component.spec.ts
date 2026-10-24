@@ -20,7 +20,8 @@ import {
   ChatPanelDataService,
   ChatPanelDataStatus,
 } from '../../data-access/chat-panel-data.service';
-import { Conversation } from '../../data-access/chat.models';
+import { Conversation, GroupInvitation } from '../../data-access/chat.models';
+import { ChatGroupInvitationsService } from '../../data-access/chat-group-invitations.service';
 import { PanelCourse, PanelRow } from '../../data-access/chat-panel.logic';
 import {
   ChatPanelTab,
@@ -73,10 +74,20 @@ const ANA_EXISTING: PanelSearchResult = { ...ANA, existingConversationId: 'conv-
 @Component({
   selector: 'app-direct-conversation-page',
   standalone: true,
-  template: '<p class="stub-direct">{{ conversationId() }}</p>',
+  template: '<p class="stub-direct" [attr.data-group]="groupTitle()">{{ conversationId() }}</p>',
 })
 class DirectConversationPageStub {
   readonly conversationId = input<string | undefined>();
+  readonly groupTitle = input<string | null>(null);
+}
+
+/** Pending invitations to friend groups, without HTTP. */
+class ChatGroupInvitationsServiceStub {
+  readonly invitations = signal<readonly GroupInvitation[]>([]);
+  readonly pending = signal<ReadonlySet<string>>(new Set());
+  readonly load = vi.fn();
+  readonly accept = vi.fn((): Observable<void> => of(undefined));
+  readonly decline = vi.fn((): Observable<void> => of(undefined));
 }
 
 @Component({
@@ -165,12 +176,14 @@ describe('ChatPanelPageComponent', () => {
   let element: HTMLElement;
   let state: ChatPanelStateService;
   let data: ChatPanelDataServiceStub;
-  let toast: { error: ReturnType<typeof vi.fn> };
+  let toast: { error: ReturnType<typeof vi.fn>; success: ReturnType<typeof vi.fn> };
+  let invitations: ChatGroupInvitationsServiceStub;
   const currentUser = signal({ id: 'self' });
 
   beforeEach(async () => {
     TestBed.resetTestingModule();
-    toast = { error: vi.fn() };
+    toast = { error: vi.fn(), success: vi.fn() };
+    invitations = new ChatGroupInvitationsServiceStub();
     currentUser.set({ id: 'self' });
     await TestBed.configureTestingModule({
       imports: [ChatPanelPageComponent],
@@ -180,6 +193,7 @@ describe('ChatPanelPageComponent', () => {
         { provide: PresenceService, useClass: PresenceServiceStub },
         { provide: ToastService, useValue: toast },
         { provide: AuthService, useValue: { currentUser } },
+        { provide: ChatGroupInvitationsService, useValue: invitations },
       ],
     })
       .overrideComponent(ChatPanelPageComponent, {
@@ -860,6 +874,73 @@ describe('ChatPanelPageComponent', () => {
     expect(toast.error).toHaveBeenCalledWith('Esa conversación todavía no está habilitada.');
     expect(state.target()).toBeNull();
     expect(state.view()).toBe('list');
+  });
+
+  describe('friend groups (HU-06)', () => {
+    const INVITATION: GroupInvitation = {
+      invitationId: 'inv-1',
+      channelId: 'fg-1',
+      groupTitle: 'Estudio',
+      inviterId: 'ana',
+      inviterName: 'Ana Gómez',
+      invitedAt: '2026-10-23T12:00:00Z',
+    };
+
+    async function openWithInvitation(): Promise<void> {
+      invitations.invitations.set([INVITATION]);
+      state.open();
+      fixture.detectChanges();
+      await fixture.whenStable();
+    }
+
+    it('reads the invitations when the panel opens and shows them above the list', async () => {
+      await openWithInvitation();
+
+      expect(invitations.load).toHaveBeenCalled();
+      expect(element.querySelector('app-chat-group-invitations')?.textContent).toContain(
+        'Ana Gómez te invitó a Estudio',
+      );
+    });
+
+    it('hides the invitations while searching', async () => {
+      await openWithInvitation();
+      state.setQuery('ana');
+      fixture.detectChanges();
+
+      expect(element.querySelector('app-chat-group-invitations')).toBeNull();
+    });
+
+    it('accepting joins the group and shows the group tab', async () => {
+      await openWithInvitation();
+
+      fixture.componentInstance.acceptInvitation(INVITATION);
+
+      expect(invitations.accept).toHaveBeenCalledWith('inv-1');
+      expect(state.tab()).toBe('group');
+      expect(toast.success).toHaveBeenCalledWith('Te sumaste a Estudio');
+    });
+
+    it('reports an answer that failed', async () => {
+      invitations.decline.mockReturnValueOnce(throwError(() => new Error('nope')));
+      await openWithInvitation();
+
+      fixture.componentInstance.declineInvitation(INVITATION);
+
+      expect(toast.error).toHaveBeenCalledWith(
+        'No se pudo responder la invitación. Intentá de nuevo.',
+      );
+    });
+
+    it('opens a friend group as a conversation titled with its name', async () => {
+      state.open();
+      state.openTarget({ kind: 'friend', conversationId: 'fg-1', title: 'Estudio' });
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const conversation = element.querySelector('.stub-direct');
+      expect(conversation?.textContent).toContain('fg-1');
+      expect(conversation?.getAttribute('data-group')).toBe('Estudio');
+    });
   });
 
   describe('pending target from a notification', () => {

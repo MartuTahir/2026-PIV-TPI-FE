@@ -32,6 +32,15 @@
     </div>
   }
 
+  @if (state.view() === 'list' && !isSearching() && invitations.invitations().length > 0) {
+    <app-chat-group-invitations
+      [invitations]="invitations.invitations()"
+      [pendingIds]="invitations.pending()"
+      (accept)="acceptInvitation($event)"
+      (decline)="declineInvitation($event)"
+    />
+  }
+
   <app-chat-notes
     #notes
     [active]="state.isOpen()"
@@ -77,6 +86,11 @@
     <div class="panel-conversation">
       @if (directConversationId(); as conversationId) {
         <app-direct-conversation-page [conversationId]="conversationId" />
+      } @else if (friendGroup(); as group) {
+        <app-direct-conversation-page
+          [conversationId]="group.conversationId"
+          [groupTitle]="group.title"
+        />
       } @else if (courseRoomId(); as courseId) {
         <app-course-channel-page [courseId]="courseId" [focusMessageId]="courseRoomMessageId()" />
       }

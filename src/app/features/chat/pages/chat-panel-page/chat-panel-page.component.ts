@@ -34,12 +34,15 @@ import {
   PanelSearchResult,
 } from '../../data-access/chat-panel.models';
 import { ChatPanelStateService } from '../../data-access/chat-panel-state.service';
+import { ChatGroupInvitationsService } from '../../data-access/chat-group-invitations.service';
+import { GroupInvitation } from '../../data-access/chat.models';
 import { NotePerson } from '../../data-access/notes.models';
 import { PresenceService } from '../../data-access/presence.service';
 import { ChatPanelCoursePickerComponent } from '../../ui/chat-panel-course-picker/chat-panel-course-picker.component';
 import { ChatPanelListComponent } from '../../ui/chat-panel-list/chat-panel-list.component';
 import { ChatPanelSearchResultsComponent } from '../../ui/chat-panel-search-results/chat-panel-search-results.component';
 import { ChatPanelComponent } from '../../ui/chat-panel/chat-panel.component';
+import { ChatGroupInvitationsComponent } from '../../ui/chat-group-invitations/chat-group-invitations.component';
 import { CourseChannelPageComponent } from '../course-channel-page/course-channel-page.component';
 import { DirectConversationPageComponent } from '../direct-conversation-page/direct-conversation-page.component';
 import { ChatNotesComponent } from '../chat-notes/chat-notes.component';
@@ -61,6 +64,7 @@ type ChatPanelListStatus = 'loading' | 'ready' | 'error';
   standalone: true,
   imports: [
     ChatPanelComponent,
+    ChatGroupInvitationsComponent,
     ChatNotesComponent,
     ChatPanelCoursePickerComponent,
     ChatPanelListComponent,
@@ -81,6 +85,7 @@ type ChatPanelListStatus = 'loading' | 'ready' | 'error';
 export class ChatPanelPageComponent {
   readonly state = inject(ChatPanelStateService);
   readonly data = inject(ChatPanelDataService);
+  readonly invitations = inject(ChatGroupInvitationsService);
 
   private readonly presence = inject(PresenceService);
   private readonly auth = inject(AuthService);
@@ -205,6 +210,12 @@ export class ChatPanelPageComponent {
     return target?.kind === 'course' ? target.courseId : null;
   });
 
+  /** Friend group the panel is showing (HU-06), or null for the list or another room. */
+  readonly friendGroup = computed(() => {
+    const target = this.state.target();
+    return target?.kind === 'friend' ? target : null;
+  });
+
   /** Message of the group room a mention notification asked to show, if any (HU3/16). */
   readonly courseRoomMessageId = computed(() => {
     const target = this.state.target();
@@ -245,6 +256,13 @@ export class ChatPanelPageComponent {
         return;
       }
       untracked(() => this.data.load());
+    });
+
+    // Invitations to friend groups are read each time the panel opens, so a new one shows up.
+    effect(() => {
+      if (this.state.isOpen() && !this.isAdmin()) {
+        untracked(() => this.invitations.load());
+      }
     });
 
     // The courses are known as soon as the cohorts arrive, so the selector must not wait for
@@ -377,6 +395,33 @@ export class ChatPanelPageComponent {
     const scope = this.noteScope();
     this.pendingNoteScope = scope;
     this.noteOpen = this.openResult(recipient, () => this.noteScope() === scope) ?? null;
+  }
+
+  /** Joins the group of an invitation and shows the group tab, where it is now listed. */
+  acceptInvitation(invitation: GroupInvitation): void {
+    this.invitations
+      .accept(invitation.invitationId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.state.selectTab('group');
+          this.toast.success(
+            this.i18n.t('chat.invitations.accepted', { group: invitation.groupTitle }),
+          );
+        },
+        error: () => this.toast.error(this.i18n.t('chat.invitations.error')),
+      });
+  }
+
+  /** Declines an invitation. Nobody is told. */
+  declineInvitation(invitation: GroupInvitation): void {
+    this.invitations
+      .decline(invitation.invitationId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.toast.success(this.i18n.t('chat.invitations.declined')),
+        error: () => this.toast.error(this.i18n.t('chat.invitations.error')),
+      });
   }
 
   /** User-facing text of a failed open: a 403 means the room is not enabled yet. */

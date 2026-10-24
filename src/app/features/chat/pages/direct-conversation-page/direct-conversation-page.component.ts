@@ -111,6 +111,11 @@ export class DirectConversationPageComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly conversationId = input<string | undefined>(undefined);
+  /**
+   * Name of the friend group this room is (HU-06), which titles the conversation instead of a
+   * counterpart. Null for a 1:1 chat.
+   */
+  readonly groupTitle = input<string | null>(null);
 
   private readonly routeId = signal<string | undefined>(this.readRouteId());
 
@@ -142,6 +147,10 @@ export class DirectConversationPageComponent {
     if (this.accessResource.error()) {
       return null;
     }
+    // A friend group has many members and no single counterpart.
+    if (this.groupTitle() !== null || this.accessResource.value()?.kind === 'FRIEND_GROUP') {
+      return null;
+    }
     const self = this.actorId();
     if (!self) {
       // Without a signed-in id the two members cannot be told apart, and
@@ -154,6 +163,10 @@ export class DirectConversationPageComponent {
   });
 
   readonly peerTitle = computed(() => {
+    const groupTitle = this.groupTitle();
+    if (groupTitle) {
+      return groupTitle;
+    }
     const peerId = this.peerId();
     const peerName = peerId ? this.people.nameOf(peerId) : undefined;
     return peerName ?? 'Chat';

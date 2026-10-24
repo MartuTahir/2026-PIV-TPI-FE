@@ -290,6 +290,33 @@ describe('DirectConversationPageComponent', () => {
     expect(muteButton()?.getAttribute('aria-pressed')).toBe('false');
   });
 
+  describe('friend group (HU-06)', () => {
+    beforeEach(() => {
+      chatService.accessValue.set({
+        ...room(false),
+        kind: 'FRIEND_GROUP',
+        courseId: null,
+        memberIds: ['student-1', 'student-2', 'student-3'],
+      });
+      fixture.componentRef.setInput('groupTitle', 'Estudio');
+      fixture.detectChanges();
+    });
+
+    it('is titled with the group name and has no single counterpart', () => {
+      const view = fixture.nativeElement as HTMLElement;
+
+      expect(view.querySelector('.conversation__title')?.textContent).toContain('Estudio');
+      expect(fixture.componentInstance.peerId()).toBeNull();
+    });
+
+    it('offers no block, since a block applies only to 1:1 chats', () => {
+      expect(fixture.componentInstance.blockable()).toBe(false);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('button.conversation__block'),
+      ).toBeNull();
+    });
+  });
+
   describe('block (HU-13)', () => {
     const pairRoom = (): Conversation => ({
       ...room(false),

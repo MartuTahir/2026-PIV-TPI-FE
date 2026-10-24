@@ -10,6 +10,7 @@ import type {
 } from './chat.models';
 import {
   courseUnread,
+  friendGroupRows,
   groupRows,
   individualRows,
   listPanelPeople,
@@ -569,5 +570,51 @@ describe('chat panel people list', () => {
     expect(rows.find(row => row.userId === 'ana')).toMatchObject({
       existingConversationId: 'conv-orphan',
     });
+  });
+});
+
+describe('friendGroupRows', () => {
+  const names = new Map([
+    ['fg-1', 'Estudio'],
+    ['fg-2', 'Fútbol'],
+  ]);
+
+  it('lists only the friend groups, named by the channel list, whatever their course', () => {
+    const rows = friendGroupRows({
+      conversations: [
+        direct('fg-1', null, ['me', 'ana', 'bruno'], 'FRIEND_GROUP'),
+        direct('conv-1', 'c-1', ['me', 'ana']),
+        direct('fg-2', null, ['me', 'carla'], 'FRIEND_GROUP', true),
+      ],
+      names,
+      unread: new Map([['fg-2', 4]]),
+      muted: new Map(),
+    });
+
+    expect(rows.map(row => row.key)).toEqual(['friend:fg-2', 'friend:fg-1']);
+    expect(rows[0]).toEqual({
+      key: 'friend:fg-2',
+      target: { kind: 'friend', conversationId: 'fg-2', title: 'Fútbol' },
+      title: 'Fútbol',
+      peerId: null,
+      isGroup: true,
+      isProfessor: false,
+      memberCount: 2,
+      unread: 4,
+      muted: true,
+    });
+    expect(rows[1].memberCount).toBe(3);
+  });
+
+  it('leaves the title empty when the channel list does not name the group', () => {
+    const [row] = friendGroupRows({
+      conversations: [direct('fg-9', null, ['me', 'ana'], 'FRIEND_GROUP')],
+      names: new Map(),
+      unread: new Map(),
+      muted: new Map(),
+    });
+
+    expect(row.title).toBeNull();
+    expect(row.target).toEqual({ kind: 'friend', conversationId: 'fg-9', title: '' });
   });
 });

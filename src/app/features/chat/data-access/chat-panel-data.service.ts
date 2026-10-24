@@ -16,6 +16,7 @@ import { ChatPeopleDirectory } from './chat-people-directory';
 import type { GroupRowsArgs, IndividualRowsArgs, PanelCourse, PanelRow } from './chat-panel.logic';
 import {
   courseUnread,
+  friendGroupRows,
   groupRows,
   individualRows,
   listPanelPeople,
@@ -139,6 +140,14 @@ export class ChatPanelDataService {
   readonly conversationsFailed = computed(() => this.chat.conversations.error() !== undefined);
   /** Whether the conversations resource is still fetching, so the list does not flash empty. */
   readonly conversationsLoading = computed(() => this.chat.conversations.isLoading());
+  /**
+   * Room name per channel id, from `GET /channels`. The conversation answer carries no name, and
+   * a friend group (HU-06) is listed by the one its members gave it. A failed read names nothing.
+   */
+  readonly roomNames = computed<ReadonlyMap<string, string>>(() => {
+    const rooms = this.chat.rooms.error() ? [] : (this.chat.rooms.value() ?? []);
+    return new Map(rooms.map(room => [room.id, room.name]));
+  });
   /** Courses of the caller, with their unread count. */
   readonly courses = computed<readonly PanelCourse[]>(() => {
     const conversations = this.conversations();
@@ -199,9 +208,9 @@ export class ChatPanelDataService {
    */
   markTargetRead(target: ChatPanelTarget): void {
     const channelId =
-      target.kind === 'direct'
-        ? target.conversationId
-        : this.groupChannelsState().get(target.courseId)?.id;
+      target.kind === 'course'
+        ? this.groupChannelsState().get(target.courseId)?.id
+        : target.conversationId;
     if (!channelId) {
       return;
     }
@@ -237,7 +246,15 @@ export class ChatPanelDataService {
         unread: this.unreadState(),
         muted: this.mute.muted(),
       };
-      return groupRows(args);
+      return [
+        ...groupRows(args),
+        ...friendGroupRows({
+          conversations: this.conversations(),
+          names: this.roomNames(),
+          unread: this.unreadState(),
+          muted: this.mute.muted(),
+        }),
+      ];
     }
     const args: IndividualRowsArgs = {
       courseId,

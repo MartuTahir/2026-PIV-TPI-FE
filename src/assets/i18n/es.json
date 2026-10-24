@@ -5766,6 +5766,16 @@
       "error": "No se pudo bloquear a esta persona. Intentá de nuevo.",
       "unblockError": "No se pudo desbloquear a esta persona. Intentá de nuevo."
     },
+    "invitations": {
+      "title": "Invitaciones a grupos",
+      "invitedBy": "{{ name }} te invitó a {{ group }}",
+      "someone": "Alguien",
+      "accept": "Aceptar",
+      "decline": "Rechazar",
+      "accepted": "Te sumaste a {{ group }}",
+      "declined": "Rechazaste la invitación",
+      "error": "No se pudo responder la invitación. Intentá de nuevo."
+    },
     "mentions": {
       "listLabel": "Personas para mencionar",
       "count": "{{ count }} personas para mencionar. Usá las flechas para elegir y Enter para confirmar.",

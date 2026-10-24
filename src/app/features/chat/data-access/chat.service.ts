@@ -14,6 +14,7 @@ import {
   ConversationOffer,
   CourseChannel,
   DirectoryRequest,
+  GroupInvitation,
   OpenConversationRequest,
   SendChatMessageRequest,
   normalizeCourseChannel,
@@ -187,5 +188,29 @@ export class ChatService {
    */
   clearRoom(roomId: string): Observable<void> {
     return this.http.post<void, Record<string, never>>(`${CHAT_API}/rooms/${roomId}/clear`, {});
+  }
+
+  /**
+   * Invitations to friend groups waiting for the signed-in person, newest first
+   * (`GET /api/notifications/chat/groups/invitations`, HU-06 T03). Read for the panel's own sake.
+   */
+  groupInvitations(): Observable<GroupInvitation[]> {
+    return this.http.get<GroupInvitation[]>(`${CHAT_API}/groups/invitations`, QUIET_FAILURE);
+  }
+
+  /** Accepts an invitation: the signed-in person joins the group and gets the room back. */
+  acceptGroupInvitation(invitationId: string): Observable<Conversation> {
+    return this.http.post<Conversation, Record<string, never>>(
+      `${CHAT_API}/groups/invitations/${invitationId}/accept`,
+      {},
+    );
+  }
+
+  /** Declines an invitation. Nobody is told, and the person can be invited again. */
+  declineGroupInvitation(invitationId: string): Observable<void> {
+    return this.http.post<void, Record<string, never>>(
+      `${CHAT_API}/groups/invitations/${invitationId}/decline`,
+      {},
+    );
   }
 }

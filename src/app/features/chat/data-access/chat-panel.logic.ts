@@ -165,6 +165,44 @@ export function groupRows(args: GroupRowsArgs): readonly PanelRow[] {
   ];
 }
 
+/** Everything the group tab needs to list the friend groups (HU-06). */
+export interface FriendGroupRowsArgs {
+  /** Every conversation the caller belongs to; only the friend groups are listed. */
+  readonly conversations: readonly Conversation[];
+  /** Group name per channel id, from the channel list. */
+  readonly names: ReadonlyMap<string, string>;
+  /** Unread count per channel id. */
+  readonly unread: ReadonlyMap<string, number>;
+  /** Mute flag per channel id, local changes included. */
+  readonly muted: ReadonlyMap<string, boolean>;
+}
+
+/**
+ * Rows of the friend groups the caller belongs to. They are bound to no course, so the group
+ * tab shows them whatever course is selected, after the course room.
+ */
+export function friendGroupRows(args: FriendGroupRowsArgs): readonly PanelRow[] {
+  const rows: PanelRow[] = [];
+  for (const conversation of args.conversations) {
+    if (conversation.kind !== 'FRIEND_GROUP') {
+      continue;
+    }
+    const title = args.names.get(conversation.id) ?? null;
+    rows.push({
+      key: `friend:${conversation.id}`,
+      target: { kind: 'friend', conversationId: conversation.id, title: title ?? '' },
+      title,
+      peerId: null,
+      isGroup: true,
+      isProfessor: false,
+      memberCount: conversation.memberIds.length,
+      unread: args.unread.get(conversation.id) ?? 0,
+      muted: args.muted.get(conversation.id) ?? conversation.muted,
+    });
+  }
+  return rows.sort(compareRows);
+}
+
 /** Unread messages summed across every row of a tab. */
 export function tabUnread(rows: readonly PanelRow[]): number {
   return rows.reduce((total, row) => total + row.unread, 0);
