@@ -94,6 +94,9 @@ describe('CohortGitIntegrationComponent', () => {
     expect(input?.value).toBe('utn-frc-piv-2026');
     expect(input?.disabled).toBe(true);
     expect(text()).toContain('Vinculada');
+    expect(host().querySelector('.git-action')).toBeNull();
+    expect(host().querySelector('generic-input + generic-badge')).not.toBeNull();
+    expect(host().querySelector('label')?.htmlFor).toBe(input?.id);
   });
 
   it('renders a retry when the GET fails for a reason other than not linked', () => {

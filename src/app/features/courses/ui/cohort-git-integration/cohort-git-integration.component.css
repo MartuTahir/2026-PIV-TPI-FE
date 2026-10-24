@@ -17,11 +17,19 @@ legend {
   border-bottom: 1px solid var(--border-subtle);
 }
 
+.linked-organization {
+  display: grid;
+  gap: 0.5rem;
+}
+
 .linked-row {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+}
+
+.linked-row generic-input {
+  min-width: 0;
 }
 
 .git-action {

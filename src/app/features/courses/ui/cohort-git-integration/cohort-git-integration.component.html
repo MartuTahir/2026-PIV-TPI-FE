@@ -11,15 +11,16 @@
       </generic-button>
     </generic-callout>
   } @else if (organization(); as linkedOrganization) {
-    <div class="linked-row">
-      <generic-badge tone="success" size="sm">
-        {{ 'courses.settingsForm.gitLinked' | t }}
-      </generic-badge>
-      <generic-input
-        [label]="'courses.settingsForm.gitOrganization' | t"
-        [value]="linkedOrganization"
-        [disabled]="true"
-      />
+    <div class="linked-organization">
+      <label [attr.for]="organizationInput.inputId">
+        {{ 'courses.settingsForm.gitOrganization' | t }}
+      </label>
+      <div class="linked-row">
+        <generic-input #organizationInput [value]="linkedOrganization" [disabled]="true" />
+        <generic-badge tone="success" size="sm">
+          {{ 'courses.settingsForm.gitLinked' | t }}
+        </generic-badge>
+      </div>
     </div>
   } @else {
     <generic-callout tone="info">
@@ -27,15 +28,17 @@
     </generic-callout>
   }
 
-  <div class="git-action">
-    <generic-button variant="primary" type="button" [disabled]="linkDisabled()" (click)="link()">
-      {{ (linking() ? 'courses.settingsForm.gitLinking' : 'courses.settingsForm.gitLink') | t }}
-    </generic-button>
-    <p class="hint">{{ 'courses.settingsForm.gitLinkHint' | t }}</p>
-    @if (unsavedChanges()) {
-      <p class="hint warn">{{ 'courses.settingsForm.gitUnsaved' | t }}</p>
-    }
-  </div>
+  @if (!isLinked()) {
+    <div class="git-action">
+      <generic-button variant="primary" type="button" [disabled]="linkDisabled()" (click)="link()">
+        {{ (linking() ? 'courses.settingsForm.gitLinking' : 'courses.settingsForm.gitLink') | t }}
+      </generic-button>
+      <p class="hint">{{ 'courses.settingsForm.gitLinkHint' | t }}</p>
+      @if (unsavedChanges()) {
+        <p class="hint warn">{{ 'courses.settingsForm.gitUnsaved' | t }}</p>
+      }
+    </div>
+  }
 
   @if (linkError(); as errorKey) {
     <generic-callout tone="danger" [title]="'courses.settingsForm.gitResult.error' | t">
