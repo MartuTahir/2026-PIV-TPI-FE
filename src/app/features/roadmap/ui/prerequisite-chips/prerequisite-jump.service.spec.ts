@@ -58,8 +58,8 @@ describe('PrerequisiteJumpService', () => {
     const details = document.createElement('details');
     details.className = 'section-disclosure';
     const summary = document.createElement('summary');
+    // jsdom opens the <details> itself when its summary is clicked, like a browser does.
     summary.addEventListener('click', () => {
-      details.open = true;
       row('late');
     });
     details.appendChild(summary);
