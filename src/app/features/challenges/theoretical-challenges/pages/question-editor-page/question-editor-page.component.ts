@@ -38,7 +38,6 @@ import {
   TheoryItemType,
 } from '../../data-access/theory-bank.models';
 import { bankUrl, routeCohortId } from '../../data-access/course-bank';
-import { windowFitHeight } from '../../ui/window-fit';
 import { THEORY_TYPE_HELP_TOPICS, TypeWithHelp } from '../../help-topics';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { ItemCategory } from '../../data-access/item-category.models';
@@ -97,7 +96,6 @@ function sameIds(a: readonly number[], b: readonly number[]): boolean {
   templateUrl: './question-editor-page.component.html',
   styleUrl: './question-editor-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { 'data-fit-viewport': '' },
 })
 export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   private readonly i18n = inject(I18nPort);
@@ -213,9 +211,6 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   readonly typeHelp = computed(
     () => THEORY_TYPE_HELP_TOPICS[this.selectedType() as TypeWithHelp] ?? null,
   );
-
-  /** The editor takes what the window leaves below the course header: the page never scrolls. */
-  readonly frameHeight = windowFitHeight();
 
   ngOnInit(): void {
     const id = this.itemId();
