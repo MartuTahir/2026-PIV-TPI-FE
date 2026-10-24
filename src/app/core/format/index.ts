@@ -10,5 +10,6 @@ export {
   timePartOf,
 } from './regional-format';
 export type { DateInput, NumberInput } from './regional-format';
+export { formatInstantDay, formatIsoDay } from './day-format';
 export { RegionalFormatService } from './regional-format.service';
 export { AppDatePipe, AppDateTimePipe, AppNumberPipe, AppTimePipe } from './regional-format.pipes';
