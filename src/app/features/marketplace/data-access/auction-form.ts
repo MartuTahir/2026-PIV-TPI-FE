@@ -74,12 +74,26 @@ export function emptyAuctionForm(): AuctionFormValue {
   };
 }
 
+/** `yyyy-MM-ddTHH:mm` of a moment in the browser's own time zone, as a date-time field takes it. */
+export function localDateTimeValue(moment: Date): string {
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  return `${moment.getFullYear()}-${pad(moment.getMonth() + 1)}-${pad(moment.getDate())}T${pad(
+    moment.getHours(),
+  )}:${pad(moment.getMinutes())}`;
+}
+
 /** A typed number with either decimal mark ("1,5" or "1.5"); `null` when empty or not a number. */
 function numberOf(text: string): number | null {
   const trimmed = text.trim().replace(',', '.');
   if (trimmed === '') return null;
   const value = Number(trimmed);
   return Number.isFinite(value) ? value : null;
+}
+
+/** A typed whole number (no decimal part); `null` when empty or not one. */
+function wholeOf(text: string): number | null {
+  const value = numberOf(text);
+  return value !== null && Number.isInteger(value) ? value : null;
 }
 
 function durationOf(value: AuctionFormValue): number | null {
@@ -96,16 +110,16 @@ export function auctionFormErrors(value: AuctionFormValue, step: number): Auctio
     if (value.name.length > 150) errors.name = 'name';
     if (value.description.length > 500) errors.description = 'description';
     if (value.itemType === 'SHIELD') {
-      const charges = numberOf(value.charges);
+      const charges = wholeOf(value.charges);
       if (charges === null || charges < 1) errors.charges = 'charges';
     } else {
       const multiplier = numberOf(value.multiplier);
       if (multiplier === null || multiplier < 1.1) errors.multiplier = 'multiplier';
       if (value.boostMode === 'TTL') {
-        const minutes = numberOf(value.boostDuration);
+        const minutes = wholeOf(value.boostDuration);
         if (minutes === null || minutes < 1) errors.boostDuration = 'boostDuration';
       } else {
-        const attempts = numberOf(value.attempts);
+        const attempts = wholeOf(value.attempts);
         if (attempts === null || attempts < 1) errors.attempts = 'attempts';
       }
     }
@@ -118,11 +132,11 @@ export function auctionFormErrors(value: AuctionFormValue, step: number): Auctio
     const base = numberOf(value.base);
     if (value.base.trim() !== '' && (base === null || base < 0)) errors.base = 'base';
     if (value.mode === 'VISIBLE') {
-      const increment = numberOf(value.increment);
+      const increment = wholeOf(value.increment);
       if (value.increment.trim() !== '' && (increment === null || increment < 1)) {
         errors.increment = 'increment';
       }
-      const finalPhase = numberOf(value.finalPhase);
+      const finalPhase = wholeOf(value.finalPhase);
       // Compared with the duration only once the duration itself is valid.
       const durationValid = !errors.duration && duration !== null;
       if (finalPhase === null || finalPhase < 1 || (durationValid && finalPhase >= duration)) {
@@ -203,7 +217,12 @@ export function toAuctionPatch(
     finalPhaseMinutes: visible ? (launch.finalPhaseMinutes ?? null) : null,
     minIncrement: visible ? (launch.minIncrement ?? null) : null,
     baseAmount: launch.baseAmount ?? null,
-    lot: launch.lot,
+    // A cleared name or description is `null` (clear); `lotOf` leaves them out when empty.
+    lot: {
+      ...launch.lot,
+      name: launch.lot.name ?? null,
+      description: launch.lot.description ?? null,
+    },
     ...(scheduled && value.start ? { scheduledStartAt: withSeconds(value.start) } : {}),
   };
 }

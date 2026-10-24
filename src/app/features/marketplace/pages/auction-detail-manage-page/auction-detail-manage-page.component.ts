@@ -2,6 +2,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { switchMap } from 'rxjs';
+
 import {
   GenericBadge,
   GenericButton,
@@ -315,9 +317,7 @@ export class AuctionDetailManagePageComponent {
     const view = this.view();
     if (!view) return '—';
     if (view.bidAmount !== null) return this.number().format(view.bidAmount);
-    return view.blind && view.group !== 'ENDED'
-      ? this.i18n.t('marketplace.professor.auctions.bid.hiddenShort')
-      : '—';
+    return view.bidHidden ? this.i18n.t('marketplace.professor.auctions.bid.hiddenShort') : '—';
   });
 
   protected readonly baseValue = computed(() => {
@@ -423,28 +423,33 @@ export class AuctionDetailManagePageComponent {
     if (!auction || this.readOnly() || this.busy()) return;
     const draft = auction.status === 'DRAFT';
     this.busy.set(true);
-    this.service.cancel(this.courseId(), auction.id, { version: auction.version ?? 0 }).subscribe({
-      next: () => {
-        this.busy.set(false);
-        this.toast.success(
-          this.i18n.t(
-            draft
-              ? 'marketplace.professor.auctions.toasts.discarded'
-              : 'marketplace.professor.auctions.toasts.cancelled',
-          ),
-        );
-        this.detail.reload();
-      },
-      error: (error: unknown) => {
-        this.busy.set(false);
-        this.toast.error(
-          marketErrorMessage(
-            this.i18n,
-            error,
-            this.i18n.t('marketplace.professor.auctions.toasts.error'),
-          ),
-        );
-      },
-    });
+    const course = this.courseId();
+    // `/detail` may come without the version: it is read from `GET /{id}` first, never guessed.
+    this.service
+      .versionOf(course, auction.id, auction.version)
+      .pipe(switchMap(version => this.service.cancel(course, auction.id, { version })))
+      .subscribe({
+        next: () => {
+          this.busy.set(false);
+          this.toast.success(
+            this.i18n.t(
+              draft
+                ? 'marketplace.professor.auctions.toasts.discarded'
+                : 'marketplace.professor.auctions.toasts.cancelled',
+            ),
+          );
+          this.detail.reload();
+        },
+        error: (error: unknown) => {
+          this.busy.set(false);
+          this.toast.error(
+            marketErrorMessage(
+              this.i18n,
+              error,
+              this.i18n.t('marketplace.professor.auctions.toasts.error'),
+            ),
+          );
+        },
+      });
   }
 }

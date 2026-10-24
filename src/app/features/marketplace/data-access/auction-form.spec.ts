@@ -5,6 +5,7 @@ import {
   auctionFormErrors,
   emptyAuctionForm,
   formFromAuction,
+  localDateTimeValue,
   toAuctionPatch,
   toLaunchRequest,
 } from './auction-form';
@@ -150,6 +151,7 @@ describe('auction-form', () => {
       lot: {
         templateId: 'shield',
         name: 'Escudo del final',
+        description: null,
         configuration: { charges: 2, applicableChallenges: 'THEORETICAL_ONLY' },
       },
     });
@@ -157,5 +159,61 @@ describe('auction-form', () => {
       toAuctionPatch({ ...shield, launch: 'SCHEDULED', start: '2026-10-28T09:00' }, 7, true)
         .scheduledStartAt,
     ).toBe('2026-10-28T09:00:00');
+  });
+
+  it('sends null for a cleared lot name and description, and keeps the typed ones', () => {
+    const cleared = toAuctionPatch({ ...shield, name: '  ', description: '' }, 7, false);
+    expect(cleared.lot).toEqual(
+      expect.objectContaining({ templateId: 'shield', name: null, description: null }),
+    );
+
+    const typed = toAuctionPatch(
+      { ...shield, name: ' Escudo ', description: 'Para el final' },
+      7,
+      false,
+    );
+    expect(typed.lot).toEqual(
+      expect.objectContaining({ name: 'Escudo', description: 'Para el final' }),
+    );
+  });
+
+  it('rejects days, hours and minutes that are not whole numbers', () => {
+    expect(auctionFormErrors({ ...shield, days: '1,5' }, 2)).toEqual({ duration: 'duration' });
+    expect(auctionFormErrors({ ...shield, days: '2', hours: 'x' }, 2)).toEqual({
+      duration: 'duration',
+    });
+    expect(auctionFormErrors({ ...shield, days: '-1', hours: '5' }, 2)).toEqual({
+      duration: 'duration',
+    });
+    expect(auctionFormErrors({ ...shield, days: '2', hours: '12' }, 2)).toEqual({});
+    expect(
+      auctionFormErrors(
+        { ...shield, itemType: 'BOOST_XP', boostMode: 'TTL', boostDuration: '90,5' },
+        1,
+      ),
+    ).toEqual({ boostDuration: 'boostDuration' });
+  });
+
+  it('rejects charges, attempts, increment and final phase with a decimal part', () => {
+    expect(auctionFormErrors({ ...shield, charges: '2.5' }, 1)).toEqual({ charges: 'charges' });
+    expect(
+      auctionFormErrors(
+        { ...shield, itemType: 'BOOST_XP', boostMode: 'PER_EXAM', attempts: '2,5' },
+        1,
+      ),
+    ).toEqual({ attempts: 'attempts' });
+    expect(auctionFormErrors({ ...shield, increment: '10.5' }, 2)).toEqual({
+      increment: 'increment',
+    });
+    expect(auctionFormErrors({ ...shield, finalPhase: '30,5' }, 2)).toEqual({
+      finalPhase: 'finalPhase',
+    });
+  });
+
+  it('writes the minimum opening in local time, not in UTC', () => {
+    // 23:30 local on the 22nd is already the 23rd in UTC for any zone west of it; the field must
+    // keep the local wall clock.
+    expect(localDateTimeValue(new Date(2026, 9, 22, 23, 30, 45))).toBe('2026-10-22T23:30');
+    expect(localDateTimeValue(new Date(2026, 0, 5, 0, 7))).toBe('2026-01-05T00:07');
   });
 });

@@ -145,6 +145,12 @@ export interface AuctionLaunchRequest {
   readonly baseAmount?: number;
 }
 
+/** The lot of a merge patch: `null` clears an emptied name or description, absent keeps it. */
+export interface AuctionPatchLot extends Omit<AuctionLaunchLot, 'name' | 'description'> {
+  readonly name?: string | null;
+  readonly description?: string | null;
+}
+
 /**
  * `PATCH /{auctionId}` (JSON Merge Patch): an absent field stays, `null` clears it. The swagger
  * points this body at `AuctionLaunchDto`, but the endpoint requires the `version` last read and
@@ -152,7 +158,7 @@ export interface AuctionLaunchRequest {
  */
 export interface AuctionPatchRequest {
   readonly version: number;
-  readonly lot?: AuctionLaunchLot;
+  readonly lot?: AuctionPatchLot;
   readonly mode?: AuctionMode;
   readonly durationMinutes?: number | null;
   readonly finalPhaseMinutes?: number | null;
@@ -173,8 +179,9 @@ export interface AuctionCancelRequest {
 }
 
 /**
- * Body of the "open this draft now" command. TODO(backend): `POST /{auctionId}/open` is not in
- * the tpi-market swagger yet; this is the shape the screen expects (same lock as cancel).
+ * Body of the "open this draft now" command. TODO(backend): `POST /{auctionId}/open` does not
+ * exist in tpi-market (only schedule and cancel do); this is the shape the screen expects (same
+ * lock as cancel), kept behind `AUCTION_OPEN_NOW_AVAILABLE`.
  */
 export interface AuctionOpenRequest {
   readonly version: number;

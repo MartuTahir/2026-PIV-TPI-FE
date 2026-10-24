@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ApplicationRef, Injector, runInInjectionContext, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { expect } from 'vitest';
 import { firstValueFrom } from 'rxjs';
 
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
@@ -130,6 +131,7 @@ describe('AuctionManageService', () => {
       const request = http.expectOne(BASE);
       expect(request.request.method).toBe('POST');
       expect(request.request.body).toEqual(launch);
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
       request.flush({ id: 'a1', status: 'OPEN', mode: 'VISIBLE' });
       expect(await done).toEqual({ id: 'a1', status: 'OPEN', mode: 'VISIBLE' });
     });
@@ -139,6 +141,7 @@ describe('AuctionManageService', () => {
       const request = http.expectOne(`${BASE}/drafts`);
       expect(request.request.method).toBe('POST');
       expect(request.request.body).toEqual(launch);
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
       request.flush({ id: 'a1', status: 'DRAFT', version: 0 });
       await done;
     });
@@ -150,6 +153,7 @@ describe('AuctionManageService', () => {
       const request = http.expectOne(`${BASE}/a1`);
       expect(request.request.method).toBe('PATCH');
       expect(request.request.body).toEqual({ version: 2, baseAmount: null, mode: 'BLIND' });
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
       request.flush({ id: 'a1', version: 3 });
       await done;
     });
@@ -164,12 +168,14 @@ describe('AuctionManageService', () => {
         scheduledStartAt: '2026-10-28T09:00:00',
         version: 1,
       });
+      expect(schedule.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
       schedule.flush({ id: 'a1', status: 'SCHEDULED', version: 2 });
       await scheduled;
 
       const cancelled = firstValueFrom(service.cancel('C 1', 'a1', { version: 2 }));
       const cancel = http.expectOne(`${BASE}/a1/cancel`);
       expect(cancel.request.body).toEqual({ version: 2 });
+      expect(cancel.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
       cancel.flush({ id: 'a1', status: 'CANCELLED', version: 3 });
       await cancelled;
     });
@@ -179,8 +185,33 @@ describe('AuctionManageService', () => {
       const request = http.expectOne(`${BASE}/a1/open`);
       expect(request.request.method).toBe('POST');
       expect(request.request.body).toEqual({ version: 4 });
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
       request.flush({ id: 'a1', status: 'OPEN', version: 5 });
       await opened;
+    });
+
+    it('uses the version in hand without reading the auction again', async () => {
+      expect(await firstValueFrom(service.versionOf('C 1', 'a1', 0))).toBe(0);
+      http.expectNone(() => true);
+    });
+
+    it('reads the version from the auction when the copy in hand lacks it', async () => {
+      const version = firstValueFrom(service.versionOf('C 1', 'a1', undefined));
+      const request = http.expectOne(`${BASE}/a1`);
+      expect(request.request.method).toBe('GET');
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      request.flush({ id: 'a1', status: 'DRAFT', version: 6 });
+      expect(await version).toBe(6);
+    });
+
+    it('fails instead of guessing when the auction has no version or cannot be read', async () => {
+      const missing = firstValueFrom(service.versionOf('C 1', 'a1', null));
+      http.expectOne(`${BASE}/a1`).flush({ id: 'a1', status: 'DRAFT' });
+      await expect(missing).rejects.toThrow('without a version');
+
+      const failed = firstValueFrom(service.versionOf('C 1', 'a2'));
+      http.expectOne(`${BASE}/a2`).flush({}, { status: 500, statusText: 'Error' });
+      await expect(failed).rejects.toBeTruthy();
     });
   });
 });

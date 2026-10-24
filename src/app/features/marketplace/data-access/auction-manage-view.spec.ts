@@ -4,6 +4,7 @@ import { I18nPort } from '../../../core/i18n';
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { AuctionListItem } from './auction-manage.models';
 import {
+  AUCTION_OPEN_NOW_AVAILABLE,
   auctionLotSummary,
   auctionStatusFamily,
   auctionStatusGroup,
@@ -74,6 +75,13 @@ describe('auction-manage-view', () => {
     expect(minutesFromParts('3', '0')).toBe(4320);
     expect(minutesFromParts('', '5')).toBe(300);
     expect(minutesFromParts('', '')).toBeNull();
+  });
+
+  it('does not turn typed garbage into a duration of zero', () => {
+    expect(minutesFromParts('1,5', '')).toBeNull();
+    expect(minutesFromParts('2', 'x')).toBeNull();
+    expect(minutesFromParts('-1', '3')).toBeNull();
+    expect(minutesFromParts(' 2 ', ' 3 ')).toBe(2 * 1440 + 180);
   });
 
   describe('lot summary', () => {
@@ -147,7 +155,9 @@ describe('auction-manage-view', () => {
           ['canOpenNow', 'canSchedule', 'canEdit', 'canDiscard', 'canCancel'] as const
         ).filter(action => view[action]);
       };
-      expect(actions('DRAFT')).toEqual(['canOpenNow', 'canSchedule', 'canEdit', 'canDiscard']);
+      // "Open now" stays off while tpi-market has no endpoint for it.
+      expect(AUCTION_OPEN_NOW_AVAILABLE).toBe(false);
+      expect(actions('DRAFT')).toEqual(['canSchedule', 'canEdit', 'canDiscard']);
       expect(actions('SCHEDULED')).toEqual(['canEdit', 'canCancel']);
       expect(actions('OPEN')).toEqual(['canCancel']);
       expect(actions('CLOSED')).toEqual([]);
@@ -170,6 +180,27 @@ describe('auction-manage-view', () => {
       expect(visible.bidAmount).toBe(300);
       expect(visible.bidLabel).toBe('Última oferta visible');
       expect(visible.inFinalPhase).toBe(true);
+
+      // Once it has ended, staff get the winning bid of a blind auction too.
+      const ended = toAuctionCardView(
+        i18n,
+        auction({ status: 'CLOSED', mode: 'BLIND', bestBid: 300, endsAt: '2026-10-30T18:00:00' }),
+      );
+      expect(ended.bidHidden).toBe(false);
+      expect(ended.bidAmount).toBe(300);
+      expect(ended.bidLabel).toBe('Oferta ganadora');
+      const settling = toAuctionCardView(
+        i18n,
+        auction({ status: 'EVALUATING_WINNER', mode: 'BLIND', bestBid: 300 }),
+      );
+      expect(settling.bidAmount).toBe(300);
+      const deserted = toAuctionCardView(
+        i18n,
+        auction({ status: 'MARKED_DESERTED', mode: 'BLIND' }),
+      );
+      expect(deserted.bidAmount).toBeNull();
+      expect(deserted.bidText).toBe('Nadie ofertó');
+      expect(open.bidHidden).toBe(true);
     });
 
     it('labels the winning bid of a closed auction and an auction nobody bid on', () => {

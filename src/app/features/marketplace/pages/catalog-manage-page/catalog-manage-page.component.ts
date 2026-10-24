@@ -36,6 +36,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
+import { searchable } from '../../data-access/catalog-search';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { CatalogManageService, mapOffer } from '../../data-access/catalog-manage.service';
 import { togglePayload } from '../../data-access/catalog-manage-update';
@@ -52,15 +53,6 @@ const CLOCK_TICK_MS = 30_000;
 const PAGE_SIZE = 12;
 
 const NO_PAGE_SIZE_CHOICES: number[] = [];
-
-/** Lower-cased, trimmed and without accents, so "proteccion" finds "Protección". */
-function searchable(text: string | undefined): string {
-  return (text ?? '')
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .trim();
-}
 
 const CATEGORY_IDS = ['all', 'SHIELD', 'BOOST_XP', 'BOOST_COINS', 'LIFE'] as const;
 

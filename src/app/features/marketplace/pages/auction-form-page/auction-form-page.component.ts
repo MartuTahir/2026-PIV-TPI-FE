@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
-import { Observable, switchMap } from 'rxjs';
+import { Observable, switchMap, tap } from 'rxjs';
 
 import {
   GenericButtonStyle,
@@ -189,6 +189,11 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
   }
 
   readonly saving = signal(false);
+  /**
+   * The draft a first save created. If the second request (schedule) fails, the retry edits this
+   * draft instead of creating another one.
+   */
+  private readonly created = signal<AuctionResponse | null>(null);
   readonly saveError = signal<string | null>(null);
 
   protected readonly sectionLink = computed(() => [
@@ -300,36 +305,53 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
   /** The requests that make the form true, chained when it takes two. */
   private request(value: AuctionFormValue): Observable<AuctionResponse> {
     const course = this.courseId();
-    const saved = this.auction();
+    // A draft created by an earlier try of this same form is edited, never created twice.
+    const saved = this.auction() ?? this.created();
+    // The version of a response is read from `GET /{id}` when it is missing, never guessed.
+    const versionOf = (auction: AuctionResponse): Observable<number> =>
+      this.service.versionOf(course, auction.id, auction.version);
     const then = (first: Observable<AuctionResponse>): Observable<AuctionResponse> =>
       first.pipe(
         switchMap(auction => {
-          const version = auction.version ?? 0;
           if (value.launch === 'OPEN') {
-            return this.service.openNow(course, auction.id, { version });
+            return versionOf(auction).pipe(
+              switchMap(version => this.service.openNow(course, auction.id, { version })),
+            );
           }
           if (value.launch === 'SCHEDULED' && auction.status !== 'SCHEDULED') {
-            return this.service.schedule(course, auction.id, {
-              scheduledStartAt: withSeconds(value.start),
-              version,
-            });
+            return versionOf(auction).pipe(
+              switchMap(version =>
+                this.service.schedule(course, auction.id, {
+                  scheduledStartAt: withSeconds(value.start),
+                  version,
+                }),
+              ),
+            );
           }
           return [auction];
         }),
       );
     if (saved) {
       return then(
-        this.service.update(
-          course,
-          saved.id,
-          toAuctionPatch(value, saved.version ?? 0, saved.status === 'SCHEDULED'),
+        versionOf(saved).pipe(
+          switchMap(version =>
+            this.service.update(
+              course,
+              saved.id,
+              toAuctionPatch(value, version, saved.status === 'SCHEDULED'),
+            ),
+          ),
         ),
       );
     }
     if (value.launch === 'OPEN') {
       return this.service.launch(course, toLaunchRequest(value));
     }
-    return then(this.service.createDraft(course, toLaunchRequest(value)));
+    return then(
+      this.service
+        .createDraft(course, toLaunchRequest(value))
+        .pipe(tap(draft => this.created.set(draft))),
+    );
   }
 
   private successMessage(value: AuctionFormValue): string {

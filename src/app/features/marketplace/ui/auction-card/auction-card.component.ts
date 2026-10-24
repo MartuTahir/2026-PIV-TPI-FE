@@ -95,7 +95,7 @@ export type AuctionCardAction = 'openNow' | 'schedule' | 'edit' | 'discard' | 'c
             </span>
           } @else {
             <span class="bid-value muted">
-              @if (auction().blind && auction().group !== 'ENDED') {
+              @if (auction().bidHidden) {
                 <generic-icon name="lock" [size]="14" />
               }
               {{ auction().bidText }}
@@ -138,17 +138,19 @@ export type AuctionCardAction = 'openNow' | 'schedule' | 'edit' | 'discard' | 'c
 
         @if (!preview()) {
           <div class="card-actions">
-            @if (!readOnly() && auction().canOpenNow) {
+            @if (!readOnly() && auction().canSchedule) {
+              @if (auction().canOpenNow) {
+                <generic-button
+                  variant="primary"
+                  size="sm"
+                  [disabled]="busy()"
+                  (click)="action.emit('openNow')"
+                >
+                  {{ 'marketplace.professor.auctions.actions.openNow' | t }}
+                </generic-button>
+              }
               <generic-button
-                variant="primary"
-                size="sm"
-                [disabled]="busy()"
-                (click)="action.emit('openNow')"
-              >
-                {{ 'marketplace.professor.auctions.actions.openNow' | t }}
-              </generic-button>
-              <generic-button
-                variant="secondary"
+                [variant]="auction().canOpenNow ? 'secondary' : 'primary'"
                 size="sm"
                 [disabled]="busy()"
                 (click)="action.emit('schedule')"

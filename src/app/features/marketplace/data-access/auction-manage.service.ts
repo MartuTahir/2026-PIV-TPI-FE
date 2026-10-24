@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 
-import { Observable } from 'rxjs';
+import { Observable, of, switchMap, throwError } from 'rxjs';
 
 import { API } from '../../../core/config/api.config';
 import { HttpGenericService } from '../../../core/http';
@@ -32,7 +32,7 @@ export interface AuctionDraftQuery extends AuctionPageQuery {
   readonly sort?: () => AuctionDraftSort | undefined;
 }
 
-/** The screens show their own error for a failed read, so the interceptor stays quiet. */
+/** The screens show their own error or toast for every call, so the interceptor stays quiet. */
 function quiet(): HttpContext {
   return new HttpContext().set(SKIP_ERROR_TOAST, true);
 }
@@ -123,6 +123,7 @@ export class AuctionManageService {
     return this.http.post<AuctionResponse, AuctionLaunchRequest>(
       API.marketAuctions(courseId),
       body,
+      { context: quiet() },
     );
   }
 
@@ -131,6 +132,7 @@ export class AuctionManageService {
     return this.http.post<AuctionResponse, AuctionLaunchRequest>(
       API.marketAuctionDrafts(courseId),
       body,
+      { context: quiet() },
     );
   }
 
@@ -143,6 +145,7 @@ export class AuctionManageService {
     return this.http.patch<AuctionResponse, AuctionPatchRequest>(
       API.marketAuction(courseId, auctionId),
       body,
+      { context: quiet() },
     );
   }
 
@@ -155,6 +158,7 @@ export class AuctionManageService {
     return this.http.post<AuctionResponse, AuctionScheduleRequest>(
       API.marketAuctionSchedule(courseId, auctionId),
       body,
+      { context: quiet() },
     );
   }
 
@@ -167,13 +171,14 @@ export class AuctionManageService {
     return this.http.post<AuctionResponse, AuctionCancelRequest>(
       API.marketAuctionCancel(courseId, auctionId),
       body,
+      { context: quiet() },
     );
   }
 
   /**
-   * Opens a draft now.
-   * TODO(backend): POST /api/market/courses/{courseId}/auctions/{auctionId}/open not in
-   * tpi-market swagger yet.
+   * Opens a draft now. The screens keep it hidden behind `AUCTION_OPEN_NOW_AVAILABLE`.
+   * TODO(backend): POST /api/market/courses/{courseId}/auctions/{auctionId}/open does not exist
+   * in tpi-market yet (only schedule and cancel do).
    */
   openNow(
     courseId: string,
@@ -183,6 +188,29 @@ export class AuctionManageService {
     return this.http.post<AuctionResponse, AuctionOpenRequest>(
       API.marketAuctionOpen(courseId, auctionId),
       body,
+      { context: quiet() },
+    );
+  }
+
+  /** `GET /auctions/{id}` once, for the version a command must send. */
+  fetch(courseId: string, auctionId: string): Observable<AuctionResponse> {
+    return this.http.get<AuctionResponse>(API.marketAuction(courseId, auctionId), {
+      context: quiet(),
+    });
+  }
+
+  /**
+   * The version a command must send: the one in hand, or else the one `GET /{id}` guarantees (the
+   * list and `/detail` copies may lack it). It is never guessed: without a version it fails.
+   */
+  versionOf(courseId: string, auctionId: string, known?: number | null): Observable<number> {
+    if (known != null) return of(known);
+    return this.fetch(courseId, auctionId).pipe(
+      switchMap(auction =>
+        auction.version != null
+          ? of(auction.version)
+          : throwError(() => new Error('The auction came back without a version.')),
+      ),
     );
   }
 }

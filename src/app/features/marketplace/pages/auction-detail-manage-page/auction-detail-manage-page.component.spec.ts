@@ -133,6 +133,24 @@ describe('AuctionDetailManagePageComponent', () => {
     expect(textOf(elementOf(fixture).querySelector('dl.stats > div')!)).toContain('Oculta');
   });
 
+  it('shows the winning bid of a blind auction once it has ended', async () => {
+    await render();
+    http.expectOne(DETAIL_URL).flush({
+      ...OPEN_DETAIL,
+      status: 'CLOSED',
+      mode: 'BLIND',
+      min_increment: null,
+      final_phase_minutes: null,
+      best_bid: 310,
+    });
+    await settle();
+
+    const stat = textOf(elementOf(fixture).querySelector('dl.stats > div')!);
+    expect(stat).toContain('Oferta ganadora');
+    expect(stat).toContain('310');
+    expect(stat).not.toContain('Oculta');
+  });
+
   it('explains the result of a closed auction', async () => {
     await render();
     http.expectOne(DETAIL_URL).flush({ ...OPEN_DETAIL, status: 'CLOSED', best_bid: 310 });
@@ -169,6 +187,49 @@ describe('AuctionDetailManagePageComponent', () => {
     http.expectOne(DETAIL_URL).flush({ ...OPEN_DETAIL, status: 'CANCELLED', version: 5 });
     await settle();
     expect(text()).toContain('Nadie recibe el lote y se devolvieron todas las monedas reservadas.');
+  });
+
+  it('reads the version first when the detail comes without one, and never sends 0', async () => {
+    await render();
+    const withoutVersion = { ...OPEN_DETAIL, version: undefined };
+    http.expectOne(DETAIL_URL).flush(withoutVersion);
+    await settle();
+
+    Array.from(elementOf(fixture).querySelectorAll<HTMLButtonElement>('button'))
+      .find(button => button.textContent?.trim() === 'Cancelar subasta')
+      ?.click();
+    fixture.detectChanges();
+    fixture.componentInstance.confirmCancel();
+
+    const read = http.expectOne('/api/market/courses/C1/auctions/a1');
+    expect(read.request.method).toBe('GET');
+    http.expectNone('/api/market/courses/C1/auctions/a1/cancel');
+    read.flush({ id: 'a1', status: 'OPEN', mode: 'VISIBLE', version: 9 });
+    const request = http.expectOne('/api/market/courses/C1/auctions/a1/cancel');
+    expect(request.request.body).toEqual({ version: 9 });
+    request.flush({ id: 'a1', status: 'CANCELLED', mode: 'VISIBLE', version: 10 });
+    TestBed.tick();
+    http.expectOne(DETAIL_URL).flush({ ...OPEN_DETAIL, status: 'CANCELLED', version: 10 });
+    await settle();
+  });
+
+  it('shows the error and sends nothing when the version cannot be read', async () => {
+    await render();
+    const withoutVersion = { ...OPEN_DETAIL, version: undefined };
+    http.expectOne(DETAIL_URL).flush(withoutVersion);
+    await settle();
+    const error = vi.spyOn(TestBed.inject(ToastService), 'error');
+
+    fixture.componentInstance.askCancel();
+    fixture.componentInstance.confirmCancel();
+    http
+      .expectOne('/api/market/courses/C1/auctions/a1')
+      .flush({}, { status: 500, statusText: 'Internal Server Error' });
+    TestBed.tick();
+
+    expect(error).toHaveBeenCalled();
+    http.expectNone('/api/market/courses/C1/auctions/a1/cancel');
+    expect(fixture.componentInstance.busy()).toBe(false);
   });
 
   it('links a draft to its edit form', async () => {

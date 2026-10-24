@@ -10,6 +10,13 @@ import {
   AuctionStatus,
 } from './auction-manage.models';
 
+/**
+ * Whether tpi-market can open a draft right away (`POST /auctions/{id}/open`). It cannot yet: the
+ * lifecycle controller only has schedule and cancel, so every "Open now" entry point stays hidden.
+ * TODO(backend): flip to true once the endpoint ships; the service and handlers are in place.
+ */
+export const AUCTION_OPEN_NOW_AVAILABLE = false;
+
 /** The five groups the professor filters auctions by. */
 export type AuctionStatusGroup = 'DRAFT' | 'SCHEDULED' | 'OPEN' | 'ENDED' | 'CANCELLED';
 
@@ -102,10 +109,12 @@ export function partsFromMinutes(minutes: number): { days: number; hours: number
   return { days: Math.floor(minutes / 1440), hours: Math.floor((minutes % 1440) / 60) };
 }
 
-/** Joins typed days and hours into minutes; `null` when both are empty. */
+/** Joins typed days and hours into minutes; `null` when both are empty or either is not a whole number. */
 export function minutesFromParts(days: string, hours: string): number | null {
-  if (days.trim() === '' && hours.trim() === '') return null;
-  return (Number(days) || 0) * 1440 + (Number(hours) || 0) * 60;
+  const parts = [days.trim(), hours.trim()];
+  if (parts.every(part => part === '')) return null;
+  if (parts.some(part => part !== '' && !/^\d+$/.test(part))) return null;
+  return Number(parts[0] || 0) * 1440 + Number(parts[1] || 0) * 60;
 }
 
 /**
@@ -192,6 +201,8 @@ export interface AuctionCardView {
   readonly bidLabel: string;
   /** Best or winning bid when it can be shown; otherwise `bidText` says why not. */
   readonly bidAmount: number | null;
+  /** A blind auction that has not finished: its bid is kept from the screen. */
+  readonly bidHidden: boolean;
   readonly bidText: string;
   readonly baseText: string;
   readonly incrementText: string;
@@ -217,19 +228,21 @@ export function toAuctionCardView(i18n: I18nPort, auction: AuctionListItem): Auc
   const open = auction.status === 'OPEN';
   const itemType = auction.lot?.itemType;
   const typeLabel = itemType ? i18n.t(`marketplace.professor.itemType.${itemType}`) : '';
-  const bidShown = auction.mode === 'VISIBLE' && auction.bestBid != null;
+  const blind = auction.mode === 'BLIND';
+  // Staff always receive the best bid; a blind one is only kept back while it can still run.
+  const bidHidden = blind && group !== 'ENDED' && group !== 'CANCELLED';
+  const bidShown = !bidHidden && auction.bestBid != null;
   const bidLabel =
     auction.status === 'CLOSED'
       ? t('bid.winning')
       : open && auction.inFinalPhase
         ? t('bid.lastVisible')
         : t('bid.best');
-  const bidText =
-    auction.mode === 'BLIND' && group !== 'ENDED'
-      ? t('bid.hidden')
-      : auction.status === 'MARKED_DESERTED'
-        ? t('bid.deserted')
-        : t('bid.none');
+  const bidText = bidHidden
+    ? t('bid.hidden')
+    : auction.status === 'MARKED_DESERTED'
+      ? t('bid.deserted')
+      : t('bid.none');
   const timeText =
     group === 'SCHEDULED'
       ? t('opensAt', { date: formatAuctionDateTime(auction.scheduledStartAt) })
@@ -253,10 +266,11 @@ export function toAuctionCardView(i18n: I18nPort, auction: AuctionListItem): Auc
     statusLabel: t(`status.${auction.status}`),
     modeLabel: t(`mode.${auction.mode}`),
     modeShort: t(`modeShort.${auction.mode}`),
-    blind: auction.mode === 'BLIND',
+    blind,
     inFinalPhase: open && auction.inFinalPhase === true,
     bidLabel,
     bidAmount: bidShown ? (auction.bestBid ?? null) : null,
+    bidHidden,
     bidText,
     baseText:
       auction.baseAmount != null
@@ -269,7 +283,7 @@ export function toAuctionCardView(i18n: I18nPort, auction: AuctionListItem): Auc
     endsAt: open ? (auction.endsAt ?? null) : null,
     timeText,
     endsText: formatAuctionDateTime(auction.endsAt) || '—',
-    canOpenNow: auction.status === 'DRAFT',
+    canOpenNow: AUCTION_OPEN_NOW_AVAILABLE && auction.status === 'DRAFT',
     canSchedule: auction.status === 'DRAFT',
     canEdit: auction.status === 'DRAFT' || auction.status === 'SCHEDULED',
     canDiscard: auction.status === 'DRAFT',

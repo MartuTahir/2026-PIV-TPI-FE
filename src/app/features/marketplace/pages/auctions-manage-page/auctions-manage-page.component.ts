@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
-import { Observable } from 'rxjs';
+import { Observable, switchMap } from 'rxjs';
 
 import {
   GenericButton,
@@ -41,6 +41,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { localDateTimeValue, withSeconds } from '../../data-access/auction-form';
 import {
   AuctionDraftSort,
   AuctionListItem,
@@ -55,6 +56,7 @@ import {
   formatAuctionDateTime,
   toAuctionCardView,
 } from '../../data-access/auction-manage-view';
+import { searchable } from '../../data-access/catalog-search';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
 import {
@@ -79,15 +81,6 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
   updated: 'updated_desc',
   created: 'created_desc',
 };
-
-/** Lower-cased, trimmed and without accents, so "runico" finds "rúnico". */
-function searchable(text: string | null | undefined): string {
-  return (text ?? '')
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .trim();
-}
 
 /**
  * Subastas section of the professor market: open auctions (`GET /auctions`), drafts and scheduled
@@ -560,7 +553,7 @@ export class AuctionsManagePageComponent {
       best:
         auction.bidAmount !== null
           ? new Intl.NumberFormat(this.i18n.locale()).format(auction.bidAmount)
-          : auction.blind
+          : auction.bidHidden
             ? this.i18n.t('marketplace.professor.auctions.bid.hiddenShort')
             : this.i18n.t('marketplace.professor.auctions.bid.noneShort'),
       ends: auction.endsText,
@@ -594,8 +587,11 @@ export class AuctionsManagePageComponent {
       : '';
   });
 
-  /** Earliest opening the dialog offers: now, to the minute. */
-  readonly minStart = computed(() => new Date().toISOString().slice(0, 16));
+  /** Earliest opening the dialog offers: now in local time, to the minute, read on each open. */
+  readonly minStart = linkedSignal({
+    source: this.scheduleOpen,
+    computation: () => localDateTimeValue(new Date()),
+  });
 
   detailLink(id: string): readonly unknown[] {
     return ['/marketplace/manage', this.courseId(), 'auctions', id];
@@ -650,7 +646,9 @@ export class AuctionsManagePageComponent {
   confirmOpenNow(): void {
     this.run(
       (course, auction) =>
-        this.service.openNow(course, auction.id, { version: auction.version ?? 0 }),
+        this.versioned(course, auction, version =>
+          this.service.openNow(course, auction.id, { version }),
+        ),
       () => this.i18n.t('marketplace.professor.auctions.toasts.opened'),
     );
   }
@@ -660,7 +658,9 @@ export class AuctionsManagePageComponent {
     const draft = this.target()?.status === 'DRAFT';
     this.run(
       (course, auction) =>
-        this.service.cancel(course, auction.id, { version: auction.version ?? 0 }),
+        this.versioned(course, auction, version =>
+          this.service.cancel(course, auction.id, { version }),
+        ),
       () =>
         this.i18n.t(
           draft
@@ -674,19 +674,27 @@ export class AuctionsManagePageComponent {
     this.scheduleTried.set(true);
     const at = this.scheduleAt();
     if (!at) return;
-    const start = at.length === 16 ? `${at}:00` : at;
+    const start = withSeconds(at);
     this.run(
       (course, auction) =>
-        this.service.schedule(course, auction.id, {
-          scheduledStartAt: start,
-          version: auction.version ?? 0,
-        }),
+        this.versioned(course, auction, version =>
+          this.service.schedule(course, auction.id, { scheduledStartAt: start, version }),
+        ),
       () =>
         this.i18n.t('marketplace.professor.auctions.toasts.scheduled', {
           date: formatAuctionDateTime(start),
         }),
       () => this.scheduleOpen.set(false),
     );
+  }
+
+  /** The list copy may lack the version: it is read from `GET /{id}` first, never guessed. */
+  private versioned(
+    course: string,
+    auction: AuctionCardView,
+    command: (version: number) => Observable<AuctionResponse>,
+  ): Observable<AuctionResponse> {
+    return this.service.versionOf(course, auction.id, auction.version).pipe(switchMap(command));
   }
 
   /** Sends one command for the target auction, then says what happened and reads every list again. */

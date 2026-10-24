@@ -288,27 +288,13 @@ describe('AuctionsManagePageComponent', () => {
     expect(first?.getAttribute('href')).toBe('/marketplace/manage/C1/auctions/new');
   });
 
-  it('opens a draft now after confirming, with the version last read', async () => {
+  it('offers no "Abrir ahora" while tpi-market has no endpoint to open a draft', async () => {
     await render();
     await answer();
-    const success = vi.spyOn(TestBed.inject(ToastService), 'success');
 
-    buttonNamed('Abrir ahora', cardOf('Turbo de XP'))?.click();
-    fixture.detectChanges();
-    expect(text()).toContain('¿Abrir la subasta ahora?');
-    http.expectNone(`${BASE}/draft-1/open`);
-
-    fixture.componentInstance.confirmOpenNow();
-    const request = http.expectOne(`${BASE}/draft-1/open`);
-    expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual({ version: 1 });
-    request.flush({ id: 'draft-1', status: 'OPEN', mode: 'BLIND', version: 2 });
-    TestBed.tick();
-
-    expect(success).toHaveBeenCalledWith('Subasta abierta. Los alumnos ya pueden ofertar.');
-    // Every list is read again.
-    flushReloads();
-    await settle();
+    const draft = cardOf('Turbo de XP');
+    expect(buttonNamed('Abrir ahora', draft)).toBeUndefined();
+    expect(buttonNamed('Programar', draft)).toBeDefined();
   });
 
   it('cancels a scheduled auction only after the destructive confirmation', async () => {
@@ -326,6 +312,75 @@ describe('AuctionsManagePageComponent', () => {
     TestBed.tick();
     flushReloads();
     await settle();
+  });
+
+  /** The drafts as the list may answer them: the scheduled one comes without its version. */
+  const DRAFTS_WITHOUT_VERSION = {
+    ...DRAFTS,
+    content: DRAFTS.content.map(item =>
+      item.id === 'scheduled-1' ? { ...item, version: undefined } : item,
+    ),
+  };
+
+  it('reads the version from the auction before cancelling a list copy that lacks it', async () => {
+    await render();
+    await answer(OPEN, DRAFTS_WITHOUT_VERSION);
+
+    buttonNamed('Cancelar subasta', cardOf('Escudo rúnico x3'))?.click();
+    fixture.detectChanges();
+    fixture.componentInstance.confirmCancel();
+
+    const read = http.expectOne(`${BASE}/scheduled-1`);
+    expect(read.request.method).toBe('GET');
+    http.expectNone(`${BASE}/scheduled-1/cancel`);
+    read.flush({ id: 'scheduled-1', status: 'SCHEDULED', mode: 'VISIBLE', version: 7 });
+
+    const request = http.expectOne(`${BASE}/scheduled-1/cancel`);
+    expect(request.request.body).toEqual({ version: 7 });
+    request.flush({ id: 'scheduled-1', status: 'CANCELLED', mode: 'VISIBLE', version: 8 });
+    TestBed.tick();
+    flushReloads();
+    await settle();
+  });
+
+  it('never sends a version of 0 when the auction cannot be read', async () => {
+    await render();
+    await answer(OPEN, DRAFTS_WITHOUT_VERSION);
+    const error = vi.spyOn(TestBed.inject(ToastService), 'error');
+
+    buttonNamed('Cancelar subasta', cardOf('Escudo rúnico x3'))?.click();
+    fixture.detectChanges();
+    fixture.componentInstance.confirmCancel();
+    http
+      .expectOne(`${BASE}/scheduled-1`)
+      .flush({}, { status: 500, statusText: 'Internal Server Error' });
+    TestBed.tick();
+
+    expect(error).toHaveBeenCalled();
+    http.expectNone(`${BASE}/scheduled-1/cancel`);
+    expect(fixture.componentInstance.busyId()).toBeNull();
+  });
+
+  it('offers the schedule dialog the current local minute, read again on every open', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 9, 22, 23, 30, 15));
+      await render();
+      await answer();
+      const page = fixture.componentInstance;
+
+      buttonNamed('Programar', cardOf('Turbo de XP'))?.click();
+      fixture.detectChanges();
+      expect(page.minStart()).toBe('2026-10-22T23:30');
+
+      page.scheduleOpen.set(false);
+      vi.setSystemTime(new Date(2026, 9, 23, 0, 5, 0));
+      buttonNamed('Programar', cardOf('Turbo de XP'))?.click();
+      fixture.detectChanges();
+      expect(page.minStart()).toBe('2026-10-23T00:05');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('schedules a draft with the chosen opening', async () => {

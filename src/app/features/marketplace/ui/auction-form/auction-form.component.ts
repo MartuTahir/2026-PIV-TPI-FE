@@ -37,9 +37,11 @@ import {
   AuctionFormValue,
   auctionFormErrors,
   emptyAuctionForm,
+  localDateTimeValue,
   toLaunchRequest,
 } from '../../data-access/auction-form';
 import {
+  AUCTION_OPEN_NOW_AVAILABLE,
   auctionItemKind,
   formatAuctionDuration,
   toAuctionCardView,
@@ -430,7 +432,16 @@ export class AuctionFormComponent {
       label: this.t('launchScheduled'),
       description: this.t('launchScheduledDescription'),
     },
-    { value: 'OPEN', label: this.t('launchOpen'), description: this.t('launchOpenDescription') },
+    // Opening right away needs an endpoint tpi-market lacks (see `AUCTION_OPEN_NOW_AVAILABLE`).
+    ...(AUCTION_OPEN_NOW_AVAILABLE
+      ? [
+          {
+            value: 'OPEN',
+            label: this.t('launchOpen'),
+            description: this.t('launchOpenDescription'),
+          },
+        ]
+      : []),
   ]);
 
   protected readonly submitLabel = computed(() => {
@@ -441,8 +452,11 @@ export class AuctionFormComponent {
     );
   });
 
-  /** Earliest opening offered: now, to the minute. */
-  protected readonly minStart = computed(() => new Date().toISOString().slice(0, 16));
+  /** Earliest opening offered: now in local time, to the minute, read again on every step change. */
+  protected readonly minStart = linkedSignal({
+    source: this.step,
+    computation: () => localDateTimeValue(new Date()),
+  });
 
   /** The open card the students would see, built from what is typed so far. */
   protected readonly preview = computed(() => {
