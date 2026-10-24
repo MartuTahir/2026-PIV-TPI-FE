@@ -12716,6 +12716,8 @@
       "contentTitle": "Contenido del curso",
       "contentSubtitle": "Secciones ordenadas como las verá el equipo docente.",
       "contentSummary": "{{ units }} unidades · {{ activities }} actividades",
+      "expandAll": "Expandir todas",
+      "collapseAll": "Contraer todas",
       "moreActions": "Más acciones",
       "dragHandle": "Arrastrá para reordenar",
       "exitReorder": "Salir de ordenar",

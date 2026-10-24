@@ -12716,6 +12716,8 @@
       "contentTitle": "Course content",
       "contentSubtitle": "Sections in the order the teaching team will see them.",
       "contentSummary": "{{ units }} units · {{ activities }} activities",
+      "expandAll": "Expand all",
+      "collapseAll": "Collapse all",
       "moreActions": "More actions",
       "dragHandle": "Drag to reorder",
       "exitReorder": "Stop reordering",
