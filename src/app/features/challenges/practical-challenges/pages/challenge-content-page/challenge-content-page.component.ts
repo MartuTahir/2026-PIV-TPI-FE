@@ -65,6 +65,7 @@ import {
   ChallengeAuthoringWriteError,
 } from '../../data-access/challenge-authoring.service';
 import {
+  fixedLanguageOf,
   ChallengeType,
   ProgrammingLanguage,
   WorkspaceFileDto,
@@ -86,8 +87,17 @@ import {
   syncBlanksWithSource,
   toAnswerKeyFile,
 } from '../../data-access/inline-answer-key';
-import { isInlineType } from '../../data-access/inline-attempt.models';
+import { isInlineType, isKeyAuthoredType } from '../../data-access/inline-attempt.models';
+import {
+  SQL_STARTER_PATH,
+  SqlAnswerKeyDraft,
+  emptySqlAnswerKey,
+  fromSqlAnswerKeyFile,
+  sqlAnswerKeyProblems,
+  toSqlAnswerKeyFile,
+} from '../../data-access/sql-answer-key';
 import { InlineKeyEditorComponent } from '../../ui/inline-key-editor/inline-key-editor.component';
+import { SqlKeyEditorComponent } from '../../ui/sql-key-editor/sql-key-editor.component';
 import {
   nodeHandBackState,
   readChallengeAuthoringContext,
@@ -244,6 +254,7 @@ const writeEditorHeight = (key: string, height: number): void => {
     GenericEmptyState,
     GenericTextarea,
     InlineKeyEditorComponent,
+    SqlKeyEditorComponent,
     GenericPageLoading,
     GenericSpinner,
     MonacoEditorComponent,
@@ -423,9 +434,16 @@ const writeEditorHeight = (key: string, height: number): void => {
           />
         </section>
 
-        @if (isInline()) {
+        @if (isInline() || isSql()) {
           <section class="card">
-            @if (inlineKeyEditable()) {
+            @if (isSql() && sqlKeyEditable()) {
+              <app-sql-key-editor
+                [keyDraft]="sqlKey()"
+                [starter]="sqlStarter()"
+                (keyChange)="onSqlKey($event)"
+                (starterChange)="onSqlStarter($event)"
+              />
+            } @else if (isInline() && inlineKeyEditable()) {
               <app-inline-key-editor
                 [source]="inlineSource()"
                 [keyDraft]="inlineKey()"
@@ -1071,6 +1089,57 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       : key;
   });
 
+  /** Whether the challenge is an SQL query, authored with its answer key and no project. */
+  readonly isSql = computed(() => this.challengeDetail()?.type === ChallengeType.SqlQuery);
+
+  /** Content of the SQL answer key file, if any. */
+  private readonly sqlKeyFile = computed(
+    () => this.draft().find(file => file.path === ANSWER_KEY_PATH)?.content,
+  );
+
+  /** Whether the SQL answer key can be edited in the form (it is absent or JSON). */
+  readonly sqlKeyEditable = computed(() => {
+    const file = this.sqlKeyFile();
+    return !file?.trim() || fromSqlAnswerKeyFile(file) !== undefined;
+  });
+
+  /** The SQL key as the professor edits it, so a half typed value survives until it is saved. */
+  private readonly editedSqlKey = signal<SqlAnswerKeyDraft | undefined>(undefined);
+
+  /** Answer key of the SQL challenge. */
+  readonly sqlKey = computed<SqlAnswerKeyDraft>(() => {
+    const file = this.sqlKeyFile();
+    const edited = this.editedSqlKey();
+    // A baseline refresh can replace the draft file under the cache: the file wins then.
+    const pending = edited && file === toSqlAnswerKeyFile(edited) ? edited : undefined;
+    return (
+      pending ?? (file?.trim() ? fromSqlAnswerKeyFile(file) : undefined) ?? emptySqlAnswerKey()
+    );
+  });
+
+  /** Text the SQL editor of the student starts with. */
+  readonly sqlStarter = computed(
+    () => this.draft().find(file => file.path === SQL_STARTER_PATH)?.content ?? '',
+  );
+
+  /**
+   * Replaces the answer key of the SQL challenge.
+   * @param key the answer key
+   */
+  onSqlKey(key: SqlAnswerKeyDraft): void {
+    this.editedSqlKey.set(key);
+    this.upsertDraftFile(ANSWER_KEY_PATH, toSqlAnswerKeyFile(key));
+  }
+
+  /**
+   * Replaces the starter of the SQL challenge. An empty starter removes the file: it is optional.
+   * @param content the starter text
+   */
+  onSqlStarter(content: string): void {
+    if (content.trim()) this.upsertDraftFile(SQL_STARTER_PATH, content);
+    else this.removeFile(SQL_STARTER_PATH);
+  }
+
   /**
    * Replaces the code of an inline challenge and, for code completion, keeps
    * one blank per marker in the answer key.
@@ -1111,7 +1180,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    * Synchronize generated content before saving, preserving manual edits.
    */
   private ensureInlineReadme(): void {
-    if (!this.isInline()) return;
+    if (!this.isInline() && !this.isSql()) return;
     const detail = this.challengeDetail();
     const current = this.draft().find(file => file.path === INLINE_README_PATH);
     // Only synchronize a README that still matches the previously generated content.
@@ -1433,7 +1502,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       !this.needsCourse() &&
       (this.ensuring() ||
         this.checkingPrepared() ||
-        ((isInlineType(this.typeChosen()) || this.isInline()) &&
+        ((isKeyAuthoredType(this.typeChosen()) || this.isInline()) &&
           (this.challenge.isLoading() || this.filesResource.isLoading()))),
   );
 
@@ -1574,6 +1643,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       this.contentError.set(undefined);
       this.statement.set('');
       this.editedInlineKey.set(undefined);
+      this.editedSqlKey.set(undefined);
       this.statementError.set(undefined);
       // Reads the challenge right away: one practical already has (prepared from the creation
       // screen) skips the hand-off form; a missing one answers 404 and the form asks for it.
@@ -1662,7 +1732,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       const offered = this.typeOptions();
       const type = this.courseForm.controls.type;
       if (!offered.includes(type.value)) {
-        type.setValue(ChallengeType.AlgorithmsWithAutomaticTests);
+        type.setValue(offered[0] ?? ChallengeType.AlgorithmsWithAutomaticTests);
       }
     });
 
@@ -2059,6 +2129,14 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
         return;
       }
     }
+    if (this.isSql() && this.sqlKeyEditable()) {
+      const problems = sqlAnswerKeyProblems(this.sqlKey());
+      if (problems.length) {
+        this.savingContent.set(false);
+        this.contentError.set(problems.map(problem => this.i18n.t(problem)).join(' '));
+        return;
+      }
+    }
     this.ensureInlineReadme();
     // The statement is derived by the backend from the challenge row, so the
     // consigna.md of the working copy is neither sent nor treated as deleted.
@@ -2140,15 +2218,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     this.ensuring.set(true);
     this.ensureError.set(undefined);
     this.service
-      .ensureFromMotor(
-        id,
-        course,
-        type,
-        cohort,
-        ...(this.courseForm.controls.language.value === 'JAVA'
-          ? []
-          : ([this.courseForm.controls.language.value] as [string])),
-      )
+      .ensureFromMotor(id, course, type, cohort, ...this.languageArgument(type))
       .subscribe({
         next: created => {
           if (generation !== this.ensureGeneration) {
@@ -2163,7 +2233,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
           // The challenge was read on entry, when practical did not have it yet: read it again.
           this.service.reload();
           // Inline challenges keep their answer key editor on this page.
-          if (!isInlineType(type)) {
+          if (!isKeyAuthoredType(type)) {
             const context = this.authoringContext();
             void this.leave.runUnguarded(() =>
               Object.keys(context).length
@@ -2182,6 +2252,17 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
           this.ensureError.set(this.describeEnsureError(error));
         },
       });
+  }
+
+  /**
+   * Language that travels with the hand-off: the one the type is written in when it admits a
+   * single one (SQL), otherwise the one chosen in the form. Java is the default and is omitted.
+   * @param type challenge type of the hand-off
+   * @returns the language argument of the request, empty for Java
+   */
+  private languageArgument(type: ChallengeType): [] | [string] {
+    const language = fixedLanguageOf(type) ?? this.courseForm.controls.language.value;
+    return language === String(ProgrammingLanguage.Java) ? [] : [language];
   }
 
   /**

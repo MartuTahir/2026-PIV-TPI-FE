@@ -19,6 +19,7 @@ import {
   GenericCallout,
   GenericDrawer,
   GenericSkeleton,
+  GenericSpinner,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
@@ -70,6 +71,7 @@ type MaterialMode = 'view' | 'download' | 'external';
     GenericCallout,
     GenericDrawer,
     GenericSkeleton,
+    GenericSpinner,
     GenericTooltip,
     HtmlPageFrameComponent,
     OverlayFocusDirective,
@@ -164,9 +166,8 @@ type MaterialMode = 'view' | 'download' | 'external';
                         {{ 'materialAccess.pdfFailed' | t }}
                       </p>
                     } @else {
-                      <div role="status" aria-busy="true">
-                        <span class="visually-hidden">{{ 'materialAccess.pdfLoading' | t }}</span>
-                        <generic-skeleton variant="card" />
+                      <div class="material-loading" aria-busy="true">
+                        <generic-spinner size="lg" [label]="'materialAccess.pdfLoading' | t" />
                       </div>
                     }
                   }

@@ -1,4 +1,4 @@
-import type { Difficulty, NodeType } from '../roadmap/roadmap.models';
+import type { Difficulty, ItemEffect, NodeType } from '../roadmap/roadmap.models';
 
 /**
  * Modality of the Motor catalog a challenge belongs to (HU-47). It is the value the
@@ -48,4 +48,23 @@ export function challengePoolTypeOf(type: NodeType): ChallengePoolType | undefin
   if (type === 'practical-challenge') return 'PRACTICAL';
   if (type === 'theoretical-challenge') return 'THEORETICAL';
   return undefined;
+}
+
+/**
+ * Configuration the Motor already has for the challenge a node links to, so the node editor can
+ * show it instead of an empty field (E-03). Every value is a starting point the teacher may override
+ * for this node and course; `null` means the challenge does not say or does not restrict it.
+ *
+ * The pool itself only carries id, type, title and difficulty, so these values are read from the
+ * challenge once one is chosen (see `challengeDefaultsOf`).
+ */
+export interface MotorChallengeDefaults {
+  /** Attempts the challenge allows (`retries`), or null when unknown. */
+  readonly retries: number | null;
+  /** Minutes the challenge allows, or null when it has no time limit or it is unknown. */
+  readonly timeLimitMinutes: number | null;
+  /** Item effects the challenge allows, or null when it does not restrict them. */
+  readonly allowedItemEffects: readonly ItemEffect[] | null;
+  /** Whether the challenge allows the platform AI, or null when unknown. */
+  readonly usesAi: boolean | null;
 }

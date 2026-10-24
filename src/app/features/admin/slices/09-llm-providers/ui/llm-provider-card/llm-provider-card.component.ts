@@ -22,6 +22,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { formatUsd } from '../../../17-ai-consumption/data-access/decimal-usd';
 import { ProviderCard, ProviderTestState } from '../../data-access/llm-provider.models';
 import { LlmProviderStatusComponent } from '../llm-provider-status/llm-provider-status.component';
 
@@ -29,7 +30,8 @@ import { LlmProviderStatusComponent } from '../llm-provider-status/llm-provider-
 export type { ProviderTestState } from '../../data-access/llm-provider.models';
 
 /** Menu actions of a provider card. */
-export type ProviderCardAction = 'detail' | 'edit' | 'rotate' | 'test' | 'remove';
+export type ProviderCardAction =
+  'detail' | 'edit' | 'rotate' | 'test' | 'topUp' | 'correctFunds' | 'remove';
 
 /**
  * One configured provider, reduced to what tells it apart: name, protocol and destination, status
@@ -40,6 +42,9 @@ export type ProviderCardAction = 'detail' | 'edit' | 'rotate' | 'test' | 'remove
  * area covers the whole card, so a click anywhere on it opens the detail too. The ⋮ menu sits
  * above that area and keeps its own clicks. "Ver detalle" in the menu is the same action.
  * `layout="row"` is the dense variant of the list view.
+ *
+ * Under the usage goes the approximate balance of the key ("Saldo aprox.: US$ 12 de US$ 20"), in
+ * red once it is spent, with "Agregar saldo" and "Corregir saldo" in the menu.
  */
 @Component({
   selector: 'app-llm-provider-card',
@@ -67,6 +72,8 @@ export class LlmProviderCardComponent {
   readonly layout = input<'card' | 'row'>('card');
   /** Whether the detail of this provider is open: the drawer then announces the test result. */
   readonly detailOpen = input(false);
+  /** Whether whoever looks can load the balance of the key (a course teacher only sees it). */
+  readonly fundsEditable = input(true);
 
   readonly action = output<ProviderCardAction>();
 
@@ -84,6 +91,25 @@ export class LlmProviderCardComponent {
     );
   });
 
+  /** The balance line, or null when llm-service does not send one (or the key costs nothing). */
+  readonly balance = computed<{ readonly text: string; readonly spent: boolean } | null>(() => {
+    const funds = this.card().funds;
+    if (!funds || this.builtin()) {
+      return null;
+    }
+    if (!funds.lastMovement) {
+      return { text: this.i18n.t('admin.llm.providers.card.balanceNotLoaded'), spent: false };
+    }
+    const locale = this.i18n.locale();
+    return {
+      text: this.i18n.t('admin.llm.providers.card.balance', {
+        remaining: formatUsd(funds.remainingUsd, locale),
+        funded: formatUsd(funds.fundedUsd, locale),
+      }),
+      spent: Number(funds.remainingUsd) < 0,
+    };
+  });
+
   readonly menuItems = computed<GenericMenuItem[]>(() => {
     const items: GenericMenuItem[] = [
       { id: 'detail', label: this.i18n.t('admin.llm.providers.card.detail') },
@@ -99,6 +125,12 @@ export class LlmProviderCardComponent {
       });
     }
     items.push({ id: 'test', label: this.i18n.t('admin.llm.providers.card.test') });
+    if (this.balance()) {
+      items.push(
+        { id: 'topUp', label: this.i18n.t('admin.llm.providers.card.topUp') },
+        { id: 'correctFunds', label: this.i18n.t('admin.llm.providers.card.correctFunds') },
+      );
+    }
     if (!this.builtin()) {
       items.push({
         id: 'remove',

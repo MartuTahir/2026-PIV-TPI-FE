@@ -334,7 +334,7 @@ describe('PracticalAttemptPageComponent', () => {
       quality: 0,
       items: [{ item_id: 'bugs', correct: false }],
     });
-    await fixture.whenStable();
+    await settle();
     fixture.detectChanges();
 
     expect(textOf(fixture)).toContain('Las líneas que marcaste no coinciden con los bugs.');
@@ -554,7 +554,7 @@ describe('PracticalAttemptPageComponent', () => {
     http
       .expectOne('/api/practical-challenge/attempts/attempt-2/inline')
       .flush(bugHunting({ attempt_id: 'attempt-2' }));
-    await fixture.whenStable();
+    await settle();
     fixture.detectChanges();
     expect(page.result()).toBeUndefined();
     expect(page.timeUp()).toBe(false);
@@ -580,7 +580,7 @@ describe('PracticalAttemptPageComponent', () => {
     http
       .expectOne('/api/practical-challenge/attempts/attempt-2/inline')
       .flush(bugHunting({ attempt_id: 'attempt-2', revision: 7 }));
-    await fixture.whenStable();
+    await settle();
     fixture.detectChanges();
     expect(oldSave.cancelled).toBe(true);
     expect(page.revision()).toBe(7);
@@ -614,7 +614,7 @@ describe('PracticalAttemptPageComponent', () => {
     http
       .expectOne('/api/practical-challenge/attempts/attempt-2/inline')
       .flush(bugHunting({ attempt_id: 'attempt-2' }));
-    await fixture.whenStable();
+    await settle();
     fixture.detectChanges();
     vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
     http.expectNone(`${BASE}/answer`);
@@ -653,7 +653,7 @@ describe('PracticalAttemptPageComponent', () => {
     http
       .expectOne('/api/practical-challenge/attempts/attempt-2/inline')
       .flush(bugHunting({ attempt_id: 'attempt-2' }));
-    await fixture.whenStable();
+    await settle();
     fixture.detectChanges();
     expect(oldSubmit.cancelled).toBe(true);
     fixture.componentInstance.submit();
@@ -679,7 +679,7 @@ describe('PracticalAttemptPageComponent', () => {
     expect(fixture.componentInstance.locked()).toBe(true);
     save.flush({ revision: 1, saved_at: new Date().toISOString() });
     http.expectOne(`${BASE}/inline/result`).flush(graded());
-    await fixture.whenStable();
+    await settle();
     fixture.detectChanges();
     vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
     fixture.detectChanges();
@@ -697,12 +697,12 @@ describe('PracticalAttemptPageComponent', () => {
     http
       .expectOne(`${BASE}/inline/result`)
       .flush({ attempt_id: ATTEMPT, status: 'IN_PROGRESS', items: [] });
-    await fixture.whenStable();
+    await settle();
     fixture.detectChanges();
     vi.advanceTimersByTime(RESULT_POLL_INTERVAL_MS);
     fixture.detectChanges();
     http.expectOne(`${BASE}/inline/result`).flush(graded());
-    await fixture.whenStable();
+    await settle();
     fixture.detectChanges();
     expect(textOf(fixture)).toContain('Nota: 100 de 100');
     vi.advanceTimersByTime(RESULT_POLL_INTERVAL_MS);
@@ -714,14 +714,14 @@ describe('PracticalAttemptPageComponent', () => {
   it('offers a visible retry when reading a submitted result fails', async () => {
     await load(bugHunting({ status: 'SUBMITTED' }));
     http.expectOne(`${BASE}/inline/result`).flush({}, { status: 500, statusText: 'Offline' });
-    await fixture.whenStable();
+    await settle();
     fixture.detectChanges();
     expect(textOf(fixture)).toContain('No se pudo cargar el resultado');
     expect(elementOf(fixture).querySelector('[role="alert"]')).not.toBeNull();
     buttonWithText('Reintentar').click();
     fixture.detectChanges();
     http.expectOne(`${BASE}/inline/result`).flush(graded());
-    await fixture.whenStable();
+    await settle();
     fixture.detectChanges();
     expect(textOf(fixture)).toContain('Nota: 100 de 100');
   });
@@ -732,12 +732,12 @@ describe('PracticalAttemptPageComponent', () => {
     fixture.componentInstance.onTimeUp();
     fixture.detectChanges();
     http.expectOne(`${BASE}/inline/result`).flush({ attempt_id: ATTEMPT, status: 'IN_PROGRESS' });
-    await fixture.whenStable();
+    await settle();
     fixture.detectChanges();
     vi.advanceTimersByTime(RESULT_POLL_INTERVAL_MS);
     fixture.detectChanges();
     http.expectOne(`${BASE}/inline/result`).flush({}, { status: 503, statusText: 'Unavailable' });
-    await fixture.whenStable();
+    await settle();
     fixture.detectChanges();
     expect(fixture.componentInstance.resultUnavailable()).toBe(true);
     vi.advanceTimersByTime(RESULT_POLL_INTERVAL_MS * MAX_RESULT_POLLS);
@@ -746,7 +746,7 @@ describe('PracticalAttemptPageComponent', () => {
     buttonWithText('Reintentar').click();
     fixture.detectChanges();
     http.expectOne(`${BASE}/inline/result`).flush(graded());
-    await fixture.whenStable();
+    await settle();
     fixture.detectChanges();
     expect(textOf(fixture)).toContain('Nota: 100 de 100');
     expect(fixture.componentInstance.resultUnavailable()).toBe(false);
@@ -761,13 +761,13 @@ describe('PracticalAttemptPageComponent', () => {
     fixture.componentInstance.onTimeUp();
     fixture.detectChanges();
     http.expectOne(`${BASE}/inline/result`).flush({ attempt_id: ATTEMPT, status: 'IN_PROGRESS' });
-    await fixture.whenStable();
+    await settle();
     fixture.detectChanges();
     for (let poll = 0; poll < MAX_RESULT_POLLS; poll++) {
       vi.advanceTimersByTime(RESULT_POLL_INTERVAL_MS);
       fixture.detectChanges();
       http.expectOne(`${BASE}/inline/result`).flush({ attempt_id: ATTEMPT, status: 'IN_PROGRESS' });
-      await fixture.whenStable();
+      await settle();
       fixture.detectChanges();
     }
     vi.advanceTimersByTime(RESULT_POLL_INTERVAL_MS);
@@ -777,7 +777,7 @@ describe('PracticalAttemptPageComponent', () => {
     buttonWithText('Reintentar').click();
     fixture.detectChanges();
     http.expectOne(`${BASE}/inline/result`).flush(graded());
-    await fixture.whenStable();
+    await settle();
     fixture.detectChanges();
     expect(textOf(fixture)).toContain('Nota: 100 de 100');
   });
@@ -786,7 +786,7 @@ describe('PracticalAttemptPageComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.timeUp()).toBe(true);
     http.expectOne(`${BASE}/inline/result`).flush(graded());
-    await fixture.whenStable();
+    await settle();
     fixture.detectChanges();
     expect(textOf(fixture)).toContain('Nota: 100 de 100');
   });
@@ -797,7 +797,7 @@ describe('PracticalAttemptPageComponent', () => {
     fixture.componentInstance.onTimeUp();
     fixture.detectChanges();
     http.expectOne(`${BASE}/inline/result`).flush({ attempt_id: ATTEMPT, status: 'IN_PROGRESS' });
-    await fixture.whenStable();
+    await settle();
     fixture.detectChanges();
     fixture.componentRef.setInput('attemptId', 'attempt-2');
     fixture.detectChanges();
@@ -808,7 +808,7 @@ describe('PracticalAttemptPageComponent', () => {
     http
       .expectOne('/api/practical-challenge/attempts/attempt-2/inline')
       .flush(bugHunting({ attempt_id: 'attempt-2' }));
-    await fixture.whenStable();
+    await settle();
     fixture.detectChanges();
     vi.advanceTimersByTime(RESULT_POLL_INTERVAL_MS);
     fixture.detectChanges();

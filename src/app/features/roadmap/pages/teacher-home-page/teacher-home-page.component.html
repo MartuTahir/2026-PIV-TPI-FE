@@ -9,15 +9,13 @@
 
   @switch (loadState()) {
     @case ('loading') {
-      <div class="loading-cards" role="status" aria-busy="true">
-        <span class="visually-hidden">{{ 'teacherHome.loading' | t }}</span>
-        <generic-skeleton variant="card" />
-        <generic-skeleton variant="card" />
+      <div class="loading-cards" aria-busy="true">
+        <generic-spinner size="lg" [label]="'teacherHome.loading' | t" />
       </div>
     }
     @case ('error') {
       <generic-callout tone="danger" [title]="'teacherHome.errorTitle' | t">
-        <p>{{ 'teacherHome.errorBody' | t }}</p>
+        <p>{{ (sessionFailed() ? 'teacherHome.errorSession' : 'teacherHome.errorBody') | t }}</p>
         <generic-button action variant="ghost" size="sm" (click)="load()">
           {{ 'teacherHome.retry' | t }}
         </generic-button>
@@ -40,21 +38,34 @@
                     {{ a.name }}
                   </a>
                 }
-                <p class="subject-desc">
-                  {{
-                    (a.sections === 1 ? 'teacherHome.unitOne' : 'teacherHome.unitMany')
-                      | t: { n: a.sections }
-                  }}
-                  ·
-                  {{
-                    (a.nodes === 1 ? 'teacherHome.nodeOne' : 'teacherHome.nodeMany')
-                      | t: { n: a.nodes }
-                  }}
-                </p>
+                @if (a.loadFailed) {
+                  <p class="subject-desc subject-desc-error" role="alert">
+                    {{ 'teacherHome.unitsError' | t }}
+                    <generic-button variant="link" size="sm" (click)="load()">
+                      {{ 'teacherHome.retry' | t }}
+                    </generic-button>
+                  </p>
+                } @else {
+                  <p class="subject-desc">
+                    {{
+                      (a.sections === 1 ? 'teacherHome.unitOne' : 'teacherHome.unitMany')
+                        | t: { n: a.sections }
+                    }}
+                    ·
+                    {{
+                      (a.nodes === 1 ? 'teacherHome.nodeOne' : 'teacherHome.nodeMany')
+                        | t: { n: a.nodes }
+                    }}
+                  </p>
+                }
               </div>
 
               <div class="rm-bar-actions">
-                <generic-badge [tone]="statusTone(a.status)" size="sm">
+                @let badge = statusBadge(a.status);
+                <generic-badge [tone]="badge.tone" [appearance]="badge.appearance" size="sm">
+                  @if (badge.icon; as icon) {
+                    <generic-icon [name]="icon" [size]="12" />
+                  }
                   {{ statusLabel(a.status) | t }}
                 </generic-badge>
 

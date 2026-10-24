@@ -59,6 +59,7 @@ describe('ThreadPageComponent', () => {
   };
 
   const fakeDictionary = {
+    'community.author.unknown': 'Autor desconocido',
     'community.thread.back': 'Volver a la comunidad',
     'community.thread.answersCount': 'Respuestas ({{ count }})',
     'community.thread.viewsCount': '{{ count }} vistas',
@@ -131,6 +132,7 @@ describe('ThreadPageComponent', () => {
     'community.votes.upvote': 'Votar a favor',
     'community.votes.downvote': 'Votar en contra',
     'community.votes.score': 'Puntuación: {{ score }}',
+    'community.votes.ownContent': 'No podés votar tu propio contenido',
     'community.votes.errors.selfVote': 'No podés votar tu propio contenido.',
     'community.votes.errors.conflict': 'Esta publicación se encuentra cerrada.',
     'community.votes.errors.forbidden': 'No tenés permiso para votar en esta cohorte.',
@@ -419,6 +421,93 @@ describe('ThreadPageComponent', () => {
 
     const answersHeading = compiled.querySelector('#answers-heading');
     expect(answersHeading?.textContent).toContain('Respuestas (1)');
+  });
+
+  it.each([undefined, null, '', '   ', 'd249ab58-85b9-4a91-9727-411cdd934abc'])(
+    'uses the shared fallback for question and answer author %j while preserving thread controls',
+    async displayName => {
+      communityService.getPostThread.mockReturnValue(
+        of({
+          ...mockPost,
+          author: { ...mockPost.author, displayName },
+          answers: mockPost.answers.map(answer => ({
+            ...answer,
+            author: { ...answer.author, displayName },
+          })),
+        }),
+      );
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const host = fixture.nativeElement as HTMLElement;
+      const authors = host.querySelectorAll('app-community-author');
+
+      expect(authors).toHaveLength(2);
+      for (const author of authors) {
+        expect(author.querySelector('generic-text')?.textContent?.trim()).toBe('Autor desconocido');
+        expect(author.querySelector('generic-avatar')?.getAttribute('aria-hidden')).toBe('true');
+      }
+      expect(host.querySelector('app-post-attachments')).not.toBeNull();
+      expect(host.querySelector('app-comment-thread')).not.toBeNull();
+      expect(host.querySelector('app-vote-buttons')).not.toBeNull();
+      expect(host.querySelector('.your-answer-section textarea')).not.toBeNull();
+    },
+  );
+
+  it('preserves long question and normal answer names in the shared author without duplicating accessible avatar names', async () => {
+    const displayName = `María ${'Fernández '.repeat(30)}`.trim();
+    communityService.getPostThread.mockReturnValue(
+      of({ ...mockPost, author: { ...mockPost.author, displayName } }),
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const host = fixture.nativeElement as HTMLElement;
+    const names = Array.from(host.querySelectorAll('app-community-author generic-text')).map(name =>
+      name.textContent?.trim(),
+    );
+
+    expect(names).toEqual([displayName, 'Alan Turing']);
+    expect(
+      host.querySelectorAll('app-community-author generic-avatar[aria-hidden="true"]'),
+    ).toHaveLength(2);
+  });
+
+  it('renders the question body as Markdown and shows raw HTML as text', async () => {
+    communityService.getPostThread.mockReturnValue(
+      of({
+        ...mockPost,
+        contentMarkdown: '# Título\n\nUna **idea** clave\n\n<script>alert(1)</script>',
+      }),
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const body = (fixture.nativeElement as HTMLElement).querySelector('.markdown-content')!;
+    expect(body.querySelector('h2')?.textContent).toBe('Título');
+    expect(body.querySelector('strong')?.textContent).toBe('idea');
+    expect(body.querySelector('script')).toBeNull();
+    expect(body.textContent).toContain('<script>alert(1)</script>');
+    expect(body.textContent).not.toContain('**');
+  });
+
+  it('disables voting on own content without a request, and keeps it on content of others', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const pills = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('app-vote-buttons'),
+    );
+    const [postPill, answerPill] = pills.map(pill => ({
+      disabled: Array.from(pill.querySelectorAll('button')).map(b => b.disabled),
+      title: pill.querySelector('.community-vote-pill')?.getAttribute('title') ?? null,
+    }));
+
+    expect(postPill.disabled).toEqual([true, true]);
+    expect(postPill.title).toBe('No podés votar tu propio contenido');
+    expect(answerPill.disabled).toEqual([false, false]);
+    expect(answerPill.title).toBeNull();
+    expect(communityService.votePost).not.toHaveBeenCalled();
   });
 
   it('shows the upload zone to the author and hides it from another viewer', async () => {

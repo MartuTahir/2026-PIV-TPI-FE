@@ -11,6 +11,8 @@ import {
   creatableTypesFor,
   creatablePracticalTypes,
   isCreatablePracticalType,
+  fixedLanguageOf,
+  ProgrammingLanguage,
   isSupportedModality,
 } from './practical-challenges.models';
 
@@ -20,6 +22,14 @@ describe('Practical challenge models', () => {
     for (const language of ['PYTHON', 'JAVASCRIPT', 'TYPESCRIPT', '']) {
       expect(creatableTypesFor(language)).toEqual([ChallengeType.AlgorithmsWithAutomaticTests]);
     }
+  });
+  it('offers the SQL query to SQL alone, and nothing else to SQL', () => {
+    expect(creatableTypesFor('SQL')).toEqual([ChallengeType.SqlQuery]);
+    for (const language of ['JAVA', 'JAVASCRIPT']) {
+      expect(creatableTypesFor(language)).not.toContain(ChallengeType.SqlQuery);
+    }
+    expect(fixedLanguageOf(ChallengeType.SqlQuery)).toBe(ProgrammingLanguage.Sql);
+    expect(fixedLanguageOf(ChallengeType.AlgorithmsWithAutomaticTests)).toBeUndefined();
   });
   it('mirrors every challenge type of the microservice', () => {
     expect(Object.values(ChallengeType) as string[]).toEqual([
@@ -44,6 +54,16 @@ describe('Practical challenge models', () => {
       ]);
       expect(isCreatableWorkspaceType('BUG_FIXING')).toBe(true);
       expect(isCreatableWorkspaceType('ALGORITHMS_WITH_AUTOMATIC_TESTS')).toBe(true);
+    });
+
+    it('accepts the SQL query the form creates, which is not a workspace modality', () => {
+      expect(isCreatableWorkspaceType('SQL_QUERY')).toBe(true);
+      expect(isSupportedModality('SQL_QUERY')).toBe(false);
+    });
+
+    it('accepts the SQL query the form creates, which is not a workspace modality', () => {
+      expect(isCreatableWorkspaceType('SQL_QUERY')).toBe(true);
+      expect(isSupportedModality('SQL_QUERY')).toBe(false);
     });
 
     it('rejects the inline types, the types without a flow and missing values', () => {

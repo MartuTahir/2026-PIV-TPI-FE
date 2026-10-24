@@ -1,5 +1,9 @@
 /** Usual length of a cohort, used to prefill the end date from the start date. */
-export const DEFAULT_COHORT_LENGTH_MONTHS = 6;
+export const DEFAULT_COHORT_LENGTH_MONTHS = 4;
+
+/** Class hours prefilled when a new cohort is created; the person adjusts them afterwards. */
+export const DEFAULT_CLASS_START_TIME = '08:00';
+export const DEFAULT_CLASS_END_TIME = '14:00';
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const DISPLAY_DATE = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/;

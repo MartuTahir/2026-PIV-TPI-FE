@@ -539,4 +539,31 @@ describe('UsersListPageComponent', () => {
       expect(routerNavigateSpy).not.toHaveBeenCalled();
     });
   });
+
+  describe('error handling messages (ERR-069)', () => {
+    it('shows network connection advice when status is 0', async () => {
+      const req = http.expectOne(API.users);
+      req.error(new ProgressEvent('error'), { status: 0 });
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(host().textContent).toContain('No pudimos conectar con el servidor');
+    });
+
+    it('shows server failure advice when request fails with 500 ApiError', async () => {
+      const req = http.expectOne(API.users);
+      req.flush(
+        { type: 'about:blank', title: 'Internal Server Error', status: 500, detail: 'db down' },
+        {
+          status: 500,
+          statusText: 'Internal Server Error',
+          headers: { 'Content-Type': 'application/problem+json' },
+        },
+      );
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(host().textContent).toContain('El servidor no pudo procesar la solicitud');
+    });
+  });
 });

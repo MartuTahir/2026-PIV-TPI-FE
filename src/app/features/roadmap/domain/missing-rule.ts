@@ -83,7 +83,7 @@ export function totalMissingXp(missing: MissingRule): number {
  */
 export function missingToRule(missing: MissingRule): RuleGroup {
   const operands = [
-    ...missing.missingElements.map(ruleLeaf),
+    ...missing.missingElements.map(id => ruleLeaf(id)),
     ...missing.missingGroups.map(missingToRule),
   ];
   const [only] = operands;

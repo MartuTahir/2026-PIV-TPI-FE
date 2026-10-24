@@ -1,10 +1,14 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Subject } from 'rxjs';
+import { By } from '@angular/platform-browser';
+import { Observable, of, Subject } from 'rxjs';
 import { vi } from 'vitest';
+
+import { GenericCallout } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../../../core/i18n';
 import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing';
+import { ApiError, ProblemDetails } from '../../../../../../core/models/problem-details.model';
 import { CalibrationRun } from '../../data-access/calibration-run.models';
 import { CalibrationRunsService } from '../../data-access/calibration-runs.service';
 import { GoldenSetRunsPageComponent } from './golden-set-runs-page.component';
@@ -42,6 +46,26 @@ const RUNS: CalibrationRun[] = [
   { id: 'run-2', state: 'FAILED', mae: 5.8, createdAt: '2026-10-04T13:30:00Z' },
 ];
 
+/** Candidates with a card, as `/admin/evaluator-models` lists them. */
+const CANDIDATES = {
+  items: [
+    {
+      id: 'd-1',
+      credential_name: 'Groq A',
+      model_id: 'llama-3',
+      candidate_slot: 1,
+      chat_verified_at: null,
+    },
+    {
+      id: 'd-2',
+      credential_name: 'Groq B',
+      model_id: 'qwen-27b',
+      candidate_slot: 2,
+      chat_verified_at: '2026-10-20T10:00:00Z',
+    },
+  ],
+};
+
 interface SetupResult {
   fixture: ComponentFixture<GoldenSetRunsPageComponent>;
   component: GoldenSetRunsPageComponent;
@@ -49,13 +73,31 @@ interface SetupResult {
   startSubject: Subject<unknown>;
   getRunMock: ReturnType<typeof vi.fn>;
   runsResource: FakeResource<unknown>;
+  selectMock: ReturnType<typeof vi.fn>;
+  chatMock: ReturnType<typeof vi.fn>;
+  targetResource: FakeResource<unknown>;
+  candidatesResource: FakeResource<unknown>;
+  activeResource: FakeResource<unknown>;
 }
 
-function setup(overrides?: { runs?: ResourceState<unknown> }): SetupResult {
+function setup(overrides?: {
+  runs?: ResourceState<unknown>;
+  active?: ResourceState<unknown>;
+  chat?: () => Observable<unknown>;
+}): SetupResult {
   const startSubject = new Subject<unknown>();
   const startMock = vi.fn(() => startSubject.asObservable());
   const getRunMock = vi.fn(() => new Subject<unknown>().asObservable());
   const runsResource = stubResource<unknown>(overrides?.runs ?? { value: RUNS });
+  const candidatesResource = stubResource<unknown>({ value: CANDIDATES });
+  const activeResource = stubResource<unknown>(overrides?.active ?? { value: CANDIDATES.items[1] });
+  const targetResource = stubResource<unknown>({ value: null });
+  const selectMock = vi.fn(() => of({}));
+  const chatMock = vi.fn(
+    overrides?.chat ??
+      ((): Observable<unknown> =>
+        of({ text: 'Hola, soy el modelo.', input_tokens: 8, output_tokens: 6 })),
+  );
 
   TestBed.configureTestingModule({
     imports: [GoldenSetRunsPageComponent],
@@ -68,6 +110,14 @@ function setup(overrides?: { runs?: ResourceState<unknown> }): SetupResult {
             runsResource as unknown as HttpResourceRef<unknown>,
           startRun: startMock,
           getRun: getRunMock,
+          candidatesResource: (): HttpResourceRef<unknown> =>
+            candidatesResource as unknown as HttpResourceRef<unknown>,
+          activeEvaluatorResource: (): HttpResourceRef<unknown> =>
+            activeResource as unknown as HttpResourceRef<unknown>,
+          calibrationTargetResource: (): HttpResourceRef<unknown> =>
+            targetResource as unknown as HttpResourceRef<unknown>,
+          selectForCalibration: selectMock,
+          chat: chatMock,
         },
       },
     ],
@@ -77,7 +127,19 @@ function setup(overrides?: { runs?: ResourceState<unknown> }): SetupResult {
   const component = fixture.componentInstance;
   fixture.detectChanges();
 
-  return { fixture, component, startMock, startSubject, getRunMock, runsResource };
+  return {
+    fixture,
+    component,
+    startMock,
+    startSubject,
+    getRunMock,
+    runsResource,
+    selectMock,
+    chatMock,
+    targetResource,
+    candidatesResource,
+    activeResource,
+  };
 }
 
 function host(fixture: ComponentFixture<GoldenSetRunsPageComponent>): HTMLElement {
@@ -216,10 +278,16 @@ describe('GoldenSetRunsPageComponent', () => {
 
   it('shows a retry that reloads the runs when the query fails', () => {
     const { fixture, runsResource } = setup({
-      runs: { error: new HttpErrorResponse({ status: 500 }) },
+      runs: {
+        error: new HttpErrorResponse({ status: 500, error: { detail: 'worker secret' } }),
+      },
     });
 
     expect(host(fixture).textContent).toContain('No se pudieron cargar las corridas');
+    expect(host(fixture).textContent).toContain(
+      'No se pudo cargar la información de calibración. Intentá de nuevo.',
+    );
+    expect(host(fixture).textContent).not.toContain('worker secret');
     const retry = Array.from(host(fixture).querySelectorAll('generic-callout button')).find(
       button => button.textContent?.includes('Reintentar'),
     ) as HTMLButtonElement | undefined;
@@ -249,23 +317,47 @@ describe('GoldenSetRunsPageComponent', () => {
     expect(component.isStarting()).toBe(false);
   });
 
-  it('tells the ADMIN when the calibration cannot run now (503) on start, with the detail', () => {
-    const { component, startSubject } = setup();
+  it('says the calibration is unavailable, as a warning, when the start answers 503', () => {
+    const { fixture, component, startSubject } = setup();
+    const problem: ProblemDetails = {
+      type: 'https://api.example/errors/provider-unavailable',
+      title: 'Service unavailable',
+      status: 503,
+      detail: 'worker secret: evaluator failed to load configuration',
+      instance: '/llm/admin/institutional-calibration/runs',
+      requestId: 'req-1',
+    };
 
     component.startCalibration();
-    startSubject.error(
-      new HttpErrorResponse({
-        status: 503,
-        error: { detail: 'No hay política de presupuesto para EVALUATOR' },
-      }),
-    );
+    startSubject.error(new ApiError(problem, null));
+    fixture.detectChanges();
 
-    expect(component.errorMessage()).toContain('La calibración no está disponible ahora');
-    expect(component.errorMessage()).toContain('No hay política de presupuesto para EVALUATOR');
+    expect(component.errorMessage()).toBe(
+      'La calibración no está disponible ahora: falta la política de presupuesto del evaluador o el proveedor no responde.',
+    );
+    const callout = fixture.debugElement.query(By.directive(GenericCallout))
+      .componentInstance as GenericCallout;
+    expect(callout.tone()).toBe('warning');
+    expect(host(fixture).textContent).not.toContain('worker secret');
   });
 
-  it('shows what llm-service answered when there is no candidate to calibrate (409)', () => {
-    const { component, startSubject } = setup();
+  it('says there is no connection, as a failure, when the start got no answer', () => {
+    const { fixture, component, startSubject } = setup();
+
+    component.startCalibration();
+    startSubject.error(new HttpErrorResponse({ status: 0 }));
+    fixture.detectChanges();
+
+    expect(component.errorMessage()).toBe(
+      'No hay conexión con el servidor. Revisá tu red e intentá de nuevo.',
+    );
+    const callout = fixture.debugElement.query(By.directive(GenericCallout))
+      .componentInstance as GenericCallout;
+    expect(callout.tone()).toBe('danger');
+  });
+
+  it('uses the dedicated start message for any other failure of the start', () => {
+    const { fixture, component, startSubject } = setup();
 
     component.startCalibration();
     startSubject.error(
@@ -275,7 +367,32 @@ describe('GoldenSetRunsPageComponent', () => {
       }),
     );
 
-    expect(component.errorMessage()).toBe('Seleccione un modelo candidato para calibrar');
+    expect(component.errorMessage()).toBe(
+      'No fue posible iniciar la corrida de calibración. Verificá que el modelo evaluador esté activo y probá de nuevo.',
+    );
+    fixture.detectChanges();
+    const callout = fixture.debugElement.query(By.directive(GenericCallout))
+      .componentInstance as GenericCallout;
+    expect(callout.tone()).toBe('danger');
+  });
+
+  it('uses the safe load fallback for detail failures, not evaluation or start copy', () => {
+    const { fixture, component, startSubject, getRunMock } = setup();
+    const detailSubject = new Subject<unknown>();
+    getRunMock.mockReturnValueOnce(detailSubject.asObservable());
+
+    component.startCalibration();
+    startSubject.error(new HttpErrorResponse({ status: 503 }));
+    component.showDetail(RUNS[0]);
+    detailSubject.error(new HttpErrorResponse({ status: 500, error: { detail: 'worker secret' } }));
+    fixture.detectChanges();
+
+    expect(component.errorMessage()).toBe(
+      'No se pudo cargar la información de calibración. Intentá de nuevo.',
+    );
+    const callout = fixture.debugElement.query(By.directive(GenericCallout))
+      .componentInstance as GenericCallout;
+    expect(callout.tone()).toBe('danger');
   });
 
   it('loads and renders the per-dimension errors of a run', () => {
@@ -401,5 +518,160 @@ describe('GoldenSetRunsPageComponent', () => {
 
     expect(getRunMock).not.toHaveBeenCalled();
     expect(component.errorMessage()).toContain('identificador');
+  });
+
+  describe('the model to calibrate', () => {
+    it('lists the candidates with their card and whether their chat replied, and names the evaluator in use', () => {
+      const { fixture, component } = setup();
+
+      expect(
+        component.candidateRows().map(row => [row['modelId'], row['slot'], row['chatVerified']]),
+      ).toEqual([
+        ['llama-3', 1, false],
+        ['qwen-27b', 2, true],
+      ]);
+      const text = host(fixture).textContent ?? '';
+      expect(text).toContain('Groq B · qwen-27b');
+    });
+
+    it('chooses a candidate for the next run and refreshes the target', () => {
+      const { fixture, component, selectMock, targetResource, candidatesResource } = setup();
+
+      component.onCandidateAction(component.candidateRows()[0], { id: 'select', label: '' });
+      fixture.detectChanges();
+
+      expect(selectMock).toHaveBeenCalledWith('d-1');
+      expect(targetResource.reloadCalls).toBe(1);
+      expect(candidatesResource.reloadCalls).toBe(1);
+      expect(component.successMessage()).not.toBeNull();
+    });
+
+    it('tests the chat of a candidate and shows its reply', () => {
+      const { fixture, component, chatMock, candidatesResource } = setup();
+
+      component.onCandidateAction(component.candidateRows()[0], { id: 'chat', label: '' });
+      component.chatMessage.set('¿Qué es un árbol binario?');
+      component.sendChat();
+      fixture.detectChanges();
+
+      expect(chatMock).toHaveBeenCalledWith('d-1', '¿Qué es un árbol binario?');
+      expect(component.chatAnswer()?.text).toBe('Hola, soy el modelo.');
+      expect(candidatesResource.reloadCalls).toBe(1);
+      expect(host(fixture).textContent).toContain('Hola, soy el modelo.');
+    });
+
+    it('a reply that arrives after its drawer closed never shows in another drawer', () => {
+      const answers = new Subject<unknown>();
+      const { component } = setup({ chat: () => answers.asObservable() });
+      const [first, second] = component.candidateList();
+
+      component.openChat(first);
+      component.chatMessage.set('Hola');
+      component.sendChat();
+      expect(component.chatBusy()).toBe(true);
+      component.closeChat();
+      component.openChat(second);
+      answers.next({ text: 'Respuesta de A', input_tokens: 1, output_tokens: 1 });
+
+      expect(component.chatBusy()).toBe(false);
+      expect(component.chatAnswer()).toBeNull();
+      expect(answers.observed).toBe(false);
+    });
+
+    it('a failed load of the evaluator in use is a failure with a retry, not "none"', () => {
+      const { fixture, component, activeResource } = setup({ active: { error: new Error('503') } });
+
+      expect(component.modelsFailed()).toBe(true);
+      expect(component.activeModel()).toBeNull();
+      const retry = Array.from(host(fixture).querySelectorAll('button')).find(button =>
+        button.textContent?.includes('Reintentar'),
+      );
+      retry?.click();
+      expect(activeResource.reloadCalls).toBe(1);
+    });
+
+    it('tells what happened to the evaluator when a passed run carries its promotion', () => {
+      const { component } = setup();
+
+      component.selectedRun.set({
+        id: 'run-1',
+        state: 'PASSED',
+        evaluator_promotion: {
+          state: 'FAILED',
+          reason_code: 'LLM_CANDIDATE_NOT_ACTIVATABLE',
+          at: null,
+        },
+      });
+
+      const promotion = component.facts()[0];
+      expect(promotion.value).toContain('LLM_CANDIDATE_NOT_ACTIVATABLE');
+    });
+
+    it('tells an evaluator activated without being assigned (promotion turned off)', () => {
+      const { component } = setup();
+
+      component.selectedRun.set({
+        id: 'run-1',
+        state: 'PASSED',
+        evaluator_promotion: { state: 'ACTIVATED', reason_code: null, at: null },
+      });
+
+      const promotion = component.facts()[0];
+      expect(promotion.value).toContain('sin reasignar');
+      expect(promotion.value).not.toContain('ACTIVATED');
+    });
+
+    it('does not ask llm-service to choose a disabled candidate and says why', () => {
+      const { component, selectMock } = setup();
+      const disabled = { ...component.candidateList()[0], state: 'DISABLED' };
+
+      component.select(disabled);
+
+      expect(selectMock).not.toHaveBeenCalled();
+      expect(component.errorMessage()).toContain('deshabilitado');
+    });
+
+    it('names a promotion state it has no text for instead of showing a dictionary key', () => {
+      const { component } = setup();
+
+      component.selectedRun.set({
+        id: 'run-1',
+        state: 'PASSED',
+        evaluator_promotion: { state: 'SKIPPED' },
+      });
+
+      const promotion = component.facts()[0];
+      expect(promotion.value).toContain('SKIPPED');
+      expect(promotion.value).not.toContain('admin.calibration');
+    });
+
+    it('a reload of the candidates keeps the table on screen', () => {
+      const { fixture, component, candidatesResource } = setup();
+
+      candidatesResource.isLoading = (): boolean => true;
+      component.selectedRun.set(null);
+      fixture.componentRef.changeDetectorRef.markForCheck();
+      fixture.detectChanges();
+
+      expect(host(fixture).querySelector('.candidates-table')).not.toBeNull();
+    });
+
+    it('while a candidate is being chosen, "choose" is hidden and the choice is announced', () => {
+      const answers = new Subject<unknown>();
+      const { fixture, component, selectMock } = setup();
+      selectMock.mockReturnValue(answers.asObservable());
+      const choose = (): boolean | undefined =>
+        component.candidateActions().find(action => action.id === 'select')?.hidden;
+
+      component.onCandidateAction(component.candidateRows()[0], { id: 'select', label: '' });
+      fixture.detectChanges();
+
+      expect(choose()).toBe(true);
+      expect(host(fixture).textContent).toContain('Groq A · llama-3');
+      answers.next({});
+      answers.complete();
+      expect(component.selecting()).toBeNull();
+      expect(choose()).toBe(false);
+    });
   });
 });

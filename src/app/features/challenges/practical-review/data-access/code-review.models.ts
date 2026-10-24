@@ -171,6 +171,41 @@ export interface RegradeList {
   readonly regrades: readonly Regrade[];
 }
 
+/** A grade the teacher confirms for the attempt, with the reason that is audited. */
+export interface GradeChange {
+  /** 0-100 with at most two decimals. */
+  readonly quality: number;
+  readonly reason: string;
+}
+
+/** What the teacher asks when publishing: the summary and, optionally, a new grade. */
+export interface PublishRequest {
+  readonly summary: string | null;
+  readonly adjustment: GradeChange | null;
+}
+
+/** One confirmed grade revision. The automatic correction is revision 1 and is not listed. */
+export interface GradeAdjustment {
+  readonly adjustmentId: string;
+  readonly attemptId: string;
+  readonly gradeRevision: number;
+  readonly previousQuality: number | string | null;
+  readonly quality: number | string;
+  readonly reason: string;
+  readonly performedByUserId: string;
+  readonly confirmedAt: string;
+  readonly correctionId: string | null;
+  readonly codeReviewId: string | null;
+}
+
+/** The current grade of the attempt and its confirmed revisions, newest first. */
+export interface GradeAdjustments {
+  readonly attemptId: string;
+  readonly currentRevision: number;
+  readonly currentQuality: number | string | null;
+  readonly adjustments: readonly GradeAdjustment[];
+}
+
 /** Body of a new draft comment. */
 export interface CodeCommentInput {
   readonly path: string;
@@ -194,6 +229,7 @@ export type ReviewAction =
   | 'publish'
   | 'delete'
   | 'regrade'
+  | 'adjust'
   | 'feedbackSave'
   | 'feedbackPublish'
   | 'feedbackDiscard'
@@ -201,7 +237,7 @@ export type ReviewAction =
 
 /** Failure of a review request, already mapped from the HTTP status. */
 export type ReviewFailureKind =
-  'validation' | 'forbidden' | 'notFound' | 'conflict' | 'serviceDown' | 'failed';
+  'validation' | 'forbidden' | 'notFound' | 'conflict' | 'manualGrading' | 'serviceDown' | 'failed';
 
 export interface ReviewError {
   readonly action: ReviewAction;

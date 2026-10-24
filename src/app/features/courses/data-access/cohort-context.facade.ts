@@ -8,7 +8,7 @@ import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.mo
 import { CohortRole, CourseCohortResponse, MembershipRole } from './course-cohort.models';
 import { CohortFacade } from './cohort.facade';
 import { CoursesService } from './courses.service';
-import { errorStatus, userErrorMessage } from './http-error.utils';
+import { courseCodeMessage, errorStatus, userErrorMessage } from './http-error.utils';
 
 /**
  * Facade managing the active cohort context for the professor layout.
@@ -151,6 +151,8 @@ export class CohortContextFacade {
   /**
    * Applies a saved configuration to the active cohort so the layout reflects it
    * right away. Keeps the professor role, which the update response does not carry.
+   * Turning AI on can record a request and move the calibration back to PENDING, so
+   * both travel with the AI flag.
    */
   applyConfiguration(updated: CourseCohortDetail): void {
     this.cohort.update(current =>
@@ -161,6 +163,8 @@ export class CohortContextFacade {
             endDate: updated.endDate,
             settings: updated.settings,
             aiEnabled: updated.aiEnabled,
+            calibrationStatus: updated.calibrationStatus,
+            aiRequestedAt: updated.aiRequestedAt,
           }
         : current,
     );
@@ -274,6 +278,8 @@ export class CohortContextFacade {
 
   /** Why the cohort could not be loaded, in words the user can act on; never the backend text. */
   private loadErrorMessage(err: unknown): string {
+    const specific = courseCodeMessage(err, this.i18n);
+    if (specific) return specific;
     switch (errorStatus(err)) {
       case 403:
         return this.i18n.t('courses.layout.loadForbidden');

@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { BreadcrumbService } from '../../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 
 import { IngestedEvent, SourceIngestionStats } from '../../data-access/ingestion-event.model';
 import { IngestionMonitorService } from '../../data-access/ingestion-monitor.service';
@@ -85,6 +86,8 @@ describe('IngestionMonitorPageComponent', () => {
   let freshness: FakeResource<SourceIngestionStats[]>;
   let events: FakeResource<IngestedEvent[]>;
   let capturedSourceTeam: (() => string) | undefined;
+  let courseNames: ReturnType<typeof signal<ReadonlyMap<string, string>>>;
+  let requestCourses: ReturnType<typeof vi.fn>;
 
   async function createFixture(
     freshnessState: FakeResourceState<SourceIngestionStats[]>,
@@ -100,6 +103,8 @@ describe('IngestionMonitorPageComponent', () => {
         return events as unknown as HttpResourceRef<IngestedEvent[] | undefined>;
       },
     };
+    courseNames = signal<ReadonlyMap<string, string>>(new Map());
+    requestCourses = vi.fn();
     await TestBed.configureTestingModule({
       imports: [IngestionMonitorPageComponent],
       providers: [
@@ -107,7 +112,18 @@ describe('IngestionMonitorPageComponent', () => {
         provideRouter([]),
         provideSpanishI18n(),
       ],
-    }).compileComponents();
+    })
+      .overrideComponent(IngestionMonitorPageComponent, {
+        set: {
+          providers: [
+            {
+              provide: CourseLookupService,
+              useValue: { names: courseNames, request: requestCourses },
+            },
+          ],
+        },
+      })
+      .compileComponents();
     fixture = TestBed.createComponent(IngestionMonitorPageComponent);
     fixture.detectChanges();
   }
@@ -429,15 +445,16 @@ describe('IngestionMonitorPageComponent', () => {
     expect(FRESHNESS_REFRESH_MS).toBe(5_000);
   });
 
-  it('pageHead_rendersTheTitleWithItsHelpAndNoDescription', async () => {
+  it('pageHead_rendersTheTitleWithItsHelpAndDescription', async () => {
     // GIVEN / WHEN
     await createFixture({ value: [stats] }, { value: [event] });
 
-    // THEN: the help replaces the line that described the screen
+    // THEN: the heading includes a short description and the contextual help
     const title = element().querySelector('.page-head generic-title')?.textContent?.trim();
     expect(title).toBe('Monitor de datos');
-    expect(element().querySelector('.page-description, .view-description')).toBeNull();
-    expect(element().textContent).not.toContain('Monitoreo en tiempo real');
+    expect(element().querySelector('.page-description')?.textContent?.trim()).toBe(
+      'Consultá la actividad reciente, el estado y los errores de cada fuente de eventos.',
+    );
   });
 
   describe('help', () => {
@@ -711,5 +728,48 @@ describe('IngestionMonitorPageComponent', () => {
     // THEN
     expect(freshness.reloadCalls).toBe(1);
     expect(events.reloadCalls).toBe(0);
+  });
+
+  it('detail_eventsWithoutScope_asksForNoCourseAndShowsNoScopeColumn', async () => {
+    // GIVEN
+    await createFixture({ value: [stats] }, { value: [event] });
+
+    // WHEN
+    openSource();
+
+    // THEN
+    expect(requestCourses).not.toHaveBeenCalled();
+    expect(element().querySelector('app-ingestion-events-table thead')?.textContent).not.toContain(
+      'Alcance',
+    );
+  });
+
+  it('detail_courseAndPlatformEvents_asksForTheCourseNamesAndShowsThem', async () => {
+    // GIVEN
+    const courseEvent: IngestedEvent = {
+      ...event,
+      eventId: 'evt-c',
+      scope: 'COURSE',
+      courseId: 'C-101',
+    };
+    const platformEvent: IngestedEvent = {
+      ...event,
+      eventId: 'evt-p',
+      scope: 'PLATFORM',
+      courseId: null,
+    };
+    await createFixture({ value: [stats] }, { value: [courseEvent, platformEvent] });
+
+    // WHEN
+    openSource();
+    courseNames.set(new Map([['C-101', 'Programación IV']]));
+    fixture.detectChanges();
+
+    // THEN
+    expect(requestCourses).toHaveBeenCalledWith(new Set(['C-101']));
+    const table = element().querySelector('app-ingestion-events-table');
+    expect(table?.querySelector('thead')?.textContent).toContain('Alcance');
+    expect(table?.querySelector('tbody')?.textContent).toContain('Programación IV');
+    expect(table?.querySelector('tbody')?.textContent).toContain('Plataforma / Global');
   });
 });

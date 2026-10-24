@@ -29,6 +29,7 @@ import {
 } from '../../data-access/authoring-draft.store';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
 import { ChallengeType } from '../../data-access/practical-challenges.models';
+import { toSqlAnswerKeyFile } from '../../data-access/sql-answer-key';
 import { ChallengeContentPageComponent } from './challenge-content-page.component';
 import { TeachingOptionsService } from '../../../data-access/teaching-options.service';
 
@@ -1754,5 +1755,189 @@ describe('ChallengeContentPageComponent', () => {
     expect(page.publicTestFiles().length).toBe(1);
     expect(page.hiddenTestFiles().length).toBe(1);
     expect(page.languageForPath('src/index.js')).toBe('javascript');
+  });
+
+  describe('SQL query challenge', () => {
+    const seedSql = (files: { path: string; content: string }[]): void => {
+      serviceStub.challenge.hasValue = (): boolean => true;
+      serviceStub.challenge.value = (): unknown => ({
+        ...readyChallenge,
+        type: ChallengeType.SqlQuery,
+        language: 'SQL',
+      });
+      serviceStub.templateFiles.hasValue = (): boolean => true;
+      serviceStub.templateFiles.value = (): unknown => files;
+      setChallenge();
+      fixture.detectChanges();
+    };
+
+    it('shows the SQL key editor instead of the project editor', () => {
+      seedSql([{ path: 'README.md', content: '# Suma\n\nConsigna\n' }]);
+      const page = fixture.componentInstance;
+      expect(page.isSql()).toBe(true);
+      expect(page.isInline()).toBe(false);
+      expect(nativeText()).toContain('Consulta SQL: respuesta y datos');
+      expect(nativeText()).not.toContain('Agregar archivo');
+    });
+
+    it('saves the key, the starter and the README as one commit', () => {
+      seedSql([]);
+      const page = fixture.componentInstance;
+      page.onSqlKey({
+        ...page.sqlKey(),
+        schema: 'CREATE TABLE a (id INT);',
+        datasets: [{ id: 'visible', seed: 'INSERT INTO a VALUES (1);' }],
+        reference: 'SELECT id FROM a',
+      });
+      page.onSqlStarter('-- escribí tu consulta\nSELECT\n');
+      page.saveContent();
+      const [files] = serviceStub.syncTemplate.mock.calls[0] as [
+        { path: string; content: string }[],
+      ];
+      expect(files.map(file => file.path).sort()).toEqual([
+        'README.md',
+        'starter.sql',
+        'tests/answer-key.yml',
+      ]);
+      const key = JSON.parse(files.find(file => file.path === 'tests/answer-key.yml')!.content) as {
+        type: string;
+        kind: string;
+        reference: string;
+      };
+      expect(key.type).toBe('SQL_QUERY');
+      expect(key.kind).toBe('QUERY');
+      expect(key.reference).toBe('SELECT id FROM a');
+    });
+
+    it('keeps the remote reference when the key editor changes after the baseline adopts it', () => {
+      const baseline = new Subject<{
+        files: { path: string; content: string }[];
+        refs: { ref: string; sha: string | null }[];
+      }>();
+      serviceStub.readTemplateBaseline.mockReturnValue(baseline);
+      seedSql([]);
+      const page = fixture.componentInstance;
+      page.onSqlKey({
+        ...page.sqlKey(),
+        schema: 'CREATE TABLE a (id INT);',
+        datasets: [{ id: 'visible', seed: 'INSERT INTO a VALUES (1);' }],
+        reference: 'SELECT id FROM local',
+      });
+      page.saveContent();
+
+      const remoteRefs = [{ ref: 'refs/heads/main', sha: 'main-sha-1' }];
+      baseline.next({
+        files: [
+          {
+            path: 'tests/answer-key.yml',
+            content: toSqlAnswerKeyFile({
+              ...page.sqlKey(),
+              schema: 'CREATE TABLE a (id INT);',
+              datasets: [{ id: 'visible', seed: 'INSERT INTO a VALUES (1);' }],
+              reference: 'SELECT id FROM other-tab',
+            }),
+          },
+        ],
+        refs: remoteRefs,
+      });
+      baseline.complete();
+      expect(serviceStub.adoptBaselineRefs).toHaveBeenCalledWith(remoteRefs);
+      const adopted = JSON.parse(
+        page.draft().find(file => file.path === 'tests/answer-key.yml')!.content,
+      ) as { reference: string };
+      expect(adopted.reference).toBe('SELECT id FROM other-tab');
+
+      // The next form change starts from the key the editor shows, which must be the adopted one.
+      page.onSqlKey({ ...page.sqlKey(), schema: 'CREATE TABLE a (id INT, label TEXT);' });
+      page.saveContent();
+
+      const [files] = serviceStub.syncTemplate.mock.calls[1] as [
+        { path: string; content: string }[],
+      ];
+      const key = JSON.parse(files.find(file => file.path === 'tests/answer-key.yml')!.content) as {
+        reference: string;
+      };
+      expect(key.reference).toBe('SELECT id FROM other-tab');
+      expect(page.sqlKey().reference).toBe('SELECT id FROM other-tab');
+    });
+
+    it('keeps a pending local SQL edit when a delayed baseline brings another key', () => {
+      const baseline = new Subject<{
+        files: { path: string; content: string }[];
+        refs: { ref: string; sha: string | null }[];
+      }>();
+      serviceStub.readTemplateBaseline.mockReturnValue(baseline);
+      seedSql([]);
+      const page = fixture.componentInstance;
+      page.onSqlKey({
+        ...page.sqlKey(),
+        schema: 'CREATE TABLE a (id INT);',
+        datasets: [{ id: 'visible', seed: 'INSERT INTO a VALUES (1);' }],
+        reference: 'SELECT id FROM saved',
+      });
+      page.saveContent();
+
+      page.onSqlKey({
+        ...page.sqlKey(),
+        reference: 'SELECT id FROM pending',
+        numericTolerance: '1.',
+      });
+      const remoteRefs = [{ ref: 'refs/heads/main', sha: 'main-sha-2' }];
+      baseline.next({
+        files: [
+          {
+            path: 'tests/answer-key.yml',
+            content: toSqlAnswerKeyFile({
+              ...page.sqlKey(),
+              schema: 'CREATE TABLE a (id INT);',
+              datasets: [{ id: 'visible', seed: 'INSERT INTO a VALUES (1);' }],
+              reference: 'SELECT id FROM other-tab',
+            }),
+          },
+        ],
+        refs: remoteRefs,
+      });
+      baseline.complete();
+
+      expect(page.sqlKey().reference).toBe('SELECT id FROM pending');
+      expect(page.sqlKey().numericTolerance).toBe('1.');
+      const key = JSON.parse(
+        page.draft().find(file => file.path === 'tests/answer-key.yml')!.content,
+      ) as { reference: string };
+      expect(key.reference).toBe('SELECT id FROM pending');
+      expect(serviceStub.adoptBaselineRefs).toHaveBeenCalledWith(remoteRefs);
+    });
+
+    it('drops the starter file when its text is cleared', () => {
+      seedSql([{ path: 'starter.sql', content: 'SELECT' }]);
+      const page = fixture.componentInstance;
+      page.onSqlStarter('  ');
+      expect(page.draft().some(file => file.path === 'starter.sql')).toBe(false);
+    });
+
+    it('stops the save before any write while the key is incomplete', () => {
+      seedSql([]);
+      fixture.componentInstance.saveContent();
+      expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.contentError()).toContain('esquema');
+    });
+
+    it('leaves a key written by hand untouched and says so', () => {
+      seedSql([{ path: 'tests/answer-key.yml', content: 'schema_version: 1\nkind: QUERY\n' }]);
+      expect(fixture.componentInstance.sqlKeyEditable()).toBe(false);
+      expect(nativeText()).not.toContain('Consulta SQL: respuesta y datos');
+    });
+
+    it('hands the challenge over in SQL whatever language the form held', () => {
+      setChallenge('challenge-1', 'course-1', undefined, ChallengeType.SqlQuery);
+      fixture.detectChanges();
+      expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+        'challenge-1',
+        'course-1',
+        ChallengeType.SqlQuery,
+        undefined,
+        'SQL',
+      );
+    });
   });
 });

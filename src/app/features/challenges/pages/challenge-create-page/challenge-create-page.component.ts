@@ -77,7 +77,7 @@ import {
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
 import { ChallengeSettingsFormComponent } from '../../ui/challenge-settings-form/challenge-settings-form.component';
-import { challengeErrorMessage } from '../../data-access/challenge-error-message';
+import { challengeMutationErrorKey } from '../../data-access/challenge-page-errors';
 import {
   ChallengeFormField,
   RefusedValues,
@@ -166,8 +166,12 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   /** What the chosen type asks of the professor beyond the general flow; empty when nothing. */
   readonly practicalTypeHint = computed(() => {
     this.i18n.lang();
-    return this.practicalType() === String(PracticalChallengeType.BugFixing)
-      ? this.i18n.t('challengeForm.practical.bugFixingHint')
+    const type = this.practicalType();
+    if (type === String(PracticalChallengeType.BugFixing)) {
+      return this.i18n.t('challengeForm.practical.bugFixingHint');
+    }
+    return type === String(PracticalChallengeType.SqlQuery)
+      ? this.i18n.t('challengeForm.practical.sqlHint')
       : '';
   });
   readonly selectedDestination = signal<TeachingDestination | undefined>(undefined);
@@ -706,13 +710,15 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     effect(() => {
       if (this.needsPracticalPreparation()) this.teaching.load();
     });
-    // A language that does not offer the chosen type (an inline one outside Java) falls back to
-    // algorithms, so the form never prepares a pair its selector does not show.
+    // A language that does not offer the chosen type (an inline one outside Java, anything but a
+    // query for SQL) falls back to the first type it offers, so the form never prepares a pair its
+    // selector does not show.
     effect(() => {
       const language = this.programmingLanguage();
       untracked(() => {
         if (!isCreatablePracticalType(this.practicalType(), language)) {
-          this.practicalType.set(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+          const offered = creatablePracticalTypes(language);
+          this.practicalType.set(offered[0] ?? PracticalChallengeType.AlgorithmsWithAutomaticTests);
         }
       });
     });
@@ -868,7 +874,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
           this.errorMessage.set(
             keys.length
               ? keys.map(key => this.i18n.t(key)).join(' ')
-              : challengeErrorMessage(err, this.i18n.t('challengeForm.errors.create')),
+              : this.i18n.t(challengeMutationErrorKey(err, 'challengeForm.errors.create')),
           );
           if (refusal?.fields.length) {
             this.focusFirstInvalidField();
@@ -987,10 +993,10 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.leaveConfirmed = true;
     try {
       if (!(await this.openAuthoring(created))) {
-        this.errorMessage.set(this.i18n.t('challengeForm.practical.openFailed'));
+        this.errorMessage.set(this.i18n.t('challengeForm.openFailed'));
       }
     } catch {
-      this.errorMessage.set(this.i18n.t('challengeForm.practical.openFailed'));
+      this.errorMessage.set(this.i18n.t('challengeForm.openFailed'));
     } finally {
       this.leaveConfirmed = false;
       this.submitting.set(false);
@@ -1027,7 +1033,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         this.errorMessage.set(
           keys.length
             ? keys.map(key => this.i18n.t(key)).join(' ')
-            : challengeErrorMessage(err, this.i18n.t('challengeForm.errors.update')),
+            : this.i18n.t(challengeMutationErrorKey(err, 'challengeForm.errors.update')),
         );
         if (refusal?.fields.length) this.focusFirstInvalidField();
       },

@@ -629,7 +629,7 @@ describe('TheoryBankPageComponent', () => {
       page.confirmDiscard();
 
       expect(toastStub.error).toHaveBeenCalledWith(
-        'Ocurrió un error inesperado al procesar la solicitud',
+        'Ocurrió un error inesperado. Volvé a intentarlo en unos segundos.',
       );
       expect(toastStub.success).not.toHaveBeenCalled();
       expect(page.discardBusy()).toBe(false);
@@ -802,7 +802,7 @@ describe('TheoryBankPageComponent', () => {
       render();
       const button = Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
-          '.bank-header-actions button',
+          '.tab-header-actions button',
         ),
       ).find(candidate => candidate.textContent?.trim() === 'Categorías');
 

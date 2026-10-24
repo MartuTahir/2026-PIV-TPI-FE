@@ -15,7 +15,6 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import type { Subscription } from 'rxjs';
 
 import {
-  GenericAvatar,
   GenericBadge,
   GenericButtonStyle,
   GenericCallout,
@@ -38,6 +37,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { pollEvery } from '../../../../core/utils/poll-every';
 import { appendAgentMention, mentionsAgent } from '../../../../shared/agent/agent.models';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import {
   classifyAttachmentUploadError,
   communityAttachmentContentType,
@@ -69,6 +69,8 @@ import { CommunityStore } from '../../data-access/community.store';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
 import { CommentButtonComponent } from '../../ui/comment-button/comment-button.component';
 import { CommentThreadComponent } from '../../ui/comment-thread/comment-thread.component';
+import { CommunityAuthorComponent } from '../../ui/community-author/community-author.component';
+import { CommunityMarkdownComponent } from '../../ui/community-markdown/community-markdown.component';
 import { PostAttachmentsComponent } from '../../ui/post-attachments/post-attachments.component';
 import {
   PostModerationPanelComponent,
@@ -98,10 +100,10 @@ const DUPLICATE_ITEM_ID = 'duplicate';
   selector: 'app-thread-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    BackLinkComponent,
     DatePipe,
     RouterLink,
     TPipe,
-    GenericAvatar,
     GenericBadge,
     GenericButtonStyle,
     GenericCallout,
@@ -116,6 +118,8 @@ const DUPLICATE_ITEM_ID = 'duplicate';
     GenericTooltip,
     CommentButtonComponent,
     CommentThreadComponent,
+    CommunityAuthorComponent,
+    CommunityMarkdownComponent,
     HelpHintComponent,
     PostAttachmentsComponent,
     PostModerationPanelComponent,
