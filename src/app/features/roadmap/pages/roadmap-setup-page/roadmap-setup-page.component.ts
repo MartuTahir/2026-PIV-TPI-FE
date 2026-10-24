@@ -58,7 +58,7 @@ export class RoadmapSetupPageComponent {
   readonly courseId = toSignal(this.courseRoute.paramMap, {
     initialValue: this.courseRoute.snapshot.paramMap,
   });
-  private readonly id = computed(() => this.courseId().get('id') ?? '');
+  readonly id = computed(() => this.courseId().get('id') ?? '');
   readonly list = this.service.listResource(this.id);
   readonly settings = this.service.settingsResource(this.id);
   readonly groups = this.groupService.listGroups(() => this.id());
@@ -68,6 +68,7 @@ export class RoadmapSetupPageComponent {
   readonly saving = signal(false);
   readonly failure = signal(false);
   readonly initialized = signal(false);
+  private readonly multipleAllowedAfterSave = signal(false);
   readonly existing = computed(() => (this.list.hasValue() ? this.list.value() : []));
   readonly groupList = computed(() => (this.groups.hasValue() ? this.groups.value() : []));
   readonly uncovered = computed(() =>
@@ -143,7 +144,10 @@ export class RoadmapSetupPageComponent {
         this.settings.hasValue() &&
         !this.settings.value().multipleRoadmapsAllowed
       )
-        await firstValueFrom(this.service.updateSettings(courseId, true));
+        if (!this.multipleAllowedAfterSave()) {
+          await firstValueFrom(this.service.updateSettings(courseId, true));
+          this.multipleAllowedAfterSave.set(true);
+        }
       for (const row of rows) {
         row.created ??= await firstValueFrom(this.service.create(courseId, row.name.trim()));
         if (!row.assigned && !(row.all && row.created.visibleToAll !== false)) {

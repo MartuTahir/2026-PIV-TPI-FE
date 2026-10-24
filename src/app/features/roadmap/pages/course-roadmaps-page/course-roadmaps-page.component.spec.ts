@@ -184,6 +184,13 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     expect(link?.getAttribute('href')).toBe('/roadmap/teacher/course/c-1/map?roadmap=r-2');
   });
 
+  it('links to the roadmap setup page for this course', async () => {
+    await open([]);
+    expect(control('Configurar roadmaps')?.getAttribute('href')).toBe(
+      '/roadmap/teacher/course/c-1/roadmaps/setup',
+    );
+  });
+
   it('shows the empty state, which offers to create the first roadmap', async () => {
     await open([], false);
 
