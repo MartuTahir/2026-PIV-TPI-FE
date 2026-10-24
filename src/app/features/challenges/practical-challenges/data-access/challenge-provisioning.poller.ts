@@ -1,8 +1,28 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { httpStatus } from './attempt-workspace.state';
-import { ChallengeProvisioningStatus } from './challenge-authoring.models';
+import {
+  CHALLENGE_PROVISIONING_PROBLEM,
+  ChallengeProvisioningStatus,
+} from './challenge-authoring.models';
 import { ChallengeAuthoringService } from './challenge-authoring.service';
+
+/**
+ * Tells whether a failed read was refused because the challenge repository is still being
+ * created (`409 challenge-provisioning`): an expected state the page waits out, not an error.
+ * It reads the problem type of an `ApiError` or of the body of an HTTP error response.
+ * @param error error of the failed read
+ * @returns whether the read was refused while the repository is being created
+ */
+export const isChallengeProvisioningConflict = (error: unknown): boolean => {
+  if (httpStatus(error) !== 409) return false;
+  const type =
+    error instanceof ApiError
+      ? error.problem.type
+      : (error as { error?: { type?: unknown } } | null)?.error?.type;
+  return typeof type === 'string' && type.endsWith(CHALLENGE_PROVISIONING_PROBLEM);
+};
 
 /** First wait between two status reads. */
 export const PROVISIONING_POLL_INITIAL_MS = 1000;
