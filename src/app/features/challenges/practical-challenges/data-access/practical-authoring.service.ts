@@ -8,6 +8,7 @@ import {
   SKIP_ERROR_TOAST,
   SKIP_SERVICE_UNAVAILABLE_RETRY,
 } from '../../../../core/interceptors/auth.interceptor';
+import { generateUuidV4 } from '../../../../core/utils/secure-random-uuid';
 
 import {
   PracticalAuthoringDecision,
@@ -78,7 +79,7 @@ export const practicalAuthoringDecisionEndpoint = (
  * @returns a UUID suitable for the Idempotency-Key header
  */
 export function newPracticalAuthoringIdempotencyKey(): string {
-  return globalThis.crypto.randomUUID();
+  return generateUuidV4();
 }
 
 /** Input of a new authoring operation. */

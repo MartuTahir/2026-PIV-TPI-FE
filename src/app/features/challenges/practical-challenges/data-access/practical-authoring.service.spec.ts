@@ -5,6 +5,8 @@ import { TestBed } from '@angular/core/testing';
 
 import { firstValueFrom } from 'rxjs';
 
+import { vi } from 'vitest';
+
 import {
   SKIP_ERROR_TOAST,
   SKIP_SERVICE_UNAVAILABLE_RETRY,
@@ -422,5 +424,19 @@ describe('PracticalAuthoringService', () => {
     expect(newPracticalAuthoringIdempotencyKey()).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
     );
+  });
+
+  it('generates a UUIDv4 from getRandomValues when randomUUID is unavailable', () => {
+    vi.stubGlobal('crypto', {
+      getRandomValues: (array: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> =>
+        array.fill(0x2a),
+    });
+    try {
+      expect(newPracticalAuthoringIdempotencyKey()).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
