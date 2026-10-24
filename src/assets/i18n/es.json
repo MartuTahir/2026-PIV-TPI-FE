@@ -58,6 +58,7 @@
   },
   "errors": {
     "unexpected": "Ocurrió un error inesperado. Volvé a intentarlo en unos segundos.",
+    "connection": "No pudimos comunicarnos con el servidor. Revisá tu conexión a internet y volvé a intentar en unos segundos.",
     "notFound": {
       "title": "No encontramos la página que buscás",
       "description": "Verificá el enlace o volvé al inicio.",
@@ -167,6 +168,12 @@
       "ROADMAP_NODE_CHALLENGE_NOT_PUBLISHED": "El desafío elegido no existe o no está publicado. Abrí Editar y elegí un desafío publicado.",
       "ROADMAP_NODE_CHALLENGE_TYPE_MISMATCH": "El desafío elegido no coincide con el tipo del nodo. Abrí Editar y elegí un desafío del tipo correspondiente.",
       "ROADMAP_NODE_RESOURCE_URL_REQUIRED": "Falta la dirección del material. Completá el enlace en Editar y guardá de nuevo.",
+      "ROADMAP_NODE_HAS_PROGRESS": "No se puede eliminar: hay estudiantes con progreso en este contenido. Marcalo como no disponible para que deje de verse.",
+      "ROADMAP_NODE_NOT_FOUND": "Ese contenido ya no existe. Recargá la página e intentá de nuevo.",
+      "ROADMAP_SECTION_NOT_FOUND": "Esa unidad ya no existe. Recargá la página e intentá de nuevo.",
+      "ROADMAP_SECTION_CANNOT_MOVE": "Esa unidad no se puede mover a esa posición. Probá con otra.",
+      "ROADMAP_NODE_CANNOT_MOVE": "Ese contenido no se puede mover a esa posición. Probá con otra.",
+      "ROADMAP_NODE_RULE_COMBINED": "Este contenido tiene reglas combinadas, así que no se puede conectar desde acá. Editá sus reglas en el editor de reglas.",
       "ROADMAP_MULTIPLE_NOT_ALLOWED": "Este curso no admite varios roadmaps. Activá «Permitir varios roadmaps» y probá de nuevo.",
       "ROADMAP_NAME_TAKEN": "Ya hay un roadmap con ese nombre en el curso. Elegí otro.",
       "ROADMAP_NAME_REQUIRED": "Escribí un nombre para el roadmap.",
@@ -3807,8 +3814,12 @@
       "cancel": "Cancelar"
     },
     "error": {
-      "title": "No pudimos cargar tu perfil",
-      "description": "Probá recargando la página en unos segundos.",
+      "title": "No pudimos cargar tu información de perfil",
+      "description": "Puede ser un problema momentáneo. Volvé a intentar en unos segundos.",
+      "retry": "Reintentar",
+      "unavailableTitle": "No pudimos comunicarnos con el servidor para consultar este perfil",
+      "unavailableDescription": "No significa que la cuenta no exista. Verificá tu conexión y reintentá.",
+      "partialTitle": "No pudimos cargar toda la información de este perfil. Reintentá para completarla.",
       "notFoundTitle": "No encontramos este perfil.",
       "notFoundDescription": "Puede que la cuenta ya no exista o que no tengas permiso para verla."
     },
@@ -11324,14 +11335,14 @@
     "placeholder": "Elegí el desafío…",
     "loading": "Cargando los desafíos del Motor",
     "errorTitle": "No se pudieron cargar los desafíos",
-    "errorKeep": "El Motor no respondió. El desafío vinculado no se modifica hasta que se carguen.",
-    "errorRetry": "El Motor no respondió. Volvé a intentar para poder elegir un desafío.",
+    "errorKeep": "No pudimos conectar con el servicio de desafíos. El desafío vinculado no se modificará hasta que se restablezca la conexión.",
+    "errorRetry": "El servicio de desafíos no respondió. Volvé a intentar para poder elegir un desafío.",
     "retry": "Reintentar",
     "emptyTitle": "Sin desafíos disponibles",
     "emptyBody": "El catálogo del Motor no tiene desafíos de este tipo. Creá uno en el Motor y volvé a buscar.",
     "reload": "Volver a buscar",
     "currentMissing": "Desafío actual (no está en el catálogo)",
-    "currentArchived": "Desafío dado de baja por el Motor",
+    "currentArchived": "Desafío dado de baja en el catálogo",
     "untitled": "Desafío sin título",
     "required": "El desafío del Motor es obligatorio.",
     "blocked": "Elegí un desafío del Motor para continuar.",
@@ -16935,6 +16946,8 @@
     "notFound": "Mundo no encontrado",
     "loadFailed": "No se pudo cargar el mundo",
     "loadFailedHint": "Ocurrió un problema al cargar el escenario 3D. Revisá que tu navegador tenga la aceleración gráfica activada y volvé a intentarlo.",
+    "lookupFailedHint": "No pudimos consultar la información de la unidad. Revisá tu conexión y volvé a intentarlo.",
+    "lookupRetry": "Reintentar",
     "backToClasses": "← Volver a Mis cursos",
     "backTitle": "Volver a Mis cursos",
     "myClasses": "← Mis cursos",
@@ -17544,7 +17557,8 @@
     "nodeType": "Tipo de nodo",
     "materialsLoading": "Cargando los materiales de la unidad",
     "materialsErrorTitle": "No se pudieron cargar los materiales",
-    "materialsErrorBody": "Materias no respondió. El material vinculado no se modifica hasta que se carguen.",
+    "materialsErrorBody": "El servicio de archivos no respondió. El material vinculado se mantiene sin cambios hasta que se restablezca la conexión.",
+    "wizardMaterialsErrorBody": "No pudimos cargar los materiales disponibles. Intentá nuevamente para poder asociar un recurso.",
     "retry": "Reintentar",
     "unmatchedTitle": "Unidad sin sección en Materias",
     "unmatchedBody": "No hay una sección de Materias con el nombre de esta unidad, así que no se puede elegir material. Revisá que la unidad esté sincronizada con Materias.",
@@ -17567,7 +17581,7 @@
     "usesAiHint": "La IA del curso acompaña al alumno en este nodo. Se guarda por nodo, no por desafío.",
     "usesAiDisabledHint": "El curso tiene la IA deshabilitada: activala en la configuración de la cohorte para poder usarla en el nodo.",
     "available": "Disponible",
-    "challengeArchivedTitle": "El Motor dio de baja este desafío",
+    "challengeArchivedTitle": "Este desafío fue dado de baja y ya no está disponible",
     "challengeArchivedBody": "Los alumnos ya no lo pueden hacer. Elegí otro desafío y marcá «Disponible» para que el nodo vuelva a estar habilitado.",
     "reenableHint": "Marcá «Disponible» para que los alumnos vuelvan a ver el nodo con el desafío nuevo.",
     "cancel": "Cancelar",
@@ -18005,15 +18019,16 @@
     "zoneAdded": "Zona «{{ name }}» creada",
     "zoneAddFailed": "No se pudo crear la zona",
     "sessionRequired": "Tu sesión no está activa. Iniciá sesión para guardar tu progreso.",
-    "syncArchived": "La materia está archivada: sus unidades ya no se sincronizan con Materias.",
-    "syncNothing": "No hay unidades pendientes de sincronizar en esta materia. Si esperabas verlas, revisá que la sincronización esté habilitada.",
-    "syncForbidden": "No tenés permisos para sincronizar las unidades: solo puede hacerlo el profesor a cargo de la materia. Pedile que lo haga.",
-    "syncDown": "Materias no responde, así que las unidades quedaron como estaban.",
-    "syncInconsistent": "La información de esta materia en Materias está inconsistente, así que no se pudieron actualizar las unidades. Reintentar no lo resuelve: pedile a quien administra las materias que revise las secciones.",
-    "syncRejected": "Materias rechazó la sincronización de las unidades. Reintentar no lo resuelve: si el problema continúa, avisá a quien administra la plataforma.",
-    "syncFailed": "No se pudieron sincronizar las unidades con Materias.",
+    "syncArchived": "El curso está archivado: sus unidades ya no se sincronizan con los contenidos del curso.",
+    "syncNothing": "No hay nada para sincronizar: la sincronización con Materias no está habilitada, o la materia todavía no tiene unidades en Materias.",
+    "syncForbidden": "Solo el profesor a cargo de la materia puede sincronizar sus unidades.",
+    "syncDown": "Los contenidos del curso no responden en este momento, así que las unidades quedaron como estaban. Intentá de nuevo más tarde.",
+    "syncInconsistent": "Las secciones de este curso tienen datos inconsistentes, así que no se pudieron actualizar las unidades. Reintentar no lo resuelve: pedile a quien administra el curso que revise las secciones.",
+    "syncRejected": "No se pudo procesar la sincronización de las unidades. Reintentar no lo resuelve: si el problema continúa, contactá a soporte.",
+    "syncFailed": "No pudimos sincronizar las unidades con las secciones del curso. Reintentá en unos minutos.",
     "progressFailed": "No pudimos guardar tu progreso. Revisá tu conexión e intentá de nuevo.",
     "progressLoadFailed": "No pudimos cargar tu progreso. Revisá tu conexión y tocá Reintentar.",
+    "courseStructureFailed": "No pudimos cargar la estructura de algunos cursos, así que sus unidades y nodos pueden figurar incompletos. Volvé a intentarlo.",
     "readingOk": "Lectura registrada",
     "readingFailed": "No se pudo registrar la lectura. Volvé a pulsar Marcar como leído; si continúa, actualizá el roadmap.",
     "syncOk": "Unidades sincronizadas con Materias",
@@ -18265,7 +18280,14 @@
     "page": "INVENTARIO",
     "back": "◀ Volver",
     "loading": "Cargando inventario...",
-    "pageRetry": "Reintentar"
+    "pageRetry": "Reintentar",
+    "blocked": {
+      "noCourseTitle": "Elegí un curso para ver tu inventario",
+      "noCourseBody": "Entrá al inventario desde uno de tus cursos: cada curso tiene el suyo.",
+      "chooseCourse": "Ir a mis cursos",
+      "notStudentTitle": "El inventario es para estudiantes",
+      "notStudentBody": "Ingresá con una cuenta de estudiante para ver tu inventario."
+    }
   },
   "roadmapShell": {
     "streak": "{{ n }} días de racha",
@@ -18281,8 +18303,9 @@
     "lead": "Elegí una asignatura para editar sus nodos y su orden.",
     "loading": "Cargando asignaturas...",
     "errorTitle": "No se pudieron cargar las asignaturas",
-    "errorBody": "No pudimos cargar tus cursos. Revisá tu conexión e intentá nuevamente.",
+    "errorBody": "No pudimos cargar tus asignaturas porque el servicio no está disponible en este momento. Intentá nuevamente más tarde.",
     "errorSession": "Tu sesión venció o no tenés permiso para ver tus cursos. Volvé a iniciar sesión.",
+    "unitsError": "No pudimos cargar las unidades de este curso.",
     "retry": "Reintentar",
     "unitOne": "{{ n }} unidad",
     "unitMany": "{{ n }} unidades",
@@ -19661,6 +19684,9 @@
     "restore": "Volver al {{ name }} original",
     "saved": "Personaje guía guardado",
     "errorSave": "No pudimos guardar el personaje guía. Revisá los campos e intentá de nuevo en unos minutos.",
+    "loadErrorTitle": "No pudimos cargar el personaje guía del curso",
+    "loadErrorBody": "Por ahora no podés ver ni cambiar cómo se llama y cómo se ve. Reintentá antes de guardar cambios, así no pisás lo que ya está configurado.",
+    "retry": "Reintentar",
     "errorForbidden": "Solo el profesor a cargo del curso puede cambiar el personaje guía.",
     "previewAria": "Vista previa de {{ name }}",
     "noPreview": "Tu navegador no puede mostrar la vista previa 3D."
@@ -21141,7 +21167,8 @@
       "search": {
         "label": "Buscar en el foro",
         "placeholder": "Buscar preguntas",
-        "clear": "Borrar la búsqueda"
+        "clear": "Borrar la búsqueda",
+        "hint": "Busca palabras completas en títulos y contenido."
       },
       "activeTag": "Etiqueta:",
       "clearTag": "Quitar",
@@ -21162,7 +21189,16 @@
       "filteredOut": {
         "title": "No encontramos preguntas con esos filtros.",
         "description": "Probá con otras palabras u otra etiqueta.",
-        "clear": "Limpiar filtros"
+        "clear": "Limpiar filtros",
+        "searchInForumTitle": "No encontramos preguntas en {{ forum }} que coincidan con «{{ query }}».",
+        "searchInForumWithTagTitle": "No encontramos preguntas en {{ forum }} con la etiqueta «{{ tag }}» que coincidan con «{{ query }}».",
+        "searchAllTitle": "No encontramos preguntas que coincidan con «{{ query }}».",
+        "tagTitle": "No encontramos preguntas en {{ forum }} con la etiqueta «{{ tag }}».",
+        "descriptionSearch": "Probá buscando con otras palabras, quitando los filtros o buscando en todos los foros.",
+        "clearSearch": "Quitar la búsqueda",
+        "clearTag": "Quitar la etiqueta",
+        "searchAllForums": "Buscar en todos los foros",
+        "clearAll": "Limpiar todos los filtros"
       },
       "empty": {
         "title": "Todavía no hay preguntas acá.",
@@ -21182,6 +21218,33 @@
       "pageUnavailable": {
         "title": "Esta página no tiene preguntas disponibles.",
         "description": "Volvé a cargar esta página o usá el paginador para buscar las preguntas disponibles."
+      },
+      "activeFilters": "Filtros activos",
+      "chips": {
+        "forum": "Foro: {{ forum }}",
+        "search": "Búsqueda: {{ query }}",
+        "tag": "Etiqueta: {{ tag }}",
+        "clearForum": "Buscar en todos los foros",
+        "clearSearch": "Quitar búsqueda",
+        "clearTag": "Quitar etiqueta {{ tag }}",
+        "clearAll": "Limpiar todos los filtros"
+      },
+      "emptyRecent": {
+        "title": "Todavía no hay preguntas acá.",
+        "description": "Cuando alguien pregunte en este foro, la pregunta va a aparecer en esta lista."
+      },
+      "emptyPopular": {
+        "title": "Todavía no hay preguntas populares.",
+        "description": "Las preguntas con votos y respuestas de la comunidad van a aparecer acá."
+      },
+      "emptyUnanswered": {
+        "title": "No hay preguntas sin respuesta.",
+        "description": "Todas las preguntas de este foro ya recibieron al menos una respuesta."
+      },
+      "emptyFeatured": {
+        "title": "Todavía no hay preguntas destacadas.",
+        "description": "Las preguntas destacadas por el equipo docente van a aparecer acá.",
+        "descriptionTeacher": "Podés destacar una pregunta desde su menú de moderación."
       }
     },
     "emptyForums": {
