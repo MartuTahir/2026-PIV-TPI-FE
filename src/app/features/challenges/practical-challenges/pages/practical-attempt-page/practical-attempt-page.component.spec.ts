@@ -294,6 +294,24 @@ describe('PracticalAttemptPageComponent', () => {
     expect(textOf(fixture)).not.toContain('Encontraste exactamente los bugs.');
   });
 
+  it('goes back to the roadmap unit the attempt was opened from', async () => {
+    // The roadmap opens the attempt with its course and unit as query params.
+    await TestBed.inject(Router).navigateByUrl('/?courseId=c-1&sectionId=s-1');
+    await load(bugHunting({ answer: { bug_ranges: [{ from: 2, to: 2 }] }, revision: 1 }));
+
+    fixture.componentInstance.submit();
+    http.expectOne(`${BASE}/answer/submit`).flush({
+      attempt_id: ATTEMPT,
+      status: 'GRADED',
+      quality: 100,
+      submitted_at: '2026-10-14T12:00:00Z',
+      items: [{ item_id: 'bugs', correct: true }],
+    });
+    fixture.detectChanges();
+
+    expect(navigate).toHaveBeenCalledWith(['/roadmap/play', 'c-1', 's-1'], { replaceUrl: true });
+  });
+
   it('warns about a bug selection that was started but not finished', async () => {
     await load(bugHunting());
 
