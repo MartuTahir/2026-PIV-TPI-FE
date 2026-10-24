@@ -19141,6 +19141,21 @@
     "sealed": "Answer sealed"
   },
   "rubricAuthoring": {
+    "plan": {
+      "title": "Your plan",
+      "groupSystem": "Corrected by the system",
+      "groupAi": "Corrected by the AI",
+      "instructions": "Instructions for the AI",
+      "assigned": "Assigned weight",
+      "assignedValue": "{{ total }} % of 100 %",
+      "over": "Over by {{ n }} %",
+      "under": "{{ n }} % left to assign",
+      "adjust": "Adjust to 100 %",
+      "review": "Review",
+      "notApplicable": "Does not apply to this language",
+      "collapse": "Collapse the plan",
+      "expand": "Expand the plan"
+    },
     "notApplicable": "This language does not evaluate this dimension. It contributes no weight to the grade.",
     "style": {
       "open": "View criteria",

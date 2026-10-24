@@ -19141,6 +19141,21 @@
     "sealed": "Respuesta sellada"
   },
   "rubricAuthoring": {
+    "plan": {
+      "title": "Tu plan",
+      "groupSystem": "Las corrige el sistema",
+      "groupAi": "Las corrige la IA",
+      "instructions": "Instrucciones para la IA",
+      "assigned": "Peso asignado",
+      "assignedValue": "{{ total }} % de 100 %",
+      "over": "Sobran {{ n }} %",
+      "under": "Faltan {{ n }} %",
+      "adjust": "Ajustar a 100 %",
+      "review": "Revisar",
+      "notApplicable": "No aplica a este lenguaje",
+      "collapse": "Contraer el plan",
+      "expand": "Expandir el plan"
+    },
     "notApplicable": "Este lenguaje no evalúa esta dimensión. No aporta peso a la nota.",
     "style": {
       "open": "Ver criterios",
