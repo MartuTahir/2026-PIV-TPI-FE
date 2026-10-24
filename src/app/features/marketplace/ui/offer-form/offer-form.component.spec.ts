@@ -1019,7 +1019,7 @@ describe('OfferFormComponent', () => {
         const radio = host().querySelector<HTMLInputElement>('input[type="radio"]');
         expect(host().querySelectorAll('input[type="radio"]').length).toBe(1);
         expect(radio?.checked).toBe(true);
-        expect(radio?.disabled).toBe(true);
+        expect(radio?.getAttribute('aria-disabled')).toBe('true');
       });
 
       it('offers Cancelar, not a way back to the locked type, on the first reachable step', () => {

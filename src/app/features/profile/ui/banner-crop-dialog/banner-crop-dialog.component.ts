@@ -130,7 +130,7 @@ const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
       }
       @if (exportFailed()) {
         <generic-callout tone="danger" density="compact">
-          {{ 'profile.banner.errors.failed' | t }}
+          {{ 'profile.banner.errors.exportFailed' | t }}
         </generic-callout>
       }
       @if (uploadError()) {

@@ -1181,7 +1181,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    */
   readonly baselineNotice = signal(false);
   private announceReady = false;
-  private previousProvisioningStatus: ChallengeProvisioningStatus | undefined;
+  private previousProvisioningStatus: ChallengeProvisioningStatus | null | undefined;
   private seededFor: string | undefined;
   private redirectedChallengeId: string | undefined;
   private reportedFilesError: unknown;
@@ -1452,9 +1452,15 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private readonly saveBlockedKey = computed<string | null>(() => {
     const status = this.provisioning.status();
     if (status === 'PROVISIONING') return 'challengeProvisioning.saveBlockedProvisioning';
-    if (status === 'FAILED') return 'challengeProvisioning.saveBlockedFailed';
-    if (this.seededSource() === 'SNAPSHOT') return 'challengeProvisioning.saveBlockedVerifying';
-    return null;
+    if (status === 'FAILED') {
+      const errorCode = this.provisioning.errorCode();
+      if (errorCode === 'not-found') return 'challengeProvisioning.saveBlockedNotFound';
+      if (errorCode === 'access-denied') return 'challengeProvisioning.saveBlockedAccessDenied';
+      return 'challengeProvisioning.saveBlockedFailed';
+    }
+    return status === null || this.seededSource() === 'SNAPSHOT'
+      ? 'challengeProvisioning.saveBlockedVerifying'
+      : null;
   });
   readonly saveHint = computed(() => {
     this.i18n.lang();
@@ -1821,22 +1827,28 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       ).catch(() => undefined);
     });
     // Learns the repository state from the create response, the challenge detail or the
-    // template headers. Every source may be absent: then the repository is READY.
+    // template headers. A legacy challenge detail without provisioning fields is READY.
     effect(() => {
       const id = this.challengeId();
       const detail = this.service.challenge.hasValue() ? this.service.challenge.value() : undefined;
       const hint = this.service.provisioningHint();
       untracked(() => {
-        if (detail?.id === id && detail.provisioningStatus) {
-          this.provisioning.observe(id, detail.provisioningStatus, detail.provisioningErrorCode);
+        if (detail?.id === id) {
+          this.provisioning.observe(
+            id,
+            detail.provisioningStatus ?? 'READY',
+            detail.provisioningErrorCode,
+          );
         } else if (detail?.id !== id && hint?.challengeId === id) {
           this.provisioning.observe(id, hint.status, hint.errorCode);
         }
         // The files can be read before this state is known (both reads run in parallel): a
         // repository that turns out not to be ready makes what was seeded a snapshot too.
+        const provisioningStatus = this.provisioning.status();
         if (
           this.seededFor === id &&
-          this.provisioning.status() !== 'READY' &&
+          provisioningStatus !== null &&
+          provisioningStatus !== 'READY' &&
           this.seededSource() !== 'SNAPSHOT'
         ) {
           this.seededSource.set('SNAPSHOT');
@@ -1879,7 +1891,14 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           previous !== 'FAILED' &&
           this.activeTab() !== 'content'
         ) {
-          this.saveMessage.set(this.i18n.t('challengeProvisioning.failedAnnouncement'));
+          const errorCode = this.provisioning.errorCode();
+          const key =
+            errorCode === 'not-found'
+              ? 'challengeProvisioning.notFound'
+              : errorCode === 'access-denied'
+                ? 'challengeProvisioning.accessDenied'
+                : 'challengeProvisioning.failedAnnouncement';
+          this.saveMessage.set(this.i18n.t(key));
         }
       });
     });
@@ -1890,14 +1909,14 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     const detail = this.service.challenge.hasValue() ? this.service.challenge.value() : undefined;
     const hint = this.service.provisioningHint();
     const reported =
-      detail?.id === id && detail.provisioningStatus
-        ? detail.provisioningStatus
+      detail?.id === id
+        ? (detail.provisioningStatus ?? 'READY')
         : hint?.challengeId === id
           ? hint.status
           : undefined;
-    return (
-      (reported !== undefined && reported !== 'READY') || this.provisioning.status() !== 'READY'
-    );
+    if (reported !== undefined) return reported !== 'READY';
+    const status = this.provisioning.status();
+    return status !== null && status !== 'READY';
   }
 
   /**

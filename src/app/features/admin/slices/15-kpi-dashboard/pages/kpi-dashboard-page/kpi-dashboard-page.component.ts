@@ -32,7 +32,7 @@ import {
   periodDays as countPeriodDays,
   todayIsoDate,
 } from '../../../../utils/date-range.util';
-import { formatCount, formatPercent } from '../../../../utils/kpi-format.util';
+import { formatCount, formatNps, formatPercent } from '../../../../utils/kpi-format.util';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { ExportService } from '../../../../../../core/services/export.service';
 import { REPORT_CONFIG_ERROR_KEYS } from '../../../15-report-builder/data-access/report-config.validation';
@@ -103,6 +103,7 @@ export class KpiDashboardPageComponent {
   /** Formatters of the KPI values, shared with the course cards. */
   readonly formatPercent = formatPercent;
   readonly formatCount = formatCount;
+  readonly formatNps = formatNps;
 
   /** Tabs of the page, named in the language on screen. */
   readonly tabs = computed<GenericTabItem[]>(() =>

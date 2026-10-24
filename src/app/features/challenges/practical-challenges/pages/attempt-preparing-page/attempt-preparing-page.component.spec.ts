@@ -36,9 +36,11 @@ describe('AttemptPreparingPageComponent', () => {
   let navigate: ReturnType<typeof vi.fn>;
   const isDesktop = signal(true);
   let requested: () => string | undefined;
+  let challenge: PracticalChallengeDetail;
 
   beforeEach(() => {
     isDesktop.set(true);
+    challenge = CHALLENGE;
     navigate = vi.fn().mockResolvedValue(true);
     TestBed.configureTestingModule({
       imports: [AttemptPreparingPageComponent],
@@ -64,7 +66,7 @@ describe('AttemptPreparingPageComponent', () => {
               requested = id;
               return {
                 hasValue: () => id() !== undefined,
-                value: () => (id() === undefined ? undefined : CHALLENGE),
+                value: () => (id() === undefined ? undefined : challenge),
                 isLoading: () => false,
                 error: () => undefined,
               } as unknown as HttpResourceRef<unknown>;
@@ -155,6 +157,27 @@ describe('AttemptPreparingPageComponent', () => {
     render();
 
     expect(textOf(fixture)).toContain('Requiere una computadora');
+  });
+
+  it('shows a loading state, never the desktop launch, while an inline attempt is created', () => {
+    challenge = { ...CHALLENGE, type: ChallengeType.BugHunting };
+    handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
+    render();
+
+    expect(query('[data-testid="preparing-inline"]')).not.toBeNull();
+    expect(query('[data-testid="preparing-command"]')).toBeNull();
+    expect(query('app-launch-flow')).toBeNull();
+    expect(textOf(fixture)).not.toContain('app de escritorio');
+  });
+
+  it('does not show the desktop-only notice on a phone for an inline challenge', () => {
+    challenge = { ...CHALLENGE, type: ChallengeType.CodeCompletion };
+    isDesktop.set(false);
+    handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
+    render();
+
+    expect(query('[data-testid="preparing-inline"]')).not.toBeNull();
+    expect(textOf(fixture)).not.toContain('Requiere una computadora');
   });
 
   it('offers a way out to the courses when opened directly, with no request behind it', () => {

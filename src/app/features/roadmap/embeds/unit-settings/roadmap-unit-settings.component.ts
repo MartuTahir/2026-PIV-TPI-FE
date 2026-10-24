@@ -1,11 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import {
-  GenericIcon,
-  GenericSelect,
-  type GenericSelectOption,
-  GenericTooltip,
-} from '@2026-p4-fe/ui';
+import { GenericIcon, GenericSelect, type GenericSelectOption } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { Biome } from '../../data-access/roadmap/biomes';
@@ -20,14 +15,13 @@ export type UnitSettingsPart = 'biome' | 'rule';
 
 /**
  * Roadmap settings of a Courses section, shown in its header. The `biome` part is a compact
- * biome picker (the open-unit rule is its tooltip); the `rule` part is the unlock condition,
- * shown only when the unit waits for something. Only for whoever edits the course, and only
- * once the section is a roadmap unit.
+ * biome picker; the `rule` part is the unlock condition, shown only when the unit waits for
+ * something. Only for whoever edits the course, and only once the section is a roadmap unit.
  */
 @Component({
   selector: 'app-roadmap-unit-settings',
   standalone: true,
-  imports: [GenericIcon, GenericSelect, GenericTooltip, TPipe],
+  imports: [GenericIcon, GenericSelect, TPipe],
   templateUrl: './roadmap-unit-settings.component.html',
   styleUrl: './roadmap-unit-settings.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

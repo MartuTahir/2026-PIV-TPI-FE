@@ -3554,11 +3554,11 @@
         "emailTaken": "That email is already in use",
         "institutional": "It has to be a personal email",
         "invalidCredential": "We could not validate Google",
-        "unavailable": "Signing in with Google is not available",
+        "unavailable": "Linking a Google account is not available.",
         "invalidCode": "The code is not valid",
         "tooManyAttempts": "Wait a few seconds and try again",
         "notLinked": "Google is not linked",
-        "unknown": "We could not complete the action"
+        "unknown": "We could not complete the action with your Google account. Try again in a moment."
       }
     },
     "secondaryEmail": {
@@ -3648,7 +3648,9 @@
         "alreadyRegistered": "That email is already registered.",
         "alreadyRegisteredOtherRole": "That email is already registered as {{ role }}. To give them another role, manage it from the user administration panel.",
         "institutional": "The email has to be an institutional address.",
-        "generic": "We couldn't send the request. Try again."
+        "generic": "We could not send the access request. Try again; if the problem continues, contact an administrator.",
+        "emailInvalid": "Enter a valid email.",
+        "reasonRequired": "Tell us why this email is being enabled."
       }
     },
     "admin": {
@@ -3868,10 +3870,11 @@
       "errors": {
         "type": "Choose a JPG, PNG or WebP image.",
         "size": "The image is larger than 5 MB. Choose a smaller one.",
-        "invalid": "The file is not a valid image. Try another one.",
+        "invalid": "We could not use that image. Try another one in JPG, PNG or WebP format.",
         "conflict": "Your banner changed in another session. Reload the profile and try again.",
         "unavailable": "We could not save the banner right now. Try again later.",
         "failed": "We could not upload the cover image. Check your connection or try another image.",
+        "exportFailed": "We couldn't process the crop in your browser. Try another image or adjust the zoom.",
         "removeFailed": "We couldn't remove the banner right now. Try again in a few minutes."
       },
       "removeConfirmTitle": "Remove your banner?",
@@ -7674,6 +7677,14 @@
         "abstentions": {
           "label": "Abstentions",
           "hint": "Reported separately"
+        },
+        "nps": {
+          "label": "Net Promoter Score (NPS)",
+          "hint": "Scale from -100 to 100"
+        },
+        "participation": {
+          "label": "Participation",
+          "hint": "Submissions over eligible students"
         }
       },
       "card": {
@@ -9411,23 +9422,31 @@
           "description": "Checks messages before they reach the tutor."
         },
         "EVALUATOR": {
-          "name": "Evaluator",
+          "name": "Tutor evaluator",
           "description": "Grades attempts against the rubric and open answers. A new model must pass calibration before it becomes active."
         },
         "PRACTICAL_GRADER": {
-          "name": "Practical grader",
+          "name": "Practical evaluator",
           "description": "Grades the students' practical challenges. It has its own model, apart from the tutor evaluator, and does not go through this service's calibration."
         },
         "GENERATOR": {
           "name": "Theory generator",
           "description": "Drafts theory questions from the course material. It is set for the whole platform only."
         },
+        "AGENT": {
+          "name": "Agent",
+          "description": "Answers when someone mentions @agente in the course chats and forums. Without a model of its own it uses the tutor's."
+        },
+        "OPEN_ANSWER_GRADER": {
+          "name": "Theory evaluator",
+          "description": "Grades open questions with the teacher's rubric. It has its own model; without one it uses the evaluator's."
+        },
         "AUTHORING": {
           "name": "Practical generator",
           "description": "Proposes changes to the files of a practical challenge. The teacher reviews the proposal before using it."
         },
         "EMBEDDING": {
-          "name": "Embeddings",
+          "name": "RAG",
           "description": "Vectorizes the course documents so the tutor can find them (RAG)."
         },
         "active": "Active",
@@ -9437,6 +9456,9 @@
         "pendingCalibrationBody": "Until then, the previous evaluator keeps being used.",
         "overrides": "Courses that customize it: {{ count }}",
         "configure": "Configure",
+        "inheritsTutor": "Uses the Tutor's model",
+        "inheritTutor": "Go back to the Tutor's",
+        "inheritedUnknown": "The Tutor's model is not in the list",
         "noModelAssigned": "No model assigned",
         "noBackupAssigned": "No backup",
         "principal": "Principal",
@@ -9474,6 +9496,9 @@
         "reset": "Back to the platform settings",
         "originPlatform": "Platform",
         "originCourse": "This course",
+        "readOnlyNote": "The platform administration sets this model. For now it cannot be changed from the course.",
+        "readOnlyNoteWithKey": "The platform administration sets the platform model. If you want, you can use your own key in this course.",
+        "keyAction": "Use my key",
         "platformTest": "Tested by the administration",
         "notOffered": "The provider no longer offers this model",
         "notApplied": "Changes do not apply until you save.",
@@ -9488,6 +9513,7 @@
           "candidateSaved": "Candidate saved",
           "candidateBody": "Calibrate it so it starts grading.",
           "coursePendingBody": "It is pending the course calibration.",
+          "agentInherited": "The agent uses the tutor's model again.",
           "candidateDropped": "Candidate dropped",
           "reset": "{{ name }} is back to the platform settings",
           "courseConfigurationFailed": "We couldn't configure the model for this course. Check that the credentials are still valid.",
@@ -12690,6 +12716,8 @@
       "contentTitle": "Course content",
       "contentSubtitle": "Sections in the order the teaching team will see them.",
       "contentSummary": "{{ units }} units · {{ activities }} activities",
+      "expandAll": "Expand all",
+      "collapseAll": "Collapse all",
       "moreActions": "More actions",
       "dragHandle": "Drag to reorder",
       "exitReorder": "Stop reordering",
@@ -14289,11 +14317,8 @@
       "loading": "Loading the course…",
       "personal": {
         "title": "Your key in this course",
-        "lede": "Your key is used only for what you generate and, if you turn it on, for your students’ tutor. The material chat and the evaluator keep using the platform AI. What you spend with your key does not count against the course budget.",
-        "manage": "Manage my keys",
         "add": "Add a key",
-        "noKeysTitle": "You have not added a personal key yet",
-        "noKeysBody": "It stays in your account and works for all your courses, but it is used only where you turn it on.",
+        "noKeys": "You have not added a personal key yet. Add it in the Providers tab. It stays in your account and works for all your courses, but it is used only where you turn it on.",
         "noModels": "Your keys do not offer chat models yet.",
         "model": "Model of your key",
         "modelPlaceholder": "Pick a model",
@@ -14306,16 +14331,13 @@
         "mineActive": "Uses your key: {{ key }} · {{ model }}",
         "otherActive": "Uses the personal key of another teacher of the course.",
         "unavailable": "Your key or its model is no longer available: the platform AI is used.",
-        "statusPlatform": "Platform",
-        "statusMine": "Your key",
-        "statusOther": "Another teacher",
         "uses": {
           "generator": {
-            "title": "What you generate",
+            "title": "Theory generator",
             "body": "Questions and drafts you request in this course. If your key fails, the request fails with the reason and the platform AI is not used."
           },
           "tutor": {
-            "title": "Your students’ tutor",
+            "title": "Tutor",
             "body": "Every student of the course uses it. There is one per course: if another teacher turns on their key, it replaces yours. If your key fails, your students go on with the platform tutor."
           }
         },
@@ -14328,14 +14350,19 @@
         "keyAdded": "Your key is saved in your account",
         "loadError": "Your key in this course could not be loaded."
       },
+      "tabs": {
+        "providers": "LLM providers",
+        "models": "LLM models"
+      },
       "functions": {
         "title": "Course models",
-        "lede": "Which model each AI function uses in this course. Only the administration changes them.",
-        "platform": "Platform",
-        "course": "Picked for this course",
-        "pending": "Waiting for the course calibration",
+        "lede": "Which model each AI function uses in this course. Only the administration changes them. In Tutor and Theory generator you can use your own key, and what you spend with it does not count against the course budget.",
+        "setByAdmin": "Set by the administration",
+        "personalMine": "With your personal key",
+        "personalOther": "With another teacher's personal key",
         "personalTutor": "Personal key of a teacher; if it fails, the platform goes on",
         "unknownModel": "Platform model",
+        "deploymentsError": "The models of each function could not be loaded. They are shown without the model name.",
         "loadError": "The course functions could not be loaded."
       }
     },
@@ -19323,6 +19350,10 @@
     "failedTitle": "We could not create the repository",
     "failedBody": "Your changes are still kept in this browser. Retry the creation to be able to save.",
     "failedBodyFinal": "Your changes are still kept in this browser. This creation cannot be retried from here: contact support.",
+    "notFoundTitle": "The challenge no longer exists",
+    "notFound": "The challenge no longer exists. Check that it was not deleted or contact support.",
+    "accessDeniedTitle": "You do not have permission to access this challenge",
+    "accessDenied": "You do not have permission to access this challenge. Check that you are using the correct account or request access from an administrator.",
     "failedAnnouncement": "We could not create the repository. Your changes are still kept in this browser. Retry the creation to be able to save.",
     "errorCode": "Error code: {{ code }}",
     "retry": "Retry",
@@ -19330,6 +19361,8 @@
     "retryFailed": "We could not retry the creation. Try again in a few seconds.",
     "saveBlockedProvisioning": "You can save once the repository has been created.",
     "saveBlockedFailed": "Retry the repository creation to be able to save.",
+    "saveBlockedNotFound": "You cannot save because the challenge no longer exists. Contact support.",
+    "saveBlockedAccessDenied": "You do not have permission to save this challenge. Check your account or request access from an administrator.",
     "saveBlockedVerifying": "We are verifying the repository content. You will be able to save in a few seconds.",
     "saveRefused": "The repository is still being created. Your changes are still kept in this browser.",
     "verifyingTitle": "Verifying the repository content…",
@@ -19956,7 +19989,8 @@
       "title": "Where is the bug?",
       "hint": "Pick the first line of the bug and then the last one. For a one-line bug, pick it twice. Mark each bug separately.",
       "codeLabel": "Challenge code",
-      "pending": "A range starts at line {{ line }}: pick the last line of the bug.",
+      "pendingTitle": "Unfinished selection",
+      "pending": "You started marking a bug at line {{ line }} but did not finish the selection: pick the last line of the bug (for a one-line bug, pick the same line again).",
       "cancelPending": "Cancel",
       "marked": "Marked bugs",
       "none": "No bug is marked yet.",
@@ -19994,6 +20028,8 @@
       "failedTitle": "The submission failed",
       "failedBody": "Try again in a few seconds.",
       "alreadySubmitted": "This attempt was already submitted.",
+      "done": "Your answer was submitted.",
+      "pendingSelection": "A bug marked from line {{ line }} is unfinished: it will not be submitted.",
       "saveFailed": "Your latest answer could not be saved. Your edits are kept: submit again to retry."
     },
     "save": {
@@ -21100,9 +21136,9 @@
     },
     "errors": {
       "title": "We could not load the attempts",
-      "forbidden": "You do not have permission to view attempts for this course.",
+      "forbidden": "You do not have permission to view the attempts of this course. Ask the course owner or an administrator for access.",
       "notFound": "We could not find the challenge or course. Return to the challenge catalog to continue.",
-      "serviceUnavailable": "We could not load the students' attempts right now. Try again later.",
+      "serviceUnavailable": "We could not load the students' attempts right now. Try again in a few moments.",
       "network": "We could not load the students' attempts. Check your internet connection and try again.",
       "generic": "We could not load the students' attempts. Try again in a few moments.",
       "sessionExpired": "Your session has expired. Sign in again to view the students' attempts."

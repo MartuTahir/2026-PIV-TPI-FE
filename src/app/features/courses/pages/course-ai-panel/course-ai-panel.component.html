@@ -1,0 +1,33 @@
+<app-course-ai-models
+  [assignments]="assignments.value()"
+  [deployments]="deployments.value()"
+  [activations]="activations.value()"
+  [drawerExtras]="extras()"
+  [loading]="loading()"
+  [failed]="failed()"
+  [deploymentsFailed]="deploymentsFailed()"
+  (retry)="retry()"
+/>
+
+<ng-template #personalKey let-use>
+  <app-personal-key-use
+    [row]="rowFor(use)"
+    [options]="optionsOf(use)"
+    [picked]="pickedOf(use)"
+    [hasKeys]="hasKeys()"
+    [keysFailed]="keysFailed()"
+    (retryKeys)="retryKeys()"
+    [busy]="busyOf(use)"
+    (pick)="pick(use, $event)"
+    (activate)="activate(use)"
+    (deactivate)="deactivate(use)"
+  />
+</ng-template>
+
+<ng-template #tutorKey>
+  <ng-container *ngTemplateOutlet="personalKey; context: { $implicit: 'tutor' }" />
+</ng-template>
+
+<ng-template #generatorKey>
+  <ng-container *ngTemplateOutlet="personalKey; context: { $implicit: 'generator' }" />
+</ng-template>
