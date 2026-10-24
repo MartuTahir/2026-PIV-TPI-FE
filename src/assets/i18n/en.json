@@ -2449,7 +2449,7 @@
     "defaultRewards": "Default rewards",
     "retriesValue": "{{ count }} retries",
     "coinsValue": "{{ count }} coins",
-    "xpValue": "{{ value }}× XP",
+    "xpValue": "{{ value }} XP",
     "createdAt": "Created",
     "closeDetails": "Close details",
     "details": "More information",
@@ -2915,7 +2915,7 @@
     "rewards": {
       "title": "Rewards",
       "coins": "Coins on approval",
-      "xpMultiplier": "Experience",
+      "xpMultiplier": "Base experience on approval",
       "qualityVariationEnabled": "Apply quality variation (PAR-04)",
       "aiAdjustmentEnabled": "Apply AI adjustment (PAR-05)"
     },
@@ -7824,7 +7824,8 @@
       }
     },
     "userRole": {
-      "closeLabel": "Close role panel"
+      "closeLabel": "Close role panel",
+      "capabilitiesNotice": "The role is a label: it changes how the user is shown and their home screen. What they can do comes from their assigned permission packs, which do not change with the role."
     },
     "usersList": {
       "rowActionsAria": "Actions for {{ name }}"
@@ -13071,6 +13072,7 @@
       "subtitle": "Choose how you want to add students to this course.",
       "manualErrorTitle": "Couldn't add the student",
       "email": "Institutional email",
+      "emailPlaceholder": "first.last@your-institution.edu",
       "adding": "Adding...",
       "add": "Add student",
       "csvErrorTitle": "Couldn't process the file",
@@ -17073,7 +17075,7 @@
     "challengeMandatoryHint": "It counts to complete the unit and to promote in the ranking.",
     "difficultyLabel": "Difficulty",
     "rewardTitle": "Reward",
-    "rewardBody": "This challenge awards {{ xp }} XP when passed.",
+    "rewardBody": "This challenge awards {{ xp }} base XP when passed; the total may vary with performance.",
     "backType": "← Type",
     "nextReview": "Next: review →",
     "reviewTitle": "Review before saving",
@@ -17253,10 +17255,10 @@
     },
     "createChallenge": "Create a new challenge",
     "createChallengeHint": "Not in the list? Create it from what you chose here; once saved it is assigned to this node.",
-    "difficultyFromChallenge": "The chosen challenge sets the difficulty: {{ label }}. Passing it gives {{ xp }} XP.",
+    "difficultyFromChallenge": "The chosen challenge sets the difficulty: {{ label }}. Passing it gives {{ xp }} base XP, which may vary with performance.",
     "difficultyPending": "The challenge you choose sets the difficulty.",
     "difficulty": "Difficulty",
-    "difficultyXp": "Awards {{ xp }} XP.",
+    "difficultyXp": "Awards {{ xp }} base XP; the total may vary with performance.",
     "allowedItems": "Items allowed in the challenge",
     "allowedItemsHint": "Pick the market items the student may use in this challenge. Life items do not apply: they are used outside the attempt.",
     "itemLifeNotAllowed": "Consumable outside the attempt: not enabled here.",
@@ -17938,6 +17940,24 @@
     }
   },
   "inventoryRm": {
+    "effect": {
+      "ABSORB_FAILURE": "Shield: absorbs one failure",
+      "XP_MULTIPLIER": "XP multiplier",
+      "COIN_MULTIPLIER": "Coin multiplier"
+    },
+    "itemType": {
+      "SHIELD": "Shield",
+      "BOOST_XP": "XP booster",
+      "BOOST_COINS": "Coin booster",
+      "LIFE": "Extra life",
+      "LOOT_CHEST": "Chest"
+    },
+    "scope": {
+      "ALL": "All challenges",
+      "THEORETICAL_ONLY": "Theoretical only",
+      "PRACTICAL_ONLY": "Practical only",
+      "NO_EXAMS": "No exams"
+    },
     "status": {
       "AVAILABLE": "available",
       "EQUIPPED": "equipped",

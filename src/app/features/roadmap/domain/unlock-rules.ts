@@ -196,6 +196,40 @@ export function prerequisitesBrokenByMove(
 }
 
 /**
+ * Default rules a move re-derives. A new node requires the node right above it (`addActivityAt`),
+ * so a node whose rule is still that default (a flat rule naming only the node above, or no rule
+ * when it was first) follows the order: after the move it requires its new node above, or nothing
+ * when it ends up first. Any other rule was written by the teacher and is left to
+ * {@link prerequisitesBrokenByMove}. Boundary nodes neither anchor nor receive a default. Maps each
+ * node whose default changes to its new prerequisites, in the new order from the top, which is the
+ * order to save them in so no step closes a cycle; empty when nothing changes.
+ */
+export function defaultPrerequisitesAfterMove(
+  activities: readonly Activity[],
+  connections: readonly Connection[],
+  movedId: string,
+  targetId: string,
+  before: boolean,
+): Map<string, string[]> {
+  const editable = activities.filter(isEditableActivity);
+  const order = editable.filter(activity => activity.id !== movedId);
+  const at = order.findIndex(activity => activity.id === targetId);
+  const moved = editable.find(activity => activity.id === movedId);
+  if (at < 0 || !moved) return new Map();
+  order.splice(before ? at : at + 1, 0, moved);
+  const defaults = new Map<string, string[]>();
+  order.forEach((node, newIndex) => {
+    const above = editable[editable.indexOf(node) - 1]?.id;
+    const newAbove = order[newIndex - 1]?.id;
+    if (above === newAbove || combinedRuleOf(node)) return;
+    const current = prerequisitesOf(connections, node.id);
+    const isDefault = above ? current.length === 1 && current[0] === above : current.length === 0;
+    if (isDefault) defaults.set(node.id, newAbove ? [newAbove] : []);
+  });
+  return defaults;
+}
+
+/**
  * Nodes that cannot be prerequisites of `nodeId` because the edge would close a cycle: the node
  * itself and every node it already leads to. Same rule the backend enforces with 409
  * `node.prerequisite-cycle` (HU-13, CA2) — here it is only preventive feedback in the form.

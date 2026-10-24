@@ -24,6 +24,7 @@ import {
   CreateChallengeRequest,
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
+import { defaultDeadlineDateOf } from '../../utils/challenge-authoring.util';
 import { ChallengeCreatePageComponent } from './challenge-create-page.component';
 import {
   FAKE_AUTHORING_PARAMETERS,
@@ -589,10 +590,11 @@ describe('ChallengeCreatePageComponent', () => {
     expect(text()).not.toContain('Un solo intento');
   });
 
-  it('starts both dates on today and keeps them from going before it', () => {
+  it('opens today, is due a week later and keeps both dates from going before today', () => {
     const today = component.today;
     expect(component.opensDate()).toBe(today);
-    expect(component.deadlineDate()).toBe(today);
+    expect(component.deadlineDate()).toBe(defaultDeadlineDateOf());
+    expect(component.deadlineDate() > today).toBe(true);
     expect(component.hasUnsavedChanges()).toBe(false);
 
     const dates = [
@@ -836,7 +838,7 @@ describe('ChallengeCreatePageComponent', () => {
 
   it('blocks the submit when the engine would reject a setting', async () => {
     fillRequired();
-    component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, xpMultiplier: 99 });
+    component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, xp: 100_001 });
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -954,7 +956,7 @@ describe('ChallengeCreatePageComponent', () => {
       // The deadline no longer gates creation (G09-HU39): the title is enough.
       component.title.set('Algoritmos');
       fixture.detectChanges();
-      expect(component.deadlineDate()).toBe(component.today);
+      expect(component.deadlineDate()).toBe(component.defaultDeadline);
       expect(component.isFormValid()).toBe(true);
       expect(createButton()?.disabled).toBe(false);
     });

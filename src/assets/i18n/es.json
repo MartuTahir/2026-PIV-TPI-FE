@@ -2449,7 +2449,7 @@
     "defaultRewards": "Recompensas predeterminadas",
     "retriesValue": "{{ count }} reintentos",
     "coinsValue": "{{ count }} monedas",
-    "xpValue": "{{ value }}× XP",
+    "xpValue": "{{ value }} XP",
     "createdAt": "Creado",
     "closeDetails": "Cerrar detalles",
     "details": "Más información",
@@ -2915,7 +2915,7 @@
     "rewards": {
       "title": "Premios",
       "coins": "Monedas al aprobar",
-      "xpMultiplier": "Experiencia",
+      "xpMultiplier": "Experiencia base al aprobar",
       "qualityVariationEnabled": "Aplicar variación por calidad (PAR-04)",
       "aiAdjustmentEnabled": "Aplicar ajuste por IA (PAR-05)"
     },
@@ -7824,7 +7824,8 @@
       }
     },
     "userRole": {
-      "closeLabel": "Cerrar panel de rol"
+      "closeLabel": "Cerrar panel de rol",
+      "capabilitiesNotice": "El rol es una etiqueta: cambia cómo se muestra el usuario y su pantalla de inicio. Lo que puede hacer sale de los paquetes de permisos que tiene asignados, que no cambian con el rol."
     },
     "usersList": {
       "rowActionsAria": "Acciones para {{ name }}"
@@ -13071,6 +13072,7 @@
       "subtitle": "Elegí cómo querés sumar alumnos a este curso.",
       "manualErrorTitle": "No se pudo agregar el alumno",
       "email": "Email institucional",
+      "emailPlaceholder": "nombre.apellido@tu-institucion.edu",
       "adding": "Agregando...",
       "add": "Agregar alumno",
       "csvErrorTitle": "No se pudo procesar el archivo",
@@ -17073,7 +17075,7 @@
     "challengeMandatoryHint": "Cuenta para completar la unidad y para promocionar en el ranking.",
     "difficultyLabel": "Dificultad",
     "rewardTitle": "Recompensa",
-    "rewardBody": "Este desafío otorga {{ xp }} XP al superarlo.",
+    "rewardBody": "Este desafío otorga {{ xp }} XP base al superarlo; el total puede variar según el desempeño.",
     "backType": "← Tipo",
     "nextReview": "Siguiente: revisión →",
     "reviewTitle": "Revisá antes de guardar",
@@ -17253,10 +17255,10 @@
     },
     "createChallenge": "Crear un desafío nuevo",
     "createChallengeHint": "¿No está en la lista? Crealo con lo que ya elegiste acá; al guardarlo se asigna solo a este nodo.",
-    "difficultyFromChallenge": "La dificultad la define el desafío elegido: {{ label }}. Al superarlo da {{ xp }} XP.",
+    "difficultyFromChallenge": "La dificultad la define el desafío elegido: {{ label }}. Al superarlo da {{ xp }} XP base, que pueden variar según el desempeño.",
     "difficultyPending": "La dificultad la define el desafío que elijas.",
     "difficulty": "Dificultad",
-    "difficultyXp": "Otorga {{ xp }} XP.",
+    "difficultyXp": "Otorga {{ xp }} XP base; el total puede variar según el desempeño.",
     "allowedItems": "Ítems permitidos en el desafío",
     "allowedItemsHint": "Marcá los ítems del mercado que el alumno puede usar en este desafío. Los ítems de vida no aplican: se usan fuera del intento.",
     "itemLifeNotAllowed": "Consumible fuera del intento: no se habilita acá.",
@@ -17938,6 +17940,24 @@
     }
   },
   "inventoryRm": {
+    "effect": {
+      "ABSORB_FAILURE": "Escudo: absorbe un fallo",
+      "XP_MULTIPLIER": "Multiplicador de XP",
+      "COIN_MULTIPLIER": "Multiplicador de monedas"
+    },
+    "itemType": {
+      "SHIELD": "Escudo",
+      "BOOST_XP": "Potenciador de XP",
+      "BOOST_COINS": "Potenciador de monedas",
+      "LIFE": "Vida extra",
+      "LOOT_CHEST": "Cofre"
+    },
+    "scope": {
+      "ALL": "Todos los desafíos",
+      "THEORETICAL_ONLY": "Solo teóricos",
+      "PRACTICAL_ONLY": "Solo prácticos",
+      "NO_EXAMS": "Sin exámenes"
+    },
     "status": {
       "AVAILABLE": "disponible",
       "EQUIPPED": "equipado",

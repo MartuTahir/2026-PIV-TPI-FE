@@ -51,6 +51,24 @@ describe('InventoryItemCardComponent', () => {
     expect(t).toContain('2 / 3');
   });
 
+  it('translates the effect, type and scope codes Accounting sends', () => {
+    const t = text(
+      render(
+        item({
+          itemType: 'SHIELD',
+          itemEffect: 'ABSORB_FAILURE',
+          applicableChallengeScope: 'PRACTICAL_ONLY',
+        }),
+      ),
+    );
+    expect(t).toContain('Escudo: absorbe un fallo');
+    expect(t).toContain('Escudo');
+    expect(t).toContain('Solo prácticos');
+    expect(t).not.toContain('ABSORB_FAILURE');
+    expect(t).not.toContain('SHIELD');
+    expect(t).not.toContain('PRACTICAL_ONLY');
+  });
+
   it.each([
     ['AVAILABLE', 'disponible'],
     ['EQUIPPED', 'equipado'],

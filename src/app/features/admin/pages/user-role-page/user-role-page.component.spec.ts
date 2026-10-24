@@ -179,6 +179,11 @@ describe('UserRolePageComponent', () => {
     expect(roleRadio('GESTOR').checked).toBe(false);
   });
 
+  it('explains that the role is a label and the capabilities follow the permission packs', () => {
+    expect(compiled.textContent).toContain('El rol es una etiqueta');
+    expect(compiled.textContent).toContain('paquetes de permisos');
+  });
+
   it('shows the last-admin message and does not leave the page', () => {
     changeRoleResult = throwError(() => new ApiError(LAST_ADMIN_PROBLEM, 'last-admin'));
     select('STUDENT');

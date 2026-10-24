@@ -235,6 +235,17 @@ describe('ChatPanelDataService', () => {
     expect(service.courses()).toEqual([{ id: 'c-1', name: 'Matemática', unread: 7 }]);
   });
 
+  it('names each course by its cohort so two cohorts of one subject can be told apart', () => {
+    service.load();
+    coursesStub.cohorts$.next([
+      { ...cohort('c-1', 'Matemática'), settings: { displayName: 'Comisión 1' } },
+      { ...cohort('c-2', 'Matemática'), settings: { displayName: 'Comisión 2' } },
+    ]);
+    coursesStub.cohorts$.complete();
+
+    expect(service.courses().map(course => course.name)).toEqual(['Comisión 1', 'Comisión 2']);
+  });
+
   it('marks a direct conversation read by its id and then refreshes the unread counts', () => {
     loadOneCourse();
     const unreadBefore = chatStub.unreadCalls;

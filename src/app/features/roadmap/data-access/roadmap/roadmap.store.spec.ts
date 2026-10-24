@@ -1527,7 +1527,17 @@ describe('RoadmapStore', () => {
       expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, third.id, 'AND', [second.id]);
       expect(reload).toHaveBeenCalledTimes(1);
       expect(ok).toHaveBeenCalledOnce();
-      expect(store.connections().some(c => c.nodeOriginId === first.id)).toBe(false);
+      // The edges from `first` to the nodes now above it are gone; it follows `third` by default.
+      expect(
+        store
+          .connections()
+          .some(
+            c =>
+              c.nodeOriginId === first.id &&
+              (c.nodeDestinationId === second.id || c.nodeDestinationId === third.id),
+          ),
+      ).toBe(false);
+      expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, first.id, 'AND', [third.id]);
     });
 
     it('prunes a rule with groups through the tree', () => {
@@ -1599,6 +1609,23 @@ describe('RoadmapStore', () => {
 
       expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, fourth.id, 'AND', [first.id]);
       expect(tree).not.toHaveBeenCalled();
+    });
+
+    it('moves the default rule with the node and restores it when the node goes back', () => {
+      const { section, first, second, third } = openUnit();
+      const flat = vi.spyOn(port, 'updateRules');
+
+      store.moveActivity(section.id, second.id, 'up');
+
+      expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, second.id, 'AND', []);
+      expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, first.id, 'AND', [second.id]);
+      expect(flat).not.toHaveBeenCalledWith(COURSE_SEED_ID, third.id, 'AND', expect.anything());
+
+      flat.mockClear();
+      store.moveActivity(store.sections()[0].id, second.id, 'down');
+
+      expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, second.id, 'AND', [first.id]);
+      expect(flat).toHaveBeenCalledWith(COURSE_SEED_ID, first.id, 'AND', []);
     });
 
     it('words the toast in the singular when a single prerequisite is unlinked', () => {

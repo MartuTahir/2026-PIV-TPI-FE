@@ -92,6 +92,7 @@ import {
   opensAtToSend,
   baseXpFor,
   settingsContext,
+  defaultDeadlineDateOf,
   localDateOf,
   toDateTimeLocal,
 } from '../../utils/challenge-authoring.util';
@@ -386,10 +387,12 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly difficulty = signal<ChallengeDifficulty>('MEDIUM');
   readonly retries = signal('2');
   readonly approvalThreshold = signal('60');
-  /** Day the page opened: both dates start on it and neither can go before it. */
+  /** Day the page opened: the opening starts on it and neither date can go before it. */
   readonly today = localDateOf();
+  /** Due date a new challenge starts with: a week after the page opened. */
+  readonly defaultDeadline = defaultDeadlineDateOf();
   /** Optional engine due date (G09-HU39), split into the `date` and `time` inputs. */
-  readonly deadlineDate = signal(this.today);
+  readonly deadlineDate = signal(this.defaultDeadline);
   readonly deadlineTime = signal('');
   /** Local `YYYY-MM-DDTHH:mm`; a date without time closes at the end of that day. */
   readonly deadline = computed(() =>
@@ -668,7 +671,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.difficulty() !== entry.difficulty ||
       this.retries().trim() !== '2' ||
       this.approvalThreshold().trim() !== '60' ||
-      this.deadlineDate() !== this.today ||
+      this.deadlineDate() !== this.defaultDeadline ||
       this.deadlineTime() !== '' ||
       this.opensDate() !== this.today ||
       this.opensTime() !== '' ||
@@ -1173,7 +1176,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.difficulty.set('MEDIUM');
     this.retries.set('2');
     this.approvalThreshold.set('60');
-    this.deadlineDate.set(this.today);
+    this.deadlineDate.set(this.defaultDeadline);
     this.deadlineTime.set('');
     this.opensDate.set(this.today);
     this.opensTime.set('');

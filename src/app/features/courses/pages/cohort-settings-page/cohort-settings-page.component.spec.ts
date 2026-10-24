@@ -884,6 +884,17 @@ describe('CohortSettingsPageComponent', () => {
     expect(copy()).toContain('sin uso de IA');
   });
 
+  it('names the cohort, not its subject, in the activation question', () => {
+    facade.setCohort({ ...cohort, status: 'DRAFT', professorRole: 'GESTOR' });
+    component.openConfirmation();
+    fixture.detectChanges();
+
+    const question = [...document.querySelectorAll('generic-modal .modal-message')].find(node =>
+      node.textContent?.includes('para activar'),
+    );
+    expect(question?.querySelector('strong')?.textContent?.trim()).toBe('Comisión 1');
+  });
+
   it('lists the calibration as a requirement only when the cohort uses AI', () => {
     const requirements = (): string =>
       document.querySelector('.activation-requirements')?.textContent ?? '';

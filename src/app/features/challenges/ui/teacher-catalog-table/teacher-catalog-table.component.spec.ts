@@ -197,13 +197,13 @@ describe('TeacherCatalogTableComponent', () => {
         ...draft,
         approvalThreshold: 7,
         dueDate: '2026-10-20T18:30:00',
-        settings: { ...CHALLENGE_SETTINGS_DEFAULTS, maxScore: 10, coins: 0, xpMultiplier: 0 },
+        settings: { ...CHALLENGE_SETTINGS_DEFAULTS, maxScore: 10, coins: 0, xp: 0 },
       },
     ]);
     await fixture.whenStable();
 
     expect(element.textContent).toContain('7 / 10');
-    expect(element.textContent).toContain('0×');
+    expect(element.textContent).toContain('0 XP');
     expect(element.querySelector('time[datetime="2026-10-20T18:30:00"]')?.textContent).toContain(
       '20/10/2026, 18:30',
     );

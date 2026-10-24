@@ -38,7 +38,7 @@ const STATUS_FAMILY = {
       </generic-badge>
     </div>
 
-    <p class="effect">{{ item().itemEffect }}</p>
+    <p class="effect">{{ effectLabel() }}</p>
 
     <dl class="meta">
       <div class="meta-row">
@@ -47,11 +47,11 @@ const STATUS_FAMILY = {
       </div>
       <div class="meta-row">
         <dt class="ui-font">{{ 'inventoryRm.type' | t }}</dt>
-        <dd class="ui-font">{{ item().itemType }}</dd>
+        <dd class="ui-font">{{ typeLabel() }}</dd>
       </div>
       <div class="meta-row">
         <dt class="ui-font">{{ 'inventoryRm.appliesTo' | t }}</dt>
-        <dd class="ui-font">{{ item().applicableChallengeScope }}</dd>
+        <dd class="ui-font">{{ scopeLabel() }}</dd>
       </div>
       <div class="meta-row">
         <dt class="ui-font">{{ 'inventoryRm.uses' | t }}</dt>
@@ -73,9 +73,23 @@ export class InventoryItemCardComponent {
     return isKnownInventoryStatus(status) ? this.i18n.t(label) : label;
   });
 
+  protected readonly effectLabel = computed(() => this.codeLabel('effect', this.item().itemEffect));
+  protected readonly typeLabel = computed(() => this.codeLabel('itemType', this.item().itemType));
+  protected readonly scopeLabel = computed(() =>
+    this.codeLabel('scope', this.item().applicableChallengeScope),
+  );
+
   /** Tone, appearance and icon of the status badge. Unknown statuses are `idle` instead of guessing. */
   protected readonly badge = computed(() => {
     const status = this.item().status;
     return statusView(isKnownInventoryStatus(status) ? STATUS_FAMILY[status] : 'idle');
   });
+
+  /** Accounting sends wire codes; a code without a dictionary entry is shown as it came. */
+  private codeLabel(group: 'effect' | 'itemType' | 'scope', code: string): string {
+    this.i18n.lang();
+    if (!code) return '';
+    const key = `inventoryRm.${group}.${code}`;
+    return this.i18n.has(key) ? this.i18n.t(key) : code;
+  }
 }

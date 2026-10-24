@@ -100,40 +100,40 @@ describe('ChallengeSettingsFormComponent', () => {
 
       expect(component.xpPoints()).toBe('');
       component.setXpPoints('150');
-      expect(component.settings().xpMultiplier).toBeNull();
+      expect(component.settings().xp).toBeNull();
     });
 
     it('shows the base of the difficulty while the professor chooses nothing', () => {
       withBase(202);
 
       expect(component.xpPoints()).toBe('202');
-      expect(component.settings().xpMultiplier).toBeNull();
+      expect(component.settings().xp).toBeNull();
     });
 
-    it('stores the points as the multiplier the engine expects', () => {
+    it('stores the points themselves, as the engine reads them', () => {
       withBase(200);
 
-      component.setXpPoints('300');
-      expect(component.settings().xpMultiplier).toBe(1.5);
-      expect(component.xpPoints()).toBe('300');
+      component.setXpPoints('250');
+      expect(component.settings().xp).toBe(250);
+      expect(component.xpPoints()).toBe('250');
 
       component.setXpPoints('0');
-      expect(component.settings().xpMultiplier).toBe(0);
+      expect(component.settings().xp).toBe(0);
 
       component.setXpPoints('200');
-      expect(component.settings().xpMultiplier).toBeNull();
+      expect(component.settings().xp).toBeNull();
 
       component.setXpPoints('');
-      expect(component.settings().xpMultiplier).toBeNull();
+      expect(component.settings().xp).toBeNull();
     });
 
-    it('refuses more than ten times the base, in points', () => {
+    it('refuses more points than the engine accepts', () => {
       withBase(500);
 
-      component.setXpPoints('5100');
-      expect(component.errorFor('xpMultiplier')).toBe('Ingresá entre 0 y 5000 puntos.');
+      component.setXpPoints('100001');
+      expect(component.errorFor('xpMultiplier')).toBe('Ingresá entre 0 y 100000 puntos.');
 
-      component.setXpPoints('5000');
+      component.setXpPoints('100000');
       expect(component.errorFor('xpMultiplier')).toBe('');
     });
   });

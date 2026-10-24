@@ -110,7 +110,7 @@ type ChannelState = 'idle' | 'success' | 'error';
               <generic-input
                 [label]="'courses.rosterUpload.email' | t"
                 type="email"
-                placeholder="nombre.apellido@academia.utn.edu.ar"
+                [placeholder]="'courses.rosterUpload.emailPlaceholder' | t"
                 [value]="email()"
                 [error]="emailError()"
                 [disabled]="isManualLoading()"

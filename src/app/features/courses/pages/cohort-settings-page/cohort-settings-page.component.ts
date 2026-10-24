@@ -451,7 +451,7 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
               : 'courses.settings.activateQuestion'
             ) | t
           }}
-          <strong>{{ cohort()?.courseBaseName }}</strong>
+          <strong>{{ cohortName() }}</strong>
           ?
         </p>
 

@@ -9,6 +9,7 @@ import type {
   CohortParticipant,
   CohortParticipantPageResponse,
 } from '../../courses/data-access/cohort-groups.models';
+import { cohortDisplayName } from '../../courses/data-access/cohort-settings.models';
 import type { MyCohortSummary } from '../../courses/data-access/course-cohort.models';
 import { CoursesService } from '../../courses/data-access/courses.service';
 import { ChatMuteService } from './chat-mute.service';
@@ -474,7 +475,10 @@ export class ChatPanelDataService {
    * only once all of them have settled.
    */
   private hydrate(cohorts: readonly MyCohortSummary[]): void {
-    this.coursesBase.set(cohorts.map(cohort => ({ id: cohort.id, name: cohort.courseBaseName })));
+    // The cohort's own name: a student in several cohorts of one subject must tell them apart.
+    this.coursesBase.set(
+      cohorts.map(cohort => ({ id: cohort.id, name: cohortDisplayName(cohort) })),
+    );
     this.coursePhasesState.set(
       new Map(cohorts.map(cohort => [cohort.id, chatPhase(cohort.status)])),
     );

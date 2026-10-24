@@ -9,6 +9,7 @@ import type {
 } from '../data-access/roadmap/roadmap.models';
 import {
   blockReasonOf,
+  defaultPrerequisitesAfterMove,
   firstUnitWarnings,
   nodesBefore,
   nodeRuleCandidates,
@@ -635,6 +636,76 @@ describe('unitLockReasonKey (message of a locked unit)', () => {
       'roadmapLabels.blockReason.node_unavailable',
     );
     expect(unitLockReasonKey('course_archived')).toBe('roadmapLabels.blockReason.course_archived');
+  });
+});
+
+describe('defaultPrerequisitesAfterMove', () => {
+  const unit = section('u', ['a', 'b', 'c']).activities;
+  const entries = (map: Map<string, string[]>): [string, string[]][] => [...map.entries()];
+
+  it('relinks the nodes that keep the default rule to their new node above, from the top', () => {
+    const connections = [edge('a', 'b'), edge('b', 'c')];
+
+    const defaults = defaultPrerequisitesAfterMove(unit, connections, 'c', 'b', true);
+
+    expect(entries(defaults)).toEqual([
+      ['c', ['a']],
+      ['b', ['c']],
+    ]);
+  });
+
+  it('gives the default back when the node returns to its place', () => {
+    const moved = section('u', ['a', 'c', 'b']).activities;
+    const connections = [edge('a', 'c'), edge('c', 'b')];
+
+    const defaults = defaultPrerequisitesAfterMove(moved, connections, 'c', 'b', false);
+
+    expect(entries(defaults)).toEqual([
+      ['b', ['a']],
+      ['c', ['b']],
+    ]);
+  });
+
+  it('clears the default of a node that ends up first and links the old first one', () => {
+    const connections = [edge('a', 'b'), edge('b', 'c')];
+
+    const defaults = defaultPrerequisitesAfterMove(unit, connections, 'b', 'a', true);
+
+    expect(entries(defaults)).toEqual([
+      ['b', []],
+      ['a', ['b']],
+      ['c', ['a']],
+    ]);
+  });
+
+  it('leaves alone a rule the teacher wrote or cleared', () => {
+    const connections = [edge('a', 'c'), edge('b', 'c')];
+
+    const defaults = defaultPrerequisitesAfterMove(unit, connections, 'c', 'b', true);
+
+    expect(defaults.has('c')).toBe(false);
+    expect(defaults.has('b')).toBe(false);
+  });
+
+  it('leaves alone a grouped rule', () => {
+    const grouped = unit.map(node =>
+      node.id === 'c'
+        ? {
+            ...node,
+            rule: {
+              op: 'AND' as const,
+              operands: [
+                { elementId: 'b' },
+                { op: 'OR' as const, operands: [{ elementId: 'a' }, { elementId: 'b' }] },
+              ],
+            },
+          }
+        : node,
+    );
+
+    expect(defaultPrerequisitesAfterMove(grouped, [edge('b', 'c')], 'c', 'b', true).has('c')).toBe(
+      false,
+    );
   });
 });
 

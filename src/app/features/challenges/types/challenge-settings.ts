@@ -44,8 +44,8 @@ export interface ChallengeSettings {
   retryPenaltyPercent: number;
   /** null keeps the engine default. */
   coins: number | null;
-  /** 0.00 to 10.00; null keeps PAR-01 as is. */
-  xpMultiplier: number | null;
+  /** Experience points on approval, 0 to 100000; null keeps the PAR-01 amount of the difficulty. */
+  xp: number | null;
   qualityVariationEnabled: boolean;
   aiAdjustmentEnabled: boolean;
   itemsAllowed: boolean;
@@ -71,7 +71,7 @@ export const CHALLENGE_SETTINGS_DEFAULTS: ChallengeSettings = {
   countedAttempt: 'BEST',
   retryPenaltyPercent: 0,
   coins: null,
-  xpMultiplier: null,
+  xp: null,
   qualityVariationEnabled: true,
   aiAdjustmentEnabled: true,
   itemsAllowed: false,

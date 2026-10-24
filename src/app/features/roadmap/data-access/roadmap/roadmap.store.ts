@@ -3,11 +3,13 @@ import { Router } from '@angular/router';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import {
   catchError,
+  concat,
   distinctUntilChanged,
   forkJoin,
   map,
   of,
   switchMap,
+  toArray,
   type Observable,
   type Subscription,
 } from 'rxjs';
@@ -47,7 +49,11 @@ import {
   ruleLeaves,
   withoutElement,
 } from '../../domain/rule-tree';
-import { prerequisitesBrokenByMove, prerequisitesOf } from '../../domain/unlock-rules';
+import {
+  defaultPrerequisitesAfterMove,
+  prerequisitesBrokenByMove,
+  prerequisitesOf,
+} from '../../domain/unlock-rules';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { SyncChannelService } from './sync-channel.service';
 import { RoadmapSelection } from './roadmap-selection';
@@ -1038,7 +1044,15 @@ export class RoadmapStore {
       return;
     }
     // A rule can only look backwards: the edges this move leaves pointing forward are unlinked after
-    // the order is saved, in one batch with a single reload and a single toast.
+    // the order is saved, in one batch with a single reload and a single toast. A node that still
+    // has the default rule (the node above it) is relinked to its new node above instead.
+    const defaults = defaultPrerequisitesAfterMove(
+      activities,
+      this.connections(),
+      activityId,
+      targetActivityId,
+      before,
+    );
     const broken = prerequisitesBrokenByMove(
       activities,
       this.connections(),
@@ -1046,6 +1060,7 @@ export class RoadmapStore {
       targetActivityId,
       before,
     );
+    for (const nodeId of defaults.keys()) broken.delete(nodeId);
     const count = [...broken.values()].reduce((sum, origins) => sum + origins.length, 0);
     this.port
       .reorderActivity(courseCohortId, sectionId, activityId, targetActivityId, before)
@@ -1074,8 +1089,15 @@ export class RoadmapStore {
               );
             }
           }
-          return unlinks.length
-            ? forkJoin(unlinks).pipe(
+          // Relinks go after the unlinks and one at a time from the top: each one only names a node
+          // above it once the edges left pointing forward are gone, so none closes a cycle.
+          const relinks = [...defaults].map(([nodeId, prerequisiteIds]) =>
+            this.port.updateRules(courseCohortId, nodeId, 'AND', prerequisiteIds),
+          );
+          const steps = [unlinks.length ? forkJoin(unlinks) : of(null), ...relinks];
+          return unlinks.length || relinks.length
+            ? concat(...steps).pipe(
+                toArray(),
                 map(() => true),
                 catchError((error: unknown) => {
                   this.feedback.error(
