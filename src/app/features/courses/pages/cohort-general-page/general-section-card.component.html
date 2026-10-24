@@ -92,6 +92,7 @@
                 [completionEligibleSectionIds]="completionEligibleSectionIds()"
                 [restrictions]="restrictions()"
                 [mutatingId]="mutatingId()"
+                [expandAll]="expandAll()"
                 (action)="action.emit($event)"
                 (completionRequested)="completionRequested.emit($event)"
               />
@@ -213,6 +214,11 @@
               part="rule"
               [sectionTitle]="section().title"
               [canWrite]="canWrite()"
+              (click)="$event.preventDefault(); $event.stopPropagation()"
+              (keydown)="$event.stopPropagation()"
+              (keyup)="$event.preventDefault(); $event.stopPropagation()"
+              (pointerdown)="$event.stopPropagation()"
+              (mousedown)="$event.stopPropagation()"
             />
           }
         </div>
@@ -290,6 +296,7 @@
                       [completionEligibleSectionIds]="completionEligibleSectionIds()"
                       [restrictions]="restrictions()"
                       [mutatingId]="mutatingId()"
+                      [expandAll]="expandAll()"
                       (action)="action.emit($event)"
                       (completionRequested)="completionRequested.emit($event)"
                     />

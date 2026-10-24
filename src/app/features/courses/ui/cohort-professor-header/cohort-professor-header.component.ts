@@ -87,8 +87,6 @@ export class CohortProfessorHeaderComponent {
   readonly studentStats = input<StudentCourseStats | null>(null);
   readonly canWrite = input<boolean>(true);
   readonly isStudent = input<boolean>(false);
-  /** i18n key of the role label. */
-  readonly roleLabel = input<string>('courses.roles.professor');
   readonly isGestor = input<boolean>(false);
   readonly isArchived = input<boolean>(false);
 

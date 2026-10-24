@@ -141,7 +141,6 @@ export class CohortGradesPageComponent {
     return id?.length ? id : undefined;
   });
   readonly studentId = input<string>();
-  readonly challengeId = input<string>();
 
   /** A direct return from telemetry restores the student even on a later roster page. */
   private readonly restoreSelection = effect(() => {
@@ -164,6 +163,7 @@ export class CohortGradesPageComponent {
 
   readonly search = signal('');
   readonly groupId = signal('');
+  readonly challengeId = signal('');
   readonly viewMode = signal<ViewMode>(readGradesView());
   /** Fixed by the screen: the kit's pager no longer offers a page size select. */
   readonly pageSize = PAGE_SIZE;
@@ -173,7 +173,8 @@ export class CohortGradesPageComponent {
 
   private readonly filters = computed<GradebookFilters>(() => ({
     search: this.search(),
-    groupId: this.groupId() || null,
+    groupId: this.groupId() ?? null,
+    challengeId: this.challengeId() ?? '',
   }));
 
   /** Changing a filter goes back to the first page; toggling the view does not. */
@@ -226,6 +227,16 @@ export class CohortGradesPageComponent {
     return [
       { value: '', label: this.i18n.t('courses.grades.toolbar.allGroups') },
       ...groups.map(group => ({ value: group.id, label: group.name })),
+    ];
+  });
+
+  readonly challengeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const cols = this.columns();
+    if (!cols.length) return [];
+    return [
+      { value: '', label: this.i18n.t('courses.grades.toolbar.allChallenges') },
+      ...cols.map(column => ({ value: column.challengeId, label: column.title })),
     ];
   });
 
@@ -447,6 +458,7 @@ export class CohortGradesPageComponent {
   clearFilters(): void {
     this.search.set(NO_GRADEBOOK_FILTERS.search);
     this.groupId.set('');
+    this.challengeId.set('');
   }
 
   /** A page change keeps keyboard and screen reader users at the top of the new results. */

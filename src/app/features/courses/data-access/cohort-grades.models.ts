@@ -203,12 +203,15 @@ export interface GradebookFilters {
   /** Free text matched against the student name and file number. */
   search: string;
   groupId: string | null;
+  /** Selected challenge id; empty string means all challenges. */
+  challengeId: string;
 }
 
 /** Filters that show every student. */
 export const NO_GRADEBOOK_FILTERS: GradebookFilters = {
   search: '',
   groupId: null,
+  challengeId: '',
 };
 
 /** Inputs of the gradebook load. */
