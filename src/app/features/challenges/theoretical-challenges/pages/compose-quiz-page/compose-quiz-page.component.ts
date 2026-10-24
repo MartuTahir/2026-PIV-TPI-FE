@@ -535,11 +535,16 @@ export class ComposeQuizPageComponent {
    */
   readonly bankPageSize = signal(BANK_PAGE_SIZE);
 
-  /** The panel measured its list: ask the backend for as many questions as fit. */
+  /**
+   * The panel measured its list: ask the backend for as many questions as fit. The page moves so the
+   * first question on screen stays on screen, clamped to the last page the bank has at the new size.
+   */
   onBankFit(rows: number): void {
     if (rows === this.bankPageSize()) return;
+    const firstItem = this.bankPage() * this.bankPageSize();
+    const lastPage = Math.max(0, Math.ceil(this.bankTotal() / rows) - 1);
     this.bankPageSize.set(rows);
-    this.bankPage.set(0);
+    this.bankPage.set(Math.min(Math.floor(firstItem / rows), lastPage));
   }
 
   readonly typeOptions = computed<GenericSelectOption[]>(() => {

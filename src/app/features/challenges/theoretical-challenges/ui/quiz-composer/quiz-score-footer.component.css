@@ -3,7 +3,7 @@
   flex: none;
 }
 
-/* Two lines, never more: the reserved one for the messages and the row of controls. */
+/* Two rows: the one for the messages, which grows when a message wraps, and the row of controls. */
 .page-footer {
   display: grid;
   gap: 0.35rem;
@@ -13,7 +13,7 @@
   background: var(--tpi-surface);
 }
 
-/* Fixed height, so a message showing up or going away moves nothing. */
+/* Keeps a line for the message, so a short one showing up does not move the controls. */
 .footer-message {
   min-height: 1.5em;
   min-width: 0;
@@ -21,12 +21,11 @@
   line-height: 1.5;
 }
 
+/* The whole message wraps: on a narrow screen it takes more lines, never cut off. */
 .submit-error,
 .blocked-reason {
   margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .submit-error {

@@ -71,6 +71,7 @@ const MAX_FIT_ROWS = 50;
 export class QuizBankPanelComponent {
   private readonly resultsRef = viewChild<ElementRef<HTMLElement>>('results');
   private lastFit = 0;
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly rows = input.required<readonly QuizBankRow[]>();
   readonly searchInput = input('');
@@ -122,13 +123,13 @@ export class QuizBankPanelComponent {
       if (!results || typeof ResizeObserver === 'undefined') return;
       const observer = new ResizeObserver(() => this.measure(results));
       observer.observe(results);
-      inject(DestroyRef).onDestroy(() => observer.disconnect());
+      this.destroyRef.onDestroy(() => observer.disconnect());
       this.measure(results);
     });
   }
 
   /** Rows per page = the ones that fit the list's height at their natural height. */
-  private measure(results: HTMLElement): void {
+  protected measure(results: HTMLElement): void {
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
     const height = results.clientHeight;
     // A closed drawer has no height: nothing to measure yet.

@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  input,
+  output,
+  viewChild,
+} from '@angular/core';
 
 import {
   GenericButton,
@@ -76,4 +85,16 @@ export class QuizScoreFooterComponent {
   readonly review = output<void>();
   /** Takes the professor to the question that blocks the save. */
   readonly jump = output<number>();
+
+  /** The switch, to name its native input by the random order hint once it is rendered (HU100). */
+  private readonly randomOrderSwitch = viewChild('randomOrderSwitch', {
+    read: ElementRef,
+  });
+
+  constructor() {
+    afterNextRender(() => {
+      const host = this.randomOrderSwitch()?.nativeElement as HTMLElement | undefined;
+      host?.querySelector('input')?.setAttribute('aria-describedby', 'random-order-hint');
+    });
+  }
 }

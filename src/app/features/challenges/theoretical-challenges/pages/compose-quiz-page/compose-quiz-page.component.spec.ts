@@ -384,6 +384,32 @@ describe('ComposeQuizPageComponent', () => {
     });
   });
 
+  describe('bank paging', () => {
+    it('keeps the first question on screen when the list fits another number of rows', async () => {
+      fixture.componentRef.setInput('challengeId', challengeId);
+      page.bankOpen.set(true);
+      fixture.detectChanges();
+      TestBed.tick();
+      flushBank([firstQuestion], 0, 100);
+      await fixture.whenStable();
+      // The panel has measured its list already: the rows it fits are the starting size.
+      const rows = page.bankPageSize();
+      page.goToBankPage(3);
+      TestBed.tick();
+      flushBank([secondQuestion], 3, 100);
+      await fixture.whenStable();
+
+      // The first question of page 3 is the item 3 * rows; at twice the rows it opens page 1.
+      page.onBankFit(2 * rows);
+      TestBed.tick();
+      const request = http.expectOne(candidate => candidate.url === bankEndpoint);
+      expect(request.request.params.get('page')).toBe('1');
+      expect(request.request.params.get('size')).toBe(String(2 * rows));
+      request.flush({ content: [thirdQuestion], page: 1, size: 2 * rows, total_elements: 100 });
+      TestBed.tick();
+    });
+  });
+
   describe('adding questions', () => {
     it('adds a bank question once and marks it as added', async () => {
       await start();

@@ -77,8 +77,19 @@ describe('QuizScoreFooterComponent', () => {
 
     set('blockedReason', 'Falta una pregunta');
 
-    expect(element.querySelector('.footer-message .blocked-reason')?.getAttribute('title')).toBe(
+    expect(element.querySelector('.footer-message .blocked-reason')?.textContent).toContain(
       'Falta una pregunta',
     );
+  });
+
+  it('names the random order switch by its hint, read aloud and not shown', () => {
+    const toggle = element.querySelector<HTMLInputElement>(
+      '.random-order-field input[role="switch"]',
+    );
+    const hintId = toggle?.getAttribute('aria-describedby');
+    const hint = hintId ? element.querySelector(`[id="${hintId}"]`) : null;
+
+    expect(hint?.textContent?.trim()).toBe('Cada intento ve su propio orden');
+    expect(hint?.classList.contains('tpi-sr-only')).toBe(true);
   });
 });
