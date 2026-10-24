@@ -12,7 +12,7 @@ import { GenericButtonStyle, GenericIcon, type GenericIconName } from '@2026-p4-
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { NodeType, PrerequisiteMode } from '../../data-access/roadmap/roadmap.models';
-import { NODE_TYPE_ICON } from '../labels';
+import { NODE_TYPE_LIST_ICON } from '../labels';
 
 /** One prerequisite of a node, ready to show as a chip. */
 export interface PrerequisiteChip {
@@ -75,7 +75,7 @@ export class PrerequisiteChipsComponent {
   }
 
   protected iconOf(chip: PrerequisiteChip): GenericIconName {
-    return chip.type ? NODE_TYPE_ICON[chip.type] : 'book';
+    return chip.type ? NODE_TYPE_LIST_ICON[chip.type] : 'book';
   }
 
   protected variantOf(chip: PrerequisiteChip): 'success' | 'ghost' {

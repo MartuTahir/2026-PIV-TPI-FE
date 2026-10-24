@@ -88,7 +88,7 @@ import {
   type EditorResult,
   type PendingLink,
 } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
-import { DIFFICULTY_LABEL, NODE_TYPE_ICON, NODE_TYPE_LABEL } from '../../ui/labels';
+import { DIFFICULTY_LABEL, NODE_TYPE_LIST_ICON, NODE_TYPE_LABEL } from '../../ui/labels';
 import {
   type PrerequisiteChip,
   PrerequisiteChipsComponent,
@@ -402,7 +402,7 @@ export class RoadmapSectionNodesComponent {
 
   iconOf(row: NodeRow): GenericIconName {
     if (row.resource) return row.resource.icon;
-    return row.kind === 'node' ? NODE_TYPE_ICON[row.node.type] : 'book';
+    return row.kind === 'node' ? NODE_TYPE_LIST_ICON[row.node.type] : 'book';
   }
 
   /** Rows that are nodes, in order: the keyboard moves a node only among these. */

@@ -12,7 +12,7 @@ import type { Biome } from '../data-access/roadmap/biomes';
 import type { GenericIconName } from '@2026-p4-fe/ui';
 
 /** Never a decorative name (trophy, medal…): GenericIcon hides those in the sober appearance. */
-export const NODE_TYPE_ICON: Record<NodeType, GenericIconName> = {
+export const NODE_TYPE_LIST_ICON: Record<NodeType, GenericIconName> = {
   theory: 'book',
   'theoretical-challenge': 'quiz',
   'practical-challenge': 'swords',
