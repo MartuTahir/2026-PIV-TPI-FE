@@ -19001,6 +19001,27 @@
         "remove": "Quitar",
         "send": "Importar",
         "sending": "Importando…"
+      },
+      "invalidFile": {
+        "title": "No se puede importar ese archivo",
+        "extension": "Tiene que ser un archivo .csv.",
+        "empty": "El archivo está vacío.",
+        "size": "El archivo pasa el máximo de {{ maxSize }}."
+      },
+      "failure": {
+        "title": "No se importó ninguna pregunta",
+        "empty": "El archivo está vacío.",
+        "format": "Ese formato no se puede importar. Formatos admitidos: {{ allowed }}.",
+        "tooLarge": "El archivo pasa el máximo de {{ max }}.",
+        "encoding": "El archivo no está en UTF-8. En Excel, guardalo como «CSV UTF-8 (delimitado por comas)» y volvé a subirlo.",
+        "malformed": "No se puede leer el archivo: revisá que no haya comillas sin cerrar ni columnas repetidas.",
+        "headerMissing": "Faltan columnas obligatorias: {{ columns }}.",
+        "headerUnknown": "El archivo tiene columnas que no reconocemos: {{ columns }}. Usá los nombres de la plantilla.",
+        "tooManyRows": "El archivo tiene más de {{ max }} preguntas. Dividilo en varios archivos.",
+        "notTeacher": "Solo un docente con permiso de edición de este curso puede importar preguntas a su banco.",
+        "coursesUnavailable": "No pudimos verificar el curso. Probá de nuevo en unos minutos.",
+        "network": "No hay conexión con el servidor. Revisá tu conexión y volvé a intentar.",
+        "unexpected": "Ocurrió un error inesperado al importar. Volvé a intentar."
       }
     }
   },

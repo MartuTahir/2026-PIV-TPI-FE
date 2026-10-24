@@ -19001,6 +19001,27 @@
         "remove": "Remove",
         "send": "Import",
         "sending": "Importing…"
+      },
+      "invalidFile": {
+        "title": "That file cannot be imported",
+        "extension": "It must be a .csv file.",
+        "empty": "The file is empty.",
+        "size": "The file is larger than {{ maxSize }}."
+      },
+      "failure": {
+        "title": "No question was imported",
+        "empty": "The file is empty.",
+        "format": "That format cannot be imported. Supported formats: {{ allowed }}.",
+        "tooLarge": "The file is larger than {{ max }}.",
+        "encoding": "The file is not UTF-8. In Excel, save it as \"CSV UTF-8 (Comma delimited)\" and upload it again.",
+        "malformed": "The file cannot be read: check that there are no unclosed quotes or repeated columns.",
+        "headerMissing": "Required columns are missing: {{ columns }}.",
+        "headerUnknown": "The file has columns we do not recognize: {{ columns }}. Use the names of the template.",
+        "tooManyRows": "The file has more than {{ max }} questions. Split it into several files.",
+        "notTeacher": "Only a teacher who can edit this course can import questions into its bank.",
+        "coursesUnavailable": "We could not check the course. Try again in a few minutes.",
+        "network": "There is no connection to the server. Check your connection and try again.",
+        "unexpected": "Something unexpected went wrong while importing. Try again."
       }
     }
   },
