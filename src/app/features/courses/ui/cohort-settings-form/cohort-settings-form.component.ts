@@ -63,6 +63,7 @@ export type CohortSettingsSection =
   | 'appearance'
   | 'schedule'
   | 'enrollment'
+  | 'links'
   | 'integrations'
   | 'ai'
   | 'advanced'
@@ -74,6 +75,7 @@ const SECTION_ICONS: Readonly<Record<CohortSettingsSection, GenericIconName>> = 
   appearance: 'palette',
   schedule: 'calendar',
   enrollment: 'users',
+  links: 'chat',
   integrations: 'link',
   ai: 'bot',
   advanced: 'sliders',
@@ -91,7 +93,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
   shortDescription: 'general',
   longDescription: 'general',
   tags: 'general',
-  generalLinks: 'general',
+  generalLinks: 'links',
   color: 'appearance',
   modality: 'schedule',
   classroom: 'schedule',
@@ -223,12 +225,6 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
               />
               <p class="hint">{{ 'courses.settingsForm.tagsHint' | t }}</p>
             </div>
-
-            <fieldset class="subgroup">
-              <legend>{{ 'courses.settingsForm.generalLinks' | t }}</legend>
-              <p class="hint">{{ 'courses.settingsForm.generalLinksHint' | t }}</p>
-              <app-cohort-general-links [disabled]="locked()" [(links)]="generalLinks" />
-            </fieldset>
           </div>
         </app-cohort-settings-section>
 
@@ -374,6 +370,23 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
                 [(value)]="invitationLinkTtlHours"
               />
             </div>
+          </div>
+        </app-cohort-settings-section>
+
+        <!-- Links and channels the course uses (Discord, Meet, Drive...): administered here and
+             only consumed on the General tab. Integrations keeps the technical connections. -->
+        <app-cohort-settings-section
+          data-section="links"
+          [state]="sectionState('links')"
+          [icon]="icons.links"
+          [title]="'courses.settings.sections.links.title' | t"
+          [summary]="summaries().links"
+          [open]="openSection() === 'links'"
+          (openChange)="toggleSection('links', $event)"
+        >
+          <div class="group">
+            <p class="hint">{{ 'courses.settings.sections.links.hint' | t }}</p>
+            <app-cohort-general-links [disabled]="locked()" [(links)]="generalLinks" />
           </div>
         </app-cohort-settings-section>
 
@@ -888,6 +901,7 @@ export class CohortSettingsFormComponent {
       appearance: withPending('appearance', this.appearanceSummary()),
       schedule: withPending('schedule', this.scheduleSummary()),
       enrollment: withPending('enrollment', this.enrollmentSummary()),
+      links: withPending('links', this.linksSummary()),
       integrations: withPending('integrations', this.integrationsSummary()),
       ai: withPending('ai', [
         this.i18n.t(
@@ -963,6 +977,19 @@ export class CohortSettingsFormComponent {
       max !== null && !Number.isNaN(max)
         ? this.i18n.t('courses.settings.sections.enrollment.maxSummary', { max })
         : '',
+    ];
+  }
+
+  private linksSummary(): string[] {
+    const count = this.generalLinks().filter(link => link.url.trim()).length;
+    if (count === 0) return [this.i18n.t('courses.settings.sections.links.none')];
+    return [
+      this.i18n.t(
+        count === 1
+          ? 'courses.settings.sections.links.one'
+          : 'courses.settings.sections.links.many',
+        { count },
+      ),
     ];
   }
 
