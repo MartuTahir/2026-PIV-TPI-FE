@@ -52,7 +52,7 @@ describe('CohortProfessorNavComponent', () => {
   it('renders all main cohort navigation links with correct labels and user icon for participants', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const links = compiled.querySelectorAll('.nav-link');
-    expect(links.length).toBe(10);
+    expect(links.length).toBe(9);
 
     const textContent = compiled.textContent;
     expect(textContent).toContain('General');
@@ -64,7 +64,6 @@ describe('CohortProfessorNavComponent', () => {
     expect(textContent).not.toContain('Solicitudes Pendientes');
     expect(textContent).toContain('Asistencias');
     expect(textContent).toContain('Calificaciones');
-    expect(textContent).toContain('Comunidad');
     expect(textContent).toContain('Grupos');
     // HU111: the professor's question bank of the course.
     expect(textContent).toContain('Banco de preguntas');
@@ -127,7 +126,6 @@ describe('CohortProfessorNavComponent', () => {
 
     expect(hrefs).toEqual([
       '/courses/test-cohort-123/general',
-      '/courses/test-cohort-123/community',
       '/courses/test-cohort-123/progress',
       '/courses/test-cohort-123/my-attempts',
       '/courses/test-cohort-123/my-attendance',

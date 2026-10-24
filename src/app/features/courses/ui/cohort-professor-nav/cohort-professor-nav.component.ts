@@ -235,7 +235,6 @@ export class CohortProfessorNavComponent {
 
   private readonly allNavTabs: NavTab[] = [
     { id: 'general', label: 'courses.nav.general', path: 'general', icon: 'folder', exact: true },
-    { id: 'community', label: 'courses.nav.community', path: 'community', icon: 'users' },
     {
       id: 'participants',
       label: 'courses.nav.participants',
@@ -277,7 +276,6 @@ export class CohortProfessorNavComponent {
   /** Tabs a student sees: course content, their progress, attempts and attendance. */
   private readonly studentNavTabs: NavTab[] = [
     this.allNavTabs[0],
-    this.allNavTabs[1],
     {
       id: 'progress',
       label: 'courses.nav.myProgress',
