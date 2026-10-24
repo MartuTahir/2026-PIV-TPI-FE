@@ -103,13 +103,6 @@ export const routes: Routes = [
               import('./features/challenges/attempts.routes').then(m => m.ATTEMPTS_ROUTES),
           },
 
-          // ── G07: AI Tutor & Evaluation ─────────────────────────────
-          {
-            path: 'ai-tutor',
-            loadChildren: () =>
-              import('./features/ai-tutor/ai-tutor.routes').then(m => m.AI_TUTOR_ROUTES),
-          },
-
           // ── G08: Accounting (Gamification Ledger) ──────────────────
           {
             path: 'accounting',
@@ -194,6 +187,9 @@ export const routes: Routes = [
   // ── Fallback ───────────────────────────────────────────────────
   {
     path: '**',
-    redirectTo: 'login',
+    loadComponent: () =>
+      import('./core/ui/not-found-page/not-found-page.component').then(
+        m => m.NotFoundPageComponent,
+      ),
   },
 ];

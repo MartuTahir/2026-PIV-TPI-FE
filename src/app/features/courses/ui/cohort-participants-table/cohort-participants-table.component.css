@@ -100,8 +100,11 @@ th[aria-sort='ascending'] .tpi-sort-icon {
   color: var(--tpi-text);
 }
 
-.email-cell {
+/* The email sits under the name, in the same "Participante" cell. */
+.email-text {
+  display: block;
   color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
 }
 
 .connection-time {

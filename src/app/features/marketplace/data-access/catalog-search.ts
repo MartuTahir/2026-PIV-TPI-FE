@@ -1,3 +1,12 @@
+/** Lower-cased, trimmed and without accents, so "runico" finds "Rúnico". */
+export function searchable(text: string | null | undefined): string {
+  return (text ?? '')
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .trim();
+}
+
 /** Normalizes catalog text for case- and accent-insensitive matching. */
 export function normalizeCatalogSearch(value: string): string {
   return value

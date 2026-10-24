@@ -165,7 +165,7 @@ describe('DomainDetailPageComponent', () => {
 
     expect(component.isValidDomain()).toBe(false);
     const host = harness.routeNativeElement!;
-    expect(host.textContent).toContain('Dominio no encontrado');
+    expect(host.textContent).toContain('Funcionalidad no encontrada');
     expect(host.querySelector('app-domain-models-table')).toBeNull();
   });
 

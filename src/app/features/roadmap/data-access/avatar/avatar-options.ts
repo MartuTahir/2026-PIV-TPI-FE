@@ -13,6 +13,12 @@ export interface AvatarOption {
   letter?: string;
   /** Dictionary key of the character class a piece is named after. */
   cls?: string;
+  /**
+   * Colour the swatch shows when it differs from the stored value. The "original" hair keeps the
+   * model's own texture, so it stores no tint (`#ffffff`) while the hair it leaves untouched is
+   * black: the swatch must show that black, never the white sentinel.
+   */
+  swatch?: string;
 }
 
 const CHARACTER_CLASSES: AvatarOption[] = [
@@ -219,12 +225,18 @@ export const HAND_LEFT_OPTIONS: AvatarOption[] = [...HAND_BASE, ...HAND_WEAPONS]
 
 export interface ColorSwatch {
   hex: string;
+  /**
+   * Colour the swatch shows when it is not the stored value. `hex` is what the editor saves, so
+   * "original" stays `#ffffff` (no tint over the model's texture) even though the hair and beard it
+   * leaves untouched are black.
+   */
+  swatch?: string;
   /** Dictionary key of the colour name. */
   name: string;
 }
 
 export const HAIR_COLORS: ColorSwatch[] = [
-  { hex: '#ffffff', name: 'avatarPanel.color.original' },
+  { hex: '#ffffff', swatch: '#1E1726', name: 'avatarPanel.color.original' },
   { hex: '#1E1726', name: 'avatarPanel.color.black' },
   { hex: '#6B4226', name: 'avatarPanel.color.brown' },
   { hex: '#E6C27A', name: 'avatarPanel.color.blond' },

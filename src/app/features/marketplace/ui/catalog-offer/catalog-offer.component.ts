@@ -132,7 +132,7 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
               </generic-badge>
             }
           </div>
-          <h3 class="name tpi-offer-name">{{ offer().name }}</h3>
+          <h2 class="name tpi-offer-name">{{ offer().name }}</h2>
           @if (offer().effect) {
             <p class="effect">{{ offer().effect }}</p>
           }
@@ -165,6 +165,8 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
         <div class="actions"><ng-container [ngTemplateOutlet]="actions" /></div>
       </article>
     } @else {
+      <!-- TODO(ui-kit#pending): GenericOfferCard names the offer with a fixed <h3> and has no
+           heading level input; under the page's <h1> the list view uses <h2>. -->
       <generic-offer-card
         [name]="offer().name"
         [typeLabel]="offer().typeLabel"

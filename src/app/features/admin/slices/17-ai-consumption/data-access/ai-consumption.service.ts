@@ -6,6 +6,7 @@ import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
+import { LlmScope } from '../../09-llm-providers/data-access/llm-provider.models';
 
 import {
   AI_DOMAINS,
@@ -16,10 +17,12 @@ import {
   ConsumptionTimeseries,
   CourseBudget,
   CourseBudgetRequest,
+  CredentialFunds,
+  CredentialsConsumption,
   DomainDetail,
   DomainsConsumption,
+  KeyFundsMovementKind,
   normalizeConsumptionFilters,
-  ProviderConsumption,
   ProviderFundsRequest,
   ProvidersConsumption,
   TimeseriesQuery,
@@ -93,23 +96,20 @@ export class AiConsumptionService {
   }
 
   /**
-   * Providers with usage and their funds.
+   * Providers with usage and their funds, with what their keys spent in the period [4.17.0].
    *
-   * @param includeNonAi whether courses without AI are counted (optional).
+   * @param filters period and courses without AI (optional); undefined lets the backend use the
+   *   current month.
    * @returns the reactive query.
    */
   providersResource(
-    includeNonAi?: () => boolean,
+    filters?: () => ConsumptionFilters | undefined,
   ): HttpResourceRef<ProvidersConsumption | undefined> {
     return this.query<ProvidersConsumption>(() => {
-      const include = includeNonAi?.();
-      const params: QueryParams = {};
-      if (include !== undefined) {
-        params['include_non_ai'] = include;
-      }
+      const current = filters?.();
       return {
         url: `${AI_CONSUMPTION_API_BASE}/providers`,
-        params,
+        params: current ? toFilterParams(current) : {},
       };
     });
   }
@@ -254,23 +254,52 @@ export class AiConsumptionService {
   }
 
   /**
-   * Declares the total funded to a provider (a total, not an increment).
+   * Approximate balance of every global and course key, with what each one spent in the period
+   * [4.17.0]; personal keys are each teacher's and are not listed.
    *
-   * @param providerKey provider to update.
+   * @param filters period and courses without AI (optional); undefined lets the backend use the
+   *   current month.
+   * @returns the reactive query.
+   */
+  credentialsResource(
+    filters?: () => ConsumptionFilters | undefined,
+  ): HttpResourceRef<CredentialsConsumption | undefined> {
+    return this.query<CredentialsConsumption>(() => {
+      const current = filters?.();
+      return {
+        url: `${AI_CONSUMPTION_API_BASE}/credentials`,
+        params: current ? toFilterParams(current) : {},
+      };
+    });
+  }
+
+  /**
+   * Loads the balance of one key [4.17.0]: `SET` ("Corregir saldo") fixes it and its usage counts
+   * from now; `TOP_UP` ("Agregar saldo") adds the amount. The admin loads global and course keys
+   * through the consumption API; each teacher loads their own keys through `/me`.
+   *
+   * @param scope where the key lives.
+   * @param credentialId key to load.
+   * @param kind correction or top-up.
    * @param body amount and reason.
    * @param idempotencyKey key of this submission (see `IdempotencyKeyTracker`).
-   * @returns the provider as it stands after the update.
+   * @returns the key as it stands after the load.
    */
-  updateProviderFunds(
-    providerKey: string,
+  changeKeyFunds(
+    scope: LlmScope,
+    credentialId: string,
+    kind: KeyFundsMovementKind,
     body: ProviderFundsRequest,
     idempotencyKey: string,
-  ): Observable<ProviderConsumption> {
-    return this.httpService.put<ProviderConsumption, ProviderFundsRequest>(
-      `${AI_CONSUMPTION_API_BASE}/providers/${encodeURIComponent(providerKey)}/funds`,
-      body,
-      { headers: { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey }, context: quietContext() },
-    );
+  ): Observable<CredentialFunds> {
+    const url = `${keyFundsPath(scope, credentialId)}${kind === 'TOP_UP' ? '/top-ups' : ''}`;
+    const options = {
+      headers: { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey },
+      context: quietContext(),
+    };
+    return kind === 'TOP_UP'
+      ? this.httpService.post<CredentialFunds, ProviderFundsRequest>(url, body, options)
+      : this.httpService.put<CredentialFunds, ProviderFundsRequest>(url, body, options);
   }
 
   /**
@@ -295,6 +324,26 @@ export class AiConsumptionService {
       const current = request();
       return current && { ...current, context: quietContext() };
     });
+  }
+}
+
+/**
+ * Funds of a key: the admin's keys (global, and course keys since they are admin-managed) go
+ * through the consumption API, a course and a teacher through their own providers API.
+ *
+ * @param scope where the key lives.
+ * @param credentialId key.
+ * @returns the path of its funds, without the `/top-ups` of a top-up.
+ */
+function keyFundsPath(scope: LlmScope, credentialId: string): string {
+  const id = encodeURIComponent(credentialId);
+  switch (scope.kind) {
+    case 'global':
+      return `${AI_CONSUMPTION_API_BASE}/credentials/${id}/funds`;
+    case 'mine':
+      return `/llm/me/provider-credentials/${id}/funds`;
+    default:
+      return `/llm/courses/${encodeURIComponent(scope.courseId)}/provider-credentials/${id}/funds`;
   }
 }
 

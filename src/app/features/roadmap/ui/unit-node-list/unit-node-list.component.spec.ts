@@ -182,6 +182,27 @@ describe('UnitNodeListComponent', () => {
     expect(el.querySelector('a')).toBeNull();
   });
 
+  it('keeps a hidden blocker unnamed when its id is known from the fog', () => {
+    const fixture = TestBed.createComponent(UnitNodeListComponent);
+    fixture.componentRef.setInput('nodes', [
+      locked('hidden', 'prerequisite_pending'),
+      locked('waiting', 'prerequisite_pending'),
+    ]);
+    fixture.componentRef.setInput('courseCohortId', 'course-1');
+    fixture.componentRef.setInput('sectionId', 'u1');
+    fixture.componentRef.setInput(
+      'fogged',
+      new Map([['waiting', { blockerId: 'hidden', blockerName: 'Título privado' }]]),
+    );
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Contenido 1');
+    expect(el.textContent).toContain('Contenido 2');
+    expect(el.textContent).not.toContain('Título privado');
+    expect(el.querySelector('a')).toBeNull();
+  });
+
   const reasons: NodeBlockReason[] = [
     'prerequisite_pending',
     'content_not_read',

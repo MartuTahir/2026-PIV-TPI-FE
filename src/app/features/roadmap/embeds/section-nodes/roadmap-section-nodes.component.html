@@ -1,28 +1,6 @@
 <section class="nodes" [attr.aria-label]="'roadmapNodes.aria' | t: { title: sectionTitle() }">
   @let un = unit();
-  @if (canWrite() && un) {
-    <div class="unit-head">
-      <!-- The biome is the roadmap's own: only it changes, never the name or order of Courses. -->
-      <generic-select
-        class="biome-select"
-        [label]="'roadmapNodes.biome' | t"
-        [options]="biomeOptions()"
-        [value]="un.biome ?? defaultBiome"
-        (valueChange)="changeBiome($event)"
-      />
-      <!-- Unit rules: the units to complete (all their mandatory nodes) before this one. The
-           dialog is opened from the section menu, which also works with the unit collapsed. -->
-      <p class="unit-rule-text">{{ unitRuleText() }}</p>
-      @if (un.visible === false) {
-        <!-- Hidden in Courses: the unit and its nodes stay here, but no student receives it. -->
-        <generic-tooltip [text]="'roadmapNodes.hiddenUnitHint' | t">
-          <generic-badge tone="neutral" size="sm">
-            {{ 'roadmapNodes.hiddenUnit' | t }}
-          </generic-badge>
-        </generic-tooltip>
-      }
-    </div>
-  }
+  <!-- The biome and unit rule live in the section header: app-roadmap-unit-settings. -->
 
   <generic-title [level]="3" class="nodes-heading">
     {{ 'roadmapNodes.heading' | t }}
@@ -64,7 +42,7 @@
           <span class="node-icon" aria-hidden="true">
             <generic-icon [name]="iconOf(row)" [size]="20" />
           </span>
-          <span class="node-copy">
+          <div class="node-copy">
             @if (resource?.kind === 'FILE' && resource) {
               <button
                 genericButton
@@ -99,21 +77,20 @@
             @if (node) {
               <span class="node-type">{{ nodeTypeLabel[node.type] | t }}</span>
             }
+            @if (role === 'focus' && focus && focus.prerequisites.length > 0) {
+              <span class="dependency-summary" aria-hidden="true">
+                {{ dependencySummary() }}
+              </span>
+            }
             @if (node?.challengeUnavailable) {
               <generic-badge class="node-flag" tone="danger" size="sm">
                 {{ 'roadmapNodes.challengeUnavailable' | t }}
               </generic-badge>
             }
-            @if (role === 'prerequisite') {
-              <!-- Not by colour alone: the rows the hovered node needs say so in words. -->
-              <generic-badge class="dep-badge" tone="primary" size="sm" aria-hidden="true">
-                {{ 'roadmapNodes.dependency.prerequisite' | t }}
-              </generic-badge>
-            }
             @if (node) {
               <span class="sr-only dep-sr">{{ dependencyTexts().get(node.id) }}</span>
             }
-          </span>
+          </div>
           @if (canWrite()) {
             <span class="node-actions">
               @if (node) {
@@ -161,41 +138,13 @@
               </generic-button>
             </span>
           }
-          @if (role === 'focus' && focus) {
-            <!-- Visual twin of the row's hidden «Requiere: …» text, so it stays out of the a11y tree. -->
-            <div class="dep-panel" aria-hidden="true">
-              @if (focus.prerequisites.length === 0) {
-                <p class="dep-panel-title">{{ focus.rule }}</p>
-              } @else {
-                <p class="dep-panel-title">
-                  {{ 'roadmapNodes.dependency.title' | t }}
-                  @if (focus.modeKey) {
-                    <span class="dep-panel-mode">({{ focus.modeKey | t }})</span>
-                  }
-                </p>
-                @if (focus.combined) {
-                  <p class="dep-panel-rule">{{ focus.rule }}</p>
-                }
-                <ul class="dep-panel-list">
-                  @for (prerequisite of focus.prerequisites; track prerequisite.id) {
-                    <li>
-                      {{ prerequisite.name }}
-                      @if (prerequisite.otherUnit) {
-                        <span class="dep-panel-unit">{{ prerequisite.otherUnit }}</span>
-                      }
-                    </li>
-                  }
-                </ul>
-              }
-            </div>
-          }
         </li>
       } @empty {
         <li class="empty">{{ 'courseBuilder.noNodes' | t }}</li>
       }
     </ul>
     @if (focus) {
-      <app-node-dependency-links [links]="dependencyLinks()" />
+      <app-node-dependency-links [layout]="dependencyLayout()" />
     }
   </div>
 </section>
@@ -223,6 +172,13 @@
       [initialIconKey]="e.iconKey"
       [initialContentId]="e.contentId"
       [initialDifficulty]="e.difficulty"
+      [initialAvailableFrom]="e.availableFrom"
+      [initialAvailableUntil]="e.availableUntil"
+      [initialAllowedRetries]="e.allowedRetries"
+      [initialTimeLimitMinutes]="e.timeLimitMinutes"
+      [initialItemEffects]="e.allowedItemEffects"
+      [initialUsesAi]="e.usesAi ?? false"
+      [aiEnabled]="aiEnabled()"
       [materials]="store.materialChoicesOf(e.sectionId)"
       [challengePool]="challengePoolStore.catalog()"
       [isNew]="e.isNew"
@@ -242,6 +198,7 @@
       (retryChallengePool)="challengePoolStore.reload()"
       (saveResult)="onSave($event)"
       (createChallenge)="onCreateChallenge(e.sectionId, $event)"
+      (challengeSelected)="onChallengeSelected($event)"
       (addResource)="leaveToAddResource($event)"
       (addHtmlPage)="leaveToAddResource($event, 'html')"
       (materialLinked)="confirmMaterialLinked()"
@@ -254,6 +211,7 @@
       [initialSectionId]="sectionId"
       [challengePool]="challengePoolStore.catalog()"
       [materialsOf]="materialsOf"
+      [aiEnabled]="aiEnabled()"
       [saving]="wizardSaving()"
       (cancelled)="closeWizard()"
       (retryChallengePool)="challengePoolStore.reload()"

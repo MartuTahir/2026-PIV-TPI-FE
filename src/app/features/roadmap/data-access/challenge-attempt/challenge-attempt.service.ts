@@ -478,7 +478,7 @@ export class ChallengeAttemptService {
       this.toast.error(this.describeApiError(error));
       return;
     }
-    this.toast.info(this.i18n.t('attemptGate.openFailed'));
+    this.toast.error(this.i18n.t('attemptGate.openFailed'));
   }
 
   /** The same messages as {@link showOpenFailure}, as text for the preparing screen. */
