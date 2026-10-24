@@ -163,7 +163,7 @@ describe('KpiDashboardPageComponent · S3-24 period (cross-testing Joaquin)', ()
     // The KPI page only checks the minimum: 181 days passes here, while the report builder and the
     // backend (422 PERIOD_TOO_LONG) refuse it. The selector is now cosmetic for the KPIs, so this is a
     // consistency finding, not a download that fails.
-    it.skip(
+    it(
       'a period of 181 days is blocked by the KPI page, as the report builder and the backend do ' +
         '(finding: the KPI page has no maximum, see #1061)',
       async () => {
@@ -260,7 +260,7 @@ describe('KpiDashboardPageComponent · S3-24 period (cross-testing Joaquin)', ()
   describe('the language of the messages', () => {
     // The messages of the period come from constants in Spanish, not from the dictionary: in English the
     // page would explain the problem in Spanish.
-    it.skip(
+    it(
       'in English, the period messages are not the Spanish ones ' +
         '(finding: periodError and the report builder messages are fixed Spanish texts, see #1062)',
       async () => {

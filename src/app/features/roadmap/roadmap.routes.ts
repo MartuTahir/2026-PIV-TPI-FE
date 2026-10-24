@@ -72,6 +72,17 @@ export const ROADMAP_ROUTES: Routes = [
                 m => m.CourseRoadmapsPageComponent,
               ),
           },
+          // Badges of the course as a tab of the editor (M-09): the same screen the course opens
+          // from elsewhere, embedded so it does not repeat the way back.
+          {
+            path: 'badges',
+            title: () => inject(I18nPort).t('badges.catalog.bar'),
+            data: { embedded: true },
+            loadComponent: () =>
+              import('./pages/badges-catalog-page/badges-catalog-page.component').then(
+                m => m.BadgesCatalogPageComponent,
+              ),
+          },
         ],
       },
       // Progress of the students of a group, for the teacher (HU-45, T-45.3).
@@ -89,15 +100,6 @@ export const ROADMAP_ROUTES: Routes = [
       { path: 'teacher/map/:id', redirectTo: 'teacher/course/:id/map' },
       // The student enters a course from My courses (/courses); this former home only redirects.
       { path: 'student', pathMatch: 'full', redirectTo: '/courses' },
-      // Customization of the avatar that walks the section board.
-      {
-        path: 'student/avatar',
-        title: () => inject(I18nPort).t('navbar.account.character'),
-        loadComponent: () =>
-          import('./pages/avatar-editor-page/avatar-editor-page.component').then(
-            m => m.AvatarEditorPageComponent,
-          ),
-      },
       // Worlds hub of the course
       {
         path: 'play/:id',

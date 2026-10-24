@@ -186,6 +186,34 @@ describe('AttendanceQrPageComponent', () => {
     expect(liveCall).toHaveBeenCalledTimes(3);
   });
 
+  it('shows a sync warning after a failed poll and clears it after a successful refresh', async () => {
+    liveCall
+      .mockReturnValueOnce(throwError(() => new Error('request failed')))
+      .mockReturnValue(of(live()));
+    create();
+    await advance(0);
+
+    expect(text()).toContain('No se pudo actualizar la asistencia en vivo.');
+    expect(text()).toContain('La lista puede estar desactualizada.');
+
+    await advance(3000);
+
+    expect(text()).not.toContain('No se pudo actualizar la asistencia en vivo.');
+    expect(liveCall).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows the sync warning when a manual refresh fails and clears it on retry', async () => {
+    liveCall.mockReturnValueOnce(throwError(() => new Error('request failed')));
+    create('CLOSED');
+    await advance(0);
+
+    expect(text()).toContain('No se pudo actualizar la asistencia en vivo.');
+    button('Reintentar').click();
+    await advance(0);
+
+    expect(text()).not.toContain('No se pudo actualizar la asistencia en vivo.');
+  });
+
   it('reads a class that is closed once instead of polling it', async () => {
     liveCall.mockReturnValue(of(live({ classStatus: 'CLOSED' })));
     create('CLOSED');

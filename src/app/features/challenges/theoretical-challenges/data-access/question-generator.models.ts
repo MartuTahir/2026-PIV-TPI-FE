@@ -9,7 +9,15 @@
 
 /** Question types the generator writes. */
 export type GeneratedQuestionType =
-  'MULTIPLE_CHOICE' | 'TRUE_FALSE' | 'SHORT_ANSWER' | 'OPEN_ANSWER';
+  | 'MULTIPLE_CHOICE'
+  | 'TRUE_FALSE'
+  | 'SHORT_ANSWER'
+  | 'OPEN_ANSWER'
+  | 'MATCHING'
+  | 'ORDERING'
+  | 'MISSING_WORD'
+  | 'NUMERIC'
+  | 'CLOZE';
 
 /** Difficulty of a generated question. */
 export type GeneratedQuestionDifficulty = 'EASY' | 'MEDIUM' | 'HARD';
@@ -31,6 +39,11 @@ export const GENERATED_QUESTION_TYPES: readonly GeneratedQuestionType[] = [
   'TRUE_FALSE',
   'SHORT_ANSWER',
   'OPEN_ANSWER',
+  'MATCHING',
+  'ORDERING',
+  'MISSING_WORD',
+  'NUMERIC',
+  'CLOZE',
 ];
 
 /** Every difficulty, from easiest to hardest. */
@@ -46,6 +59,11 @@ export const GENERATED_QUESTION_TYPE_LABELS: Record<GeneratedQuestionType, strin
   TRUE_FALSE: 'theoretical.generator.types.TRUE_FALSE',
   SHORT_ANSWER: 'theoretical.generator.types.SHORT_ANSWER',
   OPEN_ANSWER: 'theoretical.generator.types.OPEN_ANSWER',
+  MATCHING: 'theoretical.generator.types.MATCHING',
+  ORDERING: 'theoretical.generator.types.ORDERING',
+  MISSING_WORD: 'theoretical.generator.types.MISSING_WORD',
+  NUMERIC: 'theoretical.generator.types.NUMERIC',
+  CLOZE: 'theoretical.generator.types.CLOZE',
 };
 
 /** Translation key of each difficulty. */
@@ -57,14 +75,34 @@ export const GENERATED_QUESTION_DIFFICULTY_LABELS: Record<GeneratedQuestionDiffi
 
 /**
  * Share of questions per type, in whole percentages that add up to 100.
- * Wire: `type_percent` with `multiple_choice`, `true_false`, `short_answer`, `open_answer`.
+ * Wire: `type_percent` with `multiple_choice`, `true_false`, `short_answer`, `open_answer`,
+ * `matching`, `ordering`, `missing_word`, `numeric` and `cloze`. The last five travel only when
+ * they are asked for, so a request made before they existed does not carry them.
  */
 export interface TypePercent {
   multipleChoice: number;
   trueFalse: number;
   shortAnswer: number;
   openAnswer: number;
+  matching?: number;
+  ordering?: number;
+  /** Wire: `missing_word`. */
+  missingWord?: number;
+  numeric?: number;
+  cloze?: number;
 }
+
+/** A split with every type, as the form edits it. */
+export type FullTypePercent = Required<TypePercent>;
+
+/** The types that may be missing from a split: they travel only when they are asked for. */
+export const OPTIONAL_TYPE_PERCENT_FIELDS: readonly (keyof TypePercent)[] = [
+  'matching',
+  'ordering',
+  'missingWord',
+  'numeric',
+  'cloze',
+];
 
 /**
  * Share of questions per difficulty, in whole percentages that add up to 100.
@@ -82,6 +120,11 @@ export const TYPE_PERCENT_FIELD: Record<GeneratedQuestionType, keyof TypePercent
   TRUE_FALSE: 'trueFalse',
   SHORT_ANSWER: 'shortAnswer',
   OPEN_ANSWER: 'openAnswer',
+  MATCHING: 'matching',
+  ORDERING: 'ordering',
+  MISSING_WORD: 'missingWord',
+  NUMERIC: 'numeric',
+  CLOZE: 'cloze',
 };
 
 /** Field of {@link DifficultyPercent} that holds each difficulty. */
@@ -215,6 +258,48 @@ export type DraftQuestionReviewStatus = 'PENDING' | 'APPROVED' | 'DISCARDED';
 /** State of a draft version: editable while in review, frozen once approved. */
 export type DraftStatus = 'IN_REVIEW' | 'APPROVED';
 
+/** `MATCHING`: one pair of the key, for example a concept and its definition. */
+export interface DraftQuestionPair {
+  left: string;
+  right: string;
+}
+
+/** `MISSING_WORD`: the options of one gap, in the order the student sees them. */
+export interface DraftQuestionGap {
+  options: string[];
+  /** Wire: `correct_index`. Index from 0. */
+  correctIndex: number;
+}
+
+/** The types a blank of a `CLOZE` question can have. */
+export type DraftQuestionBlankType = 'MULTIPLE_CHOICE' | 'SHORT_ANSWER' | 'NUMERIC';
+
+/** Every type a blank of a `CLOZE` question can have, in the order the editor offers them. */
+export const DRAFT_QUESTION_BLANK_TYPES: readonly DraftQuestionBlankType[] = [
+  'MULTIPLE_CHOICE',
+  'SHORT_ANSWER',
+  'NUMERIC',
+];
+
+/**
+ * `CLOZE`: one blank, with its points and the fields of its type under the names of the
+ * question: `options` and `correctOptionIndex`, `expectedAnswer`, or `expectedValue` and
+ * `tolerance`.
+ */
+export interface DraftQuestionBlank {
+  type: DraftQuestionBlankType;
+  /** Greater than 0. The total of the question is the sum; it does not travel. */
+  points: number;
+  options?: string[];
+  /** Wire: `correct_option_index`. */
+  correctOptionIndex?: number;
+  /** Wire: `expected_answer`. One word. */
+  expectedAnswer?: string;
+  /** Wire: `expected_value`. */
+  expectedValue?: number;
+  tolerance?: number;
+}
+
 /** Fragment of the course material a question was written from. */
 export interface DraftQuestionSource {
   /** Wire: `document_id`. */
@@ -244,6 +329,20 @@ export interface DraftQuestion {
   correctAnswer?: boolean;
   /** Wire: `expected_answer`. `SHORT_ANSWER` (one word) and `OPEN_ANSWER` (guide answer). */
   expectedAnswer?: string;
+  /** `MATCHING`: the right pairs. */
+  pairs?: DraftQuestionPair[];
+  /** Wire: `ordered_items`. `ORDERING`: the items in the right order. */
+  orderedItems?: string[];
+  /** `MISSING_WORD` and `CLOZE`: the text, with one `___` per gap or blank. */
+  text?: string;
+  /** `MISSING_WORD`: the gaps, in the order of the `___`. */
+  gaps?: DraftQuestionGap[];
+  /** Wire: `expected_value`. `NUMERIC`. */
+  expectedValue?: number;
+  /** `NUMERIC`: the margin around the value, 0 when it is exact. */
+  tolerance?: number;
+  /** `CLOZE`: the blanks, in the order of the `___`. */
+  blanks?: DraftQuestionBlank[];
   /** Wire: `review_status`. */
   reviewStatus: DraftQuestionReviewStatus;
   edited?: boolean;
@@ -291,6 +390,16 @@ export interface DraftQuestionEdit {
   correctAnswer?: boolean;
   /** Wire: `expected_answer`. */
   expectedAnswer?: string;
+  pairs?: DraftQuestionPair[];
+  /** Wire: `ordered_items`. */
+  orderedItems?: string[];
+  text?: string;
+  gaps?: DraftQuestionGap[];
+  /** Wire: `expected_value`. */
+  expectedValue?: number;
+  tolerance?: number;
+  /** Complete, with the `type` and `points` of every blank. */
+  blanks?: DraftQuestionBlank[];
 }
 
 /** Body of `POST …/draft/approval` (E8). */

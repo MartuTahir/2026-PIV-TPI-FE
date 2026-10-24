@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { Router, provideRouter } from '@angular/router';
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GenericCodeBlock } from '@2026-p4-fe/ui';
 
@@ -34,7 +35,7 @@ describe('CommunityMarkdownComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [CommunityMarkdownComponent],
-      providers: [provideSwitchableI18n()],
+      providers: [provideSwitchableI18n(), provideRouter([])],
     });
   });
 
@@ -171,5 +172,63 @@ describe('CommunityMarkdownComponent', () => {
 
     expect(codeBlocks(fixture)).toHaveLength(0);
     expect(hostOf(fixture).textContent?.trim()).toBe('solo texto');
+  });
+
+  describe('internal links', () => {
+    function click(
+      source: string,
+      init: MouseEventInit = {},
+    ): { event: MouseEvent; navigate: ReturnType<typeof vi.fn> } {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      const host = hostOf(render(source));
+      const event = new MouseEvent('click', {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        ...init,
+      });
+      host.querySelector('a')?.dispatchEvent(event);
+      return { event, navigate };
+    }
+
+    it('navigates with the router, keeping query and fragment, instead of loading a document', () => {
+      const { event, navigate } = click('[foro](/courses/c-1/community?foro=f-2#answer)');
+
+      expect(navigate).toHaveBeenCalledWith('/courses/c-1/community?foro=f-2#answer');
+      expect(event.defaultPrevented).toBe(true);
+    });
+
+    it('treats an absolute link to this origin as internal', () => {
+      const { navigate } = click(`[foro](${location.origin}/community)`);
+
+      expect(navigate).toHaveBeenCalledWith('/community');
+    });
+
+    it('scrolls to the element of a fragment-only link instead of loading the site root', () => {
+      const target = document.createElement('div');
+      target.id = 'answer';
+      target.scrollIntoView = vi.fn();
+      document.body.append(target);
+      const { event, navigate } = click('[respuesta](#answer)');
+
+      expect(target.scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(event.defaultPrevented).toBe(true);
+      expect(navigate).not.toHaveBeenCalled();
+      target.remove();
+    });
+
+    it.each([
+      ['a modified click', '[foro](/community)', { ctrlKey: true }],
+      ['a Cmd click', '[foro](/community)', { metaKey: true }],
+      ['a Shift click', '[foro](/community)', { shiftKey: true }],
+      ['a middle click', '[foro](/community)', { button: 1 }],
+      ['an external link', '[guía](https://other.example/guide)', {}],
+      ['a mailto link', '[mail](mailto:a@example.com)', {}],
+    ])('leaves %s to the browser', (_name, source, init) => {
+      const { event, navigate } = click(source, init);
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(event.defaultPrevented).toBe(false);
+    });
   });
 });

@@ -181,7 +181,10 @@ export class ProfilePageComponent {
   private readonly toast = inject(ToastService);
   readonly permissions = inject(PermissionsService);
 
+  /** `undefined` while loading, `null` when `/me` could not be read (the page offers a retry). */
   protected readonly me = signal<MeResponse | null | undefined>(undefined);
+  /** Coming back from /profile/sessions: land on the card the user left from, not the top. */
+  private returnToSessions = false;
 
   /** Student enrollments: `undefined` until loaded, `null` if the request failed. */
   protected readonly enrollments = signal<StudentEnrollment[] | null | undefined>(undefined);
@@ -370,8 +373,7 @@ export class ProfilePageComponent {
   constructor() {
     const query = inject(ActivatedRoute).snapshot.queryParamMap;
     const requestedTab = query.get('tab');
-    // Coming back from /profile/sessions: land on the card the user left from, not the top.
-    let returnToSessions = requestedTab === 'security' && query.get('section') === 'sessions';
+    this.returnToSessions = requestedTab === 'security' && query.get('section') === 'sessions';
     if (requestedTab && ['account', 'appearance', 'security'].includes(requestedTab)) {
       this.activeTab.set(requestedTab);
     }
@@ -408,28 +410,7 @@ export class ProfilePageComponent {
     });
     this.destroyRef.onDestroy(() => this.accentService.discardPreview());
 
-    this.profileService
-      .me()
-      .pipe(
-        catchError(() => of(null)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe(me => {
-        this.me.set(me);
-        if (me?.role === 'STUDENT') this.loadEnrollments();
-        if (me && returnToSessions) {
-          // Only on arrival: a later refresh of `me` must not yank the page back to the card.
-          returnToSessions = false;
-          afterNextRender(
-            () =>
-              document
-                .getElementById('profile-sessions-title')
-                ?.closest('generic-card')
-                ?.scrollIntoView({ block: 'center' }),
-            { injector: this.injector },
-          );
-        }
-      });
+    this.loadMe();
 
     if (this.permissions.can('manageWhitelist')) {
       this.profileService
@@ -482,7 +463,7 @@ export class ProfilePageComponent {
     this.showAccentToast('info', this.i18n.t('profile.appearance.resetDone'));
   }
 
-  private loadEnrollments(): void {
+  protected loadEnrollments(): void {
     this.enrollmentsLoading.set(true);
     this.profileService
       .myEnrollments()
@@ -713,20 +694,23 @@ export class ProfilePageComponent {
 
   /**
    * Reading the current version counts as seeing it: a non-blocking one the caller had not seen is
-   * marked, so its dot goes out. Silent on purpose - nothing was asked of the caller, so a failure
-   * here is not worth an error; the notice just stays until the next read.
+   * marked, so its dot goes out. Nothing was asked of the caller, so a failure here is only a soft
+   * warning: the notice just stays until the next read.
    */
   protected markCurrentSeen(): void {
     const current = this.currentUnseen();
     if (!current || this.currentNoticeMarking()) return;
     this.currentNoticeMarking.set(true);
-    this.termsService.dismissTermsNotice(current.versionCode).subscribe({
+    this.termsService.dismissTermsNotice(current.versionCode, { quiet: true }).subscribe({
       next: () => {
         this.currentNoticeMarking.set(false);
         this.me.update(me => (me ? { ...me, termsLastSeenVersion: current.versionCode } : me));
         this.termsSync.check({ own: true });
       },
-      error: () => this.currentNoticeMarking.set(false),
+      error: () => {
+        this.currentNoticeMarking.set(false);
+        this.toast.warning(this.i18n.t('profile.terms.noticeNotSaved'));
+      },
     });
   }
 
@@ -847,13 +831,49 @@ export class ProfilePageComponent {
     });
   }
 
+  /**
+   * Reads `/me` for the page; a failure leaves `me` null so the page says so and offers a retry.
+   * Quiet: that empty state is the message, a toast on top would repeat it.
+   */
+  private loadMe(): void {
+    this.profileService
+      .me({ quiet: true })
+      .pipe(
+        catchError(() => of(null)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(me => {
+        this.me.set(me);
+        if (me?.role === 'STUDENT') this.loadEnrollments();
+        if (me && this.returnToSessions) {
+          // Only on arrival: a later refresh of `me` must not yank the page back to the card.
+          this.returnToSessions = false;
+          afterNextRender(
+            () =>
+              document
+                .getElementById('profile-sessions-title')
+                ?.closest('generic-card')
+                ?.scrollIntoView({ block: 'center' }),
+            { injector: this.injector },
+          );
+        }
+      });
+  }
+
+  /** Reads the profile again after a failed load, without reloading the browser. */
+  protected retryMe(): void {
+    this.me.set(undefined);
+    this.loadMe();
+  }
+
   /** Reloads `/me` after accepting ahead of time, so `termsVersion` reflects it right away. */
   private refreshMe(): void {
     this.profileService
-      .me()
+      .me({ quiet: true })
       .pipe(catchError(() => of(null)))
       .subscribe(me => {
         if (me) this.me.set(me);
+        else this.toast.warning(this.i18n.t('profile.terms.refreshFailed'));
       });
   }
 

@@ -105,7 +105,11 @@ export function toRunDetail(value: unknown): unknown {
   if (run === null || typeof run !== 'object' || Array.isArray(run)) {
     return value;
   }
-  return { ...(run as Record<string, unknown>), errors_by_dimension: detail['dimension_errors'] };
+  return {
+    ...(run as Record<string, unknown>),
+    errors_by_dimension: detail['dimension_errors'],
+    evaluator_promotion: detail['evaluator_promotion'],
+  };
 }
 
 /**
@@ -242,4 +246,74 @@ function firstNumber(...values: unknown[]): number | undefined {
  */
 function isScalar(value: unknown): boolean {
   return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean';
+}
+
+/** What happened to the evaluator when a run passed (OpenAPI 4.19.0). */
+export interface EvaluatorPromotion {
+  /** `PROMOTED`, `FAILED` or `NONE` (it passed before this was recorded). */
+  state: string;
+  /** Why it failed, as a catalog code; null otherwise. */
+  reason_code?: string | null;
+  /** When the trace was left; null when there is none. */
+  at?: string | null;
+}
+
+/**
+ * Reads the evaluator promotion of a run detail, tolerating its absence (a run that did not pass,
+ * or an older llm-service).
+ *
+ * @param run the run detail.
+ * @returns the promotion, or null when the run carries none.
+ */
+export function readEvaluatorPromotion(run: CalibrationRun): EvaluatorPromotion | null {
+  const value = run['evaluator_promotion'];
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return null;
+  }
+  const record = value as Record<string, unknown>;
+  return typeof record['state'] === 'string'
+    ? {
+        state: record['state'],
+        reason_code: typeof record['reason_code'] === 'string' ? record['reason_code'] : null,
+        at: typeof record['at'] === 'string' ? record['at'] : null,
+      }
+    : null;
+}
+
+/** An evaluator model candidate as `/admin/evaluator-models` lists it (wire casing). */
+export interface EvaluatorCandidate {
+  id: string;
+  credential_name?: string | null;
+  provider_key?: string | null;
+  model_id?: string | null;
+  state?: string | null;
+  candidate_slot?: number | null;
+  chat_verified_at?: string | null;
+  [key: string]: unknown;
+}
+
+/**
+ * Normalizes a deployment answer into a candidate, or null when it is not an object with an id.
+ *
+ * @param value the raw deployment answer.
+ * @returns the candidate, or null.
+ */
+export function toEvaluatorCandidate(value: unknown): EvaluatorCandidate | null {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return null;
+  }
+  const record = value as Record<string, unknown>;
+  return typeof record['id'] === 'string' ? (record as EvaluatorCandidate) : null;
+}
+
+/**
+ * Normalizes the candidates list answer.
+ *
+ * @param value the raw list answer.
+ * @returns the candidates, empty when the answer carries none.
+ */
+export function toEvaluatorCandidates(value: unknown): EvaluatorCandidate[] {
+  return toCalibrationRuns(value)
+    .map(item => toEvaluatorCandidate(item))
+    .filter((item): item is EvaluatorCandidate => item !== null);
 }

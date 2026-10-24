@@ -15,15 +15,9 @@ describe('CohortGradesToolbarComponent', () => {
       providers: [provideSpanishI18n(), provideRouter([])],
     }).compileComponents();
     fixture = TestBed.createComponent(CohortGradesToolbarComponent);
-    fixture.componentRef.setInput('statusOptions', [{ value: '', label: 'Todos los estados' }]);
   });
 
-  it('offers search, export and view on top, and the filters in a labelled group', () => {
-    fixture.componentRef.setInput('sectionOptions', [
-      { value: '', label: 'Todas las secciones' },
-      { value: 's1', label: 'Unidad 1' },
-      { value: 's2', label: 'Unidad 2' },
-    ]);
+  it('offers search, export and view on top, and the group filter in a labelled group', () => {
     fixture.componentRef.setInput('groupOptions', [
       { value: '', label: 'Todos los grupos' },
       { value: 'g1', label: 'Grupo A' },
@@ -39,9 +33,25 @@ describe('CohortGradesToolbarComponent', () => {
       'Exportar CSV',
     );
     expect(host.querySelector('generic-search-field')).not.toBeNull();
-    expect(host.querySelectorAll('generic-select')).toHaveLength(3);
+    expect(host.querySelectorAll('generic-select')).toHaveLength(1);
     expect(host.querySelector('generic-switch')).toBeNull();
     expect(host.querySelector('generic-view-toggle')).not.toBeNull();
+  });
+
+  it('no longer offers challenge-level filters', () => {
+    fixture.componentRef.setInput('groupOptions', [
+      { value: '', label: 'Todos los grupos' },
+      { value: 'g1', label: 'Grupo A' },
+    ]);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const filters = host.querySelector('.filters');
+
+    expect(filters?.querySelectorAll('generic-select')).toHaveLength(1);
+    expect(filters?.textContent).toContain('Grupo');
+    expect(filters?.textContent).not.toContain('Estado');
+    expect(filters?.textContent).not.toContain('Tipo de desafío');
+    expect(filters?.textContent).not.toContain('Sección');
   });
 
   it('offers the correction shortcuts only when the page passes them', () => {
@@ -79,12 +89,12 @@ describe('CohortGradesToolbarComponent', () => {
     expect(requests).toBe(1);
   });
 
-  it('hides the group and section filters when there is nothing to choose', () => {
+  it('hides the group filter when there is nothing to choose', () => {
     fixture.componentRef.setInput('groupOptions', [{ value: '', label: 'Todos los grupos' }]);
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).querySelectorAll('generic-select')).toHaveLength(
-      1,
+      0,
     );
   });
 });

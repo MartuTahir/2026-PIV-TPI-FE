@@ -44,7 +44,10 @@ import {
   createAttachmentUploadItem,
   revalidateAttachmentQueue,
 } from '../../data-access/community-attachments';
-import { communityFailureCause } from '../../data-access/community.errors';
+import {
+  communityFailureCause,
+  handleCommunityMutationError,
+} from '../../data-access/community.errors';
 import {
   AttachmentUploadItem,
   AGENT_NOTE_STATUSES,
@@ -739,6 +742,7 @@ export class ThreadPageComponent implements OnInit {
           this.restorePostFocus();
         },
         error: err => {
+          handleCommunityMutationError(err, this.store);
           this.isUpdatingPost.set(false);
           this.showPageToast('error', this.resolveEditError(err));
         },
@@ -832,6 +836,7 @@ export class ThreadPageComponent implements OnInit {
           this.restoreAnswerFocus(answerId);
         },
         error: err => {
+          handleCommunityMutationError(err, this.store);
           this.isUpdatingAnswer.set(false);
           this.showPageToast('error', this.resolveEditError(err));
         },
@@ -882,6 +887,7 @@ export class ThreadPageComponent implements OnInit {
           this.focusAfterCommentDeleted(comment.id, target, next);
         },
         error: err => {
+          handleCommunityMutationError(err, this.store);
           this.isDeleting.set(false);
           this.commentDeleteFailure.set({
             commentId: comment.id,
@@ -918,6 +924,7 @@ export class ThreadPageComponent implements OnInit {
             );
           },
           error: err => {
+            handleCommunityMutationError(err, this.store);
             this.isDeleting.set(false);
             this.showPageToast('error', this.resolveDeleteError(err));
           },
@@ -942,6 +949,7 @@ export class ThreadPageComponent implements OnInit {
             );
           },
           error: err => {
+            handleCommunityMutationError(err, this.store);
             this.isDeleting.set(false);
             this.showPageToast('error', this.resolveDeleteError(err));
           },
@@ -1058,6 +1066,7 @@ export class ThreadPageComponent implements OnInit {
           this.focusPostHeading();
         },
         error: err => {
+          handleCommunityMutationError(err, this.store);
           this.isModerating.set(false);
           const base = isDuplicate
             ? 'community.duplicate.errors.'
@@ -1154,6 +1163,7 @@ export class ThreadPageComponent implements OnInit {
         this.focusComment(created.id);
       },
       error: err => {
+        handleCommunityMutationError(err, this.store);
         this.isCommenting.set(false);
         this.commentSubmitError.set(this.resolveCommentError(err));
       },
@@ -1546,6 +1556,7 @@ export class ThreadPageComponent implements OnInit {
           );
         },
         error: err => {
+          handleCommunityMutationError(err, this.store);
           this.isSubmitting.set(false);
           this.showPageToast('error', this.resolveAnswerError(err));
         },
@@ -1571,6 +1582,7 @@ export class ThreadPageComponent implements OnInit {
           this.answers.set(updatedThread.answers ?? []);
         },
         error: err => {
+          handleCommunityMutationError(err, this.store);
           this.isAcceptingAnswer.set(false);
           this.showPageToast('error', this.resolveAcceptError(err));
         },
@@ -1611,6 +1623,7 @@ export class ThreadPageComponent implements OnInit {
           this.isVotingPost.set(false);
         },
         error: err => {
+          handleCommunityMutationError(err, this.store);
           this.post.update(p => (p ? { ...p, score: previousScore, myVote: previousVote } : null));
           this.isVotingPost.set(false);
           this.showPageToast('error', this.resolveVoteError(err));
@@ -1655,6 +1668,7 @@ export class ThreadPageComponent implements OnInit {
           });
         },
         error: err => {
+          handleCommunityMutationError(err, this.store);
           this.answers.update(list =>
             list.map(a =>
               a.id === answerId ? { ...a, score: previousScore, myVote: previousVote } : a,
@@ -1972,7 +1986,8 @@ export class ThreadPageComponent implements OnInit {
           });
           this.showPageToast('success', this.i18n.t('community.thread.attachments.deleteSuccess'));
         },
-        error: () => {
+        error: (err: unknown) => {
+          handleCommunityMutationError(err, this.store);
           this.showPageToast('error', this.i18n.t('community.thread.attachments.deleteError'));
         },
       });
@@ -2066,6 +2081,7 @@ export class ThreadPageComponent implements OnInit {
           this.uploadNextAttachment(pending, index + 1, completedCount + 1);
         },
         error: (err: unknown) => {
+          handleCommunityMutationError(err, this.store);
           const failure = classifyAttachmentUploadError(err);
           this.updateAttachmentUpload(item.id, {
             status: 'failed',

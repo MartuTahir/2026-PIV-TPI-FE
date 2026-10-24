@@ -8,7 +8,7 @@ import {
   untracked,
 } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { RouterLink } from '@angular/router';
 
 import {
@@ -110,7 +110,7 @@ const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
       } @else if (calibrationResource.error()) {
         <div class="state-container" role="alert" aria-live="assertive">
           <generic-callout tone="red" title="Error al cargar la calibración">
-            <p>No fue posible obtener el estado de calibración del curso.</p>
+            <p>{{ errorMessage() }}</p>
             <div class="callout-actions">
               <generic-button
                 variant="ghost"
@@ -326,8 +326,20 @@ export class CourseCalibrationPageComponent {
 
   /** HTTP status of the failure, when the resource failed with one. */
   private readonly errorStatus = computed(() => {
-    const error = this.calibrationResource.error();
-    return error instanceof HttpErrorResponse ? error.status : null;
+    const error: unknown = this.calibrationResource.error();
+    return httpStatusOf(error);
+  });
+
+  /** User-facing message depending on server failure vs connection issue. */
+  readonly errorMessage = computed(() => {
+    const status = this.errorStatus();
+    if (status === 0) {
+      return 'No pudimos conectar con el servidor de calibración. Comprobá tu conexión a internet y presioná Reintentar.';
+    }
+    if (status !== null && status >= 500) {
+      return 'El servidor de calibración no responde o tuvo un problema interno. Probá nuevamente en unos instantes.';
+    }
+    return 'No fue posible obtener el estado de calibración del curso. Verificá tu conexión y reintentá.';
   });
 
   /** The endpoint is admin-only, so a docente reaching it gets a 403. */
