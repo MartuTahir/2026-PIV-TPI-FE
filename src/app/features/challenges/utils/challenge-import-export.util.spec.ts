@@ -36,6 +36,30 @@ const file = {
   },
 };
 
+const formValues: ChallengeCreateFormValues = {
+  title: 'Desafío de inserción',
+  description: '',
+  type: 'THEORETICAL',
+  difficulty: 'MEDIUM',
+  retries: 0,
+  approvalThreshold: 60,
+  opensDate: null,
+  opensTime: null,
+  dueDate: null,
+  dueTime: null,
+  practicalType: null,
+  language: null,
+  timeLimitMinutes: null,
+  onTimeLimit: null,
+  gradingMode: 'AUTOMATIC',
+  itemsAllowed: true,
+  scoreRounding: 'HALF_UP',
+  coins: 50,
+  xpMultiplier: 1,
+  tutorEnabled: false,
+  evaluatorEnabled: false,
+};
+
 describe('challenge import/export', () => {
   it('imports valid data and converts XP points to a multiplier', () => {
     const result = parseImport(JSON.stringify(file), catalogs);
@@ -81,30 +105,29 @@ describe('challenge import/export', () => {
     expect(result.warnings).toContain('challengeCreate.io.warnings.unknownLanguage');
   });
 
+  it('imports back every two-decimal XP multiplier it exports', () => {
+    const refused: number[] = [];
+    for (let hundredths = 0; hundredths <= 1000; hundredths++) {
+      const xpMultiplier = hundredths / 100;
+      const exported = exportChallenge({ ...formValues, xpMultiplier });
+      const result = parseImport(exported.json, catalogs);
+      if (!result.ok || result.values?.xpMultiplier !== xpMultiplier) refused.push(xpMultiplier);
+    }
+    expect(refused).toEqual([]);
+  });
+
+  it('still refuses an XP multiplier with three decimals', () => {
+    const result = parseImport(
+      JSON.stringify({
+        ...file,
+        settings: { ...file.settings, xpPoints: null, xpMultiplier: 1.115 },
+      }),
+      catalogs,
+    );
+    expect(result.errors).toContain('challengeCreate.io.errors.xpMultiplier');
+  });
+
   it('exports a filename slug without accents', () => {
-    const values: ChallengeCreateFormValues = {
-      title: 'Desafío de inserción',
-      description: '',
-      type: 'THEORETICAL',
-      difficulty: 'MEDIUM',
-      retries: 0,
-      approvalThreshold: 60,
-      opensDate: null,
-      opensTime: null,
-      dueDate: null,
-      dueTime: null,
-      practicalType: null,
-      language: null,
-      timeLimitMinutes: null,
-      onTimeLimit: null,
-      gradingMode: 'AUTOMATIC',
-      itemsAllowed: true,
-      scoreRounding: 'HALF_UP',
-      coins: 50,
-      xpMultiplier: 1,
-      tutorEnabled: false,
-      evaluatorEnabled: false,
-    };
-    expect(exportChallenge(values).filename).toBe('desafio-de-insercion.json');
+    expect(exportChallenge(formValues).filename).toBe('desafio-de-insercion.json');
   });
 });

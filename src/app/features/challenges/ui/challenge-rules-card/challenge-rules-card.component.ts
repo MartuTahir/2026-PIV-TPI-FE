@@ -19,6 +19,7 @@ import {
   ChallengeTimeLimitAction,
   EMPTY_SETTINGS_CONTEXT,
   SettingsContext,
+  exceedsXpDecimals,
 } from '../../types/challenge-settings';
 
 type ChallengeType = 'PRACTICAL' | 'THEORETICAL';
@@ -30,8 +31,6 @@ const INTEGER_RANGES: Record<IntegerField, { min: number; max: number }> = {
   timeLimitMinutes: { min: 1, max: 10080 },
   coins: { min: 0, max: 100000 },
 };
-const exceedsXpDecimals = (value: number): boolean =>
-  Math.abs(value * 100 - Math.round(value * 100)) > 1e-9;
 const isOneOf = <Value extends string>(value: string, options: readonly Value[]): value is Value =>
   options.some(option => option === value);
 const GRADING_MODES: readonly ChallengeGradingMode[] = ['AUTOMATIC', 'MIXED', 'MANUAL'];

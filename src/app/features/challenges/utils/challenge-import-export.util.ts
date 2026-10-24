@@ -1,3 +1,4 @@
+import { exceedsXpDecimals } from '../types/challenge-settings';
 import { DESCRIPTION_HTML_MAX_LENGTH, normalizeDescription } from './challenge-html.util';
 
 /** Values held by the challenge creation form and transferred by import/export. */
@@ -216,7 +217,7 @@ export function parseImport(
     !Number.isFinite(xpMultiplier) ||
     xpMultiplier < 0 ||
     xpMultiplier > 10 ||
-    Math.round(xpMultiplier * 100) !== xpMultiplier * 100
+    exceedsXpDecimals(xpMultiplier)
   )
     errors.push('challengeCreate.io.errors.xpMultiplier');
   const validDate = (value: unknown): string | null => {
