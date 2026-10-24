@@ -20196,9 +20196,9 @@
     "errors": {
       "load": "No se pudieron cargar las notificaciones.",
       "unreadCount": "No pudimos actualizar el contador de notificaciones. Revisá tu conexión.",
-      "categories": "No pudimos cargar las categorías de notificaciones. Revisá tu conexión e intentá de nuevo.",
-      "markRead": "No pudimos marcar la notificación como leída. Revisá tu conexión e intentá de nuevo.",
-      "markAllRead": "No pudimos marcar las notificaciones como leídas. Revisá tu conexión e intentá de nuevo."
+      "categories": "No pudimos cargar las categorías de notificaciones. Revisá tu conexión y probá de nuevo.",
+      "markRead": "No pudimos marcar la notificación como leída. Revisá tu conexión y probá de nuevo.",
+      "markAllRead": "No pudimos marcar las notificaciones como leídas. Revisá tu conexión y probá de nuevo."
     },
     "executeAction": "Ejecutar acción",
     "actionExecuted": "Acción ejecutada",

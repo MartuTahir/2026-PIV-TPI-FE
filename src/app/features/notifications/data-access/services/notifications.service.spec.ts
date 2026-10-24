@@ -9,9 +9,11 @@ import {
   HttpGenericService,
   type RequestOptions,
 } from '../../../../core/http/http-generic.service';
-import { NotificationSoundEngineService } from '../../../../core/services/notification-sound-engine.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { SKIP_CASE_CONVERSION } from '../../../../core/interceptors/case-converter.interceptor';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
+import { NotificationSoundEngineService } from '../../../../core/services/notification-sound-engine.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import type {
   NotificationCategoriesResponse,
@@ -73,6 +75,7 @@ class HttpStub {
   readonly calls: RecordedCall[] = [];
   failPatch = false;
   failUnread = false;
+  failCategories = false;
   /** What a failing request throws: a network error by default. */
   failure: unknown = new Error('patch failed');
   failPost = false;
@@ -87,6 +90,7 @@ class HttpStub {
       return of(this.unread as T);
     }
     if (endpoint.endsWith('/categories')) {
+      if (this.failCategories) return throwError(() => this.failure);
       return of(this.categories as T);
     }
     const page = pageOf(options);
@@ -186,7 +190,7 @@ describe('NotificationsService', () => {
     expect(service.unreadCount()).toBe(2);
     const call = http.calls[0];
     expect(call?.endpoint).toBe('/api/notifications/unread-count');
-    expect(call?.options?.context).toBeUndefined();
+    expect(call?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(false);
   });
 
   it('renders 99+ once the unread count passes 99', () => {
@@ -245,7 +249,8 @@ describe('NotificationsService', () => {
     expect(service.unreadCount()).toBe(1);
     const patch = http.calls.find(call => call.method === 'PATCH');
     expect(patch?.endpoint).toBe('/api/notifications/a/read');
-    expect(patch?.options?.context).toBeUndefined();
+    // The service tells its own failures, so the interceptor's toast is off.
+    expect(patch?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('tells the person when marking one read never reached the server', () => {
@@ -258,7 +263,7 @@ describe('NotificationsService', () => {
     expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining('marcar la notificación'));
   });
 
-  it('does not repeat the interceptor toast when the server answered the failure', () => {
+  it('tells an answered failure with the text it already carries, not the generic one', () => {
     http.pages.set(0, page(0, [notification('a')], false));
     service.fetchNotifications(0, 10);
     http.failPatch = true;
@@ -270,20 +275,24 @@ describe('NotificationsService', () => {
       instance: '/',
       requestId: 'r',
     };
-    http.failure = new ApiError(problem, null);
+    http.failure = new ApiError(problem, null, 'Esperá un momento y probá de nuevo.');
 
     service.markAsRead('a');
 
-    expect(toast.warning).not.toHaveBeenCalled();
+    expect(toast.warning).toHaveBeenCalledOnce();
+    expect(toast.warning).toHaveBeenCalledWith('Esperá un momento y probá de nuevo.');
   });
 
-  it('tells a failed unread-count read once, not on every poll', () => {
+  it('tells a failed unread-count read once, until a read works again', () => {
     http.failUnread = true;
 
     service.fetchUnreadCount();
     service.fetchUnreadCount();
 
     expect(toast.warning).toHaveBeenCalledTimes(1);
+    expect(toast.warning).toHaveBeenCalledWith(
+      expect.stringContaining('contador de notificaciones'),
+    );
 
     http.failUnread = false;
     service.fetchUnreadCount();
@@ -291,6 +300,42 @@ describe('NotificationsService', () => {
     service.fetchUnreadCount();
 
     expect(toast.warning).toHaveBeenCalledTimes(2);
+  });
+
+  it('tells a failed categories read once, with its own text', () => {
+    http.failCategories = true;
+
+    service.fetchCategories();
+    service.fetchCategories();
+
+    expect(toast.warning).toHaveBeenCalledTimes(1);
+    expect(toast.warning).toHaveBeenCalledWith(
+      expect.stringContaining('categorías de notificaciones'),
+    );
+  });
+
+  it('tells it when marking every notification read never reached the server', () => {
+    http.pages.set(0, page(0, [notification('a')], false));
+    service.fetchNotifications(0, 10);
+    http.failPost = true;
+
+    service.markAllAsRead();
+
+    expect(service.notifications()[0]?.isRead).toBe(false);
+    expect(toast.warning).toHaveBeenCalledWith(
+      expect.stringContaining('marcar las notificaciones como leídas'),
+    );
+  });
+
+  it('does not tell a failed read the app made by itself (silent)', () => {
+    http.pages.set(0, page(0, [notification('a')], false));
+    service.fetchNotifications(0, 10);
+    http.failPatch = true;
+
+    service.markAsRead('a', { silent: true });
+
+    expect(service.notifications()[0]?.isRead).toBe(false);
+    expect(toast.warning).not.toHaveBeenCalled();
   });
 
   it('keeps the optimistic read when the server accepts it', () => {
@@ -318,7 +363,7 @@ describe('NotificationsService', () => {
     expect(service.unreadCount()).toBe(2);
     const post = http.calls.find(call => call.method === 'POST');
     expect(post?.endpoint).toBe('/api/notifications/read-all');
-    expect(post?.options?.context).toBeUndefined();
+    expect(post?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(false);
   });
 
   it('opens one credentialed stream and ignores keep-alive comments', () => {

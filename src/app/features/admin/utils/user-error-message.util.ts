@@ -32,6 +32,25 @@ function statusOf(error: unknown): number | null {
 }
 
 /**
+ * Like {@link userErrorMessage}, but an {@link ApiError} that carries a `code` is shown as is: the
+ * interceptor already resolved its text from `errors.byCode` (or, when the code has no entry, from
+ * the status text), in the language the person picked.
+ *
+ * @param error whatever the failed call threw.
+ * @param fallback what to say when nothing more specific applies.
+ * @param byStatus texts that replace the default of a status for this screen.
+ */
+export function codedErrorMessage(
+  error: unknown,
+  fallback: string,
+  byStatus: Readonly<Record<number, string>> = {},
+): string {
+  return error instanceof ApiError && error.code
+    ? error.message
+    : userErrorMessage(error, fallback, byStatus);
+}
+
+/**
  * The text a screen may show for a failed call.
  *
  * The backend's `detail`, `title` and `message` are never shown: they are written for developers

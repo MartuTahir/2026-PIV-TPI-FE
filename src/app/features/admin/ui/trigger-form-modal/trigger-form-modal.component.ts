@@ -24,6 +24,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import {
   CreateNotificationTriggerRequest,
   NotificationChannel,
@@ -32,8 +33,7 @@ import {
   UpdateNotificationTriggerRequest,
 } from '../../data-access/notification-trigger.models';
 import { NotificationTriggerService } from '../../data-access/notification-trigger.service';
-import { ApiError } from '../../../../core/models/problem-details.model';
-import { userErrorMessage } from '../../utils/user-error-message.util';
+import { codedErrorMessage } from '../../utils/user-error-message.util';
 
 /** Pattern for uppercase snake_case trigger identifiers */
 const UPPER_SNAKE_CASE_REGEX = /^[A-Z][A-Z0-9_]*$/;
@@ -388,7 +388,7 @@ export class TriggerFormModalComponent implements AfterViewInit {
         error: (err: unknown) => {
           this.isSubmitting.set(false);
           this.errorMessage.set(
-            this.failureMessage(err, 'Ocurrió un error al intentar dar de alta el disparador.', {
+            codedErrorMessage(err, 'Ocurrió un error al intentar dar de alta el disparador.', {
               409: 'El identificador de disparador ya existe.',
             }),
           );
@@ -421,7 +421,7 @@ export class TriggerFormModalComponent implements AfterViewInit {
         error: (err: unknown) => {
           this.isSubmitting.set(false);
           const serverCode = err instanceof ApiError ? err.code : null;
-          const serverMsg = this.failureMessage(
+          const serverMsg = codedErrorMessage(
             err,
             'Ocurrió un error al intentar actualizar el disparador.',
           );
@@ -436,20 +436,6 @@ export class TriggerFormModalComponent implements AfterViewInit {
         },
       });
     }
-  }
-
-  /**
-   * Text for a failed save. An error with a `code` already carries its text from `errors.byCode`
-   * (in the person's language), so it is shown as is; anything else gets the status or fallback text.
-   */
-  private failureMessage(
-    err: unknown,
-    fallback: string,
-    byStatus: Readonly<Record<number, string>> = {},
-  ): string {
-    return err instanceof ApiError && err.code
-      ? err.message
-      : userErrorMessage(err, fallback, byStatus);
   }
 
   /**

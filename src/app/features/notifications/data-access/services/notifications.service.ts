@@ -1,3 +1,4 @@
+import { HttpContext } from '@angular/common/http';
 import { Injectable, InjectionToken, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
@@ -7,6 +8,7 @@ import {
   HttpGenericService,
   type RequestOptions,
 } from '../../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { I18nPort } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -77,7 +79,14 @@ export class NotificationsService {
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
-  /** A failed background read is told once, not on every poll, until a read works again. */
+  /**
+   * These calls tell their own failures ({@link reportFailure}), so the interceptor's toast is off:
+   * it stays quiet for some answered errors (rate limit, forbidden), and would double the rest.
+   */
+  private readonly quietOptions: RequestOptions = {
+    context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+  };
+  /** A failed background read is told once, until a read works again. */
   private unreadCountWarned = false;
   private categoriesWarned = false;
   private readonly createEventSource = inject(NOTIFICATION_EVENT_SOURCE_FACTORY);
@@ -130,7 +139,7 @@ export class NotificationsService {
   /** Loads `GET /api/notifications/unread-count` into {@link unreadCount}. */
   fetchUnreadCount(): void {
     this.http
-      .get<UnreadCountResponse>(`${NOTIFICATIONS_API}/unread-count`, this.requestOptions())
+      .get<UnreadCountResponse>(`${NOTIFICATIONS_API}/unread-count`, this.quietOptions)
       .subscribe({
         next: response => {
           this.unreadCountWarned = false;
@@ -185,7 +194,7 @@ export class NotificationsService {
   /** Loads `GET /api/notifications/categories` for the category filter. */
   fetchCategories(): void {
     this.http
-      .get<NotificationCategoriesResponse>(`${NOTIFICATIONS_API}/categories`, this.requestOptions())
+      .get<NotificationCategoriesResponse>(`${NOTIFICATIONS_API}/categories`, this.quietOptions)
       .subscribe({
         next: response => {
           this.categoriesState.set(
@@ -203,7 +212,7 @@ export class NotificationsService {
   }
 
   /** Marks one notification read in every feed, updates the counters, then tells other tabs. */
-  markAsRead(id: string): void {
+  markAsRead(id: string, options: { silent?: boolean } = {}): void {
     const snapshots = this.snapshotFeeds();
     const snapshotCount = this.unreadCountState();
     const snapshotCategories = this.categoriesState();
@@ -212,17 +221,16 @@ export class NotificationsService {
       this.unreadCountState.set(Math.max(0, snapshotCount - 1));
     }
 
-    this.http
-      .patch<unknown>(`${NOTIFICATIONS_API}/${id}/read`, {}, this.requestOptions())
-      .subscribe({
-        next: () => this.publish({ type: 'NOTIFICATION_READ', notificationId: id }),
-        error: (error: unknown) => {
-          this.restoreFeeds(snapshots);
-          this.unreadCountState.set(snapshotCount);
-          this.categoriesState.set(snapshotCategories);
-          this.reportFailure(error, 'notifications.errors.markRead');
-        },
-      });
+    this.http.patch<unknown>(`${NOTIFICATIONS_API}/${id}/read`, {}, this.quietOptions).subscribe({
+      next: () => this.publish({ type: 'NOTIFICATION_READ', notificationId: id }),
+      error: (error: unknown) => {
+        this.restoreFeeds(snapshots);
+        this.unreadCountState.set(snapshotCount);
+        this.categoriesState.set(snapshotCategories);
+        // A read the app made by itself (an open chat) is not worth telling the person about.
+        if (!options.silent) this.reportFailure(error, 'notifications.errors.markRead');
+      },
+    });
   }
 
   /** Marks every notification read in every feed, then tells other tabs. */
@@ -233,7 +241,7 @@ export class NotificationsService {
     this.applyAllReadEverywhere();
     this.unreadCountState.set(0);
 
-    this.http.post<unknown>(`${NOTIFICATIONS_API}/read-all`, {}, this.requestOptions()).subscribe({
+    this.http.post<unknown>(`${NOTIFICATIONS_API}/read-all`, {}, this.quietOptions).subscribe({
       next: () => this.publish({ type: 'ALL_NOTIFICATIONS_READ' }),
       error: (error: unknown) => {
         this.restoreFeeds(snapshots);
@@ -437,7 +445,7 @@ export class NotificationsService {
       return;
     }
     if (this.isActiveFocusedChat(notification)) {
-      this.markAsRead(notification.id);
+      this.markAsRead(notification.id, { silent: true });
     }
   }
 
@@ -474,13 +482,12 @@ export class NotificationsService {
   }
 
   /**
-   * Tells the person a request failed. An error the service answered (an {@link ApiError}) already
-   * got the interceptor's toast; one that never reached it (offline, timeout) gets none, so it is
-   * told here.
+   * Tells the person a request failed. An answered error ({@link ApiError}) already carries its
+   * text, resolved from `errors.byCode`, the type or the status; one that never got an answer
+   * (offline, timeout) gets the message of the action that failed.
    */
   private reportFailure(error: unknown, key: string): void {
-    if (error instanceof ApiError) return;
-    this.toast.warning(this.i18n.t(key));
+    this.toast.warning(error instanceof ApiError ? error.message : this.i18n.t(key));
   }
 
   private requestOptions(params?: RequestOptions['params']): RequestOptions {
