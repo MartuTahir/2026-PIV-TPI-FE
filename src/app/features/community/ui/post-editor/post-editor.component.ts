@@ -226,9 +226,11 @@ export class PostEditorComponent {
     return Array.from(new Set(parseQuestionTags(this.tagsInput()).map(tag => tag.toLowerCase())));
   });
 
-  private readonly completedTags = computed(() =>
-    parseQuestionTags(this.tagsInput().split(',').slice(0, -1).join(',')),
-  );
+  private readonly completedTags = computed(() => {
+    const list = this.tags();
+    if (list.length > 0) return list;
+    return parseQuestionTags(this.tagsInput().split(',').slice(0, -1).join(','));
+  });
   readonly canSuggest = computed(() => this.completedTags().length < 5);
 
   private readonly draft = computed<QuestionDraft>(() => ({
@@ -379,11 +381,6 @@ export class PostEditorComponent {
       if (parsed.join(',') !== current.join(',')) {
         this.tags.set(parsed);
       }
-    });
-
-    effect(() => {
-      const prefix = this.tagsInput().split(',').at(-1) ?? '';
-      this.tagsQueryChanged.emit(normalizeQuestionTag(prefix));
     });
 
     effect(() => {

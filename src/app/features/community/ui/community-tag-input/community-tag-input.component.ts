@@ -158,6 +158,8 @@ export class CommunityTagInputComponent {
 
   selectSuggestion(suggestion: TagResponse | QuestionTag): void {
     this.addTag(suggestion.name);
+    this.isDropdownOpen.set(false);
+    this.highlightedIndex.set(-1);
     this.focusInput();
   }
 
@@ -253,7 +255,7 @@ export class CommunityTagInputComponent {
 
   onFocus(): void {
     this.isFocused.set(true);
-    if (!this.isMaxReached() && (this.inputText().trim() || this.suggestions().length > 0)) {
+    if (!this.isMaxReached() && this.inputText().trim().length > 0) {
       this.isDropdownOpen.set(true);
     }
   }
