@@ -3470,7 +3470,7 @@
       "unavailable": "{{ provider }} is not available right now.",
       "alreadyLinked": "You already have a {{ provider }} account linked to this account.",
       "accountTaken": "This {{ provider }} is already used by another account.",
-      "genericError": "We couldn't complete the action. Try again.",
+      "genericError": "We couldn't complete the action with {{ provider }}. Try again later.",
       "unlinkTitle": "Unlink provider",
       "unlinkText": "Are you sure you want to unlink {{ provider }}?",
       "unlink": "Unlink"
@@ -3534,7 +3534,7 @@
       "loading": "Loading active sessions",
       "closeOthers": "Close all other sessions",
       "loadErrorTitle": "We couldn't load your sessions",
-      "loadErrorDescription": "Try again to see the devices with access to your account.",
+      "loadErrorDescription": "It may be a connection or service problem. Check your network and try again to see the devices with access to your account.",
       "retry": "Try again",
       "emptyTitle": "No active sessions",
       "emptyDescription": "Your account has no sessions available to display.",
@@ -3603,7 +3603,7 @@
       "revokeConfirmTitle": "Withdraw your acceptance?",
       "revokeConfirmText": "We'll sign you out right away. Next time you sign in you'll have to accept the current terms again.",
       "revokeCancel": "Cancel",
-      "revokeFailed": "We couldn't withdraw your acceptance. Try again in a few seconds."
+      "revokeFailed": "We couldn't confirm whether the withdrawal of your acceptance was recorded. Reload the page or sign in again to check its state before trying again."
     },
     "signOut": {
       "title": "Sign out",
@@ -3662,8 +3662,8 @@
         "size": "The image is larger than 5 MB. Choose a smaller one.",
         "invalid": "The file is not a valid image. Try another one.",
         "unavailable": "We could not save the photo right now. Try again later.",
-        "failed": "We could not upload the photo. Try again.",
-        "removeFailed": "We could not remove the photo. Try again."
+        "failed": "We couldn't upload the photo. Try again; if it keeps failing, check your connection.",
+        "removeFailed": "We couldn't remove the photo. Try again; if it keeps failing, check your connection."
       },
       "add": "Add photo",
       "hint": "JPG, PNG or WebP · up to 5 MB",
@@ -8406,6 +8406,7 @@
         "back": "Back",
         "cancel": "Cancel",
         "close": "Close",
+        "exit": "Exit",
         "failedTitle": "The operation could not be completed",
         "pagination": {
           "nav": "Pagination",
@@ -8647,8 +8648,11 @@
         "pendingCalibration": "Pending course calibration",
         "pendingCalibrationBody": "Until then, the previous evaluator keeps being used.",
         "overrides": "Courses that customize it: {{ count }}",
+        "configure": "Configure",
+        "noModelAssigned": "No model assigned",
+        "noBackupAssigned": "No backup",
         "principal": "Principal",
-        "backup": "Backup {{ n }}",
+        "backup": "Backup {{ n }} (optional)",
         "model": "Model",
         "changeTo": "Change to",
         "pickModel": "Pick a model…",
@@ -8658,6 +8662,9 @@
         "test": "Test",
         "testSlot": "Test {{ slot }}",
         "removeBackup": "Remove backup {{ n }}",
+        "remove": "Remove",
+        "pipelineTitle": "Execution chain",
+        "failoverStep": "if fails or quota exhausted",
         "addBackup": "Add backup",
         "maxBackups": "(2 at most)",
         "fallbackHint": "If the principal fails or does not answer in time, the next one is used.",
@@ -8670,7 +8677,7 @@
         "none": "none",
         "candidate": "Candidate:",
         "candidateRole": "candidate",
-        "candidateBody": "The model in use keeps grading until the candidate passes calibration.",
+        "candidateBody": "This model will replace the active evaluator once it passes calibration. Meanwhile, the active evaluator continues grading challenges.",
         "goToCalibration": "Go to Calibration",
         "dropCandidate": "Drop candidate",
         "usesGlobal": "Uses the platform settings ·",
@@ -8697,7 +8704,11 @@
           "reset": "{{ name }} is back to the platform settings"
         },
         "assignedByMe": "Assigned by you on {{ date }}",
-        "assignedByOther": "Assigned by another teacher on {{ date }}"
+        "assignedByOther": "Assigned by another teacher on {{ date }}",
+        "primaryModel": "Primary model",
+        "noBackups": "No backups",
+        "backupCountOne": "1 backup",
+        "backupCountMany": "{{ count }} backups"
       }
     },
     "calibration": {
@@ -10991,7 +11002,7 @@
       "subtitle": "Define the information shared by future courses.",
       "errorTitle": "Couldn't create the course",
       "shortName": "Short name / Code (optional)",
-      "shortNamePlaceholder": "E.g.: TPI-2026, PROG4",
+      "shortNamePlaceholder": "E.g.: PIV",
       "name": "Full name *",
       "namePlaceholder": "E.g.: Programming IV",
       "shortDescription": "Short description (optional)",
@@ -11090,8 +11101,8 @@
       "aiLabel": "AI usage",
       "aiSwitch": "Use AI in this course",
       "aiBlocked": "AI can't be enabled because the subject has no approved calibration.",
-      "visibleToStudents": "Visible to students",
-      "visibleToStudentsHint": "When off, only teachers see it.",
+      "visibility": "Visibility",
+      "visibilityStudents": "Students",
       "tags": "Tags (comma separated, optional)",
       "tagsPlaceholder": "E.g. night-shift, react, utn",
       "staffLabel": "Assigned Teaching Staff",
@@ -18444,6 +18455,9 @@
       "previous": "Previous page",
       "next": "Next page",
       "page": "Page"
+    },
+    "clipboard": {
+      "copyFailed": "We couldn't copy to the clipboard. Check your browser permissions or copy the text manually."
     }
   },
   "groupProgress": {
@@ -19692,7 +19706,7 @@
     "viewProfile": "View profile",
     "loading": "Loading the profile",
     "missing": "We couldn't find this profile. The account may no longer be available.",
-    "error": "We could not load the profile.",
+    "error": "We couldn't load the profile. It may be a connection problem; try again.",
     "retry": "Try again",
     "localTime": "it is {{ time }} there",
     "socials": "{{ name }}'s links",
