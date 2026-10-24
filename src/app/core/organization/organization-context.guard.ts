@@ -70,6 +70,19 @@ export const organizationContextGuard: CanActivateFn = (route, state) => {
   }
   if (tailPath(state.url) === 'organization-unavailable') return true;
 
+  // A signed-in member of another organization goes back to their own organization before the
+  // requested one is looked up, and without a notice: the answer must not reveal whether that
+  // slug exists.
+  const activeSlug = tokenStore.isAuthenticated() ? tokenStore.organizationSlug() : null;
+  if (activeSlug && tokenStore.organizationId() !== null && activeSlug !== slug) {
+    const requested = router.parseUrl(state.url);
+    const targetSegments = stripOrganizationRoutePrefix(state.url).split('/').filter(Boolean);
+    return router.createUrlTree(['/o', activeSlug, ...targetSegments], {
+      queryParams: requested.queryParams,
+      fragment: requested.fragment ?? undefined,
+    });
+  }
+
   return context.load(slug).pipe(
     map(organization => {
       if (organization.slug !== slug || !tokenStore.isAuthenticated()) return true;
@@ -88,10 +101,7 @@ export const organizationContextGuard: CanActivateFn = (route, state) => {
         const scopedPath = stripOrganizationRoutePrefix(state.url);
         const targetSegments = scopedPath.split('/').filter(Boolean);
         return router.createUrlTree(['/o', sessionSlug, ...targetSegments], {
-          queryParams: {
-            ...queryAndFragment.queryParams,
-            notice: 'organization-session-mismatch',
-          },
+          queryParams: queryAndFragment.queryParams,
           fragment: queryAndFragment.fragment ?? undefined,
         });
       }
