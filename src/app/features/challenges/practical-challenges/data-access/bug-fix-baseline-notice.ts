@@ -1,5 +1,7 @@
 import { BugFixBaseline, BugFixPreview } from './challenge-authoring.models';
+import { httpStatus } from './attempt-workspace.state';
 import { WorkspaceFileDto } from './practical-challenges.models';
+import { WriteHttpError } from './write-http-error';
 
 /** How often a pending run against the original code is read again, in milliseconds. */
 export const BUG_FIX_BASELINE_POLL_MS = 4000;
@@ -21,6 +23,28 @@ export const BUG_FIX_PREVIEW_MAX_BYTES = 512 * 1024;
 
 /** Dictionary prefix of the notices. */
 const KEY = 'practicalAuthoringV2.bugFixBaseline';
+
+/** Maps stable preview rejection codes to recovery instructions in the active language. */
+export function bugFixPreviewRequestProblem(failure: unknown): string {
+  if (failure instanceof WriteHttpError) {
+    const code = (failure.code ?? failure.type)
+      ?.split('/')
+      .pop()
+      ?.toUpperCase()
+      .replaceAll('-', '_');
+    if (
+      code === 'PRACTICAL_BUG_FIX_PREVIEW_GRADING_INVALID' ||
+      code === 'BUG_FIX_PREVIEW_GRADING_INVALID'
+    )
+      return `${KEY}.previewGradingInvalid`;
+    if (
+      code === 'PRACTICAL_BUG_FIX_PREVIEW_GRADING_UNAVAILABLE' ||
+      code === 'BUG_FIX_PREVIEW_GRADING_UNAVAILABLE'
+    )
+      return `${KEY}.previewGradingUnavailable`;
+  }
+  return httpStatus(failure) === 400 ? `${KEY}.previewRejected` : `${KEY}.previewRequestFailed`;
+}
 
 export interface BugFixRunStatusView {
   readonly labelKey: string;
@@ -212,7 +236,15 @@ export function bugFixPreviewNotice(preview: BugFixPreview | null): BugFixBaseli
         key,
         kind: 'error',
         titleKey: `${KEY}.previewFinished`,
-        detailKey: `${KEY}.previewFailed`,
+        detailKey:
+          preview.reason ===
+          'Complete draft previews require Sandbox; local execution cannot apply grading.yml'
+            ? `${KEY}.previewLocalUnsupported`
+            : preview.reason?.startsWith('The original code or its tests do not compile:')
+              ? `${KEY}.previewCompilationFailed`
+              : preview.reason === 'No private test ran; add at least one private test'
+                ? `${KEY}.previewNoPrivateTests`
+                : `${KEY}.previewFailed`,
         params: {},
       };
   }

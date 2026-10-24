@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { BugFixBaseline, BugFixBaselineStatus, BugFixPreview } from './challenge-authoring.models';
+import { WriteHttpError } from './write-http-error';
 import {
   bugFixBaselineNotice,
   bugFixPreviewNotice,
   bugFixPreviewProblem,
+  bugFixPreviewRequestProblem,
   bugFixPreviewStatus,
   bugFixRunStatus,
   bugFixSnapshotKey,
@@ -269,5 +271,40 @@ describe('bugFixPreviewNotice with visible and private tests', () => {
         }),
       )?.detailKey,
     ).toBe('practicalAuthoringV2.bugFixBaseline.previewInvalid');
+  });
+
+  it.each([
+    [
+      'The original code or its tests do not compile: javac diagnostics',
+      'previewCompilationFailed',
+    ],
+    ['No private test ran; add at least one private test', 'previewNoPrivateTests'],
+    [
+      'Complete draft previews require Sandbox; local execution cannot apply grading.yml',
+      'previewLocalUnsupported',
+    ],
+  ])('explains the failed execution: %s', (reason, key) => {
+    expect(bugFixPreviewNotice(preview({ status: 'FAILED', reason }))?.detailKey).toBe(
+      `practicalAuthoringV2.bugFixBaseline.${key}`,
+    );
+  });
+});
+
+describe('bugFixPreviewRequestProblem', () => {
+  it.each([
+    [400, 'PRACTICAL_BUG_FIX_PREVIEW_GRADING_INVALID', 'previewGradingInvalid'],
+    [503, 'PRACTICAL_BUG_FIX_PREVIEW_GRADING_UNAVAILABLE', 'previewGradingUnavailable'],
+    [400, 'https://example.test/problems/bug-fix-preview-grading-invalid', 'previewGradingInvalid'],
+    [400, undefined, 'previewRejected'],
+    [500, undefined, 'previewRequestFailed'],
+  ])('maps status %s and code %s to recovery copy', (status, code, key) => {
+    const failure = new WriteHttpError(status, 'Untranslated server detail', {
+      code,
+      type: code,
+      title: undefined,
+      detail: undefined,
+      retryAfter: undefined,
+    });
+    expect(bugFixPreviewRequestProblem(failure)).toBe(`practicalAuthoringV2.bugFixBaseline.${key}`);
   });
 });

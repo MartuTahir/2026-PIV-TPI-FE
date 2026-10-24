@@ -1,0 +1,191 @@
+import '@angular/compiler';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { AuthService } from '../../../core/auth/auth.service';
+import { NotificationSoundEngineService } from '../../../core/services/notification-sound-engine.service';
+import { ChatMuteService } from './chat-mute.service';
+import {
+  CHAT_AUDIO_PLAYER,
+  CHAT_SOUND_STORAGE_KEY,
+  ChatSoundService,
+  defaultWebAudioChime,
+} from './chat-sound.service';
+
+const storageMap = new Map<string, string>();
+const storageMock = {
+  getItem: (k: string): string | null => storageMap.get(k) ?? null,
+  setItem: (k: string, v: string): void => {
+    storageMap.set(k, v);
+  },
+  removeItem: (k: string): void => {
+    storageMap.delete(k);
+  },
+  clear: (): void => {
+    storageMap.clear();
+  },
+};
+if (typeof globalThis.localStorage === 'undefined') {
+  Object.defineProperty(globalThis, 'localStorage', { value: storageMock, writable: true });
+}
+
+describe('ChatSoundService (HU-15: Sonido al recibir un mensaje)', () => {
+  let service: ChatSoundService;
+  let audioPlayerMock: ReturnType<typeof vi.fn>;
+  let muteServiceMock: { isMuted: ReturnType<typeof vi.fn> };
+  let soundEngineMock: { playSound: ReturnType<typeof vi.fn> };
+  const currentUserSignal = signal<{ id: string } | null>({ id: 'user-ana' });
+
+  beforeEach(() => {
+    localStorage.clear();
+    audioPlayerMock = vi.fn();
+    muteServiceMock = {
+      isMuted: vi.fn((_channelId: string): boolean => false),
+    };
+    soundEngineMock = {
+      playSound: vi.fn((_kind: string, _id?: string | null): boolean => true),
+    };
+    currentUserSignal.set({ id: 'user-ana' });
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        ChatSoundService,
+        { provide: CHAT_AUDIO_PLAYER, useValue: audioPlayerMock },
+        { provide: ChatMuteService, useValue: muteServiceMock },
+        { provide: AuthService, useValue: { currentUser: currentUserSignal } },
+        {
+          provide: NotificationSoundEngineService,
+          useFactory: (): null => null,
+        },
+      ],
+    });
+
+    service = TestBed.inject(ChatSoundService);
+  });
+
+  it('CA1: plays sound exactly 1 time when another user sends a message in an unmuted channel', () => {
+    const played = service.onIncomingMessage('channel-1', 'user-beto', 'msg-101');
+
+    expect(played).toBe(true);
+    expect(audioPlayerMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('CA1: deduplicates so identical messageId only triggers sound once', () => {
+    const firstCall = service.onIncomingMessage('channel-1', 'user-beto', 'msg-101');
+    const secondCall = service.onIncomingMessage('channel-1', 'user-beto', 'msg-101');
+
+    expect(firstCall).toBe(true);
+    expect(secondCall).toBe(false);
+    expect(audioPlayerMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('CA2: plays 0 sounds when message is sent by the current user (own message)', () => {
+    const played = service.onIncomingMessage('channel-1', 'user-ana', 'msg-own');
+
+    expect(played).toBe(false);
+    expect(audioPlayerMock).not.toHaveBeenCalled();
+  });
+
+  it('CA3: plays 0 sounds if the channel is silenced (HU-16)', () => {
+    muteServiceMock.isMuted.mockImplementation(
+      (channelId: string) => channelId === 'channel-muted',
+    );
+
+    const played = service.onIncomingMessage('channel-muted', 'user-beto', 'msg-102');
+
+    expect(played).toBe(false);
+    expect(audioPlayerMock).not.toHaveBeenCalled();
+    expect(muteServiceMock.isMuted).toHaveBeenCalledWith('channel-muted');
+  });
+
+  it('CA4: catches audio device or autoplay restriction exceptions without throwing', () => {
+    audioPlayerMock.mockImplementation(() => {
+      throw new Error(
+        "NotAllowedError: play() failed because the user didn't interact with the document first.",
+      );
+    });
+
+    expect(() => {
+      const result = service.onIncomingMessage('channel-1', 'user-beto', 'msg-103');
+      expect(result).toBe(false);
+    }).not.toThrow();
+  });
+
+  it('disables sound when user sound preference is turned off', () => {
+    service.setSoundEnabled(false);
+    expect(service.soundEnabled()).toBe(false);
+    expect(localStorage.getItem(CHAT_SOUND_STORAGE_KEY)).toBe('false');
+
+    const played = service.onIncomingMessage('channel-1', 'user-beto', 'msg-104');
+
+    expect(played).toBe(false);
+    expect(audioPlayerMock).not.toHaveBeenCalled();
+  });
+
+  it('re-enabling sound allows audio chime to play again', () => {
+    service.setSoundEnabled(false);
+    service.setSoundEnabled(true);
+    expect(service.soundEnabled()).toBe(true);
+
+    const played = service.onIncomingMessage('channel-1', 'user-beto', 'msg-105');
+
+    expect(played).toBe(true);
+    expect(audioPlayerMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores invalid channel or author identifiers gracefully', () => {
+    expect(service.onIncomingMessage('', 'user-beto', 'msg-106')).toBe(false);
+    expect(service.onIncomingMessage('channel-1', '', 'msg-107')).toBe(false);
+    expect(service.onIncomingMessage(null, 'user-beto', 'msg-108')).toBe(false);
+    expect(service.onIncomingMessage('channel-1', null, 'msg-109')).toBe(false);
+    expect(audioPlayerMock).not.toHaveBeenCalled();
+  });
+
+  it('defaultWebAudioChime handles missing AudioContext safely in headless test environment', () => {
+    expect(() => defaultWebAudioChime()).not.toThrow();
+  });
+
+  describe('with NotificationSoundEngineService', () => {
+    let serviceWithEngine: ChatSoundService;
+
+    beforeEach(() => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          ChatSoundService,
+          { provide: CHAT_AUDIO_PLAYER, useValue: audioPlayerMock },
+          { provide: ChatMuteService, useValue: muteServiceMock },
+          { provide: AuthService, useValue: { currentUser: currentUserSignal } },
+          { provide: NotificationSoundEngineService, useValue: soundEngineMock },
+        ],
+      });
+      serviceWithEngine = TestBed.inject(ChatSoundService);
+    });
+
+    it('routes direct channel incoming message to CHAT_INDIVIDUAL', () => {
+      const result = serviceWithEngine.onIncomingMessage(
+        'channel-1',
+        'user-beto',
+        'msg-dir-1',
+        false,
+      );
+      expect(result).toBe(true);
+      expect(soundEngineMock.playSound).toHaveBeenCalledWith('CHAT_INDIVIDUAL', 'msg-dir-1');
+      expect(audioPlayerMock).not.toHaveBeenCalled();
+    });
+
+    it('routes group channel incoming message to CHAT_GROUP', () => {
+      const result = serviceWithEngine.onIncomingMessage(
+        'channel-grp',
+        'user-beto',
+        'msg-grp-1',
+        true,
+      );
+      expect(result).toBe(true);
+      expect(soundEngineMock.playSound).toHaveBeenCalledWith('CHAT_GROUP', 'msg-grp-1');
+      expect(audioPlayerMock).not.toHaveBeenCalled();
+    });
+  });
+});

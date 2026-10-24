@@ -18,6 +18,8 @@ import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state
   imports: [RouterLink, GenericButtonStyle, ErrorStateComponent, TPipe],
   template: `
     <section class="manage-forbidden-state">
+      <!-- It replaces the market header and its h1, and the error state names no heading. -->
+      <h1 class="tpi-sr-only">{{ 'marketplace.errors.forbidden.heading' | t }}</h1>
       <app-error-state
         [title]="'marketplace.errors.forbidden.title' | t"
         [description]="'marketplace.errors.forbidden.description' | t"

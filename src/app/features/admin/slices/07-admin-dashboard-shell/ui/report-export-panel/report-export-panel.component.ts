@@ -30,6 +30,7 @@ import {
   REPORT_EXPORT_OPTIONS,
   ReportExportFormat,
   ReportExportJob,
+  ReportExportNotice,
   ReportExportRequest,
   ReportExportStatus,
   ReportExportType,
@@ -48,6 +49,15 @@ const STATUS_PRESENTATION: Record<ReportExportStatus, { labelKey: string; family
     FAILED: { labelKey: 'admin.reportExport.status.failed', family: 'failed' },
     EXPIRED: { labelKey: 'admin.reportExport.status.expired', family: 'idle' },
   };
+
+const NOTICE_KEYS: Record<ReportExportNotice, string> = {
+  expired: 'admin.reportExport.errors.expired',
+  stillRunning: 'admin.reportExport.errors.stillRunning',
+  forbiddenCourse: 'admin.reportExport.errors.forbiddenCourse',
+  forbiddenReport: 'admin.reportExport.errors.forbiddenReport',
+  notFound: 'admin.reportExport.errors.notFound',
+  generic: 'admin.reportExport.errors.generic',
+};
 
 /**
  * Requests asynchronous exports of the reports (HU09, 09-T2) and lists the
@@ -79,6 +89,9 @@ export class ReportExportPanelComponent {
 
   /** Exports requested in this session, newest first. */
   readonly jobs = input<ReportExportJob[]>([]);
+
+  /** Trusted notice keys produced by the tracker, never copied from the worker payload. */
+  readonly jobNotices = input<ReadonlyMap<string, ReportExportNotice>>(new Map());
 
   /** True while a request is being sent. */
   readonly submitting = input(false);
@@ -253,6 +266,12 @@ export class ReportExportPanelComponent {
 
   statusLabel(job: ReportExportJob): string {
     return this.text(STATUS_PRESENTATION[job.status].labelKey);
+  }
+
+  /** Safe, localized notice for an expired link or a tracked synthetic failure. */
+  jobNotice(job: ReportExportJob): string {
+    const notice = job.status === 'EXPIRED' ? 'expired' : this.jobNotices().get(job.jobId);
+    return notice ? this.text(NOTICE_KEYS[notice]) : '';
   }
 
   /** Tone, appearance and icon of the badge of a job, from the shared status map. */

@@ -32,6 +32,7 @@ import {
   SectionReadingProgress,
   Student,
   StudentLevel,
+  activitiesOf,
   sortOrderOf,
   withSubsections,
 } from '../roadmap/roadmap.models';
@@ -390,7 +391,13 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       switchMap(roadmap =>
         this.http.post<ApiResponse<BackendSectionResponse>>(
           `${this.roadmapPath(courseCohortId)}/sections`,
-          toBackendSectionBody(dto.name, sortOrder ?? roadmap.sections.length + 1, dto.biome),
+          toBackendSectionBody(
+            dto.name,
+            sortOrder ?? roadmap.sections.length + 1,
+            dto.biome,
+            {},
+            dto.parentSectionId,
+          ),
         ),
       ),
       // POST /sections returns the created section itself, not the whole roadmap.
@@ -405,6 +412,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           // What the backend stored, not what was asked: it is what every student will see
           biome: fromBackendBiome(created.biome),
           ...availabilityOf(created),
+          ...(created.parentSectionId ? { parentSectionId: created.parentSectionId } : {}),
         };
       }),
       this.fail('addSection'),
@@ -418,7 +426,10 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   ): Observable<Section> {
     return this.getRoadmap(courseCohortId).pipe(
       switchMap((roadmap: Roadmap) => {
-        const current = roadmap.sections.find((section: Section) => section.id === sectionId);
+        // A zone at any depth is edited the same way as a unit (HU-58)
+        const current = withSubsections(roadmap.sections).find(
+          (section: Section) => section.id === sectionId,
+        );
         if (!current) {
           return throwError(
             () => new RoadmapApiError('updateSection', 404, 'section.not-found', sectionId),
@@ -441,6 +452,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           activities: saved.nodes.map(backendNodeToActivity),
           biome: fromBackendBiome(saved.biome),
           ...availabilityOf(saved),
+          ...(saved.parentSectionId ? { parentSectionId: saved.parentSectionId } : {}),
         };
       }),
       this.fail('updateSection'),
@@ -527,7 +539,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     let previousContentId: string | undefined;
     return this.getRoadmap(courseCohortId).pipe(
       switchMap((roadmap: Roadmap) => {
-        const activities = withSubsections(roadmap.sections).flatMap(section => section.activities);
+        const activities = activitiesOf(roadmap.sections);
         const index = activities.findIndex((activity: Activity) => activity.id === activityId);
         const current = activities[index];
         if (index < 0 || !current) {
@@ -536,27 +548,63 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           );
         }
         previousContentId = current.contentId;
-        // Window and challenge limits are only writable through the full PUT contract.
-        // Keep the node's order, position and lives policy while replacing the editor fields.
+        // A PATCH leaves untouched anything it does not send, so clearing the window, the limit or
+        // the retries needs the full PUT contract.
+        const availabilityChanged =
+          (dto.availableFrom ?? undefined) !== (current.availableFrom ?? undefined) ||
+          (dto.availableUntil ?? undefined) !== (current.availableUntil ?? undefined);
+        const timeLimitChanged =
+          (dto.timeLimitMinutes ?? undefined) !== (current.timeLimitMinutes ?? undefined);
+        // A null in `NodePatch` leaves the field untouched, so clearing the retries needs the PUT.
+        const retriesCleared = dto.allowedRetries === null && current.allowedRetries !== undefined;
+        if (availabilityChanged || timeLimitChanged || retriesCleared) {
+          // NodeRequest is a full replacement. Keep every field the dialog does not edit from
+          // the current node, while letting blank availability/limit fields clear their values.
+          const merged: NewActivity = {
+            name: dto.name,
+            type: dto.type,
+            isMandatory: dto.isMandatory,
+            challengeId: dto.challengeId ?? current.challengeId,
+            livesPolicy: dto.livesPolicy ?? current.livesPolicy,
+            iconKey: dto.iconKey ?? current.iconKey,
+            description: dto.description ?? current.description,
+            difficulty: dto.difficulty ?? current.difficulty,
+            resourceUrl: dto.resourceUrl ?? current.resourceUrl,
+            resourceType: dto.resourceType ?? current.resourceType,
+            positionX: dto.positionX ?? current.positionX,
+            positionY: dto.positionY ?? current.positionY,
+            biome: dto.biome ?? current.biome,
+            allowedRetries:
+              dto.allowedRetries !== undefined ? dto.allowedRetries : current.allowedRetries,
+            availableFrom: dto.availableFrom,
+            availableUntil: dto.availableUntil,
+            timeLimitMinutes: dto.timeLimitMinutes,
+          };
+          return this.http.put<ApiResponse<BackendNodeResponse>>(
+            `${ROADMAP_API_PREFIX}/nodes/${activityId}`,
+            toBackendNodeBody(merged, sortOrderOf(current, index)),
+          );
+        }
+        // T-41.1: PATCH parcial — solo campos editables. livesPolicy se preserva
+        // desde current/dto para que un RECOVERY no caiga a STANDARD.
         const mergedLivesPolicy = dto.livesPolicy ?? current.livesPolicy;
-        return this.http.put<ApiResponse<BackendNodeResponse>>(
+        return this.http.patch<ApiResponse<BackendNodeResponse>>(
           `${ROADMAP_API_PREFIX}/nodes/${activityId}`,
-          toBackendNodeBody(
-            {
-              ...dto,
-              challengeId: dto.challengeId ?? current.challengeId,
-              livesPolicy: mergedLivesPolicy,
-              iconKey: dto.iconKey ?? current.iconKey,
-              difficulty: dto.difficulty ?? current.difficulty,
-              positionX: dto.positionX ?? current.positionX,
-              positionY: dto.positionY ?? current.positionY,
-              biome: dto.biome ?? current.biome,
-            },
-            sortOrderOf(current, index),
-          ),
+          toBackendNodePatchBody({
+            type: dto.type,
+            name: dto.name,
+            mandatory: dto.isMandatory,
+            challengeId: dto.challengeId ?? current.challengeId,
+            livesPolicy: mergedLivesPolicy,
+            iconKey: dto.iconKey ?? current.iconKey,
+            difficulty: dto.difficulty ?? current.difficulty,
+            resourceUrl: dto.resourceUrl,
+            resourceType: dto.resourceType,
+            allowedRetries: dto.allowedRetries,
+          }),
         );
       }),
-      // PUT /nodes/{id} returns the updated node itself, not the whole roadmap.
+      // PATCH /nodes/{id} and PUT /nodes/{id} return the updated node itself, not the whole roadmap.
       map((response: ApiResponse<BackendNodeResponse>) => backendNodeToActivity(response.data)),
       switchMap((saved: Activity) => {
         const contentId = dto.contentId;
@@ -662,9 +710,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     return this.getRoadmap(courseCohortId).pipe(
       switchMap((roadmap: Roadmap) => {
         const section = withSubsections(roadmap.sections).find((s: Section) => s.id === sectionId);
-        const activities = section
-          ? section.activities
-          : withSubsections(roadmap.sections).flatMap((s: Section) => s.activities);
+        const activities = section ? section.activities : activitiesOf(roadmap.sections);
         const draggedIndex = activities.findIndex((a: Activity) => a.id === activityId);
         const targetIndex = activities.findIndex((a: Activity) => a.id === targetActivityId);
         const dragged = activities[draggedIndex];
@@ -885,9 +931,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   ): Observable<Connection> {
     return this.getRoadmap(courseCohortId).pipe(
       switchMap((roadmap: Roadmap) => {
-        const activities = withSubsections(roadmap.sections).flatMap(
-          (section: Section) => section.activities,
-        );
+        const activities = activitiesOf(roadmap.sections);
         const destination = activities.find(
           (activity: Activity) => activity.id === nodeDestinationId,
         );
@@ -941,9 +985,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     const nodeDestinationId = connectionId.slice(separator + 2);
     return this.getRoadmap(courseCohortId).pipe(
       switchMap((roadmap: Roadmap) => {
-        const activities = withSubsections(roadmap.sections).flatMap(
-          (section: Section) => section.activities,
-        );
+        const activities = activitiesOf(roadmap.sections);
         const destination = activities.find(
           (activity: Activity) => activity.id === nodeDestinationId,
         );

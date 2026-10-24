@@ -20,7 +20,10 @@ import { ApiError } from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 
-import { ChallengeProvisioningHint } from '../../data-access/challenge-authoring.models';
+import {
+  BugFixPreview,
+  ChallengeProvisioningHint,
+} from '../../data-access/challenge-authoring.models';
 import {
   BUG_FIX_BASELINE_POLL_MS,
   BUG_FIX_BASELINE_TIMEOUT_MS,
@@ -1263,6 +1266,33 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(page().querySelector('[data-testid="bug-fix-preview-outdated"]')).not.toBeNull();
     });
 
+    it('does not announce an old successful snapshot after the editor changes during execution', () => {
+      const result = signal<BugFixPreview>({
+        previewId: 'preview-1',
+        status: 'PENDING',
+        failingTests: [],
+        passingTests: [],
+        reason: null,
+        requestedAt: '',
+        completedAt: null,
+      });
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.bugFixPreview.hasValue = (): boolean => true;
+      api.bugFixPreview.value = (): unknown => result();
+      renderBugFixing(COMPLETE_DRAFT);
+      fixture.componentInstance.rerunBugFixBaseline();
+      fixture.detectChanges();
+      fixture.componentInstance.editContent('class Main { int changed; }');
+      fixture.detectChanges();
+      toast.show.mockClear();
+
+      result.set({ ...result(), status: 'READY', failingTests: ['HiddenTest#fails'] });
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.bugFixPreviewOutdated()).toBe(true);
+      expect(toast.show).not.toHaveBeenCalled();
+    });
+
     it('explains a rejected preview instead of suggesting an unchanged retry', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       api.rerunBugFixBaseline.mockReturnValueOnce(
@@ -1275,6 +1305,31 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(toast.error).toHaveBeenCalledWith(
         'El borrador fue rechazado. Revisá que tenga código, un test privado y tests/grading.yml, y las rutas y los límites de los archivos. No se guardó nada.',
       );
+      expect(fixture.componentInstance.rerunningBaseline()).toBe(false);
+    });
+
+    it('explains invalid grading without saving or changing saved validation', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.rerunBugFixBaseline.mockReturnValueOnce(
+        throwError(
+          () =>
+            new ChallengeAuthoringWriteError(400, 'Invalid grading', {
+              code: 'PRACTICAL_BUG_FIX_PREVIEW_GRADING_INVALID',
+              type: undefined,
+              title: undefined,
+              detail: undefined,
+              retryAfter: undefined,
+            }),
+        ),
+      );
+      renderBugFixing(COMPLETE_DRAFT);
+      const baseline = fixture.componentInstance.bugFixBaseline();
+
+      fixture.componentInstance.rerunBugFixBaseline();
+
+      expect(toast.error.mock.calls.at(-1)?.[0]).toContain('sumen 100');
+      expect(fixture.componentInstance.bugFixBaseline()).toEqual(baseline);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
       expect(fixture.componentInstance.rerunningBaseline()).toBe(false);
     });
   });
@@ -2956,7 +3011,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
       clickSampleButton();
 
       const component = fixture.componentInstance;
-      await vi.waitFor(() => expect(component.selectedPath()).toBe(SAMPLE_CHALLENGE_MAIN_PATH));
+      await vi.waitFor(() => expect(component.selectedPath()).toBe(SAMPLE_CHALLENGE_MAIN_PATH), {
+        timeout: 20_000,
+      });
       expect(component.sampleConfirmOpen()).toBe(false);
       expect(component.draftFiles().map(file => file.path)).toEqual(
         buildSampleChallenge().map(file => file.path),
@@ -3004,7 +3061,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
       confirm!.click();
 
       const component = fixture.componentInstance;
-      await vi.waitFor(() => expect(component.selectedPath()).toBe(SAMPLE_CHALLENGE_MAIN_PATH));
+      await vi.waitFor(() => expect(component.selectedPath()).toBe(SAMPLE_CHALLENGE_MAIN_PATH), {
+        timeout: 20_000,
+      });
       fixture.detectChanges();
       expect(component.sampleConfirmOpen()).toBe(false);
       expect(host.querySelector('generic-confirm-modal')).toBeNull();

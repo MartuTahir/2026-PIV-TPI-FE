@@ -1,6 +1,7 @@
 import type { I18nParams } from '../../../core/i18n';
 import type {
   PrerequisiteMode,
+  RuleElementType,
   RuleGroup,
   RuleLeaf,
   RuleNode,
@@ -27,8 +28,8 @@ export function isRuleGroup(node: RuleNode): node is RuleGroup {
   return 'operands' in node;
 }
 
-export function ruleLeaf(elementId: string): RuleLeaf {
-  return { elementId };
+export function ruleLeaf(elementId: string, elementType?: RuleElementType): RuleLeaf {
+  return elementType === undefined ? { elementId } : { elementId, elementType };
 }
 
 export function ruleGroup(op: PrerequisiteMode, operands: RuleNode[], minXp?: number): RuleGroup {
@@ -37,7 +38,10 @@ export function ruleGroup(op: PrerequisiteMode, operands: RuleNode[], minXp?: nu
 
 /** A flat rule (mode + prerequisites) as a one-level group, the way the backend reads it. */
 export function flatRule(mode: PrerequisiteMode, prerequisiteIds: readonly string[]): RuleGroup {
-  return ruleGroup(mode, prerequisiteIds.map(ruleLeaf));
+  return ruleGroup(
+    mode,
+    prerequisiteIds.map(id => ruleLeaf(id)),
+  );
 }
 
 /** Whether the rule has a group inside its root, i.e. it cannot be written as mode + ids. */
@@ -45,9 +49,13 @@ export function isNestedRule(rule: RuleGroup): boolean {
   return rule.operands.some(isRuleGroup);
 }
 
-/** Whether the rule needs the tree form: it has groups or a minimum XP, which mode + ids cannot say. */
+/** Whether the rule needs the tree form: it has groups, a minimum XP or a typed leaf. */
 export function needsRuleTree(rule: RuleGroup): boolean {
-  return isNestedRule(rule) || rule.minXp !== undefined;
+  return (
+    isNestedRule(rule) ||
+    rule.minXp !== undefined ||
+    rule.operands.some(operand => !isRuleGroup(operand) && operand.elementType !== undefined)
+  );
 }
 
 /** Whether `minXp` can be asked of a student: a whole number, zero or more. */
@@ -84,6 +92,17 @@ export function asFlatRule(
 ): { mode: PrerequisiteMode; prerequisiteIds: string[] } | null {
   if (needsRuleTree(rule)) return null;
   return { mode: rule.op, prerequisiteIds: ruleLeaves(rule) };
+}
+
+/** Every leaf the rule requires, with the type it names (absent means the owner's type). */
+export function ruleLeafRefs(rule: RuleNode): RuleLeaf[] {
+  const found: RuleLeaf[] = [];
+  const visit = (node: RuleNode): void => {
+    if (isRuleGroup(node)) node.operands.forEach(visit);
+    else found.push(node);
+  };
+  visit(rule);
+  return found;
 }
 
 /** Every node the rule requires, once each, in the order they appear. */
@@ -152,7 +171,7 @@ export function replaceElement(rule: RuleGroup, fromId: string, toId: string): R
     rule.operands.map(operand =>
       isRuleGroup(operand)
         ? replaceElement(operand, fromId, toId)
-        : ruleLeaf(operand.elementId === fromId ? toId : operand.elementId),
+        : ruleLeaf(operand.elementId === fromId ? toId : operand.elementId, operand.elementType),
     ),
     rule.minXp,
   );

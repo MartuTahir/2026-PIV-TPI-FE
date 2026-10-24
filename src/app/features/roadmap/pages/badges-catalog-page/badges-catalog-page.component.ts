@@ -5,6 +5,7 @@ import {
   afterNextRender,
   computed,
   inject,
+  input,
   linkedSignal,
   signal,
   viewChild,
@@ -37,6 +38,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
 import { BadgesApiError } from '../../data-access/badges-http/http-badges.adapter';
+import { isSessionFailure } from '../../data-access/load-failure';
 import {
   BADGE_DESCRIPTION_MAX_LENGTH,
   CRITERION_LABEL,
@@ -67,6 +69,8 @@ function isNotFound(err: unknown): boolean {
 /** i18n key of a remove failure; a 403 (not owner / system badge) is the forbidden message. */
 function removeErrorMessageKey(err: unknown): string {
   if (err instanceof BadgesApiError) {
+    if (err.status === 401) return 'badges.catalog.errors.session';
+    if (err.status === 429) return 'badges.catalog.errors.limited';
     if (
       err.status === 403 ||
       err.code === 'course.not-owner' ||
@@ -128,6 +132,8 @@ function createErrorKey(err: unknown, editing = false): string {
   styleUrl: './badges-catalog-page.component.css',
 })
 export class BadgesCatalogPageComponent {
+  /** Shown as a tab of the course editor (M-09): the page drops its own way back, which is the editor's. */
+  readonly embedded = input(false);
   private readonly i18n = inject(I18nPort);
   private readonly injector = inject(Injector);
   protected readonly roles = inject(RoadmapRoleService);
@@ -150,6 +156,8 @@ export class BadgesCatalogPageComponent {
   private readonly _badges = signal<BadgeCatalog[]>([]);
   protected readonly loading = signal(true);
   protected readonly loadError = signal(false);
+  /** The catalog failed to load because the session is gone, so the message says to sign in. */
+  protected readonly loadSessionFailed = signal(false);
   protected readonly badges = this._badges.asReadonly();
 
   constructor() {
@@ -175,6 +183,7 @@ export class BadgesCatalogPageComponent {
       return;
     }
     this.loadError.set(false);
+    this.loadSessionFailed.set(false);
     this.loading.set(true);
     this.store.open(id);
     this.data.getCatalog(id).subscribe({
@@ -182,8 +191,10 @@ export class BadgesCatalogPageComponent {
         this._badges.set(list);
         this.loading.set(false);
         this.loadError.set(false);
+        this.loadSessionFailed.set(false);
       },
-      error: () => {
+      error: (error: unknown) => {
+        this.loadSessionFailed.set(isSessionFailure(error));
         this._badges.set([]);
         this.loading.set(false);
         this.loadError.set(true);

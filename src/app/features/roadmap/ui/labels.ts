@@ -1,3 +1,5 @@
+import type { GenericIconName } from '@2026-p4-fe/ui';
+
 import type { I18nPort } from '../../../core/i18n';
 import type { BadgeOrigin } from '../data-access/badges/badges.models';
 import type {
@@ -61,6 +63,15 @@ export const NODE_TYPE_LABEL: Record<NodeType, string> = {
   milestone: 'roadmapLabels.nodeType.milestone',
 };
 
+/** Icon that tells the kind of node at a glance; the type is always written next to it. */
+export const NODE_TYPE_ICON: Record<NodeType, GenericIconName> = {
+  theory: 'book',
+  'theoretical-challenge': 'quiz',
+  'practical-challenge': 'swords',
+  boss: 'trophy',
+  milestone: 'star',
+};
+
 /** Lives policy of a challenge node (T-41.3), as the teacher sees it in the node editor. */
 export const LIVES_POLICY_LABEL: Record<LivesPolicy, string> = {
   STANDARD: 'roadmapLabels.livesPolicy.STANDARD',
@@ -99,12 +110,12 @@ export const NODE_BLOCK_REASON_LABEL: Record<NodeBlockReason, string> = {
 
 /**
  * Name of a material type Courses reports today (T-42.3). The type is an opaque text (it can be
- * any other), so an unknown one is shown as Courses sent it instead of being rejected.
+ * any other), so an unknown one gets a neutral name instead of the raw identifier.
  * @param i18n translation port
  * @param type the type Courses sent
- * @returns its name in the active language, or the type itself when it has none
+ * @returns its name in the active language, or a neutral one when the type is unknown
  */
 export function materialTypeLabel(i18n: I18nPort, type: string): string {
   const key = `roadmapLabels.material.${type}`;
-  return i18n.has(key) ? i18n.t(key) : type;
+  return i18n.t(i18n.has(key) ? key : 'roadmapLabels.material.other');
 }

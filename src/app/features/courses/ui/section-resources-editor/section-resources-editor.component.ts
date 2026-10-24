@@ -23,7 +23,11 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { CourseContent, contentTypeLabel } from '../../data-access/course-content.models';
+import {
+  CONTENT_FILE_ACCEPT,
+  CourseContent,
+  contentTypeLabel,
+} from '../../data-access/course-content.models';
 import { isHtmlPage } from '../../data-access/html-page';
 
 export interface ExternalContentFormValue {
@@ -124,7 +128,7 @@ type ResourceKind = 'FILE' | 'LINK' | 'VIDEO_EXTERNAL' | 'HTML_PAGE';
         <div class="file-picker-content">
           <generic-import-button
             [label]="'courses.resourcesEditor.selectFile' | t"
-            accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,.png,.jpg,.jpeg,.webp"
+            [accept]="fileAccept"
             [multiple]="false"
             (filesSelected)="selectFiles($event)"
           />
@@ -299,6 +303,9 @@ type ResourceKind = 'FILE' | 'LINK' | 'VIDEO_EXTERNAL' | 'HTML_PAGE';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SectionResourcesEditorComponent {
+  /** Same list the upload is validated against, so the picker never offers a file it will refuse. */
+  protected readonly fileAccept = CONTENT_FILE_ACCEPT;
+
   readonly contents = input<readonly CourseContent[]>([]);
   readonly loading = input(false);
   readonly uploading = input(false);

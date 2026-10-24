@@ -83,7 +83,7 @@ import {
   ChallengeAuthoringWriteError,
 } from '../../data-access/challenge-authoring.service';
 import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
-import { isInlineType } from '../../data-access/inline-attempt.models';
+import { isKeyAuthoredType } from '../../data-access/inline-attempt.models';
 import {
   BUG_FIX_BASELINE_POLL_MS,
   BUG_FIX_BASELINE_TIMEOUT_MS,
@@ -91,6 +91,7 @@ import {
   bugFixBaselineNotice,
   bugFixPreviewNotice,
   bugFixPreviewProblem,
+  bugFixPreviewRequestProblem,
   bugFixSnapshotKey,
   bugFixPreviewStatus,
   bugFixRunStatus,
@@ -1353,6 +1354,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       const notice = bugFixPreviewNotice(preview);
       if (!notice || notice.key === this.announcedPreview) return;
       this.announcedPreview = notice.key;
+      if (this.bugFixPreviewOutdated()) return;
       this.showBugFixNotice(notice);
     });
     const themeObserver = new MutationObserver(() =>
@@ -1496,7 +1498,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.awaitingBaseline.set(false);
       this.showBugFixNotice(notice);
     });
-    // An inline challenge (bug hunting, code completion) is authored with its
+    // An inline challenge (bug hunting, code completion) or an SQL query is authored with its
     // answer key editor, which lives on the setup page, not as loose files.
     effect(() => {
       const id = this.challengeId();
@@ -1505,7 +1507,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         : undefined;
       if (
         challenge?.id !== id ||
-        !isInlineType(challenge.type) ||
+        !isKeyAuthoredType(challenge.type) ||
         this.redirectedChallengeId === id
       ) {
         return;
@@ -1904,13 +1906,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       },
       error: (failure: unknown) => {
         this.rerunningBaseline.set(false);
-        this.toast.error(
-          this.i18n.t(
-            httpStatus(failure) === 400
-              ? 'practicalAuthoringV2.bugFixBaseline.previewRejected'
-              : 'practicalAuthoringV2.bugFixBaseline.previewRequestFailed',
-          ),
-        );
+        this.toast.error(this.i18n.t(bugFixPreviewRequestProblem(failure)));
       },
     });
   }
