@@ -3502,11 +3502,11 @@
         "emailTaken": "Ese correo ya está usado",
         "institutional": "Tiene que ser un correo personal",
         "invalidCredential": "No pudimos validar Google",
-        "unavailable": "La vinculación con Google no está disponible en este momento. Probá más tarde.",
+        "unavailable": "La vinculación con Google no está disponible.",
         "invalidCode": "El código no es válido",
         "tooManyAttempts": "Esperá unos segundos y volvé a intentar",
         "notLinked": "Google no está vinculado",
-        "unknown": "No pudimos completar la acción con tu cuenta de Google. Revisá tu conexión y probá de nuevo en unos instantes."
+        "unknown": "No pudimos completar la acción con tu cuenta de Google. Probá de nuevo en unos instantes."
       }
     },
     "secondaryEmail": {
@@ -3626,7 +3626,7 @@
         "alreadyRegistered": "Ese correo ya está registrado.",
         "alreadyRegisteredOtherRole": "Ese correo ya está registrado como {{ role }}. Si querés que tenga otro rol, podés manejarlo desde el panel de administración de usuarios.",
         "institutional": "El correo tiene que ser institucional.",
-        "generic": "No se pudo enviar la solicitud de habilitación por un problema de conexión o del servidor. Intentá nuevamente.",
+        "generic": "No pudimos enviar la solicitud de habilitación. Probá de nuevo; si el problema sigue, contactá a un administrador.",
         "emailInvalid": "Ingresá un email válido.",
         "reasonRequired": "Contanos para qué se habilita este email."
       }
@@ -3848,7 +3848,7 @@
       "errors": {
         "type": "Elegí una imagen JPG, PNG o WebP.",
         "size": "La imagen pesa más de 5 MB. Elegí una más liviana.",
-        "invalid": "No pudimos procesar la imagen seleccionada. Verificá que no esté dañada y sea formato JPG, PNG o WebP.",
+        "invalid": "No pudimos usar esa imagen. Probá con otra en formato JPG, PNG o WebP.",
         "conflict": "Tu banner cambió en otra sesión. Recargá el perfil e intentá de nuevo.",
         "unavailable": "No pudimos guardar el banner ahora. Probá de nuevo en un rato.",
         "failed": "No pudimos subir la imagen de portada. Revisá tu conexión o probá con otra imagen.",

@@ -182,7 +182,7 @@ describe('BannerCropDialogComponent error texts', () => {
     (fixture.nativeElement as HTMLElement).querySelector('img')?.dispatchEvent(new Event('error'));
     fixture.detectChanges();
 
-    expect(calloutText()).toContain('JPG, PNG o WebP');
+    expect(calloutText()).toContain('Probá con otra en formato JPG, PNG o WebP');
   });
 
   it('talks about the crop, not the upload, when the crop fails in the browser', () => {

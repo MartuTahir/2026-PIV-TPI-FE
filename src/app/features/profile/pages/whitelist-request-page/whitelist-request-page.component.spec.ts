@@ -170,7 +170,7 @@ describe('WhitelistRequestPageComponent error texts', () => {
     const callout = (fixture.nativeElement as HTMLElement).querySelector(
       'generic-callout[tone="danger"]',
     );
-    expect(callout?.textContent).toContain('problema de conexión');
+    expect(callout?.textContent).toContain('contactá a un administrador');
     http.verify();
   });
 });

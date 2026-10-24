@@ -227,31 +227,29 @@ describe('GoogleAccountPanelComponent', () => {
       throwError(() => problem('too-many-attempts', { status: 429, retryAfterSeconds: 42 })),
     );
     pick('ada@gmail.com');
-    expect(String(toast.error.mock.calls[0][0])).toContain('42');
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('42'));
   });
 
   it('uses a generic toast for a type it does not know', () => {
     create({ secondaryEmail: null, googleLinked: false });
     api.request.mockReturnValue(throwError(() => problem('something-new')));
     pick('ada@gmail.com');
-    const message = String(toast.error.mock.calls[0][0]);
-    expect(message).toContain('tu cuenta de Google');
-    expect(message).toContain('Revisá tu conexión');
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('tu cuenta de Google'));
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('Probá de nuevo'));
   });
 
   it('uses the same generic toast when unlinking fails with a type it does not know', () => {
     create({ secondaryEmail: null, googleLinked: true, googleEmail: 'ada@gmail.com' });
     api.unlink.mockReturnValue(throwError(() => problem('server-error', { status: 500 })));
     card().unlinkConfirm.emit();
-    const message = String(toast.error.mock.calls[0][0]);
-    expect(message).toContain('tu cuenta de Google');
-    expect(message).toContain('Revisá tu conexión');
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('tu cuenta de Google'));
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('Probá de nuevo'));
   });
 
   it('tells the person that Google is not available when the stand-in button is pressed', () => {
     create({ secondaryEmail: null, googleLinked: false });
     card().unavailable.emit();
-    expect(String(toast.error.mock.calls[0][0])).toContain('vinculación con Google');
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('vinculación con Google'));
   });
 
   it('a Google link never touches the backup address by itself', () => {
