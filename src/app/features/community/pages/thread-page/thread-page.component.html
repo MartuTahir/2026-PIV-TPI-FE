@@ -43,238 +43,10 @@
     }
 
     <article class="thread-main-card">
-      <header class="thread-header">
-        <div class="thread-header-content">
-          <!-- Meta row above the title (user decision 2026-10-23): author · time, then the status. -->
-          <div class="thread-meta-row">
-            @if (!isEditingPost()) {
-              <app-community-author
-                class="author-info"
-                [name]="p.author.displayName"
-                [avatarUrl]="p.author.avatarUrl"
-                [showAvatar]="true"
-              />
-
-              <span class="meta-dot" aria-hidden="true">·</span>
-
-              <generic-tooltip [text]="(p.createdAt | date: 'medium') ?? ''">
-                <time [attr.datetime]="p.createdAt" class="post-time">
-                  {{ p.createdAt | relativeTime }}
-                </time>
-              </generic-tooltip>
-            }
-
-            <div class="badges-row">
-              <generic-badge [tone]="statusBadgeTone(p.status)" size="sm">
-                {{ 'community.thread.status.' + p.status | t }}
-              </generic-badge>
-
-              @if (p.isFeatured) {
-                <generic-badge tone="gold" size="sm">
-                  <generic-icon name="star" [size]="12" />
-                  <span>{{ 'community.thread.badgeFeatured' | t }}</span>
-                </generic-badge>
-              }
-            </div>
-          </div>
-
-          @if (!isEditingPost()) {
-            <h1 id="thread-title" class="thread-title" tabindex="-1">{{ p.title }}</h1>
-          }
-        </div>
-
-        @if (!p.isDeleted && !isEditingPost()) {
-          <div class="thread-header-actions">
-            @if (canReport(p.authorUserId)) {
-              <app-community-report-button
-                [cohortId]="cohortId()"
-                targetType="POST"
-                [targetId]="p.id"
-                [author]="p.author.displayName ?? null"
-              />
-            }
-            @if (getPostMenuItems(p).length > 0) {
-              <generic-dropdown
-                id="post-actions-dropdown"
-                [iconOnly]="true"
-                [label]="'community.thread.actions.postLabel' | t"
-                [items]="getPostMenuItems(p)"
-                (itemSelect)="onPostMenuSelect($event)"
-              />
-            }
-          </div>
-        }
-      </header>
-
-      <!-- Rendered only while an action waits for its reason, so each one starts with an empty form. -->
-      @if (moderationAction(); as action) {
-        <app-community-post-moderation-panel
-          [action]="action"
-          [submitting]="isModerating()"
-          [errorKey]="moderationErrorKey()"
-          [results]="duplicateResults()"
-          [searching]="isSearchingDuplicates()"
-          [searchFailed]="duplicateSearchFailed()"
-          (searched)="onDuplicateSearch($event)"
-          (confirmed)="confirmModeration($event)"
-          (cancelled)="cancelModeration()"
-        />
-      }
-
-      <div class="thread-body">
-        @if (p.isDeleted) {
-          <div class="deleted-notice">
-            <em>{{ 'community.thread.deletedContent' | t }}</em>
-          </div>
-        } @else if (isEditingPost()) {
-          <div class="inline-edit-form">
-            @if (editPostSummary().length > 0) {
-              <generic-callout
-                tone="danger"
-                density="compact"
-                [title]="'community.thread.edit.summary.title' | t"
-              >
-                <ul class="summary-list">
-                  @for (msg of editPostSummary(); track msg) {
-                    <li>{{ msg }}</li>
-                  }
-                </ul>
-              </generic-callout>
-            }
-
-            <generic-input
-              id="edit-post-title-input"
-              name="title"
-              [label]="'community.thread.edit.titleLabel' | t"
-              [hint]="'community.thread.edit.titleHint' | t"
-              [required]="true"
-              [disabled]="isUpdatingPost()"
-              [value]="editPostTitle()"
-              [error]="
-                editPostSubmitted() && editPostIssues().title ? (editPostIssues().title! | t) : ''
-              "
-              (valueChange)="editPostTitle.set($event)"
-            />
-
-            <generic-input
-              name="tags"
-              [label]="'community.thread.edit.tagsLabel' | t"
-              [hint]="'community.thread.edit.tagsHint' | t"
-              [required]="true"
-              [disabled]="isUpdatingPost()"
-              [value]="editPostTags()"
-              [error]="
-                editPostSubmitted() && editPostIssues().tags ? (editPostIssues().tags! | t) : ''
-              "
-              (valueChange)="editPostTags.set($event)"
-            />
-
-            @if (canEditPostBody()) {
-              <generic-textarea
-                [label]="'community.thread.edit.contentLabel' | t"
-                [required]="true"
-                [showCount]="true"
-                [maxLength]="30000"
-                [disabled]="isUpdatingPost()"
-                [value]="editPostContent()"
-                [error]="
-                  editPostSubmitted() && editPostIssues().content
-                    ? (editPostIssues().content! | t)
-                    : ''
-                "
-                (valueChange)="editPostContent.set($event)"
-              />
-            }
-
-            @if (isPostReasonRequired()) {
-              <generic-textarea
-                [label]="'community.thread.edit.reasonLabel' | t"
-                [hint]="'community.thread.edit.reasonHint' | t"
-                [required]="true"
-                [showCount]="true"
-                [maxLength]="500"
-                [disabled]="isUpdatingPost()"
-                [value]="editPostReason()"
-                [error]="
-                  editPostSubmitted() && editPostIssues().reason
-                    ? (editPostIssues().reason! | t)
-                    : ''
-                "
-                (valueChange)="editPostReason.set($event)"
-              />
-            }
-
-            <div class="edit-actions-row">
-              <button
-                genericButton
-                variant="primary"
-                size="sm"
-                type="button"
-                [disabled]="isUpdatingPost()"
-                (click)="submitEditPost()"
-              >
-                @if (isUpdatingPost()) {
-                  <generic-spinner size="sm" />
-                  <span>{{ 'community.thread.edit.saving' | t }}</span>
-                } @else {
-                  <span>{{ 'community.thread.edit.save' | t }}</span>
-                }
-              </button>
-
-              <button
-                genericButton
-                variant="secondary"
-                size="sm"
-                type="button"
-                [disabled]="isUpdatingPost()"
-                (click)="cancelEditPost()"
-              >
-                <span>{{ 'community.thread.edit.cancel' | t }}</span>
-              </button>
-            </div>
-          </div>
-        } @else {
-          <app-community-markdown class="markdown-content" [source]="p.contentMarkdown" />
-
-          @if (p.tags && p.tags.length > 0) {
-            <div class="tags-row" [attr.aria-label]="'community.thread.tagsAria' | t">
-              @for (tag of p.tags; track tag.id) {
-                <generic-badge tone="neutral" size="sm">#{{ tag.name }}</generic-badge>
-              }
-            </div>
-          }
-
-          @if (p.attachments && p.attachments.length > 0) {
-            <app-post-attachments
-              [attachments]="p.attachments"
-              [previewUrls]="attachmentUrls()"
-              [currentUserId]="currentUserId()"
-              [isReadOnly]="store.isReadOnly()"
-              [isLocked]="p.status === 'LOCKED'"
-              (downloadRequested)="onDownloadAttachment($event)"
-              (deleteRequested)="onDeleteAttachment($event)"
-            />
-          }
-
-          @if (canUploadAttachments()) {
-            <app-post-attachment-upload
-              [items]="attachmentUploads()"
-              [existingCount]="p.attachments.length"
-              [disabled]="isUploadingAttachments()"
-              [showUploadAction]="true"
-              [showRetryAction]="true"
-              (filesSelected)="onAttachmentFilesSelected($event)"
-              (removeRequested)="onAttachmentUploadRemoved($event)"
-              (uploadRequested)="onUploadAttachments()"
-              (retryRequested)="onRetryAttachmentUpload($event)"
-            />
-          }
-        }
-      </div>
-
-      <footer class="thread-actions-bar">
-        <div class="actions-left">
+      <div class="post-layout">
+        <div class="post-vote-col">
           <app-vote-buttons
+            orientation="vertical"
             [score]="p.score"
             [myVote]="p.myVote"
             [disabled]="!canVote() || p.isDeleted"
@@ -282,7 +54,253 @@
             [isVoting]="isVotingPost()"
             (vote)="onVotePost($event)"
           />
+        </div>
+        <div class="post-content-col">
+          <header class="thread-header">
+            <div class="thread-header-content">
+              <!-- Meta row above the title (user decision 2026-10-23): author · time, then the status. -->
+              <div class="thread-meta-row">
+                @if (!isEditingPost()) {
+                  <app-community-author
+                    class="author-info"
+                    [name]="p.author.displayName"
+                    [avatarUrl]="p.author.avatarUrl"
+                    [showAvatar]="true"
+                  />
 
+                  <span class="meta-dot" aria-hidden="true">·</span>
+
+                  <generic-tooltip [text]="(p.createdAt | date: 'medium') ?? ''">
+                    <time [attr.datetime]="p.createdAt" class="post-time">
+                      {{ p.createdAt | relativeTime }}
+                    </time>
+                  </generic-tooltip>
+                }
+
+                <div class="badges-row">
+                  <generic-badge [tone]="statusBadgeTone(p.status)" size="sm">
+                    {{ 'community.thread.status.' + p.status | t }}
+                  </generic-badge>
+
+                  @if (p.isFeatured) {
+                    <generic-badge tone="gold" size="sm">
+                      <generic-icon name="star" [size]="12" />
+                      <span>{{ 'community.thread.badgeFeatured' | t }}</span>
+                    </generic-badge>
+                  }
+                </div>
+              </div>
+
+              @if (!isEditingPost()) {
+                <h1 id="thread-title" class="thread-title" tabindex="-1">{{ p.title }}</h1>
+              }
+            </div>
+
+            @if (!p.isDeleted && !isEditingPost()) {
+              <div class="thread-header-actions">
+                @if (canReport(p.authorUserId)) {
+                  <app-community-report-button
+                    [cohortId]="cohortId()"
+                    targetType="POST"
+                    [targetId]="p.id"
+                    [author]="p.author.displayName ?? null"
+                  />
+                }
+                @if (getPostMenuItems(p).length > 0) {
+                  <generic-dropdown
+                    id="post-actions-dropdown"
+                    [iconOnly]="true"
+                    [label]="'community.thread.actions.postLabel' | t"
+                    [items]="getPostMenuItems(p)"
+                    (itemSelect)="onPostMenuSelect($event)"
+                  />
+                }
+              </div>
+            }
+          </header>
+
+          <!-- Rendered only while an action waits for its reason, so each one starts with an empty form. -->
+          @if (moderationAction(); as action) {
+            <app-community-post-moderation-panel
+              [action]="action"
+              [submitting]="isModerating()"
+              [errorKey]="moderationErrorKey()"
+              [results]="duplicateResults()"
+              [searching]="isSearchingDuplicates()"
+              [searchFailed]="duplicateSearchFailed()"
+              (searched)="onDuplicateSearch($event)"
+              (confirmed)="confirmModeration($event)"
+              (cancelled)="cancelModeration()"
+            />
+          }
+
+          <div class="thread-body">
+            @if (p.isDeleted) {
+              <div class="deleted-notice">
+                <em>{{ 'community.thread.deletedContent' | t }}</em>
+              </div>
+            } @else if (isEditingPost()) {
+              <div class="inline-edit-form">
+                @if (editPostSummary().length > 0) {
+                  <generic-callout
+                    tone="danger"
+                    density="compact"
+                    [title]="'community.thread.edit.summary.title' | t"
+                  >
+                    <ul class="summary-list">
+                      @for (msg of editPostSummary(); track msg) {
+                        <li>{{ msg }}</li>
+                      }
+                    </ul>
+                  </generic-callout>
+                }
+
+                <generic-input
+                  id="edit-post-title-input"
+                  name="title"
+                  [label]="'community.thread.edit.titleLabel' | t"
+                  [hint]="'community.thread.edit.titleHint' | t"
+                  [required]="true"
+                  [disabled]="isUpdatingPost()"
+                  [value]="editPostTitle()"
+                  [error]="
+                    editPostSubmitted() && editPostIssues().title
+                      ? (editPostIssues().title! | t)
+                      : ''
+                  "
+                  (valueChange)="editPostTitle.set($event)"
+                />
+
+                <generic-input
+                  name="tags"
+                  [label]="'community.thread.edit.tagsLabel' | t"
+                  [hint]="'community.thread.edit.tagsHint' | t"
+                  [required]="true"
+                  [disabled]="isUpdatingPost()"
+                  [value]="editPostTags()"
+                  [error]="
+                    editPostSubmitted() && editPostIssues().tags ? (editPostIssues().tags! | t) : ''
+                  "
+                  (valueChange)="editPostTags.set($event)"
+                />
+
+                @if (canEditPostBody()) {
+                  <generic-textarea
+                    [label]="'community.thread.edit.contentLabel' | t"
+                    [required]="true"
+                    [showCount]="true"
+                    [maxLength]="30000"
+                    [disabled]="isUpdatingPost()"
+                    [value]="editPostContent()"
+                    [error]="
+                      editPostSubmitted() && editPostIssues().content
+                        ? (editPostIssues().content! | t)
+                        : ''
+                    "
+                    (valueChange)="editPostContent.set($event)"
+                  />
+                }
+
+                @if (isPostReasonRequired()) {
+                  <generic-textarea
+                    [label]="'community.thread.edit.reasonLabel' | t"
+                    [hint]="'community.thread.edit.reasonHint' | t"
+                    [required]="true"
+                    [showCount]="true"
+                    [maxLength]="500"
+                    [disabled]="isUpdatingPost()"
+                    [value]="editPostReason()"
+                    [error]="
+                      editPostSubmitted() && editPostIssues().reason
+                        ? (editPostIssues().reason! | t)
+                        : ''
+                    "
+                    (valueChange)="editPostReason.set($event)"
+                  />
+                }
+
+                <div class="edit-actions-row">
+                  <button
+                    genericButton
+                    variant="primary"
+                    size="sm"
+                    type="button"
+                    [disabled]="isUpdatingPost()"
+                    (click)="submitEditPost()"
+                  >
+                    @if (isUpdatingPost()) {
+                      <generic-spinner size="sm" />
+                      <span>{{ 'community.thread.edit.saving' | t }}</span>
+                    } @else {
+                      <span>{{ 'community.thread.edit.save' | t }}</span>
+                    }
+                  </button>
+
+                  <button
+                    genericButton
+                    variant="secondary"
+                    size="sm"
+                    type="button"
+                    [disabled]="isUpdatingPost()"
+                    (click)="cancelEditPost()"
+                  >
+                    <span>{{ 'community.thread.edit.cancel' | t }}</span>
+                  </button>
+                </div>
+              </div>
+            } @else {
+              <app-community-markdown class="markdown-content" [source]="p.contentMarkdown" />
+
+              @if (p.tags && p.tags.length > 0) {
+                <div class="tags-row" [attr.aria-label]="'community.thread.tagsAria' | t">
+                  @for (tag of p.tags; track tag.id) {
+                    <a
+                      class="tag-link"
+                      [routerLink]="['/courses', cohortId(), 'community']"
+                      [queryParams]="tagQueryParams(p, tag.name)"
+                      [attr.aria-label]="'community.thread.filterByTag' | t: { tag: tag.name }"
+                    >
+                      <generic-badge [tone]="tagTone(tag.name)" size="sm">
+                        #{{ tag.name }}
+                      </generic-badge>
+                    </a>
+                  }
+                </div>
+              }
+
+              @if (p.attachments && p.attachments.length > 0) {
+                <app-post-attachments
+                  [attachments]="p.attachments"
+                  [previewUrls]="attachmentUrls()"
+                  [previewFailedIds]="attachmentUrlFailures()"
+                  [currentUserId]="currentUserId()"
+                  [isReadOnly]="isReadOnly()"
+                  [isLocked]="p.status === 'LOCKED'"
+                  (downloadRequested)="onDownloadAttachment($event)"
+                  (deleteRequested)="onDeleteAttachment($event)"
+                />
+              }
+
+              @if (canUploadAttachments()) {
+                <app-post-attachment-upload
+                  [items]="attachmentUploads()"
+                  [existingCount]="p.attachments.length"
+                  [disabled]="isUploadingAttachments()"
+                  [showUploadAction]="true"
+                  [showRetryAction]="true"
+                  (filesSelected)="onAttachmentFilesSelected($event)"
+                  (removeRequested)="onAttachmentUploadRemoved($event)"
+                  (uploadRequested)="onUploadAttachments()"
+                  (retryRequested)="onRetryAttachmentUpload($event)"
+                />
+              }
+            }
+          </div>
+        </div>
+      </div>
+
+      <footer class="thread-actions-bar">
+        <div class="actions-left">
           <app-comment-button
             id="post-comment-button"
             [count]="postCommentCount()"
@@ -314,7 +332,7 @@
         <app-comment-thread
           [comments]="p.comments ?? []"
           [currentUserId]="currentUserId()"
-          [canDelete]="!store.isReadOnly()"
+          [canDelete]="!isReadOnly()"
           [composerOpen]="commentComposerTarget() === 'post'"
           [submitting]="isCommenting()"
           [submitError]="commentSubmitError()"
@@ -346,6 +364,14 @@
       <div class="thread-notice">
         <generic-callout tone="info" role="status">
           {{ 'community.thread.closedNotice' | t }}
+        </generic-callout>
+      </div>
+    }
+
+    @if (forumArchived() && !store.isReadOnly() && p.status !== 'LOCKED') {
+      <div class="thread-notice">
+        <generic-callout tone="info" role="status">
+          {{ 'community.thread.forumArchivedNotice' | t }}
         </generic-callout>
       </div>
     }
@@ -444,6 +470,7 @@
               <div class="answer-layout">
                 <div class="answer-vote-col">
                   <app-vote-buttons
+                    orientation="vertical"
                     [score]="answer.score"
                     [myVote]="answer.myVote"
                     [disabled]="!canVote() || answer.isDeleted"
@@ -583,80 +610,82 @@
                       <app-agent-note class="answer-agent-note" [note]="note" />
                     }
                   </div>
-
-                  @if (!answer.isDeleted && editingAnswerId() !== answer.id) {
-                    <footer class="answer-actions-bar">
-                      <div class="actions-left">
-                        <app-comment-button
-                          [id]="'answer-comment-button-' + answer.id"
-                          [count]="answerCommentCount(answer)"
-                          [expanded]="commentComposerTarget() === answer.id"
-                          [interactive]="canCommentAnswer(answer)"
-                          (toggled)="toggleCommentComposer(answer.id)"
-                        />
-                      </div>
-
-                      <div class="actions-right">
-                        @if (isAuthor() && p.status !== 'LOCKED' && !store.isReadOnly()) {
-                          <button
-                            genericButton
-                            [variant]="answer.isAccepted ? 'secondary' : 'primary'"
-                            size="sm"
-                            type="button"
-                            [disabled]="isAcceptingAnswer()"
-                            (click)="onToggleAccept(answer)"
-                          >
-                            <generic-icon
-                              [name]="answer.isAccepted ? 'close' : 'check'"
-                              [size]="14"
-                            />
-                            <span>
-                              {{
-                                answer.isAccepted
-                                  ? ('community.thread.unacceptSolution' | t)
-                                  : ('community.thread.acceptAsSolution' | t)
-                              }}
-                            </span>
-                          </button>
-                        }
-                        @if (canReport(answer.authorUserId)) {
-                          <app-community-report-button
-                            [cohortId]="cohortId()"
-                            targetType="ANSWER"
-                            [targetId]="answer.id"
-                            [author]="answer.author.displayName ?? null"
-                          />
-                        }
-                        @if (getAnswerMenuItems(answer).length > 0) {
-                          <generic-dropdown
-                            [id]="'answer-actions-dropdown-' + answer.id"
-                            [iconOnly]="true"
-                            [label]="'community.thread.actions.answerLabel' | t"
-                            [items]="getAnswerMenuItems(answer)"
-                            (itemSelect)="onAnswerMenuSelect(answer, $event)"
-                          />
-                        }
-                      </div>
-                    </footer>
-
-                    <app-comment-thread
-                      [comments]="answer.comments ?? []"
-                      [currentUserId]="currentUserId()"
-                      [canDelete]="!store.isReadOnly()"
-                      [composerOpen]="commentComposerTarget() === answer.id"
-                      [submitting]="isCommenting()"
-                      [submitError]="commentSubmitError()"
-                      (submitted)="submitComment(answer.id, $event)"
-                      (cancelled)="cancelComment(answer.id)"
-                      [confirmingCommentId]="confirmingCommentId()"
-                      [deleting]="isDeleting()"
-                      [deleteFailure]="commentDeleteFailure()"
-                      (deleteRequested)="requestDeleteComment($event)"
-                      (deleteCancelled)="cancelDeleteComment()"
-                      (deleteConfirmed)="confirmDeleteComment($event)"
-                    />
-                  }
                 </div>
+              </div>
+
+              <div class="answer-extras">
+                @if (!answer.isDeleted && editingAnswerId() !== answer.id) {
+                  <footer class="answer-actions-bar">
+                    <div class="actions-left">
+                      <app-comment-button
+                        [id]="'answer-comment-button-' + answer.id"
+                        [count]="answerCommentCount(answer)"
+                        [expanded]="commentComposerTarget() === answer.id"
+                        [interactive]="canCommentAnswer(answer)"
+                        (toggled)="toggleCommentComposer(answer.id)"
+                      />
+                    </div>
+
+                    <div class="actions-right">
+                      @if (isAuthor() && p.status !== 'LOCKED' && !isReadOnly()) {
+                        <button
+                          genericButton
+                          [variant]="answer.isAccepted ? 'secondary' : 'primary'"
+                          size="sm"
+                          type="button"
+                          [disabled]="isAcceptingAnswer()"
+                          (click)="onToggleAccept(answer)"
+                        >
+                          <generic-icon
+                            [name]="answer.isAccepted ? 'close' : 'check'"
+                            [size]="14"
+                          />
+                          <span>
+                            {{
+                              answer.isAccepted
+                                ? ('community.thread.unacceptSolution' | t)
+                                : ('community.thread.acceptAsSolution' | t)
+                            }}
+                          </span>
+                        </button>
+                      }
+                      @if (canReport(answer.authorUserId)) {
+                        <app-community-report-button
+                          [cohortId]="cohortId()"
+                          targetType="ANSWER"
+                          [targetId]="answer.id"
+                          [author]="answer.author.displayName ?? null"
+                        />
+                      }
+                      @if (getAnswerMenuItems(answer).length > 0) {
+                        <generic-dropdown
+                          [id]="'answer-actions-dropdown-' + answer.id"
+                          [iconOnly]="true"
+                          [label]="'community.thread.actions.answerLabel' | t"
+                          [items]="getAnswerMenuItems(answer)"
+                          (itemSelect)="onAnswerMenuSelect(answer, $event)"
+                        />
+                      }
+                    </div>
+                  </footer>
+
+                  <app-comment-thread
+                    [comments]="answer.comments ?? []"
+                    [currentUserId]="currentUserId()"
+                    [canDelete]="!isReadOnly()"
+                    [composerOpen]="commentComposerTarget() === answer.id"
+                    [submitting]="isCommenting()"
+                    [submitError]="commentSubmitError()"
+                    (submitted)="submitComment(answer.id, $event)"
+                    (cancelled)="cancelComment(answer.id)"
+                    [confirmingCommentId]="confirmingCommentId()"
+                    [deleting]="isDeleting()"
+                    [deleteFailure]="commentDeleteFailure()"
+                    (deleteRequested)="requestDeleteComment($event)"
+                    (deleteCancelled)="cancelDeleteComment()"
+                    (deleteConfirmed)="confirmDeleteComment($event)"
+                  />
+                }
               </div>
             </article>
           }

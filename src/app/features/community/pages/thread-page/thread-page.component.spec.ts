@@ -23,6 +23,7 @@ import {
   PostComment,
   PostDetail,
   ThreadAnswer,
+  Forum,
 } from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
@@ -1101,6 +1102,30 @@ describe('ThreadPageComponent', () => {
       expect(component.canDeletePost(mockPost)).toBe(false);
     });
 
+    it('is read only when the forum of the post is archived, even in an active community', () => {
+      const archivedForum: Forum = {
+        id: 'f-1',
+        cohortId: 'c-100',
+        title: 'Foro viejo',
+        description: null,
+        displayOrder: 1,
+        isOfficial: false,
+        isArchived: true,
+        createdByUserId: 'u-1',
+        createdAt: '2026-10-19T00:00:00Z',
+      };
+      store.setForums([archivedForum]);
+
+      expect(component.forumArchived()).toBe(true);
+      expect(component.isReadOnly()).toBe(true);
+      expect(component.canEditPost(mockPost)).toBe(false);
+      expect(component.canDeletePost(mockPost)).toBe(false);
+      expect(component.canReply()).toBe(false);
+      expect(component.canVote()).toBe(false);
+      expect(component.canCommentPost()).toBe(false);
+      expect(component.canUploadAttachments()).toBe(false);
+    });
+
     it('allows staff to edit and delete third-party posts', () => {
       store.setMe({
         userId: 'prof-1',
@@ -1759,7 +1784,7 @@ describe('ThreadPageComponent', () => {
       fixture.detectChanges();
 
       const panel = compiled.querySelector(
-        '.thread-main-card > app-community-post-moderation-panel',
+        '.thread-main-card .post-content-col > app-community-post-moderation-panel',
       );
       expect(panel?.previousElementSibling?.matches('header.thread-header')).toBe(true);
       expect(compiled.querySelectorAll(overlays).length).toBe(overlaysBefore);

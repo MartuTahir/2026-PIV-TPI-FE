@@ -6,7 +6,12 @@
         @for (comment of comments(); track comment.id) {
           <li class="comment" [id]="'comment-' + comment.id" tabindex="-1">
             <div class="comment-head">
-              <app-community-author class="comment-author" [name]="comment.author.displayName" />
+              <app-community-author
+                class="comment-author"
+                [name]="comment.author.displayName"
+                [avatarUrl]="comment.author.avatarUrl"
+                [showAvatar]="true"
+              />
               <span class="comment-dot" aria-hidden="true">·</span>
               <time class="comment-time" [attr.datetime]="comment.createdAt">
                 {{ comment.createdAt | relativeTime }}

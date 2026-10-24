@@ -47,6 +47,26 @@
   box-sizing: border-box;
 }
 
+/* The vote column sits at the middle of the post body, never above or below it. */
+.post-layout {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.post-vote-col {
+  display: flex;
+  justify-content: center;
+}
+
+.post-content-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
 .thread-header {
   display: flex;
   justify-content: space-between;
@@ -78,6 +98,7 @@
 
 .thread-title {
   margin: 0;
+  overflow-wrap: anywhere;
   font-family: var(--font-display, inherit);
   font-size: var(--fs-h2);
   font-weight: 700;
@@ -121,6 +142,7 @@
 
 .markdown-content {
   display: block;
+  max-inline-size: 90ch;
   overflow-wrap: break-word;
 }
 
@@ -129,6 +151,19 @@
   align-items: center;
   gap: var(--space-2);
   flex-wrap: wrap;
+}
+
+.tag-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  border-radius: var(--radius-control);
+  text-decoration: none;
+}
+
+.tag-link:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .thread-actions-bar {
@@ -205,11 +240,22 @@
 
 .answer-layout {
   display: flex;
+  align-items: center;
   gap: var(--space-4);
 }
 
 .answer-vote-col {
   flex-shrink: 0;
+}
+
+.answer-extras {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.answer-extras:not(:empty) {
+  margin-block-start: var(--space-3);
 }
 
 .answer-content-col {
@@ -218,12 +264,6 @@
   flex-direction: column;
   gap: var(--space-3);
   min-width: 0;
-}
-
-@media (width <= 40rem) {
-  .answer-layout {
-    flex-direction: column;
-  }
 }
 
 .answer-header {
@@ -361,4 +401,28 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* Phones: the cards give their padding back to the content, and the vote column stays slim. */
+@media (width <= 40rem) {
+  .thread-page-container {
+    padding-inline: var(--space-3);
+  }
+
+  .thread-main-card {
+    padding: var(--space-3);
+  }
+
+  .answer-card {
+    padding: var(--space-3);
+  }
+
+  .post-layout,
+  .answer-layout {
+    gap: var(--space-2);
+  }
+
+  .thread-header {
+    flex-wrap: wrap;
+  }
 }

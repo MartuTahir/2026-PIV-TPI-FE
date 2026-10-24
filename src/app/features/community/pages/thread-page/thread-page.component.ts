@@ -84,6 +84,7 @@ import {
 import { PostAttachmentUploadComponent } from '../../ui/post-attachment-upload/post-attachment-upload.component';
 import { RelativeTimePipe } from '../../ui/relative-time.pipe';
 import { ReportButtonComponent } from '../../ui/report-button/report-button.component';
+import { tagTone } from '../../ui/community-post-card/community-post-card.component';
 import { VoteButtonsComponent } from '../../ui/vote-buttons/vote-buttons.component';
 import { AgentNoteComponent } from '../../ui/agent-note/agent-note.component';
 
@@ -155,7 +156,13 @@ export class ThreadPageComponent implements OnInit {
   readonly answers = signal<ThreadAnswer[]>([]);
 
   /** Map of preview URLs for attachments, keeping view-state out of the domain model. */
+  /** Kit tone of a tag, the same one the feed cards give it. */
+  readonly tagTone = tagTone;
+
   readonly attachmentUrls = signal<Map<string, string>>(new Map());
+
+  /** Image attachments whose signed URL could not be obtained, so their thumbnail shows an error. */
+  readonly attachmentUrlFailures = signal<ReadonlySet<string>>(new Set());
 
   /** Per-file upload state for the post author, kept separate from persisted attachments. */
   readonly attachmentUploads = signal<AttachmentUploadItem[]>([]);
@@ -245,6 +252,16 @@ export class ThreadPageComponent implements OnInit {
   /** Authenticated user ID. */
   readonly currentUserId = computed(() => this.store.me()?.userId ?? '');
 
+  /** The forum of the post is archived: the backend allows answering there, the UI does not. */
+  readonly forumArchived = computed(() => {
+    const post = this.post();
+    if (!post) return false;
+    return this.store.forums().find(forum => forum.id === post.forumId)?.isArchived ?? false;
+  });
+
+  /** Read only: the whole community, or the archived forum of this post (staff moderation stays). */
+  readonly isReadOnly = computed(() => this.store.isReadOnly() || this.forumArchived());
+
   /** Current viewer's effective cohort role. */
   readonly cohortRole = computed(() => this.store.me()?.cohortRole ?? 'STUDENT');
 
@@ -256,7 +273,7 @@ export class ThreadPageComponent implements OnInit {
 
   /** Whether user can edit the post. */
   canEditPost(post: PostDetail): boolean {
-    if (post.isDeleted || this.store.isReadOnly()) return false;
+    if (post.isDeleted || this.isReadOnly()) return false;
     const isPostAuthor = post.authorUserId === this.currentUserId();
     if (isPostAuthor) {
       return post.status !== 'LOCKED';
@@ -272,14 +289,14 @@ export class ThreadPageComponent implements OnInit {
 
   /** Whether user can delete the post. */
   canDeletePost(post: PostDetail): boolean {
-    if (post.isDeleted || this.store.isReadOnly()) return false;
+    if (post.isDeleted || this.isReadOnly()) return false;
     const isPostAuthor = post.authorUserId === this.currentUserId();
     return isPostAuthor || this.isStaff();
   }
 
   /** Whether user can edit an answer. */
   canEditAnswer(answer: ThreadAnswer): boolean {
-    if (answer.isDeleted || this.store.isReadOnly()) return false;
+    if (answer.isDeleted || this.isReadOnly()) return false;
     const isAnswerAuthor = answer.authorUserId === this.currentUserId();
     if (isAnswerAuthor) {
       return this.post()?.status !== 'LOCKED';
@@ -292,7 +309,7 @@ export class ThreadPageComponent implements OnInit {
 
   /** Whether user can delete an answer. */
   canDeleteAnswer(answer: ThreadAnswer): boolean {
-    if (answer.isDeleted || this.store.isReadOnly()) return false;
+    if (answer.isDeleted || this.isReadOnly()) return false;
     const isAnswerAuthor = answer.authorUserId === this.currentUserId();
     return isAnswerAuthor || this.isStaff();
   }
@@ -302,7 +319,7 @@ export class ThreadPageComponent implements OnInit {
    * reports in a read-only community, and reporting your own content makes no sense.
    */
   canReport(authorUserId: string): boolean {
-    if (this.store.isReadOnly() || !this.store.me()) return false;
+    if (this.isReadOnly() || !this.store.me()) return false;
     return authorUserId !== this.currentUserId();
   }
 
@@ -579,7 +596,7 @@ export class ThreadPageComponent implements OnInit {
    */
   readonly canCommentPost = computed(() => {
     const p = this.post();
-    if (!p || p.isDeleted || p.status === 'LOCKED' || this.store.isReadOnly()) return false;
+    if (!p || p.isDeleted || p.status === 'LOCKED' || this.isReadOnly()) return false;
     return this.store.me()?.permissions.canReply ?? false;
   });
 
@@ -596,9 +613,7 @@ export class ThreadPageComponent implements OnInit {
   /** Only the author deletes a comment, and never in a read-only community. */
   canDeleteComment(comment: PostComment): boolean {
     return (
-      !comment.isDeleted &&
-      !this.store.isReadOnly() &&
-      comment.authorUserId === this.currentUserId()
+      !comment.isDeleted && !this.isReadOnly() && comment.authorUserId === this.currentUserId()
     );
   }
 
@@ -1278,7 +1293,7 @@ export class ThreadPageComponent implements OnInit {
       !post.isDeleted &&
       post.status !== 'LOCKED' &&
       post.status !== 'HIDDEN' &&
-      !this.store.isReadOnly()
+      !this.isReadOnly()
     );
   });
 
@@ -1310,14 +1325,14 @@ export class ThreadPageComponent implements OnInit {
   /** Whether the user can post answers to this thread. */
   readonly canReply = computed(() => {
     const p = this.post();
-    if (!p || !acceptsAnswers(p.status) || this.store.isReadOnly()) return false;
+    if (!p || !acceptsAnswers(p.status) || this.isReadOnly()) return false;
     return this.store.me()?.permissions.canReply ?? false;
   });
 
   /** Whether the user can vote on posts and answers in this thread. */
   readonly canVote = computed(() => {
     const p = this.post();
-    if (!p || p.status === 'LOCKED' || this.store.isReadOnly()) return false;
+    if (!p || p.status === 'LOCKED' || this.isReadOnly()) return false;
     return this.store.me()?.permissions.canVote ?? false;
   });
 
@@ -1741,6 +1756,11 @@ export class ThreadPageComponent implements OnInit {
     }
   }
 
+  /** Query params that open the community feed filtered by a tag of this post, in its forum. */
+  tagQueryParams(post: PostDetail, tag: string): Record<string, string> {
+    return { foro: post.forumId, tag };
+  }
+
   /**
    * Pre-fetches download URLs for image attachments to render inline thumbnails.
    */
@@ -1755,7 +1775,7 @@ export class ThreadPageComponent implements OnInit {
               this.attachmentUrls.update(map => new Map(map).set(att.id, res.url));
             },
             error: () => {
-              // Silently ignore; PostAttachmentsComponent displays fallback icon
+              this.attachmentUrlFailures.update(ids => new Set(ids).add(att.id));
             },
           });
       }

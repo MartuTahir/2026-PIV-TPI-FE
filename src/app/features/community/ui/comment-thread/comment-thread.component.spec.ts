@@ -155,7 +155,21 @@ describe('CommentThreadComponent', () => {
         displayName,
       );
       expect(root().querySelector('.comment-text')?.textContent).toContain(baseComment.contentText);
-      expect(root().querySelector('generic-avatar')).toBeNull();
+      expect(root().querySelector('generic-avatar .tpi-initials')).toBeTruthy();
+    });
+
+    it('draws the avatar the API sent for the comment author, never another person', () => {
+      fixture.componentRef.setInput('comments', [
+        {
+          ...baseComment,
+          author: { ...baseComment.author, avatarUrl: 'https://cdn.example/author.png' },
+        },
+      ]);
+      fixture.detectChanges();
+
+      expect(root().querySelector('generic-avatar img')?.getAttribute('src')).toBe(
+        'https://cdn.example/author.png',
+      );
     });
 
     it('renders nothing when there are no comments and the composer is closed', () => {
