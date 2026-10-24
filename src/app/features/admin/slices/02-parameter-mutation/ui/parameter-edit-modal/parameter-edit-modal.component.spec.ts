@@ -880,7 +880,7 @@ describe('ParameterEditModalComponent', () => {
       });
     });
 
-    it('lets every level be deleted when the curve has 10 levels, and explains the range', () => {
+    it('lets every level be deleted but level 1 when the curve has 10 levels, and explains the range', () => {
       const tenLevels: Record<string, number> = {};
       for (let i = 1; i <= 10; i++) {
         tenLevels[`level_${i}`] = (i - 1) * 1000;
@@ -891,12 +891,14 @@ describe('ParameterEditModalComponent', () => {
         host.querySelectorAll<HTMLButtonElement>('button[aria-label^="Eliminar"]'),
       );
       expect(deleteButtons.length).toBe(10);
-      expect(deleteButtons.every(btn => !btn.disabled)).toBe(true);
-      expect(host.querySelector('.delete-reason')).toBeNull();
+      expect(deleteButtons.filter(btn => btn.disabled).length).toBe(1);
+      expect(deleteButtons[0].disabled).toBe(true);
+      expect(host.querySelectorAll('.delete-reason').length).toBe(1);
+      expect(host.querySelector('.delete-reason')?.textContent).toContain('arranca en 0 XP');
       expect(host.textContent).toContain('La curva debe tener entre 1 y 10 niveles.');
     });
 
-    it('blocks the delete of the last level and says the curve needs one', () => {
+    it('blocks the delete of level 1, the only one left, and says why', () => {
       openParameter({ key: 'PAR-09', value: { level_1: 0 }, version: 1 });
 
       const deleteButtons = host.querySelectorAll<HTMLButtonElement>(
@@ -904,7 +906,7 @@ describe('ParameterEditModalComponent', () => {
       );
       expect(deleteButtons.length).toBe(1);
       expect(deleteButtons[0].disabled).toBe(true);
-      expect(host.textContent).toContain('al menos un nivel');
+      expect(host.textContent).toContain('arranca en 0 XP');
     });
 
     it('saves a curve with a single level after deleting down to the minimum', () => {
@@ -955,7 +957,7 @@ describe('ParameterEditModalComponent', () => {
       expect(buttonWithText('Guardar cambio').disabled).toBe(true);
     });
 
-    it('enables deletion of every level when the level curve has 11 levels', () => {
+    it('enables deletion of every level but the first when the level curve has 11 levels', () => {
       const elevenLevels: Record<string, number> = {};
       for (let i = 1; i <= 11; i++) {
         elevenLevels[`level_${i}`] = (i - 1) * 1000;
@@ -966,7 +968,7 @@ describe('ParameterEditModalComponent', () => {
         host.querySelectorAll<HTMLButtonElement>('button[aria-label^="Eliminar"]'),
       );
       expect(deleteButtons.length).toBe(11);
-      expect(deleteButtons.every(btn => !btn.disabled)).toBe(true);
+      expect(deleteButtons.filter(btn => !btn.disabled).length).toBe(10);
     });
 
     it('renumbers keys consecutively without gaps and keeps XP growing when removing a level in PAR-09', () => {

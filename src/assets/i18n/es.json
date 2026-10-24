@@ -7598,7 +7598,7 @@
       "sortedByValueHint": "Las dificultades se ordenan solas por el XP que dan: una nueva queda en su lugar al guardar.",
       "deleteBlocked": {
         "baseDifficulty": "Las dificultades base (con el botón Eliminar deshabilitado) no se pueden eliminar porque los desafíos las usan para calcular el XP. Sí podés cambiar su XP.",
-        "minLevels": "La curva necesita al menos un nivel, por eso no se puede eliminar el último."
+        "firstLevel": "El nivel 1 arranca en 0 XP y no se puede eliminar ni cambiar: Roadmap lo necesita para calcular el nivel de cada alumno."
       },
       "newOptionNameLabel": "Nombre de la opción nueva",
       "newOptionNamePlaceholder": "Nombre, ej. Muy fácil",
@@ -8814,7 +8814,7 @@
             "title": "Dificultades y niveles",
             "step1": "En PAR-01 y PAR-02 podés sumar dificultades nuevas además de las de base. Las de base (Fácil, Medio y Difícil) no se pueden eliminar porque los desafíos las usan para calcular el XP; las que sumaste sí, y todas se ordenan solas por el XP que dan.",
             "step2": "Si una nueva da menos XP que alguna de base, se te pide confirmarlo antes de guardar.",
-            "step3": "La curva de niveles (PAR-09) puede tener de 1 a 10 niveles, y el XP de cada uno, incluido el primero, lo definís vos. Al eliminar un nivel los siguientes se renumeran."
+            "step3": "La curva de niveles (PAR-09) puede tener de 1 a 10 niveles. El nivel 1 arranca siempre en 0 XP y no se puede eliminar ni cambiar; el XP de los demás lo definís vos, y al eliminar un nivel los siguientes se renumeran."
           }
         }
       },

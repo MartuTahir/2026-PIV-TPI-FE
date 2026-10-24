@@ -246,6 +246,11 @@ function validateLevelCurve(key: string, value: unknown): string {
     return `La curva de niveles (${key}) permite como máximo ${MAX_LEVEL_CURVE_COUNT} niveles.`;
   }
 
+  // Roadmap treats a curve that does not start at 0 as unavailable.
+  if (xpList[0] !== 0) {
+    return `El nivel 1 de la curva (${key}) debe empezar en 0 XP.`;
+  }
+
   for (let i = 1; i < xpList.length; i++) {
     if (xpList[i] <= xpList[i - 1]) {
       return `El XP de la curva de niveles (${key}) debe ser estrictamente creciente de un nivel al siguiente.`;

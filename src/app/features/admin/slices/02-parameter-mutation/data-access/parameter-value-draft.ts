@@ -23,9 +23,9 @@ const LEVEL_CURVE_KEY = 'PAR-09';
 /**
  * Why an entry cannot be deleted. The editor turns each reason into a sentence for the admin:
  * - `base-difficulty`: Desafíos looks the XP up by easy/medium/hard (low/medium/high for PAR-02).
- * - `min-levels`: the curve already has its only level left, and it cannot be empty.
+ * - `first-level`: Roadmap needs level 1 to start at 0 XP, or it reads the curve as unavailable.
  */
-export type DeleteBlockReason = 'base-difficulty' | 'min-levels';
+export type DeleteBlockReason = 'base-difficulty' | 'first-level';
 
 /** The parameter whose value is being edited: its key and the value in force. */
 export interface ParameterValueSource {
@@ -86,7 +86,6 @@ export interface ParameterValueDraft {
   /** The entries are listed from the lowest value to the highest (difficulties, by their XP). */
   readonly sortsByValue: Signal<boolean>;
   readonly totalLevelsCount: Signal<number>;
-  readonly isDeleteLevelsDisabled: Signal<boolean>;
   /** A course has at most 10 levels (RF-NIV-04): no level is added past the tenth. */
   readonly isAddLevelsDisabled: Signal<boolean>;
   /** False while the level curve is outside its allowed number of levels. */
@@ -102,6 +101,8 @@ export interface ParameterValueDraft {
   labelOf(key: string): string;
   /** True when the saved entry can be deleted right now. */
   canDeleteField(key: string): boolean;
+  /** True when the value of the entry cannot be edited (the first level, while it is at 0 XP). */
+  isFixedField(key: string): boolean;
   /** Why the saved entry cannot be deleted; null when it can, or when the parameter has no delete. */
   deleteBlockReason(key: string): DeleteBlockReason | null;
   removeExistingField(key: string): void;
@@ -181,9 +182,6 @@ export function createParameterValueDraft(
   const sortsByValue = computed(
     () => parameterDisplay().sortByValue === true && isRecord(source().value),
   );
-  const isDeleteLevelsDisabled = computed(
-    () => isLevelCurve() && totalLevelsCount() <= MIN_LEVEL_CURVE_COUNT,
-  );
   const isAddLevelsDisabled = computed(
     () => isLevelCurve() && totalLevelsCount() >= MAX_LEVEL_CURVE_COUNT,
   );
@@ -257,10 +255,25 @@ export function createParameterValueDraft(
       return null;
     }
     if (isLevelCurve()) {
-      return isDeleteLevelsDisabled() ? 'min-levels' : null;
+      return isFirstLevel(key) ? 'first-level' : null;
     }
     const base = BASE_DIFFICULTIES.get(source().key);
     return base?.some(b => b.toLowerCase() === key.toLowerCase()) ? 'base-difficulty' : null;
+  }
+
+  /** True for the first level of the curve, the one Roadmap needs at 0 XP. */
+  function isFirstLevel(key: string): boolean {
+    const draft = draftValue();
+    if (!isLevelCurve() || !isRecord(draft)) {
+      return false;
+    }
+    return levelNumber(key) === Math.min(...Object.keys(draft).map(levelNumber));
+  }
+
+  /** The first level is locked while it is at 0; a stored one that is not can still be fixed. */
+  function isFixedField(key: string): boolean {
+    const draft = draftValue();
+    return isFirstLevel(key) && isRecord(draft) && draft[key] === 0;
   }
 
   function canDeleteField(key: string): boolean {
@@ -315,7 +328,6 @@ export function createParameterValueDraft(
     isLevelCurve,
     sortsByValue,
     totalLevelsCount,
-    isDeleteLevelsDisabled,
     isAddLevelsDisabled,
     hasValidLevelCount,
     objectFields,
@@ -329,6 +341,7 @@ export function createParameterValueDraft(
       );
     },
     canDeleteField,
+    isFixedField,
     deleteBlockReason,
     removeExistingField,
     addOption(): void {

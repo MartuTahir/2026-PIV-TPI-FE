@@ -31,7 +31,7 @@ const PAR_15_OPTIONS: GenericSelectOption[] = [
 
 const DELETE_REASON_KEYS: Readonly<Record<DeleteBlockReason, string>> = {
   'base-difficulty': 'admin.parameterEditor.deleteBlocked.baseDifficulty',
-  'min-levels': 'admin.parameterEditor.deleteBlocked.minLevels',
+  'first-level': 'admin.parameterEditor.deleteBlocked.firstLevel',
 };
 
 /**
@@ -92,7 +92,7 @@ const DELETE_REASON_KEYS: Readonly<Record<DeleteBlockReason, string>> = {
                 type="number"
                 class="field-input"
                 [value]="field.value ?? ''"
-                [disabled]="locked()"
+                [disabled]="locked() || draft().isFixedField(field.key)"
                 [attr.aria-invalid]="draft().valueError() ? true : null"
                 [attr.aria-describedby]="draft().valueError() ? idPrefix() + 'value-error' : null"
                 (input)="onObjectPropertyChange(field.key, $event)"

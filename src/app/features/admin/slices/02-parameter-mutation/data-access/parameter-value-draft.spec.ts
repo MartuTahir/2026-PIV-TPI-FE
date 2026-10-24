@@ -174,22 +174,34 @@ describe('createParameterValueDraft', () => {
       });
     });
 
-    it('does not remove a level below the minimum and says it reached the minimum', () => {
+    it('never leaves the curve empty: its only level is level 1, which cannot be deleted', () => {
       const { draft } = draftOf({ key: 'PAR-09', value: levelCurve(1) });
 
-      expect(draft.deleteBlockReason('level_1')).toBe('min-levels');
+      expect(draft.deleteBlockReason('level_1')).toBe('first-level');
       draft.removeExistingField('level_1');
 
       expect(Object.keys(draft.draftValue() as object).length).toBe(1);
     });
 
-    it('deletes level 1 like any other: the next one becomes level 1 with its own XP', () => {
-      const { draft } = draftOf({ key: 'PAR-09', value: levelCurve(4) });
+    it('never deletes level 1: it starts at 0 XP and Roadmap needs it', () => {
+      const { draft } = draftOf({ key: 'PAR-09', value: { ...levelCurve(10), level_1: 0 } });
 
-      expect(draft.deleteBlockReason('level_1')).toBeNull();
+      expect(draft.deleteBlockReason('level_1')).toBe('first-level');
+      expect(draft.deleteBlockReason('level_2')).toBeNull();
+      expect(draft.canDeleteField('level_1')).toBe(false);
       draft.removeExistingField('level_1');
 
-      expect(draft.draftValue()).toEqual({ level_1: 200, level_2: 300, level_3: 400 });
+      expect(Object.keys(draft.draftValue() as object).length).toBe(10);
+    });
+
+    it('locks the value of level 1 while it is 0, and frees it if a stored one is not', () => {
+      const zero = draftOf({ key: 'PAR-09', value: { level_1: 0, level_2: 500 } }).draft;
+      const notZero = draftOf({ key: 'PAR-09', value: { level_1: 100, level_2: 500 } }).draft;
+
+      expect(zero.isFixedField('level_1')).toBe(true);
+      expect(zero.isFixedField('level_2')).toBe(false);
+      expect(notZero.isFixedField('level_1')).toBe(false);
+      expect(draftOf({ key: 'PAR-01', value: par01 }).draft.isFixedField('easy')).toBe(false);
     });
 
     it('renumbers the levels after removing one, so the curve has no gaps', () => {

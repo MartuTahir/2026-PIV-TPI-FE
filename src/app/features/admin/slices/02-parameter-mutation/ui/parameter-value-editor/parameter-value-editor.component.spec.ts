@@ -123,7 +123,7 @@ describe('ParameterValueEditorComponent', () => {
     await render({ key: 'PAR-09', value: levelCurve(10) });
 
     expect(deleteButton('level_4').disabled).toBe(false);
-    expect(reasonNote()).toBe('');
+    expect(deleteButton('level_4').getAttribute('aria-describedby')).toBeNull();
     deleteButton('level_4').click();
     fixture.detectChanges();
 
@@ -131,18 +131,28 @@ describe('ParameterValueEditorComponent', () => {
     expect(host.querySelector('#field-level_10')).toBeNull();
   });
 
-  it('lets level 1 be deleted like any other level', async () => {
+  it('locks level 1 at 0 XP, undeletable and uneditable, and says why in one note', async () => {
     await render({ key: 'PAR-09', value: levelCurve(10) });
 
-    expect(deleteButton('level_1').disabled).toBe(false);
-    expect(host.querySelector('.delete-reason')).toBeNull();
+    expect(deleteButton('level_1').disabled).toBe(true);
+    expect(input('#field-level_1').disabled).toBe(true);
+    expect(input('#field-level_2').disabled).toBe(false);
+    expect(host.querySelectorAll('.delete-reason').length).toBe(1);
+    expect(reasonNote()).toContain('arranca en 0 XP');
+    expect(deleteButton('level_1').getAttribute('aria-describedby')).toBe('delete-reason');
   });
 
-  it('blocks the delete of the last level and says the curve needs one', async () => {
+  it('lets a stored level 1 that is not 0 be edited, so it can be fixed', async () => {
+    await render({ key: 'PAR-09', value: { level_1: 100, level_2: 500 } });
+
+    expect(input('#field-level_1').disabled).toBe(false);
+  });
+
+  it('never leaves the curve empty: the only level is level 1 and cannot be deleted', async () => {
     await render({ key: 'PAR-09', value: levelCurve(1) });
 
     expect(deleteButton('level_1').disabled).toBe(true);
-    expect(reasonNote()).toContain('al menos un nivel');
+    expect(reasonNote()).toContain('arranca en 0 XP');
   });
 
   it('shows the delete of a base difficulty disabled and says why, and leaves a custom one free', async () => {

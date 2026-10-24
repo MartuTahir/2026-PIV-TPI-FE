@@ -107,8 +107,10 @@ describe('validateParameterValue', () => {
     expect(validateParameterValue('PAR-09', {})).toContain('no puede estar vacía');
   });
 
-  it('accepts a level curve whose first level does not start at 0 XP: it is up to the admin (PAR-09)', () => {
-    expect(validateParameterValue('PAR-09', { level_1: 100, level_2: 200 })).toBe('');
+  it('rejects a level curve whose first level does not start at 0 XP (PAR-09)', () => {
+    expect(validateParameterValue('PAR-09', { level_1: 100, level_2: 200 })).toContain(
+      'debe empezar en 0 XP',
+    );
   });
 
   it('rejects a level curve with a gap in the level numbers, as Roadmap does (PAR-09)', () => {
