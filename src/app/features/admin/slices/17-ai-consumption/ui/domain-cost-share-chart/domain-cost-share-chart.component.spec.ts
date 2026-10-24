@@ -94,7 +94,7 @@ describe('DomainCostShareChartComponent', () => {
     ]);
     fixture.detectChanges();
 
-    expect(rows()).toEqual(['Tutor 90 %', 'Sin dominio informado 10 %']);
+    expect(rows()).toEqual(['Tutor 90 %', 'Sin funcionalidad informada 10 %']);
   });
 
   it('lists every function with its cost for screen readers, the folded ones included', () => {

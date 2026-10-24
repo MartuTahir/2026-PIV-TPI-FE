@@ -7779,7 +7779,7 @@
         "generator": "Generador de desafíos teóricos",
         "openAnswerGrader": "Corrector de desafíos teóricos",
         "platform": "Plataforma",
-        "unattributed": "Sin dominio informado"
+        "unattributed": "Sin funcionalidad informada"
       },
       "summary": {
         "title": "Resumen del mes",
@@ -7827,14 +7827,14 @@
       },
       "timeseries": {
         "title": "Evolución del costo",
-        "subtitle": "Costo de IA por día, semana o mes, en total o por dominio.",
-        "domainScope": "Dominio: {{ domain }}",
-        "allDomains": "Todos los dominios",
+        "subtitle": "Costo de IA por día, semana o mes, en total o por funcionalidad.",
+        "domainScope": "Funcionalidad: {{ domain }}",
+        "allDomains": "Todas las funcionalidades",
         "resultsLabel": "Resultados",
         "refreshing": "Actualizando con los filtros nuevos…",
         "fixRange": "Corregí el rango de fechas para ver la evolución.",
         "empty": "No hay consumo en el rango",
-        "emptyHint": "Probá con otro rango de fechas u otro dominio.",
+        "emptyHint": "Probá con otro rango de fechas u otra funcionalidad.",
         "chartNote": "Montos redondeados al centavo. Abrí «Ver detalle» en un período para ver sus cifras exactas.",
         "view": {
           "label": "Ver como",
@@ -7922,12 +7922,12 @@
         "filters": {
           "label": "Filtros de la evolución",
           "granularity": "Agrupar por",
-          "domain": "Dominio",
+          "domain": "Funcionalidad",
           "from": "Desde",
           "to": "Hasta",
           "rangeHint": "Fecha en UTC. Rango de hasta 12 meses.",
-          "domainSearch": "Buscar dominio…",
-          "domainNoResults": "Ningún dominio coincide"
+          "domainSearch": "Buscar funcionalidad…",
+          "domainNoResults": "Ninguna funcionalidad coincide"
         },
         "range": {
           "missing": "Completá las dos fechas.",
@@ -7998,7 +7998,7 @@
       },
       "users": {
         "disabledTitle": "Vista por usuario deshabilitada",
-        "disabledDescription": "El servicio la mantiene apagada hasta que se apruebe la decisión de privacidad sobre el consumo por usuario. Mientras tanto, el consumo agregado está en Resumen, Dominios y Evolución.",
+        "disabledDescription": "El servicio la mantiene apagada hasta que se apruebe la decisión de privacidad sobre el consumo por usuario. Mientras tanto, el consumo agregado está en Resumen, Funcionalidades y Evolución.",
         "tableCaption": "Consumo por usuario del curso",
         "title": "Usuarios y total del curso",
         "subtitle": "Cuánto consume cada usuario y cuánto tiene asignado cada curso en el período.",

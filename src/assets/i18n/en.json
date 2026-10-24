@@ -7779,7 +7779,7 @@
         "generator": "Theoretical challenge generator",
         "openAnswerGrader": "Theoretical challenge grader",
         "platform": "Platform",
-        "unattributed": "No domain reported"
+        "unattributed": "No feature reported"
       },
       "summary": {
         "title": "Month summary",
@@ -7827,14 +7827,14 @@
       },
       "timeseries": {
         "title": "Cost over time",
-        "subtitle": "AI cost per day, week or month, in total or by domain.",
-        "domainScope": "Domain: {{ domain }}",
-        "allDomains": "All domains",
+        "subtitle": "AI cost per day, week or month, in total or by feature.",
+        "domainScope": "Feature: {{ domain }}",
+        "allDomains": "All features",
         "resultsLabel": "Results",
         "refreshing": "Updating with the new filters…",
         "fixRange": "Fix the date range to see the consumption over time.",
         "empty": "No consumption in the range",
-        "emptyHint": "Try another date range or another domain.",
+        "emptyHint": "Try another date range or another feature.",
         "chartNote": "Amounts rounded to the cent. Open “See detail” on a period to see its exact figures.",
         "view": {
           "label": "View as",
@@ -7922,12 +7922,12 @@
         "filters": {
           "label": "Consumption filters",
           "granularity": "Group by",
-          "domain": "Domain",
+          "domain": "Feature",
           "from": "From",
           "to": "To",
           "rangeHint": "Date in UTC. Range of up to 12 months.",
-          "domainSearch": "Search domain…",
-          "domainNoResults": "No domain matches"
+          "featureSearch": "Search domain…",
+          "domainNoResults": "No feature matches"
         },
         "range": {
           "missing": "Fill in both dates.",
@@ -7998,7 +7998,7 @@
       },
       "users": {
         "disabledTitle": "Per-user view disabled",
-        "disabledDescription": "The service keeps it off until the privacy decision on per-user usage is approved. Meanwhile, the aggregated usage is in Summary, Domains and Timeseries.",
+        "disabledDescription": "The service keeps it off until the privacy decision on per-user usage is approved. Meanwhile, the aggregated usage is in Summary, Features and Timeseries.",
         "tableCaption": "Usage by course user",
         "title": "Users and course total",
         "subtitle": "How much each user consumes and how much every course has assigned in the period.",

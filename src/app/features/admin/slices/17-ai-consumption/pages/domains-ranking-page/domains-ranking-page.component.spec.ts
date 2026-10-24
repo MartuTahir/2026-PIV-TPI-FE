@@ -220,7 +220,7 @@ describe('DomainsRankingPageComponent', () => {
     expect(text).toContain('RAG');
     expect(text).toContain('Moderador');
     expect(text).toContain('Plataforma');
-    expect(text).toContain('Sin dominio informado');
+    expect(text).toContain('Sin funcionalidad informada');
   });
 
   it('keeps the empty state when no domain had calls, instead of ten rows in zero', async () => {
