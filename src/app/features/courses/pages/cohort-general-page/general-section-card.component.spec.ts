@@ -15,6 +15,8 @@ import {
   SectionResponse,
 } from '../../data-access/section.models';
 import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
+import { COURSE_SEED_ID } from '../../../roadmap/data-access/mocks/seed';
+import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { GeneralSectionCardComponent, SectionCardAction } from './general-section-card.component';
 
 const SECTION: SectionResponse = {
@@ -87,6 +89,22 @@ describe('GeneralSectionCardComponent', () => {
 
     expect(card?.classList).toContain('tpi-card');
     expect(card?.classList).toContain('tpi-studs');
+  });
+
+  it('keeps the biome picker in the summary, next to the title', () => {
+    TestBed.inject(RoadmapStore).open(COURSE_SEED_ID);
+    fixture.componentRef.setInput('section', { ...SECTION, title: 'Fundamentos' });
+    fixture.componentRef.setInput('canWrite', true);
+    fixture.detectChanges();
+
+    const summary = host().querySelector('summary.section-summary');
+
+    expect(
+      summary?.querySelector('app-roadmap-unit-settings[part="biome"] generic-select'),
+    ).not.toBeNull();
+    expect(
+      host().querySelector('.section-expanded app-roadmap-unit-settings[part="biome"]'),
+    ).toBeNull();
   });
 
   it('frames a locked unit of the student view with the same kit card', () => {

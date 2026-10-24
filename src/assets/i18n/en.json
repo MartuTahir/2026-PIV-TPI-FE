@@ -17661,11 +17661,6 @@
     "sectionRemoved": "Unit removed",
     "sectionRemoveFailed": "The unit could not be deleted. Refresh the roadmap and check its nodes and dependencies before trying again.",
     "orderSaved": "Order saved",
-    "orderSavedUnlinked": {
-      "one": "Order saved. 1 prerequisite that pointed forward was removed.",
-      "many": "Order saved. {{ count }} prerequisites that pointed forward were removed."
-    },
-    "unlinkAfterMoveFailed": "The new order was saved, but some rules still require nodes that now come later. In the unit editor, open Rules for the moved nodes and remove those prerequisites.",
     "nameLength": "The name must be between {{ min }} and {{ max }} characters long.",
     "sectionMoveFailed": "The unit could not be reordered. Refresh the roadmap and move it again.",
     "nodeAdded": "Content added",
@@ -17795,7 +17790,17 @@
     "subtitleNode": "Pick the nodes or units the student has to complete. Any of the course, before or after; not the node itself and not an optional node.",
     "subtitleUnit": "Pick the nodes or units the student has to complete. Any of the course, before or after; not the unit itself.",
     "back": "Back",
-    "open": "Pick prerequisites",
+    "addRule": "Add rule",
+    "addRuleFor": "Add a rule to “{{ name }}”",
+    "filterSection": "Filter by section",
+    "filterSectionAll": "All sections",
+    "filterSubsection": "Filter by subsection",
+    "filterSubsectionAll": "All subsections",
+    "filterEmpty": "No elements match those filters. Try another section.",
+    "multiHint": "Ctrl-click (or ⌘-click on a Mac) adds elements without unmarking the ones you already chose.",
+    "relation": "Relation of the marked ones: {{ relation }}",
+    "relationAll": "all (AND)",
+    "relationAny": "any (OR)",
     "loading": "Loading the course map…",
     "loadErrorTitle": "The course could not be opened",
     "loadErrorBody": "Try again in a moment. If it keeps failing, check your session.",
@@ -17847,6 +17852,8 @@
       "optional": "It is optional: it may have rules, but it cannot block another element",
       "optionalUnit": "It is optional: it cannot be a prerequisite",
       "ownUnit": "It belongs to this unit: it cannot be its own prerequisite",
+      "ancestor": "It holds this element: it cannot be its prerequisite",
+      "descendant": "It is inside this element: it cannot be its prerequisite",
       "cycle": "It already depends on this element: marking it would close a cycle",
       "cycleUnit": "It already depends on this element: marking it would close a cycle",
       "blocked": "“{{ name }}” cannot be a prerequisite of this element.",
@@ -17858,7 +17865,8 @@
       "grouped": "Group {{ n }} created with {{ count }} elements.",
       "groupRemoved": "Group {{ n }} removed; its elements stay in the rule.",
       "groupMarked": "Group {{ n }} marked to be grouped.",
-      "groupUnmarked": "Group {{ n }} unmarked."
+      "groupUnmarked": "Group {{ n }} unmarked.",
+      "filtered": "{{ n }} elements shown with the filter."
     }
   },
   "inventoryRm": {

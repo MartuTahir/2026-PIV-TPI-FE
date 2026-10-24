@@ -8,6 +8,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
@@ -201,6 +202,7 @@ interface MaterialSourceOption {
     GenericTabs,
     GenericTextarea,
     Icon3dComponent,
+    RouterLink,
     TPipe,
   ],
   templateUrl: './entity-editor-dialog.component.html',
@@ -259,6 +261,11 @@ export class EntityEditorDialogComponent {
 
   /** What the rule of the node can require: the nodes above it in its unit (HU-06). */
   readonly ruleCandidates = input<readonly RuleCandidate[]>([]);
+  /**
+   * Where «Agregar regla» goes: the requirements picker of this node. Absent hides the action, for
+   * a host that cannot build the link (a new node has no rule yet).
+   */
+  readonly ruleLink = input<string | undefined>(undefined);
   /** Saved prerequisites of the node, the starting point of the rule section. */
   readonly initialRuleIds = input<readonly string[]>([]);
   /** Saved mode of the rule, the starting point of the rule section. */
@@ -1025,9 +1032,12 @@ export class EntityEditorDialogComponent {
     }
   }
 
-  /** Whether the rule section applies: an existing node with something it can require. */
+  /** Whether the rule section applies: an existing node with candidates or the picker action. */
   readonly showRules = computed(
-    () => this.kind() === 'node' && !this.isNew() && this.ruleCandidates().length > 0,
+    () =>
+      this.kind() === 'node' &&
+      !this.isNew() &&
+      (this.ruleCandidates().length > 0 || !!this.ruleLink()),
   );
 
   /** All/any only means something with two or more prerequisites. */
