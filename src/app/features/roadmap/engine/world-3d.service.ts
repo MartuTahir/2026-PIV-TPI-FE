@@ -521,6 +521,9 @@ const FOG_PUFFS_DENSE = 8;
 const FOG_PUFFS_LIGHT = 3;
 /** Hard cap of fog sprites alive at once (a world with every node still blocked). */
 const FOG_POOL_MAX = 200;
+/** Grey of the fog over a blocked tower or chest, dense enough to read against any biome. */
+const FOG_NODE_TINT = 0x59616b;
+const FOG_NODE_OPACITY = 0.95;
 
 export interface WorldCallbacks {
   onProgress: (pct: number) => void;
@@ -3634,7 +3637,8 @@ export class World3dService {
       sprite.userData['ph'] = cloud.phase;
       sprite.userData['rotSpeed'] = cloud.rotSpeed;
       sprite.scale.set(cloud.scale, cloud.scale * 0.7, 1);
-      sprite.material.opacity = cloud.opacity;
+      sprite.material.opacity = FOG_NODE_OPACITY;
+      sprite.material.color.setHex(FOG_NODE_TINT);
       sprite.position.set(cloud.bx, cloud.by, cloud.bz);
       sprite.visible = true;
     });
