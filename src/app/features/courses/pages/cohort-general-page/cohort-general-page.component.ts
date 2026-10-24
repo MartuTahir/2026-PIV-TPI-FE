@@ -972,7 +972,7 @@ export class CohortGeneralPageComponent {
 
     const currentSections = [...this.sections()];
     moveItemInArray(currentSections, from, to);
-    const orderedIds = currentSections.map(section => section.id);
+    const orderedIds = this.orderedSectionIds(currentSections);
     if (!this.isReordering()) {
       this.confirmedSectionIds = this.sections().map(section => section.id);
     }
@@ -1022,5 +1022,21 @@ export class CohortGeneralPageComponent {
   private reloadSections(): void {
     this.sectionsResource.reload();
     this.roadmapStore.syncSections({ quiet: true });
+  }
+
+  /** The order endpoint replaces the complete cohort order, including nested sections. */
+  private orderedSectionIds(roots: readonly SectionResponse[]): string[] {
+    const orderedIds: string[] = [];
+    const included = new Set<string>();
+    const collect = (section: SectionResponse): void => {
+      if (included.has(section.id)) return;
+      included.add(section.id);
+      orderedIds.push(section.id);
+      this.subsectionsFor(section.id).forEach(collect);
+    };
+    roots.forEach(collect);
+    // Preserve loaded sections whose parent is absent from the visible tree as well.
+    this.allSections().forEach(collect);
+    return orderedIds;
   }
 }

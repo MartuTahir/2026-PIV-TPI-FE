@@ -859,6 +859,46 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(after[0].id).toBe(dragging.node.id);
   });
 
+  it('moves a node onto the next row even when the pointer is in its upper half', () => {
+    const { fixture, section } = unitWhere(unit => unit.activities.length >= 2);
+    const component = fixture.componentInstance;
+    const nodes = component.rows().filter(row => row.kind === 'node');
+    const [dragging, target] = nodes;
+    const targetElement = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+      'li[data-row-key]',
+    )[1];
+    vi.spyOn(targetElement, 'getBoundingClientRect').mockReturnValue({
+      top: 100,
+      height: 40,
+    } as DOMRect);
+
+    component.onRowDragStart({ preventDefault: () => undefined } as unknown as DragEvent, dragging);
+    component.onRowDragOver(
+      {
+        preventDefault: () => undefined,
+        currentTarget: targetElement,
+        clientY: 105,
+      } as unknown as DragEvent,
+      target,
+    );
+    component.onRowDrop(section.id, target);
+    fixture.detectChanges();
+
+    expect(
+      component
+        .rows()
+        .slice(0, 2)
+        .map(row => component.rowKey(row)),
+    ).toEqual([component.rowKey(target), component.rowKey(dragging)]);
+    store().reload();
+    expect(
+      store()
+        .sectionById(section.id)
+        ?.activities.slice(0, 2)
+        .map(node => node.id),
+    ).toEqual([target.node.id, dragging.node.id]);
+  });
+
   it('renders five consecutive native drops immediately and persists their final order', async () => {
     const { fixture, section } = unitWhere(unit => unit.activities.length >= 4);
     const component = fixture.componentInstance;

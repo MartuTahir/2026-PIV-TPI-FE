@@ -506,7 +506,11 @@ export class RoadmapSectionNodesComponent {
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
     const el = event.currentTarget as HTMLElement | null;
-    if (el) {
+    if (dragged.kind === 'node' && row.kind === 'node') {
+      // A drop onto a sibling takes its position. Using the pointer's half can make an
+      // adjacent move a no-op (e.g. dropping the first node before the second).
+      this.dropBefore.set(this.nodePosition(dragged) > this.nodePosition(row));
+    } else if (el) {
       const rect = el.getBoundingClientRect();
       this.dropBefore.set(event.clientY < rect.top + rect.height / 2);
     }

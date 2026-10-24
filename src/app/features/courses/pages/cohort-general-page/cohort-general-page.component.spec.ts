@@ -743,6 +743,29 @@ describe('CohortGeneralPageComponent', () => {
     expect(renderedTitles).toEqual(['Unidad 2', 'Unidad 1']);
   });
 
+  it('sends every section ID when reordering roots with nested and orphaned subsections', () => {
+    const root = sectionsService.section;
+    const root2 = { ...root, id: 'root-2', orderIndex: 2 };
+    const child = { ...root, id: 'child', parentSectionId: root.id };
+    const nested = { ...root, id: 'nested', parentSectionId: child.id };
+    const orphan = { ...root, id: 'orphan', parentSectionId: 'missing-parent' };
+    sectionsService.sectionItems.set([root, nested, root2, orphan, child]);
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance;
+    component.onSectionDrop({ previousIndex: 0, currentIndex: 1 } as unknown as Parameters<
+      typeof component.onSectionDrop
+    >[0]);
+
+    expect(sectionsService.reorderSections).toHaveBeenCalledWith('cohort-200', [
+      root2.id,
+      root.id,
+      child.id,
+      nested.id,
+      orphan.id,
+    ]);
+  });
+
   it('moves sections with five consecutive Alt shortcuts while saving and keeps their focus', async () => {
     const roots = Array.from({ length: 5 }, (_, index) => ({
       ...sectionsService.section,
