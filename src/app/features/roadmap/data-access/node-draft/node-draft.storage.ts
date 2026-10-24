@@ -41,6 +41,8 @@ export interface NodeDraft {
   readonly courseSectionId: string;
   /** What the dialog was doing when the teacher left it. */
   readonly intent: NodeDraftIntent;
+  /** Saved node the dialog was editing; absent for a node that does not exist yet. */
+  readonly nodeId?: string;
   readonly form: NodeDraftForm;
   readonly knownIds: readonly string[];
   /** Epoch millis of the moment the teacher left, to drop drafts nobody came back to. */
@@ -128,6 +130,7 @@ function isNodeDraft(value: unknown): value is NodeDraft {
     typeof draft['unitId'] === 'string' &&
     typeof draft['courseSectionId'] === 'string' &&
     (draft['intent'] === 'resource' || draft['intent'] === 'challenge') &&
+    optionalString(draft['nodeId']) &&
     typeof draft['savedAt'] === 'number' &&
     Array.isArray(draft['knownIds']) &&
     (draft['knownIds'] as unknown[]).every(id => typeof id === 'string') &&

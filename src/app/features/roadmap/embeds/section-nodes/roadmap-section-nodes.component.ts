@@ -1156,11 +1156,14 @@ export class RoadmapSectionNodesComponent {
   onCreateChallenge(sectionId: string, r: EditorResult): void {
     if (!this.canAuthorChallenges()) return;
     const e = this.editing();
-    if (e?.isNew) {
+    // An existing node keeps a draft too: its section card has to open on the way back so the
+    // editor of that same node shows the created challenge.
+    if (e?.isNew || e?.nodeId) {
       this.drafts.save({
         unitId: e.sectionId,
         courseSectionId: this.courseSectionId(),
         intent: 'challenge',
+        ...(e.isNew ? {} : { nodeId: e.nodeId }),
         knownIds: [],
         savedAt: Date.now(),
         form: {
@@ -1249,6 +1252,24 @@ export class RoadmapSectionNodesComponent {
   private resumeDraft(unitId: string): void {
     const draft: NodeDraft | null = this.drafts.take(unitId);
     if (!draft) return;
+    if (draft.nodeId) {
+      // The editor of a saved node opens again on that node, with what the teacher had typed.
+      const node = this.store.sectionById(unitId)?.activities.find(n => n.id === draft.nodeId);
+      if (!node) return;
+      this.editNode(unitId, node);
+      const current = this.editing();
+      if (current) {
+        this.editing.set({
+          ...current,
+          title: draft.form.title,
+          description: draft.form.description,
+          isMandatory: draft.form.isMandatory,
+          livesPolicy: draft.form.livesPolicy ?? current.livesPolicy,
+          iconKey: draft.form.iconKey ?? current.iconKey,
+        });
+      }
+      return;
+    }
     if (draft.intent === 'resource') this.store.loadMaterials();
     this.retriesFromMotor.set(null);
     this.editing.set({
@@ -1371,6 +1392,8 @@ export class RoadmapSectionNodesComponent {
           nodeType: type,
           challengeId: challenge.id,
           challengeTitle: challenge.title,
+          // Checked above: the created challenge is not archived, whatever the node had before.
+          challengeUnavailable: false,
           difficulty: challenge.difficulty,
           available: challenge.status === 'PUBLISHED' ? (current.available ?? true) : false,
         });
