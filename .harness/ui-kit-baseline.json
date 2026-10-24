@@ -118,9 +118,6 @@
   "src/app/features/ranking/pages/ranking-page/ranking-page.component.html": {
     "table": 1
   },
-  "src/app/features/roadmap/ui/entity-editor-dialog/entity-editor-dialog.component.html": {
-    "button": 1
-  },
   "src/app/features/roadmap/ui/npc-dialogue/npc-dialogue.component.ts": {
     "button": 1
   },
