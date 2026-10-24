@@ -128,6 +128,8 @@ export class ParameterCreateDrawerComponent {
   readonly minLength = signal('');
   readonly maxLength = signal('');
   readonly pattern = signal('');
+  /** The pattern as it is validated and sent: the spaces around it are not part of it. */
+  readonly trimmedPattern = computed(() => this.pattern().trim());
   readonly allowBlank = signal(false);
   readonly minItems = signal('');
   readonly maxItems = signal('');
@@ -273,8 +275,8 @@ export class ParameterCreateDrawerComponent {
   );
 
   readonly patternError = computed(() => {
-    const raw = this.pattern();
-    if (!this.isStringType() || raw.trim() === '' || isValidRegex(raw)) {
+    const raw = this.trimmedPattern();
+    if (!this.isStringType() || raw === '' || isValidRegex(raw)) {
       return '';
     }
     return this.i18n.t('admin.backoffice.parameters.create.validation.patternInvalid');
@@ -558,8 +560,9 @@ export class ParameterCreateDrawerComponent {
     if (max !== '') {
       rules['max_length'] = Number(max);
     }
-    if (this.pattern().trim() !== '') {
-      rules['pattern'] = this.pattern().trim();
+    const pattern = this.trimmedPattern();
+    if (pattern !== '') {
+      rules['pattern'] = pattern;
     }
     if (this.allowBlank()) {
       rules['allow_blank'] = true;
@@ -610,8 +613,8 @@ export class ParameterCreateDrawerComponent {
     if (isNonNegativeInteger(max) && raw.length > Number(max)) {
       return this.i18n.t('admin.backoffice.parameters.create.validation.defaultValueTooLong');
     }
-    const pattern = this.pattern();
-    if (pattern.trim() !== '' && isValidRegex(pattern) && !matchesWholePattern(raw, pattern)) {
+    const pattern = this.trimmedPattern();
+    if (pattern !== '' && isValidRegex(pattern) && !matchesWholePattern(raw, pattern)) {
       return this.i18n.t(
         'admin.backoffice.parameters.create.validation.defaultValuePatternMismatch',
       );

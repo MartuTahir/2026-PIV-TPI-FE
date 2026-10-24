@@ -317,6 +317,41 @@ describe('ParameterCreateDrawerComponent', () => {
       });
     });
 
+    it('onSubmit_patternWithSurroundingSpaces_validatesAndSendsTheTrimmedPattern', () => {
+      // GIVEN
+      const createdSpy = vi.fn();
+      component.created.subscribe(createdSpy);
+      component.paramKey.set('t09.market.code');
+      component.name.set('Código');
+      component.defaultValue.set('ABC');
+      component.pattern.set('  [A-Z]+  ');
+
+      // WHEN
+      const defaultError = component.defaultValueError();
+      component.onSubmit();
+
+      // THEN: the default is checked against the same pattern the backend receives
+      expect(component.patternError()).toBe('');
+      expect(defaultError).toBe('');
+      expect(createdSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ validation_rules: { pattern: '[A-Z]+' } }),
+      );
+    });
+
+    it('defaultValueError_patternAndDefaultWithSpaces_comparesTheTrimmedValues', () => {
+      // GIVEN
+      component.pattern.set(' [A-Z]+ ');
+      component.defaultValue.set(' ABC ');
+
+      // WHEN
+      const error = component.defaultValueError();
+
+      // THEN: the spaces around the pattern are not part of it, and the default is trimmed too
+      expect(error).toBe('');
+      component.defaultValue.set('abc');
+      expect(component.defaultValueError()).toContain('patrón');
+    });
+
     it('onSubmit_emptyStringRules_omitsBlankValidationRules', () => {
       // GIVEN
       const createdSpy = vi.fn();
