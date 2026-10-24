@@ -39,6 +39,7 @@ import {
 import { CohortGroupCreateModalComponent } from '../../ui/cohort-group-create-modal/cohort-group-create-modal.component';
 import { CohortGroupMembersManagerComponent } from '../../ui/cohort-group-members-manager/cohort-group-members-manager.component';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
+import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 
 /**
  * Message for a failed group request: the specific reason the backend reports with its `code`,
@@ -80,26 +81,23 @@ interface MembershipChangeResult {
     OverlayFocusDirective,
     CohortGroupCreateModalComponent,
     CohortGroupMembersManagerComponent,
+    CourseTabHeaderComponent,
     HelpHintComponent,
     TPipe,
   ],
   template: `
     <section class="groups-page">
-      <header class="page-header">
-        <div>
-          <span class="eyebrow">{{ 'courses.groups.eyebrow' | t }}</span>
-          <div class="title-row">
-            <h2 class="page-title">{{ 'courses.groups.title' | t }}</h2>
-            <app-help-hint [topic]="help.groups" />
-          </div>
-          <p>{{ 'courses.groups.subtitle' | t }}</p>
-        </div>
+      <app-course-tab-header
+        [heading]="'courses.groups.title' | t"
+        [description]="'courses.groups.subtitle' | t"
+      >
+        <app-help-hint titleExtra [topic]="help.groups" />
         @if (canWrite()) {
-          <generic-button variant="primary" size="sm" (click)="openCreateModal()">
+          <generic-button actions variant="primary" size="sm" (click)="openCreateModal()">
             {{ 'courses.groups.create' | t }}
           </generic-button>
         }
-      </header>
+      </app-course-tab-header>
 
       @if (successMessage()) {
         <generic-callout tone="green" [title]="'courses.general.savedTitle' | t">
@@ -333,7 +331,6 @@ interface MembershipChangeResult {
       gap: var(--page-gap);
     }
 
-    .page-header,
     .group-card-content {
       display: flex;
       align-items: center;
@@ -341,45 +338,9 @@ interface MembershipChangeResult {
       gap: 1rem;
     }
 
-    .page-header {
-      align-items: flex-start;
-      padding-bottom: 1.25rem;
-      border-bottom: 1px solid var(--tpi-border);
-    }
-
-    .title-row {
-      display: flex;
-      flex-shrink: 0;
-      align-items: center;
-      gap: var(--space-1);
-      min-width: 0;
-    }
-
-    .page-header h2,
-    .page-title {
-      margin: 0;
-      font-size: var(--fs-h2);
-      font-weight: 700;
-      color: var(--tpi-text);
-      letter-spacing: -0.01em;
-    }
-
     .group-copy h2 {
       margin: 0;
       color: var(--tpi-text);
-    }
-
-    .page-header p {
-      margin: 0.35rem 0 0;
-      color: var(--tpi-text-secondary);
-    }
-
-    .eyebrow {
-      color: var(--tpi-primary);
-      font-size: 0.72rem;
-      font-weight: 700;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
     }
 
     .group-list {
@@ -439,7 +400,6 @@ interface MembershipChangeResult {
     }
 
     @media (max-width: 40rem) {
-      .page-header,
       .group-card-content {
         align-items: stretch;
         flex-direction: column;

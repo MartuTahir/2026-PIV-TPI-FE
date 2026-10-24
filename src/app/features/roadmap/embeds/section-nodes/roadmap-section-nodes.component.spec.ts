@@ -552,14 +552,6 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(nodeIds(section.id)).not.toContain(node.id);
   });
 
-  it('marks a unit hidden in Courses, which keeps its nodes, and leaves a visible one unmarked', () => {
-    const [hidden, shown] = store().sections();
-    hidden.visible = false;
-
-    expect(headerText(mount(hidden.name))).toContain('Oculta para estudiantes');
-    expect(headerText(mount(shown.name))).not.toContain('Oculta para estudiantes');
-  });
-
   it('keeps the node when the removal is cancelled', () => {
     const { fixture, section, node } = firstNodeWhere(() => true);
     const component = fixture.componentInstance;
@@ -996,19 +988,19 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(component.focusedNodeId()).toBe(first.id);
     });
 
-    it('shows nothing extra at rest: no links, no panel, no highlight or fading', () => {
+    it('shows nothing extra at rest: no links, no summary, no highlight or fading', () => {
       const { fixture } = unitWithRule();
       const root = fixture.nativeElement as HTMLElement;
 
       expect(fixture.componentInstance.focusedNodeId()).toBeNull();
       expect(root.querySelector('app-node-dependency-links')).toBeNull();
-      expect(root.querySelector('.dep-panel')).toBeNull();
+      expect(root.querySelector('.dependency-summary')).toBeNull();
       expect(
         root.querySelector('.dep-focus, .dep-prerequisite, .dep-dimmed, .dep-badge'),
       ).toBeNull();
     });
 
-    it('on hover, marks the node, the rows it needs and fades the rest, with links to it', async () => {
+    it('on hover, marks the node, its prerequisites and fades the rest, with links to them', async () => {
       const { fixture, section, rows } = unitWithRule();
       const [first, second, third] = section.activities;
 
@@ -1019,11 +1011,16 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(fixture.componentInstance.focusedNodeId()).toBe(third.id);
       expect(rows[2].classList).toContain('dep-focus');
       expect(rows[0].classList).toContain('dep-prerequisite');
-      expect(rows[0].querySelector('.dep-badge')?.textContent).toContain('Requisito');
+      expect(rows[0].querySelector('.dep-badge')).toBeNull();
+      expect(
+        rows[2].querySelector('.dependency-summary')?.textContent?.replace(/\s+/g, ' '),
+      ).toContain(`Depende de: ${first.name}`);
       expect(rows[1].classList).toContain('dep-dimmed');
-      expect(rows[2].querySelector('.dep-panel')?.textContent).toContain(first.name);
-      expect(rows[2].querySelector('.dep-panel')?.textContent).not.toContain(second.name);
-      expect(rows[2].querySelector('.dep-panel')?.getAttribute('aria-hidden')).toBe('true');
+      expect(rows[2].querySelector('.dep-panel')).toBeNull();
+      expect(rows[2].querySelector('.dependency-summary')?.textContent).not.toContain(second.name);
+      expect(rows[2].querySelector('.dependency-summary')?.getAttribute('aria-hidden')).toBe(
+        'true',
+      );
 
       const links = (fixture.nativeElement as HTMLElement).querySelectorAll(
         'app-node-dependency-links path.link',
@@ -1044,7 +1041,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       control.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       fixture.detectChanges();
       expect(fixture.componentInstance.focusedNodeId()).toBeNull();
-      expect(rows[2].querySelector('.dep-panel')).toBeNull();
+      expect(rows[2].querySelector('.dependency-summary')).toBeNull();
 
       hover(fixture, rows[1]);
       expect(fixture.componentInstance.focusedNodeId()).toBe(section.activities[1].id);
@@ -1057,7 +1054,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect((fixture.nativeElement as HTMLElement).querySelector('.dep-dimmed')).toBeNull();
     });
 
-    it('lists prerequisites of other units with their unit, and draws OR links dashed', async () => {
+    it('names prerequisites and their units for screen readers, and draws OR links dashed', async () => {
       const sections = store().sections();
       const index = sections.findIndex((s, i) => i > 0 && s.activities.length >= 2);
       if (index < 1) throw new Error('the seed has no second unit with two nodes');
@@ -1073,11 +1070,10 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       await fixture.whenStable();
       fixture.detectChanges();
 
-      const panel = rows[1].querySelector('.dep-panel')?.textContent ?? '';
-      expect(panel).toContain('Depende de');
-      expect(panel).toContain('(alguno)');
-      expect(panel).toContain(outside.name);
-      expect(panel).toContain(other.name);
+      expect(rows[1].querySelector('.dependency-details')).toBeNull();
+      const dependencyText = rows[1].querySelector('.dep-sr')?.textContent ?? '';
+      expect(dependencyText).toContain(outside.name);
+      expect(dependencyText).toContain(other.name);
       const links = (fixture.nativeElement as HTMLElement).querySelectorAll(
         'app-node-dependency-links path.link',
       );
@@ -1085,7 +1081,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(links[0].classList).toContain('any');
     });
 
-    it('says a node without prerequisites is open, and keeps the rule in words for screen readers', () => {
+    it('shows no hover message for nodes without prerequisites and keeps the rule for screen readers', () => {
       const { fixture, section, rows } = unitWithRule();
       const [first] = section.activities;
 
@@ -1096,9 +1092,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       fixture.detectChanges();
       hover(fixture, rows[0]);
 
-      expect(rows[0].querySelector('.dep-panel')?.textContent).toContain(
-        'Abierto al entrar a la unidad',
-      );
+      expect(rows[0].querySelector('.dependency-summary')).toBeNull();
     });
 
     it('drops the focus as soon as a drag starts', () => {

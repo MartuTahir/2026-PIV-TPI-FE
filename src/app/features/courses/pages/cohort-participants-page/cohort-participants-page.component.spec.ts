@@ -444,14 +444,18 @@ describe('CohortParticipantsPageComponent', () => {
 
   it('renders page header and subtitle', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.page-title')?.textContent).toContain('Participantes del curso');
+    expect(compiled.querySelector('app-course-tab-header generic-title')?.textContent).toContain(
+      'Participantes',
+    );
   });
 
   it('explains the participants and the invitation code next to their headings', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    const labels = [...compiled.querySelectorAll('.title-row app-help-hint button')].map(button =>
-      button.getAttribute('aria-label'),
-    );
+    const labels = [
+      ...compiled.querySelectorAll(
+        '.tab-header-title-row app-help-hint button, .title-row app-help-hint button',
+      ),
+    ].map(button => button.getAttribute('aria-label'));
 
     expect(labels).toEqual(['Ayuda: Participantes', 'Ayuda: Código de invitación']);
     expect(compiled.querySelector('h2 app-help-hint')).toBeNull();

@@ -305,12 +305,6 @@ export class RoadmapStore {
   // Bumped after addProgress()/markContentRead() so `progress` refetches without waiting for
   // open() to change the course. `courseCohortId` re-fetches it on its own when the course changes.
   private readonly _progressTick = signal(0);
-  /**
-   * The last read of the progress failed for a reason other than "nothing to show" (no progress
-   * yet, not enrolled, no session): the screen warns that what it shows may be out of date.
-   */
-  private readonly _progressFailed = signal(false);
-  readonly progressFailed = this._progressFailed.asReadonly();
   private readonly progressQuery = computed(() => ({
     courseCohortId: this._courseCohortId(),
     // Tracked so switching accounts refetches instead of keeping the previous student's XP/level.
@@ -323,6 +317,9 @@ export class RoadmapStore {
     // While the backend still asks for a group, the progress would only answer the same 400.
     groupKnown: this._roadmapStatus() !== 'loading' && this._roadmapStatus() !== 'group-required',
   }));
+  private readonly _progressFailed = signal(false);
+  /** The student's progress could not be read (not a missing enrollment): the HUD offers a retry. */
+  readonly progressFailed = this._progressFailed.asReadonly();
   readonly progress = toSignal(
     toObservable(this.progressQuery).pipe(
       distinctUntilChanged(
@@ -343,13 +340,13 @@ export class RoadmapStore {
               // student.not-enrolled 403 until Cursos/Tema 02 exists) must not crash every
               // screen that reads `progress()`.
               catchError((error: unknown) => {
-                const status = statusOf(error);
                 this.logger.error('Roadmap progress load failed', {
-                  status,
+                  status: statusOf(error),
                   code: codeOf(error),
                   traceId: traceIdOf(error),
                 });
-                this._progressFailed.set(status !== 401 && status !== 403 && status !== 404);
+                // 401/403/404 are the expected cases above; anything else is worth a retry.
+                this._progressFailed.set(![401, 403, 404].includes(statusOf(error) ?? 0));
                 return of(undefined);
               }),
             );

@@ -124,10 +124,7 @@ export interface UnitNodeEntry {
   blockReason?: NodeBlockReason;
   /** When status is locked due to date_restricted: formatted unlock timestamp / ISO date (T-49.12). */
   availableAt?: string;
-  /**
-   * Present when locked by `prerequisite_pending`: the node's whole rule and what is left of it, so
-   * the list can say what to complete (T-59.3). Absent on an older backend: the generic reason stays.
-   */
+  /** The full rule, when supplied by the roadmap, and the missing requirements from progress. */
   rule?: RuleGroup;
   missing?: MissingRule;
 }
@@ -199,9 +196,8 @@ export function unitNodeEntriesOf(
           blockReason:
             nodeProgress?.status === 'locked' ? (nodeProgress.blockReason ?? 'unknown') : 'unknown',
           availableAt: nodeProgress?.availableAt,
-          ...(activity.rule && nodeProgress?.missing
-            ? { rule: activity.rule, missing: nodeProgress.missing }
-            : {}),
+          ...(activity.rule ? { rule: activity.rule } : {}),
+          ...(nodeProgress?.missing ? { missing: nodeProgress.missing } : {}),
         };
       }
       return {

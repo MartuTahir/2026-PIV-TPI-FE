@@ -43,6 +43,9 @@ const idempotent = (key: string): { headers: HttpHeaders; context: HttpContext }
   context: quiet(),
 });
 
+/** Only the Tutor and the Evaluator chain backups; the other functions have a principal only. */
+const hasBackups = (fn: LlmFunction): boolean => fn === 'TUTOR' || fn === 'EVALUATOR';
+
 const coursePath = (courseId: string): string => `/llm/courses/${encodeURIComponent(courseId)}`;
 
 /**
@@ -270,7 +273,7 @@ export class FunctionModelsService {
    * @param courseId the course
    * @param fn the function
    * @param principal deployment of the principal
-   * @param backups deployments of the backups (Tutor only)
+   * @param backups deployments of the backups (sent for every function with backups, see `hasBackups`)
    * @returns the function as it stands
    */
   saveForCourse(
@@ -283,10 +286,12 @@ export class FunctionModelsService {
       `${coursePath(courseId)}/model-assignments/${fn.toLowerCase()}`,
       {
         principalModelDeploymentId: principal,
-        backups: backups.map((modelDeploymentId, index) => ({
-          modelDeploymentId,
-          priority: index + 1,
-        })),
+        ...(hasBackups(fn) && {
+          backups: backups.map((modelDeploymentId, index) => ({
+            modelDeploymentId,
+            priority: index + 1,
+          })),
+        }),
       },
       { context: quiet() },
     );

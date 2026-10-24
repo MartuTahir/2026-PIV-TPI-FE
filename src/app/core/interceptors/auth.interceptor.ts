@@ -20,6 +20,7 @@ import {
 import { ToastService } from '../services/toast.service';
 import { TokenStoreService } from '../services/token-store.service';
 import { AuthService } from '../auth/auth.service';
+import { announceGate } from '../guards/gates.guard';
 
 /** Types the component itself is expected to show inline (form errors, countdowns). */
 const INLINE_HANDLED: ReadonlySet<ErrorTypeSlug> = new Set([
@@ -216,12 +217,14 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
       case 'pending-account':
         if (router.url !== '/account-pending') {
+          announceGate('/account-pending', toast, i18n);
           void router.navigateByUrl('/account-pending');
         }
         return throwError(() => apiError);
 
       case 'password-change-required':
         if (router.url !== '/change-password') {
+          announceGate('/change-password', toast, i18n);
           void router.navigateByUrl('/change-password');
         }
         return throwError(() => apiError);
@@ -232,6 +235,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
           !router.url.startsWith('/onboarding') &&
           !router.url.startsWith('/vinculacion/callback')
         ) {
+          announceGate('/onboarding', toast, i18n);
           void router.navigateByUrl('/onboarding');
         }
         return throwError(() => apiError);
@@ -243,6 +247,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         // link leave /accept-terms and the next request would bounce the user right back.
         tokenStore.patchClaims({ termsReacceptanceRequired: true });
         if (router.url !== '/accept-terms') {
+          announceGate('/accept-terms', toast, i18n);
           void router.navigateByUrl('/accept-terms');
         }
         return throwError(() => apiError);

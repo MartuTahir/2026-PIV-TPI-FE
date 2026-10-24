@@ -205,7 +205,7 @@ export class AlertThresholdModalComponent {
     this.maxValue.set(Number(normalized));
   }
 
-  readonly currentUnit = computed(() => ALERT_INDICATOR_UNITS[this.indicator()] ?? '');
+  readonly currentUnit = computed(() => ALERT_INDICATOR_UNITS[this.indicator()] ?? null);
 
   /** The unit of the indicator as the user reads it, for the labels of the limits. */
   readonly currentUnitText = computed(() => {
@@ -255,7 +255,7 @@ export class AlertThresholdModalComponent {
     if (min !== null && min < 0) {
       return this.t('minNegative');
     }
-    if (this.currentUnit() === '%' && min !== null && min > 100) {
+    if (this.currentUnit() === 'percent' && min !== null && min > 100) {
       return this.t('minPercent');
     }
     const max = this.maxValue();
@@ -283,7 +283,7 @@ export class AlertThresholdModalComponent {
     if (max !== null && max < 0) {
       return this.t('maxNegative');
     }
-    if (this.currentUnit() === '%' && max !== null && max > 100) {
+    if (this.currentUnit() === 'percent' && max !== null && max > 100) {
       return this.t('maxPercent');
     }
     return '';

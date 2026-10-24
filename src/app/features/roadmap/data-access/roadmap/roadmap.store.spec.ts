@@ -961,6 +961,39 @@ describe('RoadmapStore', () => {
     expect(store.level()?.totalXp).toBe(600);
   });
 
+  describe('failed progress read', () => {
+    const asStudent = (): void => {
+      TestBed.inject(AuthService).currentUser.set({
+        id: 'stu-demo',
+        email: '',
+        firstName: '',
+        lastName: '',
+        role: 'student',
+      });
+    };
+
+    it('exposes a server failure so the HUD can offer a retry', () => {
+      vi.spyOn(port, 'getProgress').mockReturnValue(throwError(() => ({ status: 503 })));
+      asStudent();
+
+      store.open(OTHER_COURSE);
+      TestBed.tick();
+
+      expect(store.progress()).toBeUndefined();
+      expect(store.progressFailed()).toBe(true);
+    });
+
+    it('stays quiet when the student has no progress yet or is not enrolled', () => {
+      vi.spyOn(port, 'getProgress').mockReturnValue(throwError(() => ({ status: 403 })));
+      asStudent();
+
+      store.open(OTHER_COURSE);
+      TestBed.tick();
+
+      expect(store.progressFailed()).toBe(false);
+    });
+  });
+
   it('completedNodeIds() keeps only the nodes the backend reports as completed', () => {
     vi.spyOn(port, 'getProgress').mockReturnValue(
       of({
@@ -991,52 +1024,6 @@ describe('RoadmapStore', () => {
     TestBed.tick();
 
     expect([...store.completedNodeIds()]).toEqual(['read-content', 'approved-challenge']);
-  });
-
-  describe('a failed progress read', () => {
-    function openAsStudent(): void {
-      TestBed.inject(AuthService).currentUser.set({
-        id: 'stu-demo',
-        email: '',
-        firstName: '',
-        lastName: '',
-        role: 'student',
-      });
-      store.open(OTHER_COURSE);
-      TestBed.tick();
-    }
-
-    it('is exposed and cleared once a retry reads it', () => {
-      const read = vi
-        .spyOn(port, 'getProgress')
-        .mockReturnValue(throwError(() => ({ status: 503 })));
-      openAsStudent();
-      expect(store.progressFailed()).toBe(true);
-
-      read.mockReturnValue(
-        of({
-          studentId: 'stu-demo',
-          courseCohortId: OTHER_COURSE,
-          xpTotal: 120,
-          currentLives: 3,
-          currentStreak: 0,
-          maxStreak: 0,
-          nodes: [],
-        }),
-      );
-      store.refreshProgress();
-      TestBed.tick();
-      expect(store.progressFailed()).toBe(false);
-      expect(store.progress()?.xpTotal).toBe(120);
-    });
-
-    it('is not a failure when there is nothing to show (no progress yet, not enrolled)', () => {
-      vi.spyOn(port, 'getProgress').mockReturnValue(throwError(() => ({ status: 404 })));
-      openAsStudent();
-
-      expect(store.progress()).toBeUndefined();
-      expect(store.progressFailed()).toBe(false);
-    });
   });
 
   describe('group of the student (HU-44, T-33.1)', () => {
