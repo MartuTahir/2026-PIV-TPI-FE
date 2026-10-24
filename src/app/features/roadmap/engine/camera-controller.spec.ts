@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { CameraController, yawMovement } from './camera-controller';
 
@@ -104,6 +104,66 @@ describe('CameraController (views)', () => {
     // Camera must immediately be at (10, 3.2, 20 - 5.5) without delay
     expect(c.camera.position.toArray()).toEqual([10, 3.2, 20 - 5.5]);
     expect(c.mode).toBe('follow');
+  });
+});
+
+describe('CameraController focus (unlock trip)', () => {
+  it('travels to the target, reports arrival once, holds and goes back', () => {
+    const c = ctrl();
+    c.yaw = 0;
+    c.dist = 10;
+    c.height = 6;
+    c.update(1, character());
+    const onArrive = vi.fn();
+    const onDone = vi.fn();
+    c.focusOn(new THREE.Vector3(0, 0, 0), { duration: 1, hold: 0.5, onArrive, onDone });
+    expect(c.mode).toBe('focus');
+    expect(c.isFocused).toBe(true);
+
+    c.update(0.5, character());
+    expect(onArrive).not.toHaveBeenCalled();
+    c.update(0.5, character());
+    expect(onArrive).toHaveBeenCalledOnce();
+    expect(onArrive).toHaveBeenCalledTimes(1);
+    expect(onDone).not.toHaveBeenCalled();
+
+    c.update(0.2, character());
+    expect(onDone).not.toHaveBeenCalled();
+    c.update(0.4, character());
+    expect(onDone).toHaveBeenCalledOnce();
+    expect(c.mode).toBe('returning');
+  });
+
+  it('duration 0 arrives at once and never animates the trip', () => {
+    const c = ctrl();
+    c.yaw = 0;
+    c.dist = 10;
+    c.height = 6;
+    c.update(1, character());
+    const onArrive = vi.fn();
+    c.focusOn(new THREE.Vector3(4, 0, 4), { duration: 0, hold: 1, onArrive });
+    expect(onArrive).toHaveBeenCalledOnce();
+    expect(c.mode).toBe('focus');
+  });
+
+  it('cancelFocus goes back without calling the pending callbacks', () => {
+    const c = ctrl();
+    const onArrive = vi.fn();
+    const onDone = vi.fn();
+    c.focusOn(new THREE.Vector3(0, 0, 0), { duration: 1, hold: 1, onArrive, onDone });
+    c.cancelFocus();
+    expect(c.mode).toBe('returning');
+    expect(onArrive).not.toHaveBeenCalled();
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it('starting a reading drops the focus and tells the caller it ended', () => {
+    const c = ctrl();
+    const onDone = vi.fn();
+    c.focusOn(new THREE.Vector3(0, 0, 0), { duration: 1, hold: 1, onDone });
+    c.startReading();
+    expect(c.mode).toBe('reading');
+    expect(onDone).toHaveBeenCalledOnce();
   });
 });
 

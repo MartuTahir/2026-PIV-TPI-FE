@@ -19,6 +19,9 @@
 
 .domain-card {
   display: grid;
+
+  /* One track that never grows past the cell: a long name wraps instead of widening the card. */
+  grid-template-columns: minmax(0, 1fr);
   height: 100%;
   width: 100%;
 }
