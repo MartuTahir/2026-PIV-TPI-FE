@@ -4,7 +4,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
-import { Observable, of } from 'rxjs';
+import { Observable, of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -245,8 +245,8 @@ describe('CohortGeneralPageComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('Contenido del curso');
     expect(compiled.textContent).toContain('Nueva sección');
-    expect(compiled.querySelector('.content-header')).toBeTruthy();
-    expect(compiled.querySelector('.content-header-actions generic-button')).toBeTruthy();
+    expect(compiled.querySelector('app-course-tab-header')).toBeTruthy();
+    expect(compiled.querySelector('.tab-header-actions generic-button')).toBeTruthy();
   });
 
   describe('archived cohort write guards (US-06, CA6)', () => {
@@ -310,15 +310,15 @@ describe('CohortGeneralPageComponent', () => {
 
   it('explains the section visibility to the teaching staff next to the content heading', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    const labels = [...compiled.querySelectorAll('.title-row app-help-hint button')].map(button =>
-      button.getAttribute('aria-label'),
+    const labels = [...compiled.querySelectorAll('.tab-header-title-row app-help-hint button')].map(
+      button => button.getAttribute('aria-label'),
     );
 
     expect(labels).toEqual(['Ayuda: Visibilidad de las secciones']);
     expect(compiled.querySelector('h2 app-help-hint')).toBeNull();
   });
 
-  it('explains the locked sections to a student instead of the visibility', () => {
+  it('explains the course content to a student instead of the visibility', () => {
     facade.setCohort({ ...mockCohort, professorRole: undefined });
     facade.setMembership({
       courseCohortId: mockCohort.id,
@@ -328,10 +328,29 @@ describe('CohortGeneralPageComponent', () => {
     });
     fixture.detectChanges();
     const labels = [
-      ...(fixture.nativeElement as HTMLElement).querySelectorAll('.title-row app-help-hint button'),
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll(
+        '.tab-header-title-row app-help-hint button',
+      ),
     ].map(button => button.getAttribute('aria-label'));
 
-    expect(labels).toEqual(['Ayuda: Secciones bloqueadas']);
+    expect(labels).toEqual(['Ayuda: Contenido del curso']);
+  });
+
+  it('explains locked sections on a locked section card to a student', () => {
+    facade.setCohort({ ...mockCohort, professorRole: undefined });
+    facade.setMembership({
+      courseCohortId: mockCohort.id,
+      role: 'STUDENT',
+      canRead: true,
+      canWrite: false,
+    });
+    sectionsService.sectionItems.set([{ ...sectionsService.section, accessState: 'LOCKED' }]);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const lockedHint = compiled.querySelector('.locked-node .section-heading app-help-hint button');
+    expect(lockedHint?.getAttribute('aria-label')).toBe('Ayuda: Secciones bloqueadas');
+    expect(compiled.querySelector('h3 app-help-hint')).toBeNull();
   });
 
   it('shows the section visibility badge to the teaching staff', () => {
@@ -715,6 +734,147 @@ describe('CohortGeneralPageComponent', () => {
       'section-2',
       sectionsService.section.id,
     ]);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const renderedTitles = Array.from(
+      host.querySelectorAll('.section-item .section-title'),
+      (title: Element) => title.textContent?.trim(),
+    );
+    expect(renderedTitles).toEqual(['Unidad 2', 'Unidad 1']);
+  });
+
+  it('sends every section ID when reordering roots with nested and orphaned subsections', () => {
+    const root = sectionsService.section;
+    const root2 = { ...root, id: 'root-2', orderIndex: 2 };
+    const child = { ...root, id: 'child', parentSectionId: root.id };
+    const nested = { ...root, id: 'nested', parentSectionId: child.id };
+    const orphan = { ...root, id: 'orphan', parentSectionId: 'missing-parent' };
+    sectionsService.sectionItems.set([root, nested, root2, orphan, child]);
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance;
+    component.onSectionDrop({ previousIndex: 0, currentIndex: 1 } as unknown as Parameters<
+      typeof component.onSectionDrop
+    >[0]);
+
+    expect(sectionsService.reorderSections).toHaveBeenCalledWith('cohort-200', [
+      root2.id,
+      root.id,
+      child.id,
+      nested.id,
+      orphan.id,
+    ]);
+  });
+
+  it('moves sections with five consecutive Alt shortcuts while saving and keeps their focus', async () => {
+    const roots = Array.from({ length: 5 }, (_, index) => ({
+      ...sectionsService.section,
+      id: `section-${index}`,
+      title: `Unidad ${index}`,
+      orderIndex: index,
+    }));
+    sectionsService.sectionItems.set(roots);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const summary = host.querySelector<HTMLElement>('.section-item summary.section-summary')!;
+    expect(summary.getAttribute('aria-keyshortcuts')).toBe('Alt+ArrowUp Alt+ArrowDown');
+    const expected = roots.map(section => section.id);
+    const movedId = expected[0];
+    const responses = [new Subject<undefined>(), new Subject<undefined>()];
+    let requestIndex = 0;
+    sectionsService.reorderSections.mockImplementation(() => responses[requestIndex++]);
+    const expectOrder = (): void => {
+      expect(
+        Array.from(host.querySelectorAll<HTMLElement>('.section-item')).map(
+          item => item.dataset['sectionId'],
+        ),
+      ).toEqual(expected);
+      expect(document.activeElement).toBe(summary);
+    };
+
+    summary.focus();
+    for (const direction of ['down', 'down', 'down', 'down', 'up']) {
+      const from = expected.indexOf(movedId);
+      const to = from + (direction === 'up' ? -1 : 1);
+      expected.splice(from, 1);
+      expected.splice(to, 0, movedId);
+      const event = new KeyboardEvent('keydown', {
+        key: direction === 'up' ? 'ArrowUp' : 'ArrowDown',
+        altKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      summary.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expectOrder();
+      expect(requestIndex).toBe(1);
+    }
+
+    responses[0].next(undefined);
+    responses[0].complete();
+    expect(requestIndex).toBe(2);
+    expect(sectionsService.reorderSections.mock.calls.at(-1)).toEqual(['cohort-200', expected]);
+    responses[1].next(undefined);
+    responses[1].complete();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.isReordering()).toBe(false);
+    expectOrder();
+  });
+
+  it('releases the saved section order after refresh and honors insertions and external moves', () => {
+    const root = sectionsService.section;
+    const root2 = { ...root, id: 'root-2', orderIndex: 1 };
+    sectionsService.sectionItems.set([root, root2]);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.onSectionDrop({ previousIndex: 0, currentIndex: 1 } as unknown as Parameters<
+      typeof component.onSectionDrop
+    >[0]);
+    fixture.detectChanges();
+    expect(component.sections().map(section => section.id)).toEqual([root2.id, root.id]);
+
+    // The response to the post-save refresh confirms the persisted order.
+    sectionsService.sectionItems.set([
+      { ...root2, orderIndex: 0 },
+      { ...root, orderIndex: 2 },
+    ]);
+    fixture.detectChanges();
+    const inserted = { ...root, id: 'new-section', orderIndex: 1 };
+    sectionsService.sectionItems.update(sections => [...sections, inserted]);
+    fixture.detectChanges();
+    expect(component.sections().map(section => section.id)).toEqual([
+      root2.id,
+      inserted.id,
+      root.id,
+    ]);
+
+    sectionsService.sectionItems.update(sections =>
+      sections.map(section => ({
+        ...section,
+        orderIndex: section.id === root.id ? -1 : section.orderIndex,
+      })),
+    );
+    fixture.detectChanges();
+    expect(component.sections()[0].id).toBe(root.id);
+  });
+
+  it('does not move a section for shortcuts on controls inside its card', () => {
+    const control = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      '.section-item button',
+    )!;
+    control.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }),
+    );
+    expect(sectionsService.reorderSections).not.toHaveBeenCalled();
+  });
+
+  it('starts section dragging from the visible handle, leaving the disclosure summary clickable', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.section-item[cdkDragHandle]')).toBeNull();
+    expect(compiled.querySelector('.section-item .drag-handle[cdkDragHandle]')).toBeTruthy();
   });
 
   describe('roadmap synchronization on section mutations', () => {
@@ -784,78 +944,6 @@ describe('CohortGeneralPageComponent', () => {
     const fab = compiled.querySelector('.assistant-fab');
     expect(fab).toBeTruthy();
     expect(compiled.querySelector('.assistant-fab-container')).toBeTruthy();
-  });
-
-  it('renders course links including general links from cohort settings and join URLs', () => {
-    facade.setMembership({
-      courseCohortId: mockCohort.id,
-      role: 'STUDENT',
-      canRead: true,
-      canWrite: false,
-    });
-    facade.setCohort({
-      ...mockCohort,
-      settings: {
-        generalLinks: [
-          {
-            id: 'link-1',
-            name: 'Drive de la cátedra',
-            description: 'Apuntes y presentaciones',
-            url: 'https://drive.google.com/test',
-          },
-        ],
-      },
-    });
-    const externalGroupsService = TestBed.inject(
-      ExternalGroupsService,
-    ) as unknown as ExternalGroupsServiceStub;
-    const viewSignal = signal({
-      telegram_ready: true,
-      telegram_join_url: 'https://t.me/joinchat/test',
-      discord_ready: true,
-      discord_join_url: 'https://discord.gg/test',
-    });
-    vi.spyOn(externalGroupsService, 'watch').mockReturnValue({
-      isLoading: signal(false),
-      error: signal(null),
-      value: viewSignal,
-      status: signal('resolved'),
-      reload: vi.fn(),
-    } as unknown as HttpResourceRef<ExternalGroupView | undefined>);
-
-    fixture.destroy();
-    fixture = TestBed.createComponent(CohortGeneralPageComponent);
-    fixture.detectChanges();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.course-links-card')).toBeTruthy();
-    expect(compiled.textContent).toContain('Drive de la cátedra');
-    expect(compiled.textContent).toContain('Apuntes y presentaciones');
-    expect(compiled.textContent).toContain('Grupo oficial de Telegram');
-    expect(compiled.textContent).toContain('Servidor oficial de Discord');
-  });
-
-  it('still shows the sections when the external groups of Notifications cannot be loaded', () => {
-    const externalGroupsService = TestBed.inject(
-      ExternalGroupsService,
-    ) as unknown as ExternalGroupsServiceStub;
-    vi.spyOn(externalGroupsService, 'watch').mockReturnValue({
-      isLoading: signal(false),
-      error: signal(new Error('502 Bad Gateway')),
-      value: () => {
-        throw new Error('Resource is currently in an error state');
-      },
-      status: signal('error'),
-      reload: vi.fn(),
-    } as unknown as HttpResourceRef<ExternalGroupView | undefined>);
-
-    fixture.destroy();
-    fixture = TestBed.createComponent(CohortGeneralPageComponent);
-    fixture.detectChanges();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('Unidad 1');
-    expect(compiled.textContent).not.toContain('Grupo oficial de Telegram');
   });
 
   it('does not display professor assignment actions on the general page', () => {

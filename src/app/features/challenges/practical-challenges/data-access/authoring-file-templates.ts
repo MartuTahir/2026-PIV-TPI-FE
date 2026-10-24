@@ -1,5 +1,22 @@
 import { languageDefinition, LanguageDefinition, validLanguageTestPath } from './language-registry';
-export type AuthoringTemplate = 'java' | 'public-test' | 'private-test' | 'readme';
+export type AuthoringTemplate =
+  'java' | 'public-test' | 'private-test' | 'readme' | 'refactoringPolicy';
+
+/** Required hidden policy manifest of a refactoring challenge. */
+export const REFACTORING_POLICY_PATH = 'tests/refactoring.yml';
+
+/** Default manifest a new refactoring challenge starts with, as the backend parses it. */
+export const REFACTORING_POLICY_TEMPLATE = `schema_version: 1
+type: REFACTORING
+behavior:
+  require_all_regression_tests_pass: true
+maintainability:
+  require_improvement: true
+  complexity:
+    min_improvement_pct: 10
+  style:
+    max_regression_pct: 0
+`;
 
 export const AUTHORING_TEMPLATE_PATHS = authoringTemplatePaths(languageDefinition());
 
@@ -29,6 +46,9 @@ export function buildAuthoringTemplate(
   path: string,
   language: LanguageDefinition = languageDefinition(),
 ): string | null {
+  if (template === 'refactoringPolicy') {
+    return path === REFACTORING_POLICY_PATH ? REFACTORING_POLICY_TEMPLATE : null;
+  }
   if (!validLanguageTestPath(path, language)) return null;
   return language.authoringTemplate(template, path);
 }
@@ -39,7 +59,8 @@ export function authoringTemplatePaths(
   return {
     java: language.mainSource,
     'public-test': `${language.publicTests}/${language.testFile}`,
-    'private-test': `${language.privateTests}/${language.testFile}`,
+    'private-test': `${language.privateTests}/${language.privateTestFile ?? language.testFile}`,
     readme: 'README.md',
+    refactoringPolicy: REFACTORING_POLICY_PATH,
   };
 }

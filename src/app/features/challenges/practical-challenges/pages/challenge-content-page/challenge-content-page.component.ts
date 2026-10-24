@@ -9,6 +9,7 @@ import {
   inject,
   input,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -30,6 +31,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { ToastService } from '../../../../../core/services/toast.service';
 
 import { reconcileBaseline } from '../../data-access/authoring-baseline-reconcile';
 import { isChallengeProvisioningError } from '../../data-access/challenge-authoring.models';
@@ -49,6 +51,10 @@ import { TeachingOptionsService } from '../../../data-access/teaching-options.se
 import { TeachingDestinationPickerComponent } from '../../ui/teaching-destination-picker/teaching-destination-picker.component';
 import { isWellFormedIdentifier } from '../../data-access/attempt-workspace.state';
 import {
+  ChallengeProvisioningPoller,
+  isChallengeProvisioningConflict,
+} from '../../data-access/challenge-provisioning.poller';
+import {
   AUTHORING_DRAFT_VERSION,
   clearAuthoringDraft,
   readAuthoringDraft,
@@ -59,10 +65,11 @@ import {
   ChallengeAuthoringWriteError,
 } from '../../data-access/challenge-authoring.service';
 import {
-  creatableTypesFor,
+  fixedLanguageOf,
   ChallengeType,
   ProgrammingLanguage,
   WorkspaceFileDto,
+  creatablePracticalTypes,
 } from '../../data-access/practical-challenges.models';
 import {
   describeWriteHttpError,
@@ -80,8 +87,17 @@ import {
   syncBlanksWithSource,
   toAnswerKeyFile,
 } from '../../data-access/inline-answer-key';
-import { isInlineType } from '../../data-access/inline-attempt.models';
+import { isInlineType, isKeyAuthoredType } from '../../data-access/inline-attempt.models';
+import {
+  SQL_STARTER_PATH,
+  SqlAnswerKeyDraft,
+  emptySqlAnswerKey,
+  fromSqlAnswerKeyFile,
+  sqlAnswerKeyProblems,
+  toSqlAnswerKeyFile,
+} from '../../data-access/sql-answer-key';
 import { InlineKeyEditorComponent } from '../../ui/inline-key-editor/inline-key-editor.component';
+import { SqlKeyEditorComponent } from '../../ui/sql-key-editor/sql-key-editor.component';
 import {
   nodeHandBackState,
   readChallengeAuthoringContext,
@@ -238,6 +254,7 @@ const writeEditorHeight = (key: string, height: number): void => {
     GenericEmptyState,
     GenericTextarea,
     InlineKeyEditorComponent,
+    SqlKeyEditorComponent,
     GenericPageLoading,
     GenericSpinner,
     MonacoEditorComponent,
@@ -345,7 +362,46 @@ const writeEditorHeight = (key: string, height: number): void => {
             </generic-button>
           }
         </generic-callout>
-      } @else if (challenge.error() || filesResource.error()) {
+      } @else if (repositoryPending()) {
+        <!-- The inline editor needs the repository files, so nothing is editable until it exists. -->
+        @if (provisioning.status() === 'FAILED') {
+          <generic-callout tone="danger" [title]="'challengeProvisioning.failedTitle' | t">
+            <p>
+              {{
+                (provisioning.retryable()
+                  ? 'contentPage.repositoryFailedBody'
+                  : 'contentPage.repositoryFailedFinal'
+                ) | t
+              }}
+            </p>
+            @if (provisioning.errorCode(); as code) {
+              <p>{{ 'challengeProvisioning.errorCode' | t: { code: code } }}</p>
+            }
+            @if (provisioning.retryFailed()) {
+              <p>{{ 'challengeProvisioning.retryFailed' | t }}</p>
+            }
+            @if (provisioning.retryable()) {
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [disabled]="provisioning.retrying()"
+                (click)="provisioning.retry()"
+              >
+                {{
+                  (provisioning.retrying()
+                    ? 'challengeProvisioning.retrying'
+                    : 'challengeProvisioning.retry'
+                  ) | t
+                }}
+              </generic-button>
+            }
+          </generic-callout>
+        } @else {
+          <generic-callout tone="info" [title]="'challengeProvisioning.creatingTitle' | t">
+            <p>{{ 'contentPage.repositoryCreatingBody' | t }}</p>
+          </generic-callout>
+        }
+      } @else if (loadFailed()) {
         <generic-callout tone="danger" [title]="'contentPage.loadFailedTitle' | t">
           <p>{{ 'contentPage.loadFailedBody' | t }}</p>
           <generic-button variant="ghost" size="sm" (click)="service.reload()">
@@ -355,7 +411,6 @@ const writeEditorHeight = (key: string, height: number): void => {
       } @else if (challengeDetail(); as detail) {
         <header class="content__header">
           <h1>{{ detail.title }}</h1>
-          <span class="content__id">{{ detail.id }}</span>
         </header>
 
         @if (statusFailed()) {
@@ -371,7 +426,6 @@ const writeEditorHeight = (key: string, height: number): void => {
           <generic-textarea
             [label]="'contentPage.statement' | t"
             [placeholder]="'contentPage.statementPlaceholder' | t"
-            [hint]="'contentPage.statementHint' | t"
             [error]="statementError() ?? ''"
             [required]="true"
             [rows]="6"
@@ -380,9 +434,16 @@ const writeEditorHeight = (key: string, height: number): void => {
           />
         </section>
 
-        @if (isInline()) {
+        @if (isInline() || isSql()) {
           <section class="card">
-            @if (inlineKeyEditable()) {
+            @if (isSql() && sqlKeyEditable()) {
+              <app-sql-key-editor
+                [keyDraft]="sqlKey()"
+                [starter]="sqlStarter()"
+                (keyChange)="onSqlKey($event)"
+                (starterChange)="onSqlStarter($event)"
+              />
+            } @else if (isInline() && inlineKeyEditable()) {
               <app-inline-key-editor
                 [source]="inlineSource()"
                 [keyDraft]="inlineKey()"
@@ -396,32 +457,17 @@ const writeEditorHeight = (key: string, height: number): void => {
               </generic-callout>
             }
             <div class="save-area">
-              @if (contentError(); as message) {
-                <generic-callout tone="danger" [title]="'contentPage.contentFailedTitle' | t">
-                  <p>{{ message }}</p>
-                </generic-callout>
-              }
               @if (contentSaved()) {
                 <p class="add__hint">{{ 'contentPage.contentSaved' | t }}</p>
               }
-              @if (missingHint()) {
-                <p class="add__hint add__hint--warn">{{ missingHint() }}</p>
-              }
+              <!-- One action: the save writes the code and the answer key and goes back. -->
               <generic-button
                 variant="primary"
                 size="md"
                 [disabled]="savingContent()"
-                (click)="saveContent()"
-              >
-                {{ (savingContent() ? 'contentPage.saving' : 'contentPage.saveContent') | t }}
-              </generic-button>
-              <generic-button
-                variant="secondary"
-                size="md"
-                [disabled]="savingContent()"
                 (click)="saveAndReturnToCatalog()"
               >
-                {{ (savingContent() ? 'contentPage.saving' : 'contentPage.saveAndReturn') | t }}
+                {{ (savingContent() ? 'contentPage.saving' : saveAndReturnLabelKey()) | t }}
               </generic-button>
             </div>
           </section>
@@ -526,11 +572,6 @@ const writeEditorHeight = (key: string, height: number): void => {
             }
 
             <div class="save-area">
-              @if (contentError(); as message) {
-                <generic-callout tone="danger" [title]="'contentPage.contentFailedTitle' | t">
-                  <p>{{ message }}</p>
-                </generic-callout>
-              }
               @if (contentSaved()) {
                 <p class="add__hint">{{ 'contentPage.contentSaved' | t }}</p>
               }
@@ -695,11 +736,6 @@ const writeEditorHeight = (key: string, height: number): void => {
         align-items: baseline;
         justify-content: space-between;
         gap: 1rem;
-      }
-
-      .content__id {
-        color: var(--tpi-text-secondary, #6b7280);
-        font-size: 0.75rem;
       }
 
       .card {
@@ -873,6 +909,7 @@ const writeEditorHeight = (key: string, height: number): void => {
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [ChallengeProvisioningPoller],
 })
 export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmable {
   /**
@@ -881,6 +918,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   readonly service = inject(ChallengeAuthoringService);
   readonly teaching = inject(TeachingOptionsService);
   private readonly i18n = inject(I18nPort);
+  private readonly toast = inject(ToastService);
   readonly destination = signal<TeachingDestination | undefined>(undefined);
   readonly destinationLabel = computed(() => {
     const chosen = this.destination();
@@ -934,6 +972,13 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   /** Translation key of the back link, which names the course it returns to. */
   readonly backLabelKey = computed(() =>
     this.authoringContext().returnUrl ? 'challengeForm.backToCourse' : 'contentPage.back',
+  );
+
+  /** Translation key of the inline save, which names where it returns: the course or the catalog. */
+  readonly saveAndReturnLabelKey = computed(() =>
+    this.authoringContext().returnUrl
+      ? 'contentPage.saveAndReturnToCourse'
+      : 'contentPage.saveAndReturnToCatalog',
   );
 
   /**
@@ -994,10 +1039,10 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   readonly testPlaceholder = computed(() => this.language().setupExamples['test-public']);
 
   /**
-   * Supported type options shown in the hand-off selector. Bug fixing is only offered for Java:
-   * its run against the original code is validated for Java tests only.
+   * Type options shown in the hand-off selector for the chosen language: bug fixing and the
+   * inline ones (bug hunting, code completion) need Java.
    */
-  readonly typeOptions = computed(() => creatableTypesFor(this.selectedLanguage()));
+  readonly typeOptions = computed(() => creatablePracticalTypes(this.selectedLanguage()));
 
   /** Whether the challenge is solved in the browser (bug hunting or code completion). */
   readonly isInline = computed(() => isInlineType(this.challengeDetail()?.type));
@@ -1044,6 +1089,57 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       : key;
   });
 
+  /** Whether the challenge is an SQL query, authored with its answer key and no project. */
+  readonly isSql = computed(() => this.challengeDetail()?.type === ChallengeType.SqlQuery);
+
+  /** Content of the SQL answer key file, if any. */
+  private readonly sqlKeyFile = computed(
+    () => this.draft().find(file => file.path === ANSWER_KEY_PATH)?.content,
+  );
+
+  /** Whether the SQL answer key can be edited in the form (it is absent or JSON). */
+  readonly sqlKeyEditable = computed(() => {
+    const file = this.sqlKeyFile();
+    return !file?.trim() || fromSqlAnswerKeyFile(file) !== undefined;
+  });
+
+  /** The SQL key as the professor edits it, so a half typed value survives until it is saved. */
+  private readonly editedSqlKey = signal<SqlAnswerKeyDraft | undefined>(undefined);
+
+  /** Answer key of the SQL challenge. */
+  readonly sqlKey = computed<SqlAnswerKeyDraft>(() => {
+    const file = this.sqlKeyFile();
+    const edited = this.editedSqlKey();
+    // A baseline refresh can replace the draft file under the cache: the file wins then.
+    const pending = edited && file === toSqlAnswerKeyFile(edited) ? edited : undefined;
+    return (
+      pending ?? (file?.trim() ? fromSqlAnswerKeyFile(file) : undefined) ?? emptySqlAnswerKey()
+    );
+  });
+
+  /** Text the SQL editor of the student starts with. */
+  readonly sqlStarter = computed(
+    () => this.draft().find(file => file.path === SQL_STARTER_PATH)?.content ?? '',
+  );
+
+  /**
+   * Replaces the answer key of the SQL challenge.
+   * @param key the answer key
+   */
+  onSqlKey(key: SqlAnswerKeyDraft): void {
+    this.editedSqlKey.set(key);
+    this.upsertDraftFile(ANSWER_KEY_PATH, toSqlAnswerKeyFile(key));
+  }
+
+  /**
+   * Replaces the starter of the SQL challenge. An empty starter removes the file: it is optional.
+   * @param content the starter text
+   */
+  onSqlStarter(content: string): void {
+    if (content.trim()) this.upsertDraftFile(SQL_STARTER_PATH, content);
+    else this.removeFile(SQL_STARTER_PATH);
+  }
+
   /**
    * Replaces the code of an inline challenge and, for code completion, keeps
    * one blank per marker in the answer key.
@@ -1084,7 +1180,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    * Synchronize generated content before saving, preserving manual edits.
    */
   private ensureInlineReadme(): void {
-    if (!this.isInline()) return;
+    if (!this.isInline() && !this.isSql()) return;
     const detail = this.challengeDetail();
     const current = this.draft().find(file => file.path === INLINE_README_PATH);
     // Only synchronize a README that still matches the previously generated content.
@@ -1107,9 +1203,55 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   readonly monacoTheme = computed(() => (this.isDarkMode() ? 'vs-dark' : 'vs'));
 
   /**
-   * Whether the page still needs the course before it can prepare anything.
+   * Repository provisioning of the selected challenge: practical answers a challenge as soon as
+   * it is prepared and creates its repository in the background.
    */
-  readonly needsCourse = computed(() => !this.courseChosen());
+  readonly provisioning = inject(ChallengeProvisioningPoller);
+
+  /**
+   * Whether the challenge already exists in practical: prepared from the creation screen, or
+   * on an earlier visit. Such a challenge skips the hand-off form.
+   */
+  readonly alreadyPrepared = computed(() => {
+    const id = this.challengeId();
+    return isWellFormedIdentifier(id) && this.challengeDetail()?.id === id;
+  });
+
+  /** Whether the page is still finding out if the challenge was already prepared. */
+  private readonly checkingPrepared = computed(
+    () =>
+      isWellFormedIdentifier(this.challengeId()) &&
+      !this.courseChosen() &&
+      !this.alreadyPrepared() &&
+      this.challenge.isLoading(),
+  );
+
+  /**
+   * Whether the page still needs the course before it can prepare anything: only a challenge
+   * practical does not have yet.
+   */
+  readonly needsCourse = computed(
+    () => !this.courseChosen() && !this.alreadyPrepared() && !this.checkingPrepared(),
+  );
+
+  /** Whether the prepared challenge is still waiting for its repository. */
+  readonly repositoryPending = computed(
+    () =>
+      this.alreadyPrepared() &&
+      (this.provisioning.status() !== 'READY' ||
+        isChallengeProvisioningConflict(this.filesResource.error())),
+  );
+
+  /**
+   * Whether the challenge or its template could not be read. A repository still being created
+   * is not a failure: the page waits for it.
+   */
+  readonly loadFailed = computed(() => {
+    const filesError = this.filesResource.error();
+    return (
+      !!this.challenge.error() || (!!filesError && !isChallengeProvisioningConflict(filesError))
+    );
+  });
 
   /**
    * Form the professor uses to choose the course, the optional course cohort
@@ -1359,7 +1501,8 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     () =>
       !this.needsCourse() &&
       (this.ensuring() ||
-        (isInlineType(this.typeChosen()) &&
+        this.checkingPrepared() ||
+        ((isKeyAuthoredType(this.typeChosen()) || this.isInline()) &&
           (this.challenge.isLoading() || this.filesResource.isLoading()))),
   );
 
@@ -1391,6 +1534,12 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    * to another challenge resets it.
    */
   private preparedChallengeId: string | undefined;
+
+  /** Last repository state seen, so only a change to READY reloads the reads it refused. */
+  private previousProvisioningStatus: string | undefined;
+
+  /** Challenge already sent to the template editor, so the redirect runs once. */
+  private redirectedToEditor: string | undefined;
 
   /** Challenge whose creation language was already applied to the form. */
   private languageAppliedFor: string | undefined;
@@ -1494,7 +1643,73 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       this.contentError.set(undefined);
       this.statement.set('');
       this.editedInlineKey.set(undefined);
+      this.editedSqlKey.set(undefined);
       this.statementError.set(undefined);
+      // Reads the challenge right away: one practical already has (prepared from the creation
+      // screen) skips the hand-off form; a missing one answers 404 and the form asks for it.
+      if (isWellFormedIdentifier(id)) {
+        untracked(() => this.service.select(id));
+      }
+    });
+
+    // Learns the repository state from the challenge detail, the create response or a template
+    // read refused while it is being created. The poller only polls while it is not ready.
+    effect(() => {
+      const id = this.challengeId();
+      const detail = this.challengeDetail();
+      const hint = this.service.provisioningHint();
+      const filesError = this.filesResource.error();
+      if (!isWellFormedIdentifier(id)) return;
+      untracked(() => {
+        if (detail?.id === id && detail.provisioningStatus) {
+          this.provisioning.observe(id, detail.provisioningStatus, detail.provisioningErrorCode);
+        } else if (hint?.challengeId === id) {
+          this.provisioning.observe(id, hint.status, hint.errorCode);
+        } else if (isChallengeProvisioningConflict(filesError)) {
+          // The refusal is also answered for a FAILED repository: it only decides when nothing
+          // else reported the state, and the polling then reads the real one.
+          this.provisioning.markProvisioning(id);
+        }
+      });
+    });
+
+    // Once the repository is ready, reads the challenge, its template and its readiness again:
+    // the reads refused while it was being created are not retried on their own.
+    effect(() => {
+      const status = this.provisioning.status();
+      untracked(() => {
+        const previous = this.previousProvisioningStatus;
+        this.previousProvisioningStatus = status;
+        if (status === 'READY' && previous !== undefined && previous !== 'READY') {
+          this.service.reload();
+        }
+      });
+    });
+
+    // A repository challenge already prepared is authored in the template editor; only the
+    // inline ones keep their answer key editor here.
+    effect(() => {
+      const id = this.challengeId();
+      const detail = this.challengeDetail();
+      if (
+        !isWellFormedIdentifier(id) ||
+        detail?.id !== id ||
+        isInlineType(detail.type) ||
+        this.courseChosen() ||
+        this.redirectedToEditor === id
+      ) {
+        return;
+      }
+      this.redirectedToEditor = id;
+      untracked(() => {
+        const context = this.authoringContext();
+        void this.leave.runUnguarded(() =>
+          this.router.navigate(['/challenges/practical/edit', id], {
+            replaceUrl: true,
+            ...(Object.keys(context).length ? { queryParams: { ...context } } : {}),
+          }),
+        );
+      });
     });
 
     // The language chosen at creation travels in the authoring context. It fills the form once per
@@ -1510,13 +1725,14 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       this.courseForm.controls.language.setValue(language);
     });
 
-    // A language that no longer offers the chosen type (bug fixing outside Java) falls back to
-    // algorithms, so the hand-off never submits a combination the selector does not show.
+    // A language that no longer offers the chosen type (bug fixing, refactoring or an inline one
+    // outside Java) falls back to algorithms, so the hand-off never submits a combination the
+    // selector does not show.
     effect(() => {
       const offered = this.typeOptions();
       const type = this.courseForm.controls.type;
       if (!offered.includes(type.value)) {
-        type.setValue(ChallengeType.AlgorithmsWithAutomaticTests);
+        type.setValue(offered[0] ?? ChallengeType.AlgorithmsWithAutomaticTests);
       }
     });
 
@@ -1533,8 +1749,10 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       }
       const typeFromRoute = this.type();
       if (isChallengeType(typeFromRoute)) {
+        const javaOnly =
+          typeFromRoute === ChallengeType.BugFixing || typeFromRoute === ChallengeType.Refactoring;
         this.typeChosen.set(
-          typeFromRoute === ChallengeType.BugFixing && !this.typeOptions().includes(typeFromRoute)
+          javaOnly && !this.typeOptions().includes(typeFromRoute)
             ? ChallengeType.AlgorithmsWithAutomaticTests
             : typeFromRoute,
         );
@@ -1882,6 +2100,16 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    * run through {@code onSaved}.
    * @param onSaved callback run after a successful commit
    */
+  /**
+   * Reports why the content could not be saved in the toast at the bottom right, like the
+   * other errors of the app, and keeps it as the last save failure.
+   * @param message what stopped the save
+   */
+  private failContent(message: string): void {
+    this.contentError.set(message);
+    this.toast.error(this.i18n.t('contentPage.contentFailedTitle'), message);
+  }
+
   private commitContent(onSaved?: () => void): void {
     this.contentError.set(undefined);
     this.contentSaved.set(false);
@@ -1890,13 +2118,21 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       this.savingContent.set(false);
       const message = this.i18n.t('contentPage.statementRequired');
       this.statementError.set(message);
-      this.contentError.set(message);
+      this.failContent(message);
       this.statementField()?.nativeElement.querySelector('textarea')?.focus();
       return;
     }
     this.statementError.set(undefined);
     if (this.isInline() && this.inlineKeyEditable()) {
       const problems = answerKeyProblems(this.inlineKey(), this.inlineSource());
+      if (problems.length) {
+        this.savingContent.set(false);
+        this.failContent(problems.map(problem => this.i18n.t(problem)).join(' '));
+        return;
+      }
+    }
+    if (this.isSql() && this.sqlKeyEditable()) {
+      const problems = sqlAnswerKeyProblems(this.sqlKey());
       if (problems.length) {
         this.savingContent.set(false);
         this.contentError.set(problems.map(problem => this.i18n.t(problem)).join(' '));
@@ -1941,7 +2177,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       },
       error: (error: unknown) => {
         this.savingContent.set(false);
-        this.contentError.set(this.describeWriteError(error, step));
+        this.failContent(this.describeWriteError(error, step));
       },
     });
   }
@@ -1984,15 +2220,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     this.ensuring.set(true);
     this.ensureError.set(undefined);
     this.service
-      .ensureFromMotor(
-        id,
-        course,
-        type,
-        cohort,
-        ...(this.courseForm.controls.language.value === 'JAVA'
-          ? []
-          : ([this.courseForm.controls.language.value] as [string])),
-      )
+      .ensureFromMotor(id, course, type, cohort, ...this.languageArgument(type))
       .subscribe({
         next: created => {
           if (generation !== this.ensureGeneration) {
@@ -2004,8 +2232,10 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
             return;
           }
           this.service.select(id);
+          // The challenge was read on entry, when practical did not have it yet: read it again.
+          this.service.reload();
           // Inline challenges keep their answer key editor on this page.
-          if (!isInlineType(type)) {
+          if (!isKeyAuthoredType(type)) {
             const context = this.authoringContext();
             void this.leave.runUnguarded(() =>
               Object.keys(context).length
@@ -2024,6 +2254,17 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
           this.ensureError.set(this.describeEnsureError(error));
         },
       });
+  }
+
+  /**
+   * Language that travels with the hand-off: the one the type is written in when it admits a
+   * single one (SQL), otherwise the one chosen in the form. Java is the default and is omitted.
+   * @param type challenge type of the hand-off
+   * @returns the language argument of the request, empty for Java
+   */
+  private languageArgument(type: ChallengeType): [] | [string] {
+    const language = fixedLanguageOf(type) ?? this.courseForm.controls.language.value;
+    return language === String(ProgrammingLanguage.Java) ? [] : [language];
   }
 
   /**

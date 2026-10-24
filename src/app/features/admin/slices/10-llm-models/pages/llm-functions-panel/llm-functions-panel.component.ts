@@ -121,15 +121,11 @@ export class LlmFunctionsPanelComponent {
   readonly isCourse = computed(() => this.scope().kind === 'course');
   /**
    * A course only shows the functions it may override; the theory generator is platform only. The
-   * practical grader and generator show only while llm-service can read them.
+   * practical grader and authoring show only while llm-service knows them: globally they are read,
+   * in a course they must come in the course assignments (a teacher cannot read the global ones).
    */
   readonly functions = computed<readonly FunctionSpec[]>(() =>
-    (this.isCourse() ? COURSE_FUNCTIONS : FUNCTIONS).filter(fn => {
-      if (fn.key === 'PRACTICAL_GRADER') {
-        return readable(this.practicalGrader, isGraderUnassigned);
-      }
-      return fn.key !== 'AUTHORING' || readable(this.authoring);
-    }),
+    (this.isCourse() ? COURSE_FUNCTIONS : FUNCTIONS).filter(fn => this.visible(fn.key)),
   );
   /** The chat moderator shares a row with the practical grader, or goes before Embeddings. */
   readonly chatModerationBefore = computed<LlmFunction>(() =>
@@ -143,22 +139,41 @@ export class LlmFunctionsPanelComponent {
   readonly tutor = this.models.tutorResource(this.isGlobal);
   readonly moderator = this.models.singleResource('MODERATOR', this.isGlobal);
   /**
-   * The practical grader and generator are read in a course too: an llm-service that cannot read
-   * them (does not know AUTHORING) hides their card instead of failing the screen, so they stay out
-   * of `singles`. The grader's 503 means "no model" (see `isGraderUnassigned`).
+   * The practical grader and authoring are read only globally; an llm-service that cannot read
+   * them hides their card instead of failing the screen, so they stay out of `singles`. The
+   * grader's 503 means "no model" (see `isGraderUnassigned`). In a course both come from the
+   * course assignments.
    */
-  readonly practicalGrader = this.models.singleResource(
-    'PRACTICAL_GRADER',
-    () => this.scope().kind !== 'mine',
-  );
+  readonly practicalGrader = this.models.singleResource('PRACTICAL_GRADER', this.isGlobal);
   readonly generator = this.models.singleResource('GENERATOR', this.isGlobal);
-  readonly authoring = this.models.singleResource('AUTHORING', () => this.scope().kind !== 'mine');
+  readonly authoring = this.models.singleResource('AUTHORING', this.isGlobal);
+  /** Like the practical grader: shown only while llm-service knows the function. */
+  readonly openAnswerGrader = this.models.singleResource('OPEN_ANSWER_GRADER', this.isGlobal);
+  /** Without a model of its own the Agent uses the Tutor's (`inheritedFrom`). */
+  readonly agent = this.models.singleResource('AGENT', this.isGlobal);
   readonly embedding = this.models.singleResource('EMBEDDING', this.isGlobal);
   private readonly singles = (): readonly HttpResourceRef<SingleAssignment | undefined>[] => [
     this.moderator,
     this.generator,
     this.embedding,
   ];
+  /** The platform Agent uses the Tutor's model until an admin gives it one. */
+  readonly agentInheritedFrom = computed(() =>
+    this.agent.error() ? null : (this.agent.value()?.inheritedFrom ?? null),
+  );
+  /** The model the Agent uses while it inherits (the Tutor's), readable; empty if unknown. */
+  readonly agentInheritedLabel = computed(() => {
+    if (!this.agentInheritedFrom()) {
+      return '';
+    }
+    const ref = this.refOf(this.agent.value()?.modelDeploymentId ?? null);
+    const choice = this.choices().find(item => item.ref === ref);
+    return choice ? `${choice.providerName} · ${choice.modelId}` : '';
+  });
+  /** The platform Agent has a model of its own: it can go back to the Tutor's. */
+  readonly agentHasOwnModel = computed(
+    () => !this.agent.error() && !!this.agent.value() && !this.agentInheritedFrom(),
+  );
   readonly activeEvaluator = this.models.activeEvaluatorResource(this.isGlobal);
   readonly evaluatorCandidate = this.models.evaluatorCandidateResource(this.isGlobal);
   readonly overrides = this.models.overridesResource(this.isGlobal);
@@ -261,6 +276,34 @@ export class LlmFunctionsPanelComponent {
     return drafts;
   });
 
+  /** Whether the function's card shows in this scope (see `functions`). */
+  private visible(fn: LlmFunction): boolean {
+    if (
+      fn !== 'PRACTICAL_GRADER' &&
+      fn !== 'AUTHORING' &&
+      fn !== 'OPEN_ANSWER_GRADER' &&
+      fn !== 'AGENT'
+    ) {
+      return true;
+    }
+    if (this.isCourse()) {
+      return !!this.assignmentOf(fn);
+    }
+    if (!this.isGlobal()) {
+      return false;
+    }
+    switch (fn) {
+      case 'AUTHORING':
+        return readable(this.authoring);
+      case 'OPEN_ANSWER_GRADER':
+        return readable(this.openAnswerGrader);
+      case 'AGENT':
+        return readable(this.agent);
+      default:
+        return readable(this.practicalGrader, isGraderUnassigned);
+    }
+  }
+
   private savedOf(fn: LlmFunction): FunctionDraft {
     if (this.isCourse()) {
       const assignment = this.assignmentOf(fn);
@@ -269,7 +312,7 @@ export class LlmFunctionsPanelComponent {
       }
       return {
         principal: this.refOf(assignment.principalModelDeploymentId),
-        backups: assignment.backups.map(backup => this.refOf(backup.modelDeploymentId)),
+        backups: (assignment.backups ?? []).map(backup => this.refOf(backup.modelDeploymentId)),
       };
     }
     switch (fn) {
@@ -290,6 +333,11 @@ export class LlmFunctionsPanelComponent {
         return this.singleDraft(this.generator);
       case 'AUTHORING':
         return this.singleDraft(this.authoring);
+      case 'OPEN_ANSWER_GRADER':
+        return this.singleDraft(this.openAnswerGrader);
+      case 'AGENT':
+        // Inheriting the Tutor's model is not a model of its own: the draft stays empty.
+        return this.agentInheritedFrom() ? EMPTY_DRAFT : this.singleDraft(this.agent);
       case 'EMBEDDING':
         return this.singleDraft(this.embedding);
       case 'EVALUATOR': {
@@ -424,6 +472,9 @@ export class LlmFunctionsPanelComponent {
   reset(fn: LlmFunction): void {
     const courseId = this.courseId();
     if (!courseId) {
+      if (fn === 'AGENT') {
+        this.inheritAgent();
+      }
       return;
     }
     this.setBusy(fn, true);
@@ -440,6 +491,28 @@ export class LlmFunctionsPanelComponent {
         },
         error: (failure: unknown) => {
           this.setBusy(fn, false);
+          this.toastProblem(toProviderProblem(failure));
+        },
+      });
+  }
+
+  /** "Volver a heredar del Tutor": the platform Agent drops its own model. */
+  private inheritAgent(): void {
+    this.setBusy('AGENT', true);
+    this.models
+      .inheritAgentFromTutor()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.localSavedDrafts.update(current =>
+            Object.fromEntries(Object.entries(current).filter(([key]) => key !== 'AGENT')),
+          );
+          this.setBusy('AGENT', false);
+          this.toast.success(this.i18n.t('admin.llm.functions.toast.agentInherited'));
+          this.agent.reload();
+        },
+        error: (failure: unknown) => {
+          this.setBusy('AGENT', false);
           this.toastProblem(toProviderProblem(failure));
         },
       });
@@ -639,6 +712,12 @@ export class LlmFunctionsPanelComponent {
         return;
       case 'AUTHORING':
         this.authoring.reload();
+        return;
+      case 'OPEN_ANSWER_GRADER':
+        this.openAnswerGrader.reload();
+        return;
+      case 'AGENT':
+        this.agent.reload();
         return;
       case 'EMBEDDING':
         this.embedding.reload();

@@ -91,6 +91,17 @@ describe('LlmProvidersPanelComponent', () => {
 
   afterEach(() => fixture?.destroy());
 
+  it('theHelpBesideTheTitleShowsTheTranslatedLede', () => {
+    const host = render();
+
+    host.querySelector<HTMLButtonElement>('app-help-hint button[aria-haspopup="dialog"]')?.click();
+    fixture.detectChanges();
+
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+      'Las conexiones a proveedores de modelos.',
+    );
+  });
+
   it('theTestProtocolIsNotOfferedAsAProvider', () => {
     render();
 
@@ -112,6 +123,7 @@ describe('LlmProvidersPanelComponent', () => {
     expect(text).toContain('Vault conectado');
     expect(text).toContain('Proveedores: 3 · Claves: 2');
     expect(text).toContain('Configuración global.');
+    expect(host.querySelectorAll('app-help-hint').length).toBe(2);
     expect(panel.destination(GROQ_CARD)).toBe('api.groq.com');
     expect(panel.destination(ANTHROPIC_CARD)).toBe('api.anthropic.com');
     expect(panel.destination(ONNX_CARD)).toBe('dentro de llm-service');
@@ -134,7 +146,6 @@ describe('LlmProvidersPanelComponent', () => {
     const text = host.textContent ?? '';
 
     expect(text).toContain('Mis claves');
-    expect(text).toContain('únicamente en los cursos donde las actives');
     expect(text).toContain('no cuenta contra el presupuesto');
     expect(text).toContain('Todavía no cargaste claves');
     expect(host.querySelector('#providers-title-mine')).not.toBeNull();

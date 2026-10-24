@@ -5,6 +5,7 @@ import {
   inject,
   input,
   linkedSignal,
+  model,
   output,
   signal,
 } from '@angular/core';
@@ -13,8 +14,8 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericCheckbox,
   GenericConfirmModal,
-  GenericDisclosure,
   GenericInput,
   GenericRadioGroup,
   GenericRadioOption,
@@ -83,8 +84,8 @@ export type DraftQuestionAction =
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericCheckbox,
     GenericConfirmModal,
-    GenericDisclosure,
     GenericInput,
     GenericRadioGroup,
     GenericTextarea,
@@ -109,6 +110,16 @@ export type DraftQuestionAction =
         </generic-badge>
         @if (highlighted()) {
           <span class="flag">{{ 'theoretical.draftQuestion.highlight' | t }}</span>
+        }
+        @if (selectable()) {
+          <!-- HU120: picked for an action on several questions at once. -->
+          <generic-checkbox
+            class="select"
+            [label]="'theoretical.draftQuestion.select' | t: { number: q.position }"
+            [disabled]="busy()"
+            [checked]="selected()"
+            (checkedChange)="selected.set($event)"
+          />
         }
       </header>
 
@@ -249,20 +260,34 @@ export type DraftQuestionAction =
       }
 
       @if (q.source; as source) {
-        <generic-disclosure
-          [title]="'theoretical.draftQuestion.sourceTitle' | t"
-          [summary]="
-            'theoretical.draftQuestion.sourceSummary'
-              | t: { name: source.documentName, page: source.pageNumber }
-          "
-        >
+        <!-- HU120: a quiet line, not a card; the warning stays in sight without opening it. -->
+        <div class="source-block">
           @if (source.instructionSuspect) {
-            <generic-callout tone="warning" [title]="'theoretical.draftQuestion.suspicious' | t">
-              <p>{{ 'theoretical.draftQuestion.suspiciousHint' | t }}</p>
-            </generic-callout>
+            <generic-badge
+              tone="gold"
+              size="sm"
+              [explanation]="'theoretical.draftQuestion.suspiciousHint' | t"
+            >
+              {{ 'theoretical.draftQuestion.suspicious' | t }}
+            </generic-badge>
           }
-          <blockquote class="source">{{ source.text }}</blockquote>
-        </generic-disclosure>
+          <!-- A small link, not a disclosure: the kit draws a disclosure title too loud for a footnote. -->
+          <generic-button
+            variant="link"
+            size="sm"
+            [ariaExpanded]="sourceOpen()"
+            [ariaControls]="'source-' + q.id"
+            (click)="sourceOpen.set(!sourceOpen())"
+          >
+            {{
+              'theoretical.draftQuestion.sourceLine'
+                | t: { name: source.documentName, page: source.pageNumber }
+            }}
+          </generic-button>
+          @if (sourceOpen()) {
+            <blockquote class="source" [id]="'source-' + q.id">{{ source.text }}</blockquote>
+          }
+        </div>
       }
 
       @if (editable() && !editing()) {
@@ -362,9 +387,13 @@ export type DraftQuestionAction =
         gap: 0.5rem 0.75rem;
       }
 
+      .select {
+        margin-inline-start: auto;
+      }
+
       .title {
         margin: 0;
-        font-size: 1rem;
+        font-size: var(--fs-body);
         color: var(--tpi-text);
       }
 
@@ -395,11 +424,19 @@ export type DraftQuestionAction =
         font-weight: 600;
       }
 
+      .source-block {
+        display: grid;
+        justify-items: start;
+        gap: var(--space-1);
+      }
+
+      /* The fragment reads as a quiet quote, smaller than the question it backs. */
       .source {
         margin: 0;
-        padding-inline-start: 0.75rem;
-        border-inline-start: 3px solid var(--tpi-border);
+        padding-inline-start: var(--space-3);
+        border-inline-start: 2px solid var(--tpi-border);
         white-space: pre-wrap;
+        font-size: var(--fs-micro);
         color: var(--tpi-text-secondary);
       }
 
@@ -438,6 +475,13 @@ export class DraftQuestionCardComponent {
   readonly busy = input(false);
   /** Whether the page asks the professor to look at it (pending or from retired material). */
   readonly highlighted = input(false);
+  /** Whether the fragment of the material is shown; folded by default, so it stays a footnote. */
+  protected readonly sourceOpen = signal(false);
+
+  /** Whether the question can be picked for an action on several at once. */
+  readonly selectable = input(false);
+  /** Whether the question is picked. */
+  readonly selected = model(false);
   /** The professor asked to review, edit or regenerate the question. */
   readonly action = output<DraftQuestionAction>();
 

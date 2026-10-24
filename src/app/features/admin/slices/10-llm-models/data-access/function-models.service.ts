@@ -26,7 +26,14 @@ export const MODEL_ASSIGNMENTS_BASE = '/llm/model-assignments';
 export const EVALUATOR_MODELS_BASE = '/llm/admin/evaluator-models';
 
 /** Functions with a single platform model, without backups or calibration. */
-type SingleFunction = 'MODERATOR' | 'PRACTICAL_GRADER' | 'GENERATOR' | 'AUTHORING' | 'EMBEDDING';
+type SingleFunction =
+  | 'MODERATOR'
+  | 'PRACTICAL_GRADER'
+  | 'GENERATOR'
+  | 'AUTHORING'
+  | 'OPEN_ANSWER_GRADER'
+  | 'AGENT'
+  | 'EMBEDDING';
 
 /** The screen presents safe errors for these requests, so they raise no global toast. */
 const quiet = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
@@ -42,6 +49,9 @@ const idempotent = (key: string): { headers: HttpHeaders; context: HttpContext }
   headers: new HttpHeaders({ 'Idempotency-Key': key }),
   context: quiet(),
 });
+
+/** Only the Tutor and the Evaluator chain backups; the other functions have a principal only. */
+const hasBackups = (fn: LlmFunction): boolean => fn === 'TUTOR' || fn === 'EVALUATOR';
 
 const coursePath = (courseId: string): string => `/llm/courses/${encodeURIComponent(courseId)}`;
 
@@ -206,6 +216,15 @@ export class FunctionModelsService {
   }
 
   /**
+   * "Volver a heredar": the platform Agent goes back to the Tutor's model.
+   *
+   * @returns completes when the Agent has no model of its own
+   */
+  inheritAgentFromTutor(): Observable<void> {
+    return this.http.delete<void>(`${MODEL_ASSIGNMENTS_BASE}/agent`, { context: quiet() });
+  }
+
+  /**
    * "Guardar como candidato": the evaluator in use keeps evaluating until the candidate passes
    * the calibration.
    *
@@ -270,7 +289,7 @@ export class FunctionModelsService {
    * @param courseId the course
    * @param fn the function
    * @param principal deployment of the principal
-   * @param backups deployments of the backups (Tutor only)
+   * @param backups deployments of the backups (sent for every function with backups, see `hasBackups`)
    * @returns the function as it stands
    */
   saveForCourse(
@@ -283,10 +302,12 @@ export class FunctionModelsService {
       `${coursePath(courseId)}/model-assignments/${fn.toLowerCase()}`,
       {
         principalModelDeploymentId: principal,
-        backups: backups.map((modelDeploymentId, index) => ({
-          modelDeploymentId,
-          priority: index + 1,
-        })),
+        ...(hasBackups(fn) && {
+          backups: backups.map((modelDeploymentId, index) => ({
+            modelDeploymentId,
+            priority: index + 1,
+          })),
+        }),
       },
       { context: quiet() },
     );

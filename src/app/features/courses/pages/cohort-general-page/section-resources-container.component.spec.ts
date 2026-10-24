@@ -440,7 +440,12 @@ describe('SectionResourcesContainerComponent', () => {
 
       expect(service.getDownloadUrl).not.toHaveBeenCalled();
       expect(navigate).toHaveBeenCalledTimes(1);
-      expect(navigate).toHaveBeenCalledWith(['/courses', 'cohort-1', 'general', 'pages', 'page-1']);
+      expect(navigate).toHaveBeenCalledWith(
+        ['/courses', 'cohort-1', 'general', 'pages', 'page-1'],
+        {
+          queryParams: { sectionId: 'section-1' },
+        },
+      );
     });
 
     it('opens the editor for the page of a new reading, or on a saved page, with the way back', () => {

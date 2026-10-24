@@ -196,8 +196,6 @@ export interface GradeAdjustment {
   readonly confirmedAt: string;
   readonly correctionId: string | null;
   readonly codeReviewId: string | null;
-  /** `HELD` until the delivery to Motor exists; a new status never breaks the screen. */
-  readonly deliveryStatus: string;
 }
 
 /** The current grade of the attempt and its confirmed revisions, newest first. */

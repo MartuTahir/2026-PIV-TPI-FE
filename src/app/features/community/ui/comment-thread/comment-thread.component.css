@@ -2,14 +2,18 @@
   display: block;
 }
 
+/* Indented under the content it comments, with a subtle neutral rule (no colored side border) */
+.comment-nest {
+  margin-inline-start: var(--space-5);
+  padding-inline-start: var(--space-3);
+  border-inline-start: var(--border-width, 1px) solid var(--border-subtle);
+}
+
 .comment-list {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   margin: 0;
-
-  /* Indented under the content it comments, with a subtle surface and no colored side border */
-  margin-inline-start: var(--space-5);
   padding: 0;
   list-style: none;
 }
@@ -18,9 +22,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
-  background: var(--bg-surface-alt);
-  border-radius: var(--radius-control);
+  padding-block: var(--space-1);
   min-width: 0;
 }
 
@@ -89,7 +91,6 @@
   flex-direction: column;
   gap: var(--space-3);
   margin-block-start: var(--space-3);
-  margin-inline-start: var(--space-5);
 }
 
 .comment-composer-actions {

@@ -109,12 +109,12 @@ export const NODE_BLOCK_REASON_LABEL: Record<NodeBlockReason, string> = {
 
 /**
  * Name of a material type Courses reports today (T-42.3). The type is an opaque text (it can be
- * any other), so an unknown one is shown as Courses sent it instead of being rejected.
+ * any other), so an unknown one gets a neutral name instead of the raw identifier.
  * @param i18n translation port
  * @param type the type Courses sent
- * @returns its name in the active language, or the type itself when it has none
+ * @returns its name in the active language, or a neutral one when the type is unknown
  */
 export function materialTypeLabel(i18n: I18nPort, type: string): string {
   const key = `roadmapLabels.material.${type}`;
-  return i18n.has(key) ? i18n.t(key) : type;
+  return i18n.t(i18n.has(key) ? key : 'roadmapLabels.material.other');
 }

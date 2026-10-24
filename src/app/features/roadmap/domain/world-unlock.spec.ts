@@ -5,6 +5,7 @@ import {
   worldUnlockOf,
   worldUnlockWithProgress,
   type WorldUnlockInput,
+  type WorldUnlock,
 } from './world-unlock';
 
 function edge(from: string, to: string): Connection {
@@ -124,27 +125,41 @@ describe('worldUnlockOf', () => {
 describe('worldUnlockWithProgress (fog once the backend reported the nodes)', () => {
   const rows = (...list: NodeProgress[]): ReadonlyMap<string, NodeProgress> =>
     new Map(list.map(row => [row.nodeId, row]));
+  const derived = (...openIds: string[]): WorldUnlock => ({
+    open: new Set(openIds),
+    frontier: null,
+  });
   const locked = (nodeId: string, blockReason: NodeProgress['blockReason']): NodeProgress => ({
     nodeId,
     status: 'locked',
     blockReason,
   });
 
-  it('covers a tower locked for lives with its own fog', () => {
-    const fog = worldUnlockWithProgress(['t'], rows(locked('t', 'no_lives')));
+  it('keeps a tower visible when only the attempt is blocked by lives', () => {
+    const fog = worldUnlockWithProgress(['t'], rows(locked('t', 'no_lives')), derived('t'));
 
-    expect(fog.open.has('t')).toBe(false);
-    expect(fog.frontier).toBe('t');
+    expect(fog.open.has('t')).toBe(true);
+    expect(fog.frontier).toBeNull();
   });
 
-  it('covers a tower blocked by a legacy reading reason until the backend enables it', () => {
-    const fog = worldUnlockWithProgress(['t'], rows(locked('t', 'content_not_read')));
+  it('keeps a tower visible for a legacy reading lock when its prerequisites are met', () => {
+    const fog = worldUnlockWithProgress(['t'], rows(locked('t', 'content_not_read')), derived('t'));
+
+    expect(fog.open.has('t')).toBe(true);
+  });
+
+  it('keeps an attempt-only lock fogged when its prerequisites are still pending', () => {
+    const fog = worldUnlockWithProgress(['t'], rows(locked('t', 'no_lives')), derived());
 
     expect(fog.open.has('t')).toBe(false);
   });
 
   it('waits for backend confirmation even when the local graph considers prerequisites met', () => {
-    const fog = worldUnlockWithProgress(['t'], rows(locked('t', 'prerequisite_pending')));
+    const fog = worldUnlockWithProgress(
+      ['t'],
+      rows(locked('t', 'prerequisite_pending')),
+      derived('t'),
+    );
 
     expect(fog.open.has('t')).toBe(false);
   });
@@ -152,6 +167,7 @@ describe('worldUnlockWithProgress (fog once the backend reported the nodes)', ()
     const fog = worldUnlockWithProgress(
       ['t'],
       rows({ nodeId: 't', status: 'enabled' }),
+      derived('t'),
       () => false,
     );
     expect(fog.open.has('t')).toBe(false);
@@ -161,11 +177,13 @@ describe('worldUnlockWithProgress (fog once the backend reported the nodes)', ()
     const enabled = worldUnlockWithProgress(
       ['t'],
       rows({ nodeId: 't', status: 'enabled' }),
+      derived('t'),
       () => true,
     );
     const passed = worldUnlockWithProgress(
       ['t'],
       rows({ nodeId: 't', status: 'completed' }),
+      derived('t'),
       () => false,
     );
     expect(enabled.open.has('t')).toBe(true);
@@ -176,6 +194,7 @@ describe('worldUnlockWithProgress (fog once the backend reported the nodes)', ()
     const fog = worldUnlockWithProgress(
       ['t1', 't2'],
       rows({ nodeId: 't1', status: 'enabled' }, locked('t2', 'prerequisite_pending')),
+      derived('t1'),
     );
 
     expect([...fog.open]).toEqual(['t1']);
@@ -186,6 +205,7 @@ describe('worldUnlockWithProgress (fog once the backend reported the nodes)', ()
     const fog = worldUnlockWithProgress(
       ['t1', 't2'],
       rows(locked('t1', 'node_unavailable'), locked('t2', 'not_enrolled')),
+      derived('t1', 't2'),
     );
 
     expect(fog.open.size).toBe(0);
@@ -199,7 +219,10 @@ describe('previously reached unlocks', () => {
       ['t1', { nodeId: 't1', status: 'enabled' }],
       ['t2', { nodeId: 't2', status: 'completed' }],
     ]);
-    const result = worldUnlockWithProgress(['t1', 't2'], rows);
+    const result = worldUnlockWithProgress(['t1', 't2'], rows, {
+      open: new Set<string>(),
+      frontier: 't1',
+    });
     expect([...result.open]).toEqual(['t1', 't2']);
   });
 });

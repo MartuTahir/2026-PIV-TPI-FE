@@ -16,6 +16,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription, catchError, map, of } from 'rxjs';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
+import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
@@ -123,7 +124,11 @@ function supportsWebgl(): boolean {
               <h1 class="worlds-title">
                 <generic-icon class="worlds-map-icon" name="map" [size]="28" aria-hidden="true" />
                 <span class="worlds-title-label">
-                  {{ 'worldsPage.title' | t: { name: courseName() } }}
+                  {{
+                    courseName() === null
+                      ? ('worldsPage.titleUnknown' | t)
+                      : ('worldsPage.title' | t: { name: courseName() ?? '' })
+                  }}
                 </span>
               </h1>
             </div>
@@ -273,7 +278,10 @@ function supportsWebgl(): boolean {
         </a>
       </generic-empty-state>
     } @else if (store.roadmapStatus() === 'error') {
-      <generic-empty-state [title]="'worldsPage.loadError' | t">
+      <generic-empty-state
+        [title]="'worldsPage.loadError' | t"
+        [description]="'worldsPage.loadErrorHint' | t"
+      >
         <generic-button action variant="ghost" size="sm" (click)="store.reload()">
           {{ 'worldsPage.retry' | t }}
         </generic-button>
@@ -331,8 +339,8 @@ export class WorldsPageComponent implements OnDestroy {
   protected readonly courseId: string;
   /** Without WebGL the 3D archipelago cannot be drawn: the page shows a notice instead. */
   protected readonly webgl = supportsWebgl();
-  /** Course name from Courses (the roadmap only knows the cohort id); empty until it arrives. */
-  protected readonly courseName: Signal<string>;
+  /** Course name from Courses (the roadmap only knows the cohort id); empty until it arrives, `null` if Courses fails. */
+  protected readonly courseName: Signal<string | null>;
   protected readonly docking = signal(false);
   protected readonly toast = signal<string | null>(null);
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
@@ -397,13 +405,18 @@ export class WorldsPageComponent implements OnDestroy {
   constructor() {
     const id = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
     this.courseId = id;
+    const cohortFacade = inject(CohortContextFacade, { optional: true });
+    const cachedCohort = cohortFacade?.cohort();
+    const cachedName = cachedCohort?.id === id ? cohortDisplayName(cachedCohort) : null;
     this.courseName = toSignal(
-      inject(CoursesService)
-        .getCohortById(id)
-        .pipe(
-          map(cohort => cohortDisplayName(cohort)),
-          catchError(() => of('')),
-        ),
+      cachedName !== null
+        ? of(cachedName)
+        : inject(CoursesService)
+            .getCohortById(id)
+            .pipe(
+              map(cohort => cohortDisplayName(cohort)),
+              catchError(() => of(null)),
+            ),
       { initialValue: '' },
     );
     this.store.open(id);
@@ -475,7 +488,8 @@ export class WorldsPageComponent implements OnDestroy {
             id,
             kind: 'unit' as const,
             name: section.name,
-            unitName: courseName || roadmap.name || null,
+            // A failed (null) or pending ('') course name falls back to the roadmap's.
+            unitName: (courseName ?? '') || roadmap.name || null,
           };
         });
       });

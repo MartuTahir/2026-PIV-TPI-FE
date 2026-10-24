@@ -1,0 +1,47 @@
+<section class="models" aria-labelledby="course-ai-models-title">
+  <div class="title-row">
+    <h3 class="title" id="course-ai-models-title">
+      {{ 'courses.aiSettings.functions.title' | t }}
+    </h3>
+    <app-help-hint
+      [title]="'courses.aiSettings.functions.title' | t"
+      [steps]="['courses.aiSettings.functions.lede' | t]"
+      placement="bottom"
+    />
+  </div>
+
+  @if (loading()) {
+    <div class="grid" aria-busy="true">
+      <generic-skeleton variant="card" />
+      <generic-skeleton variant="card" />
+    </div>
+  } @else if (failed()) {
+    <generic-callout tone="danger" [title]="'courses.aiSettings.functions.loadError' | t">
+      <generic-button variant="ghost" size="sm" (click)="retry.emit()">
+        {{ 'admin.llm.common.retry' | t }}
+      </generic-button>
+    </generic-callout>
+  } @else {
+    @if (deploymentsFailed()) {
+      <generic-callout tone="danger" density="compact">
+        <p>{{ 'courses.aiSettings.functions.deploymentsError' | t }}</p>
+        <generic-button action variant="ghost" size="sm" (click)="retry.emit()">
+          {{ 'admin.llm.common.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    }
+    <ul class="grid" role="list">
+      @for (card of cards(); track card.spec.key) {
+        <li>
+          <app-llm-function-card
+            scopeKind="course"
+            [spec]="card.spec"
+            [course]="card.state"
+            [readOnly]="true"
+            [drawerExtra]="drawerExtras()[card.spec.key] ?? null"
+          />
+        </li>
+      }
+    </ul>
+  }
+</section>

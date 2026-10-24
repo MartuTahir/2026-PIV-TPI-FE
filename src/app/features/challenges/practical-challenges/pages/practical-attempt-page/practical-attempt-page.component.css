@@ -52,8 +52,7 @@
   color: var(--tpi-text-secondary);
 }
 
-.ranges,
-.result-items {
+.ranges {
   display: grid;
   gap: var(--space-2);
   margin: 0;
@@ -61,8 +60,7 @@
   list-style: none;
 }
 
-.ranges-item,
-.result-item {
+.ranges-item {
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -86,18 +84,100 @@
   font: inherit;
 }
 
+/* The kit's inline field sizes itself (`chars`); this only keeps it within the code box. */
 .code-fill-blank {
-  display: inline-block;
-  vertical-align: middle;
-  min-width: 10ch;
   max-width: 100%;
-  white-space: normal;
 }
 
-.result-grade {
-  display: flex;
+/*
+ * The place of a blank in the code: a dashed box until an option is dropped or clicked into it.
+ * Its size never changes (the width, in characters, fits its longest option), so the code around
+ * it never moves.
+ */
+.code-slot {
+  position: relative;
+  box-sizing: border-box;
+  display: inline-flex;
   align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  height: var(--space-6);
+  padding: 0 var(--space-1);
+  overflow: hidden;
+  border: 1px dashed var(--tpi-border);
+  border-radius: var(--radius-control);
+  white-space: nowrap;
+}
+
+.code-slot-label {
+  font-size: var(--fs-micro);
+}
+
+/* While an option is dragged over the blank its name hides, keeping its room. */
+.code-slot.cdk-drop-list-dragging .code-slot-label {
+  visibility: hidden;
+}
+
+.code-slot-empty {
+  color: var(--tpi-text-secondary);
+}
+
+.code-slot.cdk-drop-list-receiving {
+  border-color: var(--tpi-primary);
+  background: color-mix(in srgb, var(--tpi-primary) 12%, transparent);
+}
+
+/* One pool per blank, below the code. */
+.pools {
+  display: grid;
   gap: var(--space-3);
+}
+
+.pool {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.pool-title {
+  margin: 0;
+  font-size: var(--fs-ui);
+}
+
+.pool-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--space-6);
+}
+
+.option-chip {
+  font-family: var(--font-mono);
+  cursor: grab;
+}
+
+.option-chip:disabled {
+  cursor: default;
+}
+
+.option-chip.cdk-drag-preview {
+  cursor: grabbing;
+}
+
+.option-chip.cdk-drag-placeholder {
+  opacity: 0.4;
+}
+
+/* The room the drag reserves is not drawn inside the blank: the blank only lights up. */
+.code-slot .cdk-drag-placeholder {
+  position: absolute;
+  visibility: hidden;
+}
+
+.code-slot .option-chip {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .submit {

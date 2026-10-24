@@ -581,6 +581,13 @@ export function registerLlmKeysMock(app, { requireSession }) {
   // Platform assignments.
   const single = fn => (req, res) => {
     const assignment = state.global[fn];
+    // The Agent has no row of its own until an admin gives it one: it uses the Tutor's model.
+    if (fn === 'AGENT' && !assignment && state.global.TUTOR) {
+      return send(res, 200, {
+        model_deployment_id: state.global.TUTOR.principal,
+        inherited_from: 'TUTOR',
+      });
+    }
     if (!assignment)
       return problem(res, 409, 'not_assigned', 'La función no tiene modelo asignado.');
     return send(res, 200, { model_deployment_id: assignment.principal });
@@ -678,10 +685,26 @@ export function registerLlmKeysMock(app, { requireSession }) {
       return send(res, 200, moderationChain());
     }),
   );
-  for (const fn of ['MODERATOR', 'PRACTICAL_GRADER', 'GENERATOR', 'AUTHORING', 'EMBEDDING']) {
+  for (const fn of [
+    'MODERATOR',
+    'PRACTICAL_GRADER',
+    'GENERATOR',
+    'AUTHORING',
+    'OPEN_ANSWER_GRADER',
+    'AGENT',
+    'EMBEDDING',
+  ]) {
     app.get(`/api/llm/model-assignments/${fn.toLowerCase()}`, route(single(fn)));
     app.put(`/api/llm/model-assignments/${fn.toLowerCase()}`, route(putSingle(fn)));
   }
+  // Only the Agent goes back to inheriting the Tutor's model.
+  app.delete(
+    '/api/llm/model-assignments/agent',
+    route((req, res) => {
+      delete state.global.AGENT;
+      return send(res, 204);
+    }),
+  );
 
   // Platform evaluator.
   const evaluatorView = id => {
@@ -698,6 +721,39 @@ export function registerLlmKeysMock(app, { requireSession }) {
         }
       : null;
   };
+  // Candidates with a card (the three slots), as /admin/evaluator-models lists them.
+  state.evaluator.slots ??= {};
+  const candidateView = (d, slot) => ({
+    ...evaluatorView(d.id),
+    candidate_slot: slot,
+    chat_verified_at: state.evaluator.chatVerified?.[d.id] ?? null,
+  });
+  app.get(
+    '/api/llm/admin/evaluator-models',
+    route((req, res) =>
+      send(res, 200, {
+        items: allDeployments()
+          .filter(d => d.kind !== 'moderation' && d.kind !== 'embedding')
+          .slice(0, 3)
+          .map((d, index) => candidateView(d, index + 1)),
+      }),
+    ),
+  );
+  app.post(
+    '/api/llm/admin/evaluator-models/:id/chat',
+    route((req, res) => {
+      const d = deployment(req.params.id);
+      if (!d) return problem(res, 404, 'not_found', 'El modelo no existe.');
+      const message = String(req.body?.message ?? '').trim();
+      if (!message) return problem(res, 400, 'validation_error', 'Escribí un mensaje.');
+      (state.evaluator.chatVerified ??= {})[d.id] = new Date().toISOString();
+      return send(res, 200, {
+        text: `Respuesta de prueba de ${d.model_id}: recibí "${message.slice(0, 60)}".`,
+        input_tokens: Math.max(1, Math.round(message.length / 4)),
+        output_tokens: 24,
+      });
+    }),
+  );
   app.get(
     '/api/llm/admin/evaluator-models/active',
     route((req, res) => send(res, 200, evaluatorView(state.evaluator.active))),

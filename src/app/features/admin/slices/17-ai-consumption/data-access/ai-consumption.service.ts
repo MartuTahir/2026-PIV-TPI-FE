@@ -2,19 +2,22 @@ import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
-import { Observable, forkJoin, map, of, switchMap } from 'rxjs';
+import { Observable, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { LlmScope } from '../../09-llm-providers/data-access/llm-provider.models';
 
 import {
+  AI_DOMAINS,
   AiDomain,
   AllUsersQuery,
   ConsumptionFilters,
   ConsumptionSummary,
   ConsumptionTimeseries,
   CourseBudget,
+  CeilingRequest,
+  CeilingResponse,
   CourseBudgetRequest,
   CredentialFunds,
   CredentialsConsumption,
@@ -28,6 +31,7 @@ import {
   USERS_MAX_PAGE_SIZE,
   UsersConsumption,
 } from './ai-consumption.models';
+import { DomainDetailOutcome } from './systems-aggregate';
 import { mergeUsersPages } from './users-sort';
 
 /** Base of the admin consumption endpoints of the llm-service (Tema 07), under `/api`. */
@@ -148,6 +152,39 @@ export class AiConsumptionService {
           params: toFilterParams(filters()),
         }
       );
+    });
+  }
+
+  /**
+   * Detail of every domain of the closed list in the period, asked in parallel. The contract has no
+   * endpoint with the models and the latency of all the domains at once, so the "Systems" tab asks
+   * for each one. A domain that fails does not fail the others: its outcome carries the error.
+   *
+   * @param filters current filters; undefined holds the requests.
+   * @returns the reactive query, with one outcome per domain in the order of the list.
+   */
+  allDomainDetailsResource(
+    filters: () => ConsumptionFilters | undefined,
+  ): ResourceRef<readonly DomainDetailOutcome[] | undefined> {
+    return rxResource({
+      params: () => filters(),
+      stream: ({ params }) =>
+        forkJoin(
+          AI_DOMAINS.map(domain =>
+            this.httpService
+              .get<DomainDetail>(
+                `${AI_CONSUMPTION_API_BASE}/domains/${encodeURIComponent(domain)}`,
+                {
+                  params: toFilterParams(params),
+                  context: quietContext(),
+                },
+              )
+              .pipe(
+                map((detail): DomainDetailOutcome => ({ domain, detail })),
+                catchError((error: unknown) => of<DomainDetailOutcome>({ domain, error })),
+              ),
+          ),
+        ),
     });
   }
 
@@ -277,6 +314,20 @@ export class AiConsumptionService {
   setCourseBudget(courseCohortId: string, body: CourseBudgetRequest): Observable<CourseBudget> {
     return this.httpService.put<CourseBudget, CourseBudgetRequest>(
       `${AI_COURSES_API_BASE}/${encodeURIComponent(courseCohortId)}/ai-budget`,
+      body,
+      { context: quietContext() },
+    );
+  }
+
+  /**
+   * Sets the monthly ceiling [not in the llm-service contract yet; the mock serves it].
+   *
+   * @param body new ceiling and reason.
+   * @returns the ceiling in force after the update.
+   */
+  setMonthlyCeiling(body: CeilingRequest): Observable<CeilingResponse> {
+    return this.httpService.put<CeilingResponse, CeilingRequest>(
+      `${AI_CONSUMPTION_API_BASE}/ceiling`,
       body,
       { context: quietContext() },
     );

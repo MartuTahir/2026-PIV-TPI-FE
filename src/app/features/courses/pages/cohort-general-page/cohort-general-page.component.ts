@@ -1,17 +1,20 @@
 import {
   CdkDrag,
   CdkDragDrop,
+  CdkDragHandle,
   CdkDragPlaceholder,
   CdkDropList,
   moveItemInArray,
 } from '@angular/cdk/drag-drop';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   effect,
   inject,
+  Injector,
   signal,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
@@ -27,7 +30,6 @@ import {
   GenericIcon,
   GenericMenuItem,
   GenericSpinner,
-  type GenericIconName,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -35,7 +37,6 @@ import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.compo
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
-import { readCohortSettings } from '../../data-access/cohort-settings.models';
 import {
   courseCodeMessage,
   errorStatus,
@@ -54,8 +55,6 @@ import {
 } from '../../data-access/section.models';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
 import { SectionsService } from '../../data-access/sections.service';
-import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
-import type { ExternalGroupView } from '../../../notifications/data-access/external-groups.model';
 import { SectionDeleteConfirmModalComponent } from '../../ui/section-delete-confirm-modal/section-delete-confirm-modal.component';
 import {
   SectionFormModalComponent,
@@ -71,24 +70,8 @@ import {
   type SectionWizardResult,
 } from '../../../roadmap/ui/node-creation-wizard/node-creation-wizard.component';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
+import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import { GeneralSectionCardComponent } from './general-section-card.component';
-
-export interface CohortDisplayLink {
-  readonly id: string;
-  readonly name: string;
-  readonly description?: string;
-  readonly url: string;
-  readonly icon: GenericIconName;
-}
-
-function resolveJoinUrl(
-  view: ExternalGroupView | undefined,
-  network: 'telegram' | 'discord',
-): string | null {
-  if (!view) return null;
-  const url = network === 'telegram' ? view.telegram_join_url : view.discord_join_url;
-  return url && url.trim().length > 0 ? url : null;
-}
 
 /** Translated message per status; the backend text is never shown, it can carry technical ids. */
 function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): string {
@@ -109,6 +92,7 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
   imports: [
     CdkDropList,
     CdkDrag,
+    CdkDragHandle,
     CdkDragPlaceholder,
     RouterLink,
     GenericButton,
@@ -118,6 +102,7 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
     GenericEmptyState,
     GenericIcon,
     GenericSpinner,
+    CourseTabHeaderComponent,
     SectionDeleteConfirmModalComponent,
     SectionFormModalComponent,
     GeneralSectionCardComponent,
@@ -126,43 +111,9 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
     HelpHintComponent,
     TPipe,
   ],
+  host: { '(keydown)': 'onSectionKeydown($event)' },
   template: `
     <section class="general-page-container" [attr.aria-label]="'courses.general.aria' | t">
-      @if (courseLinks().length > 0) {
-        <section
-          class="course-links-card"
-          [attr.aria-label]="'courses.general.courseLinksAria' | t"
-        >
-          <header class="course-links-header">
-            <span class="links-title-icon">
-              <generic-icon name="link" [size]="16" />
-            </span>
-            <span class="course-links-title">{{ 'courses.general.courseLinksTitle' | t }}</span>
-          </header>
-          <div class="course-links-grid">
-            @for (link of courseLinks(); track link.id) {
-              <a
-                class="course-link-chip"
-                [href]="link.url"
-                target="_blank"
-                rel="noopener noreferrer"
-                [attr.title]="link.description || link.name"
-              >
-                <span class="chip-icon">
-                  <generic-icon [name]="link.icon" [size]="14" />
-                </span>
-                <span class="chip-text">
-                  <strong class="chip-name">{{ link.name }}</strong>
-                  @if (link.description) {
-                    <span class="chip-desc">{{ link.description }}</span>
-                  }
-                </span>
-              </a>
-            }
-          </div>
-        </section>
-      }
-
       @if (sectionSuccess()) {
         <generic-callout tone="green" [title]="'courses.general.savedTitle' | t">
           <p>{{ sectionSuccess() }}</p>
@@ -170,22 +121,19 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
       }
 
       @if (sections().length > 0 || canWrite()) {
-        <header class="content-header">
-          <div class="content-heading">
-            <div class="title-row">
-              <h2 class="content-title">{{ 'courses.general.contentTitle' | t }}</h2>
-              @if (isStudent()) {
-                <app-help-hint [topic]="help.lockedSections" />
-              } @else {
-                <app-help-hint [topic]="help.sectionVisibility" />
-              }
-            </div>
-            @if (contentSummary()) {
-              <p class="content-summary">{{ contentSummary() }}</p>
+        <app-course-tab-header
+          [heading]="'courses.general.contentTitle' | t"
+          [description]="contentSummary()"
+        >
+          <span titleExtra>
+            @if (isStudent()) {
+              <app-help-hint [topic]="help.studentCourseContent" />
+            } @else {
+              <app-help-hint [topic]="help.sectionVisibility" />
             }
-          </div>
+          </span>
           @if (canWrite()) {
-            <div class="content-header-actions">
+            <ng-container ngProjectAs="[actions]">
               <generic-button variant="primary" size="sm" (click)="openCreateSection()">
                 {{ 'courses.general.newSection' | t }}
               </generic-button>
@@ -195,9 +143,9 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
                 [items]="workspaceItems()"
                 (itemSelect)="onWorkspaceAction($event)"
               />
-            </div>
+            </ng-container>
           }
-        </header>
+        </app-course-tab-header>
       }
 
       <!-- Roadmap of the cohort: each section edits its nodes; this syncs the units once. -->
@@ -256,6 +204,7 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
           @for (section of sections(); track section.id; let position = $index) {
             <div
               class="section-item"
+              [attr.data-section-id]="section.id"
               cdkDrag
               cdkDragLockAxis="y"
               [cdkDragDisabled]="!canWrite() || isReordering()"
@@ -340,134 +289,6 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
       gap: var(--page-gap);
       width: 100%;
     }
-    .course-links-card {
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-      padding: 0.85rem 1rem;
-      border: 1px solid var(--tpi-border);
-      border-radius: 8px;
-      background: var(--tpi-surface);
-      max-width: 100%;
-      min-width: 0;
-      overflow: hidden;
-      box-sizing: border-box;
-    }
-    .course-links-header {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      color: var(--tpi-text);
-      font-weight: 600;
-      font-size: 0.88rem;
-    }
-    .links-title-icon {
-      display: grid;
-      place-items: center;
-      color: var(--tpi-primary);
-    }
-    .course-links-title {
-      letter-spacing: 0.01em;
-    }
-    .course-links-grid {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.6rem;
-      max-width: 100%;
-      min-width: 0;
-    }
-    .course-link-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-      padding: 0.4rem 0.75rem;
-      border: 1px solid var(--tpi-border);
-      border-radius: 6px;
-      background: var(--tpi-bg);
-      color: var(--tpi-text);
-      text-decoration: none;
-      font-size: 0.85rem;
-      max-width: 100%;
-      min-width: 0;
-      box-sizing: border-box;
-      transition:
-        border-color 0.15s ease,
-        background 0.15s ease;
-    }
-    .course-link-chip:hover {
-      border-color: var(--tpi-primary);
-      background: color-mix(in srgb, var(--tpi-primary) 8%, var(--tpi-bg));
-    }
-    .course-link-chip:focus-visible {
-      outline: 2px solid var(--tpi-primary);
-      outline-offset: 2px;
-    }
-    .chip-icon {
-      display: grid;
-      place-items: center;
-      color: var(--tpi-primary);
-      flex-shrink: 0;
-    }
-    .chip-text {
-      display: inline-flex;
-      flex-direction: column;
-      line-height: 1.2;
-      min-width: 0;
-      max-width: 100%;
-      overflow: hidden;
-    }
-    .chip-name {
-      font-weight: 500;
-      overflow-wrap: anywhere;
-      word-break: break-word;
-    }
-    .chip-desc {
-      font-size: 0.75rem;
-      color: var(--tpi-text-secondary);
-      overflow-wrap: anywhere;
-      word-break: break-word;
-      white-space: normal;
-    }
-    .content-header {
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: 1rem;
-      flex-wrap: wrap;
-      padding-bottom: 0.5rem;
-      border-bottom: 1px solid var(--tpi-border);
-    }
-    .content-heading {
-      display: flex;
-      flex-direction: column;
-      gap: 0.15rem;
-      min-width: 0;
-    }
-    .title-row {
-      display: flex;
-      flex-shrink: 0;
-      align-items: center;
-      gap: var(--space-1);
-      min-width: 0;
-    }
-    .content-title {
-      margin: 0;
-      font-size: var(--fs-h2);
-      font-weight: 700;
-      color: var(--tpi-text);
-      letter-spacing: -0.01em;
-    }
-    .content-summary {
-      margin: 0;
-      font-size: var(--fs-small);
-      color: var(--tpi-text-secondary);
-    }
-    .content-header-actions {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-      flex-wrap: wrap;
-    }
     .workspace-message {
       padding: 0.5rem 0;
     }
@@ -538,9 +359,6 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
       border: 0;
     }
     @media (max-width: 640px) {
-      .content-header {
-        align-items: flex-start;
-      }
       .assistant-fab-container {
         bottom: 1rem;
         right: 1rem;
@@ -550,13 +368,13 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortGeneralPageComponent {
+  private readonly injector = inject(Injector);
   private readonly router = inject(Router);
   private readonly logger = inject(LoggerService);
   private readonly facade = inject(CohortContextFacade);
   private readonly cohortGroupsService = inject(CohortGroupsService);
   private readonly restrictionsService = inject(SectionRestrictionsService);
   private readonly sectionsService = inject(SectionsService);
-  private readonly externalGroupsApi = inject(ExternalGroupsService);
   private readonly i18n = inject(I18nPort);
   protected readonly roadmapStore = inject(RoadmapStore);
 
@@ -578,54 +396,6 @@ export class CohortGeneralPageComponent {
   /** Identifier of the active cohort, derived from the shared cohort context. */
   readonly cohortId = computed(() => this.cohort()?.id);
 
-  private readonly courseIdSignal = computed(() => this.cohortId() ?? '');
-  readonly externalGroupsResource = this.externalGroupsApi.watch(this.courseIdSignal);
-  /**
-   * External groups of the course, or nothing while Notifications fails: a resource in error
-   * throws when its value is read, and that would leave the whole General tab without content.
-   */
-  private readonly externalGroups = computed(() =>
-    this.externalGroupsResource.error() ? undefined : this.externalGroupsResource.value(),
-  );
-  readonly telegramJoinUrl = computed(() => resolveJoinUrl(this.externalGroups(), 'telegram'));
-  readonly discordJoinUrl = computed(() => resolveJoinUrl(this.externalGroups(), 'discord'));
-
-  /** Aggregated links and external channels (Telegram, Discord, general course links). */
-  readonly courseLinks = computed<readonly CohortDisplayLink[]>(() => {
-    const list: CohortDisplayLink[] = [];
-    const settings = readCohortSettings(this.cohort()?.settings);
-    for (const link of settings.generalLinks) {
-      if (link.url.trim()) {
-        list.push({
-          id: link.id || link.url,
-          name: link.name.trim() || link.url,
-          description: link.description?.trim(),
-          url: link.url,
-          icon: 'link',
-        });
-      }
-    }
-    const telegram = this.telegramJoinUrl();
-    if (telegram) {
-      list.push({
-        id: 'telegram',
-        name: this.i18n.t('courses.links.telegramGroup'),
-        url: telegram,
-        icon: 'chat',
-      });
-    }
-    const discord = this.discordJoinUrl();
-    if (discord) {
-      list.push({
-        id: 'discord',
-        name: this.i18n.t('courses.links.discordGroup'),
-        url: discord,
-        icon: 'chat',
-      });
-    }
-    return list;
-  });
-
   /** Restriction summaries are visible only to the teaching staff. */
   readonly canViewRestrictions = computed(() => {
     const role = this.facade.membership()?.role ?? this.cohort()?.professorRole;
@@ -640,6 +410,8 @@ export class CohortGeneralPageComponent {
   );
   /** Keeps the visible tree mounted while a silent list refresh is in flight. */
   private readonly lastLoadedSections = signal<SectionResponse[]>([]);
+  /** Optimistic root order while a section move is being persisted. */
+  private readonly optimisticSectionIds = signal<readonly string[] | null>(null);
   readonly allSections = computed<SectionResponse[]>(() => {
     if (this.sectionsResource.error()) return [];
     return this.sectionsResource.value()?.content ?? this.lastLoadedSections();
@@ -655,11 +427,18 @@ export class CohortGeneralPageComponent {
           .map(section => section.id),
       ),
   );
-  readonly sections = computed<SectionResponse[]>(() =>
-    this.allSections()
-      .filter(section => !section.parentSectionId)
-      .sort((left, right) => left.orderIndex - right.orderIndex),
-  );
+  readonly sections = computed<SectionResponse[]>(() => {
+    const roots = this.allSections().filter(section => !section.parentSectionId);
+    const optimisticIds = this.optimisticSectionIds();
+    if (!optimisticIds) return roots.sort((left, right) => left.orderIndex - right.orderIndex);
+
+    const byId = new Map(roots.map(section => [section.id, section]));
+    const optimisticRoots = optimisticIds
+      .map(id => byId.get(id))
+      .filter((section): section is SectionResponse => section !== undefined);
+    const includedIds = new Set(optimisticRoots.map(section => section.id));
+    return [...optimisticRoots, ...roots.filter(section => !includedIds.has(section.id))];
+  });
 
   /**
    * Compact "N units · M activities" summary shown under the content heading. The activities are
@@ -723,16 +502,41 @@ export class CohortGeneralPageComponent {
   readonly isReordering = signal(false);
   readonly isDraggingSection = signal(false);
   readonly reorderError = signal('');
+  private pendingSectionOrder: {
+    cohortId: string;
+    rootIds: readonly string[];
+    orderedIds: string[];
+  } | null = null;
+  private confirmedSectionIds: readonly string[] | null = null;
+  private sectionOrderSnapshot: readonly SectionResponse[] | null = null;
+  private sectionReorderEpoch = 0;
 
   constructor() {
     effect(() => {
       this.cohortId();
+      this.sectionReorderEpoch++;
+      this.pendingSectionOrder = null;
+      this.confirmedSectionIds = null;
+      this.sectionOrderSnapshot = null;
+      this.isReordering.set(false);
       this.lastLoadedSections.set([]);
+      this.optimisticSectionIds.set(null);
     });
 
     effect(() => {
       const page = this.sectionsResource.value();
       if (page) this.lastLoadedSections.set(page.content);
+      if (
+        page &&
+        this.sectionOrderSnapshot &&
+        page.content !== this.sectionOrderSnapshot &&
+        !this.isReordering() &&
+        !this.pendingSectionOrder
+      ) {
+        this.optimisticSectionIds.set(null);
+        this.confirmedSectionIds = null;
+        this.sectionOrderSnapshot = null;
+      }
     });
 
     effect(() => {
@@ -1155,35 +959,100 @@ export class CohortGeneralPageComponent {
 
   onSectionDrop(event: CdkDragDrop<SectionResponse[]>): void {
     this.isDraggingSection.set(false);
+    if (this.isReordering()) return;
+    this.moveSection(event.previousIndex, event.currentIndex);
+  }
+
+  onSectionKeydown(event: KeyboardEvent): void {
+    if (event.defaultPrevented || !event.altKey || !this.canWrite()) return;
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    const summary = event.target instanceof HTMLElement ? event.target : null;
+    const item = summary?.closest<HTMLElement>('.section-item');
+    // The node shortcuts and other controls inside an expanded section belong to that control.
+    if (!summary || summary !== item?.querySelector('summary.section-summary')) return;
+    event.preventDefault();
+    const from = this.sections().findIndex(section => section.id === item?.dataset['sectionId']);
+    const to = from + (event.key === 'ArrowUp' ? -1 : 1);
+    if (from < 0 || to < 0 || to >= this.sections().length) return;
+    this.moveSection(from, to);
+    afterNextRender(() => summary.focus({ preventScroll: true }), { injector: this.injector });
+  }
+
+  private moveSection(from: number, to: number): void {
     const cohortId = this.cohortId();
-    if (!cohortId || !this.canWrite() || this.isReordering()) return;
-    if (event.previousIndex === event.currentIndex) return;
+    if (!cohortId || !this.canWrite()) return;
+    if (from === to || from < 0 || to < 0 || to >= this.sections().length) return;
 
     const currentSections = [...this.sections()];
-    moveItemInArray(currentSections, event.previousIndex, event.currentIndex);
-    const orderedIds = currentSections.map(s => s.id);
+    moveItemInArray(currentSections, from, to);
+    const orderedIds = this.orderedSectionIds(currentSections);
+    if (!this.isReordering()) {
+      this.confirmedSectionIds = this.sections().map(section => section.id);
+    }
 
-    this.isReordering.set(true);
+    this.optimisticSectionIds.set(currentSections.map(section => section.id));
     this.reorderError.set('');
+    // Full-order requests can coalesce rapid keyboard moves while one write is in flight.
+    this.pendingSectionOrder = {
+      cohortId,
+      rootIds: currentSections.map(section => section.id),
+      orderedIds,
+    };
+    this.savePendingSectionOrder();
+  }
 
-    this.sectionsService
-      .reorderSections(cohortId, orderedIds)
-      .pipe(finalize(() => this.isReordering.set(false)))
-      .subscribe({
-        next: () => {
-          this.sectionStatus.set(this.i18n.t('courses.general.saveOrderSuccess'));
-          this.reloadSections();
-        },
-        error: (error: HttpErrorResponse) => {
-          this.reorderError.set(
-            requestErrorMessage(error, 'courses.general.saveOrderError', this.i18n),
-          );
-        },
-      });
+  private savePendingSectionOrder(): void {
+    if (this.isReordering() || !this.pendingSectionOrder) return;
+    const order = this.pendingSectionOrder;
+    this.pendingSectionOrder = null;
+    const epoch = this.sectionReorderEpoch;
+    this.isReordering.set(true);
+    this.sectionsService.reorderSections(order.cohortId, order.orderedIds).subscribe({
+      next: () => {
+        if (epoch !== this.sectionReorderEpoch) return;
+        this.confirmedSectionIds = order.rootIds;
+        this.isReordering.set(false);
+        if (this.pendingSectionOrder) {
+          this.savePendingSectionOrder();
+          return;
+        }
+        this.sectionStatus.set(this.i18n.t('courses.general.saveOrderSuccess'));
+        // Release the overlay only when the read after the final write supplies fresh data.
+        this.sectionOrderSnapshot = this.sectionsResource.value()?.content ?? [];
+        this.reloadSections();
+      },
+      error: (error: HttpErrorResponse) => {
+        if (epoch !== this.sectionReorderEpoch) return;
+        this.pendingSectionOrder = null;
+        this.isReordering.set(false);
+        this.optimisticSectionIds.set(this.confirmedSectionIds);
+        this.reorderError.set(
+          requestErrorMessage(error, 'courses.general.saveOrderError', this.i18n),
+        );
+        this.sectionOrderSnapshot = this.sectionsResource.value()?.content ?? [];
+        this.sectionsResource.reload();
+      },
+    });
   }
 
   private reloadSections(): void {
     this.sectionsResource.reload();
     this.roadmapStore.syncSections({ quiet: true });
+  }
+
+  /** The order endpoint replaces the complete cohort order, including nested sections. */
+  private orderedSectionIds(roots: readonly SectionResponse[]): string[] {
+    const orderedIds: string[] = [];
+    const included = new Set<string>();
+    const collect = (section: SectionResponse): void => {
+      if (included.has(section.id)) return;
+      included.add(section.id);
+      orderedIds.push(section.id);
+      this.subsectionsFor(section.id).forEach(collect);
+    };
+    roots.forEach(collect);
+    // Preserve loaded sections whose parent is absent from the visible tree as well.
+    this.allSections().forEach(collect);
+    return orderedIds;
   }
 }

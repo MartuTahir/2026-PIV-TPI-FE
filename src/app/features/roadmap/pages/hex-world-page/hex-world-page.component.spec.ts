@@ -270,6 +270,30 @@ describe('PlayComponent', () => {
     expect(init).toHaveBeenCalled();
   });
 
+  it('announces a failed reading-progress query and retries the read without restarting the world', async () => {
+    const { fixture, init } = await mountStudentWorld(() => Promise.resolve());
+    const port = TestBed.inject(RoadmapDataPort);
+    const read = vi
+      .spyOn(port, 'getSectionReadingProgress')
+      .mockReturnValueOnce(throwError(() => new Error('PRIVATE')));
+    fixture.componentInstance.retryReadingProgress();
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+    expect(html(fixture).textContent).toContain('No pudimos consultar tu progreso de lectura');
+    expect(html(fixture).textContent).not.toContain('PRIVATE');
+    const callout = Array.from(html(fixture).querySelectorAll('generic-callout')).find(el =>
+      el.textContent?.includes('No pudimos consultar tu progreso de lectura'),
+    );
+    callout?.querySelector<HTMLButtonElement>('button')?.click();
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(html(fixture).textContent).not.toContain('No pudimos consultar tu progreso de lectura');
+    expect(init).toHaveBeenCalledTimes(1);
+  });
+
   it('shows a spinner, announced as a status, while the world loads', async () => {
     const { fixture } = await mountStudentWorld(() => new Promise<void>(() => undefined));
     const el = fixture.nativeElement as HTMLElement;
@@ -285,7 +309,7 @@ describe('PlayComponent', () => {
     );
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('Volvé a intentarlo en unos instantes.');
+    expect(text).toContain('escenario 3D');
     expect(text).not.toContain('WebGL');
     expect(text).toContain('Reintentar');
   });
@@ -642,6 +666,68 @@ describe('PlayComponent', () => {
     expect(mockWorld3d.destroy).toHaveBeenCalledTimes(1);
     expect(mockWorld3d.init).toHaveBeenCalledTimes(2);
     expect(fixture.componentInstance.currentBiome()).toBe('lava');
+  });
+
+  it('retries a failed world build in place without reloading the document', async () => {
+    const mockWorld3d = {
+      init: vi
+        .fn()
+        .mockRejectedValueOnce(new Error('WebGL context lost'))
+        .mockResolvedValue(undefined),
+      setView: vi.fn(),
+      applyTheme: vi.fn(),
+      setEffectsEnabled: vi.fn(),
+      refreshVisibility: vi.fn(),
+      destroy: vi.fn(),
+      dispose: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [HexWorldPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
+        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
+          },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: { get: (): string | null => null },
+              paramMap: {
+                get: (key: string): string | null =>
+                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+              },
+            },
+          },
+        },
+      ],
+    })
+      .overrideComponent(HexWorldPageComponent, {
+        set: { providers: [{ provide: World3dService, useValue: mockWorld3d }] },
+      })
+      .compileComponents();
+
+    const fixture = TestBed.createComponent(HexWorldPageComponent);
+    fixture.detectChanges();
+    await settle();
+    expect(fixture.componentInstance.error()).not.toBe('');
+
+    fixture.componentInstance.retryWorld();
+    await settle();
+
+    expect(mockWorld3d.destroy).toHaveBeenCalledTimes(1);
+    expect(mockWorld3d.init).toHaveBeenCalledTimes(2);
+    expect(fixture.componentInstance.error()).toBe('');
   });
 
   it('uses the name and look the course gave its guide, in every biome (T-69.2)', async () => {
@@ -1569,11 +1655,11 @@ describe('PlayComponent', () => {
       fixture.detectChanges();
 
       expect(open).not.toHaveBeenCalled();
-      expect(html.textContent).toContain('No pudimos abrir el material, intentá de nuevo');
+      expect(html.textContent).toContain('No pudimos abrir el material.');
       open.mockRestore();
     });
 
-    it('shows the unit completion count and percentage in the progress control', async () => {
+    it('shows how many nodes of the whole unit are done, and the percentage', async () => {
       const fixture = await openSection('u1');
       fixture.detectChanges();
       const progress = (fixture.nativeElement as HTMLElement).querySelector('.hud-unit-progress');
@@ -1582,6 +1668,9 @@ describe('PlayComponent', () => {
         new RegExp(`0/${roadmapSeed().sections[0].activities.length}`),
       );
       expect(progress?.textContent).toContain('0%');
+      // The bar carries no visible label: the count above it already says what it measures.
+      expect(progress?.textContent).not.toContain('Progreso de la unidad');
+      expect(progress?.querySelector('generic-progress')?.getAttribute('aria-hidden')).toBe('true');
     });
   });
 
@@ -1884,9 +1973,13 @@ describe('PlayComponent', () => {
 
       expect(panelOf(fixture)).toBeNull();
 
-      const toggle = html(fixture).querySelector<HTMLButtonElement>('.hud-unit-progress')!;
+      const progress = html(fixture).querySelector('.hud-unit-progress')!;
+      const toggle = progress.querySelector<HTMLButtonElement>('generic-button button')!;
+      // The count is the kit's link button, with no fill of its own; the bar sits below it.
+      expect(toggle.classList.contains('tpi-linkbtn')).toBe(true);
       expect(toggle.textContent).toMatch(/\d+\/\d+ completados/);
-      expect(toggle.textContent).toContain('%');
+      expect(toggle.contains(progress.querySelector('generic-progress'))).toBe(false);
+      expect(progress.textContent).toContain('%');
       expect(toggle.getAttribute('aria-expanded')).toBe('false');
       toggle.click();
       fixture.detectChanges();
@@ -2219,7 +2312,7 @@ describe('PlayComponent', () => {
     });
   });
 
-  describe('streak HUD in the world (HU-73, T-73.3)', () => {
+  describe('unit bar of the world', () => {
     /**
      * In-memory roadmap whose `getProgress` always fails, like the real backend when Accounting
      * is down (student.not-enrolled 403 / 503). The world still loads (roadmap and level come from
@@ -2233,9 +2326,8 @@ describe('PlayComponent', () => {
     }
 
     /**
-     * Mounts the world for a session whose id matches the fixture with a seeded streak, so the
-     * store's own progress carries `currentStreak`/`maxStreak` and the HUD has something to show.
-     * `seedProgress('stu-01')` is the only student with a non-zero streak (3 current, 5 best).
+     * Mounts the world for a session of the given role and id. `seedProgress('stu-01')` is the
+     * student with a seeded streak, so a test can check the bar leaves it out even when it exists.
      */
     async function openWorldAs(
       role: string,
@@ -2283,54 +2375,49 @@ describe('PlayComponent', () => {
       return fixture;
     }
 
-    function flameOf(fixture: ComponentFixture<HexWorldPageComponent>): Element | null {
-      return (fixture.nativeElement as HTMLElement).querySelector(
-        'app-streak generic-streak-flame',
-      );
+    function hudOf(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement {
+      return (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.hex-hud')!;
     }
 
-    it('shows the real streak of the logged-in student on the world HUD', async () => {
+    it('keeps level and streak out of the unit bar: they live on the worlds screen', async () => {
       const fixture = await openWorldAs('student', 'stu-01');
+      const hud = hudOf(fixture);
 
-      const flame = flameOf(fixture);
-      expect(flame).toBeTruthy();
-      expect(flame?.classList.contains('inactive')).toBe(false);
-      expect(flame?.textContent).toContain('3');
-      expect(
-        (fixture.nativeElement as HTMLElement).querySelector('app-streak .streak-max')?.textContent,
-      ).toBe('5');
+      expect(hud).toBeTruthy();
+      expect(hud.querySelector('app-level-hud')).toBeNull();
+      expect(hud.querySelector('app-streak')).toBeNull();
     });
 
-    it('keeps the flame inactive when the student has no streak yet', async () => {
-      // Any student other than `stu-01` seeds a zero streak, so the HUD renders but stays dim.
-      const fixture = await openWorldAs('student', 'stu-02');
+    it('opens the backpack from an icon button of the kit, named for screen readers', async () => {
+      const fixture = await openWorldAs('student', 'stu-01');
+      const toggle = hudOf(fixture).querySelector<HTMLButtonElement>(
+        'button[aria-controls="inventory-panel"]',
+      )!;
 
-      const flame = flameOf(fixture);
-      expect(flame).toBeTruthy();
-      expect(flame?.classList.contains('inactive')).toBe(true);
-      expect(
-        (fixture.nativeElement as HTMLElement).querySelector('app-streak .streak-max'),
-      ).toBeNull();
+      expect(toggle).toBeTruthy();
+      expect(toggle.querySelector('generic-icon')).toBeTruthy();
+      expect(toggle.getAttribute('aria-label')).toBeTruthy();
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+
+      toggle.click();
+      fixture.detectChanges();
+
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(html(fixture).querySelector('#inventory-panel')).toBeTruthy();
     });
 
-    it('does not show the streak to a teacher, whose progress is not the student’s', async () => {
+    it('shows no backpack to a teacher, who has no inventory of their own', async () => {
       const fixture = await openWorldAs('teacher', 'stu-01');
 
-      expect(flameOf(fixture)).toBeNull();
+      expect(hudOf(fixture).querySelector('button[aria-controls="inventory-panel"]')).toBeNull();
     });
 
-    it('keeps the HUD alive at zero when the progress request fails, instead of breaking the world', async () => {
+    it('keeps the bar alive when the progress request fails, instead of breaking the world', async () => {
       const fixture = await openWorldAs('student', 'stu-01', ProgressFailingRoadmap);
 
-      // The world still rendered (no empty/error state took over) and the streak HUD is there,
-      // dimmed and without a best, exactly like when the student simply has no streak yet.
-      expect(html(fixture).querySelector('.hud-progress')).toBeTruthy();
-      const flame = flameOf(fixture);
-      expect(flame).toBeTruthy();
-      expect(flame?.classList.contains('inactive')).toBe(true);
-      expect(
-        (fixture.nativeElement as HTMLElement).querySelector('app-streak .streak-max'),
-      ).toBeNull();
+      // The world still rendered (no empty/error state took over) with its settings menu.
+      expect(hudOf(fixture)).toBeTruthy();
+      expect(hudOf(fixture).querySelector('generic-dropdown')).toBeTruthy();
     });
   });
 });
@@ -3093,5 +3180,181 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       );
       expect(openSpy).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('HexWorldPageComponent — unit lookup failures (audit ERR-303, ERR-304)', () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => localStorage.clear());
+
+  /** Opens a unit of `courseId` (empty: reached by `student/play/:sectionId`) after `arrange`. */
+  async function open(
+    courseId: string,
+    sectionId: string,
+    arrange: (port: RoadmapDataPort) => void,
+  ): Promise<{
+    comp: HexWorldPageComponent;
+    root: HTMLElement;
+    fixture: ComponentFixture<HexWorldPageComponent>;
+  }> {
+    await TestBed.configureTestingModule({
+      imports: [HexWorldPageComponent],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
+        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
+          },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: { get: (): string | null => null },
+              paramMap: {
+                get: (key: string): string | null =>
+                  key === 'id' ? courseId : key === 'sectionId' ? sectionId : null,
+              },
+            },
+          },
+        },
+      ],
+    })
+      .overrideComponent(HexWorldPageComponent, {
+        set: { providers: [{ provide: World3dService, useValue: worldStub() }] },
+      })
+      .compileComponents();
+    arrange(TestBed.inject(RoadmapDataPort));
+
+    const fixture = TestBed.createComponent(HexWorldPageComponent);
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+    return { comp: fixture.componentInstance, root: html(fixture), fixture };
+  }
+
+  it('says the lookup failed, not that the world is missing, when the roadmap read fails with a 500', async () => {
+    const { comp, root } = await open(COURSE_SEED_ID, 'u1', port => {
+      vi.spyOn(port, 'getRoadmap').mockReturnValue(
+        throwError(() => Object.assign(new Error('boom'), { status: 500 })),
+      );
+    });
+
+    expect(comp.lookupFailed()).toBe(true);
+    expect(comp.missing()).toBe(false);
+    expect(root.textContent).toContain('No pudimos consultar la información de la unidad');
+    expect(root.textContent).toContain('Reintentar');
+    expect(root.textContent).not.toContain('Mundo no encontrado');
+  });
+
+  it('also treats a network failure (status 0) as a failed lookup', async () => {
+    const { comp } = await open(COURSE_SEED_ID, 'u1', port => {
+      vi.spyOn(port, 'getRoadmap').mockReturnValue(
+        throwError(() => Object.assign(new Error('offline'), { status: 0 })),
+      );
+    });
+
+    expect(comp.lookupFailed()).toBe(true);
+    expect(comp.missing()).toBe(false);
+  });
+
+  it.each([408, 425, 429, 502])(
+    'treats a temporary %i as a failed lookup, not as a missing world or another unit',
+    async status => {
+      const { comp, root } = await open(COURSE_SEED_ID, 'u1', port => {
+        vi.spyOn(port, 'getRoadmap').mockReturnValue(
+          throwError(() => Object.assign(new Error('later'), { status })),
+        );
+      });
+
+      expect(comp.lookupFailed()).toBe(true);
+      expect(comp.missing()).toBe(false);
+      expect(root.textContent).not.toContain('Mundo no encontrado');
+    },
+  );
+
+  it("keeps «missing» for an explicit 403 (the unit is not the student's)", async () => {
+    const { comp } = await open(COURSE_SEED_ID, 'u1', port => {
+      vi.spyOn(port, 'getRoadmap').mockReturnValue(
+        throwError(() => Object.assign(new Error('forbidden'), { status: 403 })),
+      );
+    });
+
+    expect(comp.lookupFailed()).toBe(false);
+    expect(comp.missing()).toBe(true);
+  });
+
+  it('recovers through the retry control of the failed lookup state, and back-to-courses stays', async () => {
+    const { comp, root } = await open(COURSE_SEED_ID, 'u1', port => {
+      vi.spyOn(port, 'getRoadmap').mockReturnValue(
+        throwError(() => Object.assign(new Error('offline'), { status: 0 })),
+      );
+    });
+    const retryWorld = vi.spyOn(comp, 'retryWorld').mockImplementation(() => undefined);
+    const retry = Array.from(root.querySelectorAll<HTMLElement>('app-error-state button')).find(
+      button => button.textContent?.includes('Reintentar'),
+    );
+
+    expect(retry).toBeDefined();
+    retry?.click();
+
+    expect(retryWorld).toHaveBeenCalledTimes(1);
+    expect(root.querySelector('app-error-state a')?.textContent).toContain('Volver a Mis cursos');
+    expect(root.querySelector('[role="alert"]')).not.toBeNull();
+  });
+
+  it('keeps «not found» for a 404, which really means the course has no such roadmap', async () => {
+    const { comp } = await open(COURSE_SEED_ID, 'u1', port => {
+      vi.spyOn(port, 'getRoadmap').mockReturnValue(
+        throwError(() => Object.assign(new Error('missing'), { status: 404 })),
+      );
+    });
+
+    expect(comp.missing()).toBe(true);
+    expect(comp.lookupFailed()).toBe(false);
+  });
+
+  it('says the lookup failed when the course list cannot be read and the unit is not in the route course', async () => {
+    const { comp } = await open('', 'u1', port => {
+      vi.spyOn(port, 'listCourses').mockReturnValue(
+        throwError(() => Object.assign(new Error('boom'), { status: 503 })),
+      );
+    });
+
+    expect(comp.lookupFailed()).toBe(true);
+    expect(comp.missing()).toBe(false);
+  });
+
+  it('does not substitute another unit when the course list failed and the requested unit is absent', async () => {
+    const { comp } = await open(COURSE_SEED_ID, 'unknown-unit', port => {
+      vi.spyOn(port, 'listCourses').mockReturnValue(
+        throwError(() => Object.assign(new Error('offline'), { status: 0 })),
+      );
+    });
+
+    expect(comp.lookupFailed()).toBe(true);
+    expect(comp.missing()).toBe(false);
+    expect(comp.activeUnitId()).toBe('');
+  });
+
+  it('does not treat the deliberate courses.not-owned-by-roadmap answer as a failure', async () => {
+    const { comp } = await open('', 'u-does-not-exist', port => {
+      vi.spyOn(port, 'listCourses').mockReturnValue(
+        throwError(() =>
+          Object.assign(new Error('not owned'), {
+            status: 501,
+            code: 'courses.not-owned-by-roadmap',
+          }),
+        ),
+      );
+    });
+
+    expect(comp.lookupFailed()).toBe(false);
+    expect(comp.missing()).toBe(true);
   });
 });

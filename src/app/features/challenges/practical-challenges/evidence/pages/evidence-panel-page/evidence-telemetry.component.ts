@@ -86,6 +86,8 @@ export class EvidenceTelemetryComponent {
   private readonly session = this.config.enabled ? inject(TokenStoreService) : null;
   readonly attemptId = input.required<string>();
   readonly showReviewSignals = input(true);
+  /** The period presets and the custom range; off where the chart always covers the attempt. */
+  readonly showRangeControls = input(true);
   readonly eventMetadata = input<readonly TimelineItem[]>([]);
   readonly fromTs = input.required<string>();
   readonly toTs = input.required<string>();

@@ -256,7 +256,7 @@ function cardOf(
                   class="tpi-full"
                   [label]="'marketplace.offerForm.descriptionLabel' | t"
                   [placeholder]="'marketplace.offerForm.descriptionPlaceholder' | t"
-                  [required]="!isEdit()"
+                  [hint]="'marketplace.offerForm.optional' | t"
                   [rows]="4"
                   [maxLength]="500"
                   [showCount]="true"
@@ -1147,9 +1147,6 @@ export class OfferFormComponent {
   readonly customDescriptionRawError = computed(() => {
     this.i18n.lang();
     const value = this.customDescription().trim();
-    // Required only on create: offers published before it became mandatory may have none.
-    if (!value && !this.isEdit())
-      return this.i18n.t('marketplace.offerForm.error.descriptionRequired');
     if (value.length > 500) return this.i18n.t('marketplace.offerForm.error.descriptionTooLong');
     return '';
   });

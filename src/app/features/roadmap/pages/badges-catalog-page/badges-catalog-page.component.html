@@ -191,7 +191,12 @@
     <generic-empty-state
       role="status"
       [title]="'badges.catalog.loadErrorTitle' | t"
-      [description]="'badges.catalog.loadErrorDescription' | t"
+      [description]="
+        (loadSessionFailed()
+          ? 'badges.catalog.loadErrorSession'
+          : 'badges.catalog.loadErrorDescription'
+        ) | t
+      "
     >
       <generic-button action variant="ghost" size="sm" (click)="retry()">
         {{ 'badges.catalog.retry' | t }}

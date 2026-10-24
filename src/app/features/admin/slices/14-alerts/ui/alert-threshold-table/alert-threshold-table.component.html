@@ -13,7 +13,7 @@
   <generic-table
     class="thresholds-table"
     rowKey="id"
-    [columns]="columns"
+    [columns]="columns()"
     [rows]="rows()"
     [searchable]="false"
     [pageSize]="10"
@@ -22,7 +22,7 @@
     [actionsHeader]="'admin.alerts.thresholdTable.actions' | t"
     actionsMode="menu"
     actionsLabelKey="name"
-    [actions]="rowActions"
+    [actions]="rowActions()"
     (actionClick)="onAction($event.row, $event.action)"
   >
     <ng-template genericTableCell="indicator" let-row>
