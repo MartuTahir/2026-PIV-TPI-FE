@@ -81,7 +81,7 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
         [empty]="isEmpty()"
         emptyTitleKey="admin.aiConsumption.summary.empty.title"
         emptyDescriptionKey="admin.aiConsumption.summary.empty.description"
-        (retry)="summary.reload()"
+        (retry)="retry()"
       >
         @if (data(); as current) {
           <div class="blocks">
@@ -127,11 +127,16 @@ export class AiConsumptionSummaryComponent {
 
   /** Cost per domain of the same month, for the share chart; a failure only leaves the chart out. */
   protected readonly domains = this.service.domainsResource(() => this.filters());
-  protected readonly domainItems = computed(() =>
-    this.domains.hasValue() && this.domains.value()?.items.length
-      ? this.domains.value()?.items
-      : undefined,
-  );
+  protected readonly domainItems = computed(() => {
+    const items = this.domains.hasValue() ? this.domains.value()?.items : undefined;
+    return items?.length ? items : undefined;
+  });
+
+  /** Retry of the summary also asks again for the chart, which a failure leaves out. */
+  protected retry(): void {
+    this.summary.reload();
+    this.domains.reload();
+  }
 
   /** The months the admin can pick, in the language of the user. */
   protected readonly monthOptions = computed<GenericSelectOption[]>(() =>

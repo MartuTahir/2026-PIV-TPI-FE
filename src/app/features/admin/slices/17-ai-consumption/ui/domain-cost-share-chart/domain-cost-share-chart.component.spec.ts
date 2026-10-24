@@ -97,6 +97,22 @@ describe('DomainCostShareChartComponent', () => {
     expect(rows()).toEqual(['Tutor 90 %', 'Sin dominio informado 10 %']);
   });
 
+  it('lists every function with its cost for screen readers, the folded ones included', () => {
+    fixture.componentRef.setInput('items', [
+      costItem('tutor', '50.0000'),
+      costItem('evaluator', '20.0000'),
+      costItem('moderation', '10.0000'),
+      costItem('generator', '8.0000'),
+      costItem('agent', '6.0000'),
+    ]);
+    fixture.detectChanges();
+
+    const items = (fixture.nativeElement as HTMLElement).querySelectorAll('ul.tpi-sr-only li');
+    expect(items.length).toBe(5);
+    expect(items[0].textContent).toContain('Tutor');
+    expect(items[0].textContent).toContain('50');
+  });
+
   it('shows the empty notice when all domain costs are zero', () => {
     fixture.componentRef.setInput('items', [costItem('tutor', '0.0000')]);
     fixture.detectChanges();

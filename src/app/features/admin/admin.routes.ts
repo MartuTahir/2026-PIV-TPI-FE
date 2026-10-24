@@ -178,7 +178,7 @@ export const ADMIN_ROUTES: Routes = [
           import('./slices/17-ai-consumption/pages/domain-detail-page/domain-detail-page.component').then(
             m => m.DomainDetailPageComponent,
           ),
-        data: { sectionTitle: 'Detalle del dominio' },
+        data: { sectionTitle: 'Detalle de la funcionalidad' },
       },
       {
         path: 'ai-consumption/domains',

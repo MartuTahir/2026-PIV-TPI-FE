@@ -381,7 +381,7 @@ describe('AI usage routes (17-ai-consumption: domains and domain detail)', () =>
   it('resolves "ai-consumption/domains/:domain" to DomainDetailPageComponent', async () => {
     const route = findRoute('ai-consumption/domains/:domain');
     expect(await route.loadComponent?.()).toBe(DomainDetailPageComponent);
-    expect(route.data?.['sectionTitle']).toBe('Detalle del dominio');
+    expect(route.data?.['sectionTitle']).toBe('Detalle de la funcionalidad');
   });
 });
 
