@@ -1358,7 +1358,7 @@ describe('PlayComponent', () => {
     });
 
     /** A port that records every reading-progress read. */
-    const countingReads = (reads: ReturnType<typeof vi.fn>): Type<RoadmapDataPort> =>
+    const countingReads = (reads: (...args: unknown[]) => void): Type<RoadmapDataPort> =>
       class Counting extends InMemoryRoadmapAdapter {
         override getSectionReadingProgress(
           ...args: Parameters<InMemoryRoadmapAdapter['getSectionReadingProgress']>
