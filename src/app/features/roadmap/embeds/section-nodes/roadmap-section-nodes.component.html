@@ -32,6 +32,8 @@
           [class.drop-before]="canWrite() && dropKey() === rowKey(row) && dropBefore()"
           [class.drop-after]="canWrite() && dropKey() === rowKey(row) && !dropBefore()"
           [draggable]="canWrite() && !isDropping()"
+          [attr.tabindex]="canWrite() && node ? 0 : null"
+          [attr.aria-keyshortcuts]="canWrite() && node ? 'Alt+ArrowUp Alt+ArrowDown' : null"
           (mousedown)="canWrite() && onRowMouseDown($event)"
           (dragstart)="canWrite() && onRowDragStart($event, row)"
           (dragover)="canWrite() && onRowDragOver($event, row)"

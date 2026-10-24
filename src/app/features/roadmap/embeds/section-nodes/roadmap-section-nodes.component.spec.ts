@@ -517,6 +517,25 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(document.activeElement).toBe(control);
   });
 
+  it('lets the node row receive focus and move with its advertised shortcut', async () => {
+    const { fixture, section } = unitWhere(s => s.activities.length >= 2);
+    const root = fixture.nativeElement as HTMLElement;
+    const [first, second] = section.activities;
+    const firstRow = root.querySelectorAll<HTMLElement>('li')[0];
+
+    expect(firstRow.tabIndex).toBe(0);
+    expect(firstRow.getAttribute('aria-keyshortcuts')).toBe('Alt+ArrowUp Alt+ArrowDown');
+    firstRow.focus();
+    firstRow.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }),
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(nodeIds(section.id).slice(0, 2)).toEqual([second.id, first.id]);
+    expect(document.activeElement).toBe(firstRow);
+  });
+
   it('ignores arrows without Alt, and never moves past the ends of the unit', () => {
     const { fixture, section } = unitWhere(s => s.activities.length >= 2);
     const root = fixture.nativeElement as HTMLElement;
