@@ -140,7 +140,7 @@ describe('SectionHtmlPageEditorPageComponent', () => {
   describe('a new page', () => {
     beforeEach(() => create());
 
-    it('shows the editor, an empty preview and the rules for students', () => {
+    it('shows only the editor, without a preview, and the rules for students', () => {
       expect(host().querySelector('generic-segmented')?.textContent).toContain('Código HTML');
       expect(host().querySelector('generic-title')?.textContent?.trim()).toBe('HTML');
       expect(host().querySelector('.eyebrow')?.textContent?.trim()).toBe('Unidad 1');
@@ -148,7 +148,8 @@ describe('SectionHtmlPageEditorPageComponent', () => {
       expect(fields?.querySelector('generic-input')).not.toBeNull();
       expect(fields?.querySelector('.file-button')?.textContent).toContain('Cargar archivo .html');
       expect(text()).toContain('nunca el código');
-      expect(text()).toContain('Todavía no hay nada para mostrar');
+      expect(host().querySelector('app-html-page-frame')).toBeNull();
+      expect(text()).not.toContain('En vivo');
       expect(page.canSave()).toBe(false);
     });
 
@@ -168,7 +169,7 @@ describe('SectionHtmlPageEditorPageComponent', () => {
       expect(page.title()).toBe('Bienvenida');
     });
 
-    it('takes pasted code as HTML and draws it in the preview', async () => {
+    it('takes pasted code as HTML', async () => {
       await vi.runOnlyPendingTimersAsync();
       fixture.detectChanges();
       const code = host().querySelector<HTMLTextAreaElement>('textarea.code');
@@ -180,8 +181,6 @@ describe('SectionHtmlPageEditorPageComponent', () => {
       fixture.detectChanges();
 
       expect(page.html()).toBe('<h1 class="titulo">Programación III</h1>');
-      const srcdoc = host().querySelector('app-html-page-frame iframe')?.getAttribute('srcdoc');
-      expect(srcdoc).toContain('<h1 class="titulo">Programación III</h1>');
     });
 
     it('also offers the visual editor, keeping what was written', () => {
@@ -193,17 +192,11 @@ describe('SectionHtmlPageEditorPageComponent', () => {
       expect(page.html()).toBe('<p>Hola</p>');
     });
 
-    it('previews the page shortly after typing, without its scripts', () => {
+    it('warns about the parts of the page it will not keep, such as scripts', () => {
       page.setHtml('<h1 style="color: blue">Hola</h1><script>alert(1)</script>');
       fixture.detectChanges();
-      expect(host().querySelector('app-html-page-frame')).toBeNull();
 
-      vi.advanceTimersByTime(400);
-      fixture.detectChanges();
-      const frame = host().querySelector('app-html-page-frame iframe');
-      const srcdoc = frame?.getAttribute('srcdoc') ?? '';
-      expect(srcdoc).toContain('<h1 style="color: blue">Hola</h1>');
-      expect(srcdoc).not.toContain('alert(1)');
+      expect(host().querySelector('app-html-page-frame')).toBeNull();
       expect(text()).toContain('Quitamos partes que no se pueden usar');
       expect(text()).toContain('Scripts: 1');
     });
@@ -291,8 +284,6 @@ describe('SectionHtmlPageEditorPageComponent', () => {
       expect(text()).toContain('Editar página HTML');
       expect(page.title()).toBe('Bienvenida');
       expect(page.html()).toBe(savedCode);
-      const srcdoc = host().querySelector('app-html-page-frame iframe')?.getAttribute('srcdoc');
-      expect(srcdoc).toContain('<h1>Hola</h1>');
       expect(page.canLeave('/courses/c1/general')).toBe(true);
     });
 

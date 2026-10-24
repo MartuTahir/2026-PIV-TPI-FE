@@ -12510,7 +12510,7 @@
       "emptyDescription": "When you publish a file, link or video, it will appear here.",
       "open": "Open",
       "htmlType": "HTML code",
-      "htmlHint": "Write or paste a web page and check the preview before publishing it. Students see the page, never the code.",
+      "htmlHint": "Write or paste a web page before publishing it. Students see the page, never the code.",
       "writeHtml": "Write HTML code"
     },
     "restrictionEditor": {
@@ -15095,7 +15095,6 @@
       "readOnlyTitle": "Read only",
       "readOnlyBody": "You are not allowed to add content to this course.",
       "pageTitle": "Page title",
-      "untitled": "Untitled page",
       "titleRequired": "Write a title for the page.",
       "titleTooLong": "The title can have up to {{ max }} characters.",
       "loadFile": "Load .html file",
@@ -15103,11 +15102,6 @@
       "editor": "Editor",
       "editorHint": "To paste HTML use the «Source code» button.",
       "size": "{{ size }} KB of {{ max }} KB",
-      "preview": "Preview",
-      "previewHint": "This is how your students will see it.",
-      "previewLabel": "Page preview",
-      "previewEmptyTitle": "Nothing to show yet",
-      "previewEmptyBody": "Type in the editor or load an .html file.",
       "removedTitle": "We removed parts that cannot be used",
       "removedBody": "For security, the page cannot run code. This will not be saved:",
       "removed": {
@@ -15155,7 +15149,6 @@
       "backShort": "Back",
       "lead": "Write or paste the code of the page. Your students only see the finished page, never the code.",
       "pageTitlePlaceholder": "For example: Introduction to the unit",
-      "previewLive": "Live",
       "readyNote": "Ready to save in the unit.",
       "pendingNote": "To save, write a title and the content of the page.",
       "picker": {
