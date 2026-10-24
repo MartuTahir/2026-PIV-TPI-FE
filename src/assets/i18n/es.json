@@ -12511,7 +12511,7 @@
       "emptyDescription": "Cuando publiques un archivo, enlace o video, aparecerá aquí.",
       "open": "Abrir",
       "htmlType": "Código HTML",
-      "htmlHint": "Escribí o pegá una página web y mirá la vista previa antes de publicarla. Los alumnos ven la página, nunca el código.",
+      "htmlHint": "Escribí o pegá una página web antes de publicarla. Los alumnos ven la página, nunca el código.",
       "writeHtml": "Escribir código HTML"
     },
     "restrictionEditor": {
@@ -15096,7 +15096,6 @@
       "readOnlyTitle": "Solo lectura",
       "readOnlyBody": "No tenés permiso para agregar contenido en este curso.",
       "pageTitle": "Título de la página",
-      "untitled": "Página sin título",
       "titleRequired": "Escribí un título para la página.",
       "titleTooLong": "El título puede tener hasta {{ max }} caracteres.",
       "loadFile": "Cargar archivo .html",
@@ -15104,11 +15103,6 @@
       "editor": "Editor",
       "editorHint": "Para pegar HTML usá el botón «Código fuente».",
       "size": "{{ size }} KB de {{ max }} KB",
-      "preview": "Vista previa",
-      "previewHint": "Así la van a ver tus alumnos.",
-      "previewLabel": "Vista previa de la página",
-      "previewEmptyTitle": "Todavía no hay nada para mostrar",
-      "previewEmptyBody": "Escribí en el editor o cargá un archivo .html.",
       "removedTitle": "Quitamos partes que no se pueden usar",
       "removedBody": "Por seguridad, la página no puede ejecutar código. Esto no se va a guardar:",
       "removed": {
@@ -15156,7 +15150,6 @@
       "backShort": "Volver",
       "lead": "Escribí o pegá el código de la página. Tus alumnos ven solo la página terminada, nunca el código.",
       "pageTitlePlaceholder": "Por ejemplo: Introducción a la unidad",
-      "previewLive": "En vivo",
       "readyNote": "Lista para guardar en la unidad.",
       "pendingNote": "Para guardar, escribí un título y el contenido de la página.",
       "picker": {
