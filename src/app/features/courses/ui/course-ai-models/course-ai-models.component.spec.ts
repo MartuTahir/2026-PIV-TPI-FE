@@ -105,9 +105,20 @@ describe('CourseAiModelsComponent', () => {
     render();
 
     expect(host().querySelector('.lede')).toBeNull();
-    expect(host().querySelector('generic-popover')).not.toBeNull();
-    expect(host().querySelector('.glyph')?.getAttribute('aria-label')).toBe('Modelos del curso');
+    expect(host().querySelector('app-help-hint')).not.toBeNull();
+    expect(host().querySelector('[role="button"][tabindex]')).toBeNull();
     expect(host().textContent).not.toContain('Los cambia solo la administración');
+  });
+
+  it('keepsTheCardsAndWarnsWhenTheModelsBehindThemFailToLoad', () => {
+    render();
+    fixture.componentRef.setInput('deploymentsFailed', true);
+    fixture.detectChanges();
+
+    expect(host().querySelectorAll('app-llm-function-card').length).toBeGreaterThan(0);
+    expect(host().querySelector('generic-callout')?.textContent).toContain(
+      'No se pudieron cargar los modelos',
+    );
   });
 
   it('saysWhereEachFunctionComesFromAndWithWhichModel', () => {

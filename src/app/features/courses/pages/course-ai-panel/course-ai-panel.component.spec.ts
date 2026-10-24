@@ -36,6 +36,7 @@ const MY_KEY: ProviderCard = {
 describe('CourseAiPanelComponent', () => {
   let fixture: ComponentFixture<CourseAiPanelComponent>;
   let panel: CourseAiPanelComponent;
+  let deployments: FakeResource<readonly CourseDeployment[]>;
   let activations: FakeResource<readonly PersonalKeyActivation[]>;
   let cards: FakeResource<readonly ProviderCard[]>;
   let assignments: FakeResource<readonly CourseAssignment[]>;
@@ -50,6 +51,7 @@ describe('CourseAiPanelComponent', () => {
     activations = fakeResource<readonly PersonalKeyActivation[]>(current);
     cards = fakeResource<readonly ProviderCard[]>(keys);
     assignments = fakeResource<readonly CourseAssignment[]>([]);
+    deployments = fakeResource<readonly CourseDeployment[]>([]);
     providers = {
       cardsResource: vi.fn(() => cards),
       testExisting: vi.fn(() =>
@@ -62,7 +64,7 @@ describe('CourseAiPanelComponent', () => {
     };
     models = {
       courseAssignmentsResource: vi.fn(() => assignments),
-      courseDeploymentsResource: vi.fn(() => fakeResource<readonly CourseDeployment[]>([])),
+      courseDeploymentsResource: vi.fn(() => deployments),
       personalKeysResource: vi.fn(() => activations),
       activatePersonalKey: vi.fn(() => of({})),
       deactivatePersonalKey: vi.fn(() => of(undefined)),

@@ -3,36 +3,11 @@
     <h3 class="title" id="course-ai-models-title">
       {{ 'courses.aiSettings.functions.title' | t }}
     </h3>
-    <generic-popover
-      [triggerLabel]="'courses.aiSettings.functions.title' | t"
-      [panelLabel]="'courses.aiSettings.functions.title' | t"
+    <app-help-hint
+      [title]="'courses.aiSettings.functions.title' | t"
+      [steps]="['courses.aiSettings.functions.lede' | t]"
       placement="bottom"
-      alignment="start"
-      [width]="360"
-      [(open)]="helpOpen"
-      (mouseenter)="helpOpen.set(true)"
-      (mouseleave)="helpOpen.set(false)"
-    >
-      <span
-        popoverTrigger
-        class="glyph"
-        tabindex="0"
-        role="button"
-        [attr.aria-label]="'courses.aiSettings.functions.title' | t"
-        (focusin)="helpOpen.set(true)"
-        (focusout)="helpOpen.set(false)"
-      >
-        <generic-status-icon tone="info" [size]="16" />
-      </span>
-
-      <div
-        class="hint-popover-content"
-        (mouseenter)="helpOpen.set(true)"
-        (mouseleave)="helpOpen.set(false)"
-      >
-        <p class="hint-text">{{ 'courses.aiSettings.functions.lede' | t }}</p>
-      </div>
-    </generic-popover>
+    />
   </div>
 
   @if (loading()) {
@@ -47,6 +22,14 @@
       </generic-button>
     </generic-callout>
   } @else {
+    @if (deploymentsFailed()) {
+      <generic-callout tone="danger" density="compact">
+        <p>{{ 'courses.aiSettings.functions.deploymentsError' | t }}</p>
+        <generic-button action variant="ghost" size="sm" (click)="retry.emit()">
+          {{ 'admin.llm.common.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    }
     <ul class="grid" role="list">
       @for (card of cards(); track card.spec.key) {
         <li>

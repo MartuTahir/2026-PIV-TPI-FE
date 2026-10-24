@@ -5,19 +5,13 @@ import {
   inject,
   input,
   output,
-  signal,
   TemplateRef,
 } from '@angular/core';
 
-import {
-  GenericButton,
-  GenericCallout,
-  GenericPopover,
-  GenericSkeleton,
-  GenericStatusIcon,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericSkeleton } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
   CourseAssignment,
   CourseDeployment,
@@ -55,9 +49,8 @@ export interface CourseModelCard {
   imports: [
     GenericButton,
     GenericCallout,
-    GenericPopover,
     GenericSkeleton,
-    GenericStatusIcon,
+    HelpHintComponent,
     LlmFunctionCardComponent,
     TPipe,
   ],
@@ -68,9 +61,6 @@ export interface CourseModelCard {
 export class CourseAiModelsComponent {
   private readonly i18n = inject(I18nPort);
 
-  /** The explanation of the section lives in an info popover next to its title. */
-  readonly helpOpen = signal(false);
-
   readonly assignments = input.required<readonly CourseAssignment[]>();
   readonly deployments = input<readonly CourseDeployment[]>([]);
   /** The personal keys turned on in the course (the teacher's own, or whoever runs the tutor). */
@@ -79,6 +69,8 @@ export class CourseAiModelsComponent {
   readonly drawerExtras = input<Partial<Record<LlmFunction, TemplateRef<unknown>>>>({});
   readonly loading = input(false);
   readonly failed = input(false);
+  /** The models behind the cards could not be loaded: the cards stay, without the model name. */
+  readonly deploymentsFailed = input(false);
   readonly retry = output<void>();
 
   readonly cards = computed<CourseModelCard[]>(() => {

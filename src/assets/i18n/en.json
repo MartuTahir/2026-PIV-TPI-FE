@@ -14332,6 +14332,7 @@
         "personalOther": "With another teacher's personal key",
         "personalTutor": "Personal key of a teacher; if it fails, the platform goes on",
         "unknownModel": "Platform model",
+        "deploymentsError": "The models of each function could not be loaded. They are shown without the model name.",
         "loadError": "The course functions could not be loaded."
       }
     },

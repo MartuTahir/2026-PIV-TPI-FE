@@ -12,7 +12,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { formatDate } from '@angular/common';
+import { formatDate, NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { map, Observable, of, switchMap } from 'rxjs';
 
@@ -39,7 +39,8 @@ import { CourseAiModelsComponent } from '../../ui/course-ai-models/course-ai-mod
 import { PersonalKeyUseComponent } from '../../ui/personal-key-use/personal-key-use.component';
 
 /** The uses that already show their key controls; the rest of the uses arrive with F2. */
-const USES: readonly PersonalKeyUse[] = ['generator', 'tutor'];
+type ShownUse = 'generator' | 'tutor';
+const USES: readonly ShownUse[] = ['generator', 'tutor'];
 
 /** The course function each personal-key use runs, to look up the models recommended for it. */
 const FUNCTION_OF_USE: Readonly<Record<PersonalKeyUse, LlmFunction>> = {
@@ -64,7 +65,7 @@ const LOCAL_EMBEDDINGS = 'onnx-local';
  */
 @Component({
   selector: 'app-course-ai-panel',
-  imports: [CourseAiModelsComponent, PersonalKeyUseComponent],
+  imports: [CourseAiModelsComponent, NgTemplateOutlet, PersonalKeyUseComponent],
   templateUrl: './course-ai-panel.component.html',
   styleUrl: './course-ai-panel.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -110,7 +111,7 @@ export class CourseAiPanelComponent {
     })),
   );
   /** Same models for both uses, the ones recommended for that use first and badged. */
-  readonly optionsByUse = computed<Record<PersonalKeyUse, GenericSelectOption[]>>(() => {
+  readonly optionsByUse = computed<Record<ShownUse, GenericSelectOption[]>>(() => {
     const recommended = this.i18n.t('admin.llm.functions.recommended');
     const optionsFor = (use: PersonalKeyUse): GenericSelectOption[] => {
       const fits = (choice: ModelChoice): boolean =>
@@ -135,7 +136,7 @@ export class CourseAiPanelComponent {
         }));
     };
     return Object.fromEntries(USES.map(use => [use, optionsFor(use)])) as Record<
-      PersonalKeyUse,
+      ShownUse,
       GenericSelectOption[]
     >;
   });
@@ -146,6 +147,7 @@ export class CourseAiPanelComponent {
   );
   /** Only the assignments feed the cards; each key drawer shows the errors of the keys itself. */
   readonly failed = computed(() => !!this.assignments.error());
+  readonly deploymentsFailed = computed(() => !!this.deployments.error());
   readonly keysFailed = computed(() => !!this.cards.error());
 
   readonly rows = computed<PersonalKeyRow[]>(() =>
@@ -167,6 +169,22 @@ export class CourseAiPanelComponent {
         untracked(() => this.discover(card.id));
       }
     });
+  }
+
+  /**
+   * @param use generator or tutor
+   * @returns the models its select offers
+   */
+  optionsOf(use: ShownUse): GenericSelectOption[] {
+    return this.optionsByUse()[use];
+  }
+
+  /**
+   * @param use generator or tutor
+   * @returns whether turning it on or off is in flight
+   */
+  busyOf(use: PersonalKeyUse): boolean {
+    return this.busy()[use] ?? false;
   }
 
   /**

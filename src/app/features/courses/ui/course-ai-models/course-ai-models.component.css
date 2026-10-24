@@ -17,28 +17,6 @@
   margin: 0;
 }
 
-.glyph {
-  display: inline-flex;
-  align-items: center;
-  cursor: pointer;
-  color: var(--tpi-text-secondary);
-}
-
-.glyph:hover {
-  color: var(--tpi-text);
-}
-
-.hint-popover-content {
-  padding: var(--space-2) var(--space-3);
-}
-
-.hint-text {
-  margin: 0;
-  font-size: var(--fs-small);
-  line-height: 1.5;
-  color: var(--tpi-text);
-}
-
 .grid {
   display: grid;
   padding: 0;

@@ -57,10 +57,6 @@ describe('CourseAgentPanelComponent', () => {
     const host = render();
 
     expect(host.textContent).toContain('Agente del curso');
-    // The explanation is in the info popover next to the title, not in a paragraph.
-    expect(host.querySelector('.agent-panel-lede')).toBeNull();
-    expect(host.querySelector('generic-popover')).not.toBeNull();
-    expect(host.querySelector('.glyph')?.getAttribute('aria-label')).toBe('Agente del curso');
     expect(host.querySelector('generic-switch')).not.toBeNull();
     const [courseId] = models.courseAgentResource.mock.calls.at(-1)!;
     expect(courseId()).toBe('c1');

@@ -12,9 +12,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericCard,
-  GenericPopover,
   GenericSkeleton,
-  GenericStatusIcon,
   GenericSwitch,
 } from '@2026-p4-fe/ui';
 
@@ -30,16 +28,7 @@ import { FunctionModelsService } from '../../../admin/slices/10-llm-models/data-
 @Component({
   selector: 'app-course-agent-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    GenericButton,
-    GenericCallout,
-    GenericCard,
-    GenericPopover,
-    GenericSkeleton,
-    GenericStatusIcon,
-    GenericSwitch,
-    TPipe,
-  ],
+  imports: [GenericButton, GenericCallout, GenericCard, GenericSkeleton, GenericSwitch, TPipe],
   templateUrl: './course-agent-panel.component.html',
   styleUrl: './course-agent-panel.component.css',
 })
@@ -50,9 +39,6 @@ export class CourseAgentPanelComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly courseId = input.required<string>();
-
-  /** The explanation of the agent lives in an info popover next to the title. */
-  readonly helpOpen = signal(false);
 
   readonly setting = this.models.courseAgentResource(() => this.courseId());
 

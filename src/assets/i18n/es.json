@@ -14332,6 +14332,7 @@
         "personalOther": "Con la key personal de otro docente",
         "personalTutor": "Key personal de un docente; si falla, sigue la plataforma",
         "unknownModel": "Modelo de la plataforma",
+        "deploymentsError": "No se pudieron cargar los modelos de cada función. Se muestran sin el nombre del modelo.",
         "loadError": "No se pudieron cargar las funciones del curso."
       }
     },

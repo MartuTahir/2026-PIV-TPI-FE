@@ -5,35 +5,29 @@
   [drawerExtras]="extras()"
   [loading]="loading()"
   [failed]="failed()"
+  [deploymentsFailed]="deploymentsFailed()"
   (retry)="retry()"
 />
 
-<ng-template #tutorKey>
+<ng-template #personalKey let-use>
   <app-personal-key-use
-    [row]="rowFor('tutor')"
-    [options]="optionsByUse().tutor"
-    [picked]="pickedOf('tutor')"
+    [row]="rowFor(use)"
+    [options]="optionsOf(use)"
+    [picked]="pickedOf(use)"
     [hasKeys]="hasKeys()"
     [keysFailed]="keysFailed()"
     (retryKeys)="retryKeys()"
-    [busy]="busy().tutor ?? false"
-    (pick)="pick('tutor', $event)"
-    (activate)="activate('tutor')"
-    (deactivate)="deactivate('tutor')"
+    [busy]="busyOf(use)"
+    (pick)="pick(use, $event)"
+    (activate)="activate(use)"
+    (deactivate)="deactivate(use)"
   />
 </ng-template>
 
+<ng-template #tutorKey>
+  <ng-container *ngTemplateOutlet="personalKey; context: { $implicit: 'tutor' }" />
+</ng-template>
+
 <ng-template #generatorKey>
-  <app-personal-key-use
-    [row]="rowFor('generator')"
-    [options]="optionsByUse().generator"
-    [picked]="pickedOf('generator')"
-    [hasKeys]="hasKeys()"
-    [keysFailed]="keysFailed()"
-    (retryKeys)="retryKeys()"
-    [busy]="busy().generator ?? false"
-    (pick)="pick('generator', $event)"
-    (activate)="activate('generator')"
-    (deactivate)="deactivate('generator')"
-  />
+  <ng-container *ngTemplateOutlet="personalKey; context: { $implicit: 'generator' }" />
 </ng-template>
