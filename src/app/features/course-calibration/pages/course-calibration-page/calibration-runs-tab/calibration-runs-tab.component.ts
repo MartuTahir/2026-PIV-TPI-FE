@@ -36,6 +36,7 @@ import {
   Tone,
 } from '@2026-p4-fe/ui';
 
+import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
 import {
@@ -340,11 +341,8 @@ export class CalibrationRunsTabComponent {
         },
         error: (failure: unknown) => {
           this.starting.set(false);
-          const code = calibrationErrorCode(failure);
           this.startError.set(
-            this.i18n.t(
-              (code ? START_ERRORS[code] : undefined) ?? 'courses.calibration.errors.generic',
-            ),
+            this.rejectionText(failure, START_ERRORS, 'courses.calibration.errors.startFailed'),
           );
           // The group may exist even if the answer was lost: show it, and once it shows up the
           // retry key is done (see groupsBeforeFailedStart).
@@ -600,6 +598,24 @@ export class CalibrationRunsTabComponent {
   /** @param iso instant @returns the date in the active language */
   date(iso: string): string {
     return formatDate(iso, 'short', this.i18n.locale());
+  }
+
+  /**
+   * The text of a rejected request: the calibration code this action explains, else the shared
+   * text of the backend code or agreed type, else what failed. Never the backend `detail`.
+   *
+   * @param failure the failed request
+   * @param codes the texts this action has per calibration code
+   * @param fallbackKey what failed, for any other failure
+   */
+  private rejectionText(
+    failure: unknown,
+    codes: Partial<Record<CalibrationErrorCode, string>>,
+    fallbackKey: string,
+  ): string {
+    const code = calibrationErrorCode(failure);
+    const key = code ? codes[code] : undefined;
+    return key ? this.i18n.t(key) : userErrorMessage(failure, this.i18n, this.i18n.t(fallbackKey));
   }
 
   /**

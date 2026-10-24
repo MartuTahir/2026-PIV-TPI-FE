@@ -455,7 +455,7 @@ export class CourseCalibrationRunsService {
     return this.http.post<CalibrationRun>(
       `${coursePath(courseId)}/calibrations`,
       { rubric_version_id: rubricVersionId, golden_set_version_id: goldenSetVersionId },
-      idempotent(idempotencyKey),
+      idempotent(idempotencyKey, QUIET_WIRE),
     );
   }
 
