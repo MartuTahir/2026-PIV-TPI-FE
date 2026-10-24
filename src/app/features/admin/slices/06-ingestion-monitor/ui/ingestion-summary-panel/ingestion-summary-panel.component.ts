@@ -139,7 +139,10 @@ export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
         <generic-view-toggle
           [mode]="viewMode()"
           (modeChange)="viewMode.set($event)"
+          [groupLabel]="'admin.backoffice.ingestion.viewMode' | t"
+          [cardsLabel]="'admin.backoffice.ingestion.viewCardsLabel' | t"
           [cardsTitle]="'admin.backoffice.ingestion.viewCards' | t"
+          [listLabel]="'admin.backoffice.ingestion.viewListLabel' | t"
           [listTitle]="'admin.backoffice.ingestion.viewList' | t"
         />
       </div>
@@ -228,6 +231,9 @@ export const SUMMARY_TABLE_ACTIONS: GenericTableAction[] = [
           [columns]="tableColumns"
           [rows]="tableRows()"
           [actions]="tableActions"
+          [actionsMode]="'menu'"
+          [actionsHeader]="'admin.backoffice.ingestion.actionsHeader' | t"
+          [actionsLabelKey]="'name'"
           [pageSize]="10"
           [searchable]="false"
           [caption]="'admin.backoffice.ingestion.summaryCaption' | t"

@@ -106,6 +106,48 @@ describe('CohortGroupMembersManagerComponent', () => {
     });
   });
 
+  describe('workspace', () => {
+    const compiled = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const actionButton = (selector: string): HTMLButtonElement =>
+      compiled().querySelector<HTMLButtonElement>(`${selector} button`)!;
+
+    it('shows the group name and its member count in the header', () => {
+      expect(compiled().querySelector('.manager-title')?.textContent?.trim()).toBe('Grupo 1');
+      expect(compiled().querySelector('.manager-count')?.textContent?.trim()).toBe('1 integrante');
+
+      fixture.componentRef.setInput('memberCount', 8);
+      fixture.detectChanges();
+
+      expect(compiled().querySelector('.manager-count')?.textContent?.trim()).toBe('8 integrantes');
+    });
+
+    it('shows one general search with the full placeholder', () => {
+      expect(compiled().querySelectorAll('generic-search-field').length).toBe(1);
+      expect(
+        compiled().querySelector('generic-search-field input')?.getAttribute('placeholder'),
+      ).toBe('Buscar por nombre, apellido o email...');
+    });
+
+    it('labels Añadir and Quitar without a count and disabled when nothing is selected', () => {
+      expect(actionButton('.add-action').textContent?.trim()).toBe('← Añadir');
+      expect(actionButton('.remove-action').textContent?.trim()).toBe('Quitar →');
+      expect(actionButton('.add-action').disabled).toBe(true);
+      expect(actionButton('.remove-action').disabled).toBe(true);
+      expect(compiled().querySelector('.transfer-actions')?.textContent).not.toContain('(0)');
+    });
+
+    it('adds the selection count to Añadir and Quitar and enables them', () => {
+      component.toggleCandidate('candidate-1', true);
+      component.toggleMember('member-1', true);
+      fixture.detectChanges();
+
+      expect(actionButton('.add-action').textContent?.trim()).toBe('← Añadir (1)');
+      expect(actionButton('.remove-action').textContent?.trim()).toBe('Quitar (1) →');
+      expect(actionButton('.add-action').disabled).toBe(false);
+      expect(actionButton('.remove-action').disabled).toBe(false);
+    });
+  });
+
   it('separates current members from active available students only', () => {
     expect(component.memberOptions().map(option => option.value)).toEqual(['member-1']);
     expect(component.candidateOptions().map(option => option.value)).toEqual(['candidate-1']);

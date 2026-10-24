@@ -15,15 +15,6 @@
                 </svg>
               </button>
             </th>
-            <th scope="col" class="email-col tpi-sortable-th" [attr.aria-sort]="ariaSort('email')">
-              <!-- ui-kit#55: sortable header button in custom table matching users-list-page pattern -->
-              <button type="button" class="tpi-th-content sort" (click)="toggleSort('email')">
-                {{ 'courses.participantsTable.email' | t }}
-                <svg class="tpi-sort-icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="m6 9 6 6 6-6" />
-                </svg>
-              </button>
-            </th>
             <th scope="col" class="role-col tpi-sortable-th" [attr.aria-sort]="ariaSort('role')">
               <!-- ui-kit#55: sortable header button in custom table matching users-list-page pattern -->
               <button type="button" class="tpi-th-content sort" (click)="toggleSort('role')">
@@ -73,7 +64,9 @@
               </button>
             </th>
             @if (canEdit()) {
-              <th scope="col" class="actions-col">{{ 'courses.participantsTable.actions' | t }}</th>
+              <th scope="col" class="actions-col">
+                <span class="tpi-sr-only">{{ 'courses.participantsTable.actions' | t }}</span>
+              </th>
             }
           </tr>
         </thead>
@@ -95,8 +88,7 @@
                 } @else {
                   <span class="user-fullname">{{ getDisplayName(participant) }}</span>
                 }
-              </td>
-              <td class="email-cell">
+                <!-- Name and email identify the person together: one column. -->
                 <span class="email-text">{{ participant.email }}</span>
               </td>
               <td class="role-cell">

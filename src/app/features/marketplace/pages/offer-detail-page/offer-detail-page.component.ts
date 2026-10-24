@@ -17,7 +17,6 @@ import { OfferDetailService } from '../../data-access/offer-detail.service';
 import { OfferDetailComponent } from '../../ui/offer-detail/offer-detail.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
-import { DevGodModePanelComponent } from '../dev-god-mode-panel/dev-god-mode-panel.component';
 
 /** Why the offer cannot be shown. */
 type OfferFailure = 'unavailable' | 'forbidden' | 'failed';
@@ -41,7 +40,6 @@ type OfferFailure = 'unavailable' | 'forbidden' | 'failed';
     GenericButtonStyle,
     GenericEmptyState,
     MarketHeaderComponent,
-    DevGodModePanelComponent,
     TPipe,
   ],
   template: `
@@ -101,7 +99,6 @@ type OfferFailure = 'unavailable' | 'forbidden' | 'failed';
         }
       }
     }
-    <app-dev-god-mode-panel [courseId]="courseId()" />
   `,
   styleUrl: './offer-detail-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

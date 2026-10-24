@@ -236,6 +236,7 @@
       "USERS_TOTP_SETUP_REQUIRED": "You first need to start setting up the authenticator app. Start the process again.",
       "USERS_TOTP_SETUP_CONFLICT": "Another change to your authenticator app happened at the same time. Refresh the page and try again.",
       "USERS_INVALID_PASSWORD": "The password is incorrect. Check it and try again.",
+      "USERS_TRUSTED_DEVICE_NOT_FOUND": "That device is no longer in your trusted list. Refresh the page to see the current list.",
       "USERS_TERMS_VERSION_OUTDATED": "The terms changed while you were reading them. Reload the page, read the current version and accept it.",
       "USERS_CANNOT_DEACTIVATE_SELF": "You can't deactivate your own account. Ask someone else with permissions to do it.",
       "USERS_CANNOT_CHANGE_OWN_ROLE": "You can't change your own role. Ask an administrator to do it.",
@@ -451,9 +452,49 @@
       "provider-account-taken": "That provider is already used by another account.",
       "provider-not-linked": "You do not have an account linked with that provider.",
       "provider-unavailable": "The provider is not responding. Try again later.",
+      "whitelist-request-expired": "This request expired before it was resolved, so it can no longer be processed. If it is still needed, a new one has to be created.",
+      "secondary-email-taken": "That backup email already belongs to another account. Use a different one.",
+      "institutional-email": "The backup email must be a personal one, not an institutional one. Enter a different one.",
+      "secondary-already-verified": "That backup email is already verified; there is no need to do it again.",
+      "secondary-not-found": "Your account has no backup email. Add one from your profile.",
+      "pending-mismatch": "That isn't the email we sent the code to. Enter the same one you used when requesting it.",
+      "secondary-not-verified": "Your backup email isn't verified yet. Verify it with the code we sent you.",
+      "replacement-required": "You already have a backup email. Confirm that you want to replace it and save again.",
+      "google-unlink-required": "Saving this email unlinks your Google account. Accept the notice and save again to continue.",
+      "google-already-linked": "Your account already has Google linked. Unlink it before linking another account.",
+      "google-subject-taken": "That Google account is already linked to another user. Use a different Google account.",
+      "invalid-google-credential": "We couldn't validate your Google account. Try again; if it keeps happening, reload the page.",
+      "google-not-linked": "That Google account isn't linked to any account. Sign in with your email and link it from your profile.",
+      "google-email-unusable": "The email Google reports can't be used here. Use a different Google account or sign in with your email.",
+      "google-unavailable": "Signing in with Google is not available right now. Sign in with your email and password.",
+      "provider-invalid-identity": "The provider returned data we couldn't use. Try again in a few minutes.",
+      "invalid-avatar": "We couldn't use that photo. Choose an image in a supported format and a smaller size.",
+      "avatar-not-uploaded": "The photo wasn't uploaded. Choose it again and try again.",
+      "storage-unavailable": "File storage is not available right now. Try again in a few minutes.",
+      "invalid-password": "The password is incorrect. Check it and try again.",
+      "totp-already-active": "The authenticator app is already active on your account. Turn it off before setting up another one.",
+      "totp-not-active": "The authenticator app isn't active on your account, so there is nothing to change. Refresh the page.",
+      "totp-setup-required": "You first need to start setting up the authenticator app. Start the process again.",
+      "totp-setup-conflict": "Another change to your authenticator app happened at the same time. Refresh the page and try again.",
+      "trusted-device-not-found": "That device is no longer in your trusted list. Refresh the page to see the current list.",
       "community-read-only": "This community is archived and is in read-only mode.",
       "not-found": "We could not find what you were looking for.",
       "bad-request": "We could not process the request. Check the data and try again."
+    },
+    "validation": {
+      "retry": "Check the data you entered and try again.",
+      "byCode": {
+        "VALIDATION_REQUIRED": "A required value is missing.",
+        "VALIDATION_TOO_SHORT": "A value is shorter than allowed.",
+        "VALIDATION_TOO_LONG": "A value is longer than allowed.",
+        "VALIDATION_OUT_OF_RANGE": "A value is outside the allowed range.",
+        "VALIDATION_INVALID_FORMAT": "A value does not have the expected format.",
+        "VALIDATION_INVALID_VALUE": "A value is not accepted.",
+        "VALIDATION_DUPLICATE": "A value is repeated.",
+        "USERS_PASSWORD_TOO_COMMON": "The password is too common: choose one that is harder to guess.",
+        "USERS_PASSWORD_MISMATCH": "The passwords do not match.",
+        "USERS_CONTAINS_HTML": "The text cannot include HTML code."
+      }
     }
   },
   "core": {
@@ -464,6 +505,12 @@
       "next": "Next",
       "done": "Got it",
       "step": "Step {{ current }} of {{ total }}"
+    },
+    "searchableSelect": {
+      "toggleOptions": "Show options",
+      "placeholder": "Search…",
+      "noResults": "No matches",
+      "required": "required"
     }
   },
   "myAttempts": {
@@ -1190,20 +1237,21 @@
       },
       "summary": {
         "title": "Summary",
-        "description": "Explore recorded activity and signals for this attempt. Signals guide review; they are not teacher decisions."
+        "description": "Explore recorded activity and signals for this attempt. Signals guide review; they are not teacher decisions.",
+        "tab": "Explore process"
       },
       "challenge": {
-        "title": "Challenge info",
-        "description": "Compare the requested work with the saved submission. The available instructions and grading criteria explain their version scope."
+        "title": "Challenge and submission",
+        "description": "Compare the requested work with the saved submission. The available instructions and grading criteria explain their version scope.",
+        "tab": "Challenge and submission"
       },
       "marks": {
-        "title": "Review marks",
-        "description": "Inspect signals, the complete capture timeline and table, then record a decision with rationale and citations. Events without signals remain available."
+        "title": "My review marks",
+        "description": "Observations linked to the evidence. Check the automatic signals and record a decision with its rationale and citations.",
+        "tab": "My marks"
       },
       "signalSummary": "Automatic signals for this attempt: {{ count }}",
-      "signalScope": "Signals indicate where to look; they do not prove misconduct. Teacher marks are inspected and managed separately in Review marks.",
-      "openMarks": "Review signals, captures and marks",
-      "openChallenge": "Inspect challenge and submission",
+      "signalScope": "Signals show where to look; they do not prove misconduct. Teacher marks are viewed and managed separately in My marks.",
       "activity": "Explore recorded activity",
       "activityHint": "Period charts for files, runs, tutor and capture continuity",
       "captureScope": "The timeline and table represent the same authorized records. Filters narrow what you see without deleting captures. Open a record to inspect its content and cite it in a mark.",
@@ -1219,7 +1267,7 @@
           "error": "A technical problem occurred during evaluation; this does not mean the student's answer was incorrect.",
           "unknown": "The service reported a correction state that cannot yet be interpreted."
         },
-        "summaryUnavailable": "No technical result is available yet. Check its status and retry in Challenge info.",
+        "summaryUnavailable": "No technical result is available yet. In Challenge and submission you can check its status and retry loading it.",
         "gradeScope": "This is the submission's technical result. The counted academic grade is available in the course grade breakdown.",
         "requested": "Requested work",
         "currentStatement": "Currently available instructions",
@@ -1380,7 +1428,6 @@
       "compositionIntro": "What was recorded during the selected period.",
       "compositionDescription": "Doughnut chart showing event proportions by type, ordered and colored by group, with no visible labels. Hovering reveals the name, count and percentage. Each type has an equivalent button with its data and help.",
       "records": "records",
-      "timeline": "Explore the timeline",
       "selectHelp": "One color per group. Expand a group to see its types and select one to view its events.",
       "groupSummary": "{{ count }} event types · {{ percent }} of all events",
       "groupSummaryOne": "1 event type · {{ percent }} of all events",
@@ -1427,7 +1474,10 @@
         "ENV_REPORTED": "Environment reports",
         "GIT_PUSH_ACCEPTED": "Accepted code pushes",
         "ATTEMPT_FROZEN": "Attempt closures"
-      }
+      },
+      "overviewLabel": "The session at a glance",
+      "compositionIntroAttempt": "What was recorded during the attempt.",
+      "compactNote": "It counts records, not working time."
     },
     "dashboard": {
       "help": "Select a chart item to inspect its events in the table. All panels share the same UTC period.",
@@ -1640,7 +1690,8 @@
         "factMany": "{{ count }} cited facts",
         "confirm": "Affirm",
         "appeal": "Mark as appealed",
-        "discard": "Discard"
+        "discard": "Discard",
+        "viewEvidence": "See the evidence"
       },
       "motive": {
         "EXTERNAL_COPY": "Copy from outside the environment",
@@ -1659,6 +1710,19 @@
         "CONFIRMED": "Affirmed",
         "DISMISSED": "Discarded",
         "APPEALED": "Appealed"
+      },
+      "quickMark": {
+        "title": "Add a review mark",
+        "label": "Teacher observation",
+        "placeholder": "Describe what you noticed in this evidence…",
+        "hint": "Between 20 and 2000 characters. This event is cited.",
+        "tooShort": "Write at least {{ min }} characters so the observation reads without opening the evidence.",
+        "scope": "It is saved as an open observation that only teachers see. The student sees nothing until you confirm it in My marks.",
+        "save": "Save mark",
+        "saved": "Mark saved",
+        "savedDetail": "You will find it in My marks.",
+        "failedTitle": "The mark could not be saved",
+        "failedDetail": "Your text is still here. Try again in a few seconds."
       }
     },
     "catalog": {
@@ -1941,7 +2005,7 @@
     "summary": {
       "ariaLabel": "Evidence summary",
       "eyebrow": "Attempt evidence",
-      "title": "Session evidence",
+      "title": "Solving process",
       "attempt": "Attempt",
       "studentUnavailable": "Student name unavailable",
       "deviceUnavailable": "Device not reported",
@@ -1980,7 +2044,8 @@
       "capturers": {
         "title": "Capture components",
         "empty": "This attempt has no registered capture components."
-      }
+      },
+      "ongoing": "in progress"
     },
     "confidence": {
       "shortLabels": {
@@ -2097,7 +2162,42 @@
         "loading": "Loading more events",
         "loadMore": "Load more events",
         "end": "There are no more events to show."
-      }
+      },
+      "search": {
+        "label": "Search the trail",
+        "placeholder": "Search an event, file or command…",
+        "clear": "Clear the search"
+      },
+      "categories": {
+        "label": "Filter by event type",
+        "all": "All",
+        "files": "Files",
+        "ai": "AI tutor",
+        "terminal": "Terminal",
+        "other": "Other",
+        "legend": "Colors by event type"
+      },
+      "chronological": "Chronological order",
+      "gap": {
+        "kind": "Evidence continuity",
+        "unexplainedTitle": "Interval without evidence",
+        "reconciledTitle": "Signal break",
+        "sequenceWindow": "Events {{ from }} to {{ to }}"
+      },
+      "inspector": {
+        "label": "Evidence of the selected event",
+        "emptyTitle": "Pick a moment of the trail",
+        "emptyDescription": "Select an event in the list or a point on the timeline to see its evidence.",
+        "position": "{{ position }} of {{ total }} in the sequence",
+        "previous": "Previous",
+        "next": "Next event",
+        "addMark": "Add a mark",
+        "close": "Close the evidence panel",
+        "unavailable": "This record keeps no content to show. Its type, time and source are enough to place it in the sequence.",
+        "openHint": "The content of this event loads only when you ask for it."
+      },
+      "signalsNote": "Signals guide the review; they do not prove misconduct.",
+      "timeZone": "Local time · {{ zone }}"
     },
     "detail": {
       "unclassifiedContent": "A content view is not yet available for this record type. Uninterpreted technical fields are not displayed.",
@@ -2206,7 +2306,8 @@
             "model": "Model",
             "tokens": "Tokens",
             "guardAction": "Guard action"
-          }
+          },
+          "tutorName": "AI tutor"
         },
         "push": {
           "ref": "Ref",
@@ -2278,6 +2379,50 @@
           "autoPeriodic": "Periodic auto push",
           "submit": "Submission push"
         }
+      }
+    },
+    "attempts": {
+      "navLabel": "The student's attempts at this challenge"
+    },
+    "process": {
+      "stats": {
+        "label": "Attempt summary",
+        "duration": {
+          "label": "Session duration",
+          "hours": "{{ hours }} h {{ minutes }} min",
+          "minutes": "{{ minutes }} min {{ seconds }} s",
+          "seconds": "{{ seconds }} s",
+          "sessionsOne": "1 recorded session",
+          "sessionsMany": "{{ count }} recorded sessions",
+          "ongoing": "A session is still in progress"
+        },
+        "captures": {
+          "label": "Captured activity",
+          "of": "records",
+          "hint": "{{ count }} with signals"
+        },
+        "files": {
+          "label": "File changes",
+          "snapshotsOne": "1 snapshot available",
+          "snapshotsMany": "{{ count }} snapshots available",
+          "counting": "Counting the records…"
+        },
+        "signals": {
+          "label": "Worth a look in context",
+          "flagsOne": "1 signal to review",
+          "flagsMany": "{{ count }} signals to review",
+          "gapsOne": "One interval without evidence",
+          "gapsMany": "{{ count }} intervals without evidence",
+          "none": "No signals",
+          "noneHint": "Nothing was flagged automatically.",
+          "goToEvent": "Go to the event in the sequence",
+          "goToGap": "Go to the interval in the sequence"
+        }
+      },
+      "trail": {
+        "title": "The student's trail",
+        "description": "Follow the sequence and select an event to see its evidence.",
+        "scope": "Whole attempt · {{ date }}"
       }
     }
   },
@@ -4432,7 +4577,6 @@
       "notAvailable": "Not available",
       "pause": "Pause",
       "activate": "Activate",
-      "buying": "Buying…",
       "pausing": "Pausing…",
       "activating": "Activating…",
       "edit": "Edit",
@@ -4447,6 +4591,8 @@
       "stockUnlimited": "Unlimited stock",
       "stockAvailableOf": "{{ available }} of {{ total }} available",
       "stockAvailable": "{{ available }} available",
+      "available": "Available",
+      "discountPercent": "{{ percent }}% OFF",
       "dealLabel": "Deal",
       "dealWasTerm": "Previous price",
       "dealEndsIn": "Ends in {{ hours }} h",
@@ -4768,7 +4914,6 @@
       "clear": "Clear filters",
       "noun": "rewards",
       "shopTitle": "Hot deals",
-      "fullCatalog": "View the full catalog",
       "store": {
         "filters": "Filters",
         "typeLabel": "Type",
@@ -4789,8 +4934,7 @@
           "name": "Name"
         },
         "sortTrigger": "Sort: {{ sort }}",
-        "affordableHint": "Only what you can pay with your {{ n }} coins",
-        "sortLabel": "Sort by"
+        "affordableHint": "Only what you can pay with your {{ n }} coins"
       }
     },
     "manage": {
@@ -5040,20 +5184,6 @@
       "templatePicker": {
         "aria": "Item type"
       }
-    },
-    "devGodMode": {
-      "region": "God mode (development only)",
-      "title": "God mode",
-      "close": "Close",
-      "balance": "Balance:",
-      "refresh": "Refresh",
-      "amount": "Amount",
-      "amountPlaceholder": "E.g. 250",
-      "credit": "Add",
-      "setBalance": "Set balance",
-      "loading": "Loading…",
-      "unlimited": "Unlimited",
-      "updateFailed": "We couldn't update the balance."
     },
     "resources": {
       "summary": "Resource summary",
@@ -5648,9 +5778,10 @@
         "auctions": "Auctions",
         "analysis": "Analysis",
         "filters": "Filters",
+        "filtersActive": "Filters ({{ count }} active)",
+        "filtersDone": "Done",
         "results": "Results"
       },
-      "filterOption": "{{ label }} ({{ count }})",
       "store": {
         "typeLabel": "Type",
         "statusLabel": "Status",
@@ -7733,15 +7864,26 @@
           "step2": "They are cumulative totals, not for the month you choose. Consumed leaves out the courses with AI turned off.",
           "step3": "If consumption exceeds what was funded, the remaining amount goes negative; if the funded total is zero, it reads \"No funds provided\"."
         },
+        "systems": {
+          "title": "Systems",
+          "step1": "Systems gathers the technical metrics of the AI in the period: tokens by provider and by model, and the latency of each domain. It shows no students, teachers or courses.",
+          "step2": "Tokens add up the input and output tokens of each model across every domain. From and To are whole days in UTC; by default, from 7 days ago to today. Courses with AI turned off are not counted.",
+          "step3": "p50 is the median time of the calls of a domain and p95 the time that 95 % of them did not exceed, in milliseconds. Domains without calls are not shown."
+        },
         "balanceByProvider": {
           "title": "Balance by provider",
           "step1": "The balance is kept per key: what was loaded minus the cost of the tokens it used. Each provider adds up its global and course keys, and % Consumed is Consumed over Funded. Spent in period is what each key spent between the chosen dates (the current month by default), summed per provider; it does not change the balance.",
           "step2": "“Add funds” adds an amount to the key; “Correct balance” sets what it has now and usage counts from then. Usage without a key has no balance and is shown apart.",
           "step3": "Amounts are estimated from the tokens and a price table, so they may differ from what the provider charges. Courses with AI turned off are left out."
         },
+        "courseUsage": {
+          "title": "Usage by course",
+          "step1": "How much each course and each professor consumes in the period.",
+          "step2": "Costs are calculated from the tokens and the price table, so they may differ from the provider's invoice."
+        },
         "domainUsage": {
-          "title": "Usage by domain",
-          "step1": "The domain is the function that used AI, such as the tutor or the evaluator. Platform is the use with no course, such as the calibration.",
+          "title": "Usage by feature",
+          "step1": "A feature is the part of the platform that used AI, such as the tutor or the evaluator. Platform is the use with no course, such as the calibration.",
           "step2": "From and To are whole days in UTC; by default, from 7 days ago to today. Courses with AI turned off are not counted.",
           "step3": "Errors are the calls that did not end well; Error rate, Errors ÷ Calls. Costs are estimated and may differ from what the provider charges."
         }
@@ -7778,9 +7920,11 @@
         "rag": "RAG",
         "moderation": "Moderator",
         "generator": "Theoretical challenge generator",
+        "authoring": "Authoring copilot",
         "openAnswerGrader": "Theoretical challenge grader",
+        "practicalGrader": "Practical challenge grader",
         "platform": "Platform",
-        "unattributed": "No domain reported"
+        "unattributed": "No feature reported"
       },
       "summary": {
         "title": "Month summary",
@@ -7828,14 +7972,14 @@
       },
       "timeseries": {
         "title": "Cost over time",
-        "subtitle": "AI cost per day, week or month, in total or by domain.",
-        "domainScope": "Domain: {{ domain }}",
-        "allDomains": "All domains",
+        "subtitle": "AI cost per day, week or month, in total or by feature.",
+        "domainScope": "Feature: {{ domain }}",
+        "allDomains": "All features",
         "resultsLabel": "Results",
         "refreshing": "Updating with the new filters…",
         "fixRange": "Fix the date range to see the consumption over time.",
         "empty": "No consumption in the range",
-        "emptyHint": "Try another date range or another domain.",
+        "emptyHint": "Try another date range or another feature.",
         "chartNote": "Amounts rounded to the cent. Open “See detail” on a period to see its exact figures.",
         "view": {
           "label": "View as",
@@ -7923,12 +8067,12 @@
         "filters": {
           "label": "Consumption filters",
           "granularity": "Group by",
-          "domain": "Domain",
+          "domain": "Feature",
           "from": "From",
           "to": "To",
           "rangeHint": "Date in UTC. Range of up to 12 months.",
-          "domainSearch": "Search domain…",
-          "domainNoResults": "No domain matches"
+          "domainSearch": "Search feature…",
+          "domainNoResults": "No feature matches"
         },
         "range": {
           "missing": "Fill in both dates.",
@@ -7945,9 +8089,9 @@
         }
       },
       "domainsRanking": {
-        "title": "Usage by domain",
-        "tableCaption": "Domain usage ranking",
-        "domain": "Domain",
+        "title": "Usage by feature",
+        "tableCaption": "Feature usage ranking",
+        "domain": "Feature",
         "calls": "Calls",
         "tokens": "Tokens (In / Out)",
         "cost": "Cost (USD)",
@@ -7955,32 +8099,33 @@
         "errors": "Errors",
         "errorRate": "Error rate",
         "shareChart": "Cost share",
-        "shareChartCaption": "Percentage cost distribution by domain",
-        "shareList": "Accessible share breakdown",
+        "shareList": "Cost and share by feature",
+        "shareChartCaption": "Percentage cost distribution by feature",
+        "otherDomains": "Other",
         "viewCards": "Cards",
         "viewList": "List",
         "viewMode": "View mode",
         "filterFrom": "From",
         "filterTo": "To",
         "filtersAria": "Consumption filters",
-        "searchPlaceholder": "Search domain...",
+        "searchPlaceholder": "Search feature...",
         "actions": "Actions",
         "viewDetail": "View detail",
-        "viewDetailAria": "View details for domain {{ domain }}",
+        "viewDetailAria": "View details for feature {{ domain }}",
         "emptyTitle": "No usage recorded",
-        "emptyDescription": "No LLM calls were recorded in any domain for the selected period.",
-        "emptyCostDescription": "No cost recorded in this period for the registered domains."
+        "emptyDescription": "No LLM calls were recorded in any feature for the selected period.",
+        "emptyCostDescription": "No cost recorded in this period for the registered features."
       },
       "domainDetail": {
-        "title": "Domain detail",
+        "title": "Feature detail",
         "subtitle": "Usage metrics and breakdown of consumed models.",
         "close": "Close",
-        "backToRanking": "Back to domains",
+        "backToRanking": "Back to features",
         "backNavAria": "Return navigation",
-        "notFoundTitle": "Domain not found",
-        "notFoundDescription": "The requested domain does not exist in the institutional catalog.",
+        "notFoundTitle": "Feature not found",
+        "notFoundDescription": "The requested feature does not exist in the institutional catalog.",
         "periodEmptyTitle": "No usage in this period",
-        "periodEmptyDescription": "This domain had no recorded calls for the selected dates.",
+        "periodEmptyDescription": "This feature had no recorded calls for the selected dates.",
         "metricsTitle": "General metrics",
         "totalCost": "Total cost",
         "totalCalls": "Total calls",
@@ -7994,24 +8139,23 @@
         "modelsCaption": "Calls and cost breakdown by model",
         "provider": "Provider",
         "model": "Model",
-        "noModels": "No models recorded for this domain in this period."
+        "noModels": "No models recorded for this feature in this period."
       },
       "users": {
         "disabledTitle": "Per-user view disabled",
-        "disabledDescription": "The service keeps it off until the privacy decision on per-user usage is approved. Meanwhile, the aggregated usage is in Summary, Domains and Timeseries.",
-        "tableCaption": "Usage by course user",
-        "title": "Users and course total",
-        "subtitle": "How much each user consumes and how much every course has assigned in the period.",
+        "disabledDescription": "The service keeps it off until the privacy decision on per-user usage is approved. Meanwhile, the aggregated usage is in Summary, Features and Timeseries.",
+        "coursesCaption": "AI usage by course",
+        "title": "Usage by course",
         "tabLabel": "Choose which role to see",
-        "studentsTab": "Students",
+        "coursesTab": "Courses",
         "professorsTab": "Professors",
         "courseFilter": {
           "label": "Course",
           "clear": "Clear course",
           "hint": "Leave it empty to see every course."
         },
-        "emptyTitle": "No user consumption",
-        "emptyDescription": "No user registered AI consumption with this view and these filters.",
+        "emptyTitle": "No consumption recorded",
+        "emptyDescription": "No AI consumption was recorded with this view and these filters.",
         "columns": {
           "user": "User",
           "course": "Course",
@@ -8021,29 +8165,9 @@
           "calls": "Calls",
           "tokens": "Tokens"
         },
-        "userNameless": "Unnamed user",
         "courseUnnamed": "Unnamed course",
-        "noApplicable": "Not applicable",
-        "pools": {
-          "title": "Course pools",
-          "total": "Total",
-          "allocated": "Allocated",
-          "available": "Available",
-          "courseColumn": "Course",
-          "actions": "Actions",
-          "noun": "courses",
-          "empty": "There are no course pools to show.",
-          "setBudget": "Set total",
-          "setBudgetLabel": "Set the total of course {{ course }}",
-          "view": {
-            "label": "Show the pools as",
-            "cards": "Cards",
-            "list": "Table"
-          }
-        },
         "pager": {
-          "noun": "users",
-          "summary": "Users {{ from }}–{{ to }} of {{ total }}",
+          "coursesNoun": "courses",
           "previous": "Previous page",
           "next": "Next page",
           "page": "Page {{ number }} of {{ totalPages }}",
@@ -8084,33 +8208,8 @@
             "emptyDescription": "This professor no longer shows in the consumption for the chosen course."
           }
         },
-        "setBudget": "Set course total",
-        "saving": "Saving…",
-        "saved": "Course total updated.",
-        "saveFailed": "Could not set the course total.",
         "auditErrorTitle": "Could not read the consumption",
-        "auditErrorHint": "The service could not audit the query, so it returned no data. Try again.",
-        "budget": {
-          "title": "Set course total",
-          "subtitle": "The total the course may spend; allocated and available are recomputed only.",
-          "courseLabel": "Course",
-          "totalLabel": "Course total (US$)",
-          "totalPlaceholder": "e.g. 50.0000",
-          "totalHelp": "It is the current total, not an increment. The server defines the minimum.",
-          "reasonLabel": "Reason",
-          "reasonPlaceholder": "Tell us why you change the total",
-          "minimumUsd": "The minimum accepted is {{ minimum }}.",
-          "cancel": "Cancel",
-          "sending": "Saving…",
-          "save": "Save total",
-          "invalidAmount": "The amount must be a positive number with up to 4 decimals.",
-          "reasonRequired": "Tell us why you change the total.",
-          "maximumUsd": "The total cannot exceed {{ maximum }}.",
-          "confirmTitle": "Confirm the new total",
-          "confirmMessage": "You are about to set the total of {{ course }} to {{ total }}. This changes what the course can spend on AI.",
-          "confirm": "Confirm total"
-        },
-        "setBudgetEmpty": "No course to edit"
+        "auditErrorHint": "The service could not audit the query, so it returned no data. Try again."
       },
       "providers": {
         "tableCaption": "Balance by provider",
@@ -8204,6 +8303,33 @@
           "TOP_UP": "Top-up of {{ amount }} · {{ date }}"
         }
       },
+      "systems": {
+        "title": "Systems",
+        "filtersAria": "Period of the metrics",
+        "filterFrom": "From",
+        "filterTo": "To",
+        "partialTitle": "Some domains are missing",
+        "partialBody": "The detail of {{ domains }} could not be loaded. The figures of this tab leave them out.",
+        "retry": "Retry",
+        "emptyTitle": "No usage in this period",
+        "emptyDescription": "No domain had AI calls on the chosen dates.",
+        "providersTitle": "Tokens by provider",
+        "providersChart": "Tokens (input + output) by provider",
+        "providersCaption": "Calls and tokens of each provider",
+        "provider": "Provider",
+        "calls": "Calls",
+        "tokensIn": "Input tokens",
+        "tokensOut": "Output tokens",
+        "tokensTotal": "Total tokens",
+        "latencyTitle": "Latency by domain (p50 / p95)",
+        "latencyP50Chart": "p50 by domain, in milliseconds",
+        "latencyP95Chart": "p95 by domain, in milliseconds",
+        "latencyCaption": "Calls and p50 and p95 latency of each domain with calls",
+        "domain": "Domain",
+        "p50": "p50 (ms)",
+        "p95": "p95 (ms)",
+        "chartSummary": "{{ count }} values, highest {{ max }}"
+      },
       "keyFunds": {
         "topUpTitle": "Add funds — {{ key }}",
         "correctTitle": "Correct balance — {{ key }}",
@@ -8285,10 +8411,15 @@
         "summaryBoth": "{{ late }} of {{ total }} delayed and {{ degraded }} with errors",
         "delayedSingular": "delayed",
         "delayedPlural": "delayed",
+        "viewMode": "View mode",
+        "viewCardsLabel": "Cards",
         "viewCards": "View as cards",
+        "viewListLabel": "Table",
         "viewList": "View as table",
         "viewEventsOfWithStatus": "View events of {{ name }}, status {{ status }}",
         "pageTitle": "Data monitor",
+        "pageDescription": "Check the recent activity, status, and errors of each event source.",
+        "actionsHeader": "Actions",
         "topics": "Topics",
         "notUpdatedTitle": "Not updated",
         "freshnessFailed": "Could not update freshness; displaying the latest received data.",
@@ -8359,9 +8490,10 @@
         "calibration": "Calibration",
         "aiSummary": "Summary",
         "aiProviders": "Balance per provider",
-        "aiDomains": "Domains",
+        "aiDomains": "Features",
         "aiTimeseries": "Cost trend",
-        "aiUsers": "Users and courses",
+        "aiUsers": "Usage by course",
+        "aiSystems": "Systems",
         "alerts": "Alerts and thresholds",
         "ingestion": "Data monitor",
         "teacherPanel": "Teacher panel",
@@ -8373,7 +8505,7 @@
       "screens": {
         "parameterHistory": "History of {{ name }}",
         "goldenSetRuns": "Calibration runs",
-        "goldenSetCases": "Golden set cases",
+        "goldenSetCases": "Institutional golden set",
         "goldenSetGovernance": "Calibration governance",
         "aiDomain": "{{ name }}",
         "course": "{{ name }}",
@@ -8440,7 +8572,8 @@
           "caption": "Global parameters catalog",
           "retry": "Retry",
           "rowActionsAria": "Actions for {{ key }}",
-          "title": "Global parameters"
+          "title": "Global parameters",
+          "dynamicBadge": "Dynamic"
         },
         "create": {
           "button": "Create parameter",
@@ -8520,8 +8653,30 @@
             "jsonRulesInvalid": "Rules JSON format must be a valid object.",
             "numericRangeOrder": "Minimum value cannot be greater than maximum value.",
             "numericMinInvalid": "Minimum value is not a valid number.",
-            "numericMaxInvalid": "Maximum value is not a valid number."
-          }
+            "numericMaxInvalid": "Maximum value is not a valid number.",
+            "nonNegativeInteger": "Enter a whole number greater than or equal to 0.",
+            "lengthRangeOrder": "The minimum length cannot be greater than the maximum.",
+            "itemsRangeOrder": "The minimum number of items cannot be greater than the maximum.",
+            "patternInvalid": "The pattern is not a valid regular expression.",
+            "defaultValueTooShort": "The initial value is shorter than the minimum length.",
+            "defaultValueTooLong": "The initial value is longer than the maximum length.",
+            "defaultValuePatternMismatch": "The initial value does not match the pattern.",
+            "defaultValueTooFewItems": "The initial list has fewer items than the minimum.",
+            "defaultValueTooManyItems": "The initial list has more items than the maximum."
+          },
+          "minLengthLabel": "Minimum length",
+          "minLengthPlaceholder": "E.g. 1",
+          "maxLengthLabel": "Maximum length",
+          "maxLengthPlaceholder": "E.g. 50",
+          "patternLabel": "Pattern (regular expression)",
+          "patternHint": "The whole text has to match the pattern.",
+          "patternPlaceholder": "E.g. [A-Z]{3}-[0-9]+",
+          "allowBlankLabel": "Allow empty text",
+          "allowBlankHint": "If you leave it unchecked, the value cannot be empty or only spaces.",
+          "minItemsLabel": "Minimum number of items",
+          "minItemsPlaceholder": "E.g. 1",
+          "maxItemsLabel": "Maximum number of items",
+          "maxItemsPlaceholder": "E.g. 10"
         },
         "help": {
           "catalog": {
@@ -8533,7 +8688,7 @@
           "validationRules": {
             "title": "Validation constraints",
             "step1": "They are optional limits the value must meet before it can be saved.",
-            "step2": "Numbers take a minimum and a maximum; objects and lists take rules in JSON format; the other types take none."
+            "step2": "For numbers you set a minimum and a maximum; for texts, the length and a pattern; for lists, the number of items; for objects, rules in JSON format; yes/no values take no restrictions."
           },
           "difficultiesAndLevels": {
             "title": "Difficulties and levels",
@@ -8637,13 +8792,43 @@
           "parameterConfirmed": "Parameter {{ key }} confirmed"
         },
         "riskChart": {
-          "title": "Course risk",
-          "high": "High",
-          "medium": "Medium",
-          "low": "Low",
+          "title": "Students’ academic risk",
+          "high": "High risk",
+          "medium": "Medium risk",
+          "low": "Low risk",
           "link": "View teacher panel",
+          "view": {
+            "label": "Risk view",
+            "chart": "Chart",
+            "levels": "By level"
+          },
+          "captionOne": "{{ course }} · 1 student, {{ calculated }} with a computed risk; by days without activity and failed challenges",
+          "captionMany": "{{ course }} · {{ count }} students, {{ calculated }} with a computed risk; by days without activity and failed challenges",
+          "chartCaption": "Students with a computed risk",
+          "levelLink": "{{ level }}: view {{ count }} in the teacher panel",
+          "share": "{{ share }} % of students with a computed risk",
           "emptyTitle": "No courses with data",
-          "emptyDescription": "Choose a course to see its students’ risk."
+          "emptyDescription": "Choose a course to see its students’ risk.",
+          "noStudentsTitle": "No students with a computed risk",
+          "noStudentsDescription": "Risk shows up once the students of the course start solving challenges.",
+          "approval": "Course approval {{ rate }}%",
+          "computedAt": "Computed {{ when }}",
+          "worsenedOne": "1 got worse",
+          "worsenedMany": "{{ count }} got worse",
+          "improvedOne": "1 improved",
+          "improvedMany": "{{ count }} improved",
+          "sincePrevious": "since the previous computation",
+          "noChange": "Nobody changed level since the previous computation",
+          "reasonsTitle": "Most frequent reasons",
+          "reasons": {
+            "INACTIVITY_GT_10_DAYS": "More than 10 days without activity",
+            "INACTIVITY_5_TO_10_DAYS": "Between 5 and 10 days without activity",
+            "FAILURE_RATE_GT_60": "Fail more than 60% of challenges",
+            "FAILURE_RATE_40_TO_60": "Fail between 40% and 60% of challenges",
+            "LIVES_EXHAUSTED": "Ran out of lives",
+            "INSUFFICIENT_SAMPLE": "Fewer than 3 challenges assessed",
+            "MODERATE_PERFORMANCE_GAP": "Performance somewhat below expected"
+          }
         },
         "csatChart": {
           "title": "Satisfaction by course",
@@ -9194,6 +9379,7 @@
         "unavailable": "Calibration is unavailable right now: the evaluator budget policy is missing or the provider is not responding.",
         "noConnection": "No connection to the server. Check your network and try again.",
         "loadFailed": "Calibration information could not be loaded. Try again.",
+        "saveFailed": "The profile could not be saved. Try again.",
         "noRunId": "The run has no id, so its detail cannot be shown."
       },
       "help": {
@@ -9219,6 +9405,26 @@
           "goldenSetVersion": "Golden set version",
           "rubricVersion": "Rubric version",
           "configuredAt": "Configured at"
+        },
+        "form": {
+          "title": "Pick the rubric and the golden set",
+          "intro": "The next institutional calibration uses this pair. Only published versions can be picked.",
+          "rubric": "Rubric template",
+          "rubricHint": "The five institutional dimensions with their weights and anchors.",
+          "goldenSet": "Institutional golden set",
+          "goldenSetHint": "The cases the candidate model is compared against.",
+          "save": "Save profile",
+          "saving": "Saving…",
+          "savedTitle": "Profile saved",
+          "saved": "The next institutional calibration uses the chosen rubric and golden set. Earlier runs expire.",
+          "saveErrorTitle": "The profile could not be saved",
+          "nothingToPick": "At least one published rubric template and one published institutional golden set are needed to configure the profile.",
+          "versionOf": "{{ name }} · version {{ version }}",
+          "goldenSetOf": "{{ name }} · version {{ version }} · {{ count }} cases",
+          "listsError": "The rubric templates or the golden sets could not be loaded. Try again.",
+          "listsLoading": "Loading the published versions…",
+          "missing": "Pick a published rubric template and a published golden set.",
+          "retry": "Retry"
         }
       },
       "runs": {
@@ -9289,7 +9495,55 @@
           "cancelled": "Cancelled",
           "expired": "Expired"
         },
-        "notPassedTitle": "Why it did not pass"
+        "notPassedTitle": "Why it did not pass",
+        "candidates": {
+          "title": "Model to calibrate",
+          "intro": "The run grades the golden set cases with the chosen candidate. If it passes, that model becomes the platform evaluator.",
+          "active": "Evaluator in use",
+          "target": "Candidate chosen for calibration",
+          "none": "None",
+          "loading": "Loading…",
+          "loadError": "The candidates could not be loaded",
+          "empty": "There are no candidates with a card. Add a candidate model in Models to calibrate it.",
+          "columns": {
+            "model": "Model",
+            "credential": "Key",
+            "slot": "Card",
+            "chat": "Test chat",
+            "actions": "Actions"
+          },
+          "chatVerified": "Replied",
+          "chatPending": "Untested",
+          "isTarget": "Chosen",
+          "select": "Choose for calibration",
+          "selected": "Candidate chosen: the next run calibrates it.",
+          "selecting": "Choosing {{ model }}…",
+          "selectError": "The candidate could not be chosen. It needs a card and must be neither archived nor disabled.",
+          "selectDisabled": "That candidate is disabled: it cannot be chosen for calibration.",
+          "testChat": "Test chat",
+          "rowActionsAria": "Actions of {{ model }}",
+          "modelsLoadError": "The evaluator in use and the chosen candidate could not be loaded"
+        },
+        "chat": {
+          "title": "Test {{ model }}",
+          "intro": "Send it a short message. If it replies, it is verified for activation.",
+          "message": "Message",
+          "placeholder": "For example: What is logarithmic complexity?",
+          "send": "Send",
+          "sending": "Sending…",
+          "answer": "Reply",
+          "tokens": "{{ input }} input tokens · {{ output }} output",
+          "error": "The model did not reply. Check the key and the model, and try again.",
+          "close": "Close"
+        },
+        "promotion": {
+          "label": "Evaluator",
+          "PROMOTED": "It became active and assigned as the platform evaluator",
+          "ACTIVATED": "It became active and verified, without reassigning the platform evaluator (reassignment is turned off)",
+          "FAILED": "It could not be activated or assigned ({{ reason }}): the evaluator did not change",
+          "NONE": "It passed without a promotion trace (before this was recorded)",
+          "UNKNOWN": "State without its own text: {{ state }}"
+        }
       },
       "verdict": {
         "title": "Active evaluator calibration",
@@ -9503,7 +9757,8 @@
         "compare": "Compare students"
       },
       "courseForm": {
-        "course": "Course"
+        "course": "Course",
+        "pickedHint": "The panel opens when you pick the course."
       },
       "summary": {
         "label": "Course summary",
@@ -9912,6 +10167,78 @@
         "loadError": "This option could not be loaded.",
         "saveError": "It could not be saved. Try again.",
         "conflict": "Someone else changed this option at the same time. Showing the current value."
+      }
+    },
+    "goldenSetCases": {
+      "title": "Institutional golden set",
+      "subtitle": "The cases the platform evaluator is calibrated with: sample conversations with the score a teacher would give in the five institutional dimensions. Every course can copy a published version as its base.",
+      "rule": "It is published with 3 to 5 cases, each with its five scores. A published version is not edited: to change it, create the next one.",
+      "noun": "golden sets",
+      "loading": "Loading the institutional golden set…",
+      "loadError": "We could not load the institutional golden set",
+      "loadErrorBody": "Check your connection and try again.",
+      "retry": "Retry",
+      "empty": "There is no institutional golden set yet",
+      "emptyBody": "Create the first one and load 3 to 5 cases: the institutional calibration needs it published.",
+      "actionsLabel": "Actions of {{ name }}",
+      "subtitleOf": "Version {{ version }} · {{ count }} cases",
+      "nextVersion": "New version",
+      "deleteDraft": "Delete draft",
+      "view": {
+        "label": "Show the golden set as",
+        "cards": "Cards",
+        "list": "List"
+      },
+      "create": {
+        "title": "New golden set",
+        "summary": "It starts as an empty draft; you load its cases afterwards.",
+        "name": "Golden set name",
+        "hint": "Teachers see it when picking a base for their course.",
+        "submit": "Create draft",
+        "creating": "Creating…",
+        "required": "Give the golden set a name.",
+        "duplicate": "There is already an institutional golden set with that name. Pick another one."
+      },
+      "delete": {
+        "title": "Delete the draft “{{ name }}”?",
+        "body": "Its cases are deleted. Only a draft no calibration used can be deleted; this cannot be undone.",
+        "confirm": "Delete draft",
+        "cancel": "Cancel"
+      },
+      "errors": {
+        "generic": "It could not be completed. Try again in a while.",
+        "forbidden": "Only an administrator can manage the institutional golden set.",
+        "nextConflict": "The next version could not be created: this family already has an open draft or the version changed. Reload and continue from the draft.",
+        "deleteConflict": "It cannot be deleted: it was published or a calibration used it.",
+        "stale": "The version changed elsewhere. Reload to see its state."
+      },
+      "version": {
+        "back": "Back to the institutional golden set",
+        "title": "Institutional golden set version",
+        "intro": "Sample conversations with the score of each institutional dimension. The institutional calibration compares the candidate model against these scores.",
+        "loadError": "We could not load this version",
+        "notFound": "This version no longer exists",
+        "notFoundBody": "It may have been deleted, or the link is old. Go back to the institutional golden set list.",
+        "readOnlySuperseded": "This version was superseded by a newer one and is kept for reference only.",
+        "published": "Golden set published. The institutional calibrations that used it expired: calibrate again."
+      },
+      "publish": {
+        "title": "Publish this version?",
+        "body": "A published version is not edited. The institutional calibrations that used the previous version expire and must be run again."
+      },
+      "case": {
+        "back": "Back to the version",
+        "title": "Institutional golden set case",
+        "intro": "Load the conversation between the student and the tutor, and the reference score of each of the five institutional dimensions.",
+        "readOnlyBody": "This version is already published. To change a case, create the next version."
+      },
+      "help": {
+        "institutionalGoldenSet": {
+          "title": "Institutional golden set",
+          "step1": "They are 3 to 5 sample conversations with the score a teacher would give in the five institutional dimensions.",
+          "step2": "The institutional calibration has the candidate model score those cases and compares its scores with yours; every course can copy a published version as its base.",
+          "step3": "When a new version is published, the institutional calibrations that used the previous one expire and must be run again."
+        }
       }
     }
   },
@@ -10450,17 +10777,20 @@
   "cohort": {
     "invitations": {
       "title": "Invitations",
-      "subtitle": "Track roster invitations: who has received one, who has registered, and who has not enrolled yet.",
       "exporting": "Exporting...",
       "export": "Export undelivered",
       "exportFileName": "undelivered-invitations",
-      "sendToNotInvited": "Invite those not yet invited",
-      "refresh": "Refresh",
+      "sendToNotInvited": "Send pending",
+      "refresh": "Refresh statuses",
       "summary": {
         "label": "Invitation summary",
-        "people": "people in the cohort roster",
-        "expired": "{{ count }} expired links without enrollment.",
-        "unfinished": "{{ count }} have not finished after {{ days }} days."
+        "stats": {
+          "total": "people",
+          "enrolled": "enrolled",
+          "invited": "invited",
+          "expired": "expired",
+          "unfinished": "pending {{ days }}+ days"
+        }
       },
       "search": "Search",
       "searchPlaceholder": "Student number or institutional email",
@@ -10488,15 +10818,12 @@
       },
       "goToRoster": "Go to roster",
       "columns": {
-        "studentNumber": "Student number",
-        "name": "Name",
-        "email": "Institutional email",
         "sent": "Sent",
         "status": "Status",
-        "kind": "Type",
         "reason": "Reason",
         "attempts": "Attempts",
-        "actions": "Actions"
+        "actions": "Actions",
+        "participant": "Participant"
       },
       "resendFor": "Resend invitation to {{ email }}",
       "resend": "Resend",
@@ -10543,7 +10870,14 @@
         "exportFailedTitle": "Could not export",
         "exportFailed": "We couldn't generate the undelivered CSV."
       },
-      "searchClear": "Clear search"
+      "searchClear": "Clear search",
+      "moreActions": "More actions",
+      "filtersButton": "Filters",
+      "filtersButtonActive": "Filters ({{ count }} active)",
+      "filtersTitle": "Invitation filters",
+      "filtersDone": "Done",
+      "clearFilters": "Clear filters",
+      "rowActionsAria": "Actions for {{ email }}"
     },
     "settings": {
       "invitations": {
@@ -11719,7 +12053,6 @@
       "assignAria": "Assign professors to this course",
       "assign": "Assign professors",
       "vitrinaAria": "Manage the course rewards showcase",
-      "vitrina": "Manage showcase",
       "roadmapAria": "Open the course in Adventure Mode 3D Roadmap",
       "roadmap": "Adventure Mode (3D Roadmap)",
       "statusAria": "Course status: {{ status }}",
@@ -11774,6 +12107,7 @@
       "groups": "Groups",
       "settings": "Settings",
       "aiConsumption": "AI",
+      "market": "Market",
       "parameters": "Parameters"
     },
     "attempts": {
@@ -12035,7 +12369,8 @@
         "ai": {
           "title": "Artificial intelligence",
           "on": "AI: enabled",
-          "off": "AI: disabled"
+          "off": "AI: disabled",
+          "pending": "AI request pending"
         },
         "advanced": {
           "title": "Advanced settings",
@@ -12056,7 +12391,9 @@
         "message": "You have unsaved changes in the settings. If you leave now, they will be lost.",
         "confirm": "Leave without saving",
         "cancel": "Keep editing"
-      }
+      },
+      "aiRequested": "AI request recorded. AI turns on by itself once the calibration is active.",
+      "aiRequestOnSave": "Without an approved calibration, saving records the AI request and AI turns on once the calibration is active."
     },
     "settingsForm": {
       "identification": "Identification",
@@ -12073,9 +12410,38 @@
       "tagsPlaceholder": "E.g. programming, night-shift, react",
       "tagsHint": "Tags to classify and filter the course.",
       "git": "Git integration",
-      "gitOrg": "GitHub organization",
-      "gitOrgPlaceholder": "E.g. utn-frc-piv-2026",
-      "gitHint": "GitHub organization linked to the repositories of the course's practical challenges.",
+      "gitOrganization": "GitHub organization",
+      "gitLinked": "Linked",
+      "gitNotLinked": "You haven't linked a GitHub organization yet. Use the button to choose one and install the course app.",
+      "gitLink": "Link organization",
+      "gitLinking": "Redirecting to GitHub…",
+      "gitLinkHint": "You'll go to GitHub to choose and install the course app, then come back to this screen.",
+      "gitUnsaved": "Save or discard your changes before linking the organization.",
+      "gitLoading": "Reading the linked organization…",
+      "gitLoadError": "We couldn't read the linked organization.",
+      "gitRetry": "Retry",
+      "gitStartErrors": {
+        "forbidden": "You don't have permission to link this course's organization.",
+        "conflict": "A link is already in progress. Wait a moment and try again.",
+        "generic": "We couldn't start the linking. Check that the backend is running and try again."
+      },
+      "gitResult": {
+        "linked": "Organization linked.",
+        "cancelled": "Linking cancelled. No changes were made.",
+        "error": "We couldn't link the organization",
+        "errors": {
+          "installationIdInvalid": "GitHub didn't return a valid installation. Try again.",
+          "installationNotFoundForApp": "The installation doesn't belong to the course app. Try again.",
+          "installationTargetNotOrganization": "The installation must be made on an organization, not a personal account.",
+          "githubRateLimited": "GitHub rate-limited the attempts. Wait a moment and try again.",
+          "githubUnavailable": "GitHub is unavailable right now. Try again later.",
+          "installationResponseInvalid": "GitHub returned an unexpected response. Try again.",
+          "verificationServiceAuthFailed": "We couldn't verify the installation. Contact the teaching team.",
+          "installationStateInvalid": "The attempt expired or was already used. Start again.",
+          "gitInstallationFailed": "We couldn't complete the linking. Try again.",
+          "generic": "We couldn't link the organization. Try again."
+        }
+      },
       "course": "Course",
       "modality": "Modality",
       "classroom": "Classroom / Space or meeting link",
@@ -12605,12 +12971,12 @@
       "participantsTab": "Participants",
       "invitationsTab": "Invitations",
       "title": "Participants",
-      "subtitle": "Manage the course's students and teaching staff.",
+      "subtitle": "Manage the course's students and teachers.",
       "toolbarAria": "Search and filters",
       "searchLabel": "Search by name or email",
       "searchPlaceholder": "Search by name or email...",
-      "uploadAria": "Add students to the roster",
-      "upload": "Add students",
+      "uploadAria": "Import participants to the roster",
+      "upload": "Import",
       "exportAria": "Export participants to a CSV file",
       "exportModal": {
         "title": "Export participants",
@@ -12633,7 +12999,7 @@
         }
       },
       "exporting": "Exporting...",
-      "export": "Export CSV",
+      "export": "Export",
       "sortAria": "Open sorting options",
       "sortBy": "Sort by",
       "filterAria": "Open filtering options",
@@ -12709,16 +13075,25 @@
       "reactivateConfirmText": "Are you sure you want to reactivate this student in the course? They will regain access to course activities.",
       "confirmReactivate": "Confirm reactivation",
       "cancelReactivate": "Cancel",
-      "retryReload": "Retry"
+      "retryReload": "Retry",
+      "manageCode": "Manage",
+      "customizeCode": "Customize code",
+      "regenerateCode": "Regenerate code",
+      "regenerateTitle": "Regenerate the invitation code?",
+      "regenerateMessage": "The current code stops working: whoever has it will no longer be able to join the course with it.",
+      "regenerateConfirm": "Regenerate code",
+      "filtersButton": "Filters",
+      "filtersButtonActive": "Filters ({{ count }} active)",
+      "filtersTitle": "Participant filters",
+      "filtersDone": "Done"
     },
     "participantsTable": {
       "aria": "Participants roster",
-      "name": "Full Name",
-      "email": "Email",
+      "name": "Participant",
       "role": "Role",
       "group": "Group",
       "status": "Status",
-      "lastConnection": "Last Connection",
+      "lastConnection": "Last activity",
       "actions": "Actions",
       "selectRoleAria": "Select role of {{ name }}",
       "manageGroupsAria": "Manage groups of {{ name }}",
@@ -12740,7 +13115,8 @@
         "GESTOR": "Manager"
       },
       "reactivate": "Reactivate participant",
-      "reactivateAria": "Reactivate {{ name }}"
+      "reactivateAria": "Reactivate {{ name }}",
+      "rowActionsAria": "Actions for {{ name }}"
     },
     "roster": {
       "title": "Course roster",
@@ -12927,7 +13303,16 @@
       "deleteError": "Couldn't delete the group.",
       "deleteConfirmTitle": "Delete group?",
       "deleteConfirmBody": "The group “{{ name }}” will be deleted and its members will leave it; their other groups do not change.",
-      "deleteConfirmAction": "Delete group"
+      "deleteConfirmAction": "Delete group",
+      "navigatorTitle": "Groups",
+      "filterLabel": "Search group",
+      "filterPlaceholder": "Search group...",
+      "filterClear": "Clear group search",
+      "filterEmpty": "No group matches the search.",
+      "memberCount": "{{ count }} members",
+      "memberCountOne": "1 member",
+      "moreActions": "More actions for {{ name }}",
+      "layoutAria": "Groups and members"
     },
     "groupCreate": {
       "subtitle": "Choose a name to organize students within this course.",
@@ -12942,7 +13327,7 @@
       "eyebrow": "Manage members",
       "membersOnPage": "{{ count }} members on this page",
       "search": "Search students",
-      "searchPlaceholder": "First name, last name or email",
+      "searchPlaceholder": "Search by first name, last name or email...",
       "searchAction": "Search",
       "clear": "Clear",
       "members": "Group members",
@@ -12965,7 +13350,11 @@
       "moveModalSubtitle": "Select the target group for the {{ count }} selected students.",
       "targetGroupLabel": "Target group",
       "confirmMove": "Move to this group",
-      "noGroup": "No group"
+      "noGroup": "No group",
+      "memberCount": "{{ count }} members",
+      "memberCountOne": "1 member",
+      "addNoCount": "← Add",
+      "removeNoCount": "Remove →"
     },
     "professorAssignment": {
       "title": "Assign professor",
@@ -13807,7 +14196,16 @@
         "cards": "Cards",
         "cardsTitle": "Show as cards",
         "list": "List",
-        "listTitle": "Show as list"
+        "listTitle": "Show as list",
+        "filtersButton": "Filters",
+        "filtersButtonActive": "Filters ({{ count }} active)",
+        "filtersTitle": "Grade filters",
+        "filtersDone": "Done",
+        "moreActions": "More actions",
+        "activeFilters": "Active filters",
+        "removeFilter": "Remove filter {{ filter }}",
+        "clearAll": "Clear all",
+        "submissionsOf": "View submissions: {{ challenge }}"
       },
       "table": {
         "caption": "Student grades per challenge",
@@ -13923,7 +14321,9 @@
       },
       "csv": {
         "studentNumber": "File number"
-      }
+      },
+      "description": "Review results, submissions and status of the course students.",
+      "policyHelp": "How the final grade is computed"
     },
     "calibration": {
       "reason": {
@@ -14136,6 +14536,7 @@
         "down": "Down",
         "editTitle": "Case {{ order }}",
         "errors": {
+          "conflict": "This version no longer takes the change: it was published or already has the maximum number of cases. Reload to see its state.",
           "emptyMessage": "Write the message or remove it.",
           "generic": "Check the data and try again. If it keeps failing, try again in a few minutes.",
           "messages": "Write at least one message of the conversation.",
@@ -17078,7 +17479,6 @@
     "unitsBadge": "{{ n }} units",
     "nodesBadge": "{{ n }} nodes",
     "prereqBadge": "{{ n }} prerequisites",
-    "syncing": "Updating the units from Subjects…",
     "syncErrorTitle": "The units were not updated from Subjects",
     "retry": "Retry",
     "retiredTitle": "Units retired in Subjects",
@@ -21763,6 +22163,11 @@
       "chartView": "Chart",
       "tableView": "Accessible table",
       "toggleViewLabel": "Select data visualization",
+      "chartViewTitle": "View the data as a chart",
+      "tableViewTitle": "View the same data as an accessible table",
+      "chartSummary": "{{ count }} values, maximum {{ max }}",
+      "labelColumn": "Category",
+      "valueColumn": "Value",
       "actions": {
         "exportCsv": "Download CSV",
         "refresh": "Refresh data",
@@ -21792,7 +22197,7 @@
         },
         "grade": {
           "title": "Average Grade",
-          "passingThreshold": "Passing grade: 6.0"
+          "passingThreshold": "Passing grade: {{ grade }}"
         },
         "ranking": {
           "title": "Ranking Position",
@@ -21812,7 +22217,7 @@
         },
         "gradeBreakdown": {
           "title": "Grade Breakdown by Challenge Type",
-          "caption": "Percentage distribution of grades between theoretical and practical quizzes",
+          "caption": "Chart showing the student's average grade by challenge type",
           "typeCol": "Challenge Type",
           "gradeCol": "Average Grade"
         }
@@ -21854,13 +22259,13 @@
         },
         "weeklyActivity": {
           "title": "Weekly Cohort Activity",
-          "caption": "Student connections and activity chart across teaching weeks",
+          "caption": "Chart showing the number of active students in the course by teaching week",
           "weekCol": "Week",
           "activeStudentsCol": "Active Students"
         },
         "riskBreakdown": {
           "title": "Proportion of Students at Risk",
-          "caption": "Donut chart showing academic risk distribution across the cohort",
+          "caption": "Donut chart showing the academic risk distribution across the course",
           "levelCol": "Risk Level",
           "studentsCol": "Students",
           "pctCol": "Percentage"
@@ -21914,9 +22319,8 @@
       }
     },
     "a11y": {
-      "chartDescriptionNotice": "Interactive chart. For screen reader users or tabular view, use the alternative visualization control.",
+      "chartDescriptionNotice": "The same data is also available as an accessible table: use the view selector.",
       "tableSummary": "Table containing the identical numeric figures displayed in the chart",
-      "srOnlyChartTitle": "Chart title for screen readers",
       "valueAxisLabel": "Value axis",
       "categoryAxisLabel": "Categories"
     }
