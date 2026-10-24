@@ -9,6 +9,7 @@ import {
   importFailureOf,
   importFileProblem,
   normalizeImportResult,
+  rowReasonKey,
 } from './question-file-import.models';
 
 /** A file of the given name and size, without reading anything from disk. */
@@ -119,5 +120,18 @@ describe('HU108 - question file import rules', () => {
       'theoryBankUi.import.failure.notTeacher',
     );
     expect(importFailureOf(new Error('boom')).key).toBe('theoryBankUi.import.failure.unexpected');
+  });
+
+  it('explains a row with the editor text of its rule, or a generic text for an unknown rule', () => {
+    const known = new Set(['theoryBank.errors.item.statement.required']);
+    const has = (key: string): boolean => known.has(key);
+
+    expect(rowReasonKey('item.statement.required', has)).toBe(
+      'theoryBank.errors.item.statement.required',
+    );
+    expect(rowReasonKey('item.option_id.reused', has)).toBe(
+      'theoryBankUi.import.result.unknownReason',
+    );
+    expect(rowReasonKey('', has)).toBe('theoryBankUi.import.result.unknownReason');
   });
 });
