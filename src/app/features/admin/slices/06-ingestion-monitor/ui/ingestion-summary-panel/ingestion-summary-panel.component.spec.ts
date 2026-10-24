@@ -211,7 +211,7 @@ describe('IngestionSummaryPanelComponent', () => {
     expect(opened).toEqual(['T02']);
   });
 
-  it('render_cardOpenHint_namesTheStateWithTheWordsOfTheLight', () => {
+  it('render_card_hasNoRedundantViewEventsHint', () => {
     // GIVEN
     fixture.componentRef.setInput('stats', [
       buildStats({ sourceTeam: 'T01', healthStatus: 'HEALTHY' }),
@@ -223,12 +223,7 @@ describe('IngestionSummaryPanelComponent', () => {
     fixture.detectChanges();
 
     // THEN
-    const hints = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('.open-hint'),
-    ).map(el => el.textContent?.trim());
-    expect(hints).toContain('Ver eventos (Al día) →');
-    expect(hints).toContain('Ver eventos (Con errores) →');
-    expect(hints).toContain('Ver eventos (Atrasado) →');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.open-hint')).toBeNull();
   });
 
   it('cards_degradedSource_goesAfterTheLateOnesAndBeforeTheHealthyOnes', () => {
