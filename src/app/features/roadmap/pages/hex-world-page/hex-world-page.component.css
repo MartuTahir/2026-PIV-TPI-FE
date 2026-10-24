@@ -58,6 +58,39 @@
   margin-left: auto;
 }
 
+/* Student status of the second row: reading progress, level and streak. */
+.hud-progress-secondary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.camera-btn-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* Compact HUD pill: reading progress of the unit, next to the level bar. */
+.hex-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-pill, 9999px);
+  font-family: var(--font-ui);
+  font-size: var(--fs-micro);
+  color: var(--tpi-text);
+  white-space: nowrap;
+}
+
+.hex-pill-violet {
+  background: color-mix(in srgb, var(--accent-secondary) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent-secondary) 45%, transparent);
+}
+
 .hud-help {
   display: flex;
   flex-direction: column;
@@ -159,6 +192,16 @@
 
 .hud-contents-head::before {
   content: '';
+}
+
+/* HU-58: links to the zones of the island and back to the section that holds it */
+.hud-zones-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
 }
 
 .hud-contents-close {

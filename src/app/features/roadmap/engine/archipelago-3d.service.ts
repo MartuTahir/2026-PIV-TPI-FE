@@ -4,12 +4,23 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { I18nPort } from '../../../core/i18n';
 import { LoggerService } from '../../../core/logger/logger.service';
 import type { Biome } from '../domain/world-gen/world-gen';
+import { fogPuffsOf } from '../domain/world-gen/fog-spots';
 import {
   atmosphereBlendAt,
   type AtmosphereBlend,
   type AtmosphereMode,
 } from '../../../core/time-of-day/atmosphere-cycle';
 import { TabletopBuilder } from './tabletop-props';
+import {
+  UNLOCK_PULSE_SECONDS,
+  UNLOCK_TRAVEL_SECONDS,
+  advanceUnlockRing,
+  createUnlockRing,
+  disposeUnlockRing,
+  projectToCanvas,
+  type UnlockRing,
+} from './unlock-ring';
+import { ZONE_ISLAND_RADIUS, buildZoneIsland, zoneDock, zoneIslandSpots } from './zone-island';
 
 export type ArchipelagoAtmosphere = AtmosphereMode;
 
@@ -17,6 +28,8 @@ export type ArchipelagoAtmosphere = AtmosphereMode;
 const AUTOPILOT_STALL_SECONDS = 1.2;
 /** Longest trip to an island: past it the boat docks right away so the island always opens. */
 const AUTOPILOT_MAX_SECONDS = 12;
+/** Radius of the gold ring around an unlocked island (the island base is 4.8). */
+const UNLOCK_UNIT_RING_RADIUS = 5.4;
 
 interface AtmospherePalette {
   readonly background: THREE.Color;
@@ -86,6 +99,10 @@ export interface ArchipelagoSection {
   visited: number;
   complete: boolean;
   locked?: boolean;
+  /** `Section.order`: the number the island shows over the route. Falls back to its place. */
+  order?: number;
+  /** Unit of a zone (HU-58): drawn as a small island with a portal next to its unit's. */
+  parentId?: string;
 }
 
 export interface Island3dNode {
@@ -102,6 +119,8 @@ export interface Island3dNode {
   complete: boolean;
   locked?: boolean;
   selectionGroup?: THREE.Group;
+  /** Unit of a zone island (HU-58); absent on a unit's island. */
+  parentId?: string;
 }
 
 export interface ArchipelagoCallbacks {
@@ -251,11 +270,26 @@ export class Archipelago3dService {
     baseScale: number;
   }[] = [];
 
+  // Route of the units: the number of each island over the path and the fog of the locked ones.
+  // The fog reuses the same puffs the hex world draws over its blocked nodes (`getFogTexture`), so
+  // a locked island reads exactly like a blocked node, and it leaves as soon as the unit unlocks.
+  private orderBadges: THREE.Sprite[] = [];
+  private islandFogPuffs: {
+    sprite: THREE.Sprite;
+    baseX: number;
+    baseY: number;
+    baseZ: number;
+    phase: number;
+    rotSpeed: number;
+    baseScale: number;
+  }[] = [];
+
   // Cached textures and shapes
   private static parchmentTex: THREE.CanvasTexture | null = null;
   private static cachedFogTex: THREE.Texture | null = null;
   private static cachedColormapTex: THREE.Texture | null = null;
   private static cachedShipScene: THREE.Group | null = null;
+  private static orderBadgeTex = new Map<number, THREE.Texture>();
 
   // Wide ocean circuits for dolphins patrolling the 4 corners of the map
   private static dolphinCurve1 = new THREE.CatmullRomCurve3(
@@ -298,6 +332,8 @@ export class Archipelago3dService {
 
   // Physical island colliders (prevent the boat from crossing land)
   private islandColliders: IslandCollider[] = [];
+  /** Swirling cores of the zones' portals (HU-58), turned every frame. */
+  private zonePortalCores: THREE.Mesh[] = [];
 
   // Marine and Aerial Fauna (Seagulls, Dolphins and a Whale with a water spout)
   private wildlifeGroup!: THREE.Group;
@@ -382,6 +418,28 @@ export class Archipelago3dService {
   // Quest Beacon
   private questBeaconLight?: THREE.PointLight;
 
+  /**
+   * Unlock animation playing now: camera trip to the island, gold ring around its base and the sign
+   * the page draws when the camera arrives. Null when nothing is celebrating.
+   */
+  private unlockCelebration: {
+    island: Island3dNode;
+    ring: UnlockRing | null;
+    arrived: boolean;
+    readonly onArrive: () => void;
+    readonly onDone: () => void;
+  } | null = null;
+  /** Trip of that celebration: from where it started to the framing of the island. */
+  private unlockCamera: {
+    readonly from: THREE.Vector3;
+    readonly fromLook: THREE.Vector3;
+    readonly to: THREE.Vector3;
+    readonly toLook: THREE.Vector3;
+    t: number;
+    stage: 'travel' | 'hold';
+    hold: number;
+  } | null = null;
+
   // Biome Micro-VFX & Dynamic Creatures
   private spaceOrbiters: {
     group: THREE.Group;
@@ -424,6 +482,8 @@ export class Archipelago3dService {
     this.windmills = [];
     this.volcanoLights = [];
     this.fogPuffs = [];
+    this.orderBadges = [];
+    this.islandFogPuffs = [];
     this.wakeParticles = [];
     this.seagulls = [];
     this.dolphins = [];
@@ -457,6 +517,8 @@ export class Archipelago3dService {
     this.isSailing = false;
     this.onDockCallback = null;
     this.lastFrameTime = null;
+    this.unlockCelebration = null;
+    this.unlockCamera = null;
 
     // Scene with a warm tavern tone
     this.scene = new THREE.Scene();
@@ -515,6 +577,12 @@ export class Archipelago3dService {
     this.scene.add(this.routesGroup);
     this.setupTreasureRoutes();
 
+    // 8.1 Route of the units: where it starts and ends, the number of each island and the fog of
+    // the ones whose unit is still locked.
+    this.setupRouteEnds();
+    this.buildIslandOrderBadges(sections);
+    this.buildIslandFog(sections);
+
     // 9. Navigable 3D boat (ship-large.glb)
     this.setupBoat();
 
@@ -549,6 +617,121 @@ export class Archipelago3dService {
 
   getIsNavigating(): boolean {
     return this.isSailing;
+  }
+
+  /**
+   * Unlock animation of a unit of the archipelago: the camera moves to its island, a gold ring
+   * pulses around its base for a couple of seconds and the page shows the sign. The page decides
+   * when, from the progress diff and the active roadmap/commission; a unit that is not drawn (the
+   * roadmap changed under it) returns false and is simply skipped.
+   *
+   * `prefers-reduced-motion` keeps the ring and the sign and skips the camera trip.
+   */
+  celebrateUnlockUnit(
+    sectionId: string,
+    callbacks: { onArrive: () => void; onDone: () => void },
+  ): boolean {
+    const island = this.islands.find(candidate => candidate.id === sectionId);
+    if (!island) return false;
+    this.cancelUnlockCelebration();
+    this.unlockCelebration = {
+      island,
+      ring: null,
+      arrived: false,
+      onArrive: callbacks.onArrive,
+      onDone: callbacks.onDone,
+    };
+    if (this.reducedMotion || this.isSailing) {
+      this.arriveUnlockCelebration();
+      return true;
+    }
+    const toLook = new THREE.Vector3(island.x, 0.6, island.z);
+    const to = new THREE.Vector3(island.x, 24, island.z + 19);
+    // Where the gaze was: the point of the board the camera was looking at (not 40 units into the
+    // air), so the tilt during the trip follows the map instead of jumping on the first frame.
+    const direction = new THREE.Vector3();
+    this.camera.getWorldDirection(direction);
+    const reach = direction.y < -0.001 ? this.camera.position.y / -direction.y : 40;
+    const fromLook = this.camera.position.clone().addScaledVector(direction, Math.min(reach, 120));
+    this.unlockCamera = {
+      from: this.camera.position.clone(),
+      fromLook,
+      to,
+      toLook,
+      t: 0,
+      stage: 'travel',
+      hold: UNLOCK_PULSE_SECONDS,
+    };
+    return true;
+  }
+
+  /**
+   * Screen point (canvas pixels) to anchor the unlock sign over its island; null when no
+   * celebration is on screen or the island is outside the camera.
+   */
+  unlockBannerAnchor(): { x: number; y: number } | null {
+    const celebration = this.unlockCelebration;
+    if (!celebration || !this.camera || !this.canvas) return null;
+    const above = new THREE.Vector3(celebration.island.x, 5, celebration.island.z);
+    return projectToCanvas(this.camera, above, this.canvas.clientWidth, this.canvas.clientHeight);
+  }
+
+  /** Stops the unlock animation (Escape, another roadmap or commission) and takes the sign down. */
+  cancelUnlockCelebration(): void {
+    if (!this.unlockCelebration) return;
+    this.finishUnlockCelebration();
+  }
+
+  /** The camera got there (or there was no trip): the ring starts and the page shows the sign. */
+  private arriveUnlockCelebration(): void {
+    const celebration = this.unlockCelebration;
+    if (!celebration || celebration.arrived) return;
+    celebration.arrived = true;
+    celebration.ring = createUnlockRing(
+      new THREE.Vector3(celebration.island.x, 0.4, celebration.island.z),
+      UNLOCK_UNIT_RING_RADIUS,
+    );
+    this.scene.add(celebration.ring.mesh);
+    celebration.onArrive();
+  }
+
+  /** Ends the celebration once: camera back to the boat, ring out and the page told to close. */
+  private finishUnlockCelebration(): void {
+    const celebration = this.unlockCelebration;
+    if (!celebration) return;
+    this.unlockCelebration = null;
+    this.unlockCamera = null;
+    if (celebration.ring) disposeUnlockRing(celebration.ring);
+    celebration.onDone();
+  }
+
+  /** One frame of the trip: travel to the island, report arrival, hold, then go back to the boat. */
+  private applyUnlockCamera(dt: number): void {
+    const trip = this.unlockCamera;
+    if (!trip) return;
+    if (trip.stage === 'travel') {
+      trip.t = Math.min(1, trip.t + dt / UNLOCK_TRAVEL_SECONDS);
+      const k = trip.t * trip.t * (3 - 2 * trip.t); // smoothstep
+      this.camera.position.lerpVectors(trip.from, trip.to, k);
+      const look = trip.fromLook.clone().lerp(trip.toLook, k);
+      this.camera.lookAt(look);
+      if (trip.t >= 1) {
+        trip.stage = 'hold';
+        this.arriveUnlockCelebration();
+      }
+      return;
+    }
+    this.camera.position.copy(trip.to);
+    this.camera.lookAt(trip.toLook);
+    trip.hold -= dt;
+    if (trip.hold <= 0) this.finishUnlockCelebration();
+  }
+
+  /** Pulse of the ring; when its time is over, the celebration ends. */
+  private updateUnlockCelebration(dt: number): void {
+    const celebration = this.unlockCelebration;
+    if (!celebration?.ring) return;
+    if (advanceUnlockRing(celebration.ring, dt)) this.finishUnlockCelebration();
   }
 
   /**
@@ -602,6 +785,7 @@ export class Archipelago3dService {
     this.islandGroups = [];
     this.islands = [];
     this.islandColliders = [];
+    this.zonePortalCores = [];
     this.windmills = [];
     this.volcanoLights = [];
     this.coastalFoamRings = [];
@@ -655,6 +839,20 @@ export class Archipelago3dService {
         this.routesGroup.remove(child);
       }
     }
+
+    // The number badges and the island fog share cached textures (one per number, one puff for the
+    // whole world): dispose only their materials, so the cache stays valid for the next rebuild.
+    for (const badge of this.orderBadges) {
+      badge.material.dispose();
+      this.scene?.remove(badge);
+    }
+    this.orderBadges = [];
+    for (const puff of this.islandFogPuffs) {
+      puff.sprite.material.dispose();
+      this.scene?.remove(puff.sprite);
+    }
+    this.islandFogPuffs = [];
+
     this.lanternBuoys = [];
     if (this.questBeaconLight) {
       this.scene?.remove(this.questBeaconLight);
@@ -675,11 +873,27 @@ export class Archipelago3dService {
     // 3. Rebuild the mini-islands with the new list of sections
     this.buildHexClusterIslands(newSections);
 
+    // A running unlock celebration follows its island; if the unit is gone, the celebration ends
+    // (the page takes its sign down and moves on to the next one).
+    if (this.unlockCelebration) {
+      const island = this.islands.find(
+        candidate => candidate.id === this.unlockCelebration?.island.id,
+      );
+      if (island) this.unlockCelebration.island = island;
+      else this.finishUnlockCelebration();
+    }
+
     // 4. Update the crystalline coastal gradient of the sea basin
     this.updateOceanBaseCoastalColors();
 
     // 5. Rebuild nautical routes between islands
     this.setupTreasureRoutes();
+
+    // 5.1 Rebuild the route of the units: ends, island numbers and the fog of the locked ones, so
+    // the fog leaves the island the moment its unit unlocks.
+    this.setupRouteEnds();
+    this.buildIslandOrderBadges(newSections);
+    this.buildIslandFog(newSections);
 
     // 6. If the boat was docked at an island that still exists, keep it there;
     // if it was removed while docked, smoothly transfer it to the first available one.
@@ -1254,7 +1468,9 @@ export class Archipelago3dService {
   // -------------------------------------------------------------
   // Construction of Mini-Islands formed by clusters of HEXAGONS
   // -------------------------------------------------------------
-  private buildHexClusterIslands(sections: ArchipelagoSection[]): void {
+  private buildHexClusterIslands(allSections: ArchipelagoSection[]): void {
+    // The units take the archipelago's places; their zones float next to them (HU-58)
+    const sections = allSections.filter(section => !section.parentId);
     const n = Math.max(1, sections.length);
     const defaultPositions: THREE.Vector3[] = [];
 
@@ -1364,8 +1580,50 @@ export class Archipelago3dService {
       });
     });
 
+    this.buildZoneIslands(allSections.filter(section => section.parentId));
+
     // Setup active quest beacon over docked island
     this.setupQuestBeacon();
+  }
+
+  /**
+   * The zones of each unit (HU-58): a small island per zone next to its unit's, with a portal that
+   * opens, locks or shines complete with the student's progress. They are selected and docked at
+   * like any island.
+   */
+  private buildZoneIslands(zones: ArchipelagoSection[]): void {
+    const units = [...this.islands];
+    for (const unit of units) {
+      const own = zones.filter(zone => zone.parentId === unit.id);
+      const spots = zoneIslandSpots(unit.x, unit.z, unit.radius, own.length);
+      own.forEach((zone, index) => {
+        const spot = spots[index];
+        const state = zone.complete ? 'complete' : zone.locked ? 'locked' : 'open';
+        const built = buildZoneIsland(spot, unit, zone.biome ?? unit.biome, state);
+        built.group.userData = { sectionId: zone.id, index: this.islands.length };
+        this.scene.add(built.group);
+        this.islandGroups.push(built.group);
+        this.zonePortalCores.push(built.core);
+        this.islandColliders.push({ x: spot.x, z: spot.z, r: ZONE_ISLAND_RADIUS * 0.9 });
+        const dock = zoneDock(spot);
+        this.islands.push({
+          id: zone.id,
+          title: zone.title,
+          biome: zone.biome ?? unit.biome,
+          x: spot.x,
+          z: spot.z,
+          radius: ZONE_ISLAND_RADIUS,
+          dockX: dock.x,
+          dockZ: dock.z,
+          dockHeading: dock.heading,
+          group: built.group,
+          complete: zone.complete,
+          locked: zone.locked,
+          selectionGroup: built.selection,
+          parentId: unit.id,
+        });
+      });
+    }
   }
 
   // -------------------------------------------------------------
@@ -2870,7 +3128,9 @@ export class Archipelago3dService {
   // 3D Glowing Nautical Treasure Routes with Lantern Buoys & Kraken
   // -------------------------------------------------------------
   private setupTreasureRoutes(): void {
-    if (this.islands.length < 2) return;
+    // The route joins the units in order; a zone is reached from its unit, not from the route
+    const units = this.islands.filter(island => !island.parentId);
+    if (units.length < 2) return;
 
     const dashMat = new THREE.MeshStandardMaterial({
       color: 0xf59e0b,
@@ -2880,9 +3140,9 @@ export class Archipelago3dService {
       metalness: 0.5,
     });
 
-    for (let i = 0; i < this.islands.length - 1; i++) {
-      const a = this.islands[i];
-      const b = this.islands[i + 1];
+    for (let i = 0; i < units.length - 1; i++) {
+      const a = units[i];
+      const b = units[i + 1];
 
       const start = new THREE.Vector3(a.dockX, 0.35, a.dockZ);
       const end = new THREE.Vector3(b.dockX, 0.35, b.dockZ);
@@ -2954,6 +3214,207 @@ export class Archipelago3dService {
     if (pirateIsland) {
       this.spawnKrakenTentacles(pirateIsland.x, pirateIsland.z);
     }
+  }
+
+  // -------------------------------------------------------------
+  // Route of the units: start and goal, the order over the path and the fog of the locked ones
+  // -------------------------------------------------------------
+
+  /**
+   * Marks where the route begins and ends: a pole with a flag and a lit lantern, green at the
+   * start and gold at the goal, plus a label so the ends never depend on the colour alone.
+   */
+  private setupRouteEnds(): void {
+    const first = this.islands[0];
+    const last = this.islands[this.islands.length - 1];
+    if (!first || !last) return;
+    this.routesGroup.add(this.buildRouteEndMarker(first, 'start', 0));
+    // A course with one unit starts and ends on the same island: the goal moves aside so both
+    // markers stay visible.
+    this.routesGroup.add(this.buildRouteEndMarker(last, 'goal', first === last ? 2.6 : 0));
+  }
+
+  private buildRouteEndMarker(
+    island: Island3dNode,
+    kind: 'start' | 'goal',
+    offsetX: number,
+  ): THREE.Group {
+    const group = new THREE.Group();
+    const color = kind === 'start' ? 0x22c55e : 0xfbbf24;
+    group.position.set(island.dockX + offsetX, 0, island.dockZ);
+
+    const pole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.07, 0.07, 3.4, 8),
+      new THREE.MeshStandardMaterial({ color: 0x3f2a16, roughness: 0.8 }),
+    );
+    pole.position.y = 1.7;
+    group.add(pole);
+
+    const flag = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.5, 0.9, 1, 1),
+      new THREE.MeshStandardMaterial({
+        color,
+        emissive: color,
+        emissiveIntensity: 0.45,
+        side: THREE.DoubleSide,
+        roughness: 0.5,
+      }),
+    );
+    flag.position.set(0.78, 2.9, 0);
+    group.add(flag);
+
+    const lantern = new THREE.Mesh(
+      new THREE.SphereGeometry(0.28, 12, 10),
+      new THREE.MeshBasicMaterial({ color }),
+    );
+    lantern.position.y = 3.6;
+    group.add(lantern);
+
+    const label = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: Archipelago3dService.getRouteLabelTexture(
+          this.i18n.t(kind === 'start' ? 'worldsPage.routeStart' : 'worldsPage.routeGoal'),
+          kind === 'start' ? '#bbf7d0' : '#fde68a',
+        ),
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+      }),
+    );
+    // Above the fog and the island props: the ends of the route are always readable.
+    label.renderOrder = 1001;
+    label.scale.set(4.2, 1.4, 1);
+    label.position.set(0, 4.6, 0);
+    group.add(label);
+
+    return group;
+  }
+
+  /**
+   * Number of each island over the route. `Section.order` is the position the course list edits,
+   * so the number matches the unit the student sees in the course, not the array index.
+   */
+  private buildIslandOrderBadges(sections: ArchipelagoSection[]): void {
+    sections.forEach((section, index) => {
+      // Zones are small islands reached through a portal: the route numbers the units only.
+      if (section.parentId) return;
+      const island = this.islands[index];
+      if (!island) return;
+      const order = section.order ?? index + 1;
+      const badge = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: Archipelago3dService.getOrderBadgeTexture(order),
+          transparent: true,
+          depthTest: false,
+          depthWrite: false,
+        }),
+      );
+      // Always drawn after the fog: the number and the state of a locked unit stay readable.
+      badge.renderOrder = 1000;
+      badge.scale.set(3.4, 3.4, 1);
+      badge.position.set(island.x, 8.6, island.z);
+      this.scene.add(badge);
+      this.orderBadges.push(badge);
+    });
+  }
+
+  /**
+   * Fog over the islands whose unit is still locked, with the same puffs the hex world draws over
+   * its blocked nodes (`fogPuffsOf`): a locked island reads exactly like a blocked node.
+   * `updateSections` rebuilds it, so it leaves the moment the unit unlocks.
+   */
+  private buildIslandFog(sections: ArchipelagoSection[]): void {
+    const texture = Archipelago3dService.getFogTexture();
+    sections.forEach((section, index) => {
+      if (!section.locked) return;
+      const island = this.islands[index];
+      if (!island) return;
+      for (const cloud of fogPuffsOf({
+        x: island.x,
+        z: island.z,
+        dense: true,
+        count: 7,
+        seed: index,
+        spread: 5.5,
+        baseY: 1.8,
+        heightStep: 0.4,
+        scale: 3.2,
+        scaleStep: 0.4,
+      })) {
+        const sprite = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: texture,
+            transparent: true,
+            depthWrite: false,
+            opacity: cloud.opacity,
+            rotation: (cloud.phase * 1.618 * Math.PI) % (Math.PI * 2),
+          }),
+        );
+        sprite.position.set(cloud.bx, cloud.by, cloud.bz);
+        sprite.scale.set(cloud.scale, cloud.scale * 0.7, 1);
+        this.scene.add(sprite);
+        this.islandFogPuffs.push({
+          sprite,
+          baseX: cloud.bx,
+          baseY: cloud.by,
+          baseZ: cloud.bz,
+          phase: cloud.phase,
+          rotSpeed: cloud.rotSpeed,
+          baseScale: cloud.scale,
+        });
+      }
+    });
+  }
+
+  /** Round badge with the unit number, cached per number (one texture per island, not per frame). */
+  private static getOrderBadgeTexture(order: number): THREE.Texture {
+    const cached = Archipelago3dService.orderBadgeTex.get(order);
+    if (cached) return cached;
+
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d')!;
+    ctx.beginPath();
+    ctx.arc(64, 64, 54, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(26, 18, 11, 0.92)';
+    ctx.fill();
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = '#fbbf24';
+    ctx.stroke();
+    ctx.fillStyle = '#fde68a';
+    ctx.font = 'bold 62px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(order), 64, 68);
+
+    const texture = new THREE.CanvasTexture(c);
+    Archipelago3dService.orderBadgeTex.set(order, texture);
+    return texture;
+  }
+
+  /** Label of the route's ends, on a wide canvas so the word never shrinks to unreadable. */
+  private static getRouteLabelTexture(text: string, color: string): THREE.Texture {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 160;
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = 'rgba(26, 18, 11, 0.86)';
+    ctx.beginPath();
+    // Older canvases have no roundRect: a plain rectangle keeps the label readable instead of
+    // breaking the whole scene.
+    if (typeof ctx.roundRect === 'function') ctx.roundRect(8, 24, 496, 112, 40);
+    else ctx.rect(8, 24, 496, 112);
+    ctx.fill();
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.font = 'bold 58px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 256, 82);
+    return new THREE.CanvasTexture(c);
   }
 
   private spawnKrakenTentacles(islandX: number, islandZ: number): void {
@@ -3200,6 +3661,9 @@ export class Archipelago3dService {
     const dt = Math.max(0, rawDt);
     const animDt = this.reducedMotion ? 0 : dt;
 
+    // The zones' portals swirl (HU-58); still with reduced motion
+    for (const core of this.zonePortalCores) core.rotation.z += animDt * 1.4;
+
     // 1. Crystalline Sea Wave Dynamics (Fluid physical movement and sun glints on crests)
     const pos = this.oceanGeom.attributes['position'] as THREE.BufferAttribute;
     const colAttr = this.oceanGeom.attributes['color'] as THREE.BufferAttribute;
@@ -3240,6 +3704,17 @@ export class Archipelago3dService {
         f.sprite.position.x = f.baseX + Math.sin(t * 0.3 + f.phase) * 0.8;
         f.sprite.position.y = f.baseY + Math.cos(t * 0.45 + f.phase) * 0.2;
         f.sprite.position.z = f.baseZ + Math.sin(t * 0.25 + f.phase) * 0.5;
+        const s = f.baseScale * (1 + Math.sin(t * 0.5 + f.phase) * 0.05);
+        f.sprite.scale.set(s * 1.35, s * 0.85, 1);
+        f.sprite.material.rotation += f.rotSpeed * animDt;
+      }
+
+      // 2.1 Fog over the islands of the locked units: the same drift as the node fog, so a locked
+      // island breathes like a blocked node. Reduced motion keeps it still, never hides it.
+      for (const f of this.islandFogPuffs) {
+        f.sprite.position.x = f.baseX + Math.sin(t * 0.3 + f.phase) * 0.55;
+        f.sprite.position.y = f.baseY + Math.cos(t * 0.45 + f.phase) * 0.18;
+        f.sprite.position.z = f.baseZ + Math.sin(t * 0.25 + f.phase) * 0.35;
         const s = f.baseScale * (1 + Math.sin(t * 0.5 + f.phase) * 0.05);
         f.sprite.scale.set(s * 1.35, s * 0.85, 1);
         f.sprite.material.rotation += f.rotSpeed * animDt;
@@ -3463,6 +3938,9 @@ export class Archipelago3dService {
     // 9. V-shaped water wake
     this.updateWake(t);
 
+    // 10. Unlock celebration ring (gold pulse around a just-unlocked island)
+    this.updateUnlockCelebration(dt);
+
     // Keep the scene aligned with the local clock without allocating new Three.js colors per frame.
     this.updateAtmosphereForLocalTime();
     this.renderer.render(this.scene, this.camera);
@@ -3611,6 +4089,10 @@ export class Archipelago3dService {
     this.camera.position.y += (baseCamY - this.camera.position.y) * 0.08;
     this.camera.position.z += (baseCamZ + camTargetZ - this.camera.position.z) * 0.05;
     this.camera.lookAt(camTargetX, 0, camTargetZ);
+
+    // An unlock celebration owns the framing while it lasts; the follow above takes over again
+    // (smoothly, it is the same easing) the moment it ends.
+    this.applyUnlockCamera(dt);
   }
 
   // -------------------------------------------------------------
@@ -4409,6 +4891,10 @@ export class Archipelago3dService {
     this.running = false;
     this.sceneGen++;
     cancelAnimationFrame(this.animId);
+
+    // The ring goes with the scene; its callbacks never run after a teardown.
+    this.unlockCelebration = null;
+    this.unlockCamera = null;
 
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);

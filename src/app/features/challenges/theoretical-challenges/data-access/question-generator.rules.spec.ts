@@ -11,6 +11,7 @@ import {
 } from './question-generator.models';
 import {
   DEFAULT_GENERATION_FORM,
+  EMPTY_TYPE_PERCENT,
   GenerationFormValue,
   POLL_FAST_MS,
   POLL_SLOW_MS,
@@ -76,7 +77,13 @@ describe('validateGenerationForm (HU85)', () => {
   it('CA2 - marks the split by type when it does not add up to 100', () => {
     const errors = validateGenerationForm(
       validForm({
-        typePercent: { multipleChoice: 50, trueFalse: 20, shortAnswer: 10, openAnswer: 10 },
+        typePercent: {
+          ...EMPTY_TYPE_PERCENT,
+          multipleChoice: 50,
+          trueFalse: 20,
+          shortAnswer: 10,
+          openAnswer: 10,
+        },
       }),
       material,
     );
@@ -377,7 +384,7 @@ describe('toAdjustedForm (HU92 CA4, preload the form from a failed request)', ()
 
     expect(adjusted?.value).toEqual({
       totalQuestions: 7,
-      typePercent: parameters.typePercent,
+      typePercent: { ...EMPTY_TYPE_PERCENT, ...parameters.typePercent },
       difficultyPercent: parameters.difficultyPercent,
       documents: [
         { documentId: 'doc-1', pageFrom: 2, pageTo: 3 },
@@ -620,5 +627,124 @@ describe('parameters as the case converter leaves them (HU92 CA4, review)', () =
 
   it('loads the focus topic into the adjusted form', () => {
     expect(toAdjustedForm(failed, material)?.value.focusTopic).toBe('normalización');
+  });
+});
+
+describe('the five types that use the course material (T07, 2026-10-23)', () => {
+  it('the form starts with the nine types and the new ones at 0', () => {
+    expect(DEFAULT_GENERATION_FORM.typePercent).toEqual({
+      multipleChoice: 50,
+      trueFalse: 20,
+      shortAnswer: 10,
+      openAnswer: 20,
+      matching: 0,
+      ordering: 0,
+      missingWord: 0,
+      numeric: 0,
+      cloze: 0,
+    });
+  });
+
+  it('E1 leaves out the new types at 0, so a llm-service without them still takes the request', () => {
+    expect(toGenerationPayload(validForm()).typePercent).toEqual({
+      multipleChoice: 50,
+      trueFalse: 20,
+      shortAnswer: 10,
+      openAnswer: 20,
+    });
+  });
+
+  it('E1 sends a new type once it is asked for, and the old ones always', () => {
+    const payload = toGenerationPayload(
+      validForm({
+        typePercent: {
+          ...EMPTY_TYPE_PERCENT,
+          multipleChoice: 30,
+          matching: 20,
+          ordering: 20,
+          missingWord: 10,
+          numeric: 10,
+          cloze: 10,
+        },
+      }),
+    );
+
+    expect(payload.typePercent).toEqual({
+      multipleChoice: 30,
+      trueFalse: 0,
+      shortAnswer: 0,
+      openAnswer: 0,
+      matching: 20,
+      ordering: 20,
+      missingWord: 10,
+      numeric: 10,
+      cloze: 10,
+    });
+  });
+
+  it('the split of the nine types has to add up to 100', () => {
+    const errors = validateGenerationForm(
+      validForm({ typePercent: { ...DEFAULT_GENERATION_FORM.typePercent, cloze: 10 } }),
+      material,
+    );
+
+    expect(errors.typePercent).toContain('Ahora suma 110 %');
+  });
+
+  const failedWith = (
+    typePercent: GenerationRequestParameters['typePercent'],
+  ): GenerationRequest => ({
+    id: 'req-1',
+    kind: 'THEORY',
+    status: 'FAILED',
+    failureCode: 'INSUFFICIENT_MATERIAL',
+    totalQuestions: 5,
+    createdAt: '2026-10-23T10:00:00Z',
+    parameters: {
+      typePercent,
+      difficultyPercent: { easy: 0, medium: 100, hard: 0 },
+      documents: [{ documentId: 'doc-1' }],
+    },
+  });
+
+  it('adjusting a request from before the new types starts them at 0, never undefined', () => {
+    const adjusted = toAdjustedForm(
+      failedWith({ multipleChoice: 60, trueFalse: 20, shortAnswer: 0, openAnswer: 20 }),
+      material,
+    );
+
+    expect(adjusted?.value.typePercent).toEqual({
+      ...EMPTY_TYPE_PERCENT,
+      multipleChoice: 60,
+      trueFalse: 20,
+      openAnswer: 20,
+    });
+  });
+
+  it('adjusting a request with new types keeps them', () => {
+    const adjusted = toAdjustedForm(
+      failedWith({
+        multipleChoice: 50,
+        trueFalse: 0,
+        shortAnswer: 0,
+        openAnswer: 0,
+        matching: 25,
+        cloze: 25,
+      }),
+      material,
+    );
+
+    expect(adjusted?.value.typePercent).toEqual({
+      ...EMPTY_TYPE_PERCENT,
+      multipleChoice: 50,
+      matching: 25,
+      cloze: 25,
+    });
+  });
+
+  it('the retry sends the split as the service returned it, without adding keys', () => {
+    const split = { multipleChoice: 50, trueFalse: 20, shortAnswer: 10, openAnswer: 20 };
+
+    expect(toRetryPayload(failedWith(split))?.typePercent).toEqual(split);
   });
 });

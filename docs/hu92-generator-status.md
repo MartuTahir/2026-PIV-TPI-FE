@@ -1,8 +1,10 @@
 # Status and pending work: theory question generator (front)
 
-> **Cut-off date:** 2026-10-22.
-> **Branch:** `feature/G04-HU92-complete-generator`, from `develop`. The first part of the story
-> (`feature/G04-HU92-ai-question-generation`, PR #862) is merged into `develop` since 2026-10-21.
+> **Cut-off date:** 2026-10-23.
+> **Branch:** `feature/G04-HU92-new-question-types`, from `develop` (the five new types, §1.5).
+> The first part of the story (`feature/G04-HU92-ai-question-generation`, PR #862) is merged into
+> `develop` since 2026-10-21, and its closing (`feature/G04-HU92-complete-generator`, PR #1037)
+> since 2026-10-22.
 > **Purpose:** anyone, person or agent, who picks up this work knows what is done, what is
 > verified, what is not, and which commands are still to run. If this document contradicts the
 > code, the code wins; fix this document at the same time.
@@ -24,9 +26,9 @@ Everything is pushed. The head is `7a59f125`.
 - `AI_DISABLED` is neither retried nor adjusted (`7a59f125`, §1.4).
 - `develop` is merged into the branch (`1b27098f`). The only conflict was with HU111, where
   `importItem` gets the cohort as a query param: both changes are kept.
-- **Type scope (decided 2026-10-20):** the generator writes 4 of the 15 bank types
-  (`MULTIPLE_CHOICE`, `TRUE_FALSE`, `SHORT_ANSWER`, `OPEN_ANSWER`). The other types are not
-  generated for now; the bank handles them in its own screens.
+- **Type scope (decided 2026-10-20, replaced on 2026-10-23, §1.5):** the generator wrote 4 of the
+  15 bank types (`MULTIPLE_CHOICE`, `TRUE_FALSE`, `SHORT_ANSWER`, `OPEN_ANSWER`). Since 2026-10-23
+  it writes 9.
 - These changes ship in the same deployment window as llm-service 4.0.0 (§3).
 
 ### 1.2 Closing of the story (`feature/G04-HU92-complete-generator`)
@@ -68,7 +70,10 @@ there is no translation when importing. `SINGLE_WORD` and `ESSAY` no longer exis
 | `TRUE_FALSE`      | `TRUE_FALSE`      | lines 88-89: `correctValue`                    | "TRUE_FALSE takes the correct value as its criterion"             |
 | `SHORT_ANSWER`    | `SHORT_ANSWER`    | lines 90-96: `answers` (empty when none)       | "SHORT_ANSWER takes the expected word…" and "…without an answer…" |
 | `OPEN_ANSWER`     | `OPEN_ANSWER`     | lines 97-104: statement as prompt, rubric      | "OPEN_ANSWER: the statement is the prompt and the guide answer…"  |
-| any other         | not imported      | line 105: `undefined`                          | "leaves out a type the bank cannot hold"                          |
+| any other         | not imported      | `default`: `undefined`                         | "leaves out a type the bank cannot hold"                          |
+
+The five types added on 2026-10-23 (`MATCHING`, `ORDERING`, `MISSING_WORD`, `NUMERIC`, `CLOZE`)
+are mapped in §1.5. The line numbers above are those of 2026-10-20.
 
 The labels shown to the professor are the bank labels ("Respuesta corta", "Respuesta abierta").
 
@@ -105,6 +110,47 @@ What the generator page offers for a `FAILED` request:
   professor sees neither button. Adjusting would make no sense: removing the documents that no
   longer exist would leave a request with no material to generate from. The request history stays
   visible.
+
+### 1.5 Five new types (2026-10-23)
+
+Tema 07 announced on 2026-10-23 (`T07-a-front-generador-tipos-nuevos.md`; llm-service `develop`,
+PRs #271 and #282, contract 4.12.0 and later) that the generator also writes the five types that
+use the course material, as agreed with Desafíos Teóricos. The names are those of the bank.
+Still not generated, created by hand in the bank: the calculated ones, the drag-and-drop ones and
+`RANDOM_MATCHING`.
+
+- **Request (E1):** the split by type shows the 9 types (the new ones start at 0). The new keys
+  (`matching`, `ordering`, `missing_word`, `numeric`, `cloze`) travel only when they are above 0,
+  so a llm-service without PR #282 still takes a request that does not use them. Adjusting a failed
+  request that returned only the old four keys starts the new ones at 0 (`toAdjustedForm`).
+- **Review and edition (E4, E5):** `ui/draft-question-card/draft-answer-view.component.ts` shows
+  the fields of each new type and `draft-answer-editor.component.ts` edits them. The edition keeps
+  the numbers as typed text (`DraftQuestionForm`, a comma is a decimal point) and
+  `toQuestionEdit` reads them. The limits of T07 §3 are in `draft-review.rules.ts`; the messages of
+  a gap or blank start with its number. The gaps and blanks follow the `___` of the text, as in the
+  bank's cloze editor.
+- **Import (T07 §5):**
+
+| Generated type | `payload`                              | `criterion`                                                 |
+| -------------- | -------------------------------------- | ----------------------------------------------------------- |
+| `MATCHING`     | `left` in order, `right` shuffled      | `pairs`                                                     |
+| `ORDERING`     | `items` shuffled                       | `order`                                                     |
+| `MISSING_WORD` | `text` and the `options` of each gap   | `correct_index` of each gap                                 |
+| `NUMERIC`      | `{}`                                   | `expected_value`, `tolerance`                               |
+| `CLOZE`        | `text` and the `payload` of each blank | `total_points` (sum of the blanks, 2 decimals) and `blanks` |
+
+The shuffle (`shuffledCopy`) never leaves the original order when there are two or more items, so
+the student does not see the answer. The options of a gap are not shuffled: `correct_index` points
+to their order.
+
+- **Known gap in the bank editor (not in this change):** an imported `CLOZE` keeps the sum of its
+  blanks as `total_points` (3 for three blanks of 1 point, as T07 asks), but the bank's own cloze
+  editor (`theory-item-form`, HU40) always writes `total_points: 100` and only accepts whole points.
+  Editing such a question in the bank asks to share 100 points again. Found by the Codex inspection
+  of 2026-10-23; it needs its own change in the bank editor.
+- **Not verified yet:** the walkthrough against the llm-service demo, which writes the 9 types
+  (`scripts/up.sh local generador-demo`, cohort `7777…`). In the demo `NUMERIC` comes out as a
+  failed question, because the demo material has no numbers.
 
 ## 2. What is verified and what is not
 
