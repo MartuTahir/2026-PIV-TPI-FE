@@ -76,8 +76,10 @@ describe('changedSettings', () => {
     ).toEqual(['qualityVariationEnabled']);
   });
 
-  it('reports a non-empty effect list and ignores an empty one', () => {
-    expect(changedSettings({ ...CHALLENGE_SETTINGS_DEFAULTS, allowedItemEffects: [] })).toEqual([]);
+  it('reports effect lists that differ from the default', () => {
+    expect(changedSettings({ ...CHALLENGE_SETTINGS_DEFAULTS, allowedItemEffects: [] })).toEqual([
+      'allowedItemEffects',
+    ]);
     expect(
       changedSettings({ ...CHALLENGE_SETTINGS_DEFAULTS, allowedItemEffects: ['SHIELD'] }),
     ).toEqual(['allowedItemEffects']);

@@ -9,6 +9,7 @@ import {
   input,
   linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
@@ -478,7 +479,8 @@ export class TeacherPanelPageComponent {
     this.trendFilter();
     this.search();
     this.course();
-    this.table()?.go(1);
+    // `go` reads the table's page; tracked, the effect would send the user back on every page change.
+    untracked(() => this.table()?.go(1));
   });
 
   /**

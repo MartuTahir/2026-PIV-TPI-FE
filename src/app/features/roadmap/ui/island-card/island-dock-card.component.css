@@ -148,10 +148,6 @@
   width: 100%;
 }
 
-.island-row > generic-tooltip {
-  width: 100%;
-}
-
 @media (width >= 640px) {
   .island-card {
     padding: var(--space-4);
@@ -172,10 +168,6 @@
   }
 
   .island-enter {
-    width: auto;
-  }
-
-  .island-row > generic-tooltip {
     width: auto;
   }
 }

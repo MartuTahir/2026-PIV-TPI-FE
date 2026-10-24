@@ -311,6 +311,16 @@ describe('GeneralSectionCardComponent', () => {
     ).toBe('Mostrar');
   });
 
+  it('applies bulk expansion changes while preserving individual disclosure behavior', () => {
+    fixture.componentRef.setInput('bulkExpanded', true);
+    fixture.detectChanges();
+    expect(host().querySelector<HTMLDetailsElement>('details')?.open).toBe(true);
+
+    fixture.componentRef.setInput('bulkExpanded', false);
+    fixture.detectChanges();
+    expect(host().querySelector<HTMLDetailsElement>('details')?.open).toBe(false);
+  });
+
   it('disables the menu entries only of the section that is being modified', () => {
     fixture.componentRef.setInput('mutatingId', SECTION.id);
     const component = fixture.componentInstance;

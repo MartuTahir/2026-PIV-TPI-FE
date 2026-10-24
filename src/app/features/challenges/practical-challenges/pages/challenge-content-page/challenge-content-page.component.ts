@@ -1679,7 +1679,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       const status = this.provisioning.status();
       untracked(() => {
         const previous = this.previousProvisioningStatus;
-        this.previousProvisioningStatus = status;
+        this.previousProvisioningStatus = status ?? undefined;
         if (status === 'READY' && previous !== undefined && previous !== 'READY') {
           this.service.reload();
         }
