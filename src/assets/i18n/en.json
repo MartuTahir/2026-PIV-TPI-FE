@@ -10597,10 +10597,13 @@
     "recent": {
       "movementsTitle": "Latest movements",
       "auctionsTitle": "Latest auctions",
+      "movementsEmptyTitle": "No movements",
       "movementsEmpty": "No movements in the last 3 months yet.",
+      "auctionsEmptyTitle": "No auctions won",
       "auctionsEmpty": "You have not won any auction in the last 3 months yet.",
       "seeMore": "See more",
       "seeMoreMovements": "See all movements",
+      "moreBelow": "Further down: movements and XP",
       "seeMoreAuctions": "See all auctions"
     },
     "errors": {
@@ -10684,6 +10687,7 @@
       "xpBar": "Level XP",
       "xpUnavailable": "XP not available right now.",
       "xpRecentTitle": "Latest movements",
+      "xpRecentEmptyTitle": "No XP breakdown",
       "xpRecentUnavailable": "For now Roadmap only reports your total XP in the course, not each movement that added to it.",
       "levelProgress": "Level {{ level }} · {{ missing }} XP to level {{ next }}",
       "levelMax": "Level {{ level }} · top level"

@@ -10597,10 +10597,13 @@
     "recent": {
       "movementsTitle": "Últimos movimientos",
       "auctionsTitle": "Últimas subastas",
+      "movementsEmptyTitle": "Sin movimientos",
       "movementsEmpty": "Todavía no hay movimientos en los últimos 3 meses.",
-      "auctionsEmpty": "Todavía no ganaste subastas en los últimos 3 meses.",
+      "auctionsEmptyTitle": "Sin subastas ganadas",
+      "auctionsEmpty": "Todavía no ganaste ninguna subasta en los últimos 3 meses.",
       "seeMore": "Ver más",
       "seeMoreMovements": "Ver todos los movimientos",
+      "moreBelow": "Más abajo: movimientos y XP",
       "seeMoreAuctions": "Ver todas las subastas"
     },
     "errors": {
@@ -10684,6 +10687,7 @@
       "xpBar": "XP del nivel",
       "xpUnavailable": "XP no disponible por ahora.",
       "xpRecentTitle": "Últimos movimientos",
+      "xpRecentEmptyTitle": "Sin detalle de XP",
       "xpRecentUnavailable": "Por ahora Roadmap solo informa tu XP total del curso, no cada movimiento que la sumó.",
       "levelProgress": "Nivel {{ level }} · faltan {{ missing }} XP para el {{ next }}",
       "levelMax": "Nivel {{ level }} · nivel máximo"
