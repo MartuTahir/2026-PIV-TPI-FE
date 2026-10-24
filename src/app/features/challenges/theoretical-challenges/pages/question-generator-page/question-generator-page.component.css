@@ -57,3 +57,12 @@
 .focus-target:focus {
   outline: none;
 }
+
+/* The actions of a notice and its close button, in the one action cell of the callout. */
+.notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}

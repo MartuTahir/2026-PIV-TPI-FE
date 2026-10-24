@@ -6226,7 +6226,8 @@
       "approveSelected": "Approve selected ({{ count }})",
       "discardSelected": "Discard selected ({{ count }})",
       "restoreSelected": "Back to pending ({{ count }})",
-      "backToTop": "Back to top"
+      "backToTop": "Back to top",
+      "dismissImport": "Close the import summary"
     },
     "generator": {
       "validation": {
@@ -6291,10 +6292,11 @@
         "removedPages": "We removed the page range of \"{{ name }}\" because the document changed."
       },
       "retryRequest": "Request again with the same settings",
-      "cohortsEmpty": "You have no courses available for question generation",
-      "cohortsHint": "The generator is available in courses where you are a full professor, with editing access.",
-      "course": "Course",
-      "courseLabel": "Course to generate questions for",
+      "courseNotAllowed": "You cannot generate questions in this course",
+      "courseNotAllowedHint": "The generator is available in courses where you are a full professor, with editing access.",
+      "noCourse": "Open the generator from a course",
+      "noCourseHint": "The generator works with the material of one course: go to the course's question bank and select \"Generate with AI\".",
+      "goToCourses": "Go to my courses",
       "newRequest": "New request",
       "materialLoading": "Loading course material…",
       "materialError": "We could not load course material",
@@ -6399,7 +6401,8 @@
         "MISSING_WORD": "Choose the missing word for each gap.",
         "NUMERIC": "Answer with a number, within a margin.",
         "CLOZE": "Fill in a text with several gaps."
-      }
+      },
+      "dismiss": "Close the notice"
     },
     "draftQuestion": {
       "generationError": "This question could not be generated",
@@ -17871,7 +17874,6 @@
     "aria": "Theoretical challenges",
     "quizzes": "My theoretical challenges",
     "bank": "Question bank",
-    "generate": "Generate with AI",
     "corrections": "Pending grading",
     "integrity": "Integrity review"
   },

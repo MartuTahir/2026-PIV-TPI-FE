@@ -221,7 +221,8 @@ describe('Question generator, from the request to the bank (HU92)', () => {
     pastRequests: unknown[] = [],
   ): Promise<void> => {
     harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl(GENERATOR_PAGE);
+    // From the bank of the course, as the professor opens it: the course travels in `?course=`.
+    await harness.navigateByUrl(`${GENERATOR_PAGE}?course=${COHORT}`);
     await settle();
     answerGet(`${API}/course/course-cohorts/me`, {
       content: [

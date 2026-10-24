@@ -466,6 +466,27 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     );
   });
 
+  it('HU120 - closes the summary of the import with its X, and the focus goes to the top', () => {
+    importItem.mockReturnValueOnce(of({ item: { itemId: 10 }, created: true }));
+    const fixture = render(
+      draftOf([question({ reviewStatus: 'APPROVED' })], { status: 'APPROVED' }),
+    );
+    click(fixture, 'Importar al banco');
+    answer(fixture, 'Importar 1');
+    expect(text(fixture)).toContain('1 creadas en tu banco.');
+
+    const close = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'button[aria-label="Cerrar el resumen de la importación"]',
+    );
+    close?.click();
+    fixture.detectChanges();
+
+    expect(text(fixture)).not.toContain('1 creadas en tu banco.');
+    expect(document.activeElement).toBe(
+      (fixture.nativeElement as HTMLElement).querySelector('header.header'),
+    );
+  });
+
   it('HU87 CA2, CA3 - importing again only creates what was missing', () => {
     importItem
       .mockReturnValueOnce(of({ item: { itemId: 10 }, created: false }))

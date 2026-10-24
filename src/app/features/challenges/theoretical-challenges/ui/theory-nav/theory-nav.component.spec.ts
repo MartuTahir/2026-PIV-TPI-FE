@@ -21,17 +21,16 @@ describe('TheoryNavComponent', () => {
     });
   });
 
-  it('renders Generar con IA (HU85, HU120), correction and integrity review, in that order', () => {
+  it('renders correction and integrity review, without the generator of one course (HU120)', () => {
     const { fixture } = render();
     const root = fixture.nativeElement as HTMLElement;
     const links = root.querySelectorAll('nav a');
 
-    expect(links.length).toBe(3);
-    expect(links[0]?.getAttribute('href')).toBe('/challenges/theoretical/generator');
-    expect(links[1]?.textContent?.trim()).toBe('Corrección pendiente');
-    expect(links[1]?.getAttribute('href')).toBe('/challenges/theoretical/corrections');
-    expect(links[2]?.textContent?.trim()).toBe('Revisión de integridad');
-    expect(links[2]?.getAttribute('href')).toBe('/challenges/theoretical/integrity');
+    expect(links.length).toBe(2);
+    expect(links[0]?.textContent?.trim()).toBe('Corrección pendiente');
+    expect(links[0]?.getAttribute('href')).toBe('/challenges/theoretical/corrections');
+    expect(links[1]?.textContent?.trim()).toBe('Revisión de integridad');
+    expect(links[1]?.getAttribute('href')).toBe('/challenges/theoretical/integrity');
   });
 
   it('no longer offers the quiz list or the question bank as tabs', () => {

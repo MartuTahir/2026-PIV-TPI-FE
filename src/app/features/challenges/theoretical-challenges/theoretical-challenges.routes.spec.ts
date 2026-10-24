@@ -1,8 +1,16 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Route, provideRouter, Router, UrlTree } from '@angular/router';
+import {
+  ActivatedRouteSnapshot,
+  Route,
+  convertToParamMap,
+  provideRouter,
+  Router,
+  UrlTree,
+} from '@angular/router';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { BreadcrumbPath } from '../../../core/layout/breadcrumb/breadcrumb.service';
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { Role } from '../../../core/models/auth.model';
 import { TokenStoreService } from '../../../core/services/token-store.service';
@@ -26,6 +34,22 @@ const EXPECTED_TITLES: Record<string, string> = {
 const flat = (routes: readonly Route[]): Route[] =>
   routes.flatMap(route => [route, ...flat(route.children ?? [])]);
 const ROUTES = flat(THEORETICAL_CHALLENGES_ROUTES);
+
+/** A grouping route snapshot with the params of its child and the query params of the URL. */
+const snapshot = (
+  childParams: Record<string, string> = {},
+  queryParams: Record<string, string> = {},
+): ActivatedRouteSnapshot =>
+  ({
+    firstChild: { paramMap: convertToParamMap(childParams) },
+    queryParamMap: convertToParamMap(queryParams),
+  }) as unknown as ActivatedRouteSnapshot;
+
+/** Where the crumb of a grouping route goes, whether its path is fixed or built from the route. */
+const crumbOf = (group: Route, route: ActivatedRouteSnapshot): string => {
+  const path = group.data?.['breadcrumbPath'] as BreadcrumbPath;
+  return typeof path === 'function' ? path(route) : path;
+};
 
 describe('theoretical challenge authorization', () => {
   const role = signal<Role | undefined>(undefined);
@@ -123,9 +147,26 @@ describe('theoretical challenge authorization', () => {
 
     expect(groups.length).toBeGreaterThan(0);
     for (const group of groups) {
-      const target = String(group.data?.['breadcrumbPath']).replace('/challenges/theoretical/', '');
+      const target = crumbOf(group, snapshot())
+        .replace('/challenges/theoretical/', '')
+        .split('?')[0];
       expect(screens.has(target)).toBe(true);
     }
+  });
+
+  it('sends the crumb of the generator group to the generator of the same course (HU120)', () => {
+    const group = ROUTES.find(route =>
+      route.children?.some(child => child.path === 'generator/:cohortId/requests/:requestId'),
+    )!;
+
+    // From the review of a request, the course is the one of its route.
+    expect(crumbOf(group, snapshot({ cohortId: 'c-7' }))).toBe(
+      '/challenges/theoretical/generator?course=c-7',
+    );
+    // From the generator itself, the course is the one it opened with.
+    expect(crumbOf(group, snapshot({}, { course: 'c-7' }))).toBe(
+      '/challenges/theoretical/generator?course=c-7',
+    );
   });
 
   it('asks before leaving a quiz being composed with unsaved changes', () => {

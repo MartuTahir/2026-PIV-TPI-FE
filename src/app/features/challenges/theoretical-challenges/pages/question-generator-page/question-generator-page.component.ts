@@ -13,15 +13,16 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
+  GenericIcon,
+  GenericIconButton,
   GenericProgress,
-  GenericSelect,
-  GenericSelectOption,
   GenericSkeleton,
   GenericSubtitle,
   GenericTabItem,
@@ -66,7 +67,7 @@ import {
   GENERATION_STATUS_LABELS,
   GenerationRequestListComponent,
 } from '../../ui/generation-request-list/generation-request-list.component';
-import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
+import { bankUrl } from '../../data-access/course-bank';
 
 /** The tabs of the page: the form of a new request, and the professor's requests. */
 export type GeneratorTab = 'new' | 'history';
@@ -134,22 +135,26 @@ export const followedStatusMessage = (
     GenerationRequestFormComponent,
     GenerationRequestListComponent,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
+    GenericIcon,
+    GenericIconButton,
     GenericProgress,
-    GenericSelect,
     GenericSkeleton,
     GenericSubtitle,
     GenericTabs,
     GenericTitle,
     MascotComponent,
-    TheoryNavComponent,
+    RouterLink,
   ],
   template: `
-    <app-theory-nav />
     <section class="generator-page">
       <header #pageHeader class="header">
-        <generic-title [level]="1">{{ 'theoretical.generator.title' | t }}</generic-title>
+        <!-- HU120: the page is about one course, so it is named after it; the trail says "generator". -->
+        <generic-title [level]="1">
+          {{ cohort()?.label ?? ('theoretical.generator.title' | t) }}
+        </generic-title>
         <generic-subtitle>{{ 'theoretical.generator.subtitle' | t }}</generic-subtitle>
       </header>
 
@@ -174,34 +179,33 @@ export const followedStatusMessage = (
             {{ 'theoretical.generator.retry' | t }}
           </generic-button>
         </generic-empty-state>
-      } @else if (cohortOptions().length === 0) {
+      } @else if (!cohort()) {
+        <!-- HU120: no course picker, so without a course of its own the generator asks for one. -->
         <generic-empty-state
-          [title]="'theoretical.generator.cohortsEmpty' | t"
-          [description]="'theoretical.generator.cohortsHint' | t"
+          [title]="
+            (course() ? 'theoretical.generator.courseNotAllowed' : 'theoretical.generator.noCourse')
+              | t
+          "
+          [description]="
+            (course()
+              ? 'theoretical.generator.courseNotAllowedHint'
+              : 'theoretical.generator.noCourseHint'
+            ) | t
+          "
         >
           <app-mascot inline icon class="state-mascot" mood="idle" />
+          <a action genericButton variant="secondary" [routerLink]="coursesLink">
+            {{ 'theoretical.generator.goToCourses' | t }}
+          </a>
         </generic-empty-state>
       } @else {
-        <section class="section" aria-labelledby="cohort-heading">
-          <h2 id="cohort-heading" class="section-title">
-            {{ 'theoretical.generator.course' | t }}
-          </h2>
-          <generic-select
-            [ariaLabel]="'theoretical.generator.courseLabel' | t"
-            [options]="cohortOptions()"
-            [disabled]="submitting()"
-            [value]="cohortId() ?? ''"
-            (valueChange)="selectCohort($event)"
-          />
-        </section>
-
         <!-- Above the tabs: the followed request stays in sight from the form and from the history. -->
-        @if (followedRequest() || followedError()) {
+        @if (followedShown() || followedError() || (followedRequest() && retryError())) {
           <section class="section" aria-labelledby="followed-heading">
             <h2 #followedHeading id="followed-heading" class="section-title" tabindex="-1">
               {{ 'theoretical.generator.followedHeading' | t }}
             </h2>
-            @if (followedRequest(); as request) {
+            @if (followedShown() ? followedRequest() : undefined; as request) {
               <!-- Decorative: #followed-status already announces this message. -->
               <div class="followed">
                 <generic-callout
@@ -210,31 +214,41 @@ export const followedStatusMessage = (
                   [live]="false"
                 >
                   <p>{{ followedMessage() }}</p>
-                  @if (request.status === 'READY') {
-                    <generic-button action variant="primary" (click)="review(request)">
-                      {{ 'theoretical.generator.review' | t }}
-                    </generic-button>
-                  }
-                  @if (retryPayload() && !retryError()?.rejected) {
-                    <generic-button
-                      action
-                      variant="secondary"
-                      [disabled]="submitting()"
-                      (click)="retry()"
+                  <!-- One cell of the callout grid: each [action] takes its own, so apart they wrap. -->
+                  <div action class="notice-actions">
+                    @if (request.status === 'READY') {
+                      <generic-button variant="primary" (click)="review(request)">
+                        {{ 'theoretical.generator.review' | t }}
+                      </generic-button>
+                    }
+                    @if (retryPayload() && !retryError()?.rejected) {
+                      <generic-button
+                        variant="secondary"
+                        [disabled]="submitting()"
+                        (click)="retry()"
+                      >
+                        {{ 'theoretical.generator.retryRequest' | t }}
+                      </generic-button>
+                    }
+                    @if (failureAdjustReason(); as reason) {
+                      <generic-button
+                        variant="secondary"
+                        [disabled]="submitting()"
+                        (click)="adjust(reason)"
+                      >
+                        {{ 'theoretical.generator.adjustRequest' | t }}
+                      </generic-button>
+                    }
+                    <!-- HU120: closed until the request changes status; it stays in "Tus pedidos". -->
+                    <button
+                      genericIconButton
+                      type="button"
+                      [attr.aria-label]="'theoretical.generator.dismiss' | t"
+                      (click)="dismissFollowed()"
                     >
-                      {{ 'theoretical.generator.retryRequest' | t }}
-                    </generic-button>
-                  }
-                  @if (failureAdjustReason(); as reason) {
-                    <generic-button
-                      action
-                      variant="secondary"
-                      [disabled]="submitting()"
-                      (click)="adjust(reason)"
-                    >
-                      {{ 'theoretical.generator.adjustRequest' | t }}
-                    </generic-button>
-                  }
+                      <generic-icon name="close" />
+                    </button>
+                  </div>
                 </generic-callout>
               </div>
               @if (followedStepIndex() >= 0) {
@@ -335,6 +349,15 @@ export const followedStatusMessage = (
                   @for (line of notice.removed; track line) {
                     <p>{{ line }}</p>
                   }
+                  <button
+                    action
+                    genericIconButton
+                    type="button"
+                    [attr.aria-label]="'theoretical.generator.dismiss' | t"
+                    (click)="dismissAdjustment()"
+                  >
+                    <generic-icon name="close" />
+                  </button>
                 </generic-callout>
               }
               @if (submitError(); as failure) {
@@ -423,18 +446,33 @@ export class QuestionGeneratorPageComponent {
   /** Cohorts where the user is a full professor. */
   protected readonly cohorts = this.generator.cohortsResource();
 
-  protected readonly cohortOptions = computed<GenericSelectOption[]>(() =>
-    generatorCohortsOf(this.cohorts.hasValue() ? this.cohorts.value() : undefined).map(cohort => ({
-      value: cohort.id,
-      label: this.t('theoretical.generator.cohortOption', {
-        name: cohort.courseBaseName,
-        date: cohort.startDate,
-      }),
-    })),
-  );
-
   /** HU111: the course whose bank opened the generator (`?course=`), so its questions land there. */
   readonly course = input<string | undefined>();
+
+  /**
+   * HU120: the course of the generator, only the one of `?course=` and only if the user is a full
+   * professor there. There is no picker, so it never falls back to another course: without one,
+   * the page asks to open the generator from a course.
+   */
+  protected readonly cohort = computed(() => {
+    const found = generatorCohortsOf(
+      this.cohorts.hasValue() ? this.cohorts.value() : undefined,
+    ).find(candidate => candidate.id === this.course());
+    return found
+      ? {
+          id: found.id,
+          label: this.t('theoretical.generator.cohortOption', {
+            name: found.courseBaseName,
+            date: found.startDate,
+          }),
+        }
+      : undefined;
+  });
+
+  protected readonly cohortId = computed(() => this.cohort()?.id);
+
+  /** Where the courses are listed, to open the generator from one of them. */
+  protected readonly coursesLink = bankUrl(undefined);
 
   /** HU120: the open tab (`?tab=history`), so the history can be linked and survives a reload. */
   readonly tab = input<string | undefined>();
@@ -447,18 +485,6 @@ export class QuestionGeneratorPageComponent {
     { id: 'new', label: this.t('theoretical.generator.newRequest') },
     { id: 'history', label: this.t('theoretical.generator.history') },
   ]);
-
-  /**
-   * The selected cohort: the course the bank came from, or the first one, until the professor picks
-   * another.
-   */
-  protected readonly cohortId = linkedSignal<GenericSelectOption[], string | undefined>({
-    source: this.cohortOptions,
-    computation: (options, previous) => {
-      const wanted = previous?.value ?? this.course();
-      return options.some(option => option.value === wanted) ? wanted : options[0]?.value;
-    },
-  });
 
   /** Documents the generator can read for the selected cohort (E10). */
   protected readonly material = this.generator.materialResource(() => this.cohortId());
@@ -530,6 +556,19 @@ export class QuestionGeneratorPageComponent {
     const error = this.followed.error();
     return error ? describeGeneratorError(error, this.t) : null;
   });
+
+  /**
+   * HU120: the request and status whose notice the professor closed. A new status is a new key,
+   * so the notice shows again when the request moves on (ready, failed).
+   */
+  private readonly dismissedFollowed = signal<string | undefined>(undefined);
+  private readonly followedKey = computed(() => {
+    const request = this.followedRequest();
+    return request ? `${request.id}:${request.status}` : undefined;
+  });
+  protected readonly followedShown = computed(
+    () => this.followedKey() !== undefined && this.followedKey() !== this.dismissedFollowed(),
+  );
 
   protected readonly followedMessage = computed(() => {
     const request = this.followedRequest();
@@ -618,6 +657,7 @@ export class QuestionGeneratorPageComponent {
   private readonly pageHeader = viewChild<ElementRef<HTMLElement>>('pageHeader');
   private readonly followedHeading = viewChild<ElementRef<HTMLElement>>('followedHeading');
   private readonly submitErrorBox = viewChild<ElementRef<HTMLElement>>('submitErrorBox');
+  private readonly requestForm = viewChild(GenerationRequestFormComponent);
 
   /**
    * The body to send again when the followed request failed and retrying makes
@@ -708,10 +748,6 @@ export class QuestionGeneratorPageComponent {
     });
   }
 
-  protected selectCohort(cohortId: string): void {
-    this.cohortId.set(cohortId || undefined);
-  }
-
   /**
    * Opens a tab and writes it in the URL without a new history entry, so a reload or a shared
    * link opens the same tab and the back button still leaves the page.
@@ -744,9 +780,27 @@ export class QuestionGeneratorPageComponent {
     this.followed.reload();
   }
 
+  /** Closes the notice of the followed request; the focus goes to the open tab, next in line. */
+  protected dismissFollowed(): void {
+    this.dismissedFollowed.set(this.followedKey());
+    this.focusAfterRender(`${this.tabsId}-tab-${this.activeTab()}`);
+  }
+
+  /** Closes the notice of "Ajustar el pedido"; the focus goes back to the heading of the form. */
+  protected dismissAdjustment(): void {
+    this.adjustment.set(null);
+    this.focusAfterRender('request-heading');
+  }
+
+  private focusAfterRender(id: string): void {
+    afterNextRender(() => document.getElementById(id)?.focus(), { injector: this.injector });
+  }
+
   protected follow(request: GenerationRequest): void {
     // What went wrong with the previous request does not belong to the one followed now.
     this.retryError.set(null);
+    // A request picked from the history shows its notice again, even if it was closed before.
+    this.dismissedFollowed.set(undefined);
     this.lastStatus = undefined;
     this.followStartedAt = Date.now();
     this.followedId.set(request.id);
@@ -760,6 +814,8 @@ export class QuestionGeneratorPageComponent {
     }
     this.attempted.set(true);
     if (Object.keys(this.errors()).length > 0) {
+      // HU120: the professor lands on what to fix, not on a button that did nothing.
+      this.requestForm()?.focusFirstError(this.errors());
       return;
     }
     const form = this.form();

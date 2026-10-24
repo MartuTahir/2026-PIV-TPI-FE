@@ -1,6 +1,9 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   inject,
   input,
@@ -37,6 +40,7 @@ import {
   DifficultyCount,
   FOCUS_TOPIC_MAX_LENGTH,
   GenerationFormErrors,
+  GenerationFormField,
   GenerationFormValue,
   INSTRUCTIONS_MAX_LENGTH,
   MAX_DOCUMENTS,
@@ -48,6 +52,22 @@ import {
   spreadEvenly,
   totalQuestionsOf,
 } from '../../data-access/question-generator.rules';
+
+/**
+ * The groups of the form in screen order, the fields each one shows the errors of, and the
+ * controls the focus may land on. The optional group picks its field by the error.
+ */
+const FIELD_GROUPS: readonly {
+  name: 'documents' | 'questions' | 'difficulty' | 'optional';
+  fields: readonly GenerationFormField[];
+  controls: string;
+}[] = [
+  { name: 'documents', fields: ['documents'], controls: 'input[type="checkbox"]' },
+  // With no type chosen there is no count field: "Agregar tipo" is the way on.
+  { name: 'questions', fields: ['typeCount', 'totalQuestions'], controls: 'input, button' },
+  { name: 'difficulty', fields: ['difficultyCount'], controls: 'input' },
+  { name: 'optional', fields: ['focusTopic', 'instructions'], controls: 'input, textarea' },
+];
 
 /**
  * Form of a generation request (HU85, HU120): the material, the questions by type, how they
@@ -82,6 +102,7 @@ import {
       >
         <fieldset
           class="group"
+          data-group="documents"
           [attr.aria-describedby]="errors().documents ? 'documents-error' : null"
         >
           <legend class="visually-hidden">{{ 'theoretical.generator.form.material' | t }}</legend>
@@ -107,7 +128,11 @@ import {
         [open]="questionsOpen()"
         (openChange)="questionsOpen.set($event)"
       >
-        <fieldset class="group" [attr.aria-describedby]="questionsDescribedBy()">
+        <fieldset
+          class="group"
+          data-group="questions"
+          [attr.aria-describedby]="questionsDescribedBy()"
+        >
           <legend class="visually-hidden">
             {{ 'theoretical.generator.form.questionsByType' | t }}
           </legend>
@@ -144,6 +169,7 @@ import {
       >
         <fieldset
           class="group"
+          data-group="difficulty"
           [attr.aria-describedby]="
             'difficulty-sum' + (errors().difficultyCount ? ' difficulty-error' : '')
           "
@@ -199,7 +225,7 @@ import {
         [open]="optionalOpen()"
         (openChange)="optionalOpen.set($event)"
       >
-        <fieldset class="group">
+        <fieldset class="group" data-group="optional">
           <legend class="visually-hidden">{{ 'theoretical.generator.form.optional' | t }}</legend>
           <generic-input
             [label]="'theoretical.generator.form.focus' | t"
@@ -255,6 +281,8 @@ import {
 })
 export class GenerationRequestFormComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   /** What the professor filled in; the page keeps it between visits to the status. */
   readonly value = model.required<GenerationFormValue>();
@@ -356,6 +384,43 @@ export class GenerationRequestFormComponent {
     computation: (current, previous) =>
       previous && current === this.lastRescaled ? previous.value : current,
   });
+
+  /**
+   * HU120: after a send that did not validate, takes the focus to the first group that failed,
+   * in screen order, opening it if the professor had folded it: to its empty field, or else to
+   * its first control. The page calls it with the errors it is about to pass in.
+   * @param errors the errors of the failed send
+   */
+  focusFirstError(errors: GenerationFormErrors): void {
+    const failed = FIELD_GROUPS.find(group => group.fields.some(field => errors[field]));
+    if (!failed) {
+      return;
+    }
+    this.groupOpen[failed.name].set(true);
+    // The group may only render its fields once open, with the errors already shown.
+    afterNextRender(
+      () => {
+        const group = this.host.nativeElement.querySelector(`[data-group="${failed.name}"]`);
+        const selector =
+          failed.name === 'optional' ? (errors.focusTopic ? 'input' : 'textarea') : failed.controls;
+        const controls = [
+          ...(group?.querySelectorAll<HTMLInputElement | HTMLButtonElement>(selector) ?? []),
+        ].filter(control => !control.disabled);
+        const empty = controls.find(
+          control => control instanceof HTMLInputElement && control.value.trim() === '',
+        );
+        (empty ?? controls[0])?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private readonly groupOpen = {
+    documents: this.materialOpen,
+    questions: this.questionsOpen,
+    difficulty: this.difficultyOpen,
+    optional: this.optionalOpen,
+  };
 
   /**
    * Reads the message of a group only so the group opens again when it changes.

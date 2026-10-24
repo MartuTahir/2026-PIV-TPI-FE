@@ -60,7 +60,6 @@ import {
   DraftQuestionAction,
   DraftQuestionCardComponent,
 } from '../../ui/draft-question-card/draft-question-card.component';
-import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 import { THEORY_HELP_TOPICS } from '../../help-topics';
 
 /** Filter of the question list. */
@@ -126,10 +125,8 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
     GenericTitle,
     HelpHintComponent,
     MascotComponent,
-    TheoryNavComponent,
   ],
   template: `
-    <app-theory-nav />
     <section class="review-page">
       <header #pageHeader class="header" tabindex="-1">
         <generic-title [level]="1">{{ 'theoretical.draftReview.title' | t }}</generic-title>
@@ -287,11 +284,23 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                     </li>
                   }
                 </ul>
-                @if (summary.created > 0) {
-                  <a action genericButton variant="secondary" [routerLink]="bankLink()">
-                    {{ 'theoretical.draftReview.goToBank' | t }}
-                  </a>
-                }
+                <!-- One cell of the callout grid: each [action] takes its own, so apart they wrap. -->
+                <div action class="notice-actions">
+                  @if (summary.created > 0) {
+                    <a genericButton variant="secondary" [routerLink]="bankLink()">
+                      {{ 'theoretical.draftReview.goToBank' | t }}
+                    </a>
+                  }
+                  <!-- HU120: the questions are already in the bank; closing only hides the summary. -->
+                  <button
+                    genericIconButton
+                    type="button"
+                    [attr.aria-label]="'theoretical.draftReview.dismissImport' | t"
+                    (click)="dismissImport()"
+                  >
+                    <generic-icon name="close" />
+                  </button>
+                </div>
               </generic-callout>
             }
           </section>
@@ -549,6 +558,15 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
         list-style: none;
       }
 
+      /* The link to the bank and the close button, in the one action cell of the callout. */
+      .notice-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: var(--space-2);
+      }
+
       .visually-hidden {
         position: absolute;
         width: 1px;
@@ -642,6 +660,12 @@ export class DraftReviewPageComponent {
 
   protected onScroll(): void {
     this.scrolledFar.set(window.scrollY > BACK_TO_TOP_FROM_PX);
+  }
+
+  /** Closes the summary of the import; the focus goes to the top of the page, just above it. */
+  protected dismissImport(): void {
+    this.importResults.set(null);
+    this.pageHeader()?.nativeElement.focus({ preventScroll: true });
   }
 
   /** Back to the top, without motion when the professor asked for less of it. */

@@ -155,9 +155,16 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     Element.prototype.scrollIntoView = originalScrollIntoView;
   });
 
-  /** Renders the page on a tab, as `?tab=` opens it (HU120); the form tab by default. */
-  const render = (tab?: 'history'): ComponentFixture<QuestionGeneratorPageComponent> => {
+  /**
+   * Renders the page on a tab, as `?tab=` opens it (HU120); the form tab by default. It opens from
+   * the bank of `c-1` (`?course=`), as the professor reaches it; `null` opens it without a course.
+   */
+  const render = (
+    tab?: 'history',
+    course: string | null = 'c-1',
+  ): ComponentFixture<QuestionGeneratorPageComponent> => {
     const fixture = TestBed.createComponent(QuestionGeneratorPageComponent);
+    fixture.componentRef.setInput('course', course ?? undefined);
     if (tab) {
       fixture.componentRef.setInput('tab', tab);
     }
@@ -180,6 +187,8 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
 
   const text = (fixture: ComponentFixture<QuestionGeneratorPageComponent>): string =>
     (fixture.nativeElement as HTMLElement).textContent ?? '';
+  const host = (fixture: ComponentFixture<QuestionGeneratorPageComponent>): HTMLElement =>
+    fixture.nativeElement as HTMLElement;
 
   /** The form, going back to "Nuevo pedido" when a test followed a request from the history. */
   const form = (
@@ -209,11 +218,44 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     fixture.detectChanges();
   };
 
-  it('offers only the cohorts where the user is a full professor', () => {
+  it('HU120 - is titled after the course it works on, with no picker to change it', () => {
     const fixture = render();
 
-    expect(text(fixture)).toContain('Programación IV');
+    expect(host(fixture).querySelector('generic-title')?.textContent).toContain(
+      'Programación IV (desde 2026-03-01)',
+    );
+    expect(host(fixture).querySelector('generic-select')).toBeNull();
+    expect(host(fixture).querySelector('#cohort-heading')).toBeNull();
     expect(text(fixture)).not.toContain('Redes');
+  });
+
+  it('HU120 - is titled after the generator while it has no course', () => {
+    expect(host(render(undefined, null)).querySelector('generic-title')?.textContent).toContain(
+      'Generar preguntas con IA',
+    );
+  });
+
+  it('HU120 - without a course, asks to open it from one and never picks another', () => {
+    const fixture = render(undefined, null);
+
+    expect(text(fixture)).toContain('Abrí el generador desde un curso');
+    expect(host(fixture).querySelector('a[href="/courses"]')?.textContent).toContain(
+      'Ir a mis cursos',
+    );
+    expect(host(fixture).querySelector('app-generation-request-form')).toBeNull();
+    expect(host(fixture).querySelector('[role="tab"]')).toBeNull();
+  });
+
+  it('HU120 - a course where the user is not a full professor is not offered', () => {
+    const fixture = render(undefined, 'c-2');
+
+    expect(text(fixture)).toContain('No podés generar preguntas en este curso');
+    expect(text(fixture)).toContain('profesor a cargo, no de solo lectura');
+    expect(host(fixture).querySelector('app-generation-request-form')).toBeNull();
+  });
+
+  it('HU120 - leaves the theory tabs out: the generator opens from the course', () => {
+    expect(host(render()).querySelector('app-theory-nav')).toBeNull();
   });
 
   it('HU111 - starts on the course whose bank opened it', () => {
@@ -235,6 +277,32 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     });
     const fixture = TestBed.createComponent(QuestionGeneratorPageComponent);
     fixture.componentRef.setInput('course', 'c-3');
+    fixture.detectChanges();
+
+    fillAndSubmit(fixture);
+
+    const [cohortId] = createRequest.mock.calls[0] as [string];
+    expect(cohortId).toBe('c-3');
+  });
+
+  it('HU120 - keeps the course of the bank when the courses arrive after the page opens', () => {
+    const loaded = cohorts.value();
+    cohorts.value.set(undefined);
+    const fixture = TestBed.createComponent(QuestionGeneratorPageComponent);
+    fixture.componentRef.setInput('course', 'c-3');
+    fixture.detectChanges();
+
+    cohorts.value.set({
+      content: [
+        ...(loaded?.content ?? []),
+        {
+          id: 'c-3',
+          courseBaseName: 'Sistemas',
+          startDate: '2026-03-01',
+          professorRole: 'PROFESSOR',
+        },
+      ],
+    });
     fixture.detectChanges();
 
     fillAndSubmit(fixture);
@@ -622,8 +690,6 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
   });
 
   describe('the tabs, and where the focus goes (HU120)', () => {
-    const host = (fixture: ComponentFixture<QuestionGeneratorPageComponent>): HTMLElement =>
-      fixture.nativeElement as HTMLElement;
     const focused = (): string | null => (document.activeElement as HTMLElement | null)?.id ?? null;
 
     it('opens on the form, and on "Tus pedidos" from ?tab=history', () => {
@@ -662,12 +728,6 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
       expect(host(fixture).querySelector('app-generation-request-form')).toBeNull();
       expect(host(fixture).querySelector('#followed-heading')).not.toBeNull();
       expect(host(fixture).querySelector('.followed-mascot')).toBeNull();
-    });
-
-    it('names the course select for assistive tech without a visible label', () => {
-      const select = host(render()).querySelector('generic-select');
-
-      expect(select?.textContent).not.toContain('Curso para el que se generan las preguntas');
     });
 
     it('a sent request brings the top into view and the focus to its status', async () => {
@@ -716,6 +776,68 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
       await fixture.whenStable();
 
       expect(focused()).not.toBe('followed-heading');
+    });
+
+    const closeNotice = (fixture: ComponentFixture<QuestionGeneratorPageComponent>): void => {
+      host(fixture)
+        .querySelector<HTMLButtonElement>('button[aria-label="Cerrar el aviso"]')
+        ?.click();
+      fixture.detectChanges();
+    };
+
+    it('closes the status of the request with its X, and shows it again on its next status', async () => {
+      const fixture = render();
+      fillAndSubmit(fixture);
+      followed.value.set(request({ status: 'GENERATING' }));
+      fixture.detectChanges();
+
+      closeNotice(fixture);
+      await fixture.whenStable();
+
+      // The notice and its progress go together, in the section of the followed request.
+      expect(host(fixture).querySelector('#followed-heading')).toBeNull();
+      expect(host(fixture).querySelector('.followed')).toBeNull();
+      expect(focused()).toBe('generator-tabs-tab-new');
+
+      followed.value.set(request({ status: 'READY' }));
+      fixture.detectChanges();
+
+      expect(text(fixture)).toContain('Las preguntas están listas para revisar.');
+    });
+
+    it('shows a closed status again when its request is picked from the history', () => {
+      requests.value.set({ items: [request({ status: 'GENERATING' })] });
+      const fixture = render();
+      fillAndSubmit(fixture);
+      followed.value.set(request({ status: 'GENERATING' }));
+      fixture.detectChanges();
+      closeNotice(fixture);
+
+      historyList(fixture).followed.emit(request({ status: 'GENERATING' }));
+      fixture.detectChanges();
+
+      expect(host(fixture).querySelector('#followed-heading')).not.toBeNull();
+    });
+
+    it('an incomplete request takes the focus to its first failing field, opening its group', async () => {
+      const fixture = render();
+      fillAndSubmit(fixture, validForm({ documents: [] }));
+      await fixture.whenStable();
+
+      expect(createRequest).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(
+        host(fixture).querySelector('[data-group="documents"] input[type="checkbox"]'),
+      );
+    });
+
+    it('a failing split takes the focus to its first level', async () => {
+      const fixture = render();
+      fillAndSubmit(fixture, validForm({ difficultyCount: { easy: 3, medium: 3, hard: 2 } }));
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(
+        host(fixture).querySelector('[data-group="difficulty"] input'),
+      );
     });
   });
 
@@ -1363,6 +1485,23 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
 
       const notice = (fixture.nativeElement as HTMLElement).querySelector('#adjust-notice');
       expect(notice?.querySelector('[role="status"], [role="alert"], [aria-live]')).toBeNull();
+    });
+
+    it('HU120 - closes the notice with its X and keeps the loaded form', async () => {
+      const fixture = render();
+      openFailed(fixture);
+      await adjust(fixture);
+      const loaded = form(fixture).value();
+
+      (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLButtonElement>('#adjust-notice button[aria-label="Cerrar el aviso"]')
+        ?.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('#adjust-notice')).toBeNull();
+      expect(form(fixture).value()).toEqual(loaded);
+      expect(document.activeElement).toBe(heading(fixture));
     });
 
     it('sends the adjusted form as a NEW request with a NEW key, and the old one stays failed', async () => {
