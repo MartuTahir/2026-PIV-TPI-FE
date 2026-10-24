@@ -9,6 +9,7 @@ import {
   ComposeQuestionRequest,
   ComposedContent,
   ContentPage,
+  EditableContent,
   LevelKind,
   NavigationMode,
   PresentationMode,
@@ -19,6 +20,14 @@ import {
  * composition endpoints.
  */
 export const CONTENTS_PATH = '/theoretical-challenge/contents';
+
+/**
+ * Builds the endpoint of the quiz a challenge currently has, read to edit it.
+ * @param challengeId the engine challenge
+ * @returns the by-challenge endpoint
+ */
+export const contentByChallengeEndpoint = (challengeId: string): string =>
+  `${CONTENTS_PATH}/by-challenge/${challengeId}`;
 
 /** Page size used while there is no pager control in "Mis cuestionarios". */
 const DEFAULT_PAGE_SIZE = 20;
@@ -87,5 +96,34 @@ export class ContentCatalogService {
     return this.httpService.post<ComposedContent, ComposeContentRequest>(CONTENTS_PATH, request, {
       context: inlineErrors(),
     });
+  }
+
+  /**
+   * Reads the quiz a challenge has, as it was saved, to open it in the composer.
+   * It answers `editable: false` once any student opened an attempt or submitted, and 404 when
+   * the challenge has no quiz yet. The composer shows both on the page, so no global notice.
+   * @param challengeId the engine challenge
+   * @returns the quiz with its questions and whether it can still be edited
+   */
+  loadForEdit(challengeId: string): Observable<EditableContent> {
+    return this.httpService.get<EditableContent>(contentByChallengeEndpoint(challengeId), {
+      context: inlineErrors(),
+    });
+  }
+
+  /**
+   * Replaces the quiz of a challenge (it recomposes: the new content has another id and the old one
+   * is retired), only while no student has an attempt. A quiz that already has one answers 409
+   * `content.edit.has_attempts` and nothing changes.
+   * @param contentId the content being edited, the one `loadForEdit` returned
+   * @param request the whole quiz, with the same rules as composing it
+   * @returns the new content
+   */
+  update(contentId: string, request: ComposeContentRequest): Observable<ComposedContent> {
+    return this.httpService.put<ComposedContent, ComposeContentRequest>(
+      `${CONTENTS_PATH}/${contentId}`,
+      request,
+      { context: inlineErrors() },
+    );
   }
 }

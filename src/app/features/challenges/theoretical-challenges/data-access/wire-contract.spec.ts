@@ -7,17 +7,19 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 
-import { ComposedContent } from './content-catalog.models';
+import { ComposedContent, EditableContent } from './content-catalog.models';
 import { ContentCatalogService } from './content-catalog.service';
 import { ManualCorrectionService } from './manual-correction.service';
 import { AttemptResult, DraftSaved, StudentContent } from './student-attempt.models';
 import { TeacherContentViewService } from './teacher-content-view.service';
 import { StudentAttemptService } from './student-attempt.service';
 import {
+  CONTENT_EDIT_HAS_ATTEMPTS_KEY,
   FORWARD_ONLY_KEY,
   WIZARD_ARCADE_KEY,
   backendProblemValue,
   hasBackendProblem,
+  hasGeneralBackendProblem,
   parseBackendError,
   TheoryItem,
   TheoryItemImpact,
@@ -556,6 +558,101 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
     );
 
     expect(hasBackendProblem(error, 'presentation_mode', WIZARD_ARCADE_KEY)).toBe(true);
+  });
+
+  describe('editing the quiz of a challenge', () => {
+    const CHALLENGE = '5b7e4f0a-8a53-4e0c-9c1f-0d1f6e3b7a21';
+    const CONTENT = '0c0f6a4e-2b52-4a68-8f0a-3f8a6f6f1b11';
+
+    it('reads the saved quiz with its item ids, the quiz mode and whether it can be edited', () => {
+      let result: EditableContent | undefined;
+      TestBed.inject(ContentCatalogService)
+        .loadForEdit(CHALLENGE)
+        .subscribe(value => (result = value));
+
+      controller.expectOne(`/api/theoretical-challenge/contents/by-challenge/${CHALLENGE}`).flush({
+        challenge_id: CHALLENGE,
+        editable: false,
+        content: {
+          content_id: CONTENT,
+          grade_scale: 10,
+          quiz_mode: 'WIZARD',
+          presentation_mode: 'CLASSIC',
+          navigation: 'FORWARD_ONLY',
+          level_kind: 'WALKWAY',
+          shuffle_questions: true,
+          questions: [
+            {
+              item_version_id: 71,
+              item_id: 7,
+              statement: '¿Qué es un puerto?',
+              type: 'MULTIPLE_CHOICE',
+              points: 100,
+              payload: { options: ['a', 'b'] },
+              criterion: { correct_index: 0 },
+            },
+          ],
+        },
+      });
+
+      expect(result?.editable).toBe(false);
+      expect(result?.content.contentId).toBe(CONTENT);
+      expect(result?.content.quizMode).toBe('WIZARD');
+      expect(result?.content.gradeScale).toBe(10);
+      expect(result?.content.shuffleQuestions).toBe(true);
+      expect(result?.content.questions[0]?.itemVersionId).toBe(71);
+      expect(result?.content.questions[0]?.itemId).toBe(7);
+    });
+
+    it('replaces the quiz with PUT /contents/{id}, sending the quiz mode and the scale back in snake_case', () => {
+      TestBed.inject(ContentCatalogService)
+        .update(CONTENT, {
+          challengeId: CHALLENGE,
+          items: [{ itemVersionId: 71, order: 1, points: 100 }],
+          presentationMode: 'CLASSIC',
+          navigation: 'FORWARD_ONLY',
+          levelKind: 'WALKWAY',
+          shuffleQuestions: true,
+          gradeScale: 10,
+          quizMode: 'WIZARD',
+        })
+        .subscribe();
+
+      const request = controller.expectOne(`/api/theoretical-challenge/contents/${CONTENT}`);
+      expect(request.request.method).toBe('PUT');
+      expect(request.request.body).toEqual({
+        challenge_id: CHALLENGE,
+        items: [{ item_version_id: 71, order: 1, points: 100 }],
+        presentation_mode: 'CLASSIC',
+        navigation: 'FORWARD_ONLY',
+        level_kind: 'WALKWAY',
+        shuffle_questions: true,
+        grade_scale: 10,
+        quiz_mode: 'WIZARD',
+      });
+      request.flush({ content_id: 'new', total_points: 100, correction: 'IMMEDIATE' });
+    });
+
+    it('reads the 409 of a quiz that already has an attempt by its key', () => {
+      let error: unknown;
+      TestBed.inject(ContentCatalogService)
+        .update(CONTENT, {
+          challengeId: CHALLENGE,
+          items: [{ itemVersionId: 71, order: 1, points: 100 }],
+          presentationMode: 'CLASSIC',
+        })
+        .subscribe({ error: (e: unknown) => (error = e) });
+
+      controller
+        .expectOne(`/api/theoretical-challenge/contents/${CONTENT}`)
+        .flush(
+          { status: 409, error: 'Conflict', message: CONTENT_EDIT_HAS_ATTEMPTS_KEY },
+          { status: 409, statusText: 'Conflict' },
+        );
+
+      expect(hasGeneralBackendProblem(error, CONTENT_EDIT_HAS_ATTEMPTS_KEY)).toBe(true);
+      expect(hasGeneralBackendProblem(error, 'content.edit.other')).toBe(false);
+    });
   });
 });
 

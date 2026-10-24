@@ -13,6 +13,13 @@ export type CorrectionMode = 'IMMEDIATE' | 'DEFERRED';
 export type PresentationMode = 'CLASSIC' | 'ARCADE';
 
 /**
+ * How the quiz is played (HU78): `STANDARD` shows the questions together, `WIZARD` one at a time.
+ * The composer never picks it, but editing a saved quiz has to send it back as it was read,
+ * or a wizard quiz would silently become a standard one.
+ */
+export type QuizMode = 'STANDARD' | 'WIZARD';
+
+/**
  * Whether the student can go back to questions already answered (HU74). It
  * applies to every mode: `FREE` lets them change answers, `FORWARD_ONLY`
  * fixes each answer once they move on.
@@ -96,6 +103,8 @@ export interface ComposeContentRequest {
    * `items`. Absent means false.
    */
   shuffleQuestions?: boolean;
+  /** HU78: absent means `STANDARD`. Editing sends back the mode the quiz had. */
+  quizMode?: QuizMode;
 }
 
 /**
@@ -117,6 +126,11 @@ export interface ComposedContent {
  */
 export interface TeacherContentQuestion {
   itemVersionId: number;
+  /**
+   * The question (the quiz's own copy) this version belongs to. Only the read made to edit
+   * fills it: it is what lets the composer edit the statement or the options of a saved question.
+   */
+  itemId?: number;
   statement: string;
   type: TheoryItemType;
   points: number;
@@ -140,4 +154,17 @@ export interface TeacherContent {
   gradeScale?: GradeScale;
   /** HU100: whether each attempt draws its own question order; absent means `false`. */
   shuffleQuestions?: boolean;
+  /** HU78: absent means `STANDARD`. */
+  quizMode?: QuizMode;
+}
+
+/**
+ * The quiz of a challenge as it was saved, to open it in the composer again
+ * (`EditableContentResponse`). `editable` is false once any student opened an attempt or
+ * submitted: from then on the quiz cannot be edited.
+ */
+export interface EditableContent {
+  challengeId: string;
+  content: TeacherContent;
+  editable: boolean;
 }
