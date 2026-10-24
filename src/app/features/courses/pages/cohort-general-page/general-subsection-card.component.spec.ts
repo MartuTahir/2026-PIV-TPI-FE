@@ -111,10 +111,12 @@ describe('GeneralSubsectionCardComponent', () => {
       'add-resource',
       'add-challenge',
       'add-subsection',
+      'add-node-wizard',
     ]);
     expect(component.contentActionItems(false)).toEqual([
       { id: 'add-resource', label: 'Actividad o recurso' },
       { id: 'add-challenge', label: 'Desafío' },
+      { id: 'add-node-wizard', label: 'Nodo guiado (asistente)' },
     ]);
   });
 
@@ -126,6 +128,7 @@ describe('GeneralSubsectionCardComponent', () => {
       expect(fixture.componentInstance.contentActionItems(false).map(item => item.id)).toEqual([
         'add-resource',
         'add-challenge',
+        'add-node-wizard',
       ]);
     }
   });
