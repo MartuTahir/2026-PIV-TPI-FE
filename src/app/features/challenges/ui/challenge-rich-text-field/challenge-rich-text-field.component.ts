@@ -1,4 +1,4 @@
-import { GenericButtonStyle } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericTooltip } from '@2026-p4-fe/ui';
 import {
   AfterViewInit,
   afterRenderEffect,
@@ -40,7 +40,7 @@ const WRAP_TAGS: Record<'bold' | 'italic' | 'code', [string, string]> = {
 @Component({
   selector: 'app-challenge-rich-text-field',
   standalone: true,
-  imports: [GenericButtonStyle, TPipe],
+  imports: [GenericButtonStyle, GenericTooltip, TPipe],
   templateUrl: './challenge-rich-text-field.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'field nochg full rt-field', '[attr.aria-disabled]': 'disabled() || readOnly()' },

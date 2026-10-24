@@ -34,92 +34,101 @@
     [attr.aria-label]="'challengeCreate.richText.toolbar' | t"
     (keydown)="onToolbarKeydown($event)"
   >
-    <button
-      type="button"
-      data-cmd="bold"
-      tabindex="-1"
-      aria-pressed="false"
-      [title]="'challengeCreate.richText.boldTitle' | t"
-      [attr.aria-label]="'challengeCreate.richText.boldTitle' | t"
-      [disabled]="disabled() || readOnly()"
-      (mousedown)="$event.preventDefault()"
-      (click)="runCommand('bold')"
-    >
-      <b>B</b>
-    </button>
-    <button
-      type="button"
-      data-cmd="italic"
-      tabindex="-1"
-      aria-pressed="false"
-      [title]="'challengeCreate.richText.italicTitle' | t"
-      [attr.aria-label]="'challengeCreate.richText.italicTitle' | t"
-      [disabled]="disabled() || readOnly()"
-      (mousedown)="$event.preventDefault()"
-      (click)="runCommand('italic')"
-    >
-      <i>I</i>
-    </button>
-    <button
-      type="button"
-      data-cmd="code"
-      tabindex="-1"
-      aria-pressed="false"
-      [title]="'challengeCreate.richText.codeTitle' | t"
-      [attr.aria-label]="'challengeCreate.richText.codeTitle' | t"
-      [disabled]="disabled() || readOnly()"
-      (mousedown)="$event.preventDefault()"
-      (click)="runCommand('code')"
-    >
-      <code>&lt;/&gt;</code>
-    </button>
-    <button
-      type="button"
-      data-cmd="link"
-      tabindex="-1"
-      aria-pressed="false"
-      [title]="'challengeCreate.richText.linkTitle' | t"
-      [attr.aria-label]="'challengeCreate.richText.linkTitle' | t"
-      [disabled]="disabled() || readOnly()"
-      (mousedown)="$event.preventDefault()"
-      (click)="runCommand('link')"
-    >
-      🔗
-    </button>
-    <button
-      type="button"
-      data-cmd="list"
-      tabindex="-1"
-      aria-pressed="false"
-      [title]="'challengeCreate.richText.listTitle' | t"
-      [attr.aria-label]="'challengeCreate.richText.listTitle' | t"
-      [disabled]="disabled() || readOnly()"
-      (mousedown)="$event.preventDefault()"
-      (click)="runCommand('list')"
-    >
-      •≡
-    </button>
-    <button
-      type="button"
-      class="rt-preview-toggle"
-      [title]="
+    <generic-tooltip [text]="'challengeCreate.richText.boldTitle' | t" position="top">
+      <button
+        type="button"
+        data-cmd="bold"
+        tabindex="-1"
+        aria-pressed="false"
+        [attr.aria-label]="'challengeCreate.richText.boldTitle' | t"
+        [disabled]="disabled() || readOnly()"
+        (mousedown)="$event.preventDefault()"
+        (click)="runCommand('bold')"
+      >
+        <b>B</b>
+      </button>
+    </generic-tooltip>
+    <generic-tooltip [text]="'challengeCreate.richText.italicTitle' | t" position="top">
+      <button
+        type="button"
+        data-cmd="italic"
+        tabindex="-1"
+        aria-pressed="false"
+        [attr.aria-label]="'challengeCreate.richText.italicTitle' | t"
+        [disabled]="disabled() || readOnly()"
+        (mousedown)="$event.preventDefault()"
+        (click)="runCommand('italic')"
+      >
+        <i>I</i>
+      </button>
+    </generic-tooltip>
+    <generic-tooltip [text]="'challengeCreate.richText.codeTitle' | t" position="top">
+      <button
+        type="button"
+        data-cmd="code"
+        tabindex="-1"
+        aria-pressed="false"
+        [attr.aria-label]="'challengeCreate.richText.codeTitle' | t"
+        [disabled]="disabled() || readOnly()"
+        (mousedown)="$event.preventDefault()"
+        (click)="runCommand('code')"
+      >
+        <code>&lt;/&gt;</code>
+      </button>
+    </generic-tooltip>
+    <generic-tooltip [text]="'challengeCreate.richText.linkTitle' | t" position="top">
+      <button
+        type="button"
+        data-cmd="link"
+        tabindex="-1"
+        aria-pressed="false"
+        [attr.aria-label]="'challengeCreate.richText.linkTitle' | t"
+        [disabled]="disabled() || readOnly()"
+        (mousedown)="$event.preventDefault()"
+        (click)="runCommand('link')"
+      >
+        🔗
+      </button>
+    </generic-tooltip>
+    <generic-tooltip [text]="'challengeCreate.richText.listTitle' | t" position="top">
+      <button
+        type="button"
+        data-cmd="list"
+        tabindex="-1"
+        aria-pressed="false"
+        [attr.aria-label]="'challengeCreate.richText.listTitle' | t"
+        [disabled]="disabled() || readOnly()"
+        (mousedown)="$event.preventDefault()"
+        (click)="runCommand('list')"
+      >
+        •≡
+      </button>
+    </generic-tooltip>
+    <generic-tooltip
+      [text]="
         (previewOpen()
           ? 'challengeCreate.richText.hidePreview'
           : 'challengeCreate.richText.showPreview'
         ) | t
       "
-      [attr.aria-label]="
-        (previewOpen()
-          ? 'challengeCreate.richText.hidePreview'
-          : 'challengeCreate.richText.showPreview'
-        ) | t
-      "
-      [attr.aria-expanded]="previewOpen()"
-      aria-controls="challenge-preview-panel"
-      (click)="togglePreview()"
+      position="top"
     >
-      ◧
-    </button>
+      <button
+        type="button"
+        class="rt-preview-toggle"
+        [attr.aria-label]="
+          (previewOpen()
+            ? 'challengeCreate.richText.hidePreview'
+            : 'challengeCreate.richText.showPreview'
+          ) | t
+        "
+        [attr.aria-expanded]="previewOpen()"
+        aria-controls="challenge-preview-panel"
+        (click)="togglePreview()"
+      >
+        ◧
+      </button>
+    </generic-tooltip>
   </div>
 </div>
 <div class="rt-link" hidden>

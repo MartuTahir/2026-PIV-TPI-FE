@@ -52,6 +52,15 @@ describe('ChallengeRichTextFieldComponent', () => {
     host.querySelector<HTMLButtonElement>(`[data-cmd=${command}]`)!.click();
   }
 
+  it('gives every toolbar button a hover tooltip instead of a native title', () => {
+    const buttons = Array.from(host.querySelectorAll<HTMLButtonElement>('.rt-bar button'));
+    expect(buttons.length).toBe(6);
+    for (const button of buttons) {
+      expect(button.closest('generic-tooltip')).not.toBeNull();
+      expect(button.hasAttribute('title')).toBe(false);
+    }
+  });
+
   it('has a title input and a code box for the description, both empty', () => {
     expect(titleInput().maxLength).toBe(100);
     expect(box.tagName).toBe('TEXTAREA');
