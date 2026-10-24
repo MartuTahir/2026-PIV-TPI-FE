@@ -7786,6 +7786,11 @@
           "step2": "«Agregar saldo» suma un monto a la key; «Corregir saldo» fija lo que tiene ahora y el consumo se cuenta desde ahí. El consumo sin key no tiene saldo y se muestra aparte.",
           "step3": "Los importes se estiman con los tokens y una tabla de precios, así que pueden diferir de lo que cobra el proveedor. No incluyen los cursos con la IA desactivada."
         },
+        "courseUsage": {
+          "title": "Consumo por curso",
+          "step1": "Cuánto consume cada curso y cada profesor en el período.",
+          "step2": "Los costos se calculan con los tokens y la tabla de precios, así que pueden diferir de la factura del proveedor."
+        },
         "domainUsage": {
           "title": "Consumo por funcionalidad",
           "step1": "Una funcionalidad es la parte de la plataforma que usó la IA, como el tutor o el evaluador. Plataforma es el uso sin curso, como la calibración.",
@@ -8049,19 +8054,18 @@
       "users": {
         "disabledTitle": "Vista por usuario deshabilitada",
         "disabledDescription": "El servicio la mantiene apagada hasta que se apruebe la decisión de privacidad sobre el consumo por usuario. Mientras tanto, el consumo agregado está en Resumen, Funcionalidades y Evolución.",
-        "tableCaption": "Consumo por usuario del curso",
-        "title": "Usuarios y total del curso",
-        "subtitle": "Cuánto consume cada usuario y cuánto tiene asignado cada curso en el período.",
+        "coursesCaption": "Consumo de IA por curso",
+        "title": "Consumo por curso",
         "tabLabel": "Elegí qué rol ver",
-        "studentsTab": "Alumnos",
+        "coursesTab": "Cursos",
         "professorsTab": "Profesores",
         "courseFilter": {
           "label": "Curso",
           "clear": "Quitar curso",
           "hint": "Dejalo vacío para ver todos los cursos."
         },
-        "emptyTitle": "No hay consumo de usuarios",
-        "emptyDescription": "Ningún usuario registró consumo de IA con esta vista y estos filtros.",
+        "emptyTitle": "No hay consumo registrado",
+        "emptyDescription": "No se registró consumo de IA con esta vista y estos filtros.",
         "columns": {
           "user": "Usuario",
           "course": "Curso",
@@ -8071,29 +8075,9 @@
           "calls": "Llamadas",
           "tokens": "Tokens"
         },
-        "userNameless": "Usuario sin nombre",
         "courseUnnamed": "Curso sin nombre",
-        "noApplicable": "No aplica",
-        "pools": {
-          "title": "Bolsas de los cursos",
-          "total": "Total",
-          "allocated": "Asignado",
-          "available": "Disponible",
-          "courseColumn": "Curso",
-          "actions": "Acciones",
-          "noun": "cursos",
-          "empty": "No hay bolsas de cursos para mostrar.",
-          "setBudget": "Fijar total",
-          "setBudgetLabel": "Fijar el total del curso {{ course }}",
-          "view": {
-            "label": "Ver las bolsas como",
-            "cards": "Tarjetas",
-            "list": "Tabla"
-          }
-        },
         "pager": {
-          "noun": "usuarios",
-          "summary": "Usuarios {{ from }}–{{ to }} de {{ total }}",
+          "coursesNoun": "cursos",
           "previous": "Página anterior",
           "next": "Página siguiente",
           "page": "Página {{ number }} de {{ totalPages }}",
@@ -8134,33 +8118,8 @@
             "emptyDescription": "Este profesor ya no figura en el consumo con el curso elegido."
           }
         },
-        "setBudget": "Fijar total del curso",
-        "saving": "Guardando…",
-        "saved": "Total del curso actualizado.",
-        "saveFailed": "No se pudo fijar el total del curso.",
         "auditErrorTitle": "No se pudo leer el consumo",
-        "auditErrorHint": "El servicio no pudo auditar la consulta, así que no devolvió los datos. Probá de nuevo.",
-        "budget": {
-          "title": "Fijar total del curso",
-          "subtitle": "El total que el curso puede gastar: asignado y disponible se recalculan solo.",
-          "courseLabel": "Curso",
-          "totalLabel": "Total del curso (U$S)",
-          "totalPlaceholder": "Ej.: 50.0000",
-          "totalHelp": "Es el total vigente, no un incremento. El mínimo lo define el servidor.",
-          "reasonLabel": "Motivo",
-          "reasonPlaceholder": "Contanos por qué cambiás el total",
-          "minimumUsd": "El mínimo aceptado es {{ minimum }}.",
-          "cancel": "Cancelar",
-          "sending": "Guardando…",
-          "save": "Guardar total",
-          "invalidAmount": "El monto debe ser un numero positivo con hasta 4 decimales.",
-          "reasonRequired": "Contanos el motivo del cambio.",
-          "maximumUsd": "El total no puede superar {{ maximum }}.",
-          "confirmTitle": "Confirmar nuevo total",
-          "confirmMessage": "Vas a fijar el total de {{ course }} en {{ total }}. Esto cambia lo que el curso puede gastar en IA.",
-          "confirm": "Confirmar total"
-        },
-        "setBudgetEmpty": "Sin curso para editar"
+        "auditErrorHint": "El servicio no pudo auditar la consulta, así que no devolvió los datos. Probá de nuevo."
       },
       "providers": {
         "tableCaption": "Saldo por proveedor",
@@ -8438,7 +8397,7 @@
         "aiProviders": "Saldo por proveedor",
         "aiDomains": "Funcionalidades",
         "aiTimeseries": "Evolución del costo",
-        "aiUsers": "Usuarios y cursos",
+        "aiUsers": "Consumo por curso",
         "aiSystems": "Sistemas",
         "alerts": "Alertas y umbrales",
         "ingestion": "Monitor de datos",
