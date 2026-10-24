@@ -99,7 +99,7 @@ describe('CourseAiPanelComponent', () => {
     fixture.detectChanges();
   }
 
-  it('offersOnlyChatModelsOfMyKeys_andSaysBothUsesRunOnThePlatform', () => {
+  it('offersOnlyChatModelsOfMyKeys_andSaysEveryUseRunsOnThePlatform', () => {
     const host = render();
 
     expect((providers['cardsResource'].mock.calls[0][0] as () => unknown)()).toEqual({
@@ -109,7 +109,7 @@ describe('CourseAiPanelComponent', () => {
       'Mi Groq · llama-3.3-70b-versatile',
       'Mi Groq · llama-3.1-8b-instant',
     ]);
-    expect(panel.rows().map(row => row.state)).toEqual(['platform', 'platform']);
+    expect(panel.rows().map(row => row.state)).toEqual(Array(8).fill('platform'));
     openKeyDrawers();
     expect(host.textContent).toContain('Generador teóricos');
     expect(host.textContent).toContain('Tutor');
@@ -132,7 +132,7 @@ describe('CourseAiPanelComponent', () => {
     expect(tested).not.toContain('k2');
   });
 
-  it('putsTheModelsRecommendedForEachUseFirst_withABadge', () => {
+  it('offersOnlyTheRecommendedModelsWhereThereIsARecommendation_andAnyChatModelElsewhere', () => {
     render();
     panel.discovered.set({
       k1: [
@@ -145,38 +145,59 @@ describe('CourseAiPanelComponent', () => {
       ],
     });
 
-    const { generator, tutor } = panel.optionsByUse();
+    const options = panel.optionsByUse();
+    const labels = (use: keyof typeof options): string[] =>
+      options[use].map(option => option.label);
 
-    expect(tutor.map(option => option.label)).toEqual([
-      'Mi Groq · llama-3.1-8b-instant',
-      'Mi Groq · llama-3.3-70b-versatile',
-    ]);
-    expect(tutor[0].badge?.ariaLabel).toBe('Recomendado');
-    expect(tutor[1].badge).toBeUndefined();
-    expect(generator.map(option => option.label)).toEqual([
+    expect(labels('tutor')).toEqual(['Mi Groq · llama-3.1-8b-instant']);
+    expect(labels('generator')).toEqual([]);
+    expect(labels('moderator')).toEqual([]);
+    expect(labels('authoring')).toEqual([
       'Mi Groq · llama-3.3-70b-versatile',
       'Mi Groq · llama-3.1-8b-instant',
     ]);
-    expect(generator.every(option => option.badge === undefined)).toBe(true);
+    expect(labels('practical_grader')).toEqual(labels('authoring'));
+    expect(labels('open_answer_grader')).toEqual(labels('authoring'));
+    expect(labels('agent')).toEqual(labels('authoring'));
   });
 
-  it('dropsTheBadgeOfThePickedModel_soTheCheckKeepsTheListAligned', () => {
+  it('offersTheEvaluatorOnlyTheModelTheAdministrationCalibrated', () => {
     render();
-    panel.discovered.set({
-      k1: [
-        {
-          modelId: 'llama-3.1-8b-instant',
-          displayName: 'x',
-          kind: 'chat',
-          recommendedFor: ['tutor'],
-        },
-      ],
-    });
-    panel.pick('tutor', 'k1|llama-3.1-8b-instant');
+    assignments.value.set([
+      {
+        function: 'EVALUATOR',
+        source: 'GLOBAL',
+        principalModelDeploymentId: 'p1',
+        backups: [],
+        activationState: 'ACTIVE',
+      },
+    ]);
+    deployments.value.set([
+      {
+        id: 'p1',
+        provider: 'openai-compatible',
+        modelId: 'llama-3.3-70b-versatile',
+        state: 'ENABLED',
+      },
+    ]);
 
-    const { tutor } = panel.optionsByUse();
+    expect(panel.optionsByUse().evaluator.map(option => option.label)).toEqual([
+      'Mi Groq · llama-3.3-70b-versatile',
+    ]);
+  });
 
-    expect(tutor.find(option => option.value === 'k1|llama-3.1-8b-instant')?.badge).toBeUndefined();
+  it('offersTheEvaluatorNothingWhileTheCourseEvaluatorIsUnknown', () => {
+    render();
+
+    expect(panel.optionsByUse().evaluator).toEqual([]);
+  });
+
+  it('saysWhyNoModelCanBeTurnedOn_perKindOfUse', () => {
+    render();
+
+    expect(panel.noModelsKey('tutor')).toBe('courses.aiSettings.personal.noRecommendedModels');
+    expect(panel.noModelsKey('evaluator')).toBe('courses.aiSettings.personal.noSameModel');
+    expect(panel.noModelsKey('agent')).toBe('courses.aiSettings.personal.noModels');
   });
 
   it('turnsOnARegisteredModelForTheTutor_andTellsThePage', () => {
@@ -238,7 +259,8 @@ describe('CourseAiPanelComponent', () => {
     );
 
     openKeyDrawers();
-    expect(panel.rows().map(row => row.state)).toEqual(['mine', 'other']);
+    expect(panel.rowFor('generator').state).toBe('mine');
+    expect(panel.rowFor('tutor').state).toBe('other');
     expect(panel.pickedOf('generator')).toBe('k1|llama-3.3-70b-versatile');
     expect(host.textContent).toContain('Usa tu key: Mi Groq · llama-3.3-70b-versatile');
     expect(host.textContent).toContain('Tu key falló el');
@@ -382,7 +404,7 @@ describe('CourseAiPanelComponent', () => {
     expect(assignments.reload).toHaveBeenCalled();
   });
 
-  it('showsOneReadOnlyCardPerFunction_andOffersTheKeyOnlyInTheTutorAndTheTheoryGenerator', () => {
+  it('showsOneReadOnlyCardPerFunction_andOffersTheKeyInEveryOne', () => {
     const host = render();
     assignments.value.set(
       (['AGENT', 'OPEN_ANSWER_GRADER', 'AUTHORING', 'PRACTICAL_GRADER'] as const).map(fn => ({
@@ -400,14 +422,17 @@ describe('CourseAiPanelComponent', () => {
       .map(card => card.componentInstance as LlmFunctionCardComponent);
     expect(cards.length).toBe(8);
     expect(cards.every(card => card.readOnly())).toBe(true);
-    expect(cards.filter(card => card.drawerExtra()).map(card => card.spec().key)).toEqual([
-      'TUTOR',
-      'GENERATOR',
-    ]);
-    expect(host.textContent).toContain('Usar mi key');
+    expect(cards.filter(card => card.drawerExtra()).map(card => card.spec().key)).toEqual(
+      cards.map(card => card.spec().key),
+    );
+    openKeyDrawers();
+    // Each drawer holds its own use: the agent one talks about @agente, the evaluator about calibration.
+    expect(host.textContent).toContain('Responde cuando alguien escribe @agente');
+    expect(host.textContent).toContain('mismo modelo que ya calibró la administración');
+    expect(host.querySelectorAll('app-personal-key-use').length).toBe(8);
   });
 
-  it('aUseWithoutControlsYetDoesNotBreakTheRows', () => {
+  it('anActivationOfOneUseDoesNotChangeTheOthers', () => {
     render(
       [MY_KEY],
       [
@@ -421,9 +446,9 @@ describe('CourseAiPanelComponent', () => {
       ],
     );
 
-    expect(panel.rows().map(row => row.use)).toEqual(['generator', 'tutor']);
+    expect(panel.rowFor('agent').state).toBe('mine');
     expect(panel.rowFor('tutor').state).toBe('platform');
-    expect(panel.rowFor('agent').state).toBe('platform');
+    expect(panel.rowFor('moderator').state).toBe('platform');
   });
 
   it('keepsTheCardsWhenOnlyThePersonalKeysFailToLoad', () => {

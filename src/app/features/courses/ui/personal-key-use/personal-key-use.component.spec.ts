@@ -113,4 +113,14 @@ describe('PersonalKeyUseComponent', () => {
 
     expect(host.querySelector('.chain')).toBeNull();
   });
+
+  it('saysWhyThereAreNoModelsWithTheMessageItIsGiven', () => {
+    const host = render({
+      hasKeys: true,
+      options: [],
+      noModelsKey: 'courses.aiSettings.personal.noRecommendedModels',
+    });
+
+    expect(host.textContent).toContain('solo sirven los modelos recomendados');
+  });
 });

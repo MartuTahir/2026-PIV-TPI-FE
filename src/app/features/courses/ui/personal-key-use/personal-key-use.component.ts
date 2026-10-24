@@ -33,6 +33,8 @@ export class PersonalKeyUseComponent {
   /** True when the personal keys could not be loaded. */
   readonly keysFailed = input(false);
   readonly busy = input(false);
+  /** Translation key of what to say when none of the teacher's models can be turned on. */
+  readonly noModelsKey = input('courses.aiSettings.personal.noModels');
   /** Models the course runs when this key fails, in order (principal first); empty hides it. */
   readonly fallback = input<readonly string[]>([]);
 

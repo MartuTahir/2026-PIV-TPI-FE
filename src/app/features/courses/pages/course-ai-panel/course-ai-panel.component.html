@@ -9,26 +9,21 @@
   (retry)="retry()"
 />
 
-<ng-template #personalKey let-use>
-  <app-personal-key-use
-    [row]="rowFor(use)"
-    [options]="optionsOf(use)"
-    [picked]="pickedOf(use)"
-    [hasKeys]="hasKeys()"
-    [keysFailed]="keysFailed()"
-    (retryKeys)="retryKeys()"
-    [busy]="busyOf(use)"
-    [fallback]="use === 'tutor' ? tutorFallback() : []"
-    (pick)="pick(use, $event)"
-    (activate)="activate(use)"
-    (deactivate)="deactivate(use)"
-  />
-</ng-template>
-
-<ng-template #tutorKey>
-  <ng-container *ngTemplateOutlet="personalKey; context: { $implicit: 'tutor' }" />
-</ng-template>
-
-<ng-template #generatorKey>
-  <ng-container *ngTemplateOutlet="personalKey; context: { $implicit: 'generator' }" />
-</ng-template>
+@for (use of uses; track use) {
+  <ng-template #slot>
+    <app-personal-key-use
+      [row]="rowFor(use)"
+      [options]="optionsByUse()[use]"
+      [picked]="pickedOf(use)"
+      [hasKeys]="hasKeys()"
+      [keysFailed]="keysFailed()"
+      (retryKeys)="retryKeys()"
+      [busy]="busy()[use] ?? false"
+      [noModelsKey]="noModelsKey(use)"
+      [fallback]="use === 'tutor' ? tutorFallback() : []"
+      (pick)="pick(use, $event)"
+      (activate)="activate(use)"
+      (deactivate)="deactivate(use)"
+    />
+  </ng-template>
+}

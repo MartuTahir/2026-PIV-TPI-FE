@@ -14304,6 +14304,30 @@
         "otherActive": "Uses the personal key of another teacher of the course.",
         "unavailable": "Your key or its model is no longer available: the platform AI is used.",
         "uses": {
+          "moderator": {
+            "title": "Tutor classifier",
+            "body": "Decides what kind of question the student asks before the tutor answers. Every student of the course uses it and there is only one per course. If your key fails, the platform classifier takes over."
+          },
+          "authoring": {
+            "title": "Practical generator",
+            "body": "The practicals you ask to generate in this course. There is only one per course. If your key fails, the platform model is used."
+          },
+          "practical_grader": {
+            "title": "Practical evaluator",
+            "body": "Grades the practicals of the students of the course. There is only one per course. If your key fails, the platform grades."
+          },
+          "open_answer_grader": {
+            "title": "Theory evaluator",
+            "body": "Grades the open answers of the students of the course. There is only one per course. If your key fails, the platform grades."
+          },
+          "agent": {
+            "title": "Agent",
+            "body": "Answers when someone writes @agente in the course. It is independent of the tutor key and there is only one per course. If your key fails, the platform answers."
+          },
+          "evaluator": {
+            "title": "Tutor evaluator",
+            "body": "Grades attempts with your key, but only with the same model the administration already calibrated. If your key fails, it continues with that same model on the platform key."
+          },
           "generator": {
             "title": "Theory generator",
             "body": "Questions and drafts you request in this course. If your key fails, the request fails with the reason and the platform AI is not used."
@@ -14315,6 +14339,9 @@
         },
         "failedGenerator": "Your key failed on {{ date }}: check it or stop using it in this course.",
         "failedTutor": "Your key failed on {{ date }}: your students went on with the platform tutor.",
+        "failedPlatform": "Your key failed on {{ date }}: the course continued with the platform.",
+        "noRecommendedModels": "Only the recommended models work for this function, and your keys do not offer any yet.",
+        "noSameModel": "This evaluator only accepts the same model the administration calibrated, and your keys do not offer it yet.",
         "keysLoadError": "Your personal keys could not be loaded",
         "keysLoadErrorBody": "We could not check the keys saved in your account. Try again to use them in this course.",
         "activated": "Your key is on",

@@ -14304,6 +14304,30 @@
         "otherActive": "Usa la key personal de otro docente del curso.",
         "unavailable": "Tu key o su modelo ya no están disponibles: se usa la IA de la plataforma.",
         "uses": {
+          "moderator": {
+            "title": "Clasificador del tutor",
+            "body": "Decide qué tipo de consulta hace el alumno antes de que responda el tutor. Lo usan todos los alumnos del curso y hay uno solo por curso. Si tu key falla, sigue con el clasificador de la plataforma."
+          },
+          "authoring": {
+            "title": "Generador prácticos",
+            "body": "Los prácticos que pedís generar en este curso. Hay uno solo por curso. Si tu key falla, se usa el modelo de la plataforma."
+          },
+          "practical_grader": {
+            "title": "Evaluador Práctico",
+            "body": "Corrige los prácticos de los alumnos del curso. Hay uno solo por curso. Si tu key falla, corrige la plataforma."
+          },
+          "open_answer_grader": {
+            "title": "Evaluador Teórico",
+            "body": "Corrige las respuestas abiertas de los alumnos del curso. Hay uno solo por curso. Si tu key falla, corrige la plataforma."
+          },
+          "agent": {
+            "title": "Agente",
+            "body": "Responde cuando alguien escribe @agente en el curso. Es independiente de la key del tutor y hay uno solo por curso. Si tu key falla, responde la plataforma."
+          },
+          "evaluator": {
+            "title": "Evaluador Tutor",
+            "body": "Corrige los intentos con tu key, pero solo con el mismo modelo que ya calibró la administración. Si tu key falla, sigue con ese mismo modelo con la key de la plataforma."
+          },
           "generator": {
             "title": "Generador teóricos",
             "body": "Preguntas y borradores que pedís en este curso. Si tu key falla, el pedido falla con el motivo y no se usa la IA de la plataforma."
@@ -14315,6 +14339,9 @@
         },
         "failedGenerator": "Tu key falló el {{ date }}: revisala o dejá de usarla en este curso.",
         "failedTutor": "Tu key falló el {{ date }}: tus alumnos siguieron con el tutor de la plataforma.",
+        "failedPlatform": "Tu key falló el {{ date }}: el curso siguió con la plataforma.",
+        "noRecommendedModels": "Para esta función solo sirven los modelos recomendados, y tus keys todavía no ofrecen ninguno.",
+        "noSameModel": "Este evaluador solo acepta el mismo modelo que calibró la administración, y tus keys todavía no lo ofrecen.",
         "keysLoadError": "No se pudieron cargar tus keys personales",
         "keysLoadErrorBody": "No pudimos verificar las keys guardadas en tu cuenta. Reintentá para volver a usarlas en este curso.",
         "activated": "Tu key quedó activada",

@@ -10,9 +10,9 @@ import {
   signal,
   TemplateRef,
   untracked,
-  viewChild,
+  viewChildren,
 } from '@angular/core';
-import { formatDate, NgTemplateOutlet } from '@angular/common';
+import { formatDate } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { map, Observable, of, switchMap } from 'rxjs';
 
@@ -38,10 +38,6 @@ import { PersonalKeyRow } from '../../data-access/personal-key-row.models';
 import { CourseAiModelsComponent } from '../../ui/course-ai-models/course-ai-models.component';
 import { PersonalKeyUseComponent } from '../../ui/personal-key-use/personal-key-use.component';
 
-/** The uses that already show their key controls; the rest of the uses arrive with F2. */
-type ShownUse = 'generator' | 'tutor';
-const USES: readonly ShownUse[] = ['generator', 'tutor'];
-
 /** The course function each personal-key use runs, to look up the models recommended for it. */
 const FUNCTION_OF_USE: Readonly<Record<PersonalKeyUse, LlmFunction>> = {
   generator: 'GENERATOR',
@@ -54,6 +50,15 @@ const FUNCTION_OF_USE: Readonly<Record<PersonalKeyUse, LlmFunction>> = {
   evaluator: 'EVALUATOR',
 };
 
+/** Every use has its key controls in the drawer of the card of its function. */
+const USES = Object.keys(FUNCTION_OF_USE) as readonly PersonalKeyUse[];
+
+/**
+ * Functions llm-service recommends a model for: a personal key only turns on those models there
+ * (`RecommendedModels.admits`). Any other function takes any chat model of the key.
+ */
+const RECOMMENDED_ONLY: readonly LlmFunction[] = ['TUTOR', 'GENERATOR', 'MODERATOR'];
+
 /** Provider key of the embeddings that run inside llm-service. */
 const LOCAL_EMBEDDINGS = 'onnx-local';
 
@@ -65,7 +70,7 @@ const LOCAL_EMBEDDINGS = 'onnx-local';
  */
 @Component({
   selector: 'app-course-ai-panel',
-  imports: [CourseAiModelsComponent, NgTemplateOutlet, PersonalKeyUseComponent],
+  imports: [CourseAiModelsComponent, PersonalKeyUseComponent],
   templateUrl: './course-ai-panel.component.html',
   styleUrl: './course-ai-panel.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -110,35 +115,38 @@ export class CourseAiPanelComponent {
       label: `${choice.providerName} · ${choice.modelId}`,
     })),
   );
-  /** Same models for both uses, the ones recommended for that use first and badged. */
-  readonly optionsByUse = computed<Record<ShownUse, GenericSelectOption[]>>(() => {
-    const recommended = this.i18n.t('admin.llm.functions.recommended');
-    const optionsFor = (use: PersonalKeyUse): GenericSelectOption[] => {
-      const fits = (choice: ModelChoice): boolean =>
-        choice.recommendedFor.includes(FUNCTION_OF_USE[use]);
-      const picked = this.pickedOf(use);
-      return [...this.choices()]
-        .sort((a, b) => Number(fits(b)) - Number(fits(a)))
-        .map(choice => ({
-          value: choice.ref,
-          label: `${choice.providerName} · ${choice.modelId}`,
-          // A text badge with its own accessible name, not only a color or the star.
-          // The picked row already carries the listbox check: its badge would sit out of line.
-          ...(fits(choice) && choice.ref !== picked
-            ? {
-                badge: {
-                  label: `☆ ${recommended}`,
-                  tone: 'primary' as const,
-                  ariaLabel: recommended,
-                },
-              }
-            : {}),
-        }));
+  /**
+   * Models each use can turn on: only the recommended ones where llm-service recommends one, the
+   * model the administration already calibrated for the evaluator (the server checks the rest),
+   * and any chat model elsewhere.
+   */
+  readonly optionsByUse = computed<Record<PersonalKeyUse, GenericSelectOption[]>>(() => {
+    const evaluatorModel = this.evaluatorModelId();
+    const allowed = (use: PersonalKeyUse, choice: ModelChoice): boolean => {
+      const fn = FUNCTION_OF_USE[use];
+      if (use === 'evaluator') {
+        return evaluatorModel !== null && choice.modelId === evaluatorModel;
+      }
+      return !RECOMMENDED_ONLY.includes(fn) || choice.recommendedFor.includes(fn);
     };
-    return Object.fromEntries(USES.map(use => [use, optionsFor(use)])) as Record<
-      ShownUse,
-      GenericSelectOption[]
-    >;
+    return Object.fromEntries(
+      USES.map(use => [
+        use,
+        this.choices()
+          .filter(choice => allowed(use, choice))
+          .map(choice => ({
+            value: choice.ref,
+            label: `${choice.providerName} · ${choice.modelId}`,
+          })),
+      ]),
+    ) as Record<PersonalKeyUse, GenericSelectOption[]>;
+  });
+  /** Model the course evaluator runs, the only one a personal key may use there. */
+  private readonly evaluatorModelId = computed<string | null>(() => {
+    const id = this.assignments
+      .value()
+      .find(item => item.function === 'EVALUATOR')?.principalModelDeploymentId;
+    return this.deployments.value().find(item => item.id === id)?.modelId ?? null;
   });
   readonly hasKeys = computed(() => !this.cards.error() && this.cards.value().length > 0);
   /** The cards wait for the assignments; the key controls only need the activations to be there. */
@@ -175,13 +183,12 @@ export class CourseAiPanelComponent {
     USES.map(use => this.rowOf(use, this.activations.value())),
   );
 
-  private readonly tutorKey = viewChild.required<TemplateRef<unknown>>('tutorKey');
-  private readonly generatorKey = viewChild.required<TemplateRef<unknown>>('generatorKey');
+  /** One drawer content per use, in the order of `USES` (the order they are declared in). */
+  private readonly slots = viewChildren('slot', { read: TemplateRef });
   /** Where each use of a key lives: in the drawer of the card of its function. */
-  readonly extras = computed<Partial<Record<LlmFunction, TemplateRef<unknown>>>>(() => ({
-    [FUNCTION_OF_USE.tutor]: this.tutorKey(),
-    [FUNCTION_OF_USE.generator]: this.generatorKey(),
-  }));
+  readonly extras = computed<Partial<Record<LlmFunction, TemplateRef<unknown>>>>(() =>
+    Object.fromEntries(this.slots().map((slot, index) => [FUNCTION_OF_USE[USES[index]], slot])),
+  );
 
   constructor() {
     effect(() => {
@@ -193,19 +200,16 @@ export class CourseAiPanelComponent {
   }
 
   /**
-   * @param use generator or tutor
-   * @returns the models its select offers
+   * @param use a use of the personal key
+   * @returns what to say when no model of the teacher's keys can be turned on for it
    */
-  optionsOf(use: ShownUse): GenericSelectOption[] {
-    return this.optionsByUse()[use];
-  }
-
-  /**
-   * @param use generator or tutor
-   * @returns whether turning it on or off is in flight
-   */
-  busyOf(use: PersonalKeyUse): boolean {
-    return this.busy()[use] ?? false;
+  noModelsKey(use: PersonalKeyUse): string {
+    if (use === 'evaluator') {
+      return 'courses.aiSettings.personal.noSameModel';
+    }
+    return RECOMMENDED_ONLY.includes(FUNCTION_OF_USE[use])
+      ? 'courses.aiSettings.personal.noRecommendedModels'
+      : 'courses.aiSettings.personal.noModels';
   }
 
   /**
@@ -348,7 +352,9 @@ export class CourseAiPanelComponent {
       ? this.i18n.t(
           use === 'tutor'
             ? 'courses.aiSettings.personal.failedTutor'
-            : 'courses.aiSettings.personal.failedGenerator',
+            : use === 'generator'
+              ? 'courses.aiSettings.personal.failedGenerator'
+              : 'courses.aiSettings.personal.failedPlatform',
           { date: formatDate(activation.lastFailureAt, 'dd/MM/yyyy HH:mm', this.i18n.locale()) },
         )
       : '';

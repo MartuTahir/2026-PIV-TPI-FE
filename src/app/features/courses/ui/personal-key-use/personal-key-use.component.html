@@ -49,7 +49,7 @@
       (valueChange)="pick.emit($event)"
     />
   } @else {
-    <p class="hint">{{ 'courses.aiSettings.personal.noModels' | t }}</p>
+    <p class="hint">{{ noModelsKey() | t }}</p>
   }
 
   <div class="actions">
