@@ -9,6 +9,10 @@ import { SubmittedCodeComponent } from './submitted-code.component';
 describe('SubmittedCodeComponent language highlighting', () => {
   it.each([
     ['JAVA', 'Main.java', 'java'],
+    ['JAVA', 'frontend/src/main.ts', 'typescript'],
+    ['JAVA', 'frontend/src/styles.scss', 'scss'],
+    ['JAVA', 'frontend/src/index.html', 'html'],
+    ['JAVA', 'frontend/notes.xyz', 'plaintext'],
     ['JAVASCRIPT', 'src/index.js', 'javascript'],
     ['JAVASCRIPT', 'src/index.mjs', 'javascript'],
     ['UNKNOWN', 'src/index.js', 'plaintext'],
