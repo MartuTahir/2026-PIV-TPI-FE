@@ -12181,6 +12181,7 @@
       "chat": "Chat",
       "participants": "Participants",
       "attendance": "Attendance",
+      "wellbeing": "Wellbeing",
       "grades": "Grades",
       "questionBank": "Question bank",
       "groups": "Groups",
@@ -22638,6 +22639,192 @@
       "tableSummary": "Table containing the identical numeric figures displayed in the chart",
       "valueAxisLabel": "Value axis",
       "categoryAxisLabel": "Categories"
+    }
+  },
+  "wellbeing": {
+    "title": "Student Health Status",
+    "eyebrow": "Personal analytics",
+    "subtitle": "Your progress, consistency and academic wellbeing in one place.",
+    "course": {
+      "label": "Current course",
+      "fallback": "Course",
+      "aria": "Current course: {{ course }}"
+    },
+    "refresh": "Refresh",
+    "refreshing": "Refreshing…",
+    "updated": "Updated {{ time }}",
+    "state": {
+      "triste": "Sad",
+      "neutro": "Neutral",
+      "feliz": "Happy"
+    },
+    "stateDescriptor": {
+      "triste": "At risk",
+      "neutro": "Stable",
+      "feliz": "On track"
+    },
+    "summary": {
+      "label": "Overall score",
+      "heading": "Your academic health",
+      "outOf": "out of 100",
+      "weeklyDelta": "{{ points }} this week",
+      "caption": "Your academic wellbeing in one place.",
+      "next": {
+        "sad": "You need {{ points }} more points to reach Neutral.",
+        "sadOne": "You need 1 more point to reach Neutral.",
+        "neutral": "You need {{ points }} more points to reach Happy.",
+        "neutralOne": "You need 1 more point to reach Happy.",
+        "happy": "Keep it up."
+      }
+    },
+    "band": {
+      "risk": "At risk",
+      "stable": "Stable",
+      "healthy": "Healthy",
+      "aria": "State scale: At risk, Stable and Healthy"
+    },
+    "weekly": {
+      "title": "Weekly summary",
+      "xp": "XP earned",
+      "activities": "Activities",
+      "attendance": "Attendance",
+      "empty": "The weekly summary will appear when it is available.",
+      "noAttendance": "No attendance data."
+    },
+    "trend": {
+      "title": "Evolution",
+      "heading": "Trend of the last 7 days",
+      "caption": "Wellbeing score of the last 7 days.",
+      "empty": "There is not enough history yet.",
+      "variation": "{{ value }}%"
+    },
+    "balance": {
+      "title": "Quick read",
+      "heading": "Pillar balance",
+      "average": "Average",
+      "above": "{{ count }} of {{ total }} pillars are above the goal.",
+      "aboveOne": "{{ count }} of {{ total }} pillars is above the goal.",
+      "available": "Average of your available pillars.",
+      "aria": "Pillar balance: {{ values }}.",
+      "excluded": "One pillar does not count for now.",
+      "empty": "There are no pillars to chart yet."
+    },
+    "pillars": {
+      "title": "Breakdown",
+      "heading": "The 4 pillars of your health",
+      "caption": "Each pillar contributes independently to the overall score.",
+      "weak": "Focus area",
+      "weight": "Weight {{ percent }}%",
+      "excluded": "Does not count for now",
+      "excludedHint": "Its weight is shared among the other pillars.",
+      "contribution": "Contributes {{ points }} of {{ max }} points"
+    },
+    "components": {
+      "names": {
+        "avance": "Progress",
+        "xp": "Experience / XP",
+        "vidasConstancia": "Lives and consistency",
+        "ia": "AI usage"
+      },
+      "details": {
+        "progress": "{{ passed }} of {{ available }} required challenges",
+        "unlocked": "{{ count }} unlocked challenges",
+        "xpPercentile": "Course percentile {{ percentile }}",
+        "xpTotal": "{{ xp }} XP accumulated",
+        "xpSmallCourse": "Recent XP: {{ recent }}. Course median: {{ median }}.",
+        "lives": "{{ lives }} of {{ max }} hearts",
+        "constancy": "Active streak: {{ weeks }} weeks",
+        "constancyWindow": "{{ active }} of {{ window }} weeks with activity",
+        "aiEvaluations": "{{ count }} tutoring sessions",
+        "aiQuality": "Interaction quality: {{ quality }}"
+      }
+    },
+    "quality": {
+      "baja": "low",
+      "media": "medium",
+      "alta": "high"
+    },
+    "feedback": {
+      "good": "What you are doing well",
+      "improve": "Opportunity to improve",
+      "emptyGood": "No observations for now.",
+      "emptyImprove": "No suggestions for now.",
+      "comparison": "{{ value }}% above average"
+    },
+    "info": {
+      "open": "How your status is calculated",
+      "title": "How is your health status calculated?",
+      "subtitle": "A simple explanation, without technical terms.",
+      "close": "Close explanation",
+      "intro": "You do not need to know anything technical. Here we explain what the platform looks at and how your score is built.",
+      "score": {
+        "title": "Your overall score",
+        "body": "Your status is summarized in a score from 0 to 100. The higher it is, the better your academic situation. It does not depend on a single activity: it combines four pillars of your progress in the course."
+      },
+      "pillars": {
+        "title": "The four pillars",
+        "intro": "Each pillar gets a score from 0 to 100. That score is multiplied by the pillar's weight, which you can see on its card, and the result is what it contributes to the overall score.",
+        "avance": "It looks at how many required challenges you completed out of the total available.",
+        "xp": "It considers the XP you earned and how you compare with the rest of the course.",
+        "vidas": "It considers how many hearts you kept and whether you stayed active week after week.",
+        "ia": "It looks at how much you use the AI Tutor and the quality of those interactions.",
+        "weight": "Each card shows that pillar's weight in your course. A pillar with more weight has more influence on the result."
+      },
+      "combine": {
+        "title": "How they are combined",
+        "body": "The contributions of the four pillars add up to your overall score.",
+        "example": "For example: if a pillar weighs 30% and its score is 80, it contributes 24 points. If it weighs 20% and its score is 60, it contributes 12.",
+        "excluded": "If a pillar does not have enough data yet, it does not count and its weight is shared among the others. That is why the score can change even if you did nothing different."
+      },
+      "states": {
+        "title": "What the states mean",
+        "body": "Depending on your score, your state can be At risk, Stable or Healthy. The screen shows which one you are in and how many points you need for the next one. The state is a guide to support you, not a grade or a penalty."
+      },
+      "updates": {
+        "title": "When it updates",
+        "body": "The calculation uses your activity in the course. The screen shows when it was last updated. If you changed something, use Refresh to see the latest version."
+      },
+      "improve": {
+        "title": "How to improve it",
+        "body": "Completing required challenges, earning experience, staying consistent and using the AI Tutor with clear questions are the most direct ways to improve. The card marked as a focus area shows where to start."
+      },
+      "note": "This status is a guide to support you and does not replace your teachers' feedback."
+    },
+    "pet": {
+      "aria": "Pet: {{ pet }}"
+    },
+    "metric": {
+      "avance": "Progress",
+      "xp": "Experience",
+      "vidasConstancia": "Lives and consistency",
+      "ia": "AI usage"
+    },
+    "radar": {
+      "avance": "Progress",
+      "xp": "XP",
+      "lives": "Lives",
+      "ia": "AI"
+    },
+    "screen": {
+      "loading": "Loading your health status…",
+      "error": {
+        "title": "We could not load your health status",
+        "description": "Try again in a few seconds.",
+        "retry": "Retry"
+      },
+      "forbidden": {
+        "title": "You do not have access to this course",
+        "description": "If you think this is a mistake, contact the course administrator.",
+        "back": "Back to my courses"
+      },
+      "noData": {
+        "title": "There is not enough data yet",
+        "description": "When you have activity in the course, you will see your score and recommendations here."
+      },
+      "archived": {
+        "title": "Archived course",
+        "description": "You are viewing the last saved state. The course is read-only."
+      }
     }
   }
 }

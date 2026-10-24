@@ -294,6 +294,15 @@ export const COURSES_ROUTES: Routes = [
         ],
       },
       {
+        path: 'wellbeing',
+        title: () => inject(I18nPort).t('wellbeing.title'),
+        canActivate: [cohortStudentGuard],
+        loadComponent: () =>
+          import('../notifications/wellbeing/pages/wellbeing-page/wellbeing-page.component').then(
+            m => m.WellbeingPageComponent,
+          ),
+      },
+      {
         path: 'grades',
         title: titleOf('courses.routes.grades.title'),
         canActivate: [cohortProfessorGuard],
