@@ -524,6 +524,34 @@ describe('CalibrationRunsTabComponent', () => {
     expect(host.textContent).toContain('courses.calibration.errors.load');
   });
 
+  it('numbersTheCasesOfARunByFirstAppearanceNeverByAPieceOfTheirId', () => {
+    render({ groups: [group('g1', 'STABLE_PASSED')] });
+    const run = component.sortedGroups()[0].runs[0];
+    component.toggleMetrics(run, true);
+    const metric = (case_id: string, dimension: string): RunMetrics['metrics'][number] => ({
+      run_id: run.id,
+      case_id,
+      dimension,
+      human_score: 80,
+      model_score: 90,
+      absolute_error: 10,
+      threshold: 10,
+    });
+    metrics.value.set({
+      run_id: run.id,
+      metrics: [
+        metric('3fa85f64-5717-4562-b3fc-2c963f66afa6', 'CLARITY'),
+        metric('3fa85f64-5717-4562-b3fc-2c963f66afa6', 'AUTONOMY'),
+        metric('8c9e6679-7425-40de-944b-e07fc1f90ae7', 'CLARITY'),
+      ],
+    });
+    component.toggleMetrics(run, true);
+
+    const rows = component.metricRows(run.id);
+    expect(rows.map(row => row['case'])).toEqual([1, 1, 2]);
+    expect(JSON.stringify(rows.map(row => row['case']))).not.toContain('3fa85f64');
+  });
+
   it('loadsTheMetricsOfARunOnlyOnceWhenItsDisclosureOpens', () => {
     render({ groups: [group('g1', 'STABLE_PASSED')] });
     const run = component.sortedGroups()[0].runs[0];
@@ -548,7 +576,7 @@ describe('CalibrationRunsTabComponent', () => {
     expect(runs['metricsResource']).toHaveBeenCalledTimes(1);
     expect(component.metricsStatus(run.id)).toBe('ready');
     expect(component.metricRows(run.id)[0]).toMatchObject({
-      case: '0000abcd',
+      case: 1,
       dimension: 'courses.calibration.rubricEditor.dimensions.CLARITY',
       status: 'courses.calibration.run.aboveThreshold',
       over: true,

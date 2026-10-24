@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { expect } from 'vitest';
 
-import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { provideFakeI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import {
   FakeResource,
   fakeResource,
@@ -73,6 +73,39 @@ describe('CalibrationAssignmentsPageComponent', () => {
     );
   });
 
+  it('names each challenge by its place and each run by a link, never by a piece of an id', () => {
+    const element = render(
+      [
+        { challenge_id: 'challenge-1111', calibration_run_id: 'run-aaaa' },
+        { challenge_id: 'challenge-2222', calibration_run_id: 'run-bbbb' },
+      ],
+      [],
+    );
+
+    expect(page.assignmentRows().map(row => row['challenge'])).toEqual([
+      'courses.calibration.assignments.challengeNumber',
+      'courses.calibration.assignments.challengeNumber',
+    ]);
+    expect(page.assignmentRows()[0]['run']).toBe('courses.calibration.assignments.openRun');
+    expect(element.textContent).not.toContain('challenge-1111');
+    expect(element.textContent).not.toContain('challenge-2222');
+    expect(element.textContent).not.toContain('run-aaaa');
+    const links = Array.from(element.querySelectorAll<HTMLAnchorElement>('a.detail-link'));
+    expect(links).toHaveLength(2);
+    expect(links[0].getAttribute('aria-label')).toBe('courses.calibration.assignments.openRunFor');
+    expect(links[0].getAttribute('aria-label')).not.toContain('run-aaaa');
+  });
+
+  it('says the challenge and the attempt in Spanish with their place', () => {
+    const i18n = spanishI18n();
+
+    expect(i18n.t('courses.calibration.assignments.challengeNumber', { n: 2 })).toBe('Desafío 2');
+    expect(i18n.t('courses.calibration.assignments.openRunFor', { challenge: 'Desafío 2' })).toBe(
+      'Ver la corrida del Desafío 2',
+    );
+    expect(i18n.t('courses.calibration.pending.attemptNumber', { n: 3 })).toBe('Intento 3');
+  });
+
   it('lists the attempts waiting for a calibration with how long they wait', () => {
     const element = render(
       [],
@@ -84,6 +117,9 @@ describe('CalibrationAssignmentsPageComponent', () => {
 
     expect(page.pendingRows()[0]['wait']).toBe('courses.calibration.pending.wait.hours');
     expect(page.pendingRows()[1]['reason']).toBe('—');
+    // An attempt is named by its place, never by a piece of its id.
+    expect(page.pendingRows()[0]['attempt']).toBe('courses.calibration.pending.attemptNumber');
+    expect(JSON.stringify(page.pendingRows())).not.toContain('attempt-');
     expect(page.longestWaitMs()).toBeGreaterThan(120 * 60_000);
     expect(element.textContent).toContain('courses.calibration.assignments.emptyTitle');
   });
