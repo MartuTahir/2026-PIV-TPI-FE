@@ -114,6 +114,25 @@ describe('LlmFunctionsPanelComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  function renderCourseWithModel(): void {
+    const courseCard: ProviderCard = {
+      ...ANTHROPIC_CARD,
+      id: 'c-key',
+      displayName: 'Anthropic del curso',
+      models: [{ id: 'cd1', modelId: 'claude-haiku-5-5', kind: 'chat' }],
+    };
+    render(COURSE, [courseCard], {
+      deployments: [
+        {
+          id: 'cd1',
+          provider: 'anthropic',
+          modelId: 'claude-haiku-5-5',
+          state: 'ENABLED',
+        },
+      ],
+    });
+  }
+
   it('discoversTheModelsOfEachProviderOnce_andReadsWhatEachFunctionUses', () => {
     const host = render();
 
@@ -329,6 +348,43 @@ describe('LlmFunctionsPanelComponent', () => {
     );
   });
 
+  it('aGlobalAssignmentFailureUsesOperationSpecificCopyWithoutTheBackendDetail', () => {
+    render();
+    models['saveSingle'].mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 500,
+            error: { detail: 'SQL failure: credentials table password=secret' },
+          }),
+      ),
+    );
+
+    panel.save('GENERATOR', { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] });
+
+    expect(models['saveSingle']).toHaveBeenCalledWith('GENERATOR', 'd2', expect.any(String));
+    expect(toast.error).toHaveBeenCalledWith(
+      'No se pudo completar la operación',
+      'No se pudo actualizar la asignación de modelos para la función seleccionada. Reintentá la operación.',
+    );
+    expect(toast.error.mock.calls[0]?.[1]).not.toContain('password=secret');
+  });
+
+  it('aGlobalAssignmentRateLimitKeepsItsRecognizedGuidance', () => {
+    render();
+    models['saveSingle'].mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 429, error: { detail: 'worker secret' } })),
+    );
+
+    panel.save('GENERATOR', { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] });
+
+    expect(toast.error).toHaveBeenCalledWith(
+      'No se pudo completar la operación',
+      'Hiciste muchas solicitudes seguidas. Esperá un momento y probá de nuevo.',
+    );
+    expect(toast.error.mock.calls[0]?.[1]).not.toContain('worker secret');
+  });
+
   it('theChatModeratorSavesItsClassifiers_registeringTheDiscoveredOneAsModeration', () => {
     render();
     panel.discovered.set({
@@ -435,7 +491,7 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.busy().MODERATOR).toBe(false);
   });
 
-  it('aProviderDetailReachesTheToastWithoutTheIdsItNames', () => {
+  it('aProviderDetailIsSuppressedAndTheAssignmentFailureIsLocalized', () => {
     render();
     providers['registerModel'].mockReturnValue(
       throwError(
@@ -451,7 +507,7 @@ describe('LlmFunctionsPanelComponent', () => {
 
     expect(toast.error).toHaveBeenCalledWith(
       'No se pudo completar la operación',
-      'Model is not served',
+      'No se pudo actualizar la asignación de modelos para la función seleccionada. Reintentá la operación.',
     );
   });
 
@@ -466,6 +522,27 @@ describe('LlmFunctionsPanelComponent', () => {
 
     panel.test('p1|llama-3.1-8b-instant');
     expect(panel.tests()['p1|llama-3.1-8b-instant']).toEqual({ status: 'ok', latencyMs: 50 });
+    expect(providers['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p1', { quiet: true });
+  });
+
+  it('aProviderTestFailureUsesSafeLocalizedCopy', () => {
+    render();
+    providers['testExisting'].mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 500,
+            error: { detail: 'worker failure: credentials=password=secret' },
+          }),
+      ),
+    );
+
+    panel.test('p1|llama-3.1-8b-instant');
+
+    expect(panel.tests()['p1|llama-3.1-8b-instant']).toEqual({
+      status: 'error',
+      message: 'No responde',
+    });
   });
 
   it('dropsTheEvaluatorCandidate', () => {
@@ -538,6 +615,44 @@ describe('LlmFunctionsPanelComponent', () => {
       status: 'error',
       message: 'Lo prueba la administración',
     });
+  });
+
+  it('inACourse_hidesServerDetailsWhenSavingAModelAssignmentFails', () => {
+    renderCourseWithModel();
+    models['saveForCourse'].mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 500,
+            error: { detail: 'SQL connection failed: database_password=secret' },
+          }),
+      ),
+    );
+
+    panel.save('TUTOR', { principal: 'c-key|claude-haiku-5-5', backups: [] });
+
+    expect(toast.error).toHaveBeenCalledWith(
+      'No se pudo completar la operación',
+      'No pudimos configurar el modelo en este curso. Comprobá que las credenciales sigan vigentes.',
+    );
+    expect(toast.error.mock.calls[0]?.[1]).not.toContain('database_password=secret');
+  });
+
+  it('inACourse_keepsTheRecognizedRateLimitGuidanceWhenSavingFails', () => {
+    renderCourseWithModel();
+    models['saveForCourse'].mockReturnValue(
+      throwError(
+        () => new HttpErrorResponse({ status: 429, error: { detail: 'worker detail=secret' } }),
+      ),
+    );
+
+    panel.save('TUTOR', { principal: 'c-key|claude-haiku-5-5', backups: [] });
+
+    expect(toast.error).toHaveBeenCalledWith(
+      'No se pudo completar la operación',
+      'Hiciste muchas solicitudes seguidas. Esperá un momento y probá de nuevo.',
+    );
+    expect(toast.error.mock.calls[0]?.[1]).not.toContain('worker detail=secret');
   });
 
   // Decision of 2026-10-21: the course functions never offer a personal key.

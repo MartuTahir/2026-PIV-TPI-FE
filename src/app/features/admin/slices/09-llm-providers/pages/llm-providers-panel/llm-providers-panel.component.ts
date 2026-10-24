@@ -16,6 +16,7 @@ import { switchMap } from 'rxjs';
 
 import {
   GenericButton,
+  GenericCallout,
   GenericEmptyState,
   GenericPagination,
   GenericSkeleton,
@@ -125,6 +126,7 @@ const ONNX_PROTOCOL = 'onnx-local';
   imports: [
     AnnouncePaginationDirective,
     GenericButton,
+    GenericCallout,
     GenericEmptyState,
     GenericPagination,
     GenericSkeleton,
@@ -459,7 +461,7 @@ export class LlmProvidersPanelComponent {
   private testExisting(card: ProviderCard): void {
     this.tests.update(current => ({ ...current, [card.id]: { status: 'running' } }));
     this.service
-      .testExisting(this.scope(), card.id)
+      .testExisting(this.scope(), card.id, { quiet: true })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: result =>
@@ -544,9 +546,7 @@ export class LlmProvidersPanelComponent {
           }
         : {
             title: this.i18n.t('admin.llm.providers.errors.rejectedTitle'),
-            body: this.i18n.t('admin.llm.providers.errors.rejectedBody', {
-              detail: problem.detail ?? '',
-            }),
+            body: this.i18n.t('admin.llm.providers.errors.rejectedBody'),
           };
     }
     return { title: this.i18n.t('admin.llm.common.failedTitle'), body: this.generic(problem) };
@@ -565,14 +565,17 @@ export class LlmProvidersPanelComponent {
       : this.i18n.t('admin.llm.providers.errors.unreachableShort');
   }
 
-  /** What the user reads for any other failure: the back's own text, or a plain one by status. */
+  /** Safe, localized fallback for failures that do not have a recognized client-side explanation. */
   private generic(problem: ProviderProblem): string {
     if (problem.status === 429) {
       return this.i18n.t('admin.llm.common.rateLimited');
     }
     if (problem.status === 0 || problem.status >= 500) {
-      return problem.detail ?? this.i18n.t('admin.llm.common.unavailable');
+      return this.i18n.t('admin.llm.providers.errors.serviceUnavailable');
     }
-    return problem.detail ?? this.i18n.t('admin.llm.common.unexpected');
+    if (problem.status === 404) {
+      return this.i18n.t('admin.llm.providers.errors.providerNotFound');
+    }
+    return this.i18n.t('admin.llm.common.unexpected');
   }
 }

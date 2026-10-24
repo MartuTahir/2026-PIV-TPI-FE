@@ -6797,6 +6797,7 @@
         "inactiveSince": "Inactive since: {{ date }}",
         "notified": "Notice sent on {{ date }} at {{ time }}",
         "notify": "Notify students",
+        "notifyFailed": "We couldn't send messages to the affected students. Check the status of the notifications service and try again.",
         "globalNoNotify": "Global alerts are not notified to students.",
         "caption": "Monitoring alerts",
         "columns": {
@@ -6825,7 +6826,13 @@
         "noMetricsBody": "The backend did not report any metric to build reports with.",
         "templateSaved": "Template saved",
         "saveErrorPrefix": "The template could not be saved:",
+        "saveFailed": "Try again.",
+        "rangeRejected": "Check that the date range complies with the system rules.",
         "runErrorPrefix": "The report could not be generated:",
+        "runFailed": "Try again.",
+        "connectionFailed": "We couldn't connect to the server. Check your connection and try again.",
+        "permissionDenied": "You don't have permission to perform this action.",
+        "notFound": "We couldn't find what you were looking for.",
         "running": "Generating the report…"
       },
       "results": {
@@ -6916,7 +6923,7 @@
         "stillRunning": "The export is still running. Generate it again in a few minutes.",
         "expired": "The download link has expired. Generate the file again."
       },
-      "failedDetail": "We could not generate the file. Try again in a few seconds.",
+      "failedDetail": "The report export could not be completed. Please request a new download.",
       "toast": {
         "ready": "Your {{ format }} is ready",
         "failed": "The {{ format }} could not be generated"
@@ -8429,6 +8436,10 @@
         "insideService": "inside llm-service",
         "noun": "providers",
         "loadError": "The providers could not be loaded",
+        "protocolsLoadFailedTitle": "Could not load available providers",
+        "protocolsLoadFailedBody": "You cannot add a provider until the list is available. Try loading it again.",
+        "vaultStatusLoadFailedTitle": "Could not check Vault status",
+        "vaultStatusLoadFailedBody": "You can still view providers, but we could not confirm whether the key service is available. Try the check again.",
         "emptyTitle": "No providers yet",
         "empty": "Add a provider with its key so the AI functions have models to choose from.",
         "emptyCourseTitle": "This course uses the platform keys",
@@ -8554,10 +8565,12 @@
           "duplicatedName": "There is already a provider with that name.",
           "duplicatedUrl": "There is already a provider with that URL.",
           "rejectedTitle": "The key is not valid (422)",
-          "rejectedBody": "{{ detail }} Nothing was stored in the vault or the database.",
+          "rejectedBody": "Nothing was saved. Check the key and try again.",
           "rejectedShort": "Rejected by the provider",
           "rateLimitedShort": "Too many tests, wait a moment",
           "unreachableShort": "Not responding",
+          "serviceUnavailable": "The AI providers service is unavailable. Please try again in a few minutes.",
+          "providerNotFound": "The provider is no longer available. Refresh the list and try again.",
           "rotateRejectedTitle": "The provider rejected the new key",
           "rotateRejectedBody": "The current key stays active. Check the key and try again.",
           "vaultDownTitle": "The vault is not responding (503)",
@@ -8694,7 +8707,9 @@
           "candidateBody": "Calibrate it so it starts grading.",
           "coursePendingBody": "It is pending the course calibration.",
           "candidateDropped": "Candidate dropped",
-          "reset": "{{ name }} is back to the platform settings"
+          "reset": "{{ name }} is back to the platform settings",
+          "courseConfigurationFailed": "We couldn't configure the model for this course. Check that the credentials are still valid.",
+          "assignmentFailed": "The model assignment for the selected function could not be updated. Try the operation again."
         },
         "assignedByMe": "Assigned by you on {{ date }}",
         "assignedByOther": "Assigned by another teacher on {{ date }}",
@@ -8708,8 +8723,7 @@
       "errors": {
         "unavailable": "Calibration is unavailable right now: the evaluator budget policy is missing or the provider is not responding.",
         "noConnection": "No connection to the server. Check your network and try again.",
-        "failed": "The request failed ({{ status }}).",
-        "generic": "The request failed.",
+        "loadFailed": "Calibration information could not be loaded. Try again.",
         "noRunId": "The run has no id, so its detail cannot be shown."
       },
       "help": {
@@ -8743,6 +8757,7 @@
         "operationFailed": "The operation could not be completed",
         "successTitle": "Calibration",
         "started": "Calibration started. It is running with the evaluator candidate.",
+        "startFailed": "Could not start the calibration run. Check that the evaluator model is active and try again.",
         "start": "Start calibration",
         "starting": "Starting…",
         "listTitle": "Runs",
@@ -13278,6 +13293,8 @@
         },
         "failedGenerator": "Your key failed on {{ date }}: check it or stop using it in this course.",
         "failedTutor": "Your key failed on {{ date }}: your students went on with the platform tutor.",
+        "keysLoadError": "Your personal keys could not be loaded",
+        "keysLoadErrorBody": "We could not check the keys saved in your account. Try again to use them in this course.",
         "activated": "Your key is on",
         "stopped": "Back to the platform AI",
         "keyAdded": "Your key is saved in your account",
