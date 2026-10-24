@@ -3554,11 +3554,11 @@
         "emailTaken": "That email is already in use",
         "institutional": "It has to be a personal email",
         "invalidCredential": "We could not validate Google",
-        "unavailable": "Signing in with Google is not available",
+        "unavailable": "Linking a Google account is not available.",
         "invalidCode": "The code is not valid",
         "tooManyAttempts": "Wait a few seconds and try again",
         "notLinked": "Google is not linked",
-        "unknown": "We could not complete the action"
+        "unknown": "We could not complete the action with your Google account. Try again in a moment."
       }
     },
     "secondaryEmail": {
@@ -3648,7 +3648,9 @@
         "alreadyRegistered": "That email is already registered.",
         "alreadyRegisteredOtherRole": "That email is already registered as {{ role }}. To give them another role, manage it from the user administration panel.",
         "institutional": "The email has to be an institutional address.",
-        "generic": "We couldn't send the request. Try again."
+        "generic": "We could not send the access request. Try again; if the problem continues, contact an administrator.",
+        "emailInvalid": "Enter a valid email.",
+        "reasonRequired": "Tell us why this email is being enabled."
       }
     },
     "admin": {
@@ -3868,10 +3870,11 @@
       "errors": {
         "type": "Choose a JPG, PNG or WebP image.",
         "size": "The image is larger than 5 MB. Choose a smaller one.",
-        "invalid": "The file is not a valid image. Try another one.",
+        "invalid": "We could not use that image. Try another one in JPG, PNG or WebP format.",
         "conflict": "Your banner changed in another session. Reload the profile and try again.",
         "unavailable": "We could not save the banner right now. Try again later.",
         "failed": "We could not upload the cover image. Check your connection or try another image.",
+        "exportFailed": "We couldn't process the crop in your browser. Try another image or adjust the zoom.",
         "removeFailed": "We couldn't remove the banner right now. Try again in a few minutes."
       },
       "removeConfirmTitle": "Remove your banner?",
@@ -7674,6 +7677,14 @@
         "abstentions": {
           "label": "Abstentions",
           "hint": "Reported separately"
+        },
+        "nps": {
+          "label": "Net Promoter Score (NPS)",
+          "hint": "Scale from -100 to 100"
+        },
+        "participation": {
+          "label": "Participation",
+          "hint": "Submissions over eligible students"
         }
       },
       "card": {
@@ -12705,6 +12716,8 @@
       "contentTitle": "Course content",
       "contentSubtitle": "Sections in the order the teaching team will see them.",
       "contentSummary": "{{ units }} units · {{ activities }} activities",
+      "expandAll": "Expand all",
+      "collapseAll": "Collapse all",
       "moreActions": "More actions",
       "dragHandle": "Drag to reorder",
       "exitReorder": "Stop reordering",
@@ -19336,6 +19349,10 @@
     "failedTitle": "We could not create the repository",
     "failedBody": "Your changes are still kept in this browser. Retry the creation to be able to save.",
     "failedBodyFinal": "Your changes are still kept in this browser. This creation cannot be retried from here: contact support.",
+    "notFoundTitle": "The challenge no longer exists",
+    "notFound": "The challenge no longer exists. Check that it was not deleted or contact support.",
+    "accessDeniedTitle": "You do not have permission to access this challenge",
+    "accessDenied": "You do not have permission to access this challenge. Check that you are using the correct account or request access from an administrator.",
     "failedAnnouncement": "We could not create the repository. Your changes are still kept in this browser. Retry the creation to be able to save.",
     "errorCode": "Error code: {{ code }}",
     "retry": "Retry",
@@ -19343,6 +19360,8 @@
     "retryFailed": "We could not retry the creation. Try again in a few seconds.",
     "saveBlockedProvisioning": "You can save once the repository has been created.",
     "saveBlockedFailed": "Retry the repository creation to be able to save.",
+    "saveBlockedNotFound": "You cannot save because the challenge no longer exists. Contact support.",
+    "saveBlockedAccessDenied": "You do not have permission to save this challenge. Check your account or request access from an administrator.",
     "saveBlockedVerifying": "We are verifying the repository content. You will be able to save in a few seconds.",
     "saveRefused": "The repository is still being created. Your changes are still kept in this browser.",
     "verifyingTitle": "Verifying the repository content…",
@@ -21098,9 +21117,9 @@
     },
     "errors": {
       "title": "We could not load the attempts",
-      "forbidden": "You do not have permission to view attempts for this course.",
+      "forbidden": "You do not have permission to view the attempts of this course. Ask the course owner or an administrator for access.",
       "notFound": "We could not find the challenge or course. Return to the challenge catalog to continue.",
-      "serviceUnavailable": "We could not load the students' attempts right now. Try again later.",
+      "serviceUnavailable": "We could not load the students' attempts right now. Try again in a few moments.",
       "network": "We could not load the students' attempts. Check your internet connection and try again.",
       "generic": "We could not load the students' attempts. Try again in a few moments.",
       "sessionExpired": "Your session has expired. Sign in again to view the students' attempts."

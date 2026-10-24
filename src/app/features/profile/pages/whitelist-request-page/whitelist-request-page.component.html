@@ -12,7 +12,7 @@
         (focusout)="form.controls.email.markAsTouched()"
         [error]="
           form.controls.email.invalid && form.controls.email.touched
-            ? 'Ingresá un email válido.'
+            ? ('profile.whitelistRequest.errors.emailInvalid' | t)
             : ''
         "
       />
@@ -25,7 +25,7 @@
         (focusout)="form.controls.reason.markAsTouched()"
         [error]="
           form.controls.reason.invalid && form.controls.reason.touched
-            ? 'Contanos para qué se habilita este email.'
+            ? ('profile.whitelistRequest.errors.reasonRequired' | t)
             : ''
         "
       />

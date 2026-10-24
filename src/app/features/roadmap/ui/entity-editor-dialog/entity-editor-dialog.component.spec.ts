@@ -226,8 +226,8 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
       'Subir archivo',
       'Código HTML',
     ]);
-    // Each button explains itself in a tooltip.
-    expect(group?.querySelectorAll('generic-tooltip').length).toBe(3);
+    // The buttons carry their label; no hover card is layered over them.
+    expect(group?.querySelectorAll('generic-tooltip').length).toBe(0);
     let left: EditorResult | undefined;
     let uploaded = false;
     component.addHtmlPage.subscribe(result => (left = result));

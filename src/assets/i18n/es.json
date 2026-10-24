@@ -3554,11 +3554,11 @@
         "emailTaken": "Ese correo ya está usado",
         "institutional": "Tiene que ser un correo personal",
         "invalidCredential": "No pudimos validar Google",
-        "unavailable": "Entrar con Google no está disponible",
+        "unavailable": "La vinculación con Google no está disponible.",
         "invalidCode": "El código no es válido",
         "tooManyAttempts": "Esperá unos segundos y volvé a intentar",
         "notLinked": "Google no está vinculado",
-        "unknown": "No pudimos completar la acción"
+        "unknown": "No pudimos completar la acción con tu cuenta de Google. Probá de nuevo en unos instantes."
       }
     },
     "secondaryEmail": {
@@ -3648,7 +3648,9 @@
         "alreadyRegistered": "Ese correo ya está registrado.",
         "alreadyRegisteredOtherRole": "Ese correo ya está registrado como {{ role }}. Si querés que tenga otro rol, podés manejarlo desde el panel de administración de usuarios.",
         "institutional": "El correo tiene que ser institucional.",
-        "generic": "No pudimos enviar la solicitud. Probá de nuevo."
+        "generic": "No pudimos enviar la solicitud de habilitación. Probá de nuevo; si el problema sigue, contactá a un administrador.",
+        "emailInvalid": "Ingresá un email válido.",
+        "reasonRequired": "Contanos para qué se habilita este email."
       }
     },
     "admin": {
@@ -3868,10 +3870,11 @@
       "errors": {
         "type": "Elegí una imagen JPG, PNG o WebP.",
         "size": "La imagen pesa más de 5 MB. Elegí una más liviana.",
-        "invalid": "El archivo no es una imagen válida. Probá con otra.",
+        "invalid": "No pudimos usar esa imagen. Probá con otra en formato JPG, PNG o WebP.",
         "conflict": "Tu banner cambió en otra sesión. Recargá el perfil e intentá de nuevo.",
         "unavailable": "No pudimos guardar el banner ahora. Probá de nuevo en un rato.",
         "failed": "No pudimos subir la imagen de portada. Revisá tu conexión o probá con otra imagen.",
+        "exportFailed": "No pudimos procesar el recorte de la imagen en tu navegador. Probá con otra imagen o ajustá el zoom.",
         "removeFailed": "No pudimos quitar el banner en este momento. Probá de nuevo en unos minutos."
       },
       "removeConfirmTitle": "¿Quitar tu banner?",
@@ -7674,6 +7677,14 @@
         "abstentions": {
           "label": "Abstenciones",
           "hint": "Se informan aparte"
+        },
+        "nps": {
+          "label": "Net Promoter Score (NPS)",
+          "hint": "Escala de -100 a 100"
+        },
+        "participation": {
+          "label": "Participación",
+          "hint": "Envíos sobre alumnos habilitados"
         }
       },
       "card": {
@@ -12705,6 +12716,8 @@
       "contentTitle": "Contenido del curso",
       "contentSubtitle": "Secciones ordenadas como las verá el equipo docente.",
       "contentSummary": "{{ units }} unidades · {{ activities }} actividades",
+      "expandAll": "Expandir todas",
+      "collapseAll": "Contraer todas",
       "moreActions": "Más acciones",
       "dragHandle": "Arrastrá para reordenar",
       "exitReorder": "Salir de ordenar",
@@ -19336,6 +19349,10 @@
     "failedTitle": "No pudimos crear el repositorio",
     "failedBody": "Tus cambios siguen guardados en este navegador. Reintentá la creación para poder guardar.",
     "failedBodyFinal": "Tus cambios siguen guardados en este navegador. Esta creación no se puede reintentar desde acá: consultá con soporte.",
+    "notFoundTitle": "El desafío ya no existe",
+    "notFound": "El desafío ya no existe. Verificá que no se haya eliminado o consultá con soporte.",
+    "accessDeniedTitle": "No tenés permisos sobre este desafío",
+    "accessDenied": "No tenés permisos sobre este desafío. Verificá que estés usando la cuenta correcta o pedí acceso a un administrador.",
     "failedAnnouncement": "No pudimos crear el repositorio. Tus cambios siguen guardados en este navegador. Reintentá la creación para poder guardar.",
     "errorCode": "Código de error: {{ code }}",
     "retry": "Reintentar",
@@ -19343,6 +19360,8 @@
     "retryFailed": "No pudimos reintentar la creación. Probá de nuevo en unos segundos.",
     "saveBlockedProvisioning": "Podés guardar cuando termine de crearse el repositorio.",
     "saveBlockedFailed": "Reintentá la creación del repositorio para poder guardar.",
+    "saveBlockedNotFound": "No se puede guardar porque el desafío ya no existe. Consultá con soporte.",
+    "saveBlockedAccessDenied": "No tenés permisos para guardar en este desafío. Verificá la cuenta o pedí acceso a un administrador.",
     "saveBlockedVerifying": "Estamos verificando el contenido del repositorio. Vas a poder guardar en unos segundos.",
     "saveRefused": "El repositorio todavía se está creando. Tus cambios siguen guardados en este navegador.",
     "verifyingTitle": "Verificando el contenido del repositorio…",
@@ -21098,12 +21117,12 @@
     },
     "errors": {
       "title": "No pudimos cargar los intentos",
-      "forbidden": "No tienes permisos para consultar los intentos de este curso.",
-      "notFound": "No encontramos el desafío o el curso. Regresa al catálogo de desafíos para continuar.",
-      "serviceUnavailable": "No pudimos cargar los intentos de los estudiantes en este momento. Vuelve a intentarlo más tarde.",
-      "network": "No pudimos cargar los intentos de los estudiantes. Revisa tu conexión a internet y vuelve a intentarlo.",
-      "generic": "No pudimos cargar los intentos de los estudiantes. Vuelve a intentarlo en unos momentos.",
-      "sessionExpired": "Tu sesión ha vencido. Inicia sesión nuevamente para consultar los intentos de los estudiantes."
+      "forbidden": "No tenés permisos para consultar los intentos de este curso. Pedí acceso al titular del curso o a un administrador.",
+      "notFound": "No encontramos el desafío o el curso. Volvé al catálogo de desafíos para continuar.",
+      "serviceUnavailable": "No pudimos cargar los intentos de los estudiantes en este momento. Volvé a intentarlo en unos momentos.",
+      "network": "No pudimos cargar los intentos de los estudiantes. Revisá tu conexión a internet y volvé a intentarlo.",
+      "generic": "No pudimos cargar los intentos de los estudiantes. Volvé a intentarlo en unos momentos.",
+      "sessionExpired": "Tu sesión ha vencido. Iniciá sesión nuevamente para consultar los intentos de los estudiantes."
     }
   },
   "courseSwitcher": {

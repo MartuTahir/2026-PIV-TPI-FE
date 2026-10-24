@@ -58,7 +58,6 @@ import {
   GenericIconButton,
   GenericPageLoading,
   GenericSelect,
-  GenericTooltip,
   type GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
@@ -99,7 +98,6 @@ function supportsWebgl(): boolean {
     GenericIconButton,
     GenericPageLoading,
     GenericSelect,
-    GenericTooltip,
     TPipe,
   ],
   template: `
@@ -110,17 +108,15 @@ function supportsWebgl(): boolean {
         <header class="worlds-hud-layer">
           <div class="worlds-hud-left">
             <div class="worlds-heading">
-              <generic-tooltip [text]="'worldsPage.backTitle' | t">
-                <a
-                  routerLink="/courses"
-                  genericIconButton
-                  size="sm"
-                  class="worlds-back"
-                  [attr.aria-label]="'worldsPage.backTitle' | t"
-                >
-                  <generic-icon name="arrow-left" [size]="18" />
-                </a>
-              </generic-tooltip>
+              <a
+                routerLink="/courses"
+                genericIconButton
+                size="sm"
+                class="worlds-back"
+                [attr.aria-label]="'worldsPage.backTitle' | t"
+              >
+                <generic-icon name="arrow-left" [size]="18" />
+              </a>
               <h1 class="worlds-title">
                 <generic-icon class="worlds-map-icon" name="map" [size]="28" aria-hidden="true" />
                 <span class="worlds-title-label">
