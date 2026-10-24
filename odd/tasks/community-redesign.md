@@ -215,8 +215,11 @@ diff. `npm run verify` by a teammate before merge (this machine lacks RAM).
   empty answers) — the student-text and headings specs were green from the start. GREEN: page + feed + thread
   specs 239/239; community folder + `dictionaries.spec.ts`: 56 files, 1086 tests passed.
 
+- Commits: R0 9fe62cbd6, T7 02068ab2b, T8 242881f44. Community suite + dictionaries: 56 files, 1086 tests passed.
+
 ## Next step
 
-All tasks done. Manual pass left to a person: keyboard and screen reader on the page and the thread, 320px and
+All tasks done. Pending coordination: front PR #1185 (read-only, HU-C1.2-T4) should merge first, then merge
+`develop` here and adapt `community-page`. Manual pass left to a person: keyboard and screen reader on the page and the thread, 320px and
 200% zoom in a browser, `/impeccable audit` (not installed on this machine), then `npm run verify` by a teammate
 and the single PR to `develop` (user's call).
