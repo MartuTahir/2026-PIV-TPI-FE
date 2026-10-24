@@ -17695,6 +17695,8 @@
     "saveError": "Could not save changes",
     "rubricSaveBlocked": "Fix the rubric problems before it can be saved.",
     "savedFilesRubricPending": "The files were saved. The rubric still has pending changes.",
+    "saveConflict": "The template changed in the repository since you opened it. We merged your changes with the current version: review them and save again.",
+    "saveRefsUnavailable": "We could not read the current version of the template, so we did not save to avoid overwriting changes. Reload the page and try again.",
     "saveErrorTitle": "Could not save changes",
     "draftOutdated": "The template changed on the server. We discarded the local draft to avoid losing files.",
     "newFile": "Create file",

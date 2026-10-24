@@ -225,6 +225,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     readTemplateBaseline: vi.fn(),
     adoptBaselineRefs: vi.fn(),
     templateResourceRefs: vi.fn(() => []),
+    holdsRepositoryRefs: vi.fn(() => true),
     syncTemplate: vi.fn(
       (_files: readonly { path: string; content: string }[], _deleted: readonly string[] = []) =>
         of({ commitSha: 'sha-1', branch: 'main', timestamp: '' }),

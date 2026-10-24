@@ -17695,6 +17695,8 @@
     "saveError": "No se pudieron guardar los cambios",
     "rubricSaveBlocked": "Corregí los problemas de la rúbrica para poder guardarla.",
     "savedFilesRubricPending": "Se guardaron los archivos. La rúbrica sigue con cambios pendientes.",
+    "saveConflict": "La plantilla cambió en el repositorio desde que la abriste. Combinamos tus cambios con la versión actual: revisalos y guardá de nuevo.",
+    "saveRefsUnavailable": "No pudimos leer la versión actual de la plantilla, así que no guardamos para no pisar cambios. Recargá la página e intentá de nuevo.",
     "saveErrorTitle": "No se pudieron guardar los cambios",
     "draftOutdated": "La plantilla cambió en el servidor. Descartamos el borrador local para evitar perder archivos.",
     "newFile": "Crear archivo",
