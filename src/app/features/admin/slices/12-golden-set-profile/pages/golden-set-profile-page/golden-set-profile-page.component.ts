@@ -46,6 +46,15 @@ const GOLDEN_SET_FIELDS = new Set(['goldenSetVersionId', 'golden_set_version_id'
 const RUBRIC_FIELDS = new Set(['rubricVersionId', 'rubric_version_id']);
 
 /**
+ * @param saved the id the profile holds, empty when there is no profile
+ * @param options the published versions the admin can pick
+ * @returns the saved id when it can be picked, the first option otherwise
+ */
+function initialPick(saved: string, options: readonly GenericSelectOption[]): string {
+  return options.some(option => option.value === saved) ? saved : (options[0]?.value ?? '');
+}
+
+/**
  * Institutional calibration profile page (S12, HU06): the ADMIN reads the golden set and the
  * rubric of the base calibration, the one every platform model passes before it can evaluate
  * (ADR-018), and picks them among the published rubric templates and the published institutional
@@ -114,11 +123,17 @@ export class GoldenSetProfilePageComponent {
 
   /**
    * The saved profile is known: it loaded, or llm-service said there is none (404). Until then the
-   * form stays closed, so a save never replaces a profile the admin has not seen.
+   * form stays closed, so a save never replaces a profile the admin has not seen. Once known, the
+   * reload after a save keeps it open (and its "saved" notice on screen); only a failure closes it.
    */
-  readonly profileKnown = computed(
-    () => (!this.profile.isLoading() || this.profile.hasValue()) && this.failure() === null,
-  );
+  readonly profileKnown = linkedSignal<{ settled: boolean; failed: boolean }, boolean>({
+    source: () => ({
+      settled: !this.profile.isLoading() || this.profile.hasValue(),
+      failed: this.failure() !== null,
+    }),
+    computation: ({ settled, failed }, previous) =>
+      !failed && (settled || (previous?.value ?? false)),
+  });
 
   /** Published templates, newest version of each family first. */
   readonly rubricOptions = computed<GenericSelectOption[]>(() =>
@@ -151,13 +166,15 @@ export class GoldenSetProfilePageComponent {
 
   /**
    * The picks start on the saved profile, or on the first published version while there is no
-   * profile yet (so the first one can be saved), and follow it until the admin changes them.
+   * profile yet (so the first one can be saved), and follow it until the admin changes them. A
+   * saved version that is no longer published is not among the options: the pick starts on the
+   * first one, so the select shows the value it holds and the change can be saved.
    */
-  readonly rubricChoice = linkedSignal(
-    () => this.currentId(RUBRIC_FIELDS) || (this.rubricOptions()[0]?.value ?? ''),
+  readonly rubricChoice = linkedSignal(() =>
+    initialPick(this.currentId(RUBRIC_FIELDS), this.rubricOptions()),
   );
-  readonly goldenSetChoice = linkedSignal(
-    () => this.currentId(GOLDEN_SET_FIELDS) || (this.goldenSetOptions()[0]?.value ?? ''),
+  readonly goldenSetChoice = linkedSignal(() =>
+    initialPick(this.currentId(GOLDEN_SET_FIELDS), this.goldenSetOptions()),
   );
 
   /** One of the two lists failed: the admin sees the failure and a retry, not "nothing to pick". */

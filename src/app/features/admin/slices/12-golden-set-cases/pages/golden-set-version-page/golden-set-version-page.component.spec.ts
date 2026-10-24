@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
@@ -155,6 +155,43 @@ describe('GoldenSetVersionPageComponent', () => {
 
     expect(service.nextVersion).toHaveBeenCalledWith('gs1');
     expect(navigate).toHaveBeenCalledWith('/admin/llm/golden-set/cases/gs2');
+  });
+
+  it('a superseded version reads as superseded, not as published', () => {
+    const host = render(detail('SUPERSEDED', [goldenCase(0), goldenCase(1), goldenCase(2)]));
+
+    expect(page.tone()).toBe('neutral');
+    expect(host.textContent).toContain('admin.goldenSetCases.version.readOnlySuperseded');
+    expect(host.textContent).not.toContain('goldenSetEditor.readOnlyPublished');
+    expect(page.canCreateNext()).toBe(false);
+  });
+
+  it('a confirmation while another action runs keeps the dialog open', () => {
+    render(detail('DRAFT', [goldenCase(0), goldenCase(1), goldenCase(2)]));
+    const inFlight = new Subject<void>();
+    service.deleteCase.mockReturnValue(inFlight);
+    page.askRemove(goldenCase(0));
+    page.confirmPending();
+    expect(page.busy()).toBe(true);
+
+    page.askRemove(goldenCase(1));
+    page.confirmPending();
+
+    expect(page.confirmOpen()).toBe(true);
+    expect(service.deleteCase).toHaveBeenCalledTimes(1);
+
+    inFlight.next();
+    page.confirmPending();
+    expect(service.deleteCase).toHaveBeenLastCalledWith('gs1', 'case-1');
+  });
+
+  it('a 409 on the next version says the family may already have a draft', () => {
+    render(detail('PUBLISHED', [goldenCase(0), goldenCase(1), goldenCase(2)]));
+    service.nextVersion.mockReturnValue(throwError(() => llmProblem(409)));
+
+    page.createNextVersion();
+
+    expect(page.problem()).toBe('admin.goldenSetCases.errors.nextConflict');
   });
 
   it('a failed load offers a retry', () => {

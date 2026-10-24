@@ -33,7 +33,10 @@ import {
   scoresComplete,
 } from '../../../../../course-calibration/data-access/calibration.models';
 import { InstitutionalGoldenSetsService } from '../../data-access/institutional-golden-sets.service';
-import { GOLDEN_SET_CASES_PATH } from '../golden-set-cases-page/golden-set-cases-page.component';
+import {
+  GOLDEN_SET_CASES_PATH,
+  versionTone,
+} from '../golden-set-cases-page/golden-set-cases-page.component';
 
 /** How long a case excerpt is in the list. */
 const EXCERPT_LENGTH = 120;
@@ -91,6 +94,11 @@ export class GoldenSetVersionPageComponent {
   );
   /** Unknown (null) while loading or after a failed load: nothing is editable until it is known. */
   readonly state = computed(() => this.detail.value()?.state ?? null);
+  /** The badge tone of the state, the same one the list shows. */
+  readonly tone = computed(() => {
+    const state = this.state();
+    return state ? versionTone(state) : 'neutral';
+  });
   readonly cases = computed(() => this.detail.value()?.cases ?? []);
   readonly editable = computed(() => this.state() === 'DRAFT');
   readonly canCreateNext = computed(() => this.state() === 'PUBLISHED');
@@ -151,13 +159,13 @@ export class GoldenSetVersionPageComponent {
     this.pending.set(null);
   }
 
-  /** Runs what the dialog asked about. */
+  /** Runs what the dialog asked about; while another action runs, the dialog stays open. */
   confirmPending(): void {
     const pending = this.pending();
-    this.pending.set(null);
     if (!pending || this.busy()) {
       return;
     }
+    this.pending.set(null);
     if (pending.kind === 'publish') {
       this.run(this.service.publish(this.versionId()), () => {
         this.toast.success(this.i18n.t('admin.goldenSetCases.version.published'));
@@ -176,12 +184,23 @@ export class GoldenSetVersionPageComponent {
 
   createNextVersion(): void {
     this.problem.set(null);
-    this.run(this.service.nextVersion(this.versionId()), created => {
-      void this.router.navigateByUrl(`${GOLDEN_SET_CASES_PATH}/${encodeURIComponent(created.id)}`);
-    });
+    this.run(
+      this.service.nextVersion(this.versionId()),
+      created => {
+        void this.router.navigateByUrl(
+          `${GOLDEN_SET_CASES_PATH}/${encodeURIComponent(created.id)}`,
+        );
+      },
+      'admin.goldenSetCases.errors.nextConflict',
+    );
   }
 
-  private run<T>(request: Observable<T>, done: (value: T) => void): void {
+  /** @param conflictKey what a 409 means for this action, when it is not a stale version */
+  private run<T>(
+    request: Observable<T>,
+    done: (value: T) => void,
+    conflictKey = 'admin.goldenSetCases.errors.stale',
+  ): void {
     if (this.busy()) {
       return;
     }
@@ -193,17 +212,17 @@ export class GoldenSetVersionPageComponent {
       },
       error: (failure: unknown) => {
         this.busy.set(false);
-        this.problem.set(this.describe(failure));
+        this.problem.set(this.describe(failure, conflictKey));
       },
     });
   }
 
-  /** A 409 means the version changed under the admin; anything else is a generic failure. */
-  private describe(failure: unknown): string {
+  /** A 409 is the action's own conflict; a 403 is a missing role; anything else is generic. */
+  private describe(failure: unknown, conflictKey: string): string {
     const status = failureAnswer(failure)?.status;
     return this.i18n.t(
       status === 409
-        ? 'admin.goldenSetCases.errors.stale'
+        ? conflictKey
         : status === 403
           ? 'admin.goldenSetCases.errors.forbidden'
           : 'admin.goldenSetCases.errors.generic',

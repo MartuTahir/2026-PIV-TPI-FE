@@ -181,6 +181,23 @@ describe('GoldenSetCasePageComponent (institutional)', () => {
     expect(page.notFound()).toBe(false);
   });
 
+  it('a 409 says the version no longer takes the case, not a generic failure', () => {
+    const host = render('new', version('DRAFT', []));
+    service.addCase.mockReturnValue(throwError(() => llmProblem(409)));
+    page.setContent(0, 'Mi código no termina nunca');
+    for (const [key, value] of Object.entries(SCORES)) {
+      page.setScore(key as keyof typeof SCORES, String(value));
+    }
+
+    page.save();
+    fixture.detectChanges();
+
+    expect(page.saveError()).toBe(true);
+    expect(page.saveErrorKey()).toBe('courses.calibration.caseEditor.errors.conflict');
+    expect(host.textContent).toContain('courses.calibration.caseEditor.errors.conflict');
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it('a case the version does not hold is reported as not found', () => {
     const host = render('case-9');
 

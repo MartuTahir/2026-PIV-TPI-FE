@@ -10058,7 +10058,7 @@
       "errors": {
         "generic": "It could not be completed. Try again in a while.",
         "forbidden": "Only an administrator can manage the institutional golden set.",
-        "nextConflict": "Only a published version can start a new version. Reload the page.",
+        "nextConflict": "The next version could not be created: this family already has an open draft or the version changed. Reload and continue from the draft.",
         "deleteConflict": "It cannot be deleted: it was published or a calibration used it.",
         "stale": "The version changed elsewhere. Reload to see its state."
       },
@@ -10067,6 +10067,7 @@
         "title": "Institutional golden set version",
         "intro": "Sample conversations with the score of each institutional dimension. The institutional calibration compares the candidate model against these scores.",
         "loadError": "We could not load this version",
+        "readOnlySuperseded": "This version was superseded by a newer one and is kept for reference only.",
         "published": "Golden set published. The institutional calibrations that used it expired: calibrate again."
       },
       "publish": {
@@ -14310,6 +14311,7 @@
         "down": "Down",
         "editTitle": "Case {{ order }}",
         "errors": {
+          "conflict": "This version no longer takes the change: it was published or already has the maximum number of cases. Reload to see its state.",
           "emptyMessage": "Write the message or remove it.",
           "generic": "Check the data and try again. If it keeps failing, try again in a few minutes.",
           "messages": "Write at least one message of the conversation.",

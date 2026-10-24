@@ -1,4 +1,5 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
@@ -29,14 +30,18 @@ interface FakeResource {
   error: () => unknown;
   reload: () => boolean;
   reloadCalls: number;
+  /** Moves the resource to another state, as a reload would. */
+  set: (state: ResourceState) => void;
 }
 
-function stubResource(state: ResourceState): FakeResource {
+function stubResource(initial: ResourceState): FakeResource {
+  const state = signal(initial);
   const fake: FakeResource = {
-    value: () => state.value,
-    hasValue: () => state.value !== undefined,
-    isLoading: () => state.isLoading ?? false,
-    error: () => state.error,
+    value: () => state().value,
+    hasValue: () => state().value !== undefined,
+    isLoading: () => state().isLoading ?? false,
+    error: () => state().error,
+    set: next => state.set(next),
     reload: () => {
       fake.reloadCalls++;
       return true;
@@ -485,6 +490,40 @@ describe('GoldenSetProfilePageComponent', () => {
       });
       expect(profileResource.reloadCalls).toBe(1);
       expect(component.saved()).toBe(true);
+    });
+
+    it('a saved version that is no longer published starts the pick on a published one', () => {
+      const superseded = { ...PROFILE, goldenSetVersionId: 'gs-old' };
+      const { fixture, configureMock } = setup({ value: superseded });
+      const component = fixture.componentInstance;
+
+      expect(component.goldenSetChoice()).toBe(component.goldenSetOptions()[0].value);
+      expect(component.dirty()).toBe(true);
+      component.save();
+      expect(configureMock).toHaveBeenCalledWith({
+        goldenSetVersionId: component.goldenSetOptions()[0].value,
+        rubricVersionId: PROFILE.rubricVersionId,
+      });
+    });
+
+    it('the first save keeps the form and its notice on screen while the profile reloads', () => {
+      const { fixture, configureSubject, profileResource } = setup({
+        error: new HttpErrorResponse({ status: 409 }),
+      });
+      const component = fixture.componentInstance;
+
+      component.save();
+      configureSubject.next();
+      profileResource.set({ isLoading: true });
+      fixture.detectChanges();
+
+      expect(component.profileKnown()).toBe(true);
+      expect(host(fixture).querySelector('form.profile-form')).not.toBeNull();
+      expect(component.saved()).toBe(true);
+
+      profileResource.set({ error: new HttpErrorResponse({ status: 500 }) });
+      fixture.detectChanges();
+      expect(component.profileKnown()).toBe(false);
     });
 
     it('explains that nothing can be picked while a list has no published version', () => {

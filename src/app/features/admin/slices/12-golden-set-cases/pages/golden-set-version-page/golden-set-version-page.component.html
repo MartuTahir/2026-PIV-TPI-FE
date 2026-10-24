@@ -9,7 +9,7 @@
     @if (detail.value(); as version) {
       <div class="title-row">
         <h1 id="golden-set-version-title">{{ version.name }}</h1>
-        <generic-badge [tone]="state() === 'DRAFT' ? 'neutral' : 'success'">
+        <generic-badge [tone]="tone()">
           {{ 'courses.calibration.states.' + state() | t }} ·
           {{ 'courses.calibration.goldenSetEditor.version' | t: { version: version.version } }}
         </generic-badge>
@@ -41,7 +41,12 @@
         tone="info"
         [title]="'courses.calibration.goldenSetEditor.readOnlyTitle' | t"
       >
-        {{ 'courses.calibration.goldenSetEditor.readOnlyPublished' | t }}
+        {{
+          (state() === 'SUPERSEDED'
+            ? 'admin.goldenSetCases.version.readOnlySuperseded'
+            : 'courses.calibration.goldenSetEditor.readOnlyPublished'
+          ) | t
+        }}
       </generic-callout>
     }
 

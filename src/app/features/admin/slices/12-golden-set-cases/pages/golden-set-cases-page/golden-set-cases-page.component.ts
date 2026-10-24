@@ -34,6 +34,7 @@ import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint
 import {
   failureAnswer,
   GoldenSetVersion,
+  VersionState,
 } from '../../../../../course-calibration/data-access/calibration.models';
 import { InstitutionalGoldenSetsService } from '../../data-access/institutional-golden-sets.service';
 import { GOLDEN_SET_CASES_HELP_TOPICS } from '../../help-topics';
@@ -50,6 +51,14 @@ export const GOLDEN_SET_NAME_MAX = 160;
 
 const NEXT_VERSION = 'next-version';
 const DELETE_DRAFT = 'delete-draft';
+
+/**
+ * @param state the state of a golden set version
+ * @returns the badge tone that goes with its state text, the same in the list and the editor
+ */
+export function versionTone(state: VersionState): 'success' | 'secondary' | 'neutral' {
+  return state === 'PUBLISHED' ? 'success' : state === 'DRAFT' ? 'secondary' : 'neutral';
+}
 
 function savedView(): ViewMode {
   try {
@@ -178,11 +187,7 @@ export class GoldenSetCasesPageComponent {
 
   /** @param version a golden set version @returns the badge tone that goes with its state text */
   toneOf(version: GoldenSetVersion): 'success' | 'secondary' | 'neutral' {
-    return version.state === 'PUBLISHED'
-      ? 'success'
-      : version.state === 'DRAFT'
-        ? 'secondary'
-        : 'neutral';
+    return versionTone(version.state);
   }
 
   /** A plain click opens the editor in the app; modified clicks open a new tab. */

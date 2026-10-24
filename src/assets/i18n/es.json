@@ -10058,7 +10058,7 @@
       "errors": {
         "generic": "No se pudo completar. Probá de nuevo en un rato.",
         "forbidden": "Solo un administrador puede gestionar el golden set institucional.",
-        "nextConflict": "Solo una versión publicada puede sacar una nueva versión. Recargá la página.",
+        "nextConflict": "No se pudo crear la versión siguiente: esta familia ya tiene un borrador abierto o la versión cambió. Recargá y seguí desde el borrador.",
         "deleteConflict": "No se puede borrar: ya se publicó o alguna calibración lo usó.",
         "stale": "La versión cambió en otro lado. Recargá para ver su estado."
       },
@@ -10067,6 +10067,7 @@
         "title": "Versión del golden set institucional",
         "intro": "Conversaciones de ejemplo con la nota de cada dimensión institucional. La calibración institucional compara al modelo candidato contra estas notas.",
         "loadError": "No pudimos cargar esta versión",
+        "readOnlySuperseded": "Esta versión fue reemplazada por una más nueva y queda solo para consulta.",
         "published": "Golden set publicado. Las calibraciones institucionales que lo usaban vencieron: volvé a calibrar."
       },
       "publish": {
@@ -14310,6 +14311,7 @@
         "down": "Bajar",
         "editTitle": "Caso {{ order }}",
         "errors": {
+          "conflict": "Esta versión ya no acepta el cambio: se publicó o ya tiene el máximo de casos. Recargá para ver su estado.",
           "emptyMessage": "Escribí el mensaje o quitalo.",
           "generic": "Revisá los datos y volvé a intentar. Si sigue fallando, probá en unos minutos.",
           "messages": "Escribí al menos un mensaje de la conversación.",
