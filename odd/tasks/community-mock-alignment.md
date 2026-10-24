@@ -109,7 +109,7 @@ margin: auto }`), outside the authorized surface; removing only the page's `.edi
   mark) on the right. It wraps below the title when the card is too narrow, with no breakpoint needed. The
   `ui-standardization` status-badge size (`sm`) is overridden by the user's decision (#5). RED: "puts the status
   badge, a size bigger, in a column on the right of the title": `expected undefined to be true`. GREEN: card
-  spec 23/23. Commit: see `git log` (`fix(community): show the post status on the right of the feed card`).
+  spec 23/23. Commit: `87f06db67`.
 
 - T5 done. The card byline passes `[showAvatar]="true"` to `app-community-author`, so a decorative
   (`aria-hidden`) `generic-avatar` with initials sits left of the name. Unknown authors get the avatar of the
@@ -118,8 +118,7 @@ margin: auto }`), outside the authorized surface; removing only the page's `.edi
   does not carry it; passing it is a one-line follow-up there plus `[avatarUrl]` in the card. Specs that read
   the author text now read `.author-name`, since the initials are part of the host text. RED: "shows the author
   avatar, decorative, left of the author name": `expected undefined to be 'true'` (plus the 3 fallback cases:
-  `expected null not to be null`). GREEN: card spec 24/24. Commit: `feat(community): show the author avatar in
-the feed card`.
+  `expected null not to be null`). GREEN: card spec 24/24. Commit: `89b23607b`.
 
 - T6 done. Stretched link in `community-post-card.component.css`: `.title-link::after` covers the card
   (`position: absolute; inset: 0`, the article was already `position: relative`), the tag items and the author
@@ -128,7 +127,7 @@ the feed card`.
   thickens the title underline. One link per card, no nested controls. TDD exception: jsdom does not lay out or
   hit-test, so there is no meaningful RED for the click area; the new structural spec "opens the thread from one
   link only, with the tag filters outside it" passed before and after (guard, not RED). GREEN: card spec 25/25,
-  `check:fast` OK. Commit: `fix(community): open the thread from anywhere on the feed card`.
+  `check:fast` OK. Commit: `004f3c37e`.
 
 - T7 done. «Hacer una pregunta» (header, now a `<button>`, and the empty-feed button) opens a second
   `generic-drawer` (`side="right"`, `size="lg"`, 720px: fits the Write/Preview tabs) on the community page that
@@ -150,7 +149,7 @@ the feed card`.
 to be called 1 times, but got 0 times`; "has no back link…": `expected <app-back-link …> to be null` (a
   compile-level RED came first, before the bare inputs/outputs existed). GREEN: community-page,
   post-editor-page and post-editor specs 103/103, then community suite + `dictionaries.spec.ts` 55 files,
-  1018 tests. `check:fast` OK. Commit: `feat(community): open the question editor in a drawer`.
+  1018 tests. `check:fast` OK. Commit: `b60ae9066`.
 
 ## Next step
 
