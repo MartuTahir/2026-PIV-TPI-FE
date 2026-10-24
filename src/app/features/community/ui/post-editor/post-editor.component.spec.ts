@@ -46,6 +46,16 @@ describe('PostEditorComponent', () => {
     fixture.detectChanges();
   });
 
+  it('never offers an archived forum as the target', () => {
+    fixture.componentRef.setInput('forums', [
+      ...mockForums,
+      { ...mockForums[0], id: 'f-3', title: 'Viejo', isArchived: true },
+    ]);
+    fixture.detectChanges();
+
+    expect(component.forumOptions().map(o => o.value)).toEqual(['f-1', 'f-2']);
+  });
+
   it('renders with initial default post type QUESTION', () => {
     expect(component.selectedType()).toBe('QUESTION');
     expect(component.isResolution()).toBe(false);
@@ -55,6 +65,17 @@ describe('PostEditorComponent', () => {
     // Challenge ID input must NOT be present when postType is QUESTION
     const labels = Array.from(compiled.querySelectorAll('label')).map(l => l.textContent?.trim());
     expect(labels.some(l => l?.includes('Desafío'))).toBe(false);
+  });
+
+  it('leaves its heading to a host that already has one, such as a drawer', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.form-header generic-title')).not.toBeNull();
+
+    fixture.componentRef.setInput('showHeader', false);
+    fixture.detectChanges();
+
+    expect(host.querySelector('.form-header')).toBeNull();
+    expect(host.querySelector('generic-segmented')).not.toBeNull();
   });
 
   it('switches to CHALLENGE_RESOLUTION and renders challenge input', () => {

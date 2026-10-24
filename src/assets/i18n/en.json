@@ -21265,18 +21265,46 @@
       "opensInNewTab": "(opens in a new tab)"
     },
     "title": "Community",
-    "backToCohort": "Back to cohort",
+    "composer": {
+      "prompt": "What do you want to share?"
+    },
+    "about": {
+      "title": "About the community",
+      "stats": {
+        "posts": "Posts",
+        "unanswered": "Unanswered questions",
+        "active": "Active participants (7 days)",
+        "median": "First response (median)",
+        "noMedian": "No answers yet",
+        "loading": "Loading community activity…",
+        "error": "We could not load the community activity."
+      },
+      "duration": {
+        "seconds": "{{ count }} s",
+        "minutes": "{{ count }} min",
+        "hours": "{{ count }} h",
+        "days": "{{ count }} d"
+      },
+      "rules": {
+        "title": "Forum purpose and rules",
+        "soon": "Coming soon",
+        "placeholder": "This is where you will see what this forum is for and the rules that keep it friendly."
+      }
+    },
     "askQuestion": "Ask question",
     "readOnlyTitle": "Archived community",
     "readOnlyBody": "You can browse past questions and discussions, but new posts and replies are not allowed.",
     "feedPlaceholder": "Posts for this forum will be available soon.",
     "feed": {
       "tabs": {
+        "all": "All",
         "popular": "Popular",
         "recent": "Recent",
+        "answered": "Answered",
         "unanswered": "Unanswered",
         "featured": "Featured",
-        "resolutions": "Resolutions"
+        "resolutions": "Resolutions",
+        "sort": "Sort by"
       },
       "status": {
         "resolved": "Solved",
@@ -21289,8 +21317,13 @@
         "tags": "Tags",
         "filterByTag": "Filter by the tag {{ tag }}",
         "moreTags": "{{ count }} more tags",
-        "votes": "votes",
-        "answers": "answers"
+        "answersCount": "{{ count }} answers",
+        "answersCountOne": "1 answer",
+        "feature": "Feature",
+        "unfeature": "Unfeature",
+        "share": "Share",
+        "shareCopied": "Post link copied.",
+        "shareFailed": "The link could not be copied. Copy it from the address bar."
       },
       "search": {
         "label": "Search the forum",
@@ -21301,11 +21334,6 @@
       "activeTag": "Tag:",
       "clearTag": "Remove",
       "clearTagLabel": "Remove the filter by the tag {{ tag }}",
-      "view": {
-        "group": "Forum view",
-        "cards": "Cards",
-        "list": "List"
-      },
       "summary": "Showing {{ from }}–{{ to }} of {{ total }} questions",
       "loading": "Loading the questions…",
       "noun": "questions",
@@ -21378,10 +21406,6 @@
     "emptyForums": {
       "title": "No forums available",
       "description": "No official forums have been created in this community yet."
-    },
-    "forumSelector": {
-      "ariaLabel": "Official community forums",
-      "newForum": "New forum"
     },
     "accessDenied": {
       "title": "You do not have access to this community",
@@ -21856,7 +21880,7 @@
           "increase": "Raise the order number: the forum moves later"
         },
         "preview": {
-          "title": "How the selector will look",
+          "title": "How the forum list will look",
           "position": "Position {{ position }} of {{ total }}",
           "thisForum": "This forum",
           "archived": "Archived",
@@ -21889,9 +21913,6 @@
           }
         }
       },
-      "selector": {
-        "archivedTab": "{{ title }} (archived)"
-      },
       "actions": {
         "create": "New forum",
         "menuLabel": "Actions for forum {{ title }}",
@@ -21900,7 +21921,7 @@
         "restore": "Restore",
         "readOnlyHint": "This community is archived, so forums cannot be created or changed."
       },
-      "sectionLabel": "Community forums",
+      "listTitle": "Forums",
       "archivedBadge": "Archived",
       "archivedNotice": "This forum is archived: you can read what is there, but no new questions can be asked.",
       "emptyManageDescription": "There are no forums in this community yet. Create the first one with \"New forum\".",
@@ -21914,7 +21935,7 @@
         "createTitle": "New forum",
         "createSubtitle": "Forums group the questions of the cohort.",
         "editTitle": "Edit forum",
-        "editSubtitle": "Change the title, the description or the place it takes in the selector.",
+        "editSubtitle": "Change the title, the description or the place it takes in the forum list.",
         "close": "Close without saving"
       },
       "archiveConfirm": {
@@ -21925,16 +21946,19 @@
       }
     },
     "thread": {
-      "back": "Back to community",
       "answersCount": "Answers ({{ count }})",
       "viewsCount": "{{ count }} views",
       "answersTitle": "Answers",
       "yourAnswerTitle": "Your answer",
+      "joinConversation": "Join the conversation",
       "answerPlaceholder": "Write your answer here...",
       "submitAnswer": "Post answer",
       "submitting": "Posting...",
       "answerRequired": "Answer cannot be empty",
-      "noAnswers": "No answers yet. Be the first to answer!",
+      "emptyAnswers": {
+        "title": "No answers yet",
+        "description": "When someone in the cohort answers, the answer will show up here."
+      },
       "acceptedBadge": "Accepted answer",
       "teacherValidatedBadge": "Teacher validated",
       "acceptAsSolution": "Accept answer",
@@ -21965,7 +21989,17 @@
         "deleteCancel": "Cancel",
         "deleteSuccess": "Attachment successfully deleted.",
         "deleteError": "Could not delete the attachment. Please try again later.",
-        "downloadError": "Could not retrieve the download link. Please try again later."
+        "downloadError": "Could not retrieve the download link. Please try again later.",
+        "preview": {
+          "open": "View {{ filename }} larger",
+          "close": "Close preview",
+          "previous": "Previous image",
+          "next": "Next image",
+          "position": "Image {{ current }} of {{ total }}",
+          "loading": "Loading preview",
+          "error": "Could not show {{ filename }}. Try downloading it.",
+          "thumbnailError": "No preview"
+        }
       },
       "errors": {
         "submitFailed": "Could not post your answer. Please try again later.",
@@ -22066,7 +22100,9 @@
           "deleting": "Deleting...",
           "success": "Comment deleted."
         }
-      }
+      },
+      "filterByTag": "See questions tagged {{ tag }}",
+      "forumArchivedNotice": "This forum is archived: it is read only. You cannot answer, comment, vote or edit."
     },
     "votes": {
       "upvote": "Upvote",
@@ -22182,8 +22218,112 @@
       },
       "newTags": "You can create a new tag by typing it in the field."
     },
+    "questionDrawer": {
+      "title": "Ask a question",
+      "subtitle": "Share your question or challenge resolution with your cohort.",
+      "close": "Close the editor"
+    },
     "author": {
       "unknown": "Unknown author"
+    },
+    "explore": {
+      "title": "Explore"
+    },
+    "hero": {
+      "search": {
+        "landmark": "Search the community",
+        "filters": {
+          "title": "Filters",
+          "forum": "Forum",
+          "tag": "Tag",
+          "tagAria": "Filter by tag",
+          "allTags": "All tags",
+          "noTags": "No tags match",
+          "tagPlaceholder": "Search tag",
+          "status": "Status"
+        },
+        "status": {
+          "all": "All",
+          "featured": "Featured",
+          "answered": "Answered",
+          "unanswered": "Unanswered",
+          "resolutions": "Resolutions"
+        },
+        "suggestions": {
+          "tags": "Most used tags",
+          "tagAria": "Filter by the tag {{ tag }}",
+          "recent": "Recent searches",
+          "recentAria": "Search again for {{ term }}",
+          "clearRecent": "Clear recent"
+        },
+        "active": {
+          "title": "Active filters",
+          "remove": "Remove the filter {{ filter }}",
+          "clear": "Clear filters",
+          "q": "Search: {{ value }}",
+          "tag": "Tag: {{ value }}",
+          "status": "Status: {{ value }}",
+          "none": "No active filters",
+          "count": "Active filters: {{ count }}"
+        }
+      }
+    },
+    "discovery": {
+      "loading": "Loading…",
+      "seeAll": "See all",
+      "seeAllLabel": "See all in {{ section }}",
+      "error": {
+        "title": "We could not load this section.",
+        "retry": "Retry"
+      },
+      "trending": {
+        "title": "Trending topics",
+        "description": "Tags ordered by the total number of times they were used.",
+        "usage": "{{ count }} uses",
+        "tagAria": "Filter by the tag {{ tag }}, used {{ count }} times",
+        "empty": "No tags are in use yet.",
+        "error": "We could not load the trending topics."
+      },
+      "news": {
+        "title": "News",
+        "emptyTitle": "No news yet",
+        "emptyDescription": "When someone posts a question in this forum, you will see it here."
+      },
+      "mostRated": {
+        "title": "Most rated",
+        "emptyTitle": "No rated questions yet",
+        "emptyDescription": "The questions with the most votes in this forum show up here."
+      }
+    },
+    "side": {
+      "tags": {
+        "title": "Popular tags"
+      },
+      "unanswered": {
+        "title": "Help a classmate"
+      },
+      "featured": {
+        "title": "Featured"
+      }
+    },
+    "management": {
+      "title": "Management",
+      "moderation": "Moderation",
+      "moderators": "Moderators"
+    },
+    "tagExplorer": {
+      "viewAll": "View all ({{ count }})",
+      "subtitle": "{{ count }} tags, sorted by usage.",
+      "close": "Close the tag list",
+      "search": {
+        "label": "Search tags",
+        "placeholder": "Search tags…",
+        "clear": "Clear the search"
+      },
+      "empty": {
+        "title": "No tag matches",
+        "description": "Try another text."
+      }
     }
   },
   "homeSummary": {

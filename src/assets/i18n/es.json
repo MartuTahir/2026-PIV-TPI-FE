@@ -21265,18 +21265,46 @@
       "opensInNewTab": "(se abre en una pestaña nueva)"
     },
     "title": "Comunidad",
-    "backToCohort": "Volver a la cohorte",
+    "composer": {
+      "prompt": "¿Qué querés compartir?"
+    },
+    "about": {
+      "title": "Acerca de la comunidad",
+      "stats": {
+        "posts": "Publicaciones",
+        "unanswered": "Preguntas sin responder",
+        "active": "Participantes activos (7 días)",
+        "median": "Primera respuesta (mediana)",
+        "noMedian": "Todavía no hay respuestas",
+        "loading": "Cargando la actividad de la comunidad…",
+        "error": "No pudimos cargar la actividad de la comunidad."
+      },
+      "duration": {
+        "seconds": "{{ count }} s",
+        "minutes": "{{ count }} min",
+        "hours": "{{ count }} h",
+        "days": "{{ count }} d"
+      },
+      "rules": {
+        "title": "Propósito y reglas del foro",
+        "soon": "Próximamente",
+        "placeholder": "Acá vas a ver para qué sirve este foro y las reglas que ayudan a mantener un buen clima."
+      }
+    },
     "askQuestion": "Preguntar",
     "readOnlyTitle": "Comunidad archivada",
     "readOnlyBody": "Podés consultar preguntas y debates anteriores, pero no se permiten nuevas publicaciones ni respuestas.",
     "feedPlaceholder": "Las publicaciones de este foro estarán disponibles próximamente.",
     "feed": {
       "tabs": {
+        "all": "Todas",
         "popular": "Populares",
         "recent": "Recientes",
+        "answered": "Respondidas",
         "unanswered": "Sin respuesta",
         "featured": "Destacadas",
-        "resolutions": "Resoluciones"
+        "resolutions": "Resoluciones",
+        "sort": "Ordenar"
       },
       "status": {
         "resolved": "Resuelta",
@@ -21289,8 +21317,13 @@
         "tags": "Etiquetas",
         "filterByTag": "Filtrar por la etiqueta {{ tag }}",
         "moreTags": "{{ count }} etiquetas más",
-        "votes": "votos",
-        "answers": "respuestas"
+        "answersCount": "{{ count }} respuestas",
+        "answersCountOne": "1 respuesta",
+        "feature": "Destacar",
+        "unfeature": "Quitar destacado",
+        "share": "Compartir",
+        "shareCopied": "Copiamos el enlace de la publicación.",
+        "shareFailed": "No se pudo copiar el enlace. Copialo desde la barra de direcciones."
       },
       "search": {
         "label": "Buscar en el foro",
@@ -21301,11 +21334,6 @@
       "activeTag": "Etiqueta:",
       "clearTag": "Quitar",
       "clearTagLabel": "Quitar el filtro por la etiqueta {{ tag }}",
-      "view": {
-        "group": "Vista del foro",
-        "cards": "Tarjetas",
-        "list": "Lista"
-      },
       "summary": "Mostrando {{ from }}–{{ to }} de {{ total }} preguntas",
       "loading": "Cargando las preguntas…",
       "noun": "preguntas",
@@ -21378,10 +21406,6 @@
     "emptyForums": {
       "title": "No hay foros disponibles",
       "description": "Todavía no se crearon foros oficiales en esta comunidad."
-    },
-    "forumSelector": {
-      "ariaLabel": "Foros oficiales de la comunidad",
-      "newForum": "Nuevo foro"
     },
     "accessDenied": {
       "title": "No tenés acceso a esta comunidad",
@@ -21856,7 +21880,7 @@
           "increase": "Subir el número de orden: el foro pasa después"
         },
         "preview": {
-          "title": "Así se verá el selector",
+          "title": "Así se verá la lista de foros",
           "position": "Posición {{ position }} de {{ total }}",
           "thisForum": "Este foro",
           "archived": "Archivado",
@@ -21889,9 +21913,6 @@
           }
         }
       },
-      "selector": {
-        "archivedTab": "{{ title }} (archivado)"
-      },
       "actions": {
         "create": "Nuevo foro",
         "menuLabel": "Acciones del foro {{ title }}",
@@ -21900,7 +21921,7 @@
         "restore": "Restaurar",
         "readOnlyHint": "La comunidad está archivada: por eso no podés crear ni modificar foros."
       },
-      "sectionLabel": "Foros de la comunidad",
+      "listTitle": "Foros",
       "archivedBadge": "Archivado",
       "archivedNotice": "Este foro está archivado: podés leer lo que hay, pero no se pueden hacer preguntas nuevas.",
       "emptyManageDescription": "Todavía no hay foros en esta comunidad. Creá el primero con «Nuevo foro».",
@@ -21914,7 +21935,7 @@
         "createTitle": "Nuevo foro",
         "createSubtitle": "Los foros agrupan las preguntas de la cohorte.",
         "editTitle": "Editar foro",
-        "editSubtitle": "Cambiá el título, la descripción o el lugar que ocupa en el selector.",
+        "editSubtitle": "Cambiá el título, la descripción o el lugar que ocupa en la lista de foros.",
         "close": "Cerrar sin guardar"
       },
       "archiveConfirm": {
@@ -21925,16 +21946,19 @@
       }
     },
     "thread": {
-      "back": "Volver a la comunidad",
       "answersCount": "Respuestas ({{ count }})",
       "viewsCount": "{{ count }} vistas",
       "answersTitle": "Respuestas",
       "yourAnswerTitle": "Tu respuesta",
+      "joinConversation": "Sumate a la conversación",
       "answerPlaceholder": "Escribe tu respuesta aquí...",
       "submitAnswer": "Publicar respuesta",
       "submitting": "Publicando...",
       "answerRequired": "La respuesta no puede estar vacía",
-      "noAnswers": "Todavía no hay respuestas. ¡Sé el primero en responder!",
+      "emptyAnswers": {
+        "title": "Todavía no hay respuestas",
+        "description": "Cuando alguien de la cohorte responda, la respuesta va a aparecer acá."
+      },
       "acceptedBadge": "Respuesta aceptada",
       "teacherValidatedBadge": "Validada por el docente",
       "acceptAsSolution": "Aceptar respuesta",
@@ -21965,7 +21989,17 @@
         "deleteCancel": "Cancelar",
         "deleteSuccess": "Archivo adjunto eliminado correctamente.",
         "deleteError": "No se pudo eliminar el archivo adjunto. Intenta de nuevo más tarde.",
-        "downloadError": "No se pudo obtener el enlace de descarga. Intenta de nuevo más tarde."
+        "downloadError": "No se pudo obtener el enlace de descarga. Intenta de nuevo más tarde.",
+        "preview": {
+          "open": "Ver {{ filename }} en grande",
+          "close": "Cerrar vista previa",
+          "previous": "Imagen anterior",
+          "next": "Imagen siguiente",
+          "position": "Imagen {{ current }} de {{ total }}",
+          "loading": "Cargando vista previa",
+          "error": "No se pudo mostrar {{ filename }}. Probá descargarla.",
+          "thumbnailError": "Sin vista previa"
+        }
       },
       "errors": {
         "submitFailed": "No se pudo publicar la respuesta. Intenta de nuevo más tarde.",
@@ -22066,7 +22100,9 @@
           "deleting": "Eliminando...",
           "success": "Comentario eliminado."
         }
-      }
+      },
+      "filterByTag": "Ver preguntas con la etiqueta {{ tag }}",
+      "forumArchivedNotice": "Este foro está archivado: es de solo lectura. No se puede responder, comentar, votar ni editar."
     },
     "votes": {
       "upvote": "Votar a favor",
@@ -22182,8 +22218,112 @@
       },
       "newTags": "Podés crear una etiqueta nueva escribiéndola en el campo."
     },
+    "questionDrawer": {
+      "title": "Hacer una pregunta",
+      "subtitle": "Compartí tu consulta o la solución a un desafío con tu cohorte.",
+      "close": "Cerrar el editor"
+    },
     "author": {
       "unknown": "Autor desconocido"
+    },
+    "explore": {
+      "title": "Explorar"
+    },
+    "hero": {
+      "search": {
+        "landmark": "Buscar en la comunidad",
+        "filters": {
+          "title": "Filtros",
+          "forum": "Foro",
+          "tag": "Etiqueta",
+          "tagAria": "Filtrar por etiqueta",
+          "allTags": "Todas las etiquetas",
+          "noTags": "No hay etiquetas que coincidan",
+          "tagPlaceholder": "Buscar etiqueta",
+          "status": "Estado"
+        },
+        "status": {
+          "all": "Todas",
+          "featured": "Destacadas",
+          "answered": "Respondidas",
+          "unanswered": "Sin respuesta",
+          "resolutions": "Resoluciones"
+        },
+        "suggestions": {
+          "tags": "Etiquetas más usadas",
+          "tagAria": "Filtrar por la etiqueta {{ tag }}",
+          "recent": "Búsquedas recientes",
+          "recentAria": "Buscar de nuevo {{ term }}",
+          "clearRecent": "Borrar recientes"
+        },
+        "active": {
+          "title": "Filtros activos",
+          "remove": "Quitar el filtro {{ filter }}",
+          "clear": "Limpiar filtros",
+          "q": "Búsqueda: {{ value }}",
+          "tag": "Etiqueta: {{ value }}",
+          "status": "Estado: {{ value }}",
+          "none": "Sin filtros activos",
+          "count": "Filtros activos: {{ count }}"
+        }
+      }
+    },
+    "discovery": {
+      "loading": "Cargando…",
+      "seeAll": "Ver todo",
+      "seeAllLabel": "Ver todo en {{ section }}",
+      "error": {
+        "title": "No pudimos cargar esta sección.",
+        "retry": "Reintentar"
+      },
+      "trending": {
+        "title": "Temas en tendencia",
+        "description": "Etiquetas ordenadas por la cantidad total de veces que se usaron.",
+        "usage": "{{ count }} usos",
+        "tagAria": "Filtrar por la etiqueta {{ tag }}, usada {{ count }} veces",
+        "empty": "Todavía no hay etiquetas en uso.",
+        "error": "No pudimos cargar los temas en tendencia."
+      },
+      "news": {
+        "title": "Novedades",
+        "emptyTitle": "Todavía no hay novedades",
+        "emptyDescription": "Cuando alguien publique una pregunta en este foro, la vas a ver acá."
+      },
+      "mostRated": {
+        "title": "Más valoradas",
+        "emptyTitle": "Todavía no hay preguntas valoradas",
+        "emptyDescription": "Las preguntas con más votos de este foro aparecen acá."
+      }
+    },
+    "side": {
+      "tags": {
+        "title": "Etiquetas populares"
+      },
+      "unanswered": {
+        "title": "Ayudá a un compañero"
+      },
+      "featured": {
+        "title": "Destacadas"
+      }
+    },
+    "management": {
+      "title": "Gestión",
+      "moderation": "Moderación",
+      "moderators": "Moderadores"
+    },
+    "tagExplorer": {
+      "viewAll": "Ver todos ({{ count }})",
+      "subtitle": "{{ count }} etiquetas, ordenadas por uso.",
+      "close": "Cerrar la lista de etiquetas",
+      "search": {
+        "label": "Buscar etiqueta",
+        "placeholder": "Buscar etiqueta…",
+        "clear": "Borrar la búsqueda"
+      },
+      "empty": {
+        "title": "Ninguna etiqueta coincide",
+        "description": "Probá con otro texto."
+      }
     }
   },
   "homeSummary": {

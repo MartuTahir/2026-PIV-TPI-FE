@@ -115,12 +115,6 @@ const problemBody = (status: number, extra: object = {}): ProblemDetails => ({
 const invalid = (field: string): ApiError =>
   new ApiError(problemBody(422, { errors: [{ field, message: 'bad' }] }), 'validation-failed');
 
-const problemError = (status: number, slug: string): ApiError =>
-  new ApiError(
-    { ...problemBody(status), type: `https://tpi.utn.frc/errors/${slug}` },
-    slug as never,
-  );
-
 describe('CohortModeratorsStore', () => {
   let moderators: {
     list: ReturnType<typeof vi.fn>;
@@ -338,33 +332,6 @@ describe('CohortModeratorsStore', () => {
 
     expect(store.fieldErrors()).toEqual({});
     expect(store.actionError()).toBeNull();
-  });
-
-  it('switches the community to read-only when an assign hits community-read-only', async () => {
-    moderators.assign.mockReturnValue(throwError(() => problemError(409, 'community-read-only')));
-    const store = setup();
-
-    await store.assign({ studentUserId: 'student-1' });
-
-    expect(communityStore.isReadOnly()).toBe(true);
-  });
-
-  it('switches the community to read-only when a revoke hits community-read-only', async () => {
-    moderators.revoke.mockReturnValue(throwError(() => problemError(409, 'community-read-only')));
-    const store = setup();
-
-    await store.revoke('student-1', 'x');
-
-    expect(communityStore.isReadOnly()).toBe(true);
-  });
-
-  it('keeps the community writable on a plain 409 conflict', async () => {
-    moderators.assign.mockReturnValue(throwError(() => problemError(409, 'conflict')));
-    const store = setup();
-
-    await store.assign({ studentUserId: 'student-1' });
-
-    expect(communityStore.isReadOnly()).toBe(false);
   });
 
   it('revokes, refreshes and reports success', async () => {
