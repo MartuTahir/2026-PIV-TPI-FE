@@ -2,6 +2,8 @@ import { inject, Injectable } from '@angular/core';
 
 import { GenericToastTone, ToastService as UiToastService } from '@2026-p4-fe/ui';
 
+import { I18nPort } from '../i18n';
+
 export type ToastKind = 'info' | 'success' | 'warning' | 'error';
 
 const KIND_TO_TONE: Record<ToastKind, GenericToastTone> = {
@@ -10,6 +12,8 @@ const KIND_TO_TONE: Record<ToastKind, GenericToastTone> = {
   warning: 'warning',
   error: 'danger',
 };
+
+const MAX_VISIBLE_TOASTS = 2;
 
 /**
  * Centralized application toast service.
