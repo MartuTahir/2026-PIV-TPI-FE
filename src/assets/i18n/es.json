@@ -7781,8 +7781,8 @@
           "step3": "Los importes se estiman con los tokens y una tabla de precios, así que pueden diferir de lo que cobra el proveedor. No incluyen los cursos con la IA desactivada."
         },
         "domainUsage": {
-          "title": "Consumo por dominio",
-          "step1": "El dominio es la función que usó la IA, como el tutor o el evaluador. Plataforma es el uso sin curso, como la calibración.",
+          "title": "Consumo por funcionalidad",
+          "step1": "Una funcionalidad es la parte de la plataforma que usó la IA, como el tutor o el evaluador. Plataforma es el uso sin curso, como la calibración.",
           "step2": "Desde y Hasta son días completos en UTC; por defecto, desde hace 7 días hasta hoy. No se cuentan los cursos con la IA desactivada.",
           "step3": "Errores son las llamadas que no terminaron bien; Tasa de error, Errores ÷ Llamadas. Los costos son estimados y pueden diferir de lo que cobra el proveedor."
         }
@@ -7821,7 +7821,7 @@
         "generator": "Generador de desafíos teóricos",
         "openAnswerGrader": "Corrector de desafíos teóricos",
         "platform": "Plataforma",
-        "unattributed": "Sin dominio informado"
+        "unattributed": "Sin funcionalidad informada"
       },
       "summary": {
         "title": "Resumen del mes",
@@ -7869,14 +7869,14 @@
       },
       "timeseries": {
         "title": "Evolución del costo",
-        "subtitle": "Costo de IA por día, semana o mes, en total o por dominio.",
-        "domainScope": "Dominio: {{ domain }}",
-        "allDomains": "Todos los dominios",
+        "subtitle": "Costo de IA por día, semana o mes, en total o por funcionalidad.",
+        "domainScope": "Funcionalidad: {{ domain }}",
+        "allDomains": "Todas las funcionalidades",
         "resultsLabel": "Resultados",
         "refreshing": "Actualizando con los filtros nuevos…",
         "fixRange": "Corregí el rango de fechas para ver la evolución.",
         "empty": "No hay consumo en el rango",
-        "emptyHint": "Probá con otro rango de fechas u otro dominio.",
+        "emptyHint": "Probá con otro rango de fechas u otra funcionalidad.",
         "chartNote": "Montos redondeados al centavo. Abrí «Ver detalle» en un período para ver sus cifras exactas.",
         "view": {
           "label": "Ver como",
@@ -7964,12 +7964,12 @@
         "filters": {
           "label": "Filtros de la evolución",
           "granularity": "Agrupar por",
-          "domain": "Dominio",
+          "domain": "Funcionalidad",
           "from": "Desde",
           "to": "Hasta",
           "rangeHint": "Fecha en UTC. Rango de hasta 12 meses.",
-          "domainSearch": "Buscar dominio…",
-          "domainNoResults": "Ningún dominio coincide"
+          "domainSearch": "Buscar funcionalidad…",
+          "domainNoResults": "Ninguna funcionalidad coincide"
         },
         "range": {
           "missing": "Completá las dos fechas.",
@@ -7986,9 +7986,9 @@
         }
       },
       "domainsRanking": {
-        "title": "Consumo por dominio",
-        "tableCaption": "Ranking de consumo por dominio",
-        "domain": "Dominio",
+        "title": "Consumo por funcionalidad",
+        "tableCaption": "Ranking de consumo por funcionalidad",
+        "domain": "Funcionalidad",
         "calls": "Llamadas",
         "tokens": "Tokens (Entrada / Salida)",
         "cost": "Costo (USD)",
@@ -7996,32 +7996,33 @@
         "errors": "Errores",
         "errorRate": "Tasa de error",
         "shareChart": "Participación en el costo",
-        "shareChartCaption": "Distribución porcentual del costo por dominio",
-        "shareList": "Desglose accesible de participación",
+        "shareList": "Costo y participación por funcionalidad",
+        "shareChartCaption": "Distribución porcentual del costo por funcionalidad",
+        "otherDomains": "Otras",
         "viewCards": "Tarjetas",
         "viewList": "Lista",
         "viewMode": "Modo de vista",
         "filterFrom": "Desde",
         "filterTo": "Hasta",
         "filtersAria": "Filtros de consumo",
-        "searchPlaceholder": "Buscar dominio...",
+        "searchPlaceholder": "Buscar funcionalidad...",
         "actions": "Acciones",
         "viewDetail": "Ver detalle",
-        "viewDetailAria": "Ver detalle del dominio {{ domain }}",
+        "viewDetailAria": "Ver detalle de la funcionalidad {{ domain }}",
         "emptyTitle": "No hay consumo registrado",
-        "emptyDescription": "No se registraron llamadas a LLM en ningún dominio para el período seleccionado.",
-        "emptyCostDescription": "Sin costo en el período para los dominios registrados."
+        "emptyDescription": "No se registraron llamadas a LLM en ninguna funcionalidad para el período seleccionado.",
+        "emptyCostDescription": "Sin costo en el período para las funcionalidades registradas."
       },
       "domainDetail": {
-        "title": "Detalle del dominio",
+        "title": "Detalle de la funcionalidad",
         "subtitle": "Métricas de uso y desglose de modelos consumidos.",
         "close": "Cerrar",
-        "backToRanking": "Volver a dominios",
+        "backToRanking": "Volver a funcionalidades",
         "backNavAria": "Navegación de retorno",
-        "notFoundTitle": "Dominio no encontrado",
-        "notFoundDescription": "El dominio solicitado no existe en el catálogo institucional.",
+        "notFoundTitle": "Funcionalidad no encontrada",
+        "notFoundDescription": "La funcionalidad solicitada no existe en el catálogo institucional.",
         "periodEmptyTitle": "Sin consumo en este período",
-        "periodEmptyDescription": "Este dominio no tuvo llamadas registradas en las fechas seleccionadas.",
+        "periodEmptyDescription": "Esta funcionalidad no tuvo llamadas registradas en las fechas seleccionadas.",
         "metricsTitle": "Métricas generales",
         "totalCost": "Costo total",
         "totalCalls": "Llamadas totales",
@@ -8035,11 +8036,11 @@
         "modelsCaption": "Desglose de llamadas y costo por modelo",
         "provider": "Proveedor",
         "model": "Modelo",
-        "noModels": "No hay modelos registrados para este dominio en el período."
+        "noModels": "No hay modelos registrados para esta funcionalidad en el período."
       },
       "users": {
         "disabledTitle": "Vista por usuario deshabilitada",
-        "disabledDescription": "El servicio la mantiene apagada hasta que se apruebe la decisión de privacidad sobre el consumo por usuario. Mientras tanto, el consumo agregado está en Resumen, Dominios y Evolución.",
+        "disabledDescription": "El servicio la mantiene apagada hasta que se apruebe la decisión de privacidad sobre el consumo por usuario. Mientras tanto, el consumo agregado está en Resumen, Funcionalidades y Evolución.",
         "tableCaption": "Consumo por usuario del curso",
         "title": "Usuarios y total del curso",
         "subtitle": "Cuánto consume cada usuario y cuánto tiene asignado cada curso en el período.",
@@ -8400,7 +8401,7 @@
         "calibration": "Calibración",
         "aiSummary": "Resumen",
         "aiProviders": "Saldo por proveedor",
-        "aiDomains": "Dominios",
+        "aiDomains": "Funcionalidades",
         "aiTimeseries": "Evolución del costo",
         "aiUsers": "Usuarios y cursos",
         "alerts": "Alertas y umbrales",

@@ -7,7 +7,7 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
 import { AiDomain, DomainDetail } from '../../data-access/ai-consumption.models';
-import { domainLabelKey } from '../../data-access/ai-domain-labels';
+import { domainLabel } from '../../data-access/ai-domain-labels';
 import { ConsumptionProblem } from '../../data-access/consumption-error';
 import { formatPercent, formatUsd } from '../../data-access/decimal-usd';
 import { ConsumptionStateComponent } from '../consumption-state/consumption-state.component';
@@ -152,7 +152,7 @@ export class DomainDetailDrawerComponent {
   readonly title = computed(() => {
     this.i18n.lang();
     const d = this.domain();
-    return d ? this.i18n.t(domainLabelKey(d)) : '';
+    return d ? domainLabel(d, this.i18n) : '';
   });
 
   protected formatCost(val: string): string {

@@ -7781,8 +7781,8 @@
           "step3": "Amounts are estimated from the tokens and a price table, so they may differ from what the provider charges. Courses with AI turned off are left out."
         },
         "domainUsage": {
-          "title": "Usage by domain",
-          "step1": "The domain is the function that used AI, such as the tutor or the evaluator. Platform is the use with no course, such as the calibration.",
+          "title": "Usage by feature",
+          "step1": "A feature is the part of the platform that used AI, such as the tutor or the evaluator. Platform is the use with no course, such as the calibration.",
           "step2": "From and To are whole days in UTC; by default, from 7 days ago to today. Courses with AI turned off are not counted.",
           "step3": "Errors are the calls that did not end well; Error rate, Errors ÷ Calls. Costs are estimated and may differ from what the provider charges."
         }
@@ -7821,7 +7821,7 @@
         "generator": "Theoretical challenge generator",
         "openAnswerGrader": "Theoretical challenge grader",
         "platform": "Platform",
-        "unattributed": "No domain reported"
+        "unattributed": "No feature reported"
       },
       "summary": {
         "title": "Month summary",
@@ -7869,14 +7869,14 @@
       },
       "timeseries": {
         "title": "Cost over time",
-        "subtitle": "AI cost per day, week or month, in total or by domain.",
-        "domainScope": "Domain: {{ domain }}",
-        "allDomains": "All domains",
+        "subtitle": "AI cost per day, week or month, in total or by feature.",
+        "domainScope": "Feature: {{ domain }}",
+        "allDomains": "All features",
         "resultsLabel": "Results",
         "refreshing": "Updating with the new filters…",
         "fixRange": "Fix the date range to see the consumption over time.",
         "empty": "No consumption in the range",
-        "emptyHint": "Try another date range or another domain.",
+        "emptyHint": "Try another date range or another feature.",
         "chartNote": "Amounts rounded to the cent. Open “See detail” on a period to see its exact figures.",
         "view": {
           "label": "View as",
@@ -7964,12 +7964,12 @@
         "filters": {
           "label": "Consumption filters",
           "granularity": "Group by",
-          "domain": "Domain",
+          "domain": "Feature",
           "from": "From",
           "to": "To",
           "rangeHint": "Date in UTC. Range of up to 12 months.",
-          "domainSearch": "Search domain…",
-          "domainNoResults": "No domain matches"
+          "domainSearch": "Search feature…",
+          "domainNoResults": "No feature matches"
         },
         "range": {
           "missing": "Fill in both dates.",
@@ -7986,9 +7986,9 @@
         }
       },
       "domainsRanking": {
-        "title": "Usage by domain",
-        "tableCaption": "Domain usage ranking",
-        "domain": "Domain",
+        "title": "Usage by feature",
+        "tableCaption": "Feature usage ranking",
+        "domain": "Feature",
         "calls": "Calls",
         "tokens": "Tokens (In / Out)",
         "cost": "Cost (USD)",
@@ -7996,32 +7996,33 @@
         "errors": "Errors",
         "errorRate": "Error rate",
         "shareChart": "Cost share",
-        "shareChartCaption": "Percentage cost distribution by domain",
-        "shareList": "Accessible share breakdown",
+        "shareList": "Cost and share by feature",
+        "shareChartCaption": "Percentage cost distribution by feature",
+        "otherDomains": "Other",
         "viewCards": "Cards",
         "viewList": "List",
         "viewMode": "View mode",
         "filterFrom": "From",
         "filterTo": "To",
         "filtersAria": "Consumption filters",
-        "searchPlaceholder": "Search domain...",
+        "searchPlaceholder": "Search feature...",
         "actions": "Actions",
         "viewDetail": "View detail",
-        "viewDetailAria": "View details for domain {{ domain }}",
+        "viewDetailAria": "View details for feature {{ domain }}",
         "emptyTitle": "No usage recorded",
-        "emptyDescription": "No LLM calls were recorded in any domain for the selected period.",
-        "emptyCostDescription": "No cost recorded in this period for the registered domains."
+        "emptyDescription": "No LLM calls were recorded in any feature for the selected period.",
+        "emptyCostDescription": "No cost recorded in this period for the registered features."
       },
       "domainDetail": {
-        "title": "Domain detail",
+        "title": "Feature detail",
         "subtitle": "Usage metrics and breakdown of consumed models.",
         "close": "Close",
-        "backToRanking": "Back to domains",
+        "backToRanking": "Back to features",
         "backNavAria": "Return navigation",
-        "notFoundTitle": "Domain not found",
-        "notFoundDescription": "The requested domain does not exist in the institutional catalog.",
+        "notFoundTitle": "Feature not found",
+        "notFoundDescription": "The requested feature does not exist in the institutional catalog.",
         "periodEmptyTitle": "No usage in this period",
-        "periodEmptyDescription": "This domain had no recorded calls for the selected dates.",
+        "periodEmptyDescription": "This feature had no recorded calls for the selected dates.",
         "metricsTitle": "General metrics",
         "totalCost": "Total cost",
         "totalCalls": "Total calls",
@@ -8035,11 +8036,11 @@
         "modelsCaption": "Calls and cost breakdown by model",
         "provider": "Provider",
         "model": "Model",
-        "noModels": "No models recorded for this domain in this period."
+        "noModels": "No models recorded for this feature in this period."
       },
       "users": {
         "disabledTitle": "Per-user view disabled",
-        "disabledDescription": "The service keeps it off until the privacy decision on per-user usage is approved. Meanwhile, the aggregated usage is in Summary, Domains and Timeseries.",
+        "disabledDescription": "The service keeps it off until the privacy decision on per-user usage is approved. Meanwhile, the aggregated usage is in Summary, Features and Timeseries.",
         "tableCaption": "Usage by course user",
         "title": "Users and course total",
         "subtitle": "How much each user consumes and how much every course has assigned in the period.",
@@ -8400,7 +8401,7 @@
         "calibration": "Calibration",
         "aiSummary": "Summary",
         "aiProviders": "Balance per provider",
-        "aiDomains": "Domains",
+        "aiDomains": "Features",
         "aiTimeseries": "Cost trend",
         "aiUsers": "Users and courses",
         "alerts": "Alerts and thresholds",
