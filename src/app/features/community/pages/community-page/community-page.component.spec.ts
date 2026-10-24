@@ -304,6 +304,15 @@ describe('CommunityPageComponent', () => {
   });
 
   describe('forum list and panel', () => {
+    it('lists the forums in the left area, with the management actions next to the heading', () => {
+      store.setMe({ ...mockMe, permissions: { ...mockMe.permissions, canCreateForums: true } });
+      fixture.detectChanges();
+
+      const left = (fixture.nativeElement as HTMLElement).querySelector('.community-forums');
+      expect(left?.querySelectorAll('nav [role="list"] generic-list-item').length).toBe(3);
+      expect(left?.querySelector('nav app-community-forum-actions button')).toBeTruthy();
+    });
+
     it('passes every forum, archived ones included, to the selector', () => {
       const selector = fixture.debugElement.query(By.directive(CommunityForumSelectorComponent));
       const forums = (selector.componentInstance as CommunityForumSelectorComponent).forums();

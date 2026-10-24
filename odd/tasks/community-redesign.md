@@ -62,7 +62,7 @@ static markup with non-kit controls: it is a reference for arrangement only, nev
 
 - [x] T1 — Three-column page shell, breadcrumb instead of the back link, right column with «Acerca de» and «Crear
       publicación» (route: delegated writer, run A; trigger: 3+ non-trivial files)
-- [ ] T2 — Left forum list with selection and forum actions, replacing the select (route: delegated writer, run A)
+- [x] T2 — Left forum list with selection and forum actions, replacing the select (route: delegated writer, run A)
 - [ ] T3 — Centre toolbar: composer box, sort tabs as `GenericNavTabs`, search (route: delegated writer, run A)
 - [ ] T4 — `vote-buttons` vertical orientation, no native `title` (route: delegated writer, run B)
 - [ ] T5 — Feed voting: `myVote` in the feed model and an optimistic vote in the feed store, shared with the thread
@@ -116,6 +116,13 @@ diff. `npm run verify` by a teammate before merge (this machine lacks RAM).
   had no moderation/moderators entry points to keep. RED: 9 failing (layout order, back link, aside card and CTA,
   drawer tests opened from the aside); GREEN: page specs 55/55. CSS layout is a TDD exception (jsdom has no
   layout).
+- 2026-10-24 T2 (run A): `community-forum-selector` (same selector) is now a `<nav>` named by its «Foros» `h2`,
+  with a `role="list"` of clickable `GenericListItem` (title only; archived forums carry «Archivado» as the meta
+  line). The selected row gets our `is-selected` style (inset bar + tinted row) and its own button gets
+  `aria-current="page"` through an `afterRenderEffect`, tagged `ui-kit#221`. Forum actions are projected next to
+  the heading (`[actions]`). Removed the unused `community.forumSelector.*`, `community.forums.selector.*` and
+  `community.forums.sectionLabel`; two forum-form texts now say «lista de foros» instead of «selector». Commit T1:
+  2f0ecd659. RED: 7 failing (6 selector + 1 page); GREEN: selector + page specs 63/63.
 
 ## Next step
 

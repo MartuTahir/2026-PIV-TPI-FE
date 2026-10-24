@@ -20464,10 +20464,6 @@
       "title": "No hay foros disponibles",
       "description": "Todavía no se crearon foros oficiales en esta comunidad."
     },
-    "forumSelector": {
-      "label": "Foro",
-      "newForum": "Nuevo foro"
-    },
     "accessDenied": {
       "title": "No tenés acceso a esta comunidad",
       "description": "Solo los alumnos inscriptos y docentes asignados a esta cohorte pueden participar de la comunidad.",
@@ -20941,7 +20937,7 @@
           "increase": "Subir el número de orden: el foro pasa después"
         },
         "preview": {
-          "title": "Así se verá el selector",
+          "title": "Así se verá la lista de foros",
           "position": "Posición {{ position }} de {{ total }}",
           "thisForum": "Este foro",
           "archived": "Archivado",
@@ -20974,9 +20970,6 @@
           }
         }
       },
-      "selector": {
-        "archivedTab": "{{ title }} (archivado)"
-      },
       "actions": {
         "create": "Nuevo foro",
         "menuLabel": "Acciones del foro {{ title }}",
@@ -20985,7 +20978,7 @@
         "restore": "Restaurar",
         "readOnlyHint": "La comunidad está archivada: por eso no podés crear ni modificar foros."
       },
-      "sectionLabel": "Foros de la comunidad",
+      "listTitle": "Foros",
       "archivedBadge": "Archivado",
       "archivedNotice": "Este foro está archivado: podés leer lo que hay, pero no se pueden hacer preguntas nuevas.",
       "emptyManageDescription": "Todavía no hay foros en esta comunidad. Creá el primero con «Nuevo foro».",
@@ -20999,7 +20992,7 @@
         "createTitle": "Nuevo foro",
         "createSubtitle": "Los foros agrupan las preguntas de la cohorte.",
         "editTitle": "Editar foro",
-        "editSubtitle": "Cambiá el título, la descripción o el lugar que ocupa en el selector.",
+        "editSubtitle": "Cambiá el título, la descripción o el lugar que ocupa en la lista de foros.",
         "close": "Cerrar sin guardar"
       },
       "archiveConfirm": {

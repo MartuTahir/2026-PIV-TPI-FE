@@ -1,44 +1,43 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  afterRenderEffect,
+  computed,
+  inject,
+  input,
+  output,
+} from '@angular/core';
 
-import { GenericSelect, GenericSelectOption } from '@2026-p4-fe/ui';
+import { GenericListItem } from '@2026-p4-fe/ui';
 
-import { I18nPort, TPipe } from '../../../../core/i18n';
+import { TPipe } from '../../../../core/i18n';
 import { Forum } from '../../data-access/community.models';
 
+let nextInstanceId = 0;
+
 /**
- * Presentational select («Foro») listing every forum of the community, archived ones included.
- * Picking one emits its id; the page turns it into the `?foro=` query param.
+ * Presentational «Foros» navigation: one list item per forum of the community, archived ones
+ * included and marked with text. Activating one emits its id; the page turns it into `?foro=`.
+ * Forum management controls are projected next to the heading with the `actions` attribute.
  */
 @Component({
   selector: 'app-community-forum-selector',
   standalone: true,
-  imports: [GenericSelect, TPipe],
+  imports: [GenericListItem, TPipe],
   templateUrl: './community-forum-selector.component.html',
   styleUrl: './community-forum-selector.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CommunityForumSelectorComponent {
-  private readonly i18n = inject(I18nPort);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  protected readonly headingId = `community-forum-nav-${nextInstanceId++}`;
 
   readonly forums = input.required<Forum[]>();
   readonly selectedForumId = input<string | null>(null);
 
   readonly forumSelected = output<string>();
-
-  /**
-   * One option per forum, in server order. An archived forum carries the state as text in its
-   * label, which keeps it from relying on color alone.
-   */
-  readonly options = computed<GenericSelectOption[]>(() => {
-    // Reading the language keeps the labels in sync when the user switches it.
-    this.i18n.lang();
-    return this.forums().map(forum => ({
-      value: forum.id,
-      label: forum.isArchived
-        ? this.i18n.t('community.forums.selector.archivedTab', { title: forum.title })
-        : forum.title,
-    }));
-  });
 
   /** Selected forum id, defaulting to the first forum when none is selected or it is no longer listed. */
   readonly resolvedActiveId = computed<string>(() => {
@@ -49,4 +48,20 @@ export class CommunityForumSelectorComponent {
     }
     return list[0]?.id ?? '';
   });
+
+  constructor() {
+    // TODO(ui-kit#221): replace with the kit's current/active input on GenericListItem. Until then
+    // the selected row's own button carries aria-current, mirroring the `is-selected` class.
+    afterRenderEffect({
+      write: () => {
+        this.resolvedActiveId();
+        const rows = this.host.nativeElement.querySelectorAll('generic-list-item');
+        rows.forEach(row => {
+          const button = row.querySelector('button');
+          if (row.classList.contains('is-selected')) button?.setAttribute('aria-current', 'page');
+          else button?.removeAttribute('aria-current');
+        });
+      },
+    });
+  }
 }

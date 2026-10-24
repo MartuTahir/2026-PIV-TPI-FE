@@ -30,22 +30,24 @@
   } @else {
     <!-- Three areas: forums, feed and aside. The columns come from container queries (CSS). -->
     <div class="community-layout">
-      <section class="community-forums" [attr.aria-label]="'community.forums.sectionLabel' | t">
+      <div class="community-forums">
         <app-community-forum-selector
           [forums]="forums()"
           [selectedForumId]="selectedForumId()"
           (forumSelected)="onForumSelected($event)"
-        />
-        <app-community-forum-actions
-          [canManage]="canManageForums()"
-          [readOnly]="isReadOnly()"
-          [forum]="selectedForum()"
-          (createRequested)="openCreateForm()"
-          (editRequested)="openEditForm()"
-          (archiveRequested)="requestArchive()"
-          (restoreRequested)="restoreForum()"
-        />
-      </section>
+        >
+          <app-community-forum-actions
+            actions
+            [canManage]="canManageForums()"
+            [readOnly]="isReadOnly()"
+            [forum]="selectedForum()"
+            (createRequested)="openCreateForm()"
+            (editRequested)="openEditForm()"
+            (archiveRequested)="requestArchive()"
+            (restoreRequested)="restoreForum()"
+          />
+        </app-community-forum-selector>
+      </div>
 
       <div class="community-main">
         @if (selectedForum()) {

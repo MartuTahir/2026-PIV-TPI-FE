@@ -20464,10 +20464,6 @@
       "title": "No forums available",
       "description": "No official forums have been created in this community yet."
     },
-    "forumSelector": {
-      "label": "Forum",
-      "newForum": "New forum"
-    },
     "accessDenied": {
       "title": "You do not have access to this community",
       "description": "Only enrolled students and assigned teachers of this cohort can participate in the community.",
@@ -20941,7 +20937,7 @@
           "increase": "Raise the order number: the forum moves later"
         },
         "preview": {
-          "title": "How the selector will look",
+          "title": "How the forum list will look",
           "position": "Position {{ position }} of {{ total }}",
           "thisForum": "This forum",
           "archived": "Archived",
@@ -20974,9 +20970,6 @@
           }
         }
       },
-      "selector": {
-        "archivedTab": "{{ title }} (archived)"
-      },
       "actions": {
         "create": "New forum",
         "menuLabel": "Actions for forum {{ title }}",
@@ -20985,7 +20978,7 @@
         "restore": "Restore",
         "readOnlyHint": "This community is archived, so forums cannot be created or changed."
       },
-      "sectionLabel": "Community forums",
+      "listTitle": "Forums",
       "archivedBadge": "Archived",
       "archivedNotice": "This forum is archived: you can read what is there, but no new questions can be asked.",
       "emptyManageDescription": "There are no forums in this community yet. Create the first one with \"New forum\".",
@@ -20999,7 +20992,7 @@
         "createTitle": "New forum",
         "createSubtitle": "Forums group the questions of the cohort.",
         "editTitle": "Edit forum",
-        "editSubtitle": "Change the title, the description or the place it takes in the selector.",
+        "editSubtitle": "Change the title, the description or the place it takes in the forum list.",
         "close": "Close without saving"
       },
       "archiveConfirm": {

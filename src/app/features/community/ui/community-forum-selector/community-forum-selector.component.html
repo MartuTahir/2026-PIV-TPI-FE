@@ -1,8 +1,20 @@
-@if (options().length > 0) {
-  <generic-select
-    [label]="'community.forumSelector.label' | t"
-    [options]="options()"
-    [value]="resolvedActiveId()"
-    (valueChange)="forumSelected.emit($event)"
-  />
-}
+<nav class="forum-nav" [attr.aria-labelledby]="headingId">
+  <div class="forum-nav-head">
+    <h2 class="forum-nav-title" [id]="headingId">{{ 'community.forums.listTitle' | t }}</h2>
+    <ng-content select="[actions]" />
+  </div>
+  @if (forums().length > 0) {
+    <div class="forum-list" role="list">
+      @for (forum of forums(); track forum.id) {
+        <!-- ui-kit#221: GenericListItem has no current state; own style + aria-current (see TS). -->
+        <generic-list-item
+          clickable
+          [title]="forum.title"
+          [meta]="forum.isArchived ? ('community.forums.archivedBadge' | t) : ''"
+          [class.is-selected]="forum.id === resolvedActiveId()"
+          (itemClick)="forumSelected.emit(forum.id)"
+        />
+      }
+    </div>
+  }
+</nav>

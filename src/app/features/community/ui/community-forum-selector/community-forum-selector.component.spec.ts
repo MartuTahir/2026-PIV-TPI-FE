@@ -53,21 +53,15 @@ describe('CommunityForumSelectorComponent', () => {
   ];
 
   const dictionary: Record<string, string> = {
-    'community.forumSelector.label': 'Foro',
-    'community.forums.selector.archivedTab': '{{ title }} (archivado)',
+    'community.forums.listTitle': 'Foros',
+    'community.forums.archivedBadge': 'Archivado',
   };
 
-  const select = (): HTMLSelectElement | null =>
-    (fixture.nativeElement as HTMLElement).querySelector('select');
-
-  const optionLabels = (): string[] =>
-    Array.from(select()?.options ?? []).map(option => option.textContent?.trim() ?? '');
-
-  const choose = (forumId: string): void => {
-    const control = select()!;
-    control.value = forumId;
-    control.dispatchEvent(new Event('change'));
-  };
+  const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const items = (): HTMLElement[] =>
+    Array.from(root().querySelectorAll<HTMLElement>('[role="list"] generic-list-item'));
+  const itemButton = (index: number): HTMLButtonElement | null =>
+    items()[index]?.querySelector('button') ?? null;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -81,36 +75,44 @@ describe('CommunityForumSelectorComponent', () => {
     fixture.detectChanges();
   });
 
-  it('renders a select labelled with the forum key, one option per forum in server order', () => {
-    const control = select();
-    const label = (fixture.nativeElement as HTMLElement).querySelector(
-      `label[for="${control?.id}"]`,
-    );
+  it('is a navigation landmark named by its «Foros» heading', () => {
+    const nav = root().querySelector('nav');
+    const heading = root().querySelector('h2');
 
-    expect(label?.textContent?.trim()).toBe('Foro');
-    expect(Array.from(control?.options ?? []).map(option => option.value)).toEqual([
-      'f-1',
-      'f-2',
-      'f-3',
+    expect(heading?.textContent?.trim()).toBe('Foros');
+    expect(nav?.getAttribute('aria-labelledby')).toBe(heading?.id);
+  });
+
+  it('lists one item per forum in server order, with the title only', () => {
+    expect(items().map(item => item.querySelector('.title')?.textContent?.trim())).toEqual([
+      'General',
+      'Dudas TP',
+      'Foro viejo',
     ]);
+    expect(root().textContent).not.toContain('c/');
+    expect(root().querySelector('select')).toBeNull();
   });
 
-  it('marks an archived forum with text in its option, never by color alone', () => {
-    expect(optionLabels()).toEqual(['General', 'Dudas TP', 'Foro viejo (archivado)']);
+  it('marks an archived forum with text, never by color alone', () => {
+    expect(items()[2].textContent).toContain('Archivado');
+    expect(items()[0].textContent).not.toContain('Archivado');
   });
 
-  it('shows the selected forum as the value of the select', () => {
+  it('marks the selected forum with aria-current on its button and a visible style', () => {
     fixture.componentRef.setInput('selectedForumId', 'f-2');
     fixture.detectChanges();
 
-    expect(select()?.value).toBe('f-2');
+    expect(itemButton(1)?.getAttribute('aria-current')).toBe('page');
+    expect(items()[1].classList).toContain('is-selected');
+    expect(itemButton(0)?.hasAttribute('aria-current')).toBe(false);
+    expect(items()[0].classList).not.toContain('is-selected');
   });
 
-  it('emits the forum id the person picks, archived ones included', () => {
+  it('emits the forum id the person activates, archived ones included', () => {
     const spy = vi.fn();
     component.forumSelected.subscribe(spy);
 
-    choose('f-3');
+    itemButton(2)?.click();
 
     expect(spy).toHaveBeenCalledWith('f-3');
   });
@@ -119,13 +121,13 @@ describe('CommunityForumSelectorComponent', () => {
     fixture.componentRef.setInput('selectedForumId', 'gone');
     fixture.detectChanges();
 
-    expect(select()?.value).toBe('f-1');
+    expect(itemButton(0)?.getAttribute('aria-current')).toBe('page');
   });
 
-  it('renders no select when there are no forums', () => {
+  it('renders no list when there are no forums', () => {
     fixture.componentRef.setInput('forums', []);
     fixture.detectChanges();
 
-    expect(select()).toBeNull();
+    expect(root().querySelector('[role="list"]')).toBeNull();
   });
 });
