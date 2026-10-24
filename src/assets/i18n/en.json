@@ -380,7 +380,8 @@
       "MISSING_FINAL_ACADEMIC_STATUS": "Some students have no final academic status. Set it for everyone before archiving.",
       "PENDING_BLOCKING_QUIZZES": "Some students haven't submitted a quiz marked as blocking yet.",
       "OPEN_CHALLENGE_ATTEMPTS": "Some challenges still have open or ungraded attempts. Wait until they are closed and graded before archiving.",
-      "PENDING_LLM_EVALUATIONS": "The evaluator still has attempts without a published grade. Wait until they are graded before archiving."
+      "PENDING_LLM_EVALUATIONS": "The evaluator still has attempts without a published grade. Wait until they are graded before archiving.",
+      "NOTIFICATIONS_EXTERNAL_INVITATION_NOT_FOUND": "That invitation is no longer available: the teacher paused or changed the group. Refresh the list."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -1023,6 +1024,7 @@
       "retry": "Continue to content",
       "destinationRequired": "Select an available cohort and the practical challenge options before continuing. If the cohort comes from the course, wait for it to load or retry the lookup.",
       "bugFixingHint": "The starter code must carry the bug: when you save the content, the platform runs the hidden tests against that code, and the ones that fail are what the student must fix.",
+      "sqlHint": "It is solved in the browser: the server runs and grades the student script against the data you load. You load it on the next screen.",
       "contextUnavailable": "We could not verify this course's cohort. Retry the lookup or return to the course; no other cohort will be assigned automatically.",
       "prepareFailed": "The challenge was created, but we could not prepare its content. Use Continue to content to retry without creating another challenge.",
       "openFailed": "The challenge was created, but we could not open its content. Use Continue to content to retry."
@@ -3321,6 +3323,7 @@
     },
     "secondaryEmail": {
       "title": "Backup email",
+      "refreshFailed": "We could not refresh the links of your account. Reload the page if you see outdated data.",
       "add": "Add email",
       "replace": "Replace",
       "remove": "Remove",
@@ -3376,11 +3379,12 @@
     },
     "student": {
       "title": "My active courses",
+      "retry": "Retry",
       "lead": "Your active courses this term. Open any of them to see your units and challenges.",
       "loading": "Loading your courses…",
       "empty": "You are not enrolled in any active course yet.",
       "errorTitle": "We couldn't load your courses",
-      "errorDescription": "Try again in a few seconds.",
+      "errorDescription": "Check your connection and tap Retry.",
       "enter": "Open",
       "enterCourse": "Open {{ course }}",
       "columns": {
@@ -3390,11 +3394,12 @@
     },
     "students": {
       "title": "Enabled students",
+      "retry": "Retry",
       "lead": "Only the students on this list can enter the course.",
       "loading": "Loading your courses…",
       "loadingRoster": "Loading students…",
       "errorTitle": "We could not load the students",
-      "errorDescription": "Try again in a few seconds.",
+      "errorDescription": "Check your connection and tap Retry.",
       "noCourses": "You have no courses assigned yet",
       "noCoursesHint": "Once a course is assigned to you, its students will show up here.",
       "searchLabel": "Search student",
@@ -3466,6 +3471,8 @@
     },
     "linkedProviders": {
       "title": "Linked providers",
+      "retry": "Retry",
+      "loadError": "We could not load your linked providers. Tap Retry.",
       "empty": "Nothing linked yet.",
       "link": "Link",
       "fallbackProvider": "the provider",
@@ -3526,11 +3533,12 @@
       "errors": {
         "invalid": "The preference couldn't be saved. Check the option and try again.",
         "load": "We couldn't load notification preferences.",
-        "save": "We couldn't save notification preferences. Try again."
+        "save": "We could not save your notification preferences. Check your connection and try again in a few moments."
       }
     },
     "sessions": {
       "back": "Back to profile",
+      "closeErrorGone": "That session was already closed. We refreshed the list.",
       "title": "Active sessions",
       "lead": "Review where your account is signed in and close any session you do not recognize.",
       "loading": "Loading active sessions",
@@ -3560,7 +3568,7 @@
       "closedOneDescription": "The selected device no longer has access.",
       "closedAllDescription": "All sessions except the current one were closed.",
       "closeErrorTitle": "We couldn't close the session",
-      "closeErrorDescription": "Try again in a few seconds.",
+      "closeErrorDescription": "Check your connection and try again in a few moments.",
       "device": "Device",
       "actions": "Actions",
       "othersTitle": "Other sessions",
@@ -3568,6 +3576,8 @@
     },
     "terms": {
       "title": "Terms and conditions",
+      "refreshFailed": "We could not sync your account status. Reload the page to see the changes.",
+      "noticeNotSaved": "We could not record that you read the terms. The notice will show again the next time you sign in.",
       "lead": "Academic code of conduct and use of the virtual campus.",
       "pending": "You haven't accepted them yet.",
       "read": "Read terms",
@@ -3647,7 +3657,7 @@
         "invalid": "The file is not a valid image. Try another one.",
         "conflict": "Your banner changed in another session. Reload the profile and try again.",
         "unavailable": "We could not save the banner right now. Try again later.",
-        "failed": "We could not upload the banner. Try again.",
+        "failed": "We could not upload the cover image. Check your connection or try another image.",
         "removeFailed": "We couldn't remove the banner right now. Try again in a few minutes."
       },
       "removeConfirmTitle": "Remove your banner?",
@@ -3686,7 +3696,7 @@
       "less": "Show less",
       "errors": {
         "invalid": "Check the text: it cannot contain HTML tags or exceed 250 characters.",
-        "failed": "We could not save your description. Try again."
+        "failed": "We could not save your description. Check your connection and try again in a few moments."
       }
     },
     "activity": {
@@ -3698,6 +3708,7 @@
     },
     "accessHistory": {
       "title": "Access history",
+      "pageGone": "The page you asked for no longer exists. We are showing the most recent records.",
       "summary": "Who signed in to your account, when and from where.",
       "lead": "The sign-ins to your account, newest first. If you see one you don't recognise, change your password.",
       "retention": "We keep your history for {{ days }} days; older sign-ins are deleted.",
@@ -3808,6 +3819,7 @@
     },
     "trustedDevices": {
       "title": "Trusted devices",
+      "refreshFailed": "We could not refresh the list of trusted devices. What you see may be out of date.",
       "lead": "On these browsers we don't ask for the verification code when you sign in. We always ask for your password.",
       "maxHint": "Up to {{ max }} devices.",
       "disabledByAdmin": "This feature is turned off by the administrator: devices can't be remembered.",
@@ -3905,7 +3917,7 @@
         "notActive": "The app is not turned on.",
         "setupRequired": "You have to start the setup first.",
         "setupConflict": "Something changed at the same time. Try again.",
-        "unknown": "We could not complete the action. Try again."
+        "unknown": "We could not update two-step verification. Check the code and your connection and try again."
       }
     },
     "help": {
@@ -3961,7 +3973,8 @@
       "intro": "Your personal API keys. Only you see them. They are used only in the courses where you turn them on, for what you generate and for your students’ tutor."
     },
     "publicProfile": {
-      "hint": "This is the public profile: it only shows name, last name, GitHub username and photo."
+      "hint": "This is the public profile: it only shows name, last name, GitHub username and photo.",
+      "adminDataFailed": "We could not load all the data of this user. Some may be missing; reload the page to try again."
     }
   },
   "levelHud": {
@@ -10597,10 +10610,13 @@
     "recent": {
       "movementsTitle": "Latest movements",
       "auctionsTitle": "Latest auctions",
+      "movementsEmptyTitle": "No movements",
       "movementsEmpty": "No movements in the last 3 months yet.",
+      "auctionsEmptyTitle": "No auctions won",
       "auctionsEmpty": "You have not won any auction in the last 3 months yet.",
       "seeMore": "See more",
       "seeMoreMovements": "See all movements",
+      "moreBelow": "Further down: movements and XP",
       "seeMoreAuctions": "See all auctions"
     },
     "errors": {
@@ -10684,6 +10700,7 @@
       "xpBar": "Level XP",
       "xpUnavailable": "XP not available right now.",
       "xpRecentTitle": "Latest movements",
+      "xpRecentEmptyTitle": "No XP breakdown",
       "xpRecentUnavailable": "For now Roadmap only reports your total XP in the course, not each movement that added to it.",
       "levelProgress": "Level {{ level }} · {{ missing }} XP to level {{ next }}",
       "levelMax": "Level {{ level }} · top level"
@@ -12003,6 +12020,13 @@
           "maxSummary": "Capacity: {{ max }}",
           "linkTtlHint": "Between {{ min }} and {{ max }} hours. If you leave it, it lasts {{ default }} hours."
         },
+        "links": {
+          "title": "Links and channels",
+          "hint": "Set up the channels and external links the course uses (Discord, Meet, Drive, repository...). They show on the General tab.",
+          "none": "No links set up",
+          "one": "1 link set up",
+          "many": "{{ count }} links and channels set up"
+        },
         "integrations": {
           "title": "Integrations",
           "none": "No connected services",
@@ -12049,8 +12073,6 @@
       "tags": "Tags (comma separated)",
       "tagsPlaceholder": "E.g. programming, night-shift, react",
       "tagsHint": "Tags to classify and filter the course.",
-      "generalLinks": "General links",
-      "generalLinksHint": "Useful links for course participants (e.g. drive, discord, bibliography).",
       "git": "Git integration",
       "gitOrg": "GitHub organization",
       "gitOrgPlaceholder": "E.g. utn-frc-piv-2026",
@@ -12106,9 +12128,7 @@
       "delete": "Delete",
       "nameRequired": "Enter a name for the link.",
       "urlRequired": "Enter a URL.",
-      "descriptionTooLong": "Description cannot exceed {{ max }} characters.",
-      "telegramGroup": "Official Telegram group",
-      "discordGroup": "Official Discord server"
+      "descriptionTooLong": "Description cannot exceed {{ max }} characters."
     },
     "colorPicker": {
       "palettes": "Recommended palettes",
@@ -12198,8 +12218,6 @@
       "roadmapBadges": "Course badges",
       "staffActions": "Management actions",
       "manageMarketplace": "Manage storefront",
-      "courseLinksAria": "Course links and channels",
-      "courseLinksTitle": "Links & Channels",
       "dragHint": "Drag a unit to change its order in the course."
     },
     "sectionCard": {
@@ -19043,6 +19061,56 @@
     "rangeTag": "Bug {{ range }}",
     "startTag": "Start"
   },
+  "sqlAuthoring": {
+    "title": "SQL query: answer and data",
+    "intro": "The server runs and grades the student script against this data, in the SQL Server (T-SQL) dialect.",
+    "kind": "Exercise kind",
+    "kindHint": "What the student does: read data, change it or define tables.",
+    "kinds": {
+      "QUERY": "Query (SELECT)",
+      "DML": "Data change (INSERT, UPDATE, DELETE)",
+      "DDL": "Definition (CREATE TABLE…)"
+    },
+    "scoring": "Scoring",
+    "scoringHint": "One dataset is graded at a time.",
+    "scoringModes": {
+      "ALL_OR_NOTHING": "All or nothing: every dataset must match",
+      "PROPORTIONAL": "Proportional: share of datasets that match"
+    },
+    "schema": "Schema (tables)",
+    "schemaHint": "Only CREATE TABLE, CREATE INDEX and ALTER TABLE. The student sees it next to the editor.",
+    "datasetsTitle": "Datasets",
+    "datasetsHint": "The first one is shown to the student when trying a script. The others stay hidden so hard-coded values cannot pass. Up to 5.",
+    "visibleDataset": "Visible dataset identifier",
+    "hiddenDataset": "Hidden dataset identifier",
+    "seed": "Data of \"{{ id }}\" (INSERT)",
+    "addDataset": "Add hidden dataset",
+    "removeDataset": "Remove dataset",
+    "reference": "Reference solution",
+    "referenceHint": "The script that solves the exercise. The platform runs it on every dataset and compares.",
+    "verifyQuery": "Verification query",
+    "verifyQueryHint": "A SELECT of the final state of the tables: what the solution and the student script leave is compared.",
+    "compareTitle": "Result comparison",
+    "ordered": "Row order matters",
+    "orderedHint": "When off, rows are compared as a set.",
+    "columnNames": "Column names",
+    "columnNameModes": {
+      "MATCH": "Must match",
+      "IGNORE": "Ignored"
+    },
+    "tolerance": "Numeric tolerance",
+    "toleranceHint": "Largest accepted difference between numbers. 0 asks for an exact match.",
+    "starter": "Editor starter text (optional)",
+    "starterHint": "What the student sees on opening the challenge, for example a comment and a SELECT.",
+    "problems": {
+      "schema": "Write the schema of the tables.",
+      "reference": "Write the reference solution.",
+      "verifyQuery": "This kind of exercise needs the verification query.",
+      "datasetCount": "There must be between 1 and 5 datasets.",
+      "datasetId": "Dataset identifiers are unique and only hold letters, digits, hyphen and underscore.",
+      "tolerance": "The numeric tolerance is a number greater than or equal to 0."
+    }
+  },
   "inlineAuthoring": {
     "codeTitle": "Code the student reads",
     "codeHintBugs": "Write the code with its bugs. Then mark each bug in the same editor: click the number of its first line and then the last one; for a one-line bug, click it twice. With the keyboard: select the lines and press Alt+M.",
@@ -19484,12 +19552,10 @@
     "filters": {
       "label": "Notification filters",
       "category": "Category",
-      "allCategories": "All categories",
-      "categoriesLegend": "Categories",
-      "categoryWithUnread": "{{ name }} ({{ count }})",
+      "allCategories": "All",
       "unreadOnly": "Unread only",
       "search": "Search notifications",
-      "searchPlaceholder": "Search by text or date (e.g. 10/15)",
+      "searchPlaceholder": "Search your notifications…",
       "clearSearch": "Clear search",
       "from": "From",
       "to": "To",
@@ -19497,9 +19563,9 @@
       "invalidRange": "The \"From\" date cannot be after the \"To\" date."
     },
     "title": "Notifications",
+    "eyebrow": "Activity center",
     "markAllRead": "Mark all as read",
     "loading": "Loading notifications",
-    "loadMore": "Load more",
     "unread": "Unread",
     "untitled": "Notification",
     "empty": {
@@ -19519,22 +19585,24 @@
       "trigger": "Notification center",
       "triggerWithUnread": "Notification center, {{ count }} unread",
       "panelLabel": "Recent notifications",
-      "seeAll": "See all",
-      "preferences": "Preferences"
+      "seeAll": "See everything in full screen",
+      "newCount": "{{ count }} new",
+      "close": "Close notifications",
+      "channels": "Channel settings"
     },
     "page": {
-      "lead": "Notice history of your account.",
-      "searchRegion": "Search and filter notifications",
+      "lead": "Stay on top of everything happening in your learning.",
       "results": "{{ count }} notifications",
       "listHeading": "Notification list",
       "errorDescription": "Check your connection and try again.",
       "retry": "Retry",
       "noun": "notifications",
-      "view": {
-        "label": "History view",
-        "cards": "Cards",
-        "list": "List"
-      }
+      "tabs": {
+        "history": "History",
+        "channels": "Channel settings",
+        "invitations": "Invitations"
+      },
+      "unreadInDay": "{{ count }} unread"
     },
     "card": {
       "new": "New",
@@ -19544,9 +19612,52 @@
       "retentionAlert": "RETENTION ALERT",
       "finalExpiration": "URGENT - EXPIRATION",
       "manageRetention": "Manage retention",
-      "viewDetail": "View detail",
       "desktopTitle": "Administration notice",
-      "desktopBody": "This action needs a desktop screen to run purge or retention processes."
+      "desktopBody": "This action needs a desktop screen to run purge or retention processes.",
+      "menu": "Notification actions",
+      "markRead": "Mark as read",
+      "open": "Open"
+    },
+    "channels": {
+      "telegramName": "Institutional bot",
+      "discordName": "Personal webhook",
+      "configure": "Configure",
+      "matrixTitle": "Preferences by category",
+      "matrixDescription": "Choose where you want to get each kind of notification. The web bell always gets them.",
+      "dataProtected": "Your data is protected",
+      "telegramShort": "Telegram",
+      "discordShort": "Discord",
+      "linkToChoose": "Link a channel to choose which categories it gets.",
+      "unsaved": "You have unsaved changes",
+      "discard": "Discard",
+      "loadError": "Your channels could not be loaded."
+    },
+    "invitations": {
+      "lead": "Invitations to the Telegram groups and Discord servers of your courses. Each group is accepted or declined on its own.",
+      "telegramTitle": "Telegram group of {{ course }}",
+      "discordTitle": "Discord server of {{ course }}",
+      "telegramHelp": "Accepting opens Telegram and sends your join request; the teacher approves it in the group.",
+      "discordHelp": "Accepting opens Discord and takes you into the course server.",
+      "accept": "Accept",
+      "decline": "Decline",
+      "unnamedCourse": "Your course",
+      "empty": {
+        "title": "You have no pending invitations",
+        "description": "When a teacher shares a course group, the invitation will show up here."
+      },
+      "loadError": "Your invitations could not be loaded.",
+      "answerError": "Your answer could not be saved. Try again.",
+      "manager": {
+        "lead": "Pick a course and set up its Telegram group and Discord server. When you save a new link, we let the students of the course know.",
+        "coursesLabel": "Courses you teach",
+        "paused": "Paused",
+        "refresh": "Refresh status",
+        "loadError": "Your courses could not be loaded.",
+        "empty": {
+          "title": "You teach no active courses",
+          "description": "Once a course is assigned to you, you can invite its students from here."
+        }
+      }
     },
     "personalPreferences": {
       "title": "Personal Notification Channels (1:1)",
@@ -19595,6 +19706,14 @@
           "CHAT": "Messages and Community",
           "MARKET": "Market and Bazaar",
           "SYSTEM": "System and Administrative"
+        },
+        "categoryHints": {
+          "GRADES": "Results and feedback",
+          "CHALLENGES": "New challenges and deadlines",
+          "ALERTS": "Important notices from your courses",
+          "CHAT": "Direct messages and groups",
+          "MARKET": "Offers and item trades",
+          "SYSTEM": "Streaks, reminders and platform notices"
         }
       },
       "save": "Save preferences",

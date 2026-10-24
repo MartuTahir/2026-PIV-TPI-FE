@@ -34,6 +34,11 @@
   fill: color-mix(in srgb, var(--pack) 65%, black);
 }
 
+/* The inside seen through the open top. */
+.inside {
+  fill: color-mix(in srgb, var(--pack) 30%, black);
+}
+
 .light {
   fill: color-mix(in srgb, var(--pack) 55%, white);
 }

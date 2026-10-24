@@ -22,6 +22,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { MiniProfile } from '../../../../core/models/mini-profile.model';
@@ -100,6 +101,8 @@ export class PublicProfilePageComponent {
 
   protected readonly avatarError = signal(false);
   protected readonly bannerError = signal(false);
+  /** The administrative data (role, student number) could not be read, so the profile is partial. */
+  protected readonly adminDataFailed = signal(false);
 
   // `currentUser().role` keeps the legacy spelling ('student', 'teacher'), not the API's `STUDENT`.
   private readonly viewerIsStudent = computed(
@@ -111,6 +114,7 @@ export class PublicProfilePageComponent {
       switchMap(ref => {
         this.avatarError.set(false);
         this.bannerError.set(false);
+        this.adminDataFailed.set(false);
         // Staff get the full profile; a STUDENT is refused it by design, so it is not even asked.
         const publicReq = this.viewerIsStudent()
           ? of(null)
@@ -118,7 +122,14 @@ export class PublicProfilePageComponent {
         const miniReq = this.miniProfiles.get(ref).pipe(catchError(() => of(null)));
         const adminReq =
           this.adminUsersService && !this.viewerIsStudent()
-            ? this.adminUsersService.listUsers().pipe(catchError(() => of([])))
+            ? this.adminUsersService.listUsers({ quiet: true }).pipe(
+                catchError((error: unknown) => {
+                  // 401/403/404: this viewer is not an administrator, which is expected.
+                  const status = error instanceof ApiError ? error.problem.status : 0;
+                  this.adminDataFailed.set(![401, 403, 404].includes(status));
+                  return of([]);
+                }),
+              )
             : of([]);
 
         return forkJoin({ publicProfile: publicReq, mini: miniReq, adminUsers: adminReq }).pipe(
