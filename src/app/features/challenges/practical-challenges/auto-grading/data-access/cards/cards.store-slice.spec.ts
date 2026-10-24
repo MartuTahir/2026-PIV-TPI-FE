@@ -236,6 +236,73 @@ describe('withTestCards (without TestBed)', () => {
     expect((store as unknown as Record<string, unknown>)['moveCard']).toBeUndefined();
   });
 
+  it('starts with empty retiredIds', () => {
+    expect(store.retiredIds()).toEqual([]);
+  });
+
+  it('removes a saved card and adds its id to retiredIds', () => {
+    store.loadCards([LOADED_DRAFT]);
+    expect(store.retiredIds()).toEqual([]);
+
+    store.removeCard('uid-1');
+
+    expect(store.cards()).toEqual([]);
+    expect(store.retiredIds()).toEqual(['base-tests']);
+  });
+
+  it('removes an unsaved card without adding its id to retiredIds', () => {
+    store.addCard('class', 'Prueba nueva');
+    const [added] = store.cards();
+    expect(added.id).toBe('prueba-nueva');
+
+    store.removeCard(added.uid);
+
+    expect(store.cards()).toEqual([]);
+    expect(store.retiredIds()).toEqual([]);
+  });
+
+  it('addCard and duplicateCard never generate a retired id (case-insensitive)', () => {
+    store.loadCards([], ['prueba-1', 'PRUEBA-1-2']);
+
+    store.addCard('class', 'Prueba 1');
+    expect(store.cards()[0].id).toBe('prueba-1-3');
+
+    store.loadCards([], ['prueba-1-copia']);
+    store.addCard('class', 'Prueba 1');
+    store.duplicateCard(store.cards()[0].uid, ' (copia)');
+    expect(store.cards()[1].id).toBe('prueba-1-copia-2');
+  });
+
+  it('restoreCard restores the card at its original position and removes its id from retiredIds', () => {
+    store.loadCards([
+      LOADED_DRAFT,
+      { ...LOADED_DRAFT, id: 'second-tests', name: 'Segunda' },
+      { ...LOADED_DRAFT, id: 'third-tests', name: 'Tercera' },
+    ]);
+    const secondCard = store.cards()[1];
+
+    store.removeCard(secondCard.uid);
+    expect(store.cards().map(c => c.id)).toEqual(['base-tests', 'third-tests']);
+    expect(store.retiredIds()).toEqual(['second-tests']);
+
+    store.restoreCard(secondCard, 1);
+    expect(store.cards().map(c => c.id)).toEqual(['base-tests', 'second-tests', 'third-tests']);
+    expect(store.retiredIds()).toEqual([]);
+  });
+
+  it('restoreCard is refused when cards length is at MAX_TEST_CARDS', () => {
+    for (let index = 1; index <= MAX_TEST_CARDS; index++) {
+      store.addCard('class', `Prueba ${index}`);
+    }
+    expect(store.cards().length).toBe(100);
+
+    const extraCard = { ...store.cards()[0], uid: 'uid-extra', id: 'extra-card' };
+    store.restoreCard(extraCard, 0);
+
+    expect(store.cards().length).toBe(100);
+    expect(store.cards().some(c => c.id === 'extra-card')).toBe(false);
+  });
+
   it('toggleCollapsed', () => {
     store.addCard('class', 'Prueba 1');
     store.addCard('class', 'Prueba 2');

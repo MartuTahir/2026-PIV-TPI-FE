@@ -141,15 +141,13 @@ export function resolveProfileLimits(
   );
   const validMemories = validOptions(profile.limits.memoryOptionsMb, profile.limits.maxMemoryMb);
 
-  const timeoutSec =
-    isLimitWithinMax(currentTimeout, profile.limits.maxTimeoutSec)
-      ? currentTimeout
-      : defaultOrFirst(validTimeouts, profile.limits.defaultTimeoutSec);
+  const timeoutSec = isLimitWithinMax(currentTimeout, profile.limits.maxTimeoutSec)
+    ? currentTimeout
+    : defaultOrFirst(validTimeouts, profile.limits.defaultTimeoutSec);
 
-  const memoryMb =
-    isLimitWithinMax(currentMemory, profile.limits.maxMemoryMb)
-      ? currentMemory
-      : defaultOrFirst(validMemories, profile.limits.defaultMemoryMb);
+  const memoryMb = isLimitWithinMax(currentMemory, profile.limits.maxMemoryMb)
+    ? currentMemory
+    : defaultOrFirst(validMemories, profile.limits.defaultMemoryMb);
 
   return { timeoutSec, memoryMb };
 }
@@ -566,6 +564,8 @@ export const AutoGradingStore = signalStore(
       patchState(store, {
         _selection: initialSelectionState,
         cards: [],
+        retiredIds: [],
+        savedCardIds: [],
         suitesUnsupported: false,
         allTouched: false,
       });
