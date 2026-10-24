@@ -1144,7 +1144,7 @@
       "title": "Practical challenge settings",
       "preparing": "Preparing content…",
       "retry": "Continue to content",
-      "destinationRequired": "Select an available cohort and the practical challenge options before continuing. If the cohort comes from the course, wait for it to load or retry the lookup.",
+      "destinationRequired": "We couldn't find a cohort to attach the practical challenge to. If you already have one assigned, retry the lookup.",
       "bugFixingHint": "The starter code must carry the bug: when you save the content, the platform runs the hidden tests against that code, and the ones that fail are what the student must fix.",
       "refactoringHint": "The starter code must work: when you save the content, the platform runs the hidden tests against that code, freezes its metrics and the student must improve maintainability without changing behavior.",
       "sqlHint": "It is solved in the browser: the server runs and grades the student script against the data you load. You load it on the next screen.",

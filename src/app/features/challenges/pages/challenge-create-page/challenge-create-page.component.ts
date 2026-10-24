@@ -6,6 +6,7 @@ import {
   DestroyRef,
   ElementRef,
   Injector,
+  ViewEncapsulation,
   WritableSignal,
   afterNextRender,
   computed,
@@ -22,16 +23,13 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { EMPTY } from 'rxjs';
 
 import {
+  GenericButtonStyle,
   GenericButton,
   GenericCallout,
-  GenericCard,
   GenericEmptyState,
-  GenericInput,
   GenericConfirmModal,
-  GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
-  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -44,10 +42,7 @@ import {
 import { LanguageCatalogService } from '../../practical-challenges/data-access/language-catalog.service';
 import { AuthoringParametersService } from '../../data-access/authoring-parameters.service';
 import { TeachingOptionsService } from '../../data-access/teaching-options.service';
-import {
-  TeachingDestination,
-  validTeachingDestination,
-} from '../../data-access/teaching-options.models';
+import { TeachingDestination } from '../../data-access/teaching-options.models';
 import { ChallengeAuthoringService } from '../../practical-challenges/data-access/challenge-authoring.service';
 import {
   ChallengeType as PracticalChallengeType,
@@ -56,11 +51,9 @@ import {
   isCreatablePracticalType,
 } from '../../practical-challenges/data-access/practical-challenges.models';
 import { isInlineType } from '../../practical-challenges/data-access/inline-attempt.models';
-import { TeachingDestinationPickerComponent } from '../../practical-challenges/ui/teaching-destination-picker/teaching-destination-picker.component';
 import { ChallengesService } from '../../data-access/challenges.service';
 import { watchChallengeResourceRetries } from '../../data-access/challenge-resource-retries';
 import { LeaveConfirmable } from '../../data-access/unsaved-changes.guard';
-import { FieldHelpComponent } from '../../ui/field-help/field-help.component';
 import {
   ChallengeSettings,
   CHALLENGE_SETTINGS_DEFAULTS,
@@ -76,8 +69,13 @@ import {
   CreateChallengeRequest,
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
-import { ChallengeSettingsFormComponent } from '../../ui/challenge-settings-form/challenge-settings-form.component';
 import { challengeMutationErrorKey } from '../../data-access/challenge-page-errors';
+import { ChallengeDefinitionCardComponent } from '../../ui/challenge-definition-card/challenge-definition-card.component';
+import { ChallengeRulesCardComponent } from '../../ui/challenge-rules-card/challenge-rules-card.component';
+import { ChallengeImportExportDrawerComponent } from '../../ui/challenge-import-export-drawer/challenge-import-export-drawer.component';
+import { ChallengeCreateFormValues } from '../../utils/challenge-import-export.util';
+import { DESCRIPTION_HTML_MAX_LENGTH, normalizeDescription } from '../../utils/challenge-html.util';
+import { challengeErrorMessage } from '../../data-access/challenge-error-message';
 import {
   ChallengeFormField,
   RefusedValues,
@@ -86,7 +84,6 @@ import {
   refusedValues,
 } from '../../data-access/challenge-refusal';
 import {
-  CHALLENGE_DESCRIPTION_MAX,
   dueDateProblem,
   dueDateToSend,
   opensAtProblem,
@@ -109,22 +106,20 @@ const CREATE_SETTINGS: ChallengeSettings = { ...CHALLENGE_SETTINGS_DEFAULTS, coi
   selector: 'app-challenge-create-page',
   standalone: true,
   imports: [
-    GenericTitle,
-    ChallengeSettingsFormComponent,
-    GenericInput,
-    GenericSelect,
+    GenericButtonStyle,
+    ChallengeDefinitionCardComponent,
+    ChallengeRulesCardComponent,
+    ChallengeImportExportDrawerComponent,
     GenericButton,
     TPipe,
     GenericCallout,
-    GenericCard,
     GenericConfirmModal,
     GenericEmptyState,
     GenericSkeleton,
-    FieldHelpComponent,
-    TeachingDestinationPickerComponent,
   ],
   templateUrl: './challenge-create-page.component.html',
   styleUrl: './challenge-create-page.component.css',
+  encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChallengeCreatePageComponent implements LeaveConfirmable {
@@ -177,7 +172,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       ? this.i18n.t('challengeForm.practical.sqlHint')
       : '';
   });
-  readonly selectedDestination = signal<TeachingDestination | undefined>(undefined);
   private readonly createdDestination = signal<TeachingDestination | undefined>(undefined);
   readonly hasCourseDestinationContext = computed(
     () => this.queryParamMap()?.get('courseCohortId') != null,
@@ -196,13 +190,8 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       const cohort = options.cohorts.find(option => option.value === cohortId);
       return cohort ? { courseId: cohort.courseId, cohortId: cohort.value } : undefined;
     }
-    const selected = this.selectedDestination();
-    if (selected)
-      return validTeachingDestination(options, selected.courseId, selected.cohortId)
-        ? selected
-        : undefined;
-    const only = options.cohorts.length === 1 ? options.cohorts[0] : undefined;
-    return only ? { courseId: only.courseId, cohortId: only.value } : undefined;
+    const first = options.cohorts[0];
+    return first ? { courseId: first.courseId, cohortId: first.value } : undefined;
   });
   readonly practicalConfigurationValid = computed(
     () =>
@@ -212,7 +201,10 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         .some(language => language.code === this.programmingLanguage()) &&
       isCreatablePracticalType(this.practicalType(), this.programmingLanguage()),
   );
-  private readonly settingsForm = viewChild(ChallengeSettingsFormComponent);
+  /** Controls visibility of the import/export drawer. */
+  readonly importExportOpen = signal(false);
+  /** Receives the rules card's engine validation without duplicating its rules here. */
+  private readonly rulesCard = viewChild(ChallengeRulesCardComponent);
 
   readonly challengeId = input<string>();
   /** Route snapshot fallback keeps edit/view loading even if input binding is unavailable. */
@@ -349,7 +341,37 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   private readonly baseVersion = signal(1);
   private readonly loadedSnapshot = signal<string | null>(null);
 
-  /** What the settings need to know of the basic fields right now. */
+  /** Catalogs required to validate imported values against the current authoring options. */
+  readonly importCatalogs = computed(() => ({
+    modalities: this.practicalTypeOptions().map(option => option.value),
+    languages: this.languageOptions().map(option => option.value),
+    xpByDifficulty: this.authoringParameters.parameters()?.xpByDifficulty ?? {},
+  }));
+  /** Current visible form values passed to the import/export drawer. */
+  readonly importFormValue = computed<ChallengeCreateFormValues>(() => ({
+    title: this.title(),
+    description: this.description(),
+    type: this.type(),
+    difficulty: this.difficulty(),
+    retries: Number(this.retries()) || 0,
+    approvalThreshold: Number(this.approvalThreshold()) || 0,
+    opensDate: this.opensDate() || null,
+    opensTime: this.opensTime() || null,
+    dueDate: this.deadlineDate() || null,
+    dueTime: this.deadlineTime() || null,
+    practicalType: this.practicalType(),
+    language: this.programmingLanguage(),
+    timeLimitMinutes: this.settings().timeLimitMinutes,
+    onTimeLimit: this.settings().onTimeLimit,
+    gradingMode: this.settings().gradingMode,
+    itemsAllowed: this.settings().itemsAllowed,
+    scoreRounding: this.settings().scoreRounding,
+    coins: this.settings().coins,
+    xpMultiplier: this.settings().xpMultiplier ?? 1,
+    tutorEnabled: false,
+    evaluatorEnabled: false,
+  }));
+
   readonly settingsContext = computed(() =>
     settingsContext(
       this.retries(),
@@ -364,6 +386,10 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         ? 'challengeForm.editTitle'
         : 'challengeForm.createTitle',
   );
+  readonly pageHeadingKey = computed(() => {
+    const mode = this.isReadOnly() ? 'view' : this.isEditing() ? 'edit' : 'new';
+    return `challengeCreate.ui.page.heading.${mode}.${this.type().toLowerCase()}`;
+  });
   /** Navigation held while the leave confirmation is open; confirming resumes it. */
   readonly pendingNavigation = signal<{ url: string } | { cancel: true } | null>(null);
   /** Lets one navigation through the leave guard, whatever its outcome. */
@@ -378,7 +404,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
 
   /** Form field signals */
   readonly title = signal('');
-  readonly descriptionMax = CHALLENGE_DESCRIPTION_MAX;
+  readonly descriptionMax = DESCRIPTION_HTML_MAX_LENGTH;
   readonly description = signal('');
   readonly type = signal<ChallengeType>('PRACTICAL');
   readonly difficulty = signal<ChallengeDifficulty>('MEDIUM');
@@ -387,14 +413,14 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   /** Day the page opened: both dates start on it and neither can go before it. */
   readonly today = localDateOf();
   /** Optional engine due date (G09-HU39), split into the `date` and `time` inputs. */
-  readonly deadlineDate = signal(this.today);
-  readonly deadlineTime = signal('');
+  readonly deadlineDate = signal(addLocalDays(this.today, 7));
+  readonly deadlineTime = signal('23:59');
   /** Local `YYYY-MM-DDTHH:mm`; a date without time closes at the end of that day. */
   readonly deadline = computed(() =>
     this.deadlineDate() ? `${this.deadlineDate()}T${this.deadlineTime() || '23:59'}` : '',
   );
   /** Optional opening date, split into the `date` and `time` inputs like the deadline. */
-  readonly opensDate = signal(this.today);
+  readonly opensDate = signal('');
   readonly opensTime = signal('');
   /** Local `YYYY-MM-DDTHH:mm`; a date without time opens at the start of that day. */
   readonly opensAt = computed(() =>
@@ -446,7 +472,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     }
     const val = this.title().trim();
     if (!val) {
-      return this.i18n.t('challengeForm.validation.titleRequired');
+      return this.i18n.t('challengeCreate.ui.validation.titleRequired');
     }
     if (val.length > 100) {
       return this.i18n.t('challengeForm.validation.titleTooLong');
@@ -457,8 +483,8 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   /** Validation: Description (optional, max 500 chars) */
   readonly descriptionError = computed(() => {
     this.i18n.lang();
-    if (this.description().trim().length > CHALLENGE_DESCRIPTION_MAX) {
-      return this.i18n.t('challengeForm.validation.descriptionTooLong');
+    if (this.description().trim().length > DESCRIPTION_HTML_MAX_LENGTH) {
+      return this.i18n.t('challengeCreate.ui.validation.descriptionHtmlTooLong');
     }
     return this.refusal('description', this.description());
   });
@@ -595,7 +621,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     if (!t || t.length > 100) {
       return false;
     }
-    if (this.description().trim().length > CHALLENGE_DESCRIPTION_MAX) {
+    if (this.description().trim().length > DESCRIPTION_HTML_MAX_LENGTH) {
       return false;
     }
     if (this.type() !== 'PRACTICAL' && this.type() !== 'THEORETICAL') {
@@ -628,7 +654,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     );
   });
 
-  readonly settingsInvalid = computed(() => !!this.settingsForm()?.hasErrors());
+  readonly settingsInvalid = computed(() => !!this.rulesCard()?.hasErrors());
 
   /** Checks overall form validity */
   readonly isFormValid = computed(() => this.basicFieldsValid() && !this.settingsInvalid());
@@ -651,18 +677,17 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     const entry = this.entryValues;
     return (
       this.title().trim() !== entry.title ||
-      this.description().trim() !== entry.description ||
+      this.description() !== entry.description ||
       this.type() !== this.initialType() ||
       this.difficulty() !== entry.difficulty ||
       this.retries().trim() !== '2' ||
       this.approvalThreshold().trim() !== '60' ||
-      this.deadlineDate() !== this.today ||
-      this.deadlineTime() !== '' ||
-      this.opensDate() !== this.today ||
+      this.deadlineDate() !== addLocalDays(this.today, 7) ||
+      this.deadlineTime() !== '23:59' ||
+      this.opensDate() !== '' ||
       this.opensTime() !== '' ||
       (this.needsPracticalPreparation() &&
-        (this.selectedDestination() !== undefined ||
-          this.programmingLanguage() !== String(ProgrammingLanguage.Java) ||
+        (this.programmingLanguage() !== String(ProgrammingLanguage.Java) ||
           this.practicalType() !== String(PracticalChallengeType.AlgorithmsWithAutomaticTests))) ||
       changedSettings(this.settings(), CREATE_SETTINGS).length > 0
     );
@@ -695,6 +720,34 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     timeSignal.set(time);
   }
 
+  /** Applies all drawer values after its catalog and range validation succeeds. */
+  applyImportedValues(values: ChallengeCreateFormValues): void {
+    // Values are fully validated by the drawer before this point; only then update page state.
+    this.title.set(values.title);
+    this.description.set(values.description);
+    this.type.set(values.type);
+    this.difficulty.set(values.difficulty);
+    this.retries.set(String(values.retries));
+    this.approvalThreshold.set(String(values.approvalThreshold));
+    this.opensDate.set(values.opensDate ?? '');
+    this.opensTime.set(values.opensTime ?? '');
+    this.deadlineDate.set(values.dueDate ?? '');
+    this.deadlineTime.set(values.dueTime ?? '');
+    if (values.practicalType) this.practicalType.set(values.practicalType);
+    if (values.language) this.programmingLanguage.set(values.language);
+    this.settings.update(current => ({
+      ...current,
+      timeLimitMinutes: values.timeLimitMinutes,
+      onTimeLimit: values.onTimeLimit,
+      gradingMode: values.gradingMode,
+      itemsAllowed: values.itemsAllowed,
+      ...(values.itemsAllowed ? {} : { allowedItemEffects: [], maxItemsPerAttempt: null }),
+      scoreRounding: values.scoreRounding,
+      coins: values.coins,
+      xpMultiplier: values.xpMultiplier,
+    }));
+  }
+
   /** Keeps a typed date from going before today, which the picker already blocks with `min`. */
   setDate(dateSignal: WritableSignal<string>, value: string): void {
     dateSignal.set(value && value < this.today ? this.today : value);
@@ -710,6 +763,16 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
 
   constructor() {
     this.prefillFromEntryUrl();
+    afterNextRender(
+      () => {
+        setTimeout(() => {
+          if (!this.isEditing() && !this.isReadOnly()) {
+            this.host.nativeElement.querySelector<HTMLElement>('#rtEditor')?.focus();
+          }
+        });
+      },
+      { injector: this.injector },
+    );
     effect(() => {
       if (this.needsPracticalPreparation()) this.teaching.load();
     });
@@ -767,7 +830,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       if (!challenge || this.loadedChallengeId() === id) return;
 
       this.title.set(challenge.title);
-      this.description.set(challenge.description);
+      this.description.set(normalizeDescription(challenge.description));
       this.type.set(challenge.type);
       this.difficulty.set(challenge.difficulty);
       this.retries.set(String(challenge.retries));
@@ -829,9 +892,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     }
     if (this.needsPracticalPreparation() && !this.practicalConfigurationValid()) {
       this.errorMessage.set(this.i18n.t('challengeForm.practical.destinationRequired'));
-      this.host.nativeElement
-        .querySelector<HTMLSelectElement>('app-teaching-destination-picker select')
-        ?.focus();
       return;
     }
 
@@ -896,7 +956,10 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     const difficulty = params.get('difficulty');
     this.entryValues = {
       title: params.get('title')?.trim() ?? '',
-      description: (params.get('description') ?? '').trim().slice(0, CHALLENGE_DESCRIPTION_MAX),
+      description: normalizeDescription((params.get('description') ?? '').trim()).slice(
+        0,
+        DESCRIPTION_HTML_MAX_LENGTH,
+      ),
       difficulty:
         difficulty === 'BASIC' || difficulty === 'MEDIUM' || difficulty === 'ADVANCED'
           ? difficulty
@@ -1144,7 +1207,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.createdContext = null;
     this.createdChallenge.set(null);
     this.createdDestination.set(undefined);
-    this.selectedDestination.set(undefined);
     this.practicalType.set(PracticalChallengeType.AlgorithmsWithAutomaticTests);
     this.programmingLanguage.set(ProgrammingLanguage.Java);
     this.hasSubmitted.set(false);
@@ -1156,9 +1218,9 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.difficulty.set('MEDIUM');
     this.retries.set('2');
     this.approvalThreshold.set('60');
-    this.deadlineDate.set(this.today);
-    this.deadlineTime.set('');
-    this.opensDate.set(this.today);
+    this.deadlineDate.set(addLocalDays(this.today, 7));
+    this.deadlineTime.set('23:59');
+    this.opensDate.set('');
     this.opensTime.set('');
     this.settings.set({ ...CREATE_SETTINGS });
   }
@@ -1190,4 +1252,10 @@ function hasOpeningDate(challenge: Challenge | undefined): boolean {
   return (
     challenge !== undefined && (challenge.opensAt === null || typeof challenge.opensAt === 'string')
   );
+}
+
+function addLocalDays(dateValue: string, days: number): string {
+  const date = new Date(`${dateValue}T12:00:00`);
+  date.setDate(date.getDate() + days);
+  return localDateOf(date);
 }

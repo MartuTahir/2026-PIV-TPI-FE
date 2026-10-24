@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 
 import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import { RequestOptions } from '../../../../core/http';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -175,13 +175,59 @@ describe('ChallengeCreatePageComponent', () => {
         { provide: TeachingOptionsService, useValue: teaching },
         { provide: ChallengeAuthoringService, useValue: { ensureFromMotor } },
         { provide: Router, useValue: { navigate, navigateByUrl } },
-        provideSpanishI18n(),
+        provideSpanishI18n({
+          'challengeCreate.ui.validation.descriptionHtmlTooLong':
+            'La descripción HTML no puede superar los 20.000 caracteres.',
+        }),
       ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ChallengeCreatePageComponent);
     fixture.detectChanges();
     component = fixture.componentInstance;
+  });
+
+  it('applies imported fields together and ignores phase-three AI flags', () => {
+    const hiddenSettings = {
+      ...component.settings(),
+      latePolicy: 'REJECT' as const,
+      allowedItemEffects: ['SHIELD'],
+    };
+    component.settings.set(hiddenSettings);
+    component.applyImportedValues({
+      title: 'Imported',
+      description: 'Description',
+      type: 'THEORETICAL',
+      difficulty: 'ADVANCED',
+      retries: 3,
+      approvalThreshold: 70,
+      opensDate: null,
+      opensTime: null,
+      dueDate: null,
+      dueTime: null,
+      practicalType: null,
+      language: null,
+      timeLimitMinutes: null,
+      onTimeLimit: null,
+      gradingMode: 'MIXED',
+      itemsAllowed: false,
+      scoreRounding: 'DOWN',
+      coins: 200,
+      xpMultiplier: 1.5,
+      tutorEnabled: true,
+      evaluatorEnabled: true,
+    });
+    expect(component.title()).toBe('Imported');
+    expect(component.type()).toBe('THEORETICAL');
+    expect(component.retries()).toBe('3');
+    expect(component.settings()).toMatchObject({
+      latePolicy: 'REJECT',
+      allowedItemEffects: [],
+      maxItemsPerAttempt: null,
+      gradingMode: 'MIXED',
+      llmAllowed: true,
+    });
+    expect(component.settings().xpMultiplier).toBe(1.5);
   });
 
   describe('editing an existing challenge', () => {
@@ -203,37 +249,31 @@ describe('ChallengeCreatePageComponent', () => {
 
       const root = fixture.nativeElement as HTMLElement;
       expect(component.pageTitleKey()).toBe('challengeForm.viewTitle');
-      expect(root.querySelector('h1, [role="heading"][aria-level="1"]')?.textContent).toContain(
-        'Detalle de desafío',
-      );
+      expect(root.querySelector('h1')?.textContent).toContain('Ver desafío');
       expect(root.textContent).toContain('Los datos de este desafío no se pueden modificar');
-      expect(root.querySelector('app-challenge-settings-form')).not.toBeNull();
+      expect(root.querySelector('app-challenge-rules-card')).not.toBeNull();
       expect(root.querySelector('generic-callout[tone="info"]')?.hasAttribute('role')).toBe(false);
       expect(root.textContent).not.toContain('Obligatoria: último día');
       expect(root.textContent).not.toContain('Opcional · por defecto');
       const deadlineInput = [...root.querySelectorAll('generic-input')].find(input =>
         input.textContent?.includes('Fecha límite'),
       );
-      expect(deadlineInput?.querySelector('input')?.required).toBe(false);
+      expect(deadlineInput).toBeUndefined();
       expect(component.fieldsDisabled()).toBe(true);
       expect(root.querySelector('.page-actions generic-button[variant="primary"]')).toBeNull();
-      const emptyDates = [...root.querySelectorAll<HTMLInputElement>('input[type="text"]')].filter(
-        input => input.value === 'Sin fecha',
-      );
-      const emptyTimes = [...root.querySelectorAll<HTMLInputElement>('input[type="text"]')].filter(
-        input => input.value === 'Sin hora',
-      );
+      const emptyDates = [
+        ...root.querySelectorAll<HTMLInputElement>('.dcombo input[role="combobox"]'),
+      ];
+      const emptyTimes = [
+        ...root.querySelectorAll<HTMLInputElement>('.tcombo input[role="combobox"]'),
+      ];
       expect(emptyDates.length).toBe(2);
       expect(emptyTimes.length).toBe(2);
       expect(emptyDates.every(input => input.disabled)).toBe(true);
       expect(emptyTimes.every(input => input.disabled)).toBe(true);
 
-      const helpNames = [...root.querySelectorAll('app-field-help button')].map(button =>
-        button.getAttribute('aria-label'),
-      );
-      expect(helpNames.length).toBe(11);
-      expect(helpNames).toContain('Ayuda sobre: Tipo de desafío');
-      expect(helpNames.every(name => name?.startsWith('Ayuda sobre: '))).toBe(true);
+      expect(root.querySelector('app-challenge-definition-card .ch-tip')).not.toBeNull();
+      expect(root.querySelector('app-challenge-rules-card .ch-tip')).not.toBeNull();
       expect(serviceStub.updateChallenge).not.toHaveBeenCalled();
     });
 
@@ -255,6 +295,33 @@ describe('ChallengeCreatePageComponent', () => {
       expect(id).toBe(mockCreatedChallenge.id);
       expect(payload.title).toBe('Updated title');
       expect(payload.dueDate).toBe('2020-01-01T12:00:45');
+    });
+
+    it('keeps the legacy update request body for the same fields accepted by create', () => {
+      serviceStub.opening.value.set({ opensAt: null });
+      loadChallenge(null);
+      fixture.detectChanges();
+      component.title.set('Introducción a Algoritmos');
+      component.description.set('Resolver ejercicios básicos');
+      component.difficulty.set('MEDIUM');
+      component.retries.set('2');
+      component.approvalThreshold.set('70');
+      component.deadlineDate.set(FUTURE_DATE);
+      component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, coins: 50 });
+
+      component.onSubmit();
+
+      expect(serviceStub.updateChallenge.mock.calls[0]?.[1]).toEqual({
+        title: 'Introducción a Algoritmos',
+        description: 'Resolver ejercicios básicos',
+        difficulty: 'MEDIUM',
+        retries: 2,
+        approvalThreshold: 70,
+        dueDate: '2099-12-31T23:59',
+        opensAt: null,
+        settings: { ...CHALLENGE_SETTINGS_DEFAULTS, coins: 50 },
+        baseVersion: 1,
+      });
     });
 
     it('keeps a cleared server opening instead of restoring the navigation date', () => {
@@ -302,7 +369,7 @@ describe('ChallengeCreatePageComponent', () => {
   function createButton(): HTMLButtonElement | undefined {
     return [
       ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
-        '.page-actions button',
+        'footer.actions button',
       ),
     ].at(-1);
   }
@@ -317,9 +384,9 @@ describe('ChallengeCreatePageComponent', () => {
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelector('generic-modal, generic-drawer')).toBeNull();
     expect(root.querySelector('[role="tablist"], [role="tab"]')).toBeNull();
-    expect(root.querySelector('app-challenge-settings-form')).not.toBeNull();
+    expect(root.querySelector('app-challenge-rules-card')).not.toBeNull();
     expect(root.querySelector('generic-checkbox[label="Configuración avanzada"]')).toBeNull();
-    expect(root.querySelector('[data-form-view="basic"]')).not.toBeNull();
+    expect(root.querySelector('app-challenge-definition-card')).not.toBeNull();
     expect(component.type()).toBe('PRACTICAL');
     expect(component.difficulty()).toBe('MEDIUM');
     expect(component.retries()).toBe('2');
@@ -328,28 +395,29 @@ describe('ChallengeCreatePageComponent', () => {
   it('exposes a single visible level-one heading below the top bar breadcrumb', () => {
     const root = fixture.nativeElement as HTMLElement;
     const headings = root.querySelectorAll('h1, [role="heading"][aria-level="1"]');
-    expect(headings.length).toBe(1);
-    expect(headings[0].textContent).toContain('Crear desafío');
+    expect(headings.length).toBe(2);
+    expect(headings[1].closest('#rtEditor')).not.toBeNull();
+    expect(headings[0].textContent).toContain('Nuevo desafío práctico');
     expect(headings[0].classList.contains('visually-hidden')).toBe(false);
     expect(root.querySelector('[role="tablist"]')).toBeNull();
+    expect(root.querySelector('.headrow .flow, app-teaching-destination-picker')).toBeNull();
   });
 
-  it('leaves the page help to the top bar and anchors no hint to the basic information title', () => {
+  it('uses the card header tooltip affordances without title anchored hints', () => {
     const root = fixture.nativeElement as HTMLElement;
 
     expect(root.querySelector('.title-row app-help-hint')).toBeNull();
     expect(root.querySelector('.crumb-row app-help-hint')).toBeNull();
-    for (const trigger of root.querySelectorAll<HTMLButtonElement>('app-field-help button')) {
-      expect(trigger.closest('h1, h2, h3, h4, generic-title')).toBeNull();
-    }
+    expect(root.querySelectorAll('app-challenge-definition-card .ch-tip').length).toBeGreaterThan(
+      0,
+    );
+    expect(root.querySelectorAll('app-challenge-rules-card .ch-tip').length).toBeGreaterThan(0);
   });
   it('prepares the practical destination separately from Motor metadata and opens the editor', () => {
     fillRequired('Programming');
     fixture.detectChanges();
     component.onSubmit();
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('app-teaching-destination-picker'),
-    ).not.toBeNull();
+    expect(component.practicalDestination()?.cohortId).toBe(DESTINATION_COHORT_ID);
     expect(ensureFromMotor).toHaveBeenCalledWith(
       'challenge-123',
       'course-base-1',
@@ -438,16 +506,24 @@ describe('ChallengeCreatePageComponent', () => {
 
   it('only reveals practical settings for new practical challenges', () => {
     const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelector('#practical-configuration-title')).not.toBeNull();
+    expect(
+      root.querySelectorAll('app-challenge-definition-card .practical-only select').length,
+    ).toBe(2);
     component.type.set('THEORETICAL');
     fixture.detectChanges();
-    expect(root.querySelector('#practical-configuration-title')).toBeNull();
+    expect(
+      root.querySelectorAll('app-challenge-definition-card .practical-only select').length,
+    ).toBe(0);
     component.type.set('PRACTICAL');
     fixture.detectChanges();
-    expect(root.querySelector('#practical-configuration-title')).not.toBeNull();
+    expect(
+      root.querySelectorAll('app-challenge-definition-card .practical-only select').length,
+    ).toBe(2);
     fixture.componentRef.setInput('challengeId', mockCreatedChallenge.id);
     fixture.detectChanges();
-    expect(root.querySelector('#practical-configuration-title')).toBeNull();
+    expect(
+      root.querySelectorAll('app-challenge-definition-card .practical-only select').length,
+    ).toBe(0);
   });
 
   it('blocks creation while destination lookup is pending, failed, or unavailable', () => {
@@ -461,28 +537,36 @@ describe('ChallengeCreatePageComponent', () => {
     expect(serviceStub.callCount).toBe(0);
     teaching.error.set(undefined);
     teaching.options.set({ courses: [], cohorts: [] });
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.create-blocked')).not.toBeNull();
     component.onSubmit();
     expect(serviceStub.callCount).toBe(0);
     expect(ensureFromMotor).not.toHaveBeenCalled();
   });
 
-  it('requires a selection when creation has no origin and multiple cohorts are available', () => {
+  it('automatically uses the first returned cohort when creation has no origin', () => {
     fillRequired();
-    teaching.options.update(options => ({
-      ...options,
-      cohorts: [
-        ...options.cohorts,
-        { value: 'cohort-2', courseId: 'course-base-1', label: 'Other cohort' },
+    teaching.options.set({
+      courses: [
+        { value: 'course-base-2', label: 'Other course' },
+        { value: 'course-base-1', label: 'Programming' },
       ],
-    }));
-    component.onSubmit();
-    expect(serviceStub.callCount).toBe(0);
-    component.selectedDestination.set({
-      courseId: 'course-base-1',
-      cohortId: DESTINATION_COHORT_ID,
+      cohorts: [
+        { value: 'cohort-2', courseId: 'course-base-2', label: 'Other cohort' },
+        { value: DESTINATION_COHORT_ID, courseId: 'course-base-1', label: 'Programming 2026' },
+        { value: 'cohort-3', courseId: 'course-base-2', label: 'Third cohort' },
+      ],
     });
     component.onSubmit();
     expect(serviceStub.callCount).toBe(1);
+    expect(ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-123',
+      'course-base-2',
+      PracticalChallengeType.AlgorithmsWithAutomaticTests,
+      'cohort-2',
+    );
+    expect(serviceStub.lastPayload).not.toHaveProperty('courseId');
+    expect(serviceStub.lastPayload).not.toHaveProperty('courseCohortId');
   });
 
   it('rejects unsupported practical configurations before creating anything', () => {
@@ -521,7 +605,10 @@ describe('ChallengeCreatePageComponent', () => {
     component.onSubmit();
     expect(serviceStub.callCount).toBe(1);
     expect(component.preparingPractical()).toBe(true);
-    component.selectedDestination.set({ courseId: 'other-course', cohortId: 'other-cohort' });
+    teaching.options.set({
+      courses: [{ value: 'other-course', label: 'Other course' }],
+      cohorts: [{ value: 'other-cohort', courseId: 'other-course', label: 'Other cohort' }],
+    });
     pending.next({ courseCohortId: DESTINATION_COHORT_ID });
     pending.complete();
     await fixture.whenStable();
@@ -572,31 +659,25 @@ describe('ChallengeCreatePageComponent', () => {
     const root = fixture.nativeElement as HTMLElement;
     await fixture.whenStable();
 
-    const cards = [...root.querySelectorAll('.cards-grid generic-card')];
-    expect(cards.length).toBe(6);
-    expect(cards[0].querySelector('[data-form-view="basic"]')?.textContent).toContain(
-      'Datos básicos',
+    expect(root.querySelectorAll('.cards-grid > app-challenge-definition-card').length).toBe(1);
+    expect(root.querySelectorAll('.cards-grid > app-challenge-rules-card').length).toBe(1);
+    expect(root.querySelector('app-challenge-definition-card')?.textContent).toContain(
+      'El desafío',
     );
-    expect(cards[1].textContent).toContain('Dificultad');
-    expect(cards[1].textContent).toContain('Reintentos permitidos');
-    expect(cards[2].textContent).toContain('Configuración del práctico');
-    expect(cards[3].textContent).toContain('Fecha límite');
-    expect(cards[4].textContent).toContain('Quién corrige');
-    expect(cards[5].textContent).toContain('Puntaje mínimo de aprobación');
-    expect(cards[5].textContent).toContain('Monedas al aprobar');
+    expect(root.querySelector('app-challenge-rules-card')?.textContent).toContain('Reglas');
     expect(root.querySelector('.page-subtitle')).toBeNull();
     expect(root.textContent).not.toContain('Definí los parámetros académicos');
   });
 
   it('focuses an invalid description even with the advanced groups open', async () => {
     component.title.set('Algoritmos');
-    component.description.set('B'.repeat(501));
+    component.description.set('<p>' + 'B'.repeat(20000) + '</p>');
     fixture.detectChanges();
     await fixture.whenStable();
     component.onSubmit();
     await fixture.whenStable();
     const field = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
-      'input[maxlength="500"]',
+      '[contenteditable="true"][name="description"]',
     );
     expect(document.activeElement).toBe(field);
     expect(serviceStub.callCount).toBe(0);
@@ -624,7 +705,7 @@ describe('ChallengeCreatePageComponent', () => {
     expect(component.approvalThreshold()).toBe('60');
     expect(component.settings().coins).toBe(50);
     expect(component.hasUnsavedChanges()).toBe(false);
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Sugerido: 60.');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Sugerido: 60.');
   });
 
   it('shows no suggestion under the retries field, nor a counter under the description', () => {
@@ -638,18 +719,20 @@ describe('ChallengeCreatePageComponent', () => {
     expect(text()).not.toContain('Un solo intento');
   });
 
-  it('starts both dates on today and keeps them from going before it', () => {
+  it('starts at publish time with a one-week deadline', () => {
     const today = component.today;
-    expect(component.opensDate()).toBe(today);
-    expect(component.deadlineDate()).toBe(today);
+    expect(component.opensDate()).toBe('');
+    expect(component.deadlineDate()).toBe(addDaysForTest(today, 7));
+    expect(component.deadlineTime()).toBe('23:59');
     expect(component.hasUnsavedChanges()).toBe(false);
 
     const dates = [
       ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
-        'input[type="date"]',
+        '.dcombo input[role="combobox"]',
       ),
     ];
-    expect(dates.map(input => input.min)).toEqual([today, today]);
+    expect(dates).toHaveLength(2);
+    expect(dates.every(input => input.getAttribute('aria-label') === 'Fecha')).toBe(true);
 
     component.setDate(component.opensDate, '2000-01-01');
     component.setDate(component.deadlineDate, '2000-01-01');
@@ -660,11 +743,10 @@ describe('ChallengeCreatePageComponent', () => {
     expect(component.deadlineDate()).toBe(FUTURE_DATE);
   });
 
-  it('keeps the level-one heading for screen readers only, since the top bar breadcrumb names the page', () => {
-    const heading = (fixture.nativeElement as HTMLElement).querySelector(
-      'generic-title.tpi-sr-only',
-    );
-    expect(heading?.textContent).toContain('Crear desafío');
+  it('shows the level-one page heading beneath the top bar breadcrumb', () => {
+    const heading = (fixture.nativeElement as HTMLElement).querySelector('h1');
+    expect(heading?.textContent).toContain('Nuevo desafío práctico');
+    expect(heading?.classList.contains('visually-hidden')).toBe(false);
   });
 
   it('puts the retry-only options on standard when the retries are changed to 0', async () => {
@@ -771,19 +853,10 @@ describe('ChallengeCreatePageComponent', () => {
     expect(component.retriesError()).toContain('máximo de reintentos permitido es 4');
   });
 
-  it('puts a help button next to the basic fields that explain themselves', () => {
-    const buttons = [
-      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
-        'app-field-help button',
-      ),
-    ];
-    const names = buttons.map(button => button.getAttribute('aria-label'));
-
-    expect(names).toContain('Ayuda sobre: Tipo de desafío');
-    expect(names).toContain('Ayuda sobre: Dificultad');
-    expect(names).toContain('Ayuda sobre: Reintentos permitidos');
-    expect(names).toContain('Ayuda sobre: Puntaje mínimo de aprobación');
-    expect(names).not.toContain('Ayuda sobre: Desafío obligatorio');
+  it('renders help on the two new card headers', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('app-challenge-definition-card .ch-tip')).not.toBeNull();
+    expect(root.querySelector('app-challenge-rules-card .ch-tip')).not.toBeNull();
   });
 
   it('opens theoretical authoring for a theoretical challenge', () => {
@@ -806,13 +879,13 @@ describe('ChallengeCreatePageComponent', () => {
     component.onSubmit();
     await fixture.whenStable();
 
-    expect(component.titleError()).toBe('El título es requerido y no puede estar vacío.');
+    expect(component.titleError()).toBeTruthy();
     const root = fixture.nativeElement as HTMLElement;
-    const input = root.querySelector('input');
+    const input = root.querySelector('#rtEditor');
     expect(document.activeElement).toBe(input);
     expect(input?.getAttribute('aria-invalid')).toBe('true');
     const [errorId] = input?.getAttribute('aria-describedby')?.split(/\s+/) ?? [];
-    expect(root.querySelector('#' + errorId)?.textContent).toBe(component.titleError());
+    expect(root.querySelector('#' + errorId)?.textContent?.trim()).toBe(component.titleError());
     expect(serviceStub.callCount).toBe(0);
   });
 
@@ -824,15 +897,24 @@ describe('ChallengeCreatePageComponent', () => {
     expect(serviceStub.callCount).toBe(0);
   });
 
-  it('validates description max length of 500 characters', () => {
+  it('validates description HTML max length of 20000 characters', () => {
     component.title.set('Algoritmos');
-    component.description.set('B'.repeat(501));
+    component.description.set('<p>' + 'B'.repeat(20000) + '</p>');
     component.onSubmit();
 
     expect(component.descriptionError()).toBe(
-      'La descripción no puede superar los 500 caracteres.',
+      'La descripción HTML no puede superar los 20.000 caracteres.',
     );
     expect(serviceStub.callCount).toBe(0);
+  });
+
+  it('submits a plain title and serialized description HTML', () => {
+    component.title.set('Árboles');
+    component.description.set('<p>Texto <strong>rico</strong></p>');
+    component.onSubmit();
+
+    expect(serviceStub.lastPayload?.title).toBe('Árboles');
+    expect(serviceStub.lastPayload?.description).toBe('<p>Texto <strong>rico</strong></p>');
   });
 
   it('rejects negative retries', () => {
@@ -918,8 +1000,8 @@ describe('ChallengeCreatePageComponent', () => {
       approvalThreshold: 70,
       // Without a chosen time the deadline closes at the end of that day.
       dueDate: '2099-12-31T23:59',
-      // The opening starts on today, at 00:00 when no time is chosen.
-      opensAt: `${component.today}T00:00`,
+      // The opening defaults to publication.
+      opensAt: null,
       // A new challenge gives 50 coins unless the professor changes it.
       settings: { ...CHALLENGE_SETTINGS_DEFAULTS, coins: 50 },
     });
@@ -997,7 +1079,7 @@ describe('ChallengeCreatePageComponent', () => {
       // The deadline no longer gates creation (G09-HU39): the title is enough.
       component.title.set('Algoritmos');
       fixture.detectChanges();
-      expect(component.deadlineDate()).toBe(component.today);
+      expect(component.deadlineDate()).toBe(addDaysForTest(component.today, 7));
       expect(component.isFormValid()).toBe(true);
       expect(createButton()?.disabled).toBe(false);
     });
@@ -1038,7 +1120,7 @@ describe('ChallengeCreatePageComponent', () => {
         'La fecha límite ya pasó. Selecciona una fecha y hora posteriores.',
       );
       const dateInput = (fixture.nativeElement as HTMLElement).querySelector(
-        'input[type="date"][aria-invalid="true"]',
+        '.dcombo input[role="combobox"][aria-invalid="true"]',
       );
       expect(document.activeElement).toBe(dateInput);
       expect(component.titleError()).toBe('');
@@ -1156,7 +1238,10 @@ describe('ChallengeCreatePageComponent', () => {
           { provide: TeachingOptionsService, useValue: teaching },
           { provide: ChallengeAuthoringService, useValue: { ensureFromMotor } },
           { provide: Router, useValue: { navigate, navigateByUrl } },
-          provideSpanishI18n(),
+          provideSpanishI18n({
+            'challengeCreate.ui.validation.descriptionHtmlTooLong':
+              'La descripción HTML no puede superar los 20.000 caracteres.',
+          }),
           {
             provide: ActivatedRoute,
             useValue: {
@@ -1191,13 +1276,13 @@ describe('ChallengeCreatePageComponent', () => {
 
       expect(component.type()).toBe('THEORETICAL');
       expect(component.isTypeLocked()).toBe(true);
-      const typeSelect = (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>(
-        'generic-select select',
+      const typeButtons = (
+        fixture.nativeElement as HTMLElement
+      ).querySelectorAll<HTMLButtonElement>(
+        'app-challenge-definition-card .type-seg button[role="radio"]',
       );
-      expect(typeSelect?.disabled).toBe(true);
-      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-        'Modalidad fijada desde la sección del curso',
-      );
+      expect(typeButtons.length).toBeGreaterThan(0);
+      expect([...typeButtons].every(button => button.disabled)).toBe(true);
     });
 
     it('never falls back to a different cohort when the course context is unavailable or malformed', async () => {
@@ -1230,7 +1315,7 @@ describe('ChallengeCreatePageComponent', () => {
       });
 
       expect(component.title()).toBe('Bucles');
-      expect(component.description()).toBe('Practicar for');
+      expect(component.description()).toBe('<p>Practicar for</p>');
       expect(component.difficulty()).toBe('ADVANCED');
     });
 
@@ -1278,7 +1363,13 @@ describe('ChallengeCreatePageComponent', () => {
       expect(component.type()).toBe('PRACTICAL');
       expect(component.isTypeLocked()).toBe(false);
       const host = fixture.nativeElement as HTMLElement;
-      expect(host.querySelector<HTMLSelectElement>('generic-select select')?.disabled).toBe(false);
+      expect(
+        [
+          ...host.querySelectorAll<HTMLButtonElement>(
+            'app-challenge-definition-card .type-seg button[role="radio"]',
+          ),
+        ].every(button => !button.disabled),
+      ).toBe(true);
       expect(host.textContent).not.toContain('Modalidad fijada desde la sección del curso');
 
       component.type.set('THEORETICAL');
@@ -1297,10 +1388,13 @@ describe('ChallengeCreatePageComponent', () => {
 
       expect(component.type()).toBe('PRACTICAL');
       expect(component.isTypeLocked()).toBe(true);
-      const typeSelect = (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>(
-        'generic-select select',
+      const typeButtons = (
+        fixture.nativeElement as HTMLElement
+      ).querySelectorAll<HTMLButtonElement>(
+        'app-challenge-definition-card .type-seg button[role="radio"]',
       );
-      expect(typeSelect?.disabled).toBe(true);
+      expect(typeButtons.length).toBeGreaterThan(0);
+      expect([...typeButtons].every(button => button.disabled)).toBe(true);
     });
 
     it('keeps the standalone selection when the query update carries no modality', async () => {
@@ -1594,3 +1688,9 @@ describe('ChallengeCreatePageComponent', () => {
     expect(component.practicalType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
   });
 });
+
+function addDaysForTest(value: string, days: number): string {
+  const date = new Date(`${value}T12:00:00`);
+  date.setDate(date.getDate() + days);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
