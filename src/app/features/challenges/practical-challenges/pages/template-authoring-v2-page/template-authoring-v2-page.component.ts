@@ -98,6 +98,7 @@ import {
   bugFixSnapshotKey,
   bugFixPreviewStatus,
   bugFixRunStatus,
+  bugFixSaveRequestProblem,
 } from '../../data-access/bug-fix-baseline-notice';
 import { bugFixTestMarks } from '../../data-access/bug-fix-test-marks';
 import {
@@ -196,8 +197,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                     !canPreviewBugFix() ||
                     rerunningBaseline() ||
                     bugFixPreviewPending() ||
-                    bugFixBaselinePending() ||
-                    bugFixBaselineNotRun()
+                    bugFixBaselinePending()
                   "
                   (click)="rerunBugFixBaseline()"
                 >
@@ -290,7 +290,12 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                 (click)="saveHeader()"
               >
                 {{
-                  (headerSaving() ? 'practicalAuthoringV2.saving' : 'practicalAuthoringV2.save') | t
+                  (headerSaving()
+                    ? isBugFixing()
+                      ? 'practicalAuthoringV2.validatingSave'
+                      : 'practicalAuthoringV2.saving'
+                    : 'practicalAuthoringV2.save'
+                  ) | t
                 }}
               </button>
             </div>
@@ -1233,7 +1238,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     const status = this.provisioning.status();
     if (status === 'PROVISIONING') return 'challengeProvisioning.saveBlockedProvisioning';
     if (status === 'FAILED') return 'challengeProvisioning.saveBlockedFailed';
-    return this.seededSource() === 'SNAPSHOT' ? 'challengeProvisioning.saveBlockedVerifying' : null;
+    if (this.seededSource() === 'SNAPSHOT') return 'challengeProvisioning.saveBlockedVerifying';
+    return null;
   });
   readonly saveHint = computed(() => {
     this.i18n.lang();
@@ -1917,6 +1923,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         this.rerunningBaseline.set(false);
       },
       error: (failure: unknown) => {
+        this.previewedSnapshot.set(null);
         this.rerunningBaseline.set(false);
         this.toast.error(this.i18n.t(bugFixPreviewRequestProblem(failure)));
       },
@@ -1930,6 +1937,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (!this.canSave()) return;
     this.saving.set(true);
     this.saveError.set('');
+    if (this.isBugFixing())
+      this.saveMessage.set(this.i18n.t('practicalAuthoringV2.validatingSave'));
     const savedFiles = this.draftFiles().map(file => ({ ...file }));
     this.service
       .syncTemplate(
@@ -1938,6 +1947,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           .filter(file => !savedFiles.some(draft => draft.path === file.path))
           .map(file => file.path),
       )
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: result => {
           this.baseline.set(savedFiles);
@@ -1968,7 +1978,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
             onSettled?.(false);
             return;
           }
-          const error = this.i18n.t('practicalAuthoringV2.saveError');
+          const error = this.i18n.t(
+            bugFixSaveRequestProblem(failure) ?? 'practicalAuthoringV2.saveError',
+          );
           this.saveMessage.set(error);
           this.saveError.set(error);
           this.saving.set(false);

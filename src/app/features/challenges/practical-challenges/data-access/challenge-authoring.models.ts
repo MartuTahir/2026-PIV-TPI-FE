@@ -30,6 +30,14 @@ export interface TemplateSyncRequest {
   readonly deletedPaths?: readonly string[];
   /** Refs the editor observed when it loaded the template; the backend rejects a stale save. */
   readonly expectedRefs: readonly TemplateRefExpectation[];
+  /** Continuation of the same save after its fresh validation finishes. */
+  readonly operationId?: string;
+}
+
+/** A save has started its own execution; no template content has been committed. */
+export interface TemplateSavePending {
+  readonly operationId: string;
+  readonly validationId: string;
 }
 
 /**

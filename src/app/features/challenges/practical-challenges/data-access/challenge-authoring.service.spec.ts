@@ -7,6 +7,7 @@ import {
 } from '@angular/common/http';
 
 import { Observable, firstValueFrom, of, throwError } from 'rxjs';
+import { vi } from 'vitest';
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
@@ -436,6 +437,134 @@ describe('ChallengeAuthoringService', () => {
           { ref: 'refs/heads/tests', sha: null },
         ],
       });
+    });
+
+    it('waits for the fresh save validation and only then resumes the captured save', async () => {
+      vi.useFakeTimers();
+      try {
+        const service = TestBed.inject(ChallengeAuthoringService);
+        service.select('challenge-1');
+        const post = vi
+          .spyOn(httpStub, 'post')
+          .mockReturnValueOnce(of({ operationId: 'save-1', validationId: 'execution-1' }))
+          .mockReturnValueOnce(of({ commitSha: 'new-commit', branch: 'main', timestamp: 't' }));
+        const get = vi.spyOn(httpStub, 'get').mockReturnValue(of({ status: 'PENDING' }));
+        const saved: string[] = [];
+        service
+          .syncTemplate([{ path: 'Main.java', content: 'draft' }])
+          .subscribe(result => saved.push(result.commitSha));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(saved).toEqual([]);
+        expect(post).toHaveBeenCalledTimes(1);
+        expect(get.mock.calls[0][0]).toContain('/previews/execution-1');
+
+        get.mockReturnValue(of({ status: 'READY' }));
+        await vi.advanceTimersByTimeAsync(4000);
+        expect(saved).toEqual(['new-commit']);
+        expect(post.mock.calls[1][1]).toEqual({
+          ...(post.mock.calls[0][1] as object),
+          operationId: 'save-1',
+        });
+      } finally {
+        vi.restoreAllMocks();
+        vi.useRealTimers();
+      }
+    });
+
+    it('starts a new validation for each new save action', async () => {
+      vi.useFakeTimers();
+      try {
+        const service = TestBed.inject(ChallengeAuthoringService);
+        service.select('challenge-1');
+        const post = vi
+          .spyOn(httpStub, 'post')
+          .mockReturnValueOnce(of({ operationId: 'save-1', validationId: 'execution-1' }))
+          .mockReturnValueOnce(of({ commitSha: 'first', branch: 'main', timestamp: 't' }))
+          .mockReturnValueOnce(of({ operationId: 'save-2', validationId: 'execution-2' }))
+          .mockReturnValueOnce(of({ commitSha: 'second', branch: 'main', timestamp: 't' }));
+        vi.spyOn(httpStub, 'get').mockReturnValue(of({ status: 'READY' }));
+        service.syncTemplate([{ path: 'Main.java', content: 'draft' }]).subscribe();
+        await vi.advanceTimersByTimeAsync(0);
+        service.syncTemplate([{ path: 'Main.java', content: 'draft' }]).subscribe();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(
+          post.mock.calls.map(call => (call[1] as { operationId?: string }).operationId),
+        ).toEqual([undefined, 'save-1', undefined, 'save-2']);
+      } finally {
+        vi.restoreAllMocks();
+        vi.useRealTimers();
+      }
+    });
+
+    for (const status of ['INVALID', 'FAILED']) {
+      it(`reports a ${status} save execution without reporting a saved commit`, async () => {
+        vi.useFakeTimers();
+        try {
+          const service = TestBed.inject(ChallengeAuthoringService);
+          service.select('challenge-1');
+          vi.spyOn(httpStub, 'post')
+            .mockReturnValueOnce(of({ operationId: 'save-1', validationId: 'execution-1' }))
+            .mockReturnValueOnce(
+              throwError(
+                () =>
+                  new HttpErrorResponse({
+                    status: 409,
+                    error: {
+                      code: `PRACTICAL_BUG_FIX_PREVIEW_${status}`,
+                    },
+                  }),
+              ),
+            );
+          vi.spyOn(httpStub, 'get').mockReturnValue(of({ status }));
+          let saved = false;
+          let failure: unknown;
+          service.syncTemplate([{ path: 'Main.java', content: 'draft' }]).subscribe({
+            next: () => {
+              saved = true;
+            },
+            error: error => {
+              failure = error;
+            },
+          });
+          await vi.advanceTimersByTimeAsync(0);
+          expect(saved).toBe(false);
+          expect(failure).toBeInstanceOf(ChallengeAuthoringWriteError);
+          expect((failure as ChallengeAuthoringWriteError).code).toBe(
+            `PRACTICAL_BUG_FIX_PREVIEW_${status}`,
+          );
+        } finally {
+          vi.restoreAllMocks();
+          vi.useRealTimers();
+        }
+      });
+    }
+
+    it('stops a validation that never finishes without resuming the write', async () => {
+      vi.useFakeTimers();
+      try {
+        const service = TestBed.inject(ChallengeAuthoringService);
+        service.select('challenge-1');
+        const post = vi.spyOn(httpStub, 'post').mockReturnValue(
+          of({
+            operationId: 'save-1',
+            validationId: 'execution-1',
+          }),
+        );
+        vi.spyOn(httpStub, 'get').mockReturnValue(of({ status: 'PENDING' }));
+        let failure: unknown;
+        service.syncTemplate([{ path: 'Main.java', content: 'draft' }]).subscribe({
+          error: error => {
+            failure = error;
+          },
+        });
+        await vi.advanceTimersByTimeAsync(330_000);
+        expect(post).toHaveBeenCalledTimes(1);
+        expect(failure).toBeInstanceOf(ChallengeAuthoringWriteError);
+        expect((failure as ChallengeAuthoringWriteError).status).toBe(408);
+      } finally {
+        vi.restoreAllMocks();
+        vi.useRealTimers();
+      }
     });
 
     it('sends the adopted baseline refs, never the live headers of the resource', async () => {

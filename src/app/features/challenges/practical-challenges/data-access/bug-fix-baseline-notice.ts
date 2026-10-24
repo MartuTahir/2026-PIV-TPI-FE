@@ -24,6 +24,35 @@ export const BUG_FIX_PREVIEW_MAX_BYTES = 512 * 1024;
 /** Dictionary prefix of the notices. */
 const KEY = 'practicalAuthoringV2.bugFixBaseline';
 
+/** Maps authoritative save refusals to localized recovery instructions. */
+export function bugFixSaveRequestProblem(failure: unknown): string | undefined {
+  if (!(failure instanceof WriteHttpError)) return undefined;
+  const code = (failure.code ?? failure.type)?.split('/').pop()?.toUpperCase().replaceAll('-', '_');
+  switch (code?.replace(/^PRACTICAL_/, '')) {
+    case 'BUG_FIX_PREVIEW_REQUIRED':
+      return `${KEY}.saveGate.required`;
+    case 'BUG_FIX_PREVIEW_STALE':
+      return `${KEY}.saveGate.stale`;
+    case 'BUG_FIX_PREVIEW_PENDING':
+      return `${KEY}.saveGate.pending`;
+    case 'BUG_FIX_PREVIEW_INVALID':
+      return `${KEY}.saveGate.invalid`;
+    case 'BUG_FIX_PREVIEW_FAILED':
+    case 'BUG_FIX_PREVIEW_GRADING_UNAVAILABLE':
+      return `${KEY}.saveGate.failed`;
+    case 'BUG_FIX_PREVIEW_GRADING_INVALID':
+      return `${KEY}.previewGradingInvalid`;
+    case 'TEST_SOURCE_MISPLACED':
+    case 'MISPLACED_TEST_SOURCE':
+      return `${KEY}.saveGate.misplaced`;
+    case 'CHALLENGE_CONTENT_INCOMPLETE':
+    case 'INCOMPLETE_CHALLENGE_CONTENT':
+      return `${KEY}.saveGate.incomplete`;
+    default:
+      return undefined;
+  }
+}
+
 /** Maps stable preview rejection codes to recovery instructions in the active language. */
 export function bugFixPreviewRequestProblem(failure: unknown): string {
   if (failure instanceof WriteHttpError) {

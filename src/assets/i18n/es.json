@@ -19357,8 +19357,18 @@
     "useRepository": "Usar la versión del repositorio"
   },
   "practicalAuthoringV2": {
+    "validatingSave": "Validando y guardando…",
     "invalidLanguageTestPath": "Ubicá los tests en la carpeta pública o privada del lenguaje y usá un nombre .test.js o .spec.js.",
     "bugFixBaseline": {
+      "saveGate": {
+        "required": "No se guardó el desafío porque falta la validación de este guardado. Volvé a guardar para iniciar una validación nueva.",
+        "pending": "La validación del guardado sigue en ejecución. Los archivos todavía no se guardaron.",
+        "invalid": "No se guardó el desafío: ningún test privado detecta el bug en el código original. Corregí los tests privados y volvé a guardar. Los tests públicos pueden pasar o fallar.",
+        "failed": "No se guardó el desafío porque su validación no pudo completarse. Revisá los errores de compilación o ejecución y volvé a guardar; si fue un problema del servicio, reintentá el guardado.",
+        "stale": "No se guardó el desafío porque el contenido cambió durante la validación. Revisá los archivos y volvé a guardar para validarlos nuevamente.",
+        "misplaced": "No se guardó el desafío porque hay tests fuera de las carpetas admitidas. Ubicá los públicos en src/test/java y los privados en tests/src/test/java, y volvé a guardar.",
+        "incomplete": "No se guardó el desafío porque falta contenido obligatorio. Revisá el proyecto, los tests privados y tests/grading.yml antes de volver a guardar."
+      },
       "retryStored": "Reintentar validación guardada",
       "status": {
         "NOT_RUN": "Sin ejecutar",

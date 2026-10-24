@@ -1,7 +1,21 @@
 import { Injectable, computed, inject, signal, untracked } from '@angular/core';
 import { HttpContext, HttpHeaders } from '@angular/common/http';
 
-import { Observable, catchError, map, tap, throwError } from 'rxjs';
+import {
+  Observable,
+  TimeoutError,
+  catchError,
+  exhaustMap,
+  filter,
+  map,
+  of,
+  switchMap,
+  take,
+  tap,
+  throwError,
+  timeout,
+  timer,
+} from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
@@ -19,6 +33,7 @@ import {
   TemplateSource,
   TemplateRefExpectation,
   TemplateSyncRequest,
+  TemplateSavePending,
 } from './challenge-authoring.models';
 import {
   ChallengeType,
@@ -446,7 +461,45 @@ export class ChallengeAuthoringService {
       deletedPaths,
       expectedRefs: this.baselineRefs ?? templateRefsFromHeaders(undefined),
     };
-    return this.writeJson<WorkspaceSyncResult>('POST', templateSyncEndpoint(id, message), body);
+    const path = templateSyncEndpoint(id, message);
+    return this.writeJson<WorkspaceSyncResult | TemplateSavePending>('POST', path, body).pipe(
+      switchMap(result => {
+        if (!('validationId' in result)) return of(result);
+        return timer(0, 4000).pipe(
+          exhaustMap(() =>
+            this.httpService.get<BugFixPreview>(bugFixPreviewEndpoint(id, result.validationId)),
+          ),
+          filter(validation => validation.status !== 'PENDING'),
+          take(1),
+          timeout({ first: 330_000 }),
+          switchMap(() =>
+            this.writeJson<WorkspaceSyncResult>('POST', path, {
+              ...body,
+              operationId: result.operationId,
+            }),
+          ),
+          catchError((failure: unknown) => {
+            if (failure instanceof TimeoutError) {
+              return throwError(
+                () =>
+                  new ChallengeAuthoringWriteError(408, 'Save validation timed out', {
+                    code: 'PRACTICAL_BUG_FIX_PREVIEW_FAILED',
+                    type: undefined,
+                    title: undefined,
+                    detail: undefined,
+                    retryAfter: undefined,
+                  }),
+              );
+            }
+            return throwError(() =>
+              failure instanceof WriteHttpError
+                ? failure
+                : this.toWriteError(failure, 'Save validation'),
+            );
+          }),
+        );
+      }),
+    );
   }
 
   // The practical-challenge backend travels snake_case on the wire (org

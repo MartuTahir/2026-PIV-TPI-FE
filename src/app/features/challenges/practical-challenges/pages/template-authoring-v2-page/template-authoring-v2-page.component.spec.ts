@@ -830,10 +830,16 @@ describe('TemplateAuthoringV2PageComponent', () => {
         fixture.detectChanges();
       };
     };
+    const currentPreview = signal<Record<string, unknown> | undefined>(undefined);
+    beforeEach(() => {
+      currentPreview.set(undefined);
+      api.bugFixPreview.hasValue = (): boolean => currentPreview() !== undefined;
+      api.bugFixPreview.value = (): unknown => currentPreview();
+    });
     const givenPreview = (preview: Record<string, unknown>): void => {
-      api.bugFixPreview.hasValue = (): boolean => true;
-      api.bugFixPreview.value = (): unknown => ({
+      currentPreview.set({
         previewId: 'preview-1',
+        testSource: 'draft',
         failingTests: [],
         passingTests: [],
         reason: null,
@@ -845,6 +851,52 @@ describe('TemplateAuthoringV2PageComponent', () => {
       page().querySelector<HTMLButtonElement>('button.rerun-baseline') ?? undefined;
     const text = (selector: string): string =>
       page().querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+
+    for (const status of ['INVALID', 'FAILED', 'PENDING', 'READY']) {
+      it(`starts a save independently of the previous optional preview (${status})`, () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        renderBugFixing(COMPLETE_DRAFT);
+        givenPreview({ status });
+        fixture.componentInstance.editContent('class Main { int changed; }');
+        fixture.componentInstance.saveHeader();
+        expect(api.syncTemplate).toHaveBeenCalledTimes(1);
+        expect(api.rerunBugFixBaseline).not.toHaveBeenCalled();
+      });
+    }
+
+    it('starts saving without requesting an optional draft preview first', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      renderBugFixing(COMPLETE_DRAFT);
+      fixture.componentInstance.editContent('class Main { int changed; }');
+      fixture.componentInstance.saveHeader();
+      expect(api.syncTemplate).toHaveBeenCalledTimes(1);
+      expect(api.rerunBugFixBaseline).not.toHaveBeenCalled();
+    });
+
+    it('keeps edits and shows the new save failure even when the optional preview was ready', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      renderBugFixing(COMPLETE_DRAFT);
+      givenPreview({ status: 'READY' });
+      api.syncTemplate.mockReturnValueOnce(
+        throwError(
+          () =>
+            new ChallengeAuthoringWriteError(409, 'Failed', {
+              code: 'PRACTICAL_BUG_FIX_PREVIEW_FAILED',
+              type: undefined,
+              title: undefined,
+              detail: undefined,
+              retryAfter: undefined,
+            }),
+        ),
+      );
+      fixture.componentInstance.editContent('class Main { int changed; }');
+      fixture.componentInstance.saveHeader();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.isDirty()).toBe(true);
+      expect(fixture.componentInstance.saveError()).toContain('No se');
+      expect(fixture.componentInstance.saveError()).toContain('compilaci');
+      expect(api.syncTemplate).toHaveBeenCalledTimes(1);
+    });
 
     it('tells nothing and offers no new run for an algorithms challenge', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
@@ -902,6 +954,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       renderBugFixing();
 
       fixture.componentInstance.editContent('class Main { int fixed; }');
+
       fixture.componentInstance.save();
       next({
         baselineId: 'run-2',
@@ -936,7 +989,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       }
     });
 
-    it('reads a 404 as a run never requested: no toast and no new run', () => {
+    it('allows a complete draft preview before the first saved validation exists', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       api.bugFixBaseline.error = (): unknown => ({ status: 404 });
       renderBugFixing();
@@ -944,7 +997,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.bugFixBaselineNotRun()).toBe(true);
       expect(fixture.componentInstance.bugFixBaselineLoadFailed()).toBe(false);
       expect(toast.show).not.toHaveBeenCalled();
-      expect(rerunButton()?.disabled).toBe(true);
+      expect(rerunButton()?.disabled).toBe(false);
     });
 
     it('reports any other read failure in an error toast', () => {
@@ -1066,6 +1119,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       renderBugFixing();
 
       fixture.componentInstance.editContent('class Main { int fixed; }');
+
       fixture.componentInstance.save();
 
       expect(api.bugFixBaseline.reload).toHaveBeenCalled();
@@ -1078,6 +1132,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         const next = givenChangingRun({ status: 'READY', templateCommitSha: 'sha-0' });
         renderBugFixing();
         fixture.componentInstance.editContent('class Main { int changed; }');
+
         fixture.componentInstance.save();
         fixture.detectChanges();
 
@@ -1120,6 +1175,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         const next = givenChangingRun({ status: 'READY', templateCommitSha: 'sha-0' });
         renderBugFixing();
         fixture.componentInstance.editContent('class Main { int changed; }');
+
         fixture.componentInstance.save();
         fixture.detectChanges();
 
@@ -1129,6 +1185,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
           of({ commitSha: 'sha-2', branch: 'main', timestamp: '' }),
         );
         fixture.componentInstance.editContent('class Main { int changedAgain; }');
+
         fixture.componentInstance.save();
         fixture.detectChanges();
         vi.advanceTimersByTime(BUG_FIX_BASELINE_TIMEOUT_MS - BUG_FIX_BASELINE_POLL_MS);
@@ -1342,6 +1399,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     for (const content of ['class Main { int x; }', 'class Main { int x; int y; }']) {
       fixture.componentInstance.editContent(content);
+
       fixture.componentInstance.save();
 
       expect(api.syncTemplate).toHaveBeenCalledWith([{ path: 'Main.java', content }], []);
@@ -1359,6 +1417,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
 
     fixture.componentInstance.editContent('class Main { int x; }');
+
     fixture.componentInstance.save();
 
     expect(fixture.componentInstance.saveError()).toBeTruthy();

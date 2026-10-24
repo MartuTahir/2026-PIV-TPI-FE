@@ -19357,8 +19357,18 @@
     "useRepository": "Use the repository version"
   },
   "practicalAuthoringV2": {
+    "validatingSave": "Validating and saving…",
     "invalidLanguageTestPath": "Place tests in the language public or private test directory and use a .test.js or .spec.js name.",
     "bugFixBaseline": {
+      "saveGate": {
+        "required": "The challenge was not saved because this save has no validation. Save again to start a fresh validation.",
+        "pending": "The save validation is still running. The files have not been saved yet.",
+        "invalid": "The challenge was not saved: no private test detects the bug in the original code. Correct the private tests and save again. Public tests may pass or fail.",
+        "failed": "The challenge was not saved because its validation could not complete. Review compilation or execution errors and save again; retry saving if the service was unavailable.",
+        "stale": "The challenge was not saved because the content changed during validation. Review the files and save again to validate them afresh.",
+        "misplaced": "The challenge was not saved because some tests are outside the supported folders. Put public tests in src/test/java and private tests in tests/src/test/java, then save again.",
+        "incomplete": "The challenge was not saved because required content is missing. Review the project, private tests and tests/grading.yml before saving again."
+      },
       "retryStored": "Retry saved validation",
       "status": {
         "NOT_RUN": "Not run",

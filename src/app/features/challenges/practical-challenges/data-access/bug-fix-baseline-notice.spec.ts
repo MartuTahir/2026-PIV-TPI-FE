@@ -9,6 +9,7 @@ import {
   bugFixPreviewRequestProblem,
   bugFixPreviewStatus,
   bugFixRunStatus,
+  bugFixSaveRequestProblem,
   bugFixSnapshotKey,
 } from './bug-fix-baseline-notice';
 
@@ -26,6 +27,24 @@ const run = (
   requestedAt: '2026-10-21T12:00:00Z',
   completedAt: null,
   ...overrides,
+});
+
+describe('bug-fixing save validation', () => {
+  it.each(['REQUIRED', 'STALE', 'PENDING', 'INVALID', 'FAILED'])(
+    'translates the authoritative %s save refusal without showing backend text',
+    reason => {
+      const failure = new WriteHttpError(409, 'Internal backend text', {
+        code: `PRACTICAL_BUG_FIX_PREVIEW_${reason}`,
+        type: undefined,
+        title: undefined,
+        detail: 'Internal backend text',
+        retryAfter: undefined,
+      });
+      expect(bugFixSaveRequestProblem(failure)).toBe(
+        `practicalAuthoringV2.bugFixBaseline.saveGate.${reason.toLowerCase()}`,
+      );
+    },
+  );
 });
 
 describe('bugFixBaselineNotice', () => {
