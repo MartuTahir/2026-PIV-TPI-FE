@@ -87,6 +87,20 @@ describe('UnitNodeListComponent', () => {
     expect(text).toContain('Contenido');
   });
 
+  it('marks the next node with words only, inside the kit card and with no frame of its own', () => {
+    const fixture = TestBed.createComponent(UnitNodeListComponent);
+    fixture.componentRef.setInput('nodes', [pending]);
+    fixture.componentRef.setInput('courseCohortId', 'course-1');
+    fixture.componentRef.setInput('sectionId', 'u1');
+    fixture.componentRef.setInput('nextNodeId', pending.id);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('.node-next')?.textContent).toContain('Siguiente paso');
+    expect(el.querySelector('.node-card-next')).toBeNull();
+    expect(el.querySelector('generic-card .node-card')).toBeTruthy();
+  });
+
   it('groups nodes into named semantic lists', () => {
     const el = render([read, pending, locked('n-3', 'no_lives', 'practical-challenge')]);
 

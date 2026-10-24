@@ -1635,7 +1635,7 @@ describe('PlayComponent', () => {
       open.mockRestore();
     });
 
-    it('shows the unit completion count and percentage in the progress control', async () => {
+    it('shows how many nodes of the whole unit are done, and the percentage', async () => {
       const fixture = await openSection('u1');
       fixture.detectChanges();
       const progress = (fixture.nativeElement as HTMLElement).querySelector('.hud-unit-progress');
@@ -1644,6 +1644,9 @@ describe('PlayComponent', () => {
         new RegExp(`0/${roadmapSeed().sections[0].activities.length}`),
       );
       expect(progress?.textContent).toContain('0%');
+      // The bar carries no visible label: the count above it already says what it measures.
+      expect(progress?.textContent).not.toContain('Progreso de la unidad');
+      expect(progress?.querySelector('generic-progress')?.getAttribute('aria-hidden')).toBe('true');
     });
   });
 
@@ -1946,9 +1949,13 @@ describe('PlayComponent', () => {
 
       expect(panelOf(fixture)).toBeNull();
 
-      const toggle = html(fixture).querySelector<HTMLButtonElement>('.hud-unit-progress')!;
+      const progress = html(fixture).querySelector('.hud-unit-progress')!;
+      const toggle = progress.querySelector<HTMLButtonElement>('generic-button button')!;
+      // The count is the kit's link button, with no fill of its own; the bar sits below it.
+      expect(toggle.classList.contains('tpi-linkbtn')).toBe(true);
       expect(toggle.textContent).toMatch(/\d+\/\d+ completados/);
-      expect(toggle.textContent).toContain('%');
+      expect(toggle.contains(progress.querySelector('generic-progress'))).toBe(false);
+      expect(progress.textContent).toContain('%');
       expect(toggle.getAttribute('aria-expanded')).toBe('false');
       toggle.click();
       fixture.detectChanges();
@@ -2281,7 +2288,7 @@ describe('PlayComponent', () => {
     });
   });
 
-  describe('streak HUD in the world (HU-73, T-73.3)', () => {
+  describe('unit bar of the world', () => {
     /**
      * In-memory roadmap whose `getProgress` always fails, like the real backend when Accounting
      * is down (student.not-enrolled 403 / 503). The world still loads (roadmap and level come from
@@ -2295,9 +2302,8 @@ describe('PlayComponent', () => {
     }
 
     /**
-     * Mounts the world for a session whose id matches the fixture with a seeded streak, so the
-     * store's own progress carries `currentStreak`/`maxStreak` and the HUD has something to show.
-     * `seedProgress('stu-01')` is the only student with a non-zero streak (3 current, 5 best).
+     * Mounts the world for a session of the given role and id. `seedProgress('stu-01')` is the
+     * student with a seeded streak, so a test can check the bar leaves it out even when it exists.
      */
     async function openWorldAs(
       role: string,
@@ -2345,54 +2351,49 @@ describe('PlayComponent', () => {
       return fixture;
     }
 
-    function flameOf(fixture: ComponentFixture<HexWorldPageComponent>): Element | null {
-      return (fixture.nativeElement as HTMLElement).querySelector(
-        'app-streak generic-streak-flame',
-      );
+    function hudOf(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement {
+      return (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.hex-hud')!;
     }
 
-    it('shows the real streak of the logged-in student on the world HUD', async () => {
+    it('keeps level and streak out of the unit bar: they live on the worlds screen', async () => {
       const fixture = await openWorldAs('student', 'stu-01');
+      const hud = hudOf(fixture);
 
-      const flame = flameOf(fixture);
-      expect(flame).toBeTruthy();
-      expect(flame?.classList.contains('inactive')).toBe(false);
-      expect(flame?.textContent).toContain('3');
-      expect(
-        (fixture.nativeElement as HTMLElement).querySelector('app-streak .streak-max')?.textContent,
-      ).toBe('5');
+      expect(hud).toBeTruthy();
+      expect(hud.querySelector('app-level-hud')).toBeNull();
+      expect(hud.querySelector('app-streak')).toBeNull();
     });
 
-    it('keeps the flame inactive when the student has no streak yet', async () => {
-      // Any student other than `stu-01` seeds a zero streak, so the HUD renders but stays dim.
-      const fixture = await openWorldAs('student', 'stu-02');
+    it('opens the backpack from an icon button of the kit, named for screen readers', async () => {
+      const fixture = await openWorldAs('student', 'stu-01');
+      const toggle = hudOf(fixture).querySelector<HTMLButtonElement>(
+        'button[aria-controls="inventory-panel"]',
+      )!;
 
-      const flame = flameOf(fixture);
-      expect(flame).toBeTruthy();
-      expect(flame?.classList.contains('inactive')).toBe(true);
-      expect(
-        (fixture.nativeElement as HTMLElement).querySelector('app-streak .streak-max'),
-      ).toBeNull();
+      expect(toggle).toBeTruthy();
+      expect(toggle.querySelector('generic-icon')).toBeTruthy();
+      expect(toggle.getAttribute('aria-label')).toBeTruthy();
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+
+      toggle.click();
+      fixture.detectChanges();
+
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(html(fixture).querySelector('#inventory-panel')).toBeTruthy();
     });
 
-    it('does not show the streak to a teacher, whose progress is not the student’s', async () => {
+    it('shows no backpack to a teacher, who has no inventory of their own', async () => {
       const fixture = await openWorldAs('teacher', 'stu-01');
 
-      expect(flameOf(fixture)).toBeNull();
+      expect(hudOf(fixture).querySelector('button[aria-controls="inventory-panel"]')).toBeNull();
     });
 
-    it('keeps the HUD alive at zero when the progress request fails, instead of breaking the world', async () => {
+    it('keeps the bar alive when the progress request fails, instead of breaking the world', async () => {
       const fixture = await openWorldAs('student', 'stu-01', ProgressFailingRoadmap);
 
-      // The world still rendered (no empty/error state took over) and the streak HUD is there,
-      // dimmed and without a best, exactly like when the student simply has no streak yet.
-      expect(html(fixture).querySelector('.hud-progress')).toBeTruthy();
-      const flame = flameOf(fixture);
-      expect(flame).toBeTruthy();
-      expect(flame?.classList.contains('inactive')).toBe(true);
-      expect(
-        (fixture.nativeElement as HTMLElement).querySelector('app-streak .streak-max'),
-      ).toBeNull();
+      // The world still rendered (no empty/error state took over) with its settings menu.
+      expect(hudOf(fixture)).toBeTruthy();
+      expect(hudOf(fixture).querySelector('generic-dropdown')).toBeTruthy();
     });
   });
 });
