@@ -63,7 +63,8 @@ export function nodeRuleCandidates(
   const editableConnections = connectionsWithoutBoundary(sections, connections);
   const saved = new Set(prerequisitesOf(editableConnections, nodeId));
   const cyclic = nodesThatWouldCloseCycle(editableConnections, nodeId);
-  return withSubsections(sections).flatMap(section =>
+  // `unitsAndZones` also removes the zones a caller may have already flattened in (HU-58).
+  return unitsAndZones(sections).flatMap(section =>
     section.activities
       .filter(isEditableActivity)
       .filter(node => node.id !== nodeId)
