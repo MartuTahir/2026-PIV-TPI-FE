@@ -258,3 +258,35 @@ describe('biome round trip (editor <-> roadmap)', () => {
     expect(toEditorBiome('pirate')).toBe('pirate');
   });
 });
+
+describe('editedNodeFromEditor limits', () => {
+  it('clears saved challenge limits when their seeded fields are empty', () => {
+    const current = activity({
+      type: 'practical-challenge',
+      allowedRetries: 4,
+      timeLimitMinutes: 35,
+    });
+    const dto = editedNodeFromEditor(
+      result({ nodeType: 'practical-challenge', allowedRetries: null, timeLimitMinutes: null }),
+      current,
+    );
+
+    expect(dto.allowedRetries).toBeNull();
+    expect(dto.timeLimitMinutes).toBeNull();
+  });
+
+  it('keeps saved challenge limits when their seeded values are unchanged', () => {
+    const current = activity({
+      type: 'practical-challenge',
+      allowedRetries: 4,
+      timeLimitMinutes: 35,
+    });
+    const dto = editedNodeFromEditor(
+      result({ nodeType: 'practical-challenge', allowedRetries: 4, timeLimitMinutes: 35 }),
+      current,
+    );
+
+    expect(dto.allowedRetries).toBe(4);
+    expect(dto.timeLimitMinutes).toBe(35);
+  });
+});

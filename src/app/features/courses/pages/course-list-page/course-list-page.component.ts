@@ -323,7 +323,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
         <app-course-cohort-form-modal
           [courseBases]="availableCourseBases()"
           [initialCourseBaseId]="newCourseBaseId()"
-          [canCreateCourseBase]="isGestor()"
+          [canCreateCourseBase]="canCreateSubjectFromCohortForm()"
           [professors]="availableProfessors()"
           [existingCohorts]="cohorts()"
           [cloneOriginCohort]="selectedCohortToClone()"
@@ -630,6 +630,19 @@ export class CourseListPageComponent {
   readonly isAdmin = this.facade.isAdmin;
   readonly canCreateSubject = this.facade.isGestor;
   readonly canCreateCohort = computed(() => !this.isAdmin());
+  /**
+   * Professors may also create a subject, but only from inside the cohort form; the page header
+   * action stays for managers. The backend has the last word on the permission.
+   */
+  readonly canCreateSubjectFromCohortForm = this.canCreateCohort;
+
+  /** Whether the subject form may open or submit right now. */
+  private mayCreateSubject(): boolean {
+    return (
+      this.canCreateSubject() ||
+      (this.isCreateCohortModalOpen() && this.canCreateSubjectFromCohortForm())
+    );
+  }
 
   // Toolbar state
   readonly search = signal('');
@@ -796,7 +809,7 @@ export class CourseListPageComponent {
   }
 
   openCreateModal(): void {
-    if (!this.isGestor()) {
+    if (!this.mayCreateSubject()) {
       return;
     }
     this.requestError.set('');
@@ -830,7 +843,7 @@ export class CourseListPageComponent {
   }
 
   createCourseBase(payload: CreateCourseBaseRequest): void {
-    if (!this.isGestor()) {
+    if (!this.mayCreateSubject()) {
       return;
     }
     this.isSubmitting.set(true);
