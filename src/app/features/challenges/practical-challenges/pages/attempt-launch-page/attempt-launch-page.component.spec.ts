@@ -1012,7 +1012,9 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       render();
 
       expect(chip()).toBeNull();
-      expect(elementOf(fixture).innerHTML).toBe(without);
+      const normalize = (html: string): string =>
+        html.replace(/generic-disclosure-\d+/g, 'generic-disclosure-X');
+      expect(normalize(elementOf(fixture).innerHTML)).toBe(normalize(without));
     });
 
     it.each([

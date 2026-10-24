@@ -845,9 +845,7 @@ describe('LegalTermsPageComponent', () => {
 
       const lit = elementOf(fixture).querySelectorAll('.draft-list .version-row.highlighted');
       expect(lit).toHaveLength(1);
-      expect(
-        Array.from(elementOf(fixture).querySelectorAll('details')).map(node => node.open)[0],
-      ).toBe(true);
+      expect(openStates(fixture)[0]).toBe(true);
     });
 
     it('lights nothing up when what was left was a new draft', async () => {
