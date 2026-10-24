@@ -43,7 +43,6 @@ import {
   errorDetail,
   errorStatus,
   nameConflictOf,
-  userErrorMessage,
 } from '../../data-access/http-error.utils';
 import { CohortArchiveCardComponent } from '../../ui/cohort-archive-card/cohort-archive-card.component';
 import {
@@ -93,10 +92,11 @@ function cohortIdFromRoute(route: ActivatedRoute): string | null {
 /**
  * Message for a failed activation: the text of the backend `code` when it has one, otherwise the
  * screen text for its status. The backend text is never matched nor shown: it is English and may
- * change wording.
+ * change wording. The agreed type is skipped on purpose: tpi-course sends the generic `conflict` and
+ * `access-denied` types on every 409 and 403, and their texts say less than the screen's.
  */
 function activationErrorMessage(error: unknown, i18n: I18nPort): string {
-  return userErrorMessage(error, i18n, i18n.t(activationErrorKey(errorStatus(error))));
+  return courseCodeMessage(error, i18n) ?? i18n.t(activationErrorKey(errorStatus(error)));
 }
 
 /** Screen text for an activation failure without a known code. */
@@ -142,10 +142,11 @@ function configurationErrorKey(error: unknown): string {
 
 /**
  * Message for a failed removal: the text of the backend `code` when it has one, otherwise the
- * screen text for its status. Never the backend `message`/`detail`.
+ * screen text for its status. Never the backend `message`/`detail`, and not the generic text of the
+ * agreed type, for the same reason as {@link activationErrorMessage}.
  */
 function deleteCohortErrorMessage(error: unknown, i18n: I18nPort): string {
-  return userErrorMessage(error, i18n, i18n.t(deleteCohortErrorKey(errorStatus(error))));
+  return courseCodeMessage(error, i18n) ?? i18n.t(deleteCohortErrorKey(errorStatus(error)));
 }
 
 /** Screen text for a removal failure without a known code. */

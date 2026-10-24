@@ -13,7 +13,11 @@ import { Observable, of, Subject, throwError } from 'rxjs';
 import { expect, it, MockInstance, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
+import {
+  ApiError,
+  ProblemDetails,
+  problemSlug,
+} from '../../../../core/models/problem-details.model';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import { CohortGitConfigResponse } from '../../data-access/cohort-git.models';
@@ -103,6 +107,11 @@ class CoursesServiceStub {
 
 const ACTIVATION_CONFLICT =
   'El curso todavía no cumple los requisitos para activarse: tiene que estar en Borrador, tener al menos un estudiante activo en el padrón y, si usa IA, la calibración aprobada.';
+
+/** The error the interceptor hands over for a problem, with the slug it derives from the type. */
+function interceptedProblem(problem: ProblemDetails): ApiError {
+  return new ApiError(problem, problemSlug(problem));
+}
 
 describe('CohortSettingsPageComponent', () => {
   let fixture: ComponentFixture<CohortSettingsPageComponent>;
@@ -750,21 +759,17 @@ describe('CohortSettingsPageComponent', () => {
     });
 
     // What tpi-course answers today: the generic CONFLICT code with an English detail.
-    activationResponse = throwError(
-      () =>
-        new ApiError(
-          {
-            type: 'https://tpi.utn.frc/errors/conflict',
-            title: 'Conflict',
-            status: 409,
-            detail: 'Course Cohort calibration must be APPROVED',
-            instance: '/course/course-cohorts/cohort-1/activate',
-            requestId: 'req-1',
-            code: 'CONFLICT',
-            params: {},
-          },
-          null,
-        ),
+    activationResponse = throwError(() =>
+      interceptedProblem({
+        type: 'https://tpi.utn.frc/errors/conflict',
+        title: 'Conflict',
+        status: 409,
+        detail: 'Course Cohort calibration must be APPROVED',
+        instance: '/course/course-cohorts/cohort-1/activate',
+        requestId: 'req-1',
+        code: 'CONFLICT',
+        params: {},
+      }),
     );
 
     component.openConfirmation();
@@ -782,21 +787,17 @@ describe('CohortSettingsPageComponent', () => {
       canRead: true,
       canWrite: true,
     });
-    activationResponse = throwError(
-      () =>
-        new ApiError(
-          {
-            type: 'https://tpi.utn.frc/errors/forbidden',
-            title: 'Forbidden',
-            status: 403,
-            detail: 'User is not allowed to manage Course Cohort cohort-1',
-            instance: '/course/course-cohorts/cohort-1/activate',
-            requestId: 'req-1',
-            code: 'FORBIDDEN',
-            params: {},
-          },
-          null,
-        ),
+    activationResponse = throwError(() =>
+      interceptedProblem({
+        type: 'https://tpi.utn.frc/errors/access-denied',
+        title: 'Forbidden',
+        status: 403,
+        detail: 'User is not allowed to manage Course Cohort cohort-1',
+        instance: '/course/course-cohorts/cohort-1/activate',
+        requestId: 'req-1',
+        code: 'FORBIDDEN',
+        params: {},
+      }),
     );
 
     component.openConfirmation();
@@ -1196,27 +1197,46 @@ describe('CohortSettingsPageComponent', () => {
     expect(component.deleteError()).toBe('No se puede dar de baja el curso en su estado actual.');
   });
 
-  it('explains a refused removal that arrives as a problem without a code', () => {
+  it('explains a refused removal without permission', () => {
     service.deactivateCourseCohort.mockReturnValueOnce(
-      throwError(
-        () =>
-          new ApiError(
-            {
-              type: 'about:blank',
-              title: 'Forbidden',
-              status: 403,
-              detail: 'User is not the owner of Course Cohort cohort-1',
-              instance: '/course/course-cohorts/cohort-1/deactivate',
-              requestId: 'req-1',
-            },
-            null,
-          ),
+      throwError(() =>
+        interceptedProblem({
+          type: 'https://tpi.utn.frc/errors/access-denied',
+          title: 'Forbidden',
+          status: 403,
+          detail: 'User is not the owner of Course Cohort cohort-1',
+          instance: '/course/course-cohorts/cohort-1/deactivate',
+          requestId: 'req-1',
+          code: 'FORBIDDEN',
+          params: {},
+        }),
       ),
     );
     component.isDeleteModalOpen.set(true);
     component.confirmDeactivateDraft();
 
     expect(component.deleteError()).toBe('No tenés permisos para dar de baja este curso.');
+  });
+
+  it('explains a removal refused by the state of the course, not a concurrent edit', () => {
+    service.deactivateCourseCohort.mockReturnValueOnce(
+      throwError(() =>
+        interceptedProblem({
+          type: 'https://tpi.utn.frc/errors/conflict',
+          title: 'Conflict',
+          status: 409,
+          detail: 'Only a DRAFT Course Cohort can be deactivated',
+          instance: '/course/course-cohorts/cohort-1/deactivate',
+          requestId: 'req-1',
+          code: 'CONFLICT',
+          params: {},
+        }),
+      ),
+    );
+    component.isDeleteModalOpen.set(true);
+    component.confirmDeactivateDraft();
+
+    expect(component.deleteError()).toBe('No se puede dar de baja el curso en su estado actual.');
   });
 
   it('does nothing when there is no active cohort', () => {
