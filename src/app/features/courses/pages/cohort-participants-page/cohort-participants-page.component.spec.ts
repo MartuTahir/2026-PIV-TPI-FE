@@ -357,6 +357,8 @@ class MockCohortParticipantsService {
 }
 
 class MockToastService {
+  /** The app toast service reads the kit's list of toasts when it is created. */
+  readonly toasts = signal<readonly unknown[]>([]);
   lastMessage = '';
   show(message: string): string {
     this.lastMessage = message;
