@@ -17067,7 +17067,7 @@
     "unitRulesSaved": "Unit rules saved",
     "unitRulesFailed": "The unit rules could not be saved. Check selected units and minimum XP, avoid cycles and save again.",
     "levelFailed": "Your level and XP could not be updated.",
-    "progressFailed": "We couldn't sync your recent progress. Try again; if it persists, reload the page.",
+    "progressSyncFailed": "We couldn't sync your recent progress. Try again; if it persists, reload the page.",
     "networkFailed": "A connection could not be established. Check your connection and try the action again.",
     "courseManagement": "Courses are managed from My courses. Return to that screen to create or manage a course."
   },

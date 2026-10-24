@@ -100,7 +100,7 @@
           </span>
         }
         @if (progressFailed()) {
-          <generic-callout tone="warning" [title]="'roadmapStore.progressFailed' | t">
+          <generic-callout tone="warning" [title]="'roadmapStore.progressSyncFailed' | t">
             <generic-button variant="secondary" size="sm" (click)="retryProgress()">
               {{ 'hexWorld.retry' | t }}
             </generic-button>

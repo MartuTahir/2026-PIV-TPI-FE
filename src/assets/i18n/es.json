@@ -17067,7 +17067,7 @@
     "unitRulesSaved": "Reglas de la unidad guardadas",
     "unitRulesFailed": "No se pudieron guardar las reglas de la unidad. Revisá las unidades elegidas y el mínimo de XP, evitá ciclos y volvé a guardar.",
     "levelFailed": "No pudimos actualizar tu nivel y XP.",
-    "progressFailed": "No pudimos sincronizar tu progreso reciente. Reintentá; si no se resuelve, recargá la página.",
+    "progressSyncFailed": "No pudimos sincronizar tu progreso reciente. Reintentá; si no se resuelve, recargá la página.",
     "networkFailed": "No se pudo establecer la conexión. Revisá tu conexión y volvé a intentar la acción.",
     "courseManagement": "Los cursos se gestionan desde Mis cursos. Volvé a esa pantalla para crear o administrar un curso."
   },
