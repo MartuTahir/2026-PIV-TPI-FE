@@ -389,36 +389,39 @@
             />
           </div>
 
+          <!-- the model in use already has its Probar above: this one is for what is being picked -->
           @if (pickedRef(); as ref) {
-            <div class="single-model-foot" aria-live="polite">
-              <generic-button
-                class="tier-test-btn"
-                [variant]="testButtonVariant(ref)"
-                size="sm"
-                [disabled]="testOf(ref)?.status === 'running'"
-                [ariaLabel]="'admin.llm.functions.testSlot' | t: { slot: slots()[0].label }"
-                (click)="testRequested.emit(ref)"
-              >
-                @if (testOf(ref); as result) {
-                  @if (result.status === 'running') {
-                    <span class="btn-spinner-row">
-                      <generic-spinner
-                        size="sm"
-                        aria-hidden="true"
-                        [label]="'admin.llm.common.testing' | t"
-                      />
-                      <span>{{ 'admin.llm.common.testing' | t }}</span>
-                    </span>
-                  } @else if (result.status === 'ok') {
-                    <span>{{ testText(result) }}</span>
-                  } @else if (result.status === 'error') {
-                    <span>{{ testText(result) }}</span>
+            @if (dirty() || !activeModelRef()) {
+              <div class="single-model-foot" aria-live="polite">
+                <generic-button
+                  class="tier-test-btn"
+                  [variant]="testButtonVariant(ref)"
+                  size="sm"
+                  [disabled]="testOf(ref)?.status === 'running'"
+                  [ariaLabel]="'admin.llm.functions.testSlot' | t: { slot: slots()[0].label }"
+                  (click)="testRequested.emit(ref)"
+                >
+                  @if (testOf(ref); as result) {
+                    @if (result.status === 'running') {
+                      <span class="btn-spinner-row">
+                        <generic-spinner
+                          size="sm"
+                          aria-hidden="true"
+                          [label]="'admin.llm.common.testing' | t"
+                        />
+                        <span>{{ 'admin.llm.common.testing' | t }}</span>
+                      </span>
+                    } @else if (result.status === 'ok') {
+                      <span>{{ testText(result) }}</span>
+                    } @else if (result.status === 'error') {
+                      <span>{{ testText(result) }}</span>
+                    }
+                  } @else {
+                    <span>{{ 'admin.llm.functions.test' | t }}</span>
                   }
-                } @else {
-                  <span>{{ 'admin.llm.functions.test' | t }}</span>
-                }
-              </generic-button>
-            </div>
+                </generic-button>
+              </div>
+            }
           }
 
           @if (isEmbedding() && dirty()) {

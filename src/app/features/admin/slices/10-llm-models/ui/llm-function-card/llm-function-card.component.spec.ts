@@ -304,6 +304,25 @@ describe('LlmFunctionCardComponent', () => {
     expect(text(host)).toContain('OK · 210 ms');
   });
 
+  it('aSavedModelHasASingleProbar_andThePickedOneGetsItsOwnOnlyWhenItChanges', () => {
+    const probar = (host: HTMLElement): number =>
+      Array.from(host.querySelectorAll('generic-button.tier-test-btn')).filter(button =>
+        button.textContent?.includes('Probar'),
+      ).length;
+    const host = render('MODERATOR', {
+      saved: { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] },
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+
+    expect(probar(host)).toBe(1);
+
+    card.pick(0, 'p2|claude-haiku-5-5');
+    fixture.detectChanges();
+
+    expect(probar(host)).toBe(2);
+  });
+
   describe('recommended models', () => {
     const RECOMMENDED = choicesOf(
       [GROQ_CARD, ANTHROPIC_CARD, ONNX_CARD],
