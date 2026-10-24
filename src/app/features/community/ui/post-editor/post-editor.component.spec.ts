@@ -422,7 +422,8 @@ describe('PostEditorComponent', () => {
   });
 
   it('offers canonical tag suggestions while retaining completed tags and focus', () => {
-    component.tags.set(['spring']);
+    component.tagsInput.set('spring');
+    component.onTagsChange(['spring']);
     fixture.componentRef.setInput('tagSuggestions', [
       {
         id: 'tag-java',
