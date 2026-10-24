@@ -18982,7 +18982,27 @@
       "label": "Preguntas del banco",
       "edited": "Editada el {{ date }}"
     },
-    "subtitle": "Creá y administrá las preguntas disponibles."
+    "subtitle": "Creá y administrá las preguntas disponibles.",
+    "import": {
+      "open": "Importar desde archivo",
+      "title": "Importar preguntas desde un archivo",
+      "intro": "Cargá varias preguntas de una vez en el banco de este curso desde una planilla CSV. Las filas con errores se informan y las demás se importan; una pregunta que ya importaste antes no se repite.",
+      "template": {
+        "title": "Descargá la plantilla",
+        "body": "Tiene una columna por dato y un ejemplo de cada tipo: opción múltiple, verdadero/falso, respuesta corta, numérica y abierta.",
+        "download": "Descargar plantilla CSV",
+        "excel": "En Excel, guardala como «CSV UTF-8 (delimitado por comas)»: el CSV común rompe las tildes y el archivo se rechaza."
+      },
+      "file": {
+        "title": "Elegí el archivo completado",
+        "choose": "Elegir archivo",
+        "hint": "Un archivo .csv de hasta {{ maxSize }} y {{ maxQuestions }} preguntas.",
+        "selected": "Archivo elegido:",
+        "remove": "Quitar",
+        "send": "Importar",
+        "sending": "Importando…"
+      }
+    }
   },
   "theoryQuestion": {
     "true": "Verdadero",

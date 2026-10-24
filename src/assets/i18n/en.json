@@ -18982,7 +18982,27 @@
       "label": "Questions of the bank",
       "edited": "Edited on {{ date }}"
     },
-    "subtitle": "Create and manage the available questions."
+    "subtitle": "Create and manage the available questions.",
+    "import": {
+      "open": "Import from file",
+      "title": "Import questions from a file",
+      "intro": "Load several questions at once into the bank of this course from a CSV spreadsheet. Rows with errors are reported and the rest are imported; a question you already imported is not repeated.",
+      "template": {
+        "title": "Download the template",
+        "body": "It has one column per field and an example of each type: multiple choice, true/false, short answer, numeric and open answer.",
+        "download": "Download CSV template",
+        "excel": "In Excel, save it as \"CSV UTF-8 (Comma delimited)\": the plain CSV breaks accented characters and the file is rejected."
+      },
+      "file": {
+        "title": "Choose the completed file",
+        "choose": "Choose file",
+        "hint": "A .csv file of up to {{ maxSize }} and {{ maxQuestions }} questions.",
+        "selected": "Chosen file:",
+        "remove": "Remove",
+        "send": "Import",
+        "sending": "Importing…"
+      }
+    }
   },
   "theoryQuestion": {
     "true": "True",
