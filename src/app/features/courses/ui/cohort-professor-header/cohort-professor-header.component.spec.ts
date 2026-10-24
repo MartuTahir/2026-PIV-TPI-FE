@@ -30,7 +30,6 @@ describe('CohortProfessorHeaderComponent', () => {
     component = fixture.componentInstance;
     fixture.componentRef.setInput('cohort', mockCohort);
     fixture.componentRef.setInput('canWrite', true);
-    fixture.componentRef.setInput('roleLabel', 'Profesor');
     fixture.detectChanges();
   });
 
@@ -65,9 +64,9 @@ describe('CohortProfessorHeaderComponent', () => {
     expect(compiled().querySelector('h1 app-help-hint')).toBeNull();
   });
 
-  it('renders status badge and role badge', () => {
+  it('renders the course status badge without a role badge', () => {
     expect(compiled().textContent).toContain('Activo');
-    expect(compiled().textContent).toContain('Profesor');
+    expect(compiled().querySelector('.badges-row')?.textContent).not.toContain('Profesor');
   });
 
   it('renders formatted period dates', () => {

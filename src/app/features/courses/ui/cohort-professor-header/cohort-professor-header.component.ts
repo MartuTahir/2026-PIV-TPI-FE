@@ -59,7 +59,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
 
 /**
  * Presentational header component for the professor and student cohort layout.
- * Shows cohort metadata, lifecycle status, role badge, the teaching team and the
+ * Shows cohort metadata, lifecycle status, the teaching team and the
  * student gamification HUD. Occasional administrative actions (assign professors,
  * manage the storefront, and course configuration) live behind the "Manage course" menu so the
  * header stays a compact identity block.
@@ -89,7 +89,6 @@ export class CohortProfessorHeaderComponent {
   readonly isStudent = input<boolean>(false);
   readonly isGestor = input<boolean>(false);
   readonly isArchived = input<boolean>(false);
-  readonly roleLabel = input('');
 
   /** Asks the host to open the professor assignment modal. */
   readonly assignProfessors = output<void>();

@@ -308,6 +308,21 @@ describe('CohortGeneralPageComponent', () => {
     expect(compiled.textContent).toContain('Unidad 1');
   });
 
+  it('expands and collapses every root section from the course overview controls', () => {
+    const component = fixture.componentInstance;
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    expect(compiled.textContent).toContain('Expandir todas');
+    expect(compiled.textContent).toContain('Contraer todas');
+    component.setAllSectionsExpanded(true);
+    fixture.detectChanges();
+    expect(compiled.querySelector<HTMLDetailsElement>('.section-card details')?.open).toBe(true);
+
+    component.setAllSectionsExpanded(false);
+    fixture.detectChanges();
+    expect(compiled.querySelector<HTMLDetailsElement>('.section-card details')?.open).toBe(false);
+  });
+
   it('explains the section visibility to the teaching staff next to the content heading', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const labels = [...compiled.querySelectorAll('.tab-header-title-row app-help-hint button')].map(

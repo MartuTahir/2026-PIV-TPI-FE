@@ -90,6 +90,8 @@ export class GeneralSectionCardComponent {
   readonly mutatingId = input<string | null>(null);
   /** Indicates a drag & drop reorder interaction is actively taking place. */
   readonly isDragging = input(false);
+  /** Opens or closes all root sections when the overview page requests a bulk action. */
+  readonly bulkExpanded = input<boolean | null>(null);
 
   private pointerDownX = 0;
   private pointerDownY = 0;
@@ -156,6 +158,13 @@ export class GeneralSectionCardComponent {
       }
       return source.defaultExpanded;
     },
+  });
+
+  private readonly applyBulkExpansion = effect(() => {
+    const expanded = this.bulkExpanded();
+    if (expanded === null) return;
+    this.userOverrides.update(map => ({ ...map, [this.section().id]: expanded }));
+    this.sectionExpanded.set(expanded);
   });
 
   isLocked(section: SectionResponse): boolean {

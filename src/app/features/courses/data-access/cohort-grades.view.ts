@@ -196,14 +196,12 @@ export function filterGradebookRows(
   filters: GradebookFilters,
 ): GradebookRow[] {
   const query = searchable(filters.search.trim());
-  const challengeId = filters.challengeId ?? '';
   return rows.filter(
     row =>
       (!query ||
         searchable(row.student.fullName).includes(query) ||
         searchable(row.student.studentNumber ?? '').includes(query)) &&
-      (!filters.groupId || row.student.groupIds.includes(filters.groupId)) &&
-      (!challengeId || row.cells.some(cell => cell.challengeId === challengeId)),
+      (!filters.groupId || row.student.groupIds.includes(filters.groupId)),
   );
 }
 

@@ -142,6 +142,24 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
               </a>
             </ng-container>
           }
+          <ng-container ngProjectAs="[actions]">
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="sections().length === 0"
+              (click)="setAllSectionsExpanded(true)"
+            >
+              {{ 'courses.general.expandAll' | t }}
+            </generic-button>
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="sections().length === 0"
+              (click)="setAllSectionsExpanded(false)"
+            >
+              {{ 'courses.general.collapseAll' | t }}
+            </generic-button>
+          </ng-container>
         </app-course-tab-header>
       }
 
@@ -221,6 +239,7 @@ function requestErrorMessage(error: unknown, fallback: string, i18n: I18nPort): 
                 [restrictions]="restrictionSummariesById()"
                 [mutatingId]="mutatingSectionId()"
                 [isDragging]="isDraggingSection()"
+                [bulkExpanded]="bulkExpanded()"
                 (action)="handleSectionAction($event.section, $event.item)"
                 (completionRequested)="toggleSectionCompletion($event)"
               />
@@ -394,6 +413,8 @@ export class CohortGeneralPageComponent {
       .filter(section => !section.parentSectionId)
       .sort((left, right) => left.orderIndex - right.orderIndex),
   );
+  /** Bulk disclosure state for the root section cards; null keeps each card's own default. */
+  readonly bulkExpanded = signal<boolean | null>(null);
 
   /**
    * Compact "N units · M activities" summary shown under the content heading. The activities are
@@ -872,6 +893,10 @@ export class CohortGeneralPageComponent {
 
   onSectionDragEnded(): void {
     this.isDraggingSection.set(false);
+  }
+
+  setAllSectionsExpanded(expanded: boolean): void {
+    this.bulkExpanded.set(expanded);
   }
 
   onSectionDrop(event: CdkDragDrop<SectionResponse[]>): void {
