@@ -10991,7 +10991,7 @@
       "subtitle": "Definí la información común para los futuros cursos.",
       "errorTitle": "No se pudo crear el curso",
       "shortName": "Nombre corto / Sigla (opcional)",
-      "shortNamePlaceholder": "Ej: TPI-2026, PROG4",
+      "shortNamePlaceholder": "Ej.: PIV",
       "name": "Nombre completo *",
       "namePlaceholder": "Ej.: Programación IV",
       "shortDescription": "Descripción corta (opcional)",
