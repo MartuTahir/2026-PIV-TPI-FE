@@ -23,7 +23,11 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { CourseContent, contentTypeLabel } from '../../data-access/course-content.models';
+import {
+  CourseContent,
+  contentTypeLabel,
+  extensionOf,
+} from '../../data-access/course-content.models';
 import { isHtmlPage } from '../../data-access/html-page';
 
 export interface ExternalContentFormValue {
@@ -124,7 +128,7 @@ type ResourceKind = 'FILE' | 'LINK' | 'VIDEO_EXTERNAL' | 'HTML_PAGE';
         <div class="file-picker-content">
           <generic-import-button
             [label]="'courses.resourcesEditor.selectFile' | t"
-            accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,.png,.jpg,.jpeg,.webp"
+            accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,.png,.jpg,.jpeg,.webp,.md,.markdown"
             [multiple]="false"
             (filesSelected)="selectFiles($event)"
           />
@@ -359,7 +363,12 @@ export class SectionResourcesEditorComponent {
   submitFile(): void {
     const [file] = this.selectedFiles();
     if (!file) return;
-    this.fileSelected.emit(file);
+    const ext = extensionOf(file.name);
+    const fileToEmit =
+      (ext === 'md' || ext === 'markdown') && file.type !== 'text/markdown'
+        ? new File([file], file.name, { type: 'text/markdown', lastModified: file.lastModified })
+        : file;
+    this.fileSelected.emit(fileToEmit);
     this.closeFileModal();
   }
 

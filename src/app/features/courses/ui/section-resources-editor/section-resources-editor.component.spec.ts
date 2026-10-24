@@ -26,8 +26,42 @@ describe('SectionResourcesEditorComponent', () => {
     fixture.detectChanges();
 
     expect(host.querySelector('[role="dialog"]')).not.toBeNull();
-    expect(host.querySelector('generic-import-button')).not.toBeNull();
+    const importButton = host.querySelector('generic-import-button');
+    expect(importButton).not.toBeNull();
+    expect(importButton?.getAttribute('accept')).toContain('.md,.markdown');
     expect(host.querySelector('generic-button[footer]')).not.toBeNull();
+  });
+
+  it('forces text/markdown MIME when submitting a .md or .markdown file with empty or generic MIME', () => {
+    const emitted: File[] = [];
+    fixture.componentInstance.fileSelected.subscribe(file => emitted.push(file));
+
+    // .md with empty MIME
+    fixture.componentInstance.selectFiles([new File(['# title'], 'notes.md', { type: '' })]);
+    fixture.componentInstance.submitFile();
+
+    expect(emitted.length).toBe(1);
+    expect(emitted[0].type).toBe('text/markdown');
+    expect(emitted[0].name).toBe('notes.md');
+
+    // .markdown with octet-stream
+    fixture.componentInstance.selectFiles([
+      new File(['# title'], 'notes.markdown', { type: 'application/octet-stream' }),
+    ]);
+    fixture.componentInstance.submitFile();
+
+    expect(emitted.length).toBe(2);
+    expect(emitted[1].type).toBe('text/markdown');
+    expect(emitted[1].name).toBe('notes.markdown');
+
+    // .pdf keeps application/pdf
+    fixture.componentInstance.selectFiles([
+      new File(['%PDF'], 'guide.pdf', { type: 'application/pdf' }),
+    ]);
+    fixture.componentInstance.submitFile();
+
+    expect(emitted.length).toBe(3);
+    expect(emitted[2].type).toBe('application/pdf');
   });
 
   it('keeps the selected file local until the user confirms publication', () => {
