@@ -5,6 +5,7 @@ import {
   DestroyRef,
   LOCALE_ID,
   computed,
+  effect,
   inject,
   signal,
 } from '@angular/core';
@@ -65,6 +66,12 @@ const SCORE_FORMAT = '1.0-2';
  * did judge the model: it is "Desaprobado", not "Con error".
  */
 export const NOT_PASSED_CODE = 'PAR14_NOT_MET';
+
+/** Time between refreshes of the runs list while a run has not finished yet. */
+export const RUNS_REFRESH_MS = 5000;
+
+/** States llm-service gives a run that has not finished: QUEUED until a worker takes it, then RUNNING. */
+const UNFINISHED_STATES: ReadonlySet<string> = new Set(['QUEUED', 'RUNNING']);
 
 /** Promotion states with their own text; any other one is shown as it came, never as a key. */
 const PROMOTION_STATES: ReadonlySet<string> = new Set(['PROMOTED', 'ACTIVATED', 'FAILED', 'NONE']);
@@ -220,6 +227,38 @@ export class GoldenSetRunsPageComponent {
   /** Whether a start request is in flight. */
   readonly isStarting = signal(false);
 
+  /** Id of the last run started from this page, as the start answer reported it. */
+  private readonly startedRunId = signal<string | null>(null);
+
+  /**
+   * Whether the list is still behind llm-service: a run is queued or running, or the run just
+   * started is not listed yet. The start answers 202 and the run advances in the background, so
+   * one reload after it left the table frozen in QUEUED while the detail showed the progress.
+   */
+  readonly hasUnfinishedRuns = computed<boolean>(() => {
+    const rows = this.runRows();
+    const started = this.startedRunId();
+    return (
+      rows.some(run => UNFINISHED_STATES.has(readRunVerdict(run) ?? '')) ||
+      (started !== null && !rows.some(run => readRunId(run) === started))
+    );
+  });
+
+  constructor() {
+    // Refreshes the list until every run finished. It pauses while a load is in flight and stops
+    // on a failed load (the retry callout takes over) and when the page is destroyed.
+    // ponytail: fixed interval; switch to backoff or server push if many admins watch long runs.
+    effect(onCleanup => {
+      // Every new answer re-arms the timer, even when the run is still unfinished (QUEUED to RUNNING).
+      this.runs.value();
+      if (!this.hasUnfinishedRuns() || this.runs.isLoading() || this.runs.error()) {
+        return;
+      }
+      const timer = setTimeout(() => this.runs.reload(), RUNS_REFRESH_MS);
+      onCleanup(() => clearTimeout(timer));
+    });
+  }
+
   /** Per-dimension errors of the selected run. */
   readonly selectedDimensionErrors = computed<DimensionError[]>(() => {
     const run = this.selectedRun();
@@ -284,8 +323,9 @@ export class GoldenSetRunsPageComponent {
       .startRun()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => {
+        next: started => {
           this.isStarting.set(false);
+          this.startedRunId.set(readRunId((started ?? {}) as CalibrationRun) ?? null);
           this.runs.reload();
           this.successMessage.set(this.i18n.t('admin.calibration.runs.started'));
         },
