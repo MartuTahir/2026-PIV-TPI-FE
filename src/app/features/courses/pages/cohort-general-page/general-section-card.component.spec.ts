@@ -388,6 +388,21 @@ describe('GeneralSectionCardComponent', () => {
     expect(host().querySelector('strong')?.textContent).toBe('negrita');
   });
 
+  it('places a # of the Markdown body one level under the section title', () => {
+    fixture.componentRef.setInput('section', {
+      ...SECTION,
+      settings: {
+        ...SECTION.settings,
+        content: { ...SECTION.settings.content, format: 'MARKDOWN', html: '# Tema' },
+      },
+    });
+    fixture.componentInstance.sectionExpanded.set(true);
+    fixture.detectChanges();
+
+    expect(host().querySelector('.section-markdown h4')?.textContent).toBe('Tema');
+    expect(host().querySelector('.section-markdown h3')).toBeNull();
+  });
+
   it('renders PLAIN_TEXT format as plain text', () => {
     fixture.componentRef.setInput('section', {
       ...SECTION,

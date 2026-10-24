@@ -231,21 +231,11 @@
                   [html]="section().settings.content.html"
                 />
               } @else if (section().settings.content.format.toUpperCase() === 'MARKDOWN') {
-                <div class="section-content section-markdown">
-                  @for (segment of markdownSegments(); track $index) {
-                    @if (segment.kind === 'code') {
-                      <generic-code-block
-                        [code]="segment.code"
-                        [language]="segment.language"
-                        [showCopyButton]="true"
-                      />
-                    } @else if (segment.kind === 'text') {
-                      <p class="markdown-plain">{{ segment.text }}</p>
-                    } @else {
-                      <div class="markdown-html" [innerHTML]="segment.html"></div>
-                    }
-                  }
-                </div>
+                <app-section-markdown
+                  class="section-content"
+                  [markdown]="section().settings.content.html"
+                  [topHeadingLevel]="4"
+                />
               } @else {
                 <p class="section-content plain-text">
                   {{ section().settings.content.html }}

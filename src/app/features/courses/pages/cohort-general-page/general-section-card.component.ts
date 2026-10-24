@@ -1,4 +1,3 @@
-import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -13,13 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import {
-  GenericBadge,
-  GenericCodeBlock,
-  GenericDropdown,
-  GenericIcon,
-  GenericMenuItem,
-} from '@2026-p4-fe/ui';
+import { GenericBadge, GenericDropdown, GenericIcon, GenericMenuItem } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
@@ -33,7 +26,7 @@ import {
 import { NodeDraftStorage } from '../../../roadmap/data-access/node-draft/node-draft.storage';
 import { contentActionItems as buildContentActionItems } from '../../ui/section-content-actions/section-content-actions';
 import { RichContentComponent } from '../../ui/rich-content/rich-content.component';
-import { renderMarkdown } from '../../../community/data-access/markdown-renderer';
+import { SectionMarkdownComponent } from '../../ui/section-markdown/section-markdown.component';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { RoadmapUnitSettingsComponent } from '../../../roadmap/embeds';
 import { GeneralSubsectionCardComponent } from './general-subsection-card.component';
@@ -56,10 +49,10 @@ export interface SectionCardAction {
   standalone: true,
   imports: [
     GenericBadge,
-    GenericCodeBlock,
     GenericDropdown,
     GenericIcon,
     RichContentComponent,
+    SectionMarkdownComponent,
     GeneralSubsectionCardComponent,
     RoadmapUnitSettingsComponent,
     SectionResourcesContainerComponent,
@@ -307,19 +300,6 @@ export class GeneralSectionCardComponent {
   }
 
   private readonly i18n = inject(I18nPort);
-  private readonly document = inject(DOCUMENT);
-  private readonly newTabLabel = this.i18n.translate('community.markdown.opensInNewTab');
-
-  protected readonly markdownSegments = computed(() => {
-    const content = this.section().settings.content;
-    if (content.format?.toUpperCase() !== 'MARKDOWN' || !content.html) {
-      return [];
-    }
-    return renderMarkdown(content.html, {
-      topHeadingLevel: 3,
-      links: { baseUrl: this.document.baseURI, newTabLabel: this.newTabLabel() },
-    });
-  });
 
   restrictionsOf(section: SectionResponse): readonly string[] {
     return this.restrictions()[section.id] ?? [];
