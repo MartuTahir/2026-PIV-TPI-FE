@@ -615,6 +615,34 @@ describe('ChatPanelDataService', () => {
     expect(service.searchPeople(null, 'ada').map(result => result.userId)).toEqual(['ada']);
   });
 
+  it('adds the organization administrators to the staff of a professor', () => {
+    tokenStub.roles.set(['PROFESSOR']);
+    httpStub.handler = (endpoint: string): Observable<unknown> => {
+      if (endpoint === '/users') {
+        return of([
+          {
+            id: 'luis',
+            firstNames: 'Luis',
+            lastNames: 'Gómez',
+            email: 'luis@utn.edu.ar',
+            role: 'PROFESSOR',
+          },
+        ]);
+      }
+      if (endpoint === '/users/admin-contacts') {
+        return of([{ id: 'ada', firstNames: 'Ada', lastNames: 'Lovelace' }]);
+      }
+      return of({ content: [] });
+    };
+
+    service.load();
+    coursesStub.cohorts$.next([]);
+    coursesStub.cohorts$.complete();
+
+    expect(httpStub.calls).toContain('/users/admin-contacts');
+    expect(directory.roleOf('ada')).toBe('ADMIN');
+  });
+
   it('never calls the admin users service during a student search', () => {
     loadOneCourse();
 

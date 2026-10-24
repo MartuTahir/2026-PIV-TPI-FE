@@ -398,23 +398,37 @@ export class ChatPanelDataService {
     return [...course, ...admins];
   }
 
-  /** Admins and professors from the staff directory (`users.directory.read`). A forbidden call stays empty. */
+  /**
+   * Admins and professors from the staff directory (`users.directory.read`). A professor's
+   * directory never lists ADMIN accounts, so the administrators come from `/users/admin-contacts`
+   * (DEC-57) instead. A forbidden call stays empty.
+   */
   private loadStaff(): void {
     const role = this.actorRole();
     if (role !== 'ADMIN' && role !== 'PROFESSOR') return;
-    this.http
+    const directory$ = this.http
       .get<readonly DirectoryUser[]>('/users')
-      .pipe(
-        catchError(() => of<readonly DirectoryUser[]>([])),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe(users => {
-        const rows = directoryRows(users);
+      .pipe(catchError(() => of<readonly DirectoryUser[]>([])));
+    const adminContacts$ =
+      role === 'PROFESSOR'
+        ? this.http
+            .get<readonly DirectoryUser[]>('/users/admin-contacts')
+            .pipe(catchError(() => of<readonly DirectoryUser[]>([])))
+        : of<readonly DirectoryUser[]>([]);
+    forkJoin([directory$, adminContacts$])
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(([users, admins]) => {
+        const rows = [
+          ...directoryRows(users),
+          ...directoryRows(admins).map(admin => ({ ...admin, role: 'ADMIN' })),
+        ];
+        const seen = new Set<string>();
         const people = rows.flatMap(user => {
           const staffRole = chatRole(user.role);
           if (staffRole !== 'ADMIN' && staffRole !== 'PROFESSOR') return [];
           const name = `${user.firstNames ?? ''} ${user.lastNames ?? ''}`.trim();
-          if (!user.id || !name) return [];
+          if (!user.id || !name || seen.has(user.id)) return [];
+          seen.add(user.id);
           return [
             {
               userId: user.id,
