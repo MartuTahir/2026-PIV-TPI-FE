@@ -1,47 +1,50 @@
-<div
-  class="community-vote-pill"
-  [attr.title]="ownContent() ? ('community.votes.ownContent' | t) : null"
->
-  <button
-    type="button"
-    genericButton
-    variant="quiet"
-    size="sm"
-    iconOnly
-    class="community-vote-btn"
-    [class.is-active-up]="myVote() === 1"
-    [attr.aria-pressed]="myVote() === 1"
-    [attr.aria-label]="'community.votes.upvote' | t"
-    [disabled]="isBlocked()"
-    (click)="onUpvote()"
-  >
-    <generic-icon name="arrow-up" [size]="16" />
-  </button>
+<!-- Disabled buttons take no focus: hover gets the tooltip, a screen reader reads the hidden text. -->
+<generic-tooltip [text]="'community.votes.ownContent' | t" [disabled]="!ownContent()">
+  <div class="community-vote-pill" [class.is-vertical]="orientation() === 'vertical'">
+    <button
+      type="button"
+      genericButton
+      variant="quiet"
+      size="sm"
+      iconOnly
+      class="community-vote-btn"
+      [class.is-active-up]="myVote() === 1"
+      [attr.aria-pressed]="myVote() === 1"
+      [attr.aria-label]="'community.votes.upvote' | t"
+      [disabled]="isBlocked()"
+      (click)="onUpvote()"
+    >
+      <generic-icon name="arrow-up" [size]="16" />
+    </button>
 
-  <span
-    class="community-vote-score"
-    role="status"
-    aria-live="polite"
-    [class.is-upvoted]="myVote() === 1"
-    [class.is-downvoted]="myVote() === -1"
-  >
-    <span class="tpi-sr-only">{{ 'community.votes.score' | t: { score: score() } }}</span>
-    <span aria-hidden="true">{{ score() }}</span>
-  </span>
+    <span
+      class="community-vote-score"
+      role="status"
+      aria-live="polite"
+      [class.is-upvoted]="myVote() === 1"
+      [class.is-downvoted]="myVote() === -1"
+    >
+      <span class="tpi-sr-only">{{ 'community.votes.score' | t: { score: score() } }}</span>
+      <span aria-hidden="true">{{ score() }}</span>
+    </span>
 
-  <button
-    type="button"
-    genericButton
-    variant="quiet"
-    size="sm"
-    iconOnly
-    class="community-vote-btn"
-    [class.is-active-down]="myVote() === -1"
-    [attr.aria-pressed]="myVote() === -1"
-    [attr.aria-label]="'community.votes.downvote' | t"
-    [disabled]="isBlocked()"
-    (click)="onDownvote()"
-  >
-    <generic-icon name="arrow-down" [size]="16" />
-  </button>
-</div>
+    <button
+      type="button"
+      genericButton
+      variant="quiet"
+      size="sm"
+      iconOnly
+      class="community-vote-btn"
+      [class.is-active-down]="myVote() === -1"
+      [attr.aria-pressed]="myVote() === -1"
+      [attr.aria-label]="'community.votes.downvote' | t"
+      [disabled]="isBlocked()"
+      (click)="onDownvote()"
+    >
+      <generic-icon name="arrow-down" [size]="16" />
+    </button>
+    @if (ownContent()) {
+      <span class="community-vote-own tpi-sr-only">{{ 'community.votes.ownContent' | t }}</span>
+    }
+  </div>
+</generic-tooltip>

@@ -516,13 +516,13 @@ describe('ThreadPageComponent', () => {
     );
     const [postPill, answerPill] = pills.map(pill => ({
       disabled: Array.from(pill.querySelectorAll('button')).map(b => b.disabled),
-      title: pill.querySelector('.community-vote-pill')?.getAttribute('title') ?? null,
+      reason: pill.querySelector('.community-vote-own')?.textContent?.trim() ?? null,
     }));
 
     expect(postPill.disabled).toEqual([true, true]);
-    expect(postPill.title).toBe('No podés votar tu propio contenido');
+    expect(postPill.reason).toBe('No podés votar tu propio contenido');
     expect(answerPill.disabled).toEqual([false, false]);
-    expect(answerPill.title).toBeNull();
+    expect(answerPill.reason).toBeNull();
     expect(communityService.votePost).not.toHaveBeenCalled();
   });
 

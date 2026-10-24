@@ -6,19 +6,20 @@ import {
   input,
   output,
 } from '@angular/core';
-import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericIcon, GenericTooltip } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { UserVote, VoteValue } from '../../data-access/community.models';
 
 /**
- * Pure presentational (dumb) vote control rendered as a horizontal pill.
+ * Pure presentational (dumb) vote control: a horizontal pill, or a column (▲ score ▼) for the
+ * vote rail of a feed card or a thread post.
  * Delegates voting actions and state mutations to the parent smart container.
  */
 @Component({
   selector: 'app-vote-buttons',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TPipe, GenericIcon, GenericButtonStyle],
+  imports: [TPipe, GenericIcon, GenericButtonStyle, GenericTooltip],
   templateUrl: './vote-buttons.component.html',
   styleUrl: './vote-buttons.component.css',
 })
@@ -32,7 +33,9 @@ export class VoteButtonsComponent {
   /** Disables voting (e.g. author's own content, locked post, or read-only mode). */
   readonly disabled = input(false, { transform: booleanAttribute });
 
-  /** The viewer wrote this content: the buttons stay disabled and a tooltip says why. */
+  /** Horizontal pill (default) or the buttons stacked above and below the score. */
+  readonly orientation = input<'horizontal' | 'vertical'>('horizontal');
+  /** The viewer wrote this content: the buttons stay disabled and a tooltip and hidden text say why. */
   readonly ownContent = input(false, { transform: booleanAttribute });
 
   /** Indicates an in-flight voting request (disables buttons). */

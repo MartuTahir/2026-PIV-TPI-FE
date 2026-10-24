@@ -109,7 +109,8 @@ describe('VoteButtonsComponent', () => {
     const buttons = compiled.querySelectorAll<HTMLButtonElement>('button');
     expect(buttons[0].disabled).toBe(true);
     expect(buttons[1].disabled).toBe(true);
-    expect(compiled.querySelector('.community-vote-pill')?.getAttribute('title')).toBe(
+    expect(compiled.querySelector('[title]')).toBeNull();
+    expect(compiled.querySelector('.community-vote-own')?.textContent?.trim()).toBe(
       'No podés votar tu propio contenido',
     );
 
@@ -123,7 +124,23 @@ describe('VoteButtonsComponent', () => {
     const buttons = compiled.querySelectorAll<HTMLButtonElement>('button');
     expect(buttons[0].disabled).toBe(false);
     expect(buttons[1].disabled).toBe(false);
-    expect(compiled.querySelector('.community-vote-pill')?.hasAttribute('title')).toBe(false);
+    expect(compiled.querySelector('[title]')).toBeNull();
+    expect(compiled.querySelector('.community-vote-own')).toBeNull();
+  });
+
+  it('stacks the buttons around the score when the orientation is vertical', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const pill = compiled.querySelector('.community-vote-pill');
+    expect(pill?.classList.contains('is-vertical')).toBe(false);
+
+    fixture.componentRef.setInput('orientation', 'vertical');
+    fixture.detectChanges();
+
+    expect(pill?.classList.contains('is-vertical')).toBe(true);
+    const order = Array.from(pill?.children ?? []).map(child =>
+      child.classList.contains('community-vote-score') ? 'score' : child.tagName.toLowerCase(),
+    );
+    expect(order.slice(0, 3)).toEqual(['button', 'score', 'button']);
   });
 
   it('does not emit when disabled is true', () => {

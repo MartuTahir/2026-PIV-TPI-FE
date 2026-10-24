@@ -64,7 +64,7 @@ static markup with non-kit controls: it is a reference for arrangement only, nev
       publicación» (route: delegated writer, run A; trigger: 3+ non-trivial files)
 - [x] T2 — Left forum list with selection and forum actions, replacing the select (route: delegated writer, run A)
 - [x] T3 — Centre toolbar: composer box, sort tabs as `GenericNavTabs`, search (route: delegated writer, run A)
-- [ ] T4 — `vote-buttons` vertical orientation, no native `title` (route: delegated writer, run B)
+- [x] T4 — `vote-buttons` vertical orientation, no native `title` (route: delegated writer, run B)
 - [ ] T5 — Feed voting: `myVote` in the feed model and an optimistic vote in the feed store, shared with the thread
       (route: delegated writer, run B)
 - [ ] T6 — Feed card redesign: vote column, meta, badges, tags, excerpt, actions row with «Destacar» and share
@@ -131,7 +131,14 @@ diff. `npm run verify` by a teammate before merge (this machine lacks RAM).
   active link; the feed's `tabChange` output is gone (the link navigates; `setTab` stays for the store API). The
   page projects the search into the feed (`feedSearch`) right above the tabs, keeping its debounce/URL sync.
   Commit T2: a3824c780. RED: 6 failing (3 feed tabs, composer drawer/avatar, search above the nav tabs); GREEN:
-  feed + page specs 92/92; community folder + `dictionaries.spec.ts`: 55 files, 1032 tests passed.
+  feed + page specs 92/92; community folder + `dictionaries.spec.ts`: 55 files, 1032 tests passed. Commit T3:
+  0b62f4ebf.
+- 2026-10-24 T4 (run B): `app-vote-buttons` gains `orientation` (`'horizontal'` default, `'vertical'` adds
+  `is-vertical` to the pill, a flex column ▲ score ▼). The native `title` is gone: the pill sits in a
+  `GenericTooltip` enabled only for own content (hover), plus a `tpi-sr-only` explanation inside the pill
+  (disabled buttons take no focus, so a focus tooltip would never show). RED: 2 failing (own-content explanation
+  without `title`, vertical order); GREEN: vote-buttons + thread-page specs 144/144 (the thread spec now reads the
+  hidden explanation instead of `title`).
 
 ## Next step
 
