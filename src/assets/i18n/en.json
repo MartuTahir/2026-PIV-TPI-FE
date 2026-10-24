@@ -12277,7 +12277,8 @@
       "settings": "Settings",
       "aiConsumption": "AI",
       "market": "Market",
-      "parameters": "Parameters"
+      "parameters": "Parameters",
+      "community": "Community"
     },
     "attempts": {
       "description": "Review your attempts in this course and open the feedback for each graded challenge.",

@@ -12277,7 +12277,8 @@
       "settings": "Configuración",
       "aiConsumption": "IA",
       "market": "Mercado",
-      "parameters": "Parámetros"
+      "parameters": "Parámetros",
+      "community": "Comunidad"
     },
     "attempts": {
       "description": "Revisá tus intentos de este curso y abrí la devolución de cada desafío corregido.",
