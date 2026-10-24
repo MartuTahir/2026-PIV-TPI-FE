@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -39,10 +39,16 @@ function requestMock<T>(
   const loadingState = signal(loading);
   const errorState = signal<unknown>(error);
   const mock: RequestMock<T> = {
-    value: current.asReadonly(),
+    value: () => {
+      // Angular resources throw when value() is read in an error state.
+      if (errorState()) {
+        throw new Error('Resource is in an error state', { cause: errorState() });
+      }
+      return current();
+    },
     error: errorState.asReadonly(),
     isLoading: loadingState.asReadonly(),
-    hasValue: () => current() !== undefined,
+    hasValue: () => !errorState() && current() !== undefined,
     reload: vi.fn(),
     set: (next: T | undefined) => current.set(next),
     setLoading: (next: boolean) => loadingState.set(next),
@@ -284,6 +290,40 @@ describe('StudentProgressPageComponent', () => {
     progressResource.set(undefined);
     progressResource.setError(new Error('boom'));
     expect(fixture.componentInstance.states().roadmap).toBe('error');
+  });
+
+  it('view_whenOtherSourcesFail_keepsTheResolvedLevelAndItsBar', async () => {
+    // GIVEN
+    const failure = new Error('Source unavailable');
+    for (const request of [progressResource, accountResource, gradeResource, attendanceResource]) {
+      request.setError(failure);
+    }
+    getRanking.mockReturnValue(throwError(() => failure));
+
+    // WHEN
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const view = fixture.componentInstance.view();
+
+    // THEN
+    expect(view.states).toEqual({
+      roadmap: 'error',
+      level: 'ready',
+      account: 'error',
+      grade: 'error',
+      attendance: 'error',
+      ranking: 'error',
+    });
+    expect(view.level?.currentXp).toBe(50);
+    expect(view.level?.levelXp).toBe(100);
+    expect(view.roadmap).toBeNull();
+    expect(view.account).toBeNull();
+    expect(view.grade).toBeNull();
+    expect(view.attendance).toBeNull();
+    expect(view.ranking).toBeNull();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.level-xp [role="progressbar"]'),
+    ).not.toBeNull();
   });
 
   it('retry_whenCalled_reloadsEverySection', () => {

@@ -11475,7 +11475,8 @@
         "xpUnit": "XP",
         "max": "Nivel máximo",
         "next": "Faltan {{ xp }} XP para el siguiente nivel.",
-        "empty": "El nivel todavía no está disponible."
+        "empty": "El nivel todavía no está disponible.",
+        "progress": "{{ current }} de {{ required }} XP para completar el nivel."
       },
       "account": {
         "title": "Economía del curso",
