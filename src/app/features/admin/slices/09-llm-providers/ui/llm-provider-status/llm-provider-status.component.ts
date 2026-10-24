@@ -20,7 +20,7 @@ import {
   imports: [GenericBadge, GenericSpinner, TPipe],
   template: `
     <span class="status" [attr.aria-live]="live() ? 'polite' : null">
-      @if (!compact() || !test()) {
+      @if (showState()) {
         <generic-badge [tone]="stateBadge().tone">{{ stateBadge().text }}</generic-badge>
       }
       @if (running()) {
@@ -47,6 +47,13 @@ export class LlmProviderStatusComponent {
 
   readonly stateBadge = computed(() => providerStateBadge(this.state(), this.i18n));
   readonly testBadge = computed(() => providerTestBadge(this.test(), this.i18n));
+  /**
+   * The compact version leaves out the state of a healthy provider: "Activo" is what every card
+   * says, so only what departs from it (disabled, unknown) or the last test is worth a badge.
+   */
+  readonly showState = computed(
+    () => !this.compact() || (!this.test() && this.state() !== 'ACTIVE'),
+  );
   readonly running = computed(() => this.test()?.status === 'running');
 
   /** @param result text of the test badge, prefixed with "Última prueba" in the full version */

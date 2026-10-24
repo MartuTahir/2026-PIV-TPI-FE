@@ -42,12 +42,12 @@ describe('LlmProviderCardComponent', () => {
   }
 
   describe('content', () => {
-    it('showsOnlyTheEssentials_nameProtocolDestinationStatusAndHowManyFunctionsUseIt', () => {
+    it('showsOnlyTheEssentials_nameProtocolDestinationAndHowManyFunctionsUseIt', () => {
       const host = render(GROQ_CARD);
 
       expect(text(host)).toContain('Groq');
       expect(text(host)).toContain('OpenAI compatible · api.groq.com');
-      expect(text(host)).toContain('Activo');
+      expect(text(host)).not.toContain('Activo');
       expect(text(host)).toContain('Usado por 2 funciones');
     });
 

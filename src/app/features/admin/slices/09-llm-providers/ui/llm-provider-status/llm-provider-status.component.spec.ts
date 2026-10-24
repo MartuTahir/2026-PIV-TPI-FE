@@ -27,10 +27,16 @@ describe('LlmProviderStatusComponent', () => {
       (badge.textContent ?? '').trim(),
     );
 
-  it('compactShowsTheStateWithoutATest', () => {
+  it('compactLeavesOutTheStateOfAnActiveProvider', () => {
     const host = render({ state: 'ACTIVE', compact: true });
 
-    expect(badges(host)).toEqual(['Activo']);
+    expect(badges(host)).toEqual([]);
+  });
+
+  it('compactShowsTheStateWhenItIsNotActive', () => {
+    const host = render({ state: 'DISABLED', compact: true });
+
+    expect(badges(host)).toEqual(['Deshabilitado']);
   });
 
   it('compactShowsTheTestInsteadOfTheState', () => {

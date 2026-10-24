@@ -104,7 +104,8 @@ describe('LlmProvidersPanelComponent', () => {
     expect(host.querySelectorAll('app-llm-provider-card').length).toBe(3);
     expect(text).toContain('Vault conectado');
     expect(text).toContain('Proveedores: 3 · Claves: 2');
-    expect(text).toContain('Configuración global.');
+    expect(panel.introHelp().stepKeys[1]).toBe('admin.llm.providers.globalNote');
+    expect(host.querySelectorAll('app-help-hint').length).toBe(2);
     expect(panel.destination(GROQ_CARD)).toBe('api.groq.com');
     expect(panel.destination(ANTHROPIC_CARD)).toBe('api.anthropic.com');
     expect(panel.destination(ONNX_CARD)).toBe('dentro de llm-service');
@@ -116,9 +117,7 @@ describe('LlmProvidersPanelComponent', () => {
     const text = host.textContent ?? '';
 
     expect(text).toContain('Claves del curso');
-    expect(text).toContain(
-      'El consumo con estas claves también descuenta del presupuesto de IA del curso.',
-    );
+    expect(panel.introHelp().stepKeys[1]).toBe('admin.llm.providers.courseBudget');
     expect(text).toContain('Este curso usa las claves de la plataforma');
   });
 
@@ -127,8 +126,10 @@ describe('LlmProvidersPanelComponent', () => {
     const text = host.textContent ?? '';
 
     expect(text).toContain('Mis claves');
-    expect(text).toContain('únicamente en los cursos donde las actives');
-    expect(text).toContain('no cuenta contra el presupuesto');
+    expect(panel.introHelp().stepKeys).toEqual([
+      'admin.llm.providers.mineLede',
+      'admin.llm.providers.mineNote',
+    ]);
     expect(text).toContain('Todavía no cargaste claves');
     expect(host.querySelector('#providers-title-mine')).not.toBeNull();
   });
