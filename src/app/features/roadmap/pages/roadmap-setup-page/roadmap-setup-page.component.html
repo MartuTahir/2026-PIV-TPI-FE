@@ -46,6 +46,20 @@
           [value]="draft.name"
           (valueChange)="update(i, $event)"
         />
+        @if (i === drafts().length - 1) {
+          <div class="actions">
+            <generic-button variant="secondary" (click)="add()">
+              {{ 'roadmapSetup.add' | t }}
+            </generic-button>
+            <generic-button
+              variant="primary"
+              [disabled]="saving() || uncovered().length > 0"
+              (click)="askConfirm()"
+            >
+              {{ (saving() ? 'roadmapSetup.saving' : 'roadmapSetup.confirm') | t }}
+            </generic-button>
+          </div>
+        }
         @if (groupList().length) {
           <fieldset>
             <legend>{{ 'roadmapSetup.assignment' | t }}</legend>
@@ -97,18 +111,6 @@
         </ul>
       </generic-callout>
     }
-    <div class="actions">
-      <generic-button variant="secondary" (click)="add()">
-        {{ 'roadmapSetup.add' | t }}
-      </generic-button>
-      <generic-button
-        variant="primary"
-        [disabled]="saving() || uncovered().length > 0"
-        (click)="askConfirm()"
-      >
-        {{ (saving() ? 'roadmapSetup.saving' : 'roadmapSetup.confirm') | t }}
-      </generic-button>
-    </div>
   }
 </main>
 <generic-confirm-modal

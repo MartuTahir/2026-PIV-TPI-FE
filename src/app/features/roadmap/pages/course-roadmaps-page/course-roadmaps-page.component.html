@@ -155,15 +155,25 @@
 >
   @if (editOpen()) {
     <form class="edit-form" (submit)="submitEdit($event)">
-      <generic-input
-        autocomplete="off"
-        [required]="true"
-        [label]="'courseRoadmaps.fields.name' | t"
-        [hint]="'courseRoadmaps.fields.nameHint' | t: { max: nameMaxLength }"
-        [maxlength]="nameMaxLength"
-        [error]="editError()"
-        [(value)]="editName"
-      />
+      <div class="edit-name-row">
+        <generic-input
+          autocomplete="off"
+          [required]="true"
+          [label]="'courseRoadmaps.fields.name' | t"
+          [maxlength]="nameMaxLength"
+          [error]="editError()"
+          [(value)]="editName"
+        />
+        <div class="form-actions">
+          <generic-button type="submit" variant="primary" [disabled]="saving()">
+            {{ (saving() ? 'courseRoadmaps.saving' : 'courseRoadmaps.save') | t }}
+          </generic-button>
+          <generic-button variant="ghost" (click)="closeEdit()">
+            {{ 'courseRoadmaps.cancel' | t }}
+          </generic-button>
+        </div>
+      </div>
+      <p class="form-hint">{{ 'courseRoadmaps.fields.nameHint' | t: { max: nameMaxLength } }}</p>
       <generic-radio-group
         name="progress-scope"
         [label]="'courseRoadmaps.fields.scope' | t"
@@ -218,14 +228,6 @@
           }
         </fieldset>
       }
-      <div class="form-actions">
-        <generic-button type="submit" variant="primary" [disabled]="saving()">
-          {{ (saving() ? 'courseRoadmaps.saving' : 'courseRoadmaps.save') | t }}
-        </generic-button>
-        <generic-button variant="ghost" (click)="closeEdit()">
-          {{ 'courseRoadmaps.cancel' | t }}
-        </generic-button>
-      </div>
     </form>
   }
 </generic-drawer>
@@ -340,15 +342,33 @@
               [(value)]="cloneTarget"
             />
           }
-          <generic-input
-            autocomplete="off"
-            [required]="true"
-            [label]="'courseRoadmaps.clone.name' | t"
-            [hint]="'courseRoadmaps.fields.nameHint' | t: { max: nameMaxLength }"
-            [maxlength]="nameMaxLength"
-            [error]="cloneNameError()"
-            [(value)]="cloneName"
-          />
+          <div class="clone-name-row">
+            <generic-input
+              autocomplete="off"
+              [required]="true"
+              [label]="'courseRoadmaps.clone.name' | t"
+              [maxlength]="nameMaxLength"
+              [error]="cloneNameError()"
+              [(value)]="cloneName"
+            />
+            <p class="form-hint">
+              {{ 'courseRoadmaps.fields.nameHint' | t: { max: nameMaxLength } }}
+            </p>
+            <div class="form-actions">
+              <generic-button variant="secondary" (click)="closeClone()">
+                {{ 'courseRoadmaps.cancel' | t }}
+              </generic-button>
+              <generic-button
+                type="submit"
+                variant="primary"
+                [disabled]="saving() || cloneTargetOptions().length === 0"
+              >
+                {{
+                  (saving() ? 'courseRoadmaps.clone.submitting' : 'courseRoadmaps.clone.submit') | t
+                }}
+              </generic-button>
+            </div>
+          </div>
         }
       }
       @if (cloneError()) {
@@ -360,21 +380,6 @@
     @if (cloneResult()) {
       <button genericButton type="button" variant="primary" cdkFocusInitial (click)="closeClone()">
         {{ 'courseRoadmaps.close' | t }}
-      </button>
-    } @else {
-      <button genericButton type="button" variant="secondary" (click)="closeClone()">
-        {{ 'courseRoadmaps.cancel' | t }}
-      </button>
-      <button
-        genericButton
-        type="submit"
-        form="clone-form"
-        variant="primary"
-        [disabled]="
-          saving() || cloneCoursesState() !== 'ready' || cloneTargetOptions().length === 0
-        "
-      >
-        {{ (saving() ? 'courseRoadmaps.clone.submitting' : 'courseRoadmaps.clone.submit') | t }}
       </button>
     }
   </div>

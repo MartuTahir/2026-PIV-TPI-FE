@@ -36,8 +36,20 @@
 }
 
 .actions {
+  grid-column: 2;
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
   justify-content: flex-end;
+}
+
+@media (width <= 40rem) {
+  .draft {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .draft-name,
+  .actions {
+    grid-column: 1;
+  }
 }

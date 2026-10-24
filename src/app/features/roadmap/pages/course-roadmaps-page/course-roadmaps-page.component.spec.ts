@@ -1000,7 +1000,7 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
 
     it('cancels without calling the backend and works as a real form for the keyboard', async () => {
       await openClone();
-      expect(page().querySelector('button[type="submit"][form="clone-form"]')).not.toBeNull();
+      expect(page().querySelector('#clone-form generic-button[type="submit"]')).not.toBeNull();
 
       component().closeClone();
       harness.detectChanges();
