@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { Routes, Router, UrlTree } from '@angular/router';
+import { ActivatedRouteSnapshot, Routes, Router, UrlTree } from '@angular/router';
 
 import { I18nPort } from '../../../core/i18n';
 import { GENERATOR_ENABLED } from './generator-flag';
@@ -7,6 +7,7 @@ import { Role } from '../../../core/models/auth.model';
 import { TokenStoreService } from '../../../core/services/token-store.service';
 
 import { unsavedChangesGuard } from '../data-access/unsaved-changes.guard';
+import { COHORT_PARAM, GENERATOR_COURSE_PARAM, generatorUrl } from './data-access/course-bank';
 
 /**
  * Lets in only the given platform role. It reads the session claims
@@ -21,16 +22,23 @@ export const localRoleGuard =
 
 /**
  * The AI generator (HU85) and the review of its drafts (HU86/HU87) are mounted only
- * when `GENERATOR_ENABLED`, until they work in production. Their pages and services stay
- * in the code, so they are only left out of the routes, not deleted.
+ * when `GENERATOR_ENABLED` (on since HU120). Turned off, their pages and services stay in
+ * the code: they are only left out of the routes, not deleted.
  */
 export const GENERATOR_ROUTES: Routes = [
   // The generator hangs from the bank and the draft review from the generator: the group names the
-  // generator in the top bar and sends its crumb to the generator screen.
+  // generator in the top bar and sends its crumb to the generator of the same course (HU120), read
+  // from the review route or from the generator's own `?course=`.
   {
     path: '',
     title: () => inject(I18nPort).t('theoretical.generator.title'),
-    data: { breadcrumbPath: '/challenges/theoretical/generator' },
+    data: {
+      breadcrumbPath: (route: ActivatedRouteSnapshot): string =>
+        generatorUrl(
+          route.firstChild?.paramMap.get(COHORT_PARAM) ??
+            route.queryParamMap.get(GENERATOR_COURSE_PARAM),
+        ),
+    },
     children: [
       // HU85: el profesor pide preguntas al generador de LLM (Tema 07) y sigue el pedido.
       {

@@ -6713,14 +6713,11 @@
       "approvePending": "Approve all pending questions",
       "approveSet": "Approve the set",
       "openVersion": "Open a new version",
-      "approvalHint": "To approve the set, no questions can be pending and at least one must be approved.",
-      "approvedHint": "This version is approved and cannot be changed. Open a new version to correct it.",
       "actionError": "The action could not be completed",
       "approveAnyway": "Approve anyway",
       "importTitle": "Import to the bank",
       "importDone": "Import finished",
       "questions": "Questions",
-      "filter": "Show questions",
       "filterEmpty": "No questions match this filter",
       "filterHint": "Choose another filter.",
       "filters": {
@@ -6736,7 +6733,9 @@
         "approvedCount": "{{ count }} questions approved.",
         "approvedSet": "The set is approved. You can import it into your bank.",
         "version": "Version {{ version }} opened.",
-        "imported": "Import finished: {{ created }} created, {{ existing }} already imported, {{ failed }} could not be imported."
+        "imported": "Import finished: {{ created }} created, {{ existing }} already imported, {{ failed }} could not be imported.",
+        "discardedCount": "{{ count }} questions were discarded.",
+        "restoredCount": "{{ count }} questions went back to pending."
       },
       "status": {
         "APPROVED": "approved",
@@ -6747,7 +6746,6 @@
       "counts": "{{ pending }} pending · {{ approved }} approved · {{ discarded }} discarded",
       "progressLabel": "Review progress",
       "progressText": "{{ reviewed }} of {{ total }} questions reviewed",
-      "importHint": "Importing {{ count }} approved questions. Previously imported questions are not duplicated.",
       "importButton": "Import to the bank",
       "confirm": {
         "cancel": "Cancel",
@@ -6770,37 +6768,47 @@
           "title": "Import {{ count }} questions into your bank?",
           "message": "The approved questions are added to your question bank. Questions already imported are not duplicated.",
           "confirm": "Import {{ count }}"
+        },
+        "discardSelected": {
+          "title": "Discard {{ count }} questions?",
+          "message": "The questions are discarded and do not reach the bank. You can put them back to pending later.",
+          "confirm": "Discard"
         }
       },
       "importProgress": "Importing {{ current }} of {{ total }}…",
       "createdCount": "{{ count }} created in your bank.",
       "existingCount": "{{ count }} were already imported. Edit them in your bank to make changes.",
       "outsideCourseCount": "{{ count }} were imported before the bank was per course: they do not show in this course bank.",
-      "categoriesNotAppliedCount": "We could not add the chosen categories to {{ count }} of the questions already imported. Add them from the bank.",
       "goToBank": "Go to the course bank",
-      "categoriesTitle": "Categories (optional)",
-      "categoriesHint": "The questions you import go into the categories you choose. If you choose none, they stay without a category.",
-      "categoriesLabel": "Categories of the imported questions",
       "importFailure": "Question {{ position }}: {{ reason }}",
       "importing": "Importing…",
       "versionStatus": {
         "APPROVED": "Approved",
         "IN_REVIEW": "Under review"
-      }
+      },
+      "selectAll": "Select all",
+      "clearSelection": "Clear selection",
+      "selectedCount": "{{ count }} selected",
+      "approveSelected": "Approve selected ({{ count }})",
+      "discardSelected": "Discard selected ({{ count }})",
+      "restoreSelected": "Back to pending ({{ count }})",
+      "backToTop": "Back to top",
+      "dismissImport": "Close the import summary"
     },
     "generator": {
       "validation": {
-        "wholePercent": "Each percentage by {{ field }} must be a whole number between 0 and 100.",
-        "split": "The split by {{ field }} must add up to 100%. It currently adds up to {{ total }}%.",
         "documentRequired": "Choose at least one document from the course material.",
         "documentLimit": "Choose up to {{ max }} documents per request.",
         "documentDuplicate": "You selected the same document more than once.",
         "documentMissing": "A document is no longer available. Select the material again.",
         "pages": "In \"{{ name }}\", pages range from 1 to {{ count }}.",
         "pageOrder": "In \"{{ name }}\", the first page cannot be after the last page.",
-        "questionCount": "Request between {{ min }} and {{ max }} questions.",
+        "questionCount": "Ask for between {{ min }} and {{ max }} questions in total.",
         "focus": "The focus topic accepts up to {{ max }} characters.",
-        "instructions": "Instructions accept up to {{ max }} characters."
+        "instructions": "Instructions accept up to {{ max }} characters.",
+        "typeCount": "The number of each type must be a whole number, 0 or more.",
+        "difficultyWhole": "The number of each difficulty must be a whole number, 0 or more.",
+        "difficultyCount": "Spread the {{ total }} questions among the difficulties: they now add up to {{ assigned }}."
       },
       "failure": {
         "adjust": "Use \"Adjust the request\" to fix it.",
@@ -6834,10 +6842,6 @@
         "timeout": "The generator took too long to respond. Check your requests before retrying.",
         "generic": "The generator could not respond. Try again in a few minutes."
       },
-      "fields": {
-        "type": "type",
-        "difficulty": "difficulty"
-      },
       "title": "Generate questions with AI",
       "subtitle": "The AI generator writes theoretical questions from the course material. Review them individually; only approved questions enter your bank.",
       "cohortsLoading": "Loading your courses…",
@@ -6854,10 +6858,11 @@
         "removedPages": "We removed the page range of \"{{ name }}\" because the document changed."
       },
       "retryRequest": "Request again with the same settings",
-      "cohortsEmpty": "You have no courses available for question generation",
-      "cohortsHint": "The generator is available in courses where you are a full professor, with editing access.",
-      "course": "Course",
-      "courseLabel": "Course to generate questions for",
+      "courseNotAllowed": "You cannot generate questions in this course",
+      "courseNotAllowedHint": "The generator is available in courses where you are a full professor, with editing access.",
+      "noCourse": "Open the generator from a course",
+      "noCourseHint": "The generator works with the material of one course: go to the course's question bank and select \"Generate with AI\".",
+      "goToCourses": "Go to my courses",
       "newRequest": "New request",
       "materialLoading": "Loading course material…",
       "materialError": "We could not load course material",
@@ -6899,26 +6904,42 @@
       },
       "form": {
         "material": "Course material",
-        "quantity": "Number of questions",
-        "quantityLabel": "Questions to generate",
-        "typeSplit": "Split across the types the AI generates (%)",
         "typeSplitHint": "The AI generates these {{ count }} question types. The other bank types (calculated, drag-and-drop and random matching) are not generated: you create them by hand in the question bank.",
-        "difficultySplit": "Split by difficulty (%)",
+        "difficultySplit": "Difficulty",
         "optional": "Optional instructions",
         "focus": "Focus topic",
         "instructions": "Instructions for the generator",
         "instructionsHint": "Optional. These do not change the number, types or difficulty.",
         "rejected": "The generator rejected the request",
-        "pageFrom": "From page ({{ name }})",
-        "pageTo": "To page ({{ name }})",
-        "quantityHint": "Between {{ min }} and {{ max }}.",
+        "quantityHint": "Between {{ min }} and {{ max }} in total.",
         "focusHint": "Optional. Up to {{ max }} characters.",
         "materialHint": "Choose 1 to {{ max }} documents. If you do not specify pages, the whole document is used.",
-        "sum": "Total: {{ total }}%",
         "sending": "Sending request…",
         "generate": "Generate questions",
         "pages": "{{ count }} pages",
-        "onePage": "1 page"
+        "onePage": "1 page",
+        "chosen": "Chosen: {{ count }} of {{ max }}",
+        "chosenEmpty": "You have not chosen any documents yet.",
+        "catalog": "Available material",
+        "searchLabel": "Search the material",
+        "searchPlaceholder": "Search {{ count }} documents",
+        "clearSearch": "Clear search",
+        "searchResults": "Showing {{ shown }} of {{ total }}",
+        "searchEmpty": "No document matches “{{ query }}”.",
+        "limitReached": "You reached the limit of {{ max }} documents. Remove one to choose another.",
+        "optionalSummary": "Focus topic and instructions for the generator",
+        "pageFromShort": "From page",
+        "pageToShort": "To page",
+        "questionsByType": "Questions by type",
+        "total": "Total: {{ count }} questions",
+        "addType": "Add type",
+        "removeType": "Remove {{ type }}",
+        "typesEmpty": "You have not chosen any question types yet. Add at least one.",
+        "totalLabel": "Total questions",
+        "totalOf": "{{ count }} of {{ max }}",
+        "assignedLabel": "Questions spread by difficulty",
+        "assigned": "You spread {{ count }} of {{ total }} questions.",
+        "spreadEvenly": "Split evenly"
       },
       "types": {
         "MULTIPLE_CHOICE": "Multiple choice",
@@ -6935,7 +6956,19 @@
         "EASY": "Easy",
         "MEDIUM": "Medium",
         "HARD": "Hard"
-      }
+      },
+      "typeHints": {
+        "MULTIPLE_CHOICE": "Choose one answer among several options.",
+        "TRUE_FALSE": "Decide whether a statement is true or false.",
+        "SHORT_ANSWER": "Answer with a word or a short phrase.",
+        "OPEN_ANSWER": "Write the answer in their own words.",
+        "MATCHING": "Match each item with its pair.",
+        "ORDERING": "Put the steps or items in order.",
+        "MISSING_WORD": "Choose the missing word for each gap.",
+        "NUMERIC": "Answer with a number, within a margin.",
+        "CLOZE": "Fill in a text with several gaps."
+      },
+      "dismiss": "Close the notice"
     },
     "draftQuestion": {
       "generationError": "This question could not be generated",
@@ -6980,8 +7013,6 @@
       "regenerate": "Regenerate ({{ count }} remaining)",
       "optionFallback": "Option {{ number }}",
       "highlight": "Review this question",
-      "sourceTitle": "Source material excerpt",
-      "sourceSummary": "{{ name }}, page {{ page }}",
       "pairsLabel": "Correct pairs:",
       "pair": "{{ left }} → {{ right }}",
       "pairLeft": "Item {{ number }}",
@@ -7022,7 +7053,9 @@
       "blankWord": "Expected answer of blank {{ number }} (one word)",
       "blankValue": "Expected value of blank {{ number }}",
       "blankTolerance": "Margin (±) of blank {{ number }}",
-      "pairTitle": "Pair {{ number }}"
+      "pairTitle": "Pair {{ number }}",
+      "sourceLine": "Source: {{ name }}, p. {{ page }}",
+      "select": "Select question {{ number }}"
     }
   },
   "teachingDestination": {
@@ -11602,17 +11635,28 @@
         "step2": "A Draft course is prepared before it starts; activating it creates its invitation code and students can enroll.",
         "step3": "An Archived course is read-only: it can be consulted but no longer changed."
       },
+      "studentCohortStatus": {
+        "title": "Your course status",
+        "step1": "Active means the course is underway: you can browse the content, solve challenges, and record your attendance.",
+        "step2": "Archived means the course has ended: it stays in read-only mode so you can review materials, your attempts, and your grades anytime."
+      },
       "sectionVisibility": {
         "title": "Section visibility",
         "step1": "Each section is Visible or Hidden: students only see the visible ones and the teaching team sees all of them.",
         "step2": "A new section is created hidden, unless you turn on “Visible to students” when you create it.",
         "step3": "“Not in the index” only changes how the section is presented; it does not take access away from anyone."
       },
+      "studentCourseContent": {
+        "title": "Course content",
+        "step1": "The course is organized into sections and subsections with study materials (videos, readings, or links) and practice challenges.",
+        "step2": "Open each section to view all its resources or start its challenges.",
+        "step3": "When you finish a section, you can mark it as completed to track your progress and unlock any sections that depend on it."
+      },
       "lockedSections": {
         "title": "Locked sections",
-        "step1": "A locked section is one you can see but cannot open yet.",
-        "step2": "It opens when you meet its conditions: a date, belonging to a group or completing another section first.",
-        "step3": "If a section is a requirement of another one, you mark it here with “Mark as completed”."
+        "step1": "A locked section requires meeting one or more conditions before opening: completing another section, being within a date range, or belonging to a group.",
+        "step2": "Right under the title you can see the exact condition you still need to meet to unlock it.",
+        "step3": "If the condition is completing an earlier section, open that section and tap “Mark as completed” once you finish it."
       },
       "participants": {
         "title": "Participants",
@@ -11651,8 +11695,9 @@
       },
       "attendancePercent": {
         "title": "Attendance percentage",
-        "step1": "The attendance percentage is the share of the counted classes in which the student was present; each class without a present is an absence.",
-        "step2": "A QR class starts counting only when the teacher closes it."
+        "step1": "It is calculated by dividing the classes where you were marked present by the total number of closed classes in the course.",
+        "step2": "Each closed class where you are not marked present counts as one absence.",
+        "step3": "QR code classes only start counting toward your percentage once the instructor closes attendance for that session."
       },
       "attendanceStatuses": {
         "title": "Attendance statuses",
@@ -11666,11 +11711,17 @@
         "step2": "The limit starts at 3 absences and is changed in the attendance settings.",
         "step3": "The note you write on each alert is shown to the student."
       },
+      "studentAttendanceHistory": {
+        "title": "Attendance statuses and absence alert",
+        "step1": "In each class you are recorded as Present (counts as attended) or Absent (counts as an absence).",
+        "step2": "Your instructor may add a descriptive tag (such as “Arrived late” or “Left early”) and a note on that class row.",
+        "step3": "If you reach the course's absence threshold, the absence alert warning appears next to your counter along with any comment left by your instructor."
+      },
       "attendanceRanking": {
         "title": "Attendance ranking",
-        "step1": "The ranking orders the students of the course by attendance percentage, from highest to lowest.",
-        "step2": "If two have the same percentage they share the position; whoever has no percentage yet goes last.",
-        "step3": "The teaching team and the students of the course can see it."
+        "step1": "Orders enrolled students from highest to lowest by attendance percentage.",
+        "step2": "If you tie on percentage with a classmate, you share the position; anyone without a percentage yet goes last.",
+        "step3": "Only closed classes are included in the calculation."
       },
       "qrAttendance": {
         "title": "QR attendance",
@@ -11683,6 +11734,12 @@
         "step1": "Suspicion alerts warn when a student confirmed the QR from another network or from an unusual device; they never stop the student from registering.",
         "step2": "Each type has a level and you can hide it; hidden alerts are still recorded.",
         "step3": "“Confirm present” only marks it as reviewed; “Set absent” changes their mark."
+      },
+      "studentCourses": {
+        "title": "Your courses and view modes",
+        "step1": "Under In progress you see the active courses you are currently taking, and under History your archived courses to review materials and grades.",
+        "step2": "You can switch the layout between cards, rows, or the 3D harbor view.",
+        "step3": "If you turn on “Open courses in Adventure Mode”, opening a course takes you straight to the interactive challenge map instead of the classic panel."
       }
     },
     "common": {
@@ -11871,15 +11928,15 @@
       "active": "Active",
       "archived": "Archived",
       "statsAria": "Course progress and stats",
-      "livesTitle": "Available lives",
+      "livesTitle": "Lives available to attempt course challenges",
       "lives": "Lives",
-      "coinsTitle": "Coins earned",
+      "coinsTitle": "Coins earned in the course to spend in the shop",
       "coins": "Coins",
       "backpackTitle": "Inventory and backpack",
       "backpack": "Backpack",
       "backpackLink": "View the course inventory and backpack",
       "viewBackpack": "View backpack",
-      "xpTitle": "Level and experience",
+      "xpTitle": "Your current level and experience points (XP) in the course",
       "level": "Level {{ level }}",
       "chatAria": "Course chat: {{ name }}",
       "chat": "Chat",
@@ -12146,8 +12203,9 @@
       "schedule": "Schedule: {{ start }} to {{ end }}",
       "classroom": "Classroom: {{ value }}",
       "studentStatsAria": "Your stats in this subject",
-      "inventoryTitle": "Course backpack and inventory",
+      "inventoryTitle": "Open your backpack with items purchased in this course",
       "myBadges": "My badges",
+      "myBadgesTooltip": "View the badges you unlocked in this course",
       "invitationAria": "Course invitation code",
       "codeAria": "Code {{ code }}",
       "copyAria": "Copy invitation code {{ code }}",
@@ -13725,6 +13783,7 @@
       },
       "mine": {
         "title": "My attendance",
+        "historyTitle": "Class history",
         "loadError": "We could not load your attendance.",
         "loadErrorHint": "Try again in a few seconds.",
         "observationOf": "Note of the class of {{ date }}",
@@ -15170,7 +15229,10 @@
           "challenge": "Challenge",
           "run": "Run",
           "locked": "State"
-        }
+        },
+        "challengeNumber": "Challenge {{ n }}",
+        "openRun": "View run",
+        "openRunFor": "View the run: {{ challenge }}"
       },
       "pending": {
         "heading": "Pending evaluations",
@@ -18697,6 +18759,17 @@
         "step1": "Categories group your questions by topic. Each question can have up to 20.",
         "step2": "Before you type, we show the 4 you use most. Type to search all of them, ignoring accents and capitals.",
         "step3": "If you change only the categories, the question does not get a new version."
+      },
+      "draftVersion": {
+        "title": "Version",
+        "step1": "A version is the set of questions the AI generated for this request.",
+        "step2": "To approve it, none can be pending and at least one has to be approved.",
+        "step3": "An approved version no longer changes: to fix it, open a new version."
+      },
+      "draftImport": {
+        "title": "Import into the bank",
+        "step1": "Importing copies the approved questions into the question bank of your course.",
+        "step2": "A question that was already imported is not duplicated."
       }
     },
     "title": "Question bank",
@@ -19026,7 +19099,6 @@
     "aria": "Theoretical challenges",
     "quizzes": "My theoretical challenges",
     "bank": "Question bank",
-    "generate": "Generate with AI",
     "corrections": "Pending grading",
     "integrity": "Integrity review"
   },

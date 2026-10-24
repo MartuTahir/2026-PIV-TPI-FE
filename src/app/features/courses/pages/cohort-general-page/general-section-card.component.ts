@@ -16,6 +16,8 @@ import { GenericBadge, GenericDropdown, GenericIcon, GenericMenuItem } from '@20
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { COURSES_HELP_TOPICS } from '../../help-topics';
 
 import {
   SectionBlockedBy,
@@ -51,6 +53,7 @@ export interface SectionCardAction {
     GenericBadge,
     GenericDropdown,
     GenericIcon,
+    HelpHintComponent,
     RichContentComponent,
     SectionMarkdownComponent,
     GeneralSubsectionCardComponent,
@@ -64,6 +67,7 @@ export interface SectionCardAction {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GeneralSectionCardComponent {
+  protected readonly help = COURSES_HELP_TOPICS;
   readonly section = input.required<SectionResponse>();
   /** Zero-based position among the root sections, shown as "01", "02"... */
   readonly position = input.required<number>();
