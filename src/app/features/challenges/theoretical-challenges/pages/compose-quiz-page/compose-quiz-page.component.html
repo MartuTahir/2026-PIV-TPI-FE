@@ -207,41 +207,26 @@
   />
 </generic-drawer>
 
-<!-- The question editor slides in from the right, so the quiz it belongs to stays in sight. -->
-<generic-drawer
-  side="right"
-  size="xl"
-  class="editor-drawer"
-  [open]="editorOpen()"
-  [title]="editorTitle()"
-  [subtitle]="editorSubtitle()"
-  [closeLabel]="'myQuiz.composer.closeEditor' | t"
-  (closed)="requestCloseEditor()"
->
-  @if (editor(); as state) {
-    <div class="editor-body">
-      @if (state.key === null) {
-        @if (!state.type || typePickerOpen()) {
-          <generic-option-cards
-            class="type-picker"
-            name="new-question-type"
-            [label]="'myQuiz.composer.chooseType' | t"
-            [options]="questionTypeCards()"
-            [value]="state.type ?? undefined"
-            (valueChange)="chooseNewType($event)"
-          />
-        } @else {
-          <div class="type-summary">
-            <span>
-              {{ 'myQuiz.composer.typeChosen' | t }}
-              <strong>{{ typeLabel(state.type) }}</strong>
-            </span>
-            <generic-button variant="link" size="sm" (click)="changeNewType()">
-              {{ 'myQuiz.composer.changeType' | t }}
-            </generic-button>
-          </div>
-        }
-      }
+<!--
+  HU122: the question is written beside the panel of types, over the quiz that stays blurred
+  behind; each type keeps its own form while the editor is open.
+-->
+@if (editor(); as state) {
+  <app-question-workspace
+    [open]="editorOpen()"
+    [title]="editorTitle()"
+    [subtitle]="editorSubtitle()"
+    [closeLabel]="'myQuiz.composer.closeEditor' | t"
+    [typesLabel]="'myQuiz.composer.chooseType' | t"
+    [typesNoun]="'myQuiz.composer.typesNoun' | t"
+    [editorLabel]="editorTitle()"
+    [choices]="questionTypeChoices()"
+    [value]="state.type"
+    [locked]="state.key !== null"
+    (picked)="chooseNewType($event)"
+    (closed)="requestCloseEditor()"
+  >
+    <ng-container ngProjectAs="[editor]">
       @if (state.type && !editorReady()) {
         @if (editorLoadFailed()) {
           <generic-callout tone="danger" [title]="'myQuiz.preview.error' | t" />
@@ -252,14 +237,23 @@
           <generic-spinner [label]="'myQuiz.preview.loading' | t" />
         }
       }
-      @for (session of editorSessions(); track session.session) {
-        <app-theory-item-form
-          [type]="$any(session.type)"
-          [item]="editorItem()"
-          [fieldErrors]="session.fieldErrors"
-          [key]="'editor-' + session.session"
-          [columns]="true"
-        />
+      <!--
+        A new opening builds the forms again from their seed; a type kept stays as it was. The
+        one-item @for is not an alias (@let would not do): tracking by session is what throws the
+        forms away when a new opening replaces an editor that was still open.
+      -->
+      @for (session of [state.session]; track session) {
+        @for (type of editorTypes(); track type) {
+          <app-theory-item-form
+            class="editor-form"
+            [hidden]="type !== state.type"
+            [type]="type"
+            [item]="state.key === null ? null : editorItem()"
+            [fieldErrors]="type === state.type ? state.fieldErrors : {}"
+            [key]="'editor-' + session + '-' + type"
+            [columns]="true"
+          />
+        }
       }
       @if (editorProblems().length) {
         <generic-callout tone="danger" [title]="'myQuiz.composer.editorProblems' | t">
@@ -270,19 +264,17 @@
           </ul>
         </generic-callout>
       }
-    </div>
-  }
-  @if (editor(); as state) {
-    <div footer class="editor-actions">
+    </ng-container>
+    <ng-container ngProjectAs="[editorActions]">
       <generic-button variant="quiet" (click)="requestCloseEditor()">
         {{ 'myQuiz.composer.cancelEdit' | t }}
       </generic-button>
       <generic-button variant="primary" [disabled]="!editorReady()" (click)="confirmEditor()">
         {{ (state.key === null ? 'myQuiz.composer.addToQuiz' : 'myQuiz.composer.keepChanges') | t }}
       </generic-button>
-    </div>
-  }
-</generic-drawer>
+    </ng-container>
+  </app-question-workspace>
+}
 
 @if (editorDiscardPending()) {
   <generic-confirm-modal

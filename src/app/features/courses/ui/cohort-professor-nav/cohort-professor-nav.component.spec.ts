@@ -38,17 +38,19 @@ describe('CohortProfessorNavComponent', () => {
     const links = compiled.querySelectorAll('a.nav-link');
     const hrefs = Array.from(links).map(link => link.getAttribute('href'));
 
-    expect(links.length).toBe(7);
+    expect(links.length).toBe(6);
     expect(hrefs).toContain('/courses/test-cohort-123/general');
     expect(hrefs).toContain('/courses/test-cohort-123/participants');
     expect(hrefs).toContain('/courses/test-cohort-123/ai-consumption');
     expect(hrefs).not.toContain('/courses/test-cohort-123/settings');
     expect(hrefs).not.toContain('/courses/test-cohort-123/groups');
     expect(hrefs).not.toContain('/courses/test-cohort-123/parameters');
+    // The bank moved to the "Administrar curso" menu of the header.
+    expect(hrefs).not.toContain('/courses/test-cohort-123/question-bank');
 
     expect(compiled.textContent).toContain('Asistencias');
     expect(compiled.textContent).toContain('Calificaciones');
-    expect(compiled.textContent).toContain('Banco de preguntas');
+    expect(compiled.textContent).not.toContain('Banco de preguntas');
     expect(compiled.textContent).toContain('IA');
     expect(compiled.textContent).not.toContain('Chat');
     expect(compiled.textContent).not.toContain('Invitaciones');
