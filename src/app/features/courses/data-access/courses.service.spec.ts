@@ -368,7 +368,8 @@ describe('CoursesService', () => {
     service.exportCohortRosterCsv('cohort-101').subscribe(value => (result = value));
 
     expect(httpService.getEndpoint).toBe('/course/course-cohorts/cohort-101/student-roster');
-    expect(httpService.getOptions).toBeUndefined();
+    // The roster page shows its own callout, so the interceptor skips the global toast.
+    expect(httpService.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(result).toBe(blob);
   });
 

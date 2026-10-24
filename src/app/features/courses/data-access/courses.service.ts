@@ -354,6 +354,7 @@ export class CoursesService {
     }
     return this.httpService.getBlob(
       COHORT_ROSTER_EXPORT_ENDPOINT.replace('{cohortId}', encodeURIComponent(cohortId)),
+      inlineErrorOptions(),
     );
   }
 
