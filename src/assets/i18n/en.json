@@ -22930,5 +22930,33 @@
       "valueAxisLabel": "Value axis",
       "categoryAxisLabel": "Categories"
     }
+  },
+  "roadmapSetup": {
+    "title": "Configure roadmaps",
+    "lead": "Choose who can see each roadmap in the course.",
+    "back": "Back to roadmaps",
+    "open": "Configure roadmaps",
+    "noGroupsTitle": "There are no groups yet",
+    "noGroupsBody": "You can create a shared roadmap and add groups later.",
+    "groupsLink": "Go to Groups",
+    "modeLabel": "Roadmap distribution",
+    "shared": "One shared roadmap",
+    "perGroup": "One per group",
+    "adding": "This course already has roadmaps. Add any others you need.",
+    "primary": "Primary roadmap",
+    "roadmap": "Roadmap",
+    "name": "Name",
+    "assignment": "Groups that can see it",
+    "allGroups": "All groups",
+    "uncoveredTitle": "Some groups have no roadmap",
+    "failure": "The setup did not finish. Completed work is kept; retry to finish pending steps.",
+    "done": "assigned",
+    "pendingAssignment": "assignment pending",
+    "pendingCreate": "creation pending",
+    "add": "Add roadmap",
+    "saving": "Saving…",
+    "confirm": "Confirm",
+    "confirmTitle": "Configure these roadmaps?",
+    "confirmMessage": "The selected roadmaps will be created for this course."
   }
 }

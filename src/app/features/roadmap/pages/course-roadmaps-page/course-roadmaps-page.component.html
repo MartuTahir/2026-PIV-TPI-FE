@@ -4,6 +4,13 @@
       {{ 'courseRoadmaps.title' | t }}
     </h2>
     <p class="roadmaps-lead">{{ 'courseRoadmaps.lead' | t }}</p>
+    <a
+      genericButton
+      variant="secondary"
+      [routerLink]="['/roadmap/teacher/course', courseId(), 'roadmaps/setup']"
+    >
+      {{ 'roadmapSetup.open' | t }}
+    </a>
   </header>
 
   @if (readOnly()) {

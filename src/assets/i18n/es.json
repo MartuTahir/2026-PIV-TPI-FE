@@ -22930,5 +22930,33 @@
       "valueAxisLabel": "Eje de valores",
       "categoryAxisLabel": "Categorías"
     }
+  },
+  "roadmapSetup": {
+    "title": "Configurar roadmaps",
+    "lead": "Elegí quién ve cada roadmap del curso.",
+    "back": "Volver a roadmaps",
+    "open": "Configurar roadmaps",
+    "noGroupsTitle": "Todavía no hay comisiones",
+    "noGroupsBody": "Podés crear un roadmap compartido y agregar comisiones más adelante.",
+    "groupsLink": "Ir a Grupos",
+    "modeLabel": "Distribución de roadmaps",
+    "shared": "Uno compartido",
+    "perGroup": "Uno por comisión",
+    "adding": "El curso ya tiene roadmaps. Agregá los que necesites.",
+    "primary": "Roadmap principal",
+    "roadmap": "Roadmap",
+    "name": "Nombre",
+    "assignment": "Comisiones que lo ven",
+    "allGroups": "Todas las comisiones",
+    "uncoveredTitle": "Hay comisiones sin roadmap",
+    "failure": "No se completó todo. Se conservaron los avances; reintentá para completar lo pendiente.",
+    "done": "asignado",
+    "pendingAssignment": "pendiente de asignación",
+    "pendingCreate": "pendiente de creación",
+    "add": "Agregar roadmap",
+    "saving": "Guardando…",
+    "confirm": "Confirmar",
+    "confirmTitle": "¿Configurar estos roadmaps?",
+    "confirmMessage": "Se crearán los roadmaps seleccionados para el curso."
   }
 }

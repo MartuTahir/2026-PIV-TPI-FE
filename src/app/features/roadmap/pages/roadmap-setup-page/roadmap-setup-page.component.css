@@ -1,0 +1,32 @@
+.setup {
+  display: grid;
+  gap: 1rem;
+  max-width: 56rem;
+  margin-inline: auto;
+  padding: 1rem;
+  color: var(--tpi-text);
+}
+
+.setup header p {
+  color: var(--tpi-text-secondary);
+}
+
+.draft {
+  display: grid;
+  gap: 1rem;
+  border: 1px solid var(--tpi-border);
+  border-radius: 0.5rem;
+  padding: 1rem;
+}
+
+.draft fieldset {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: flex-end;
+}
