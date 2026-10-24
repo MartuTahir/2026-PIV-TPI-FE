@@ -18,8 +18,10 @@ import { SurveysService } from '../../data-access/surveys.service';
       @if (itemsResource.isLoading()) {
         <generic-spinner label="Cargando datos…" />
       } @else if (itemsResource.error()) {
-        <generic-callout tone="danger" title="Error">
-          <p>No pudimos cargar los datos de esta sección.</p>
+        <generic-callout tone="danger" title="Error al cargar encuestas">
+          <p>
+            No se pudieron cargar las encuestas pendientes. Revisá tu conexión e intentá nuevamente.
+          </p>
           <generic-button action variant="ghost" size="sm" (click)="itemsResource.reload()">
             Reintentar
           </generic-button>

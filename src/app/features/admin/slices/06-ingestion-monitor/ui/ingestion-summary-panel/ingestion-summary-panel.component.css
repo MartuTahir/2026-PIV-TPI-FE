@@ -94,6 +94,7 @@
   content: '';
   position: absolute;
   inset: 0;
+  z-index: 1;
   border-radius: var(--radius-card);
 }
 
@@ -109,7 +110,7 @@
 /* Above the stretched button, so its tooltip opens instead of the source. */
 .source-health {
   position: relative;
-  z-index: 1;
+  z-index: 2;
 }
 
 .source-name {
@@ -121,7 +122,7 @@
 .last-event,
 .dead-letters {
   position: relative;
-  z-index: 1;
+  z-index: 2;
 }
 
 .last-event {

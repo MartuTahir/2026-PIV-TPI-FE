@@ -698,6 +698,39 @@ export function registerLlmKeysMock(app, { requireSession }) {
         }
       : null;
   };
+  // Candidates with a card (the three slots), as /admin/evaluator-models lists them.
+  state.evaluator.slots ??= {};
+  const candidateView = (d, slot) => ({
+    ...evaluatorView(d.id),
+    candidate_slot: slot,
+    chat_verified_at: state.evaluator.chatVerified?.[d.id] ?? null,
+  });
+  app.get(
+    '/api/llm/admin/evaluator-models',
+    route((req, res) =>
+      send(res, 200, {
+        items: allDeployments()
+          .filter(d => d.kind !== 'moderation' && d.kind !== 'embedding')
+          .slice(0, 3)
+          .map((d, index) => candidateView(d, index + 1)),
+      }),
+    ),
+  );
+  app.post(
+    '/api/llm/admin/evaluator-models/:id/chat',
+    route((req, res) => {
+      const d = deployment(req.params.id);
+      if (!d) return problem(res, 404, 'not_found', 'El modelo no existe.');
+      const message = String(req.body?.message ?? '').trim();
+      if (!message) return problem(res, 400, 'validation_error', 'Escribí un mensaje.');
+      (state.evaluator.chatVerified ??= {})[d.id] = new Date().toISOString();
+      return send(res, 200, {
+        text: `Respuesta de prueba de ${d.model_id}: recibí "${message.slice(0, 60)}".`,
+        input_tokens: Math.max(1, Math.round(message.length / 4)),
+        output_tokens: 24,
+      });
+    }),
+  );
   app.get(
     '/api/llm/admin/evaluator-models/active',
     route((req, res) => send(res, 200, evaluatorView(state.evaluator.active))),

@@ -122,6 +122,7 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
               [config]="cfg"
               (configChange)="onConfigChange($event)"
               (categoryFocus)="onCategoryFocus($event)"
+              (ready)="closeAvatarEditor()"
               (closed)="closeAvatarEditor()"
             />
           }

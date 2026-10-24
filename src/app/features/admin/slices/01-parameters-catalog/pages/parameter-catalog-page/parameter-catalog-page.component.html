@@ -68,6 +68,11 @@
         <ng-template genericTableCell="name" let-row>
           <div class="param-title">
             <span>{{ row.name }}</span>
+            @if (row.dynamic) {
+              <generic-badge tone="secondary" size="sm">
+                {{ 'admin.backoffice.parameters.catalog.dynamicBadge' | t }}
+              </generic-badge>
+            }
           </div>
           @if (row.description) {
             <p class="param-desc" [title]="row.description">{{ row.description }}</p>

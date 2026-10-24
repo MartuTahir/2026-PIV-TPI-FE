@@ -92,9 +92,26 @@ function isSameAttempt(open: OpenAttemptCommand, again: OpenAttemptCommand): boo
 }
 
 /** Which of our messages describes a Motor refusal that is not a gate reason. */
-function failureKey(error: ApiError): 'exhausted' | 'cooldown' | 'unavailable' | 'generic' {
+function failureKey(
+  error: ApiError,
+):
+  | 'exhausted'
+  | 'cooldown'
+  | 'unavailable'
+  | 'generic'
+  | 'session'
+  | 'forbidden'
+  | 'limited'
+  | 'validation'
+  | 'missing' {
   if (error.slug === 'attempts-exhausted') return 'exhausted';
   if (error.slug === 'attempt-cooldown-active') return 'cooldown';
+  if (error.problem.status === 401) return 'session';
+  if (error.problem.status === 403) return 'forbidden';
+  if (error.problem.status === 429) return 'limited';
+  if (error.problem.status === 400 || error.problem.status === 422) return 'validation';
+  if (error.problem.status === 404) return 'missing';
+  if (error.problem.status >= 500) return 'unavailable';
   if (error.slug === 'service-unavailable' || error.problem.status === 503) return 'unavailable';
   return 'generic';
 }
