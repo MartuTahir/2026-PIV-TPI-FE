@@ -19,7 +19,11 @@ describe('EconomyInventoryComponent', () => {
     fixture.componentRef.setInput('course', value);
     fixture.detectChanges();
   };
-  const text = (): string => (host.textContent ?? '').replace(/\s+/g, ' ');
+  /** The popup of the picked item; the overlay draws it outside the component. */
+  const popup = (): HTMLElement | null => document.querySelector<HTMLElement>('.popup');
+  const popupText = (): string => (popup()?.textContent ?? '').replace(/\s+/g, ' ');
+  /** What the screen shows, the popup included. */
+  const text = (): string => `${(host.textContent ?? '').replace(/\s+/g, ' ')} ${popupText()}`;
   const titles = (selector: string): string[] =>
     Array.from(host.querySelectorAll(`${selector} generic-item-tile button`)).map(
       tile => tile.getAttribute('title') ?? '',
@@ -28,7 +32,7 @@ describe('EconomyInventoryComponent', () => {
   const poolTile = (name: string): HTMLButtonElement | null =>
     host.querySelector<HTMLButtonElement>(`.catalog generic-item-tile button[title^="${name}"]`);
   const press = (label: string): void => {
-    Array.from(host.querySelectorAll<HTMLButtonElement>('.info generic-button button'))
+    Array.from(document.querySelectorAll<HTMLButtonElement>('.popup generic-button button'))
       .find(button => button.textContent?.includes(label))
       ?.click();
     fixture.detectChanges();
@@ -93,7 +97,7 @@ describe('EconomyInventoryComponent', () => {
     show(course);
   });
 
-  it('explains how to equip by the backpack and the item statuses by the list title', () => {
+  it('explains how to equip by the backpack and the border colours by the list title', () => {
     const help = (selector: string): string | null =>
       host
         .querySelector(`${selector} app-help-hint button[aria-haspopup]`)
@@ -102,7 +106,20 @@ describe('EconomyInventoryComponent', () => {
     expect(help('.suitcase .pack-head')).toBe('Ayuda: Cómo equipar');
     expect(
       host.querySelector('.title-hint button[aria-haspopup]')?.getAttribute('aria-label'),
-    ).toBe('Ayuda: Ítems');
+    ).toBe('Ayuda: Ítems disponibles');
+  });
+
+  it('has the mascot peek up in the item popup, happy with the pick and startled by an error', () => {
+    const mood = (): string | null =>
+      popup()?.querySelector('.peek > app-mascot [data-mood]')?.getAttribute('data-mood') ?? null;
+    expect(host.querySelector('app-mascot')).toBeNull();
+
+    click(poolTile('Libro de Signals'));
+    expect(mood()).toBe('happy');
+
+    fixture.componentRef.setInput('saveError', 'accounting.inventory.saveFailed');
+    fixture.detectChanges();
+    expect(mood()).toBe('oops');
   });
 
   it('shows the backpack in 3D with no robot and no visible title, named after the course', () => {
@@ -201,6 +218,26 @@ describe('EconomyInventoryComponent', () => {
     expect(selection).toHaveBeenCalledTimes(2);
   });
 
+  it('glows every item in its type colour and fades the ones a chosen slot cannot take', () => {
+    show({
+      ...course,
+      equippedItems: [],
+      unlockedItems: [item('Práctico', { scope: 'PRACTICAL_ONLY' }), item('General')],
+    });
+    const tile = (name: string): HTMLElement | null | undefined =>
+      poolTile(name)?.closest<HTMLElement>('.drag');
+
+    expect(tile('Práctico')?.dataset['glow']).toBe('practice');
+    expect(tile('General')?.dataset['glow']).toBe('general');
+    expect(host.querySelectorAll('.pool .drag.glow').length).toBe(2);
+
+    click(freeSlots(1)[0]);
+
+    expect(tile('Práctico')?.classList).toContain('off-target');
+    expect(tile('Práctico')?.classList).not.toContain('glow');
+    expect(tile('General')?.classList).toContain('glow');
+  });
+
   it('leaves an item that does not fit the chosen row in the list and says why', () => {
     show({
       ...course,
@@ -218,7 +255,7 @@ describe('EconomyInventoryComponent', () => {
     expect(selection).not.toHaveBeenCalled();
 
     click(poolTile('Práctico'));
-    expect(host.querySelector('.detail')?.textContent).toContain('no entra en la fila de Teóricos');
+    expect(popupText()).toContain('no entra en la fila de Teóricos');
   });
 
   it('releases the chosen slot when pressed again, and double click then uses the first free slot', () => {
@@ -293,7 +330,7 @@ describe('EconomyInventoryComponent', () => {
 
     click(poolTile('Escudo triple'));
 
-    expect(host.querySelector('.info')?.textContent).toContain('3 de 3 usos');
+    expect(popupText()).toContain('3 de 3 usos');
   });
 
   it('describes the picked item by its type when Accounting sends no description', () => {
@@ -301,7 +338,7 @@ describe('EconomyInventoryComponent', () => {
 
     click(poolTile('Escudo'));
 
-    expect(host.querySelector('.detail')?.textContent).toContain('Absorbe fallos en desafíos.');
+    expect(popupText()).toContain('Absorbe fallos en desafíos.');
   });
 
   it('says so when no free slot fits the picked item', () => {
@@ -331,20 +368,74 @@ describe('EconomyInventoryComponent', () => {
     expect(text()).toContain('5 de 5 ítems disponibles');
   });
 
-  it('shows the picked item and its action in a card on the right, and a hint before', () => {
-    const card = (): string => host.querySelector('.detail')?.textContent ?? '';
-    expect(card()).toContain('Ítem seleccionado');
-    expect(card()).toContain('Tocá un ítem');
+  it('opens the picked item and its action in a popup, and closes it on a second tap', () => {
+    expect(popup()).toBeNull();
 
     click(poolTile('Libro de Signals'));
 
-    expect(card()).toContain('Libro de Signals');
-    expect(card()).toContain('Teóricos');
-    expect(host.querySelector('.detail generic-button')?.textContent).toContain('Equipar');
+    expect(popup()?.getAttribute('role')).toBe('dialog');
+    expect(popupText()).toContain('Ítem seleccionado');
+    expect(popupText()).toContain('Libro de Signals');
+    expect(popupText()).toContain('Teóricos');
+    expect(popupText()).toContain('Equipar');
 
     click(poolTile('Libro de Signals'));
 
-    expect(card()).toContain('Tocá un ítem');
+    expect(popup()).toBeNull();
+  });
+
+  it('closes the popup with its close button and with Escape', () => {
+    click(poolTile('Libro de Signals'));
+    click(popup()?.querySelector<HTMLButtonElement>('.popup-close button'));
+    expect(popup()).toBeNull();
+
+    click(poolTile('Libro de Signals'));
+    popup()?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(popup()).toBeNull();
+  });
+
+  it('follows the last unit into its slot once equipped, still picked, offering "Quitar"', () => {
+    click(poolTile('Libro de Signals'));
+    press('Equipar');
+    fixture.detectChanges();
+
+    expect(selection).toHaveBeenCalledTimes(1);
+    expect(popupText()).toContain('En la mochila');
+    expect(popupText()).toContain('Quitar');
+
+    press('Quitar');
+    fixture.detectChanges();
+
+    expect(popup()).toBeNull();
+    expect(selection).toHaveBeenCalledTimes(2);
+  });
+
+  it('closes the popup when its tile leaves the page: another page, filter or order', () => {
+    const many = Array.from({ length: 25 }, (_, i) =>
+      item(`General ${String(i).padStart(2, '0')}`),
+    );
+    show({ ...course, unlockedItems: many, equippedItems: [] });
+    click(poolTile('General 00'));
+    expect(popup()).not.toBeNull();
+
+    emit(GenericPagination, 'pageChange', 1);
+    expect(popup()).toBeNull();
+
+    click(poolTile('General 20'));
+    emit(GenericSearchField, 'valueChange', 'General 2');
+    expect(popup()).toBeNull();
+  });
+
+  it('moves focus into the popup and back to the tile when its close button is pressed', async () => {
+    click(poolTile('Libro de Signals'));
+    await fixture.whenStable();
+
+    expect(popup()?.contains(document.activeElement)).toBe(true);
+
+    click(popup()?.querySelector<HTMLButtonElement>('.popup-close button'));
+
+    expect(document.activeElement).toBe(poolTile('Libro de Signals'));
   });
 
   it('pages the available items with the kit pager and focuses the list', () => {
@@ -509,10 +600,10 @@ describe('EconomyInventoryComponent', () => {
     click(poolTile('Caja de herramientas'));
 
     const equip = Array.from(
-      host.querySelectorAll<HTMLButtonElement>('.info generic-button button'),
-    )[0];
-    expect(equip.disabled).toBe(true);
-    expect(text()).toContain('Guardando tu equipamiento');
+      document.querySelectorAll<HTMLButtonElement>('.popup generic-button button'),
+    ).find(button => button.textContent?.includes('Equipar'));
+    expect(equip?.disabled).toBe(true);
+    expect(text()).not.toContain('Guardando tu equipamiento');
 
     fixture.componentRef.setInput('saving', false);
     fixture.componentRef.setInput('saveError', 'accounting.inventory.saveFailed');

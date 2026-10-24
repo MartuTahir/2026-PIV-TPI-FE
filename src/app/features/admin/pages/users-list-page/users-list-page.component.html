@@ -55,7 +55,7 @@
 
   @if (users.error()) {
     <generic-callout tone="danger" [title]="'No pudimos cargar los usuarios'">
-      Revisá tu conexión e intentá de nuevo.
+      {{ errorMessage() }}
       <generic-button action variant="ghost" size="sm" (click)="users.reload()">
         Reintentar
       </generic-button>

@@ -157,6 +157,9 @@ export class TeacherPanelPageComponent {
   /** Course from the `reports/teacher/:courseId` route; absent on `reports/teacher`. */
   readonly courseId = input<string | undefined>(undefined);
 
+  /** Risk level the panel opens filtered by (`?risk=RED`), as the overview links to it. */
+  readonly risk = input<string | undefined>(undefined);
+
   /** The course to show: the route parameter without spaces, or undefined when there is none. */
   readonly course = computed(() => {
     const course = this.courseId()?.trim();
@@ -270,10 +273,13 @@ export class TeacherPanelPageComponent {
   /** Who each student is, for the accounts looked up so far; a student not in it is shown by id. */
   readonly identities = computed(() => toIdentityMap(this.userLookup.users()));
 
-  /** Risk filter; asking for another course starts again from everyone. */
-  readonly filter = linkedSignal<string | undefined, RiskFilter>({
-    source: () => this.course(),
-    computation: () => 'ALL',
+  /** Risk filter; another course starts again from the level in the link, or from everyone. */
+  readonly filter = linkedSignal<
+    { course: string | undefined; risk: string | undefined },
+    RiskFilter
+  >({
+    source: () => ({ course: this.course(), risk: this.risk() }),
+    computation: ({ risk }) => toRiskFilter(risk),
   });
 
   /** Evolution filter; asking for another course starts again from everyone. */

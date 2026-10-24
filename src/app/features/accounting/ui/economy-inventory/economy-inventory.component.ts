@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
   afterNextRender,
   computed,
   inject,
@@ -12,8 +13,12 @@ import {
   signal,
   untracked,
   viewChild,
+  viewChildren,
 } from '@angular/core';
+import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { CdkDrag, CdkDragDrop, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
+import { CdkConnectedOverlay } from '@angular/cdk/overlay';
+import type { ConnectedOverlayPositionChange, ConnectedPosition } from '@angular/cdk/overlay';
 
 import {
   GenericBadge,
@@ -67,6 +72,7 @@ import {
   sortInventory,
 } from '../../data-access/inventory-filters';
 import type { InventoryFilters, InventorySort } from '../../data-access/inventory-filters';
+import { tileScope } from '../../data-access/item-art';
 import { AccountingBackpackComponent } from '../accounting-backpack/accounting-backpack.component';
 import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-item-slot.component';
 import { ItemViewer3dComponent } from '../item-viewer-3d/item-viewer-3d.component';
@@ -76,6 +82,8 @@ import { buildBackpackModel } from '../accounting-backpack/backpack-model';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
+import { MascotComponent } from '../../../../core/ui/mascot/mascot.component';
+import type { MascotMood } from '../../../../core/ui/mascot/mascot.component';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
@@ -134,8 +142,8 @@ interface FilterMenu {
  * Inventory screen of one course. On the left, the backpack: a row per kind of challenge with
  * three slots each, one unit of an item per slot; general items fit in any row. In the middle,
  * every available item in one list, narrowed by name, scope, type and room in the backpack, in
- * the order the student picks and paged below. On the right, a card with the picked item and its
- * "Equipar" or "Quitar" action; a free slot pressed while an item is picked also receives it.
+ * the order the student picks and paged below. Tapping an item opens a popup under its tile with
+ * its "Equipar" or "Quitar" action; a free slot pressed while an item is picked also receives it.
  * A free slot pressed with nothing picked becomes the chosen slot: a double click on an available
  * item (or "Equipar") puts it there, and the next free slot of the row stays chosen for the next
  * one. Items also move by dragging them between the list and the slots. Every change is the whole
@@ -146,6 +154,8 @@ interface FilterMenu {
   imports: [
     AnnouncePaginationDirective,
     TPipe,
+    CdkConnectedOverlay,
+    CdkTrapFocus,
     CdkDrag,
     CdkDropList,
     CdkDropListGroup,
@@ -166,6 +176,7 @@ interface FilterMenu {
     ItemViewer3dComponent,
     HelpHintComponent,
     HelpHintBesideTitleDirective,
+    MascotComponent,
   ],
   templateUrl: './economy-inventory.component.html',
   styleUrl: './economy-inventory.component.css',
@@ -186,6 +197,7 @@ export class EconomyInventoryComponent {
 
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
 
   constructor() {
     afterNextRender(() => this.fitPageToList());
@@ -213,6 +225,46 @@ export class EconomyInventoryComponent {
   protected readonly target = linkedSignal<string, BagSlot | null>({
     source: this.courseId,
     computation: () => null,
+  });
+
+  /** Every tile drawn, of the list and of the slots, each marked with the item it picks. */
+  private readonly tiles = viewChildren('pickTile', { read: ElementRef<HTMLElement> });
+
+  /**
+   * Tile of the picked item drawn now; the popup hangs from it and focus returns to it. It follows
+   * the unit into its slot when equipped, and it is gone when the tile leaves the page.
+   */
+  protected readonly popupAnchor = computed(() => {
+    const picked = this.picked();
+    if (!picked) return null;
+    const key = picked.from === 'pool' ? `pool:${picked.itemId}` : `slot:${picked.instanceId}`;
+    const tiles = this.tiles().map(tile => tile.nativeElement as HTMLElement);
+    return tiles.find(tile => tile.getAttribute('data-pick') === key) ?? null;
+  });
+
+  /** Popup of the picked item, to move the focus into it. */
+  private readonly popupPanel = viewChild<ElementRef<HTMLElement>>('popupPanel');
+
+  /** Origin the closed popup keeps, since the overlay always needs one. */
+  protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** Under the tile, centred; near an edge it lines up with the tile instead, and with no room
+   * below it opens above. The first one that fits wins. */
+  protected readonly popupPositions: ConnectedPosition[] = (['bottom', 'top'] as const).flatMap(
+    side =>
+      (['center', 'start', 'end'] as const).map((x): ConnectedPosition => ({
+        originX: x,
+        originY: side,
+        overlayX: x,
+        overlayY: side === 'bottom' ? 'top' : 'bottom',
+        offsetY: side === 'bottom' ? 12 : -12,
+      })),
+  );
+
+  /** Where the popup opened, so its arrow points at the tile. */
+  protected readonly popupPlacement = signal<{ above: boolean; align: string }>({
+    above: false,
+    align: 'center',
   });
 
   /** Last unit equipped or removed, by any means; the 3D backpack takes it in or gives it back. */
@@ -343,6 +395,66 @@ export class EconomyInventoryComponent {
     return sortInventory(filterInventory(this.available(), this.filters(), fits), this.sort());
   });
 
+  /**
+   * True when a slot is chosen and an item of `scope` cannot go in its row, so the list fades it
+   * and the ones that can stand out.
+   */
+  protected isOffTarget(scope: ItemScope): boolean {
+    const target = this.targetInfo();
+    return target !== null && !canEquipIn(scope, target.row);
+  }
+
+  /** The popup shows while the picked item is still there and its tile is drawn. */
+  protected readonly popupOpen = computed(
+    () => this.popupAnchor() !== null && this.selected() !== null,
+  );
+
+  /** Closes the popup and lets go of the picked item. */
+  protected closePopup(): void {
+    this.picked.set(null);
+  }
+
+  /** Closed from inside the popup ("×" or Escape): focus goes back to the tile it hung from. */
+  protected closePopupToTile(): void {
+    const anchor = this.popupAnchor();
+    this.closePopup();
+    anchor?.querySelector<HTMLElement>('button, [tabindex]')?.focus();
+  }
+
+  /** Focus enters the popup when it opens, or when the button that had it was replaced. */
+  protected focusPopup(): void {
+    afterNextRender(() => this.popupPanel()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  /** A click elsewhere on the page closes it; clicks on this screen are tiles and slots, which
+   * pick another item or take the picked one, so they handle the popup themselves. */
+  protected closePopupOutside(event: MouseEvent): void {
+    const target = event.target;
+    if (target instanceof Node && this.host.nativeElement.contains(target)) return;
+    this.closePopup();
+  }
+
+  protected onPopupPosition({ connectionPair }: ConnectedOverlayPositionChange): void {
+    this.popupPlacement.set({
+      above: connectionPair.overlayY === 'bottom',
+      align: connectionPair.overlayX,
+    });
+  }
+
+  protected onPopupKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape') this.closePopupToTile();
+  }
+
+  /** True when an item of `scope` glows in its scope colour: always, unless the chosen slot rules it out. */
+  protected glows(scope: ItemScope): boolean {
+    return !this.isOffTarget(scope);
+  }
+
+  /** Kit scope of an item, which names the colour of its glow. */
+  protected glowScope(scope: ItemScope): string {
+    return tileScope(scope);
+  }
+
   /** The page shown: the one asked for, pulled back when the list shrinks below it. */
   protected readonly page = computed(() => {
     const lastPage = Math.max(0, Math.ceil(this.shown().length / this.pageSize()) - 1);
@@ -458,6 +570,12 @@ export class EconomyInventoryComponent {
     };
   });
 
+  /** The mascot in the item popup is happy with the pick and startled by a failed save. */
+  protected readonly mascotMood = computed((): MascotMood => {
+    if (this.saveError()) return 'oops';
+    return this.selected() ? 'happy' : 'idle';
+  });
+
   /** The chosen slot, while it is still free, with the name of its row. */
   protected readonly targetInfo = computed(() => {
     const target = this.target();
@@ -543,23 +661,26 @@ export class EconomyInventoryComponent {
     return false;
   }
 
+  /** Tapping an item picks it and opens its popup; tapping it again lets it go. */
   protected pickFromPool(item: AccountingItem): void {
-    this.picked.set(
-      this.isPicked({ from: 'pool', itemId: item.id }) ? null : { from: 'pool', itemId: item.id },
-    );
+    const again = this.isPicked({ from: 'pool', itemId: item.id });
+    this.picked.set(again ? null : { from: 'pool', itemId: item.id });
   }
 
   protected pickFromSlot(instanceId: string): void {
-    this.picked.set(
-      this.isPicked({ from: 'slot', instanceId }) ? null : { from: 'slot', instanceId },
-    );
+    const again = this.isPicked({ from: 'slot', instanceId });
+    this.picked.set(again ? null : { from: 'slot', instanceId });
   }
 
-  /** "Equipar": one free unit of the picked item goes to the first free slot it fits. */
+  /**
+   * "Equipar": one free unit of the picked item goes to the first free slot it fits. The popup
+   * follows the unit when it was the last one, and "Quitar" takes the place of the button.
+   */
   protected equipPicked(): void {
     const selected = this.selected();
     if (selected?.from !== 'pool' || !selected.slot) return;
     this.equipInto(selected.item.id, selected.slot);
+    this.focusPopup();
   }
 
   /** A free slot pressed while an item of the stock is picked receives one unit of it. */
@@ -573,10 +694,12 @@ export class EconomyInventoryComponent {
     if (!this.saving()) this.remove(instanceId);
   }
 
-  /** "Quitar" of the picked unit. */
+  /** "Quitar" of the picked unit: the popup closes and focus goes to the list the unit is back in. */
   protected removePicked(): void {
     const picked = this.picked();
-    if (picked?.from === 'slot') this.remove(picked.instanceId);
+    if (picked?.from !== 'slot') return;
+    this.remove(picked.instanceId);
+    this.results()?.nativeElement.focus();
   }
 
   /** "Quitar": the unit leaves its slot and goes back to the stock. */
@@ -628,7 +751,9 @@ export class EconomyInventoryComponent {
     if (data.from === 'slot') this.remove(data.instanceId);
   }
 
+  /** Another filter, order or page redraws the list, so the picked item and its popup go. */
   protected setFilters(change: Partial<InventoryFilters>): void {
+    this.closePopup();
     this.filters.update(filters => ({ ...filters, ...change }));
   }
 
@@ -651,16 +776,20 @@ export class EconomyInventoryComponent {
   }
 
   protected clearFilters(): void {
+    this.closePopup();
     this.filters.set(NO_INVENTORY_FILTERS);
   }
 
   protected setSort(id: string | undefined): void {
     const sort = INVENTORY_SORTS.find(known => known === id);
-    if (sort) this.sort.set(sort);
+    if (!sort) return;
+    this.closePopup();
+    this.sort.set(sort);
   }
 
   /** Another page: the list takes the focus, so a keyboard or screen reader starts on it. */
   protected changePage(page: number): void {
+    this.closePopup();
     this.requestedPage.set(page);
     this.results()?.nativeElement.focus();
   }

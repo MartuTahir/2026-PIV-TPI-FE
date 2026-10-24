@@ -7,6 +7,8 @@ import { ApiError, problemTypeSlug } from '../../../core/models/problem-details.
 export interface MarketFieldError {
   field: string;
   message: string;
+  /** Stable code of the violation (e.g. `VALIDATION_INVALID_VALUE`), when tpi-market sends one. */
+  code?: string;
 }
 
 /** The parts of a tpi-market error the Mercado screens show. */
@@ -32,18 +34,20 @@ interface MarketProblemBody {
   errors?: readonly unknown[];
 }
 
+/** One field error of the body, or none when it lacks a text `field` or `message`. */
+function toFieldError(entry: unknown): MarketFieldError[] {
+  if (typeof entry !== 'object' || entry === null) return [];
+  const { field, message, code } = entry as Record<string, unknown>;
+  if (typeof field !== 'string' || typeof message !== 'string') return [];
+  return [typeof code === 'string' ? { field, message, code } : { field, message }];
+}
+
 function fromBody(body: MarketProblemBody | null | undefined, status?: number): MarketProblem {
   const errors = body?.errors;
   return {
     status: status ?? body?.status,
     detail: body?.detail,
-    errors: Array.isArray(errors)
-      ? errors.filter((entry: unknown): entry is MarketFieldError => {
-          if (typeof entry !== 'object' || entry === null) return false;
-          const field = entry as Record<string, unknown>;
-          return typeof field['field'] === 'string' && typeof field['message'] === 'string';
-        })
-      : [],
+    errors: Array.isArray(errors) ? errors.flatMap(toFieldError) : [],
   };
 }
 

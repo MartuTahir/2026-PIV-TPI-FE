@@ -114,6 +114,7 @@ class MockAuthService {
 
 class MockChatChannelStateService {
   readonly messages = signal<readonly LocalChatMessage[]>([]);
+  readonly reportedMessageIds = signal<ReadonlySet<string>>(new Set());
   readonly pendingCount = signal(0);
 
   readonly replyTarget = signal<LocalChatMessage | null>(null);

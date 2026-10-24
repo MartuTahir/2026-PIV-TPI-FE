@@ -171,6 +171,20 @@ export class ChatPanelDataService {
   /** Offers the directory resolved per course, keyed by course id. */
   readonly offers = this.offersState.asReadonly();
 
+  /** Checks if a channel ID corresponds to a group/course conversation. */
+  isGroupChannel(channelId: string): boolean {
+    const conv = this.conversations().find(c => c.id === channelId);
+    if (conv) {
+      return conv.kind === 'GROUP';
+    }
+    for (const channel of this.groupChannelsState().values()) {
+      if (channel.id === channelId) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /** Loads courses, rosters, group channels, conversations and unread counts. */
   load(): void {
     if (this.statusState() === 'loading') {

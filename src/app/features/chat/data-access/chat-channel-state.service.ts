@@ -14,6 +14,7 @@ import {
 } from './chat.models';
 import { referenceTo } from './chat-reply.logic';
 import { ChatMessageModeratedEvent } from './chat-reports.models';
+import { ChatSoundService } from './chat-sound.service';
 import { ChatStompService } from './chat-stomp.service';
 
 /** How long the screen waits for the agent before it says it took too long. */
@@ -45,6 +46,7 @@ function replyFields(
 export class ChatChannelStateService {
   private readonly stomp = inject(ChatStompService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly sound = inject(ChatSoundService, { optional: true });
 
   /** Active channel/room identifier currently loaded in the session. */
   readonly currentChannelId = signal<string | null>(null);
@@ -669,6 +671,7 @@ export class ChatChannelStateService {
     };
 
     this.messages.update(list => [...list, incomingMessage]);
+    this.sound?.onIncomingMessage(channelId, broadcast.authorId, broadcast.messageId);
   }
 
   private toDelivered(item: ChannelMessage, channelId: string, viewerId: string): LocalChatMessage {

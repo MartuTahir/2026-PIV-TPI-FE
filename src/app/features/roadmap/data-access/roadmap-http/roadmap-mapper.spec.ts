@@ -11,6 +11,7 @@ import {
   backendSectionToSection,
   backendRulesToNodeRules,
   backendNodeTypeToFront,
+  backendNodeTypeToBoundary,
   frontIconKeyToBackend,
   frontNodeTypeToBackend,
   fromBackendBiome,
@@ -25,11 +26,13 @@ import {
   toNodeBlockReason,
 } from './roadmap-mapper';
 import type { NodeBlockReason } from '../roadmap/roadmap.models';
+import { NODE_TYPES } from '../roadmap/roadmap.models';
 import {
   BackendBiome,
   BackendMissingRule,
   BackendNodeProgressView,
   BackendRoadmapResponse,
+  BackendSectionResponse,
 } from './backend-roadmap.dto';
 
 describe('roadmap-mapper', () => {
@@ -64,6 +67,59 @@ describe('roadmap-mapper', () => {
     expect(plain.subsections).toBeUndefined();
   });
 
+  it('keeps every nested level of subsections, down to the fifth (HU-58)', () => {
+    const level5: BackendSectionResponse = { id: 's-5', name: 'Nivel 5', sortOrder: 1, nodes: [] };
+    const level4: BackendSectionResponse = {
+      id: 's-4',
+      name: 'Nivel 4',
+      sortOrder: 1,
+      nodes: [],
+      subsections: [level5],
+    };
+    const level3: BackendSectionResponse = {
+      id: 's-3',
+      name: 'Nivel 3',
+      sortOrder: 1,
+      nodes: [],
+      subsections: [level4],
+    };
+    const unit = backendSectionToSection({
+      id: 's-1',
+      name: 'Unidad 1',
+      sortOrder: 1,
+      nodes: [],
+      subsections: [{ id: 's-2', name: 'Nivel 2', sortOrder: 1, nodes: [], subsections: [level3] }],
+    });
+
+    const names: string[] = [];
+    let current = unit;
+    for (let depth = 2; depth <= 5; depth++) {
+      current = current.subsections![0];
+      names.push(current.name);
+    }
+
+    expect(names).toEqual(['Nivel 2', 'Nivel 3', 'Nivel 4', 'Nivel 5']);
+  });
+
+  it('keeps the Courses anchor of a section when the backend sends it (HU-36)', () => {
+    const anchored = backendSectionToSection({
+      id: 's-1',
+      name: 'Unidad 1',
+      sortOrder: 1,
+      nodes: [],
+      courseSectionId: 'course-section-1',
+    });
+    const legacy = backendSectionToSection({
+      id: 's-2',
+      name: 'Unidad 2',
+      sortOrder: 2,
+      nodes: [],
+    });
+
+    expect(anchored.courseSectionId).toBe('course-section-1');
+    expect('courseSectionId' in legacy).toBe(false);
+  });
+
   it('translates every front node type to its backend counterpart', () => {
     expect(frontNodeTypeToBackend('theory')).toBe('CONTENT');
     expect(frontNodeTypeToBackend('theoretical-challenge')).toBe('THEORETICAL_CHALLENGE');
@@ -78,6 +134,52 @@ describe('roadmap-mapper', () => {
     expect(backendNodeTypeToFront('PRACTICAL_CHALLENGE')).toBe('practical-challenge');
     expect(backendNodeTypeToFront('EXAM')).toBe('boss');
     expect(backendNodeTypeToFront('UNIT')).toBe('milestone');
+  });
+
+  it('reads the unit boundaries of the wire as boundaries, never as activities (HU-64)', () => {
+    const start = backendNodeToActivity({
+      id: 'start-1',
+      type: 'START',
+      name: 'Bienvenidos',
+      sortOrder: 0,
+      mandatory: true,
+    });
+    const end = backendNodeToActivity({
+      id: 'end-1',
+      type: 'END',
+      name: 'Fin de la unidad',
+      sortOrder: 9,
+      mandatory: true,
+      available: false,
+    });
+
+    expect(start).toMatchObject({
+      id: 'start-1',
+      name: 'Bienvenidos',
+      boundary: 'start',
+      positionX: 0,
+      positionY: 0,
+      sortOrder: 0,
+    });
+    expect(end).toMatchObject({ boundary: 'end', available: false });
+
+    // A boundary is not an activity: no catalog type, no rule, no challenge, no retries.
+    expect(start.type).toBeUndefined();
+    expect(end.type).toBeUndefined();
+    expect(start.prerequisiteMode).toBeUndefined();
+    expect(start.challengeId).toBeUndefined();
+  });
+
+  it('keeps the editable types free of boundaries in both directions', () => {
+    for (const type of NODE_TYPES) {
+      expect(frontNodeTypeToBackend(type)).not.toBe('START');
+      expect(frontNodeTypeToBackend(type)).not.toBe('END');
+    }
+    expect(backendNodeTypeToFront('START')).toBeUndefined();
+    expect(backendNodeTypeToFront('END')).toBeUndefined();
+    expect(backendNodeTypeToBoundary('START')).toBe('start');
+    expect(backendNodeTypeToBoundary('END')).toBe('end');
+    expect(backendNodeTypeToBoundary('CONTENT')).toBeUndefined();
   });
 
   it('maps a backend node to a front activity with backend defaults', () => {
@@ -96,7 +198,6 @@ describe('roadmap-mapper', () => {
       name: 'Quiz',
       type: 'theoretical-challenge',
       isMandatory: true,
-      allowedRetries: 0,
       challengeId: 'ch-1',
       positionX: 0,
       positionY: 0,
@@ -105,6 +206,8 @@ describe('roadmap-mapper', () => {
       livesPolicy: 'RECOVERY',
       available: true,
     });
+    // An editable node is never a boundary (HU-64).
+    expect(activity.boundary).toBeUndefined();
   });
 
   it('keeps the backend availability flag when present', () => {
@@ -134,6 +237,28 @@ describe('roadmap-mapper', () => {
 
     expect(activity.challengeUnavailable).toBe(true);
     expect(activity.available).toBe(false);
+  });
+
+  it('carries whether the node uses the AI, and adds no key when the backend omits it', () => {
+    const withAi = backendNodeToActivity({
+      id: 'n-1',
+      type: 'CONTENT',
+      name: 'Intro',
+      sortOrder: 1,
+      mandatory: true,
+      usesAi: true,
+    });
+    const withoutAi = backendNodeToActivity({
+      id: 'n-2',
+      type: 'CONTENT',
+      name: 'Intro 2',
+      sortOrder: 2,
+      mandatory: true,
+    });
+
+    expect(withAi.usesAi).toBe(true);
+    // Absent means off, but the key stays out so older nodes keep their shape.
+    expect('usesAi' in withoutAi).toBe(false);
   });
 
   it('carries the linked Courses material of a content node (HU-04)', () => {
@@ -311,6 +436,7 @@ describe('roadmap-mapper', () => {
       name: 'Lab',
       sortOrder: 1,
       mandatory: true,
+      allowedRetries: 2,
     });
     expect(toBackendRulesBody('OR', ['n-1'])).toEqual({ mode: 'OR', prerequisiteNodeIds: ['n-1'] });
   });
@@ -358,6 +484,7 @@ describe('roadmap-mapper', () => {
       sortOrder: 1,
       mandatory: true,
       iconKey: 'GENERIC_SWORD',
+      allowedRetries: 2,
     });
   });
 
@@ -396,6 +523,7 @@ describe('roadmap-mapper', () => {
       name: 'Intro',
       sortOrder: 1,
       mandatory: false,
+      allowedRetries: 0,
       description: 'What is a roadmap',
       difficulty: 'BASIC',
       resourceUrl: 'https://example.test/m.pdf',
@@ -407,6 +535,140 @@ describe('roadmap-mapper', () => {
     expect(
       toBackendNodePatchBody({ description: 'Other text', difficulty: 'ADVANCED', positionX: 4 }),
     ).toEqual({ description: 'Other text', difficulty: 'ADVANCED', positionX: 4 });
+  });
+
+  describe('availability window and challenge parameters (backend NodeRequest/SectionRequest)', () => {
+    it('reads the window and the challenge parameters the backend sends', () => {
+      const activity = backendNodeToActivity({
+        id: 'n-1',
+        type: 'PRACTICAL_CHALLENGE',
+        name: 'Lab',
+        sortOrder: 1,
+        mandatory: true,
+        availableFrom: '2026-01-10T10:00:00Z',
+        availableUntil: '2026-02-10T10:00:00Z',
+        allowedRetries: 2,
+        timeLimitMinutes: 45,
+      });
+
+      expect(activity.availableFrom).toBe('2026-01-10T10:00:00Z');
+      expect(activity.availableUntil).toBe('2026-02-10T10:00:00Z');
+      expect(activity.allowedRetries).toBe(2);
+      expect(activity.timeLimitMinutes).toBe(45);
+    });
+
+    it('keeps zero and drops null, because "no attempt" and "no override" are different answers', () => {
+      const zero = backendNodeToActivity({
+        id: 'n-1',
+        type: 'PRACTICAL_CHALLENGE',
+        name: 'Lab',
+        sortOrder: 1,
+        mandatory: true,
+        availableFrom: '2026-01-10T10:00:00Z',
+        availableUntil: null,
+        allowedRetries: 0,
+        timeLimitMinutes: null,
+      });
+      const unset = backendNodeToActivity({
+        id: 'n-2',
+        type: 'PRACTICAL_CHALLENGE',
+        name: 'Quiz',
+        sortOrder: 2,
+        mandatory: true,
+      });
+
+      expect(zero.allowedRetries).toBe(0);
+      expect(zero.availableUntil).toBeUndefined();
+      expect(zero.timeLimitMinutes).toBeUndefined();
+      expect('allowedRetries' in unset).toBe(false);
+      expect('timeLimitMinutes' in unset).toBe(false);
+      expect('availableFrom' in unset).toBe(false);
+      expect('availableUntil' in unset).toBe(false);
+    });
+
+    it('reads the window of a unit, and leaves a unit without it as before', () => {
+      const unit = backendSectionToSection({
+        id: 's-1',
+        name: 'Unidad 1',
+        sortOrder: 1,
+        availableFrom: '2026-01-10T10:00:00Z',
+        availableUntil: '2026-02-10T10:00:00Z',
+        nodes: [],
+      });
+      const open = backendSectionToSection({
+        id: 's-2',
+        name: 'Unidad 2',
+        sortOrder: 2,
+        nodes: [],
+      });
+
+      expect(unit.availableFrom).toBe('2026-01-10T10:00:00Z');
+      expect(unit.availableUntil).toBe('2026-02-10T10:00:00Z');
+      expect('availableFrom' in open).toBe(false);
+      expect('availableUntil' in open).toBe(false);
+    });
+
+    it('sends the window and the challenge parameters on create', () => {
+      const body = toBackendNodeBody(
+        {
+          name: 'Lab',
+          type: 'practical-challenge',
+          isMandatory: true,
+          allowedRetries: 2,
+          timeLimitMinutes: 45,
+          availableFrom: '2026-01-10T10:00:00Z',
+          availableUntil: '2026-02-10T10:00:00Z',
+        },
+        1,
+      );
+
+      expect(body).toEqual({
+        type: 'PRACTICAL_CHALLENGE',
+        name: 'Lab',
+        sortOrder: 1,
+        mandatory: true,
+        allowedRetries: 2,
+        timeLimitMinutes: 45,
+        availableFrom: '2026-01-10T10:00:00Z',
+        availableUntil: '2026-02-10T10:00:00Z',
+      });
+    });
+
+    it('sends zero attempts, and omits what the front does not know', () => {
+      const zero = toBackendNodeBody(
+        { name: 'Lab', type: 'practical-challenge', isMandatory: true, allowedRetries: 0 },
+        1,
+      );
+      const unknown = toBackendNodeBody(
+        { name: 'Quiz', type: 'practical-challenge', isMandatory: true },
+        2,
+      );
+
+      expect(zero.allowedRetries).toBe(0);
+      expect('allowedRetries' in unknown).toBe(false);
+      expect('timeLimitMinutes' in unknown).toBe(false);
+      expect('availableFrom' in unknown).toBe(false);
+      expect('availableUntil' in unknown).toBe(false);
+    });
+
+    it('sends the unit window with the body, because the PUT replaces the whole section', () => {
+      expect(
+        toBackendSectionBody('Unidad 1', 1, 'Desert', {
+          availableFrom: '2026-01-10T10:00:00Z',
+          availableUntil: '2026-02-10T10:00:00Z',
+        }),
+      ).toEqual({
+        name: 'Unidad 1',
+        sortOrder: 1,
+        biome: 'DESERT',
+        availableFrom: '2026-01-10T10:00:00Z',
+        availableUntil: '2026-02-10T10:00:00Z',
+      });
+      // A unit without a window still sends the meaning "no bound" (absent on the wire), like the biome.
+      const open = toBackendSectionBody('Unidad 2', 2, undefined);
+      expect('availableFrom' in open).toBe(false);
+      expect('availableUntil' in open).toBe(false);
+    });
   });
 
   it('falls back to the requested ids when the rules response omits them', () => {

@@ -54,6 +54,15 @@ import type { GroupComparisonRow } from '../../data-access/group-progress/group-
               <span role="status" class="error-msg">
                 {{ 'groupProgress.comparison.rowError' | t }}
               </span>
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [disabled]="retrying()"
+                (click)="retryRequested.emit()"
+                [ariaLabel]="'groupProgress.comparison.retryGroup' | t: { group: item.group.name }"
+              >
+                {{ 'groupProgress.retry' | t }}
+              </generic-button>
             } @else {
               <generic-progress
                 size="sm"
@@ -107,6 +116,8 @@ import type { GroupComparisonRow } from '../../data-access/group-progress/group-
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GroupComparisonTableComponent {
+  readonly retrying = input(false);
+  readonly retryRequested = output<void>();
   private readonly i18n = inject(I18nPort);
 
   /** Summaries to display in the comparison table. */

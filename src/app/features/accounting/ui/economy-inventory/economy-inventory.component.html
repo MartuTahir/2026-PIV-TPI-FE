@@ -60,7 +60,9 @@
                       [attr.aria-label]="slotLabel(row.row, cell.item)"
                     >
                       <div
+                        #pickTile
                         class="drag"
+                        [attr.data-pick]="'slot:' + cell.id"
                         cdkDrag
                         [cdkDragData]="{
                           from: 'slot',
@@ -183,6 +185,9 @@
     </div>
 
     <p class="results muted" role="status">{{ resultsLabel() }}</p>
+    @if (saveError(); as error) {
+      <p class="status error" role="alert">{{ error | t }}</p>
+    }
     <div
       #results
       class="pool"
@@ -195,7 +200,12 @@
     >
       @for (entry of pageEntries(); track entry.item.id) {
         <div
+          #pickTile
           class="drag"
+          [attr.data-pick]="'pool:' + entry.item.id"
+          [class.off-target]="isOffTarget(entry.item.scope)"
+          [class.glow]="glows(entry.item.scope)"
+          [attr.data-glow]="glowScope(entry.item.scope)"
           cdkDrag
           [cdkDragData]="{ from: 'pool', itemId: entry.item.id, scope: entry.item.scope }"
           [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
@@ -257,27 +267,56 @@
   <app-help-hint
     class="title-hint"
     appHelpHintBesideTitle="generic-section-card.catalog header h2"
-    [topic]="help.items"
+    [topic]="help.available"
   />
 
-  <aside class="detail">
-    <generic-section-card [headingLevel]="2" [title]="'accounting.inventory.detailTitle' | t">
-      <div class="info" aria-live="polite">
-        @if (selected(); as current) {
-          <div class="info-head">
-            <span class="info-art" aria-hidden="true">
-              <generic-item-icon
-                [kind]="current.item.art.kind"
-                [tier]="current.item.art.tier"
-                [size]="30"
-              />
-            </span>
+  <ng-template
+    cdkConnectedOverlay
+    [cdkConnectedOverlayOrigin]="popupAnchor() ?? host"
+    [cdkConnectedOverlayOpen]="popupOpen()"
+    [cdkConnectedOverlayPositions]="popupPositions"
+    (positionChange)="onPopupPosition($event)"
+    (overlayOutsideClick)="closePopupOutside($event)"
+    (overlayKeydown)="onPopupKeydown($event)"
+    (attach)="focusPopup()"
+  >
+    <!-- Focus enters the popup when it opens, so its title is read, and Tab stays inside it. -->
+    <section
+      #popupPanel
+      tabindex="-1"
+      class="popup"
+      [class.above]="popupPlacement().above"
+      [attr.data-align]="popupPlacement().align"
+      role="dialog"
+      aria-labelledby="inventory-popup-title"
+      cdkTrapFocus
+    >
+      <generic-button
+        class="popup-close"
+        variant="quiet"
+        size="sm"
+        [iconOnly]="true"
+        [ariaLabel]="'accounting.inventory.detailClose' | t"
+        (click)="closePopupToTile()"
+      >
+        <generic-icon name="close" [size]="16" />
+      </generic-button>
+      @if (selected(); as current) {
+        <div class="popup-body">
+          <span class="popup-art" aria-hidden="true">
+            <generic-item-icon
+              [kind]="current.item.art.kind"
+              [tier]="current.item.art.tier"
+              [size]="40"
+            />
+          </span>
+          <div class="info-text">
+            <h2 id="inventory-popup-title" class="popup-title">
+              {{ 'accounting.inventory.detailTitle' | t }}
+            </h2>
             <b>{{ current.item.name }}</b>
-          </div>
-          <span class="info-text">
             <span class="muted">
-              {{ sectionOf(current.item).labelKey | t }} ·
-              {{ sectionOf(current.item).descriptionKey | t }}
+              {{ sectionOf(current.item).labelKey | t }}
               @if (current.from === 'pool') {
                 · {{ 'accounting.inventory.freeUnits' | t: { count: current.free } }}
               } @else {
@@ -293,44 +332,36 @@
             @if (current.from === 'pool' && !current.slot) {
               <span class="muted">{{ noSlotReason(current.item) }}</span>
             }
-          </span>
-          @if (current.from === 'pool') {
-            <generic-button
-              variant="primary"
-              size="sm"
-              [block]="true"
-              [disabled]="saving() || !current.slot"
-              (click)="equipPicked()"
-            >
-              {{ 'accounting.inventory.equip' | t }}
-            </generic-button>
-          } @else {
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [block]="true"
-              [destructive]="true"
-              [disabled]="saving()"
-              (click)="removePicked()"
-            >
-              {{ 'accounting.inventory.remove' | t }}
-            </generic-button>
-          }
-        } @else {
-          <div class="info-head">
-            <span class="info-art" aria-hidden="true">
-              <generic-icon name="bag" [size]="20" />
-            </span>
-            <span class="muted">{{ 'accounting.panel.detailHint' | t }}</span>
           </div>
+        </div>
+        @if (current.from === 'pool') {
+          <generic-button
+            variant="primary"
+            size="sm"
+            [block]="true"
+            [disabled]="saving() || !current.slot"
+            (click)="equipPicked()"
+          >
+            {{ 'accounting.inventory.equip' | t }}
+          </generic-button>
+        } @else {
+          <generic-button
+            variant="ghost"
+            size="sm"
+            [block]="true"
+            [destructive]="true"
+            [disabled]="saving()"
+            (click)="removePicked()"
+          >
+            {{ 'accounting.inventory.remove' | t }}
+          </generic-button>
         }
-      </div>
 
-      @if (saving()) {
-        <p class="status" role="status">{{ 'accounting.inventory.saving' | t }}</p>
-      } @else if (saveError(); as error) {
-        <p class="status error" role="alert">{{ error | t }}</p>
+        <!-- The mascot peeks up from the bottom edge of the popup, cut by it. -->
+        <div class="peek">
+          <app-mascot class="mascot" [mood]="mascotMood()" />
+        </div>
       }
-    </generic-section-card>
-  </aside>
+    </section>
+  </ng-template>
 </div>

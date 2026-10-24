@@ -110,13 +110,13 @@ describe('HarborAvatarHudComponent', () => {
     expect(seen[0]?.topStyle).toBe('Mage');
   });
 
-  it('emits closed from the ready button', () => {
-    let closed = 0;
-    fixture.componentInstance.closed.subscribe(() => closed++);
+  it('emits ready from the ready button', () => {
+    let ready = 0;
+    fixture.componentInstance.ready.subscribe(() => ready++);
 
     root().querySelector<HTMLButtonElement>('.hud-ready')!.click();
 
-    expect(closed).toBe(1);
+    expect(ready).toBe(1);
   });
 
   it('shows hair color swatches with translated names', () => {

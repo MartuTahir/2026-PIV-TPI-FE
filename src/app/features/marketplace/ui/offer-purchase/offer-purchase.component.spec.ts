@@ -88,7 +88,7 @@ describe('OfferPurchaseComponent', () => {
     expect(host.querySelector<HTMLButtonElement>('app-purchase-button button')?.disabled).toBe(
       true,
     );
-    expect(host.querySelector('app-purchase-button button')?.textContent).toContain('Comprando');
+    expect(host.querySelector('generic-spinner')).not.toBeNull();
   });
 
   it('forwards the disabled state to the purchase button', () => {
