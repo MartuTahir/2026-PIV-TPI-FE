@@ -14,6 +14,7 @@ try {
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
@@ -60,7 +61,8 @@ describe('ThreadPageComponent', () => {
 
   const fakeDictionary = {
     'community.author.unknown': 'Autor desconocido',
-    'community.thread.back': 'Volver a la comunidad',
+    'community.title': 'Comunidad',
+    'community.thread.joinConversation': 'Sumate a la conversación',
     'community.thread.answersCount': 'Respuestas ({{ count }})',
     'community.thread.viewsCount': '{{ count }} vistas',
     'community.thread.answersTitle': 'Respuestas',
@@ -437,6 +439,76 @@ describe('ThreadPageComponent', () => {
     expect(metaRow?.querySelector('time')).toBeTruthy();
     expect(metaRow?.querySelector('generic-badge')).toBeTruthy();
     expect(before(metaRow)).toBe(true);
+  });
+
+  describe('thread as conversation', () => {
+    const render = async (post: PostDetail = mockPost): Promise<HTMLElement> => {
+      communityService.getPostThread.mockReturnValue(of(post));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+    const follows = (first: Element | null, second: Element | null): boolean =>
+      !!first &&
+      !!second &&
+      (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+
+    it('has no back link: the breadcrumb ends in the post title', async () => {
+      const host = await render();
+
+      expect(host.querySelector('app-back-link')).toBeNull();
+      const labels = TestBed.inject(BreadcrumbService)
+        .items()
+        .map(item => item.label);
+      expect(labels.slice(-2)).toEqual(['Comunidad', '¿Cómo funciona la recursión?']);
+    });
+
+    it('shows each answer as author and time, then the body, then its actions', async () => {
+      const host = await render();
+      const answer = host.querySelector('#answer-answer-1')!;
+      const header = answer.querySelector('.answer-header');
+      const body = answer.querySelector('.answer-body');
+      const actions = answer.querySelector('.answer-actions-bar');
+
+      expect(header?.querySelector('generic-avatar')).not.toBeNull();
+      expect(header?.querySelector('time')).not.toBeNull();
+      expect(follows(header, body)).toBe(true);
+      expect(follows(body, actions)).toBe(true);
+      expect(actions?.querySelector('app-comment-button')).not.toBeNull();
+    });
+
+    it('nests the comments of an answer below it', async () => {
+      const comment: PostComment = {
+        id: 'comment-1',
+        postId: 'post-1',
+        answerId: 'answer-1',
+        authorUserId: 'user-other',
+        author: { userId: 'user-other', displayName: 'Alan Turing', avatarUrl: null },
+        contentText: 'Sobre tu respuesta',
+        isHidden: false,
+        isDeleted: false,
+        createdAt: '2026-10-22T10:00:00Z',
+      };
+      const host = await render({
+        ...mockPost,
+        answers: [{ ...mockPost.answers[0], comments: [comment] }],
+      });
+      const answer = host.querySelector('#answer-answer-1')!;
+      const nest = answer.querySelector('.comment-nest');
+
+      expect(nest?.textContent).toContain('Sobre tu respuesta');
+      expect(follows(answer.querySelector('.answer-body'), nest)).toBe(true);
+    });
+
+    it('invites to join the conversation above the answers', async () => {
+      const host = await render();
+      const composer = host.querySelector('.your-answer-section');
+
+      expect(composer?.querySelector('h2')?.textContent?.trim()).toBe('Sumate a la conversación');
+      expect(composer?.querySelector('generic-textarea')?.textContent).toContain('Tu respuesta');
+      expect(follows(composer, host.querySelector('.answers-list'))).toBe(true);
+    });
   });
 
   it.each([undefined, null, '', '   ', 'd249ab58-85b9-4a91-9727-411cdd934abc'])(
@@ -2567,7 +2639,7 @@ describe('ThreadPageComponent', () => {
       await render();
 
       const actions = (fixture.nativeElement as HTMLElement).querySelector(
-        '#answer-answer-1 .answer-header-actions',
+        '#answer-answer-1 .answer-actions-bar',
       );
       expect(actions?.querySelector('app-community-report-button')).not.toBeNull();
       expect(actions?.querySelector('generic-dropdown')).not.toBeNull();

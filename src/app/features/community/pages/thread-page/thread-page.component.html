@@ -1,13 +1,6 @@
 <div class="thread-page-container">
   <!-- One live region for the agent, always mounted so every change is announced. -->
   <p class="visually-hidden" role="status">{{ agentAnnouncement() }}</p>
-  <div class="thread-top-nav">
-    <app-back-link
-      [to]="['/courses', cohortId(), 'community']"
-      [label]="'community.thread.back' | t"
-    />
-  </div>
-
   @if (isLoading()) {
     <div class="thread-skeleton-container" aria-busy="true">
       <generic-skeleton width="60%" height="32px" />
@@ -365,6 +358,65 @@
       </div>
     }
 
+    @if (canReply()) {
+      <section class="your-answer-section" aria-labelledby="your-answer-heading">
+        <div class="your-answer-header">
+          <h2 id="your-answer-heading" class="your-answer-title">
+            {{ 'community.thread.joinConversation' | t }}
+          </h2>
+          <app-help-hint [topic]="helpTopics.yourAnswer" />
+        </div>
+
+        <div class="answer-form">
+          <generic-textarea
+            [label]="'community.thread.yourAnswerTitle' | t"
+            [placeholder]="'community.thread.answerPlaceholder' | t"
+            [value]="answerText()"
+            [disabled]="isSubmitting()"
+            (valueChange)="answerText.set($event)"
+          />
+
+          @if (answerError()) {
+            <p class="error-msg" role="alert">{{ answerError() | t }}</p>
+          }
+
+          @if (canMentionAgent()) {
+            <p class="agent-hint">{{ 'community.agentNote.mentionHint' | t }}</p>
+          }
+
+          <div class="form-actions">
+            @if (canMentionAgent()) {
+              <button
+                genericButton
+                variant="ghost"
+                size="md"
+                type="button"
+                [disabled]="isSubmitting()"
+                (click)="insertAgentMention()"
+              >
+                <span>{{ 'community.agentNote.mention' | t }}</span>
+              </button>
+            }
+            <button
+              genericButton
+              variant="primary"
+              size="md"
+              type="button"
+              [disabled]="isSubmitting() || !answerText().trim()"
+              (click)="onSubmitAnswer()"
+            >
+              @if (isSubmitting()) {
+                <generic-spinner size="sm" />
+                <span>{{ 'community.thread.submitting' | t }}</span>
+              } @else {
+                <span>{{ 'community.thread.submitAnswer' | t }}</span>
+              }
+            </button>
+          </div>
+        </div>
+      </section>
+    }
+
     <section class="answers-section" aria-labelledby="answers-heading">
       <div class="answers-section-header">
         <h2 id="answers-heading" class="answers-heading">
@@ -426,35 +478,13 @@
                           </generic-badge>
                         }
                         @if (answer.isTeacherValidated) {
-                          <generic-badge tone="primary" size="sm">
+                          <generic-badge tone="gold" size="sm">
                             <generic-icon name="medal" [size]="12" />
                             <span>{{ 'community.thread.teacherValidatedBadge' | t }}</span>
                           </generic-badge>
                         }
                       </div>
                     </div>
-
-                    @if (!answer.isDeleted && editingAnswerId() !== answer.id) {
-                      <div class="answer-header-actions">
-                        @if (canReport(answer.authorUserId)) {
-                          <app-community-report-button
-                            [cohortId]="cohortId()"
-                            targetType="ANSWER"
-                            [targetId]="answer.id"
-                            [author]="answer.author.displayName ?? null"
-                          />
-                        }
-                        @if (getAnswerMenuItems(answer).length > 0) {
-                          <generic-dropdown
-                            [id]="'answer-actions-dropdown-' + answer.id"
-                            [iconOnly]="true"
-                            [label]="'community.thread.actions.answerLabel' | t"
-                            [items]="getAnswerMenuItems(answer)"
-                            (itemSelect)="onAnswerMenuSelect(answer, $event)"
-                          />
-                        }
-                      </div>
-                    }
                   </header>
 
                   <div class="answer-body">
@@ -565,8 +595,8 @@
                         />
                       </div>
 
-                      @if (isAuthor() && p.status !== 'LOCKED' && !store.isReadOnly()) {
-                        <div class="actions-right">
+                      <div class="actions-right">
+                        @if (isAuthor() && p.status !== 'LOCKED' && !store.isReadOnly()) {
                           <button
                             genericButton
                             [variant]="answer.isAccepted ? 'secondary' : 'primary'"
@@ -587,8 +617,25 @@
                               }}
                             </span>
                           </button>
-                        </div>
-                      }
+                        }
+                        @if (canReport(answer.authorUserId)) {
+                          <app-community-report-button
+                            [cohortId]="cohortId()"
+                            targetType="ANSWER"
+                            [targetId]="answer.id"
+                            [author]="answer.author.displayName ?? null"
+                          />
+                        }
+                        @if (getAnswerMenuItems(answer).length > 0) {
+                          <generic-dropdown
+                            [id]="'answer-actions-dropdown-' + answer.id"
+                            [iconOnly]="true"
+                            [label]="'community.thread.actions.answerLabel' | t"
+                            [items]="getAnswerMenuItems(answer)"
+                            (itemSelect)="onAnswerMenuSelect(answer, $event)"
+                          />
+                        }
+                      </div>
                     </footer>
 
                     <app-comment-thread
@@ -635,65 +682,6 @@
         }
       }
     </section>
-
-    @if (canReply()) {
-      <section class="your-answer-section" aria-labelledby="your-answer-heading">
-        <div class="your-answer-header">
-          <h2 id="your-answer-heading" class="your-answer-title">
-            {{ 'community.thread.yourAnswerTitle' | t }}
-          </h2>
-          <app-help-hint [topic]="helpTopics.yourAnswer" />
-        </div>
-
-        <div class="answer-form">
-          <generic-textarea
-            [label]="'community.thread.yourAnswerTitle' | t"
-            [placeholder]="'community.thread.answerPlaceholder' | t"
-            [value]="answerText()"
-            [disabled]="isSubmitting()"
-            (valueChange)="answerText.set($event)"
-          />
-
-          @if (answerError()) {
-            <p class="error-msg" role="alert">{{ answerError() | t }}</p>
-          }
-
-          @if (canMentionAgent()) {
-            <p class="agent-hint">{{ 'community.agentNote.mentionHint' | t }}</p>
-          }
-
-          <div class="form-actions">
-            @if (canMentionAgent()) {
-              <button
-                genericButton
-                variant="ghost"
-                size="md"
-                type="button"
-                [disabled]="isSubmitting()"
-                (click)="insertAgentMention()"
-              >
-                <span>{{ 'community.agentNote.mention' | t }}</span>
-              </button>
-            }
-            <button
-              genericButton
-              variant="primary"
-              size="md"
-              type="button"
-              [disabled]="isSubmitting() || !answerText().trim()"
-              (click)="onSubmitAnswer()"
-            >
-              @if (isSubmitting()) {
-                <generic-spinner size="sm" />
-                <span>{{ 'community.thread.submitting' | t }}</span>
-              } @else {
-                <span>{{ 'community.thread.submitAnswer' | t }}</span>
-              }
-            </button>
-          </div>
-        </div>
-      </section>
-    }
   }
 
   <generic-confirm-modal

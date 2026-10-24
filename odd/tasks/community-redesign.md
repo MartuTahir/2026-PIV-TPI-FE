@@ -69,7 +69,7 @@ static markup with non-kit controls: it is a reference for arrangement only, nev
       (route: delegated writer, run B)
 - [x] T6 — Feed card redesign: vote column, meta, badges, tags, excerpt, actions row with «Destacar» and share
       (route: delegated writer, run B)
-- [ ] T7 — Thread as conversation: post vertical votes, answers and nested comments, composer, route title instead
+- [x] T7 — Thread as conversation: post vertical votes, answers and nested comments, composer, route title instead
       of the back link (route: delegated writer, run C)
 - [ ] T8 — Empty states, mobile layout and accessibility pass (route: delegated writer, run C)
 
@@ -176,7 +176,25 @@ diff. `npm run verify` by a teammate before merge (this machine lacks RAM).
   `data-access/post-moderation.ts` as `moderationErrorKey(error, base)`; thread-page and community-page use it and
   the page's `ponytail:` subset is gone. Only visible change: a 400/422 on «Destacar» from the feed now shows
   `community.postModeration.errors.invalid` (as the thread already did) instead of `generic`. RED: compile failure
-  (`moderationErrorKey` not exported); GREEN: post-moderation + thread + page specs 3 files, 201 tests.
+  (`moderationErrorKey` not exported); GREEN: post-moderation + thread + page specs 3 files, 201 tests. Commit
+  R0: 9fe62cbd6.
+- 2026-10-24 T7 (run C): the thread's back link is gone and `community.thread.back` with it; the page binds its
+  crumbs with `BreadcrumbService.bindPageCrumbs` (the title is loaded data, so no route title): «Comunidad»
+  (`/courses/:cohortId/community`) and then the post title, so the trail reads Cursos > Comunidad > title. Call on
+  the post vote (agent, user may override): the vote stays in the approved actions bar only, no second vertical
+  column, because the user fixed that bar's look and place and a vote control in two places would be the same
+  action twice. Answers keep avatar · author · time and the badges above the body; report and ⋮ moved from the
+  answer header into the actions row (comment on the left; accept, report, ⋮ on the right). No «Docente» badge:
+  `PostAuthor` carries no role, so nothing to read. The accepted answer lost its hand-made success border and
+  shadow (the success badge marks it); the teacher-validated badge is now `gold` (it was `primary`; the brief asked
+  for gold). `app-comment-thread` wraps the list and its composer in one `.comment-nest` (indent + a neutral
+  `--border-subtle` left rule, only when there is something to show) and comments lost their tinted surface
+  (compact: author, time, text). The answer composer moved above the answers under the heading «Sumate a la
+  conversación» / «Join the conversation» (`community.thread.joinConversation`); its field label, validation and
+  actions are unchanged. RED: 5 failing (back link + crumbs, answer comments nest, composer heading and order,
+  report/⋮ in the actions row, comment-thread nest); the «author and time before the body» spec was green from the
+  start (the structure already existed). GREEN: thread + comment-thread specs 173/173. Layout CSS is a TDD
+  exception.
 
 ## Next step
 

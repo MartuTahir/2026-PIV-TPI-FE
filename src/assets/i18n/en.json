@@ -21012,11 +21012,11 @@
       }
     },
     "thread": {
-      "back": "Back to community",
       "answersCount": "Answers ({{ count }})",
       "viewsCount": "{{ count }} views",
       "answersTitle": "Answers",
       "yourAnswerTitle": "Your answer",
+      "joinConversation": "Join the conversation",
       "answerPlaceholder": "Write your answer here...",
       "submitAnswer": "Post answer",
       "submitting": "Posting...",

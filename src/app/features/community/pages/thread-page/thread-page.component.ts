@@ -31,13 +31,13 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { pollEvery } from '../../../../core/utils/poll-every';
 import { appendAgentMention, mentionsAgent } from '../../../../shared/agent/agent.models';
-import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import {
   classifyAttachmentUploadError,
   communityAttachmentContentType,
@@ -104,7 +104,6 @@ const DUPLICATE_ITEM_ID = 'duplicate';
   selector: 'app-thread-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    BackLinkComponent,
     DatePipe,
     RouterLink,
     TPipe,
@@ -1284,6 +1283,15 @@ export class ThreadPageComponent implements OnInit {
   });
 
   constructor() {
+    // The breadcrumb is the way back (no back link): Comunidad, then the post once it loads.
+    inject(BreadcrumbService).bindPageCrumbs(() => {
+      const community = {
+        label: this.i18n.t('community.title'),
+        path: `/courses/${this.cohortId()}/community`,
+      };
+      const title = this.post()?.title;
+      return title ? [community, { label: title }] : [community];
+    });
     this.destroyRef.onDestroy(() => {
       for (const id of this.pageToastIds) this.toastService.dismiss(id);
       this.pageToastIds.clear();

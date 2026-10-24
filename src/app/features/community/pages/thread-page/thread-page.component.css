@@ -9,11 +9,6 @@
   padding: var(--space-4) var(--space-5);
 }
 
-.thread-top-nav {
-  display: flex;
-  align-items: center;
-}
-
 /* Skeleton Loading */
 .thread-skeleton-container {
   display: flex;
@@ -218,11 +213,6 @@
   transition: border-color 0.15s ease-in-out;
 }
 
-.answer-card.is-accepted {
-  border: var(--border-width, 1px) solid var(--accent-success);
-  box-shadow: 0 0 0 1px var(--accent-success);
-}
-
 .answer-layout {
   display: flex;
   gap: var(--space-4);
@@ -260,13 +250,6 @@
   flex-wrap: wrap;
   flex: 1;
   min-width: 0;
-}
-
-.answer-header-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  flex-shrink: 0;
 }
 
 .answer-badges {

@@ -98,6 +98,25 @@ describe('CommentThreadComponent', () => {
     fixture.detectChanges();
   });
 
+  describe('nesting', () => {
+    it('keeps the list and the composer in one nested container under the parent', () => {
+      fixture.componentRef.setInput('composerOpen', true);
+      fixture.detectChanges();
+
+      const nest = root().querySelector('.comment-nest');
+      expect(nest).not.toBeNull();
+      expect(nest!.querySelector('ul.comment-list')).not.toBeNull();
+      expect(nest!.querySelector('.comment-composer')).not.toBeNull();
+    });
+
+    it('draws no nested container when there is nothing to show', () => {
+      fixture.componentRef.setInput('comments', []);
+      fixture.detectChanges();
+
+      expect(root().querySelector('.comment-nest')).toBeNull();
+    });
+  });
+
   describe('list', () => {
     it('renders every comment as plain text with its author, in order', () => {
       const items = root().querySelectorAll('li.comment');
