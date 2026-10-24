@@ -16404,8 +16404,7 @@
       "libraryEmptyGuards": "Todavía no leíste ningún anexo. Hablá con los guardianes de cada desafío: lo que te den, yo te lo guardo acá.",
       "libraryPending": "Tengo {{ count }} de la unidad para vos.",
       "libraryAgainOne": "Tenés guardado {{ count }}: ¿cuál querés volver a ver?",
-      "libraryAgainMany": "Tenés guardados {{ count }}: ¿cuál querés volver a ver?",
-      "towerHint": "Primero hablá con {{ name }} {{ emoji }}: tiene los anexos de este desafío."
+      "libraryAgainMany": "Tenés guardados {{ count }}: ¿cuál querés volver a ver?"
     }
   },
   "hexWorld": {
@@ -16491,9 +16490,6 @@
     "backTo": "← Volver con {{ name }}",
     "challengeBtn": "Desafío ⚔️",
     "viewDetail": "Ver detalle",
-    "challengeLockedBtn": "🔒 Desafío ⚔️",
-    "whereIs": "¿Dónde está? 👀",
-    "readChests": "📦 Lee los cofres {{ done }}/{{ total }} primero",
     "towerPassed": "Torre superada ✅",
     "repeat": "Repetir",
     "failedScore": "Desaprobado · nota {{ score }}",
@@ -16534,15 +16530,12 @@
     "noMandatory": "sin lecturas obligatorias",
     "readCount": "{{ read }} de {{ total }}",
     "toast": {
-      "fogBlockedBy": "🌫️ Todavía está bajo la niebla: primero completá «{{ title }}».",
-      "fogPrevious": "🌫️ Todavía está bajo la niebla: completá el desafío anterior.",
+      "fogBlockedBy": "Bloqueado: completá primero «{{ title }}» para desbloquear este nodo.",
+      "fogPrevious": "Bloqueado: completá primero el desafío anterior para desbloquear este nodo.",
       "effectsOn": "✨ Efectos activados",
       "effectsOff": "⏸️ Efectos desactivados",
       "newStretch": "🌫️ ¡Nuevo tramo despejado!",
       "librarianSaved": "📚 {{ name }} lo guardó en la Biblioteca",
-      "towerUnlocked": "⚔️ ¡Torre desbloqueada!",
-      "talkFirst": "👋 Primero hablá con {{ name }}",
-      "readChests": "🔒 Lee los cofres {{ done }}/{{ total }} primero",
       "practiceCorrect": "✅ ¡Correcto! (práctica)",
       "towerPassed": "✅ ¡Torre superada!",
       "unitDone": "🏆 ¡Unidad completada!",
@@ -16695,7 +16688,16 @@
     "next": "Siguiente paso",
     "goChallenge": "Ir al desafío",
     "goContent": "Ir al contenido",
-    "goAria": "{{ label }}: {{ title }}"
+    "goAria": "{{ label }}: {{ title }}",
+    "fogBy": "Bloqueado: completá primero «{{ name }}» para llegar a este nodo.",
+    "fogPlain": "Bloqueado: completá primero el desafío anterior para llegar a este nodo.",
+    "completeFirst": "Completá primero: {{ names }}.",
+    "hiddenOne": "Completá el nodo bloqueante que no está visible.",
+    "hiddenMany": "Completá los {{ count }} nodos bloqueantes que no están visibles.",
+    "hiddenAlsoOne": "También falta 1 nodo bloqueante que no está visible.",
+    "hiddenAlsoMany": "También faltan {{ count }} nodos bloqueantes que no están visibles.",
+    "missingXp": "Te faltan {{ xp }} XP.",
+    "goTo": "Ir a {{ name }}"
   },
   "nodeWizard": {
     "title": "Asistente de nodo",

@@ -16404,8 +16404,7 @@
       "libraryEmptyGuards": "You have not read any annex yet. Talk to the guardians of each challenge: whatever they give you, I will keep here for you.",
       "libraryPending": "I have {{ count }} of the unit for you.",
       "libraryAgainOne": "You have {{ count }} saved: which one do you want to see again?",
-      "libraryAgainMany": "You have {{ count }} saved: which one do you want to see again?",
-      "towerHint": "First talk to {{ name }} {{ emoji }}: they have the annexes of this challenge."
+      "libraryAgainMany": "You have {{ count }} saved: which one do you want to see again?"
     }
   },
   "hexWorld": {
@@ -16491,9 +16490,6 @@
     "backTo": "← Back to {{ name }}",
     "challengeBtn": "Challenge ⚔️",
     "viewDetail": "View detail",
-    "challengeLockedBtn": "🔒 Challenge ⚔️",
-    "whereIs": "Where are they? 👀",
-    "readChests": "📦 Read the chests {{ done }}/{{ total }} first",
     "towerPassed": "Tower passed ✅",
     "repeat": "Repeat",
     "failedScore": "Not passed · score {{ score }}",
@@ -16534,15 +16530,12 @@
     "noMandatory": "no mandatory readings",
     "readCount": "{{ read }} of {{ total }}",
     "toast": {
-      "fogBlockedBy": "🌫️ It is still under the fog: first complete «{{ title }}».",
-      "fogPrevious": "🌫️ It is still under the fog: complete the previous challenge.",
+      "fogBlockedBy": "Locked: complete “{{ title }}” first to unlock this node.",
+      "fogPrevious": "Locked: complete the previous challenge first to unlock this node.",
       "effectsOn": "✨ Effects on",
       "effectsOff": "⏸️ Effects off",
       "newStretch": "🌫️ New stretch cleared!",
       "librarianSaved": "📚 {{ name }} saved it in the Library",
-      "towerUnlocked": "⚔️ Tower unlocked!",
-      "talkFirst": "👋 Talk to {{ name }} first",
-      "readChests": "🔒 Read the chests {{ done }}/{{ total }} first",
       "practiceCorrect": "✅ Correct! (practice)",
       "towerPassed": "✅ Tower passed!",
       "unitDone": "🏆 Unit completed!",
@@ -16695,7 +16688,16 @@
     "next": "Next step",
     "goChallenge": "Go to the challenge",
     "goContent": "Go to the content",
-    "goAria": "{{ label }}: {{ title }}"
+    "goAria": "{{ label }}: {{ title }}",
+    "fogBy": "Locked: complete “{{ name }}” first to reach this node.",
+    "fogPlain": "Locked: complete the previous challenge first to reach this node.",
+    "completeFirst": "Complete these first: {{ names }}.",
+    "hiddenOne": "Complete the blocked prerequisite that is not visible.",
+    "hiddenMany": "Complete the {{ count }} blocked prerequisites that are not visible.",
+    "hiddenAlsoOne": "One more blocked prerequisite is not visible.",
+    "hiddenAlsoMany": "{{ count }} more blocked prerequisites are not visible.",
+    "missingXp": "You need {{ xp }} more XP.",
+    "goTo": "Go to {{ name }}"
   },
   "nodeWizard": {
     "title": "Node assistant",
