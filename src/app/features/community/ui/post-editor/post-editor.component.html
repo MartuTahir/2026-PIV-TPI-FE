@@ -247,7 +247,7 @@
       @if (parsedTags().length > 0) {
         <div class="tag-badges" aria-live="polite">
           @for (tag of parsedTags(); track tag) {
-            <generic-badge tone="neutral">{{ tag }}</generic-badge>
+            <generic-badge [tone]="tagTone(tag)">{{ tag }}</generic-badge>
           }
         </div>
       }

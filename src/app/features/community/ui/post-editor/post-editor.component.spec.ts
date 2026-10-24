@@ -46,6 +46,16 @@ describe('PostEditorComponent', () => {
     fixture.detectChanges();
   });
 
+  it('never offers an archived forum as the target', () => {
+    fixture.componentRef.setInput('forums', [
+      ...mockForums,
+      { ...mockForums[0], id: 'f-3', title: 'Viejo', isArchived: true },
+    ]);
+    fixture.detectChanges();
+
+    expect(component.forumOptions().map(o => o.value)).toEqual(['f-1', 'f-2']);
+  });
+
   it('renders with initial default post type QUESTION', () => {
     expect(component.selectedType()).toBe('QUESTION');
     expect(component.isResolution()).toBe(false);
