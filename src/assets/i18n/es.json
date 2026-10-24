@@ -466,7 +466,10 @@
       "step": "Paso {{ current }} de {{ total }}"
     },
     "searchableSelect": {
-      "toggleOptions": "Desplegar opciones"
+      "toggleOptions": "Desplegar opciones",
+      "placeholder": "Buscar…",
+      "noResults": "Sin coincidencias",
+      "required": "obligatorio"
     }
   },
   "myAttempts": {
@@ -9511,7 +9514,8 @@
         "compare": "Comparar alumnos"
       },
       "courseForm": {
-        "course": "Curso"
+        "course": "Curso",
+        "pickedHint": "El panel se abre al elegir el curso."
       },
       "summary": {
         "label": "Resumen del curso",

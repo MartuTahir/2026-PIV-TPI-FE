@@ -18,7 +18,7 @@ describe('SearchableSelectComponent', () => {
     fixture = TestBed.createComponent(SearchableSelectComponent);
     fixture.componentRef.setInput('label', 'Curso');
     fixture.componentRef.setInput('options', [
-      { value: 'c1', label: 'Programación II', searchTerms: ['2026-COURSE-01'] },
+      { value: 'c1', label: 'Programación II' },
       { value: 'c2', label: 'Bases de Datos' },
       { value: 'c3', label: 'Programación III' },
     ]);
@@ -124,8 +124,7 @@ describe('SearchableSelectComponent', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('chevronButton_focusesTheInputOnlyWhenItOpensTheList', () => {
-    // GIVEN
+  it('chevronButton_leavesTheFocusInTheInputWhenItOpensAndWhenItClosesTheList', () => {
     const toggle = chevron();
 
     // WHEN
@@ -135,13 +134,96 @@ describe('SearchableSelectComponent', () => {
     // THEN
     expect(document.activeElement).toBe(input());
 
-    // WHEN: closing, the input shows the picked option again, so typing must not land there
+    // WHEN: the chevron is out of the tab sequence, a focus left on it would make Tab skip the field
     toggle.focus();
     toggle.click();
     fixture.detectChanges();
 
     // THEN
-    expect(document.activeElement).toBe(toggle);
+    expect(document.activeElement).toBe(input());
+  });
+
+  it('chevronButton_closingWithAPickedOption_selectsItsNameSoTypingReplacesIt', () => {
+    // GIVEN
+    fixture.componentRef.setInput('value', 'c2');
+    fixture.detectChanges();
+    chevron().click();
+    fixture.detectChanges();
+
+    // WHEN
+    chevron().click();
+    fixture.detectChanges();
+
+    // THEN
+    expect(input().value).toBe('Bases de Datos');
+    expect(input().selectionStart).toBe(0);
+    expect(input().selectionEnd).toBe('Bases de Datos'.length);
+  });
+
+  it('focus_withAPickedOption_selectsItsNameSoTypingReplacesIt', () => {
+    // GIVEN
+    fixture.componentRef.setInput('value', 'c2');
+    fixture.detectChanges();
+
+    // WHEN: the field is reached with Tab, the list still closed
+    input().focus();
+
+    // THEN
+    expect(input().selectionStart).toBe(0);
+    expect(input().selectionEnd).toBe('Bases de Datos'.length);
+  });
+
+  it('ariaAttributes_closedList_pointToNoListAndDeclareTheListboxPopup', () => {
+    // GIVEN / WHEN: closed, the list is not in the page
+    // THEN
+    expect(input().getAttribute('aria-haspopup')).toBe('listbox');
+    expect(input().getAttribute('aria-controls')).toBeNull();
+    expect(chevron().getAttribute('aria-controls')).toBeNull();
+
+    // WHEN
+    input().click();
+    fixture.detectChanges();
+
+    // THEN
+    const list = (fixture.nativeElement as HTMLElement).querySelector('[role="listbox"]');
+    expect(input().getAttribute('aria-controls')).toBe(list?.id ?? null);
+    expect(chevron().getAttribute('aria-controls')).toBe(list?.id ?? null);
+  });
+
+  it('disabled_whileTheListIsOpen_closesIt', () => {
+    // GIVEN
+    input().click();
+    fixture.detectChanges();
+
+    // WHEN
+    fixture.componentRef.setInput('disabled', true);
+    fixture.detectChanges();
+
+    // THEN
+    expect(fixture.componentInstance.isOpen()).toBe(false);
+    expect(options()).toEqual([]);
+  });
+
+  it('arrowDown_scrollsTheActiveOptionIntoView', () => {
+    // GIVEN
+    const scrolled: string[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element): void {
+      scrolled.push(this.id);
+    };
+    try {
+      input().click();
+      fixture.detectChanges();
+
+      // WHEN
+      press('ArrowDown');
+
+      // THEN
+      expect(scrolled.at(-1)).toBe(fixture.componentInstance.activeOptionId() ?? undefined);
+      expect(scrolled.at(-1)).toMatch(/-option-1$/);
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
   });
 
   it('chevronButton_disabled_doesNotOpenTheList', () => {
@@ -164,18 +246,45 @@ describe('SearchableSelectComponent', () => {
     expect(options()).toEqual(['Programación II', 'Programación III']);
   });
 
-  it('typing_matchesSearchTermsWithoutShowingThemAsOptionText', () => {
-    type('2026-course');
-
-    expect(options()).toEqual(['Programación II']);
-    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('2026-COURSE-01');
-  });
-
   it('typing_noMatch_saysSo', () => {
     type('zzz');
 
     expect(options()).toEqual([]);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Sin coincidencias');
+  });
+
+  it('enter_openListWithNoMatch_doesNotSubmitTheForm', () => {
+    // GIVEN
+    type('zzz');
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
+
+    // WHEN
+    input().dispatchEvent(enter);
+
+    // THEN
+    expect(enter.defaultPrevented).toBe(true);
+    expect(picked).toEqual([]);
+  });
+
+  it('enter_closedList_isLeftToTheForm', () => {
+    // GIVEN
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
+
+    // WHEN
+    input().dispatchEvent(enter);
+
+    // THEN
+    expect(enter.defaultPrevented).toBe(false);
+  });
+
+  it('texts_notGivenByTheHost_comeFromTheDictionary', () => {
+    // GIVEN / WHEN
+    type('zzz');
+
+    // THEN
+    expect(input().placeholder).toBe('Buscar…');
+    expect(fixture.componentInstance.noResultsText()).toBe('Sin coincidencias');
+    expect(fixture.componentInstance.requiredText()).toBe('obligatorio');
   });
 
   it('arrowsAndEnter_pickTheActiveOption', () => {

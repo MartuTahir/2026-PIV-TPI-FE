@@ -3,9 +3,6 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 import { TPipe } from '../../../../../../core/i18n';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 
-/** Under the field: a course picked opens its panel by itself, so it says so (WCAG 3.2.2). */
-export const COURSE_PICKED_HINT = 'El panel se abre al elegir el curso.';
-
 /**
  * Course picker of the teacher panel (HU12). The course is chosen by its name from the list of
  * courses the user can look at (every course for an ADMIN, their own for anyone else), in the same
@@ -13,7 +10,7 @@ export const COURSE_PICKED_HINT = 'El panel se abre al elegir el curso.';
  *
  * There is no button to confirm. Picking a course in the list is a deliberate act (unlike the arrow
  * keys of a native select, which change the value at every step), so the panel opens at once. The
- * hint under the field says so.
+ * hint under the field says so (WCAG 3.2.2).
  */
 @Component({
   selector: 'app-teacher-panel-course-form',
@@ -22,7 +19,7 @@ export const COURSE_PICKED_HINT = 'El panel se abre al elegir el curso.';
     <app-course-picker
       [label]="'admin.teacherPanel.courseForm.course' | t"
       [allowEmptyOptions]="true"
-      [hint]="pickedHint"
+      [hint]="'admin.teacherPanel.courseForm.pickedHint' | t"
       [value]="courseId() ?? ''"
       (valueChange)="pick($event)"
     />
@@ -36,8 +33,6 @@ export class TeacherPanelCourseFormComponent {
 
   /** Emits the id of the course the user asked for. */
   readonly courseSelected = output<string>();
-
-  protected readonly pickedHint = COURSE_PICKED_HINT;
 
   /**
    * Opens the panel of the course picked. The course already on screen is not asked for again.

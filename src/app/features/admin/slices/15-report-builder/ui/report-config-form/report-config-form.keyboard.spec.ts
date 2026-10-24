@@ -295,7 +295,7 @@ describe('ReportConfigFormComponent keyboard', () => {
    * sequence on purpose: from the keyboard the list opens with the arrow keys on the input.
    */
   function isListToggle(control: HTMLElement): boolean {
-    return control.matches('app-searchable-select button[aria-controls]');
+    return control.matches('app-searchable-select button.chevron-btn');
   }
 
   /**

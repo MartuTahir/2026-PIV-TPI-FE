@@ -466,7 +466,10 @@
       "step": "Step {{ current }} of {{ total }}"
     },
     "searchableSelect": {
-      "toggleOptions": "Show options"
+      "toggleOptions": "Show options",
+      "placeholder": "Search…",
+      "noResults": "No matches",
+      "required": "required"
     }
   },
   "myAttempts": {
@@ -9511,7 +9514,8 @@
         "compare": "Compare students"
       },
       "courseForm": {
-        "course": "Course"
+        "course": "Course",
+        "pickedHint": "The panel opens when you pick the course."
       },
       "summary": {
         "label": "Course summary",

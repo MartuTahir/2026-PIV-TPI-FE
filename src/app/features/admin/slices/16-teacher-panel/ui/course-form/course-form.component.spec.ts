@@ -7,7 +7,7 @@ import {
   AdminCourseCatalogService,
   CourseCatalogState,
 } from '../../../../data-access/admin-course-catalog.service';
-import { COURSE_PICKED_HINT, TeacherPanelCourseFormComponent } from './course-form.component';
+import { TeacherPanelCourseFormComponent } from './course-form.component';
 
 const COURSES = [
   {
@@ -133,7 +133,7 @@ describe('TeacherPanelCourseFormComponent', () => {
   });
 
   it('render_course_saysThePanelOpensWhenACourseIsPicked', () => {
-    expect(host().textContent).toContain(COURSE_PICKED_HINT);
+    expect(host().textContent).toContain('El panel se abre al elegir el curso.');
   });
 
   it('pick_aCourse_opensItsPanelAtOnce', () => {
