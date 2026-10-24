@@ -7926,7 +7926,7 @@
           "from": "From",
           "to": "To",
           "rangeHint": "Date in UTC. Range of up to 12 months.",
-          "featureSearch": "Search domain…",
+          "domainSearch": "Search feature…",
           "domainNoResults": "No feature matches"
         },
         "range": {

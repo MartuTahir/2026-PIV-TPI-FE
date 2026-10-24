@@ -86,15 +86,33 @@ describe('DomainCostShareChartComponent', () => {
     expect(rows()[3]).toBe('Otras 20 %');
   });
 
-  it('adds together the domains that resolve to the same name instead of repeating it', () => {
+  it('adds together the entries that carry the same name instead of repeating it', () => {
     fixture.componentRef.setInput('items', [
       costItem('tutor', '90.0000'),
+      costItem('brand_new' as DomainConsumption['domain'], '6.0000'),
+      costItem('brand_new' as DomainConsumption['domain'], '4.0000'),
+    ]);
+    fixture.detectChanges();
+
+    expect(rows()).toEqual(['Tutor 90 %', 'brand_new 10 %']);
+  });
+
+  it('keeps an unknown domain apart from the cost that is truly unattributed', () => {
+    fixture.componentRef.setInput('items', [
       costItem('unattributed', '6.0000'),
       costItem('brand_new' as DomainConsumption['domain'], '4.0000'),
     ]);
     fixture.detectChanges();
 
-    expect(rows()).toEqual(['Tutor 90 %', 'Sin funcionalidad informada 10 %']);
+    expect(rows()).toEqual(['Sin funcionalidad informada 60 %', 'brand_new 40 %']);
+  });
+
+  it('hides the donut from assistive technology, since the list says all of it', () => {
+    fixture.componentRef.setInput('items', SAMPLE_ITEMS);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('generic-chart')?.closest('[aria-hidden="true"]')).not.toBeNull();
   });
 
   it('lists every function with its cost for screen readers, the folded ones included', () => {

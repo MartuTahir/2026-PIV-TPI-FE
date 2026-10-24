@@ -14,12 +14,22 @@ const DOMAIN_KEYS: Readonly<Record<AiDomain, string>> = {
   unattributed: 'unattributed',
 };
 
-/**
- * Translation key of the name of a domain.
- *
- * @param domain domain as the service sends it; one the closed list does not know reads as unattributed.
- * @returns the key under `admin.aiConsumption.domains`.
- */
+/** Translation key of the name of a domain the closed list knows. */
 export function domainLabelKey(domain: AiDomain): string {
-  return `admin.aiConsumption.domains.${DOMAIN_KEYS[domain] ?? DOMAIN_KEYS.unattributed}`;
+  return `admin.aiConsumption.domains.${DOMAIN_KEYS[domain]}`;
+}
+
+/**
+ * Name of a domain as the screens show it.
+ *
+ * @param domain domain as the service sends it.
+ * @param i18n translator of the screen.
+ * @returns its translated name; none reported reads as unattributed, and a domain the closed list
+ *   does not know is shown as its code, so a new one stays traceable instead of reading as another.
+ */
+export function domainLabel(domain: string, i18n: { t(key: string): string }): string {
+  if (!domain) {
+    return i18n.t(domainLabelKey('unattributed'));
+  }
+  return Object.hasOwn(DOMAIN_KEYS, domain) ? i18n.t(domainLabelKey(domain as AiDomain)) : domain;
 }

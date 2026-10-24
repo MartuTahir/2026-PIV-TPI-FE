@@ -18,7 +18,7 @@ import {
   isAiDomain,
   normalizeConsumptionFilters,
 } from '../../data-access/ai-consumption.models';
-import { domainLabelKey } from '../../data-access/ai-domain-labels';
+import { domainLabel } from '../../data-access/ai-domain-labels';
 import { AiConsumptionService, toFilterParams } from '../../data-access/ai-consumption.service';
 import { toConsumptionProblem } from '../../data-access/consumption-error';
 import { formatPercent, formatUsd } from '../../data-access/decimal-usd';
@@ -183,7 +183,7 @@ export class DomainDetailPageComponent {
 
   readonly domainLabel = computed(() => {
     const d = this.targetDomain();
-    return d ? this.i18n.t(domainLabelKey(d)) : '';
+    return d ? domainLabel(d, this.i18n) : '';
   });
 
   readonly filters = computed<ConsumptionFilters>(() => {

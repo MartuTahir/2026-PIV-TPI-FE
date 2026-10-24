@@ -5,7 +5,7 @@ import { GenericChart, GenericChartPoint } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
 import { DomainConsumption } from '../../data-access/ai-consumption.models';
-import { domainLabelKey } from '../../data-access/ai-domain-labels';
+import { domainLabel } from '../../data-access/ai-domain-labels';
 import { formatPercent, formatUsd } from '../../data-access/decimal-usd';
 
 /**
@@ -34,7 +34,7 @@ const TOP_SHARES = 3;
       </h2>
 
       @if (chartPoints().length > 0) {
-        <div class="chart-container">
+        <div class="chart-container" aria-hidden="true">
           <generic-chart
             type="donut"
             [caption]="'admin.aiConsumption.domainsRanking.shareChartCaption' | t"
@@ -71,7 +71,7 @@ export class DomainCostShareChartComponent {
     for (const item of this.items()) {
       const cost = Number(item.costUsd) || 0;
       if (cost > 0) {
-        const label = this.i18n.t(domainLabelKey(item.domain));
+        const label = domainLabel(item.domain, this.i18n);
         costByLabel.set(label, (costByLabel.get(label) ?? 0) + cost);
       }
     }

@@ -1,8 +1,8 @@
 import es from '../../../../../../assets/i18n/es.json';
 import en from '../../../../../../assets/i18n/en.json';
 
-import { AI_DOMAINS, AiDomain } from './ai-consumption.models';
-import { domainLabelKey } from './ai-domain-labels';
+import { AI_DOMAINS } from './ai-consumption.models';
+import { domainLabel, domainLabelKey } from './ai-domain-labels';
 
 /** Reads a dotted key from a nested dictionary. */
 function lookup(dictionary: unknown, key: string): unknown {
@@ -27,16 +27,27 @@ describe('domainLabelKey', () => {
     );
   });
 
-  it('names a domain the closed list does not know as unattributed instead of an undefined key', () => {
-    expect(domainLabelKey('brand_new' as AiDomain)).toBe(
-      'admin.aiConsumption.domains.unattributed',
-    );
-  });
-
   it('has a name for every domain in both languages', () => {
     for (const domain of AI_DOMAINS) {
       expect(typeof lookup(es, domainLabelKey(domain))).toBe('string');
       expect(typeof lookup(en, domainLabelKey(domain))).toBe('string');
     }
+  });
+});
+
+describe('domainLabel', () => {
+  const i18n = { t: (key: string): string => `<${key}>` };
+
+  it('translates a domain the closed list knows', () => {
+    expect(domainLabel('tutor', i18n)).toBe('<admin.aiConsumption.domains.tutor>');
+  });
+
+  it('reads none reported as unattributed', () => {
+    expect(domainLabel('', i18n)).toBe('<admin.aiConsumption.domains.unattributed>');
+  });
+
+  it('shows a domain the closed list does not know as its code, never as an undefined key', () => {
+    expect(domainLabel('brand_new', i18n)).toBe('brand_new');
+    expect(domainLabel('constructor', i18n)).toBe('constructor');
   });
 });

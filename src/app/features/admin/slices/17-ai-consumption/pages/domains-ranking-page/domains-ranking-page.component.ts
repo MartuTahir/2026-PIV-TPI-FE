@@ -23,7 +23,7 @@ import {
   withAllDomains,
 } from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
-import { domainLabelKey } from '../../data-access/ai-domain-labels';
+import { domainLabel } from '../../data-access/ai-domain-labels';
 import { toConsumptionProblem } from '../../data-access/consumption-error';
 import { AI_CONSUMPTION_HELP_TOPICS } from '../../help-topics';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
@@ -197,7 +197,7 @@ export class DomainsRankingPageComponent {
       return all;
     }
     return all.filter(item => {
-      const label = this.i18n.t(domainLabelKey(item.domain)).toLowerCase();
+      const label = domainLabel(item.domain, this.i18n).toLowerCase();
       return label.includes(term) || item.domain.toLowerCase().includes(term);
     });
   });
