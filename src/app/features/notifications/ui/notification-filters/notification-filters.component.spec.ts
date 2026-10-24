@@ -7,9 +7,9 @@ import { vi } from 'vitest';
 import {
   GenericButton,
   GenericCheckbox,
+  GenericFilterChips,
   GenericInput,
   GenericSearchField,
-  GenericSelect,
 } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
@@ -26,8 +26,7 @@ import {
 
 const DICTIONARY = {
   'notifications.categories.CHAT': 'Mensajes',
-  'notifications.filters.allCategories': 'Todas las categorías',
-  'notifications.filters.categoryWithUnread': '{{ name }} ({{ count }})',
+  'notifications.filters.allCategories': 'Todas',
   'notifications.filters.invalidRange': 'Rango inválido',
 };
 
@@ -78,7 +77,7 @@ describe('NotificationFiltersComponent', () => {
 
   it('waits for the user to stop typing before searching', () => {
     vi.useFakeTimers();
-    create('compact');
+    create('full');
     fire(GenericSearchField, 'valueChange', 'par');
     fire(GenericSearchField, 'valueChange', 'parcial');
     expect(emitted).toEqual([]);
@@ -89,34 +88,53 @@ describe('NotificationFiltersComponent', () => {
 
   it('clears the search at once', () => {
     vi.useFakeTimers();
-    create('compact', { ...EMPTY_NOTIFICATION_FILTERS, q: 'parcial' });
+    create('full', { ...EMPTY_NOTIFICATION_FILTERS, q: 'parcial' });
 
     fire(GenericSearchField, 'valueChange', '');
 
     expect(emitted).toEqual([EMPTY_NOTIFICATION_FILTERS]);
   });
 
-  it('offers all categories plus each one, with translated names and unread counts', () => {
+  it('offers "all" plus each category as a chip, with translated names', () => {
     create('compact');
 
-    const select = child(GenericSelect).componentInstance as {
-      options: () => { value: string; label: string }[];
-    };
-    const options = select.options();
+    const chips = child(GenericFilterChips).componentInstance as GenericFilterChips;
 
-    expect(options).toEqual([
-      { value: ALL_CATEGORIES, label: 'Todas las categorías' },
-      { value: 'CHAT', label: 'Mensajes (2)' },
+    expect(chips.options()).toEqual([
+      { value: ALL_CATEGORIES, label: 'Todas' },
+      { value: 'CHAT', label: 'Mensajes' },
       { value: 'CUSTOM', label: 'Personalizada' },
     ]);
+    expect(chips.value()).toEqual([ALL_CATEGORIES]);
   });
 
-  it('picks one category in the compact selector and goes back to all', () => {
+  it('has no search box or dates in the compact version', () => {
     create('compact');
-    fire(GenericSelect, 'valueChange', 'CHAT');
-    fire(GenericSelect, 'valueChange', ALL_CATEGORIES);
+
+    expect(fixture.debugElement.query(By.directive(GenericSearchField))).toBeNull();
+    expect(fixture.debugElement.query(By.directive(GenericInput))).toBeNull();
+  });
+
+  it('picks one category with a chip and goes back to all', () => {
+    create('compact');
+    fire(GenericFilterChips, 'valueChange', ['CHAT']);
+    fire(GenericFilterChips, 'valueChange', [ALL_CATEGORIES]);
 
     expect(emitted.map(filters => filters.categories)).toEqual([['CHAT'], []]);
+  });
+
+  it('shows the selected category, and "all" for several picked through a link', () => {
+    create('full', { ...EMPTY_NOTIFICATION_FILTERS, categories: ['CHAT'] });
+    const chips = child(GenericFilterChips).componentInstance as GenericFilterChips;
+    expect(chips.value()).toEqual(['CHAT']);
+
+    fixture.componentRef.setInput('filters', {
+      ...EMPTY_NOTIFICATION_FILTERS,
+      categories: ['CHAT', 'CUSTOM'],
+    });
+    fixture.detectChanges();
+
+    expect(chips.value()).toEqual([ALL_CATEGORIES]);
   });
 
   it('toggles unread-only', () => {
@@ -125,15 +143,6 @@ describe('NotificationFiltersComponent', () => {
     fire(GenericCheckbox, 'checkedChange', true);
 
     expect(emitted).toEqual([{ ...EMPTY_NOTIFICATION_FILTERS, unreadOnly: true }]);
-  });
-
-  it('adds and removes categories in the full version', () => {
-    create('full', { ...EMPTY_NOTIFICATION_FILTERS, categories: ['CUSTOM'] });
-
-    fire(GenericCheckbox, 'checkedChange', true, 0);
-    fire(GenericCheckbox, 'checkedChange', false, 1);
-
-    expect(emitted.map(filters => filters.categories)).toEqual([['CUSTOM', 'CHAT'], []]);
   });
 
   it('sends the date range and does not send an inverted one', () => {

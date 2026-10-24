@@ -42,7 +42,7 @@
           <span class="node-icon" aria-hidden="true">
             <generic-icon [name]="iconOf(row)" [size]="20" />
           </span>
-          <span class="node-copy">
+          <div class="node-copy">
             @if (resource?.kind === 'FILE' && resource) {
               <button
                 genericButton
@@ -77,21 +77,20 @@
             @if (node) {
               <span class="node-type">{{ nodeTypeLabel[node.type] | t }}</span>
             }
+            @if (role === 'focus' && focus && focus.prerequisites.length > 0) {
+              <span class="dependency-summary" aria-hidden="true">
+                {{ dependencySummary() }}
+              </span>
+            }
             @if (node?.challengeUnavailable) {
               <generic-badge class="node-flag" tone="danger" size="sm">
                 {{ 'roadmapNodes.challengeUnavailable' | t }}
               </generic-badge>
             }
-            @if (role === 'prerequisite') {
-              <!-- Not by colour alone: the rows the hovered node needs say so in words. -->
-              <generic-badge class="dep-badge" tone="primary" size="sm" aria-hidden="true">
-                {{ 'roadmapNodes.dependency.prerequisite' | t }}
-              </generic-badge>
-            }
             @if (node) {
               <span class="sr-only dep-sr">{{ dependencyTexts().get(node.id) }}</span>
             }
-          </span>
+          </div>
           @if (canWrite()) {
             <span class="node-actions">
               @if (node) {
@@ -139,41 +138,13 @@
               </generic-button>
             </span>
           }
-          @if (role === 'focus' && focus) {
-            <!-- Visual twin of the row's hidden «Requiere: …» text, so it stays out of the a11y tree. -->
-            <div class="dep-panel" aria-hidden="true">
-              @if (focus.prerequisites.length === 0) {
-                <p class="dep-panel-title">{{ focus.rule }}</p>
-              } @else {
-                <p class="dep-panel-title">
-                  {{ 'roadmapNodes.dependency.title' | t }}
-                  @if (focus.modeKey) {
-                    <span class="dep-panel-mode">({{ focus.modeKey | t }})</span>
-                  }
-                </p>
-                @if (focus.combined) {
-                  <p class="dep-panel-rule">{{ focus.rule }}</p>
-                }
-                <ul class="dep-panel-list">
-                  @for (prerequisite of focus.prerequisites; track prerequisite.id) {
-                    <li>
-                      {{ prerequisite.name }}
-                      @if (prerequisite.otherUnit) {
-                        <span class="dep-panel-unit">{{ prerequisite.otherUnit }}</span>
-                      }
-                    </li>
-                  }
-                </ul>
-              }
-            </div>
-          }
         </li>
       } @empty {
         <li class="empty">{{ 'courseBuilder.noNodes' | t }}</li>
       }
     </ul>
     @if (focus) {
-      <app-node-dependency-links [links]="dependencyLinks()" />
+      <app-node-dependency-links [layout]="dependencyLayout()" />
     }
   </div>
 </section>

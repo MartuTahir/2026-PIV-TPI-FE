@@ -380,7 +380,8 @@
       "MISSING_FINAL_ACADEMIC_STATUS": "Some students have no final academic status. Set it for everyone before archiving.",
       "PENDING_BLOCKING_QUIZZES": "Some students haven't submitted a quiz marked as blocking yet.",
       "OPEN_CHALLENGE_ATTEMPTS": "Some challenges still have open or ungraded attempts. Wait until they are closed and graded before archiving.",
-      "PENDING_LLM_EVALUATIONS": "The evaluator still has attempts without a published grade. Wait until they are graded before archiving."
+      "PENDING_LLM_EVALUATIONS": "The evaluator still has attempts without a published grade. Wait until they are graded before archiving.",
+      "NOTIFICATIONS_EXTERNAL_INVITATION_NOT_FOUND": "That invitation is no longer available: the teacher paused or changed the group. Refresh the list."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -16403,8 +16404,7 @@
       "libraryEmptyGuards": "You have not read any annex yet. Talk to the guardians of each challenge: whatever they give you, I will keep here for you.",
       "libraryPending": "I have {{ count }} of the unit for you.",
       "libraryAgainOne": "You have {{ count }} saved: which one do you want to see again?",
-      "libraryAgainMany": "You have {{ count }} saved: which one do you want to see again?",
-      "towerHint": "First talk to {{ name }} {{ emoji }}: they have the annexes of this challenge."
+      "libraryAgainMany": "You have {{ count }} saved: which one do you want to see again?"
     }
   },
   "hexWorld": {
@@ -16490,9 +16490,6 @@
     "backTo": "← Back to {{ name }}",
     "challengeBtn": "Challenge ⚔️",
     "viewDetail": "View detail",
-    "challengeLockedBtn": "🔒 Challenge ⚔️",
-    "whereIs": "Where are they? 👀",
-    "readChests": "📦 Read the chests {{ done }}/{{ total }} first",
     "towerPassed": "Tower passed ✅",
     "repeat": "Repeat",
     "failedScore": "Not passed · score {{ score }}",
@@ -16533,15 +16530,12 @@
     "noMandatory": "no mandatory readings",
     "readCount": "{{ read }} of {{ total }}",
     "toast": {
-      "fogBlockedBy": "🌫️ It is still under the fog: first complete «{{ title }}».",
-      "fogPrevious": "🌫️ It is still under the fog: complete the previous challenge.",
+      "fogBlockedBy": "Locked: complete “{{ title }}” first to unlock this node.",
+      "fogPrevious": "Locked: complete the previous challenge first to unlock this node.",
       "effectsOn": "✨ Effects on",
       "effectsOff": "⏸️ Effects off",
       "newStretch": "🌫️ New stretch cleared!",
       "librarianSaved": "📚 {{ name }} saved it in the Library",
-      "towerUnlocked": "⚔️ Tower unlocked!",
-      "talkFirst": "👋 Talk to {{ name }} first",
-      "readChests": "🔒 Read the chests {{ done }}/{{ total }} first",
       "practiceCorrect": "✅ Correct! (practice)",
       "towerPassed": "✅ Tower passed!",
       "unitDone": "🏆 Unit completed!",
@@ -16694,7 +16688,16 @@
     "next": "Next step",
     "goChallenge": "Go to the challenge",
     "goContent": "Go to the content",
-    "goAria": "{{ label }}: {{ title }}"
+    "goAria": "{{ label }}: {{ title }}",
+    "fogBy": "Locked: complete “{{ name }}” first to reach this node.",
+    "fogPlain": "Locked: complete the previous challenge first to reach this node.",
+    "completeFirst": "Complete these first: {{ names }}.",
+    "hiddenOne": "Complete the blocked prerequisite that is not visible.",
+    "hiddenMany": "Complete the {{ count }} blocked prerequisites that are not visible.",
+    "hiddenAlsoOne": "One more blocked prerequisite is not visible.",
+    "hiddenAlsoMany": "{{ count }} more blocked prerequisites are not visible.",
+    "missingXp": "You need {{ xp }} more XP.",
+    "goTo": "Go to {{ name }}"
   },
   "nodeWizard": {
     "title": "Node assistant",
@@ -19551,12 +19554,10 @@
     "filters": {
       "label": "Notification filters",
       "category": "Category",
-      "allCategories": "All categories",
-      "categoriesLegend": "Categories",
-      "categoryWithUnread": "{{ name }} ({{ count }})",
+      "allCategories": "All",
       "unreadOnly": "Unread only",
       "search": "Search notifications",
-      "searchPlaceholder": "Search by text or date (e.g. 10/15)",
+      "searchPlaceholder": "Search your notifications…",
       "clearSearch": "Clear search",
       "from": "From",
       "to": "To",
@@ -19564,9 +19565,9 @@
       "invalidRange": "The \"From\" date cannot be after the \"To\" date."
     },
     "title": "Notifications",
+    "eyebrow": "Activity center",
     "markAllRead": "Mark all as read",
     "loading": "Loading notifications",
-    "loadMore": "Load more",
     "unread": "Unread",
     "untitled": "Notification",
     "empty": {
@@ -19586,22 +19587,24 @@
       "trigger": "Notification center",
       "triggerWithUnread": "Notification center, {{ count }} unread",
       "panelLabel": "Recent notifications",
-      "seeAll": "See all",
-      "preferences": "Preferences"
+      "seeAll": "See everything in full screen",
+      "newCount": "{{ count }} new",
+      "close": "Close notifications",
+      "channels": "Channel settings"
     },
     "page": {
-      "lead": "Notice history of your account.",
-      "searchRegion": "Search and filter notifications",
+      "lead": "Stay on top of everything happening in your learning.",
       "results": "{{ count }} notifications",
       "listHeading": "Notification list",
       "errorDescription": "Check your connection and try again.",
       "retry": "Retry",
       "noun": "notifications",
-      "view": {
-        "label": "History view",
-        "cards": "Cards",
-        "list": "List"
-      }
+      "tabs": {
+        "history": "History",
+        "channels": "Channel settings",
+        "invitations": "Invitations"
+      },
+      "unreadInDay": "{{ count }} unread"
     },
     "card": {
       "new": "New",
@@ -19611,9 +19614,52 @@
       "retentionAlert": "RETENTION ALERT",
       "finalExpiration": "URGENT - EXPIRATION",
       "manageRetention": "Manage retention",
-      "viewDetail": "View detail",
       "desktopTitle": "Administration notice",
-      "desktopBody": "This action needs a desktop screen to run purge or retention processes."
+      "desktopBody": "This action needs a desktop screen to run purge or retention processes.",
+      "menu": "Notification actions",
+      "markRead": "Mark as read",
+      "open": "Open"
+    },
+    "channels": {
+      "telegramName": "Institutional bot",
+      "discordName": "Personal webhook",
+      "configure": "Configure",
+      "matrixTitle": "Preferences by category",
+      "matrixDescription": "Choose where you want to get each kind of notification. The web bell always gets them.",
+      "dataProtected": "Your data is protected",
+      "telegramShort": "Telegram",
+      "discordShort": "Discord",
+      "linkToChoose": "Link a channel to choose which categories it gets.",
+      "unsaved": "You have unsaved changes",
+      "discard": "Discard",
+      "loadError": "Your channels could not be loaded."
+    },
+    "invitations": {
+      "lead": "Invitations to the Telegram groups and Discord servers of your courses. Each group is accepted or declined on its own.",
+      "telegramTitle": "Telegram group of {{ course }}",
+      "discordTitle": "Discord server of {{ course }}",
+      "telegramHelp": "Accepting opens Telegram and sends your join request; the teacher approves it in the group.",
+      "discordHelp": "Accepting opens Discord and takes you into the course server.",
+      "accept": "Accept",
+      "decline": "Decline",
+      "unnamedCourse": "Your course",
+      "empty": {
+        "title": "You have no pending invitations",
+        "description": "When a teacher shares a course group, the invitation will show up here."
+      },
+      "loadError": "Your invitations could not be loaded.",
+      "answerError": "Your answer could not be saved. Try again.",
+      "manager": {
+        "lead": "Pick a course and set up its Telegram group and Discord server. When you save a new link, we let the students of the course know.",
+        "coursesLabel": "Courses you teach",
+        "paused": "Paused",
+        "refresh": "Refresh status",
+        "loadError": "Your courses could not be loaded.",
+        "empty": {
+          "title": "You teach no active courses",
+          "description": "Once a course is assigned to you, you can invite its students from here."
+        }
+      }
     },
     "personalPreferences": {
       "title": "Personal Notification Channels (1:1)",
@@ -19662,6 +19708,14 @@
           "CHAT": "Messages and Community",
           "MARKET": "Market and Bazaar",
           "SYSTEM": "System and Administrative"
+        },
+        "categoryHints": {
+          "GRADES": "Results and feedback",
+          "CHALLENGES": "New challenges and deadlines",
+          "ALERTS": "Important notices from your courses",
+          "CHAT": "Direct messages and groups",
+          "MARKET": "Offers and item trades",
+          "SYSTEM": "Streaks, reminders and platform notices"
         }
       },
       "save": "Save preferences",
