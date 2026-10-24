@@ -92,27 +92,70 @@ describe('SearchableSelectComponent', () => {
     expect(options()).toEqual(['Programación II', 'Bases de Datos', 'Programación III']);
   });
 
-  it('chevronButton_togglesTheListAndAnnouncesItsState', () => {
-    const toggle = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
-      'button[genericIconButton]',
+  function chevron(): HTMLButtonElement {
+    return (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'button.chevron-btn',
     )!;
+  }
 
+  it('chevronButton_togglesTheListAndAnnouncesItsStateUnderAFixedName', () => {
+    // GIVEN
+    const toggle = chevron();
     expect(toggle.type).toBe('button');
-    expect(toggle.getAttribute('aria-label')).toBe('Mostrar opciones');
+    expect(toggle.getAttribute('aria-haspopup')).toBe('listbox');
+    expect(toggle.getAttribute('aria-label')).toBe('Desplegar opciones');
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
 
+    // WHEN
     toggle.click();
     fixture.detectChanges();
 
+    // THEN
     expect(options()).toEqual(['Programación II', 'Bases de Datos', 'Programación III']);
-    expect(toggle.getAttribute('aria-label')).toBe('Ocultar opciones');
+    expect(toggle.getAttribute('aria-label')).toBe('Desplegar opciones');
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
 
+    // WHEN
     toggle.click();
     fixture.detectChanges();
 
+    // THEN
     expect(options()).toEqual([]);
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('chevronButton_focusesTheInputOnlyWhenItOpensTheList', () => {
+    // GIVEN
+    const toggle = chevron();
+
+    // WHEN
+    toggle.click();
+    fixture.detectChanges();
+
+    // THEN
+    expect(document.activeElement).toBe(input());
+
+    // WHEN: closing, the input shows the picked option again, so typing must not land there
+    toggle.focus();
+    toggle.click();
+    fixture.detectChanges();
+
+    // THEN
+    expect(document.activeElement).toBe(toggle);
+  });
+
+  it('chevronButton_disabled_doesNotOpenTheList', () => {
+    // GIVEN
+    fixture.componentRef.setInput('disabled', true);
+    fixture.detectChanges();
+
+    // WHEN
+    chevron().click();
+    fixture.detectChanges();
+
+    // THEN
+    expect(chevron().disabled).toBe(true);
+    expect(options()).toEqual([]);
   });
 
   it('typing_filtersIgnoringCaseAndAccents', () => {

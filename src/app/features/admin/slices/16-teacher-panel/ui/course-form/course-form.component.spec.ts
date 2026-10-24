@@ -121,7 +121,7 @@ describe('TeacherPanelCourseFormComponent', () => {
   });
 
   it('render_course_chevronOpensTheFullCourseList', () => {
-    const toggle = host().querySelector<HTMLButtonElement>('button[genericIconButton]')!;
+    const toggle = host().querySelector<HTMLButtonElement>('button.chevron-btn')!;
     toggle.click();
     fixture.detectChanges();
 

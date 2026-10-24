@@ -466,8 +466,7 @@
       "step": "Step {{ current }} of {{ total }}"
     },
     "searchableSelect": {
-      "showOptions": "Show options",
-      "hideOptions": "Hide options"
+      "toggleOptions": "Show options"
     }
   },
   "myAttempts": {

@@ -466,8 +466,7 @@
       "step": "Paso {{ current }} de {{ total }}"
     },
     "searchableSelect": {
-      "showOptions": "Mostrar opciones",
-      "hideOptions": "Ocultar opciones"
+      "toggleOptions": "Desplegar opciones"
     }
   },
   "myAttempts": {

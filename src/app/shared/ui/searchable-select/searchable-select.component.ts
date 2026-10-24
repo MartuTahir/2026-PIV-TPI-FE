@@ -83,13 +83,14 @@ function normalize(text: string): string {
           (input)="onType($any($event.target).value)"
           (keydown)="onKeydown($event)"
         />
-        <!-- Native button: Not GenericIconButton to avoid visual regression (nested border/bg). See PR #1240 review. -->
+        <!-- A bare button, not the kit's icon button: its own border and background would sit inside
+             the field's. The name stays fixed; aria-expanded tells whether the list is open. -->
         <button
           type="button"
           class="chevron-btn"
           tabindex="-1"
-          aria-label="Desplegar opciones"
           aria-haspopup="listbox"
+          [attr.aria-label]="toggleListLabel()"
           [attr.aria-expanded]="isOpen()"
           [attr.aria-controls]="id + '-list'"
           [disabled]="disabled()"
@@ -336,9 +337,7 @@ export class SearchableSelectComponent {
 
   readonly toggleListLabel = computed(() => {
     this.i18n.lang();
-    return this.i18n.t(
-      this.isOpen() ? 'core.searchableSelect.hideOptions' : 'core.searchableSelect.showOptions',
-    );
+    return this.i18n.t('core.searchableSelect.toggleOptions');
   });
 
   readonly selectedLabel = computed(
@@ -381,25 +380,21 @@ export class SearchableSelectComponent {
     this.isOpen.set(true);
   }
 
-  /** Opens or closes the list from the chevron and keeps typing focus in the combobox. */
+  /**
+   * Opens or closes the list from the chevron. Only opening moves focus to the input, so the user
+   * can type a search; after closing, the input shows the picked option and typing there would
+   * append to its name.
+   */
   toggleList(): void {
     if (this.disabled()) {
       return;
     }
-    const wasOpen = this.isOpen();
-    if (wasOpen) {
+    if (this.isOpen()) {
       this.close();
-    } else {
-      this.openList();
+      return;
     }
-    const input = this.inputRef()?.nativeElement;
-    if (input) {
-      input.focus();
-      // When closing from the toggle, select all text to prevent concatenation on immediate typing.
-      if (wasOpen && input.value) {
-        input.select();
-      }
-    }
+    this.openList();
+    this.inputRef()?.nativeElement.focus();
   }
 
   close(): void {
