@@ -1,6 +1,5 @@
 import { TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { HttpErrorResponse } from '@angular/common/http';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 try {
@@ -9,9 +8,8 @@ try {
   // Already initialized
 }
 
-import { ApiError, ProblemDetails } from '../../../core/models/problem-details.model';
 import { CommunityStore } from './community.store';
-import { CohortCommunity, CohortMe, Forum, isCommunityReadOnlyError } from './community.models';
+import { CohortCommunity, CohortMe, Forum } from './community.models';
 
 describe('CommunityStore', () => {
   let store: CommunityStore;
@@ -38,7 +36,7 @@ describe('CommunityStore', () => {
       canFeaturePosts: false,
       canAssignModerators: false,
       canViewAudit: false,
-      canCreateForums: true,
+      canCreateForums: false,
     },
   };
 
@@ -418,51 +416,5 @@ describe('CommunityStore', () => {
     expect(store.currentCohortId()).toBeNull();
     expect(store.community()).toBeNull();
     expect(store.isReadOnly()).toBe(false);
-  });
-
-  describe('isCommunityReadOnlyError helper', () => {
-    it('returns true for ApiError with slug community-read-only', () => {
-      const problem: ProblemDetails = {
-        type: 'https://api.tpi.com/errors/community-read-only',
-        title: 'Community Read Only',
-        status: 409,
-        detail: 'The community is archived',
-        instance: '/api/community/posts',
-        requestId: 'req-1',
-      };
-      const apiError = new ApiError(problem, 'community-read-only');
-      expect(isCommunityReadOnlyError(apiError)).toBe(true);
-    });
-
-    it('returns true for HttpErrorResponse with status 409 and community-read-only type', () => {
-      const httpError = new HttpErrorResponse({
-        status: 409,
-        error: {
-          type: 'https://api.tpi.com/errors/community-read-only',
-          title: 'Community is archived',
-        },
-      });
-      expect(isCommunityReadOnlyError(httpError)).toBe(true);
-    });
-
-    it('returns true for an object with status 409 and slug community-read-only', () => {
-      const err = { status: 409, slug: 'community-read-only' };
-      expect(isCommunityReadOnlyError(err)).toBe(true);
-    });
-
-    it('returns false for other 409 conflicts or different status codes', () => {
-      const conflictError = new HttpErrorResponse({
-        status: 409,
-        error: { type: 'https://api.tpi.com/errors/edit-conflict' },
-      });
-      expect(isCommunityReadOnlyError(conflictError)).toBe(false);
-
-      const serverError = new HttpErrorResponse({ status: 500 });
-      expect(isCommunityReadOnlyError(serverError)).toBe(false);
-
-      expect(isCommunityReadOnlyError(null)).toBe(false);
-      expect(isCommunityReadOnlyError(undefined)).toBe(false);
-      expect(isCommunityReadOnlyError('some error')).toBe(false);
-    });
   });
 });

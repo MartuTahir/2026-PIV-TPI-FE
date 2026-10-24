@@ -39,11 +39,6 @@
   margin-top: var(--space-1, 0.25rem);
 }
 
-.callout-section generic-callout {
-  background: var(--tpi-surface);
-  border: 1px solid var(--tpi-border);
-}
-
 .forums-section {
   display: flex;
   flex-wrap: wrap;

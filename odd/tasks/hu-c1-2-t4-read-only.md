@@ -13,8 +13,8 @@ When a cohort ends or is archived by professors, the community switches to an ar
 
 1. Students and teaching staff should still be able to browse past questions, answers, and discussions for pedagogical reference.
 2. An accessible, prominent notice banner must alert the user that the community is in read-only mode (`community.readOnlyTitle` and `community.readOnlyBody`).
-3. Primary and secondary creation / mutation actions (such as "Hacer una pregunta") must be removed from the UI to avoid misleading users into attempting mutations.
-4. If a race condition occurs or a user directly enters a writing route while the community transitions to archived, the backend returns HTTP 409 with `type` ending in `community-read-only` (RFC 7807 Problem Details). The frontend must intercept this error, trigger the read-only state in the store, and display the notice banner rather than failing or crashing.
+3. Primary and secondary creation / mutation actions (such as "Preguntar") must be removed from the UI to avoid misleading users into attempting mutations.
+4. If a race condition occurs or a user directly enters a writing route while the community transitions to archived, the backend returns HTTP 409 with `type` ending in `community-read-only` (RFC 7807 Problem Details). The frontend intercepts this error, triggers the read-only state in the store, and displays the notice banner rather than failing or crashing.
 
 ---
 
@@ -51,10 +51,10 @@ When a cohort ends or is archived by professors, the community switches to an ar
 - In `src/app/features/community/data-access/community-access.guard.ts`:
   - When activating `/courses/:cohortId/community`, the guard invokes `CommunityService.loadCohortData(cohortId)`.
   - If the request fails with `isCommunityReadOnlyError(err)`:
-    - The guard logs a warning via `LoggerService`.
+    - The guard logs information via `LoggerService.info`.
     - Activates `communityStore.markReadOnly()`.
-    - Returns `true` (allows navigation) instead of redirecting to `/access-denied` or error pages, ensuring users retain read-only access to archived content.
-  - Non-409 errors (403 Forbidden, 404 Not Found) continue to redirect to `/access-denied` or courses page.
+    - Returns `true` (allows navigation) instead of blocking, ensuring users retain read-only access to archived content.
+  - 403 Forbidden redirects to `/access-denied`; 404 or other network errors set store error state (`setError`).
 
 ### S5 — Page Container Error Recovery (`CommunityPageComponent`)
 
@@ -65,14 +65,13 @@ When a cohort ends or is archived by professors, the community switches to an ar
 ### S6 — Accessible Notice Banner (`GenericCallout`)
 
 - Rendered in `community-page.component.html` using `<generic-callout tone="warning" [live]="true" [title]="'community.readOnlyTitle' | t">`:
-  - `tone="warning"`: semantic warning styling using design tokens.
+  - `tone="warning"`: institutional warning tone directly from `@2026-p4-fe/ui` without local color overrides.
   - `[live]="true"`: attaches `aria-live="polite"` so screen readers dynamically announce the notice upon activation without interrupting user focus.
   - Title and body translated via the `t` pipe from `src/assets/i18n/{es,en}.json`.
-  - Scoped CSS in `community-page.component.css` adheres to §6 of `docs-community/FRONTEND.md`: clean background using `--tpi-surface` and `--tpi-border` without saturated background fills or custom left-border stripes.
 
 ### S7 — Primary Action CTA Conditioning
 
-- The "Hacer una pregunta" primary CTA button (`<a genericButton variant="primary" size="md">`) in the header is wrapped in:
+- The "Preguntar" primary CTA button (`<a genericButton variant="primary" size="md">`) in the header is wrapped in:
   ```html
   @if (!isReadOnly() && canCreatePosts()) {
   <div class="primary-action">
@@ -103,9 +102,9 @@ When a cohort ends or is archived by professors, the community switches to an ar
 ### S10 — Internationalization Contract (i18n)
 
 - Symmetric translation keys in `src/assets/i18n/es.json` and `src/assets/i18n/en.json`:
-  - `community.readOnlyTitle`: "Esta comunidad está archivada: solo lectura" / "This community is archived: read-only"
-  - `community.readOnlyBody`: "Podés consultar preguntas y debates anteriores, pero no es posible crear nuevas publicaciones ni participar." / "You can browse existing questions and discussions, but creating new posts or participating is disabled."
-  - `community.askQuestion`: "Hacer una pregunta" / "Ask a question"
+  - `community.readOnlyTitle`: "Comunidad archivada" / "Archived community"
+  - `community.readOnlyBody`: "Podés consultar preguntas y debates anteriores, pero no se permiten nuevas publicaciones ni respuestas." / "You can browse past questions and discussions, but new posts and replies are not allowed."
+  - `community.askQuestion`: "Preguntar" / "Ask question"
 
 ---
 
@@ -119,7 +118,7 @@ When a cohort ends or is archived by professors, the community switches to an ar
 
 ### ADR-2: Complete Removal from DOM vs Disabling Action Anchors
 
-- **Problem**: Should the "Hacer una pregunta" button be styled as `disabled` or removed with `@if`?
+- **Problem**: Should the "Preguntar" button be styled as `disabled` or removed with `@if`?
 - **Decision**: Remove from DOM using `@if (!isReadOnly() && canCreatePosts())`.
 - **Trade-offs**: HTML `<a>` tags do not support the native `disabled` attribute. Keeping an inactive link with `aria-disabled="true"` in the tab flow introduces unnecessary cognitive load for screen reader and keyboard-only users (WCAG 2.2 AA).
 
@@ -131,26 +130,26 @@ When a cohort ends or is archived by professors, the community switches to an ar
 
 ### ADR-4: Local Express Mock Server with Scenario Routing
 
-- **Problem**: How to verify active vs archived vs 409 conflict states locally without depending on an external Go microservice?
+- **Problem**: How to verify active vs archived vs 409 conflict states locally without depending on an external Java microservice (`tpi-community`)?
 - **Decision**: Mount `registerCommunityMock` in `mock-server/community-api.mjs` with deterministic route patterns (`c-active`, `c-archived`, `c-409`, and `?readonly=true`).
-- **Trade-offs**: Zero external backend dependency, runs in `mock-server/server.mjs`, verified with automated node tests.
+- **Trade-offs**: Zero external backend dependency, runs in `mock-server/server.mjs`.
 
 ---
 
 ## 4. Traceability Matrix
 
-| Specification                          | Source File                                                                                                                                                                            | Test Suite / Spec                              | Status   |
-| :------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------- | :------- |
-| **S1** (Store read-only computation)   | [`community.store.ts`](file:///C:/Users/cande/OneDrive/Escritorio/TPI%202026/2026-PIV-TPI-FE/src/app/features/community/data-access/community.store.ts)                                | `community.store.spec.ts`                      | Complete |
-| **S2** (Permission suppression)        | [`community.store.ts`](file:///C:/Users/cande/OneDrive/Escritorio/TPI%202026/2026-PIV-TPI-FE/src/app/features/community/data-access/community.store.ts)                                | `community.store.spec.ts`                      | Complete |
-| **S3** (409 detection helper)          | [`community.models.ts`](file:///C:/Users/cande/OneDrive/Escritorio/TPI%202026/2026-PIV-TPI-FE/src/app/features/community/data-access/community.models.ts)                              | `community.models.spec.ts`                     | Complete |
-| **S4** (Guard 409 interception)        | [`community-access.guard.ts`](file:///C:/Users/cande/OneDrive/Escritorio/TPI%202026/2026-PIV-TPI-FE/src/app/features/community/data-access/community-access.guard.ts)                  | `community-access.guard.spec.ts`               | Complete |
-| **S5** (Page container retry recovery) | [`community-page.component.ts`](file:///C:/Users/cande/OneDrive/Escritorio/TPI%202026/2026-PIV-TPI-FE/src/app/features/community/pages/community-page/community-page.component.ts)     | `community-page.component.spec.ts`             | Complete |
-| **S6** (Accessible notice banner)      | [`community-page.component.html`](file:///C:/Users/cande/OneDrive/Escritorio/TPI%202026/2026-PIV-TPI-FE/src/app/features/community/pages/community-page/community-page.component.html) | `community-page.component.spec.ts`             | Complete |
-| **S7** (Primary CTA conditioning)      | [`community-page.component.html`](file:///C:/Users/cande/OneDrive/Escritorio/TPI%202026/2026-PIV-TPI-FE/src/app/features/community/pages/community-page/community-page.component.html) | `community-page.component.spec.ts`             | Complete |
-| **S8** (Contextual help coexistence)   | [`community-page.component.html`](file:///C:/Users/cande/OneDrive/Escritorio/TPI%202026/2026-PIV-TPI-FE/src/app/features/community/pages/community-page/community-page.component.html) | `community-page.component.spec.ts`             | Complete |
-| **S9** (UI Kit & Tokens compliance)    | [`community-page.component.css`](file:///C:/Users/cande/OneDrive/Escritorio/TPI%202026/2026-PIV-TPI-FE/src/app/features/community/pages/community-page/community-page.component.css)   | `npm run check:ui-kit`, `npm run check:tokens` | Complete |
-| **S10** (i18n translation keys)        | `src/assets/i18n/{es,en}.json`                                                                                                                                                         | `check:fast` (ESLint / Prettier)               | Complete |
+| Specification                          | Source File                                                                    | Test Suite / Spec                              | Status   |
+| :------------------------------------- | :----------------------------------------------------------------------------- | :--------------------------------------------- | :------- |
+| **S1** (Store read-only computation)   | [community.store.ts](src/app/features/community/data-access/community.store.ts)   | `community.store.spec.ts`                      | Complete |
+| **S2** (Permission suppression)        | [community.store.ts](src/app/features/community/data-access/community.store.ts)   | `community.store.spec.ts`                      | Complete |
+| **S3** (409 detection helper)          | [community.models.ts](src/app/features/community/data-access/community.models.ts) | `community.models.spec.ts`                     | Complete |
+| **S4** (Guard 409 interception)        | [community-access.guard.ts](src/app/features/community/data-access/community-access.guard.ts) | `community-access.guard.spec.ts`          | Complete |
+| **S5** (Page container retry recovery) | [community-page.component.ts](src/app/features/community/pages/community-page/community-page.component.ts) | `community-page.component.spec.ts` | Complete |
+| **S6** (Accessible notice banner)      | [community-page.component.html](src/app/features/community/pages/community-page/community-page.component.html) | `community-page.component.spec.ts` | Complete |
+| **S7** (Primary CTA conditioning)      | [community-page.component.html](src/app/features/community/pages/community-page/community-page.component.html) | `community-page.component.spec.ts` | Complete |
+| **S8** (Contextual help coexistence)   | [community-page.component.html](src/app/features/community/pages/community-page/community-page.component.html) | `community-page.component.spec.ts` | Complete |
+| **S9** (UI Kit & Tokens compliance)    | [community-page.component.css](src/app/features/community/pages/community-page/community-page.component.css) | `npm run check:ui-kit`, `npm run check:tokens` | Complete |
+| **S10** (i18n translation keys)        | `src/assets/i18n/{es,en}.json`                                                 | `dictionaries.spec.ts`                         | Complete |
 
 ---
 
@@ -159,7 +158,7 @@ When a cohort ends or is archived by professors, the community switches to an ar
 - **L1 (Analysis & Setup)**: Inspected Task HU-C1.2-T4 and reviewed community base architecture from PR #894. Created branch `feature/g08-hu-c1-2-t4-read-only` from `origin/develop`.
 - **L2 (Store & Models)**: Added `readOnlyOverride` signal and `markReadOnly()` method to `CommunityStore`. Created `isCommunityReadOnlyError` helper in `community.models.ts`. Added unit tests for store reactive signals.
 - **L3 (Guard Interception)**: Updated `communityAccessGuard` to catch 409 conflict responses, mark store as read-only, and allow entry with `true`.
-- **L4 (UI Notice & CTA)**: Added `<generic-callout [live]="true" tone="warning">` and conditioned `askQuestion` CTA button with `@if (!isReadOnly() && canCreatePosts())`. Configured CSS with `--tpi-surface` and `--tpi-border`.
-- **L5 (Mock Server & Proxy)**: Created `mock-server/community-api.mjs` and configured `proxy.conf.json` mapping `/api/community` to `http://localhost:8001`. Added automated integration specs in `mock-server/community-api.spec.mjs`.
-- **L6 (Dedicated Model Testing)**: Created `src/app/features/community/data-access/community.models.spec.ts` with 13 comprehensive test cases covering `null`, `undefined`, primitives, `ApiError`, `HttpErrorResponse` with multiple 409 payloads, and negative status codes.
-- **L7 (Verification & Quality Gates)**: Ran `check:fast`, `npm run check:ui-kit` (0 native controls), `npm run check:tokens` (0 invalid colors/fonts), and `node --test mock-server/community-api.spec.mjs` (10/10 tests passed).
+- **L4 (UI Notice & CTA)**: Added `<generic-callout [live]="true" tone="warning">` and conditioned `askQuestion` CTA button with `@if (!isReadOnly() && canCreatePosts())`.
+- **L5 (Mock Server & Proxy)**: Created `mock-server/community-api.mjs`.
+- **L6 (Dedicated Model Testing)**: Created `src/app/features/community/data-access/community.models.spec.ts` with comprehensive test cases covering `null`, `undefined`, primitives, `ApiError`, `HttpErrorResponse` with multiple 409 payloads, and negative status codes.
+- **L7 (Verification & Quality Gates)**: Ran `check:fast`, `npm run check:ui-kit` (0 native controls), `npm run check:tokens` (0 invalid colors/fonts).

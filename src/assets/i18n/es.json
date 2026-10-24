@@ -19666,8 +19666,8 @@
     "title": "Comunidad",
     "backToCohort": "Volver a la cohorte",
     "askQuestion": "Preguntar",
-    "readOnlyTitle": "Esta comunidad está archivada: solo lectura",
-    "readOnlyBody": "Esta comunidad se encuentra en modo solo lectura. No se permiten nuevas publicaciones ni respuestas.",
+    "readOnlyTitle": "Comunidad archivada",
+    "readOnlyBody": "Podés consultar preguntas y debates anteriores, pero no se permiten nuevas publicaciones ni respuestas.",
     "feedPlaceholder": "Las publicaciones de este foro estarán disponibles próximamente.",
     "feed": {
       "tabs": {
