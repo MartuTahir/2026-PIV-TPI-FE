@@ -27,6 +27,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { BLOB_SAVER } from '../../data-access/blob-saver';
+import { cohortExportFileName } from '../../data-access/cohort-export-file-name';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import {
@@ -229,9 +230,10 @@ export class CohortGradesPageComponent {
 
   /**
    * TEMPORARY, while the challenges screen is retired: correcting stays reachable from here.
-   * Both destinations are professor-only routes, so the shortcuts follow the same capability.
+   * Both destinations are professor-only routes, so the shortcuts follow their own capability
+   * rather than the wider authoring one.
    */
-  private readonly canCorrect = computed(() => this.permissions.can('authorChallenges'));
+  private readonly canCorrect = computed(() => this.permissions.can('correctAttempts'));
 
   readonly correctionsLink = computed(() => {
     const cohortId = this.cohortId();
@@ -340,7 +342,10 @@ export class CohortGradesPageComponent {
     );
     this.saveBlob(
       new Blob([csv], { type: 'text/csv;charset=utf-8' }),
-      this.i18n.t('courses.grades.export.fileName', { id }),
+      cohortExportFileName(
+        this.i18n.t('courses.grades.export.fileName'),
+        this.facade.cohort()?.courseBaseName,
+      ),
     );
     this.toast.show(this.i18n.t('courses.grades.export.done', { count: rows.length }), {
       tone: 'green',

@@ -6,6 +6,11 @@ import { sanitizeModularConfig, type AvatarModularConfig } from './avatar-config
 import { createCloudSky, type CloudSkyInstance } from './cloud-sky';
 import { createRopeTubeMesh, createRopeCollarMesh } from './rope-material';
 import { LoggerService } from '../../../core/logger/logger.service';
+import {
+  atmosphereBlendAt,
+  type AtmosphereBlend,
+  type AtmosphereMode as TimeAtmosphereMode,
+} from '../../../core/time-of-day/atmosphere-cycle';
 
 interface Seagull {
   group: THREE.Group;
@@ -24,7 +29,17 @@ export interface Harbor3dCallbacks {
   onPlayerClick?: () => void;
 }
 
-export type AtmosphereMode = 'day' | 'sunset' | 'night';
+export type AtmosphereMode = TimeAtmosphereMode;
+
+const blendValue = (from: number, to: number, progress: number): number =>
+  from + (to - from) * progress;
+
+const blendHexColor = (from: number, to: number, progress: number): number => {
+  const red = Math.round(blendValue((from >> 16) & 255, (to >> 16) & 255, progress));
+  const green = Math.round(blendValue((from >> 8) & 255, (to >> 8) & 255, progress));
+  const blue = Math.round(blendValue(from & 255, to & 255, progress));
+  return (red << 16) | (green << 8) | blue;
+};
 
 /** Avatar editor section receiving camera focus: head, body, back, hands, pet, or full view. */
 export type HudCategory = 'head' | 'body' | 'back' | 'hands' | 'pet' | 'general';
@@ -110,6 +125,13 @@ export class Harbor3dService {
 
   private cloudSky: CloudSkyInstance | null = null;
   private currentAtmosphere: AtmosphereMode = 'day';
+  private reducedMotion = false;
+  private readonly atmosphereClock = new Date();
+  private readonly atmosphereBlend: AtmosphereBlend = {
+    from: 'day',
+    to: 'day',
+    progress: 0,
+  };
 
   private raycaster = new THREE.Raycaster();
   private mouseVector = new THREE.Vector2();
@@ -208,6 +230,11 @@ export class Harbor3dService {
     this.callbacks = callbacks;
     this.running = true;
     this.clock.start();
+    try {
+      this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    } catch {
+      this.reducedMotion = false;
+    }
 
     // 1. Transparent WebGL renderer setup (shows the procedural CloudSky behind)
     this.renderer = new THREE.WebGLRenderer({
@@ -292,8 +319,7 @@ export class Harbor3dService {
     // 9. Listeners
     this.setupListeners();
 
-    // Default atmosphere
-    this.setAtmosphere(this.currentAtmosphere);
+    this.updateAtmosphereForLocalTime();
 
     // 11. Continuous animation loop outside NgZone
     this.ngZone.runOutsideAngular(() => {
@@ -304,58 +330,75 @@ export class Harbor3dService {
   // -------------------------------------------------------------
   // Atmosphere (day, sunset, night)
   // -------------------------------------------------------------
-  setAtmosphere(mode: AtmosphereMode): void {
-    if (!ATMOSPHERE_3D[mode]) mode = 'day';
-    this.currentAtmosphere = mode;
-    const cfg = ATMOSPHERE_3D[mode];
+  private updateAtmosphereForLocalTime(): void {
+    if (!this.scene) return;
 
-    if (this.scene.fog && this.scene.fog instanceof THREE.FogExp2) {
-      this.scene.fog.color.setHex(cfg.fogColor);
-      this.scene.fog.density = cfg.fogDensity;
-    }
-    if (this.hemiLight) {
-      this.hemiLight.color.setHex(cfg.hemiSky);
-      this.hemiLight.groundColor.setHex(cfg.hemiGround);
-      this.hemiLight.intensity = cfg.hemiIntensity;
-    }
-    if (this.sunLight) {
-      this.sunLight.color.setHex(cfg.sunColor);
-      this.sunLight.intensity = cfg.sunIntensity;
-      this.sunLight.position.set(cfg.sunPos[0], cfg.sunPos[1], cfg.sunPos[2]);
-    }
-    if (this.fillLight) {
-      this.fillLight.color.setHex(cfg.fillColor);
-      this.fillLight.intensity = cfg.fillIntensity;
-    }
+    this.atmosphereClock.setTime(Date.now());
+    const blend = atmosphereBlendAt(this.atmosphereClock, this.reducedMotion, this.atmosphereBlend);
+    const from = ATMOSPHERE_3D[blend.from];
+    const to = ATMOSPHERE_3D[blend.to];
+    const progress = blend.progress;
+    this.currentAtmosphere = blend.to;
 
-    this.baseLanternIntensity = cfg.baseLantern;
-    this.basePierLantern2Intensity = cfg.basePierLantern2;
-    if (this.lanternLight) this.lanternLight.intensity = cfg.baseLantern;
-    if (this.pierLantern2Light) this.pierLantern2Light.intensity = cfg.basePierLantern2;
+    if (this.scene.fog instanceof THREE.FogExp2) {
+      this.scene.fog.color.setHex(blendHexColor(from.fogColor, to.fogColor, progress));
+      this.scene.fog.density = blendValue(from.fogDensity, to.fogDensity, progress);
+    }
+    this.hemiLight.color.setHex(blendHexColor(from.hemiSky, to.hemiSky, progress));
+    this.hemiLight.groundColor.setHex(blendHexColor(from.hemiGround, to.hemiGround, progress));
+    this.hemiLight.intensity = blendValue(from.hemiIntensity, to.hemiIntensity, progress);
+    this.sunLight.color.setHex(blendHexColor(from.sunColor, to.sunColor, progress));
+    this.sunLight.intensity = blendValue(from.sunIntensity, to.sunIntensity, progress);
+    this.sunLight.position.set(
+      blendValue(from.sunPos[0], to.sunPos[0], progress),
+      blendValue(from.sunPos[1], to.sunPos[1], progress),
+      blendValue(from.sunPos[2], to.sunPos[2], progress),
+    );
+    this.fillLight.color.setHex(blendHexColor(from.fillColor, to.fillColor, progress));
+    this.fillLight.intensity = blendValue(from.fillIntensity, to.fillIntensity, progress);
 
+    this.baseLanternIntensity = blendValue(from.baseLantern, to.baseLantern, progress);
+    this.basePierLantern2Intensity = blendValue(
+      from.basePierLantern2,
+      to.basePierLantern2,
+      progress,
+    );
+    this.lanternLight.intensity = this.baseLanternIntensity;
+    this.pierLantern2Light.intensity = this.basePierLantern2Intensity;
+
+    const glassColor = blendHexColor(from.glassEmissiveColor, to.glassEmissiveColor, progress);
+    const glassIntensity = blendValue(
+      from.glassEmissiveIntensity,
+      to.glassEmissiveIntensity,
+      progress,
+    );
     if (this.lanternGlassMat1) {
-      this.lanternGlassMat1.emissiveIntensity = cfg.glassEmissiveIntensity;
-      this.lanternGlassMat1.emissive.setHex(cfg.glassEmissiveColor);
+      this.lanternGlassMat1.emissiveIntensity = glassIntensity;
+      this.lanternGlassMat1.emissive.setHex(glassColor);
     }
     if (this.lanternGlassMat2) {
-      this.lanternGlassMat2.emissiveIntensity = cfg.glassEmissiveIntensity;
-      this.lanternGlassMat2.emissive.setHex(cfg.glassEmissiveColor);
+      this.lanternGlassMat2.emissiveIntensity = glassIntensity;
+      this.lanternGlassMat2.emissive.setHex(glassColor);
     }
 
-    if (this.playerLight) {
-      this.playerLight.color.setHex(cfg.playerLightColor);
-      this.playerLight.intensity = cfg.playerLightIntensity;
-    }
+    this.playerLight.color.setHex(
+      blendHexColor(from.playerLightColor, to.playerLightColor, progress),
+    );
+    this.playerLight.intensity = blendValue(
+      from.playerLightIntensity,
+      to.playerLightIntensity,
+      progress,
+    );
 
     if (this.waterMesh?.material) {
       const mat = this.waterMesh.material as THREE.MeshStandardMaterial;
-      mat.color.setHex(cfg.waterColor);
-      mat.roughness = cfg.waterRoughness;
-      mat.metalness = cfg.waterMetalness;
+      mat.color.setHex(blendHexColor(from.waterColor, to.waterColor, progress));
+      mat.roughness = blendValue(from.waterRoughness, to.waterRoughness, progress);
+      mat.metalness = blendValue(from.waterMetalness, to.waterMetalness, progress);
     }
 
     if (this.cloudSky) {
-      this.cloudSky.applyPreset(mode);
+      this.cloudSky.applyBlend(blend.from, blend.to, progress);
     }
   }
 
@@ -1515,6 +1558,7 @@ export class Harbor3dService {
     }
 
     // Ocean and boat
+    this.updateAtmosphereForLocalTime();
     this.updateWater(time);
 
     this.boatGroup.position.set(

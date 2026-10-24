@@ -1,11 +1,14 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { I18nPort } from '../../../core/i18n';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { ApiResponse } from '../../../core/models/api-response.model';
+import { ToastService } from '../../../core/services/toast.service';
+import { TokenStoreService } from '../../../core/services/token-store.service';
 import {
   AvatarModularConfig,
   readModularConfig,
@@ -47,6 +50,11 @@ import {
 } from './avatar-procedural';
 
 const SAVE_DEBOUNCE_MS = 400;
+/** A failed upload is retried this many times, waiting a little longer each time, before the student is told. */
+const MAX_SAVE_ATTEMPTS = 3;
+const SAVE_RETRY_MS = 3000;
+/** Global avatar of the student: one per student, shared by every course. */
+const GLOBAL_AVATAR_ENDPOINT = '/roadmap/students/me/avatar';
 
 const BASE_CHARACTERS = 'assets/harbor/character-v2/characters/gltf/';
 const BASE_GEAR = 'assets/harbor/character-v2/assets/gltf/';
@@ -84,6 +92,10 @@ export interface AvatarBuild {
 @Injectable({ providedIn: 'root' })
 export class AvatarModularService {
   private readonly http = inject(HttpGenericService, { optional: true });
+  private readonly toast = inject(ToastService, { optional: true });
+  private readonly i18n = inject(I18nPort, { optional: true });
+  private readonly identity = inject(TokenStoreService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly loader = new GLTFLoader();
   private readonly classCache = new Map<string, GLTF | null>();
   private readonly classPromises = new Map<string, Promise<GLTF | null>>();
@@ -108,24 +120,51 @@ export class AvatarModularService {
   >();
 
   /**
-   * Config loaded from the backend for the active course: `null` when the course has no avatar yet,
-   * `undefined` when there is no answer (no course, or the backend failed) and localStorage applies.
+   * Config loaded from the backend: `null` when the student has no avatar yet, `undefined` when
+   * there is no answer (the backend failed) and localStorage applies as a cache.
    */
   private readonly remote = signal<AvatarModularConfig | null | undefined>(undefined);
-  /** Course the avatar is currently bound to, when a course is open. */
-  private courseId: string | null = null;
-  /**
-   * Course the local copy (`modular_character_config`) was last saved from, or null when it was
-   * saved outside a course. `useCourse` uses it to decide whether that copy describes the course it
-   * is loading, so a local avatar stands in only for its own course and never for another one.
-   */
-  private localCourseId: string | null = null;
-  /** Whether that local copy was written by the editor in this session (not a pre-existing one). */
-  private editedThisSession = false;
+  /** Guards an in-flight load from replacing a newer edit or a newer load. */
+  private loadToken = 0;
   /** Pending debounced backend write. */
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   /** Config waiting for that write, so `flush()` can send it without waiting for the debounce. */
-  private pending: { courseId: string; config: AvatarModularConfig } | null = null;
+  private pending: AvatarModularConfig | null = null;
+  /** Latest local edit, retained until its own upload succeeds. */
+  private draft: { key: string; config: AvatarModularConfig } | null = null;
+  /** Serializes uploads so an older request cannot overwrite a newer edit on the server. */
+  private uploading = false;
+  /** Failed uploads in a row for the config being sent; a new edit starts over. */
+  private failedUploads = 0;
+  /** True while the last avatar could not be uploaded to the backend (it only lives in this browser). */
+  readonly saveFailed = signal(false);
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      if (this.saveTimer) clearTimeout(this.saveTimer);
+    });
+  }
+
+  private draftKey(): string | null {
+    const userId = this.identity.userId();
+    return userId ? `${MODULAR_CONFIG_KEY}_draft:${userId}` : null;
+  }
+
+  /** Unconfirmed edits are isolated by account and never inferred from an old shared cache. */
+  private readDraft(): AvatarModularConfig | null {
+    const key = this.draftKey();
+    if (!key) return null;
+    if (this.draft?.key === key) return this.draft.config;
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return null;
+      const value: unknown = JSON.parse(raw);
+      if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+      return sanitizeModularConfig(value);
+    } catch {
+      return null;
+    }
+  }
 
   /** Pre-warms character rigs and pets in the background when the avatar editor opens. */
   preloadEditorAssets(): void {
@@ -160,13 +199,15 @@ export class AvatarModularService {
     return remote === undefined ? readModularConfig() : remote;
   }
 
-  /** Persists the panel config (using the shared `MODULAR_CONFIG_KEY` contract and backend when bound to a course). */
+  /** Persists the panel config (shared `MODULAR_CONFIG_KEY` cache and the global backend avatar). */
   save(config: AvatarModularConfig): AvatarModularConfig {
     const sanitized = sanitizeModularConfig(config);
+    this.loadToken += 1;
     this.remote.set(sanitized);
-    this.localCourseId = this.courseId;
-    this.editedThisSession = true;
+    const key = this.draftKey();
+    this.draft = key ? { key, config: sanitized } : null;
     try {
+      if (key) localStorage.setItem(key, JSON.stringify(sanitized));
       localStorage.setItem(MODULAR_CONFIG_KEY, JSON.stringify(sanitized));
     } catch {
       /* ignore: without storage the change does not survive refresh */
@@ -176,37 +217,32 @@ export class AvatarModularService {
   }
 
   /**
-   * Binds the avatar to a course and loads what the backend saved for it (#203), so one avatar
-   * follows the student across units and devices. Falls back to the local avatar if the backend
-   * does not answer, and to nothing outside a course.
-   * @param courseId course-cohorte, or null outside a course
+   * Loads the student's global avatar (#203): one avatar shared by every course and device.
+   * Unconfirmed local edits take precedence and are uploaded again on entry. Otherwise the server
+   * is the source of truth, with the local cache used only when the backend does not answer.
    */
-  async useCourse(courseId: string | null): Promise<void> {
-    this.courseId = courseId;
+  async load(): Promise<void> {
+    const token = ++this.loadToken;
+    const draft = this.readDraft();
+    if (draft) {
+      this.draft = { key: this.draftKey()!, config: draft };
+      this.remote.set(draft);
+      this.persist(draft);
+      return;
+    }
     this.remote.set(undefined);
-    if (!courseId || !this.http) return;
+    if (!this.http) return;
     try {
       const response = await firstValueFrom(
         this.http.get<ApiResponse<{ avatar: Partial<AvatarModularConfig> | null }>>(
-          `/roadmap/courses/${courseId}/students/me/avatar`,
+          GLOBAL_AVATAR_ENDPOINT,
         ),
       );
-      // A slower answer for a course the student already left must not replace the current one.
-      if (this.courseId !== courseId) return;
+      if (token !== this.loadToken) return;
       const saved = response.data?.avatar;
-      if (saved) {
-        this.remote.set(sanitizeModularConfig(saved));
-        return;
-      }
-      // The course has no avatar on the backend: the local copy applies only when it describes this
-      // course — the student edited it inside the course, or outside any course (their global
-      // character) — never another course's. This is what keeps an edit visible in the world even
-      // when the upload is still on its way or the backend does not store it yet.
-      const ownCopy =
-        this.editedThisSession && (this.localCourseId === null || this.localCourseId === courseId);
-      this.remote.set(ownCopy ? readModularConfig() : null);
+      this.remote.set(saved ? sanitizeModularConfig(saved) : null);
     } catch {
-      if (this.courseId === courseId) this.remote.set(undefined);
+      if (token === this.loadToken) this.remote.set(undefined);
     }
   }
 
@@ -231,9 +267,8 @@ export class AvatarModularService {
   }
 
   private persist(config: AvatarModularConfig): void {
-    const courseId = this.courseId;
-    if (!courseId) return;
-    this.pending = { courseId, config };
+    this.pending = config;
+    this.failedUploads = 0;
     if (this.saveTimer) clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => this.sendPending(), SAVE_DEBOUNCE_MS);
   }
@@ -252,16 +287,64 @@ export class AvatarModularService {
   /** Sends the config `persist()` kept, if any, and clears the pending state. */
   private sendPending(): void {
     this.saveTimer = null;
+    if (this.uploading) return;
     const pending = this.pending;
     this.pending = null;
     if (!pending || !this.http) return;
-    const { courseId, config } = pending;
+    const draft = this.draft;
+    if (draft && draft.key !== this.draftKey()) return;
+    this.uploading = true;
     this.http
       .put<ApiResponse<{ avatar: AvatarModularConfig }>, { avatar: AvatarModularConfig }>(
-        `/roadmap/courses/${courseId}/students/me/avatar`,
-        { avatar: config },
+        GLOBAL_AVATAR_ENDPOINT,
+        { avatar: pending },
       )
-      .subscribe({ error: () => undefined });
+      .subscribe({
+        next: () => {
+          this.uploading = false;
+          this.failedUploads = 0;
+          if (draft && this.draft === draft) {
+            try {
+              // Another tab may have saved a newer draft while this request was in flight.
+              if (localStorage.getItem(draft.key) === JSON.stringify(pending)) {
+                localStorage.removeItem(draft.key);
+              }
+            } catch {
+              /* Storage may be unavailable; keep the in-memory avatar. */
+            }
+            this.draft = null;
+          }
+          // A newer edit is still waiting: the avatar is not saved until that one goes out.
+          if (!this.pending) this.saveFailed.set(false);
+          else if (!this.saveTimer) this.sendPending();
+        },
+        error: () => {
+          this.uploading = false;
+          if (draft !== this.draft || (draft && draft.key !== this.draftKey())) {
+            if (this.pending && !this.saveTimer) this.sendPending();
+            return;
+          }
+          this.retryUpload(pending);
+        },
+      });
+  }
+
+  /**
+   * An upload failed: the backend still holds the previous avatar, so the change is retried a few
+   * times and, if it never goes through, the student is told. A newer edit replaces the failed one.
+   */
+  private retryUpload(failed: AvatarModularConfig): void {
+    this.saveFailed.set(true);
+    this.failedUploads += 1;
+    this.pending ??= failed;
+    if (this.failedUploads >= MAX_SAVE_ATTEMPTS) {
+      this.toast?.error(
+        this.i18n?.t('avatarPanel.saveFailedTitle') ?? '',
+        this.i18n?.t('avatarPanel.saveFailedDetail'),
+      );
+      return;
+    }
+    this.saveTimer ??= setTimeout(() => this.sendPending(), SAVE_RETRY_MS * this.failedUploads);
   }
 
   /**

@@ -4,11 +4,9 @@ import { GenericCard, GenericTitle } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../../core/i18n';
 import { formatCount, formatPercent } from '../../../../utils/kpi-format.util';
-import { CsatKpi } from '../../data-access/csat-kpi.models';
-import {
-  CourseCsvButtonComponent,
-  CourseCsvDownloadRequest,
-} from '../course-csv-button/course-csv-button.component';
+import { CsatKpi, csatKpiStatus } from '../../data-access/csat-kpi.models';
+import { KpiExportRequest } from '../../data-access/kpi-dashboard.service';
+import { KpiExportMenuComponent } from '../kpi-export-menu/kpi-export-menu.component';
 
 /** One KPI row of the card: every course shows the same four. */
 interface KpiItem {
@@ -23,11 +21,12 @@ interface KpiItem {
  * Presentational card of one course in the "Cursos" tab of the KPI dashboard (HU22 / S3-25),
  * built on the institutional `GenericCard`. Every course gets the same structure: its name,
  * the four CSAT KPIs as text and, when the values are hidden, the reason as text too, plus the
- * button that asks for the CSV of the course. It runs no download: it emits {@link download}.
+ * menu that downloads the KPIs of the course in each format. It runs no download: it emits
+ * {@link download}.
  */
 @Component({
   selector: 'app-course-kpi-card',
-  imports: [CourseCsvButtonComponent, GenericCard, GenericTitle, TPipe],
+  imports: [GenericCard, GenericTitle, KpiExportMenuComponent, TPipe],
   templateUrl: './course-kpi-card.component.html',
   styleUrl: './course-kpi-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -39,35 +38,28 @@ export class CourseKpiCardComponent {
   /** Readable name of the course; empty while the lookup has not answered. The id is never shown. */
   readonly courseName = input('');
 
-  /** Start of the period the CSV covers (ISO date). */
-  readonly from = input<string | undefined>(undefined);
-
-  /** End of the period the CSV covers (ISO date). */
-  readonly to = input<string | undefined>(undefined);
-
-  /** Whether the period on screen is invalid, which blocks the CSV download. */
-  readonly periodInvalid = input(false);
-
   /** Whether something else blocks the download, e.g. another course is being downloaded. */
   readonly disabled = input(false);
 
-  /** Whether the CSV of this course is being downloaded. */
+  /** Whether the file of this course is being downloaded. */
   readonly downloading = input(false);
 
-  /** Emitted when the user asks for the CSV of this course. */
-  readonly download = output<CourseCsvDownloadRequest>();
+  /** Emitted when the user asks for the KPIs of this course in a format. */
+  readonly download = output<KpiExportRequest>();
 
   /** The course name without blanks; empty while it is unknown, and then the card says so. */
   readonly name = computed(() => this.courseName().trim());
 
-  /** Whether the CSV button is blocked: the period is invalid or another download is running. */
-  readonly downloadBlocked = computed(() => this.periodInvalid() || this.disabled());
+  /** Why the values are shown or hidden, read the same way as in the "General" tab. */
+  private readonly status = computed(() => csatKpiStatus(this.kpi()));
 
   /** Whether the answers are below the PAR-18 threshold. */
-  readonly insufficientSample = computed(() => this.kpi().insufficientSample);
+  readonly insufficientSample = computed(() => this.status() === 'INSUFFICIENT_SAMPLE');
 
   /** Whether the scores are only visible after the course closes. */
-  readonly availableAfterCourseClose = computed(() => this.kpi().availableAfterCourseClose);
+  readonly availableAfterCourseClose = computed(
+    () => this.status() === 'AVAILABLE_AFTER_COURSE_CLOSE',
+  );
 
   /** The four KPIs, in the order of the "General" tab. */
   readonly items = computed<KpiItem[]>(() => {

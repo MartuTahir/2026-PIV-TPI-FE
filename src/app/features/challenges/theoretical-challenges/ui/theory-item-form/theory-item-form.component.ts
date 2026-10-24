@@ -5,6 +5,7 @@ import {
   inject,
   input,
   linkedSignal,
+  signal,
 } from '@angular/core';
 import { TheoryOrderingEditorComponent } from './theory-ordering-editor.component';
 import { TheoryMatchingEditorComponent } from './theory-matching-editor.component';
@@ -12,6 +13,7 @@ import { TheoryChoiceEditorComponent } from './theory-choice-editor.component';
 import { TheoryClozeEditorComponent } from './theory-cloze-editor.component';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import {
   STATEMENT_CODE_LANGUAGES,
   StatementCode,
@@ -27,6 +29,7 @@ import {
   GenericSelect,
   GenericSelectOption,
   GenericTextarea,
+  GenericFitPage,
 } from '@2026-p4-fe/ui';
 
 import {
@@ -41,7 +44,6 @@ import {
   CalculatedPayload,
   CalculatedVariable,
   CalculatedVariableType,
-  CLOZE_BLANK,
   CLOZE_BLANK_TYPES,
   CLOZE_TOTAL_POINTS,
   ClozeBlankKey,
@@ -49,12 +51,13 @@ import {
   ClozeBlankType,
   ClozeCriterion,
   ClozePayload,
-  countClozeBlanks,
+  countTypedBlanks,
   FieldErrors,
   MatchingPair,
   MissingWordCriterion,
   MissingWordPayload,
   MultipleChoiceScoringMode,
+  normalizeTypedBlanks,
   OpenAnswerCriterion,
   OpenAnswerPayload,
   PENALTY_FLOOR,
@@ -271,10 +274,10 @@ const clozeDraftFrom = (
 };
 
 /**
- * Makes the blanks match the `___` of the text: the first ones are kept, the
+ * Makes the blanks match the blank markers of the text: the first ones are kept, the
  * new ones start blank and the extra ones go.
  * @param rows  the blanks the form holds
- * @param count how many `___` the text has
+ * @param count how many blank markers the text has (see `countTypedBlanks`)
  * @returns one draft per blank
  */
 const resizeClozeBlanks = (rows: ClozeBlankDraft[], count: number): ClozeBlankDraft[] =>
@@ -668,7 +671,9 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
     GenericInput,
     GenericSegmented,
     GenericSelect,
+    GenericFitPage,
     GenericTextarea,
+    HelpHintComponent,
     TPipe,
   ],
   templateUrl: './theory-item-form.component.html',
@@ -754,8 +759,34 @@ export class TheoryItemFormComponent {
     return this.i18n.t(`theoryForm.mode.${this.mcMode()}.help`);
   });
 
-  /** Label of the penalty checkbox for the chosen mode. */
+  /** Height of one line of the statement, and what its box adds around the lines. */
+  protected readonly statementLine = 23;
+  protected readonly statementChrome = 100;
+
+  /** Lines of statement that fit the free height of its column, once measured. */
+  readonly statementFit = signal(0);
+
+  /** Rows of the statement: three, or as many as fit when the form is in two columns. */
+  readonly statementRows = computed(() => (this.columns() ? Math.max(3, this.statementFit()) : 3));
+
+  /** Title of the formula section: with distractors or with tolerance, by type. */
+  readonly formulaTitle = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.isCalculatedMultipleChoice()
+        ? 'theoryForm.formulaDistractors'
+        : 'theoryForm.formulaTolerance',
+    );
+  });
+
+  /** Short label of the penalty checkbox for the chosen mode. */
   readonly mcPenaltyLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(`theoryForm.mode.${this.mcMode()}.penaltyShort`);
+  });
+
+  /** What the penalty does in the chosen mode, with an example, for the help beside it. */
+  readonly mcPenaltyHelp = computed(() => {
     this.i18n.lang();
     return this.i18n.t(`theoryForm.mode.${this.mcMode()}.penalty`);
   });
@@ -1044,7 +1075,7 @@ export class TheoryItemFormComponent {
         if (text === '') {
           found.push(i18n.t('theoryForm.problem.mwMissingText'));
         }
-        const markers = (text.match(/___/g) ?? []).length;
+        const markers = countTypedBlanks(text);
         if (markers === 0) {
           found.push(i18n.t('theoryForm.problem.mwNoMarker'));
         }
@@ -1095,17 +1126,16 @@ export class TheoryItemFormComponent {
     i18n.lang();
     const found: string[] = [];
     const text = this.clozeText();
-    const count = countClozeBlanks(text);
+    const count = countTypedBlanks(text);
     const rows = this.clozeBlanks();
     if (text.trim() === '') {
       found.push(i18n.t('theoryForm.problem.clozeMissingText'));
     } else if (count === 0) {
-      found.push(i18n.t('theoryForm.problem.clozeNoBlanks', { marker: CLOZE_BLANK }));
+      found.push(i18n.t('theoryForm.problem.clozeNoBlanks'));
     } else if (rows.length !== count) {
       found.push(
         i18n.t('theoryForm.problem.clozeCountMismatch', {
           count,
-          marker: CLOZE_BLANK,
           rows: rows.length,
         }),
       );
@@ -1401,7 +1431,7 @@ export class TheoryItemFormComponent {
    */
   setClozeText(text: string): void {
     this.clozeText.set(text);
-    this.clozeBlanks.update(rows => resizeClozeBlanks(rows, countClozeBlanks(text)));
+    this.clozeBlanks.update(rows => resizeClozeBlanks(rows, countTypedBlanks(text)));
   }
 
   /**
@@ -1576,7 +1606,7 @@ export class TheoryItemFormComponent {
     const current = this.mwText();
     const endsWithSpace = current.endsWith(' ') || current === '';
     this.mwText.set(current + (endsWithSpace ? '___ ' : ' ___ '));
-    const markerCount = (this.mwText().match(/___/g) ?? []).length;
+    const markerCount = countTypedBlanks(this.mwText());
     if (markerCount > this.mwGaps().length) {
       this.addMwGap();
     }
@@ -1716,7 +1746,7 @@ export class TheoryItemFormComponent {
         break;
       case 'MISSING_WORD':
         payload = {
-          text: this.mwText().trim(),
+          text: normalizeTypedBlanks(this.mwText().trim()),
           gaps: this.mwGaps().map(g => ({
             options: g.options.map(o => o.trim()),
           })),
@@ -1753,7 +1783,7 @@ export class TheoryItemFormComponent {
       case 'CLOZE': {
         const rows = this.clozeBlanks();
         payload = {
-          text: this.clozeText().trim(),
+          text: normalizeTypedBlanks(this.clozeText().trim()),
           blanks: rows.map(blank => ({ payload: this.clozePayloadOf(blank) })),
         };
         criterion = {

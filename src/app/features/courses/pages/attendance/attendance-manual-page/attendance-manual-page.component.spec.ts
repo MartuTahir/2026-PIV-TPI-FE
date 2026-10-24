@@ -225,10 +225,10 @@ describe('AttendanceManualPageComponent', () => {
     expect(saveButton().disabled).toBe(true);
   });
 
-  it('explains how to mark in a "?" next to the title of the class, not in a paragraph', () => {
+  it('explains how to mark in a "?" next to the status labels, not in a paragraph', () => {
     const host = fixture.nativeElement as HTMLElement;
 
-    expect(host.querySelector('.title-row app-attendance-help')).not.toBeNull();
+    expect(host.querySelector('.legend-group app-attendance-help')).not.toBeNull();
     expect(host.querySelector('p.hint')).toBeNull();
     expect(host.textContent).not.toContain('Hacé clic en un alumno para elegirlo');
   });
@@ -259,7 +259,7 @@ describe('AttendanceManualPageComponent', () => {
     expect(saveSettings).not.toHaveBeenCalled();
   });
 
-  it('discards the draft and goes back to the start', () => {
+  it('goes back to the start without saving, the route guard asks about the draft', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fixture.componentRef.setInput('cohortId', 'cohort-1');
     fixture.detectChanges();

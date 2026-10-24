@@ -4,5 +4,9 @@
  */
 export { RoadmapCourseStatusComponent } from './course-status/roadmap-course-status.component';
 export { provideRoadmapEditor } from './roadmap-editor.providers';
-export { RoadmapSectionNodesComponent } from './section-nodes/roadmap-section-nodes.component';
+export {
+  RoadmapSectionNodesComponent,
+  type ResourceTarget,
+} from './section-nodes/roadmap-section-nodes.component';
 export type { SectionResource } from './section-nodes/section-resource';
+export { RoadmapUnitSettingsComponent } from './unit-settings/roadmap-unit-settings.component';

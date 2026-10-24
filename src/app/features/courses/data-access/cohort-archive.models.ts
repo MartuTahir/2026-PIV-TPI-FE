@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { I18nParams } from '../../../core/i18n';
-import { ApiError } from '../../../core/models/problem-details.model';
+import { ApiError, errorCodeMessageKey } from '../../../core/models/problem-details.model';
 
 /** Reason returned in the `code` field when a cohort cannot be archived (409). */
 export type CohortArchiveConflictCode =
@@ -64,12 +64,16 @@ function toLocalDisplayDate(value: unknown): string | null {
   return `${day}/${month}/${date.getFullYear()}`;
 }
 
-/** Evaluator block: shows how many attempts wait for a grade and since when, when known. */
+/**
+ * Evaluator block: shows how many attempts wait for a grade and since when, when known. The plain
+ * text is the code's one in the shared dictionary; the variants with the count and the date come
+ * from extra body fields, so they keep their own keys.
+ */
 function pendingEvaluationsMessage(body: Record<string, unknown>): ArchiveErrorMessage {
   const base = 'courses.archiveErrors.PENDING_LLM_EVALUATIONS';
   const count = body['pendingCount'];
   if (typeof count !== 'number' || !Number.isInteger(count) || count <= 0) {
-    return { key: base };
+    return { key: errorCodeMessageKey('PENDING_LLM_EVALUATIONS') };
   }
   const date = toLocalDisplayDate(body['oldestPendingAt']);
   return date
@@ -86,7 +90,7 @@ export function archiveErrorMessage(error: unknown): ArchiveErrorMessage {
     return pendingEvaluationsMessage(body);
   }
   if (status === 409 && isConflictCode(code)) {
-    return { key: `courses.archiveErrors.${code}` };
+    return { key: errorCodeMessageKey(code) };
   }
   switch (status) {
     case 403:

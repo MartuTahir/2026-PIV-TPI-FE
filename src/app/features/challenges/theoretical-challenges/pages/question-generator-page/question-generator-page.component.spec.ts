@@ -7,6 +7,7 @@ import { Subject, of, throwError } from 'rxjs';
 import { Mock, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../../core/models/problem-details.model';
 
 import {
   GenerationMaterialList,
@@ -15,13 +16,32 @@ import {
   GenerationRequestParameters,
 } from '../../data-access/question-generator.models';
 import {
+  EMPTY_TYPE_PERCENT,
   DEFAULT_GENERATION_FORM,
   GenerationFormValue,
 } from '../../data-access/question-generator.rules';
 import { QuestionGeneratorService } from '../../data-access/question-generator.service';
 import { GenerationRequestFormComponent } from '../../ui/generation-request-form/generation-request-form.component';
 import { GenerationRequestListComponent } from '../../ui/generation-request-list/generation-request-list.component';
-import { QuestionGeneratorPageComponent } from './question-generator-page.component';
+import {
+  QuestionGeneratorPageComponent,
+  generationMood,
+} from './question-generator-page.component';
+
+/** What the page gets in the app: `authInterceptor` wraps every problem+json in an `ApiError`. */
+const apiError = (status: number, body: object): ApiError =>
+  new ApiError(
+    {
+      type: 'about:blank',
+      title: 'Error',
+      detail: '',
+      instance: '',
+      requestId: '',
+      status,
+      ...body,
+    },
+    null,
+  );
 
 /** Thrown by the real resources when `value()` is read in error state (Angular 22). */
 class ResourceValueError extends Error {}
@@ -207,7 +227,13 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     fillAndSubmit(
       fixture,
       validForm({
-        typePercent: { multipleChoice: 50, trueFalse: 20, shortAnswer: 10, openAnswer: 10 },
+        typePercent: {
+          ...EMPTY_TYPE_PERCENT,
+          multipleChoice: 50,
+          trueFalse: 20,
+          shortAnswer: 10,
+          openAnswer: 10,
+        },
       }),
     );
 
@@ -449,6 +475,179 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     );
   });
 
+  describe('the mascot of the empty and error states', () => {
+    const moods = (fixture: ComponentFixture<QuestionGeneratorPageComponent>): (string | null)[] =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('.state-mascot [data-mood]'),
+      ).map(element => element.getAttribute('data-mood'));
+
+    it('rests on an empty history, the only empty state of a course with material', () => {
+      expect(moods(render())).toEqual(['idle']);
+    });
+
+    it('is startled when the courses cannot be loaded, and keeps the retry', () => {
+      cohorts.value.set(undefined);
+      cohorts.error.set(new Error('down'));
+      const fixture = render();
+
+      expect(moods(fixture)).toEqual(['oops']);
+      expect(text(fixture)).toContain('No pudimos cargar tus cursos');
+      expect(text(fixture)).toContain('Reintentar');
+    });
+
+    it('rests when the user has no course to ask in', () => {
+      cohorts.value.set({ content: [] });
+      const fixture = render();
+
+      expect(moods(fixture)).toEqual(['idle']);
+    });
+
+    it('rests when the course has no material, next to the history', () => {
+      material.value.set({ items: [] });
+      const fixture = render();
+
+      expect(moods(fixture)).toEqual(['idle', 'idle']);
+      expect(text(fixture)).toContain('Este curso no tiene material para generar preguntas');
+    });
+
+    it('is startled when the material cannot be loaded, and keeps the retry', () => {
+      material.value.set(undefined);
+      material.error.set(new Error('down'));
+      const fixture = render();
+
+      expect(moods(fixture)).toContain('oops');
+      expect(text(fixture)).toContain('No pudimos cargar el material del curso');
+      expect(text(fixture)).toContain('Reintentar');
+    });
+
+    it('is startled when the history cannot be loaded, and keeps the retry', () => {
+      requests.value.set(undefined);
+      requests.error.set(new Error('down'));
+      const fixture = render();
+
+      expect(moods(fixture)).toEqual(['oops']);
+      expect(text(fixture)).toContain('No pudimos cargar tus pedidos');
+      expect(text(fixture)).toContain('Reintentar');
+    });
+
+    it('is decorative: it never replaces the message of the state', () => {
+      const fixture = render();
+
+      const svg = (fixture.nativeElement as HTMLElement).querySelector('.state-mascot svg');
+      expect(svg?.getAttribute('aria-hidden')).toBe('true');
+      expect(text(fixture)).toContain('Todavía no pediste preguntas en este curso');
+    });
+  });
+
+  describe('the progress of the followed request', () => {
+    const bar = (fixture: ComponentFixture<QuestionGeneratorPageComponent>): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[role="progressbar"]');
+
+    const follow = (
+      fixture: ComponentFixture<QuestionGeneratorPageComponent>,
+      status: GenerationRequest['status'],
+    ): void => {
+      followed.value.set(request({ status }));
+      fixture.detectChanges();
+    };
+
+    it('is not on the page before a request is followed', () => {
+      expect(bar(render())).toBeNull();
+    });
+
+    it.each([
+      ['PENDING', '1', 'En cola'],
+      ['GENERATING', '2', 'Generando'],
+      ['READY', '3', 'Listo para revisar'],
+    ] as const)(
+      '%s fills %s of the three steps and is named like the history',
+      (status, value, label) => {
+        const fixture = render();
+        fillAndSubmit(fixture);
+        follow(fixture, status);
+
+        expect(bar(fixture)?.getAttribute('aria-valuenow')).toBe(value);
+        expect(bar(fixture)?.getAttribute('aria-valuemax')).toBe('3');
+        expect(bar(fixture)?.getAttribute('aria-valuetext')).toBe(label);
+        expect(bar(fixture)?.getAttribute('aria-label')).toBe('Avance del pedido');
+      },
+    );
+
+    it('has no bar once the request failed', () => {
+      const fixture = render();
+      fillAndSubmit(fixture);
+      follow(fixture, 'FAILED');
+
+      expect(bar(fixture)).toBeNull();
+    });
+
+    it('goes back to the bar if the request is followed again after a failure', () => {
+      const fixture = render();
+      fillAndSubmit(fixture);
+      follow(fixture, 'FAILED');
+      follow(fixture, 'PENDING');
+
+      expect(bar(fixture)?.getAttribute('aria-valuenow')).toBe('1');
+    });
+  });
+
+  describe('the mascot of the followed request', () => {
+    const liveRegion = (
+      fixture: ComponentFixture<QuestionGeneratorPageComponent>,
+    ): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('#followed-status');
+
+    const moodOf = (fixture: ComponentFixture<QuestionGeneratorPageComponent>): string | null =>
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('.followed-mascot [data-mood]')
+        ?.getAttribute('data-mood') ?? null;
+
+    it('is not on the page before a request is followed', () => {
+      expect(moodOf(render())).toBeNull();
+    });
+
+    it.each([
+      ['PENDING', undefined, 'thinking'],
+      ['GENERATING', undefined, 'thinking'],
+      ['READY', undefined, 'happy'],
+      ['FAILED', 'GENERATION_FAILED', 'oops'],
+      ['FAILED', 'INSUFFICIENT_MATERIAL', 'oops'],
+      ['FAILED', 'AI_DISABLED', 'offline'],
+    ] as const)('%s (%s) shows the %s mood', (status, failureCode, expected) => {
+      const fixture = render();
+      fillAndSubmit(fixture);
+      followed.value.set(request({ status, failureCode }));
+      fixture.detectChanges();
+
+      expect(moodOf(fixture)).toBe(expected);
+    });
+
+    it('changes mood in the same element when the request moves on', () => {
+      const fixture = render();
+      fillAndSubmit(fixture);
+      followed.value.set(request({ status: 'PENDING' }));
+      fixture.detectChanges();
+      const robot = (fixture.nativeElement as HTMLElement).querySelector('.followed-mascot');
+
+      followed.value.set(request({ status: 'READY' }));
+      fixture.detectChanges();
+
+      expect(moodOf(fixture)).toBe('happy');
+      expect((fixture.nativeElement as HTMLElement).querySelector('.followed-mascot')).toBe(robot);
+    });
+
+    it('is decorative: the status is still announced by text', () => {
+      const fixture = render();
+      fillAndSubmit(fixture);
+      followed.value.set(request({ status: 'FAILED', failureCode: 'AI_DISABLED' }));
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('.followed-mascot svg')?.getAttribute('aria-hidden')).toBe('true');
+      expect(liveRegion(fixture)?.textContent?.trim()).not.toBe('');
+    });
+  });
+
   describe('when checking the followed request fails', () => {
     const CHECK_AGAIN = 'Volver a consultar';
     const unavailable = (): HttpErrorResponse => new HttpErrorResponse({ status: 503 });
@@ -667,6 +866,36 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
 
       expect(createRequest).toHaveBeenCalledTimes(2);
       expect(createRequest.mock.calls[1][2]).toBe(createRequest.mock.calls[0][2]);
+    });
+
+    it('HU92 - behind authInterceptor, a 422 also gets a new key for the next retry', () => {
+      createRequest
+        .mockReturnValueOnce(throwError(() => apiError(422, { error: 'idempotency_key_reused' })))
+        .mockReturnValueOnce(of(request({ id: 'req-2' })));
+      const fixture = render();
+      openFailed(fixture);
+
+      retryButton(fixture)?.click();
+      fixture.detectChanges();
+      retryButton(fixture)?.click();
+
+      expect(createRequest.mock.calls[1][2]).not.toBe(createRequest.mock.calls[0][2]);
+    });
+
+    it('HU92 - behind authInterceptor, a rejected retry (400) says it cannot be repeated as it is', () => {
+      createRequest.mockReturnValueOnce(
+        throwError(() =>
+          apiError(400, { error: 'validation_error', violations: ['documents: retirado'] }),
+        ),
+      );
+      const fixture = render();
+      openFailed(fixture);
+
+      retryButton(fixture)?.click();
+      fixture.detectChanges();
+
+      expect(alertText(fixture)).toContain('no se puede repetir tal cual');
+      expect(retryButton(fixture)).toBeUndefined();
     });
 
     it('uses a new key for the next retry after a 422 idempotency_key_reused', () => {
@@ -974,7 +1203,7 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
 
       expect(form(fixture).value()).toEqual({
         totalQuestions: 5,
-        typePercent: PARAMS.typePercent,
+        typePercent: { ...EMPTY_TYPE_PERCENT, ...PARAMS.typePercent },
         difficultyPercent: PARAMS.difficultyPercent,
         documents: [{ documentId: 'doc-1', pageFrom: 2, pageTo: 3 }],
         focusTopic: 'normalización',
@@ -1203,5 +1432,28 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
       expect(JSON.stringify({ ...sessionStorage })).not.toContain(secret);
       vi.restoreAllMocks();
     });
+  });
+});
+
+describe('generationMood', () => {
+  it('thinks while the request is not finished', () => {
+    expect(generationMood('PENDING')).toBe('thinking');
+    expect(generationMood('GENERATING')).toBe('thinking');
+  });
+
+  it('is happy when the draft is ready', () => {
+    expect(generationMood('READY')).toBe('happy');
+  });
+
+  it('does not mistake another failure code for the AI being off', () => {
+    expect(generationMood('FAILED', 'ai_disabled')).toBe('oops');
+    expect(generationMood('FAILED', '')).toBe('oops');
+    expect(generationMood('FAILED', 'INVALID_REQUEST')).toBe('oops');
+  });
+
+  it('is switched off when the course does not use AI and startled by any other failure', () => {
+    expect(generationMood('FAILED', 'AI_DISABLED')).toBe('offline');
+    expect(generationMood('FAILED', 'GENERATION_FAILED')).toBe('oops');
+    expect(generationMood('FAILED')).toBe('oops');
   });
 });

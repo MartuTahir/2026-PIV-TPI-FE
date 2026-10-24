@@ -1,8 +1,9 @@
 /**
  * Backend DTOs for the roadmap microservice (`tpi-roadmap`, base `/api/roadmap`).
- * Editor fields (description, difficulty, resourceUrl/Type, positionX/Y, biome)
- * are owned by the backend since T-41.2; only `allowedRetries` stays front-local
- * (retries belong to the Motor, P-23) — see tech-debt D4.
+ * Editor fields (description, difficulty, resourceUrl/Type, positionX/Y, biome) are owned by the
+ * backend since T-41.2. The availability window of units and nodes, and the challenge attempts and
+ * time limit of a node, are owned by the backend too (backend `NodeRequest`/`SectionRequest`):
+ * they travel on create/update only — the PATCH bodies of the backend do not accept them.
  */
 
 import type { PrerequisiteMode } from '../roadmap/roadmap.models';
@@ -10,7 +11,14 @@ import type { Biome } from '../roadmap/biomes';
 
 /** Node types as the backend names them (plan §3). */
 export type BackendNodeType =
-  'UNIT' | 'CONTENT' | 'THEORETICAL_CHALLENGE' | 'PRACTICAL_CHALLENGE' | 'EXAM';
+  | 'UNIT'
+  | 'CONTENT'
+  | 'THEORETICAL_CHALLENGE'
+  | 'PRACTICAL_CHALLENGE'
+  | 'EXAM'
+  // Start and end of a unit, created by the system (HU-64). They are boundaries, not activities.
+  | 'START'
+  | 'END';
 
 /** Lives policy as the backend names it (T-15.4, T-41.1). */
 export type BackendLivesPolicy = 'STANDARD' | 'RECOVERY' | 'LLM';
@@ -60,6 +68,8 @@ export interface BackendNodeResponse {
   rule?: BackendRuleNode | null;
   /** Visible but not startable when false (T-01.4). Absent means available. */
   available?: boolean;
+  /** Effects of the items the challenge allows; absent = no override, [] = none. */
+  allowedItemEffects?: string[] | null;
   /** Icon chosen by the teacher (HU-43); absent means the front's default by node type. */
   iconKey?: BackendIconKey;
   /** Courses material linked to a content node (HU-04); null or absent means none. */
@@ -74,6 +84,22 @@ export interface BackendNodeResponse {
   positionY?: number;
   /** Visual biome key for the 3D world; absent means the front default. */
   biome?: Biome;
+  /**
+   * Availability window start (`available_from` on the wire), as an ISO-8601 instant the backend
+   * normalizes to UTC. Null or absent means the node has no lower bound.
+   */
+  availableFrom?: string | null;
+  /** Availability window end (`available_until` on the wire); null or absent means no upper bound. */
+  availableUntil?: string | null;
+  /**
+   * Attempts the node's challenge allows (`allowed_retries`). Null or absent means the node sets
+   * no override and the Motor applies its own default (P-23), which is not "zero attempts".
+   */
+  allowedRetries?: number | null;
+  /** Time limit of the node's challenge in minutes (`time_limit_minutes`); null or absent means none. */
+  timeLimitMinutes?: number | null;
+  /** Whether the node uses the platform AI (`uses_ai`); absent means off. */
+  usesAi?: boolean | null;
 }
 
 /** Single section as returned by the backend (only what the backend owns). */
@@ -90,7 +116,18 @@ export interface BackendSectionResponse {
   rule?: BackendRuleNode | null;
   /** Hidden for the student (mirror of Courses `is_visible`); absent means visible. */
   visible?: boolean;
+  /**
+   * Availability window start (`available_from` on the wire), as an ISO-8601 instant the backend
+   * normalizes to UTC. Null or absent means the unit has no lower bound.
+   */
+  availableFrom?: string | null;
+  /** Availability window end (`available_until` on the wire); null or absent means no upper bound. */
+  availableUntil?: string | null;
   nodes: BackendNodeResponse[];
+  /** Subsections of the unit (HU-58), nested; empty or absent for a subsection and older backends. */
+  subsections?: BackendSectionResponse[] | null;
+  /** Unit that holds this subsection (HU-58); null or absent on a unit. */
+  parentSectionId?: string | null;
 }
 
 /**
@@ -119,6 +156,14 @@ export interface BackendSectionRequest {
    * meadow, so every section write (rename, reorder) sends it.
    */
   biome: BackendBiome | null;
+  /** Unit the new section goes into as a subsection (HU-58); only on create, the PUT ignores it. */
+  parentSectionId?: string;
+  /**
+   * Availability window to keep, as ISO-8601 instants. The PUT replaces it too: a body without
+   * them clears the window, so every section write sends what the front knows.
+   */
+  availableFrom?: string;
+  availableUntil?: string;
 }
 
 /** Body for `POST /sections/{sectionId}/nodes` and `PUT /nodes/{nodeId}` (full). */
@@ -137,9 +182,20 @@ export interface BackendNodeRequest {
   positionX?: number;
   positionY?: number;
   biome?: Biome;
+  /** Availability window start, ISO-8601 instant; absent means no lower bound. */
+  availableFrom?: string;
+  /** Availability window end, ISO-8601 instant; absent means no upper bound. */
+  availableUntil?: string;
+  /** Attempts the node's challenge allows; absent means no override (the Motor decides). */
+  allowedRetries?: number | null;
+  /** Time limit of the node's challenge in minutes; null clears the saved limit. */
+  timeLimitMinutes?: number | null;
 }
 
-/** Body for `PATCH /nodes/{nodeId}` (T-41.1): partial, absent fields are preserved. */
+/**
+ * Body for `PATCH /nodes/{nodeId}`: partial update of the fields accepted by `NodePatch`.
+ * Availability bounds and time limits are only accepted by the full `PUT /nodes/{nodeId}` body.
+ */
 export interface BackendNodePatch {
   type?: BackendNodeType;
   name?: string;
@@ -155,6 +211,7 @@ export interface BackendNodePatch {
   positionX?: number;
   positionY?: number;
   biome?: Biome;
+  allowedRetries?: number | null;
 }
 
 /** `GET /courses/{courseId}/students/me/level` (HU-38). Both next-level fields are null at the max level. */
@@ -170,6 +227,11 @@ export interface BackendStudentLevel {
 /** Body for `PATCH /nodes/{nodeId}/availability` (T-41.3). */
 export interface BackendAvailabilityRequest {
   available: boolean;
+}
+
+/** Body for `PATCH /nodes/{nodeId}/ai`: whether the node uses the platform AI (`uses_ai`). */
+export interface BackendAiUsageRequest {
+  usesAi: boolean;
 }
 
 /** Body for `PATCH /nodes/{nodeId}/content` (HU-04): null unlinks the material. */
@@ -251,6 +313,8 @@ export interface BackendNodeProgressView {
   availableAt?: string | null;
   /** When the node is hidden by Courses (on_unmet === 'HIDDEN') (T-49.10). */
   hidden?: boolean | null;
+  /** Effects of the items the challenge allows; absent = no override, [] = none. */
+  allowedItemEffects?: string[] | null;
   /** Left of the node's rule; only with `prerequisite_pending`, omitted by an older backend (T-59.5). */
   missing?: BackendMissingRule | null;
   /** Left of the unit's rule; only with `unit_prerequisite_pending` (T-59.5). */

@@ -1,15 +1,19 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
+
+import { ApiError } from '../../../../core/models/problem-details.model';
 
 import { TheoryTranslate } from './theory-translate';
 
 import {
   DifficultyPercent,
+  FullTypePercent,
   GenerationDocumentReference,
   GenerationMaterialDocument,
   GenerationRequest,
   GenerationRequestParameters,
   GenerationRequestPayload,
   GeneratorProblem,
+  OPTIONAL_TYPE_PERCENT_FIELDS,
   TypePercent,
 } from './question-generator.models';
 
@@ -43,7 +47,7 @@ export interface GenerationFormDocument {
 /** Everything the professor fills in before asking for a generation. */
 export interface GenerationFormValue {
   totalQuestions: number;
-  typePercent: TypePercent;
+  typePercent: FullTypePercent;
   difficultyPercent: DifficultyPercent;
   documents: GenerationFormDocument[];
   focusTopic: string;
@@ -62,10 +66,45 @@ export type GenerationFormField =
 /** Messages of the invalid fields; an empty object means the form can be sent. */
 export type GenerationFormErrors = Partial<Record<GenerationFormField, string>>;
 
+/** A split by type with every type at 0, under the one a request returns. */
+export const EMPTY_TYPE_PERCENT: FullTypePercent = {
+  multipleChoice: 0,
+  trueFalse: 0,
+  shortAnswer: 0,
+  openAnswer: 0,
+  matching: 0,
+  ordering: 0,
+  missingWord: 0,
+  numeric: 0,
+  cloze: 0,
+};
+
+/**
+ * The split by type that E1 carries: the types added later go only when they are asked for, so a
+ * llm-service that does not know them yet still takes a request that does not use them.
+ * @param split the split of the form
+ * @returns the split to send
+ */
+const toTypePercentPayload = (split: FullTypePercent): TypePercent => {
+  const payload: TypePercent = { ...split };
+  for (const field of OPTIONAL_TYPE_PERCENT_FIELDS) {
+    if (payload[field] === 0) {
+      delete payload[field];
+    }
+  }
+  return payload;
+};
+
 /** The split the form starts with: a mix most professors keep. */
 export const DEFAULT_GENERATION_FORM: GenerationFormValue = {
   totalQuestions: 10,
-  typePercent: { multipleChoice: 50, trueFalse: 20, shortAnswer: 10, openAnswer: 20 },
+  typePercent: {
+    ...EMPTY_TYPE_PERCENT,
+    multipleChoice: 50,
+    trueFalse: 20,
+    shortAnswer: 10,
+    openAnswer: 20,
+  },
   difficultyPercent: { easy: 30, medium: 50, hard: 20 },
   documents: [],
   focusTopic: '',
@@ -203,7 +242,7 @@ export const toGenerationPayload = (value: GenerationFormValue): GenerationReque
   const payload: GenerationRequestPayload = {
     kind: 'THEORY',
     totalQuestions: value.totalQuestions,
-    typePercent: { ...value.typePercent },
+    typePercent: toTypePercentPayload(value.typePercent),
     difficultyPercent: { ...value.difficultyPercent },
     documents,
   };
@@ -411,7 +450,8 @@ export const toAdjustedForm = (
   return {
     value: {
       totalQuestions: request.totalQuestions,
-      typePercent: { ...parameters.typePercent },
+      // A request from before the new types returns only four of them: the rest start at 0.
+      typePercent: { ...EMPTY_TYPE_PERCENT, ...parameters.typePercent },
       difficultyPercent: { ...parameters.difficultyPercent },
       documents,
       focusTopic: parameters.focusTopic ?? '',
@@ -452,17 +492,40 @@ export interface GeneratorErrorView {
   retryable: boolean;
 }
 
-const problemOf = (error: HttpErrorResponse): GeneratorProblem =>
-  error.error !== null && typeof error.error === 'object' ? (error.error as GeneratorProblem) : {};
+/** A failed call to llm-service or to the bank: its status, its body and, when known, its headers. */
+export interface HttpFailure {
+  status: number;
+  problem: GeneratorProblem;
+  /** Only for a raw response: the `ApiError` of `authInterceptor` does not keep them. */
+  headers?: HttpHeaders;
+}
 
-const retryAfterSeconds = (
-  error: HttpErrorResponse,
-  problem: GeneratorProblem,
-): number | undefined => {
-  if (typeof problem.retryAfter === 'number') {
-    return problem.retryAfter;
+/**
+ * Reads a failed call. `authInterceptor` turns every `problem+json` answer (llm-service and the
+ * bank send them) into an `ApiError`, after `caseConverterInterceptor` turned its keys camelCase;
+ * anything else, such as a network failure (status 0), stays an `HttpErrorResponse`.
+ * @param error what the call failed with
+ * @returns the status and the body, or undefined when the error is not an HTTP failure
+ */
+export const httpFailureOf = (error: unknown): HttpFailure | undefined => {
+  if (error instanceof ApiError) {
+    return { status: error.problem.status, problem: error.problem as unknown as GeneratorProblem };
   }
-  const header = Number(error.headers?.get('Retry-After'));
+  if (error instanceof HttpErrorResponse) {
+    const problem =
+      error.error !== null && typeof error.error === 'object'
+        ? (error.error as GeneratorProblem)
+        : {};
+    return { status: error.status, problem, headers: error.headers };
+  }
+  return undefined;
+};
+
+const retryAfterSeconds = (failure: HttpFailure): number | undefined => {
+  if (typeof failure.problem.retryAfter === 'number') {
+    return failure.problem.retryAfter;
+  }
+  const header = Number(failure.headers?.get('Retry-After'));
   return Number.isFinite(header) && header > 0 ? header : undefined;
 };
 
@@ -476,20 +539,21 @@ export const describeGeneratorError = (
   error: unknown,
   t: TheoryTranslate = key => key,
 ): GeneratorErrorView => {
-  if (!(error instanceof HttpErrorResponse)) {
+  const failure = httpFailureOf(error);
+  if (!failure) {
     return {
       message: t('theoretical.generator.errors.unexpected'),
       violations: [],
       retryable: true,
     };
   }
-  const problem = problemOf(error);
+  const { problem } = failure;
   const view = (message: string, retryable = false): GeneratorErrorView => ({
     message,
     violations: problem.violations ?? [],
     retryable,
   });
-  switch (error.status) {
+  switch (failure.status) {
     case 0:
       return view(t('theoretical.generator.errors.offline'), true);
     case 400:
@@ -511,7 +575,7 @@ export const describeGeneratorError = (
       if (problem.error === 'budget_exceeded') {
         return view(t('theoretical.generator.errors.budget'));
       }
-      const wait = retryAfterSeconds(error, problem);
+      const wait = retryAfterSeconds(failure);
       return view(
         wait === undefined
           ? t('theoretical.generator.errors.limit')

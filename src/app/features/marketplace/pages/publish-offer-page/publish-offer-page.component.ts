@@ -25,7 +25,7 @@ import { OfferFormComponent } from '../../ui/offer-form/offer-form.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { FormLeave } from '../../data-access/form-leave';
-import { FormLeaveConfirmable } from '../../data-access/unsaved-form.guard';
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import {
   ApiFieldErrors,
@@ -70,6 +70,8 @@ import {
         <app-offer-editor-head
           [title]="'marketplace.manage.publishTitle' | t"
           [subtitle]="subtitle()"
+          [backLink]="['/marketplace/manage', courseId()]"
+          [backLabel]="'marketplace.professor.store.backToSection' | t"
         />
 
         @if (errorDetail(); as message) {
@@ -143,7 +145,7 @@ import {
   styleUrl: './publish-offer-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class PublishOfferPageComponent implements FormLeaveConfirmable {
+export class PublishOfferPageComponent implements LeaveConfirmable {
   private readonly i18n = inject(I18nPort);
   private readonly manageService = inject(CatalogManageService);
   private readonly router = inject(Router);

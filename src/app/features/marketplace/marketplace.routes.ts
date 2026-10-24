@@ -22,13 +22,16 @@ import { CatalogManagePageComponent } from './pages/catalog-manage-page/catalog-
 import { PublishOfferPageComponent } from './pages/publish-offer-page/publish-offer-page.component';
 import { EditOfferPageComponent } from './pages/edit-offer-page/edit-offer-page.component';
 import { SalesSummaryPageComponent } from './pages/sales-summary-page/sales-summary-page.component';
-import { unsavedFormGuard } from './data-access/unsaved-form.guard';
+import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { CourseGoalsManagePageComponent } from './pages/course-goals-manage-page/course-goals-manage-page.component';
 import { PublishGoalPageComponent } from './pages/publish-goal-page/publish-goal-page.component';
 import { GoalDetailManagePageComponent } from './pages/goal-detail-manage-page/goal-detail-manage-page.component';
 import { EditGoalPageComponent } from './pages/edit-goal-page/edit-goal-page.component';
 import { CourseGoalsStudentPageComponent } from './pages/course-goals-student-page/course-goals-student-page.component';
 import { GoalDetailStudentPageComponent } from './pages/goal-detail-student-page/goal-detail-student-page.component';
+import { AuctionsManagePageComponent } from './pages/auctions-manage-page/auctions-manage-page.component';
+import { AuctionDetailManagePageComponent } from './pages/auction-detail-manage-page/auction-detail-manage-page.component';
+import { AuctionFormPageComponent } from './pages/auction-form-page/auction-form-page.component';
 
 /**
  * Lets `/marketplace` fall through to the next route instead of redirecting:
@@ -121,20 +124,48 @@ export const MARKETPLACE_ROUTES: Routes = [
           { path: '', pathMatch: 'full', component: CatalogManagePageComponent },
           {
             path: 'publish',
-            canDeactivate: [unsavedFormGuard],
+            canDeactivate: [unsavedChangesGuard],
             title: () => inject(I18nPort).t('marketplace.manage.publishTitle'),
             component: PublishOfferPageComponent,
           },
           {
             path: 'edit/:offerId',
-            canDeactivate: [unsavedFormGuard],
+            canDeactivate: [unsavedChangesGuard],
             title: () => inject(I18nPort).t('marketplace.manage.editTitle'),
             component: EditOfferPageComponent,
           },
           {
             path: 'sales',
-            title: () => inject(I18nPort).t('salesSummary.title'),
+            title: () => inject(I18nPort).t('marketplace.professor.nav.analysis'),
             component: SalesSummaryPageComponent,
+          },
+          {
+            path: 'auctions',
+            title: () => inject(I18nPort).t('marketplace.professor.nav.auctions'),
+            children: [
+              { path: '', pathMatch: 'full', component: AuctionsManagePageComponent },
+              {
+                path: 'new',
+                title: () => inject(I18nPort).t('marketplace.professor.auctions.form.createTitle'),
+                canDeactivate: [unsavedChangesGuard],
+                component: AuctionFormPageComponent,
+              },
+              {
+                path: ':auctionId',
+                title: () =>
+                  inject(I18nPort).t('marketplace.professor.auctions.detail.titleFallback'),
+                children: [
+                  { path: '', pathMatch: 'full', component: AuctionDetailManagePageComponent },
+                  {
+                    path: 'edit',
+                    title: () =>
+                      inject(I18nPort).t('marketplace.professor.auctions.form.editTitle'),
+                    canDeactivate: [unsavedChangesGuard],
+                    component: AuctionFormPageComponent,
+                  },
+                ],
+              },
+            ],
           },
           {
             path: 'goals',
@@ -143,7 +174,7 @@ export const MARKETPLACE_ROUTES: Routes = [
               { path: '', pathMatch: 'full', component: CourseGoalsManagePageComponent },
               {
                 path: 'publish',
-                canDeactivate: [unsavedFormGuard],
+                canDeactivate: [unsavedChangesGuard],
                 title: () => inject(I18nPort).t('marketplace.goals.manage.createTitle'),
                 component: PublishGoalPageComponent,
               },
@@ -154,7 +185,7 @@ export const MARKETPLACE_ROUTES: Routes = [
                   { path: '', pathMatch: 'full', component: GoalDetailManagePageComponent },
                   {
                     path: 'edit',
-                    canDeactivate: [unsavedFormGuard],
+                    canDeactivate: [unsavedChangesGuard],
                     title: () => inject(I18nPort).t('marketplace.goals.manage.editTitle'),
                     component: EditGoalPageComponent,
                   },

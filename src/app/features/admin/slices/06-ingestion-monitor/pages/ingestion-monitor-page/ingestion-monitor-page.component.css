@@ -17,11 +17,12 @@
   gap: var(--space-4);
 }
 
-.page-description,
-.view-description {
-  margin: var(--space-1) 0 0;
-  font-size: var(--fs-ui);
-  color: var(--tpi-text-secondary);
+/* The title may wrap at narrow widths, so the help never falls off the screen. */
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
 }
 
 .view-head {

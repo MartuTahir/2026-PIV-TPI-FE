@@ -193,7 +193,20 @@ describe('LinkedProvidersComponent', () => {
     row('GitLab').querySelector('button')?.click();
     fixture.detectChanges();
 
-    expect(toastError).toHaveBeenCalledWith('No pudimos completar la acción. Probá de nuevo.');
+    expect(toastError).toHaveBeenCalledWith(
+      'No pudimos completar la acción con GitLab. Probá de nuevo más tarde.',
+    );
+  });
+
+  it('does not read an inherited property as a message for a slug like "constructor"', () => {
+    start.mockReturnValue(throwError(() => apiError('constructor' as ErrorTypeSlug)));
+
+    row('GitLab').querySelector('button')?.click();
+    fixture.detectChanges();
+
+    expect(toastError).toHaveBeenCalledWith(
+      'No pudimos completar la acción con GitLab. Probá de nuevo más tarde.',
+    );
   });
 
   describe('with a GitLab account linked', () => {

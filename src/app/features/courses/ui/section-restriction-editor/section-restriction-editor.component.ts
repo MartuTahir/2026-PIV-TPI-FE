@@ -69,7 +69,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
       </header>
       <div class="restriction-body">
         @if (requestError()) {
-          <generic-callout tone="red" [title]="'courses.restrictionEditor.saveErrorTitle' | t">
+          <generic-callout tone="danger" [title]="'courses.restrictionEditor.saveErrorTitle' | t">
             <p>{{ requestError() }}</p>
           </generic-callout>
         }
@@ -224,7 +224,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
         </section>
 
         @if (validationError()) {
-          <generic-callout tone="red" [title]="'courses.restrictionEditor.validationTitle' | t">
+          <generic-callout tone="danger" [title]="'courses.restrictionEditor.validationTitle' | t">
             <p>{{ validationError() }}</p>
           </generic-callout>
         }
@@ -496,7 +496,7 @@ export class SectionRestrictionEditorComponent {
     if (selectedGroupId && !options.some(option => option.value === selectedGroupId)) {
       options.push({
         value: selectedGroupId,
-        label: this.i18n.t('courses.restrictionEditor.configuredGroup', { id: selectedGroupId }),
+        label: this.i18n.t('courses.restrictionEditor.configuredGroup'),
       });
     }
     return options;
@@ -516,9 +516,7 @@ export class SectionRestrictionEditorComponent {
     if (selectedSectionId && !options.some(option => option.value === selectedSectionId)) {
       options.push({
         value: selectedSectionId,
-        label: this.i18n.t('courses.restrictionEditor.configuredSection', {
-          id: selectedSectionId,
-        }),
+        label: this.i18n.t('courses.restrictionEditor.configuredSection'),
       });
     }
     return options;

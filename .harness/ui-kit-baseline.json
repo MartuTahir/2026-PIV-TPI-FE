@@ -94,7 +94,7 @@
   },
   "src/app/features/courses/ui/course-cohort-form-modal/course-cohort-form-modal.component.ts": {
     "button": 14,
-    "input": 19
+    "input": 15
   },
   "src/app/features/courses/ui/roster-upload-modal/roster-upload-modal.component.ts": {
     "input": 1
@@ -117,9 +117,6 @@
   },
   "src/app/features/ranking/pages/ranking-page/ranking-page.component.html": {
     "table": 2
-  },
-  "src/app/features/roadmap/ui/entity-editor-dialog/entity-editor-dialog.component.html": {
-    "button": 1
   },
   "src/app/features/roadmap/ui/npc-dialogue/npc-dialogue.component.ts": {
     "button": 1

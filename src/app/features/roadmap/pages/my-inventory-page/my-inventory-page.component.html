@@ -1,15 +1,13 @@
 <div class="bar">
   <h2 class="bar-title title-font">{{ 'inventoryRm.page' | t }}</h2>
-  <generic-button variant="ghost" size="sm" routerLink="/courses">
+  <a genericButton variant="ghost" size="sm" routerLink="/courses">
     {{ 'inventoryRm.back' | t }}
-  </generic-button>
+  </a>
 </div>
 
 @if (loading()) {
-  <div role="status" aria-busy="true">
-    <span class="visually-hidden">{{ 'inventoryRm.loading' | t }}</span>
-    <generic-skeleton variant="card" />
-    <generic-skeleton variant="text" [lines]="3" />
+  <div class="loading" aria-busy="true">
+    <generic-spinner size="lg" [label]="'inventoryRm.loading' | t" />
   </div>
 } @else if (errorCopy(); as copy) {
   <generic-callout [tone]="copy.retryable ? 'danger' : 'warning'" [title]="copy.title | t">

@@ -26,7 +26,7 @@ import { OfferFormComponent } from '../../ui/offer-form/offer-form.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { FormLeave } from '../../data-access/form-leave';
-import { FormLeaveConfirmable } from '../../data-access/unsaved-form.guard';
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import {
   ApiFieldErrors,
@@ -75,6 +75,8 @@ import {
         <app-offer-editor-head
           [title]="'marketplace.manage.editTitle' | t"
           [subtitle]="subtitle()"
+          [backLink]="['/marketplace/manage', courseId()]"
+          [backLabel]="'marketplace.professor.store.backToSection' | t"
         />
 
         @if (errorDetail(); as message) {
@@ -121,7 +123,7 @@ import {
         } @else if (!offer()) {
           <generic-empty-state
             [title]="'marketplace.manage.offerNotFoundTitle' | t"
-            [description]="'marketplace.manage.offerNotFoundDescription' | t: { id: offerId() }"
+            [description]="'marketplace.manage.offerNotFoundDescription' | t"
           />
         } @else {
           <app-offer-form
@@ -153,7 +155,7 @@ import {
   styleUrl: './edit-offer-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class EditOfferPageComponent implements FormLeaveConfirmable {
+export class EditOfferPageComponent implements LeaveConfirmable {
   private readonly i18n = inject(I18nPort);
   private readonly manageService = inject(CatalogManageService);
   private readonly router = inject(Router);

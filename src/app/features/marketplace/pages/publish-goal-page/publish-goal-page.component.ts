@@ -15,13 +15,15 @@ import {
   GenericCallout,
   GenericConfirmModal,
   GenericSkeleton,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { FormLeave } from '../../data-access/form-leave';
-import { FormLeaveConfirmable } from '../../data-access/unsaved-form.guard';
 import { CatalogManageService, mapOffer } from '../../data-access/catalog-manage.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { GoalCreateRequest, GoalUpdateRequest } from '../../data-access/course-goals-manage.models';
@@ -50,6 +52,8 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
     GenericCallout,
     GenericSkeleton,
     GenericConfirmModal,
+    GenericTitle,
+    BackLinkComponent,
     CourseClosedNoticeComponent,
     GoalFormComponent,
     ManageForbiddenStateComponent,
@@ -62,7 +66,13 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
       <section class="editor-page">
         <div class="head-block">
           <header>
-            <h1>{{ 'marketplace.goals.manage.createTitle' | t }}</h1>
+            <app-back-link
+              [to]="['/marketplace/manage', courseId(), 'goals']"
+              [label]="'marketplace.professor.goals.backToSection' | t"
+            />
+            <generic-title [level]="1">
+              {{ 'marketplace.goals.manage.createTitle' | t }}
+            </generic-title>
             <p class="subtitle">{{ subtitle() }}</p>
           </header>
         </div>
@@ -145,7 +155,7 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
   styleUrl: './publish-goal-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class PublishGoalPageComponent implements FormLeaveConfirmable {
+export class PublishGoalPageComponent implements LeaveConfirmable {
   private readonly i18n = inject(I18nPort);
   private readonly goalsService = inject(CourseGoalsManageService);
   private readonly catalogManage = inject(CatalogManageService);
@@ -307,7 +317,7 @@ export class PublishGoalPageComponent implements FormLeaveConfirmable {
               this.i18n.t('marketplace.goals.manage.toasts.createError'),
             ),
           );
-          this.fieldErrors.set(mapGoalApiError(err).fieldErrors);
+          this.fieldErrors.set(mapGoalApiError(err, this.i18n).fieldErrors);
         }
       },
     });

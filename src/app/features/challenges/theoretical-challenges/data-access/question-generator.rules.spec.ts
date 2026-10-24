@@ -2,6 +2,8 @@ import { ValueProvider } from '@angular/core';
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 
+import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
+
 import {
   GenerationMaterialDocument,
   GenerationRequest,
@@ -9,6 +11,7 @@ import {
 } from './question-generator.models';
 import {
   DEFAULT_GENERATION_FORM,
+  EMPTY_TYPE_PERCENT,
   GenerationFormValue,
   POLL_FAST_MS,
   POLL_SLOW_MS,
@@ -16,6 +19,7 @@ import {
   describeGeneratorError as describeGeneratorErrorRule,
   failureMessage as failureMessageRule,
   formatWait as formatWaitRule,
+  httpFailureOf,
   isRetryableFailure,
   nextPollDelay,
   toAdjustedForm,
@@ -50,6 +54,21 @@ const validForm = (overrides: Partial<GenerationFormValue> = {}): GenerationForm
 const problem = (status: number, body: object, headers?: HttpHeaders): HttpErrorResponse =>
   new HttpErrorResponse({ status, error: body, headers });
 
+/** What the generator gets in the app: `authInterceptor` wraps every problem+json in an `ApiError`. */
+const apiError = (status: number, body: object): ApiError =>
+  new ApiError(
+    {
+      type: 'about:blank',
+      title: 'Error',
+      detail: '',
+      instance: '',
+      requestId: '',
+      status,
+      ...body,
+    },
+    null,
+  );
+
 describe('validateGenerationForm (HU85)', () => {
   it('accepts the default split with one document', () => {
     expect(validateGenerationForm(validForm(), material)).toEqual({});
@@ -58,7 +77,13 @@ describe('validateGenerationForm (HU85)', () => {
   it('CA2 - marks the split by type when it does not add up to 100', () => {
     const errors = validateGenerationForm(
       validForm({
-        typePercent: { multipleChoice: 50, trueFalse: 20, shortAnswer: 10, openAnswer: 10 },
+        typePercent: {
+          ...EMPTY_TYPE_PERCENT,
+          multipleChoice: 50,
+          trueFalse: 20,
+          shortAnswer: 10,
+          openAnswer: 10,
+        },
       }),
       material,
     );
@@ -359,7 +384,7 @@ describe('toAdjustedForm (HU92 CA4, preload the form from a failed request)', ()
 
     expect(adjusted?.value).toEqual({
       totalQuestions: 7,
-      typePercent: parameters.typePercent,
+      typePercent: { ...EMPTY_TYPE_PERCENT, ...parameters.typePercent },
       difficultyPercent: parameters.difficultyPercent,
       documents: [
         { documentId: 'doc-1', pageFrom: 2, pageTo: 3 },
@@ -526,6 +551,49 @@ describe('describeGeneratorError (HU85, contract section 6)', () => {
   });
 });
 
+describe('describeGeneratorError behind authInterceptor (HU92, the ApiError of a problem+json)', () => {
+  it('says the course does not use AI on a 409 ai_disabled', () => {
+    const view = describeGeneratorError(
+      apiError(409, { error: 'ai_disabled', code: 'AI_DISABLED' }),
+    );
+
+    expect(view.message).toContain('no usa IA');
+    expect(view.retryable).toBe(false);
+  });
+
+  it('keeps the violations of a 400 validation_error', () => {
+    const view = describeGeneratorError(
+      apiError(400, {
+        error: 'validation_error',
+        violations: ['documents: page_to fuera de rango'],
+      }),
+    );
+
+    expect(view.violations).toEqual(['documents: page_to fuera de rango']);
+  });
+
+  it('says how long to wait after a 429, from retry_after in the body', () => {
+    expect(
+      describeGeneratorError(apiError(429, { error: 'quota_exceeded', retryAfter: 5400 })).message,
+    ).toContain('Podés volver a pedir en 1 h 30 min.');
+  });
+
+  it('lets the professor retry a 503', () => {
+    expect(describeGeneratorError(apiError(503, { error: 'provider_unavailable' })).retryable).toBe(
+      true,
+    );
+  });
+
+  it('reads the status and the body of either shape', () => {
+    expect(httpFailureOf(apiError(409, { error: 'ai_disabled' }))).toEqual({
+      status: 409,
+      problem: expect.objectContaining({ error: 'ai_disabled' }) as ProblemDetails,
+    });
+    expect(httpFailureOf(problem(0, {}))?.status).toBe(0);
+    expect(httpFailureOf(new Error('boom'))).toBeUndefined();
+  });
+});
+
 describe('parameters as the case converter leaves them (HU92 CA4, review)', () => {
   // The converter keeps the snake_case keys of `parameters` (type_percent, focus_topic) and converts their children.
   const wire = {
@@ -559,5 +627,124 @@ describe('parameters as the case converter leaves them (HU92 CA4, review)', () =
 
   it('loads the focus topic into the adjusted form', () => {
     expect(toAdjustedForm(failed, material)?.value.focusTopic).toBe('normalización');
+  });
+});
+
+describe('the five types that use the course material (T07, 2026-10-23)', () => {
+  it('the form starts with the nine types and the new ones at 0', () => {
+    expect(DEFAULT_GENERATION_FORM.typePercent).toEqual({
+      multipleChoice: 50,
+      trueFalse: 20,
+      shortAnswer: 10,
+      openAnswer: 20,
+      matching: 0,
+      ordering: 0,
+      missingWord: 0,
+      numeric: 0,
+      cloze: 0,
+    });
+  });
+
+  it('E1 leaves out the new types at 0, so a llm-service without them still takes the request', () => {
+    expect(toGenerationPayload(validForm()).typePercent).toEqual({
+      multipleChoice: 50,
+      trueFalse: 20,
+      shortAnswer: 10,
+      openAnswer: 20,
+    });
+  });
+
+  it('E1 sends a new type once it is asked for, and the old ones always', () => {
+    const payload = toGenerationPayload(
+      validForm({
+        typePercent: {
+          ...EMPTY_TYPE_PERCENT,
+          multipleChoice: 30,
+          matching: 20,
+          ordering: 20,
+          missingWord: 10,
+          numeric: 10,
+          cloze: 10,
+        },
+      }),
+    );
+
+    expect(payload.typePercent).toEqual({
+      multipleChoice: 30,
+      trueFalse: 0,
+      shortAnswer: 0,
+      openAnswer: 0,
+      matching: 20,
+      ordering: 20,
+      missingWord: 10,
+      numeric: 10,
+      cloze: 10,
+    });
+  });
+
+  it('the split of the nine types has to add up to 100', () => {
+    const errors = validateGenerationForm(
+      validForm({ typePercent: { ...DEFAULT_GENERATION_FORM.typePercent, cloze: 10 } }),
+      material,
+    );
+
+    expect(errors.typePercent).toContain('Ahora suma 110 %');
+  });
+
+  const failedWith = (
+    typePercent: GenerationRequestParameters['typePercent'],
+  ): GenerationRequest => ({
+    id: 'req-1',
+    kind: 'THEORY',
+    status: 'FAILED',
+    failureCode: 'INSUFFICIENT_MATERIAL',
+    totalQuestions: 5,
+    createdAt: '2026-10-23T10:00:00Z',
+    parameters: {
+      typePercent,
+      difficultyPercent: { easy: 0, medium: 100, hard: 0 },
+      documents: [{ documentId: 'doc-1' }],
+    },
+  });
+
+  it('adjusting a request from before the new types starts them at 0, never undefined', () => {
+    const adjusted = toAdjustedForm(
+      failedWith({ multipleChoice: 60, trueFalse: 20, shortAnswer: 0, openAnswer: 20 }),
+      material,
+    );
+
+    expect(adjusted?.value.typePercent).toEqual({
+      ...EMPTY_TYPE_PERCENT,
+      multipleChoice: 60,
+      trueFalse: 20,
+      openAnswer: 20,
+    });
+  });
+
+  it('adjusting a request with new types keeps them', () => {
+    const adjusted = toAdjustedForm(
+      failedWith({
+        multipleChoice: 50,
+        trueFalse: 0,
+        shortAnswer: 0,
+        openAnswer: 0,
+        matching: 25,
+        cloze: 25,
+      }),
+      material,
+    );
+
+    expect(adjusted?.value.typePercent).toEqual({
+      ...EMPTY_TYPE_PERCENT,
+      multipleChoice: 50,
+      matching: 25,
+      cloze: 25,
+    });
+  });
+
+  it('the retry sends the split as the service returned it, without adding keys', () => {
+    const split = { multipleChoice: 50, trueFalse: 20, shortAnswer: 10, openAnswer: 20 };
+
+    expect(toRetryPayload(failedWith(split))?.typePercent).toEqual(split);
   });
 });

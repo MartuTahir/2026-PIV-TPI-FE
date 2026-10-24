@@ -16,19 +16,13 @@
   flex-wrap: wrap;
 }
 
-.page-subtitle {
-  font-size: var(--fs-ui);
-  color: var(--tpi-text-secondary);
-  margin: 0;
-}
-
-.header-actions {
+.title-row {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-1);
 }
 
-.filters-bar {
+.toolbar-row {
   display: flex;
   align-items: flex-end;
   gap: var(--space-4);
@@ -39,8 +33,20 @@
   border-radius: var(--radius-card);
 }
 
-.filter-checkbox-field {
+.search-field {
+  flex: 1 1 14rem;
+  min-width: 12rem;
+  max-width: 24rem;
+}
+
+.view-toggle {
   display: flex;
-  align-items: center;
-  padding-bottom: var(--space-2);
+  align-items: flex-end;
+  margin-inline-start: auto;
+}
+
+.chart-section {
+  margin-top: var(--space-6);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--tpi-border);
 }

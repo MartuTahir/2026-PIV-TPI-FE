@@ -6,7 +6,7 @@ import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { TeacherPanelResponse } from '../../../../data-access/reports.models';
 import {
@@ -159,6 +159,66 @@ describe('AlertsPageComponent', () => {
     fixture = TestBed.createComponent(AlertsPageComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  describe('help', () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const triggers = (): HTMLButtonElement[] =>
+      Array.from(
+        host().querySelectorAll<HTMLButtonElement>(
+          '.page-head app-help-hint button[aria-haspopup]',
+        ),
+      );
+
+    it('render_pageHeading_hasTheHelpBesideItNotInside', () => {
+      // GIVEN / WHEN the page is shown
+
+      // THEN
+      expect(triggers().map(button => button.getAttribute('aria-label'))).toEqual([
+        'Ayuda: Alertas y umbrales de monitoreo',
+      ]);
+      expect(host().querySelector('.page-head .title-row app-help-hint')).not.toBeNull();
+      expect(triggers()[0].closest('h1, h2, legend, label, [role="heading"]')).toBeNull();
+    });
+
+    it('render_pageHeading_hasNoLineUnderIt', () => {
+      // GIVEN / WHEN
+      const text = host().textContent ?? '';
+
+      // THEN
+      expect(host().querySelector('.page-description')).toBeNull();
+      expect(text).not.toContain('Configuración de umbrales cuantitativos');
+    });
+
+    it('tabs_eachOne_keepsTheOneHelpAboveThem', () => {
+      for (const tab of ['thresholds', 'alerts', 'manual'] as const) {
+        // GIVEN / WHEN each tab is open
+        component.activeTab.set(tab);
+        fixture.detectChanges();
+
+        // THEN the help of the page stays above the tabs, alone
+        expect(triggers().length).toBe(1);
+        expect(triggers()[0].closest('[role="tabpanel"]')).toBeNull();
+      }
+    });
+
+    it('helpTrigger_click_opensOnTheFirstStep', async () => {
+      // GIVEN
+      const trigger = triggers()[0];
+
+      // WHEN
+      trigger.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      // THEN
+      const panel = document.querySelector<HTMLElement>('[role="dialog"]');
+      expect(panel?.getAttribute('aria-label')).toBe('Alertas y umbrales de monitoreo');
+      expect(panel?.querySelector('.step')?.textContent).toContain(
+        'Un umbral fija el rango aceptable de un indicador.',
+      );
+    });
   });
 
   describe('course names', () => {
@@ -415,7 +475,10 @@ describe('AlertsPageComponent', () => {
     });
 
     // THEN
-    expect(component.feedbackError()).toBe('Ocurrió un error al guardar el umbral de alerta.');
+    // What failed, why and what to do (ERR-094), never the text of the server.
+    expect(component.feedbackError()).toBe(
+      'No se pudo guardar el umbral de alerta. Ocurrió un problema en el servidor y no se guardó ningún cambio. Intentá de nuevo en unos minutos; si sigue pasando, avisá al equipo de Backoffice.',
+    );
     expect(component.isMutating()).toBe(false);
     expect(component.isModalOpen()).toBe(true);
   });
@@ -522,7 +585,15 @@ describe('AlertsPageComponent', () => {
   it('handles notification failure, shows error feedback and keeps modal accessible', () => {
     // GIVEN
     const service = TestBed.inject(AlertsService);
-    vi.spyOn(service, 'notifyAlert').mockReturnValue(throwError(() => new Error('Server error')));
+    vi.spyOn(service, 'notifyAlert').mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 500,
+            error: { detail: 'SQL failure: notification_worker_password=secret' },
+          }),
+      ),
+    );
     const targetAlert: Alert = {
       id: 'al-test',
       thresholdId: 'th-1',
@@ -542,8 +613,24 @@ describe('AlertsPageComponent', () => {
     // THEN
     expect(component.isNotifying()).toBe(false);
     expect(component.feedbackError()).toBe(
-      'Error al enviar la notificación a los alumnos afectados.',
+      'No se pudieron enviar los mensajes a los alumnos afectados. Comprobá el estado del servicio de notificaciones y probá de nuevo.',
     );
+    expect(component.feedbackError()).not.toContain('notification_worker_password=secret');
+  });
+
+  it('shows Nuevo umbral button on thresholds tab and hides it on alerts tab', () => {
+    component.activeTab.set('thresholds');
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const findNuevoUmbral = () =>
+      Array.from(root.querySelectorAll('.header-actions generic-button')).find(btn =>
+        btn.textContent?.includes('Nuevo umbral'),
+      );
+    expect(findNuevoUmbral()).toBeDefined();
+
+    component.activeTab.set('alerts');
+    fixture.detectChanges();
+    expect(findNuevoUmbral()).toBeUndefined();
   });
 
   describe('manual alert (#11865)', () => {
@@ -722,5 +809,87 @@ describe('AlertsPageComponent', () => {
       expect(component.tabs().find(tab => tab.id === 'manual')?.count).toBe(0);
       expect(root().querySelector('app-alert-threshold-table')).not.toBeNull();
     });
+  });
+});
+
+describe('AlertsPageComponent in English', () => {
+  let component: AlertsPageComponent;
+  let fixture: ComponentFixture<AlertsPageComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [AlertsPageComponent],
+      providers: [
+        { provide: AlertsService, useClass: AlertsServiceStub },
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideEnglishI18n(),
+        provideSystemSettingsTesting(),
+        {
+          provide: AdminCourseCatalogService,
+          useValue: {
+            names: signal(new Map<string, string>()),
+            entries: signal([]),
+            ensureLoaded: vi.fn(),
+          },
+        },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(AlertsPageComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('names the page with its level-1 heading, which labels the section', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const section = root.querySelector('section[aria-labelledby="alerts-page-title"]');
+    const heading = root.querySelector('#alerts-page-title');
+
+    // The kit title draws a role=heading element with its level, not an h1 tag.
+    const level = heading?.querySelector('[role="heading"]');
+    expect(section).not.toBeNull();
+    expect(level?.getAttribute('aria-level')).toBe('1');
+    expect(level?.textContent?.trim()).toBe('Monitoring alerts and thresholds');
+  });
+
+  it('labels the tabs in English', () => {
+    expect(
+      component
+        .tabs()
+        .map(tab => tab.label)
+        .slice(0, 2),
+    ).toEqual(['Configured thresholds', 'Alerts']);
+  });
+
+  it('asks to confirm a deletion in English, and says it was deleted', () => {
+    const service = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+    component.requestDeleteThreshold(service.thresholdsSignal()[0]);
+    fixture.detectChanges();
+
+    const dialog = (fixture.nativeElement as HTMLElement).querySelector(
+      'generic-confirm-modal [role="alertdialog"]',
+    );
+    expect(dialog?.textContent).toContain('Confirm deletion');
+    expect(dialog?.textContent).toContain('Delete threshold');
+    expect(dialog?.textContent).toContain('Cancel');
+
+    component.confirmDeleteThreshold();
+    expect(component.feedbackSuccess()).toBe('Threshold deleted.');
+  });
+
+  it('says in English that a threshold for that indicator and course exists', () => {
+    const service = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+    vi.spyOn(service, 'createThreshold').mockReturnValue(
+      throwError(
+        () => new HttpErrorResponse({ status: 409, error: { code: 'CONFLICT', params: {} } }),
+      ),
+    );
+    component.openCreateModal();
+    component.saveThreshold({ indicator: 'FAILURE_RATE', minValue: 0, maxValue: 10 });
+
+    expect(component.feedbackError()).toBe(
+      'A threshold for that indicator and course already exists.',
+    );
   });
 });

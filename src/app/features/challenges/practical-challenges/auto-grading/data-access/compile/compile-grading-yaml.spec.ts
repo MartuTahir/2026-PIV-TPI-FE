@@ -123,6 +123,22 @@ describe('compileGradingYaml', () => {
     expect(status).toContain('    scoring: proportional\n    visibility: status\n    select:\n');
   });
 
+  it('writesVisibilityOnlyForStatusAndScore', () => {
+    const yaml = compileGradingYaml(
+      model([
+        card({ uid: 'a', id: 'a', visibility: 'tests' }),
+        card({ uid: 'b', id: 'b', visibility: 'status' }),
+        card({ uid: 'c', id: 'c', visibility: 'score' }),
+      ]),
+    );
+    const suites = yaml.split('\n\n');
+
+    expect(yaml.match(/visibility:/g)?.length).toBe(2);
+    expect(suites[0]).not.toContain('visibility');
+    expect(suites[1]).toContain('    scoring: proportional\n    visibility: status\n    select:\n');
+    expect(suites[2]).toContain('    scoring: proportional\n    visibility: score\n    select:\n');
+  });
+
   it('omitsEmptyValues', () => {
     const yaml = compileGradingYaml(
       model([card({ id: '', name: '', points: null, className: '', methods: [] })]),

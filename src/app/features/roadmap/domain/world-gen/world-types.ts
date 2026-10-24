@@ -29,6 +29,11 @@ export interface Attachment {
   title: string;
   type: AttachmentType;
   description?: string;
+  /**
+   * Nodes this chest waits for (`Roadmap.connections` origins). Absent when it has no rule of its
+   * own, so the world keeps revealing it with its tower.
+   */
+  prerequisites?: readonly string[];
 }
 
 export interface Module {
@@ -46,6 +51,11 @@ export interface Module {
    * without challenges. In the space biome a character guards every challenge.
    */
   challenge?: ChallengeKind;
+  /**
+   * Nodes this tower waits for (`Roadmap.connections` origins). Absent when it has no rule of its
+   * own and keeps the linear reveal.
+   */
+  prerequisites?: readonly string[];
 }
 
 export interface Section {
@@ -56,6 +66,20 @@ export interface Section {
   modules: Module[];
   color?: string;
   biome?: Biome; // absent = meadow
+  /**
+   * Unit of a zone (subsection, HU-58): a zone is a small island of its own, next to its unit's
+   * island in the archipelago and reached through a portal. Absent on a unit.
+   */
+  parentId?: string;
+  /** Name of that unit, for the zone's cards and its header. */
+  parentTitle?: string;
+  /** Zones of a unit, for its card; absent on a zone. */
+  zoneCount?: number;
+  /**
+   * Portals of the island (HU-58): a unit's lead to its zones, in their order; a zone's one leads
+   * back to its unit (`back`).
+   */
+  portals?: readonly { id: string; title: string; back?: boolean }[];
 }
 
 export interface Subject {

@@ -5,12 +5,16 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericCard,
+  GenericDataItem,
+  GenericDataList,
   GenericEmptyState,
   GenericPageLoading,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import {
   CalibrationNotice,
   describeCalibrationError,
@@ -22,6 +26,7 @@ import {
   toProfileEntries,
 } from '../../data-access/calibration-profile.models';
 import { CalibrationProfileService } from '../../data-access/calibration-profile.service';
+import { GOLDEN_SET_PROFILE_HELP_TOPICS } from '../../help-topics';
 
 /**
  * Institutional calibration profile page (S12, HU06): the ADMIN reads the golden set
@@ -35,9 +40,12 @@ import { CalibrationProfileService } from '../../data-access/calibration-profile
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericCard,
+    GenericDataList,
     GenericEmptyState,
     GenericPageLoading,
     GenericTitle,
+    HelpHintComponent,
     RouterLink,
     TPipe,
   ],
@@ -49,6 +57,9 @@ export class GoldenSetProfilePageComponent {
   private readonly service = inject(CalibrationProfileService);
   private readonly i18n = inject(I18nPort);
 
+  /** Help of the heading of the page. */
+  protected readonly help = GOLDEN_SET_PROFILE_HELP_TOPICS;
+
   /** Reactive query of the profile (raw free object; undefined while loading). */
   readonly profile = this.service.profileResource();
 
@@ -57,10 +68,18 @@ export class GoldenSetProfilePageComponent {
     this.profile.error() ? [] : toProfileEntries(this.profile.value()),
   );
 
+  /** The profile lines as label–value pairs, with each field named in the active language. */
+  readonly profileItems = computed<GenericDataItem[]>(() => {
+    this.i18n.lang();
+    return this.entries().map(entry => ({ label: this.labelOf(entry.key), value: entry.value }));
+  });
+
   /** What to tell the ADMIN when the profile query failed; null while it did not. */
   readonly failure = computed<CalibrationNotice | null>(() => {
     const error = this.profile.error();
-    return error && !isMissingProfile(error) ? describeCalibrationError(error, this.i18n) : null;
+    return error && !isMissingProfile(error)
+      ? describeCalibrationError(error, this.i18n, 'load')
+      : null;
   });
 
   /**

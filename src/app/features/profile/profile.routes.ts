@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 
+import { permissionGuard } from '../../core/guards/permission.guard';
 import { I18nPort } from '../../core/i18n';
 
 /**
@@ -30,6 +31,13 @@ export const PROFILE_ROUTES: Routes = [
           ),
       },
       {
+        path: 'ai-keys',
+        title: () => inject(I18nPort).t('profile.aiKeys.title'),
+        canMatch: [permissionGuard('managePersonalAiKeys')],
+        loadComponent: () =>
+          import('./pages/ai-keys-page/ai-keys-page.component').then(m => m.AiKeysPageComponent),
+      },
+      {
         path: 'whitelist-request',
         title: () => inject(I18nPort).t('breadcrumb.whitelistRequest'),
         loadComponent: () =>
@@ -40,7 +48,7 @@ export const PROFILE_ROUTES: Routes = [
     ],
   },
   {
-    path: 'public/:id',
+    path: 'public/:ref',
     loadComponent: () =>
       import('./pages/public-profile-page/public-profile-page.component').then(
         m => m.PublicProfilePageComponent,

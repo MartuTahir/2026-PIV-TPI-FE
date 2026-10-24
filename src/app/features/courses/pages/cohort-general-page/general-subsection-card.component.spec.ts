@@ -104,19 +104,17 @@ describe('GeneralSubsectionCardComponent', () => {
     expect(items.some(i => i.id === 'add-subsection')).toBe(false);
   });
 
-  it('offers both challenge entries and, when allowed, a child subsection', () => {
+  it('offers the challenge entry and, when allowed, a child subsection', () => {
     const component = fixture.componentInstance;
 
     expect(component.contentActionItems(true).map(item => item.id)).toEqual([
       'add-resource',
-      'create-challenge',
       'add-challenge',
       'add-subsection',
     ]);
     expect(component.contentActionItems(false)).toEqual([
       { id: 'add-resource', label: 'Actividad o recurso' },
-      { id: 'create-challenge', label: 'Crear desafío' },
-      { id: 'add-challenge', label: 'Agregar desafío' },
+      { id: 'add-challenge', label: 'Desafío' },
     ]);
   });
 
@@ -127,14 +125,13 @@ describe('GeneralSubsectionCardComponent', () => {
     ]);
   });
 
-  it('creates a challenge or attaches an existing one from the subsection menu', () => {
+  it('attaches a challenge from the subsection menu', () => {
     fixture.componentRef.setInput('canWrite', true);
     fixture.detectChanges();
     const emitted: SectionCardAction[] = [];
     fixture.componentInstance.action.subscribe(e => emitted.push(e));
     const resources = {
       addChallenge: vi.fn<() => void>(),
-      createChallenge: vi.fn<() => void>(),
       addContent: vi.fn(() => false),
     };
     const pick = (item: GenericMenuItem): void =>
@@ -144,10 +141,8 @@ describe('GeneralSubsectionCardComponent', () => {
         resources as unknown as Parameters<GeneralSubsectionCardComponent['onContentAction']>[2],
       );
 
-    pick({ id: 'create-challenge', label: 'Crear desafío' });
-    pick({ id: 'add-challenge', label: 'Agregar desafío' });
+    pick({ id: 'add-challenge', label: 'Desafío' });
 
-    expect(resources.createChallenge).toHaveBeenCalledTimes(1);
     expect(resources.addChallenge).toHaveBeenCalledTimes(1);
     expect(emitted).toEqual([]);
   });

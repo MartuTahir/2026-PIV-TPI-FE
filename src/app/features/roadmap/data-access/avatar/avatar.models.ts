@@ -218,7 +218,7 @@ type Catalog<K extends keyof AvatarConfig> = readonly { id: AvatarConfig[K] }[];
 
 /**
  * Which ids are valid for each field. It is the single source of truth: the migration
- * (`sanitizeAvatar`), the editor's shuffle and the ranking's mock avatars use it. The mapped
+ * (`sanitizeAvatar`), the editor's shuffle and the ranking's placeholder avatars use it. The mapped
  * type forces a new `AvatarConfig` field to come with its catalog.
  */
 export const OPTIONS_BY_FIELD: { readonly [K in keyof AvatarConfig]: Catalog<K> } = {

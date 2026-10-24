@@ -210,15 +210,36 @@ describe('toRankingView — staff view', () => {
     expect(view.totalEnrolled).toBe(2);
   });
 
-  it('labels rows with a short id until the profiles are available (T-24.3)', () => {
+  it('labels rows without any piece of the id until the profiles are available (T-24.3)', () => {
     const view = toRankingView(staff, { ...SELF, id: null }) as StaffRankingView;
 
     expect(view.rows[0]).toMatchObject({
       name: 'Estudiante',
-      lastName: 'aaaaaaaa',
+      lastName: '',
       fileNumber: '',
     });
     expect(view.rows[0].avatar).toEqual(placeholderAvatar(OTHER));
+  });
+
+  it('fills the names and the file number from the profile the ranking brings', () => {
+    const withProfile = {
+      ...staff,
+      rows: staff.rows.map((r, i) =>
+        i === 0
+          ? {
+              ...r,
+              profile: { firstNames: 'Camila', lastNames: 'Sosa', fileNumber: '404909' },
+            }
+          : r,
+      ),
+    };
+    const view = toRankingView(withProfile, { ...SELF, id: null }) as StaffRankingView;
+
+    expect(view.rows[0]).toMatchObject({
+      name: 'Camila',
+      lastName: 'Sosa',
+      fileNumber: '404909',
+    });
   });
 
   it('keeps the data status and when the view was built (T-45.7)', () => {

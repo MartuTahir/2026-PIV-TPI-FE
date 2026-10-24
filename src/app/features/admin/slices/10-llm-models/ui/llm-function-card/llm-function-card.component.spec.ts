@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { GenericSelectOption } from '@2026-p4-fe/ui';
+
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import {
   ANTHROPIC_CARD,
@@ -49,7 +51,8 @@ describe('LlmFunctionCardComponent', () => {
     });
 
     expect(text(host)).toContain('Tutor');
-    expect(text(host)).toContain('Responde a los alumnos en el chat del curso.');
+    expect(card.helpTopic().titleKey).toBe('admin.llm.functions.TUTOR.name');
+    expect(card.helpTopic().stepKeys).toEqual(['admin.llm.functions.TUTOR.description']);
     expect(card.options().map(option => option.label)).toContain('Groq · llama-3.3-70b-versatile');
     expect(card.options().some(option => option.label.includes('all-MiniLM'))).toBe(false);
     expect(card.status().text).toBe('Activo');
@@ -74,6 +77,7 @@ describe('LlmFunctionCardComponent', () => {
     const host = render('EMBEDDING', { saved: { principal: null, backups: [] } });
 
     expect(card.options().map(option => option.value)).toEqual(['p4|all-MiniLM-L6-v2']);
+    card.drawerOpen.set(true);
     card.pick(0, 'p4|all-MiniLM-L6-v2');
     fixture.detectChanges();
 
@@ -95,6 +99,7 @@ describe('LlmFunctionCardComponent', () => {
     const host = render('TUTOR', {
       saved: { principal: 'p1|llama-3.3-70b-versatile', backups: [] },
     });
+    card.drawerOpen.set(true);
     const saved: FunctionDraft[] = [];
     card.saveRequested.subscribe(draft => saved.push(draft));
 
@@ -153,10 +158,12 @@ describe('LlmFunctionCardComponent', () => {
         candidateLabel: 'gpt-4.1 · OpenAI',
       },
     });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
     const dropped: string[] = [];
     card.dropCandidate.subscribe(id => dropped.push(id));
 
-    expect(text(host)).toContain('En uso:claude-sonnet-5-5 · Anthropic');
+    expect(text(host)).toContain('En uso: claude-sonnet-5-5 · Anthropic');
     expect(text(host)).toContain('Candidato: gpt-4.1 · OpenAI');
     expect(card.showSelectors()).toBe(false);
     expect(card.status().text).toBe('Candidato pendiente');
@@ -172,8 +179,10 @@ describe('LlmFunctionCardComponent', () => {
     const host = render('EVALUATOR', {
       evaluator: { activeLabel: '', candidateId: null, candidateLabel: null },
     });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
 
-    expect(text(host)).toContain('En uso:ninguno');
+    expect(text(host)).toContain('En uso: ninguno');
   });
 
   it('platformEvaluatorWithoutCandidateSavesAsCandidate', () => {
@@ -181,11 +190,13 @@ describe('LlmFunctionCardComponent', () => {
       evaluator: { activeLabel: 'x', candidateId: null, candidateLabel: null },
     });
     card.pick(0, 'p2|claude-haiku-5-5');
-    expect(card.saveLabel()).toBe('Guardar como candidato');
+    expect(card.saveLabel()).toBe('Guardar');
   });
 
   it('showsHowManyCoursesOverrideIt', () => {
     const host = render('TUTOR', { overrides: 2 });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
     expect(text(host)).toContain('Cursos que la personalizan: 2');
   });
 
@@ -194,8 +205,11 @@ describe('LlmFunctionCardComponent', () => {
       scopeKind: 'course',
       course: { source: 'GLOBAL', pending: false, currentLabel: 'Groq · llama-guard' },
     });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
 
-    expect(text(host)).toContain('Usa la configuración global ·Groq · llama-guard');
+    expect(text(host)).toContain('Usa la configuración global');
+    expect(text(host)).toContain('Groq · llama-guard');
     expect(card.showSelectors()).toBe(false);
 
     card.personalize();
@@ -213,15 +227,18 @@ describe('LlmFunctionCardComponent', () => {
       saved: { principal: 'p2|claude-haiku-5-5', backups: [] },
       course: { source: 'COURSE', pending: true, currentLabel: 'Anthropic · claude-haiku-5-5' },
     });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
     let resets = 0;
     card.resetRequested.subscribe(() => resets++);
 
-    expect(text(host)).toContain('Personalizado ·Anthropic · claude-haiku-5-5');
+    expect(text(host)).toContain('Personalizado');
+    expect(text(host)).toContain('Anthropic · claude-haiku-5-5');
     expect(text(host)).toContain('Pendiente de calibración del curso');
-    const reset = Array.from(host.querySelectorAll('button')).find(button =>
+    const reset = Array.from(host.querySelectorAll('generic-button')).find(button =>
       button.textContent?.includes('Volver a la configuración global'),
     );
-    reset?.click();
+    (reset as HTMLElement)?.click();
     expect(resets).toBe(1);
   });
 
@@ -230,6 +247,74 @@ describe('LlmFunctionCardComponent', () => {
       saved: { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] },
       tests: { 'p1|meta-llama/llama-guard-4-12b': { status: 'ok', latencyMs: 210 } },
     });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
     expect(text(host)).toContain('OK · 210 ms');
+  });
+
+  describe('recommended models', () => {
+    const RECOMMENDED = choicesOf(
+      [GROQ_CARD, ANTHROPIC_CARD, ONNX_CARD],
+      {
+        p1: [
+          { modelId: 'qwen/qwen3.8-27b', kind: 'chat', recommendedFor: ['evaluator'] },
+          { modelId: 'openai/gpt-oss-120b', kind: 'chat', recommendedFor: ['tutor', 'generator'] },
+        ],
+      },
+      'platform',
+    );
+    const option = (value: string): GenericSelectOption | undefined =>
+      card.options().find(o => o.value === value);
+
+    it('theTutorMarksAndListsFirstOnlyItsOwnRecommendedModel', () => {
+      render('TUTOR', { choices: RECOMMENDED });
+
+      expect(card.options()[0].value).toBe('p1|openai/gpt-oss-120b');
+      expect(option('p1|openai/gpt-oss-120b')?.badge).toEqual({
+        label: '☆ Recomendado',
+        tone: 'primary',
+        ariaLabel: 'Recomendado',
+      });
+      expect(option('p1|qwen/qwen3.8-27b')?.badge).toBeUndefined();
+      expect(option('p1|openai/gpt-oss-120b')?.label).toBe('Groq · openai/gpt-oss-120b');
+    });
+
+    it('theEvaluatorMarksTheOtherOne', () => {
+      render('EVALUATOR', { choices: RECOMMENDED });
+
+      expect(card.options()[0].value).toBe('p1|qwen/qwen3.8-27b');
+      expect(option('p1|qwen/qwen3.8-27b')?.badge?.ariaLabel).toBe('Recomendado');
+      expect(option('p1|openai/gpt-oss-120b')?.badge).toBeUndefined();
+    });
+
+    it('embeddingsAndChoicesWithoutTheFieldMarkNothing', () => {
+      render('EMBEDDING', { choices: RECOMMENDED });
+      expect(card.options().some(o => o.badge)).toBe(false);
+
+      TestBed.resetTestingModule();
+      render('TUTOR');
+      expect(card.options().some(o => o.badge)).toBe(false);
+    });
+
+    it('thePickedRowOfASelectorLosesItsBadge_soTheCheckKeepsTheListAligned', () => {
+      render('TUTOR', {
+        choices: RECOMMENDED,
+        saved: { principal: 'p1|openai/gpt-oss-120b', backups: [] },
+      });
+
+      const picked = card.slots()[0].options.find(o => o.value === 'p1|openai/gpt-oss-120b');
+
+      expect(picked?.badge).toBeUndefined();
+      expect(option('p1|openai/gpt-oss-120b')?.badge).toBeDefined();
+    });
+
+    it('aRecommendedModelBlockedByTheLimitKeepsItsSuffixAndStaysDisabled', () => {
+      render('TUTOR', { choices: RECOMMENDED, fullProviders: ['p1'] });
+
+      const blocked = option('p1|openai/gpt-oss-120b');
+      expect(blocked?.disabled).toBe(true);
+      expect(blocked?.label).toContain('(límite de 3 del proveedor)');
+      expect(blocked?.badge?.ariaLabel).toBe('Recomendado');
+    });
   });
 });

@@ -15,6 +15,7 @@ import { EditorComponent, TINYMCE_SCRIPT_SRC } from '@tinymce/tinymce-angular';
 import {
   GenericButton,
   GenericCallout,
+  GenericDisclosure,
   GenericDropdown,
   GenericInput,
   GenericMenuItem,
@@ -23,6 +24,7 @@ import {
   GenericSwitch,
   GenericTabItem,
   GenericTabs,
+  GenericTextarea,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -36,6 +38,21 @@ import {
   ExternalContentFormValue,
   SectionResourcesEditorComponent,
 } from '../section-resources-editor/section-resources-editor.component';
+
+/** Longest `description` the backend accepts (`@Size(max = 1000)`); rich HTML goes in `settings.content.html`. */
+export const SECTION_DESCRIPTION_MAX_LENGTH = 1000;
+
+/**
+ * Plain-text summary for the 1000-char `description`. Sections saved before the split carry
+ * their whole rich HTML there, so the tags are dropped and the text cut to the limit.
+ */
+function toPlainSummary(value: string): string {
+  if (!/<[a-z!/]/i.test(value)) return value;
+  // Block tags become spaces first, or textContent glues «<h2>A</h2><p>B</p>» into «AB».
+  const spaced = value.replace(/<\/?(p|div|h[1-6]|li|br|tr|td|th|blockquote|pre)\b[^>]*>/gi, ' ');
+  const text = new DOMParser().parseFromString(spaced, 'text/html').body.textContent ?? '';
+  return text.replace(/\s+/g, ' ').trim().slice(0, SECTION_DESCRIPTION_MAX_LENGTH);
+}
 
 /** Complete editable value coordinated and persisted by the container page. */
 export interface SectionEditorValue {
@@ -74,11 +91,13 @@ export interface TinyMceEditorConfig {
   imports: [
     GenericButton,
     GenericCallout,
+    GenericDisclosure,
     GenericDropdown,
     GenericInput,
     GenericSelect,
     GenericSwitch,
     GenericTabs,
+    GenericTextarea,
     SectionResourcesEditorComponent,
     FormsModule,
     EditorComponent,
@@ -109,25 +128,21 @@ export interface TinyMceEditorConfig {
           (fileSelected)="fileSelected.emit($event)"
           (externalSubmitted)="externalSubmitted.emit($event)"
           (deleteRequested)="contentDeleteRequested.emit($event)"
+          (htmlPageRequested)="htmlPageRequested.emit()"
         />
       } @else {
         <form class="editor-form" (submit)="submit($event)" novalidate>
           @if (requestError()) {
-            <generic-callout tone="red" [title]="'courses.sectionEditor.saveErrorTitle' | t">
+            <generic-callout tone="danger" [title]="'courses.sectionEditor.saveErrorTitle' | t">
               <p>{{ requestError() }}</p>
             </generic-callout>
           }
 
-          <details class="settings-group" open>
-            <summary class="group-heading">
-              <div>
-                <h3 id="identity-title">{{ 'courses.sectionEditor.identification' | t }}</h3>
-                <p>{{ 'courses.sectionEditor.identificationHint' | t }}</p>
-              </div>
-              <svg class="group-chevron" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m6 9 6 6 6-6" />
-              </svg>
-            </summary>
+          <generic-disclosure
+            [title]="'courses.sectionEditor.identification' | t"
+            [summary]="'courses.sectionEditor.identificationHint' | t"
+            [open]="true"
+          >
             <div class="group-content">
               <generic-input
                 [label]="'courses.sectionForm.title' | t"
@@ -136,17 +151,28 @@ export interface TinyMceEditorConfig {
                 [disabled]="saving()"
                 (valueChange)="title.set($event)"
               />
-              <label class="rich-text-label" for="section-description-editor">
-                {{ 'courses.sectionForm.description' | t }}
+              <generic-textarea
+                [label]="'courses.sectionEditor.summary' | t"
+                [hint]="'courses.sectionEditor.summaryHelp' | t"
+                [rows]="3"
+                [showCount]="true"
+                [maxLength]="descriptionMaxLength"
+                [disabled]="saving()"
+                [value]="description()"
+                [error]="descriptionError()"
+                (valueChange)="setDescription($event)"
+              />
+              <label class="rich-text-label" for="section-content-editor">
+                {{ 'courses.sectionEditor.content' | t }}
               </label>
               <editor
-                id="section-description-editor"
+                id="section-content-editor"
                 licenseKey="gpl"
                 [disabled]="saving()"
                 [init]="editorConfig"
-                [ngModel]="description()"
+                [ngModel]="contentHtml()"
                 [ngModelOptions]="{ standalone: true }"
-                (ngModelChange)="setDescription($event)"
+                (ngModelChange)="contentHtml.set($event)"
               />
               <p class="field-help">{{ 'courses.sectionEditor.descriptionHelp' | t }}</p>
               <generic-switch
@@ -156,18 +182,12 @@ export interface TinyMceEditorConfig {
                 (checkedChange)="isVisible.set($event)"
               />
             </div>
-          </details>
+          </generic-disclosure>
 
-          <details class="settings-group">
-            <summary class="group-heading">
-              <div>
-                <h3 id="presentation-title">{{ 'courses.sectionEditor.presentation' | t }}</h3>
-                <p>{{ 'courses.sectionEditor.presentationHint' | t }}</p>
-              </div>
-              <svg class="group-chevron" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m6 9 6 6 6-6" />
-              </svg>
-            </summary>
+          <generic-disclosure
+            [title]="'courses.sectionEditor.presentation' | t"
+            [summary]="'courses.sectionEditor.presentationHint' | t"
+          >
             <div class="group-content">
               <div class="settings-grid">
                 <generic-select
@@ -219,7 +239,7 @@ export interface TinyMceEditorConfig {
                 />
               </div>
             </div>
-          </details>
+          </generic-disclosure>
 
           <div class="actions">
             <generic-button
@@ -261,7 +281,6 @@ export interface TinyMceEditorConfig {
       gap: 1rem;
     }
     .editor-form > generic-callout p,
-    .group-heading p,
     .field-help {
       margin: 0;
     }
@@ -272,57 +291,15 @@ export interface TinyMceEditorConfig {
       font-size: 0.85rem;
       font-weight: 600;
     }
-    .settings-group {
-      border: 1px solid var(--tpi-border);
-      border-radius: 8px;
-      background: var(--tpi-surface);
-    }
-    .group-heading {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      padding: 1rem;
-      cursor: pointer;
-      list-style: none;
-    }
-    .group-heading::-webkit-details-marker {
-      display: none;
-    }
-    .group-heading h3 {
-      margin: 0;
-      color: var(--tpi-text);
-      font-size: 0.95rem;
-    }
-    .group-heading p,
     .field-help {
       margin-top: 0.25rem;
       color: var(--tpi-text-secondary);
       font-size: 0.78rem;
       line-height: 1.45;
     }
-    .group-chevron {
-      width: 16px;
-      height: 16px;
-      fill: none;
-      stroke: var(--tpi-text-secondary);
-      stroke-width: 2;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-      transition: transform 150ms ease;
-      flex-shrink: 0;
-    }
-    .settings-group[open] .group-chevron {
-      transform: rotate(180deg);
-    }
     .group-content {
       display: grid;
       gap: 1rem;
-      padding: 0 1rem 1rem;
-      border-top: 1px solid var(--tpi-border);
-    }
-    .group-content > :first-child {
-      margin-top: 1rem;
     }
     .settings-grid,
     .switch-grid {
@@ -344,10 +321,6 @@ export interface TinyMceEditorConfig {
       .switch-grid {
         grid-template-columns: 1fr;
       }
-      .group-heading {
-        align-items: stretch;
-        flex-direction: column;
-      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -366,14 +339,22 @@ export class SectionSettingsEditorComponent {
   readonly fileSelected = output<File>();
   readonly externalSubmitted = output<ExternalContentFormValue>();
   readonly contentDeleteRequested = output<string>();
+  /** «Código HTML» in the resources: the page opens the HTML page editor. */
+  readonly htmlPageRequested = output<void>();
   readonly activeTabChanged = output<'settings' | 'resources'>();
 
   private readonly i18n = inject(I18nPort);
 
   readonly title = linkedSignal(() => this.section().title);
-  readonly description = linkedSignal(() => this.section().description ?? '');
+  readonly description = linkedSignal(() => toPlainSummary(this.section().description ?? ''));
+  /** Rich HTML body; falls back to the legacy HTML description so nothing is lost on first save. */
+  readonly contentHtml = linkedSignal(
+    () => this.section().settings.content.html || this.section().description || '',
+  );
   readonly isVisible = linkedSignal(() => this.section().isVisible);
   readonly titleError = signal('');
+  readonly descriptionError = signal('');
+  readonly descriptionMaxLength = SECTION_DESCRIPTION_MAX_LENGTH;
   readonly displayStyle = linkedSignal<SectionDisplayStyle>(
     () => this.section().settings.presentation.displayStyle,
   );
@@ -510,9 +491,19 @@ export class SectionSettingsEditorComponent {
       return;
     }
     this.titleError.set('');
+    const description = this.description().trim();
+    if (description.length > SECTION_DESCRIPTION_MAX_LENGTH) {
+      this.descriptionError.set(
+        this.i18n.t('courses.sectionForm.errors.descriptionLength', {
+          max: SECTION_DESCRIPTION_MAX_LENGTH,
+        }),
+      );
+      return;
+    }
+    this.descriptionError.set('');
     this.saved.emit({
       title,
-      description: this.description().trim(),
+      description,
       isVisible: this.isVisible(),
       settings: this.currentSettings(),
     });
@@ -521,7 +512,7 @@ export class SectionSettingsEditorComponent {
   private currentSettings(): SectionSettingsRequest {
     return {
       schemaVersion: 1,
-      content: { format: 'HTML', html: this.description() },
+      content: { format: 'HTML', html: this.contentHtml() },
       presentation: {
         displayStyle: this.displayStyle(),
         accentColor: this.accentColor(),

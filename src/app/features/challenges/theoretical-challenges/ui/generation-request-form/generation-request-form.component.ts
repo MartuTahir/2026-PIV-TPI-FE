@@ -141,9 +141,12 @@ const sumOf = (split: object): number =>
 
       <fieldset
         class="group"
-        [attr.aria-describedby]="'type-sum' + (errors().typePercent ? ' type-error' : '')"
+        [attr.aria-describedby]="'type-hint type-sum' + (errors().typePercent ? ' type-error' : '')"
       >
         <legend>{{ 'theoretical.generator.form.typeSplit' | t }}</legend>
+        <p id="type-hint" class="hint">
+          {{ 'theoretical.generator.form.typeSplitHint' | t: { count: types.length } }}
+        </p>
         <div class="split">
           @for (type of types; track type) {
             <generic-input
@@ -281,6 +284,8 @@ const sumOf = (split: object): number =>
       .split {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr));
+        /* A long type name takes two lines: its field stays in line with the others. */
+        align-items: end;
         gap: 0.75rem;
       }
 

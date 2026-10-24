@@ -15,8 +15,6 @@ import { ActivatedRoute, Router } from '@angular/router';
 import {
   GenericButton,
   GenericCallout,
-  GenericSegmented,
-  GenericSegmentedOption,
   GenericSpinner,
   GenericText,
   GenericTitle,
@@ -34,29 +32,9 @@ import {
 } from '../../../courses/data-access/student-courses.models';
 import { sanitizeModularConfig, type AvatarModularConfig } from '../../data-access/avatar-config';
 import { AvatarModularService } from '../../data-access/avatar-modular.service';
-import {
-  AtmosphereMode,
-  Harbor3dService,
-  type HudCategory,
-} from '../../data-access/harbor-3d.service';
+import { Harbor3dService, type HudCategory } from '../../data-access/harbor-3d.service';
 import { HarborAvatarHudComponent } from '../../ui/harbor-avatar-hud/harbor-avatar-hud.component';
 import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/harbor-course-sidebar.component';
-
-const TOD_STORAGE_KEY = 'harbor_tod_preference';
-
-function readInitialMoment(): AtmosphereMode {
-  if (typeof window === 'undefined') return 'day';
-  try {
-    const stored = localStorage.getItem(TOD_STORAGE_KEY);
-    if (stored === 'day' || stored === 'sunset' || stored === 'night') return stored;
-  } catch {
-    // Storage unavailable: fall through to clock-based default.
-  }
-  const hour = new Date().getHours();
-  if (hour >= 6 && hour < 17) return 'day';
-  if (hour >= 17 && hour < 20) return 'sunset';
-  return 'night';
-}
 
 /**
  * Harbor 3D World stage container component with avatar HUD customization and course sidebar.
@@ -69,7 +47,6 @@ function readInitialMoment(): AtmosphereMode {
     BackLinkComponent,
     GenericButton,
     GenericCallout,
-    GenericSegmented,
     GenericSpinner,
     GenericText,
     GenericTitle,
@@ -138,16 +115,6 @@ function readInitialMoment(): AtmosphereMode {
                 <span>{{ 'courses.harbor.editAvatar' | t }}</span>
               </generic-button>
             }
-
-            <div class="harbor-tod-picker" [class.is-editing]="editorMode()">
-              <generic-segmented
-                size="sm"
-                [label]="'courses.harbor.todAria' | t"
-                [options]="todOptions()"
-                [value]="dayMoment()"
-                (valueChange)="onTodChange($event)"
-              />
-            </div>
           </div>
 
           @if (editorMode() && avatarConfig(); as cfg) {
@@ -383,23 +350,10 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
   /** Avatar editor overlay open. */
   readonly editorMode = signal(false);
 
-  /** Current time of day (`day` | `sunset` | `night`). */
-  readonly dayMoment = signal<AtmosphereMode>(readInitialMoment());
-
   /** Active modular avatar config. */
   readonly avatarConfig = signal<AvatarModularConfig>(
     this.avatars.read() ?? sanitizeModularConfig(null),
   );
-
-  /** Translated options for the GenericSegmented control. */
-  readonly todOptions = computed<GenericSegmentedOption[]>(() => {
-    this.i18n.lang();
-    return [
-      { value: 'day', label: '☀️ ' + this.i18n.t('courses.harbor.day') },
-      { value: 'sunset', label: '🌅 ' + this.i18n.t('courses.harbor.sunset') },
-      { value: 'night', label: '🌙 ' + this.i18n.t('courses.harbor.night') },
-    ];
-  });
 
   private readonly onWindowResize = (): void => {
     this.setSidebarWidth();
@@ -409,13 +363,14 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
     if (typeof window !== 'undefined') {
       window.addEventListener('resize', this.onWindowResize);
     }
-    this.bootHarbor();
+    void this.loadAvatarAndBoot();
   }
 
   ngOnDestroy(): void {
     if (typeof window !== 'undefined') {
       window.removeEventListener('resize', this.onWindowResize);
     }
+    this.avatars.flush();
     this.harbor3d.destroy();
   }
 
@@ -441,22 +396,7 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
     this.editorMode.set(false);
     this.setSidebarWidth();
     this.harbor3d.endAvatarEditor();
-  }
-
-  protected onTodChange(val: string): void {
-    if (val === 'day' || val === 'sunset' || val === 'night') {
-      this.setDayMoment(val);
-    }
-  }
-
-  protected setDayMoment(mode: AtmosphereMode): void {
-    this.dayMoment.set(mode);
-    try {
-      localStorage.setItem(TOD_STORAGE_KEY, mode);
-    } catch {
-      // Storage unavailable: the change still applies to this session.
-    }
-    this.harbor3d.setAtmosphere(mode);
+    this.avatars.flush();
   }
 
   protected onConfigChange(newConfig: AvatarModularConfig): void {
@@ -467,6 +407,17 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
 
   protected onCategoryFocus(cat: HudCategory): void {
     this.harbor3d.focusCamera(cat);
+  }
+
+  /**
+   * Loads the student's global avatar before the 3D stage reads it, so the harbor always starts
+   * with the same character as every course and device.
+   */
+  private async loadAvatarAndBoot(): Promise<void> {
+    this.loading3d.set(true);
+    await this.avatars.load();
+    this.avatarConfig.set(this.avatars.read() ?? sanitizeModularConfig(null));
+    this.bootHarbor();
   }
 
   private bootHarbor(): void {
@@ -480,7 +431,6 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
       .init(scene, { onPlayerClick: () => this.openAvatarEditor() }, sky)
       .then(() => {
         this.loading3d.set(false);
-        this.harbor3d.setAtmosphere(this.dayMoment());
         if (this.route.snapshot.queryParamMap.get('editor') === 'true') {
           this.openAvatarEditor();
         } else {

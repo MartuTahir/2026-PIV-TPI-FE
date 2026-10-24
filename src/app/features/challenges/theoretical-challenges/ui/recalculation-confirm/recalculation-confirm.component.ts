@@ -40,6 +40,11 @@ export class RecalculationConfirmComponent {
   readonly impact = input.required<ImpactSummary>();
   /** HU48: why the question changed; optional, sent with the recalculation. */
   readonly reason = model('');
+  /**
+   * Readable names of the courses, by Cursos cohort id. A content whose course has no name here is
+   * shown as an unidentified course: the screen never shows the cohort id (UUID-008).
+   */
+  readonly courseNames = input<ReadonlyMap<string, string>>(new Map());
 
   /** The professor confirmed: save the edit with the confirmation. */
   readonly confirmed = output<void>();
@@ -78,19 +83,20 @@ export class RecalculationConfirmComponent {
   }
 
   /**
-   * How a content is named in the list: its position and its course, or that the course is unknown.
-   * Only the cohort is shown, never students (security of the HU).
+   * How a content is named in the list: its position and the name of its course, or that the course
+   * is not identified. Only the course is shown, never students (security of the HU), and never the
+   * cohort id, not even shortened.
    * @param content the affected content
    * @param index its position in the list
    * @returns the label
    */
   contentLabel(content: AffectedContent, index: number): string {
     this.i18n.lang();
-    return content.courseCohortId
-      ? this.i18n.t('theoryBankUi.impact.content', {
-          number: index + 1,
-          course: content.courseCohortId.slice(0, 8),
-        })
+    const course = content.courseCohortId
+      ? this.courseNames().get(content.courseCohortId)?.trim()
+      : undefined;
+    return course
+      ? this.i18n.t('theoryBankUi.impact.content', { number: index + 1, course })
       : this.i18n.t('theoryBankUi.impact.contentWithoutCourse', { number: index + 1 });
   }
 }

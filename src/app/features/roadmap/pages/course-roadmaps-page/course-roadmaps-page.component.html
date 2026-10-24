@@ -29,7 +29,7 @@
         </generic-button>
       </generic-callout>
     } @else {
-      <generic-skeleton class="settings-skeleton" variant="text" [lines]="1" aria-hidden="true" />
+      <generic-spinner size="sm" [label]="'common.states.loading' | t" />
     }
   </div>
 
@@ -110,6 +110,8 @@
           [courseId]="courseId()"
           [viewMode]="viewMode()"
           [readOnly]="readOnly()"
+          [groupNames]="groupNames()"
+          [groupsLoaded]="groups.hasValue()"
           (edit)="openEdit($event)"
           (makePrimary)="makePrimary($event)"
           (archive)="askArchive($event)"
@@ -122,14 +124,13 @@
         [title]="'courseRoadmaps.loadError.title' | t"
         [description]="listErrorKey() | t"
       >
-        <generic-button action variant="secondary" (click)="list.reload()">
+        <generic-button action variant="ghost" size="sm" (click)="list.reload()">
           {{ 'courseRoadmaps.retry' | t }}
         </generic-button>
       </generic-empty-state>
     } @else {
-      <p class="visually-hidden" role="status">{{ 'courseRoadmaps.loading' | t }}</p>
-      <div class="list-skeleton" aria-hidden="true">
-        <generic-skeleton variant="text" [lines]="3" />
+      <div class="list-loading" aria-busy="true">
+        <generic-spinner size="lg" [label]="'courseRoadmaps.loading' | t" />
       </div>
     }
   </div>
@@ -160,6 +161,53 @@
         [(value)]="editScope"
       />
       <p class="scope-note">{{ 'courseRoadmaps.fields.scopeNote' | t }}</p>
+      <generic-radio-group
+        name="audience"
+        [label]="'courseRoadmaps.audience.field' | t"
+        [options]="audienceOptions()"
+        [(value)]="editAudience"
+      />
+      @if (editAudience() === 'groups') {
+        <fieldset
+          class="groups-field"
+          [attr.aria-describedby]="editGroupsError() ? 'groups-error' : null"
+        >
+          <legend class="groups-legend">{{ 'courseRoadmaps.audience.groups' | t }}</legend>
+          @if (groups.hasValue()) {
+            @if (courseGroups().length === 0) {
+              <generic-callout tone="info">
+                {{ 'courseRoadmaps.audience.noGroups' | t }}
+              </generic-callout>
+            } @else {
+              @for (group of courseGroups(); track group.id) {
+                <generic-checkbox
+                  [label]="group.name"
+                  [checked]="editGroupIds().includes(group.id)"
+                  (checkedChange)="toggleGroup(group.id, $event)"
+                />
+              }
+            }
+            @if (editDeletedGroups() > 0) {
+              <p class="groups-note">
+                {{ 'courseRoadmaps.audience.deletedNote' | t: { count: editDeletedGroups() } }}
+              </p>
+            }
+          } @else if (groups.error()) {
+            <generic-callout tone="danger" [title]="'courseRoadmaps.audience.loadError' | t">
+              <generic-button variant="ghost" size="sm" (click)="groups.reload()">
+                {{ 'courseRoadmaps.retry' | t }}
+              </generic-button>
+            </generic-callout>
+          } @else {
+            <div aria-busy="true">
+              <generic-spinner size="sm" [label]="'courseRoadmaps.audience.loading' | t" />
+            </div>
+          }
+          @if (editGroupsError()) {
+            <p id="groups-error" class="groups-error" role="alert">{{ editGroupsError() }}</p>
+          }
+        </fieldset>
+      }
       <div class="form-actions">
         <generic-button type="submit" variant="primary" [disabled]="saving()">
           {{ (saving() ? 'courseRoadmaps.saving' : 'courseRoadmaps.save') | t }}
@@ -217,10 +265,9 @@
       <p class="clone-body">{{ 'courseRoadmaps.clone.lead' | t }}</p>
       @switch (cloneCoursesState()) {
         @case ('loading') {
-          <p class="visually-hidden" role="status">
-            {{ 'courseRoadmaps.clone.loadingCourses' | t }}
-          </p>
-          <div aria-hidden="true"><generic-skeleton variant="text" [lines]="2" /></div>
+          <div aria-busy="true">
+            <generic-spinner size="sm" [label]="'courseRoadmaps.clone.loadingCourses' | t" />
+          </div>
         }
         @case ('error') {
           <generic-callout tone="danger" [title]="'courseRoadmaps.clone.coursesError' | t">

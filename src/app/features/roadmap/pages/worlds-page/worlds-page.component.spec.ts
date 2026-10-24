@@ -48,6 +48,10 @@ describe('WorldsComponent (island map)', () => {
     resize: vi.fn(),
     destroy: vi.fn(),
     setAtmosphere: vi.fn(),
+
+    celebrateUnlockUnit: vi.fn().mockReturnValue(false),
+    cancelUnlockCelebration: vi.fn(),
+    unlockBannerAnchor: vi.fn().mockReturnValue(null),
   };
 
   beforeEach(() => {
@@ -143,33 +147,41 @@ describe('WorldsComponent (island map)', () => {
     const back = fixture.debugElement.query(By.css('a.worlds-back')).nativeElement as HTMLElement;
 
     expect(back.getAttribute('href')).toBe('/courses');
-    expect(back.textContent).toContain('Mis cursos');
+    expect(back.getAttribute('aria-label')).toContain('Mis cursos');
   });
 
   it('titles the archipelago with the course name from Courses', async () => {
     const fixture = await create();
     const title = fixture.debugElement.query(By.css('.worlds-title')).nativeElement as HTMLElement;
 
-    expect(title.textContent?.trim()).toBe('🌍 Archipiélago Programación IV');
+    expect(title.textContent?.trim()).toBe('Archipiélago Programación IV');
   });
 
   it('never shows the cohort id as the title when Courses does not answer', async () => {
     const fixture = await create({ cohort: () => throwError(() => new Error('down')) });
     const title = fixture.debugElement.query(By.css('.worlds-title')).nativeElement as HTMLElement;
 
-    expect(title.textContent?.trim()).toBe('🌍 Archipiélago');
+    expect(title.textContent?.trim()).toBe('Archipiélago');
   });
 
-  it('shows only the back link and the title in the header', async () => {
+  it('floats the navigation and the student status over the map', async () => {
     const fixture = await create();
-    const header = fixture.debugElement.query(By.css('.worlds-header'))
+    const hud = fixture.debugElement.query(By.css('.worlds-hud-layer'))
       .nativeElement as HTMLElement;
+    const left = hud.querySelector('.worlds-hud-left');
+    const right = hud.querySelector('.worlds-hud-right');
 
-    expect(header.querySelectorAll('button')).toHaveLength(0);
-    expect(header.querySelector('[role="tablist"]')).toBeNull();
-    expect(header.textContent).not.toContain('Mi personaje');
-    expect(header.textContent).not.toContain('Carta Náutica');
-    expect(header.textContent).not.toContain('Zarpa en tu barquito');
+    expect(left?.querySelector('a.worlds-back')).toBeTruthy();
+    expect(left?.querySelector('.worlds-title')).toBeTruthy();
+    expect(right?.querySelector('app-level-hud')).toBeTruthy();
+    expect(right?.querySelector('.worlds-atmosphere')).toBeNull();
+    expect(right?.textContent).not.toContain('Día');
+    expect(right?.textContent).not.toContain('Ocaso');
+    expect(right?.textContent).not.toContain('Noche');
+    expect(hud.querySelector('[role="tablist"]')).toBeNull();
+    expect(hud.textContent).not.toContain('Mi personaje');
+    expect(hud.textContent).not.toContain('Carta Náutica');
+    expect(hud.textContent).not.toContain('Zarpa en tu barquito');
   });
 
   it('starts the 3D engine with one island per section of the course', async () => {
@@ -314,10 +326,10 @@ describe('WorldsComponent (island map)', () => {
       };
     }
 
-    it('says it is loading, with the kit spinner, while the course is on its way', async () => {
+    it('says it is loading, with the kit page loading, while the course is on its way', async () => {
       const fixture = await create({ port: portAnswering(NEVER) });
 
-      expect(fixture.debugElement.query(By.css('generic-spinner'))).toBeTruthy();
+      expect(fixture.debugElement.query(By.css('generic-page-loading'))).toBeTruthy();
       expect(text(fixture)).toContain('Cargando…');
       expect(text(fixture)).not.toContain('Archipiélago no encontrado');
     });
@@ -338,12 +350,29 @@ describe('WorldsComponent (island map)', () => {
     });
   });
 
-  it('without WebGL it explains that the 3D map cannot be shown instead of a blank page', async () => {
+  it('without WebGL it renders the accessible DOM route instead of a blank page', async () => {
     const fixture = await create({ webgl: false });
 
     expect(fixture.debugElement.query(By.css('canvas'))).toBeNull();
     expect(mock3d.init).not.toHaveBeenCalled();
-    expect(text(fixture)).toContain('Tu navegador no puede mostrar el mapa 3D');
+    expect(fixture.debugElement.query(By.css('.worlds-route-fallback'))).not.toBeNull();
+    expect(text(fixture)).toContain('El camino une las unidades en orden');
+  });
+
+  it('keeps the accessible route available with WebGL and selects a stop by keyboard control', async () => {
+    const fixture = await create({ webgl: true });
+    const root = fixture.nativeElement as HTMLElement;
+    const stops = root.querySelectorAll<HTMLButtonElement>('.worlds-route .route-stop');
+
+    expect(root.querySelector('canvas')).not.toBeNull();
+    expect(stops.length).toBeGreaterThan(0);
+    expect(stops[0]?.getAttribute('aria-label')).toContain('Salida');
+
+    const target = stops[1];
+    if (!target) throw new Error('the course has no second route stop');
+    target.click();
+    fixture.detectChanges();
+    expect(target.getAttribute('aria-current')).toBe('true');
   });
 
   it('in 3D it shows the floating card when hovering over an island', async () => {
@@ -386,6 +415,57 @@ describe('WorldsComponent (island map)', () => {
     expect(comp.complete(section.id)).toBe(false);
 
     localStorage.setItem(key, JSON.stringify({ v: chests, p: towers }));
+    expect(comp.complete(section.id)).toBe(true);
+  });
+
+  it('a unit with a pending zone is not complete, though the zone challenge is on its own island (HU-58)', async () => {
+    class WithZone extends InMemoryRoadmapAdapter {
+      override getRoadmap(courseId: string): Observable<Roadmap> {
+        return super.getRoadmap(courseId).pipe(
+          map(roadmap => ({
+            ...roadmap,
+            sections: roadmap.sections.map((section, index) =>
+              index === 0
+                ? {
+                    ...section,
+                    subsections: [
+                      {
+                        id: 'zone-1',
+                        name: 'Bosque de práctica',
+                        xpThreshold: 0,
+                        order: 1,
+                        parentSectionId: section.id,
+                        activities: [
+                          {
+                            id: 'zone-challenge',
+                            name: 'Desafío del bosque',
+                            type: 'theoretical-challenge' as const,
+                            isMandatory: true,
+                            allowedRetries: 1,
+                            positionX: 0,
+                            positionY: 0,
+                          },
+                        ],
+                      },
+                    ],
+                  }
+                : section,
+            ),
+          })),
+        );
+      }
+    }
+    const fixture = await create({ port: WithZone });
+    const comp = fixture.componentInstance as unknown as WorldsInternals;
+    const section = comp.store.sections()[0];
+    const chests = section.activities.filter(a => a.type === 'theory').map(a => a.id);
+    const towers = section.activities.filter(a => a.type !== 'theory').map(a => a.id);
+    const key = `educa.visited.${COURSE_SEED_ID}`;
+
+    localStorage.setItem(key, JSON.stringify({ v: chests, p: towers }));
+    expect(comp.complete(section.id)).toBe(false);
+
+    localStorage.setItem(key, JSON.stringify({ v: chests, p: [...towers, 'zone-challenge'] }));
     expect(comp.complete(section.id)).toBe(true);
   });
 
@@ -452,35 +532,6 @@ describe('WorldsComponent (island map)', () => {
     comp.store.markContentRead(chestId);
     TestBed.tick();
     expect(mock3d.updateSections).toHaveBeenCalledTimes(1);
-  });
-
-  it('allows switching atmosphere lighting presets from the 3D diorama overlay', async () => {
-    const fixture = await create();
-    TestBed.tick();
-    const sunsetBtn = fixture.debugElement
-      .queryAll(By.css('.worlds-atmosphere-overlay button'))
-      .find(el => (el.nativeElement as HTMLElement).textContent?.includes('Ocaso'));
-    expect(sunsetBtn).toBeTruthy();
-    (sunsetBtn?.nativeElement as HTMLButtonElement | undefined)?.click();
-    fixture.detectChanges();
-    expect(mock3d.setAtmosphere).toHaveBeenCalledWith('sunset');
-
-    const nightBtn = fixture.debugElement
-      .queryAll(By.css('.worlds-atmosphere-overlay button'))
-      .find(el => (el.nativeElement as HTMLElement).textContent?.includes('Noche'));
-    expect(nightBtn).toBeTruthy();
-    (nightBtn?.nativeElement as HTMLButtonElement | undefined)?.click();
-    fixture.detectChanges();
-    expect(mock3d.setAtmosphere).toHaveBeenCalledWith('night');
-  });
-
-  it('does not render manual zoom button, keeping the archipelago at optimal zoom framing', async () => {
-    const fixture = await create();
-    TestBed.tick();
-    const zoomBtn = fixture.debugElement
-      .queryAll(By.css('.worlds-atmosphere-overlay button'))
-      .find(el => (el.nativeElement as HTMLElement).textContent?.includes('100%'));
-    expect(zoomBtn).toBeFalsy();
   });
 
   describe('group of the student (HU-44, T-33.1)', () => {

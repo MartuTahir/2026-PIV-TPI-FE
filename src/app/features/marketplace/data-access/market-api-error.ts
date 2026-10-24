@@ -7,6 +7,8 @@ import { ApiError, problemTypeSlug } from '../../../core/models/problem-details.
 export interface MarketFieldError {
   field: string;
   message: string;
+  /** Stable code of the violation (e.g. `VALIDATION_INVALID_VALUE`), when tpi-market sends one. */
+  code?: string;
 }
 
 /** The parts of a tpi-market error the Mercado screens show. */
@@ -19,13 +21,25 @@ export interface MarketProblem {
   errors: MarketFieldError[];
 }
 
-/** problem+json body fields read here; `errors` is a tpi-market extension to `ProblemDetails`. */
+/**
+ * problem+json body fields read here. `errors` is read as unknown entries because the common
+ * error contract (`{ field, code, params }`) and tpi-market (`{ field, message }`, kept while the
+ * front migrates) both use that name; `fromBody` keeps only the entries with a `message`.
+ */
 interface MarketProblemBody {
   status?: number;
   type?: string;
   slug?: string;
   detail?: string;
-  errors?: MarketFieldError[];
+  errors?: readonly unknown[];
+}
+
+/** One field error of the body, or none when it lacks a text `field` or `message`. */
+function toFieldError(entry: unknown): MarketFieldError[] {
+  if (typeof entry !== 'object' || entry === null) return [];
+  const { field, message, code } = entry as Record<string, unknown>;
+  if (typeof field !== 'string' || typeof message !== 'string') return [];
+  return [typeof code === 'string' ? { field, message, code } : { field, message }];
 }
 
 function fromBody(body: MarketProblemBody | null | undefined, status?: number): MarketProblem {
@@ -33,13 +47,7 @@ function fromBody(body: MarketProblemBody | null | undefined, status?: number): 
   return {
     status: status ?? body?.status,
     detail: body?.detail,
-    errors: Array.isArray(errors)
-      ? errors.filter((entry: unknown): entry is MarketFieldError => {
-          if (typeof entry !== 'object' || entry === null) return false;
-          const field = entry as Record<string, unknown>;
-          return typeof field['field'] === 'string' && typeof field['message'] === 'string';
-        })
-      : [],
+    errors: Array.isArray(errors) ? errors.flatMap(toFieldError) : [],
   };
 }
 
@@ -191,8 +199,25 @@ export const GOAL_SLUG_KEYS: Record<string, string> = {
 };
 
 /**
+ * A UUID, or a number or token labelled as an id (`id 42`, `ID: abc-1`, `#42`), anywhere in a text.
+ * Technical identifiers are never shown to the user.
+ */
+const TECHNICAL_ID_PATTERN =
+  /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\bids?\b\s*[:=#]?\s*['"]?[\w-]*\d|#\d+/i;
+
+/**
+ * Whether a backend text carries a technical identifier and must not reach the screen.
+ * @param text the text to check
+ * @returns true when the text mentions a UUID or an id
+ */
+export function hasTechnicalId(text: string): boolean {
+  return TECHNICAL_ID_PATTERN.test(text);
+}
+
+/**
  * Message to show for a tpi-market error: its slug when known;
- * its `detail` when there is one; otherwise the HTTP status, or a connection message
+ * its `detail` when there is one and it carries no technical id (otherwise `defaultMessage`,
+ * so the context of the screen is kept without the id); otherwise the HTTP status, or a connection message
  * for status 0 (no response); otherwise `defaultMessage`. A non-HTTP error's own `message` is
  * never shown: it is technical and in English, and the screens are translated.
  * @param i18n translation port, read in the active language
@@ -207,7 +232,7 @@ export function marketErrorMessage(i18n: I18nPort, error: unknown, defaultMessag
   }
   const problem = marketProblemOf(error);
   if (problem?.detail) {
-    return problem.detail;
+    return hasTechnicalId(problem.detail) ? defaultMessage : problem.detail;
   }
   if (problem?.status === 0) {
     return i18n.t('marketplace.errors.market.connect');

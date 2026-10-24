@@ -3,12 +3,12 @@ import { catchError, finalize, of, tap } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { I18nPort } from '../../../core/i18n';
-import { ApiError } from '../../../core/models/problem-details.model';
 
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
 import { CohortRole, CourseCohortResponse, MembershipRole } from './course-cohort.models';
 import { CohortFacade } from './cohort.facade';
 import { CoursesService } from './courses.service';
+import { courseCodeMessage, errorStatus, userErrorMessage } from './http-error.utils';
 
 /**
  * Facade managing the active cohort context for the professor layout.
@@ -126,16 +126,7 @@ export class CohortContextFacade {
           this.cohort.set(detail);
         }),
         catchError((err: unknown) => {
-          let message = this.i18n.t('courses.layout.loadError');
-          if (err instanceof ApiError) {
-            message = err.problem.detail ?? message;
-          } else if (typeof err === 'object' && err !== null && 'message' in err) {
-            const candidate = err.message;
-            if (typeof candidate === 'string') {
-              message = candidate;
-            }
-          }
-          this.error.set(message);
+          this.error.set(this.loadErrorMessage(err));
           return of(null);
         }),
         finalize(() => {
@@ -281,9 +272,22 @@ export class CohortContextFacade {
     }
   }
 
+  /** Why the cohort could not be loaded, in words the user can act on; never the backend text. */
+  private loadErrorMessage(err: unknown): string {
+    const specific = courseCodeMessage(err, this.i18n);
+    if (specific) return specific;
+    switch (errorStatus(err)) {
+      case 403:
+        return this.i18n.t('courses.layout.loadForbidden');
+      case 404:
+        return this.i18n.t('courses.layout.loadNotFound');
+      default:
+        return userErrorMessage(err, this.i18n, this.i18n.t('courses.layout.loadError'));
+    }
+  }
+
   private errorMessage(err: unknown, fallbackKey: string): string {
-    const fallback = this.i18n.t(fallbackKey);
-    return err instanceof ApiError ? (err.problem.detail ?? fallback) : fallback;
+    return userErrorMessage(err, this.i18n, this.i18n.t(fallbackKey));
   }
 }
 
@@ -320,7 +324,7 @@ export function isCohortStudent(
 
 /**
  * The write rule of a cohort, shared by every screen that edits it.
- * True for GESTOR or PROFESSOR with write rights; false for PROFESSOR_READ_ONLY and STUDENT.
+ * True for GESTOR or PROFESSOR with write rights; false for PROFESSOR_READ_ONLY, STUDENT, and ADMIN.
  *
  * @returns whether the user's role allows changes, archived or not
  */
@@ -329,6 +333,9 @@ export function hasCohortWriteRole(
   cohort: CohortForAccess | null | undefined,
   authRole: string | null | undefined,
 ): boolean {
+  if (authRole?.toUpperCase() === 'ADMIN') {
+    return false;
+  }
   if (isCohortStudent(membership, cohort, authRole)) {
     return false;
   }

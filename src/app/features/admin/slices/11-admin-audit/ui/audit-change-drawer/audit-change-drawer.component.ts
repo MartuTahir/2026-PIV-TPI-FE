@@ -13,15 +13,19 @@ import {
   GenericDataItem,
   GenericDataList,
   GenericDataValue,
+  GenericDisclosure,
   GenericDrawer,
   GenericIcon,
   GenericIconButton,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { AuditEntry } from '../../data-access/admin-audit.models';
 import { hasChange } from '../../data-access/audit-diff.view';
+import { ADMIN_AUDIT_HELP_TOPICS } from '../../help-topics';
 import { AuditDiffComponent } from '../audit-diff/audit-diff.component';
 
 /** i18n prefix of the drawer texts. */
@@ -43,9 +47,12 @@ export const COPIED_FEEDBACK_MS = 2000;
   imports: [
     GenericDataList,
     GenericDataValue,
+    GenericDisclosure,
     GenericDrawer,
     GenericIcon,
     GenericIconButton,
+    GenericTitle,
+    HelpHintComponent,
     OverlayFocusDirective,
     TPipe,
     AuditDiffComponent,
@@ -62,6 +69,15 @@ export const COPIED_FEEDBACK_MS = 2000;
     >
       @if (entry(); as current) {
         @if (showsChange()) {
+          <!-- The kit draws the drawer title, so the help sits beside this heading instead. -->
+          <!-- TODO(ui-kit): GenericPopover leaves the focus on the "i" when it is the first overlay
+               of the page; with the keyboard (Tab to the "i", Enter) the focus does go in. -->
+          <div class="title-row">
+            <generic-title [level]="3">
+              {{ 'admin.backoffice.audit.diff.heading' | t }}
+            </generic-title>
+            <app-help-hint [topic]="help.beforeAfter" />
+          </div>
           <app-audit-diff
             [oldValue]="current.oldValue"
             [newValue]="current.newValue"
@@ -76,44 +92,51 @@ export const COPIED_FEEDBACK_MS = 2000;
             {{ text }}
           </p>
         }
-        <generic-data-list
-          class="meta"
-          [items]="meta()"
-          [columns]="1"
-          [emptyText]="'admin.backoffice.audit.diff.noTrace' | t"
+        <!-- The trace is for support, not for the person reading the history: it stays folded. -->
+        <generic-disclosure
+          class="support"
+          flush
+          [title]="'admin.backoffice.audit.diff.support' | t"
         >
-          <ng-template genericDataValue="trace" let-item>
-            <span class="trace">
-              <code class="trace-id">{{ item.value }}</code>
-              <button
-                genericIconButton
-                type="button"
-                size="sm"
-                [attr.aria-label]="'admin.backoffice.audit.diff.copyTrace' | t"
-                (click)="copyTrace(item.value)"
-              >
-                @if (copied() === item.value) {
-                  <generic-icon name="check" [size]="16" />
-                } @else {
-                  <!-- ui-review: UI-056; TODO(ui-kit): the kit has no copy icon yet. -->
-                  <svg
-                    class="tpi-icon"
-                    viewBox="0 0 24 24"
-                    width="16"
-                    height="16"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    aria-hidden="true"
-                  >
-                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                  </svg>
-                }
-              </button>
-            </span>
-          </ng-template>
-        </generic-data-list>
+          <generic-data-list
+            class="meta"
+            [items]="meta()"
+            [columns]="1"
+            [emptyText]="'admin.backoffice.audit.diff.noTrace' | t"
+          >
+            <ng-template genericDataValue="trace" let-item>
+              <span class="trace">
+                <code class="trace-id">{{ item.value }}</code>
+                <button
+                  genericIconButton
+                  type="button"
+                  size="sm"
+                  [attr.aria-label]="'admin.backoffice.audit.diff.copyTrace' | t"
+                  (click)="copyTrace(item.value)"
+                >
+                  @if (copied() === item.value) {
+                    <generic-icon name="check" [size]="16" />
+                  } @else {
+                    <!-- ui-review: UI-056; TODO(ui-kit): the kit has no copy icon yet. -->
+                    <svg
+                      class="tpi-icon"
+                      viewBox="0 0 24 24"
+                      width="16"
+                      height="16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      aria-hidden="true"
+                    >
+                      <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                    </svg>
+                  }
+                </button>
+              </span>
+            </ng-template>
+          </generic-data-list>
+        </generic-disclosure>
         <p class="tpi-sr-only" aria-live="polite">
           @if (copied() !== null) {
             {{ 'admin.backoffice.audit.diff.traceCopied' | t }}
@@ -127,6 +150,8 @@ export const COPIED_FEEDBACK_MS = 2000;
 })
 export class AuditChangeDrawerComponent {
   private readonly i18n = inject(I18nPort);
+
+  protected readonly help = ADMIN_AUDIT_HELP_TOPICS;
 
   /** Entry whose detail is shown; null keeps the drawer closed. */
   readonly entry = input<AuditEntry | null>(null);

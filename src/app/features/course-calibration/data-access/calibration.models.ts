@@ -208,7 +208,7 @@ export function runTone(state: RunState): Tone {
     case 'RUNNING':
       return 'primary';
     case 'QUEUED':
-      return 'secondary';
+      return 'neutral';
     default:
       return 'neutral';
   }

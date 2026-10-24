@@ -1,4 +1,5 @@
 import { CohortParticipant, isParticipantInactive } from './cohort-participant.models';
+import { csvDocument } from './csv';
 import {
   CourseGradeBreakdown,
   CourseGradeChallenge,
@@ -42,7 +43,8 @@ export function gradebookColumns(roadmap: GradebookRoadmapDto | null): Gradebook
       }
       columns.set(challengeId, {
         challengeId,
-        title: nonBlank(node.name) ?? challengeId,
+        // Never the id: a nameless node is named "untitled challenge" by gradedColumns.
+        title: nonBlank(node.name) ?? '',
         sectionId: section.id,
         sectionName: section.name?.trim() ?? '',
         mandatory: node.mandatory === true,
@@ -60,6 +62,7 @@ export function gradebookColumns(roadmap: GradebookRoadmapDto | null): Gradebook
 export function gradedColumns(
   columns: GradebookColumn[],
   matrix: CourseGradeMatrix | null,
+  untitled: string,
 ): GradebookColumn[] {
   if (!matrix) {
     return [];
@@ -71,7 +74,7 @@ export function gradedColumns(
       const challenge = graded.get(column.challengeId);
       return {
         ...column,
-        title: nonBlank(challenge?.title) ?? column.title,
+        title: nonBlank(challenge?.title) ?? nonBlank(column.title) ?? untitled,
         approvalThreshold: challenge?.approvalThreshold ?? null,
       };
     });
@@ -225,12 +228,6 @@ export interface GradebookCsvLabels {
   courseStatus: Record<CourseGradeStatus, string>;
 }
 
-/** Spreadsheets in es-AR split on `;`, since the decimal separator is the comma. */
-const CSV_SEPARATOR = ';';
-
-const csvField = (value: string): string =>
-  /[";\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
-
 /**
  * The rows the professor is looking at (every page, current filters) as CSV: one column per
  * challenge with the counted score, or the state when there is no score. Starts with a BOM so
@@ -256,9 +253,5 @@ export function gradebookCsv(
     formatGradeScore(row.finalScore, locale) ?? '',
     labels.courseStatus[row.status],
   ]);
-  return (
-    '﻿' +
-    [header, ...lines].map(line => line.map(csvField).join(CSV_SEPARATOR)).join('\r\n') +
-    '\r\n'
-  );
+  return csvDocument([header, ...lines]);
 }

@@ -18,6 +18,7 @@ import {
   GenericSegmented,
   GenericSegmentedOption,
   GenericSkeleton,
+  GenericTitle,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
@@ -69,6 +70,7 @@ const SCOPE_VALUES = ['active', 'all'] as const;
     GenericPagination,
     GenericSegmented,
     GenericSkeleton,
+    GenericTitle,
     RouterLink,
     GenericViewToggle,
     ShopCourseItemComponent,
@@ -79,7 +81,7 @@ const SCOPE_VALUES = ['active', 'all'] as const;
     <section class="catalog-manage-page">
       <header class="page-header">
         <div class="head-text">
-          <h1>{{ headingText() }}</h1>
+          <generic-title [level]="1">{{ headingText() }}</generic-title>
           <p class="page-subtitle">{{ subtitleText() }}</p>
         </div>
         <div class="head-tools">

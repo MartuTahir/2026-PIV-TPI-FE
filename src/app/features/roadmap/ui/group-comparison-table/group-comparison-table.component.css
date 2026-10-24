@@ -4,13 +4,13 @@
 
 .group-comparison {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 .comparison-head {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: var(--space-1);
 }
 
 .title {

@@ -2,7 +2,7 @@ import { Injectable, NgZone, inject } from '@angular/core';
 import * as THREE from 'three';
 import { AssetCacheService } from './asset-cache.service';
 import { CameraController } from './camera-controller';
-import { CharacterController, type Collider, type FogFrontier } from './character-controller';
+import { CharacterController, type Collider } from './character-controller';
 import { NpcController, type NpcReaction } from './npc-controller';
 import type { AvatarBuild } from './avatar-modular.service';
 import { yawMovement, type View } from './camera-controller';
@@ -36,9 +36,13 @@ import {
   LIBRARY_ID,
   type ModulePlaced,
   type NpcSpot,
+  type PortalPlaced,
   type WorldLayout,
 } from '../domain/world-gen/world-gen';
 import { AvatarModularService } from './avatar-modular.service';
+import { buildPortal, portalLabel, type PortalState } from './zone-portal';
+import { fogAnchorsOf, fogNodeOf, fogPuffsOf } from '../domain/world-gen/fog-spots';
+import { worldBackgroundAsset } from './world-background-assets';
 import type { NpcKind } from '../domain/npc/npc-dialogue';
 import {
   biomeAccessory,
@@ -72,6 +76,15 @@ import { CYBER_NEON, cyberFitOf } from '../domain/world-gen/cyberpunk-kit';
 import { JAPAN_KIT, isJapanProp, japanFitOf } from '../domain/world-gen/japan-kit';
 import { colorizePanda } from './panda-color';
 import { buildIconObject, buildPlaceIconObject } from '../ui/icon-3d/icon-3d-geometries';
+import {
+  UNLOCK_PULSE_SECONDS,
+  UNLOCK_TRAVEL_SECONDS,
+  advanceUnlockRing,
+  createUnlockRing,
+  disposeUnlockRing,
+  projectToCanvas,
+  type UnlockRing,
+} from './unlock-ring';
 
 interface VolcanoState {
   x: number;
@@ -405,6 +418,8 @@ const MOON_DUST_LIFE = 0.9;
 const NPC_HIGHLIGHT_SECONDS = 8;
 /** How far from a character the node list leaves the student (characters have no collider). */
 const NPC_STAND_RING = 1.3;
+/** Radius of the gold ring at the base of an unlocked node. */
+const UNLOCK_NODE_RING_RADIUS = 1.5;
 
 /**
  * What happened when the node list asked to go to a node: the character is walking there, the
@@ -502,6 +517,11 @@ const EMBER_HEIGHT = 12;
 /** Cherry-blossom petals drifting around the Japan plum trees. */
 const PETAL_COUNT = 320;
 const PETAL_HEIGHT = 6;
+/** Puffs drawn over each blocked node: dense over a tower, lighter over a chest. */
+const FOG_PUFFS_DENSE = 8;
+const FOG_PUFFS_LIGHT = 3;
+/** Hard cap of fog sprites alive at once (a world with every node still blocked). */
+const FOG_POOL_MAX = 200;
 
 export interface WorldCallbacks {
   onProgress: (pct: number) => void;
@@ -509,12 +529,15 @@ export interface WorldCallbacks {
   onNearTower: (tower: ModulePlaced | null) => void;
   onNearMarket: (market: ModulePlaced | null) => void;
   onAtCastle: (atCastle: boolean) => void;
-  onHitFogBarrier: () => void;
+  /** The student came close to, or left, the portal to a zone of the unit (HU-58); null = none. */
+  onNearPortal?: (portal: PortalPlaced | null) => void;
   /** The student entered/left the talking range of a character (space only); null = none. */
   onNearNpc?: (npc: NpcSpot | null) => void;
-  isOpenGroup: (group: string) => boolean;
-  /** First tower still under the fog (its stretch anchors the wall); null = nothing hidden. */
-  frontierTowerId: () => string | null;
+  /**
+   * Whether a node is revealed: a tower by its own prerequisite graph and progress, a chest by its
+   * own rule when it has one and by its tower otherwise.
+   */
+  isOpenNode: (nodeId: string) => boolean;
 }
 
 @Injectable()
@@ -539,6 +562,7 @@ export class World3dService {
   private zombieSkylineKey = '';
   private tabletopBg: THREE.Texture | null = null;
   private arcadeBg: THREE.Texture | null = null;
+  private readonly requestedBackgrounds = new Set<string>();
 
   private hemiLight: THREE.HemisphereLight | null = null;
   private dirLight: THREE.DirectionalLight | null = null;
@@ -557,7 +581,6 @@ export class World3dService {
   private castleXZ = { x: 0, z: 0 };
   private groups = new Map<string, THREE.Object3D[]>();
   private fogWall: THREE.Sprite[] = [];
-  private frontier: FogFrontier | null = null;
   private floaters: { s: THREE.Sprite; y: number; p: number }[] = [];
   private spinners: THREE.Object3D[] = [];
   // Challenge icon above each tower (HU-43, T-43.4): real 3D geometry (buildIconObject), not a
@@ -686,6 +709,18 @@ export class World3dService {
   private partying = false;
   private partyT = 0;
 
+  /**
+   * Unlock animation playing now: camera trip to the node, gold ring at its base and the sign the
+   * page draws when the camera arrives. Null when nothing is celebrating.
+   */
+  private unlockCelebration: {
+    readonly point: THREE.Vector3;
+    ring: UnlockRing | null;
+    arrived: boolean;
+    onArrive: () => void;
+    onDone: () => void;
+  } | null = null;
+
   private layout: WorldLayout | null = null;
   private callbacks: WorldCallbacks | null = null;
 
@@ -693,6 +728,12 @@ export class World3dService {
   private lastNearAttachmentId: string | null = null;
   private lastNearTowerId: string | null = null;
   private lastNearMarketId: string | null = null;
+  /** Portals to the unit's zones on this island (HU-58), by zone id. */
+  private readonly portals = new Map<
+    string,
+    { spot: PortalPlaced; group: THREE.Group; core: THREE.Mesh; state: PortalState }
+  >();
+  private lastNearPortalId: string | null = null;
   private lastAtCastle = false;
 
   // Navigation ring around character's legs/feet pointing to the next section/tower/annex
@@ -2219,40 +2260,6 @@ export class World3dService {
     this.accentLight2.visible = false;
     this.scene.add(this.accentLight2);
 
-    // Preload both background textures (game store and arcade hall)
-    const texLoader = new THREE.TextureLoader();
-    texLoader.load('/assets/roadmap/world/game_store_bg.jpg', tex => {
-      tex.mapping = THREE.EquirectangularReflectionMapping;
-      tex.colorSpace = THREE.SRGBColorSpace;
-      this.tabletopBg = tex;
-      // In space, zombie, cyberpunk, pirate and japan the sky or room model is the background:
-      // the store image arrives later and must not cover it
-      if (
-        this.currentTheme === 'tabletop' &&
-        this.biome !== 'space' &&
-        this.biome !== 'zombie' &&
-        this.biome !== 'cyberpunk' &&
-        this.biome !== 'japan' &&
-        this.biome !== 'pirate'
-      )
-        this.scene.background = tex;
-    });
-
-    texLoader.load('/assets/roadmap/world/arcade_bg.jpg', tex => {
-      tex.mapping = THREE.EquirectangularReflectionMapping;
-      tex.colorSpace = THREE.SRGBColorSpace;
-      this.arcadeBg = tex;
-      if (
-        this.currentTheme === 'arcade' &&
-        this.biome !== 'space' &&
-        this.biome !== 'zombie' &&
-        this.biome !== 'cyberpunk' &&
-        this.biome !== 'japan' &&
-        this.biome !== 'pirate'
-      )
-        this.scene.background = tex;
-    });
-
     // Measure the tile's real dimensions
     const probe = await this.assets.load(TILE_GRASS);
     const box = new THREE.Box3().setFromObject(probe);
@@ -2644,6 +2651,9 @@ export class World3dService {
         this.registerCampfire(g);
     }
 
+    // Portals to the unit's zones (HU-58), open until the page passes the student's progress
+    this.placePortals(layout);
+
     // In the tabletop role-playing board aesthetic over a store table, exterior sky clouds are omitted
     for (const _c of layout.clouds) {
       // noop to keep the view of the table and the store clear
@@ -2760,49 +2770,6 @@ export class World3dService {
       await this.initPirateSeas(layout);
     }
 
-    // Fluffy, volumetric and organic war fog (strictly confined to the playable road)
-    {
-      const tex = this.fogTexture();
-      const PUFF_COUNT = 32;
-      for (let i = 0; i < PUFF_COUNT; i++) {
-        const s = new THREE.Sprite(
-          new THREE.SpriteMaterial({
-            map: tex,
-            transparent: true,
-            opacity: 0.62,
-            depthWrite: false,
-            rotation: (i * 1.618 * Math.PI) % (Math.PI * 2),
-          }),
-        );
-        // Varied and rounded sizes (between 4.6 and 6.8 wide, 2.8 and 4.2 high)
-        const sw = 4.6 + (i % 5) * 0.55;
-        const sh = 2.8 + (i % 4) * 0.45;
-        s.scale.set(sw, sh, 1);
-        s.visible = false;
-
-        // Three-dimensional organic distribution extended along the whole playable road:
-        // - oz: from -3.2 (left side) to +10.0 (completely wrapping the curve toward the right)
-        const tZ = i / (PUFF_COUNT - 1);
-        const oz = -3.2 + tZ * 13.2 + (((i * 7) % 5) - 2) * 0.35;
-        // - ox: depth along the stretch (0.3 to 5.6), accompanying the road's course
-        const ox = 0.3 + (i % 4) * 1.1 + tZ * 1.6;
-        // - oy: multi-layer grazing height between 0.48 and 1.18 units
-        const oy = 0.5 + ((i * 5) % 4) * 0.22;
-        s.userData = {
-          ox,
-          oz,
-          oy,
-          bx: 0,
-          bz: 0,
-          by: oy,
-          ph: i * 0.85,
-          rotSpeed: (0.015 + ((i * 3) % 4) * 0.01) * (i % 2 === 0 ? 1 : -1),
-        };
-        this.scene.add(s);
-        this.fogWall.push(s);
-      }
-    }
-
     this.refreshVisibility();
     this.walk = new Set([...layout.tiles, ...layout.roads].map(t => `${t.q},${t.r}`));
     this.roadKeys = new Set(layout.roads.map(t => `${t.q},${t.r}`));
@@ -2839,6 +2806,7 @@ export class World3dService {
 
   applyTheme(theme: EnvironmentTheme): void {
     this.currentTheme = theme;
+    this.loadBackground(theme);
     const islandRadius = (this.layout?.boundR ?? 14) * this.sx;
     this.islandRadius = islandRadius;
 
@@ -2935,6 +2903,28 @@ export class World3dService {
     this.applyBiome();
   }
 
+  /** Loads only the active room image, and none for biomes that draw their own sky. */
+  private loadBackground(theme: EnvironmentTheme): void {
+    const url = worldBackgroundAsset(this.biome, theme);
+    if (!url || this.requestedBackgrounds.has(url)) return;
+    this.requestedBackgrounds.add(url);
+
+    new THREE.TextureLoader().load(
+      url,
+      texture => {
+        texture.mapping = THREE.EquirectangularReflectionMapping;
+        texture.colorSpace = THREE.SRGBColorSpace;
+        if (theme === 'arcade') this.arcadeBg = texture;
+        else this.tabletopBg = texture;
+        if (worldBackgroundAsset(this.biome, this.currentTheme) === url) {
+          this.scene.background = texture;
+        }
+      },
+      undefined,
+      () => this.requestedBackgrounds.delete(url),
+    );
+  }
+
   /** Toggles first/third person / free camera (hides the body in first). */
   toggleView(): View {
     const next = this.camController?.toggleView() ?? 'free';
@@ -2999,28 +2989,139 @@ export class World3dService {
     if (!this.layout || !this.charController?.char) return 'notReady';
     const spot = this.nodeSpot(nodeId);
     if (!spot) return 'nowhere';
-    if (!this.callbacks?.isOpenGroup(spot.group)) return 'fogged';
+    if (!this.callbacks?.isOpenNode(spot.fogNode)) return 'fogged';
     this.walkTo(spot.x, spot.z);
     if (spot.npcModuleId) this.highlightNpc(spot.npcModuleId);
     return 'walking';
   }
 
-  /** Where the character stands to reach a node, the fog stretch it belongs to and who to wave. */
+  /**
+   * Unlock animation of a node of the open unit (HU-14 / the node list): a camera trip to its
+   * chest or tower, then a gold ring pulsing for a couple of seconds while the page shows the
+   * sign. It only plays for a node that has a place in this world; the page decides when, from the
+   * progress diff and the screen context.
+   *
+   * `prefers-reduced-motion` keeps the ring and the sign and skips the camera trip, and a camera
+   * already framing something else (a reading, a dialogue) is never stolen: the node still lights
+   * up where it is. The caller is told when to show the sign (`onArrive`) and when to take it down
+   * (`onDone`), and `cancelUnlockCelebration` stops both halves.
+   */
+  celebrateUnlockNode(
+    nodeId: string,
+    callbacks: { onArrive: () => void; onDone: () => void },
+  ): boolean {
+    const point = this.nodeRingPoint(nodeId);
+    if (!point) return false;
+    this.cancelUnlockCelebration();
+    this.unlockCelebration = {
+      point,
+      ring: null,
+      arrived: false,
+      onArrive: callbacks.onArrive,
+      onDone: callbacks.onDone,
+    };
+    const cam = this.camController;
+    if (this.reducedMotion || cam?.mode !== 'follow') {
+      this.arriveUnlockCelebration();
+      return true;
+    }
+    cam.focusOn(point, {
+      duration: UNLOCK_TRAVEL_SECONDS,
+      hold: UNLOCK_PULSE_SECONDS,
+      onArrive: () => this.arriveUnlockCelebration(),
+      onDone: () => this.finishUnlockCelebration(),
+    });
+    return true;
+  }
+
+  /**
+   * Screen point (canvas pixels) to anchor the unlock sign over its node; null when no celebration
+   * is on screen or the node is outside the camera.
+   */
+  unlockBannerAnchor(): { x: number; y: number } | null {
+    const state = this.unlockCelebration;
+    const camera = this.camController?.camera;
+    const canvas = this.renderer?.domElement;
+    if (!state || !camera || !canvas) return null;
+    const above = state.point.clone();
+    above.y += 2.2;
+    return projectToCanvas(camera, above, canvas.clientWidth, canvas.clientHeight);
+  }
+
+  /** Stops the unlock animation (Escape, another unit, another screen) and takes the sign down. */
+  cancelUnlockCelebration(): void {
+    this.finishUnlockCelebration();
+  }
+
+  /** Where the gold ring sits: the chest, the tower or the character that holds the node. */
+  private nodeRingPoint(nodeId: string): THREE.Vector3 | null {
+    const layout = this.layout;
+    if (!layout) return null;
+    const chest = layout.attachments.find(x => x.attachmentId === nodeId);
+    if (chest) {
+      const [x, z] = this.ax(chest.q, chest.r, chest.ox, chest.oz);
+      return new THREE.Vector3(x, 0, z);
+    }
+    const module = layout.modules.find(x => x.moduleId === nodeId);
+    if (!module || nodeId.startsWith('__')) return null;
+    if (this.isNpcChallenge(module)) {
+      const keeper = this.npcs.find(n => n.spot.role === 'keeper' && n.spot.moduleId === nodeId);
+      if (!keeper) return null;
+      return new THREE.Vector3(keeper.ctl.root.position.x, 0, keeper.ctl.root.position.z);
+    }
+    const [x, z] = this.ax(module.q, module.r, module.ox, module.oz);
+    return new THREE.Vector3(x, 0, z);
+  }
+
+  /** The camera got there (or there was no trip): the ring starts and the page shows the sign. */
+  private arriveUnlockCelebration(): void {
+    const state = this.unlockCelebration;
+    if (!state || state.arrived) return;
+    state.arrived = true;
+    state.ring = createUnlockRing(state.point, UNLOCK_NODE_RING_RADIUS);
+    this.scene.add(state.ring.mesh);
+    const arrive = state.onArrive;
+    state.onArrive = (): void => undefined;
+    arrive();
+  }
+
+  /** Ends the celebration once: ring out, camera back and the page told to take the sign down. */
+  private finishUnlockCelebration(): void {
+    const state = this.unlockCelebration;
+    if (!state) return;
+    this.unlockCelebration = null;
+    if (state.ring) disposeUnlockRing(state.ring);
+    this.camController?.cancelFocus();
+    const done = state.onDone;
+    state.onArrive = (): void => undefined;
+    state.onDone = (): void => undefined;
+    done();
+  }
+
+  /** Pulse of the ring; when its time is over, the celebration ends. */
+  private updateUnlockCelebration(dt: number): void {
+    const state = this.unlockCelebration;
+    if (!state?.ring) return;
+    if (advanceUnlockRing(state.ring, dt)) this.finishUnlockCelebration();
+  }
+
+  /** Where the character stands to reach a node, the node whose fog gates it and who to wave. */
   private nodeSpot(
     nodeId: string,
-  ): { group: string; x: number; z: number; npcModuleId?: string } | null {
+  ): { fogNode: string; x: number; z: number; npcModuleId?: string } | null {
     const chest = this.layout?.attachments.find(x => x.attachmentId === nodeId);
     if (chest) {
+      const fogNode = fogNodeOf(chest, chest.moduleId);
       // Space: no chests; the student goes to the character holding the annex
       if (this.layout?.annexesByNpc) {
         const holder = this.holderOf(chest.moduleId);
         if (!holder) return null;
         const n = holder.ctl.root.position;
         const npcModuleId = holder.spot.moduleId;
-        return { group: chest.moduleId, ...this.standBy(n.x, n.z, NPC_STAND_RING), npcModuleId };
+        return { fogNode, ...this.standBy(n.x, n.z, NPC_STAND_RING), npcModuleId };
       }
       const [px, pz] = this.ax(chest.q, chest.r, chest.ox, chest.oz);
-      return { group: chest.moduleId, ...this.standBy(px, pz, this.outsideCollider()) };
+      return { fogNode, ...this.standBy(px, pz, this.outsideCollider()) };
     }
     const m = this.layout?.modules.find(x => x.moduleId === nodeId);
     if (!m || nodeId.startsWith('__')) return null;
@@ -3028,10 +3129,14 @@ export class World3dService {
       const keeper = this.npcs.find(n => n.spot.role === 'keeper' && n.spot.moduleId === nodeId);
       if (!keeper) return null;
       const n = keeper.ctl.root.position;
-      return { group: nodeId, ...this.standBy(n.x, n.z, NPC_STAND_RING), npcModuleId: nodeId };
+      return {
+        fogNode: nodeId,
+        ...this.standBy(n.x, n.z, NPC_STAND_RING),
+        npcModuleId: nodeId,
+      };
     }
     const [x, z] = this.ax(m.q, m.r, m.ox, m.oz);
-    return { group: nodeId, ...this.standBy(x, z, this.outsideCollider()) };
+    return { fogNode: nodeId, ...this.standBy(x, z, this.outsideCollider()) };
   }
 
   /** The character's own radius in the collision check (CharacterController pushes out to r + this). */
@@ -3049,32 +3154,28 @@ export class World3dService {
   }
 
   /**
-   * A point at `ring` from a target where the character can actually stand: on a walkable hex,
-   * outside every collider and on this side of the fog. Without one (should not happen) it falls
-   * back to the target itself, which `walkTo` never teleports onto when it is not walkable.
+   * A point at `ring` from a target where the character can actually stand: on a walkable hex and
+   * outside every collider. Without one (should not happen) it falls back to the target itself,
+   * which `walkTo` never teleports onto when it is not walkable.
    */
   private standBy(x: number, z: number, ring: number): GroundPoint {
     const ctl = this.charController;
     const char = ctl?.char;
     if (!ctl || !char) return { x, z };
-    const frontier = this.frontier;
     const from = { x: char.position.x, z: char.position.z };
     return (
       standSpot({ x, z }, ring, from, p => {
         if (!this.walk.has(ctl.hexAt(p.x, p.z))) return false;
-        if (insideAny(p, this.colliders, this.charPad())) return false;
-        return (
-          !frontier || (p.x - frontier.x) * frontier.dx + (p.z - frontier.z) * frontier.dz <= 0
-        );
+        return !insideAny(p, this.colliders, this.charPad());
       }) ?? { x, z }
     );
   }
 
   /**
-   * Walks to a point following the hexes of the road (it prefers road tiles and never crosses the
-   * fog barrier), instead of a straight line that would get stuck on the void or a building. With
-   * no walkable way there it places the character on the spot, but only if that spot is walkable:
-   * otherwise every step would be reverted and the character would stay stuck there.
+   * Walks to a point following the hexes of the road (it prefers road tiles), instead of a straight
+   * line that would get stuck on the void or a building. With no walkable way there it places the
+   * character on the spot, but only if that spot is walkable: otherwise every step would be
+   * reverted and the character would stay stuck there.
    */
   private walkTo(x: number, z: number): void {
     const ctl = this.charController;
@@ -3084,16 +3185,9 @@ export class World3dService {
       const [q, r] = ctl.hexAt(px, pz).split(',').map(Number);
       return { q, r };
     };
-    const frontier = this.frontier;
     const path = hexPath(tileAt(char.position.x, char.position.z), tileAt(x, z), {
       walkable: this.walk,
       road: this.roadKeys,
-      blocked: frontier
-        ? (t): boolean => {
-            const [cx, cz] = this.ax(t.q, t.r);
-            return (cx - frontier.x) * frontier.dx + (cz - frontier.z) * frontier.dz > 0;
-          }
-        : undefined,
     });
     if (!path) {
       ctl.clearTarget();
@@ -3474,59 +3568,85 @@ export class World3dService {
   refreshVisibility(): void {
     if (!this.callbacks || !this.layout) return;
 
-    for (const [k, objs] of this.groups) {
-      const v = this.callbacks.isOpenGroup(k);
+    // Every stretch stays visible and the road stays walkable: the fog marks the blocked nodes
+    // instead of walling the way to them.
+    for (const [, objs] of this.groups) {
       for (const o of objs) {
-        if (v && !o.visible && this.booted && !this.grow.some(g => g.o === o)) {
+        if (o.visible) continue;
+        if (this.booted && !this.grow.some(g => g.o === o)) {
           o.visible = true;
           const base = o.scale.clone();
           o.scale.setScalar(0.01);
           this.grow.push({ o, base, t0: performance.now() / 1000 });
         } else {
-          o.visible = v;
+          o.visible = true;
         }
       }
     }
     this.booted = true;
+    this.layoutFog();
+  }
 
-    const frontierId = this.callbacks.frontierTowerId();
-    const frontierTower = frontierId
-      ? this.layout.modules.find(m => m.moduleId === frontierId)
-      : undefined;
-    if (frontierTower && this.fogWall.length) {
-      const lockedRoads = this.layout.roads.filter(r => r.group === frontierId);
-      let minX = Infinity;
-      let targetRoad = lockedRoads[0];
-      for (const r of lockedRoads) {
-        const [rx] = this.ax(r.q, r.r);
-        if (rx < minX) {
-          minX = rx;
-          targetRoad = r;
-        }
-      }
-      const [cutX, roadZ] = targetRoad
-        ? this.ax(targetRoad.q, targetRoad.r)
-        : this.ax(frontierTower.q, frontierTower.r);
-
-      // Invisible physical barrier at the entrance of the stretch
-      this.frontier = { x: cutX - this.sx * 0.3, z: roadZ, dx: 1, dz: 0 };
-
-      // Positioning of the fluffy flakes in volume over the blocked road
-      this.fogWall.forEach(s => {
-        const ox = (s.userData['ox'] as number) || 0;
-        const oz = (s.userData['oz'] as number) || 0;
-        const oy = (s.userData['oy'] as number) || 0.8;
-        const bx = cutX + ox;
-        const bz = roadZ + oz;
-        s.userData['bx'] = bx;
-        s.userData['bz'] = bz;
-        s.userData['by'] = oy;
-        s.position.set(bx, oy, bz);
-        s.visible = true;
+  /**
+   * Draws the fog over each blocked node: dense over a tower whose prerequisites are still pending,
+   * lighter over the chests that travel with it. A chest with its own rule is evaluated by its own
+   * node id (`fogNodeOf`), so its fog follows the node it waits for, not its tower.
+   */
+  private layoutFog(): void {
+    if (!this.layout || !this.callbacks) return;
+    const anchors = fogAnchorsOf(this.layout, id => this.callbacks!.isOpenNode(id));
+    // One puff per anchor, placed by the recipe the archipelago shares (fog-spots.fogPuffsOf).
+    const clouds = anchors.flatMap(anchor => {
+      const [x, z] = this.ax(anchor.q, anchor.r, anchor.ox, anchor.oz);
+      return fogPuffsOf({
+        x,
+        z,
+        dense: anchor.dense,
+        count: anchor.dense ? FOG_PUFFS_DENSE : FOG_PUFFS_LIGHT,
+        seed: anchor.q + anchor.r,
+        phaseSeed: anchor.q,
+        spread: anchor.dense ? 1.5 : 0.7,
+        baseY: anchor.dense ? 0.75 : 0.45,
+        heightStep: anchor.dense ? 0.35 : 0.25,
+        scale: anchor.dense ? 2.3 : 1.3,
+        scaleStep: anchor.dense ? 0.3 : 0.2,
       });
-    } else {
-      this.fogWall.forEach(s => (s.visible = false));
-      this.frontier = null;
+    });
+    this.ensureFogPool(Math.min(clouds.length, FOG_POOL_MAX));
+    this.fogWall.forEach((sprite, index) => {
+      const cloud = clouds[index];
+      if (!cloud) {
+        sprite.visible = false;
+        return;
+      }
+      sprite.userData['bx'] = cloud.bx;
+      sprite.userData['by'] = cloud.by;
+      sprite.userData['bz'] = cloud.bz;
+      sprite.userData['ph'] = cloud.phase;
+      sprite.userData['rotSpeed'] = cloud.rotSpeed;
+      sprite.scale.set(cloud.scale, cloud.scale * 0.7, 1);
+      sprite.material.opacity = cloud.opacity;
+      sprite.position.set(cloud.bx, cloud.by, cloud.bz);
+      sprite.visible = true;
+    });
+  }
+
+  /** Grows the reusable fog pool up to `size` sprites (all sharing one puff texture). */
+  private ensureFogPool(size: number): void {
+    if (this.fogWall.length >= size) return;
+    const tex = this.fogTexture();
+    while (this.fogWall.length < size) {
+      const sprite = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: tex,
+          transparent: true,
+          depthWrite: false,
+          rotation: (this.fogWall.length * 1.618 * Math.PI) % (Math.PI * 2),
+        }),
+      );
+      sprite.visible = false;
+      this.scene.add(sprite);
+      this.fogWall.push(sprite);
     }
   }
 
@@ -3583,10 +3703,8 @@ export class World3dService {
         this.colliders,
         this.walk,
         layout.boundR * this.sx,
-        this.frontier,
-        () => {
-          this.ngZone.run(() => this.callbacks?.onHitFogBarrier());
-        },
+        null,
+        undefined,
         this.camController.view,
       );
 
@@ -3801,7 +3919,7 @@ export class World3dService {
       let bestAttachment: AttachmentMarker | null = null;
       let bd = 1.7 * this.sx * 0.6;
       for (const x of layout.attachments) {
-        if (layout.annexesByNpc || !this.callbacks?.isOpenGroup(x.moduleId)) continue;
+        if (layout.annexesByNpc || !this.callbacks?.isOpenNode(fogNodeOf(x, x.moduleId))) continue;
         const [px, pz] = this.ax(x.q, x.r, x.ox, x.oz);
         const d = Math.hypot(char.position.x - px, char.position.z - pz);
         if (d < bd) {
@@ -3819,7 +3937,7 @@ export class World3dService {
       let bestTower: ModulePlaced | null = null;
       let td = 2.2;
       for (const m of layout.modules) {
-        if (m.moduleId.startsWith('__') || !this.callbacks?.isOpenGroup(m.moduleId)) continue;
+        if (m.moduleId.startsWith('__') || !this.callbacks?.isOpenNode(m.moduleId)) continue;
         if (this.isNpcChallenge(m)) continue;
         const [px, pz] = this.ax(m.q, m.r, m.ox, m.oz);
         const d = Math.hypot(char.position.x - px, char.position.z - pz);
@@ -3851,6 +3969,25 @@ export class World3dService {
         this.lastNearMarketId = marketId;
         void this.setInStore(bestMarket !== null);
         this.ngZone.run(() => this.callbacks?.onNearMarket(bestMarket));
+      }
+
+      // Proximity to a zone's portal (HU-58); its core swirls meanwhile, unless the student asked
+      // for reduced motion
+      let bestPortal: PortalPlaced | null = null;
+      let pd = 2.6;
+      for (const portal of this.portals.values()) {
+        if (!this.reducedMotion) portal.core.rotation.z += 0.03;
+        const [px, pz] = this.ax(portal.spot.q, portal.spot.r);
+        const d = Math.hypot(char.position.x - px, char.position.z - pz);
+        if (d < pd) {
+          pd = d;
+          bestPortal = portal.spot;
+        }
+      }
+      const portalId = bestPortal?.zoneId ?? null;
+      if (portalId !== this.lastNearPortalId) {
+        this.lastNearPortalId = portalId;
+        this.ngZone.run(() => this.callbacks?.onNearPortal?.(bestPortal));
       }
 
       // Talking characters: walk/greet on their own; "near" is the closest visible one in range,
@@ -3937,6 +4074,9 @@ export class World3dService {
         this.lastAtCastle = isAtCastle;
         this.ngZone.run(() => this.callbacks?.onAtCastle(isAtCastle));
       }
+
+      // Unlock celebration ring (gold pulse over a just-unlocked node)
+      this.updateUnlockCelebration(dt);
 
       this.renderer?.render(this.scene, cam);
     };
@@ -4433,6 +4573,53 @@ export class World3dService {
   private applyJapanVisibility(): void {
     if (this.japanCityGroup) this.japanCityGroup.visible = this.effectsOn && !this.inStore;
     if (this.japanApartmentGroup) this.japanApartmentGroup.visible = this.effectsOn && this.inStore;
+  }
+
+  /**
+   * Opens, locks or marks complete the portals of the island's zones (HU-58) with the student's
+   * progress. A portal whose state changes is rebuilt in place; a zone missing stays as it is.
+   * @param states state of each zone's portal, by zone id
+   */
+  setPortalStates(states: ReadonlyMap<string, PortalState>): void {
+    for (const [zoneId, portal] of this.portals) {
+      const state = states.get(zoneId);
+      if (!state || state === portal.state) continue;
+      this.scene.remove(portal.group);
+      this.disposeGroup(portal.group);
+      this.portals.set(zoneId, this.buildPortalAt(portal.spot, state));
+    }
+  }
+
+  /** The portals of the layout, after dropping the ones of a previous island. */
+  private placePortals(layout: WorldLayout): void {
+    for (const portal of this.portals.values()) {
+      this.scene.remove(portal.group);
+      this.disposeGroup(portal.group);
+    }
+    this.portals.clear();
+    this.lastNearPortalId = null;
+    for (const spot of layout.portals ?? []) {
+      this.portals.set(spot.zoneId, this.buildPortalAt(spot, 'open'));
+    }
+  }
+
+  private buildPortalAt(
+    spot: PortalPlaced,
+    state: PortalState,
+  ): { spot: PortalPlaced; group: THREE.Group; core: THREE.Mesh; state: PortalState } {
+    const { group, core } = buildPortal(state);
+    group.name = `zone-portal:${spot.zoneId}`;
+    const [x, z] = this.ax(spot.q, spot.r);
+    group.position.set(x, 0, z);
+    group.rotation.y = spot.rotY;
+    // The portal's size is made for the archipelago; on the island it stands about a tile tall
+    group.scale.setScalar(this.sx * 0.6);
+    // The way back to the unit reads as a return, not as one more zone
+    const label = portalLabel(spot.back ? `↩ ${spot.title}` : spot.title);
+    label.position.set(0, 2.25, 0);
+    group.add(label);
+    this.scene.add(group);
+    return { spot, group, core, state };
   }
 
   /** Scale a character's model is fitted to (`undefined`: the rig is already at its own size). */
@@ -5954,6 +6141,9 @@ export class World3dService {
     this.isDestroyed = true;
     cancelAnimationFrame(this.raf);
 
+    // The ring is released with the rest of the scene; its callbacks never run after a teardown.
+    this.unlockCelebration = null;
+
     this.charController?.dispose();
     this.charController = null;
 
@@ -6046,6 +6236,7 @@ export class World3dService {
     this.tabletopBg = null;
     this.arcadeBg?.dispose();
     this.arcadeBg = null;
+    this.requestedBackgrounds?.clear();
     this.environmentGroup = null;
     this.resetJapanState();
     this.stopOcean();

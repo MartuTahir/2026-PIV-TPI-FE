@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import { ArcadeTone, GenericBadge, GenericButtonStyle, GenericTooltip } from '@2026-p4-fe/ui';
 
+import { I18nPort } from '../../../../../../core/i18n';
 import { SourceHealthStatus, SourceIngestionStats } from '../../data-access/ingestion-event.model';
 
 /** Error ratio, in percent, above which the backend flags a source as DEGRADED. */
@@ -51,39 +52,57 @@ export function formatErrorRatio(ratio: number): string {
   return `${PERCENT_FORMAT.format(ratio * 100)} %`;
 }
 
-/** Maps the health of a source to its light: tone, short label and the rule behind it. */
-export function describeHealth(stats: SourceIngestionStats): SourceHealthBadge {
+/** i18n prefix of the words of each light. */
+const HEALTH_KEYS = 'admin.backoffice.ingestion.health';
+
+/**
+ * Maps the health of a source to its light: tone, short label and the rule behind it. With the
+ * i18n port the words follow the language of the screen; without it (pure callers and older
+ * specs) they are the Spanish ones.
+ */
+export function describeHealth(stats: SourceIngestionStats, i18n?: I18nPort): SourceHealthBadge {
   const status = sourceHealth(stats);
-  const threshold = stats.thresholdMinutes;
+  const minutes = stats.thresholdMinutes;
+  const percent = DEGRADED_ERROR_PERCENT;
   if (status === 'STALE') {
-    return stats.minutesSinceLastEvent === null
-      ? {
-          tone: 'gold',
-          label: 'Sin eventos',
-          detail: 'Sin eventos: esta fuente todavía no publicó ningún evento.',
-        }
-      : {
-          tone: 'gold',
-          label: 'Atrasado',
-          detail: `Atrasado: más de ${threshold} min sin recibir eventos.`,
-        };
+    if (stats.minutesSinceLastEvent === null) {
+      return {
+        tone: 'gold',
+        label: i18n ? i18n.t(`${HEALTH_KEYS}.noEvents.label`) : 'Sin eventos',
+        detail: i18n
+          ? i18n.t(`${HEALTH_KEYS}.noEvents.detail`)
+          : 'Sin eventos: esta fuente todavía no publicó ningún evento.',
+      };
+    }
+    return {
+      tone: 'gold',
+      label: i18n ? i18n.t(`${HEALTH_KEYS}.delayed.label`) : 'Atrasado',
+      detail: i18n
+        ? i18n.t('admin.backoffice.ingestion.thresholdNote', { minutes })
+        : `Atrasado: más de ${minutes} min sin recibir eventos.`,
+    };
   }
   if (status === 'DEGRADED') {
     return {
       tone: 'danger',
-      label: 'Con errores',
-      detail: `Con errores: más del ${DEGRADED_ERROR_PERCENT} % de los eventos recibidos fallaron (histórico).`,
+      label: i18n ? i18n.t(`${HEALTH_KEYS}.withErrors.label`) : 'Con errores',
+      detail: i18n
+        ? i18n.t(`${HEALTH_KEYS}.withErrors.detail`, { percent })
+        : `Con errores: más del ${percent} % de los eventos recibidos fallaron (histórico).`,
     };
   }
   // Without the error ratio (older backend) the light only knows about freshness.
-  const errors =
-    typeof stats.errorRatio === 'number'
-      ? ` y no más del ${DEGRADED_ERROR_PERCENT} % de sus eventos fallaron`
-      : '';
+  const knowsErrors = typeof stats.errorRatio === 'number';
+  const errors = knowsErrors ? ` y no más del ${percent} % de sus eventos fallaron` : '';
   return {
     tone: 'success',
-    label: 'Al día',
-    detail: `Al día: recibió eventos en los últimos ${threshold} min${errors}.`,
+    label: i18n ? i18n.t(`${HEALTH_KEYS}.upToDate.label`) : 'Al día',
+    detail: i18n
+      ? i18n.t(`${HEALTH_KEYS}.upToDate.${knowsErrors ? 'detailWithErrors' : 'detail'}`, {
+          minutes,
+          percent,
+        })
+      : `Al día: recibió eventos en los últimos ${minutes} min${errors}.`,
   };
 }
 
@@ -119,7 +138,13 @@ export function describeHealth(stats: SourceIngestionStats): SourceHealthBadge {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SourceHealthBadgeComponent {
+  private readonly i18n = inject(I18nPort);
+
   readonly stats = input.required<SourceIngestionStats>();
 
-  readonly health = computed(() => describeHealth(this.stats()));
+  /** Reads the language first: `t()` alone tracks no signal, so the words would keep the old one. */
+  readonly health = computed(() => {
+    this.i18n.lang();
+    return describeHealth(this.stats(), this.i18n);
+  });
 }

@@ -1,6 +1,7 @@
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { GenericBadge } from '@2026-p4-fe/ui';
 import { provideRouter, RouterLink } from '@angular/router';
 import { NEVER, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -110,6 +111,16 @@ describe('TeacherHomePageComponent (courses in nodes)', () => {
     expect(text(fixture)).toContain('Archivado');
   });
 
+  it('draws the status of each course with the current badge appearance, not the deprecated solid', async () => {
+    const fixture = await create();
+
+    const badges = fixture.debugElement.queryAll(By.directive(GenericBadge));
+    expect(badges.length).toBeGreaterThan(0);
+    for (const badge of badges) {
+      expect((badge.componentInstance as GenericBadge).appearance()).not.toBe('solid');
+    }
+  });
+
   it('links the course map and the badges for the editable courses (nodes are edited in Courses)', async () => {
     const fixture = await create();
     const courseLinks = links(fixture);
@@ -152,7 +163,7 @@ describe('TeacherHomePageComponent (courses in nodes)', () => {
     expect(links(fixture)).toContain('/courses');
   });
 
-  it('shows skeleton cards, announced as busy, while the courses load', async () => {
+  it('shows a spinner, announced as busy, while the courses load', async () => {
     await TestBed.configureTestingModule({
       imports: [TeacherHomePageComponent],
       providers: [
@@ -166,10 +177,10 @@ describe('TeacherHomePageComponent (courses in nodes)', () => {
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
 
-    expect(root.querySelector('[aria-busy="true"] generic-skeleton')).not.toBeNull();
+    expect(root.querySelector('[aria-busy="true"] generic-spinner')).not.toBeNull();
     expect(
-      root.querySelector('[role="status"] .visually-hidden')?.textContent?.trim(),
+      root.querySelector('generic-spinner [role="status"]')?.getAttribute('aria-label'),
     ).toBeTruthy();
-    expect(root.querySelector('generic-spinner')).toBeNull();
+    expect(root.querySelector('generic-skeleton')).toBeNull();
   });
 });

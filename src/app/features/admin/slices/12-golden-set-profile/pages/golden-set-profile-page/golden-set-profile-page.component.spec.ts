@@ -5,7 +5,8 @@ import { provideRouter } from '@angular/router';
 
 import { GenericCallout } from '@2026-p4-fe/ui';
 
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../../../core/i18n';
+import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing';
 
 import { CalibrationProfileService } from '../../data-access/calibration-profile.service';
 import { GoldenSetProfilePageComponent } from './golden-set-profile-page.component';
@@ -59,7 +60,7 @@ function setup(state: ResourceState = { value: PROFILE }): SetupResult {
     imports: [GoldenSetProfilePageComponent],
     providers: [
       provideRouter([]),
-      provideSpanishI18n(),
+      provideSwitchableI18n(),
       {
         provide: CalibrationProfileService,
         useValue: {
@@ -115,6 +116,85 @@ describe('GoldenSetProfilePageComponent', () => {
       '2026-10-04T12:00:00Z',
       'true',
     ]);
+  });
+
+  it('keeps the names of the fields in the active language after switching it', async () => {
+    const { fixture } = setup();
+
+    await TestBed.inject(I18nPort).setLang('en');
+    fixture.detectChanges();
+
+    const terms = Array.from(host(fixture).querySelectorAll('dt')).map(dt =>
+      dt.textContent?.trim(),
+    );
+
+    expect(terms).toEqual(['Golden set version', 'Rubric version', 'Configured at', 'extra.kept']);
+  });
+
+  describe('help', () => {
+    const helpButtons = (
+      fixture: ComponentFixture<GoldenSetProfilePageComponent>,
+    ): HTMLButtonElement[] =>
+      Array.from(
+        host(fixture).querySelectorAll<HTMLButtonElement>('app-help-hint button[aria-haspopup]'),
+      );
+
+    it('explains the page with one help beside its heading, never inside it', () => {
+      // GIVEN
+      const { fixture } = setup();
+
+      // WHEN
+      const buttons = helpButtons(fixture);
+
+      // THEN
+      expect(buttons.length).toBe(1);
+      expect(buttons[0].getAttribute('aria-label')).toBe(
+        'Ayuda: Perfil de calibración institucional',
+      );
+      expect(buttons[0].closest('h1, h2, h3, [role="heading"]')).toBeNull();
+    });
+
+    it('keeps the help while there is no profile yet and while it fails', () => {
+      // GIVEN / WHEN a 409 means there is no profile; any other failure is shown as a notice
+      const missing = setup({ error: new HttpErrorResponse({ status: 409 }) });
+      const missingButtons = helpButtons(missing.fixture).length;
+      TestBed.resetTestingModule();
+      const failed = setup({ error: new HttpErrorResponse({ status: 500 }) });
+
+      // THEN
+      expect(missingButtons).toBe(1);
+      expect(helpButtons(failed.fixture).length).toBe(1);
+    });
+
+    it('opens the help and reads its three steps, the last one closing it', async () => {
+      // GIVEN
+      const { fixture } = setup();
+      helpButtons(fixture)[0].click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      // WHEN it goes forward through the steps
+      const steps: string[] = [];
+      for (let index = 0; index < 3; index++) {
+        steps.push(document.querySelector('[role="dialog"] .step')?.textContent?.trim() ?? '');
+        const navigation = document.querySelectorAll<HTMLButtonElement>(
+          '[role="dialog"] .nav button',
+        );
+        navigation[navigation.length - 1]?.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+      }
+
+      // THEN
+      expect(steps).toEqual([
+        'Es el golden set y la rúbrica con los que se calibran los modelos de la plataforma antes de usarlos como evaluador.',
+        'El golden set son casos con puntajes humanos de referencia; la rúbrica define qué se puntúa y cuánto pesa cada dimensión.',
+        'Cada línea muestra la versión en uso y cuándo se configuró; una versión publicada no cambia, editarla crea otra.',
+      ]);
+      expect(document.querySelector('[role="dialog"]')).toBeNull();
+    });
   });
 
   it('names the page with its only level 1 heading', () => {
@@ -183,7 +263,7 @@ describe('GoldenSetProfilePageComponent', () => {
       error: { detail: 'No hay política de presupuesto para EVALUATOR' },
     });
 
-    it('is an expected state: an amber notice with the detail of llm-service, not a red failure', () => {
+    it('is an expected state: an amber notice that says why, without raw service detail', () => {
       const { fixture } = setup({ error: notConfigured });
 
       expect(calloutOf(fixture).tone()).toBe('warning');
@@ -191,7 +271,12 @@ describe('GoldenSetProfilePageComponent', () => {
       expect(host(fixture).textContent).toContain(
         'La calibración no está disponible ahora: falta la política de presupuesto del evaluador o el proveedor no responde.',
       );
-      expect(host(fixture).textContent).toContain('No hay política de presupuesto para EVALUATOR');
+      expect(host(fixture).textContent).not.toContain(
+        'No se pudo cargar la información de calibración',
+      );
+      expect(host(fixture).textContent).not.toContain(
+        'No hay política de presupuesto para EVALUATOR',
+      );
       expect(host(fixture).textContent).not.toContain('Reintentá en unos minutos');
       expect(host(fixture).querySelector('dl')).toBeNull();
     });
@@ -207,7 +292,7 @@ describe('GoldenSetProfilePageComponent', () => {
     });
   });
 
-  it('shows the detail of the problem of any other failure, in red', () => {
+  it('uses the safe localized fallback for other HTTP failures, in red', () => {
     const { fixture } = setup({
       error: new HttpErrorResponse({
         status: 403,
@@ -218,18 +303,24 @@ describe('GoldenSetProfilePageComponent', () => {
     expect(calloutOf(fixture).tone()).toBe('danger');
     expect(host(fixture).textContent).toContain('No se pudo cargar el perfil de calibración');
     expect(host(fixture).textContent).toContain(
+      'No se pudo cargar la información de calibración. Intentá de nuevo.',
+    );
+    expect(host(fixture).textContent).not.toContain(
       'Solo ADMIN puede ver la calibración institucional',
     );
   });
 
-  it('tells the ADMIN there is no connection when the request got no answer', () => {
+  it('says there is no connection, in red, when the request got no answer', () => {
     const { fixture } = setup({ error: new HttpErrorResponse({ status: 0 }) });
 
-    expect(host(fixture).textContent).toContain('No hay conexión con el servidor.');
+    expect(calloutOf(fixture).tone()).toBe('danger');
+    expect(host(fixture).textContent).toContain(
+      'No hay conexión con el servidor. Revisá tu red e intentá de nuevo.',
+    );
     expect(host(fixture).textContent).not.toContain('(0)');
   });
 
-  it('shows the message of the ErrorApi for any other failure, with a retry', () => {
+  it('hides the backend message and offers a retry for a server failure', () => {
     const { fixture, profileResource } = setup({
       error: new HttpErrorResponse({
         status: 500,
@@ -238,23 +329,38 @@ describe('GoldenSetProfilePageComponent', () => {
     });
 
     expect(calloutOf(fixture).tone()).toBe('danger');
-    expect(host(fixture).textContent).toContain('Algo falló en el servidor');
+    expect(host(fixture).textContent).toContain(
+      'No se pudo cargar la información de calibración. Intentá de nuevo.',
+    );
+    expect(host(fixture).textContent).not.toContain('Algo falló en el servidor');
     retryButton(fixture)!.click();
     expect(profileResource.reloadCalls).toBe(1);
   });
 
-  it('falls back to the status when the failure carries no message', () => {
+  it('does not expose the HTTP status when the failure carries no message', () => {
     const { fixture } = setup({ error: new HttpErrorResponse({ status: 500 }) });
 
-    expect(host(fixture).textContent).toContain('La solicitud falló (500).');
+    expect(host(fixture).textContent).toContain(
+      'No se pudo cargar la información de calibración. Intentá de nuevo.',
+    );
   });
 
-  it('links to the calibration runs', () => {
+  it('links to the calibration runs and to the governance, styled as kit buttons', () => {
     const { fixture } = setup();
 
-    const link = host(fixture).querySelector('a[href="/admin/llm/golden-set/runs"]');
+    const runs = host(fixture).querySelector('a[href="/admin/llm/golden-set/runs"]');
+    const governance = host(fixture).querySelector('a[href="/admin/llm/golden-set/governance"]');
 
-    expect(link).not.toBeNull();
+    expect(runs?.classList.contains('tpi-btn')).toBe(true);
+    expect(governance?.classList.contains('tpi-btn')).toBe(true);
+  });
+
+  it('shows the profile inside a kit card, without the loading or an empty state', () => {
+    const { fixture } = setup();
+
+    expect(host(fixture).querySelector('generic-card generic-data-list')).not.toBeNull();
+    expect(host(fixture).querySelector('generic-page-loading')?.textContent?.trim()).toBe('');
+    expect(host(fixture).querySelector('generic-empty-state')).toBeNull();
   });
 
   it('links to the institutional rubric templates', () => {

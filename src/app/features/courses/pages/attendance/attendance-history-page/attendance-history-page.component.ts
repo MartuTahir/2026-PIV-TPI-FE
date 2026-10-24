@@ -25,6 +25,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { ToastService } from '../../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { attendanceErrorMessage } from '../../../data-access/attendance/attendance-errors';
 import { resolveManualKey } from '../../../data-access/attendance/attendance-keyboard';
@@ -35,7 +36,6 @@ import {
   sameAttendanceMark,
   toggleAttendanceTag,
 } from '../../../data-access/attendance/attendance-marks';
-import { AttendanceToastService } from '../../../data-access/attendance/attendance-toast.service';
 import { AttendanceSettingsStore } from '../../../data-access/attendance/attendance-settings.store';
 import {
   AttendanceClass,
@@ -55,6 +55,9 @@ import { AttendanceStatusChipComponent } from '../../../ui/attendance/attendance
 
 /** Prefix of the matrix column that holds one class. */
 const CLASS_COLUMN_PREFIX = 'class-';
+
+/** Width of the student number column, the same in the alerts and in the matrix. */
+const STUDENT_NUMBER_COLUMN_WIDTH = '8rem';
 
 /** The cell of the matrix the keys change: one student in one class. */
 interface SelectedCell {
@@ -105,7 +108,7 @@ interface SelectedCell {
     } @else if (history.error()) {
       <generic-callout tone="danger" [title]="'courses.attendance.history.loadError' | t">
         <generic-button variant="secondary" size="sm" (click)="history.reload()">
-          {{ 'courses.common.retry' | t }}
+          {{ 'common.actions.retry' | t }}
         </generic-button>
       </generic-callout>
     } @else if (history.value(); as data) {
@@ -187,15 +190,6 @@ interface SelectedCell {
         <section class="block" aria-labelledby="matrix-title">
           <div class="title-row">
             <h2 id="matrix-title">{{ 'courses.attendance.history.matrix.title' | t }}</h2>
-            <app-attendance-help
-              [text]="
-                (canWrite()
-                  ? 'courses.attendance.history.matrix.hint'
-                  : 'courses.attendance.history.matrix.hintReadOnly'
-                ) | t
-              "
-              [label]="'courses.attendance.history.matrix.helpLabel' | t"
-            />
           </div>
 
           @if (data.classes.length === 0 || data.students.length === 0) {
@@ -211,17 +205,28 @@ interface SelectedCell {
                 [clearLabel]="'courses.attendance.history.matrix.search.clear' | t"
                 [(value)]="query"
               />
-              <ul class="legend" [attr.aria-label]="'courses.attendance.manual.legendAria' | t">
-                @for (status of legend(); track status.id) {
-                  <li>
-                    <app-attendance-status-chip
-                      [letter]="status.letter"
-                      [color]="status.color"
-                      [name]="status.name"
-                    />
-                  </li>
-                }
-              </ul>
+              <div class="legend-group">
+                <ul class="legend" [attr.aria-label]="'courses.attendance.manual.legendAria' | t">
+                  @for (status of legend(); track status.id) {
+                    <li>
+                      <app-attendance-status-chip
+                        [letter]="status.letter"
+                        [color]="status.color"
+                        [name]="status.name"
+                      />
+                    </li>
+                  }
+                </ul>
+                <app-attendance-help
+                  [text]="
+                    (canWrite()
+                      ? 'courses.attendance.history.matrix.hint'
+                      : 'courses.attendance.history.matrix.hintReadOnly'
+                    ) | t
+                  "
+                  [label]="'courses.attendance.history.matrix.helpLabel' | t"
+                />
+              </div>
             </div>
 
             <div class="feedback" aria-live="polite">
@@ -341,7 +346,11 @@ interface SelectedCell {
     }
 
     /* A class label has at most 20 characters: this width keeps its header to two lines. */
-    :host ::ng-deep .matrix table.tpi-data th:not(:first-child):not(:last-child) {
+    :host
+      ::ng-deep
+      .matrix
+      table.tpi-data
+      th:not(:first-child):not(:nth-child(2)):not(:last-child) {
       min-width: 10rem;
     }
 
@@ -369,11 +378,17 @@ interface SelectedCell {
       z-index: 2;
     }
 
-    /* The name column of the alerts is as wide as the one of the matrix below it. */
+    /* The student number and the name of the alerts are as wide as the ones of the matrix below it and of the attendance lists. */
     :host ::ng-deep .alerts table.tpi-data th:first-child,
     :host ::ng-deep .alerts table.tpi-data td:first-child {
-      min-width: 20rem;
-      max-width: 20rem;
+      min-width: 8rem;
+      max-width: 8rem;
+    }
+
+    :host ::ng-deep .alerts table.tpi-data th:nth-child(2),
+    :host ::ng-deep .alerts table.tpi-data td:nth-child(2) {
+      min-width: 16rem;
+      max-width: 16rem;
       overflow-wrap: anywhere;
     }
 
@@ -383,11 +398,23 @@ interface SelectedCell {
       overflow: auto;
     }
 
+    /* The student number and the name stay in place, side by side, when the matrix scrolls. */
+    :host ::ng-deep .matrix table.tpi-data th:first-child,
+    :host ::ng-deep .matrix table.tpi-data td:first-child,
+    :host ::ng-deep .matrix table.tpi-data th:nth-child(2),
+    :host ::ng-deep .matrix table.tpi-data td:nth-child(2) {
+      position: sticky;
+      background: var(--bg-surface);
+    }
+
     :host ::ng-deep .matrix table.tpi-data th:first-child,
     :host ::ng-deep .matrix table.tpi-data td:first-child {
-      position: sticky;
       left: 0;
-      background: var(--bg-surface);
+    }
+
+    :host ::ng-deep .matrix table.tpi-data th:nth-child(2),
+    :host ::ng-deep .matrix table.tpi-data td:nth-child(2) {
+      left: 8rem;
     }
 
     :host ::ng-deep .matrix table.tpi-data th:last-child,
@@ -399,7 +426,14 @@ interface SelectedCell {
 
     :host ::ng-deep .matrix table.tpi-data th:first-child,
     :host ::ng-deep .matrix table.tpi-data td:first-child {
-      min-width: 20rem;
+      min-width: 8rem;
+      max-width: 8rem;
+    }
+
+    :host ::ng-deep .matrix table.tpi-data th:nth-child(2),
+    :host ::ng-deep .matrix table.tpi-data td:nth-child(2) {
+      min-width: 16rem;
+      max-width: 16rem;
     }
 
     :host ::ng-deep .matrix table.tpi-data th:last-child,
@@ -408,11 +442,13 @@ interface SelectedCell {
     }
 
     :host ::ng-deep .matrix table.tpi-data td:first-child,
+    :host ::ng-deep .matrix table.tpi-data td:nth-child(2),
     :host ::ng-deep .matrix table.tpi-data td:last-child {
       z-index: 1;
     }
 
     :host ::ng-deep .matrix table.tpi-data thead th:first-child,
+    :host ::ng-deep .matrix table.tpi-data thead th:nth-child(2),
     :host ::ng-deep .matrix table.tpi-data thead th:last-child {
       z-index: 3;
       background: var(--bg-surface-alt);
@@ -437,6 +473,12 @@ interface SelectedCell {
       margin: 0;
       padding: 0;
       list-style: none;
+    }
+
+    .legend-group {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
     }
 
     .title-row {
@@ -507,7 +549,7 @@ export class AttendanceHistoryPageComponent {
   private readonly service = inject(AttendanceService);
   private readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
-  private readonly toasts = inject(AttendanceToastService);
+  private readonly toast = inject(ToastService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
@@ -585,6 +627,11 @@ export class AttendanceHistoryPageComponent {
 
   protected readonly alertColumns = computed<GenericTableColumn[]>(() => [
     {
+      key: 'studentNumber',
+      header: this.i18n.t('courses.attendance.history.columns.studentNumber'),
+      width: STUDENT_NUMBER_COLUMN_WIDTH,
+    },
+    {
       key: 'name',
       header: this.i18n.t('courses.attendance.history.columns.student'),
       sortable: true,
@@ -616,6 +663,7 @@ export class AttendanceHistoryPageComponent {
       )
       .map(student => ({
         id: student.studentId,
+        studentNumber: student.studentNumber ?? '',
         name: this.nameOf(student),
         // Numbers, so the table sorts them as numbers; the cells write them as text.
         absences: student.absences,
@@ -625,6 +673,11 @@ export class AttendanceHistoryPageComponent {
   );
 
   protected readonly matrixColumns = computed<GenericTableColumn[]>(() => [
+    {
+      key: 'studentNumber',
+      header: this.i18n.t('courses.attendance.history.columns.studentNumber'),
+      width: STUDENT_NUMBER_COLUMN_WIDTH,
+    },
     {
       key: 'name',
       header: this.i18n.t('courses.attendance.history.columns.student'),
@@ -666,6 +719,7 @@ export class AttendanceHistoryPageComponent {
     this.visibleStudents().map(student => {
       const row: Record<string, string | number | boolean | null> = {
         id: student.studentId,
+        studentNumber: student.studentNumber ?? '',
         name: this.nameOf(student),
         absences: this.formatNumber(student.absences),
       };
@@ -686,7 +740,7 @@ export class AttendanceHistoryPageComponent {
     this.service.saveStudentObservation(cohortId, String(studentId), observation).subscribe({
       next: () => {
         this.feedback.set('');
-        this.toasts.saved(this.i18n.t('courses.attendance.history.alerts.noteSaved'));
+        this.toast.success(this.i18n.t('courses.attendance.history.alerts.noteSaved'));
         this.history.reload();
       },
       error: (error: unknown) => {
@@ -862,7 +916,7 @@ export class AttendanceHistoryPageComponent {
         next: () => {
           this.pendingSaves--;
           this.feedback.set('');
-          this.toasts.saved(this.i18n.t('courses.attendance.history.matrix.saved'));
+          this.toast.success(this.i18n.t('courses.attendance.history.matrix.saved'));
           if (this.pendingSaves === 0) this.history.reload();
         },
         error: (error: unknown) => {

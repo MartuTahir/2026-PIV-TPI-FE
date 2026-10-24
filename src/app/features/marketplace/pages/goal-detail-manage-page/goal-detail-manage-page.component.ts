@@ -12,11 +12,12 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericCard,
   GenericEmptyState,
@@ -25,6 +26,7 @@ import {
   GenericConfirmModal,
   GenericProgress,
   GenericSkeleton,
+  GenericTitle,
   ItemKind,
 } from '@2026-p4-fe/ui';
 
@@ -32,6 +34,7 @@ import { overlayTrigger } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { GoalProfessorView } from '../../data-access/course-goals-manage.models';
 import { CourseGoalsManageService } from '../../data-access/course-goals-manage.service';
@@ -57,6 +60,7 @@ const CLOCK_TICK_MS = 30_000;
   imports: [
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericCard,
     GenericEmptyState,
@@ -65,9 +69,12 @@ const CLOCK_TICK_MS = 30_000;
     GenericConfirmModal,
     GenericProgress,
     GenericSkeleton,
+    GenericTitle,
+    BackLinkComponent,
     CourseClosedNoticeComponent,
     GoalContributorsTableComponent,
     ManageForbiddenStateComponent,
+    RouterLink,
     TPipe,
   ],
   template: `
@@ -78,9 +85,13 @@ const CLOCK_TICK_MS = 30_000;
         <div class="head-block">
           <header class="page-head">
             <div class="head-text">
-              <h1 #pageHeading tabindex="-1">
+              <app-back-link
+                [to]="['/marketplace/manage', courseId(), 'goals']"
+                [label]="'marketplace.professor.goals.backToSection' | t"
+              />
+              <generic-title #pageHeading [level]="1">
                 {{ goal()?.title ?? ('marketplace.goals.manage.detail.titleFallback' | t) }}
-              </h1>
+              </generic-title>
               <p class="subtitle">{{ courseName() ?? '' }}</p>
             </div>
             <div class="head-tools">
@@ -91,28 +102,43 @@ const CLOCK_TICK_MS = 30_000;
                     [disabled]="actionInFlight()"
                     (click)="openPublishModal()"
                   >
-                    {{ 'marketplace.goals.manage.actions.publish' | t }}
+                    {{
+                      (isRunning('publish')
+                        ? 'marketplace.goals.manage.actions.publishing'
+                        : 'marketplace.goals.manage.actions.publish'
+                      ) | t
+                    }}
                   </generic-button>
-                  <generic-button variant="secondary" (click)="goToEdit()">
+                  <a genericButton variant="secondary" [routerLink]="editLink()">
                     {{ 'marketplace.goals.manage.actions.edit' | t }}
-                  </generic-button>
+                  </a>
                   <generic-button
                     variant="danger"
                     [disabled]="actionInFlight()"
                     (click)="openDiscardModal()"
                   >
-                    {{ 'marketplace.goals.manage.actions.discard' | t }}
+                    {{
+                      (isRunning('discard')
+                        ? 'marketplace.goals.manage.actions.discarding'
+                        : 'marketplace.goals.manage.actions.discard'
+                      ) | t
+                    }}
                   </generic-button>
                 } @else if (g.status === 'OPEN') {
-                  <generic-button variant="secondary" (click)="goToEdit()">
+                  <a genericButton variant="secondary" [routerLink]="editLink()">
                     {{ 'marketplace.goals.manage.actions.edit' | t }}
-                  </generic-button>
+                  </a>
                   <generic-button
                     variant="danger"
                     [disabled]="actionInFlight()"
                     (click)="openCancelModal()"
                   >
-                    {{ 'marketplace.goals.manage.actions.cancel' | t }}
+                    {{
+                      (isRunning('cancel')
+                        ? 'marketplace.goals.manage.actions.cancelling'
+                        : 'marketplace.goals.manage.actions.cancel'
+                      ) | t
+                    }}
                   </generic-button>
                 }
               }
@@ -133,7 +159,10 @@ const CLOCK_TICK_MS = 30_000;
             </p>
           </div>
         } @else if (errorMessage(); as message) {
-          <generic-callout tone="danger" [title]="'marketplace.manage.loadCatalogFallback' | t">
+          <generic-callout
+            tone="danger"
+            [title]="'marketplace.goals.manage.detail.loadFailedTitle' | t"
+          >
             <p>{{ message }}</p>
             <generic-button variant="ghost" size="sm" (click)="reloadAll()">
               {{ 'marketplace.manage.retry' | t }}
@@ -142,7 +171,7 @@ const CLOCK_TICK_MS = 30_000;
         } @else if (!goal()) {
           <generic-empty-state
             [title]="'marketplace.goals.manage.notFoundTitle' | t"
-            [description]="'marketplace.goals.manage.notFoundDescription' | t: { id: goalId() }"
+            [description]="'marketplace.goals.manage.notFoundDescription' | t"
           />
         } @else if (goal(); as g) {
           <generic-card class="summary-card">
@@ -169,7 +198,7 @@ const CLOCK_TICK_MS = 30_000;
             }
 
             <div class="benefit-box">
-              <h3 class="section-title">{{ 'marketplace.goals.manage.benefit' | t }}</h3>
+              <h2 class="section-title">{{ 'marketplace.goals.manage.benefit' | t }}</h2>
               @if (g.benefitType === 'ITEM' && g.rewardItem) {
                 <div class="reward-item-row">
                   <generic-item-icon [kind]="rewardItemKind(g.rewardItem.itemType)" [size]="28" />
@@ -292,6 +321,9 @@ const CLOCK_TICK_MS = 30_000;
           @if (contributorsResource.isLoading() && !contributorsResource.hasValue()) {
             <div class="contributors-loading" aria-busy="true">
               <generic-skeleton variant="card" />
+              <p class="tpi-sr-only" role="status">
+                {{ 'marketplace.goals.manage.detail.loadingContributors' | t }}
+              </p>
             </div>
           } @else if (contributorsForbidden()) {
             <generic-callout
@@ -367,7 +399,9 @@ export class GoalDetailManagePageComponent {
   /** The responses of a mutation may arrive after the user left the page: no focus work then. */
   private destroyed = false;
   private readonly i18n = inject(I18nPort);
-  private readonly heading = viewChild<ElementRef<HTMLElement>>('pageHeading');
+  private readonly heading = viewChild<unknown, ElementRef<HTMLElement>>('pageHeading', {
+    read: ElementRef,
+  });
   private readonly goalsService = inject(CourseGoalsManageService);
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionsService);
@@ -511,6 +545,16 @@ export class GoalDetailManagePageComponent {
   readonly cancelModalOpen = signal(false);
   readonly discardModalOpen = signal(false);
   readonly actionInFlight = signal(false);
+  /** Which action `actionInFlight` is running: the button of that action shows the busy text. */
+  private readonly actionKind = signal<'publish' | 'discard' | 'cancel'>('publish');
+
+  /**
+   * @param kind the action to look for
+   * @returns whether that action is the one running
+   */
+  isRunning(kind: 'publish' | 'discard' | 'cancel'): boolean {
+    return this.actionInFlight() && this.actionKind() === kind;
+  }
 
   constructor() {
     const clock = setInterval(() => this.now.set(new Date()), CLOCK_TICK_MS);
@@ -531,15 +575,14 @@ export class GoalDetailManagePageComponent {
     return 'trophy';
   }
 
-  goToEdit(): void {
-    void this.router.navigate([
-      '/marketplace/manage',
-      this.courseId(),
-      'goals',
-      this.goalId(),
-      'edit',
-    ]);
-  }
+  /** The goal form; Editar navigates, so it is a link styled as a button. */
+  readonly editLink = computed(() => [
+    '/marketplace/manage',
+    this.courseId(),
+    'goals',
+    this.goalId(),
+    'edit',
+  ]);
 
   reloadAll(): void {
     this.goalResource.reload();
@@ -578,10 +621,18 @@ export class GoalDetailManagePageComponent {
     if (this.destroyed) return;
     afterNextRender(
       () => {
-        if (!this.destroyed) this.heading()?.nativeElement.focus();
+        if (!this.destroyed) this.focusHeading();
       },
       { injector: this.injector },
     );
+  }
+
+  /** Focuses the title's heading itself, so a screen reader announces it and not the whole header. */
+  private focusHeading(): void {
+    const title = this.heading()?.nativeElement.querySelector<HTMLElement>('[role="heading"]');
+    if (!title) return;
+    title.tabIndex = -1;
+    title.focus();
   }
 
   /**
@@ -597,7 +648,7 @@ export class GoalDetailManagePageComponent {
       () => {
         if (this.destroyed) return;
         if (opener?.isConnected && !opener.matches(':disabled')) opener.focus();
-        else this.heading()?.nativeElement.focus();
+        else this.focusHeading();
       },
       { injector: this.injector },
     );
@@ -606,6 +657,7 @@ export class GoalDetailManagePageComponent {
   onPublishDraft(): void {
     if (this.readOnly() || this.actionInFlight()) return;
     this.actionInFlight.set(true);
+    this.actionKind.set('publish');
     this.focusStableTarget();
     this.goalsService.publish(this.courseId(), this.numericGoalId()).subscribe({
       next: () => {
@@ -626,6 +678,7 @@ export class GoalDetailManagePageComponent {
   confirmCancel(): void {
     if (this.readOnly() || this.actionInFlight()) return;
     this.actionInFlight.set(true);
+    this.actionKind.set('cancel');
     this.focusStableTarget();
     this.goalsService.cancel(this.courseId(), this.numericGoalId()).subscribe({
       next: () => {
@@ -647,6 +700,7 @@ export class GoalDetailManagePageComponent {
   confirmDiscard(): void {
     if (this.readOnly() || this.actionInFlight()) return;
     this.actionInFlight.set(true);
+    this.actionKind.set('discard');
     this.focusStableTarget();
     this.goalsService.discard(this.courseId(), this.numericGoalId()).subscribe({
       next: () => {

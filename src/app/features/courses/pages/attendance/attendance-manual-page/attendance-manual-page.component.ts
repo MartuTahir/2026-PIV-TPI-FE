@@ -14,12 +14,16 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
+  GenericModal,
   GenericSegmented,
   GenericSegmentedOption,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { ToastService } from '../../../../../core/services/toast.service';
 import { attendanceErrorMessage } from '../../../data-access/attendance/attendance-errors';
 import {
   AttendanceMark,
@@ -27,7 +31,6 @@ import {
   markOfRosterStudent,
   sameAttendanceMark,
 } from '../../../data-access/attendance/attendance-marks';
-import { AttendanceToastService } from '../../../data-access/attendance/attendance-toast.service';
 import { AttendanceSettingsStore } from '../../../data-access/attendance/attendance-settings.store';
 import {
   AttendanceClassDetail,
@@ -78,11 +81,13 @@ function todayIso(): string {
     GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
+    GenericModal,
     GenericSegmented,
     GenericSkeleton,
     AttendanceHelpComponent,
     AttendanceManualTableComponent,
     AttendanceStatusChipComponent,
+    OverlayFocusDirective,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -107,7 +112,7 @@ function todayIso(): string {
     } @else if (detail.error()) {
       <generic-callout tone="danger" [title]="'courses.attendance.manual.loadError' | t">
         <generic-button variant="secondary" size="sm" (click)="detail.reload()">
-          {{ 'courses.common.retry' | t }}
+          {{ 'common.actions.retry' | t }}
         </generic-button>
       </generic-callout>
     } @else if (detail.value(); as current) {
@@ -115,6 +120,23 @@ function todayIso(): string {
         <header class="toolbar">
           <div class="title-row">
             <h2>{{ classTitle() }}</h2>
+          </div>
+        </header>
+
+        <div class="method-row">
+          <div class="legend-group">
+            <ul class="legend" [attr.aria-label]="'courses.attendance.manual.legendAria' | t">
+              @for (status of legend(); track status.id) {
+                <li>
+                  <app-attendance-status-chip
+                    [letter]="status.letter"
+                    [color]="status.color"
+                    [name]="status.name"
+                  />
+                  <span class="count">{{ countOf(status.id) }}</span>
+                </li>
+              }
+            </ul>
             <app-attendance-help
               [text]="
                 (entryMode() === 'KEYS'
@@ -125,21 +147,6 @@ function todayIso(): string {
               [label]="'courses.attendance.manual.helpLabel' | t"
             />
           </div>
-        </header>
-
-        <div class="method-row">
-          <ul class="legend" [attr.aria-label]="'courses.attendance.manual.legendAria' | t">
-            @for (status of legend(); track status.id) {
-              <li>
-                <app-attendance-status-chip
-                  [letter]="status.letter"
-                  [color]="status.color"
-                  [name]="status.name"
-                />
-                <span class="count">{{ countOf(status.id) }}</span>
-              </li>
-            }
-          </ul>
           <generic-segmented
             [label]="'courses.attendance.manual.modeLabel' | t"
             [options]="modeOptions()"
@@ -193,10 +200,40 @@ function todayIso(): string {
         }
       </div>
     }
+
+    <generic-modal
+      appOverlayFocus
+      size="sm"
+      [open]="leaving()"
+      [title]="'courses.attendance.manual.leave.title' | t"
+      [closeLabel]="'courses.common.close' | t"
+      (closed)="stayOnPage()"
+    >
+      <p>{{ 'courses.attendance.manual.leave.body' | t }}</p>
+      <div class="modal-actions">
+        <generic-button block variant="secondary" cdkFocusInitial (click)="stayOnPage()">
+          {{ 'courses.attendance.manual.leave.stay' | t }}
+        </generic-button>
+        <generic-button block variant="danger" (click)="leavePage()">
+          {{ 'courses.attendance.manual.leave.confirm' | t }}
+        </generic-button>
+      </div>
+    </generic-modal>
   `,
   styles: `
     .loading {
       display: grid;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 0.5rem;
+      margin-top: 1rem;
+    }
+
+    .modal-actions generic-button {
+      flex: 1 1 0;
+      min-width: 0;
     }
 
     .manual {
@@ -224,6 +261,12 @@ function todayIso(): string {
       display: flex;
       align-items: center;
       gap: 0.5rem;
+    }
+
+    .legend-group {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
     }
 
     .legend {
@@ -267,13 +310,13 @@ function todayIso(): string {
     }
   `,
 })
-export class AttendanceManualPageComponent {
+export class AttendanceManualPageComponent implements LeaveConfirmable {
   protected readonly store = inject(AttendanceSettingsStore);
   private readonly service = inject(AttendanceService);
   private readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
-  private readonly toasts = inject(AttendanceToastService);
+  private readonly toast = inject(ToastService);
 
   /** Class to mark, bound from the `classId` query parameter. */
   readonly classId = input<string | undefined>(undefined);
@@ -290,6 +333,9 @@ export class AttendanceManualPageComponent {
   );
 
   protected readonly isSaving = signal(false);
+  /** Whether the question about losing the unsaved marks is open, because the professor is leaving. */
+  protected readonly leaving = signal(false);
+  private leaveAnswer?: (canLeave: boolean) => void;
   protected readonly feedback = signal('');
   protected readonly feedbackIsError = signal(false);
 
@@ -370,9 +416,33 @@ export class AttendanceManualPageComponent {
     this.entryMode.set(mode);
   }
 
-  /** Drops the unsaved marks and goes back to the start of the attendance module. */
+  /**
+   * Asked by the route guard before any navigation leaves the page. Marks not saved yet ask first:
+   * leaving drops them, and staying keeps them.
+   */
+  canLeave(): boolean | Promise<boolean> {
+    if (!this.canWrite() || this.pendingChanges().length === 0) return true;
+    return new Promise<boolean>(resolve => {
+      this.leaveAnswer?.(false);
+      this.leaveAnswer = resolve;
+      this.leaving.set(true);
+    });
+  }
+
+  protected stayOnPage(): void {
+    this.leaving.set(false);
+    this.leaveAnswer?.(false);
+    this.leaveAnswer = undefined;
+  }
+
+  protected leavePage(): void {
+    this.leaving.set(false);
+    this.leaveAnswer?.(true);
+    this.leaveAnswer = undefined;
+  }
+
+  /** Goes back to the start of the attendance module; the route guard asks first if marks are unsaved. */
   protected discard(): void {
-    this.draft.set(savedMarks(this.detail.value(), this.groups().present?.id));
     void this.router.navigate(this.startLink());
   }
 
@@ -387,7 +457,7 @@ export class AttendanceManualPageComponent {
         this.detail.set(saved);
         this.isSaving.set(false);
         this.feedback.set('');
-        this.toasts.saved(this.i18n.t('courses.attendance.manual.saved'));
+        this.toast.success(this.i18n.t('courses.attendance.manual.saved'));
       },
       error: (error: unknown) => {
         this.isSaving.set(false);
