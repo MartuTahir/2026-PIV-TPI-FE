@@ -15,7 +15,7 @@ export default defineConfig({
     // there too, rather than applying it only to Vitest's root configuration.
     maxWorkers: process.env['VITEST_MAX_WORKERS']
       ? Number(process.env['VITEST_MAX_WORKERS'])
-      : undefined,
+      : 2,
     testTimeout: 20_000,
   },
 });
