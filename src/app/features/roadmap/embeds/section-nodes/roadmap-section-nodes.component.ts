@@ -1568,10 +1568,12 @@ export class RoadmapSectionNodesComponent {
   }
 }
 
-/** Whether a node is the reading node of a resource: a file by its content id, a link by its URL. */
+/** Whether a node is the reading node of a resource: by its content id, or a link by its URL. */
 function readsResource(node: Activity, resource: SectionResource): boolean {
   if (node.type !== 'theory') return false;
-  if (resource.kind === 'FILE') return node.contentId === resource.id;
+  // A node linked to a Courses content points at its id, whatever the kind of resource is.
+  if (node.contentId === resource.id) return true;
+  if (resource.kind === 'FILE') return false;
   return !!resource.url && node.resourceUrl === resource.url;
 }
 
