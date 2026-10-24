@@ -7301,6 +7301,16 @@
           "step2": "Por defecto, el período va de 7 a 180 días contando inicio y fin, sin fechas futuras, y arranca con los últimos 30. Los días se cuentan en hora de Córdoba.",
           "step3": "Agrupar por divide las filas por semana, desafío, nivel de riesgo o curso. Una plantilla guarda la definición y solo la ve quien la creó."
         }
+      },
+      "validation": {
+        "noMetrics": "Elegí al menos una métrica.",
+        "riskLevelRequired": "La métrica «Distribución de riesgo» necesita agrupar por «Nivel de riesgo».",
+        "periodMissing": "Debe ingresar las fechas Desde y Hasta.",
+        "periodReversed": "La fecha Desde no puede ser posterior a la fecha Hasta.",
+        "periodFuture": "El período no puede incluir fechas futuras.",
+        "periodTooShort": "El período debe cubrir al menos {{ min }} días, contando el de inicio y el de fin.",
+        "periodTooLong": "El período no puede superar los {{ max }} días, contando el de inicio y el de fin.",
+        "courseRequired": "Elegí un curso."
       }
     },
     "reportExport": {

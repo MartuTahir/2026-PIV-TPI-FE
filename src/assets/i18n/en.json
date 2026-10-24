@@ -7301,6 +7301,16 @@
           "step2": "By default, the period goes from 7 to 180 days counting the first and the last, with no future dates, and starts with the last 30. Days are counted in Córdoba time.",
           "step3": "Group by splits the rows by week, challenge, risk level or course. A template saves the definition and only its creator sees it."
         }
+      },
+      "validation": {
+        "noMetrics": "Choose at least one metric.",
+        "riskLevelRequired": "The metric \"Risk distribution\" requires grouping by \"Risk level\".",
+        "periodMissing": "You must enter the From and To dates.",
+        "periodReversed": "The From date cannot be later than the To date.",
+        "periodFuture": "The period cannot include future dates.",
+        "periodTooShort": "The period must cover at least {{ min }} days, including the start and end dates.",
+        "periodTooLong": "The period cannot exceed {{ max }} days, including the start and end dates.",
+        "courseRequired": "Choose a course."
       }
     },
     "reportExport": {
