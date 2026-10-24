@@ -1,5 +1,11 @@
 <ng-template #providerList>
-  @if (links() === null) {
+  @if (loadFailed()) {
+    <generic-callout tone="danger" [title]="'profile.linkedProviders.loadError' | t">
+      <generic-button variant="ghost" size="sm" (click)="retry()">
+        {{ 'profile.linkedProviders.retry' | t }}
+      </generic-button>
+    </generic-callout>
+  } @else if (links() === null) {
     <generic-spinner size="sm" [label]="'profile.busy.loadingProviders' | t" />
   } @else {
     <ul class="provider-list">

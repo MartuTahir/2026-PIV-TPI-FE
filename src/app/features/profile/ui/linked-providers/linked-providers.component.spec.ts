@@ -300,3 +300,36 @@ describe('LinkedProvidersComponent', () => {
     });
   });
 });
+
+describe('LinkedProvidersComponent when the list cannot be read', () => {
+  it('says so and retries, instead of showing every provider as not linked', () => {
+    let fail = true;
+    TestBed.configureTestingModule({
+      imports: [LinkedProvidersComponent],
+      providers: [
+        provideSpanishI18n(),
+        {
+          provide: GitLinkService,
+          useValue: {
+            list: (): Observable<GitProviderLinkView[]> =>
+              fail ? throwError(() => new Error('down')) : of([]),
+            takeNotice: (): null => null,
+          },
+        },
+        { provide: ToastService, useValue: { error: vi.fn(), success: vi.fn() } },
+      ],
+    });
+    const fixture = TestBed.createComponent(LinkedProvidersComponent);
+    const host = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('No pudimos consultar tus proveedores vinculados');
+    expect(host.querySelector('.provider-list')).toBeNull();
+
+    fail = false;
+    host.querySelector<HTMLElement>('generic-button')?.click();
+    fixture.detectChanges();
+
+    expect(host.querySelector('.provider-list')).not.toBeNull();
+  });
+});

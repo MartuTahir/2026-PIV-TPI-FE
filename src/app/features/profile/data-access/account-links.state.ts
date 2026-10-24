@@ -1,6 +1,8 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Subscription } from 'rxjs';
 
+import { I18nPort } from '../../../core/i18n';
+import { ToastService } from '../../../core/services/toast.service';
 import { ProfileService } from './profile.service';
 
 /**
@@ -11,6 +13,8 @@ import { ProfileService } from './profile.service';
 @Injectable({ providedIn: 'root' })
 export class AccountLinksState {
   private readonly profile = inject(ProfileService);
+  private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
   private pending: Subscription | null = null;
 
   readonly secondaryEmail = signal<string | null>(null);
@@ -21,11 +25,15 @@ export class AccountLinksState {
   /** Reads the profile again. A read still in flight is dropped for the newer one. */
   reload(): void {
     this.pending?.unsubscribe();
-    this.pending = this.profile.me().subscribe(me => {
-      this.secondaryEmail.set(me.secondaryEmail ?? null);
-      this.secondaryVerified.set(Boolean(me.secondaryEmailVerified));
-      this.googleLinked.set(Boolean(me.googleLinked));
-      this.googleEmail.set(me.googleEmail ?? null);
+    this.pending = this.profile.me().subscribe({
+      next: me => {
+        this.secondaryEmail.set(me.secondaryEmail ?? null);
+        this.secondaryVerified.set(Boolean(me.secondaryEmailVerified));
+        this.googleLinked.set(Boolean(me.googleLinked));
+        this.googleEmail.set(me.googleEmail ?? null);
+      },
+      // The cards keep what they showed, which may now be stale: say so instead of freezing quietly.
+      error: () => this.toast.warning(this.i18n.t('profile.secondaryEmail.refreshFailed')),
     });
   }
 }

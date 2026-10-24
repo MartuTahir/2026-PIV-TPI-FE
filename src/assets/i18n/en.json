@@ -3313,6 +3313,7 @@
     },
     "secondaryEmail": {
       "title": "Backup email",
+      "refreshFailed": "We could not refresh the links of your account. Reload the page if you see outdated data.",
       "add": "Add email",
       "replace": "Replace",
       "remove": "Remove",
@@ -3368,11 +3369,12 @@
     },
     "student": {
       "title": "My active courses",
+      "retry": "Retry",
       "lead": "Your active courses this term. Open any of them to see your units and challenges.",
       "loading": "Loading your courses…",
       "empty": "You are not enrolled in any active course yet.",
       "errorTitle": "We couldn't load your courses",
-      "errorDescription": "Try again in a few seconds.",
+      "errorDescription": "Check your connection and tap Retry.",
       "enter": "Open",
       "enterCourse": "Open {{ course }}",
       "columns": {
@@ -3382,11 +3384,12 @@
     },
     "students": {
       "title": "Enabled students",
+      "retry": "Retry",
       "lead": "Only the students on this list can enter the course.",
       "loading": "Loading your courses…",
       "loadingRoster": "Loading students…",
       "errorTitle": "We could not load the students",
-      "errorDescription": "Try again in a few seconds.",
+      "errorDescription": "Check your connection and tap Retry.",
       "noCourses": "You have no courses assigned yet",
       "noCoursesHint": "Once a course is assigned to you, its students will show up here.",
       "searchLabel": "Search student",
@@ -3458,6 +3461,8 @@
     },
     "linkedProviders": {
       "title": "Linked providers",
+      "retry": "Retry",
+      "loadError": "We could not load your linked providers. Tap Retry.",
       "empty": "Nothing linked yet.",
       "link": "Link",
       "fallbackProvider": "the provider",
@@ -3518,11 +3523,12 @@
       "errors": {
         "invalid": "The preference couldn't be saved. Check the option and try again.",
         "load": "We couldn't load notification preferences.",
-        "save": "We couldn't save notification preferences. Try again."
+        "save": "We could not save your notification preferences. Check your connection and try again in a few moments."
       }
     },
     "sessions": {
       "back": "Back to profile",
+      "closeErrorGone": "That session was already closed. We refreshed the list.",
       "title": "Active sessions",
       "lead": "Review where your account is signed in and close any session you do not recognize.",
       "loading": "Loading active sessions",
@@ -3552,7 +3558,7 @@
       "closedOneDescription": "The selected device no longer has access.",
       "closedAllDescription": "All sessions except the current one were closed.",
       "closeErrorTitle": "We couldn't close the session",
-      "closeErrorDescription": "Try again in a few seconds.",
+      "closeErrorDescription": "Check your connection and try again in a few moments.",
       "device": "Device",
       "actions": "Actions",
       "othersTitle": "Other sessions",
@@ -3560,6 +3566,8 @@
     },
     "terms": {
       "title": "Terms and conditions",
+      "refreshFailed": "We could not sync your account status. Reload the page to see the changes.",
+      "noticeNotSaved": "We could not record that you read the terms. The notice will show again the next time you sign in.",
       "lead": "Academic code of conduct and use of the virtual campus.",
       "pending": "You haven't accepted them yet.",
       "read": "Read terms",
@@ -3639,7 +3647,7 @@
         "invalid": "The file is not a valid image. Try another one.",
         "conflict": "Your banner changed in another session. Reload the profile and try again.",
         "unavailable": "We could not save the banner right now. Try again later.",
-        "failed": "We could not upload the banner. Try again.",
+        "failed": "We could not upload the cover image. Check your connection or try another image.",
         "removeFailed": "We couldn't remove the banner right now. Try again in a few minutes."
       },
       "removeConfirmTitle": "Remove your banner?",
@@ -3678,7 +3686,7 @@
       "less": "Show less",
       "errors": {
         "invalid": "Check the text: it cannot contain HTML tags or exceed 250 characters.",
-        "failed": "We could not save your description. Try again."
+        "failed": "We could not save your description. Check your connection and try again in a few moments."
       }
     },
     "activity": {
@@ -3690,6 +3698,7 @@
     },
     "accessHistory": {
       "title": "Access history",
+      "pageGone": "The page you asked for no longer exists. We are showing the most recent records.",
       "summary": "Who signed in to your account, when and from where.",
       "lead": "The sign-ins to your account, newest first. If you see one you don't recognise, change your password.",
       "retention": "We keep your history for {{ days }} days; older sign-ins are deleted.",
@@ -3800,6 +3809,7 @@
     },
     "trustedDevices": {
       "title": "Trusted devices",
+      "refreshFailed": "We could not refresh the list of trusted devices. What you see may be out of date.",
       "lead": "On these browsers we don't ask for the verification code when you sign in. We always ask for your password.",
       "maxHint": "Up to {{ max }} devices.",
       "disabledByAdmin": "This feature is turned off by the administrator: devices can't be remembered.",
@@ -3897,7 +3907,7 @@
         "notActive": "The app is not turned on.",
         "setupRequired": "You have to start the setup first.",
         "setupConflict": "Something changed at the same time. Try again.",
-        "unknown": "We could not complete the action. Try again."
+        "unknown": "We could not update two-step verification. Check the code and your connection and try again."
       }
     },
     "help": {
@@ -3953,7 +3963,8 @@
       "intro": "Your personal API keys. Only you see them. They are used only in the courses where you turn them on, for what you generate and for your students’ tutor."
     },
     "publicProfile": {
-      "hint": "This is the public profile: it only shows name, last name, GitHub username and photo."
+      "hint": "This is the public profile: it only shows name, last name, GitHub username and photo.",
+      "adminDataFailed": "We could not load all the data of this user. Some may be missing; reload the page to try again."
     }
   },
   "levelHud": {

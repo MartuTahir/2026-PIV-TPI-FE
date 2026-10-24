@@ -482,7 +482,7 @@ export class ProfilePageComponent {
     this.showAccentToast('info', this.i18n.t('profile.appearance.resetDone'));
   }
 
-  private loadEnrollments(): void {
+  protected loadEnrollments(): void {
     this.enrollmentsLoading.set(true);
     this.profileService
       .myEnrollments()
@@ -713,8 +713,8 @@ export class ProfilePageComponent {
 
   /**
    * Reading the current version counts as seeing it: a non-blocking one the caller had not seen is
-   * marked, so its dot goes out. Silent on purpose - nothing was asked of the caller, so a failure
-   * here is not worth an error; the notice just stays until the next read.
+   * marked, so its dot goes out. Nothing was asked of the caller, so a failure here is only a soft
+   * warning: the notice just stays until the next read.
    */
   protected markCurrentSeen(): void {
     const current = this.currentUnseen();
@@ -726,7 +726,10 @@ export class ProfilePageComponent {
         this.me.update(me => (me ? { ...me, termsLastSeenVersion: current.versionCode } : me));
         this.termsSync.check({ own: true });
       },
-      error: () => this.currentNoticeMarking.set(false),
+      error: () => {
+        this.currentNoticeMarking.set(false);
+        this.toast.warning(this.i18n.t('profile.terms.noticeNotSaved'));
+      },
     });
   }
 
@@ -854,6 +857,7 @@ export class ProfilePageComponent {
       .pipe(catchError(() => of(null)))
       .subscribe(me => {
         if (me) this.me.set(me);
+        else this.toast.warning(this.i18n.t('profile.terms.refreshFailed'));
       });
   }
 
