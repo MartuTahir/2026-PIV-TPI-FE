@@ -128,6 +128,7 @@ h3 {
 
 .title-row {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: var(--space-1);
   min-width: 0;
@@ -261,16 +262,6 @@ h3 {
   margin: 0;
 }
 
-.panel-link {
-  font-size: var(--fs-micro);
-  color: var(--link-color, var(--tpi-primary));
-}
-
-.panel-link:hover {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-
 .changes {
   margin-top: var(--space-4);
   padding-top: var(--space-3);
@@ -372,7 +363,6 @@ h3 {
 
 .stat:focus-visible,
 .risk-level:focus-visible,
-.panel-link:focus-visible,
 .quick-links a:focus-visible {
   outline: 2px solid var(--tpi-primary);
   outline-offset: 2px;

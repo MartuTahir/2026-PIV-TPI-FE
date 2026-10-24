@@ -160,6 +160,12 @@
               <a genericButton variant="secondary" size="sm" [routerLink]="riskRoute()">
                 {{ 'admin.backoffice.home.riskChart.link' | t }}
               </a>
+              @if (selectedCourse() && riskState() === 'ready') {
+                <span class="meta sub">{{ riskCaption() }}</span>
+                @if (riskFacts()) {
+                  <span class="meta sub">{{ riskFacts() }}</span>
+                }
+              }
             </div>
             @if (!selectedCourse()) {
               <generic-empty-state
@@ -418,7 +424,7 @@
 }
 
 <ng-template #loadingBlock let-lines="lines">
-  <span class="visually-hidden">{{ 'admin.backoffice.home.state.loading' | t }}</span>
+  <span class="tpi-sr-only">{{ 'admin.backoffice.home.state.loading' | t }}</span>
   <generic-skeleton variant="text" [lines]="lines" />
 </ng-template>
 

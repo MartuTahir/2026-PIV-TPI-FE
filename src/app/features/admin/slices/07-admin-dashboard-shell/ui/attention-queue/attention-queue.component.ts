@@ -37,6 +37,7 @@ import { AttentionItem } from '../../data-access/attention';
                 size="sm"
                 class="action"
                 [routerLink]="item.route"
+                [attr.aria-label]="item.action + ': ' + item.title"
               >
                 {{ item.action }}
               </a>

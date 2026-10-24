@@ -4,8 +4,8 @@ import type { ADMIN_DASHBOARD_HELP_TOPICS } from './help-topics';
 /** Slice path of the dashboard shell. */
 const SLICE = '2026-PIV-TPI-FE:src/app/features/admin/slices/07-admin-dashboard-shell';
 
-/** Admin dashboard home component. */
-const DASHBOARD_HOME = `${SLICE}/admin-dashboard-home.component.ts`;
+/** Admin dashboard home template. */
+const DASHBOARD_HOME = `${SLICE}/admin-dashboard-home.component.html`;
 
 /** Teacher panel service for student academic risk. */
 const TEACHER_SERVICE =
@@ -31,13 +31,9 @@ const OWNER = 'defined by Luciano Paz (Group 06, Backoffice), 2026-10-24';
 export const ADMIN_DASHBOARD_HELP_SOURCES: Readonly<
   Record<keyof typeof ADMIN_DASHBOARD_HELP_TOPICS, HelpSources>
 > = {
-  academicRisk: [
-    `${TEACHER_SERVICE} (L44-48, L95-120)`,
-    `${DASHBOARD_HOME} (L72-80, L148-160)`,
-    OWNER,
-  ],
-  attentionQueue: [`${ATTENTION_QUEUE} (L80-140)`, `${DASHBOARD_HOME} (L90-108)`, OWNER],
-  recentChanges: [`${AUDIT_SERVICE} (L37-41)`, `${DASHBOARD_HOME} (L110-144)`, OWNER],
-  courseSatisfaction: [`${KPI_SERVICE} (L41-43)`, `${DASHBOARD_HOME} (L273-320)`, OWNER],
-  dataFreshness: [`${STATUS_SERVICE} (L50-54)`, `${DASHBOARD_HOME} (L321-370)`, OWNER],
+  academicRisk: [`${TEACHER_SERVICE} (L85-90)`, `${DASHBOARD_HOME} (L42-59, L154-278)`, OWNER],
+  attentionQueue: [`${ATTENTION_QUEUE} (L80-140)`, `${DASHBOARD_HOME} (L87-111)`, OWNER],
+  recentChanges: [`${AUDIT_SERVICE} (L69-77)`, `${DASHBOARD_HOME} (L113-149)`, OWNER],
+  courseSatisfaction: [`${KPI_SERVICE} (L76-89)`, `${DASHBOARD_HOME} (L283-330)`, OWNER],
+  dataFreshness: [`${STATUS_SERVICE} (L29-33, L58-65)`, `${DASHBOARD_HOME} (L334-393)`, OWNER],
 };
