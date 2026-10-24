@@ -105,4 +105,14 @@ describe('RequirementsPickerPageComponent route reuse', () => {
     expect(saveRules).not.toHaveBeenCalled();
     expect(page.saving()).toBe(false);
   });
+
+  it('keeps the owner and the later nodes out of the rule when a pick still arrives', () => {
+    const { page } = mount();
+
+    page.onToggled({ id: 'b', name: 'b', selected: true });
+    page.onToggled({ id: 'c', name: 'c', selected: true });
+
+    expect(page.leafIds()).toEqual(['a']);
+    expect(page.announcement()).toBe('requirementsPicker.canvas.blocked');
+  });
 });

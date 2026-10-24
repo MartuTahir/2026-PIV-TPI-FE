@@ -14,8 +14,10 @@ import {
   groupMarkedOperands,
   invalidMinXpGroupIds,
   isInternalUrl,
+  isRequirementSelectable,
   lastGroupId,
   removeDraftLeaf,
+  requirementBlockReason,
   requirementCanvasOf,
   requirementGroupViews,
   requirementItemsOf,
@@ -100,17 +102,65 @@ describe('requirementCanvasOf', () => {
     const canvas = requirementCanvasOf(sections, 'section', 'u2');
 
     expect(canvas?.ownerName).toBe('Unidad u2');
-    expect(canvas?.units.map(item => [item.id, item.eligible])).toEqual([
-      ['u1', true],
-      ['u2', false],
-      ['u3', false],
+    expect(canvas?.units.map(item => [item.id, item.eligible, item.self])).toEqual([
+      ['u1', true, false],
+      ['u2', false, true],
+      ['u3', false, false],
     ]);
     expect(canvas?.units[0].nodeNames).toEqual(['Nodo a', 'Nodo b']);
+  });
+
+  it('marks the owner unit of a node so the canvas never offers it', () => {
+    const canvas = requirementCanvasOf(sections, 'node', 'a');
+
+    expect(canvas?.units.map(item => [item.id, item.eligible, item.self])).toEqual([
+      ['u1', false, true],
+    ]);
   });
 
   it('is null when the owner is not in the roadmap', () => {
     expect(requirementCanvasOf(sections, 'node', 'missing')).toBeNull();
     expect(requirementCanvasOf(sections, 'section', 'missing')).toBeNull();
+  });
+});
+
+describe('whether the rule may name a target', () => {
+  it('accepts what comes before the owner', () => {
+    expect(requirementBlockReason({ eligible: true, self: false })).toBeUndefined();
+    expect(isRequirementSelectable({ eligible: true, self: false })).toBe(true);
+  });
+
+  it('refuses the owner itself, even when it was marked eligible by mistake', () => {
+    expect(requirementBlockReason({ eligible: true, self: true })).toBe('self');
+    expect(isRequirementSelectable({ eligible: true, self: true })).toBe(false);
+  });
+
+  it('refuses anything that comes after the owner and says why', () => {
+    expect(requirementBlockReason({ eligible: false, self: false })).toBe('later');
+    expect(isRequirementSelectable({ eligible: false, self: false })).toBe(false);
+  });
+
+  it('agrees with the canvas it was read from', () => {
+    const canvas = requirementCanvasOf(
+      [unit('u1', [node('a'), node('b')]), unit('u2', [node('c')])],
+      'node',
+      'b',
+    );
+    const items = requirementItemsOf(canvas!);
+
+    expect(items.map(item => [item.id, requirementBlockReason(item)])).toEqual([
+      ['a', undefined],
+      ['b', 'self'],
+    ]);
+    expect(
+      requirementCanvasOf([unit('u1'), unit('u2')], 'section', 'u2')?.units.map(item => [
+        item.id,
+        requirementBlockReason(item),
+      ]),
+    ).toEqual([
+      ['u1', undefined],
+      ['u2', 'self'],
+    ]);
   });
 });
 

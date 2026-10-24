@@ -11,6 +11,7 @@ const NODE_UNITS: RequirementUnit[] = [
     name: 'Unidad 1',
     order: 0,
     eligible: false,
+    self: true,
     nodeNames: ['A', 'B', 'Este'],
     items: [
       { id: 'a', name: 'A', eligible: true, self: false, index: 0 },
@@ -26,6 +27,7 @@ const UNIT_UNITS: RequirementUnit[] = [
     name: 'Unidad 1',
     order: 0,
     eligible: true,
+    self: false,
     nodeNames: ['A', 'B'],
     items: [],
   },
@@ -34,7 +36,17 @@ const UNIT_UNITS: RequirementUnit[] = [
     name: 'Unidad 2',
     order: 1,
     eligible: false,
+    self: true,
     nodeNames: ['C'],
+    items: [],
+  },
+  {
+    id: 'u3',
+    name: 'Unidad 3',
+    order: 2,
+    eligible: false,
+    self: false,
+    nodeNames: ['D'],
     items: [],
   },
 ];
@@ -77,18 +89,56 @@ describe('RequirementsCanvasComponent', () => {
     expect(buttons()[0].textContent).toContain('✓');
   });
 
-  it('says why a node that comes after the owner cannot be picked and does not pick it', () => {
+  it('explains a node that comes after the owner and refuses the click without picking it', () => {
     const component = open('node', NODE_UNITS);
     const picked: RequirementPick[] = [];
-    const blocked: string[] = [];
     component.toggled.subscribe(value => picked.push(value));
-    component.blocked.subscribe(value => blocked.push(value));
+
+    expect(buttons()[1].getAttribute('aria-disabled')).toBe('true');
+    expect(buttons()[1].textContent).toContain('Va después: no puede ser prerrequisito');
 
     buttons()[1].click();
 
     expect(picked).toEqual([]);
-    expect(blocked).toEqual(['B']);
-    expect(buttons()[1].textContent).toContain('Va después');
+  });
+
+  it('explains the owner itself and refuses the click without picking it', () => {
+    const component = open('node', NODE_UNITS);
+    const picked: RequirementPick[] = [];
+    component.toggled.subscribe(value => picked.push(value));
+
+    expect(buttons()[2].getAttribute('aria-disabled')).toBe('true');
+    expect(buttons()[2].textContent).toContain('Es este mismo: no puede ser prerrequisito');
+
+    buttons()[2].click();
+
+    expect(picked).toEqual([]);
+  });
+
+  it('keeps a blocked target focusable but never shows it as picked', () => {
+    open('node', NODE_UNITS, ['b']);
+    const blocked = buttons()[1];
+
+    blocked.focus();
+
+    expect(document.activeElement).toBe(blocked);
+    expect(blocked.disabled).toBe(false);
+    expect(blocked.getAttribute('aria-pressed')).toBeNull();
+    expect(blocked.textContent).not.toContain('✓');
+  });
+
+  it('does nothing when a blocked target receives Enter or Space', () => {
+    const component = open('node', NODE_UNITS);
+    const picked: RequirementPick[] = [];
+    component.toggled.subscribe(value => picked.push(value));
+
+    for (const key of ['Enter', ' ']) {
+      buttons()[1].dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      buttons()[1].dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true }));
+    }
+
+    expect(picked).toEqual([]);
+    expect(buttons()[1].getAttribute('aria-pressed')).toBeNull();
   });
 
   it('emits a pick for an eligible node', () => {
@@ -111,12 +161,25 @@ describe('RequirementsCanvasComponent', () => {
     expect(document.activeElement).toBe(buttons()[1]);
   });
 
-  it('draws one target per unit when the rule is a unit rule', () => {
-    open('section', UNIT_UNITS, ['u1']);
+  it('explains the owner unit and the units after it, and draws one target per unit', () => {
+    const component = open('section', UNIT_UNITS, ['u1']);
+    const picked: RequirementPick[] = [];
+    component.toggled.subscribe(value => picked.push(value));
 
-    expect(buttons()).toHaveLength(2);
+    expect(buttons()).toHaveLength(3);
     expect(buttons()[0].getAttribute('aria-pressed')).toBe('true');
     expect(buttons()[1].getAttribute('aria-disabled')).toBe('true');
     expect(buttons()[1].textContent).toContain('Unidad 2');
+    expect(buttons()[1].textContent).toContain(
+      'Es esta unidad: no puede ser su propio prerrequisito',
+    );
+    expect(buttons()[2].textContent).toContain(
+      'Va después: solo las unidades anteriores pueden ser prerrequisito',
+    );
+
+    buttons()[1].click();
+    buttons()[2].click();
+
+    expect(picked).toEqual([]);
   });
 });

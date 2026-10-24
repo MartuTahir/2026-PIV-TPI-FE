@@ -17041,7 +17041,9 @@
     "canvas": {
       "label": "Elementos que pueden ser prerrequisito",
       "self": "Es este mismo: no puede ser prerrequisito",
+      "selfUnit": "Es esta unidad: no puede ser su propio prerrequisito",
       "later": "Va después: no puede ser prerrequisito",
+      "laterUnit": "Va después: solo las unidades anteriores pueden ser prerrequisito",
       "blocked": "«{{ name }}» va después del elemento: no puede ser prerrequisito.",
       "focus": "Foco en «{{ name }}»."
     },

@@ -17041,7 +17041,9 @@
     "canvas": {
       "label": "Elements that can be a prerequisite",
       "self": "This is the element itself: it cannot be a prerequisite",
+      "selfUnit": "This is the unit itself: it cannot be its own prerequisite",
       "later": "It comes after: it cannot be a prerequisite",
+      "laterUnit": "It comes later: only the units before it can be a prerequisite",
       "blocked": "“{{ name }}” comes after the element: it cannot be a prerequisite.",
       "focus": "Focus on “{{ name }}”."
     },

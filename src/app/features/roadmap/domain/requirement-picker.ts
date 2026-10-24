@@ -35,6 +35,8 @@ export interface RequirementUnit {
   readonly order: number;
   /** The unit comes before the owner unit, so a unit rule can require it. */
   readonly eligible: boolean;
+  /** The unit of the owner itself: drawn to place the teacher, never selectable. */
+  readonly self: boolean;
   /** Names of the unit's nodes, only to draw them inside the shape. */
   readonly nodeNames: readonly string[];
   /** What the rule can require inside this unit: only a node owner has targets. */
@@ -47,6 +49,36 @@ export interface RequirementCanvas {
   readonly units: readonly RequirementUnit[];
   /** Owner unit, when the owner is a node: the only unit with selectable nodes. */
   readonly ownerUnitId?: string;
+}
+
+/**
+ * Why the canvas refuses to mark a target: it is the owner itself, or it comes after it and the
+ * order is strict. `undefined` means the rule may name it.
+ */
+export type RequirementBlockReason = 'self' | 'later';
+
+/** What the canvas needs to know of a target to decide whether the rule may name it. */
+export interface RequirementTarget {
+  /** It comes before the owner, so it can be a prerequisite. */
+  readonly eligible: boolean;
+  /** It is the owner itself. */
+  readonly self: boolean;
+}
+
+/**
+ * Whether the rule may name the target, and why not when it cannot. Both the picker canvas and
+ * the page use it, so the dimming, the refused click and the explanation never disagree.
+ */
+export function requirementBlockReason(
+  target: RequirementTarget,
+): RequirementBlockReason | undefined {
+  if (target.self) return 'self';
+  return target.eligible ? undefined : 'later';
+}
+
+/** Whether the rule may name the target: only what comes before the owner and is not itself. */
+export function isRequirementSelectable(target: RequirementTarget): boolean {
+  return requirementBlockReason(target) === undefined;
 }
 
 /**
@@ -70,6 +102,7 @@ export function requirementCanvasOf(
         name: section.name,
         order,
         eligible: order < index,
+        self: order === index,
         nodeNames: section.activities.filter(isEditableActivity).map(node => node.name),
         items: [],
       })),
@@ -88,6 +121,7 @@ export function requirementCanvasOf(
           name: section.name,
           order: 0,
           eligible: false,
+          self: true,
           nodeNames: nodes.map(node => node.name),
           items: nodes.map((node, position) => ({
             id: node.id,

@@ -353,6 +353,12 @@ export class RequirementsPickerPageComponent {
 
   /** A click on the canvas: the element goes into the rule or comes out of it. */
   onToggled(pick: RequirementPick): void {
+    // The canvas already refuses a blocked target; the page refuses it again, so a stale click can
+    // never put the owner or a later element into the rule.
+    if (!this.selectableIds().has(pick.id)) {
+      this.announcement.set(this.i18n.t('requirementsPicker.canvas.blocked', { name: pick.name }));
+      return;
+    }
     this.commit(toggleDraftLeaf(this.draft(), pick.id));
     this.announcement.set(
       this.i18n.t(
