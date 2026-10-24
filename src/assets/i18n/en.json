@@ -21293,6 +21293,11 @@
       "featured": {
         "title": "Featured"
       }
+    },
+    "management": {
+      "title": "Management",
+      "moderation": "Moderation",
+      "moderators": "Moderators"
     }
   },
   "homeSummary": {

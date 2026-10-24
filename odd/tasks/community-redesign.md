@@ -78,7 +78,7 @@ static markup with non-kit controls: it is a reference for arrangement only, nev
       (route: delegated writer, run D)
 - [x] T11 — Right column blocks: popular tags (filter), «Ayudá a un compañero» (3 unanswered), Destacadas (3 featured)
       (route: delegated writer, run D)
-- [ ] T12 — Left «Gestión» links for teachers: Moderación and Moderadores (route: delegated writer, run D)
+- [x] T12 — Left «Gestión» links for teachers: Moderación and Moderadores (route: delegated writer, run D)
 
 ## Acceptance criteria
 
@@ -281,6 +281,16 @@ diff. `npm run verify` by a teammate before merge (this machine lacks RAM).
   `popularTags`/`postsPreview`, no side store, no side blocks); GREEN: service + side store + side blocks
   - page (+ integration) specs 5 files, 122 tests (three older page specs now scope their selectors to
     the «Acerca de» body and the hero, since the aside holds more buttons and badges).
+
+- 2026-10-24 T12 (run D): the routes `moderation` and `moderators` have no permission guard (only
+  `communityAccessGuard`); their pages check `canManageReports` and `canAssignModerators`, so the links
+  mirror those flags. Below the forum list, a `nav.management-nav` named by its «Gestión» h2
+  (`community.management.title|moderation|moderators`) holds a `role="list"` of `GenericListItem [link]`
+  to `/courses/:cohortId/community/moderation|moderators` (absolute, like `moderation-link`), each only
+  with its flag, the block absent with neither (students). It lives in the forum list template, so below
+  48rem it folds into «Foros (N)» with the forums. Commit T11: 033262175. RED: 3 failing (heading and
+  position, both links, one link per flag; the student case was green from the start); GREEN: page
+  (+ integration) specs 2 files, 88 tests.
 
 ## Next step
 

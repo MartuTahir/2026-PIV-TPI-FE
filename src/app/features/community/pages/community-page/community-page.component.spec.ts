@@ -468,6 +468,57 @@ describe('CommunityPageComponent', () => {
     });
   });
 
+  describe('management links', () => {
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const links = (): HTMLAnchorElement[] =>
+      Array.from(
+        root().querySelectorAll<HTMLAnchorElement>(
+          '.community-forums nav.management-nav [role="list"] generic-list-item a',
+        ),
+      );
+    const grant = (permissions: Partial<CohortMe['permissions']>): void => {
+      store.setMe({ ...mockMe, permissions: { ...mockMe.permissions, ...permissions } });
+      fixture.detectChanges();
+    };
+
+    it('is not there for students', () => {
+      expect(root().querySelector('.management-nav')).toBeNull();
+    });
+
+    it('sits below the forums, named by its «Gestión» heading', () => {
+      grant({ canManageReports: true, canAssignModerators: true });
+      const nav = root().querySelector('nav.management-nav');
+      const forums = root().querySelector('.community-forums app-community-forum-selector');
+
+      expect(nav?.getAttribute('aria-labelledby')).toBe(nav?.querySelector('h2')?.id);
+      expect(nav?.querySelector('h2')?.textContent?.trim()).toBe('community.management.title');
+      expect(forums!.compareDocumentPosition(nav!) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    });
+
+    it('links the moderation tray with canManageReports and the moderators with canAssignModerators', () => {
+      grant({ canManageReports: true, canAssignModerators: true });
+
+      expect(links().map(link => [link.textContent?.trim(), link.getAttribute('href')])).toEqual([
+        ['community.management.moderation', `/courses/${mockCohortId}/community/moderation`],
+        ['community.management.moderators', `/courses/${mockCohortId}/community/moderators`],
+      ]);
+    });
+
+    it('shows only the links the person may open', () => {
+      grant({ canManageReports: true });
+      expect(links().map(link => link.getAttribute('href'))).toEqual([
+        `/courses/${mockCohortId}/community/moderation`,
+      ]);
+
+      grant({ canManageReports: false, canAssignModerators: true });
+      expect(links().map(link => link.getAttribute('href'))).toEqual([
+        `/courses/${mockCohortId}/community/moderators`,
+      ]);
+    });
+  });
+
   describe('feed views', () => {
     const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
     const viewsNav = (): CommunityViewsNavComponent =>

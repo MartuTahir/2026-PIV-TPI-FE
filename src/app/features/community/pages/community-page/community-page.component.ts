@@ -29,6 +29,7 @@ import {
   GenericDrawer,
   GenericEmptyState,
   GenericIcon,
+  GenericListItem,
   GenericModal,
   GenericSearchField,
   GenericSectionCard,
@@ -92,6 +93,7 @@ const FORUM_QUERY_PARAM = 'foro';
     GenericDisclosure,
     GenericDrawer,
     GenericIcon,
+    GenericListItem,
     GenericModal,
     GenericSearchField,
     GenericSectionCard,
@@ -226,6 +228,21 @@ export class CommunityPageComponent {
       // An unknown or missing ?foro= falls back to the first forum and fixes the URL in place.
       if (resolvedId !== requested) this.navigateToForum(resolvedId);
     });
+  });
+
+  /**
+   * «Gestión» links, each with the permission its page checks: the moderation tray needs
+   * `canManageReports`, the moderators panel `canAssignModerators`.
+   */
+  readonly managementLinks = computed(() => {
+    const permissions = this.store.me()?.permissions;
+    const base = ['/courses', this.cohortId(), 'community'];
+    return [
+      { key: 'moderation', allowed: permissions?.canManageReports },
+      { key: 'moderators', allowed: permissions?.canAssignModerators },
+    ]
+      .filter(item => item.allowed === true)
+      .map(item => ({ key: item.key, link: [...base, item.key] }));
   });
 
   /** Same gate as the ⋮ of the thread: the permission, and never in read only. */
